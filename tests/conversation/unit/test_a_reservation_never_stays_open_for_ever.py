@@ -1,0 +1,136 @@
+"""Nothing stays in OPEN for ever, and what stays says what it is (2026-11-21).
+
+## What was seen
+
+On the operator's engine an act of 18:12 (`contactos.set_auto`) whose door did not answer in 15 s stayed in OPEN as
+`[x_…] effect · submission_unknown` for five and a half hours, naming no act: the model read it as «the last send to
+Toni, outcome unknown» and refused every message after it. A failed task of the queue sat in OPEN with its raw
+«/group → 500 bad-request», read as «groups cannot be made». And his «para, para» of 23:28 was still in the window as
+his WORDS at 23:39: the model stopped a group he had just asked for.
+
+## What is pinned here
+
+The clock's turn sweeps the reservations: `claimed` with no run alive → `withdrawn`; an unknown settled by its door's
+receipt when the door can tell; past `effect_unknown_ms` → `unresolved`, out of OPEN, owed ONCE as «we don't know
+whether X went through», and a late receipt still settles it. An effect's line names its act. A failed task says what
+failed and with whom, never its raw reason. A «para» the model answered with a stop is a fact in the window.
+"""
+from __future__ import annotations
+
+from conversation.composer import blocks
+from conversation.composer.compose import HE_STOPPED, OPEN_STATES
+from conversation.ports import Command, Done, ToolCall
+from conversation.testing.scripted_model import reply
+from conversation.types import ItemKind
+from tests.conversation.unit.convkit import Harness
+
+
+class _Any(dict):
+    def __init__(self, steps):
+        super().__init__()
+        self.steps = steps
+
+    def get(self, key, default=None):
+        return self.steps
+
+
+def _effects(h: Harness) -> list[dict]:
+    return [r for _k, r in h.conv.store.snapshot(h.conv.account).scan("items") if r["kind"] == str(ItemKind.EFFECT)]
+
+
+def _unknown_act(store) -> tuple[Harness, dict]:
+    """A run whose act's door never answered: its reservation is left `submission_unknown`."""
+    h = Harness(store, grace=False)
+    h.model.script = _Any([[ToolCall("t1", "agenda_add", {"what": "w_dentist", "when": "w_monday"})],
+                           [reply("w_done"), Done()]])
+    h.tools.raises = {"agenda_add": TimeoutError("the door never answered")}
+    h.utter([(["w1"], 0)])
+    h.settle()
+    (eff,) = _effects(h)
+    assert eff["state"] == "submission_unknown"
+    return h, eff
+
+
+def test_an_unknown_past_its_deadline_leaves_open_and_is_owed_once(store):
+    h, eff = _unknown_act(store)
+    since = eff["updated_ms"]                                                   # when it became unknown
+    h.conv.sweep(since + h.conv.cfg.effect_unknown_ms - 1)
+    assert _effects(h)[0]["state"] == "submission_unknown"                      # before its deadline: in course
+    h.conv.sweep(since + h.conv.cfg.effect_unknown_ms + 1)
+    assert _effects(h)[0]["state"] == "unresolved" and "unresolved" not in OPEN_STATES
+    owed = [k for k in h.owed.rows if k.startswith("conv:unknown:")]
+    assert owed == [f"conv:unknown:{eff['id']}"] and "w_dentist" in h.owed.rows[owed[0]]["text"]
+    h.conv.sweep(h.clock.now_ms() + 2 * h.conv.cfg.effect_unknown_ms)
+    assert [k for k in h.owed.rows if k.startswith("conv:unknown:")] == owed                # told ONCE
+
+
+def test_a_late_receipt_still_settles_an_unresolved_act_and_it_is_never_resent(store):
+    h, eff = _unknown_act(store)
+    h.conv.sweep(h.clock.now_ms() + h.conv.cfg.effect_unknown_ms + 1)
+    h.tools.receipt = lambda eid: "provider_accepted" if eid == eff["id"] else None
+    h.conv.sweep(h.clock.now_ms() + h.conv.cfg.effect_unknown_ms + 2)
+    assert _effects(h)[0]["state"] == "provider_accepted"
+    assert [c[0] for c in h.tools.calls].count("agenda_add") == 1
+
+
+def test_a_door_that_can_tell_settles_an_unknown_before_its_deadline(store):
+    h, eff = _unknown_act(store)
+    h.tools.receipt = lambda eid: "rejected"
+    h.conv.sweep(h.clock.now_ms())
+    assert _effects(h)[0]["state"] == "rejected" and not [k for k in h.owed.rows if k.startswith("conv:unknown:")]
+
+
+def test_a_claim_no_run_will_ever_submit_is_withdrawn(store):
+    h = Harness(store, grace=False)
+    with h.conv.book.tx() as b:
+        b.open(ItemKind.EFFECT, "x_w1", data={"tool": "agenda_add", "args": {}, "run": "run_gone"})
+    h.conv.sweep(h.clock.now_ms())
+    assert _effects(h)[0]["state"] == "withdrawn"
+
+
+def test_a_claim_of_the_run_in_course_is_left_to_it(store):
+    h = Harness(store, grace=False)
+    with h.conv.book.tx() as b:
+        b.open(ItemKind.EFFECT, "x_w2", data={"tool": "agenda_add", "args": {}, "run": "run_live"})
+
+    class _Live:
+        run_id, requests, parked = "run_live", (), None
+    h.conv.current = _Live()
+    h.conv.sweep(h.clock.now_ms())
+    assert _effects(h)[0]["state"] == "claimed"
+
+
+def test_an_effects_line_names_its_act():
+    row = {"id": "x_1", "kind": "effect", "state": "submission_unknown", "data": {
+        "tool": "widget_action", "args": {"widget": "w_cards", "action": "w_set_auto", "payload": {"on": True}}}}
+    line = blocks._line(row)
+    assert "widget_action · w_cards · w_set_auto" in line
+    assert blocks.act_summary("agenda_add", {"what": "w_dentist"}) == "agenda_add · w_dentist"
+
+
+def test_the_reservation_writes_its_act(store):
+    h, eff = _unknown_act(store)
+    assert eff["data"]["summary"] == "agenda_add · w_dentist · w_monday"
+
+
+def test_a_stop_he_ordered_is_a_fact_in_the_window_never_his_words_again(store):
+    h = Harness(store, grace=False)
+    calls = iter([[[Command("stop_all", {}), Done()]], [[reply("w_ok"), Done()]]])
+    h.model.script = _Any(None)
+    h.model.script.get = lambda key, default=None: next(calls)
+    h.utter([(["w_stop", "w_stop"], 0)])
+    h.settle()
+    h.utter([(["w_make", "w_group"], 0)])
+    h.settle()
+    turns = [t.text for t in h.model.calls[-1].prompt.conversation if t.role == "user"]
+    assert HE_STOPPED in turns and not any("w_stop" in t for t in turns)
+
+
+def test_a_failed_task_says_what_and_with_whom_never_its_raw_reason():
+    from nucleo.conversation_host import open_block
+    failed = open_block.ended({"num": 4, "owner": "send", "state": "failed", "title": "✉ create_group · w_ana",
+                               "outcome": 'POST /group → 500: {"error":"bad-request"}', "finished_at": 0}, 60)
+    assert "create_group · w_ana" in failed and "500" not in failed and "POST" not in failed
+    done = open_block.ended({"num": 5, "owner": "send", "state": "done", "title": "✉ create_group · w_ana",
+                             "outcome": "sent", "finished_at": 0}, 60)
+    assert "«sent»" in done

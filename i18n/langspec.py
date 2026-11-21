@@ -630,6 +630,9 @@ class LangSpec:
     # ello…»), and a wait on someone else («En cuanto me conteste te lo digo…»). Like the rest, none of them states a
     # result: the reply that follows continues them, whatever it turns out to say.
     covers_look: tuple = ()
+    # An act whose outcome we never learned (its door did not answer, a restart cut it), told once when its deadline
+    # passes: we do not KNOW — never «it was not done», never resent. `{what}`: the act as its call named it.
+    effect_unknown: str = ""
     covers_long: tuple = ()
     covers_wait: tuple = ()
     # V2-640 — the PRESENCE fast lane's spoken answers («¿sigues ahí?» must never wait 4 s for a model).

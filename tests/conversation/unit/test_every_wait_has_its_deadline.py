@@ -75,6 +75,8 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                                    "::test_a_line_we_stopped_or_a_breath_too_late_is_not_resumed"),
     "the host's choice of the cover line": (("cover_pick_ms",), U + "test_a_cover_line_is_said_while_a_voice_answer_"
                                             "works::test_a_cover_chosen_late_is_never_said"),
+    "an act whose outcome is unknown": (("effect_unknown_ms",), U + "test_a_reservation_never_stays_open_for_"
+                                         "ever::test_an_unknown_past_its_deadline_leaves_open_and_is_owed_once"),
     "an open voice of an earlier epoch": ((), U + "test_a_crash_at_any_transition_recovers::"
                                           "test_a_voice_cut_by_a_restart_is_ended_incomplete_with_its_event_and_asked_again"),
 }

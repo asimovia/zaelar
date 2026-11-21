@@ -8,11 +8,12 @@ from __future__ import annotations
 import asyncio
 
 from conversation import guard
+from conversation.composer.compose import STOPPED   # a batch closed with a stop: its inbox reason (a FACT in the
+#                                                     window) and its fixed line
 from conversation.manager import commands
 from conversation.ports import ToolCall, ToolResult
 
 STOP_NOT_FIRST = "a stop is your first order, before any read: this one stops nothing — reply or no_reply"
-STOPPED = "stopped"                     # a batch the model closed with a stop and nothing more (and its fixed line)
 
 
 def take(conv, r, order: commands.Stop, steps: list) -> bool:

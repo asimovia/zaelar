@@ -431,6 +431,7 @@
   "Checking what you told me…",
   "Looking through my memory…"
  ],
+ "effect_unknown": "I don't know whether “{what}” went through: check it when you can.",
  "covers_look": [
   "Let me look…",
   "Looking now…",

@@ -11,6 +11,7 @@ import asyncio
 
 from conversation.gateway.outbox import FLAGS, Gateway
 from conversation.ports import ToolCall, ToolResult, Tools
+from conversation.ledger.items import TRANSITIONS, UNRESOLVED
 from conversation.types import EffectClass, ItemKind
 
 
@@ -110,6 +111,44 @@ def reconcile(gw: Gateway, effect_id: str, found: str, receipt: dict | None = No
         b.move(effect_id, found, data={"receipt": receipt})
         gw._note("reconciled", None, effect=effect_id, state=found)
     gw._decide(fn)
+
+
+def sweep(gw: Gateway, view, *, live_runs: set, now_ms: int, unknown_ms: int, receipt=None) -> list[dict]:
+    """The clock's turn over the reservations (V2-943 follow-up, 2026-11-21): nothing stays in OPEN for ever.
+
+      · `claimed` with no run alive to submit it was provably never sent → `withdrawn`;
+      · an unknown submission (`submission_unknown`, or one already `unresolved`) is settled by the act's own door when
+        it can tell (`receipt(effect_id)` → provider_accepted | rejected | None), never resent;
+      · `submission_unknown` past `unknown_ms` with no receipt → `unresolved`: out of OPEN, and returned so the
+        person is told ONCE that we do not know whether it went through — never that it did not.
+
+    Reads first (`view`): an idle conversation opens no write transaction. Returns the rows that became unresolved."""
+    rows = [r for _k, r in view.scan("items", ("claimed", "submission_unknown", UNRESOLVED))
+            if r["kind"] == str(ItemKind.EFFECT)]
+    todo = []
+    for r in rows:
+        found = receipt(r["id"]) if receipt is not None and r["state"] != "claimed" else None
+        if found in ("provider_accepted", "rejected"):
+            todo.append((r["id"], found, "receipt"))
+        elif r["state"] == "claimed" and r["data"].get("run") not in live_runs:
+            todo.append((r["id"], "withdrawn", "no_run"))
+        elif r["state"] == "submission_unknown" and now_ms - r.get("updated_ms", now_ms) >= unknown_ms:
+            todo.append((r["id"], UNRESOLVED, "deadline"))
+    if not todo:
+        return []
+    lapsed = []
+
+    def fn(b):
+        for eid, to, why in todo:
+            row = b.get(eid)
+            if row is None or to not in TRANSITIONS[ItemKind.EFFECT].get(row["state"], ()):
+                continue                            # moved meanwhile: its new state decides
+            b.move(eid, to, reason=why)
+            gw._note("reconciled" if why == "receipt" else to, None, effect=eid, state=to, reason=why)
+            if to == UNRESOLVED:
+                lapsed.append(row)
+    gw._decide(fn)
+    return lapsed
 
 
 def recover(gw: Gateway) -> list[str]:

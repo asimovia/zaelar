@@ -357,8 +357,23 @@ class Conversation:
         self.inbox.sweep(now)
         for say_id in self.speaker.overdue(now):        # a line nobody acknowledged ended «unknown»
             self.ack(SayEnded(say_id, "unknown", None, now, None, "unknown"))
+        self._sweep_effects(now)                        # a reservation never stays in OPEN for ever
         run.sweep_liveness(self, now)
         records.hand_over(self)
+
+    def _sweep_effects(self, now: int) -> None:
+        """`claimed` with no run alive → withdrawn; an unknown settled by its door's receipt; one past
+        `effect_unknown_ms` → unresolved, out of OPEN, and he is owed ONE line that we do not know whether it went
+        through (`Owed.owe`, reason `unknown`, the act named) — never resent, never said not done."""
+        live = {r.run_id for r in (self.current, self.waiting) if r is not None}
+        receipt = getattr(self.tools, "receipt", None)
+        for row in dispatch.sweep(self.gw, self.store.view(self.account), live_runs=live, now_ms=now,
+                                  unknown_ms=self.cfg.effect_unknown_ms, receipt=receipt):
+            if self.owed is not None:
+                from conversation.composer.blocks import act_label
+                d = row.get("data") or {}
+                self.owed.owe(self.account, f"conv:unknown:{row['id']}", "unknown",
+                              what=act_label(d.get("args") or {}) or str(d.get("tool") or ""))
 
     async def keep_time(self, every_ms: int = 250) -> None:
         """The sweep on its own timer, for the adapter to run beside the loop: a hung run cannot stop it. With

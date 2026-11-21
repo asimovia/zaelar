@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from conversation import envelopes as E
 from conversation.composer import blocks
 from conversation.config import Config
-from conversation.ledger.items import TRANSITIONS
+from conversation.ledger.items import SETTLED_FOR_NOW, TRANSITIONS
 from conversation.ports import Block, PromptParts
 
 ITEMS, INBOX, SAYS, IVS = "items", "inbox", "says", "interventions"
@@ -20,6 +20,11 @@ CONTENT = ("user.utterance", "user.text")
 #: a «para, para» left there as a standing order silenced the questions after it
 BARGE = "barge_in"
 STOPPED_US = "[he stopped our reply]"
+#: …and the same for an entry of his the model answered with a STOP (`stop.stopped`, reason `stopped`): what stays in
+#: the window is that he stopped what was in course — never «para, para» as words a later run could obey again
+#: (2026-11-21: his «para, para» at 23:28 was read as an order by a run at 23:39 and stopped a group he asked for)
+STOPPED = "stopped"
+HE_STOPPED = "[he stopped what was in course]"
 #: a discard that is no lost voice of his: the tail of the voice that just closed, and our own voice heard back
 #: discards that lost nothing of his: no voice at all, our own echo — and a stop, his control, never a sentence
 NOT_LOST = frozenset({"no_voice", "echo"}) | {"stop"}
@@ -41,7 +46,7 @@ class View:
 
 
 #: the item states still in course: an OPEN item is one of these, read by state — never the ledger's history
-OPEN_STATES = tuple(sorted({s for by_kind in TRANSITIONS.values() for s in by_kind}))
+OPEN_STATES = tuple(sorted({s for by_kind in TRANSITIONS.values() for s in by_kind} - SETTLED_FOR_NOW))
 
 
 def view_from(snapshot, *, prefix: str, now_ms: int, window: int = 12, **kw) -> View:
@@ -52,7 +57,8 @@ def view_from(snapshot, *, prefix: str, now_ms: int, window: int = 12, **kw) -> 
     items = tuple(r for _k, r in snapshot.scan(ITEMS, OPEN_STATES))
     inbox = [r for _k, r in snapshot.recent(INBOX, 4 * window)]
     theirs = [(r["accepted"], 0, {"role": "user", "channel": r["env"]["channel"],
-                                  "text": STOPPED_US if r.get("reason") == BARGE else r["env"]["body"]["text"],
+                                  "text": STOPPED_US if r.get("reason") == BARGE else HE_STOPPED
+                                  if r.get("reason") == STOPPED else r["env"]["body"]["text"],
                                   "heard_chars": None, "ref": r["env"]["body"]["intervention_id"], "at": r["accepted"]})
               for r in inbox if r["kind"] in CONTENT and r["state"] == "accounted"]
     ours = [(r["t_ms"], 1, {"role": "agent", "channel": "+".join(r["channels"]), "text": r["text"],

@@ -160,8 +160,8 @@ class FakeOwed:
         if self.rows.get(key, {}).get("state") == "claimed":
             self.rows[key].update(state="owed", out=False)
 
-    def owe(self, account: str, key: str, reason: str, *, voice: bool = True) -> None:
-        self.add(key, reason)
+    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None:
+        self.add(key, f"{reason}:{what}" if what else reason)
         self.rows[key]["voice"] = voice
         if not voice:                               # the host shows it and never claims it for the voice
             self.rows[key]["state"] = "shown"

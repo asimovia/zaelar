@@ -172,9 +172,11 @@ class Gateway:
                 raise _Abort(self._refuse(ctx, tool, "unsealed", iv=iv))
             self._note("sealed", ctx, iv=iv)
         eid = A.effect_id(mandate, trigger, op)
+        from conversation.composer.blocks import act_summary
         row, new = b.open_unique(ItemKind.EFFECT, eid, f"{mandate}|{trigger}|{op}", data={
             "tool": tool, "args": args, "op": op, "mandate": mandate, "trigger": trigger, "run": ctx.run_id,
-            "req": ctx.request_id, "endpoint": ctx.endpoint, "ivs": ivs})
+            "req": ctx.request_id, "endpoint": ctx.endpoint, "ivs": ivs,
+            "summary": act_summary(tool, args)})      # written when it is reserved: OPEN names the act
         b.tx.put(OPS, f"{trigger}|{op}", {"effect": row["id"]})
         self._note("claimed", ctx, tool=tool, effect=row["id"], mandate=mandate, repeat=not new, args=_shown(args))
         return Claimed(row["id"], repeat=not new)

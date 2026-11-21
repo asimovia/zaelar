@@ -53,11 +53,14 @@ def line(row: dict, now: float, place: int = 0) -> str:
 
 
 def ended(row: dict, now: float) -> str:
-    """A task archived a moment ago, as the model reads it: its number, how it ended, when, what it did."""
+    """A task archived a moment ago, as the model reads it: its number, how it ended, when, what it did. A FAILED one
+    says what failed and with whom (its title) and never its raw reason — a status, a request or JSON read as «that
+    cannot be done» (2026-11-21: «/group → 500 bad-request» in OPEN made the model refuse every group for an hour);
+    the reason stays on its event."""
     bits = [f"#{row.get('num')}", str(row.get("owner") or ""),
             f"ended {row.get('state')} ({_age(row.get('finished_at'), now)})",
             " ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
-    if (out := " ".join(str(row.get("outcome") or "").split())):
+    if row.get("state") != "failed" and (out := " ".join(str(row.get("outcome") or "").split())):
         bits.append(f"«{out[:160]}»")
     return " · ".join(b for b in bits if b)
 

@@ -246,8 +246,9 @@ class Owed(Protocol):
     def arrived(self, account: str) -> list[OwedLine]: ...        # the lines held for the voice, none taken: the state
     def settle(self, key: str) -> None: ...                      # it sounded: spoken
     def release(self, key: str) -> None: ...                     # it did not: back to owed, for its other ways
-    def owe(self, account: str, key: str, reason: str, *, voice: bool = True) -> None: ...   # the manager owes a
-    # line (a failure): the host words it in the person's language; `voice` False: on the screen only, never said
+    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None: ...
+    # the manager owes a line (a failure; `unknown`: an act whose outcome we do not know, `what` naming it): the host
+    # words it in the person's language; `voice` False: on the screen only, never said
 
 
 class Mouth(Protocol):

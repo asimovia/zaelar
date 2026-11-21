@@ -109,6 +109,9 @@ class Config:
     #: U44: a text that follows a voice of his that was lost (discarded, or ended incomplete) within this window
     #: carries the fact in its prompt — how long ago and why.
     voice_lost_window_ms: int = 60_000
+    #: an act whose submission stayed unknown this long leaves OPEN as `unresolved` and he is owed one line that we do
+    #: not know whether it went through (`manager/loop._sweep_effects`); its door's receipt may still settle it.
+    effect_unknown_ms: int = 10 * 60_000
     #: evidence a tool returned stays valid for a numeric claim of a LATER run this long.
     evidence_ttl_ms: int = 30 * 60_000      # one session (`session_gap_ms`): a read answers the follow-ups after it
     #: the model used for the conversation; the adapter passes the live id from the model table.

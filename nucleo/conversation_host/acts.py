@@ -210,6 +210,16 @@ class HostTools:
     def catalog(self) -> list[ToolSpec]:
         return self._reads.catalog() + catalog()
 
+    def receipt(self, effect_id: str) -> str | None:
+        """How an act whose outcome is unknown ended, when its own door can tell: a card it brought to the screen is
+        recorded under its reservation (`turn:<effect_id>`, `surface_owner`) — `provider_accepted`. None: the door
+        cannot tell, and the manager's deadline decides (`unresolved`)."""
+        try:
+            from nucleo.acts import surface_owner
+            return "provider_accepted" if surface_owner._LAUNCHED.get(str(effect_id or "")) else None
+        except Exception:  # noqa: BLE001 — unreadable: not known
+            return None
+
     async def call(self, name: str, args: dict, *, effect_id: str | None, idempotency_key: str | None,
                    deadline_mono_ms: int) -> ToolResult:
         """Every act runs in the trace of the turn in course (`turns.current`): what it starts — an errand, a send —

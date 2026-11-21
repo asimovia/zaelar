@@ -100,7 +100,9 @@ SPEC = {
     ItemKind.REQUEST: {"open": {"answered", "handed_off", "silent", "recovered", "failed"}},
     ItemKind.EFFECT: {"claimed": {"submitting", "withdrawn"},
                       "submitting": {"provider_accepted", "rejected", "submission_unknown"},
-                      "submission_unknown": {"provider_accepted", "rejected"}},
+                      "submission_unknown": {"provider_accepted", "rejected", "unresolved"},
+                      # 2026-11-21: an unknown past its deadline leaves OPEN, and a late receipt still settles it
+                      "unresolved": {"provider_accepted", "rejected"}},
 }
 
 

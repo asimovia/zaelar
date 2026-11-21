@@ -49,6 +49,7 @@ class EffectLabels(_Labels):
     READ, SEALED, CLAIMED, REFUSED = "read", "sealed", "claimed", "refused"
     SUBMITTED, RECEIPT, UNKNOWN, RECONCILED = "submitted", "receipt", "unknown", "reconciled"
     WRITE_DISABLED = "write_disabled"
+    WITHDRAWN, UNRESOLVED = "withdrawn", "unresolved"     # the clock's turn: no run will submit it · unknown past its deadline
 
 
 class MouthLabels(_Labels):

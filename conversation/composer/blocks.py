@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 
 from conversation import envelopes as E
-from conversation.ledger.items import final
+from conversation.ledger.items import in_course
 from conversation.ports import Turn
 from conversation.types import Coverage, EnvelopeKind, ItemKind
 
@@ -42,8 +42,9 @@ def now_block(now_ms: int, tz_offset_min: int, tz_name: str, screen: str | None,
 def _line(row: dict) -> str:
     d = row.get("data") or {}
     bits = [f"[{row['id']}] {row['kind']} · {row['state']}"]
-    if d.get("summary"):
-        bits.append(str(d["summary"]))
+    what = d.get("summary") or (act_summary(d["tool"], d.get("args") or {}) if d.get("tool") else "")
+    if what:                                    # an effect names its act: never «an effect» the model must guess
+        bits.append(str(what))
     if row.get("owner", "conversation") != "conversation":
         bits.append(f"owner {row['owner']}")
     if row.get("waiting_on"):
@@ -51,8 +52,21 @@ def _line(row: dict) -> str:
     return " · ".join(bits)
 
 
+def act_summary(tool: str, args: dict) -> str:
+    """What an act IS, as its reservation names it: the tool and its first plain arguments (`widget_action ·
+    contactos · set_auto`) — read off the call, never a table of tools."""
+    return " · ".join([str(tool)] + act_label(args).split(" · ")) if act_label(args) else str(tool)
+
+
+def act_label(args: dict) -> str:
+    """The call's first plain arguments, short (`contactos · set_auto`): how the act is named to him."""
+    plain = [str(v).strip() for v in (args or {}).values() if isinstance(v, (str, int, float)) and not isinstance(
+        v, bool) and str(v).strip() and len(str(v)) <= 40]
+    return " · ".join(plain[:2])
+
+
 def open_items(items: list[dict]) -> list[dict]:
-    return [r for r in items if not final(ItemKind(r["kind"]), r["state"])]
+    return [r for r in items if in_course(ItemKind(r["kind"]), r["state"])]
 
 
 def open_block(items: list[dict], budget: int) -> str:

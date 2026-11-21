@@ -432,6 +432,7 @@
   "Lo busco en lo que me contaste…",
   "Miro en mi memoria…"
  ],
+ "effect_unknown": "No sé si llegó a hacerse «{what}»: míralo cuando puedas.",
  "covers_look": [
   "Lo miro…",
   "Déjame mirarlo…",
