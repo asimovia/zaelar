@@ -6118,9 +6118,8 @@ DOMAINS: list[dict] = [
         # se fija es la POLÍTICA: sus ediciones ganan, el ★ viaja en un solo sentido, una dirección de
         # correo es una persona, y la máscara de campos nombra solo lo que se envía (lo listado se
         # REEMPLAZA en Google, así que una constante borraría lo que aquí está vacío).
-        {"id": "5.27", "title": "Sincronizar con Google Contacts nunca pisa lo que el operador escribió",
-            "ch": UNIT, "paths": ["tests/connectors/unit/contacts/"
-                                  "test_an_import_never_overwrites_what_he_typed.py"]},
+        {"id": "5.27", "title": "The source rules what it brings (2026-11-21): its fields replace ours, its numbers and addresses join ours, the ★ travels one way, an address is one person",
+            "ch": UNIT, "paths": ["tests/connectors/unit/contacts/test_the_source_rules_what_it_brings.py"]},
         {"id": "5.26", "title": "Responder a una invitación conserva al resto de invitados", "ch": UNIT,
             "paths": ["tests/connectors/unit/calendar/"
                       "test_answering_an_invitation_keeps_the_other_guests.py"]},

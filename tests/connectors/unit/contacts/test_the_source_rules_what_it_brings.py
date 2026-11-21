@@ -3,13 +3,11 @@
 The operator asked «si era posible importar del conector de Google». The interesting half is not the
 fetch: it is what happens the SECOND time, to a contact he has since corrected by hand or by voice.
 
-The policy, in one line: **his edits win — Google only fills in what is empty here.** A re-import that
-overwrote a field he had fixed would silently undo the correction, and he would have no way to tell which
-of the two surfaces was lying. That is the same failure family as the agenda's `status` field in V2-697,
-where one name meant two things depending on provenance.
+The policy, in one line (the operator, 2026-11-21, replacing «his edits win»): **the source rules what it brings**
+— its fields replace ours, edited here or not; its phones and addresses join ours; its ★ only ever stars. What he
+edits here reaches Google by his own «Sync with Google» button. ONE law for every source (`imports._refresh`).
 
-The connector FETCHES and shapes; `widgets/contactos/data.py` MERGES, because it is the only module that
-knows which fields the operator typed himself.
+The connector FETCHES and shapes; `widgets/contactos` MERGES, because it owns the store.
 """
 from __future__ import annotations
 
@@ -160,8 +158,8 @@ def test_an_import_fills_in_what_is_empty(ct, monkeypatch):
     assert c["email"] == "marta@example.com" and c["city"] == "Soria"
 
 
-def test_an_import_NEVER_overwrites_what_he_typed(ct, monkeypatch):
-    """The whole policy, and the reason a second import is safe to run."""
+def test_the_source_rules_the_fields_it_brings_and_its_numbers_join_ours(ct, monkeypatch):
+    """The whole policy: what Google brings replaces what is here; nothing of ours is lost from the lists."""
     ct.apply_action("add_contact", {"name": "Marta Ruiz", "city": "Barcelona",
                                     "phone": "+34699999999"})
     _imported(monkeypatch, [{"name": "Marta Ruiz", "kind": "person", "email": "marta@example.com",
@@ -169,9 +167,9 @@ def test_an_import_NEVER_overwrites_what_he_typed(ct, monkeypatch):
                              "groups": [], "favorite": False, "googleId": "people/c777"}])
     ct.apply_action("import_google", {})
     c = ct.load_db()["contacts"][0]
-    assert c["city"] == "Barcelona", "he corrected this; Google does not get to undo it"
-    assert c["phone"] == "+34699999999"
-    assert c["email"] == "marta@example.com", "but an EMPTY field is still filled in"
+    assert c["city"] == "Soria", "the source rules the field it brings"
+    assert c["phone"] == "+34600111222" and {"+34699999999", "+34600111222"} <= {r["value"] for r in c["phones"]}
+    assert c["email"] == "marta@example.com"
 
 
 def test_a_star_travels_one_way_only(ct, monkeypatch):
@@ -216,7 +214,9 @@ def test_one_email_address_is_one_person(ct, monkeypatch):
                              "notes": "", "groups": [], "favorite": False, "googleId": "people/c9"}])
     ct.apply_action("import_google", {})
     assert len(ct.load_db()["contacts"]) == 1
-    assert ct.load_db()["contacts"][0]["name"] == "Cryptonite", "his name for them wins"
+    c = ct.load_db()["contacts"][0]
+    assert c["name"] == "Cryptonite Fund SL" and "Cryptonite" in [r["name"] for r in c["knownAs"]], \
+        "the source names them, and the name he used still finds them"
 
 
 def test_a_city_google_knows_and_he_never_typed_is_not_a_second_person(ct, monkeypatch):
@@ -442,3 +442,13 @@ def test_the_sync_box_only_claims_two_ways_when_the_GRANTED_tier_can_write(ct, m
     monkeypatch.setattr(oa, "tokens_present", lambda pid="google-contacts": False)
     st = ct.view_data()["sync"]
     assert st["connected"] is False and st["twoWay"] is False, "disconnected is never two-way"
+
+
+def test_who_an_arriving_person_is_follows_the_identity_hierarchy():
+    """2026-11-21: the law that decides whom a change touches — the source's own id, then a PHONE, then an ADDRESS,
+    then an account. A person sharing a phone with one row and an address with another is the first."""
+    from widgets.contactos import identity
+    by_mail = {"id": "a", "kind": "person", "name": "Iker Lasa", "emails": [{"value": "iker@example.org"}]}
+    by_phone = {"id": "b", "kind": "person", "name": "Iker Lasa", "phones": [{"value": "+34600000005"}]}
+    inc = {"name": "Iker Lasa", "phones": [{"value": "+34600000005"}], "emails": [{"value": "iker@example.org"}]}
+    assert identity.find(identity.Index([by_mail, by_phone]), inc, "google")["id"] == "b"

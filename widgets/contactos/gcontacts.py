@@ -5,17 +5,11 @@ Extracted for the same reason `widgets/agenda/gcal.py` was: `data.py` must stay 
 scope, and a widget's data layer that grows a connector inside it is the file nobody can read later.
 Nothing here imports `data` at module scope — only lazily, inside the functions that need it.
 
-## Who wins a conflict, and why the answer is `updated`
+## Who wins a conflict
 
-The operator asked for a link in both directions («si se modifica algo en nuestro agente, un nombre, un
-teléfono, también se modifica en Google»). That makes «who wins» a question every pass has to answer, and
-the answer is **whoever touched the row last**:
-
-  · a row whose local `updated` is NEWER than the last completed sync is ours → it gets PUSHED;
-  · anything else is Google's → its empty-or-differing fields get PULLED.
-
-Not «he always wins», which is what a one-way import quietly asserts, and not «Google always wins», which
-would undo his corrections. `updated` has recorded this since V2-541; the sync just started reading it.
+The source rules what it brings (2026-11-21, `imports._refresh`, the one law for every source): a pull writes
+Google's fields over ours. What he changed here goes TO Google when he presses «Sync with Google» — the push half
+(rows whose `touchedAt` is newer than their `pushedAt`) runs before the pull, so his edit leaves first.
 """
 from __future__ import annotations
 
@@ -183,7 +177,7 @@ def _sync(db: dict, *, merge, since: float = 0.0, remove=None, pull_only: bool =
             return out
         return {"ok": False, "error": str(got.get("error") or "no se pudo leer Google Contacts")}
 
-    counts = merge(db, got.get("contacts") or [], authoritative=not got.get("full", True))
+    counts = merge(db, got.get("contacts") or [])
     out.update(counts)
     if remove is not None:
         out["removed"] = remove(db, got.get("deleted") or [])
@@ -217,6 +211,8 @@ def pull() -> dict:
     from . import data as _d
     with _d.store.mutating(_d.WIDGET_ID):         # load → Google pass → save is ONE step (see store.mutating)
         db = _d.load_db()
+        if any(c.get("googleId") and "google" not in (c.get("bySource") or {}) for c in db.get("contacts") or []):
+            db.setdefault("sync", {})["token"] = ""       # a row with no record of what Google brought: read it all
         res = sync(db, merge=_d._merge_imported, since=float((db.get("sync") or {}).get("last") or 0.0),
                    remove=_d._drop_deleted, pull_only=True)
         if not res.get("ok"):

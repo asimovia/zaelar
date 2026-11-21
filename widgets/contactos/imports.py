@@ -4,20 +4,16 @@ Extracted from `data.py` for the same reason `gcontacts.py` was (V2-699): the da
 readable, and a matcher that grows a key per source is the file nobody opens twice. Nothing here imports
 `data` at module scope.
 
-## The rule the operator set (V2-714, 2026-09-16)
+## The one law, for every source (the operator, 2026-11-21)
 
-> «Hacemos solo import. Idealmente import continuo. En local los contactos son editables y se pueden
-> ocultar, se quedan mapeados a las plataformas, pero ya no se modifican más desde el conector.»
+> The external connectors rule in everything: edits, deletions and the rest. What he edits here leaves for Google
+> by its sync button. A person is told apart by PHONE > address > account.
 
-So **continuous import means continuous DISCOVERY, not continuous rewriting**. Every pass brings what we
-did not have; a field he can edit is never overwritten. There is no push, no `authoritative`, no «whoever touched
-it last wins» — that is Google's contract (V2-699) and it stays Google's, in `gcontacts.py`.
-
-What a pass ADDS to a row that exists: a CHANNEL, a GROUP MEMBERSHIP, every PHONE and ADDRESS the source holds
-(they are what proves the person is the same one in another source — `identity.py`), and the NAME the source
-knows the person by, kept beside the one shown (`identity.said`): the operator, 2026-11-18 — «if she changes her
-name in WhatsApp tomorrow, or he calls her something else on his phone, the system notices by itself». The shown
-name follows the source only on a row that source gave and he never touched.
+`_refresh` is what a pass does to a row that exists, Google's included: the source's FIELDS replace ours, edited
+here or not; its PHONES, ADDRESSES, CHANNELS, GROUPS and NAMES join ours (the name it replaces stays findable —
+`identity.said`); its ★ only ever stars. `_record` keeps, per row, the identity keys each source brought
+(`bySource`), and `forget` is a removal by a source: the row goes, edited or ★ alike — unless what is left proves
+the person better than anything the source brought (`RANK`), and then only the source's part goes.
 
 A pass asked with `refresh` (what a connector PUSHES: a rename, a number learned) only touches people the
 directory already holds: a socket reports the nickname of every stranger who writes in a group.
@@ -100,9 +96,11 @@ def match(contacts: list[dict], inc: dict, index=None) -> dict | None:
     return None
 
 
-#: Fields an import may FILL IN when they are empty here. It may never change one that has a value — that
-#: is the operator's rule, and the reason there is no `authoritative` flag anywhere in this module.
-_FILLABLE = ("city", "address", "phone", "email", "notes", "avatar")
+#: Fields a source WRITES on a row that exists. The operator, 2026-11-21: the external connectors rule — what arrives
+#: replaces what is here, edited here or not; what he edits here leaves for Google by his own button.
+_FIELDS = ("city", "address", "phone", "email", "notes", "avatar")
+#: The identity hierarchy (2026-11-21): a phone proves a person more than an address, an address more than an account.
+RANK = {"phone": 3, "email": 2, "acct": 1}
 
 
 GIVE_WAY_EVERY = 50     # rows between two yields of the interpreter while a merge runs in the widget thread (E0)
@@ -121,14 +119,19 @@ def _details(inc: dict, key: str, scalar: str) -> list[dict]:
 
 
 def _refresh(c: dict, inc: dict, source: str, _d) -> bool:
-    """What a pass adds to a row that exists (see the module note). True when the row changed."""
+    """THE law of a source over a row that exists, for every source: its fields replace ours, its phones, addresses,
+    channels, groups and names join ours, its ★ stars (one way). True when the row changed."""
     from . import identity
-    touched = False
-    for k in _FILLABLE:
-        if inc.get(k) and not str(c.get(k) or "").strip():
+    touched = _record(c, inc, source)
+    _d.model.normalize(c)                # the number it replaces is in the list first, so it is kept there
+    for k in _FIELDS:
+        if inc.get(k) and str(inc[k]) != str(c.get(k) or ""):
             c[k] = inc[k]
-            _d.model.normalize(c)        # a filled-in number joins the list, it does not sit beside it
+            _d.model.normalize(c)        # a new number joins the list as its primary, it does not sit beside it
             touched = True
+    for k in ("favorite", "googleId"):   # a ★ only ever travels one way; the source's own id names its row
+        if inc.get(k) and inc[k] != c.get(k) and not (k == "favorite" and c.get(k)):
+            c[k], touched = inc[k], True
     for key, scalar in (("phones", "phone"), ("emails", "email")):
         for r in _details(inc, key, scalar):
             touched |= _d.model.add_detail(c, key, r.get("value"), r.get("label") or "")
@@ -159,10 +162,45 @@ def _refresh(c: dict, inc: dict, source: str, _d) -> bool:
     return touched
 
 
+def _record(c: dict, inc: dict, source: str) -> bool:
+    """What proves this person as `source` brought it (`identity.keys`) — what a removal by that source takes away."""
+    from . import identity
+    got = sorted("|".join(k) for k in identity.keys({**inc, "source": source}))
+    if (c.get("bySource") or {}).get(source) == got:
+        return False
+    c.setdefault("bySource", {})[source] = got
+    return True
+
+
+def forget(db: dict, c: dict, source: str) -> bool:
+    """`source` removed this person: the row goes, edited here or ★ alike (2026-11-21) — unless what is LEFT proves
+    the person better than anything the source brought (`RANK`): then only the source's part goes (its id, the
+    phones and addresses only it brought) and the row stays. A row with no record counts everything as the
+    source's. True when the row was deleted."""
+    from . import identity
+    by = c.get("bySource") or {}
+    mine = {tuple(k.split("|")) for k in by.get(source) or []} or set(identity.keys(c))
+    only = mine - {tuple(k.split("|")) for s, ks in by.items() if s != source for k in ks}
+    if not any(RANK[k[0]] > max((RANK[m[0]] for m in mine), default=0) for k in identity.keys(c) - only):
+        db["contacts"] = [x for x in db.get("contacts") or [] if x is not c]
+        for x in db["contacts"]:
+            if x.get("parentId") == c.get("id"):
+                x["parentId"] = ""       # a dangling link paints a dead breadcrumb (same rule as remove_contact)
+        return True
+    gone = {k[1] for k in only if k[0] in ("phone", "email")}
+    for key, scalar, val in (("phones", "phone", identity.phone_key), ("emails", "email", _norm)):
+        c[key] = [r for r in c.get(key) or [] if val(r.get("value")) not in gone]
+        c[scalar] = c[key][0]["value"] if c[key] else ""
+    if ("acct", source, _norm(c.get("googleId"))) in only:
+        c["googleId"] = ""
+    (c.get("externalIds") or {}).pop(source, None)
+    by.pop(source, None)
+    return False
+
+
 def merge_contacts(db: dict, rows: list[dict], *, source: str, refresh: bool = False, members: bool = False,
                    index=None) -> dict:
-    """Fold imported people in. Returns counts and the `ids` of the rows these people are; never overwrites a
-    field he can edit.
+    """Fold imported people in, by the one law (`_refresh`). Returns counts and the `ids` of the rows these people are.
 
     A hidden row is matched and left hidden: the mapping is what stops the next pass resurrecting somebody
     he removed from his sight on purpose. With `refresh`, nobody is added.
@@ -214,6 +252,7 @@ def merge_contacts(db: dict, rows: list[dict], *, source: str, refresh: bool = F
             c["channels"] = [ch for ch in c.get("channels") or [] if ch.get("platform")]
             for n in inc.get("knownAs") or []:
                 identity.known_as(c, n, source)
+            _record(c, inc, source)
             if members or not named:
                 identity.keep_back(c, identity.MEMBER if members else identity.NO_NAME)
             index.add(c)

@@ -39,8 +39,9 @@ So «did it sync?» is always a COUNT the widget produced, never one claimed fro
 The link is two-way: a name or a phone changed in the agent is changed in Google too, the same way the
 agenda mirrors Google Calendar.
 
-That makes «who wins» a question every pass has to answer, and the answer is **whoever touched the row
-last** — which each row's `updated` records.
+That makes «who wins» a question every pass has to answer, and the answer (the operator, 2026-11-21) is **the
+source rules what it brings** — ONE law for every source (`imports._refresh`): its fields replace ours, its phones,
+addresses, channels and names join ours. What he changed here goes to Google by his «Sync with Google» button.
 
 ```
   ┌── PUSH ──┐  rows whose `touchedAt` is newer than their `pushedAt` — he changed it, Google has not
@@ -93,12 +94,8 @@ there sends Google its own value straight back, every minute, forever.
 
 ### A change made on his phone
 
-The phone writes to Google, Google hands it to us through the token, and the merge takes it: a row that
-arrived through a sync token is one Google CHANGED, and if we have nothing pending on it then Google
-touched it last. That is the one case where the pull may REPLACE a value instead of only filling a blank,
-and it is exactly what makes this a sync rather than a repeated import. A **full** re-read is never
-authoritative — there «changed» is unknown, and treating every row as fresh would undo his corrections
-wholesale on the first pass after an expiry.
+The phone writes to Google, Google hands it to us through the token, and the merge takes it — the source
+rules what it brings, on a token pass and on a full re-read alike.
 
 ### Deletions, in both directions, with a breaker
 
@@ -111,8 +108,10 @@ re-read and he has no way to tell why.
 - **Here → Google**: a pull can never carry this half. Once the row is gone from the store there is nothing
   left to compare, so `remove_contact` writes the intention into `sync.pendingDeletes` and the next push
   spends it. The queue is cleared only on a pass that actually reached Google.
-- **A row he edited since we last sent it is not Google's to delete.** He touched it last — the same rule
-  as every other conflict, applied to the direction that cannot be undone.
+- **A person Google removed goes here too, edited or ★ alike** (`imports.forget`, the law for every source) —
+  unless what is left proves the person better than anything Google brought (phone > address > account,
+  `imports.RANK`, against the keys Google gave recorded per row in `bySource`): then only Google's part goes
+  (its id, the phones and addresses only it brought) and the person stays.
 
 ⚠️ **`_DELETE_CAP_SHARE` / `_DELETE_CAP_ROWS` are a circuit breaker around OUR OWN code, not a theory about
 how many contacts a person deletes in a minute.** The failure mode of a sync token gone wrong is
@@ -123,18 +122,18 @@ cannot trust and cannot act on.
 ⚠️ **PUSH runs before PULL, and the order is load-bearing.** Pulling first would fetch a stale Google row,
 merge it in, and then push the result back — laundering a stale value into a fresh one.
 
-⚠️ **The pull never overwrites a non-empty local field.** A pass that undid a correction he had made would
-leave him unable to tell which of the two surfaces was lying. The ★ travels one way only: starring in
-Google stars here; un-starring there never un-stars the favourite he set on this card.
+⚠️ **An absent field erases nothing**, and the ★ travels one way only: starring in Google stars here;
+un-starring there never un-stars the favourite he set on this card.
 
 ## How a person from any source is matched to a row here
 
 One definition for every importer — Google and the messaging apps alike (`widgets/contactos/identity.py`). In
 descending order of how much each PROVES:
 
-1. **the same account** — the Google resource, the chat id, the handle this source gave last time. Survives him
-   renaming the person here, and keeps a hidden person hidden.
-2. **a phone or an address shared with a row** — ANY of the ones either side holds, a phone compared as an account
+1. **the source's own id** — the Google resource, the chat id this source gave last time. Survives a rename and
+   keeps a hidden person hidden.
+2. **then the identity hierarchy (2026-11-21): a PHONE, else an ADDRESS, else another account** shared with a row —
+   at each rank one row or none (`identity.find`), ANY of the ones either side holds, a phone compared as an account
    (its last nine digits). The exception is a line, not a person: two rows of the SAME source, each with a real
    name, neither name contained in the other, on one phone or address (a home landline, a switchboard) stay two.
 3. **name + city** — `add_contact`'s own rule, so the two doors agree.

@@ -269,20 +269,26 @@ class Index:
 
 
 def find(index: Index, inc: dict, source: str = "") -> dict | None:
-    """The stored row an arriving one IS, or None. The same ACCOUNT first (the row this source gave before, which
-    survives a rename and keeps a hidden person hidden); then the rows that share a phone or an address — one of
-    them, or the only one whose name fits; several that fit is an ambiguity, and nothing is joined on one."""
+    """The stored row an arriving one IS, or None. The row this source's own id names first (it survives a rename
+    and keeps a hidden person hidden); then by the identity hierarchy (2026-11-21): a shared PHONE, else a shared
+    ADDRESS, else a shared account — at each rank one row, or the only one whose name fits; several that fit is an
+    ambiguity, and nothing is joined on one."""
     probe = {**inc, "source": inc.get("source") or source, "kind": inc.get("kind") or "person"}
-    mine = keys(probe)
+    mine, src = keys(probe), model.source_key(probe["source"])
     hits = [(c, mine & keys(c)) for c in index.holders(probe)]
     hits = [(c, sh) for c, sh in hits if model.kind(c.get("kind")) == model.kind(probe["kind"])]
-    exact = [c for c, sh in hits if any(k[0] == "acct" for k in sh)]
-    if exact:
-        return exact[0]
-    rows = [c for c, _sh in hits if model.kind(c.get("kind")) in PEOPLE and same(c, probe, index.apart)]
-    if len(rows) > 1:
-        rows = [c for c in rows if alike(c, probe)]
-    return rows[0] if len(rows) == 1 else None
+    own = [c for c, sh in hits if any(k[0] == "acct" and k[1] == src for k in sh)]
+    if own:
+        return own[0]
+    for rank in ("phone", "email", "acct"):
+        tier = [c for c, sh in hits if any(k[0] == rank for k in sh)]
+        rows = tier if rank == "acct" else [c for c in tier if model.kind(c.get("kind")) in PEOPLE
+                                            and same(c, probe, index.apart)]
+        if len(rows) > 1 and rank != "acct":
+            rows = [c for c in rows if alike(c, probe)]
+        if rows:
+            return rows[0] if len(rows) == 1 or rank == "acct" else None
+    return None
 
 
 # ── the names other sources know the person by ─────────────────────────────────────────────────────────────────
@@ -309,17 +315,16 @@ def name_rank(c: dict) -> int:
 
 def said(c: dict, name, source: str) -> bool:
     """`source` calls this person `name` — a rename on the platform, or its first word about a row another source
-    gave. The SHOWN name follows when he has not named the person himself and the source is the one that gave the
-    name, or one whose name is more his choice (his address book over the name she chose in a chat app); otherwise
-    the name is one more the person is known by. The name it replaces stays findable. True when the row changed.
-    A row he edited before the giver of its name was recorded counts as named by him."""
+    gave. The SHOWN name follows when the source is the one that gave the name, the name was given here (the
+    connectors rule, 2026-11-21), or the source's name is more his choice (his address book over the name she chose
+    in a chat app); otherwise it is one more the person is known by. The name it replaces stays findable."""
     n = re.sub(r"\s+", " ", str(name or "")).strip()[:120]
     src = model.source_key(source) or "his"
     if not n or model.norm(n) == model.norm(c.get("name")):
         return False
-    gave = str(c.get("nameSource") or "") or ("his" if c.get("touchedAt") else source_of(c))
-    better = _NAME_RANK.get(src, 4) < name_rank(c)
-    if gave != "his" and src != "his" and real_name(n) and (gave == src or better):
+    gave = str(c.get("nameSource") or "") or source_of(c)
+    better = _NAME_RANK.get(src, 4) < name_rank(c) or gave == "his"    # 2026-11-21: the connectors rule, his edit too
+    if src != "his" and real_name(n) and (gave == src or better):
         old, c["name"], c["nameSource"] = str(c.get("name") or ""), n, src
         c["knownAs"] = [r for r in c.get("knownAs") or [] if model.norm(r.get("name")) != model.norm(n)]
         known_as(c, old, gave)

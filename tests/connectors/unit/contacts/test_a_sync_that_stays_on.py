@@ -235,36 +235,22 @@ def _row(**over):
 
 def test_a_change_made_on_his_PHONE_reaches_the_directory(ct):
     """His own example: «si eso está conectado a un teléfono y se modifica en el teléfono, todo el sistema
-    se sincronizará». The phone writes to Google; Google hands it to us through the sync token; and because
-    we have nothing pending on that row, Google touched it last and Google wins."""
+    se sincronizará». The phone writes to Google, Google hands it to us, and the source rules what it brings."""
     db = {"contacts": [_row()], "next_id": 2}
     ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "city": "Soria",
-                             "phone": "+34699000111", "groups": []}], authoritative=True)
+                             "phone": "+34699000111", "groups": []}])
     assert db["contacts"][0]["phone"] == "+34699000111"
 
 
-def test_a_change_he_has_NOT_sent_yet_still_wins(ct):
-    """The row is waiting its turn in the push half. Letting Google win here would delete his edit before
-    it ever left the house — «whoever touched it last», measured rather than assumed."""
+def test_the_source_rules_even_over_an_edit_not_sent_yet_and_its_numbers_join_ours(ct):
+    """The operator, 2026-11-21: the connectors rule in everything — an edit here leaves by his button, never by
+    holding Google's change back. Nothing of ours is lost from the lists, and an absent field erases nothing."""
     db = {"contacts": [_row(touchedAt=200.0, pushedAt=100.0, phone="+34611111111")], "next_id": 2}
-    ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "phone": "+34699000111",
-                             "groups": []}], authoritative=True)
-    assert db["contacts"][0]["phone"] == "+34611111111"
-
-
-def test_a_FULL_re_read_never_overwrites_anything(ct):
-    """V2-699's rule, and it survives intact: in a full read «changed» is unknown, so treating every row as
-    fresh would undo his corrections wholesale on the first pass after a token expires."""
-    db = {"contacts": [_row()], "next_id": 2}
-    ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "phone": "+34699000111",
-                             "groups": []}], authoritative=False)
-    assert db["contacts"][0]["phone"] == "+34600111222"
-
-
-def test_an_authoritative_pass_still_only_fills_a_blank_it_is_given(ct):
-    db = {"contacts": [_row()], "next_id": 2}
-    ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "groups": []}], authoritative=True)
-    assert db["contacts"][0]["phone"] == "+34600111222", "an absent field is not an erased one"
+    ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "phone": "+34699000111", "groups": []}])
+    c = db["contacts"][0]
+    assert c["phone"] == "+34699000111" and {"+34611111111", "+34699000111"} <= {r["value"] for r in c["phones"]}
+    ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "groups": []}])
+    assert db["contacts"][0]["city"] == "Soria", "an absent field is not an erased one"
 
 
 def test_a_contact_deleted_in_google_disappears_here(ct):
@@ -273,12 +259,26 @@ def test_a_contact_deleted_in_google_disappears_here(ct):
     assert [c["id"] for c in db["contacts"]] == ["c1"]
 
 
-def test_a_contact_he_has_JUST_EDITED_is_not_google_s_to_delete(ct):
-    """He touched it last. The same rule that decides every other conflict in this connector decides this
-    one, and it is the direction that cannot be undone."""
-    db = {"contacts": [_row(touchedAt=300.0, pushedAt=100.0)], "next_id": 2}
+def test_a_contact_deleted_in_google_goes_even_edited_here_or_starred(ct):
+    db = {"contacts": [_row(touchedAt=300.0, pushedAt=100.0, favorite=True)], "next_id": 2}
+    ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "phone": "+34600111222", "groups": []}])
+    assert ct._drop_deleted(db, ["people/c1"]) == 1 and db["contacts"] == []
+
+
+def test_a_deletion_never_takes_a_person_a_better_key_still_proves(ct):
+    """The integrity exception (2026-11-21): Google had only her ADDRESS, the row also holds a PHONE (a higher
+    key: phone > address > account) Google never brought — only Google's part goes, and she stays."""
+    db = {"contacts": [_row(phone="", email="")], "next_id": 2}
+    ct._merge_imported(db, [{"name": "Marta", "googleId": "people/c1", "email": "marta@example.org", "groups": []}])
+    from widgets.contactos import model
+    model.add_detail(db["contacts"][0], "phones", "+34600000003")
     assert ct._drop_deleted(db, ["people/c1"]) == 0
-    assert len(db["contacts"]) == 1
+    c = db["contacts"][0]
+    assert c["phone"] == "+34600000003" and not c["googleId"] and c["email"] == "" and not c["emails"]
+    db2 = {"contacts": [_row(phone="", email="")], "next_id": 2}
+    ct._merge_imported(db2, [{"name": "Marta", "googleId": "people/c1", "phone": "+34600000004", "groups": []}])
+    model.add_detail(db2["contacts"][0], "emails", "marta@example.org")
+    assert ct._drop_deleted(db2, ["people/c1"]) == 1, "an address left behind is no better than Google's phone"
 
 
 def test_a_deletion_of_somebody_we_never_linked_removes_nobody(ct):
