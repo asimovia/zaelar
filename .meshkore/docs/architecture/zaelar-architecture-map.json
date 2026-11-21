@@ -169,14 +169,15 @@
     "widgets/state.py",
     "widgets/state_api.py",
     "widgets/state_adopt.py",
-    "widgets/state_decl.py"
+    "widgets/state_decl.py",
+    "widgets/brief.py"
    ],
    "emits": [
     "widget",
     "ui",
     "client"
    ],
-   "_doc": "Every app declares the state its face shows and REPORTS it through one door (`POST /widgets/{id}/state`, `widgets/state.py`): a store per mounted screen, the order ledger (an order is pending until that screen acks its revision), host facts only the body may write (`by: host`), a `static` face for an app no order can move. A move under his hand is adopted as his order through the app's own action (`state_adopt`). Players share one reporter protocol."
+   "_doc": "Every app declares the state its face shows and REPORTS it through one door (`POST /widgets/{id}/state`, `widgets/state.py`): a store per mounted screen, the order ledger (an order is pending until that screen acks its revision), host facts only the body may write (`by: host`), a `static` face for an app no order can move. A move under his hand is adopted as his order through the app's own action (`state_adopt`). Players share one reporter protocol. What every widget can do is ONE index generated from the manifests (`widgets/brief.py`, `index()`): per widget its mission and EVERY action it offers, names whole, never written by hand; the conversation's prefix and the worker's widgets family read the same index, and a test fails if an offered action is missing from it."
   },
   {
    "id": "u_face",
@@ -421,7 +422,8 @@
    "paths": [
     "nucleo/self/about.py",
     "nucleo/self/catalog.json",
-    "nucleo/self/snapshot.py"
+    "nucleo/self/snapshot.py",
+    "nucleo/self/catalogs.py"
    ],
    "emits": [
     "brain"
@@ -674,7 +676,8 @@
    "name": "Playbook · brief",
    "paths": [
     "nucleo/workers/prompts/playbook.py",
-    "nucleo/workers/brief.py"
+    "nucleo/workers/brief.py",
+    "nucleo/workers/prompts/catalog.py"
    ],
    "emits": []
   },
@@ -1015,7 +1018,7 @@
     "nucleo/conversation_host/open_block.py"
    ],
    "emits": [],
-   "_doc": "The prompt, each thing once: a byte-stable prefix (who is who, the language, how it speaks, what it may read and do), the state as facts (memory's state, the widgets on screen, the tasks open), the conversation window and the batch. OPEN names his tasks by their #number, the recently ended ones included (`open_block.py`); ARRIVED carries the lines owed to him by voice, so the answer in course says them and settles them (`owed.py`)."
+   "_doc": "The prompt, each thing once: a byte-stable prefix (who is who, the language, how it speaks, what it may read and do, and WIDGETS — the widgets' index, each widget with every action it offers, from `widgets.brief.index`, cached with the prefix), the state as facts (memory's state, SCREEN — which widgets are open, at full screen, used lately —, the tasks open), the conversation window and the batch. The connectors block opens with «connectors built», each built connector and whether it is connected (`catalogs.built_line`). OPEN names his tasks by their #number, the recently ended ones included (`open_block.py`); ARRIVED carries the lines owed to him by voice, so the answer in course says them and settles them (`owed.py`)."
   },
   {
    "id": "c_gateway",
@@ -2288,7 +2291,7 @@
    "id": "c_composer_memory",
    "a": "m_api",
    "b": "c_composer",
-   "label": "state, widgets, tasks",
+   "label": "state, screen, tasks",
    "dir": "a>b"
   },
   {
@@ -2424,6 +2427,30 @@
    "b": "c_composer",
    "label": "OPEN — his tasks by #number, the recent included",
    "dir": "a>b"
+  },
+  {
+   "id": "c_index_composer",
+   "a": "u_canvas",
+   "b": "c_composer",
+   "label": "WIDGETS — the index, every action each widget offers, in the cached prefix",
+   "dir": "a>b",
+   "uncaptured": true
+  },
+  {
+   "id": "w_index_play",
+   "a": "u_canvas",
+   "b": "w_play",
+   "label": "the same widgets index",
+   "dir": "a>b",
+   "uncaptured": true
+  },
+  {
+   "id": "c_built_composer",
+   "a": "f_self",
+   "b": "c_composer",
+   "label": "connectors built · connected or not",
+   "dir": "a>b",
+   "uncaptured": true
   },
   {
    "id": "contacts_import",
@@ -2980,7 +3007,13 @@
     {
      "from": "v_memory",
      "to": "c_composer",
-     "label": "state, widgets, tasks",
+     "label": "state, screen, tasks",
+     "dir": "a>b"
+    },
+    {
+     "from": "v_widgets",
+     "to": "c_composer",
+     "label": "the widgets index · every action",
      "dir": "a>b"
     },
     {
