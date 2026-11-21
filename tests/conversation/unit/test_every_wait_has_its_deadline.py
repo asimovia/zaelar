@@ -73,6 +73,10 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                                       "going_on_it_goes_once_at_its_grace"),
     "a line cut by a voice that brought no word": (("resume_cut_within_ms",), U + "test_half_a_thought_is_not_answered"
                                                    "::test_a_line_we_stopped_or_a_breath_too_late_is_not_resumed"),
+    "the model's first token, under a voice answer": (("cover_after_ms",), U + "test_a_cover_line_is_said_while_a_"
+                                                      "voice_answer_works::test_a_late_first_token_is_covered"),
+    "the host's choice of the cover line": (("cover_pick_ms",), U + "test_a_cover_line_is_said_while_a_voice_answer_"
+                                            "works::test_a_cover_chosen_late_is_never_said"),
     "an open voice of an earlier epoch": ((), U + "test_a_crash_at_any_transition_recovers::"
                                           "test_a_voice_cut_by_a_restart_is_ended_incomplete_with_its_event_and_asked_again"),
 }

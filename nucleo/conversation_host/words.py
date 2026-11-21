@@ -27,3 +27,8 @@ class PackWords:
         heard = spoken_lang.language_of(near) if near else ""
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
         return next((got for got in (_of(p, key) for p in packs) if got), "")
+
+    def cover(self, near: str, hint: str = "") -> str:
+        """The line said while a voice answer works (`cover.cover_line`): his words, and the tool called first."""
+        from nucleo.conversation_host.cover import cover_line
+        return cover_line(near, hint)

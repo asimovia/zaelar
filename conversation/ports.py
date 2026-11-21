@@ -176,6 +176,9 @@ class Words(Protocol):
     figure it could not confirm). `near`: what the line answers (his words in the batch) — the host says it in THAT
     language when it can tell. An empty line means the host has none: the manager then says nothing."""
     def line(self, key: str, near: str = "") -> str: ...
+    #: the line said while a voice answer works: `near` his words, `hint` the tool the model called first ("" none).
+    #: The host chooses it (its catalog, its chooser); "" for none. It may block: the manager calls it in a thread.
+    def cover(self, near: str, hint: str = "") -> str: ...
 
 
 class Record(Protocol):
@@ -214,6 +217,7 @@ class SayOrder:
     endpoint: str | None
     lang: str = ""
     notice_key: str | None = None     # this line says a line owed (`Owed`): its outcome goes back to that ledger
+    origin: str = ""                  # where it came from (`says.origin`): a COVER answers nothing
 
 
 @dataclass(frozen=True)
@@ -225,12 +229,21 @@ class OwedLine:
     task_id: str | None = None
 
 
+#: the title of the host's state block that shows the lines owed by voice (`Owed.arrived`), its `ref` their keys, one per
+#: line: an answer of the model published with that block in view carried them — they are settled, never said again
+ARRIVED = "ARRIVED"
+#: the origin of the line said while a voice answer works: it answers nothing — never the line his next words, or his
+#: yes to a question of ours, are read against
+COVER = "cover"
+
+
 class Owed(Protocol):
     """What the engine owes the person lives in ITS ledger, never copied into the inbox: the manager asks for the next
     line held for the voice when it is free and nobody speaks, says it as it is (no model), and reports back. A claim
     has a deadline in that ledger: a line never said goes back to `owed`, and from there to its other ways (a push,
     the next screen). One consumer at a time."""
     def next(self, account: str) -> OwedLine | None: ...          # a line held for the voice, if any
+    def arrived(self, account: str) -> list[OwedLine]: ...        # the lines held for the voice, none taken: the state
     def settle(self, key: str) -> None: ...                      # it sounded: spoken
     def release(self, key: str) -> None: ...                     # it did not: back to owed, for its other ways
     def owe(self, account: str, key: str, reason: str, *, voice: bool = True) -> None: ...   # the manager owes a

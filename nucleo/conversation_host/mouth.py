@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Callable
 
 from conversation.mouth import SayEnded, SayStarted
+from conversation.ports import COVER
 
 
 REPLY = "💬 conversation: reply"        # the wall's owed line (a `brain` reply, role assistant, with its trace)
@@ -47,14 +48,20 @@ class WallMouth:
         from voice import observer
         extra = {"trace": trace_of(order), "conv_say": order.say_id, "conv": True}
         notice = bool(getattr(order, "notice_key", None))
+        cover = getattr(order, "origin", "") == COVER   # it answers nothing: never the line his words are read against
         if self._said is not None:
             self._said(order.request_id, order.text)
-        __import__("nucleo.conversation_host.route", fromlist=["x"]).ours(order.text)   # S1: the next batch's last line
+        if not cover:
+            __import__("nucleo.conversation_host.route", fromlist=["x"]).ours(order.text)   # S1: the next batch's last line
         voiced = "voice" in order.channels and self.voice is not None
         if voiced and not notice:                       # owed BEFORE its voice can start it
             observer.emit("brain", REPLY, text=order.text, role="assistant", extra=extra, piece="f_mouth")
         if voiced and self.voice.speak(order, self._sounded(order)):
             return                                      # its acks come from the voice: what sounded, or «unknown»
+        if cover:                                       # a cover is voice or nothing: never written on his screen
+            if self.ack is not None:
+                self.ack(SayEnded(order.say_id, "unknown", None, self._clock.now_ms(), order.endpoint, "unknown"))
+            return
         from nucleo.conversation_host import wall
         wall.ours(order, "shown")
         if notice:
@@ -89,7 +96,7 @@ class WallMouth:
                     wall.ours(order, "shown")
                 else:                                   # ONE heard number: the words that sounded, as the record has it
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
-                if heard.strip() and started:
+                if heard.strip() and started and getattr(order, "origin", "") != COVER:
                     from nucleo.conversation_host import routing
                     routing.ours_heard(heard)           # what SOUNDED: the send owner reads his answer against it
                 if heard.strip():

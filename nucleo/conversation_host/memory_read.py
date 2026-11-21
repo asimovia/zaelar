@@ -7,8 +7,9 @@ the engine reads it, and writes nothing.
                  conversation, as facts with plain labels) and the WIDGETS' short index (id and mission from each
                  manifest, which are open, used lately). Everything else is READ when the model names it: another
                  widget by `read_widget`, the rest by `read_state(topic)` over the topics `declared.json` declares
-                 (`state_topics`). No copy of the conversation. The notices owed are NOT here: the manager says them
-                 itself, as they are, and a line in the state too would be told twice
+                 (`state_topics`). No copy of the conversation. The lines owed by voice that nobody took yet are
+                 ARRIVED (`Owed.arrived`, keys in its `ref`): an answer published with them in view carries them and
+                 the manager settles them; in a free moment it still says them itself, as they are
   screen         what is on screen now
   recall         his memory for a query, with no reinforcement
 
@@ -160,6 +161,15 @@ def _open() -> str:
     return "\n".join(x for x in (open_block.text(), *held) if x)
 
 
+def _arrived() -> tuple[str, dict]:
+    """The lines owed to him by voice that arrived while he talks (a task's «done», a reminder, a message), framed by
+    their declared fact, with the key of each: (text, {key: its line in the text})."""
+    from nucleo.conversation_host.declared import declared
+    from nucleo.conversation_host.owed import NoticesOwed
+    got = {o.key: f"«{' '.join(o.text.split())}»" for o in NoticesOwed().arrived("")}
+    return (f"{declared()['arrived']}\n" + "\n".join(got.values()), got) if got else ("", {})
+
+
 def _present() -> str:
     """The first-run presentation while it is owed (V2-929: once per install, language data), framed by its declared
     fact; nothing once said."""
@@ -171,7 +181,8 @@ def _present() -> str:
 
 #: what every run carries, in this order: what is open first, the dates beside NOW, the widget in front, then the
 #: facts and the index
-READERS = (("DAYS", _days), ("OPEN", _open), ("DRAFT", _draft), ("PRESENT", _present), ("FRONT", _front),
+READERS = (("DAYS", _days), ("OPEN", _open), ("ARRIVED", _arrived), ("DRAFT", _draft), ("PRESENT", _present),
+           ("FRONT", _front),
            ("STATE", _state), ("WIDGETS", _widgets))
 #: the readers of the topics `declared.json` declares (`state_topics`): read only when the model asks
 def _network() -> str:
@@ -195,12 +206,15 @@ def _blocks(budget_tokens: int) -> list[Block]:
     out = []
     for title, read in READERS:
         try:
-            text = (read() or "").strip()
+            got = read()
+            text, keyed = got if isinstance(got, tuple) else (got, {})    # a reader with keys: (text, {key: line})
+            text = (text or "").strip()
         except Exception as e:  # noqa: BLE001 — a reader that fails leaves its block out, this time
             logger.debug(f"memory_read: {title} unreadable ({e!r})")
             continue
         if text and left > 0:
-            out.append(Block(title, text[:min(cap, left)]))
+            kept = text[:min(cap, left)]                # a key travels only with its line whole in what is kept
+            out.append(Block(title, kept, "\n".join(k for k, line in keyed.items() if line in kept)))
             left -= len(out[-1].text)
             __import__("nucleo.conversation_host.route", fromlist=["x"]).saw(title, out[-1].text)   # S1: as read
     return out

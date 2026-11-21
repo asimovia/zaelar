@@ -78,6 +78,10 @@ class Running:
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
+    cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)
+    covered: bool = False                 # its cover line was said, or its moment passed: once per run
+    published: bool = False               # its answer went out: a cover never follows it
+    arrived: tuple = ()                   # the keys of the lines owed that its state showed (ARRIVED): said by its reply
 
 
 class Conversation:
@@ -316,7 +320,8 @@ class Conversation:
     def _line_ended(self, say_id: str) -> None:
         """A line ended — played, cut, or unknown past its deadline: we are not speaking any more, and the pair it
         answers goes to the record with what sounded of it."""
-        if self.state is MgrState.SPEAKING:
+        row = self.store.view(self.account).get("says", say_id) or {}
+        if self.state is MgrState.SPEAKING and row.get("origin") != run.COVER:   # a cover's end is not the answer's
             self.state = MgrState.IDLE
         records.heard(self, say_id)
 

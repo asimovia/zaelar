@@ -24,12 +24,12 @@ def _draft(monkeypatch):
     return d
 
 
-def _say(text, heard_chars, monkeypatch):
+def _say(text, heard_chars, monkeypatch, origin=""):
     from nucleo.conversation_host import wall
     monkeypatch.setattr(wall, "ours", lambda *a, **k: None)
     monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
     order = SimpleNamespace(say_id="s1", text=text, request_id="r_i1", channels=frozenset({"voice"}), endpoint="d1",
-                            notice_key=None, trace="T1", run_id="run1")
+                            notice_key=None, trace="T1", run_id="run1", origin=origin)
     ack = mouth.WallMouth(clock=None)._sounded(order)
     ack(SayStarted("s1", 10))
     ack(SayEnded("s1", "played" if heard_chars is None else "cut", heard_chars, 20, "d1"))
@@ -56,3 +56,13 @@ def test_the_models_act_on_the_draft_reaches_the_owner_with_his_words_and_our_la
     assert asyncio.run(routing.HostRoute().take("acct", "w_yes")) is None      # kept, never decided before the model
     assert asyncio.run(routing.draft("go", {"task": "#4"})).data == {"say": "w_sent", "says": "door"}
     assert seen == {"op": "go", "which": "#4", "said": "w_yes", "last_line": CONFIRM}
+
+
+def test_a_cover_said_after_the_confirmation_never_becomes_our_last_line(monkeypatch):
+    """«shall I send it?» → «yes» → the line said while the act works («Vale, lo hago…») sounds before the model's
+    `draft_send` lands: the yes is still read against the confirmation — a cover answers nothing (2026-11-21)."""
+    from conversation.ports import COVER
+    d = _draft(monkeypatch)
+    _say(CONFIRM, None, monkeypatch)
+    _say("w_ok, doing it…", None, monkeypatch, origin=COVER)
+    assert d.heard is True and routing._last["ours"] == CONFIRM

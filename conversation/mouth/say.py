@@ -82,7 +82,7 @@ class Speaker:
         try:
             await guard.call(self.em, self.cfg, "mouth", self.mouth.say(SayOrder(say_id, run_id, request_id, text,
                                                                                  frozenset(channels), endpoint, lang,
-                                                                                 notice_key)),
+                                                                                 notice_key, row["origin"])),
                              self.cfg.mouth_ms, {"say": say_id, "run": run_id})
         except guard.PortTimeout:              # the order went unanswered: the line ended «unknown», nobody waits on it
             self.ack(SayEnded(say_id, "unknown", None, self.clock.now_ms(), endpoint, "unknown"))

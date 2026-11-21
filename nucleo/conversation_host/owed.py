@@ -37,6 +37,14 @@ class NoticesOwed:
                     return OwedLine(key, r.get("body") or "")
         return None
 
+    def arrived(self, account: str) -> list[OwedLine]:
+        """The lines held for the voice that nobody took yet — read, never taken: the state shows them (ARRIVED), and an
+        answer that carried them settles them."""
+        from memory.api import notices as store
+        with _lock:
+            return [OwedLine(r["dedupe_key"], r.get("body") or "") for r in store.claimed()
+                    if r["dedupe_key"] not in _handed and str(r.get("body") or "").strip()]
+
     def settle(self, key: str) -> None:
         from nucleo.pulse import notice_claim
         notice_claim.spoken(key)
