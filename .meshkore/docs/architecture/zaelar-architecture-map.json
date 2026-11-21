@@ -800,7 +800,7 @@
     "connector",
     "provider"
    ],
-   "_doc": "A message has one owner (`nucleo/send`): one draft, shown in its widget's box; his words or his hand on the box change it; one confirmation he heard, or his Send by gesture; it leaves through the connectors' one exit and ends on the connector's receipt. Each step is seen in the flow of the order that opened it."
+   "_doc": "A message has one owner (`nucleo/send`): one draft, shown in its widget's box; his words or his hand on the box change it; one confirmation he heard, or his Send by gesture; it leaves through the connectors' one exit and ends on the connector's receipt. Each step is seen in the flow of the order that opened it. A group act — create a group, leave one, add people to one or remove them — is the same owner's draft as an act (`nucleo/send/act.py`): one question naming the group and the people, one yes, one receipt; it leaves by the messaging widget's group queue (`pending_group` with its `op`, `pending_group_leave`) through the same exit and its own lane. WhatsApp reaches each person by the phone the session maps to them; Telegram invites or removes. A failure is said once, in the receipt, naming who."
   },
   {
    "id": "s_contacts",
@@ -3881,7 +3881,7 @@
   },
   "send": {
    "title": "A message — from your order to its receipt",
-   "_doc": "A message has one owner (`nucleo/send`): one draft, shown in its widget's box; seven declared steps (`nucleo/send/steps.json`), each seen in the flow of the order that opened it; nothing leaves before his yes, by voice to the confirmation he heard or by his Send on the box; one exit with a lane per road and a hold switch; the connector's own receipt ends it.",
+   "_doc": "A message has one owner (`nucleo/send`): one draft, shown in its widget's box; seven declared steps (`nucleo/send/steps.json`), each seen in the flow of the order that opened it; nothing leaves before his yes, by voice to the confirmation he heard or by his Send on the box; one exit with a lane per road and a hold switch; the connector's own receipt ends it. A group act (create, leave, add or remove people) is the same draft, the same question, yes, exit and receipt.",
    "frame": {
     "id": "send",
     "label": "The send owner — nucleo/send",
@@ -3891,12 +3891,14 @@
    "outside": [
     {
      "id": "s_open",
-     "label": "1 · His order heard — his words open its one draft",
+     "label": "1 · His order heard — his words open its one draft: a message, or a group act",
      "stands_for": [],
      "side": "both",
      "paths": [
       "nucleo/send/intake.py",
-      "nucleo/send/draft.py"
+      "nucleo/send/draft.py",
+      "nucleo/send/act.py",
+      "nucleo/send/read_act.py"
      ],
      "in_frame": true
     },
@@ -3953,7 +3955,7 @@
     },
     {
      "id": "s_receipt",
-     "label": "7 · The receipt — the connector's own answer, said once",
+     "label": "7 · The receipt — the connector's own answer, said once; a failure names who",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -3985,7 +3987,7 @@
     },
     {
      "id": "s_exit",
-     "label": "The one exit — a lane per road; a hold switch keeps what would leave",
+     "label": "The one exit — a lane per road, groups too; a hold switch keeps what would leave",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -4036,7 +4038,7 @@
     },
     {
      "id": "v_world",
-     "label": "Messaging apps and mail",
+     "label": "Messaging apps and mail — a group by its people's phones; Telegram invites or removes",
      "stands_for": [
       "x_wa",
       "x_tg",
