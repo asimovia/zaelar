@@ -877,6 +877,14 @@ Flash keeps the conversation; the row is what both brains read.
  `needs_hands`, takes the worker session; an unreadable answer sends nothing and the row rests `failed`. The choice is
  never read off his words. — since 2026-11-06 · nodes 2.1617, 2.1172 · `nucleo/events/stream_reply.py`, `nucleo/events/stream.py`.
 
+- **CRIT-T13 · A task lives until its own time, ends archived in place, and is reopened by his words a while.** An
+ open task of the queue carries `lives_until` (his order's bound, or its owner's): past it, pending or waiting, the
+ pulse archives it as expired and says so once; a running one lives on. An ended task keeps its row in its ending
+ state with its outcome (never deleted; one memory pill names it). For the recent window (genesis
+ `tasks.recent_window_min`, his rule wins) OPEN lists it by `#n`, and his words to it relaunch the SAME task on its row
+ at the head of its lane. — since 2026-11-21 (INI-078 #5) · nodes 13.164, 13.169, 13.170 · `nucleo/queue/__init__.py`,
+ `nucleo/circuit/reopen.py`, `nucleo/conversation_host/open_block.py`.
+
 ## 5 · Memory and rules
 
 - **CRIT-T14 · A shutdown is not a cancellation.** Only HIS cancel (or a wait's deadline) ends a task `cancelled`.

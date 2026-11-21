@@ -11,9 +11,10 @@
 > what the operator READS.
 
 
-**Modules:** `nucleo/circuit/ledger.py` (the decisions) · `memory/tasks_store.py` (the storage) ·
-`nucleo/turn/task_recall.py` (finding one again) · `widgets/results/rehydrate.py` (putting it back)
-**Tables:** `tasks`, `task_artifacts`, `fts_tasks` (`memory/schema/`, schema v7)
+**Modules:** `nucleo/queue/` (his tasks: one writer, lanes, a life, an archive) · `nucleo/circuit/ledger.py` (the
+decisions) · `memory/tasks_store.py` (the storage) · `nucleo/errands/task_recall.py` (finding an older one again) ·
+`widgets/results/rehydrate.py` (putting it back)
+**Tables:** `tasks`, `task_artifacts`, `fts_tasks` (`memory/schema/`; the queue's columns since v13, `lives_until` v14)
 **Sibling docs:** `zaelar-playbook-routes.md` (a different object with a confusing name — that one caches WHICH
 CHANNEL serves a domain; this one is the commission itself).
 
@@ -91,6 +92,31 @@ the row it resumes. A new per-errand store goes through the same door — never 
 errand drives reaches `awaiting_login` or `blocked: no_window`, the row waits on him (`state=waiting`) with ONE
 question through the asker, the worker stops without writing to any sheet, and his confirmed sign-in resumes the SAME
 row by id. A request from the phone gets the line that the window opens on a computer.
+
+## His tasks are one queue (INI-078)
+
+A job he commissioned is a task of ONE queue: a row of `tasks` with an `owner` (`worker` · `send` · `processor`), a
+short number `#n` that is never reused, a priority and a position. `nucleo/queue` is its ONE writer: every change is a
+signal (`start`, `wait`, `back`, `progress`, `priority`, `move`, `reopen`, and the endings `done` · `failed` ·
+`cancelled`) from the pulse, its owner or him, applied whole under one lock; a jump the table does not list is refused
+out loud (`queue/refused`). One task runs at a time per owner (`queue/lanes`); one that waits for him leaves its lane's
+place to the next.
+
+- **A task lives until its own time.** `lives_until` is the instant an OPEN task stops living — from his order when it
+  bounds it («within three hours», `queue.lives_for`), or set by its owner from what it learns. Past it, a task that is
+  pending or waiting is archived (`cancelled`, «expired») by the pulse's sweep and said in ONE line keyed to it; a
+  running one lives by its own beat. The pulse wakes a sleeping engine for the next such instant
+  (`pulse/deadlines`). NULL: it lives until it ends.
+- **An ended task is archived in place, never deleted.** Its row stays in the state it ended in with its outcome and
+  `finished_at`, out of the queue's view, readable by its id and found by the same search; its artifacts stay; his
+  memory keeps one short pill of it (what it was, how it ended), so plain recall reaches it. The REM prunes the rows
+  later (`tasks_prune`).
+- **A task that ended a moment ago can be reopened by his words.** For the recent window — a rule with readers,
+  genesis `tasks.recent_window_min`, his own `global` row wins — OPEN lists it by its `#n` with how it ended. His
+  words to it (`task_say(#n)`) relaunch the SAME task on its row through the one continuation door (`task_uid`,
+  `circuit/reopen.on_words`), his own words its feedback; the queue reopens it at the head of its lane, with its
+  sheet and brief. A criteria change on a delivered sheet reopens it by the same door. A message that went is not
+  brought back; past the window no number reaches it (an older one is found by `reopen_task`, below).
 
 ## Finding one again
 
