@@ -1072,7 +1072,7 @@
     "trace",
     "flow"
    ],
-   "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay. Its last step refuses every call with the reason to answer now (STEPS_DONE), as the reads' budget does: a run that spends its steps ends with the model's answer, never a line that offers to go on."
+   "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay. Its last step refuses every call with the reason to answer now (STEPS_DONE), as the reads' budget does: a run that spends its steps ends with the model's answer, never a line that offers to go on. A run of his words that a new sentence supersedes, or that his resumed voice holds, is cut WHERE IT WAITS (the model, a read, the memory) and its batch goes back to join his new words (`cut_waiting`) — never while an effect is in flight (an act submitted, his words at a door, a publication sealed, a stop), never an event's run, never our voice."
   },
   {
    "id": "c_shortcut",
@@ -2211,7 +2211,7 @@
    "id": "c_inbox_manager",
    "a": "c_inbox",
    "b": "c_manager",
-   "label": "batches",
+   "label": "batches · a new one cuts the run that waits",
    "dir": "a>b"
   },
   {
@@ -2938,7 +2938,7 @@
     {
      "from": "c_inbox",
      "to": "c_manager",
-     "label": "one batch at a time",
+     "label": "batches · a new one cuts the run that waits",
      "dir": "a>b"
     },
     {
