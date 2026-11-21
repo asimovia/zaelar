@@ -152,7 +152,7 @@ def sweep(gw: Gateway, view, *, live_runs: set, now_ms: int, unknown_ms: int, re
 
 
 def recover(gw: Gateway) -> list[str]:
-    """After a restart: `claimed` is provably not sent and stays; `submitting` may or may not have gone —
+    """After a restart: `claimed` is provably not sent (the clock's first sweep withdraws it, no run is alive); `submitting` may or may not have gone —
     `submission_unknown`, never resent."""
     def fn(b):
         out = []
