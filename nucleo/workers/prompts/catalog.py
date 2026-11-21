@@ -119,15 +119,12 @@ def _sites() -> str:
 
 @_family("widgets")
 def _widgets() -> str:
-    try:   # each card with its mission (V2-860 T3.3), cut as the voice turn's brief cuts it (`widgets.brief._purpose`)
-        from widgets import runtime
-        from widgets.brief import purpose as _purpose
-        rows = {str(w.get("id")): _purpose(str(w.get("whenToUse") or w.get("title") or "").strip().replace("\n", " "),
-                                           _MISSION_CAP) for w in runtime.catalog() if w.get("id")}
+    try:   # the ONE index the conversation reads too (`widgets.brief.index`): each card, its mission, every action
+        from widgets import brief
+        lines = [f"  · {line}" for line in brief.index(_MISSION_CAP)]
     except Exception as e:  # noqa: BLE001
         _note("widgets", e)
-        rows = {}
-    lines = [f"  · {wid} — {why}" if why else f"  · {wid}" for wid, why in sorted(rows.items())]
+        lines = []
     return words("family_text.widgets") + ("\n" + "\n".join(lines) if lines else "")
 
 

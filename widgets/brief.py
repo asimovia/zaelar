@@ -295,6 +295,41 @@ def _offered_action_names(acts: dict) -> list[str]:
     return names
 
 
+#: how much of a widget's mission its line in the index carries — the names of its actions are never cut
+INDEX_MISSION = 70
+#: what the whole index may cost (est. tokens, `fast_client.est_tokens`). Measured 2026-11-21 on the shipped catalogue:
+#: 17 widgets, 288 offered actions, 1,218 with the names folded by their first word (1,312 written out). A widget or an
+#: action that pushes it past is a defect of size: fold more, never cut a name — raise it only with the cause beside it
+INDEX_MAX_TOKENS = 1_300
+
+
+def index(mission_chars: int = INDEX_MISSION) -> list[str]:
+    """THE index of what the widgets can do, one line per widget of the catalogue, by id: «id — mission · actions:
+    <every action it OFFERS>» — the names `_offered_action_names` gives (never an internal op, never a row's verb),
+    whole and none left out, never written by hand. Both catalogues read it: the conversation's prefix and the worker's
+    widgets family. Byte-stable while no widget changes (sorted by id), so the provider caches it."""
+    out = []
+    for w in sorted((w for w in runtime.catalog() if w.get("id")), key=lambda w: str(w["id"])):
+        wid = str(w["id"])
+        mission = _purpose(str(w.get("whenToUse") or w.get("title") or "").strip().replace("\n", " "), mission_chars)
+        acts = (runtime.get(wid) or {}).get("actions")
+        names = [n.replace("(confirmar)", "") for n in _offered_action_names(acts)] if isinstance(acts, dict) else []
+        out.append(f"{wid} — {mission}".rstrip(" —") + (f" · actions: {grouped(names)}" if names else ""))
+    return out
+
+
+def grouped(names: list[str]) -> str:
+    """Action names written once each, those that share a first word folded under it — «add_{meeting,reminder}» —
+    in the order they are declared: the same names, whole, for fewer tokens (never cut, never one left out). A bare
+    name stays its own item."""
+    heads: dict[str, list[str]] = {}
+    for n in names:
+        head, sep, tail = n.partition("_")
+        heads.setdefault(f"{head}_" if sep and tail else n, []).append(tail if sep and tail else "")
+    return ", ".join(h if tails == [""] else (h + tails[0] if len(tails) == 1 else f"{h}{{{','.join(tails)}}}")
+                     for h, tails in heads.items())
+
+
 def for_brain() -> str:
     """Compact capabilities brief injected into the assistant on connect (and persisted intent in MEMORY.md).
 

@@ -28,10 +28,11 @@ LINES = tuple(declared()["prefix_lines"])                     # declared data (`
 
 
 def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", person: str = "",
-          held: tuple[str, ...] = (), budget: dict | None = None, style: str = "") -> str:
+          held: tuple[str, ...] = (), budget: dict | None = None, style: str = "", widgets: tuple | list = ()) -> str:
     """`agent`: the assistant's own name; `person`: the person's, when known; `held`: the acts that exist but are held in
     this phase (the event vocabulary's names); `style`: how the agent speaks, the language pack's `speech_style` (DNA,
-    never a sentence of this file)."""
+    never a sentence of this file); `widgets`: the widgets' index (`widgets.brief.index`: each widget, its mission and
+    EVERY action it offers), on one line — its own ceiling is the index's (`brief.INDEX_MAX_TOKENS`), not `MAX_TOKENS`."""
     from conversation.types import EffectClass
     reads = "; ".join(f"{t.name}: {t.about}" if t.about else t.name
                       for t in sorted(catalog, key=lambda t: t.name) if t.effect_class is EffectClass.READ)
@@ -50,6 +51,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
         "ACTS": ("held now, refused: never done, promised or said as done — the reply says so: "
                  + ", ".join(held)) if held
                 else "none held in this session",
+        "WIDGETS": " | ".join(widgets) or "none",
         "ORDERS": "reply(text, claims, complete) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you, or nothing to say; "
                   "an act held or refused, or information missing: a reply "
@@ -87,8 +89,10 @@ def current(catalog: list[ToolSpec]) -> str:
     person = str((memory.state() or {}).get("operator_name") or "").strip()
     import genome
     budget = (genome.genesis().get("conversation") or {}).get("reply_budget") or {}
+    from widgets import brief
     return build(catalog, native=spec.native, name=spec.name, agent=snapshot.name(), person=person, held=held_acts(catalog),
-                 budget=budget, style=style_line(str(langs.words("speech_style", spec.code) or "")))
+                 budget=budget, style=style_line(str(langs.words("speech_style", spec.code) or "")),
+                 widgets=brief.index())
 
 
 def style_line(speech_style: str) -> str:

@@ -77,8 +77,10 @@ def test_the_network_is_asked_first_only_for_what_none_of_ours_covers():
 
 
 def test_the_widgets_family_gives_each_card_its_mission():
-    """T3.3 — level 2 lists `id — whenToUse`, cut like the voice turn's brief cuts it."""
+    """T3.3 — level 2 lists `id — whenToUse`, the mission cut like the conversation's index cuts it, and every action
+    the card offers (the ONE index, `widgets.brief.index`, node 7.136)."""
     from nucleo.workers.prompts import catalog
     rows = [ln for ln in catalog.full("widgets").splitlines() if ln.startswith("  · ")]
     musica = next(ln for ln in rows if ln.startswith("  · musica"))
-    assert " — " in musica and len(musica.split(" — ", 1)[1]) <= catalog._MISSION_CAP + 1
+    mission, _, actions = musica.split(" — ", 1)[1].partition(" · actions: ")
+    assert len(mission) <= catalog._MISSION_CAP + 1 and "create_playlist" in actions

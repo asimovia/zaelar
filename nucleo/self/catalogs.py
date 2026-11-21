@@ -64,6 +64,22 @@ def connector_facts(open_ids: set[str], turn_text: str = "") -> str:
         return ""
 
 
+def built_line() -> str:
+    """Every connector the catalogue says is BUILT (`connectors/catalog/*.json`, `state: built`), by id, each with
+    whether it is connected now (`connectors.registry`): what can be done is never left for the model to guess. ""
+    when nothing can be read."""
+    try:
+        from connectors import catalog, registry
+        on = {str(d.get("id")): bool(d.get("connected")) for d in registry.descriptors()}
+        built = [str(m["id"]) for m in catalog.load_manifests()
+                 if m.get("kind", "connector") == "connector" and m.get("state") == "built"]
+    except Exception as e:  # noqa: BLE001 — the live facts still answer
+        __import__("loguru").logger.debug(f"catalogs: the built connectors unreadable — {e!r}")
+        return ""
+    return ("connectors built: " + ", ".join(f"{c} ({'connected' if on.get(c) else 'not connected'})"
+                                             for c in built)) if built else ""
+
+
 def _sources_of_open_cards(open_ids) -> str:
     """One line per open card that declares `connector_families`: the live connectors that feed it and whether each
     is connected — the same reader the app's page uses (`widgets.about._connectors`). "" when no open card has one."""

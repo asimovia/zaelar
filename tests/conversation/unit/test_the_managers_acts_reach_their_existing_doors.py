@@ -103,7 +103,7 @@ def test_every_run_carries_what_is_open_the_widget_in_front_and_an_index_and_rea
     from nucleo.acts import show_target
     from widgets import read as widget_read
     assert [t for t, _r in memory_read.READERS] == ["DAYS", "OPEN", "ARRIVED", "DRAFT", "PRESENT", "FRONT", "STATE",
-                                                    "WIDGETS"]
+                                                    "SCREEN"]
     monkeypatch.setattr(canvas_focus, "phone_front", lambda: None)
     monkeypatch.setattr(widget_read, "read", lambda wid: f"w_holds of {wid}")
     monkeypatch.setattr(show_target, "at_full_screen", lambda: "")
@@ -194,15 +194,12 @@ def test_a_group_created_on_a_messaging_platform_goes_to_the_send_owner_never_he
 
 def test_the_widgets_index_names_what_each_widget_can_send_out(monkeypatch):
     """«créame un grupo de WhatsApp con w_ana» was answered «no puedo»: the index carried only each widget's mission, and
-    `create_group` was a `read_widget` away that the model never asked for (2026-11-21). Every line now names the
-    offered actions that LEAVE toward someone — only those, by name, never the internal ones (+27 tokens measured)."""
-    from nucleo import surfaces
-    from nucleo.acts import show_target
-    from nucleo.conversation_host import memory_read
-    monkeypatch.setattr(memory_read, "_open_ids", lambda: [])
-    monkeypatch.setattr(surfaces, "recent_widget_ids", lambda: [])
-    monkeypatch.setattr(show_target, "at_full_screen", lambda: "")
-    lines = {ln.split(" — ")[0]: ln for ln in memory_read._widgets().splitlines()}
-    out = lines["mensajeria"].split(" · acts out: ")[1].split(", ")
-    assert {"create_group", "leave_group", "send_to"} <= set(out)
-    assert " · acts out: " not in lines.get("calculadora", lines.get("notas", "x — y"))   # nothing leaves: nothing named
+    `create_group` was a `read_widget` away that the model never asked for (2026-11-21). The prefix's index now names
+    EVERY action a widget offers (`widgets.brief.index`, node 7.136) — the ones that leave among them."""
+    from nucleo.conversation_host import prefix
+    line = next(ln for ln in prefix.current([]).splitlines() if ln.startswith("WIDGETS: "))
+    mensajeria = next(w for w in line.split(" | ") if w.split(" — ")[0].removeprefix("WIDGETS: ") == "mensajeria")
+    import re
+    names = {h + t for h, tails in re.findall(r"(\w+_)\{([^}]*)\}", mensajeria) for t in tails.split(",")}
+    names |= set(re.findall(r"\b\w+\b(?![_{])", mensajeria.split(" · actions: ")[1]))   # folded by first word
+    assert {"create_group", "leave_group", "send_to"} <= names

@@ -4,8 +4,9 @@ the engine reads it, and writes nothing.
   state_blocks   what is OPEN first (his tasks by #number, `open_block`; the message DRAFT), the next DAYS by date beside NOW,
                  the widget in FRONT (at full screen, in front on a phone, the only one open, else the newest opened)
                  with its actions, their fields and what it holds, STATE (what the memory knows that is not the
-                 conversation, as facts with plain labels) and the WIDGETS' short index (id and mission from each
-                 manifest, which are open, used lately). Everything else is READ when the model names it: another
+                 conversation, as facts with plain labels) and the SCREEN (which widgets are open, at full screen,
+                 used lately) — what each widget IS and DOES is the prefix's index (`widgets.brief.index`), cached,
+                 not repeated every run. Everything else is READ when the model names it: another
                  widget by `read_widget`, the rest by `read_state(topic)` over the topics `declared.json` declares
                  (`state_topics`). No copy of the conversation. The lines owed by voice that nobody took yet are
                  ARRIVED (`Owed.arrived`, keys in its `ref`): an answer published with them in view carries them and
@@ -52,43 +53,18 @@ FIELDS = (("treatment", "treatment"), ("location", "location"))
 KIND_LABELS = {"request": "he asked", "result": "delivered"}
 
 
-#: a widget's mission in the catalogue, cut to this many characters (the manifest's `whenToUse`, `brief.purpose`)
-MISSION_CHARS = 70
-
-
 def _open_ids() -> list[str]:
     from nucleo import surfaces
     return list(surfaces.open_widget_ids() or ())
 
 
-def _leaving_acts(wid: str) -> list[str]:
-    """The names of a widget's offered actions that LEAVE toward someone (a message, a group, an invitation): what the
-    model would otherwise say it cannot do, since its mission never names them (2026-11-21: «créame un grupo de
-    WhatsApp» answered «no puedo» with `create_group` declared). The rest is read with `read_widget`."""
-    from widgets import brief, effects, runtime
-    acts = (runtime.get(wid) or {}).get("actions")
-    if not isinstance(acts, dict) or not acts:
-        return []
-    names = [n.replace("(confirmar)", "") for n in brief._offered_action_names(acts)]
-    return [n for n in names if effects.leaves(wid, n)]
-
-
-def _widgets() -> str:
-    """Every widget of the catalogue by id and mission — what `show_widget` can open, a widget nobody wrote code for
-    included —, the names of its actions that leave toward someone, which are on screen, which one is at full screen,
-    and which were used lately."""
+def _on_screen() -> str:
+    """Which widgets are on screen, which one is at full screen, and which were used lately — what changes run to run.
+    What each widget is and every action it offers is the prefix's index (`widgets.brief.index`)."""
     from nucleo.acts import show_target
     from nucleo import surfaces
-    from widgets import brief, runtime
     open_ids, recent = _open_ids(), list(surfaces.recent_widget_ids() or ())
-    out = []
-    for w in runtime.catalog():
-        if w.get("id"):
-            mission = brief.purpose(str(w.get("whenToUse") or w.get("title") or "").replace("\n", " "), MISSION_CHARS)
-            line = f"{w['id']} — {mission}" if mission.strip() else str(w["id"])
-            leaving = _leaving_acts(str(w["id"]))
-            out.append(line + (f" · acts out: {', '.join(leaving)}" if leaving else ""))
-    out += [f"on screen: {', '.join(open_ids)}"] if open_ids else ["on screen: none"]
+    out = [f"on screen: {', '.join(open_ids)}"] if open_ids else ["on screen: none"]
     if full := show_target.at_full_screen():
         out.append(f"at full screen: {full}")
     rest = [w for w in recent if w not in open_ids]
@@ -137,8 +113,11 @@ def _screen() -> str:
 
 
 def _connectors() -> str:
+    """Every connector the engine has BUILT, by id, and whether it is connected (`catalogs.built_line`), then the live
+    facts the open widgets need."""
     from nucleo.self import catalogs
-    return catalogs.connector_facts(set(_open_ids()))
+    facts = catalogs.connector_facts(set(_open_ids()))
+    return "\n\n".join(x for x in (catalogs.built_line(), facts) if x)
 
 
 def _draft() -> str:
@@ -198,7 +177,7 @@ def _present() -> str:
 #: facts and the index
 READERS = (("DAYS", _days), ("OPEN", _open), ("ARRIVED", _arrived), ("DRAFT", _draft), ("PRESENT", _present),
            ("FRONT", _front),
-           ("STATE", _state), ("WIDGETS", _widgets))
+           ("STATE", _state), ("SCREEN", _on_screen))
 #: the readers of the topics `declared.json` declares (`state_topics`): read only when the model asks
 def _network() -> str:
     from nucleo.conversation_host.acts_network import network_facts

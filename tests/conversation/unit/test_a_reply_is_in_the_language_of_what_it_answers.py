@@ -49,8 +49,9 @@ def test_widgets_and_tasks_are_facts_by_id(monkeypatch):
     from widgets import runtime
     monkeypatch.setattr(runtime, "catalog", lambda: [{"id": "agenda", "whenToUse": "w_days"}, {"id": "weather"}])
     monkeypatch.setattr(show_target, "at_full_screen", lambda: "agenda")
-    assert memory_read._widgets() == ("agenda — w_days\nweather\non screen: agenda\nat full screen: agenda\n"
-                                      "used lately: weather")
+    assert memory_read._on_screen() == "on screen: agenda\nat full screen: agenda\nused lately: weather"
+    from widgets import brief                      # what each widget is: the prefix's index, by id
+    assert [line.split(" — ")[0] for line in brief.index()] == ["agenda", "weather"]
     from nucleo import queue                       # INI-078 S3: OPEN, his tasks by #number with plain labels
     monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
     job = queue.add("worker", "w_job")
