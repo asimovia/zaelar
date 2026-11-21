@@ -2232,7 +2232,7 @@
    "id": "c_manager_mouth",
    "a": "c_manager",
    "b": "c_mouth",
-   "label": "say",
+   "label": "say · the answer, the cover line",
    "dir": "a>b"
   },
   {
@@ -2358,8 +2358,8 @@
    "id": "c_notices_manager",
    "a": "b_notices",
    "b": "c_manager",
-   "label": "lines owed to him",
-   "dir": "a>b"
+   "label": "lines owed to him · settled once said",
+   "dir": "both"
   },
   {
    "id": "c_manager_record",
@@ -3058,13 +3058,13 @@
     {
      "from": "v_notices",
      "to": "c_manager",
-     "label": "said when free",
-     "dir": "a>b"
+     "label": "said when free · settled once said",
+     "dir": "both"
     },
     {
      "from": "c_manager",
      "to": "c_mouth",
-     "label": "say",
+     "label": "say · answer, cover line",
      "dir": "a>b"
     },
     {
