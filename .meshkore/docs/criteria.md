@@ -1355,6 +1355,17 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  (`STEPS_DONE`), so a run that spends its steps ends with the model's answer, not the host's «part was done»
  (`lost_after_acts`, which states the fact and offers no continuation); the catalogue is never cut. — since
  2026-11-20, the steps since 2026-11-21 (INI-078) · nodes 13.107.
+- **CRIT-CT10 · A voice answer with work to do is covered by ONE line**: chosen by the host's one function
+ (`cover.cover_line`: Jev over the language pack's catalog, a tool narrowing it to the classes that fit, the picker of
+ the tool's class without a sure choice), asked as the run starts and said by voice once per REQUEST — at the first
+ tool with no word of the answer before it, or past `cover_after_ms` with no first event; never on a typed question,
+ never after the answer, never the line his yes is read against. — since 2026-11-21 (V2-943) · nodes 13.171, 13.172.
+- **CRIT-CT11 · A line owed rides the answer in course**: the lines owed by voice that nobody took are in the state
+ (ARRIVED, a key only with its line whole); the model's answer published with them in view settles them, the host's
+ own lines carry nothing, and the free moment still says them as they are. — since 2026-11-21 (V2-943) · nodes 13.171.
+- **CRIT-CT12 · His new sentence never waits for a slow port**: a run of HIS words superseded or held for his resumed
+ voice is cancelled where it waits (the model, a read, the memory) and its batch joins his new words; never while an
+ effect is in flight (`effect_open`), never an event's run, never our voice. — since 2026-11-21 (V2-943) · nodes 13.173.
 
 ## Contradicciones (contradictions — this table must stay empty)
 

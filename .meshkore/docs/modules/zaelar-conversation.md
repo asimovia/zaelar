@@ -158,6 +158,17 @@ reads, is asked once for the reply. Half a thought whose rest never came within 
 `listening` line once, never twice in a row. «I lost that» said in place closes `recovered`. NOW is his local time
 with its zone's name and offset (the `Clock` port's `zone`).
 
+A voice answer with work to do is never silent while it works: as the run starts, the manager asks the host for ONE
+cover line (`Words.cover`, in a thread, beside the model) — the host's `cover.cover_line` has Jev choose from the
+language pack's catalog (short, act, look, search, recall, long, wait) the line that fits his words, narrowed by the
+class of the tool the model called (`declared.json` → `cover`), else the pack's picker for that class. It is said by
+voice, once per request: before the first tool of a step with no word of the answer before it, or when the first event
+is past `cover_after_ms`; a choice later than `cover_pick_ms`, a typed question, or an answer already out says nothing.
+Its `says` row has `origin: cover`: it answers nothing, so it is never the line his next words or his yes are read
+against, and its end is not the answer's. The lines owed by voice that nobody took yet are in the state as ARRIVED
+(`Owed.arrived`, their keys in the block's ref): the model's answer published with them in view settles them (`Owed.settle`);
+a free moment still says them as they are.
+
 ## In front of the ear
 
 The host's guards are asked by the ear at every close with words (`Ear.guard`): a closed microphone; our own line
@@ -207,10 +218,10 @@ stdlib only, no regex, no word tables (the person's words are never read by code
 | Composer | `composer/` | A pure function from the store to the prompt: a cacheable prefix, the state, the last turns (cut to what was heard), the input. |
 | Gateway | `gateway/` | The only door out, by the class the host derives from the tool's declared act (`ToolSpec.act`): a read passes; a local act is RESERVED — it rests on the person's entries, seals and reserves one row per operation in one transaction, is written ahead before the call, never sent twice, and an unknown outcome is reconciled by looking, never resent; an act that leaves is refused (held) until its owner's door is wired; every act is refused while he speaks. |
 | Mouth | `mouth/` | Two verbs, say and stop. What was heard comes back with its source — the voice process's estimate, a text shown on a screen, or unknown; a line nobody acknowledges ended «unknown». Cutting our voice when the person talks over it is the voice process's local rule. The conversation the model reads is the person's entries and our lines, cut to what was heard. |
-| Manager | `manager/` | Linear: three states (free, running, speaking), the policy table (eight inputs × four columns, eleven operations), one run at a time, checkpoints where a stop, a new sentence or a resumed voice takes effect, and a deadline with its exit on every wait — swept by the clock's turn. Half a thought is not answered: after a voice closes with no sentence mark (the provider says so, as a boolean) the batch waits a moment before it may run and its reply waits a longer grace; after one with a mark the run starts at once and its reply waits a shorter one; if his voice comes back on any device that contributed, within the grace, the reply is never said and both travel together. When the model says, with its order, whether the thought is answerable (`complete`), its reading replaces the two graces: an answerable one goes out after a short grace from the last voice close, one with something missing after a long one — and a silent order read as incomplete closes only then. No field, or one that is not a boolean, leaves the marks' graces; on a text the field changes nothing. A silent close that waited looks for his voice right before closing, as a reply does before sealing. The graces only bound each other in one order — complete ≤ with a mark ≤ with no mark ≤ incomplete ≤ the hold for his voice — and `Config.misordered()` names the pairs out of it, for the host to refuse. A voice that cut our line and brought no word resumes that line once, from the last sentence heard. |
+| Manager | `manager/` | Linear: three states (free, running, speaking), the policy table (eight inputs × four columns, eleven operations), one run at a time (in a task of its own), checkpoints where a stop, a new sentence or a resumed voice takes effect — and a run of his words superseded or held for his resumed voice is cancelled where it WAITS (the model, a read, the memory: all idempotent), its batch back to join his new words (`cut_waiting`), never while an effect is in flight (`effect_open`: an act submitted, his words at a door, a publication sealed, a stop handed over) nor an event's run; `claimed` is not marked, because it would move the policy to its RUN_EFFECT column, whose follow-ups broke the grace and voice invariants —, and a deadline with its exit on every wait — swept by the clock's turn. Half a thought is not answered: after a voice closes with no sentence mark (the provider says so, as a boolean) the batch waits a moment before it may run and its reply waits a longer grace; after one with a mark the run starts at once and its reply waits a shorter one; if his voice comes back on any device that contributed, within the grace, the reply is never said and both travel together. When the model says, with its order, whether the thought is answerable (`complete`), its reading replaces the two graces: an answerable one goes out after a short grace from the last voice close, one with something missing after a long one — and a silent order read as incomplete closes only then. No field, or one that is not a boolean, leaves the marks' graces; on a text the field changes nothing. A silent close that waited looks for his voice right before closing, as a reply does before sealing. The graces only bound each other in one order — complete ≤ with a mark ≤ with no mark ≤ incomplete ≤ the hold for his voice — and `Config.misordered()` names the pairs out of it, for the host to refuse. A voice that cut our line and brought no word resumes that line once, from the last sentence heard. |
 
 Ports (`ports.py`) are the seams to the outside: `Clock`, `Telemetry`, `Model`, `Tools`, `Memory`, `Mouth`, `Owed`, `Tasks`,
-`Store`, and the host's doors before the model (`Shortcut`, `Route`) and for an event (`Events`). A control by id with no handler here (without `Tasks`, cancelling a task too) is refused when it is accepted.
+`Store`, `Words` (the host's fixed lines, and the cover line: `cover`), and the host's doors before the model (`Shortcut`, `Route`) and for an event (`Events`). `Owed.arrived` lists the lines owed without taking them; `SayOrder.origin` tells the host's mouth where a line came from (a `cover` answers nothing). A control by id with no handler here (without `Tasks`, cancelling a task too) is refused when it is accepted.
 A run reads a WINDOW, never the account's history: the open items by state, the newest entries, lines and
 interventions, the newest evidence — each one indexed query on `zaelar.db` (measured flat: p95 0.2 ms with 6000
 exchanges, 0.6 ms with 60 000). An idle conversation opens no write transaction: its timer looks by reading, and
@@ -245,6 +256,10 @@ its run made — its reads, its acts and its answer, never the run's own repair 
 declared `task_acts`). A run's acts run in its turn's trace, so an errand it starts carries the order's flow. An event's
 run opens a trace of its own with its origin; it is a flow only when it did something, and one with nothing to do is
 counted apart (`discarded`), like an ear's discard (`turns.py`).
+
+A run's `command` events name what it did beside its order: `cover` (the line said while it worked, with the tool it
+covered or `late_first_token`), `cover_skipped` (chosen too late), `arrived_said` (lines owed its answer carried) and
+`cut_waiting` (cancelled where it waited, superseded or held).
 
 Seven kinds, `conv_ear`, `conv_inbox`, `conv_run`, `conv_ledger`, `conv_effect`, `conv_mouth`, `conv_close`
 (`telemetry.py` is the only source of labels), in the observer's `conversation` family. Every event carries its
