@@ -124,3 +124,45 @@ def test_a_typed_line_supersedes_a_slow_read_at_once_too(store):
     h.settle()
     assert time.monotonic() - t0 < SLOW_S / 2 and "w_old" not in _texts(h)
     assert any(p.get("interrupt") == "superseded" for _k, lab, p in h.tel.events if p.get("command") == "cut_waiting")
+
+
+class _Words:
+    def __init__(self):
+        self.asked = []
+
+    def line(self, key, near=""):
+        return ""
+
+    def cover(self, near, hint=""):
+        self.asked.append(hint)
+        return "w_cover"
+
+
+class _BothSearch(dict):
+    """His first sentence searches slowly; the batch of both searches again (fast), then answers."""
+    def get(self, key, default=None):
+        if "+" in key:
+            return [[ToolCall("t2", "market_data", {})], [reply("w_both"), Done()]]
+        return [[ToolCall("t1", "search", {})], [reply("w_old"), Done()]]
+
+
+def test_a_cut_run_that_said_its_cover_is_not_covered_again(store):
+    h = Harness(store, grace=False)
+    h.model.script = _BothSearch()
+    h.conv.words = _Words()
+
+    async def sleep_until(t):                         # the late first token never fires on its own
+        while h.clock.mono < t:
+            await asyncio.sleep(0.001)
+    h.clock.sleep_until = sleep_until
+    slow, call = {"search": SLOW_S}, h.tools.call
+
+    async def tool(name, args, **kw):
+        if name in slow:
+            _then_he_adds(h)
+            await asyncio.sleep(slow.pop(name))
+        return await call(name, args, **kw)
+    h.tools.call = tool
+    h.utter([(["w1"], 0)])
+    h.settle()
+    assert _texts(h) == ["w_cover", "w_both"]          # one cover for his request, cut and run again with the new one

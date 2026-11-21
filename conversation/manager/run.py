@@ -844,8 +844,13 @@ def _seal_batch(conv: "Conversation", r: "Running", batch: Batch) -> bool:
 
 def _cover_start(conv: "Conversation", r: "Running") -> None:
     """The host starts choosing the run's cover line now, in parallel with the model, and a timer says it if the model's
-    first event is late. Nothing without the host's `cover`."""
+    first event is late. Nothing without the host's `cover`. One per REQUEST, not per run: a run cut where it waited
+    (`_cut`) comes back with his new words, and a request whose cover already sounded is not covered again."""
     if getattr(conv.words, "cover", None) is None or r.cover is not None:
+        return
+    if any(row.get("origin") == COVER and row.get("req") in r.requests
+           for _k, row in conv.store.view(conv.account).recent("says", 8)):
+        r.covered = True
         return
     near = _his_text(r)
     r.cover = {"pick": asyncio.ensure_future(asyncio.to_thread(conv.words.cover, near, "")),
