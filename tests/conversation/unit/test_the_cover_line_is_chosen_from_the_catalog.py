@@ -28,13 +28,13 @@ def _fresh(monkeypatch):
 
 
 def _pool(cls: str) -> tuple:
-    return getattr(langs.spec("es"), cover.FIELDS[cls])
+    return getattr(langs.spec("es"), cover.fields()[cls])
 
 
 @pytest.mark.parametrize("code", LANGS)
 def test_the_catalog_has_every_situation_in_every_language(code):
     spec = langs.spec(code)
-    pools = {cls: tuple(getattr(spec, field, ()) or ()) for cls, field in cover.FIELDS.items()}
+    pools = {cls: tuple(getattr(spec, field, ()) or ()) for cls, field in cover.fields().items()}
     assert all(pools.values()), [cls for cls, p in pools.items() if not p]
     lines = [line for p in pools.values() for line in p]
     assert 50 <= len(lines) <= 90

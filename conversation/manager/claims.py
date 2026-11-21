@@ -246,3 +246,37 @@ KEEP = 256
 
 def valid(snapshot, now: int) -> dict[str, Evidence]:
     return {k: Evidence.from_json(r) for k, r in snapshot.recent(TABLE, KEEP) if r.get("expires_ms", 0) > now}
+
+
+def his_words(conv, r) -> dict:
+    """His entries — the run's and those of the conversation window — as TEXT evidence, by intervention: the figures
+    he said are his, not invented (the host reads them, `Conversation.figures`). Never our lines: what we said is no
+    evidence for itself."""
+    from conversation.composer.compose import CONTENT, INBOX
+    from conversation.manager.run import HIS_WORDS
+    from conversation.types import Evidence
+    if conv.figures is None:
+        return {}
+    texts = {e.refs.intervention_id: str(getattr(e.body, "text", "") or "") for e in r.ctx.batch.values()
+             if e.is_user and e.refs.intervention_id}
+    for _k, row in conv.store.view(conv.account).recent(INBOX, 4 * conv.cfg.conversation_turns):
+        body = (row.get("env") or {}).get("body") or {}
+        if row.get("kind") in CONTENT and body.get("intervention_id"):
+            texts.setdefault(body["intervention_id"], str(body.get("text") or ""))
+    out = {}
+    for iv, text in texts.items():                      # an entry with no figure in digits is evidence too: a derived
+        numbers, percents = conv.figures(text)          # figure may cite what he asked, its operands read elsewhere
+        out[iv] = Evidence(iv, HIS_WORDS, numbers=tuple(numbers), percents=tuple(percents))
+    return out
+
+
+def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:
+    """A published reply's claims that rest on his words, or on a read of an earlier run still valid: counted."""
+    from conversation.manager.run import _emit
+    cited = [i for c in claims for i in (c.cites or (c.evidence_id,))]
+    words = sum(1 for e in cited if e in his)
+    earlier = sum(1 for e in cited if e not in his and e not in this_run)
+    if words:
+        _emit(conv, "command", r, command="evidence_his_words", claims=words)
+    if earlier:
+        _emit(conv, "command", r, command="evidence_earlier_run", claims=earlier)

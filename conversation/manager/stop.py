@@ -5,6 +5,8 @@ scope says. No word of his is read: the model chose the stop from what he said.
 """
 from __future__ import annotations
 
+import asyncio
+
 from conversation import guard
 from conversation.manager import commands
 from conversation.ports import ToolCall, ToolResult
@@ -54,3 +56,21 @@ async def stopped(conv, r) -> None:
     for req in r.requests:
         close(conv, req, "silent", STOPPED, r, reason=r.stopped)
     _emit(conv, "ended", r, outcome=STOPPED, scope=r.stopped, said=said)
+
+
+def cut(conv, r) -> bool:
+    """The run was cancelled where it waited (`Conversation._cut_wait`, V2-943): superseded or held for his voice with nothing
+    claimed. It ends as at a checkpoint — its batch back in the queue, joined by his new words, or held for that voice.
+    False: any other cancel (the process stopping), or another cancel besides this one — that one goes on."""
+    if r.claimed or r.effect_open or r.interrupt not in ("superseded", "resumed") \
+            or asyncio.current_task().uncancel() > 0:
+        return False
+    from conversation.manager.run import _emit, _hold
+    _emit(conv, "command", r, command="cut_waiting", interrupt=r.interrupt)    # where it waited: no checkpoint's wait
+    if r.interrupt == "resumed":
+        _hold(conv, r, r.resumed_iv)
+    else:
+        conv.inbox.requeue(list(r.batch_ids))
+        _emit(conv, "superseded", r, reason=r.interrupt, cut="waiting")
+    r.said.append(("stopped", "cut_waiting"))
+    return True

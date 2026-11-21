@@ -17,9 +17,6 @@ import threading
 
 from nucleo.conversation_host.declared import declared
 
-#: a class of the catalog → the pack field its lines are in (`langs.COVER_FIELDS` names the covers)
-FIELDS = {"short": "fillers", "act": "fillers_action", "look": "covers_look", "search": "covers_search",
-          "recall": "covers_recall", "long": "covers_long", "wait": "covers_wait"}
 #: Jev's deadline for the choice: past it the picker answers (Jev's p50 is ~800 ms, measured 2026-09-20)
 JEV_S = 2.0
 #: Jev's choice is taken when it is this sure of its CLASS — the summed probability of the lines of the class it chose.
@@ -56,8 +53,13 @@ def catalog(code: str | None) -> list[tuple[str, str]]:
     """Every line of the pack's catalog as (line, class), the lines said lately left out."""
     from i18n import langs
     spec, recent = langs.spec(code), langs.recent_lines()
-    return [(line, cls) for cls, field in FIELDS.items() for line in (getattr(spec, field, ()) or ())
+    return [(line, cls) for cls, field in fields().items() for line in (getattr(spec, field, ()) or ())
             if line and line not in recent]
+
+
+def fields() -> dict:
+    """A class of the catalog → the pack field its lines are in (declared: `declared.json` → `cover.fields`)."""
+    return dict(_spec().get("fields") or {})
 
 
 def _choose(text: str, code: str | None) -> tuple[str, str] | None:

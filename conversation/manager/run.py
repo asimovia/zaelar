@@ -33,7 +33,7 @@ from conversation.inbox import ordering
 from conversation.manager import claims as CL
 from conversation.manager import before_model, commands, events, hold
 from conversation.manager import record as records
-from conversation.manager import stop
+from conversation.manager import cover, stop
 from conversation.mouth import Device, choose
 from conversation.telemetry import root
 from conversation.ports import COVER as PORT_COVER
@@ -170,12 +170,12 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
             await _fail(conv, r, "no_words")
     except _Stalled:
         await _lost(conv, r, "stalled")         # closed by the liveness: the line is said in place, or owed
-    except _Stop as stop:
-        r.said.append(("stopped", str(stop)))   # the checkpoint already accounted the batch and said why
+    except _Stop as why:
+        r.said.append(("stopped", str(why)))   # the checkpoint already accounted the batch and said why
     except StaleEpoch:
         raise                                   # another process owns the account; its recovery takes the batch
     except asyncio.CancelledError:
-        if not _cut(conv, r):
+        if not stop.cut(conv, r):
             conv.inbox.requeue(list(r.batch_ids))  # the process is stopping: the batch waits for the next one
             raise
     except Exception as e:  # noqa: BLE001 — every failure of a run ends visibly; the class is recorded by name
@@ -185,23 +185,6 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
             conv.current = None
             if conv.state is MgrState.RUNNING:
                 conv.state = MgrState.IDLE
-
-
-def _cut(conv: "Conversation", r: "Running") -> bool:
-    """The run was cancelled where it waited (`Conversation._cut_wait`): superseded or held for his voice with nothing
-    claimed. It ends as at a checkpoint — its batch back in the queue, joined by his new words, or held for that voice.
-    False: any other cancel (the process stopping), or another cancel besides this one — that one goes on."""
-    if r.claimed or r.effect_open or r.interrupt not in ("superseded", "resumed") \
-            or asyncio.current_task().uncancel() > 0:
-        return False
-    _emit(conv, "command", r, command="cut_waiting", interrupt=r.interrupt)    # where it waited: no checkpoint's wait
-    if r.interrupt == "resumed":
-        _hold(conv, r, r.resumed_iv)
-    else:
-        conv.inbox.requeue(list(r.batch_ids))
-        _emit(conv, "superseded", r, reason=r.interrupt, cut="waiting")
-    r.said.append(("stopped", "cut_waiting"))
-    return True
 
 
 async def _fail(conv: "Conversation", r: "Running", reason: str) -> None:
@@ -356,7 +339,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     t0 = conv.clock.mono_ms()
     refs = {"run": r.run_id}
     if channel == "voice":
-        _cover_start(conv, r)                       # chosen in parallel with the model; said at the seam, or if late
+        cover.start(conv, r)                        # chosen in parallel with the model; said at a tool's seam
     for n_step in range(conv.cfg.max_steps):
         called, first, text, dropped = False, True, "", []
         if (last := n_step == conv.cfg.max_steps - 1) and steps:    # steps as reads: told, then every call refused
@@ -381,7 +364,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                 elif isinstance(ev, ToolCall):
                     called = True
                     if not text:                         # work before any word of the answer: the cover, once
-                        await _cover(conv, r, ev.name)
+                        await cover.say(conv, r, ev.name)
                     over = last or (_is_read(conv, ev) and _read_budget(conv, r, steps))   # never made past either
                     steps.append((ev, ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
                                    if over else await _tool(conv, r, ev)))
@@ -613,7 +596,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         return True
     if isinstance(cmd, commands.Reply):
         this_run = frozenset(e.id for _call, res in steps for e in getattr(res, "evidence", ()))
-        his = _his_words(conv, r)                   # his figures are evidence too: never ours
+        his = CL.his_words(conv, r)                 # his figures are evidence too: never ours
         evidence = {**CL.valid(conv.store.view(conv.account), now), **his}
         bad = CL.check(list(cmd.claims), evidence, this_run, conv.cfg.derived_claims_open, tuple(r.refused))
         r.refused += [c.value for c, _why in bad if not c.derived]     # refused here, never laundered as derived
@@ -656,7 +639,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
                 close(conv, req, "silent", "silent", r, reason="claims_unverified")
             _emit(conv, "ended", r, outcome="silent", reason="claims_unverified")
             return True
-        _count_sources(conv, r, cmd.claims, this_run, his)
+        CL.count_sources(conv, r, cmd.claims, this_run, his)
         if r.restates:                              # the repair worked: the answer stands without what it could not back
             _emit(conv, "command", r, command="restated", claims=len(cmd.claims), rounds=r.restates)
             r.origin = RESTATED
@@ -719,36 +702,6 @@ def _silent(conv: "Conversation", r: "Running", reason: str, now: int) -> None:
     conv.inbox.account(list(r.batch_ids), "silent", now, reason=BARGE if cut else None)
     _emit(conv, "ended", r, outcome="no_reply", reason=reason, after_refused_act=bool(r.acts_refused),
           after_reads=r.asked_after_reads, typed_only=_typed_only(r), barge_cut=cut)
-
-
-def _his_words(conv: "Conversation", r: "Running") -> dict:
-    """His entries — the run's and those of the conversation window — as TEXT evidence, by intervention: the figures
-    he said are his, not invented (the host reads them, `Conversation.figures`). Never our lines: what we said is no
-    evidence for itself."""
-    if conv.figures is None:
-        return {}
-    texts = {e.refs.intervention_id: str(getattr(e.body, "text", "") or "") for e in r.ctx.batch.values()
-             if e.is_user and e.refs.intervention_id}
-    for _k, row in conv.store.view(conv.account).recent(INBOX, 4 * conv.cfg.conversation_turns):
-        body = (row.get("env") or {}).get("body") or {}
-        if row.get("kind") in CONTENT and body.get("intervention_id"):
-            texts.setdefault(body["intervention_id"], str(body.get("text") or ""))
-    out = {}
-    for iv, text in texts.items():                      # an entry with no figure in digits is evidence too: a derived
-        numbers, percents = conv.figures(text)          # figure may cite what he asked, its operands read elsewhere
-        out[iv] = Evidence(iv, HIS_WORDS, numbers=tuple(numbers), percents=tuple(percents))
-    return out
-
-
-def _count_sources(conv: "Conversation", r: "Running", claims, this_run: frozenset, his: dict) -> None:
-    """A published reply's claims that rest on his words, or on a read of an earlier run still valid: counted."""
-    cited = [i for c in claims for i in (c.cites or (c.evidence_id,))]
-    words = sum(1 for e in cited if e in his)
-    earlier = sum(1 for e in cited if e not in his and e not in this_run)
-    if words:
-        _emit(conv, "command", r, command="evidence_his_words", claims=words)
-    if earlier:
-        _emit(conv, "command", r, command="evidence_earlier_run", claims=earlier)
 
 
 def _barge_cut(conv: "Conversation", r: "Running") -> bool:
@@ -834,53 +787,6 @@ def _seal_batch(conv: "Conversation", r: "Running", batch: Batch) -> bool:
         return False
     r.effect_open = True                            # sealed: its answer is going out
     return True
-
-
-# ── the cover: the line said while a voice answer works ──────────────────────────────────────────────────────────
-
-def _cover_start(conv: "Conversation", r: "Running") -> None:
-    """The host starts choosing the run's cover line now, in parallel with the model: Jev's choice is ready by the time a
-    tool is called. Nothing without the host's `cover`. One per REQUEST, not per run: a run cut where it waited
-    (`_cut`) comes back with his new words, and a request whose cover already sounded is not covered again."""
-    if getattr(conv.words, "cover", None) is None or r.cover is not None:
-        return
-    if any(row.get("origin") == COVER and row.get("req") in r.requests
-           for _k, row in conv.store.view(conv.account).recent("says", 8)):
-        r.covered = True
-        return
-    r.cover = asyncio.ensure_future(asyncio.to_thread(conv.words.cover, _his_text(r), ""))
-
-
-async def _cover(conv: "Conversation", r: "Running", hint: str) -> None:
-    """Say the cover line once per request, only where there IS work: before the first tool of a step with no word of
-    the answer before it (`hint`: that tool). By voice only, on a device the reply would speak on, never over his open
-    voice, never in a run being stopped. A turn with no tool has none — a late first token is not work (2026-11-21: «Vaya.»
-    heard «Vale…» and then nothing). The host's choice waits at most `cover_pick_ms`: late, nothing is said."""
-    if r.covered or r.interrupt is not None or r.cover is None:
-        return
-    r.covered = True
-    device = conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint))
-    if "voice" not in choose(tuple(r.ctx.batch.values()), device, text_gets_voice=False).channels:
-        return
-    if hold.open_on(conv, *hold.devices_of(r)) is not None:
-        return
-    try:
-        line = await asyncio.wait_for(asyncio.to_thread(conv.words.cover, _his_text(r), hint),
-                                      conv.cfg.cover_pick_ms / 1000)
-    except Exception as e:  # noqa: BLE001 — late or failed: no cover this time, the answer is what matters
-        _emit(conv, "command", r, command="cover_skipped", reason=type(e).__name__)
-        return
-    line = str(line or "").strip()
-    if not line or r.interrupt is not None or hold.open_on(conv, *hold.devices_of(r)) is not None:
-        return
-    _emit(conv, "command", r, command=COVER, hint=hint, chars=len(line))
-    try:
-        await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=line, channels=frozenset({"voice"}),
-                               endpoint=r.ctx.endpoint, trace=r.trace, origin=COVER)
-    except (StaleEpoch, asyncio.CancelledError):
-        raise
-    except Exception as e:  # noqa: BLE001 — a mouth that fails on a cover never fails the run
-        _emit(conv, "command", r, command="mouth_failed", error=type(e).__name__)
 
 
 def _arrived_said(conv: "Conversation", r: "Running") -> None:

@@ -1057,6 +1057,15 @@
    "long": ["start_task", "build_widget", "reopen_task"],
    "wait": ["a2a_send", "a2a_connect", "cluster_send", "connect_cluster"]
   },
+  "fields": {
+   "short": "fillers",
+   "act": "fillers_action",
+   "look": "covers_look",
+   "search": "covers_search",
+   "recall": "covers_recall",
+   "long": "covers_long",
+   "wait": "covers_wait"
+  },
   "question": "A voice assistant says ONE line now, while it works on what the person just said and before its answer: which line fits what the person asked best? It promises no result, only what it is doing",
   "about": {
    "short": "a bare acknowledgement, true of any request",
