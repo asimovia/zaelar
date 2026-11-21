@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .. import chatlist as _cl
 from .. import data as _d
+from .. import groups as _gr
 
 
 # CHANGE WHAT IS SHOWN and ANSWER (V2-543): «vuelve a la lista principal» / «muéstrame solo el WhatsApp» are THIS
@@ -76,6 +77,29 @@ def resolve_ref(db: dict, n, name, platform: str = ""):
 def _a_open(action, payload) -> dict:
     n, name = _d._open_ref(payload)
     db = _d.load_db()
+    tab = str(payload.get("tab") or "").strip().lower()
+    if tab and tab not in _gr.TABS:
+        return {"ok": False, "error": f"`tab` es uno de {', '.join(_gr.TABS)}", **_d.view_data()}
+    active = db.get("active_chat")
+    if tab and active and n is None and not name and payload.get("chatId") is None:
+        # A tab of the group already open (Chat · Members · Files): the same chat, another screen of it.
+        active["tab"] = tab
+        if tab == "members":
+            _gr.ask_members(db, active.get("platform"), active.get("chatId"))
+        _d.store.save(_d.WIDGET_ID, db)
+        return _d.view_data()
+    result = _open(db, n, name, payload)
+    db = _d.load_db()
+    active = db.get("active_chat")
+    if result.get("ok") is not False and active and _gr.is_group(db, active):
+        active["tab"] = tab or "chat"
+        _gr.ask_members(db, active.get("platform"), active.get("chatId"))   # who is in it, fresh from the app
+        _d.store.save(_d.WIDGET_ID, db)
+        return {**result, **_d.view_data()}
+    return result
+
+
+def _open(db: dict, n, name, payload: dict) -> dict:
     # V2-624 — a DIRECT identity (platform + chatId), the address an activity-view row carries. Only a
     # conversation we actually hold: opening an arbitrary identity would paint an empty thread.
     if payload.get("platform") and payload.get("chatId") is not None and n is None and not name:

@@ -1051,6 +1051,9 @@ _PACKAGE_CEILINGS["widgets"] += 8          # same day: ONE widgets index with ev
 _TOTAL_MAX += 31     # same, measured (net of the state block's per-widget lines, which went)
 _PACKAGE_CEILINGS["conversation"] += 2    # 2026-11-22: an entry a stop closed keeps its words, marked as answered then (`compose.STOPPED_THEN`)
 _TOTAL_MAX += 2      # 2026-11-22: an entry a stop closed keeps its words, marked as answered then (`compose.STOPPED_THEN`) — measured
+_PACKAGE_CEILINGS["widgets"] += 168      # 2026-11-22: the messaging GROUP screen — one platform-agnostic group model (`mensajeria/groups.py`: members, messages, files, its tab), `open {tab}`, members asked through the chat list's own queue, and the card's read names the chats of his real list (`chatlist.answer`)
+_PACKAGE_CEILINGS["connectors"] += 62    # same: one chat's info answer on `connector.chats` (`chat_id`, never moving the cursor), WhatsApp's `/chat/:id` members and Telegram's `iter_participants` on the chat-list drain
+_TOTAL_MAX += 230    # same, measured
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())

@@ -1392,10 +1392,20 @@ app.get('/chat/:id', async (req, res) => {
   if (isGroup && sock) {
     try {
       const metadata = await sock.groupMetadata(chatId);
+      // ZAELAR-PATCH (group view): who is in the group as the phone's «Group info» lists them — the phone the
+      // session mapping knows, the name his book has, and the admin mark. `participants` stays the bare ids.
+      const members = [];
+      for (const p of metadata.participants || []) {
+        const pj = p.phoneNumber || (await phoneJid(p.id));
+        const c = contactBook.get(p.id) || (pj && contactBook.get(pj)) || {};
+        members.push({ id: p.id, phone: pj ? jidUser(pj) : '', name: c.name || c.notify || c.verifiedName || '',
+                       admin: p.admin === 'superadmin' ? 'owner' : (p.admin ? 'admin' : '') });
+      }
       return res.json({
         name: metadata.subject,
         isGroup: true,
         participants: metadata.participants.map(p => p.id),
+        members,
       });
     } catch {
       // Fall through to default

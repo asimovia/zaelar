@@ -5,6 +5,7 @@ import { el, platformChip } from "./dom.js";
 import { composeBar } from "./compose.js";
 import { messageRow } from "./list.js";
 import { mailLetter } from "./mail.js";
+import { filesPane, groupTabs, membersPane } from "./group.js";
 
 // Open thread: header (back + platform + name) and its messages one by one. `close` returns to the chat list,
 // is also addressable by voice ([[msg.close]]), and converges on the same ctx.action.
@@ -35,7 +36,8 @@ export function threadView(active, items, data, ctx, rerender, meta){
   const inbound = items.filter(it=> it.dir !== "out");
   // V2-819 — a one-to-one chat is named by the server's ONE resolver (`names.py`: his contact first, then the
   // platform's own display name), so the header says what the list says; a group keeps its subject.
-  const resolved = meta && !meta.isGroup ? meta.name : "";
+  // A group is named by ITS subject (`data.group`): its thread rows carry who wrote each one, never the group.
+  const resolved = data.group ? data.group.name : (meta && !meta.isGroup ? meta.name : "");
   const name = resolved || (inbound.find(it=>it.group)||{}).group || (inbound.find(it=>it.from)||{}).from
     || (PLAT[active.platform]||{}).label || tt("chat", null, "Chat");
   if(meta && meta.photo && String(meta.photo).match(/^(\/widgets\/|data:image\/)/)){
@@ -51,8 +53,15 @@ export function threadView(active, items, data, ctx, rerender, meta){
   hd.appendChild(back);
   wrap.appendChild(hd);
 
+  // A GROUP opens on tabs (Chat · Members · Files), one model whatever the platform (`data.group`, groups.py).
+  const group = data.group || null;
+  if(group){
+    wrap.appendChild(groupTabs(group, ctx));
+    if(group.tab === "members"){ wrap.appendChild(membersPane(group)); return wrap; }
+    if(group.tab === "files"){ wrap.appendChild(filesPane(group)); return wrap; }
+  }
   wrap.appendChild(threadStart(meta, ctx));
-  const isGroup = !!(meta && meta.isGroup);
+  const isGroup = !!(group || (meta && meta.isGroup));
   // V2-680 — EMAIL is read like a mail client, not like a chat. A bubble timeline is the right shape for
   // WhatsApp and Telegram (short turns, one line each) and the wrong one for a letter: it clamped a
   // three-page mail to three lines behind a «mostrar más», hid the subject, showed neither the recipients

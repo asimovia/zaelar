@@ -380,16 +380,17 @@ def publish_chats_ask(order: dict) -> None:
 
 
 def publish_chats(platform: str, chats: list, *, before=None, next_before=None, complete: bool = False,
-                  error: str = "") -> None:
+                  error: str = "", chat_id: str = "") -> None:
     """A connector answering with one page of its chat list. Each row:
     {chatId, name, kind: person|group|channel, unread, ts, preview, mediaType, fromMe, archived, pinned, muted,
-    forum, lastId}. `next_before` is the cursor for the next page (the connector knows it: Telegram floats pinned
-    chats to the top, so «the oldest row of this page» is not it); `complete` = nothing older exists."""
+    forum, lastId, members}. `next_before` is the cursor for the next page (the connector knows it: Telegram floats
+    pinned chats to the top, so «the oldest row of this page» is not it); `complete` = nothing older exists.
+    `chat_id` set = the answer to ONE chat's info ask (its `members`), which never moves the list's cursor."""
     try:
         chats = [c for c in chats or [] if not (isinstance(c, dict) and is_feed(c.get("chatId")))]
         bus.emit_sync(TOPIC_CHATS, {"platform": platform, "chats": chats, "before": before,
                                     "nextBefore": next_before, "complete": bool(complete),
-                                    "error": str(error or "")})
+                                    "error": str(error or ""), **({"chatId": str(chat_id)} if chat_id else {})})
     except Exception as e:  # noqa: BLE001
         _log.warning(f"chat list page not published: {type(e).__name__}")
 

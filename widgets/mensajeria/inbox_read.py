@@ -232,6 +232,7 @@ def read_query(question: str) -> str:
     if shown:
         return shown
     inbox = _inbox_answer(question)
+    listed = _list_answer(question)
     try:
         from widgets import directory as _directory       # the layer every outbound door asks — never a widget
         people = _directory.reachable(question)
@@ -249,7 +250,26 @@ def read_query(question: str) -> str:
             past = _views.read_query_answer(question)
         except Exception:  # noqa: BLE001
             past = ""
-    return "\n\n".join(x for x in (people, inbox, past) if x)
+    return "\n\n".join(x for x in (listed, people, inbox, past) if x)
+
+
+def _list_answer(question: str) -> str:
+    """The open group (who is in it, what it holds) and the chats of his real LIST the question names — a group the
+    app just created is there before any message is (measured 2026-11-22: a read that only saw the inbox concluded
+    a created group had failed)."""
+    try:
+        from . import data as _data, chatlist as _cl, groups as _gr
+        db = _data.load_db()
+        active = db.get("active_chat")
+        g = _gr.model(db, active, _data._thread_view(db, active, []), _data._thread_meta(db, active)) if active else None
+        lines = _cl.answer(db, _terms(question), _norm)
+    except Exception as e:  # noqa: BLE001 — an unreadable list falls back to the inbox
+        logger.info(f"chat list unreadable for a read: {e}")
+        return ""
+    head = [_gr.describe(g)] if g else []
+    if lines:
+        head.append("EN SU LISTA DE CHATS (lo que WhatsApp o Telegram dicen que tiene la cuenta):")
+    return "\n".join(head + lines)
 
 
 #: How much of the open object a read hands over: the whole of a normal mail, bounded.

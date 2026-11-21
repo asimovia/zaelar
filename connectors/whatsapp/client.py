@@ -100,6 +100,12 @@ async def get_chats(before: float | None = None, limit: int = 20) -> dict:
     return await _request("GET", "/chats" + q)
 
 
+async def get_chat(chat_id: str) -> dict:
+    """One chat as the phone's info screen shows it: {name, isGroup, members: [{id, phone, name, admin}]}."""
+    from urllib.parse import quote
+    return await _request("GET", "/chat/" + quote(str(chat_id), safe="")) or {}
+
+
 async def get_sync() -> list[dict]:
     """Return (and clear) up to 2000 messages of the history WhatsApp sent when this device was paired."""
     return await _request("GET", "/sync") or []

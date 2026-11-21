@@ -277,12 +277,31 @@ async def _drain_groups() -> None:
         # INI-071 B9: no success note — the chat row above is the receipt the circuit confirms (one act, one door)
 
 
+async def _chat_info(cid: str) -> None:
+    """One group's members, answered as its chat-list row (`members`), the same door a page answers through."""
+    try:
+        got = await client.get_chat(cid)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"WhatsApp chat info: {e}")
+        ingest.publish_chats(PLATFORM, [], chat_id=cid, error=str(e))
+        return
+    members = [{"id": str(m.get("id") or ""), "phone": str(m.get("phone") or ""), "name": str(m.get("name") or ""),
+                "admin": str(m.get("admin") or "")} for m in got.get("members") or [] if isinstance(m, dict)]
+    row = {"chatId": cid, "kind": "group" if got.get("isGroup") else "person", "members": members}
+    if got.get("isGroup") and got.get("name"):
+        row["name"] = str(got["name"])
+    ingest.publish_chats(PLATFORM, [row], chat_id=cid)
+
+
 async def _drain_chats() -> None:
     """Serve one page of the chat list. WhatsApp keeps no server-side list a linked device can page through:
     the bridge answers from the book it has been told since pairing (see `client.get_chats`)."""
     if _svc._chats_inbox is None:
         return
     for order in _svc._chats_inbox.drain():
+        if order.get("chatId"):                    # one chat's info screen (its members), not a page of the list
+            await _chat_info(str(order["chatId"]))
+            continue
         before = order.get("before")
         try:
             limit = max(1, min(100, int(order.get("limit") or 20)))

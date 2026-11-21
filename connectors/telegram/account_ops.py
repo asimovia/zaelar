@@ -139,6 +139,28 @@ def _dialog_row(dialog) -> dict:
             "lastId": str(getattr(msg, "id", "") or "")}
 
 
+_MEMBERS_MAX = 500     # a group's info screen, bounded: a supergroup can hold far more than a card can show
+
+
+async def _chat_info(cid: str) -> None:
+    """One group's members as Telegram lists them, answered as its chat-list row (`members`) — the admin mark read
+    off each participant's own class (creator / admin), the same door a page answers through."""
+    members = []
+    try:
+        group = await _svc._client.get_input_entity(int(cid) if cid.lstrip("-").isdigit() else cid)
+        async for u in _svc._client.iter_participants(group, limit=_MEMBERS_MAX):
+            role = type(getattr(u, "participant", None)).__name__
+            name = " ".join(x for x in (getattr(u, "first_name", "") or "", getattr(u, "last_name", "") or "") if x)
+            members.append({"id": str(u.id), "phone": str(getattr(u, "phone", "") or ""),
+                            "handle": str(getattr(u, "username", "") or ""), "name": name,
+                            "admin": "owner" if "Creator" in role else ("admin" if "Admin" in role else "")})
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Telegram chat info: {e}")
+        ingest.publish_chats("telegram", [], chat_id=cid, error=str(e))
+        return
+    ingest.publish_chats("telegram", [{"chatId": cid, "kind": "group", "members": members}], chat_id=cid)
+
+
 async def _drain_chats() -> None:
     """Serve one page of the chat list. Telegram lists the account's dialogs exactly, so this walks the real
     list, newest first, `before` (unix seconds) as the offset. Pinned dialogs float to the head of the FIRST
@@ -148,6 +170,9 @@ async def _drain_chats() -> None:
         return
     import datetime as _dt
     for order in _svc._chats_inbox.drain():
+        if order.get("chatId"):                    # one chat's info screen (its members), not a page of the list
+            await _chat_info(str(order["chatId"]))
+            continue
         before = order.get("before")
         try:
             limit = max(1, min(100, int(order.get("limit") or 20)))

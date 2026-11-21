@@ -3043,5 +3043,17 @@
  "presence.cat.animal": "Animales",
  "presence.cat.robot": "Robots",
  "presence.cat.fantasy": "Fantasía",
- "presence.cat.mine": "Mis caras"
+ "presence.cat.mine": "Mis caras",
+ "widgets.mensajeria.group_tab_chat": "Chat",
+ "widgets.mensajeria.group_tab_members": "Miembros",
+ "widgets.mensajeria.group_tab_files": "Archivos",
+ "widgets.mensajeria.group_admin": "Admin del grupo",
+ "widgets.mensajeria.group_owner": "propietario",
+ "widgets.mensajeria.group_admin_short": "admin",
+ "widgets.mensajeria.members_count": "miembros",
+ "widgets.mensajeria.member_unknown": "Sin nombre",
+ "widgets.mensajeria.members_loading": "Pidiendo los miembros…",
+ "widgets.mensajeria.members_none": "Sin miembros visibles",
+ "widgets.mensajeria.members_error": "No han llegado los miembros: ",
+ "widgets.mensajeria.files_none": "Ningún archivo en lo que tengo guardado de este grupo"
 }

@@ -22,10 +22,11 @@ import { mailAct } from "./js/mailrail.js";
 import { draftEditor, mailClient, mailMessage } from "./js/mailclient.js";
 import { _captureWhere, _restoreWhere } from "./js/where.js";
 import { _paintHeader } from "./js/header.js";
+import { GROUP_CSS } from "./js/group.js";
 
 function injectStyles(){
   if(document.getElementById("hb-msg-css"))return;
-  const s=document.createElement("style"); s.id="hb-msg-css"; s.textContent=CSS;
+  const s=document.createElement("style"); s.id="hb-msg-css"; s.textContent=CSS+GROUP_CSS;
   document.head.appendChild(s);
 }
 

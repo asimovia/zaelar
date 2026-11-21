@@ -91,7 +91,8 @@
       "payload": {
         "name": "string opcional (nombre del chat/persona tal como aparece)",
         "n": "int opcional (número del chat en la lista)",
-        "platform": "whatsapp | telegram | email — SOLO si él nombra el canal"
+        "platform": "whatsapp | telegram | email — SOLO si él nombra el canal",
+        "tab": "opcional, solo en un GRUPO: chat | members | files («enséñame los miembros del grupo» = members; sin `name` ni `n`, cambia la pestaña del grupo abierto)"
       },
       "how": "`name` = el chat o la persona tal como aparece («abre el chat de Jose Vicente»), o quien mandó el correo o mensaje del que se hablaba; la bandeja es show_view. «el whatsapp de Anna» / «Anna's email»: el canal que él NOMBRA va en `platform`; sin canal dicho, ninguno",
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},

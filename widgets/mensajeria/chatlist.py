@@ -129,3 +129,30 @@ def row(db: dict, platform: str, chat_id) -> dict | None:
     """The index row of one chat, or None."""
     r = (((db.get("chat_index") or {}).get(platform) or {}).get("rows") or {}).get(str(chat_id))
     return dict(r) if isinstance(r, dict) else None
+
+
+#: A chat this recent always rides a read of the card: a group just created is the one he is about to ask about.
+JUST_NOW_S = 15 * 60
+
+
+def answer(db: dict, terms: list[str], norm) -> list[str]:
+    """The chats of his LIST (what the connector says the account has, not what triage kept) that a question names,
+    plus the ones that appeared in the last JUST_NOW_S — so «is the group there?» is answered from the real list."""
+    from nucleo import untrusted as _u          # a chat's name is a stranger's string
+    now, out = time.time(), []
+    for platform in LIST_PLATFORMS:
+        for r in _rows(db, platform):
+            name = str(r.get("name") or "")
+            try:
+                fresh = now - float(r.get("ts") or 0) < JUST_NOW_S
+            except (TypeError, ValueError):
+                fresh = False
+            if not (fresh or (terms and any(t in norm(name) for t in terms))):
+                continue
+            kind = "grupo" if r.get("kind") == "group" else ("canal" if r.get("kind") == "channel" else "chat")
+            n = len(r.get("members") or [])
+            out.append(f"· {platform} · {kind} «{_u.neutralize(name[:60])}»" + (f" · {n} miembros" if n else "")
+                       + (" · acaba de aparecer en su lista" if fresh else ""))
+            if len(out) >= 8:
+                return out
+    return out

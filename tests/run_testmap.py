@@ -5245,7 +5245,8 @@ DOMAINS: list[dict] = [
         # smaller truth, a different and false one.
         {"id": "4.251", "title": "A messaging platform opens on its chat list: recent window, load more, open from it",
             "ch": UNIT, "paths": ["tests/browser/unit/mensajeria/test_a_platform_opens_on_its_chat_list.py",
-                                  "tests/connectors/unit/messaging/test_a_connector_pages_its_chat_list.py"]},
+                                  "tests/connectors/unit/messaging/test_a_connector_pages_its_chat_list.py",
+                                  "tests/browser/unit/mensajeria/test_a_group_is_one_model_on_every_platform.py"]},
         {"id": "4.253", "title": "WhatsApp's past arrives once, at pairing — the phone is never walked — and the linked device is Zaelar",
             "ch": UNIT, "paths": ["tests/connectors/unit/whatsapp/test_the_phone_is_never_walked_and_the_device_is_zaelar.py"]},
         {"id": "4.254", "title": "Downloaded media leaves the device after the operator's window (14 days by default); the message keeps saying what was there",

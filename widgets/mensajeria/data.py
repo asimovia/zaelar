@@ -17,6 +17,7 @@ from . import drafts as _drafts
 from . import held as _held
 from . import outbound as _outbound
 from . import sent as _sent
+from . import groups as _groups
 from . import names as _names   # V2-819: one resolver names every conversation the card shows
 # The READ side lives in views.py (names, thread/activity views, peek, autoresponder previews, the open reference,
 # the effective notify policy). One direction only: views.py lazy-imports this module where it needs the store.
@@ -106,6 +107,8 @@ def view_data(q: str = "") -> dict:
         # Where our copy of the open conversation begins and whether more can be asked (V2-546): the boundary the
         # widget draws so the thread does not look like the whole story.
         "thread_meta": thread_meta,
+        # The open chat as a GROUP (groups.py): members, messages and files in one platform-agnostic shape, or None.
+        "group": _groups.model(db, active, active_items, thread_meta) if active else None,
         # The review-first reply (V2-611): text in the compose box not sent yet; `target` names what it would go
         # to, so a stale draft is never rendered against the wrong screen.
         "draft": db.get("draft") or None,

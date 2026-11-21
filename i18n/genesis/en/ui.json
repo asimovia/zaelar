@@ -3043,5 +3043,17 @@
  "presence.cat.animal": "Animals",
  "presence.cat.robot": "Robots",
  "presence.cat.fantasy": "Fantasy",
- "presence.cat.mine": "My faces"
+ "presence.cat.mine": "My faces",
+ "widgets.mensajeria.group_tab_chat": "Chat",
+ "widgets.mensajeria.group_tab_members": "Members",
+ "widgets.mensajeria.group_tab_files": "Files",
+ "widgets.mensajeria.group_admin": "Group admin",
+ "widgets.mensajeria.group_owner": "owner",
+ "widgets.mensajeria.group_admin_short": "admin",
+ "widgets.mensajeria.members_count": "members",
+ "widgets.mensajeria.member_unknown": "No name",
+ "widgets.mensajeria.members_loading": "Asking for the members…",
+ "widgets.mensajeria.members_none": "No visible members",
+ "widgets.mensajeria.members_error": "The members did not arrive: ",
+ "widgets.mensajeria.files_none": "No files in what I have stored of this group"
 }

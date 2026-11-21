@@ -96,7 +96,7 @@ def add_history(platform: str, chat_id, msgs: list[dict], complete: bool = False
 #: Rows kept per platform in the chat index. Enough for months of an active account; the oldest go first.
 CHAT_INDEX_MAX = 600
 _CHAT_FIELDS = ("name", "kind", "unread", "ts", "preview", "mediaType", "fromMe", "archived", "pinned", "muted",
-                "forum", "lastId")
+                "forum", "lastId", "members")
 
 
 def add_chats(platform: str, ev: dict) -> dict:
@@ -108,7 +108,15 @@ def add_chats(platform: str, ev: dict) -> dict:
     idx = db.setdefault("chat_index", {}).setdefault(platform, {})
     rows = idx.setdefault("rows", {})
     incoming = list(ev.get("chats") or [])
-    if ev.get("before") is None and not idx.get("archive_seeded"):
+    one = str(ev.get("chatId") or "")         # ONE chat's info answer (its members): rows only, the list stays put
+    if one:
+        row = rows.get(one)
+        if row is not None or incoming:
+            row = dict(row or {"chatId": one})
+            row["membersAt"] = time.time()
+            row["membersError"] = str(ev.get("error") or "")
+            rows[one] = row
+    if not one and ev.get("before") is None and not idx.get("archive_seeded"):
         # Once per platform: what the archive already holds fills in what the connector can no longer list.
         # Connector rows go AFTER, so a name or counter the app sent wins over the archive's.
         try:
@@ -132,6 +140,9 @@ def add_chats(platform: str, ev: dict) -> dict:
             row[k] = c[k]
         row["chatId"] = cid
         rows[cid] = row
+    if one:
+        db["updated"] = _svc._now()
+        return _svc.save(db)
     if len(rows) > CHAT_INDEX_MAX:
         keep = sorted(rows.values(), key=lambda r: -float(r.get("ts") or 0))[:CHAT_INDEX_MAX]
         idx["rows"] = {r["chatId"]: r for r in keep}
