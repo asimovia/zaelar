@@ -6,14 +6,10 @@ which measured in SHADOW until now) and, while the switch is on, sends each verd
 conversation's ear guard (`nucleo/conversation_host/guards.py`) asks `admit_now()` before anything else: a turn whose
 segments were all judged ANOTHER voice (a TV, someone across the room) is dropped there, before any model runs.
 
-SAFE BY CONSTRUCTION. The switch narrows what is heard; it can never make the agent deaf to him by accident:
-  · switch off                        → every turn passes (the default);
-  · switch on, no voice enrolled yet  → every turn passes, and the button says so;
-  · switch on, no verdict for the turn (the browser's segment ended after the transcript, a lost packet)
-                                      → it waits a short grace, then passes;
-  · any segment of the turn judged his → it passes.
-Only a turn whose every verdict says «another voice» is dropped. Verdicts are consumed by the decision that reads them,
-so one utterance's verdicts never vote on the next.
+ON BY DEFAULT (2026-11-21) and SAFE BY CONSTRUCTION — never deaf to him by accident: switch off, no voice enrolled
+yet, NO verdict for the turn (failing closed waits for a classifier measured on labelled sessions: today's put some of
+his own orders at a distance of 16), or any segment judged his → it passes. Only a turn whose every verdict says
+«another voice» is dropped. Verdicts are consumed by the decision that reads them; `judged` keeps them for the log.
 """
 from __future__ import annotations
 
@@ -24,12 +20,10 @@ from collections import deque
 #: How long a verdict may arrive after the turn's transcript: the browser closes a segment on ~300 ms of silence,
 #: which can land just after the STT's final. Paid only while the switch is on and a voice is enrolled.
 GRACE_S = 0.6
-#: A verdict this much older than the utterance's onset belongs to an earlier one.
-_SLACK_S = 0.5
-#: With no onset known, how far back a verdict may still speak for this turn.
-_FALLBACK_S = 10.0
+_SLACK_S = 0.5          # a verdict this much older than the utterance's onset belongs to an earlier one
+_FALLBACK_S = 10.0     # with no onset known, how far back a verdict may still speak for this turn
 
-_state: dict = {"on": False, "enrolled": False, "verdicts": deque(maxlen=64)}
+_state: dict = {"on": False, "enrolled": False, "verdicts": deque(maxlen=64), "judged": []}
 
 
 def set_state(on: bool, enrolled: bool) -> None:
@@ -40,11 +34,11 @@ def set_state(on: bool, enrolled: bool) -> None:
         _state["verdicts"].clear()   # off, or a voice being re-learned: what was judged against the old one is void
 
 
-def note_verdict(label: str, now: float | None = None) -> None:
-    """One segment's verdict (`zaelar-speaker`): `operator`, `other`, or `known:<id>` (another known voice)."""
+def note_verdict(label: str, now: float | None = None, dist: float | None = None) -> None:
+    """One segment's verdict (`zaelar-speaker`): `operator`, `other` or `known:<id>`, and its distance (for the log)."""
     lab = str(label or "").strip()
     if lab and lab != "enroll":
-        _state["verdicts"].append((time.time() if now is None else now, lab))
+        _state["verdicts"].append((time.time() if now is None else now, lab, dist))
 
 
 def decide(*, on: bool, enrolled: bool, labels: list[str]) -> tuple[bool, str]:
@@ -61,7 +55,12 @@ def decide(*, on: bool, enrolled: bool, labels: list[str]) -> tuple[bool, str]:
 
 
 def _labels_since(since: float) -> list[str]:
-    return [lab for ts, lab in _state["verdicts"] if ts >= since]
+    _state["judged"] = [{"label": lab, "dist": d} for ts, lab, d in _state["verdicts"] if ts >= since]
+    return [v["label"] for v in _state["judged"]]
+
+
+def judged() -> list[dict]:                     # the verdicts the last decision read, `{label, dist}`: the ear's log
+    return list(_state["judged"])
 
 
 async def admit(onset: float = 0.0, now: float | None = None, grace_s: float = GRACE_S) -> tuple[bool, str]:
@@ -97,7 +96,7 @@ def judged_other(onset: float, now: float | None = None) -> bool:
     now = time.time() if now is None else now
     if not (_state["on"] and _state["enrolled"]) or not onset or onset > now:
         return False
-    labels = _labels_since(onset - _SLACK_S)
+    labels = [lab for ts, lab, _d in _state["verdicts"] if ts >= onset - _SLACK_S]   # read only: `judged` untouched
     return bool(labels) and "operator" not in labels
 
 

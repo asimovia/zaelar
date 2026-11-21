@@ -134,3 +134,39 @@ def test_the_panel_lists_and_wires_the_page_after_voice():
     assert "voiceid: () => S.sec_voiceid()" in src and 'activeSec === "voiceid") wireVoiceId(pg' in src
     s = (ROOT / "frontend/app/services/session-lk.js").read_text(encoding="utf-8")
     assert "vlock.useTrainer(" in s and '_endTrain({ ok: false, why: "stopped" })' in s, "the session owns the trainer"
+
+
+# ── «only the operator» (2026-11-21): on by default, reset his voice, and the sentences he is asked to say ────────────
+def test_a_screen_that_never_touched_the_switch_has_it_ON():
+    fresh = SETUP.replace("localStorage.setItem('hb_voice_lock', '0');", "localStorage.removeItem('hb_voice_lock');")
+    with open_phone(fresh, width=1280, height=800) as tab:
+        tab.wait_for_timeout(300)
+        p = tab.evaluate(_PAGE)
+        assert p["lock"] and p["box"] and p["stored"] is None, f"no record is ON: {p}"
+        assert not tab._errors, tab._errors
+
+
+def test_resetting_his_voice_forgets_it_and_the_session_learns_it_again():
+    with open_phone(SETUP, width=1280, height=800) as tab:
+        tab.wait_for_timeout(300)
+        tab.evaluate("() => { window.__forgot = 0; window.__lock.useForget(() => { window.__forgot++; }); }")
+        tab.click('[data-settings-page="voiceid"] .cf-vid-forget')
+        tab.wait_for_timeout(150)
+        p = tab.evaluate(_PAGE)
+        assert p["profile"] is None and tab.evaluate("() => window.__lock.voiceEnrolled()") is False, p
+        assert tab.evaluate("() => window.__forgot") == 1, "the session's fingerprint forgets it too"
+        assert p["state"] == ES["config.voiceid.state_none"] and p["status"] == "✓ " + ES["config.voiceid.forget_ok"], p
+        assert not tab._errors, tab._errors
+
+
+def test_training_asks_him_to_say_a_sentence_of_the_language_pack():
+    with open_phone(SETUP, width=1280, height=800) as tab:
+        tab.wait_for_timeout(300)
+        tab.evaluate("() => window.__lock.useTrainer(({ onProgress }) => { onProgress(1, 4); "
+                     "return new Promise((r) => { window.__finish = r; }); })")
+        tab.click('[data-settings-page="voiceid"] .cf-vid-train')
+        tab.wait_for_timeout(150)
+        state = tab.evaluate(_PAGE)["state"]
+        assert ES["config.voiceid.phrase_2"] in state, f"segment 2 of 4 asks for the second sentence: {state}"
+        tab.evaluate("() => window.__finish({ ok: false, why: 'stopped' })")
+        assert not tab._errors, tab._errors

@@ -5,7 +5,8 @@ One side holds the device's tools (🎤 mic · 🔊 speaker · 📷 camera), the
 docked into the real WidgetRail (1280 px), with the real store, i18n bundle, presence switch and voice-lock module:
   · each side carries four buttons, none overflows a 375 px screen, none overlaps its neighbour, all 44 px tall;
   · the camera button IS the presence camera switch (`hb_presence_look`), both ways, and says its state;
-  · «Stick to my voice» toggles, persists (`hb_voice_lock`), and says «nothing is filtered» until a voice is enrolled;
+  · «Stick to my voice» is ON by default, toggles, persists (`hb_voice_lock`), and says «nothing is filtered» until a
+    voice is enrolled;
   · the desktop's eye keeps ⏻ at the apex of nine slots.
 Disarms: a camera button wired to nothing, and the bar dock moving three a side — each served in place of the real
 module, each turns its check red.
@@ -90,13 +91,15 @@ def test_the_phone_dock_is_four_a_side_and_fits_375():
         tab.evaluate("() => window.__look.setLookCamera(true, 'badge')")   # another door (Settings, the badge) moves it
         tab.wait_for_timeout(50)
         assert tab.evaluate(_BTN, ".zm-dock [data-ctl='cam']")["label"] == ES["orb.camera_on"]
-        # «Stick to my voice»: off by default, on says «nothing filtered» until a voice is enrolled
+        # «Stick to my voice»: ON by default (2026-11-21), saying «nothing filtered» until a voice is enrolled
         lock = lambda: tab.evaluate(_BTN, ".zm-dock [data-ctl='lock']")   # noqa: E731
+        assert lock()["label"] == ES["orb.voice_lock_unenrolled"] and "wait" in lock()["cls"], lock()
+        tab.click(".zm-dock [data-ctl='lock']")
+        tab.wait_for_timeout(50)
+        assert tab.evaluate("() => [window.__lock.voiceLock(), localStorage.getItem('hb_voice_lock')]") == [False, "0"]
         assert lock()["label"] == ES["orb.voice_lock_off"] and " off" in lock()["cls"], lock()
         tab.click(".zm-dock [data-ctl='lock']")
         tab.wait_for_timeout(50)
-        assert tab.evaluate("() => [window.__lock.voiceLock(), localStorage.getItem('hb_voice_lock')]") == [True, "1"]
-        assert lock()["label"] == ES["orb.voice_lock_unenrolled"] and "wait" in lock()["cls"], lock()
         tab.evaluate("() => window.__lock.saveProfile({pitch: {m: 120, s: 10}, centroid: {m: 900, s: 80}, rms: {m: .1}})")
         tab.wait_for_timeout(50)
         assert lock()["label"] == ES["orb.voice_lock_on"] and " on" in lock()["cls"], lock()
@@ -126,8 +129,8 @@ def test_the_desktop_bar_is_four_a_side_and_both_toggles_move():
         tab.click("#wrail [data-ctl='cam']")
         tab.wait_for_timeout(100)
         st = tab.evaluate("() => [window.__lock.voiceLock(), window.__look.lookCamera()]")
-        assert st == [True, False], st
-        assert tab.evaluate(_BTN, "#wrail [data-ctl='lock']")["label"] == ES["orb.voice_lock_unenrolled"]
+        assert st == [False, False], st
+        assert tab.evaluate(_BTN, "#wrail [data-ctl='lock']")["label"] == ES["orb.voice_lock_off"]
         assert tab.evaluate(_BTN, "#wrail [data-ctl='cam']")["label"] == ES["orb.camera_off"]
         # back to the eye: nine slots, ⏻ at the apex
         tab.evaluate("() => window.__store.setOrbDock('eye')")

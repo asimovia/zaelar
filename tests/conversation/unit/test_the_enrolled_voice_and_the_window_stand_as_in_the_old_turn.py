@@ -40,10 +40,34 @@ def test_another_voice_is_a_discard_when_his_voice_is_enrolled(judged):
     voice_lock.note_verdict("other", now=1010.0)
     voice_lock.note_verdict("operator", now=1010.5)
     assert guards.judge("w1 w2", now=1011.0, rose=1010.1) is None                   # a verdict of his: it passes
-    assert guards.judge("w3", now=1020.0, rose=1019.5) is None                      # no verdict: it passes
+    assert guards.judge("w3", now=1020.0, rose=1019.5) is None                      # no verdict: it passes (until measured)
+    voice_lock.set_state(True, False)
+    assert guards.judge("w3b", now=1025.0, rose=1024.5) is None                     # no voice learned yet: it passes
+    voice_lock.set_state(True, True)
     voice_lock.set_state(False, True)
     voice_lock.note_verdict("other", now=1030.0)
     assert guards.judge("w4", now=1031.0, rose=1030.1) is None                      # the switch off: it passes
+
+
+def test_every_close_records_why_the_lock_let_it_in_or_not(judged, monkeypatch):
+    """«Only the operator» (2026-11-21): the ear's close says the lock's reason — off · no_enrollment · operator ·
+    other_voice · no_verdict — and the verdicts it read with their DISTANCE, so a threshold can be chosen from
+    labelled sessions (him alone, the TV alone, both)."""
+    from voice import observer
+    seen = []
+    monkeypatch.setattr(observer, "emit", lambda kind, label, **k: seen.append((kind, label, k.get("extra") or {})))
+    guards.judge("w1", now=1000.0, rose=999.5)
+    voice_lock.set_state(True, False)
+    guards.judge("w2", now=1001.0, rose=1000.5)
+    voice_lock.set_state(True, True)
+    voice_lock.note_verdict("operator", now=1002.0, dist=1.4)
+    guards.judge("w3", now=1003.0, rose=1001.9)
+    guards.judge("w4", now=1004.0, rose=1003.9)
+    voice_lock.note_verdict("other", now=1005.0, dist=11.2)
+    guards.judge("w5", now=1006.0, rose=1004.9)
+    ear = [x for kind, label, x in seen if (kind, label) == ("conv_ear", "voice_lock")]
+    assert [x["lock"] for x in ear] == ["off", "no_enrollment", "operator", "no_verdict", "other_voice"], ear
+    assert ear[2]["verdicts"] == [{"label": "operator", "dist": 1.4}] and ear[4]["keep"] is False, ear
 
 
 def test_a_cold_turn_let_in_says_why_the_conversation_began(judged):

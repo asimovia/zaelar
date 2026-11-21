@@ -218,4 +218,40 @@ function spectrum(peakHz, bins = N / 2, sr = SR) {
     "the shadow path neither gates nor sends turns — it only measures");
 }
 
-console.log("ok — speaker-id shadow (9 groups)");
+// ── «ONLY THE OPERATOR» (2026-11-21): the start floor follows his voice, so his turns carry a verdict ──
+{
+  // half his enrolled loudness, never under 0.012 (a voiced frame) nor twice the room's noise, never over 0.02
+  const seg = new Segmenter();
+  seg.tune(0.026, 0.001);
+  assert.ok(Math.abs(seg.on - 0.013) < 1e-9 && Math.abs(seg.off - 0.0078) < 1e-9, `floor from his voice (${seg.on})`);
+  seg.tune(0.016, 0.001);
+  assert.equal(seg.on, 0.012, "never under the level a frame counts as voiced");
+  seg.tune(0, 0.004);
+  assert.ok(Math.abs(seg.on - 0.016) < 1e-9, `no voice yet: from the room's noise (${seg.on})`);
+  seg.tune(0, null);
+  assert.equal(seg.on, 0.02, "neither known: the old floor");
+
+  // a QUIET mic (rms ≈ 0.0134, under the old fixed 0.02): the segmenter opens, learns him, and judges him
+  const fake = {
+    fftSize: N, frequencyBinCount: N / 2, _td: new Float32Array(N), _fd: new Uint8Array(N / 2),
+    getFloatTimeDomainData(a) { a.set(this._td); }, getByteFrequencyData(a) { a.set(this._fd); },
+  };
+  const seen = [];
+  const spk = new SpeakerID(() => fake, () => SR, { minEnroll: 2, onUtterance: (v) => seen.push(v) });
+  const drive = (td, fd) => {
+    fake._td = td; fake._fd = fd; for (let i = 0; i < 30; i++) spk.tick();
+    fake._td = new Float32Array(N); fake._fd = new Uint8Array(N / 2); for (let i = 0; i < 30; i++) spk.tick();
+  };
+  drive(sine(120, 0.019), spectrum(900));
+  assert.equal(seen.length, 0, "before the room is measured the old floor stands: nothing is learned from noise");
+  for (let i = 0; i < 300; i++) spk.tick();                   // a few seconds of the room, quiet
+  drive(sine(120, 0.019), spectrum(900));
+  drive(sine(120, 0.019), spectrum(900));
+  assert.ok(spk.enrolled(), "a voice under the old 0.02 floor is learned all the same");
+  drive(sine(120, 0.019), spectrum(900));
+  const v = seen[seen.length - 1];
+  assert.equal(v.label, "operator", "and judged his");
+  assert.ok(v.opDist && typeof v.opDist.mean === "number", "with the distance the log measures a threshold by");
+}
+
+console.log("ok — speaker-id shadow (10 groups)");

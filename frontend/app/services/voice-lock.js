@@ -2,8 +2,9 @@
 //
 // The speaker fingerprint (lib/speaker-id.js) enrols the first voice it hears on this device and judges every later
 // speech segment against it. Until this switch it only MEASURED (shadow). With the switch ON, each verdict travels to
-// the voice process (`zaelar-speaker`), whose attention gate drops a turn every segment of which was another voice
-// (voice/voice_lock.py) — a TV, a person across the room never reaches the brain. Default OFF.
+// the voice process (`zaelar-speaker`), whose ear drops a turn no segment of which was judged his (voice/voice_lock.py)
+// — a TV, a person across the room never reaches the brain. Default ON (the operator, 2026-11-21: «only the operator»);
+// a turn with no verdict still enters until a classifier is measured (voice/voice_lock.py).
 //
 // Kept per DEVICE (localStorage), like the camera switch and the captions: the enrolled voice is a fingerprint of
 // this microphone in this room, so it means nothing on another screen. With no voice enrolled the switch filters
@@ -29,7 +30,7 @@ export function saveProfile(p) {
   _set(PROFILE_KEY, JSON.stringify(kept)); setEnrolledRaw(true); setLearnedAt(kept.learned_at); sync();
 }
 
-const [on, setOnRaw] = createSignal(_get(KEY) === "1");          // no record = never touched = OFF
+const [on, setOnRaw] = createSignal(_get(KEY) !== "0");          // no record = never touched = ON
 const [enrolled, setEnrolledRaw] = createSignal(!!loadProfile());
 // When the kept voice was learned (ms), 0 = not learned or learned before the date was kept.
 const [learnedAt, setLearnedAt] = createSignal((loadProfile() || {}).learned_at || 0);
@@ -62,6 +63,18 @@ export async function train({ timeoutMs = 30000 } = {}) {
   return r && r.ok ? { ok: true } : { ok: false, why: (r && r.why) || "failed" };
 }
 
+// «RESET THE OPERATOR'S VOICE» (Settings): the kept voice is forgotten here and in the session's fingerprint, which then
+// learns it again from the next sentences he says — the same as a first install. Until then nothing is filtered.
+let _forget = null;
+export function useForget(fn) { _forget = fn; }
+export function forgetVoice() {
+  try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
+  setEnrolledRaw(false); setLearnedAt(0);
+  if (_forget) { try { _forget(); } catch (_) {} }
+  sync();
+  import("./api.js?v=2").then((api) => api.uiEvent("voice:forget", {})).catch(() => {});
+}
+
 // The voice process hears the switch through one door the session registers (its data-channel publisher), and
 // `ensure` starts the fingerprint if it was not running (it can be killed for the shadow; the switch needs it).
 let _publish = null, _ensure = null;
@@ -71,10 +84,11 @@ export function sync() {
   if (on() && _ensure) { try { _ensure(); } catch (_) {} }
   if (_publish) { try { _publish("zaelar-voicelock", { on: on(), enrolled: enrolled() }); } catch (_) {} }
 }
-/** One segment's verdict, sent only while the switch is on. `enroll` segments carry no verdict. */
-export function verdict(label) {
+/** One segment's verdict, sent only while the switch is on, with its distance to his voice (for the log only).
+ *  `enroll` segments carry no verdict. */
+export function verdict(label, dist = null) {
   if (!on() || !_publish || !label || label === "enroll") return false;
-  try { return _publish("zaelar-speaker", { label }) !== false; } catch (_) { return false; }
+  try { return _publish("zaelar-speaker", { label, dist }) !== false; } catch (_) { return false; }
 }
 
 export function setVoiceLock(v, by = "ui") {

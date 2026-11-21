@@ -117,8 +117,35 @@ window the turn is directed, full stop* (deliberate: it keeps the gate from goin
 speaker check that is meant to gate must be consulted **before** that shortcut, or a perfect voiceprint would
 still change nothing.
 
+## «Only the operator» — the lock, on by default (2026-11-21)
+
+The fingerprint now GATES, behind one switch kept per device (`services/voice-lock.js`, `hb_voice_lock`): ON by
+default, off in Settings › Voice › Voice recognition or on the orb bar (the same setting). With it on, each segment's
+verdict travels to the voice process (`zaelar-speaker`, with its distance to his voice) and the ear's guard asks
+`voice/voice_lock.py` at every close (`nucleo/conversation_host/guards.py`), before any model:
+
+- switch off, no voice learned yet (a first install, a reset), or NO verdict for the turn → it enters;
+- a segment judged his → it enters; every verdict another voice → dropped. A «yes» to a draft said by voice crosses
+  the same guard. Every close records the lock's reason with the verdicts and distances it read (`conv_ear`
+  `voice_lock`), which is what a threshold is chosen from.
+
+⚠️ **Failing closed is NOT on.** Measured the same day: a TV gave no verdict and entered, so «no verdict → out» would
+stop it — but today's descriptor (pitch, centroid, loudness) put some of his own orders at a mean distance of 16 against
+11 for the other voice, so no threshold separates them and closing would make him unheard. It waits for a speaker
+embedding behind `classify`/`distancesTo`, measured on labelled sessions (him alone, the TV alone, both).
+
+The segmenter's start floor follows the voice (`Segmenter.tune`): half his learned loudness, else four times the
+room's measured noise — never under 0.012 (a voiced frame) nor twice the noise, never over the old fixed 0.02, which
+stands while neither is known. A fixed 0.02 never opened a segment on a quiet microphone, so his turns carried no
+verdict at all.
+
+His voice is learned by itself from his first segments on a device (`minEnroll`), and again after a reset or a first
+run (the browser's keys are wiped). Settings also offers «Train / identify the operator» — he reads sentences of the
+language pack (`config.voiceid.phrase_1…4`) while it listens — and «Reset the operator's voice», which forgets it here
+and in the session's fingerprint until it is learned again.
+
 ## Extension points
 
 The design leaves room for: restricting writes to identity slots and `state` to the operator's voice, a
 persisted known-voices file with a presence line, enrollment gated on directed turns or an explicit one-time
-ceremony, and an opt-in voice-lock.
+ceremony.

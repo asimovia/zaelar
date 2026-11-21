@@ -52,7 +52,7 @@ def _on_data(packet, *, _emit, _json, _wake, session) -> None:
                 if topic == "zaelar-voicelock":
                     voice_lock.set_state(bool(_d.get("on")), bool(_d.get("enrolled")))
                 else:
-                    voice_lock.note_verdict(str(_d.get("label") or ""))
+                    voice_lock.note_verdict(str(_d.get("label") or ""), dist=_d.get("dist"))
             except Exception as le:  # noqa: BLE001
                 _log.warning("%s handler: %s", topic, le)
             return

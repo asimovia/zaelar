@@ -132,7 +132,9 @@ export function distancesTo(f, p) {
 }
 
 // Classify a snapshot against a MAP {id: profile}. Returns the best {id, score} and the runner-up gap.
-// This is the seam the "environment people" feature and a future ONNX classifier both plug into.
+// This is the seam the "environment people" feature and a future ONNX classifier both plug into. (2026-11-21: a
+// distance threshold was tried and measured unsafe — some of his own orders lay at 16 — so the vote stays until a
+// speaker embedding behind this same function is measured on labelled sessions.)
 export function classify(f, profiles) {
   let best = { id: null, score: 0 }, second = 0;
   for (const [id, p] of Object.entries(profiles || {})) {
@@ -167,6 +169,15 @@ export class Segmenter {
   }
   active() { return this._in; }
   reset() { this._loud = 0; this._quiet = 0; this._in = false; }
+  // The start floor follows the voice it listens for (2026-11-21: a fixed 0.02 never opened a segment on his mic, so
+  // his turns carried no verdict): half his enrolled loudness, else four times the room's measured noise — never under
+  // 0.012 (the level a frame counts as voiced, `snapshot`) nor twice the noise, never over the old 0.02; with neither
+  // known (no voice, the room not measured yet) the old 0.02. Silence at 0.6 of it.
+  tune(profileRms, noise = null) {
+    const want = profileRms > 0 ? 0.5 * profileRms : noise != null ? 4 * noise : 0.02;
+    this.on = Math.min(0.02, Math.max(0.012, 2 * (noise || 0), want));
+    this.off = 0.6 * this.on;
+  }
 }
 
 // ---- thin AnalyserNode adapter (browser only; not exercised by the Node core test) ----------
@@ -191,11 +202,20 @@ export class SpeakerID {
     this.suppressed = opts.suppressed || (() => false);
     this.profiles = opts.profiles || {};         // {operator: profile, "known:<id>": profile, ...}
     this._seg = new Segmenter(opts);
+    this._fixed = opts.onFloor != null;
     this._ring = [];                             // per-frame features of the current segment
     this._enroll = [];                           // operator enrollment snapshots
     this._td = null; this._fd = null;
     this._tick = 0;
     this._peakRms = 0;                           // loudest frame seen — the level check reports it
+    this._noise = 0; this._heard = 0;            // the room's floor (down at once, up slowly) and frames it rests on
+    this._retune();
+  }
+
+  _retune() {
+    if (this._fixed) return;                     // a floor the caller set stays as set
+    const p = this.profiles.operator;
+    this._seg.tune(p && p.rms ? p.rms.m : 0, this._heard >= 60 ? this._noise : null);
   }
 
   enrolled() { return !!this.profiles.operator; }
@@ -220,6 +240,10 @@ export class SpeakerID {
     an.getFloatTimeDomainData(this._td);
     const rms = rmsOf(this._td);
     if (rms > this._peakRms) this._peakRms = rms;
+    if (!this._seg.active()) {
+      this._noise = this._heard++ && rms > this._noise ? this._noise + 0.002 * (rms - this._noise) : rms;
+      if (!(this._tick % 120)) this._retune();
+    }
     const ev = this._seg.feed(rms);
     if (ev === "start") { this._ring = []; }
     if (this._seg.active() && rms >= 0.012) {
@@ -240,6 +264,7 @@ export class SpeakerID {
       this.onState({ enrolling: true, count: this._enroll.length, need: this.minEnroll });
       if (this._enroll.length >= this.minEnroll) {
         this.profiles.operator = buildProfile(this._enroll);
+        this._retune();
         this.onState({ enrolling: false, enrolled: true });
       }
       this.onUtterance({ label: "enroll", score: 0, features: f });
@@ -257,6 +282,6 @@ export class SpeakerID {
     this.onUtterance({ label, score: best.score, opScore, opDist, matched: best.id, gap: best.gap, features: f });
   }
 
-  addProfile(id, profile) { this.profiles[id] = profile; }
-  reset() { this._enroll = []; this._ring = []; this._seg.reset(); this.profiles = {}; }
+  addProfile(id, profile) { this.profiles[id] = profile; this._retune(); }
+  reset() { this._enroll = []; this._ring = []; this._seg.reset(); this.profiles = {}; this._retune(); }
 }

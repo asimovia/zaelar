@@ -3,7 +3,8 @@
 The browser judges every speech segment against the voice it enrolled first and, while the switch is on, sends each
 verdict to the voice process (`zaelar-speaker`) with the switch itself (`zaelar-voicelock`). The attention gate asks
 `voice_lock.admit()` before any judge or model. Pinned here:
-  · the decision: enrolled voice → kept; another voice → dropped; no enrolment, switch off, or no verdict → kept;
+  · the decision: enrolled voice → kept; another voice → dropped; no enrolment, switch off, or no verdict → kept
+    (2026-11-21: failing closed waits for a classifier measured on labelled sessions — never deaf meanwhile);
   · a verdict is consumed by the turn that reads it, and one from an earlier utterance does not vote;
   · the gate drops the turn before the attention judge runs, and does not file it as reclaimable room noise;
   · the data channel carries both topics to the module.
@@ -44,7 +45,10 @@ def test_the_enrolled_voice_passes_and_another_is_dropped():
 def test_no_enrolment_or_switch_off_filters_nothing():
     assert VL.decide(on=True, enrolled=False, labels=["other"]) == (True, "no_enrollment")
     assert VL.decide(on=False, enrolled=True, labels=["other"]) == (True, "off")
-    assert VL.decide(on=True, enrolled=True, labels=[]) == (True, "no_verdict"), "no verdict fails OPEN"
+    assert VL.decide(on=True, enrolled=True, labels=[]) == (True, "no_verdict"), \
+        "no verdict stays OPEN until a classifier is measured: today's put some of his own orders at 16"
+    assert VL.decide(on=True, enrolled=False, labels=[]) == (True, "no_enrollment"), "no voice yet: never deaf"
+    assert VL.decide(on=False, enrolled=True, labels=[]) == (True, "off"), "off: anyone"
 
 
 # ── the state the data channel feeds ─────────────────────────────────────────────────────────────────────────────
@@ -106,6 +110,8 @@ def test_the_data_channel_feeds_the_lock():
         return SimpleNamespace(topic=topic, data=json.dumps(body).encode("utf-8"))
     kw = dict(_emit=lambda *a, **k: None, _json=json, _wake={}, session=None)
     agent_events._on_data(pkt("zaelar-voicelock", {"on": True, "enrolled": True}), **kw)
-    agent_events._on_data(pkt("zaelar-speaker", {"label": "other"}), **kw)
+    agent_events._on_data(pkt("zaelar-speaker", {"label": "other", "dist": 11.2}), **kw)
     st = VL.state()
     assert st == {"on": True, "enrolled": True, "pending": 1}, st
+    assert VL.admit_now()[1] == "other_voice" and VL.judged() == [{"label": "other", "dist": 11.2}], \
+        "the distance rides with the verdict, for the ear's log"

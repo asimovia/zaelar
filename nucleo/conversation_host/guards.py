@@ -7,9 +7,8 @@ provider's end, the cap, too long, a stall), over its words, in this order:
   · `echo` — his voice rose while one of our last lines sounded (or within `ECHO_AFTER_S` of its end) AND his words are,
     in order, words of that line (`voice.echo_text`) — never the similarity of a whole line, and never after a question
     of ours ended (his answer may repeat it: «¿A Rowan?» «A Rowan.»);
-  · `voice_lock` — «stick to my voice» is on, a voice is enrolled, and every verdict the browser gave on this turn's
-    segments says another voice (`voice.voice_lock`, the old turn's own rule, asked with no grace: the close comes
-    after the segment);
+  · `voice_lock` — «stick to my voice» on (the default), a voice enrolled, and every verdict on this turn's segments
+    says another voice (`voice.voice_lock`, no grace); every close records the lock's reason, verdicts and distances;
   · `not_addressed` — the attention mode says it was not said to us (`attention.evaluate`, pure; a directed turn keeps
     the conversation's window warm, an ambient one is noted; a cold one let in says why the conversation began,
     `attention_opening.note`, as the old turn's gate does — only the old turn's prompt reads it today, the manager's
@@ -79,8 +78,10 @@ def judge(text: str, now: float | None = None, rose: float | None = None) -> str
         return "mic_blocked"
     if _echo(text, now if rose is None else rose):
         return "echo"
-    from voice import voice_lock
-    if not voice_lock.admit_now(onset=rose or 0.0, now=now)[0]:
+    from voice import observer, voice_lock
+    keep, lock = voice_lock.admit_now(onset=rose or 0.0, now=now)
+    observer.emit("conv_ear", "voice_lock", extra={"lock": lock, "keep": keep, "verdicts": voice_lock.judged()})
+    if not keep:
         return "voice_lock"
     verdict = attention.evaluate(text, now=now)
     if not verdict.directed:

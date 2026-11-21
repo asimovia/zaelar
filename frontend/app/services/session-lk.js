@@ -138,7 +138,7 @@ function _startSpeakerShadow() {
           if (st && st.enrolled && _spk) vlock.saveProfile(_spk.profiles.operator);
         },
         onUtterance: (v) => {
-          vlock.verdict(v.label);   // only while the switch is on: the voice process drops a turn of another voice
+          vlock.verdict(v.label, v.opDist ? v.opDist.mean : null);   // only while the switch is on (+ distance, logged)
           try {
             const d = v.opDist || {};
             api.clientLog("🎙️ speaker", {
@@ -185,8 +185,7 @@ function _startSpeakerShadow() {
   }
 }
 let _spkLevelT = 0;
-// «Train my voice» (Settings › Voice recognition): the kept voice is set aside, the next segments he says enrol a new
-// one, and voice-lock.js keeps it only on success; a timeout or a stopped session puts the old one back.
+// «Train my voice» (Settings): the next segments enrol a new voice, kept only on success; else the old one comes back.
 let _train = null;
 function _endTrain(r) {
   const tr = _train; if (!tr) return;
@@ -205,6 +204,7 @@ vlock.useTrainer(({ timeoutMs = 30000, onProgress = () => {} } = {}) => {
     onProgress(0, _spk.minEnroll);
   });
 });
+vlock.useForget(() => { _endTrain({ ok: false, why: "stopped" }); if (_spk) _spk.reset(); });
 function _stopSpeakerShadow() {
   _endTrain({ ok: false, why: "stopped" });
   if (_spkRaf) { try { cancelAnimationFrame(_spkRaf); } catch (_) {} _spkRaf = 0; }

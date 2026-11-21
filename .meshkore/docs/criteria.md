@@ -82,6 +82,14 @@ below is the first kind, or it names the mechanism that replaced the second.
  → `config.settings.update`), and the change reaches both shells through `orb:attention`
  (`voice/attention.on_mode_change`), applied by the one SSE reader they share (`frontend/app/services/sse.js`). —
  since 2026-11-17 (rewritten 2026-11-21, INI-078 L1) · nodes 3.237 · `nucleo/conversation_host/acts_self.py`.
+- **CRIT-V8e · Only the operator: the voice lock is ON by default and is never what makes him unheard.** With «stick to
+ my voice» on (the default, per device) and a voice learned, a turn every verdict of which says another voice is
+ dropped at the ear's guard before any model, a «yes» by voice included; no voice learned yet (a first install, a
+ reset), the switch off, or NO verdict lets it in — failing closed waits for a classifier measured on labelled
+ sessions (today's fingerprint put some of his own orders at a distance of 16). Every close records the lock's reason
+ with the verdicts and their distances. The segmenter's start floor follows his voice and the room's noise, so his
+ turns carry a verdict.
+ — since 2026-11-21 · nodes 4.584, 4.587, 4.150 · `voice/voice_lock.py`, `frontend/app/lib/speaker-id.js`.
 - **CRIT-V8b · His own speaker and ⏻ are reachable by voice through their BUTTONS.** «Mute the speaker» (it keeps
  listening), «unmute», «switch yourself off» are one `controls` act (`nucleo/acts/self_controls.py`) reached by the
  action map's seeds or the model's `agent_controls` call — never a word table over his sentence, so a remark about the
