@@ -27,13 +27,16 @@ async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list)
     for origin, door in (("actionmap", conv.shortcut), ("routed", conv.route)):
         if door is None:
             continue
+        r.effect_open = True                    # his words at a door: it may act on them — never cut meanwhile
         try:
             line = await guard.call(conv.em, conv.cfg, "tools", door.take(conv.account, text), conv.cfg.tool_ms,
                                     {"run": r.run_id})
         except Exception as e:  # noqa: BLE001 — a door that fails never silences him: the next one, or the model
             r.said.append((origin, f"{type(e).__name__}"))
+            r.effect_open = False
             continue
         if line is None:
+            r.effect_open = False               # nobody took them: nothing was done
             continue
         from conversation.manager import run
         run._emit(conv, "command", r, command=origin, said=bool(line))

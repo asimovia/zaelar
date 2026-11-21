@@ -82,6 +82,8 @@ class Running:
     covered: bool = False                 # its cover line was said, or its moment passed: once per run
     published: bool = False               # its answer went out: a cover never follows it
     arrived: tuple = ()                   # the keys of the lines owed that its state showed (ARRIVED): said by its reply
+    effect_open: bool = False             # an effect in flight (an act submitted, his words at a door, a publication
+                                          # sealed, a stop handed over): the run is never cut while it waits on one
 
 
 class Conversation:
@@ -124,6 +126,8 @@ class Conversation:
         self.devices: dict[str, Device] = {}
         self.state = MgrState.IDLE
         self.current: Running | None = None
+        #: the task of the run in course: a run of his words with nothing claimed is cancelled while it waits (`_cut_wait`)
+        self._run_task: asyncio.Task | None = None
         self.speaking_on: set[str] = set()
         self._heard: set[str] = set()           # open voices whose first word is written down (`voice_heard`)
         self.dirty = False                  # something was accepted since the last pump (a driver may pump only then)
@@ -267,7 +271,24 @@ class Conversation:
                   and run.resumed(self, self.current, o.intervention_id, o.endpoint, o.t_ms)):
                 self.current.interrupt = "resumed"      # stop it at its next checkpoint; its batch waits for that voice
                 self.current.resumed_iv = o.intervention_id
+                self._cut_wait()
         hold.drop_parked(self)                           # a reply waiting for its grace is held the same way
+
+    def _cut_wait(self) -> None:
+        """A run of HIS words that claimed nothing, superseded or held for his resumed voice, is cancelled where it
+        waits — the model, a read, the memory: all of them idempotent —, never at its next checkpoint, which a slow read
+        put seconds away. Its batch goes back and joins his new words (`run_batch`). Never a run with an effect claimed
+        (an act reserved, his words handed to a door, a publication sealed), never a reply waiting for its grace, never
+        an event's run (it has no `current`), and never our voice: what sounds goes on. `effect_open`, not `claimed`: marking
+        `claimed` moves the policy to its RUN_EFFECT column, whose follow-ups publish over his voice and inside a grace
+        (measured: three broken invariants in the random conversations)."""
+        r, t = self.current, self._run_task
+        if r is None:                       # an event's run has no `current`: it is never cut
+            return
+        if r.claimed or r.effect_open or r.parked is not None or r.interrupt not in ("superseded", "resumed"):
+            return
+        if t is not None and not t.done() and t is not asyncio.current_task() and not t.cancelling():
+            t.cancel()                      # once: his words may come as several entries
 
     def _voice_done(self, endpoint: str) -> None:
         if endpoint in self.speaking_on:
@@ -283,9 +304,10 @@ class Conversation:
                                   trace=self.current.trace if self.current else (env.refs.intervention_id or env.id))
                 if self.state is MgrState.SPEAKING:   # our voice is stopped: we are not speaking, ack or no ack
                     self.state = MgrState.IDLE
-            elif op is Op.SUPERSEDE and self.current is not None and not self.current.claimed:
-                if self.current.interrupt != "resumed":   # already held for this voice: the hold carries it
-                    self.current.interrupt = "superseded"
+            elif op is Op.SUPERSEDE:
+                if self.current is not None and not self.current.claimed and self.current.interrupt != "resumed":
+                    self.current.interrupt = "superseded"   # already held for this voice: the hold carries it
+                self._cut_wait()
             elif op is Op.CANCEL_RUN and self.current is not None:
                 self.current.interrupt = "cancelled"
                 hold.drop(self, "cancelled")            # a reply waiting for his voice goes with the run
@@ -381,7 +403,11 @@ class Conversation:
                     return runs
                 await self._say_owed()
                 return runs
-            await run.run_batch(self, batch)
+            self._run_task = asyncio.ensure_future(run.run_batch(self, batch))   # its own task: cancelling it is not
+            try:                                                                # cancelling the pump
+                await self._run_task
+            finally:
+                self._run_task = None
             runs += 1
 
     async def _say_owed(self) -> None:

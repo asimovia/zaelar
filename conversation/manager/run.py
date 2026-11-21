@@ -175,8 +175,9 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
     except StaleEpoch:
         raise                                   # another process owns the account; its recovery takes the batch
     except asyncio.CancelledError:
-        conv.inbox.requeue(list(r.batch_ids))  # the process is stopping: the batch waits for the next one
-        raise
+        if not _cut(conv, r):
+            conv.inbox.requeue(list(r.batch_ids))  # the process is stopping: the batch waits for the next one
+            raise
     except Exception as e:  # noqa: BLE001 — every failure of a run ends visibly; the class is recorded by name
         await _fail(conv, r, f"{type(e).__name__}")
     finally:
@@ -185,6 +186,23 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
             conv.current = None
             if conv.state is MgrState.RUNNING:
                 conv.state = MgrState.IDLE
+
+
+def _cut(conv: "Conversation", r: "Running") -> bool:
+    """The run was cancelled where it waited (`Conversation._cut_wait`): superseded or held for his voice with nothing
+    claimed. It ends as at a checkpoint — its batch back in the queue, joined by his new words, or held for that voice.
+    False: any other cancel (the process stopping), or another cancel besides this one — that one goes on."""
+    if r.claimed or r.effect_open or r.interrupt not in ("superseded", "resumed") \
+            or asyncio.current_task().uncancel() > 0:
+        return False
+    _emit(conv, "command", r, command="cut_waiting", interrupt=r.interrupt)    # where it waited: no checkpoint's wait
+    if r.interrupt == "resumed":
+        _hold(conv, r, r.resumed_iv)
+    else:
+        conv.inbox.requeue(list(r.batch_ids))
+        _emit(conv, "superseded", r, reason=r.interrupt, cut="waiting")
+    r.said.append(("stopped", "cut_waiting"))
+    return True
 
 
 async def _fail(conv: "Conversation", r: "Running", reason: str) -> None:
@@ -259,6 +277,7 @@ async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = Fa
     if not conv.gw.seal_publication(r.ctx, [e.refs.intervention_id for e in users]):
         _emit(conv, "fenced", r)
         return False
+    r.effect_open = True                            # sealed: its line is going out
     reply = choose(envs, conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint)), text_gets_voice=False)
     channels = frozenset({"text"}) if screen_only else reply.channels
     r.published = True
@@ -469,7 +488,11 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
             CL.remember(tx, result.evidence, conv.clock.now_ms(), conv.cfg.evidence_ttl_ms)
         return result
     if isinstance(decision, Claimed):
-        return await _act(conv, r, call, decision, deadline)
+        r.effect_open = True                        # the act in flight is never cut; once it landed, a rerun finds its row
+        try:
+            return await _act(conv, r, call, decision, deadline)
+        finally:
+            r.effect_open = False
     r.acts_refused.append(call.name)
     return ToolResult("refused", data={"reason": decision.reason})
 
@@ -813,6 +836,7 @@ def _seal_batch(conv: "Conversation", r: "Running", batch: Batch) -> bool:
     if not conv.gw.seal_publication(r.ctx, ivs):
         _emit(conv, "fenced", r)
         return False
+    r.effect_open = True                            # sealed: its answer is going out
     return True
 
 

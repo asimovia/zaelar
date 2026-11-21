@@ -26,6 +26,7 @@ def take(conv, r, order: commands.Stop, steps: list) -> bool:
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": STOP_NOT_FIRST})))
         return False
     r.stopped = order.scope.value
+    r.effect_open = True                            # handed to the host's hands: the run ends stopped, never cut
     if order.scope in commands.SILENCES:
         conv.speaker.stop(None, "stop", conv.clock.mono_ms(), trace=r.trace)
     if conv.stops is not None:
