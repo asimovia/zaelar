@@ -3108,18 +3108,6 @@
      "to": "v_models",
      "label": "Jev chooses from the catalog",
      "dir": "both"
-    },
-    {
-     "from": "v_notices",
-     "to": "c_composer",
-     "label": "ARRIVED — rides the answer",
-     "dir": "a>b"
-    },
-    {
-     "from": "v_tasks",
-     "to": "c_composer",
-     "label": "OPEN — tasks by #number",
-     "dir": "a>b"
     }
    ]
   },
