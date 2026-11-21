@@ -26,5 +26,4 @@ async def _drain_group_leaves() -> None:
     for order in _svc._group_leave_inbox.drain():
         left, failed = await group_leave.leave_each(PLATFORM, order, _leave_one)
         logger.info(f"WhatsApp: left {len(left)} group(s), {len(failed)} failed")
-        if failed:
-            _svc._note(f"[SISTEMA] No pude salir de {'; '.join(failed)} en WhatsApp. Díselo al operador.")
+        # the order's receipt (`group_leave.leave_each` → `msg.send_failed`, naming each group) is the ONE line he hears

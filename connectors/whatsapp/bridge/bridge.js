@@ -296,6 +296,20 @@ function learnPn(lidJid, pnJid) {
   rememberContact({ id: `${lid}@lid`, phoneNumber: pn });
 }
 
+// ZAELAR-PATCH (group members by phone): the phone jid behind any jid — itself when it already is one, the session
+// mapping's for a @lid (asked of the mapping store when the map does not have it yet), '' when nobody knows it.
+async function phoneJid(jid) {
+  if (!String(jid).endsWith('@lid')) return String(jid);
+  let pn = lidToPhone[jidUser(jid)];
+  if (!pn) {
+    try {
+      const got = await sock?.signalRepository?.lidMapping?.getPNForLID?.(`${jidUser(jid)}@lid`);
+      if (got) { learnPn(jid, got); pn = jidUser(got); }
+    } catch {}
+  }
+  return pn ? `${pn}@s.whatsapp.net` : '';
+}
+
 // Either order: whichever ends in @lid is the linked id, whichever ends in @s.whatsapp.net is the phone.
 function learnPair(a, b) {
   if (!a || !b) return;
@@ -983,8 +997,20 @@ app.post('/group', async (req, res) => {
   if (!subject || !people.length) {
     return res.status(400).json({ error: 'subject and at least one participant are required' });
   }
+  // ZAELAR-PATCH (group members by phone): WhatsApp addresses most chats by @lid now, and a group is created with
+  // PHONE jids — a @lid participant is answered «bad-request» (measured 2026-11-21). Each one goes as the phone its
+  // session mapping knows, the same mapping the chat list uses; one with no known phone is NAMED back, never guessed.
+  const phones = [];
+  const unknown = [];
+  for (const p of people) {
+    const jid = await phoneJid(p);
+    if (jid) phones.push(jid); else unknown.push(p);
+  }
+  if (unknown.length) {
+    return res.status(422).json({ error: 'no_phone', unknown });
+  }
   try {
-    const md = await sock.groupCreate(String(subject).slice(0, 100), people);
+    const md = await sock.groupCreate(String(subject).slice(0, 100), phones);
     groupSubjects.set(md.id, md.subject || subject);
     rememberChat(md.id, { name: md.subject || subject, ts: Math.floor(Date.now() / 1000) });
     res.json({ id: md.id, subject: md.subject || subject });

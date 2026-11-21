@@ -39,6 +39,10 @@ y reaplicarlos tras un re-vendor. Parches actuales (INI-014):
    (`sock.chatModify({ delete: true, lastMessages })`, anchored on the chat book's last message, which now keeps its
    `participant`). Answers `{left, deleted}`; the chat leaves the bridge's book either way, and `leftChats` keeps
    the «you left» notice from adding it back. Upstream has no way to leave a group.
+5. **`POST /group`, members by phone** — each participant goes to `sock.groupCreate` as the PHONE jid the session
+   mapping knows (`phoneJid`: itself, or `lidToPhone` / `lidMapping.getPNForLID` for a `@lid`), since a `@lid`
+   participant is answered `bad-request`; one with no known phone is answered `422 {error: no_phone, unknown}`,
+   never guessed.
 
 ## Re-vendoring (adoptar mejoras de upstream)
 

@@ -62,7 +62,7 @@ def test_a_group_that_would_not_let_him_go_is_named_in_the_one_failure(monkeypat
     _run(monkeypatch, _Client(broken={-100600000020}))
     assert heard["gone"] == [("telegram", ["-100600000311"], "r9")]
     assert len(heard["failed"]) == 1 and "Book club" in heard["failed"][0] and "Shopping list" not in heard["failed"][0]
-    assert len(heard["notes"]) == 1
+    assert heard["notes"] == []                    # the order's receipt is the ONE line he hears (2026-11-21)
 
 
 def test_disarmed_without_the_failure_answer_a_partial_leave_reads_as_complete(monkeypatch, heard):

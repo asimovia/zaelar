@@ -71,7 +71,7 @@ def test_every_chat_that_left_is_one_gone_echo_and_a_failure_names_the_one_that_
     asyncio.run(wa._drain_group_leaves())
     assert heard["gone"] == [("whatsapp", [BOOK], "r1")], "left even when the phone kept the chat: he is out of it"
     assert len(heard["failed"]) == 1 and "Shopping list" in heard["failed"][0][1] and "Book club" not in heard["failed"][0][1]
-    assert len(heard["notes"]) == 1 and "Shopping list" in heard["notes"][0]
+    assert heard["notes"] == []                    # the order's receipt is the ONE line he hears (2026-11-21)
 
 
 def test_an_answer_that_does_not_say_it_left_is_a_failure(monkeypatch, heard):

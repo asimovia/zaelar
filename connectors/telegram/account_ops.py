@@ -37,21 +37,27 @@ async def _drain_groups() -> None:
     from telethon.tl.functions.channels import CreateChannelRequest, InviteToChannelRequest
     for order in _svc._group_inbox.drain():
         name = str(order.get("name") or "").strip()[:128]
-        try:
-            peers = []
-            for m in order.get("members") or []:
-                cid = str((m or {}).get("chatId") or "").strip()
-                ref = int(cid) if cid.lstrip("-").isdigit() else str((m or {}).get("to") or "").strip()
+        peers, unknown = [], []
+        for m in order.get("members") or []:         # each one on its own: one Telegram cannot reach is NAMED
+            cid = str((m or {}).get("chatId") or "").strip()
+            ref = int(cid) if cid.lstrip("-").isdigit() else str((m or {}).get("to") or "").strip()
+            try:
                 if ref:
                     peers.append(await _svc._client.get_input_entity(ref))
+            except Exception as e:  # noqa: BLE001 — an id this session never met, a handle that does not exist
+                logger.warning(f"Telegram: no encuentro a {ref} para el grupo {name}: {e}")
+                unknown.append(str((m or {}).get("name") or (m or {}).get("to") or ref))
+        if unknown:
+            ingest.publish_send_failed(order, "Telegram cannot reach " + ", ".join(unknown))
+            continue
+        try:
             res = await _svc._client(CreateChannelRequest(title=name, about="", megagroup=True))
             channel = res.chats[0]
             if peers:
                 await _svc._client(InviteToChannelRequest(channel, peers))
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Telegram: no pude crear el grupo {name}: {e}")
-            ingest.publish_send_failed(order, str(e))
-            _svc._note(f"[SISTEMA] No pude crear el grupo de Telegram «{name}» ({e}). Díselo al operador.")
+            ingest.publish_send_failed(order, "Telegram refused to create it")   # the receipt: his ONE line
             continue
         from telethon import utils
         gid = utils.get_peer_id(channel)
@@ -81,8 +87,7 @@ async def _drain_group_leaves() -> None:
     for order in _svc._group_leave_inbox.drain():
         left, failed = await group_leave.leave_each("telegram", order, _leave_one)
         logger.info(f"Telegram: left {len(left)} group(s), {len(failed)} failed")
-        if failed:
-            _svc._note(f"[SISTEMA] No pude salir de {'; '.join(failed)} en Telegram. Díselo al operador.")
+        # the order's receipt (`group_leave.leave_each` → `msg.send_failed`, naming each group) is the ONE line he hears
 
 
 async def _walk_tick() -> None:

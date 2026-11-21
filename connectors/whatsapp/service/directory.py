@@ -213,6 +213,18 @@ async def _drain_unread() -> None:
             _svc._note(f"[SISTEMA] No pude dejar como no leído ese chat de WhatsApp ({e}). Díselo al operador.")
 
 
+def group_failure(order: dict, e: Exception) -> str:
+    """Why a group was not created, in words he can hear: WHO has no phone WhatsApp knows (by the names the order
+    carries), or that WhatsApp refused it — never the bridge's request, status or JSON (2026-11-21: he heard
+    «POST /group → 500 {"error":"bad-request"}»)."""
+    unknown = set((getattr(e, "data", None) or {}).get("unknown") or [])
+    if unknown:
+        names = [str(m.get("name") or m.get("to") or "?") for m in order.get("members") or []
+                 if str((m or {}).get("chatId") or "") in unknown or _svc._jid((m or {}).get("to")) in unknown]
+        return "WhatsApp has no phone number for " + ", ".join(names or ["someone in the group"])
+    return "WhatsApp refused to create it"
+
+
 async def _drain_groups() -> None:
     """Create the groups the operator asked for. Members arrive resolved (a JID, or a phone that `_jid` turns
     into one); the new group is handed back as a chat-list row, and a first message goes in if there was one."""
@@ -226,14 +238,12 @@ async def _drain_groups() -> None:
             got = await client.create_group(name, members)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"WhatsApp: no pude crear el grupo {name}: {e}")
-            ingest.publish_send_failed(order, str(e))
-            _svc._note(f"[SISTEMA] No pude crear el grupo de WhatsApp «{name}» ({e}). Díselo al operador.")
+            ingest.publish_send_failed(order, group_failure(order, e))   # the order's receipt is the ONE line he hears
             continue
         gid = str((got or {}).get("id") or "")
         if not gid:      # no group id back is no group: the order's receipt says it failed, never that it left
             logger.warning(f"WhatsApp: el puente no devolvió el id del grupo {name}")
-            ingest.publish_send_failed(order, "the bridge returned no group id")
-            _svc._note(f"[SISTEMA] No pude crear el grupo de WhatsApp «{name}». Díselo al operador.")
+            ingest.publish_send_failed(order, "WhatsApp did not create it")
             continue
         logger.info(f"WhatsApp: grupo creado {gid} con {len(members)} miembro(s)")
         ingest.publish_chats(PLATFORM, [{"chatId": gid, "name": name, "kind": "group", "ts": time.time(),

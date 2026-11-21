@@ -6,7 +6,8 @@ the circuit's line when the order's echo settles its outbox row). The receipt is
 connector's success note was a second door saying the same act.
 
 The class: an order the card queued with a receipt is confirmed by the circuit when its echo lands — the connector
-publishes the echo and says nothing of its own on success. Its FAILURE keeps its reason line (not this class).
+publishes the echo and says nothing of its own — on success, and since 2026-11-21 on failure too: the order's
+receipt carries the reason, in plain words.
 Both connectors (WhatsApp, Telegram); the circuit's one line is exercised with the real owner applier and `tick`.
 """
 from __future__ import annotations
@@ -135,13 +136,16 @@ def test_a_created_group_is_confirmed_once_by_its_receipt(world, monkeypatch, pl
     assert said[0][1].startswith(circuit.SENT)
 
 
-def test_a_failed_creation_still_says_its_reason(world, monkeypatch):
+def test_a_failed_creation_says_its_reason_once_through_the_receipt(world, monkeypatch):
+    """Its failure has ONE door too (2026-11-21): the order's receipt carries the reason, and the connector says
+    nothing of its own — he heard «Listo: no se pudo…» and then the receipt, with the bridge's JSON read out."""
     said = world
     from connectors.whatsapp import client
     from connectors.whatsapp import service as wa
     from connectors.whatsapp.service import directory
     from connectors.messaging import ingest
-    monkeypatch.setattr(ingest, "publish_send_failed", lambda order, reason: None)
+    receipts = []
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda order, reason: receipts.append(reason))
     monkeypatch.setattr(wa, "_group_inbox", _Inbox([{"platform": "whatsapp", "ref": "r-1", "name": "Cena",
                                                      "members": [{"to": "34600"}]}]))
 
@@ -149,4 +153,5 @@ def test_a_failed_creation_still_says_its_reason(world, monkeypatch):
         raise RuntimeError("not-authorized")
     monkeypatch.setattr(client, "create_group", _create)
     asyncio.run(directory._drain_groups())
-    assert any(who == "connector" and "not-authorized" in t for who, t in said)
+    assert len(receipts) == 1 and receipts[0] and "not-authorized" not in receipts[0]
+    assert not any(who == "connector" for who, _t in said)

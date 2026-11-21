@@ -13,10 +13,11 @@ from connectors.whatsapp import config
 class BridgeError(RuntimeError):
     """The bridge ANSWERED with an error: `status` is its HTTP status, `error` its own sentence."""
 
-    def __init__(self, msg: str, *, status: int = 0, error: str = ""):
+    def __init__(self, msg: str, *, status: int = 0, error: str = "", data: dict | None = None):
         super().__init__(msg)
         self.status = int(status or 0)
         self.error = str(error or "")
+        self.data = dict(data or {})                # the rest of its answer (`unknown`: the participants it could not use)
 
 
 async def _request(method: str, path: str, *, body: dict | None = None, timeout: float = 15.0):
@@ -25,13 +26,15 @@ async def _request(method: str, path: str, *, body: dict | None = None, timeout:
         async with s.request(method, config.bridge_url() + path, json=body) as r:
             txt = await r.text()
             if r.status >= 400:
-                err = ""
+                err, data = "", {}
                 try:
                     import json as _json
-                    err = str((_json.loads(txt) or {}).get("error") or "")
+                    data = _json.loads(txt) or {}
+                    data = data if isinstance(data, dict) else {}
+                    err = str(data.get("error") or "")
                 except Exception:  # noqa: BLE001 — not JSON: the raw text is the sentence
                     err = txt[:200]
-                raise BridgeError(f"{method} {path} → {r.status}: {txt[:200]}", status=r.status, error=err)
+                raise BridgeError(f"{method} {path} → {r.status}: {txt[:200]}", status=r.status, error=err, data=data)
             return await r.json() if txt else None
 
 
