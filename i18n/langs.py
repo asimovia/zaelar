@@ -238,7 +238,7 @@ def pick_filler(last: str = "", code: str | None = None, kind: str = "neutral") 
         pool = list(getattr(spec(code), "fillers", ()) or ())
     if not pool:
         return ""
-    avoid = set(_RECENT_FILLERS[-_RECENT_MAX:]) | ({last} if last else set())
+    avoid = recent_lines() | ({last} if last else set())   # a lead-in never repeats a cover said lately either
     choices = [p for p in pool if p not in avoid] or [p for p in pool if p != last] or pool
     phrase = _random.choice(choices)
     _RECENT_FILLERS.append(phrase)
@@ -247,21 +247,36 @@ def pick_filler(last: str = "", code: str | None = None, kind: str = "neutral") 
 
 
 _RECENT_COVERS: list[str] = []
+#: a cover's kind → the pack field it is drawn from
+COVER_FIELDS = {"widget": "covers_widget", "search": "covers_search", "recall": "covers_recall",
+                "look": "covers_look", "long": "covers_long", "wait": "covers_wait"}
+
+
+def recent_lines() -> set[str]:
+    """The lead-ins and covers said lately: what a chooser offers none of again."""
+    return set(_RECENT_FILLERS[-_RECENT_MAX:]) | set(_RECENT_COVERS[-_RECENT_MAX:])
+
+
+def note_line(phrase: str) -> None:
+    """A line chosen elsewhere (`cover.cover_line`'s chooser) counts as said: the pickers avoid it too."""
+    if phrase:
+        _RECENT_COVERS.append(phrase)
+        del _RECENT_COVERS[:-8]
 
 
 def pick_cover(kind: str, target: str = "", last: str = "", code: str | None = None) -> str:
     """The WORK COVER for the tool seam (V2-669): a short line that names WHERE we are about to look, chosen
-    once the router has already decided. `kind` is "widget" | "search" | "recall"; `target` fills `{t}` for the
+    once the router has already decided. `kind` is a key of `COVER_FIELDS`; `target` fills `{t}` for the
     widget pool (the card's own title). Varied against a recent window like `pick_filler`, and — crucially —
     against the LEAD-IN that may have just sounded (`last`), because the one thing this must never be is the
     same wait said twice. No pool, or an unknown kind, returns "" and the caller stays silent."""
-    field = {"widget": "covers_widget", "search": "covers_search", "recall": "covers_recall"}.get(kind or "")
+    field = COVER_FIELDS.get(kind or "")
     if not field:
         return ""
     pool = list(getattr(spec(code), field, ()) or ())
     if not pool:
         return ""
-    avoid = set(_RECENT_COVERS[-_RECENT_MAX:]) | ({last} if last else set())
+    avoid = recent_lines() | ({last} if last else set())
     # Three rungs like `pick_filler`, and the MIDDLE one is the point: once the recent window has swallowed a
     # short pool, falling straight back to it would hand back the very phrase we must not repeat.
     choices = [p for p in pool if p not in avoid] or [p for p in pool if p != last] or pool
@@ -287,4 +302,5 @@ def pick_ack(last: str = "", code: str | None = None) -> str:
 
 
 __all__ = ["LangSpec", "LANGUAGES", "DEFAULT_LANG", "current_code", "current_language",
-           "spec", "supported", "kokoro_voices", "pick_filler", "pick_cover", "pick_ack"]
+           "spec", "supported", "kokoro_voices", "pick_filler", "pick_cover", "pick_ack",
+           "recent_lines", "note_line", "COVER_FIELDS"]

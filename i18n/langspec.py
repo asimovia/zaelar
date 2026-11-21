@@ -625,6 +625,13 @@ class LangSpec:
     covers_widget: tuple = ()
     covers_search: tuple = ()
     covers_recall: tuple = ()
+    # The rest of the CATALOG a cover line is chosen from (`nucleo/conversation_host/cover.py`, 2026-11-21): a look
+    # among his own things («Lo miro…»), a long piece of work that says so («Esto me va a llevar un rato, voy con
+    # ello…»), and a wait on someone else («En cuanto me conteste te lo digo…»). Like the rest, none of them states a
+    # result: the reply that follows continues them, whatever it turns out to say.
+    covers_look: tuple = ()
+    covers_long: tuple = ()
+    covers_wait: tuple = ()
     # V2-640 — the PRESENCE fast lane's spoken answers («¿sigues ahí?» must never wait 4 s for a model).
     # Two pools because the honest answer differs: idle = "I'm here, talk to me"; busy = "here, and still
     # on your task" — which is what that question really asks mid-task.

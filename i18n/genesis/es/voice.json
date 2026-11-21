@@ -361,11 +361,15 @@
   "Sí…",
   "Ajá…",
   "Ya voy…",
-  "Ahora…",
   "Un momento…",
   "Vale, sí…",
   "Ya…",
-  "Eso es…"
+  "Un momentito…",
+  "Vale, un segundo…",
+  "Claro…",
+  "Dame un segundo…",
+  "Enseguida…",
+  "Sí, sí…"
  ],
  "fillers_action": [
   "Voy…",
@@ -375,7 +379,13 @@
   "Vale…",
   "Sí…",
   "Ya voy…",
-  "Venga, va…"
+  "Venga, va…",
+  "Lo hago ya…",
+  "Voy con ello…",
+  "Ahora lo hago…",
+  "Vale, lo hago…",
+  "Enseguida lo hago…",
+  "Me pongo…"
  ],
  "fillers_social": [
   "Pues…",
@@ -404,13 +414,55 @@
   "Lo busco en internet…",
   "Un segundo, lo busco…",
   "Voy a buscarlo…",
-  "Lo miro en la web…"
+  "Lo miro en la web…",
+  "Ahora lo busco…",
+  "Lo busco…",
+  "Voy a buscarlo en internet…",
+  "Lo consulto en internet…",
+  "Busco a ver qué hay…",
+  "Déjame buscarlo…",
+  "Lo miro en internet…",
+  "Un momento, que lo busco…"
  ],
  "covers_recall": [
   "Miro lo que tengo guardado…",
   "Un segundo, lo busco en mis notas…",
   "Déjame recordarlo…",
-  "Lo miro en lo que guardé…"
+  "Lo miro en lo que guardé…",
+  "Lo busco en lo que me contaste…",
+  "Miro en mi memoria…"
+ ],
+ "covers_look": [
+  "Lo miro…",
+  "Déjame mirarlo…",
+  "Ahora lo miro…",
+  "Lo compruebo…",
+  "Un segundo, lo miro…",
+  "Voy a mirarlo…",
+  "Lo reviso…",
+  "Ahora lo compruebo…",
+  "Echo un vistazo…",
+  "Lo consulto…"
+ ],
+ "covers_long": [
+  "Esto me va a llevar un rato, voy con ello…",
+  "Esto lleva un poco, me pongo ya…",
+  "Va a tardar un poco, pero voy con ello…",
+  "Me pongo con ello; tardaré un ratito…",
+  "Esto es largo, te aviso cuando lo tenga…",
+  "Dame un rato con esto…",
+  "Lo preparo, me llevará un momento…",
+  "Voy con ello, que tiene su trabajo…"
+ ],
+ "covers_wait": [
+  "En cuanto me conteste te lo digo…",
+  "Se lo paso y te cuento…",
+  "Le escribo y te digo algo…",
+  "Espero a que me responda…",
+  "Cuando me diga algo, te aviso…",
+  "Lo pregunto y te cuento…",
+  "Le pregunto y en cuanto sepa algo te digo…",
+  "Quedo a la espera y te aviso…"
  ],
  "presence_idle": [
   "Sí, aquí estoy. Dime.",

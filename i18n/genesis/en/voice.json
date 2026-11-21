@@ -365,7 +365,11 @@
   "Checking…",
   "Hold on…",
   "Just a sec…",
-  "Yep…"
+  "Yep…",
+  "One moment…",
+  "Bear with me…",
+  "Okay, one sec…",
+  "Sure thing…"
  ],
  "fillers_action": [
   "On it…",
@@ -374,7 +378,14 @@
   "Doing it…",
   "Okay…",
   "Yep…",
-  "On it now…"
+  "On it now…",
+  "I'll do it now…",
+  "Doing that now…",
+  "Coming right up…",
+  "Okay, doing it…",
+  "Getting on it…",
+  "Let me do that…",
+  "Sure, on it…"
  ],
  "fillers_social": [
   "Well…",
@@ -402,13 +413,55 @@
   "Looking it up online…",
   "One sec, searching…",
   "Let me search for that…",
-  "Checking the web…"
+  "Checking the web…",
+  "Searching now…",
+  "Let me look that up…",
+  "I'll look it up…",
+  "Searching the web…",
+  "Let me find that…",
+  "Looking that up…",
+  "One sec, looking it up…",
+  "Let me see what's out there…"
  ],
  "covers_recall": [
   "Checking what I have saved…",
   "One sec, checking my notes…",
   "Let me recall that…",
-  "Checking my notes…"
+  "Checking my notes…",
+  "Checking what you told me…",
+  "Looking through my memory…"
+ ],
+ "covers_look": [
+  "Let me look…",
+  "Looking now…",
+  "I'll check…",
+  "Let me check…",
+  "One sec, checking…",
+  "Taking a look…",
+  "Checking that…",
+  "Let me have a look…",
+  "Looking into it…",
+  "I'll take a look…"
+ ],
+ "covers_long": [
+  "This will take a while, I'm on it…",
+  "This takes a bit, starting now…",
+  "It'll take a little while, but I'm on it…",
+  "On it — this one takes a while…",
+  "This is a longer one, I'll tell you when it's done…",
+  "Give me a while with this…",
+  "Working on it, it'll take a moment…",
+  "On it, there's some work to this…"
+ ],
+ "covers_wait": [
+  "As soon as they answer, I'll tell you…",
+  "I'll pass it on and let you know…",
+  "I'll write to them and get back to you…",
+  "Waiting for them to reply…",
+  "When they get back to me, I'll tell you…",
+  "I'll ask and let you know…",
+  "I'll ask, and tell you as soon as I hear…",
+  "I'll wait for their answer and let you know…"
  ],
  "presence_idle": [
   "Yes, I'm here. Go ahead.",
