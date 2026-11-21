@@ -456,14 +456,15 @@ def test_a_two_way_connection_says_so_in_one_line(_page):
     assert _page.locator(".ctsync input[type=checkbox]").count() == 0
 
 
-def test_the_one_control_sends_his_changes_to_google_and_there_is_no_switch(_page):
-    """2026-11-21: linking a source IS the ask — what comes in needs no switch and no import button. The one
-    control left is the outbound half: what he changed here goes to Google."""
+def test_the_one_control_is_the_outbound_SWITCH_off_by_default(_page):
+    """2026-11-21: what comes in needs no control; what he changes here goes to Google only with a switch, off by
+    default."""
     _mount(_page, _data())
     _page.locator(".ctplug").click()
-    assert _page.locator(".ctswrow").count() == 0, "no switch for the inbound half"
-    _page.locator(".ctsync button.ctbtn", has_text="Sincronizar con Google").click()
-    assert ["sync_contacts", {}] in _calls(_page)
+    row = _page.locator(".ctswrow")
+    assert row.count() == 1 and "on" not in _classes(row) and "Enviar mis cambios a Google" in row.inner_text()
+    row.click()
+    assert ["sync_contacts", {"out": True}] in _calls(_page)
 
 
 def test_the_box_says_when_it_last_ran_and_what_it_did(_page):

@@ -105,15 +105,15 @@ def test_the_external_id_survives_him_renaming_the_person():
 
 # ── 2 · import-only: it fills blanks, and it adds ways to reach him ─────────────────────────────────────
 
-def test_an_import_NEVER_overwrites_what_he_wrote():
-    """His rule, and the reason there is no `authoritative` flag anywhere in `imports.py`: «ya no se
-    modifican más desde el conector»."""
+def test_the_source_rules_the_fields_it_brings_and_the_old_address_stays():
+    """The connectors rule (2026-11-21): what a source brings replaces what is here; addresses join, never vanish."""
     db = _db()
     imports.merge_contacts(db, [{"name": "OTRO NOMBRE", "phone": "+34600112233",
                                  "email": "otro@sitio.com", "notes": "otra nota",
                                  "externalIds": {"telegram": "777"}}], source="telegram")
     c = db["contacts"][0]
-    assert (c["name"], c["email"], c["notes"]) == ("Iván Mushkin", "ivan@example.org", "el del taller")
+    assert (c["email"], c["notes"]) == ("otro@sitio.com", "otra nota")
+    assert "ivan@example.org" in [r["value"] for r in c["emails"]]
 
 
 def test_it_DOES_fill_a_blank():

@@ -227,10 +227,10 @@ def _a_remove_contact(action, payload, q, db, contacts, now) -> dict:
     # V2-701 — the other half of the mirror. His model: «se modifica en un sitio o en otro, todo se
     # sincroniza linealmente y es un espejo». A deletion is a change like any other, and it is the one
     # a pull CANNOT carry: once the row is gone from here there is nothing left to compare, so the
-    # intention is written down now and spent by the next push. Queued even when the connection is
-    # read-only — the write permission may arrive before he next opens this card, and then it lands.
+    # intention is written down now and spent by the next push — only while his outbound switch is on (2026-11-21):
+    # with it off nothing ever leaves, and turning it on later never sends a deletion he made before.
     gid = str(c.get("googleId") or "").strip()
-    if gid:
+    if gid and (db.get("sync") or {}).get("out"):
         pend = db.setdefault("sync", {}).setdefault("pendingDeletes", [])
         if gid not in pend:
             pend.append(gid)

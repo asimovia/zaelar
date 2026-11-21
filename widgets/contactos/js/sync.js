@@ -133,18 +133,21 @@ export function renderSyncBox(el, data, ctx, sync, redraw){
   }
 
   const foot = el2("div","ctsyncfoot");
-  // The one control (2026-11-21): what he changed here goes to Google — what Google holds comes in by itself.
-  // V2-887 step 9: a pass under way survives a tab switch and a re-render — the element keeps it until the action
-  // answers, and the engine says so too (`sync.running`); pressed once, it cannot be pressed twice.
-  const busy = !!el._ctSyncing || !!sync.running;
-  const go = el2("button","ctbtn", busy ? tt("syncing", null, "Sincronizando…") : tt("sync_to_google", null, "Sincronizar con Google"));
-  go.disabled = busy;
-  go.onclick = async()=>{
-    el._ctSyncing = true; go.disabled = true; go.textContent = tt("syncing", null, "Sincronizando…");
-    try { const nd = await ctx.action("sync_contacts", {}); el._ctSyncing = false; redraw(nd); }
+  // The one control (2026-11-21): a SWITCH, off by default — on, what he changes here goes to Google too; what
+  // Google holds comes in by itself either way. A pass under way survives a re-render (`sync.running`).
+  const out = !!sync.out, busy = !!el._ctSyncing || !!sync.running;
+  const sw = el2("button","ctswrow" + (out ? " on" : ""));
+  sw.appendChild(el2("span","ctsw"));
+  sw.appendChild(el2("span","ctswtx", tt("sync_to_google", null, "Enviar mis cambios a Google")));
+  sw.appendChild(el2("span","ctswsub", busy ? tt("syncing", null, "Sincronizando…")
+    : out ? tt("sync_out_on", null, "encendido") : tt("sync_out_off", null, "apagado")));
+  sw.disabled = busy;
+  sw.onclick = async()=>{
+    el._ctSyncing = true; sw.disabled = true;
+    try { const nd = await ctx.action("sync_contacts", {out: !out}); el._ctSyncing = false; redraw(nd); }
     catch(e){ el._ctSyncing = false; redraw(null); }
   };
-  foot.appendChild(go);
+  foot.appendChild(sw);
   const when = el2("div","ctsyncwhen");
   when.appendChild(el2("div",null, sync.last
     ? tt("sync_last", {when: new Date(sync.last*1000).toLocaleString(_LANG)},

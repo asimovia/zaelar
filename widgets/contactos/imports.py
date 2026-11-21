@@ -6,8 +6,8 @@ readable, and a matcher that grows a key per source is the file nobody opens twi
 
 ## The one law, for every source (the operator, 2026-11-21)
 
-> The external connectors rule in everything: edits, deletions and the rest. What he edits here leaves for Google
-> by its sync button. A person is told apart by PHONE > address > account.
+> The external connectors rule in everything: edits, deletions and the rest. What he edits here leaves for Google only
+> with its outbound switch on (off by default). A person is told apart by PHONE > address > account.
 
 `_refresh` is what a pass does to a row that exists, Google's included: the source's FIELDS replace ours, edited
 here or not; its PHONES, ADDRESSES, CHANNELS, GROUPS and NAMES join ours (the name it replaces stays findable —

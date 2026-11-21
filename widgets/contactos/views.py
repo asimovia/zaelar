@@ -98,10 +98,13 @@ def _a_show_contact(action, payload, q, db, contacts, now) -> dict:
 
 
 def _a_sync_contacts(action, payload, q, db, contacts, now) -> dict:
-    # `import_google` is kept as an alias: it shipped in the manifest for one build and a model that
-    # learned it must not start getting «acción desconocida» for asking the same thing.
+    # The OUTBOUND switch of Google (2026-11-21, off by default): `out` sets it; a pass runs now, sending his changes
+    # only while it is on. `import_google` is an alias a model may have learned.
+    st = db.setdefault("sync", {})
+    if "out" in payload:
+        st["out"] = _d._truthy(payload.get("out"))
     res = _d.gcontacts.sync(db, merge=_d.gmerge.merge_imported, remove=_d.gmerge.drop_deleted,
-                         since=float((db.get("sync") or {}).get("last") or 0.0))
+                         since=float(st.get("last") or 0.0), pull_only=not st.get("out"))
     if not res.get("ok"):
         # Google is not reachable: the card still answers with what it holds, and the reply OFFERS the sources
         # that are connected — importing from one of them is his choice, never done on his behalf.

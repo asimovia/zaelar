@@ -311,6 +311,7 @@ def test_deleting_a_contact_HERE_queues_it_for_google(ct):
     ct.apply_action("add_contact", {"name": "Marta Ruiz"})
     db = ct.load_db()
     db["contacts"][0]["googleId"] = "people/c1"
+    db["sync"] = {"out": True}                     # his outbound switch: on (off, nothing is queued — see below)
     from widgets import store
     store.save(ct.WIDGET_ID, db)
     ct.apply_action("remove_contact", {"contactId": db["contacts"][0]["id"]})
@@ -392,6 +393,27 @@ def test_a_linked_account_is_read_with_no_switch_and_only_PULLED(ct, monkeypatch
     monkeypatch.setattr(gcontacts, "sync", lambda db, **k: calls.append(k) or {"ok": True})
     gcontacts.tick(_Ctx())
     assert len(calls) == 1 and calls[0]["pull_only"] is True, calls
+
+
+def test_his_outbound_switch_is_off_by_default_and_on_it_sends(ct, monkeypatch):
+    """2026-11-21: off, nothing leaves for Google — not an edit, not a deletion; on, his changes go first."""
+    _linked(monkeypatch)
+    calls = []
+    monkeypatch.setattr(gcontacts, "sync", lambda db, **k: calls.append(k["pull_only"]) or {"ok": True})
+    assert gcontacts.sync_state({})["out"] is False
+    ct.apply_action("add_contact", {"name": "Marta Ruiz"})
+    cid = ct.load_db()["contacts"][0]["id"]
+    db = ct.load_db()
+    db["contacts"][0]["googleId"] = "people/c1"
+    ct.store.save(ct.WIDGET_ID, db)
+    ct.apply_action("remove_contact", {"contactId": cid, "confirmed": True})
+    assert not (ct.load_db().get("sync") or {}).get("pendingDeletes"), "off: a deletion is never queued for Google"
+    ct.apply_action("sync_contacts", {"out": True})
+    assert ct.load_db()["sync"]["out"] is True and calls == [False], "on: a pass that sends runs at once"
+    gcontacts.pull()
+    assert calls == [False, False], "and every pass after it sends too"
+    ct.apply_action("sync_contacts", {"out": False})
+    assert calls[-1] is True
 
 
 def test_a_pass_that_just_ran_does_not_run_again(ct, monkeypatch):

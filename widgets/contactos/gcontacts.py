@@ -8,8 +8,9 @@ Nothing here imports `data` at module scope — only lazily, inside the function
 ## Who wins a conflict
 
 The source rules what it brings (2026-11-21, `imports._refresh`, the one law for every source): a pull writes
-Google's fields over ours. What he changed here goes TO Google when he presses «Sync with Google» — the push half
-(rows whose `touchedAt` is newer than their `pushedAt`) runs before the pull, so his edit leaves first.
+Google's fields over ours. What he changed here goes TO Google only while his outbound switch is on (`sync.out`, off
+by default): then every pass runs the push half (rows whose `touchedAt` is newer than their `pushedAt`, and the
+deletions queued while it is on) before the pull, so his edit leaves first.
 """
 from __future__ import annotations
 
@@ -106,7 +107,7 @@ def sync_state(db: dict) -> dict:
         "tier": (o.account("google-contacts").get("tier") if o and connected else "") or "",
         "last": float(s.get("last") or 0.0), "lastManual": float(s.get("lastManual") or 0.0),
         "lastResult": s.get("lastResult") or {},
-        "running": running(),
+        "running": running(), "out": bool(s.get("out")),      # his outbound switch, off by default
         # Said out loud so the card can promise the interval it actually runs at instead of a number
         # somebody typed into a label and nobody kept in step with the scheduler.
         "every": int(PERIOD),
@@ -206,15 +207,15 @@ def linked() -> bool:
 
 
 def pull() -> dict:
-    """ONE inbound pass, written: Google's rows folded into the directory, nothing of his sent (the outbound half is
-    his button, `sync_contacts`)."""
+    """ONE pass, written: Google's rows folded into the directory, and his changes sent first only while his outbound
+    switch is on (`sync.out`, off by default — `sync_contacts`)."""
     from . import data as _d
     with _d.store.mutating(_d.WIDGET_ID):         # load → Google pass → save is ONE step (see store.mutating)
         db = _d.load_db()
         if any(c.get("googleId") and "google" not in (c.get("bySource") or {}) for c in db.get("contacts") or []):
             db.setdefault("sync", {})["token"] = ""       # a row with no record of what Google brought: read it all
         res = sync(db, merge=_d._merge_imported, since=float((db.get("sync") or {}).get("last") or 0.0),
-                   remove=_d._drop_deleted, pull_only=True)
+                   remove=_d._drop_deleted, pull_only=not (db.get("sync") or {}).get("out"))
         if not res.get("ok"):
             # A pass that failed still moves `last`, or a dead token would make every tick retry forever and
             # hammer Google from a loop nobody is watching. The error rides in `lastResult` for the card.

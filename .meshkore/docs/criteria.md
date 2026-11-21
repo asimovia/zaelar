@@ -965,14 +965,14 @@ Flash keeps the conversation; the row is what both brains read.
  thrown away: the name not shown stays as a name the person is known by, with its source, and finds her; the folded
  row is kept whole, its id keeps answering, and `split_contact` restores it for good. ONE law for every source
  (2026-11-21, `imports._refresh`/`forget`): the source rules what it brings — its fields and name replace ours,
- edited here or not (his edits leave for Google by its button), its numbers and addresses join ours, its ★ only
+ edited here or not (his edits leave for Google only with its outbound switch on, off by default), its numbers and addresses join ours, its ★ only
  stars; whom it touches is decided by its own id, then PHONE > address > account; a person it removes goes, edited
  or ★ alike, unless what is left proves her better than anything it brought — then only its part goes (node 5.27). What a platform
  changes arrives by itself: pushed when the connector can tell (a `refresh` never adds anybody), read on every
  pass of a linked source. Linking a source IS the ask (2026-11-21): ONE door, `sources.import_linked`, reads every
  linked source — on the link (the Google consent, a messaging account first seen connected with its book never
  read), and at a start for every source whose book was never read here (a reset, a source linked while off), agent running or not; then the inbound
- half runs on its cadence with no switch, and the one control left sends his changes TO Google (`sync_contacts`).
+ half runs on its cadence with no switch, and the one control left is the OUTBOUND switch per writable connector, off by default (`sync_contacts {out}`).
  A person it brings that a row proves is a channel of that row. One address book's two entries on one line are one person only when they start with
  the same given name or one is a one-word stem of the other; a shared surname proves nothing. A said NAME is
  scored word by word (`contactos/who.py`: sound, stem, one slip, any order, an address that sounds like it) with

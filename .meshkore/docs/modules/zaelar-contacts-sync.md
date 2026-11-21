@@ -41,7 +41,7 @@ agenda mirrors Google Calendar.
 
 That makes «who wins» a question every pass has to answer, and the answer (the operator, 2026-11-21) is **the
 source rules what it brings** — ONE law for every source (`imports._refresh`): its fields replace ours, its phones,
-addresses, channels and names join ours. What he changed here goes to Google by his «Sync with Google» button.
+addresses, channels and names join ours. What he changed here goes to Google only with his outbound switch on.
 
 ```
   ┌── PUSH ──┐  rows whose `touchedAt` is newer than their `pushedAt` — he changed it, Google has not
@@ -57,7 +57,8 @@ addresses, channels and names join ours. What he changed here goes to Google by 
 Sync is not a one-off import: linking the account IS the ask (2026-11-21). The consent reads it at once
 (`sources.import_linked`, the one door, also called at a start for every book never read here), and from then on the
 inbound half stays on with no switch: `widgets/background.py` calls `data.tick` on the manifest's cycle. The one
-control on the card is the outbound half — «Sync with Google» (`sync_contacts`) sends what he changed here. The period lives in `gcontacts.PERIOD`,
+control on the card is the outbound SWITCH, off by default (`sync_contacts {out}` → `sync.out`): on, every pass
+sends what he changed here (and the deletions made while it is on) before it reads; off, nothing leaves. The period lives in `gcontacts.PERIOD`,
 not in the manifest — the scheduler wakes the module far more often than it should talk to Google, so a
 card reopening never triggers a pass and the interval can change in one place. The card reads it from
 `sync_state().every` rather than carrying a number nobody keeps in step.
@@ -155,7 +156,7 @@ A name is never a key. What only he knows he says once: `merge_contacts`.
   are, and only those name a person outright.
 - **Staying in step.** A change on the platform arrives by itself: PUSHED when the connector can tell — the
   WhatsApp bridge reports renames and the phone it learns behind a linked id, and a push only refreshes people
-  already here — and PULLED on every pass of a linked source (the Google pass is pull-only; only his button sends).
+  already here — and PULLED on every pass of a linked source (the Google pass sends only with his outbound switch on).
 - **A linked source feeds the directory by itself** (2026-11-18, one door since 2026-11-21). Linking the account
   is the ask: `sources.import_linked` reads it when the account is first seen connected with its book never read
   (`linked_now`, told by the connector's status), at the Google consent, and at a start for every book never read here (a reset, a source linked while the engine was off);

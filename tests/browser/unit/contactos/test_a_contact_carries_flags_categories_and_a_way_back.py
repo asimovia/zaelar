@@ -71,6 +71,7 @@ def test_a_deleted_contact_comes_back_as_it_was(ct):
     row = _row(ct, "Iván")
     db = ct.load_db()
     db["contacts"][0]["googleId"] = "people/c42"
+    db["sync"] = {"out": True}                     # his outbound switch on: the deletion is queued for Google
     from widgets import store
     store.save("contactos", db)
     ct.apply_action("remove_contact", {"contactId": row["id"]})

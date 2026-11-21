@@ -319,7 +319,7 @@ def test_the_push_half_runs_BEFORE_the_pull_half(ct, monkeypatch):
     monkeypatch.setattr(svc, "fetch", lambda provider_id="google-contacts", **kw: (order.append("fetch"),
                                                                     {"ok": True, "contacts": []})[1])
     ct.apply_action("add_contact", {"name": "Marta Ruiz"})
-    ct.apply_action("sync_contacts", {})
+    ct.apply_action("sync_contacts", {"out": True})
     assert order == ["push", "fetch"]
 
 
@@ -335,7 +335,7 @@ def test_a_refused_push_does_not_cancel_the_pull(ct, monkeypatch):
                                   "city": "", "address": "", "notes": "", "groups": [],
                                   "favorite": False, "googleId": "people/c1"}]})
     ct.apply_action("add_contact", {"name": "Marta Ruiz"})     # something for the push half to refuse on
-    res = ct.apply_action("sync_contacts", {})
+    res = ct.apply_action("sync_contacts", {"out": True})
     assert res["ok"] is True
     assert res["result"]["pushError"] == "solo lectura"
     assert res["result"]["added"] == 1
