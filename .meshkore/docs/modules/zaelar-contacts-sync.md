@@ -157,10 +157,14 @@ A name is never a key. What only he knows he says once: `merge_contacts`.
 - **Staying in step.** A change on the platform arrives by itself: PUSHED when the connector can tell — the
   WhatsApp bridge reports renames and the phone it learns behind a linked id, and a push only refreshes people
   already here — and PULLED on every pass of a linked source (the Google pass sends only with his outbound switch on).
+  Both are EVENTS first (2026-11-21): a pushed change goes through `sources.import_linked` at once, as a refresh, and
+  a message from someone no row holds (`directory.note_inbound`) reads that source's book — at most once per
+  `sources.EVENT_GAP_S`, however many arrive. The widget tick is only the safety net.
 - **A linked source feeds the directory by itself** (2026-11-18, one door since 2026-11-21). Linking the account
   is the ask: `sources.import_linked` reads it when the account is first seen connected with its book never read
   (`linked_now`, told by the connector's status), at the Google consent, and at a start for every book never read here (a reset, a source linked while the engine was off);
-  then every 15 minutes (`sources._due`). There is no switch for the inbound half. An arriving person that a row
+  on its events (above), and every 15 minutes as the safety net (`sources._due`). There is no switch for the inbound
+  half. An arriving person that a row
   already proves becomes a CHANNEL of that row — the row now «has WhatsApp» — and only the others become rows.
 - **The names a conversation carried.** Before a pass is folded in, each arriving person gains the names its own
   conversation has had in the message log (`sources._names_seen`, over `connectors.messaging.archive.chats`), by
@@ -205,6 +209,7 @@ members for one such pass (`sources.owe_members`, once per store).
 | a stem («Salva» of «Salvador») | 0.75 |
 | inside a name written joined | 0.7 |
 | one slip of spelling — a letter missing, added, changed, or two swapped | 0.6 |
+| a short form inside the other, past its start («Toni» · «Antonio», either way) — only beside other words that name the row; alone it names nobody | 0.65 |
 
 Said words are matched in any order, each to a different word of the name, against every name the row is known by;
 his own word for the person (`aliases`) is the person outright; and what he said, joined, sounding like the part
@@ -226,7 +231,19 @@ never a match. Readers:
   `match` and `unmatched`; the conversation he has open is still the first reading (`in_front`), and when it only
   SHARES part of the name it is the one to ask about first (`shares`).
 
-Cost: one pass over the directory in memory (about 15 ms over 2 700 rows); nothing is sent to a model.
+**Which of the people who carry it** (2026-11-21, `directory.nearest`): the CLOSEST level any full match is on
+decides — his favorite (or alias, relation), then a message either way within 7 days, then within 40
+(`contacts.windows_days` in genesis, his `config/contacts.json` on top), then the rest. One person there is the answer;
+several there is the question, among them only. Among the matches, the `sure` ones are read first, so a short form
+never outranks the name itself. When he last exchanged a message with a person is read from the messaging archive
+over every conversation the row holds (`directory.last_contact`, cached a few seconds); `who.find(pick=False)` lists
+every carrier for «which … do I have».
+
+**The card's search** (`model.matches`) reads a name the same way (`who.score`) and the card shows the rows the
+spoken search found (`show_view` pushes their ids), instead of filtering again by substring.
+
+Cost: one pass over the directory in memory (about 15 ms over 2 700 rows, 30–80 ms over 4 000 with the archive's
+recency); nothing is sent to a model.
 
 ## Two People API rules the code is built around
 
