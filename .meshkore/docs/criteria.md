@@ -1365,9 +1365,9 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  2026-11-20, the steps since 2026-11-21 (INI-078) · nodes 13.107.
 - **CRIT-CT10 · A voice answer with work to do is covered by ONE line**: chosen by the host's one function
  (`cover.cover_line`: Jev over the language pack's catalog, a tool narrowing it to the classes that fit, the picker of
- the tool's class without a sure choice), asked as the run starts and said by voice once per REQUEST — at the first
- tool with no word of the answer before it, or past `cover_after_ms` with no first event; never on a typed question,
- never after the answer, never the line his yes is read against. — since 2026-11-21 (V2-943) · nodes 13.171, 13.172.
+ the tool's class without a sure choice), asked as the run starts and said by voice once per REQUEST, only where
+ there is work — at the first tool with no word of the answer before it, never on a late first token alone; never on a
+ typed question, never the line his yes is read against. — since 2026-11-21 (V2-943) · nodes 13.171, 13.172.
 - **CRIT-CT11 · A line owed rides the answer in course**: the lines owed by voice that nobody took are in the state
  (ARRIVED, a key only with its line whole); the model's answer published with them in view settles them, the host's
  own lines carry nothing, and the free moment still says them as they are. — since 2026-11-21 (V2-943) · nodes 13.171.

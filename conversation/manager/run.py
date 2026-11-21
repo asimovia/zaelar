@@ -181,7 +181,6 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
     except Exception as e:  # noqa: BLE001 — every failure of a run ends visibly; the class is recorded by name
         await _fail(conv, r, f"{type(e).__name__}")
     finally:
-        _cover_in_time(r)
         if r.parked is None:                    # a reply waiting for its grace keeps the run as the one in course
             conv.current = None
             if conv.state is MgrState.RUNNING:
@@ -280,7 +279,6 @@ async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = Fa
     r.effect_open = True                            # sealed: its line is going out
     reply = choose(envs, conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint)), text_gets_voice=False)
     channels = frozenset({"text"}) if screen_only else reply.channels
-    r.published = True
     await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=line, channels=channels,
                            endpoint=r.ctx.endpoint, trace=r.trace, iv=users[0].refs.intervention_id, origin=FAILURE)
     return True
@@ -375,7 +373,6 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                 _checkpoint(conv, r)
                 if first:
                     first = False
-                    _cover_in_time(r)               # the model answered: no cover for a late first token
                     _emit(conv, "model_first_token", r, ttft_ms=conv.clock.mono_ms() - t0)
                     stage = "model_first_ms" if n_step == 0 else "model_after_tool_ms"
                     r.stages[stage] = r.stages.get(stage, 0) + conv.clock.mono_ms() - t_step
@@ -792,7 +789,6 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
     if reply.voice_unavailable:
         conv.speaker.voice_unavailable(r.run_id, r.ctx.endpoint, r.trace)
     conv.state = MgrState.SPEAKING
-    r.published = True                          # a cover still being chosen is never said after its answer
     t_say = conv.clock.mono_ms()
     if "parked_at" in r.stages:
         r.stages["grace_wait_ms"] = max(0, conv.clock.now_ms() - r.stages.pop("parked_at"))
@@ -843,8 +839,8 @@ def _seal_batch(conv: "Conversation", r: "Running", batch: Batch) -> bool:
 # ── the cover: the line said while a voice answer works ──────────────────────────────────────────────────────────
 
 def _cover_start(conv: "Conversation", r: "Running") -> None:
-    """The host starts choosing the run's cover line now, in parallel with the model, and a timer says it if the model's
-    first event is late. Nothing without the host's `cover`. One per REQUEST, not per run: a run cut where it waited
+    """The host starts choosing the run's cover line now, in parallel with the model: Jev's choice is ready by the time a
+    tool is called. Nothing without the host's `cover`. One per REQUEST, not per run: a run cut where it waited
     (`_cut`) comes back with his new words, and a request whose cover already sounded is not covered again."""
     if getattr(conv.words, "cover", None) is None or r.cover is not None:
         return
@@ -852,31 +848,17 @@ def _cover_start(conv: "Conversation", r: "Running") -> None:
            for _k, row in conv.store.view(conv.account).recent("says", 8)):
         r.covered = True
         return
-    near = _his_text(r)
-    r.cover = {"pick": asyncio.ensure_future(asyncio.to_thread(conv.words.cover, near, "")),
-               "late": asyncio.ensure_future(_cover_late(conv, r))}
-
-
-async def _cover_late(conv: "Conversation", r: "Running") -> None:
-    await conv.clock.sleep_until(conv.clock.mono_ms() + conv.cfg.cover_after_ms)
-    await _cover(conv, r, "")
-
-
-def _cover_in_time(r: "Running") -> None:
-    """The model's first event came (or the run ended): the timer of the late first token is over."""
-    late = r.cover.get("late") if isinstance(r.cover, dict) else None
-    if late is not None and not r.covered and not late.done() and late is not asyncio.current_task():
-        late.cancel()                               # a timer that already fired finishes its own decision
+    r.cover = asyncio.ensure_future(asyncio.to_thread(conv.words.cover, _his_text(r), ""))
 
 
 async def _cover(conv: "Conversation", r: "Running", hint: str) -> None:
-    """Say the cover line once per run: by voice only, on a device the reply would speak on, never over his open voice,
-    never after the answer went out, never in a run being stopped. The host's choice waits at most `cover_pick_ms`:
-    late, nothing is said. `hint`: the tool the model called first ("" when the first token is what was late)."""
-    if r.covered or r.published or r.interrupt is not None or not isinstance(r.cover, dict):
+    """Say the cover line once per request, only where there IS work: before the first tool of a step with no word of
+    the answer before it (`hint`: that tool). By voice only, on a device the reply would speak on, never over his open
+    voice, never in a run being stopped. A turn with no tool has none — a late first token is not work (2026-11-21: «Vaya.»
+    heard «Vale…» and then nothing). The host's choice waits at most `cover_pick_ms`: late, nothing is said."""
+    if r.covered or r.interrupt is not None or r.cover is None:
         return
     r.covered = True
-    _cover_in_time(r)
     device = conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint))
     if "voice" not in choose(tuple(r.ctx.batch.values()), device, text_gets_voice=False).channels:
         return
@@ -889,9 +871,9 @@ async def _cover(conv: "Conversation", r: "Running", hint: str) -> None:
         _emit(conv, "command", r, command="cover_skipped", reason=type(e).__name__)
         return
     line = str(line or "").strip()
-    if not line or r.published or r.interrupt is not None or hold.open_on(conv, *hold.devices_of(r)) is not None:
+    if not line or r.interrupt is not None or hold.open_on(conv, *hold.devices_of(r)) is not None:
         return
-    _emit(conv, "command", r, command=COVER, hint=hint or "late_first_token", chars=len(line))
+    _emit(conv, "command", r, command=COVER, hint=hint, chars=len(line))
     try:
         await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=line, channels=frozenset({"voice"}),
                                endpoint=r.ctx.endpoint, trace=r.trace, origin=COVER)

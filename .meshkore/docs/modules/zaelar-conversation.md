@@ -162,8 +162,8 @@ A voice answer with work to do is never silent while it works: as the run starts
 cover line (`Words.cover`, in a thread, beside the model) — the host's `cover.cover_line` has Jev choose from the
 language pack's catalog (short, act, look, search, recall, long, wait) the line that fits his words, narrowed by the
 class of the tool the model called (`declared.json` → `cover`), else the pack's picker for that class. It is said by
-voice, once per request: before the first tool of a step with no word of the answer before it, or when the first event
-is past `cover_after_ms`; a choice later than `cover_pick_ms`, a typed question, or an answer already out says nothing.
+voice, once per request, only where there is work: before the first tool of a step with no word of the answer before
+it — a late first token alone is no work; a choice later than `cover_pick_ms`, or a typed question, says nothing.
 Its `says` row has `origin: cover`: it answers nothing, so it is never the line his next words or his yes are read
 against, and its end is not the answer's. The lines owed by voice that nobody took yet are in the state as ARRIVED
 (`Owed.arrived`, their keys in the block's ref): the model's answer published with them in view settles them (`Owed.settle`);
@@ -258,7 +258,7 @@ run opens a trace of its own with its origin; it is a flow only when it did some
 counted apart (`discarded`), like an ear's discard (`turns.py`).
 
 A run's `command` events name what it did beside its order: `cover` (the line said while it worked, with the tool it
-covered or `late_first_token`), `cover_skipped` (chosen too late), `arrived_said` (lines owed its answer carried) and
+covered), `cover_skipped` (chosen too late), `arrived_said` (lines owed its answer carried) and
 `cut_waiting` (cancelled where it waited, superseded or held).
 
 Seven kinds, `conv_ear`, `conv_inbox`, `conv_run`, `conv_ledger`, `conv_effect`, `conv_mouth`, `conv_close`

@@ -87,9 +87,8 @@ class Config:
     tool_ms: int = 15_000
     mouth_ms: int = 3_000
     memory_ms: int = 1_500
-    #: the line said while a voice answer works (`run._cover`): said at the tool seam, or when the model's first event
-    #: has not come after `cover_after_ms`; the host's choice waits at most `cover_pick_ms` — late, nothing is said.
-    cover_after_ms: int = 1_500
+    #: the line said while a voice answer works (`run._cover`), at the seam of its first tool: the host's choice waits at
+    #: most `cover_pick_ms` — late, nothing is said.
     cover_pick_ms: int = 300
     #: a line we said with no `SayEnded` after this (plus ~80 ms a character) ended «unknown»: acks get lost, and the
     #: manager never waits on one forever.

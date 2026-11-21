@@ -80,7 +80,6 @@ class Running:
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
     cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)
     covered: bool = False                 # its cover line was said, or its moment passed: once per run
-    published: bool = False               # its answer went out: a cover never follows it
     arrived: tuple = ()                   # the keys of the lines owed that its state showed (ARRIVED): said by its reply
     effect_open: bool = False             # an effect in flight (an act submitted, his words at a door, a publication
                                           # sealed, a stop handed over): the run is never cut while it waits on one

@@ -8,9 +8,9 @@ whole time — three web searches in a row inside one answer, nothing said until
 ## What is pinned here
 
 The manager asks the host for the line as its run starts (`Words.cover`, in parallel with the model) and SAYS it, by
-voice and once per run: when the model's first step calls a tool with no word of the answer before it — before the tool
-runs —, or when the model's first event is late (`cover_after_ms`). The host's choice waits at most `cover_pick_ms`:
-late, nothing is said. Never on a typed question, never after the answer went out. And the lines owed by voice that the
+voice and once per request, only where there is work: when a step calls a tool with no word of the answer before it —
+before the tool runs. A turn with no tool has none, however late its first token (2026-11-21: «Vaya.» heard «Vale…»
+and then nothing). The host's choice waits at most `cover_pick_ms`: late, nothing is said. Never on a typed question. And the lines owed by voice that the
 state showed (ARRIVED) are settled by the model's answer that carried them: never said again in the next free moment.
 """
 from __future__ import annotations
@@ -103,29 +103,6 @@ def test_a_typed_question_has_no_cover(store):
     assert "w_cover" not in _texts(h) and not h.conv.words.asked
 
 
-def test_a_late_first_token_is_covered(store):
-    async def late():
-        await asyncio.sleep(0.01)                       # the run's timer is armed…
-        h.clock.advance(h.conv.cfg.cover_after_ms + 1)  # …and the model says nothing past it
-        await asyncio.sleep(0.05)
-    h = _harness(store, [[late(), reply("w_answer")]])
-    _patient(h)
-    h.utter([(["w1"], 0)])
-    h.settle()
-    assert _texts(h) == ["w_cover", "w_answer"] and h.conv.words.asked[-1] == ("w1", "")
-
-
-def test_a_first_token_in_time_is_not_covered_however_long_the_rest_takes(store):
-    async def slow():
-        await asyncio.sleep(0.01)
-        h.clock.advance(h.conv.cfg.cover_after_ms + 1)
-        await asyncio.sleep(0.05)
-    h = _harness(store, [[TextDelta("w"), slow(), reply("w_answer")]])
-    h.utter([(["w1"], 0)])
-    h.settle()
-    assert _texts(h) == ["w_answer"]
-
-
 def test_a_cover_chosen_late_is_never_said(store):
     words = _Words(delay_s=0.0)
     h = _harness(store, [[ToolCall("t1", "search", {})], [reply("w_answer")]], words=words)
@@ -141,21 +118,16 @@ def test_a_cover_chosen_late_is_never_said(store):
     assert _texts(h) == ["w_answer"] and "cover_skipped" in str(h.tel.events)
 
 
-def test_a_cover_never_goes_after_its_answer(store):
+def test_a_turn_with_no_tool_has_no_cover_however_late_its_first_token(store):
     async def late():
         await asyncio.sleep(0.01)
-        h.clock.advance(h.conv.cfg.cover_after_ms + 1)
-        await asyncio.sleep(0.02)                       # the timer fired: its choice is on its way…
-    words = _Words(delay_s=0.15)                        # …and lands after the answer went out
-    h = _harness(store, [[late(), reply("w_answer")]], words=words)
-    h.live = False
-
-    async def live_loop():                              # the body's loop goes on after the run: the choice lands
-        await h.conv.pump()
-        await asyncio.sleep(0.3)
+        h.clock.advance(10_000)                         # far past any threshold: the model is slow, and does no work
+        await asyncio.sleep(0.05)
+    h = _harness(store, [[late(), reply("w_answer")]])
     h.utter([(["w1"], 0)])
-    asyncio.run(live_loop())
-    assert _texts(h) == ["w_answer"] and len(words.asked) == 2
+    h.settle()
+    asyncio.run(asyncio.sleep(0.1))
+    assert _texts(h) == ["w_answer"]
 
 
 class _Arrived:
