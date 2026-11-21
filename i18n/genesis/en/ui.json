@@ -1320,6 +1320,8 @@
  "widgets.mensajeria.compose_ph": "Type your reply… (or say it out loud and it lands here)",
  "widgets.mensajeria.confirm.compose": "Shall I send that email?",
  "widgets.mensajeria.confirm.create_group": "Shall I create the group “{name}” with {members}?",
+ "widgets.mensajeria.confirm.add_to_group": "Shall I add {members} to the group “{group}”?",
+ "widgets.mensajeria.confirm.remove_from_group": "Shall I remove {members} from the group “{group}”?",
  "widgets.mensajeria.confirm.leave_group": "I found {groups}. Shall I leave them and remove them from your chats? This cannot be undone.",
  "widgets.mensajeria.confirm.discard_draft": "Shall I discard that draft? It is deleted and nothing is sent.",
  "widgets.mensajeria.confirm.clear_signature": "Shall I delete your whole email signature?",

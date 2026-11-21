@@ -86,6 +86,10 @@ TYPES: tuple[EventType, ...] = (
     # did not say reaches anyone. A group born WITH a first message is a send (the card's `consent_scope` says so).
     EventType("messaging.create_group", OUT, "a group is created in a messaging app with people he named",
               grant="message", level="standard", effect="external.send", owner="send"),
+    # Who is in one of his groups, changed as its administrator: people he named added, or removed — undone by the
+    # opposite change, and it touches other people, so it asks once.
+    EventType("messaging.group_members", OUT, "people he named are added to or removed from one of his messaging groups",
+              grant="message", level="sensitive", effect="external.send", owner="send"),
     # Leaving a group removes him from it and deletes the chat from his list: nothing undoes it, so it asks once.
     EventType("messaging.leave_group", OUT, "he leaves a messaging group and it is removed from his chats",
               grant="message", level="sensitive", effect="external.send", owner="send"),

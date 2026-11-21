@@ -73,6 +73,12 @@ async def create_group(subject: str, participants: list[str]) -> dict:
     return await _request("POST", "/group", body={"subject": subject, "participants": participants}, timeout=60.0)
 
 
+async def group_participants(chat_id: str, action: str, participants: list[str]) -> dict:
+    """Add these JIDs to a WhatsApp group of his, or remove them (`action`: add | remove): {id, done}."""
+    return await _request("POST", "/group/participants",
+                          body={"chatId": chat_id, "action": action, "participants": participants}, timeout=60.0)
+
+
 async def leave_group(chat_id: str) -> dict:
     """Leave a WhatsApp group and remove its chat from his list: {left, deleted}. `deleted` is False when the bridge
     left the group but could not delete the chat on the phone (it still drops it from its own book)."""

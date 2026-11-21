@@ -29,6 +29,26 @@ async def _drain_unread() -> None:
             _svc._note(f"[SISTEMA] No pude dejar como no leído ese chat de Telegram ({e}). Díselo al operador.")
 
 
+async def _members(order: dict, peers: list, name: str) -> None:
+    """Add people to a group of his, or remove them (`kick_participant`); the group's chat row echoed with the order's
+    `ref` is its receipt, and a failure is said once, plainly."""
+    from telethon.tl.functions.channels import InviteToChannelRequest
+    cid = str(order.get("chatId") or "")
+    try:
+        group = await _svc._client.get_input_entity(int(cid) if cid.lstrip("-").isdigit() else cid)
+        if order["op"] == "add":
+            await _svc._client(InviteToChannelRequest(group, peers))
+        else:
+            for peer in peers:
+                await _svc._client.kick_participant(group, peer)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Telegram: no pude cambiar los miembros de {name}: {e}")
+        ingest.publish_send_failed(order, "Telegram refused to change the group")
+        return
+    ingest.publish_chats("telegram", [{"chatId": cid, "name": name, "kind": "group", "ts": time.time(),
+                                        "preview": "", "ref": str(order.get("ref") or "")}])   # the order's echo
+
+
 async def _drain_groups() -> None:
     """Create the groups the operator asked for, as Telegram's «New group» does today: a supergroup with these
     people invited. Members arrive resolved (an id we hold, or a @username / phone Telethon resolves)."""
@@ -49,6 +69,9 @@ async def _drain_groups() -> None:
                 unknown.append(str((m or {}).get("name") or (m or {}).get("to") or ref))
         if unknown:
             ingest.publish_send_failed(order, "Telegram cannot reach " + ", ".join(unknown))
+            continue
+        if order.get("op") in ("add", "remove"):       # who is in one of his groups: the same order, its group named
+            await _members(order, peers, name)
             continue
         try:
             res = await _svc._client(CreateChannelRequest(title=name, about="", megagroup=True))

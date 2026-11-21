@@ -14,6 +14,6 @@ from .send import (  # noqa: F401
 from .fetch import (  # noqa: F401
     _a_fetch_now, _a_set_autoresponder, _a_clear_autoresponder, _a_search_archive, _a_peek, _a_unread, _a_archive)
 from .groups import (  # noqa: F401
-    _GROUP_PLATFORMS, _a_create_group, _a_set_media_days, _a_set_signature, _a_set_signature_line,
+    _GROUP_PLATFORMS, _a_create_group, _a_group_members, _a_set_media_days, _a_set_signature, _a_set_signature_line,
     _a_clear_signature, _a_hide, _a_set_notify, _a_unhide)
 from .leave import _a_leave_group  # noqa: F401,E402

@@ -38,6 +38,7 @@
       "messaging.autorespond": "never",
       "messaging.send_new": "allow",
       "messaging.leave_group": "ask",
+      "messaging.group_members": "ask",
       "account.disconnect": "allow",
       "payment.authorize": "ask",
       "web.commit": "ask",

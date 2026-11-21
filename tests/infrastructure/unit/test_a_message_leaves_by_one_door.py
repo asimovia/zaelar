@@ -61,6 +61,7 @@ QUEUE = {
     "widgets/mensajeria/actions/send.py::_a_send_to": 1,
     "widgets/mensajeria/card_send.py::send": 1,                    # his hand on the card
     "widgets/mensajeria/actions/groups.py::_a_create_group": 1,
+    "widgets/mensajeria/actions/groups.py::_a_group_members": 1,   # 2026-11-21: who is in one of his groups — the group queue's own order
     "widgets/mensajeria/actions/leave.py::_a_leave_group": 1,
     "nucleo/send/deliver.py::_reply": 1,                           # the message owner, a threaded reply
     "nucleo/errands/wake.py::_send": 1,                            # an errand's reply

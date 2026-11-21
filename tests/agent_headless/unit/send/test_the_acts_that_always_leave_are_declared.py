@@ -18,7 +18,8 @@ DECLARED = sorted(a for a, s in (runtime.get("mensajeria") or {}).get("actions",
 
 
 def test_the_acts_that_always_leave_are_the_ones_that_queue_every_time():
-    assert set(DECLARED) == {"send_to", "forward", "create_group", "leave_group"}, DECLARED
+    assert set(DECLARED) == {"send_to", "forward", "create_group", "leave_group", "add_to_group",
+                             "remove_from_group"}, DECLARED
     assert all(effects.leaves("mensajeria", a) for a in DECLARED), "a mark on an act that never leaves means nothing"
 
 

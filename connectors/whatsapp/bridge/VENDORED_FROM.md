@@ -43,6 +43,9 @@ y reaplicarlos tras un re-vendor. Parches actuales (INI-014):
    mapping knows (`phoneJid`: itself, or `lidToPhone` / `lidMapping.getPNForLID` for a `@lid`), since a `@lid`
    participant is answered `bad-request`; one with no known phone is answered `422 {error: no_phone, unknown}`,
    never guessed.
+6. **`POST /group/participants`** (group members) — adds people to a group of his, or removes them
+   (`sock.groupParticipantsUpdate`, as its administrator), each by `phoneJid`; one with no known phone, or one
+   WhatsApp did not take (its per-participant status), is answered `422 {error, unknown}`, never guessed.
 
 ## Re-vendoring (adoptar mejoras de upstream)
 

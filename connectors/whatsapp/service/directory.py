@@ -213,6 +213,21 @@ async def _drain_unread() -> None:
             _svc._note(f"[SISTEMA] No pude dejar como no leído ese chat de WhatsApp ({e}). Díselo al operador.")
 
 
+async def _members(order: dict, members: list[str], name: str) -> None:
+    """Add people to a group of his, or remove them; the group's chat row echoed with the order's `ref` is its receipt,
+    and a failure names who (`group_failure`)."""
+    gid = str(order.get("chatId") or "")
+    try:
+        await client.group_participants(gid, str(order["op"]), members)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"WhatsApp: no pude cambiar los miembros de {name}: {e}")
+        ingest.publish_send_failed(order, group_failure(order, e))
+        return
+    logger.info(f"WhatsApp: grupo {gid}: {order['op']} {len(members)} miembro(s)")
+    ingest.publish_chats(PLATFORM, [{"chatId": gid, "name": name, "kind": "group", "ts": time.time(), "preview": "",
+                                     "ref": str(order.get("ref") or "")}])      # the order's echo
+
+
 def group_failure(order: dict, e: Exception) -> str:
     """Why a group was not created, in words he can hear: WHO has no phone WhatsApp knows (by the names the order
     carries), or that WhatsApp refused it — never the bridge's request, status or JSON (2026-11-21: he heard
@@ -221,8 +236,10 @@ def group_failure(order: dict, e: Exception) -> str:
     if unknown:
         names = [str(m.get("name") or m.get("to") or "?") for m in order.get("members") or []
                  if str((m or {}).get("chatId") or "") in unknown or _svc._jid((m or {}).get("to")) in unknown]
+        if getattr(e, "error", "") == "not_taken":
+            return "WhatsApp did not take the change for " + ", ".join(names or ["someone"])
         return "WhatsApp has no phone number for " + ", ".join(names or ["someone in the group"])
-    return "WhatsApp refused to create it"
+    return "WhatsApp refused to change the group" if order.get("op") else "WhatsApp refused to create it"
 
 
 async def _drain_groups() -> None:
@@ -234,6 +251,9 @@ async def _drain_groups() -> None:
         members = [m for m in (str((x or {}).get("chatId") or "").strip() or _svc._jid((x or {}).get("to"))
                                for x in order.get("members") or []) if m]
         name = str(order.get("name") or "").strip()
+        if order.get("op") in ("add", "remove"):         # who is in one of his groups: the same order, its group named
+            await _members(order, members, name)
+            continue
         try:
             got = await client.create_group(name, members)
         except Exception as e:  # noqa: BLE001

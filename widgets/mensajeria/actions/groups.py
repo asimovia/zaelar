@@ -48,20 +48,17 @@ def _by_id(members: list, payload: dict) -> list:
     return uniq
 
 
-def _a_create_group(action, payload) -> dict:
-    raw = str(payload.get("platform") or payload.get("channel") or "").strip().lower()
-    platform = _d._PLAT_ALIASES.get(raw, raw)
-    name = str(payload.get("name") or payload.get("title") or "").strip()
+def _members_said(payload: dict) -> list:
+    """His people, one per item: a list, or a text naming several (his answer to «with whom?» is one item)."""
     members = payload.get("members") or payload.get("contacts") or []
-    # a text names several people, whole or as one item of the list (his answer to «with whom?» is one item)
-    members = [m.strip() if isinstance(m, str) else m for x in ([members] if isinstance(members, str) else members)
-               for m in (x.replace(" y ", ",").replace(" and ", ",").split(",") if isinstance(x, str) else [x])
-               if not isinstance(m, str) or m.strip()]
-    if platform not in _GROUP_PLATFORMS:
-        return {"ok": False, "error": "create_group necesita `platform`: 'whatsapp' o 'telegram'", "missing": "platform"}
-    if not name or not (members or payload.get("group")):
-        return {"ok": False, "error": "create_group necesita `name` (cómo se llama el grupo) y `members` "
-                                      "(los nombres de las personas)", "missing": "name" if not name else "members"}
+    return [m.strip() if isinstance(m, str) else m for x in ([members] if isinstance(members, str) else members)
+            for m in (x.replace(" y ", ",").replace(" and ", ",").split(",") if isinstance(x, str) else [x])
+            if not isinstance(m, str) or m.strip()]
+
+
+def _resolve_members(platform: str, members: list, payload: dict) -> tuple[list[dict], list[str]]:
+    """Each person as this platform reaches them (`{to, chatId, name, contactId}`), by the one contact search — and
+    the ones it cannot reach, named. The same for creating a group and for changing who is in one."""
     resolved, problems = [], []
     for who in _by_id(members, payload)[:50]:
         if isinstance(who, dict):         # a directory row named by its id: its own channel, never its name again
@@ -78,6 +75,20 @@ def _a_create_group(action, payload) -> dict:
                              "contactId": t.get("contactId") or ""})
         else:
             problems.append(f"{who}: {t.get('error')}")
+    return resolved, problems
+
+
+def _a_create_group(action, payload) -> dict:
+    raw = str(payload.get("platform") or payload.get("channel") or "").strip().lower()
+    platform = _d._PLAT_ALIASES.get(raw, raw)
+    name = str(payload.get("name") or payload.get("title") or "").strip()
+    members = _members_said(payload)
+    if platform not in _GROUP_PLATFORMS:
+        return {"ok": False, "error": "create_group necesita `platform`: 'whatsapp' o 'telegram'", "missing": "platform"}
+    if not name or not (members or payload.get("group")):
+        return {"ok": False, "error": "create_group necesita `name` (cómo se llama el grupo) y `members` "
+                                      "(los nombres de las personas)", "missing": "name" if not name else "members"}
+    resolved, problems = _resolve_members(platform, members, payload)
     if problems:
         return {"ok": False, "error": "no creo el grupo hasta tener a todos: " + " | ".join(problems)}
     db = _d.load_db()
@@ -92,6 +103,56 @@ def _a_create_group(action, payload) -> dict:
     return {"ok": True, "result": {"platform": platform, "name": name, "members": [m["name"] for m in resolved],
                                    "ref": order["ref"], "detail": "pedido a la app; aparecerá en la lista de chats"},
             **_d.view_data()}
+
+
+def _members_target(payload: dict) -> tuple[dict | None, list[dict], dict | None]:
+    """`(his group, its people as the platform reaches them, None)`, or a refusal naming what is missing: the group by
+    the same search leaving one uses (one group, found in his list), the people by the same search creating one uses."""
+    from .leave import resolve
+    p = dict(payload or {})
+    found, no = resolve(_d.load_db(), {"groups": [p.get("group") or p.get("name") or ""],
+                                      "platform": p.get("platform") or p.get("channel") or ""})
+    if no:
+        return None, [], no
+    group = found[0]
+    members = _members_said(p)
+    if not members:
+        return None, [], {"ok": False, "error": "necesito `members`: los nombres de las personas", "missing": "members"}
+    people = {k: v for k, v in p.items() if k != "group"}   # here `group` is HIS group, never a directory group
+    resolved, problems = _resolve_members(group["platform"], members, people)
+    if problems:
+        return None, [], {"ok": False, "error": "no cambio el grupo hasta tener a todos: " + " | ".join(problems)}
+    return group, resolved, None
+
+
+def members_refusal(payload: dict) -> dict | None:
+    """What `add_to_group` / `remove_from_group` would refuse, read before any question is asked."""
+    return _members_target(payload)[2]
+
+
+def members_shown(payload: dict) -> dict:
+    """The group as FOUND in his list and the people as found, for the confirmation's blanks."""
+    group, resolved, no = _members_target(payload)
+    return {} if no else {"group": group["name"], "members": ", ".join(m["name"] for m in resolved if m.get("name"))}
+
+
+def _a_group_members(action, payload) -> dict:
+    """Add people to one of his groups, or remove them (as its administrator): the same order as creating one — the
+    group's own queue and lane, one outbox row, the group's chat row echoed with the order's `ref` as its receipt."""
+    group, resolved, no = _members_target(payload)
+    if no:
+        return no
+    db = _d.load_db()
+    order = {"platform": group["platform"], "ref": _d._outbound.new_ref(), "op": str(action).split("_", 1)[0],    # add_to_group → add
+             "chatId": group["chatId"], "name": group["name"], "members": resolved}
+    order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
+    from .. import sent as _sent
+    _sent.outbox_open(db, order["ref"], {"platform": group["platform"], "name": group["name"]}, "", kind="group")
+    db.setdefault("pending_group", []).append(order)
+    _d.store.save(_d.WIDGET_ID, db)
+    return {"ok": True, "result": {"platform": group["platform"], "group": group["name"], "op": order["op"],
+                                   "members": [m["name"] for m in resolved], "ref": order["ref"],
+                                   "detail": "pedido a la app"}, **_d.view_data()}
 
 
 # How long downloaded media stays on this device (media.py): «guarda las fotos 30 días», or Ajustes.

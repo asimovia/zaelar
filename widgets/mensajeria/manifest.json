@@ -331,6 +331,42 @@
       ],
       "done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"name": "{name}", "kind": "group", "state": "sent"}, "expect": "added"}
     },
+    "add_to_group": {
+      "always_leaves": true,
+      "desc": "AÑADE personas (del directorio) a un grupo SUYO de WhatsApp o Telegram que ya existe, como administrador. Para «mete a Ana en el grupo Viaje», «añade a Luis al grupo X». Crear un grupo nuevo es create_group",
+      "payload": {
+        "group": "el nombre del grupo tal como lo dijo",
+        "members": "lista de nombres de contactos",
+        "platform": "opcional: 'whatsapp' | 'telegram'"
+      },
+      "on_his_behalf": "members",
+      "types": {"members": "list"},
+      "confirm_q": "¿Añado a {members} al grupo «{group}»?",
+      "confirm": false,
+      "consent_class": "messaging.group_members",
+      "effects": [
+        "external.send"
+      ],
+      "done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"name": "{group}", "kind": "group", "state": "sent"}, "expect": "added"}
+    },
+    "remove_from_group": {
+      "always_leaves": true,
+      "desc": "QUITA personas de un grupo SUYO de WhatsApp o Telegram, como administrador. Para «saca a Ana del grupo Viaje», «quita a Luis del grupo X». Salir él del grupo es leave_group",
+      "payload": {
+        "group": "el nombre del grupo tal como lo dijo",
+        "members": "lista de nombres de contactos",
+        "platform": "opcional: 'whatsapp' | 'telegram'"
+      },
+      "on_his_behalf": "members",
+      "types": {"members": "list"},
+      "confirm_q": "¿Quito a {members} del grupo «{group}»?",
+      "confirm": false,
+      "consent_class": "messaging.group_members",
+      "effects": [
+        "external.send"
+      ],
+      "done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"name": "{group}", "kind": "group", "state": "sent"}, "expect": "added"}
+    },
     "leave_group": {
       "always_leaves": true,
       "desc": "SALE de uno o varios grupos de WhatsApp o Telegram y los BORRA de sus chats. No se puede deshacer. Para «elimina / borra / sal del grupo X», «delete the groups X and Y»",

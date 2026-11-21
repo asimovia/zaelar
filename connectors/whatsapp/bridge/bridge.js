@@ -1019,6 +1019,41 @@ app.post('/group', async (req, res) => {
   }
 });
 
+// ZAELAR-PATCH (group members): add people to one of his groups, or remove them, as its administrator — each one by
+// the phone the session mapping knows (`phoneJid`, as `/group` does); one with no known phone is named back, never
+// guessed. WhatsApp answers per participant: anyone it did not take (not admin, privacy, not on WhatsApp) is named too.
+app.post('/group/participants', async (req, res) => {
+  if (!sock || connectionState !== 'connected') {
+    return res.status(503).json({ error: 'Not connected to WhatsApp' });
+  }
+  const { chatId, action, participants } = req.body || {};
+  const jid = String(chatId || '');
+  if (!jid.endsWith('@g.us') || !['add', 'remove'].includes(action)) {
+    return res.status(400).json({ error: 'chatId (…@g.us) and action add | remove are required' });
+  }
+  const people = (participants || []).filter((p) => typeof p === 'string' && p.includes('@'));
+  const phones = [];
+  const unknown = [];
+  for (const p of people) {
+    const pj = await phoneJid(p);
+    if (pj) phones.push([p, pj]); else unknown.push(p);
+  }
+  if (unknown.length || !phones.length) {
+    return res.status(422).json({ error: 'no_phone', unknown });
+  }
+  try {
+    const got = await sock.groupParticipantsUpdate(jid, phones.map(([, pj]) => pj), action);
+    const refused = (got || []).filter((r) => String(r.status) !== '200')
+      .map((r) => (phones.find(([, pj]) => jidUser(pj) === jidUser(r.jid)) || [r.jid])[0]);
+    if (refused.length) {
+      return res.status(422).json({ error: 'not_taken', unknown: refused });
+    }
+    res.json({ id: jid, done: phones.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ZAELAR-PATCH (leave group): LEAVE a group and remove its chat from his list, as the phone's «Exit group» +
 // «Delete group» do. Leaving is the act; deleting the chat needs the chat's last message as its anchor (an app-state
 // patch), so it is best effort: the answer says `deleted: false` when it could not be done, and the chat leaves the

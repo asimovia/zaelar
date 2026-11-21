@@ -1320,6 +1320,8 @@
  "widgets.mensajeria.compose_ph": "Escribe tu respuesta… (o dila por voz y aparecerá aquí)",
  "widgets.mensajeria.confirm.compose": "¿Envío ese correo?",
  "widgets.mensajeria.confirm.create_group": "¿Creo el grupo «{name}» con {members}?",
+ "widgets.mensajeria.confirm.add_to_group": "¿Añado a {members} al grupo «{group}»?",
+ "widgets.mensajeria.confirm.remove_from_group": "¿Quito a {members} del grupo «{group}»?",
  "widgets.mensajeria.confirm.leave_group": "He encontrado {groups}. ¿Confirmas que salga y los borre de tus chats? No se puede deshacer.",
  "widgets.mensajeria.confirm.discard_draft": "¿Descarto ese borrador? Se borra y no se envía.",
  "widgets.mensajeria.confirm.clear_signature": "¿Borro tu firma de correo entera?",

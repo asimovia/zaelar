@@ -156,6 +156,9 @@ def would_refuse(action: str, payload: dict) -> dict | None:
     if action == "leave_group":            # every group named must be found, one by one, before he is asked
         from .leave import refusal
         return refusal(p)
+    if action in ("add_to_group", "remove_from_group"):     # the group found, and every person reached
+        from .groups import members_refusal
+        return members_refusal(p)
     if action == "send_draft" and not _card_send_of(p):
         return draft_named(_d.load_db(), p)[4]
     if action == "reply" and not any(str(p.get(k) or "").strip() for k in ("contact", "to")):
@@ -173,6 +176,9 @@ def confirm_values(action: str, payload: dict) -> dict:
     if action == "leave_group":
         from .leave import shown
         return shown(dict(payload or {}))
+    if action in ("add_to_group", "remove_from_group"):
+        from .groups import members_shown
+        return members_shown(dict(payload or {}))
     return {}
 
 
