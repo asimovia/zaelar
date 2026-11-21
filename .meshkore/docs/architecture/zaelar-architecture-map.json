@@ -614,7 +614,8 @@
     "nucleo/request",
     "nucleo/queue",
     "nucleo/circuit/asker.py",
-    "nucleo/circuit/ask_trace.py"
+    "nucleo/circuit/ask_trace.py",
+    "nucleo/circuit/reopen.py"
    ],
    "emits": [
     "task_state",
@@ -626,7 +627,7 @@
     "ask",
     "ask_resolved"
    ],
-   "_doc": "The order's row (`nucleo/request/`): one row per intention. His real tasks are one queue in the same table (`nucleo/queue`), whose one writer applies the signals of the pulse, the owner and him (`queue/<what>`). A send is one Brain Worker task with one confirmation at its exit door (`request/send_errand`); its final line is the connector's receipt (`request/send_receipt.py`), said through the out-of-turn notices."
+   "_doc": "The order's row (`nucleo/request/`): one row per intention. His real tasks are one queue in the same table (`nucleo/queue`), whose one writer applies the signals of the pulse, the owner and him (`queue/<what>`). A send is one Brain Worker task with one confirmation at its exit door (`request/send_errand`); its final line is the connector's receipt (`request/send_receipt.py`), said through the out-of-turn notices. A task that ends is ARCHIVED in its row until `lives_until` (no «done» row in the queue's order); OPEN lists the ones that ended within `recent_window_min`, and his words to one of them reopen the SAME task (`circuit/reopen.py`), never a new one."
   },
   {
    "id": "t_circuit",
@@ -797,6 +798,22 @@
     "provider"
    ],
    "_doc": "A message has one owner (`nucleo/send`): one draft, shown in its widget's box; his words or his hand on the box change it; one confirmation he heard, or his Send by gesture; it leaves through the connectors' one exit and ends on the connector's receipt. Each step is seen in the flow of the order that opened it."
+  },
+  {
+   "id": "s_contacts",
+   "zone": "services",
+   "name": "Contacts — one directory, one import door, one merge law",
+   "paths": [
+    "widgets/contactos/who.py",
+    "widgets/contactos/sources.py",
+    "widgets/contactos/gmerge.py",
+    "widgets/contactos/identity.py",
+    "widgets/directory.py",
+    "connectors/contacts",
+    "connectors/messaging/contacts_bus.py"
+   ],
+   "emits": [],
+   "_doc": "His people, one row each. A said name finds the person he means by levels — his favourites, then who he wrote to in the last 7 days, then 40, then the rest — and asks only on a real tie (`who.py`). Every linked source comes in through ONE import door (`sources.import_linked`: when it is linked, at start, on a connector's event), under ONE merge law for every source: the source rules what it brings; phone, then address, then account decides whom it touches; a removal keeps a person a better key still proves. What goes OUT to a writable source is a switch per connector, off by default."
   },
   {
    "id": "s_egress",
@@ -994,10 +1011,11 @@
    "paths": [
     "conversation/composer",
     "nucleo/conversation_host/memory_read.py",
-    "nucleo/conversation_host/prefix.py"
+    "nucleo/conversation_host/prefix.py",
+    "nucleo/conversation_host/open_block.py"
    ],
    "emits": [],
-   "_doc": "The prompt, each thing once: a byte-stable prefix (who is who, the language, how it speaks, what it may read and do), the state as facts (memory's state, the widgets on screen, the tasks open), the conversation window and the batch."
+   "_doc": "The prompt, each thing once: a byte-stable prefix (who is who, the language, how it speaks, what it may read and do), the state as facts (memory's state, the widgets on screen, the tasks open), the conversation window and the batch. OPEN names his tasks by their #number, the recently ended ones included (`open_block.py`); ARRIVED carries the lines owed to him by voice, so the answer in course says them and settles them (`owed.py`)."
   },
   {
    "id": "c_gateway",
@@ -1054,7 +1072,7 @@
     "trace",
     "flow"
    ],
-   "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay."
+   "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay. Its last step refuses every call with the reason to answer now (STEPS_DONE), as the reads' budget does: a run that spends its steps ends with the model's answer, never a line that offers to go on."
   },
   {
    "id": "c_shortcut",
@@ -1100,6 +1118,16 @@
     "panel"
    ],
    "_doc": "Every tool the model sees is declared data (`declared.json`): its schema, what it is for and the door it goes to. Reads pass the gateway (web search, a widget's content and actions, a state topic, memory, the agent itself); a local act is reserved and carried to the door that already does it (the canvas, a widget's declared action, a task, the agent's own settings, a widget's life); a message goes to its one owner and leaves only through the connectors' exit door. A process of his is answered by its id (`task_answer`); a memory is forgotten or corrected by its id after a recall gave it."
+  },
+  {
+   "id": "c_cover",
+   "zone": "conversation",
+   "name": "Cover line — one line while a voice answer works",
+   "paths": [
+    "nucleo/conversation_host/cover.py"
+   ],
+   "emits": [],
+   "_doc": "ONE function, `cover_line(his words, the first tool)`: Jev chooses, in parallel with the model, the line of the language pack's catalog that fits what he asked (never one said lately); the manager says it at the first tool's seam or when the model's first token is late, once per run, and the picker answers if Jev is late, unsure or off."
   }
  ],
  "planned": [],
@@ -2360,6 +2388,70 @@
    "b": "f_doors",
    "label": "an act asks its consequence door",
    "dir": "a>b"
+  },
+  {
+   "id": "c_manager_cover",
+   "a": "c_manager",
+   "b": "c_cover",
+   "label": "a line while the answer works",
+   "dir": "both"
+  },
+  {
+   "id": "c_cover_jev",
+   "a": "c_cover",
+   "b": "f_jev",
+   "label": "which line of the catalog",
+   "dir": "both"
+  },
+  {
+   "id": "c_cover_catalog",
+   "a": "g_factory",
+   "b": "c_cover",
+   "label": "the catalog of covers",
+   "dir": "a>b",
+   "uncaptured": true
+  },
+  {
+   "id": "c_owed_composer",
+   "a": "b_notices",
+   "b": "c_composer",
+   "label": "ARRIVED — what he is owed rides the answer",
+   "dir": "a>b"
+  },
+  {
+   "id": "c_open_composer",
+   "a": "t_row",
+   "b": "c_composer",
+   "label": "OPEN — his tasks by #number, the recent included",
+   "dir": "a>b"
+  },
+  {
+   "id": "contacts_import",
+   "a": "s_conn",
+   "b": "s_contacts",
+   "label": "a linked book, through the one import door",
+   "dir": "a>b"
+  },
+  {
+   "id": "contacts_events",
+   "a": "o_triage",
+   "b": "s_contacts",
+   "label": "a connector's event → the import door",
+   "dir": "a>b"
+  },
+  {
+   "id": "contacts_who",
+   "a": "s_conn",
+   "b": "s_contacts",
+   "label": "who he means",
+   "dir": "both"
+  },
+  {
+   "id": "contacts_google",
+   "a": "s_contacts",
+   "b": "x_google",
+   "label": "his book in · out only if switched on",
+   "dir": "both"
   }
  ],
  "_flows": "Who talks to whom. `a`/`b` alone carry no direction; `dir` (see `_schema`) says it where it is stated. `uncaptured` = the flow exists in the code but leaves no event (e.g. the rules read into every prompt).",
@@ -2708,6 +2800,7 @@
     "c_gateway",
     "c_ledger",
     "c_acts",
+    "c_cover",
     "c_mouth"
    ],
    "outside": [
@@ -2815,15 +2908,6 @@
       "g_alias"
      ],
      "side": "both"
-    },
-    {
-     "id": "v_legacy",
-     "label": "The old turn",
-     "stands_for": [
-      "flash"
-     ],
-     "side": "in",
-     "status": "retiring"
     }
    ],
    "edges": [
@@ -3002,13 +3086,6 @@
      "dir": "a>b"
     },
     {
-     "from": "v_you",
-     "to": "v_legacy",
-     "label": "a session the manager does not take",
-     "dir": "a>b",
-     "status": "retiring"
-    },
-    {
      "from": "v_events",
      "to": "c_inbox",
      "label": "an event, with its source's authority: its route obeyed, no model",
@@ -3018,6 +3095,30 @@
      "from": "v_send",
      "to": "v_widgets",
      "label": "the open draft, painted in its box",
+     "dir": "a>b"
+    },
+    {
+     "from": "c_manager",
+     "to": "c_cover",
+     "label": "a line while the answer works",
+     "dir": "both"
+    },
+    {
+     "from": "c_cover",
+     "to": "v_models",
+     "label": "Jev chooses from the catalog",
+     "dir": "both"
+    },
+    {
+     "from": "v_notices",
+     "to": "c_composer",
+     "label": "ARRIVED — rides the answer",
+     "dir": "a>b"
+    },
+    {
+     "from": "v_tasks",
+     "to": "c_composer",
+     "label": "OPEN — tasks by #number",
      "dir": "a>b"
     }
    ]
