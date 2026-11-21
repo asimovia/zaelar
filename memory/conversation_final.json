@@ -18,7 +18,8 @@
    "failed",
    "withdrawn",
    "provider_accepted",
-   "rejected"
+   "rejected",
+   "unresolved"
   ],
   "interventions": null,
   "evidence": null,

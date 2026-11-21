@@ -1049,6 +1049,8 @@ _TOTAL_MAX += 8      # same two, measured
 _PACKAGE_CEILINGS["nucleo/self"] += 16     # 2026-11-21 the connectors block names every built connector, connected or not (`catalogs.built_line`, node 7.137)
 _PACKAGE_CEILINGS["widgets"] += 8          # same day: ONE widgets index with every offered action, read by both catalogues (`brief.index`, node 7.136)
 _TOTAL_MAX += 31     # same, measured (net of the state block's per-widget lines, which went)
+_PACKAGE_CEILINGS["conversation"] += 2    # 2026-11-22: an entry a stop closed keeps its words, marked as answered then (`compose.STOPPED_THEN`)
+_TOTAL_MAX += 2      # 2026-11-22: an entry a stop closed keeps its words, marked as answered then (`compose.STOPPED_THEN`) — measured
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())

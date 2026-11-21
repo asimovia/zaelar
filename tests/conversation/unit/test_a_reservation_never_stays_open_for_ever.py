@@ -18,7 +18,7 @@ failed and with whom, never its raw reason. A «para» the model answered with a
 from __future__ import annotations
 
 from conversation.composer import blocks
-from conversation.composer.compose import HE_STOPPED, OPEN_STATES
+from conversation.composer.compose import OPEN_STATES, STOPPED_THEN
 from conversation.ports import Command, Done, ToolCall
 from conversation.testing.scripted_model import reply
 from conversation.types import ItemKind
@@ -113,7 +113,7 @@ def test_the_reservation_writes_its_act(store):
     assert eff["data"]["summary"] == "agenda_add · w_dentist · w_monday"
 
 
-def test_a_stop_he_ordered_is_a_fact_in_the_window_never_his_words_again(store):
+def test_a_stop_he_ordered_stays_marked_as_answered_never_a_standing_order(store):
     h = Harness(store, grace=False)
     calls = iter([[[Command("stop_all", {}), Done()]], [[reply("w_ok"), Done()]]])
     h.model.script = _Any(None)
@@ -123,7 +123,23 @@ def test_a_stop_he_ordered_is_a_fact_in_the_window_never_his_words_again(store):
     h.utter([(["w_make", "w_group"], 0)])
     h.settle()
     turns = [t.text for t in h.model.calls[-1].prompt.conversation if t.role == "user"]
-    assert HE_STOPPED in turns and not any("w_stop" in t for t in turns)
+    stopped = [t for t in turns if "w_stop" in t]
+    assert stopped and all(t.startswith(STOPPED_THEN) for t in stopped)       # his words, marked answered
+
+
+def test_an_order_a_stop_answered_keeps_its_words_in_the_window(store):
+    """Measured: the 23:39 «Créame un grupo…» was answered with a stop by mistake and carries `reason: stopped` — its
+    words must stay (marked), never become «he stopped», which would erase what he asked and state a falsehood."""
+    h = Harness(store, grace=False)
+    calls = iter([[[Command("stop_all", {}), Done()]], [[reply("w_ok"), Done()]]])
+    h.model.script = _Any(None)
+    h.model.script.get = lambda key, default=None: next(calls)
+    h.utter([(["w_make", "w_group", "w_trip"], 0)])
+    h.settle()
+    h.utter([(["w_and"], 0)])
+    h.settle()
+    turns = [t.text for t in h.model.calls[-1].prompt.conversation if t.role == "user"]
+    assert any("w_make w_group w_trip" in t and t.startswith(STOPPED_THEN) for t in turns), turns
 
 
 def test_a_failed_task_says_what_and_with_whom_never_its_raw_reason():
@@ -134,3 +150,10 @@ def test_a_failed_task_says_what_and_with_whom_never_its_raw_reason():
     done = open_block.ended({"num": 5, "owner": "send", "state": "done", "title": "✉ create_group · w_ana",
                              "outcome": "sent", "finished_at": 0}, 60)
     assert "«sent»" in done
+
+
+def test_an_unresolved_act_is_pruned_once_old_like_every_ended_row():
+    """Out of OPEN is not out of the store: an `unresolved` row the prune never drops would grow without bound, and the
+    clock's turn would scan it (with its door's receipt) for ever. Past the horizon no receipt is awaited any more."""
+    from memory import conversation_store as cs
+    assert "unresolved" in cs.FINAL["items"]

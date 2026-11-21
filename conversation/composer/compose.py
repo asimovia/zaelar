@@ -20,11 +20,12 @@ CONTENT = ("user.utterance", "user.text")
 #: a «para, para» left there as a standing order silenced the questions after it
 BARGE = "barge_in"
 STOPPED_US = "[he stopped our reply]"
-#: …and the same for an entry of his the model answered with a STOP (`stop.stopped`, reason `stopped`): what stays in
-#: the window is that he stopped what was in course — never «para, para» as words a later run could obey again
-#: (2026-11-21: his «para, para» at 23:28 was read as an order by a run at 23:39 and stopped a group he asked for)
+#: …and an entry closed by a STOP (reason `stopped`: his «para» the model answered with a stop, an order a stop dropped
+#: while it waited, or one the model answered with a stop by mistake): its words stay, marked as already answered by
+#: that stop — never a standing order a later run obeys again (2026-11-21: his «para, para» at 23:28 stopped a group
+#: he asked for at 23:39), and never replaced by a «he stopped» that would erase an order of his and state a falsehood
 STOPPED = "stopped"
-HE_STOPPED = "[he stopped what was in course]"
+STOPPED_THEN = "[answered then with a stop]"
 #: a discard that is no lost voice of his: the tail of the voice that just closed, and our own voice heard back
 #: discards that lost nothing of his: no voice at all, our own echo — and a stop, his control, never a sentence
 NOT_LOST = frozenset({"no_voice", "echo"}) | {"stop"}
@@ -57,8 +58,9 @@ def view_from(snapshot, *, prefix: str, now_ms: int, window: int = 12, **kw) -> 
     items = tuple(r for _k, r in snapshot.scan(ITEMS, OPEN_STATES))
     inbox = [r for _k, r in snapshot.recent(INBOX, 4 * window)]
     theirs = [(r["accepted"], 0, {"role": "user", "channel": r["env"]["channel"],
-                                  "text": STOPPED_US if r.get("reason") == BARGE else HE_STOPPED
-                                  if r.get("reason") == STOPPED else r["env"]["body"]["text"],
+                                  "text": STOPPED_US if r.get("reason") == BARGE else
+                                  f"{STOPPED_THEN} «{r['env']['body']['text']}»" if r.get("reason") == STOPPED
+                                  else r["env"]["body"]["text"],
                                   "heard_chars": None, "ref": r["env"]["body"]["intervention_id"], "at": r["accepted"]})
               for r in inbox if r["kind"] in CONTENT and r["state"] == "accounted"]
     ours = [(r["t_ms"], 1, {"role": "agent", "channel": "+".join(r["channels"]), "text": r["text"],
