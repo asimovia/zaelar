@@ -168,3 +168,25 @@ def test_an_act_that_asks_waits_on_its_row_and_one_that_leaves_is_held(widget_do
     assert asked.status == "ok" and asked.data["asked"] == "w_sure?" and doors["asked"] == [(NEW, "w_wipe", "w_sure?")]
     held = widget_door({"widget": NEW, "action": "w_send"})
     assert held.status == "refused" and held.data["reason"] == "held" and "ran" not in doors
+
+
+def test_a_group_created_on_a_messaging_platform_goes_to_the_send_owner_never_held(monkeypatch):
+    """«crea un grupo de WhatsApp con w_ana y w_luis»: `mensajeria · create_group` LEAVES and is no message — the door
+    held it («it leaves to someone and is not a message»). An act toward a messaging platform is the send owner's
+    (`send.turn.owned`): handed over like a message, and the owner asks his one yes (V2-938, 2026-11-21)."""
+    import asyncio
+    from server import voice_api
+    from nucleo.conversation_host import acts_widget, routing
+    from conversation.ports import ToolResult
+    handed = []
+    monkeypatch.setattr(voice_api, "open_instances", lambda: [])
+
+    async def send(payload, act=""):
+        handed.append((act, payload))
+        return ToolResult("ok", {"say": "w_shall I?", "says": "door"})
+    monkeypatch.setattr(routing, "send", send)
+    payload = {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana", "w_luis"], "text": "w_hi"}
+    got = asyncio.run(acts_widget.widget_act({"widget": "mensajeria", "action": "create_group", "payload": payload},
+                                             "x_g"))
+    assert got.status == "ok" and got.data["say"] == "w_shall I?"
+    assert handed == [("create_group", payload)]

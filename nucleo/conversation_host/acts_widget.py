@@ -28,7 +28,8 @@ OWNERS = "the message being written is its owner's: what he wants changed is sai
 
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """`(card, action, payload)` for a widget action, checked against its manifest — or the result that says why not.
-    A message is its owner's (`send.turn.is_message`) and an act that leaves is held: neither crosses here."""
+    A message, or any act toward a messaging platform (a group created or left, `send.turn.owned`), is its owner's; any
+    other act that leaves is held: neither crosses here."""
     from widgets import read as widget_read
     from widgets import brief, effects, instances
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
@@ -48,8 +49,9 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
                                                                        "text": d.text}, "why": OWNERS})
     if turn.composes(card, action) and str(payload.get("text") or "").strip():  # C2 A4: a message to write opens
         return card, action, {**payload, "_message": True, "_widget": base}   # the owner's draft paints it, with its act
-    if turn.is_message(card, action, payload):
-        return card, action, {**payload, "_message": True}       # a message is its owner's: handed over, below
+    if turn.is_message(card, action, payload) or turn.owned(card, action, payload):
+        return card, action, {**payload, "_message": True}       # a message, or a group created or left toward a
+                                                                 # messaging platform: its owner's, handed over below
     if effects.leaves(base, action):
         return ToolResult("refused", {"reason": "held", "widget": base, "action": action,
                                       "why": "it leaves to someone and is not a message: not from here"})
