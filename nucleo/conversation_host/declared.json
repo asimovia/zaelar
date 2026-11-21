@@ -114,7 +114,7 @@
    ],
    "core": false,
    "reads": true,
-   "about": "one of his widgets, by id or his name for it: what it holds, its actions and their fields"
+   "about": "one of his widgets, by id or his name for it: what it holds, its actions and their fields — read it before saying you cannot do something"
   },
   "read_state": {
    "args": [

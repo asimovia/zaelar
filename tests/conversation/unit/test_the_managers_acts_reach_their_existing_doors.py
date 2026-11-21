@@ -190,3 +190,19 @@ def test_a_group_created_on_a_messaging_platform_goes_to_the_send_owner_never_he
                                              "x_g"))
     assert got.status == "ok" and got.data["say"] == "w_shall I?"
     assert handed == [("create_group", payload)]
+
+
+def test_the_widgets_index_names_what_each_widget_can_send_out(monkeypatch):
+    """«créame un grupo de WhatsApp con w_ana» was answered «no puedo»: the index carried only each widget's mission, and
+    `create_group` was a `read_widget` away that the model never asked for (2026-11-21). Every line now names the
+    offered actions that LEAVE toward someone — only those, by name, never the internal ones (+27 tokens measured)."""
+    from nucleo import surfaces
+    from nucleo.acts import show_target
+    from nucleo.conversation_host import memory_read
+    monkeypatch.setattr(memory_read, "_open_ids", lambda: [])
+    monkeypatch.setattr(surfaces, "recent_widget_ids", lambda: [])
+    monkeypatch.setattr(show_target, "at_full_screen", lambda: "")
+    lines = {ln.split(" — ")[0]: ln for ln in memory_read._widgets().splitlines()}
+    out = lines["mensajeria"].split(" · acts out: ")[1].split(", ")
+    assert {"create_group", "leave_group", "send_to"} <= set(out)
+    assert " · acts out: " not in lines.get("calculadora", lines.get("notas", "x — y"))   # nothing leaves: nothing named

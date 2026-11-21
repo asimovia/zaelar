@@ -61,9 +61,22 @@ def _open_ids() -> list[str]:
     return list(surfaces.open_widget_ids() or ())
 
 
+def _leaving_acts(wid: str) -> list[str]:
+    """The names of a widget's offered actions that LEAVE toward someone (a message, a group, an invitation): what the
+    model would otherwise say it cannot do, since its mission never names them (2026-11-21: «créame un grupo de
+    WhatsApp» answered «no puedo» with `create_group` declared). The rest is read with `read_widget`."""
+    from widgets import brief, effects, runtime
+    acts = (runtime.get(wid) or {}).get("actions")
+    if not isinstance(acts, dict) or not acts:
+        return []
+    names = [n.replace("(confirmar)", "") for n in brief._offered_action_names(acts)]
+    return [n for n in names if effects.leaves(wid, n)]
+
+
 def _widgets() -> str:
     """Every widget of the catalogue by id and mission — what `show_widget` can open, a widget nobody wrote code for
-    included —, which are on screen, which one is at full screen, and which were used lately."""
+    included —, the names of its actions that leave toward someone, which are on screen, which one is at full screen,
+    and which were used lately."""
     from nucleo.acts import show_target
     from nucleo import surfaces
     from widgets import brief, runtime
@@ -72,7 +85,9 @@ def _widgets() -> str:
     for w in runtime.catalog():
         if w.get("id"):
             mission = brief.purpose(str(w.get("whenToUse") or w.get("title") or "").replace("\n", " "), MISSION_CHARS)
-            out.append(f"{w['id']} — {mission}" if mission.strip() else str(w["id"]))
+            line = f"{w['id']} — {mission}" if mission.strip() else str(w["id"])
+            leaving = _leaving_acts(str(w["id"]))
+            out.append(line + (f" · acts out: {', '.join(leaving)}" if leaving else ""))
     out += [f"on screen: {', '.join(open_ids)}"] if open_ids else ["on screen: none"]
     if full := show_target.at_full_screen():
         out.append(f"at full screen: {full}")
