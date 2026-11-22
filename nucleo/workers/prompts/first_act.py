@@ -5,8 +5,8 @@ worker as a paraphrase with neither — the worker rediscovered the card by chai
 ran the act. The turn's reading already travels on the row (`rec.reading`, V2-852) but only the exit door read it.
 
 So the worker's brief carries, once, as DATA: his words verbatim (`task.context["said"]`, the sentence of the turn
-that commissioned it) and — when the model's `start_task` named an action the card declares (`first_act`) — that
-action with its declared fields and the one bridge call that runs it. It generalises what a send row already
+that commissioned it) and — when the model's `start_task` named an action the card declares (`first_act`, a NAME:
+the manager never fills its values, C16) — that action with its declared fields and the one bridge call that runs it. It generalises what a send row already
 had: a send keeps its own block (`send_errand.brief_block`, the send's method); any other declared action gets
 this one. Nothing here decides intent: the model named the act, the card declares
 the fields, and the worker composes the values from his words.
@@ -115,14 +115,12 @@ def act_block(reading: dict | None, context: dict | None = None, trace: str = ""
     head, line, do = words("first_act_head"), words("first_act_field"), words("first_act_do")
     if not (wid and head and line and do) or ran_in_the_turn(wid, act, reading, trace):
         return ""
-    given = dict(((context or {}).get("first_act") or {}).get("payload") or {})   # the model's call: a hint
     shown = list(fields.items())[:_FIELDS_SHOWN]
     rows = [line.format(field=k, desc=str(v or "").replace("\n", " ")[:_FIELD_CAP]) for k, v in shown]
     if len(fields) > len(shown):
         rows.append(f"  · +{len(fields) - len(shown)}: `cli.widget card {wid}`")
     return "\n".join([head.format(widget=wid, action=act), *rows,
-                      do.format(command=command(wid, act, {k: given.get(k, "<…>")
-                                                           for k in required(wid, act, fields)}))])
+                      do.format(command=command(wid, act, {k: "<…>" for k in required(wid, act, fields)}))])
 
 
 def required(wid: str, act: str, fields: dict) -> list[str]:

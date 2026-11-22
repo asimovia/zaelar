@@ -1,0 +1,171 @@
+"""A task is never started in two places (C16, CRIT-T2e; operator, 2026-11-22).
+
+Measured on his engine at 20:19: a widget action that leaves became a worker task carrying a payload the manager had
+prepared — the manager invented the group names, the worker spent 3.5 min re-deriving them, the exit door refused.
+The rule: the conversation manager only IDENTIFIES work and hands it whole, with his words; the worker locates, asks
+once, acts, ends. So: an action that is WORK (`widgets/actions.is_work`: it escalates and is not a message) is named to
+the manager without fields; called anyway, it opens the same task with his words and no payload; a message stays its
+owner's; the end the exit door writes with the real call wins; with the question open, his words go to THAT task.
+Each guard disarmed is seen red.
+"""
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from widgets import actions, brief, runtime
+
+
+def _catalogue() -> list[tuple[str, str, dict]]:
+    return [(str(m.get("id")), n, s) for m in runtime.catalog() for n, s in sorted((m.get("actions") or {}).items())
+            if isinstance(s, dict) and s.get("internal") is not True and s.get("row_verb") is not True]
+
+
+WORK = [(w, a) for w, a, s in _catalogue() if actions.is_work(s, a)]
+MESSAGES = [("mensajeria", "reply"), ("mensajeria", "send_to"), ("mensajeria", "forward")]
+
+
+def _offered_fields() -> dict[str, set[str]]:
+    """Every action whose fields the manager is offered (`_payload_keys(every=True)`, what read_widget gives)."""
+    out = {}
+    for m in runtime.catalog():
+        acts = (runtime.get(str(m.get("id"))) or {}).get("actions") or {}
+        keys = brief._payload_keys(acts, every=True)
+        out[str(m.get("id"))] = {item.split(":", 1)[0].strip() for item in keys.split(" ; ") if item}
+    return out
+
+
+def test_the_manager_is_offered_no_work_with_fields_and_messages_keep_theirs():
+    """The ratchet: no ESCALATE action but a message reaches the manager with fields; each is named, marked as work."""
+    assert {("mensajeria", a) for a in ("create_group", "add_to_group", "remove_from_group", "leave_group")} \
+        | {("agenda", "invite"), ("agenda", "rsvp_meeting")} <= set(WORK)
+    fields, index = _offered_fields(), " | ".join(brief.index())
+    assert not [(w, a) for w, a in WORK if a in fields.get(w, set())], "work offered with fields"
+    assert all(f"{a.split('_', 1)[-1]}{brief.WORK}" in index or f"{a}{brief.WORK}" in index for w, a in WORK), index
+    assert all(a in fields["mensajeria"] for _w, a in MESSAGES), "a message keeps its fields: its owner's"
+
+
+def test_disarmed_work_is_offered_with_fields_again(monkeypatch):
+    monkeypatch.setattr(actions, "is_work", lambda spec, name="": False)
+    assert [(w, a) for w, a in WORK if a in _offered_fields().get(w, set())], "the guard the ratchet exists for"
+
+
+@pytest.fixture
+def door(monkeypatch):
+    from conversation.ports import ToolResult
+    from nucleo.conversation_host import acts_tasks, routing
+    from server import voice_api
+    got = {"started": [], "handed": []}
+    monkeypatch.setattr(voice_api, "open_instances", lambda: [])
+    monkeypatch.setattr(routing, "said", lambda: "w_his words")
+
+    async def send(payload, act=""):
+        got["handed"].append(act)
+        return ToolResult("ok", {"says": "door"})
+    monkeypatch.setattr(routing, "send", send)
+    monkeypatch.setattr(acts_tasks, "_start", lambda args: got["started"].append(args) or ToolResult("ok", {"task": 3}))
+    return got
+
+
+def _act(wid, act, payload):
+    from nucleo.conversation_host import acts_widget
+    return asyncio.run(acts_widget.widget_act({"widget": wid, "action": act, "payload": payload}, "x_1"))
+
+
+@pytest.mark.parametrize("wid,act", [w for w in WORK if w[0] != "navegador"])
+def test_widget_action_on_work_opens_the_task_with_his_words_and_no_payload(door, wid, act):
+    """Called anyway with fields the model invented, the door opens THE task, never bounces it: his words, the act's
+    name, nothing the manager prepared."""
+    got = _act(wid, act, {"name": "w_invented", "members": ["w_nobody"], "groups": ["w_g"], "n": 9})
+    assert got.status == "ok" and got.data["runs_as"] == "task" and not door["handed"]
+    assert [(a["request"], a.get("payload")) for a in door["started"]] == [("w_his words", None)]
+    assert "w_invented" not in str(door["started"])
+
+
+def test_disarmed_work_reaches_the_task_with_the_models_fields(door, monkeypatch):
+    """Without the guard the invented names resolve as ids first — the manager has started the work."""
+    from widgets import refs
+    seen = []
+    monkeypatch.setattr(actions, "is_work", lambda spec, name="": False)
+    monkeypatch.setattr(refs, "resolve_ids", lambda b, a, p: seen.append(p) or SimpleNamespace(ok=True, payload=p))
+    _act("mensajeria", "create_group", {"name": "w_invented", "members": ["w_nobody"]})
+    assert seen and seen[0]["name"] == "w_invented"
+
+
+@pytest.mark.parametrize("act", [a for _w, a in MESSAGES])
+def test_a_message_still_goes_to_its_owner(door, act):
+    _act("mensajeria", act, {"contact": "w_ana", "n": 1, "text": "w_hello"})
+    assert door["handed"] == [act] and not door["started"]
+
+
+@pytest.fixture
+def row(tmp_path, monkeypatch):
+    from memory import db as memdb
+    from nucleo import queue
+    from nucleo.circuit import spec
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
+    memdb.reset_db(); memdb.get_db(); spec.reset()
+    tid = queue.add("worker", "w_group", goal="w_group")
+    queue.signal(tid, "start", by="pulse")
+    yield tid
+    spec.reset(); memdb.reset_db()
+
+
+GROUP = {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana"]}
+GOAL = {"widget": "contactos", "collection": "groups", "where": {"name": "w_trip"}, "expect": "added"}
+
+
+def _risk_one(uid, monkeypatch):
+    from nucleo import dispatch
+    from nucleo.circuit import spec
+    from nucleo.request import send_receipt
+    rec = SimpleNamespace(uid=uid, task_id="t-9", done_when={}, goal="w_group", trace_id="", sheet="", status="running",
+                          session=SimpleNamespace(inject=lambda line: asyncio.sleep(0)))
+    spec.born(rec, {"first_act": {"widget": "mensajeria", "action": "create_group"}})     # by NAME: no end yet
+    send_receipt.record_end_state(uid, "mensajeria", "create_group", GROUP,
+                                  done_when=send_receipt.end_state("mensajeria", "create_group", GROUP))
+    monkeypatch.setitem(dispatch._SESSIONS, "t-9", rec)
+    spec.session_goal("t-9", GOAL)                                       # the worker's goal, declared after
+    monkeypatch.setattr(spec, "infer", lambda goal, **k: asyncio.sleep(0, GOAL))
+    asyncio.run(spec._ask_once(rec, {}))                                 # the end inferred at birth, landing late
+    return spec.of_task(uid) or {}
+
+
+def test_the_end_the_exit_door_writes_with_the_real_call_wins(row, monkeypatch):
+    got = _risk_one(row, monkeypatch)
+    assert got.get("source") == "send" and got["done_when"]["widget"] == "mensajeria", got
+    assert got["done_when"]["where"]["name"] == "w_trip"
+
+
+def test_disarmed_the_inferred_end_or_the_workers_goal_replaces_it(row, monkeypatch):
+    from nucleo.circuit import spec
+    monkeypatch.setattr(spec, "held_by_its_act", lambda uid: False)
+    assert _risk_one(row, monkeypatch).get("source") != "send"
+
+
+def test_with_the_question_open_his_words_go_to_that_task_and_none_is_born(row, monkeypatch):
+    """«¿qué tal va lo del grupo?» or the order again, while its question is open: OPEN lists the task by #n and
+    `task_say` delivers his words to THAT process — no second task."""
+    from memory import tasks_store as ts
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.switchboard import act, board
+    num = ts.task_get(row)["num"]
+    p = {"key": row, "dispatch": "", "title": "w_group", "state": board.WAITING, "ask_id": "a-1", "question": "w_q?"}
+    monkeypatch.setattr(board, "open_processes", lambda: [p])
+    delivered, started = [], []
+    monkeypatch.setattr(act, "deliver", lambda pp, text, kind=act.OTHER: delivered.append((pp["key"], text)) or True)
+    monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args))
+    for said in ("w_how is the group going?", "w_create the group with w_ana"):
+        monkeypatch.setattr(routing, "said", lambda s=said: s)
+        assert acts_tasks.run("say", {"task": f"#{num}"}).status == "ok"
+    assert delivered == [(row, "w_how is the group going?"), (row, "w_create the group with w_ana")] and not started
+
+
+def test_disarmed_a_task_open_question_is_not_found(row, monkeypatch):
+    from nucleo.conversation_host import acts_tasks
+    from nucleo.switchboard import board
+    monkeypatch.setattr(board, "open_processes", lambda: [])
+    assert acts_tasks.run("say", {"task": "#1"}).status == "failed"

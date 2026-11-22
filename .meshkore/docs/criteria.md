@@ -389,10 +389,17 @@ below is the first kind, or it names the mechanism that replaced the second.
  so. An end state reads a call that names several plain values (`spec._fill`: told as one, as the row keeps them).
  — since 2026-11-18 (V2-935) · nodes 2.1814, 2.1815, 4.590 · `widgets/mensajeria/actions/leave.py`,
  `connectors/messaging/group_leave.py`, `connectors/whatsapp/service/leave.py`, `nucleo/workers/exit_risk.py`.
-- **CRIT-C16 · A task is opened only by the model's call, never by his words.** A task starts when the conversation
- manager's model calls `start_task` (or `plan_task`), one call per thing he asks; no door reads his sentence to open
- one, and nothing folds a new task into an open one. — since 2026-11-21 (rewritten, INI-078 L1) · nodes 13.161 ·
- `nucleo/conversation_host/acts_tasks.py`.
+- **CRIT-C16 · A task is opened only by the model's call, never by his words — and never started in two places.** The
+ model decides once, at the first step: conversation, ONE declared action that ends inside its own call (FAST or
+ CONFIRM), or `start_task` with his words. A task starts when it calls `start_task` (or `plan_task`), one call per thing
+ he asks; no door reads his sentence to open one, and nothing folds a new task into an open one. The manager never
+ begins the work: an action that is WORK (`widgets/actions.is_work`: ESCALATE and not a message) is named to it without
+ fields, marked `(task)` (`brief._offered_action_names`, the one reader); called anyway, `widget_action` opens the same
+ task with his words and no payload. `start_task`'s `widget`/`action` are a NAME hint, never values; its worker
+ locates, asks once, acts and ends. A run at its step cap hands over his words and only what was done (each ok act and
+ its result, never a step's arguments, `stop.hand_over`). — since 2026-11-22 (rewritten, operator) · nodes 13.161,
+ 13.185 · `nucleo/conversation_host/acts_tasks.py`, `nucleo/conversation_host/acts_widget.py`, `widgets/brief.py`,
+ `conversation/manager/stop.py`.
 - **CRIT-C19 · His «no» to the act a task asked about ends that act's goal; it is never retried.** The answer is
  recorded on the row (`worker_api_answer._declined`, artefact `declined`) and the circuit reads it as the task's
  decision: the ending is `skipped`, and the harness never relaunches a worker to do what he refused (an unmet goal
@@ -797,8 +804,8 @@ Flash keeps the conversation; the row is what both brains read.
 - **CRIT-T2e · Who runs a widget action is read from its manifest: `external.send` ⇒ a task.** `widgets/actions.classify`
  is the one reader: an action that declares `external.send` (outright or by its event type's effect,
  `effects.spec_leaves`) — and therefore a `done_when` — is `ESCALATE`, and the conversation manager's `widget_action`
- opens it as a task through the one errand door (`acts_tasks._start`, `first_act` = the act and the call's fields, in
- the turn's trace), never runs it nor bounces it back, and the prefix never lists its type among the acts held (`prefix.held_acts`); its Brain Worker resolves the people, asks at its exit door
+ opens it as a task through the one errand door (`acts_tasks._start`, his words and `first_act` = the act's NAME, never
+ the call's fields, C16), never runs it nor bounces it back, and the prefix never lists its type among the acts held (`prefix.held_acts`); its Brain Worker resolves the people, asks at its exit door
  (C14, by the type's level), acts by the declared action and ends by `verify` over the `done_when` (`settle`). The door asks every lane the act
  leaves by — the worker's and the one its manifest declares (`lane`: an invitation's) — BEFORE any question, and an
  act already taken out — by THIS row (its end state on the row names the act, durable: `exit_risk.taken`) or, for one
@@ -806,9 +813,10 @@ Flash keeps the conversation; the row is what both brains read.
  ended done and met — a failed or unverifiable one blocks nothing; named by its #n, and this task ends saying where)
  — is never run again: awaited, or done once its `done_when` holds; another act with the same clause,
  or a message before, is not it, a
- message he repeats is a new one, unreadable means no prior check. A task whose `first_act` declares `done_when` ends
- by THAT (`spec.born`), never by a goal the model or the worker writes; the same act already waiting for his
- answer takes his words (`acts_widget.waiting_on`), never a second task; only an act that leaves rides as `first_act`. Every
+ message he repeats is a new one, unreadable means no prior check. The end its exit door writes with the REAL call
+ (`send_receipt.record_end_state`) is the row's and wins (`spec.held_by_its_act`): neither the end inferred at birth nor
+ the worker's declared goal replaces it; with its question open, his words reach that task by `task_say(#n)`, never a
+ second task; only an act that leaves rides as `first_act`. Every
  other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is still its owner's
  (CRIT-T2b). An act that leaves has ONE consent door: it declares no `confirm` and carries no friction of its own (no guess from
  its prose); its exit (or a message's owner) asks by its event type's level, and the call is still judged by the one

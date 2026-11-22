@@ -95,18 +95,29 @@ def cut(conv, r) -> bool:
 
 
 #: the trace a run at its cap hands to the task it opens (`hand_over`)
-DONE_SO_FAR = "already done in the conversation (never repeat an ok act):"
+DONE_SO_FAR = "already done in the conversation (never repeat these acts):"
+#: how much of an ok act's result rides in the hand-over
+DONE_RESULT_CHARS = 160
+
+
+def _done(c: ToolCall, res: ToolResult) -> str:
+    """One act that was DONE, as the task reads it: the act — by its name and the declared action it ran, never its
+    arguments — and its ok result."""
+    a = c.args if isinstance(c.args, dict) else {}
+    what = ":".join(str(a[k]) for k in ("widget", "action") if str(a.get(k) or "").strip())
+    got = json.dumps(res.data, ensure_ascii=False, default=str)[:DONE_RESULT_CHARS] if res.data else ""
+    return f"{c.name}" + (f" {what}" if what else "") + " → ok" + (f" {got}" if got else "")
 
 
 async def hand_over(conv, r, steps: list) -> bool:
     """A run that TRIED an act reached its cap: the host's own act (`cfg.cap_task`, `start_task`) opens a task with his
-    words and every step with its outcome, so an act already done is not done again (one that only read: no). True: opened."""
+    words and only what was DONE — each ok act and its result, never a step's arguments: the task does the rest
+    from his words, and an act already done is not done again (C16). A run that only read: no task. True: opened."""
     from conversation.manager import run
     his = run._his_text(r)
     if not (conv.cfg.cap_task and his and any(c.call_id not in run.PSEUDO and not run._is_read(conv, c) for c, _ in steps)):
         return False
-    done = [f"{c.name}({json.dumps(c.args, ensure_ascii=False, default=str)[:160]}) → {res.status}"
-            + (f" ({res.data.get('reason')})" if isinstance(res.data, dict) and res.data.get("reason") else "")
-            for c, res in steps if c.call_id not in run.PSEUDO]
+    done = [_done(c, res) for c, res in steps
+            if c.call_id not in run.PSEUDO and not run._is_read(conv, c) and res.status == "ok"]
     request = his + (f"\n\n{DONE_SO_FAR}\n" + "\n".join(done) if done else "")
     return (await run._tool(conv, r, ToolCall("cap", conv.cfg.cap_task, {"request": request}))).status == "ok"

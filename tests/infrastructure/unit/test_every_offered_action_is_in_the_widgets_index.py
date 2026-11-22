@@ -51,7 +51,8 @@ def _offered() -> dict[str, set[str]]:
 
 def _index() -> dict[str, set[str]]:
     lines = brief.index()
-    return {line.split(" — ")[0].split(" · ")[0]: _expand(line.split(" · actions: ", 1)[1]) if " · actions: " in line
+    return {line.split(" — ")[0].split(" · ")[0]: _expand(line.split(" · actions: ", 1)[1].replace(brief.WORK, ""))
+            if " · actions: " in line
             else set() for line in lines}
 
 

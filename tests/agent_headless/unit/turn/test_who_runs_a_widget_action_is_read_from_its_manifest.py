@@ -156,14 +156,12 @@ def test_a_worker_runs_a_tasks_act_and_never_an_escalation_that_stays_here():
 
 def test_the_tasks_worker_reads_the_leaving_acts_own_method_from_its_first_act(monkeypatch):
     """The task the manager opens carries the act as `first_act`; its worker reads the method for ONE act that leaves
-    (`send_errand.brief_block`: who each person is by `find_contact`, the act and its fields, the call as a hint) —
-    never the generic playbook, and never for a message (its owner's)."""
+    (`send_errand.brief_block`: who each person is by `find_contact`, the act and its fields — never values the
+    manager wrote, C16) — never the generic playbook, and never for a message (its owner's)."""
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     from nucleo.request import send_errand
-    grp = {"first_act": {"widget": "mensajeria", "action": "create_group",
-                         "payload": {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana"]}}}
-    brief = send_errand.brief_block(grp)
-    assert "mensajeria:create_group" in brief and "find_contact" in brief and "w_trip" in brief
+    brief = send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "create_group"}})
+    assert "mensajeria:create_group" in brief and "find_contact" in brief and "members" in brief
     assert send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "send_to"}}) == ""
     assert send_errand.brief_block({"first_act": {"widget": "agenda", "action": "add_meeting"}}) == ""
 
@@ -263,9 +261,8 @@ def test_a_tasks_first_act_is_one_its_worker_may_run(monkeypatch, wid, act, spec
     from nucleo.cli import worker_policy as wp
     from nucleo.conversation_host import acts_tasks, acts_widget
     started = []
-    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a, p=None: None)
     monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 1}))
-    acts_widget._task(wid, act, {})
+    acts_widget._task(wid, act)
     named = started[0].get("action")
     assert bool(named) == effects.spec_leaves(spec)
     if named:
@@ -277,39 +274,6 @@ def test_disarmed_a_first_act_the_worker_is_refused(monkeypatch):
     nav = [(w, a) for w, a, s in ESCALATED if not effects.spec_leaves(s)]
     assert nav and all(wp.classify_act("widget_data", {"widget_id": w, "action": a, "payload": {}}) == wp.DENY
                        for w, a in nav), "the case the first-act rule exists for"
-
-
-def test_the_same_act_waiting_for_his_answer_takes_his_words_never_a_second_task(monkeypatch):
-    """Measured in the sandbox (2026-11-22): his «sí» to «shall I create the group?» was taken by the model as the order
-    again — a second task, a second question. The act already waiting is THAT task's: his words are its answer."""
-    import asyncio
-    from conversation.ports import ToolResult
-    from nucleo.cli import worker_api_asks
-    from nucleo.conversation_host import acts_tasks, acts_widget, routing
-    from nucleo.switchboard import act, board
-    from server import voice_api
-    monkeypatch.setattr(voice_api, "open_instances", lambda: [])
-    p = {"key": "u-9", "dispatch": "", "title": "w_group", "state": board.WAITING, "ask_id": "a-9", "question": "w_q?"}
-    monkeypatch.setattr(board, "open_processes", lambda: [p])
-    monkeypatch.setattr(worker_api_asks, "_artefact", lambda uid: {"retained": {"action": "widget_data", "payload": {
-        "widget_id": "mensajeria", "action": "create_group", "payload": {"name": "w_trip"}}}} if uid == "u-9" else {})
-    delivered, started = [], []
-    monkeypatch.setattr(act, "deliver", lambda pp, text, kind=act.OTHER: delivered.append((pp["key"], text)) or True)
-    monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 2}))
-    monkeypatch.setattr(routing, "said", lambda: "w_sí")
-    call = {"widget": "mensajeria", "action": "create_group", "payload": {"name": "w_trip"}}
-    got = asyncio.run(acts_widget.widget_act(call, "x_1"))
-    assert got.status == "ok" and got.data["already_open"] and delivered == [("u-9", "w_sí")] and not started
-    other = {**call, "payload": {"name": "w_other"}}                       # «create group B» while A waits: B's task
-    asyncio.run(acts_widget.widget_act(other, "x_2"))
-    assert len(started) == 1 and delivered == [("u-9", "w_sí")]
-    monkeypatch.setattr(routing, "said", lambda: "")                        # no words of his: nothing is delivered
-    got = asyncio.run(acts_widget.widget_act(call, "x_3"))
-    assert got.data.get("waits_for") and delivered == [("u-9", "w_sí")] and len(started) == 1
-    monkeypatch.setattr(routing, "said", lambda: "w_sí")
-    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a, p=None: None)   # disarmed: a second task is born
-    asyncio.run(acts_widget.widget_act(call, "x_4"))
-    assert len(started) == 2
 
 
 @pytest.mark.parametrize("wid,act,spec", LEAVING, ids=[f"{w}:{a}" for w, a, _s in LEAVING])
@@ -483,19 +447,6 @@ def test_a_relaunched_row_is_no_longer_followed(outbox):
     assert row["phase"] != queue.FOLLOWING and not row["lives_until"], row
     queue.signal(tid, "start", by="pulse")
     assert queue.expired(time.time() + 3600) == [] and ts.task_get(tid)["state"] == "running"
-
-
-def test_the_tasks_end_is_its_first_acts_declared_one(outbox):
-    """A task whose first act declares `done_when` is judged by THAT, rendered with the call — never by a goal the model
-    or the worker writes (the sandbox's «I could not check it myself» came from a goal on the contacts card)."""
-    from types import SimpleNamespace
-    from nucleo.circuit import spec
-    uid = _row("w_group")
-    rec = SimpleNamespace(uid=uid, task_id="t-9", done_when={"widget": "contactos", "collection": "groups", "where": {
-        "name": "w_trip"}}, goal="w_group", trace_id="", sheet="")
-    spec.born(rec, {"first_act": {"widget": "mensajeria", "action": "create_group", "payload": GROUP}})
-    assert rec.done_when["widget"] == "mensajeria" and rec.done_when["where"]["name"] == "w_trip" and rec.end_declared
-    assert (spec.of_task(uid) or {}).get("done_when", {}).get("widget") == "mensajeria"
 
 
 def _followed_row():

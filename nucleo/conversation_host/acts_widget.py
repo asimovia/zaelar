@@ -2,8 +2,9 @@
 one of a widget's DECLARED actions, checked against its manifest. WHO runs it is read from that manifest
 (`widgets/actions.classify`, CRIT-T2e): an act that does not leave runs here, through the door every tap takes
 (`data_ops.dispatch_and_report`) on the engine's loop — a `confirm` act asks his yes on its row through the one asker
-first; an act that declares `external.send` is a TASK, opened here through the one errand door (`acts_tasks._start`,
-`first_act`) — its worker asks at its exit, acts and verifies its `done_when`. A message is its owner's
+first; an act that is WORK (`actions.is_work`: it leaves, or escalates, and is not a message) is a TASK, opened here
+through the one errand door (`acts_tasks._start`) with his words and its name, never its fields (C16) — its worker
+locates, asks at its exit, acts and ends by the real call's end state. A message is its owner's
 (`nucleo/send`). An act whose output lives in its card brings the card. Music and video are widgets like any other.
 """
 from __future__ import annotations
@@ -31,6 +32,7 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """`(card, action, payload)` for a widget action, checked against its manifest — or the result that says why not.
     A message is its owner's: handed over below, never run here. Any other act's id keys go to their rows here."""
     from widgets import read as widget_read
+    from widgets import actions as wactions
     from widgets import brief, instances, refs
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     payload = args.get("payload") if isinstance(args.get("payload"), dict) else {}
@@ -51,6 +53,8 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
         return card, action, {**payload, "_message": True, "_widget": base}   # the owner's draft paints it, with its act
     if turn.is_message(card, action, payload):
         return card, action, {**payload, "_message": True}       # a message: its owner's, handed over below
+    if wactions.is_work(offered[action], action):                # work: a task with his words, never its fields
+        return card, action, {"_work": True}
     if not (got := refs.resolve_ids(base, action, payload)).ok:   # a name where an id goes: its row's, or he is asked
         return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one",
                                      "candidates": got.candidates})
@@ -81,46 +85,17 @@ def _ask(card: str, action: str, payload: dict) -> ToolResult:
     return ToolResult("ok", {"asked": d["question"], "waits_for": "his yes", "widget": card, "action": action})
 
 
-def _task(card: str, action: str, payload: dict) -> ToolResult:
-    """An act its manifest makes a task, opened through the one errand door with the act as its first step
-    (`first_act`, with the call's fields) in the turn's trace: the worker resolves the people, asks at its exit door,
-    acts by the declared action, verifies its `done_when` and the row's ending is told by `settle`."""
+def _task(card: str, action: str) -> ToolResult:
+    """An act its manifest makes WORK (`actions.is_work`, C16): the SAME task `start_task` opens, through the one errand
+    door (`acts_tasks._start`) with his words and the act's NAME only — never its fields: the worker locates who and
+    what, asks once at its exit door, acts by the declared action and ends by the real call's end state. A task is
+    never started in two places."""
     from nucleo.conversation_host import acts_tasks, routing
     from widgets import effects
     base = card.split("::", 1)[0]
-    if (p := waiting_on(base, action, payload)) is not None:   # this very act already waits for his answer: his
-        from nucleo.switchboard import act                     # words are that question's, never a second task
-        said = routing.said()
-        if not said:                                       # nothing of his to give it: the question stands as it is
-            return ToolResult("ok", {"task": p.get("key"), "title": p.get("title"), "waits_for": "his answer",
-                                     "already_open": True})
-        ok = act.deliver(p, said, act.OTHER)
-        return ToolResult("ok" if ok else "failed", {"task": p.get("key"), "title": p.get("title"), "delivered": ok,
-                                                     "already_open": True})
-    request = routing.said() or f"{action} ({base}): {payload}"
-    # its first step is the act only when the worker runs it: one that leaves (an explicit escalation is the worker's
-    # own work, by its own tools)
-    act_of = {"widget": card, "action": action, "payload": payload} if effects.leaves(base, action) else {}
-    got = acts_tasks._start({"request": request, **act_of})
+    named = {"widget": card, "action": action} if effects.leaves(base, action) else {}   # its name, as a hint
+    got = acts_tasks._start({"request": routing.said() or f"{action} ({base})", **named})
     return ToolResult(got.status, {**(got.data or {}), "widget": card, "action": action, "runs_as": "task"})
-
-
-def waiting_on(base: str, action: str, payload: dict | None = None) -> dict | None:
-    """The open process whose question retains THIS act — its widget, its action and the identity of its call
-    (`exit_risk.act_identity`: «create group B» is not the question about group A) — or None."""
-    try:
-        from nucleo.cli.worker_api_asks import _artefact
-        from nucleo.workers.exit_risk import act_identity
-        from nucleo.switchboard import board
-        this = act_identity(base, action, payload)
-        for p in board.open_processes():
-            pay = ((_artefact(str(p.get("key") or "")) or {}).get("retained") or {}).get("payload") or {}
-            if p.get("state") == board.WAITING and act_identity(str(pay.get("widget_id") or pay.get("id") or ""),
-                                                                str(pay.get("action") or ""), pay.get("payload")) == this:
-                return p
-    except Exception as e:  # noqa: BLE001 — unreadable: a task as before, and said
-        return __import__("loguru").logger.debug(f"acts_widget: the open questions of {base}:{action} unread ({e!r})")
-    return None
 
 
 def _mount(card: str, action: str, src: str) -> None:
@@ -139,13 +114,15 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if payload.pop("_message", False):                       # the send owner asks, and sends only on his yes
         from nucleo.conversation_host import routing
         return await routing.send(payload, act=action)
+    if payload.pop("_work", False):                          # work: the task opens with his words (C16)
+        return await asyncio.to_thread(_task, card, action)
     from nucleo.acts import frontend                      # the act policy's one public face (its import order)
     from widgets import actions as wactions
     mode = await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
     if mode == wactions.CONFIRM:
         return await asyncio.to_thread(_ask, card, action, payload)
     if mode != wactions.FAST:                              # its end lies outside its call: a task (CRIT-T2e)
-        return await asyncio.to_thread(_task, card, action, payload)
+        return await asyncio.to_thread(_task, card, action)
     from nucleo.acts import data_ops
     res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload))
     res = res if isinstance(res, dict) else {}

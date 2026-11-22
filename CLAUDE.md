@@ -493,9 +493,10 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   about a process go to it only by its `task_say(#n)`; a stop ends its row through the ONE cancel door. A remark commissions
   nothing; a SURE order to build or change a card starts with no question, only doubt asks, once (§C, C4).
 - **Who runs a widget action is read from its manifest (§T, T2e):** an action that declares `external.send` is a
-  TASK (`widgets/actions.classify` → ESCALATE): `widget_action` opens it with the act as its `first_act`, its worker
-  asks at the exit door, acts and ends by the act's declared `done_when`; a message stays its owner's; an act already
-  taken out (by its row, or another open or done task of his) is never run twice.
+  TASK (`widgets/actions.classify` → ESCALATE): a task is never started in two places (C16) — the manager is offered
+  it by NAME, without fields, and `widget_action` opens it with his words and no payload; its worker locates, asks at
+  the exit door, acts and ends by the real call's end state; a message stays its owner's; an act already taken out (by
+  its row, or another open or done task of his) is never run twice.
 - **Nothing he hears is a fixed sentence (§C, C4w):** the engine decides the FACT and `nucleo/wording.py` has a model
   word it — short, different every time, about what he asked for and never about «tasks», «processes» or «flows»; the
   language's own line is the example and the last resort, never the line said every time.

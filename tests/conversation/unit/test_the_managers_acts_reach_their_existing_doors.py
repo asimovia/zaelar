@@ -174,7 +174,7 @@ def test_an_act_that_asks_waits_on_its_row_and_one_that_leaves_opens_a_task(widg
                         or ToolResult("ok", {"task": 7}))
     task = widget_door({"widget": NEW, "action": "w_send", "payload": {"to": "w_ana"}})
     assert task.status == "ok" and task.data["task"] == 7 and task.data["runs_as"] == "task" and "ran" not in doors
-    assert [(a["widget"], a["action"], a["payload"]) for a in doors["tasks"]] == [(NEW, "w_send", {"to": "w_ana"})]
+    assert [a.get("payload") for a in doors["tasks"]] == [None], "a task carries his words, never the call's fields"
 
 
 def test_a_group_created_on_a_messaging_platform_opens_a_task_never_the_send_owner(monkeypatch):
@@ -197,9 +197,9 @@ def test_a_group_created_on_a_messaging_platform_opens_a_task_never_the_send_own
     got = asyncio.run(acts_widget.widget_act({"widget": "mensajeria", "action": "create_group", "payload": payload},
                                              "x_g"))
     assert got.status == "ok" and got.data["task"] == 9 and not handed
-    assert [(a["widget"], a["action"], a["payload"]) for a in started] == [("mensajeria", "create_group", payload)]
-    ctx = acts_tasks.errand_context(started[0])
-    assert ctx["first_act"] == {"widget": "mensajeria", "action": "create_group", "payload": payload}
+    assert [(a["widget"], a["action"], a.get("payload")) for a in started] == [("mensajeria", "create_group", None)]
+    ctx = acts_tasks.errand_context(started[0])      # its NAME only: the worker finds who and what (C16)
+    assert ctx["first_act"] == {"widget": "mensajeria", "action": "create_group"}
 
 
 def test_a_message_still_goes_to_its_owner(monkeypatch):

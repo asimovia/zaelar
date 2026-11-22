@@ -1,8 +1,8 @@
 """nucleo/request/send_errand.py — the method a task's worker follows for ONE act that leaves and is not a message.
 
 A message is its owner's (`nucleo/send`, CRIT-T2b). Any other act that leaves the machine — a group created, left or
-changed, an invitation — is a task (CRIT-T2e): the conversation manager opens it with the act as its `first_act`,
-and its worker reads THIS method (`brief_block`): who each person is (the bridge's `find_contact`), the act with its
+changed, an invitation — is a task (CRIT-T2e): the conversation manager opens it with his words and the act's NAME
+as its `first_act` (C16), and its worker reads THIS method (`brief_block`): who each person is (the bridge's `find_contact`), the act with its
 declared fields, and nothing else — the engine asks his yes at the exit door, runs it and follows it to its receipt
 (`nucleo/request/send_receipt`). `withdraw` takes back what a refused request wrote where he reads it.
 """
@@ -89,21 +89,15 @@ def _leaving_first_act(ctx: dict) -> dict:
 
 
 def brief_block(context: dict | None) -> str:
-    """The method for the worker, with the model's call as a hint: the leaving act's own steps (a group, an
-    invitation) — the task's `first_act` when it leaves. A MESSAGE never reaches a worker — it is its owner's
+    """The method for the worker: the leaving act's own steps (a group, an invitation) — the task's `first_act` when it
+    leaves, by its NAME (the manager never fills its values, C16). A MESSAGE never reaches a worker — it is its owner's
     (`nucleo/send`). '' for a task that is not one."""
     ctx = context or {}
     hint = ctx.get("send") or _leaving_first_act(ctx)
     if not hint and ctx.get("playbook") != PLAYBOOK:
         return ""
-    from nucleo.workers.prompts.catalog import words
     wid, act = str(hint.get("widget") or ""), str(hint.get("action") or "")
-    pay = hint.get("payload") if isinstance(hint.get("payload"), dict) else {}
-    head = _act_steps(wid, act) if wid and act else ""
-    seen = ", ".join(f"{k}={str(v)[:120]!r}" for k, v in pay.items() if str(v or "").strip())
-    if seen and (line := str(words("send_errand_hint") or "")):
-        head += "\n" + line.format(call=f"{wid}:{act} {seen}")
-    return head
+    return _act_steps(wid, act) if wid and act else ""
 
 
 # ── the worker's bridge: whom his word names (`send_contact.py`), for the people an act reaches ─────────────────────

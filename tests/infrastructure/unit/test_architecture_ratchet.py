@@ -1221,3 +1221,9 @@ _TOTAL_MAX += 42     # same cause, measured
 # the line of a long piece of work; `lost_after_acts` («I ran out of steps») left the packs and `_say_lost`
 _PACKAGE_CEILINGS["conversation"] += 23
 _TOTAL_MAX += 23     # same cause, measured
+# 2026-11-22 (CRIT-C16, operator: «a task is never started in two places»): WORK (`widgets/actions.is_work`: ESCALATE
+# and not a message) is named to the manager without fields, marked `(task)` (`brief._offered_action_names`); the cap's
+# hand-over carries his words and only the done acts (`stop._done`). `_first_act_end`, `acts_widget.waiting_on` and the
+# `first_act` payload left nucleo (measured below in its own ceiling, which only shrinks)
+_PACKAGE_CEILINGS["conversation"] += 11
+_PACKAGE_CEILINGS["widgets"] += 19

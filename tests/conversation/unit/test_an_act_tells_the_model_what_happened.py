@@ -64,12 +64,15 @@ def _cap(store, tool, cap_task="task.start"):
 
 
 
-def test_a_run_at_its_step_cap_becomes_a_task_with_his_words_and_its_steps(store, tool="agenda_add"):
+def test_a_run_at_its_step_cap_becomes_a_task_with_his_words_and_what_was_done(store, tool="agenda_add"):
+    """The hand-over carries his words and only what was DONE — each ok act and its result — never a step's arguments:
+    the task does the rest from his words (C16), and an act already done is not done again."""
     said, opened = _cap(store, tool)
     assert said == ["w_long"], "the line of a long piece of work, never a word about steps"
     request = opened[0][1]["request"] if len(opened) == 1 else ""
     assert request.startswith("w1"), "his words are the task's request"
-    assert f'{tool}({{"q": "w1"}}) → ok' in request, "what the run did rides with them, so none is done twice"
+    assert f"{tool} → ok" in request and "provider_accepted" in request, "what was done rides with them"
+    assert '"q"' not in request, "a step's arguments are never handed over: the task reads his words"
 
 
 @pytest.mark.parametrize("tool,cap_task", [("agenda_add", ""), ("search", "task.start")])

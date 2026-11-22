@@ -268,11 +268,13 @@ def _payload_keys(acts: dict, *, every: bool = False) -> str:
     `every` (V2-879): EVERY offered act's keys, for the card his words NAME this turn and that is not on screen. The
     row named the act only (`set`) and the model filled it in its own vocabulary — `{"minutes": 10}` on a timer that
     reads `seconds`, 4 of 4. Every card's keys on every turn measured +917 tokens; this way an idle turn pays 0."""
+    from . import actions as wactions
     out = []
     for name, spec in acts.items():
         spec = spec if isinstance(spec, dict) else {}
         pay = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
-        if pay and (every or spec.get("how")) and spec.get("internal") is not True and spec.get("row_verb") is not True:
+        if pay and (every or spec.get("how")) and spec.get("internal") is not True and spec.get("row_verb") is not True \
+                and not wactions.is_work(spec, name):      # work is named, never filled, by the manager (C16)
             out.append(f"{name}: {'·'.join(pay)}")
     return " ; ".join(out)
 
@@ -280,6 +282,10 @@ def _payload_keys(acts: dict, *, every: bool = False) -> str:
 #: the longest an action's `hint` may be: a few words of what it does, read beside its name (CRIT-K7)
 HINT_MAX = 60
 
+
+#: the mark of an action that is WORK (`actions.is_work`): the manager names it, its fields are never offered, and
+#: `start_task` takes it with his words (C16)
+WORK = "(task)"
 
 #: `screen=EVERY_SCREEN`: every offered action, whatever screen it is declared `on`
 EVERY_SCREEN = "*"
@@ -293,7 +299,8 @@ def screens_of(spec) -> tuple[str, ...]:
 
 
 def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None = EVERY_SCREEN) -> list[str]:
-    """The declared action names the model is OFFERED, each marked when it asks first. An op the card fires by
+    """The declared action names the model is OFFERED, each marked when it asks first — or when it is WORK (`WORK`,
+    `actions.is_work`: a task the manager names and `start_task` takes whole, C16). An op the card fires by
     itself (`"internal": true`) is never named: the model must not call it, and naming it costs every turn.
 
     An op whose only object is a row the card holds for his word (`"row_verb": true`, e.g. opening or dropping a
@@ -315,7 +322,8 @@ def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None
         on = screens_of(spec)
         if on and screen != EVERY_SCREEN and screen not in on:
             continue
-        mark = "(confirmar)" if wactions.classify(spec, name) == wactions.CONFIRM else ""
+        mode = wactions.classify(spec, name)
+        mark = WORK if wactions.is_work(spec, name) else "(confirmar)" if mode == wactions.CONFIRM else ""
         hint = str(spec.get("hint") or "").strip()[:HINT_MAX] if hints else ""
         names.append(f"{name}{mark}" + (f" ({hint})" if hint else ""))
     return names
