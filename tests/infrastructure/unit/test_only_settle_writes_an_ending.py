@@ -20,6 +20,9 @@ WRITERS = ("task_patch", "task_put")
 #: The one writer: `settle` and the helper only it calls, in the circuit package.
 SETTLE = {("nucleo/circuit/__init__.py", "settle"), ("nucleo/circuit/__init__.py", "_settle_row")}
 STORE = "memory/tasks_store.py"
+#: A schema step that MOVES rows written before it (v14 → v15, INI-078 C7: an errand's row onto its task row) carries
+#: an ending its old table already holds; it writes no new one. It goes with the `*_v14` tables.
+MIGRATIONS = {"memory/migrate_errands.py"}
 _SKIP = {".venv", "tests", "node_modules", "__pycache__", ".git", ".meshkore", ".claude", "TMP"}
 UNKNOWN = "?"
 
@@ -78,7 +81,7 @@ def ending_writers(src: str, rel: str) -> list[str]:
                 states = _written_state(child, consts) if name in WRITERS else None
                 if states and (states & ENDINGS or UNKNOWN in states):
                     out.append(f"{rel}:{child.lineno} in {fn or '<module>'} writes {sorted(states)}")
-            if (rel != STORE and isinstance(child, ast.Constant) and isinstance(child.value, str)
+            if (rel != STORE and rel not in MIGRATIONS and isinstance(child, ast.Constant) and isinstance(child.value, str)
                     and "UPDATE TASKS SET" in child.value.upper()):
                 out.append(f"{rel}:{child.lineno} raw SQL updates tasks")
             walk(child, here)

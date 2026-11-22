@@ -49,12 +49,13 @@ import time
 
 from loguru import logger
 
-#: Live states, in the order an errand walks them. `gathering` exists for an errand that is waiting on the
-#: OPERATOR (a datum only he can give) rather than on the other party.
-LIVE = ("gathering", "contacting", "negotiating", "agreed")
-#: Terminal states. `closed` = the objective was met; `abandoned` = nobody answered in time; `blocked` = the
-#: other party asked for something only the operator can settle.
-DONE = ("closed", "abandoned", "blocked")
+#: Its live states are `gathering` (waiting on the OPERATOR, a datum only he can give), `contacting`, `negotiating`,
+#: `agreed` — all of them a task of the queue WAITING for the world. Its endings, each the archived state of its task:
+#: `closed` = the objective was met; `abandoned` = nobody answered in time; `blocked` = the other party asked for
+#: something only the operator can settle.
+_ENDS = {"closed": "done", "abandoned": "cancelled", "blocked": "failed"}
+_ENDED = {v: k for k, v in _ENDS.items()}
+DONE = tuple(_ENDS)
 
 #: How long an errand keeps trying after the window the operator named, and the ceiling nothing may pass.
 #: Both are DEFAULTS the playbook layer (row 5) overrides; they live here so an errand opened before that
@@ -77,9 +78,6 @@ _WORD_HOURS_RE = re.compile(r"\b(" + "|".join(_WORD_HOURS) + r")\s*(horas?|hours
 
 #: where an errand's own state rides in its task row's `progress`
 KEY = "errand"
-#: an errand's ending → the task's archived state
-_ENDS = {"closed": "done", "abandoned": "cancelled", "blocked": "failed"}
-_ENDED = {v: k for k, v in _ENDS.items()}
 #: the errand's own fields, kept in `progress[KEY]` (the rest of the errand is columns of its task row)
 _OWN = ("state", "objective", "mandate", "unknowns", "done_when", "last_inbound", "wake_count", "deadline",
         "created_at")

@@ -31,7 +31,7 @@ SHAPE = ('{"say": "…", "state": "negotiating|agreed|cancelled|blocked|abandone
 
 #: `cancelled` is the OTHER side calling off something already agreed. It is the model's word about the
 #: WORLD, not an errand state — the engine maps it to unwriting the meeting and closing the errand, so the
-#: board's vocabulary (`DONE`, `LIVE`, the phase lines) is untouched by it.
+#: board's vocabulary (`DONE`, the phase lines) is untouched by it.
 _STATES = ("gathering", "contacting", "negotiating", "agreed", "cancelled", "blocked", "abandoned")
 
 
