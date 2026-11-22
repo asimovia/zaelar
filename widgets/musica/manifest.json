@@ -334,6 +334,7 @@
       "sensitivity": "routine"
     },
     "search": {
+      "effects": ["present.mount"],
       "desc": "busca en el catálogo canciones, artistas, álbumes, listas y podcasts, enseña los resultados y devuelve candidates con su uri",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {

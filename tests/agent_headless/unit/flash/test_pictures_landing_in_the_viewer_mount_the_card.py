@@ -42,3 +42,12 @@ def test_the_door_lets_the_filling_show_through_and_names_its_action(monkeypatch
     got.clear()
     assert cv.present("imagenes", reason="producer-mount", action="show", src="turn:e_1", known=["imagenes"],
                       emit=lambda k, l, extra: got.append((k, l, extra))) is False, "an open viewer is not raised again"
+
+
+def test_a_view_that_paints_its_own_card_mounts_it():
+    """The manager brings a card only for an act that carries `present.mount` (`acts_widget._mount`). In the sandbox
+    demo of 2026-11-22 «show me some videos of the spacex starship tests» ran `youtube:search` and said «up on
+    screen» with no player there, and «show me what i've got tomorrow» ran `agenda:show_day` with no agenda: views
+    whose whole output is what the card now shows, declared as such in their manifests."""
+    for wid, action in (("youtube", "search"), ("agenda", "show_day"), ("agenda", "show_tasks"), ("musica", "search")):
+        assert fx.PRESENT_MOUNT in fx.of(wid, action), f"{wid}:{action} would paint a card that is not on screen"

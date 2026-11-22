@@ -105,6 +105,7 @@
       }
     },
     "search": {
+      "effects": ["present.mount"],
       "desc": "BUSCAR vídeos para elegir: pinta hasta n resultados NUMERADOS en el INICIO del widget (reemplaza la búsqueda anterior; NUNCA toca la cola ni el reproductor). Desde ahí: play_result reproduce uno, add_results los manda a la cola.",
       "payload": {
         "query": "qué buscar, en lenguaje natural",
