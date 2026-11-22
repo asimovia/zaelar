@@ -13,6 +13,7 @@ Installed ONLY in a session of the manager (`child_session.py`, `manual`); in ev
 """
 from __future__ import annotations
 
+import asyncio
 import itertools
 import logging
 import time
@@ -29,6 +30,11 @@ VAD_QUIET_MS = 200
 STAND_IN_TURNS = 1_000_000
 #: his voice up and no message of the provider for this long: it stalled, and what it was hearing is lost
 PROVIDER_STALL_MS = 2000
+#: the titular alive but this slow — this many such gaps inside the window — is given up for the stand-in (its stream
+#: fails, the adapter switches and says so; it comes back at the next stream, as after an outage). HIGH on purpose: the
+#: stand-in costs far more than the titular (operator, 2026-11-22). His session on a 20 %-loss line had 2 in 22 s; no
+#: other session ever had 2 within a minute.
+SLOW_GAPS, SLOW_WINDOW_MS = 3, 60_000
 #: a rise this close to our line's start is how our own voice comes back with no echo cancellation: a barge-in that
 #: cuts is never sent again as his voice inside it (it would open an intervention of our own echo)
 ECHO_ONSET_MS = 400
@@ -63,6 +69,8 @@ class Tap:
         self.titular_up = True
         self.seen, self.last_turn, self.last_end = 0, 0, 0.0
         self.last_msg_ms, self.stall_said = 0, False
+        self.quiet_at: list[int] = []                  # when the provider went quiet under his voice, recently
+        self.given_up = asyncio.Event()                # the titular is too slow: its running stream fails
         self.on_barge: Callable[[], object] | None = None   # cut our voice (the local rule)
         self.min_barge_ms = 500
         self.playing_since: int | None = None
@@ -90,6 +98,10 @@ class Tap:
             self.stall_said = True
             logger.warning("ear tap: his voice is up and the provider has gone quiet: a gap")
             self.send({"t": "gap", "streams": [self.endpoint], "t_ms": now})
+            self.quiet_at = [t for t in self.quiet_at if now - t < SLOW_WINDOW_MS] + [now]
+            if len(self.quiet_at) >= SLOW_GAPS and not self.given_up.is_set():
+                logger.warning(f"ear tap: the provider went quiet {len(self.quiet_at)} times in a minute: given up")
+                self.given_up.set()
 
     def send(self, fact: dict) -> None:
         self._out({**fact, "epoch": self.epoch})
@@ -111,7 +123,8 @@ class Tap:
         self.clock, self.turns = ear_feed.StreamClock(), ear_feed.Turns()
         if self.epoch and self.heard:
             self.send({"t": "gap", "streams": [self.endpoint], "t_ms": _now_ms()})
-        self.heard = ()
+        self.heard, self.quiet_at = (), []
+        self.given_up.clear()                          # a new stream of the titular starts trusted
         self.epoch = next(_EPOCHS)
         self.seen, self.last_turn, self.last_end = 0, 0, 0.0
 
@@ -281,6 +294,8 @@ def install_stt(stt, tap: Tap):
             return out
 
         s._process_stream_event = process
+        if inner is not stt:                     # behind an adapter: too slow, the titular's stream fails (`SLOW_GAPS`)
+            s._run = _unless_given_up(s._run, tap)
         return s
 
     inner.stream = stream
@@ -292,6 +307,24 @@ def install_stt(stt, tap: Tap):
         stt.on("stt_availability_changed", changed)
         stt._zaelar_ear_changed = changed
     return stt
+
+
+def _unless_given_up(run, tap: Tap):
+    """The stream's own run, until the tap gives the titular up: then it fails, and the adapter moves to the stand-in."""
+    from livekit.agents import APIConnectionError
+
+    async def guarded():
+        work, quit_ = asyncio.ensure_future(run()), asyncio.ensure_future(tap.given_up.wait())
+        try:
+            done, _ = await asyncio.wait((work, quit_), return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            quit_.cancel()
+        if work in done:
+            return work.result()
+        work.cancel()
+        await asyncio.gather(work, return_exceptions=True)
+        raise APIConnectionError("the titular STT answers too slowly: given up for the stand-in")
+    return guarded
 
 
 def uninstall(stt) -> None:

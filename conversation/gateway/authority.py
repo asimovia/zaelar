@@ -12,7 +12,7 @@ import json
 from dataclasses import dataclass, field
 
 from conversation import envelopes as E
-from conversation.types import EnvelopeKind
+from conversation.types import Coverage, EnvelopeKind
 
 CONTENT = frozenset({EnvelopeKind.USER_UTTERANCE, EnvelopeKind.USER_TEXT})
 
@@ -32,6 +32,12 @@ def op_key(tool: str, args: dict) -> str:
 
 def effect_id(mandate: str, trigger: str, op: str) -> str:
     return "x_" + hashlib.sha256(f"{mandate}|{trigger}|{op}".encode()).hexdigest()[:20]
+
+
+def whole(env: E.Envelope) -> bool:
+    """An entry a run may seal — a text, or a voice heard whole (CRIT-CT1); the act and the publication read this."""
+    return env.kind is EnvelopeKind.USER_TEXT or (env.kind is EnvelopeKind.USER_UTTERANCE
+                                                  and env.body.coverage is Coverage.FULL)
 
 
 def floor(ctx: RunCtx) -> list[E.Envelope] | None:

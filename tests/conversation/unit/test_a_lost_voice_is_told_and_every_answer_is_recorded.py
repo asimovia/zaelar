@@ -62,8 +62,9 @@ def test_an_incomplete_voice_then_a_text_tells_it_with_its_reason(store):
     h = Harness(store, grace=False)
     t = 1000
     ws = h.words(["w3"], t)
-    h.hear(S.VadEdge("d1", "rise", t), S.WordSpan("d1", 7, 1, False, ws, (t, ws[-1][2])))
-    h.at(t + 30_000).pump()                                      # it stalled: delivered incomplete
+    h.hear(S.VadEdge("d1", "rise", t), S.WordSpan("d1", 7, 1, False, ws, (t, ws[-1][2])),
+           S.VadEdge("d1", "fall", ws[-1][2]))
+    h.at(t + 30_000).pump()                                      # his voice fell, the stream stalled: incomplete
     h.typed("w4", t + 31_000)
     h.at(t + 32_000).pump()
     state = _state(h)

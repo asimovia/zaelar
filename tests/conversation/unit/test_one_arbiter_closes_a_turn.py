@@ -52,9 +52,9 @@ def test_at_the_cap_coverage_closes_and_its_absence_is_incomplete(ear, telemetry
 
 def test_a_stream_that_stops_beating_ends_incomplete_with_its_words(ear, telemetry):
     out = feed(ear, S.VadEdge(D, "rise", 0), span(1, 1, False, words("w1", "w2")), S.Watermark(D, 400),
-               S.Tick(1399))
+               S.VadEdge(D, "fall", 400), S.Tick(2399))                  # his voice fell, no message since
     assert not states(out)[1:]
-    out = feed(ear, S.Tick(1400))
+    out = feed(ear, S.Tick(2400))
     assert [s for s, _iv in states(out)] == [INCOMPLETE] and out[0].body.reason == "stalled"
     assert out[0].body.text == "w1 w2"
     assert any(lab == "incomplete" and p["text"] == "w1 w2" for _k, lab, p in telemetry.events)

@@ -8,9 +8,10 @@ voice never fell, or — with neither — from the last word heard (from the ons
 always ends: with words it closes or is incomplete, without any it is discarded. Never by two detectors agreeing with
 each other: an eager hint only makes it TENTATIVE, and a tentative intervention is not delivered to anyone.
 
-Without coverage at the cap, or with a stream that stopped beating (the watermark not advancing while time passes,
-adapter doc A6), the intervention is INCOMPLETE: not actionable, the run asks for the end. An intervention also has a
-maximum length (`intervention_max_ms`, from its onset, never reset by words): past it, what was heard is delivered
+Without coverage at the cap, or with a stream that stopped beating — no message ARRIVED for `stall_ms` after his
+voice fell (a late provider is not a stopped one; under his voice the voice process says it, as a gap — not on the
+stand-in, where the cap and `intervention_max_ms` bound it) — it is INCOMPLETE: the run asks for the end. An
+intervention also has a maximum length (`intervention_max_ms`, from its onset, never reset by words): past it, what was heard is delivered
 incomplete (`too_long`) — a background that never stops talking cannot keep a turn open.
 
 The ear does not tell speakers apart; it guarantees what happens around another voice. If the voice is still UP when
@@ -54,6 +55,7 @@ class _Voice:
     eot_prob: float | None = None
     fall_ms: int | None = None
     watermark_ms: int | None = None
+    beat_ms: int | None = None              # when the provider's last message arrived, on the ear's clock
     expect: str | None = None
     amends: str | None = None
     previous: str | None = None             # the last intervention that ended with words, on this device
@@ -110,12 +112,13 @@ class Ear:
 
     def _on_Watermark(self, sig: S.Watermark, out: list) -> None:
         v = self._v(sig.stream)
+        t = v.beat_ms = self._time(sig.processed_through_ms)     # it arrived: the stream beats, however late it is
         v.watermark_ms = max(v.watermark_ms or 0, sig.processed_through_ms)
-        self._judge(v, self._time(sig.processed_through_ms), out)
+        self._judge(v, t, out)
 
     def _on_WordSpan(self, sig: S.WordSpan, out: list) -> None:
         v = self._v(sig.stream)
-        t = self._time(sig.window[1])
+        t = v.beat_ms = self._time(sig.window[1])       # it arrived: a beat, before anything is judged on it
         self._judge(v, t, out)                  # time passed first: an intervention past its bounds ends before it
         v.watermark_ms = max(v.watermark_ms or 0, sig.window[1])     # could take words that came after them
         owner = self.spans.owner(sig.stream, sig.seq)
@@ -254,11 +257,10 @@ class Ear:
                 self._close(v, t, "cap", out)
             else:
                 self._incomplete(v, t, "no_final", out)
-        elif v.watermark_ms is not None and t - max(v.watermark_ms, v.onset_ms, v.opened_ms) >= self.cfg.stall_ms:
-            # a stream that stopped beating — measured from when this intervention was OPENED at the earliest: a
-            # watermark left from before it, or the earlier rise a successor is dated from, is no stall of this one
-            # (his live session: a successor marked stalled the very millisecond it opened). No words: nothing to end.
-            # (A provider that stops while his voice is up is told by the voice process itself, as a gap.)
+        elif (v.beat_ms is not None and not v.up
+              and t - max(v.beat_ms, v.fall_ms or 0, v.opened_ms) >= self.cfg.stall_ms):
+            # no message ARRIVED since the last, the fall and the opening: the audio time it covers is latency (his
+            # lossy line: the watermark 4-13 s behind, every intervention «stalled» 1 s in). No words: nothing to end.
             if self.spans.words(v.iv):
                 self._incomplete(v, t, "stalled", out)
             else:

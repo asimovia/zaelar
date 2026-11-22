@@ -95,7 +95,10 @@ def test_another_device_or_outside_the_window_holds_nothing(store, why):
     h.model.script["iv_000001"] = [[late, reply("w9"), Done()]]
     h.utter([(["w1", "w2"], 0)])
     h.settle()
-    assert len(h.mouth.orders) == 1 and not _held_for_voice(h)
+    # no hold FOR that voice (the batch never waits for it); a ready reply parked while it is open is R3, not a hold
+    resumed = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "held"
+               and p.get("waits_for") not in ("grace", "voice_open")]
+    assert len(h.mouth.orders) == 1 and not resumed
 
 
 def test_a_run_that_already_acted_is_not_held(store):

@@ -1,8 +1,8 @@
 """STT family — streaming speech-to-text (remote or local), with the table's stand-in (V2-889 row 10).
 
 The titular ear (`SETTINGS.stt_provider`) and the `stt` row's failover in `config/models` are built together and
-LiveKit's `FallbackAdapter` switches to the stand-in the moment the titular fails — a non-streaming stand-in is wrapped
-with the session's VAD by the adapter. Before, the row existed and nobody read it: an outage of the titular left the
+LiveKit's `FallbackAdapter` switches to the stand-in the moment the titular fails, or is too slow for a minute (the ear
+tap fails its stream, `ear_tap.SLOW_GAPS`) — a non-streaming stand-in is wrapped with the session's VAD by the adapter. Before, the row existed and nobody read it: an outage of the titular left the
 agent deaf. Every switch is SAID (an alert event) WITH the titular's last error (V2-896), so a relay never hides an
 outage — nor a defect of ours that looks like one (a socket closed on silence); a stand-in that cannot be built here is
 said at boot too. `active_provider()` names the ear hearing now; the meter bills each metric to the plugin that

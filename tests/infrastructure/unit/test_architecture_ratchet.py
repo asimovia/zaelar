@@ -1182,3 +1182,12 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3
 _TOTAL_MAX += 50     # same cause, measured
 _PACKAGE_CEILINGS["memory"] += 7          # 2026-11-22 C7 audit: after a downgrade the recreated `errands` is EMPTIED once moved (its rows join `*_v14`), so an old row never comes back over a closed task
 _TOTAL_MAX += 7      # same, measured
+# 2026-11-22 (13.4, 13.5, his session on a lossy line): the ear's stall is a message that stopped ARRIVING, never the
+# watermark's audio time against its clock, and not under his voice (`arbiter._judge`, `beat_ms`); an act rests on his
+# whole entries and skips a cut one he went on from — one predicate for the act and the publication (`authority.whole`)
+_PACKAGE_CEILINGS["conversation"] += 12
+_TOTAL_MAX += 12     # same cause, measured
+# 2026-11-22 (13.92): a titular STT slow but alive never fails on its own — past `SLOW_GAPS` provider-quiet gaps in a
+# minute the tap fails its running stream (`ear_tap._unless_given_up`) and the existing FallbackAdapter switches
+_PACKAGE_CEILINGS["voice"] += 32
+_TOTAL_MAX += 33     # same cause, measured (+1 the ear's line count re-measured with it)

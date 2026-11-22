@@ -1378,8 +1378,12 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
 
 - **CRIT-CT1 · One arbiter closes an intervention**: the provider's end of turn with every word final and the
  watermark past the voice's fall, or the cap after the fall (or after the provider's end); an eager hint never closes
- one, a stalled stream makes it `incomplete`, never actionable. — since 2026-11-19 · nodes 13.3, 13.4, 13.27 ·
- `conversation/ear/arbiter.py`.
+ one, a stalled stream makes it `incomplete`, never actionable on its own. A stream beats when the provider's messages
+ ARRIVE, never by the audio time they cover; while his voice is up the voice process's gap is the stall, with it
+ fallen no message for `stall_ms` (= the voice process's `PROVIDER_STALL_MS`). A local act (a write; an act that
+ leaves is held anyway) may rest on the whole entries of its batch and skip an incomplete one he went on from; when
+ his newest entry is the incomplete one, it is refused `unsealed` — since 2026-11-19 (stall by arrival and the skip:
+ 2026-11-22) · nodes 13.3, 13.4, 13.27 · `conversation/ear/arbiter.py`, `conversation/gateway/authority.whole`.
 - **CRIT-CT2 · A closed intervention reopens only within `reopen_window_ms` of its close, never once sealed or once
  its request is final**; later voice is a new intervention (amending the previous one when we have not spoken since).
  — since 2026-11-19 · nodes 13.5, 13.27 · `conversation/gateway/seal.py`.
@@ -1387,7 +1391,7 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  what must be told is said even when the model is down (one retry, then the language's last-resort line, worded by
  the adapter). — since 2026-11-19 · nodes 13.6, 13.9, 13.22.
 - **CRIT-CT4 · Nothing leaves without the person's authority or a mandate**: a read passes, a write rests on a batch
- that is all the person's or on a confirmed handle, a delegation or a grant; an effect is reserved, sealed and
+ that is all the person's (its whole entries, its trigger the first whole one) or on a confirmed handle, a delegation or a grant; an effect is reserved, sealed and
  recorded before the provider is called and an unknown outcome is reconciled by looking, never resent; an act held
  while the person speaks waits for that voice. — since 2026-11-19 · nodes 13.32, 13.33, 13.23 ·
  `conversation/gateway/`.

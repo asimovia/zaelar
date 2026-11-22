@@ -35,7 +35,7 @@ def test_the_model_call_carries_the_whole_catalog_and_no_tool_ran_before_it(stor
     elif how == "incomplete":                                     # the stream stops mid-sentence: the run asks
         t = h.clock.mono + 10
         h.hear(S.VadEdge("d1", "rise", t), S.WordSpan("d1", 5, 1, False, h.words(["w7"], t), (t, t + 180)),
-               S.Watermark("d1", t + 200), S.Tick(t + 2000))
+               S.Watermark("d1", t + 200), S.VadEdge("d1", "fall", t + 200), S.Tick(t + 2500))
     else:
         h.typed({"text_es": "w4 w5", "text_en": "w6"}[how], h.clock.mono + 1)
         h.at(h.clock.mono + 1000)

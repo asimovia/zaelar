@@ -89,9 +89,9 @@ def test_x7_a_button_by_id_with_the_voice_open_does_not_wait(store, clock, telem
 def test_x8_a_voice_that_ends_incomplete_releases_the_text_and_asks_for_the_end(store, clock, telemetry):
     p = Pipe(store, clock, telemetry)
     _voice_open(p, 0)
-    p.signal(beats(240, 400, stream="d1"), S.TypedSubmit("d2", "c1", "w9", 400))
-    p.signal(S.Tick(400 + 1500))                                     # the stream stopped beating
-    b = p.at(1900).batch()
+    p.signal(beats(240, 400, stream="d1"), S.TypedSubmit("d2", "c1", "w9", 400), S.VadEdge("d1", "fall", 400))
+    p.signal(S.Tick(400 + 2000))                                     # his voice fell and the stream stopped beating
+    b = p.at(2400).batch()
     assert kinds(b) == [UTT, TEXT] and str(b.envelopes[0].body.coverage) == "incomplete"
 
 

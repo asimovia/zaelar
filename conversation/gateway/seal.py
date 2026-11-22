@@ -6,8 +6,9 @@ intervention is the unit: what the person says after its close is ANOTHER interv
 moves a phase back, and nothing moves it forward but a seal or the request's end.
 
 `note` records how the ear ended it — once: the first note wins, a re-delivered one changes nothing. `seal` is a
-compare-and-set from `closed` (an incomplete or discarded intervention is not actionable and never seals). `finish`
-is the request's end: `final`, unless it was already sealed.
+compare-and-set from `closed`: an incomplete or discarded intervention never seals. A run's act or publication seals
+only the whole entries of its batch (`authority.whole`) and skips an incomplete one he went on from; an act whose
+newest entry is incomplete is refused (CRIT-CT1). `finish` is the request's end: `final`, unless it was already sealed.
 """
 from __future__ import annotations
 

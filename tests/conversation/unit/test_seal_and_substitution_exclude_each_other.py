@@ -95,3 +95,41 @@ def test_a_redelivered_entry_through_the_manager_is_a_duplicate_and_writes_nothi
     h.conv.give(E.from_json({**first["env"], "id": ""}))                   # the adapter retries
     assert _phase(store, "iv_000001") == "closed"
     assert "conv_inbox/duplicate" in h.tel.labels()
+
+
+def _cut(k, iv: str, t: int) -> E.Envelope:
+    """His voice the ear ended incomplete (a lagged final at the cap, a stalled stream)."""
+    from conversation.types import Coverage, EnvelopeKind
+    env = E.make(EnvelopeKind.USER_UTTERANCE, E.UtteranceBody(iv, "w0003", coverage=Coverage.INCOMPLETE,
+                                                              reason="no_final"),
+                 producer="ear:d1", producer_id=f"{iv}:incomplete", account=ACCT, onset_ms=t, sealed_ms=t + 500,
+                 endpoint="d1", refs=E.Refs(intervention_id=iv))
+    env = k._accept(env)
+    with k.store.tx(k.lease) as tx:
+        S.note(tx, iv, "incomplete", t + 500)
+    return env
+
+
+def test_an_act_rests_on_his_whole_entries_and_skips_a_cut_one_he_went_on_from(store, clock, telemetry):
+    """His live session, 14:08:24: «…coleguita, ¿me oyes?» (whole), a sentence the cap ended without its final, then
+    «Enséñame el WhatsApp» (whole) — the act was refused `unsealed` on the middle one."""
+    k = Kit(store, clock, telemetry)
+    first, cut, last = k.utterance("iv1", t=0), _cut(k, "iv2", 1000), k.utterance("iv3", "w0004", t=3000)
+    assert isinstance(k.gw.reserve(k.ctx(first, cut, last), ADD), Claimed)
+    (row,) = k.items("effect")
+    assert row["data"]["ivs"] == ["iv1", "iv3"] and row["data"]["trigger"] == first.id
+    assert (_phase(store, "iv1"), _phase(store, "iv2"), _phase(store, "iv3")) == ("sealed", "incomplete", "sealed")
+
+
+def test_the_trigger_is_his_first_whole_entry(store, clock, telemetry):
+    k = Kit(store, clock, telemetry)
+    cut, whole = _cut(k, "iv1", 0), k.utterance("iv2", t=2000)
+    assert isinstance(k.gw.reserve(k.ctx(cut, whole), ADD), Claimed)
+    assert k.items("effect")[0]["data"]["trigger"] == whole.id and _phase(store, "iv1") == "incomplete"
+
+
+def test_no_act_while_his_newest_words_are_the_cut_ones(store, clock, telemetry):
+    k = Kit(store, clock, telemetry)
+    whole, cut = k.utterance("iv1", t=0), _cut(k, "iv2", 2000)
+    assert k.gw.reserve(k.ctx(whole, cut), ADD) == Refused("unsealed") and not k.items("effect")
+    assert _phase(store, "iv1") == "closed"                                    # nothing sealed by a refusal

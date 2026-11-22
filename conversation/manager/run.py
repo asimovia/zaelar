@@ -26,7 +26,7 @@ from conversation import guard
 from conversation.composer import compose, view_from
 from conversation.composer.blocks import entry_facts
 from conversation.gateway import dispatch
-from conversation.gateway.authority import RunCtx
+from conversation.gateway.authority import RunCtx, whole
 from conversation.gateway.outbox import Claimed, Read
 from conversation.inbox.mailbox import MONOLOGUE, Batch
 from conversation.inbox import ordering
@@ -40,7 +40,7 @@ from conversation.ports import COVER as PORT_COVER
 from conversation.ports import (ARRIVED, RELAY, UNCLAIMED, Command, Done, Failed, PromptParts, StaleEpoch, TextDelta,
                                 ToolCall, ToolResult)
 from conversation.composer.compose import BARGE, CONTENT, INBOX
-from conversation.types import Coverage, EffectClass, EnvelopeKind, Evidence, ItemKind, MgrState
+from conversation.types import EffectClass, EnvelopeKind, Evidence, ItemKind, MgrState
 
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
@@ -779,9 +779,7 @@ async def _listening(conv: "Conversation", r: "Running", batch: Batch, steps: in
 def _seal_batch(conv: "Conversation", r: "Running", batch: Batch) -> bool:
     """The first publication seals every intervention of the person's in the batch — all of them, or none and the run
     is fenced."""
-    ivs = [env.refs.intervention_id for env in batch.envelopes      # an incomplete one is not sealed: it asks
-           if env.kind is EnvelopeKind.USER_TEXT or (env.kind is EnvelopeKind.USER_UTTERANCE
-                                                    and env.body.coverage is Coverage.FULL)]
+    ivs = [env.refs.intervention_id for env in batch.envelopes if whole(env)]   # an incomplete one asks, unsealed
     if not conv.gw.seal_publication(r.ctx, ivs):
         _emit(conv, "fenced", r)
         return False

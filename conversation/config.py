@@ -17,8 +17,9 @@ class Config:
     #: more patience after we asked for something that is said slowly (a number, a date, a spelling) — keyed by the
     #: hint the turn declared, never by the words said.
     patience_ms: dict = field(default_factory=lambda: {"number": 1200, "date": 1000, "spelled": 1500})
-    #: the provider sends a watermark every ~240 ms even in silence (adapter doc A2); four missed beats is a stalled stream (adapter doc A6).
-    stall_ms: int = 1000
+    #: no message ARRIVED for this long, his voice fallen: stalled (adapter doc A6). Healthy ~240 ms; on a 20 %-loss line
+    #: within it all but once in 70 s — the voice process's `PROVIDER_STALL_MS`, kept equal by a test.
+    stall_ms: int = 2000
     #: the same person speaking again on a device that contributed to the batch, within this window of the last entry
     #: there, while its run has not published, stops that run and makes its batch wait for that voice (the
     #: continuation travels with it). The hold's bound below rules inside it: past `resume_hold_max_ms` from the batch's

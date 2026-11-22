@@ -147,6 +147,10 @@ class Gateway:
         users = A.floor(ctx)
         if not users:
             return self._refuse(ctx, tool, "no_authority")
+        # on his WHOLE entries, skipping a cut one he went on from; his newest words cut: no act yet (CRIT-CT1)
+        if not A.whole(users[-1]):
+            return self._refuse(ctx, tool, "unsealed", iv=users[-1].refs.intervention_id)
+        users = [e for e in users if A.whole(e)]
         op = A.op_key(tool, args)
         trigger = users[0]
         existing = self._existing(b, trigger.id, op)

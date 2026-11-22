@@ -145,3 +145,62 @@ def test_it_fails_open_and_gives_the_stt_back():
         ear_tap.uninstall(adapter)
         return flux.stream == flux_open and not hasattr(adapter, "_zaelar_ear_changed")
     assert _with_adapter(body)
+
+
+def _went_quiet(tap, times):
+    """The provider answered, then nothing for `PROVIDER_STALL_MS` under his voice — once at each of `times`."""
+    for t in times:
+        tap.on_message(MSG)
+        tap.last_msg_ms = t - ear_tap.PROVIDER_STALL_MS
+        tap.provider_quiet(t)
+
+
+def _slow_but_alive(monkeypatch, opened: list):
+    """Both providers' streams run and never fail on their own (the titular slow, alive): no network."""
+    async def alive(self):
+        opened.append(type(self).__name__)
+        await asyncio.sleep(3600)
+    monkeypatch.setattr(stt_v2.SpeechStreamv2, "_run", alive)
+    from livekit.plugins.deepgram import stt as stt_v1
+    monkeypatch.setattr(stt_v1.SpeechStream, "_run", alive)
+
+
+def test_a_titular_too_slow_for_too_long_is_given_up_for_the_stand_in(monkeypatch):
+    """His session on a lossy line: Flux slow but alive never fails, so the adapter never moved. Past `SLOW_GAPS` gaps
+    in `SLOW_WINDOW_MS` its running stream fails and the adapter switches to the stand-in — said, as every switch."""
+    opened, seen = [], []
+    _slow_but_alive(monkeypatch, opened)
+
+    async def body(adapter, flux, stand, tap, facts):
+        ear_tap.install_stt(adapter, tap)
+        adapter.on("stt_availability_changed", lambda ev: seen.append((ev.stt is flux, ev.available)))
+        main = adapter.stream()
+        pump = asyncio.ensure_future(main.__anext__())
+        for _ in range(50):
+            await asyncio.sleep(0.01)
+            if opened:
+                break
+        _went_quiet(tap, [10_000, 20_000])                                    # twice in a minute: kept, it is cheap
+        await asyncio.sleep(0.3)
+        assert seen == [] and opened == ["SpeechStreamv2"]
+        _went_quiet(tap, [30_000])                                            # the third: given up
+        for _ in range(300):
+            await asyncio.sleep(0.01)
+            if "SpeechStream" in opened:
+                break
+        pump.cancel()
+        await main.aclose()
+        return opened
+    opened = _with_adapter(body)
+    assert "SpeechStream" in opened and seen[0] == (True, False), (opened, seen)   # the stand-in is the main stream
+
+
+def test_gaps_spread_past_the_window_never_give_the_titular_up():
+    tap = ear_tap.Tap("holder", lambda f: None)
+    tap.new_stream()
+    _went_quiet(tap, [0, ear_tap.SLOW_WINDOW_MS, 2 * ear_tap.SLOW_WINDOW_MS])
+    assert not tap.given_up.is_set()
+    _went_quiet(tap, [2 * ear_tap.SLOW_WINDOW_MS + 1000, 2 * ear_tap.SLOW_WINDOW_MS + 2000])
+    assert tap.given_up.is_set()
+    tap.new_stream()                                                          # the next stream starts trusted
+    assert not tap.given_up.is_set() and tap.quiet_at == []
