@@ -52,7 +52,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                  + ", ".join(held)) if held
                 else "none held in this session",
         "WIDGETS": " | ".join(widgets) or "none",
-        "ORDERS": "reply(text, claims, complete) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
+        "ORDERS": "reply(text, claims, complete, later) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you, or nothing to say; "
                   "an act held or refused, or information missing: a reply "
                   "saying so or asking for it",
@@ -60,7 +60,8 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   "figure computed from evidence, citing every id its operands are in, op and operands, "
                   "said with its basis",
         "COMPLETE": "true: the person has finished this thought, whether or not you can answer it yet; false: they "
-                    "seem to be mid-thought",
+                    "seem to be mid-thought; later: true when your text says something will be done that you neither did "
+                    "nor started in this answer",
     }
     told = "; ".join(f"{ch}: {v}" for ch, v in sorted((budget or {}).items()))
     lines["LENGTH"] = f"{told}; longer only when asked" if told else "as the answer needs"

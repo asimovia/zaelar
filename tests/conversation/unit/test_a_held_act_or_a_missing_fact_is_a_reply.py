@@ -22,7 +22,7 @@ def _lines() -> dict:
 
 def test_the_orders_say_what_no_reply_is_for_and_that_a_held_act_is_a_reply():
     orders = _lines()["ORDERS"]
-    assert orders.startswith("reply(text, claims, complete) | no_reply(reason, complete)")
+    assert orders.startswith("reply(text, claims, complete, later) | no_reply(reason, complete)")
     assert "no_reply: an entry not addressed to you, or nothing to say" in orders
     assert "an act held or refused, or information missing: a reply saying so or asking for it" in orders
 

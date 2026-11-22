@@ -375,7 +375,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     order = commands.parse(ev)
                     r.reading = getattr(order, "complete", r.reading)     # its last reading of his thought
                     _emit(conv, "command", r, command=ev.name, complete=getattr(order, "complete", None),
-                          not_his=getattr(order, "not_his", None),
+                          later=getattr(order, "later", None), not_his=getattr(order, "not_his", None),
                           derived=sum(c.derived for c in getattr(order, "claims", ())),
                           unclaimed=ev.args.get(UNCLAIMED))
                     if isinstance(order, commands.Stop):
@@ -505,6 +505,7 @@ AS_TEXT = "the text is what the person hears: the order is the call itself, neve
 SAY_THE_ACT = "an act held or refused is a reply that says so"
 EMPTY = "a reply is the words he hears: it has none"
 TYPED_TO_YOU = "a line typed to you is addressed to you: reply to it"
+LATER = "work is started only by its call: call the act or start_task now, or reply with only what was done"
 #: the source of an evidence built from his own entries
 HIS_WORDS = "his_words"
 NO_ORDER = "the answer is an order: reply or no_reply"
@@ -595,6 +596,13 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             return False
         if not await _say_lost(conv, r, batch, steps, "order_as_text"):
             _silent(conv, r, "order_as_text", now)
+        return True
+    if isinstance(cmd, commands.Reply) and cmd.later:
+        _emit(conv, "command", r, command="promise_unstarted")   # work promised, neither done nor started
+        if not last_try:
+            steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
+            return False
+        await _fail(conv, r, "promise_unstarted")   # a promise twice is never closed as his answer
         return True
     if isinstance(cmd, commands.Reply):
         this_run = frozenset(e.id for _call, res in steps for e in getattr(res, "evidence", ()))

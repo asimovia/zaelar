@@ -6,7 +6,11 @@ does not know the workers. Anything else is refused and said, never guessed.
 
 `complete` is the model's own reading of what it was given (v3.1 §1.6 quater): True — an answerable thought; False —
 something seems to be missing. It only sets how long a spoken batch waits before it is published; anything but a
-boolean is no field at all, and the fixed graces rule."""
+boolean is no field at all, and the fixed graces rule.
+
+`later` is its reading of its OWN text (demo sandbox 2026-11-22, INIT): True — the text says something will be done that
+this run neither did nor started («now I'll put the calendar events in»). Work is started only by its call, so
+such a reply is refused once with the reason; a second one is never closed as an answer."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -21,6 +25,7 @@ class Reply:
     text: str
     claims: tuple[Claim, ...] = field(default_factory=tuple)
     complete: bool | None = None
+    later: bool = False        # the model's reading: the text promises work this run neither did nor started
 
 
 @dataclass(frozen=True)
@@ -60,7 +65,7 @@ def _complete(args: dict) -> bool | None:
 def parse(cmd: Command) -> Reply | NoReply | Stop | Unknown:
     if cmd.name == "reply":
         claims = tuple(Claim.from_args(c) for c in cmd.args.get("claims") or ())
-        return Reply(str(cmd.args.get("text", "")), claims, _complete(cmd.args))
+        return Reply(str(cmd.args.get("text", "")), claims, _complete(cmd.args), cmd.args.get("later") is True)
     if cmd.name == "no_reply":
         return NoReply(str(cmd.args.get("reason", "")), _complete(cmd.args), cmd.args.get("not_his") is True)
     if cmd.name in STOPS:
