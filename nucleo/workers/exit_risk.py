@@ -125,23 +125,24 @@ def _lanes_of(wid: str, act: str) -> tuple[str, ...]:
 
 
 def _done_already(wid: str, act: str, inner: dict, uid: str = "") -> dict | str | None:
-    """Whether THIS act was already taken out, read off durable rows only: by this row (`send_receipt.taken`: its end
-    state is on the row — a relaunch after a restart reads it) or, for an act that is not a message, by another request
-    lately (`landed_lately`: a message he repeats is a new message). Its end state (`done_when`, `added` read as
-    `present`) when it holds; "sent" when this row took it and its receipt is still awaited; None otherwise, or when
-    unreadable. Another act's row, or a message before, is never this act."""
+    """Whether THIS act was already taken out, read off durable rows only: by this row (`taken`: its end state names the
+    act — a relaunch after a restart reads it) or, for an act that is not a message, by another request lately
+    (`elsewhere`: a message he repeats is a new message). Its end state (`done_when`, `added` read as `present`) when
+    it holds; "sent" when it was taken out and its receipt is awaited; None otherwise, or when unreadable. Another act
+    with the same clause, or a message before, is never this act."""
     try:
         import json
         from nucleo.circuit import spec, verify
         from nucleo.send import turn
         mine = taken(uid, wid, act, inner)
-        if not mine and (turn.is_message(wid, act, inner) or not landed_lately(wid, act, inner)):
+        other = "" if mine or turn.is_message(wid, act, inner) else elsewhere(uid, wid, act, inner)
+        if not (mine or other):
             return None
         dw = spec.render(wid, act, inner)
         if not dw:
             return None
         dw = json.loads(json.dumps(dw).replace('"expect": "added"', '"expect": "present"'))
-        return dw if verify.check(dw) is True else ("sent" if mine else None)
+        return dw if verify.check(dw) is True else ("sent" if mine or other == "sent" else None)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"exit_risk: the end state of {wid}:{act} unread ({e!r})")
         return None
@@ -156,32 +157,34 @@ def act_identity(wid: str, action: str, payload: dict | None) -> str:
 
 
 def taken(uid: str, wid: str, action: str, payload: dict | None) -> bool:
-    """Did THIS row already take this very act out (its end state on the row, left there by `record_end_state` before
-    the receipt is followed — durable, so a relaunch after a restart reads it)? The same `done_when` clause is the
-    same act."""
+    """Did THIS row already take this very act out? Its row's end state carries the act's identity (`record_end_state`,
+    durable: a relaunch after a restart reads it) — the act, never only its clause, which other acts share."""
     try:
         from nucleo.circuit import spec
-        mine, now = spec.of_task(uid) or {}, spec.render(base_of(wid), action, payload or {})
-        strip = lambda d: {k: v for k, v in dict(d or {}).items() if k not in ("baseline_ids", "expect")}  # noqa: E731
-        return bool(uid and now) and mine.get("source") == "send" and strip(mine.get("done_when")) == strip(now)
+        mine = spec.of_task(uid) or {}
+        return bool(uid) and mine.get("source") == "send" and mine.get("act") == act_identity(wid, action, payload)
     except Exception as e:  # noqa: BLE001 — unread: no prior check
         logger.debug(f"exit_risk: unread ({e!r})")
         return False
 
 
-def landed_lately(wid: str, action: str, payload: dict | None) -> bool:
-    """Did another request of his lately (the open rows and those the recent window lists) take this very act to its
-    receipt? Read off each row's durable `landed_acts`, never a registry in memory."""
+def elsewhere(uid: str, wid: str, action: str, payload: dict | None) -> str:
+    """Did another request of his lately (the open rows and those the recent window lists) take this very act out?
+    "landed" (its receipt is in: `landed_acts`) · "sent" (its row's end state names it, its receipt awaited) · "".
+    Read off each row, durable — never a registry in memory."""
     try:
         from nucleo import queue
-        from nucleo.circuit import ledger
-        me = act_identity(wid, action, payload)
+        from nucleo.circuit import ledger, spec
         from nucleo.request.send_receipt import LANDED
-        rows = [r for lane in queue.view().values() for st in lane.values() for r in st] + queue.recent()
-        return any(x.get("act") == me for r in rows for x in (ledger.store().artifact_get(str(r.get("id")), LANDED) or []))
+        me = act_identity(wid, action, payload)
+        rows = [str(r.get("id")) for lane in queue.view().values() for st in lane.values() for r in st] + [
+            str(r.get("id")) for r in queue.recent()]
+        if any(x.get("act") == me for r in rows if r != uid for x in (ledger.store().artifact_get(r, LANDED) or [])):
+            return "landed"
+        return "sent" if any((spec.of_task(r) or {}).get("act") == me for r in rows if r != uid) else ""
     except Exception as e:  # noqa: BLE001 — unread: no prior check
         logger.debug(f"exit_risk: unread ({e!r})")
-        return False
+        return ""
 
 
 def base_of(wid: str) -> str:

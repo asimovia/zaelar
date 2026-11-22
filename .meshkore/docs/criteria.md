@@ -793,9 +793,10 @@ Flash keeps the conversation; the row is what both brains read.
  the turn's trace), never runs it nor bounces it back, and the prefix never lists its type among the acts held (`prefix.held_acts`); its Brain Worker resolves the people, asks at its exit door
  (C14, by the type's level), acts by the declared action and ends by `verify` over the `done_when` (`settle`). The door asks every lane the act
  leaves by — the worker's and the one its manifest declares (`lane`: an invitation's) — BEFORE any question, and an
- act THIS row already took out (its end state on the row, durable: `exit_risk.taken`) is never run again — awaited
- or, once its `done_when` holds, done — and one that is not a message whose very call another request of his landed
- lately (`landed_acts`, `exit_risk.landed_lately`) is done; another act's row, or a message before, is not it, a
+ act already taken out — by THIS row (its end state on the row names the act, durable: `exit_risk.taken`) or, for one
+ that is not a message, by another request of his lately (`exit_risk.elsewhere`: its row's end state or its
+ `landed_acts`) — is never run again: awaited, or done once its `done_when` holds; another act with the same clause,
+ or a message before, is not it, a
  message he repeats is a new one, unreadable means no prior check. A task whose `first_act` declares `done_when` ends
  by THAT (`spec.born`), never by a goal the model or the worker writes; the same act already waiting for his
  answer takes his words (`acts_widget.waiting_on`), never a second task; only an act that leaves rides as `first_act`. Every

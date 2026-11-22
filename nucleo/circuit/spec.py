@@ -342,7 +342,8 @@ def persist(task_id: str, e: dict) -> None:
             "done_when": e.get("done_when"), "target": e.get("target"), "source": e.get("source"),
             "text": e.get("text"), "born": e.get("born"), "status": e.get("status"), "last": e.get("last"),
             "checks": e.get("checks"), "tries": e.get("tries"), "unverifiable": bool(e.get("unverifiable")),
-            "met_at_birth": bool(e.get("met_at_birth"))})
+            "met_at_birth": bool(e.get("met_at_birth")), "widget": e.get("widget"), "action": e.get("action"),
+            "act": e.get("act")})
     except Exception:  # noqa: BLE001
         pass
 

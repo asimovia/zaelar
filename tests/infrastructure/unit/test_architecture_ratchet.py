@@ -1121,8 +1121,13 @@ _PACKAGE_CEILINGS["nucleo/workers"] += 1  # 2026-11-22: `Exit.on_yes` — the ca
 _PACKAGE_CEILINGS["nucleo/queue"] += 1     # 2026-11-22: a wait his yes answered by running its act RUNS (`follow`), so its receipt ends it
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: `waits.resumed(followed=True)`
 _PACKAGE_CEILINGS["nucleo/workers"] += 1   # same day: an act whose end state already holds leaves THAT end state on the row (never a goal the circuit relaunches)
-_PACKAGE_CEILINGS["nucleo/workers"] += 5   # 2026-11-22 audit: «already done» only when the row holding it was written by THIS act (`send_receipt.landed_lately`)
+_PACKAGE_CEILINGS["nucleo/workers"] += 5   # 2026-11-22 audit: «already done» only when the row holding it was written by THIS act (the act's identity on durable rows)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2   # same: a followed row lives as long as its receipt is waited for (`lives_until`), so `queue.expired` ends it if nothing does
-_PACKAGE_CEILINGS["nucleo/workers"] += 48  # 2026-11-22 audit NO-GO: «already done» read off DURABLE rows only — this row's end state (`exit_risk.taken`, survives a restart) and another request's `landed_acts` (`landed_lately`); the act's identity moved here from `send_receipt`
+_PACKAGE_CEILINGS["nucleo/workers"] += 48  # 2026-11-22 audit NO-GO: «already done» read off DURABLE rows only — this row's end state (`exit_risk.taken`, survives a restart) and another request's (`exit_risk.elsewhere`); the act's identity moved here from `send_receipt`
 _PACKAGE_CEILINGS["nucleo/circuit"] += 17  # same: a task whose `first_act` declares `done_when` ends by THAT (`spec.born`/`_first_act_end`), never by a goal written over it
 _TOTAL_MAX += 36    # 2026-11-22 audit NO-GO: «already done» from durable rows, the relaunch that clears a follow, the first act's declared end state — measured (net of the in-memory registry removed)
+_PACKAGE_CEILINGS["nucleo/workers"] += 3     # 2026-11-22 audit: the row names the ACT it took out (`exit_risk.taken`), and another task's act taken out is not run again (`exit_risk.elsewhere`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1     # same: the row's end state keeps its card, its action and the act's identity
+_PACKAGE_CEILINGS["nucleo/queue"] += 5       # same: at boot a followed row is followed again from its end state (`send_receipt.follow_again`)
+_PACKAGE_CEILINGS["nucleo/request"] -= 44    # measured: the act's identity and the «already done» readers left `send_receipt` for `exit_risk`
+_TOTAL_MAX += 23     # same causes, measured

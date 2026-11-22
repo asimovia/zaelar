@@ -3,7 +3,8 @@
   · his live worker commissions written before the queue existed become tasks of it (`owner='worker'`, a number, and
     their creation order) — once: a row already in the queue is left as it is;
   · a task that was RUNNING when the process ended goes back to the head of its lane (`back`, by the pulse) — nothing
-    says «interrupted by a restart»: it is the same task, resumed;
+    says «interrupted by a restart»: it is the same task, resumed; one whose act went and whose receipt was being
+    followed is followed again from its row's end state (`send_receipt.follow_again`), and its receipt ends it;
   · the message draft that was open comes back from its row, waiting for his yes (`send/row.restore`);
   · every worker task still pending is relaunched on its own row (its brief reused, its sheet kept), and waits for its
     turn like any other; a task waiting for his answer stays waiting — his answer resumes it.
@@ -43,8 +44,13 @@ def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
         from nucleo.send import row as _send_row
         plan["drafts"] = _send_row.restore()      # the message being written comes back waiting for his yes
         plan["adopted"] = adopted()
+        from nucleo.request import send_receipt
         for r in _q._store().queue_rows("worker"):
-            if r.get("state") == _q.RUNNING and _q.signal(str(r["id"]), "back", by="pulse"):
+            if r.get("state") != _q.RUNNING:
+                continue
+            if r.get("phase") == _q.FOLLOWING and send_receipt.follow_again(str(r["id"])):
+                plan.setdefault("followed", []).append(str(r["id"]))   # its act went: its receipt is followed again
+            elif _q.signal(str(r["id"]), "back", by="pulse"):
                 plan["back"].append(str(r["id"]))
         pending = [r for r in _q._store().queue_rows("worker") if r.get("state") == _q.PENDING]
         plan["relaunched"] = [str(r["id"]) for r in pending]

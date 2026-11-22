@@ -164,7 +164,7 @@ def test_an_act_whose_end_state_already_holds_is_never_done_twice(door, monkeypa
     import json
     from nucleo.circuit import spec as _spec, verify
     from nucleo.workers import exit_risk as _er
-    monkeypatch.setattr(_er, "landed_lately", lambda *a: True)        # THIS act landed (its own test: real outbox rows)
+    monkeypatch.setattr(_er, "elsewhere", lambda *a: "landed")        # THIS act landed (its own test: real outbox rows)
     monkeypatch.setattr(_spec, "render", lambda w, a, p: {"widget": w, "collection": "outbox", "where": {},
                                                           "expect": "added"})
     monkeypatch.setattr(verify, "check", lambda dw, now=None: '"added"' not in json.dumps(dw))
@@ -393,7 +393,7 @@ def test_disarmed_the_row_is_not_read(outbox, monkeypatch):
 def test_disarmed_another_acts_row_reads_as_done(outbox, monkeypatch):
     from nucleo.workers import exit_risk
     outbox.landed("g-1", "", "w_trip", kind="group")
-    monkeypatch.setattr(exit_risk, "landed_lately", lambda *a: True)     # the identity check skipped
+    monkeypatch.setattr(exit_risk, "elsewhere", lambda *a: "landed")     # the identity check skipped
     assert exit_risk._done_already("mensajeria", "add_to_group", {"group": "w_trip", "members": ["w_marta"]})
 
 
@@ -458,3 +458,66 @@ def test_a_followed_row_past_its_life_expires_and_a_working_one_does_not(monkeyp
     alive = _followed_row()                                                  # disarmed: a worker took it again
     queue.signal(alive, "progress", by="owner", phase="w_working")
     assert queue.expired(float(ts.task_get(alive)["lives_until"]) + 2) == [] and ts.task_get(alive)["state"] == "running"
+
+
+
+@pytest.mark.parametrize("first, then", [
+    (("send_to", HELLO), ("send_to", {"contact": "w_ana", "text": "w_other words"})),      # same clause, other text
+    (("send_to", HELLO), ("forward", {"contact": "w_ana", "n": 1})),                       # same clause, other act
+    (("create_group", GROUP), ("add_to_group", {"group": "w_trip", "members": ["w_marta"]})),
+    (("create_group", GROUP), ("remove_from_group", {"group": "w_trip", "members": ["w_ana"]})),
+])
+def test_another_act_with_the_same_clause_is_never_this_row_done(outbox, first, then):
+    """The auditor, by the real door: the group acts share one clause and a message's clause is only its person, so a
+    row that took one out read the next as ALREADY DONE. The row names the ACT it took out; another act is not it."""
+    from nucleo.workers import exit_risk
+    uid = _row("w_task")
+    _took(uid, *first)
+    outbox.landed("g-1", "", "w_trip", kind="group")
+    outbox.landed("m-1", "w_hello", "w_ana")
+    assert exit_risk._done_already("mensajeria", then[0], then[1], uid) is None
+    assert exit_risk._done_already("mensajeria", first[0], first[1], uid), "and the act it took out is"
+
+
+def test_disarmed_the_clause_alone_reads_another_act_as_done(outbox, monkeypatch):
+    from nucleo.workers import exit_risk
+    monkeypatch.setattr(exit_risk, "act_identity", lambda w, a, p: "w_one")         # every act the same: a clause
+    uid = _row("w_task")
+    _took(uid, "create_group", GROUP)
+    outbox.landed("g-1", "", "w_trip", kind="group")
+    assert exit_risk._done_already("mensajeria", "add_to_group", {"group": "w_trip", "members": ["w_marta"]}, uid)
+
+
+def test_an_act_another_task_already_took_out_is_not_run_again_while_its_receipt_is_awaited(outbox):
+    """Measured in the sandbox (2026-11-22): his «sí» was taken as a new order — two tasks waited for his yes to the same
+    group, and both ran it: two groups. A task whose act another of his tasks already took out does not run it."""
+    from nucleo.workers import exit_risk
+    first, second = _row("w_one"), _row("w_two")
+    _took(first, "create_group", GROUP)                                 # its receipt not in yet
+    assert exit_risk._done_already("mensajeria", "create_group", GROUP, second) == "sent"
+    outbox.landed("g-1", "", "w_trip", kind="group")
+    assert isinstance(exit_risk._done_already("mensajeria", "create_group", GROUP, second), dict)
+    assert exit_risk._done_already("mensajeria", "send_to", HELLO, second) is None   # a message is never deduplicated
+
+
+def test_a_restart_follows_a_pending_receipt_again_and_it_ends_the_row(outbox, monkeypatch):
+    """After a restart with the receipt pending, `follow` had died with the process and the row's refusal promised «the
+    engine tells him the result». At boot the row is followed again from its own end state, and its receipt ends it."""
+    import asyncio
+    from memory import tasks_store as ts
+    from nucleo.queue import boot
+    from nucleo.request import send_receipt
+    monkeypatch.setattr(send_receipt, "POLL_S", 0.01)
+    monkeypatch.setattr(send_receipt, "_say", lambda *a, **k: asyncio.sleep(0))
+    tid = _followed_row()
+    _took(tid, "create_group", GROUP)
+    outbox.landed("g-1", "", "w_trip", kind="group")                   # the receipt came while the engine was down
+
+    async def _boot():
+        plan = boot.at_boot(schedule=False)
+        await asyncio.gather(*list(send_receipt._tasks))
+        return plan
+    plan = asyncio.run(_boot())
+    assert plan.get("followed") == [tid] and ts.task_get(tid)["state"] == "done", (plan, ts.task_get(tid)["state"])
+    again = _followed_row()                                            # disarmed: a row with no end state goes back
+    assert boot.at_boot(schedule=False)["back"] == [again]

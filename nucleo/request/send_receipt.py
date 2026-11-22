@@ -222,6 +222,17 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
         _following.discard(uid)
 
 
+def follow_again(uid: str) -> bool:
+    """After a restart: a row whose act went is followed to its receipt again, from the end state on the row (its card,
+    its action and its `done_when`, `record_end_state`). False when the row keeps none."""
+    from nucleo.circuit import spec
+    e = spec.of_task(uid) or {}
+    if e.get("source") != "send" or not (e.get("widget") and e.get("action") and e.get("done_when")):
+        return False
+    follow_soon(uid, str(e["widget"]), str(e["action"]), {}, {}, e["done_when"])
+    return True
+
+
 def follow_soon(uid: str, wid: str, action: str, payload: dict | None, result, done_when) -> None:
     """Schedule `follow` on the running loop (the answer door never waits for a connector)."""
     try:
@@ -274,6 +285,8 @@ def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said
             return
         e = spec.open(dw, text=said, source="send", widget=wid, action=action, task_id=uid)
         if e is not None:
+            from nucleo.workers.exit_risk import act_identity
+            e["act"] = act_identity(wid, action, payload)    # THIS act — another one may share its clause
             spec.withdraw(e)
             spec.persist(uid, e)
     except Exception as e:  # noqa: BLE001
