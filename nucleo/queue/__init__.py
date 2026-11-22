@@ -42,10 +42,9 @@ JUMPS = {
 }
 #: the columns each signal may carry; the rest of what a caller passes is not the signal's to write
 FIELDS = {
-    "wait": ("ask", "ask_id", "waiting_for", "deadline"),
     "progress": ("phase", "progress", "heartbeat_at", "reported_at", "error_class", "attempts", "session_id", "cwd",
                  "playbook", "sheet", "title", "deadline", "lives_until"),
-    "start": ("lives_until",), "follow": ("lives_until", "phase"),
+    "wait": ("ask", "ask_id", "waiting_for", "deadline"), "start": ("lives_until",), "follow": ("lives_until", "phase"),
 }
 #: …and what a task is born with besides its words: where it shows and whose it is (read by the board and the sheets)
 BIRTH = FIELDS["progress"] + ("surface", "visible", "parent_id", "started_at")
@@ -169,6 +168,8 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
         _next()
         return True, (row, what, str(fields.get("outcome") or ""))
     put = {k: v for k, v in fields.items() if k in FIELDS.get(what, ())}
+    if what in ("back", "start") and row.get("phase") == FOLLOWING:    # relaunched: a worker runs it, nothing follows
+        put = {"phase": "", "lives_until": None, **put}
     now = int(time.time())
     if what == "start":
         put["started_at"] = now

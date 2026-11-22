@@ -11,6 +11,8 @@ with an end state to verify, the two readers of «it leaves» agree, and a decla
 """
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from widgets import actions, effects, runtime
@@ -147,15 +149,22 @@ def test_an_act_whose_own_lane_is_held_is_refused_before_he_is_asked(door, monke
     assert not door.gate(_rec(), call).refused
 
 
-@pytest.mark.parametrize("wid,act,spec", [c for c in LEAVING if c[2].get("done_when")],
-                         ids=[f"{w}:{a}" for w, a, s in LEAVING if s.get("done_when")])
+def _is_message(w, a):
+    from nucleo.send import turn
+    return turn.is_message(w, a)
+
+
+DEDUPED = [c for c in LEAVING if c[2].get("done_when") and not _is_message(c[0], c[1])]   # a message he repeats is new
+
+
+@pytest.mark.parametrize("wid,act,spec", DEDUPED, ids=[f"{w}:{a}" for w, a, _s in DEDUPED])
 def test_an_act_whose_end_state_already_holds_is_never_done_twice(door, monkeypatch, wid, act, spec):
     """H4 (22-nov): «I want you to create it» created the group a second time. Before acting, the act's own `done_when`
     is read as «already there» (`added` read as `present`); when it holds, nothing is asked and nothing runs."""
     import json
     from nucleo.circuit import spec as _spec, verify
-    from nucleo.request import send_receipt as _sr
-    monkeypatch.setattr(_sr, "landed_lately", lambda *a: True)        # THIS act landed (its own test: real outbox rows)
+    from nucleo.workers import exit_risk as _er
+    monkeypatch.setattr(_er, "landed_lately", lambda *a: True)        # THIS act landed (its own test: real outbox rows)
     monkeypatch.setattr(_spec, "render", lambda w, a, p: {"widget": w, "collection": "outbox", "where": {},
                                                           "expect": "added"})
     monkeypatch.setattr(verify, "check", lambda dw, now=None: '"added"' not in json.dumps(dw))
@@ -315,15 +324,28 @@ class _Outbox:
 def outbox(tmp_path, monkeypatch):
     from memory import db as memdb
     from nucleo.circuit import spec
-    from nucleo.request import send_receipt
     monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
     memdb.reset_db(); memdb.get_db(); spec.reset()
-    monkeypatch.setattr(send_receipt, "_LANDED_ANY", {})
     yield _Outbox(monkeypatch)
     spec.reset(); memdb.reset_db()
 
 
 GROUP = {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana"]}
+HELLO = {"contact": "w_ana", "text": "w_hello"}
+
+
+def _row(title="w_task"):
+    from nucleo import queue
+    tid = queue.add("worker", title, goal=title)
+    queue.signal(tid, "start", by="pulse")
+    return tid
+
+
+def _took(uid, act, call):
+    """What the yes path leaves on the row, durably: the act's end state before its receipt is followed."""
+    from nucleo.request import send_receipt
+    send_receipt.record_end_state(uid, "mensajeria", act, call, done_when=send_receipt.end_state("mensajeria", act, call))
 
 
 @pytest.mark.parametrize("act, call, done", [
@@ -332,27 +354,73 @@ GROUP = {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana"]}
     ("add_to_group", {"group": "w_trip", "members": ["w_marta"]}, False),              # the creation's row is not it
     ("remove_from_group", {"group": "w_trip", "members": ["w_ana"]}, False),
     ("send_to", {"contact": "w_ana", "text": "w_see you"}, False),                     # a message before is not it
+    ("send_to", HELLO, False),                                                         # the SAME message again: a new one
     ("forward", {"contact": "w_ana", "n": 1}, False),
 ])
 def test_already_done_is_only_this_very_act_on_real_outbox_rows(outbox, act, call, done):
     """Measured by the auditor with the real `spec.render`/`verify.check`: read as «present», the creation's row met
     `add_to_group`/`remove_from_group` and any message before met `send_to`/`forward` — «ALREADY DONE» for acts that
-    never ran. Done only when the row was written by THIS act (same action, same call) — then it is never done twice."""
+    never ran. Done only when this very act landed on a durable row (its `landed_acts`); a message he repeats is new."""
     from nucleo.request import send_receipt
     from nucleo.workers import exit_risk
     outbox.landed("g-1", "", "w_trip", kind="group")
-    send_receipt._mark_landed("u-1", "mensajeria", "create_group", GROUP)
+    send_receipt._mark_landed(_row("w_one"), "mensajeria", "create_group", GROUP)
     outbox.landed("m-1", "w_hello", "w_ana")
-    send_receipt._mark_landed("u-2", "mensajeria", "send_to", {"contact": "w_ana", "text": "w_hello"})
-    assert bool(exit_risk._done_already("mensajeria", act, call)) is done
+    send_receipt._mark_landed(_row("w_two"), "mensajeria", "send_to", HELLO)
+    assert bool(exit_risk._done_already("mensajeria", act, call, _row("w_again"))) is done
+
+
+def test_a_followed_row_relaunched_after_a_restart_never_repeats_its_act(outbox):
+    """The auditor's probe: the engine restarts while the row follows its receipt; `at_boot` relaunches it and its
+    worker calls the act again. The row's own durable end state says it was taken out: awaited, then done."""
+    from nucleo.workers import exit_risk
+    uid = _row("w_group")
+    _took(uid, "create_group", GROUP)                                  # his yes ran it; the receipt not in yet
+    assert exit_risk._done_already("mensajeria", "create_group", GROUP, uid) == "sent"
+    outbox.landed("g-1", "", "w_trip", kind="group")                   # the receipt landed
+    assert isinstance(exit_risk._done_already("mensajeria", "create_group", GROUP, uid), dict)
+    assert exit_risk._done_already("mensajeria", "create_group", {**GROUP, "name": "w_b"}, uid) is None
+
+
+def test_disarmed_the_row_is_not_read(outbox, monkeypatch):
+    from nucleo.workers import exit_risk
+    uid = _row("w_group")
+    _took(uid, "create_group", GROUP)
+    monkeypatch.setattr(exit_risk, "taken", lambda *a: False)       # the row's end state ignored: it runs again
+    assert exit_risk._done_already("mensajeria", "create_group", GROUP, uid) is None
 
 
 def test_disarmed_another_acts_row_reads_as_done(outbox, monkeypatch):
-    from nucleo.request import send_receipt
     from nucleo.workers import exit_risk
     outbox.landed("g-1", "", "w_trip", kind="group")
-    monkeypatch.setattr(send_receipt, "landed_lately", lambda *a: True)     # the identity check skipped
+    monkeypatch.setattr(exit_risk, "landed_lately", lambda *a: True)     # the identity check skipped
     assert exit_risk._done_already("mensajeria", "add_to_group", {"group": "w_trip", "members": ["w_marta"]})
+
+
+def test_a_relaunched_row_is_no_longer_followed(outbox):
+    """A followed row a restart relaunches is a worker's again: its follow phase and its life are cleared, so the
+    expiry of a followed receipt never kills a live worker."""
+    from memory import tasks_store as ts
+    from nucleo import queue
+    tid = _followed_row()
+    queue.signal(tid, "back", by="owner")
+    row = ts.task_get(tid)
+    assert row["phase"] != queue.FOLLOWING and not row["lives_until"], row
+    queue.signal(tid, "start", by="pulse")
+    assert queue.expired(time.time() + 3600) == [] and ts.task_get(tid)["state"] == "running"
+
+
+def test_the_tasks_end_is_its_first_acts_declared_one(outbox):
+    """A task whose first act declares `done_when` is judged by THAT, rendered with the call — never by a goal the model
+    or the worker writes (the sandbox's «I could not check it myself» came from a goal on the contacts card)."""
+    from types import SimpleNamespace
+    from nucleo.circuit import spec
+    uid = _row("w_group")
+    rec = SimpleNamespace(uid=uid, task_id="t-9", done_when={"widget": "contactos", "collection": "groups", "where": {
+        "name": "w_trip"}}, goal="w_group", trace_id="", sheet="")
+    spec.born(rec, {"first_act": {"widget": "mensajeria", "action": "create_group", "payload": GROUP}})
+    assert rec.done_when["widget"] == "mensajeria" and rec.done_when["where"]["name"] == "w_trip" and rec.end_declared
+    assert (spec.of_task(uid) or {}).get("done_when", {}).get("widget") == "mensajeria"
 
 
 def _followed_row():

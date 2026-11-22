@@ -179,8 +179,12 @@ def gate(rec, payload: dict) -> Exit:
               {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
         return Exit(payload, refused=f"{wid}:{act} is ALREADY DONE for this request: it ran and the service confirmed "
                                      "it. Do not repeat it and do not ask him about it — end now.")
-    if (held_now := _done_already(wid, act, inner)):   # its declared end state already holds: done before, never twice
-        _sr.record_end_state(str(getattr(rec, "uid", "") or ""), wid, act, inner, done_when=held_now)   # the row's end
+    uid = str(getattr(rec, "uid", "") or "")
+    if (held_now := _done_already(wid, act, inner, uid)) == "sent":    # this row took it out: its receipt is awaited
+        return Exit(payload, refused=f"{wid}:{act} was ALREADY SENT by this task and its receipt is awaited: do not "
+                                     "repeat it and do not ask him about it — end now; the engine tells him the result.")
+    if held_now:                                    # its declared end state already holds: done before, never twice
+        _sr.record_end_state(uid, wid, act, inner, done_when=held_now)   # the row's end: the act's own
         _emit("✅ the act's end state already holds — not asked, not run again", f"{wid}:{act}"[:200],
               {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
         return Exit(payload, refused=f"{wid}:{act} is ALREADY DONE: its end state already holds on the card (done "

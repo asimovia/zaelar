@@ -368,7 +368,10 @@ def born(rec, ctx: dict | None = None) -> None:
         uid = str(getattr(rec, "uid", "") or "")
         if _cont.takes_over(rec, ctx):
             return                          # a continuation's end state is its ROW's (V2-835 T4)
-        if dw and not (ctx or {}).get("relay_gen"):
+        if (declared := _first_act_end(ctx)):   # its act declares its end state: the task ends by THAT (CRIT-T2e),
+            dw = declared                        # never by one the model or the worker writes
+            rec.done_when, rec.end_declared = dw, True
+        elif dw and not (ctx or {}).get("relay_gen"):
             # Demo pass 62: the model's own `done_when` goes through what an inferred one does (a baseline, sanitised);
             # nothing readable left → inferred, as if it had come without one.
             dw = _sanitize(_without_the_assistants_name(dw) or {}) or {}
@@ -648,6 +651,20 @@ def parse(text) -> dict | None:
 
 # ── the worker's own end state (V2-707 F2: a task does not end because the worker SAYS it ended) ──────────
 
+def _first_act_end(ctx: dict | None) -> dict | None:
+    """The `done_when` the task's `first_act` declares, rendered with its call (None when it declares none)."""
+    fa = (ctx or {}).get("first_act") if isinstance((ctx or {}).get("first_act"), dict) else {}
+    if not (fa.get("widget") and fa.get("action")):
+        return None
+    got = render(str(fa["widget"]).split("::", 1)[0], str(fa["action"]), dict(fa.get("payload") or {}))
+    return got if got and _verify_clauses(got) else None
+
+
+def _verify_clauses(dw) -> bool:
+    from nucleo.circuit import verify as _verify
+    return bool(_verify._clauses(dw)[1])
+
+
 def session_goal(tid, done_when: dict) -> str:
     """HOW SUCCESS IS MEASURED, declared by the worker at the start (`hbnote goal`) — V2-707 F2.
 
@@ -658,8 +675,8 @@ def session_goal(tid, done_when: dict) -> str:
     condition, but a `goal` call with nothing in it must not quietly retire the bar it set for itself."""
     from nucleo import dispatch            # late on purpose: the cycle, and tests rebind `_SESSIONS` — read the LIVE one
     r = dispatch._SESSIONS.get(str(tid))
-    if r is None or not isinstance(done_when, dict) or not done_when:
-        return ""
+    if r is None or not isinstance(done_when, dict) or not done_when or getattr(r, "end_declared", False):
+        return ""                           # the act's declared end state stands (`born`, CRIT-T2e)
     readable = _sanitize(done_when)
     if not readable:
         # THE DOOR TEACHES (V2-852 T10, C13): the worker wrote its goal in prose (`{"goal": "find the best…"}`) and it

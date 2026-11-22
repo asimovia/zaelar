@@ -1123,3 +1123,6 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: `waits.resumed(followed=True)
 _PACKAGE_CEILINGS["nucleo/workers"] += 1   # same day: an act whose end state already holds leaves THAT end state on the row (never a goal the circuit relaunches)
 _PACKAGE_CEILINGS["nucleo/workers"] += 5   # 2026-11-22 audit: «already done» only when the row holding it was written by THIS act (`send_receipt.landed_lately`)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2   # same: a followed row lives as long as its receipt is waited for (`lives_until`), so `queue.expired` ends it if nothing does
+_PACKAGE_CEILINGS["nucleo/workers"] += 48  # 2026-11-22 audit NO-GO: «already done» read off DURABLE rows only — this row's end state (`exit_risk.taken`, survives a restart) and another request's `landed_acts` (`landed_lately`); the act's identity moved here from `send_receipt`
+_PACKAGE_CEILINGS["nucleo/circuit"] += 17  # same: a task whose `first_act` declares `done_when` ends by THAT (`spec.born`/`_first_act_end`), never by a goal written over it
+_TOTAL_MAX += 36    # 2026-11-22 audit NO-GO: «already done» from durable rows, the relaunch that clears a follow, the first act's declared end state — measured (net of the in-memory registry removed)

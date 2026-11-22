@@ -104,10 +104,10 @@ def _task(card: str, action: str, payload: dict) -> ToolResult:
 
 def waiting_on(base: str, action: str, payload: dict | None = None) -> dict | None:
     """The open process whose question retains THIS act — its widget, its action and the identity of its call
-    (`send_receipt.act_identity`: «create group B» is not the question about group A) — or None."""
+    (`exit_risk.act_identity`: «create group B» is not the question about group A) — or None."""
     try:
         from nucleo.cli.worker_api_asks import _artefact
-        from nucleo.request.send_receipt import act_identity
+        from nucleo.workers.exit_risk import act_identity
         from nucleo.switchboard import board
         this = act_identity(base, action, payload)
         for p in board.open_processes():
