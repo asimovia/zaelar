@@ -16,7 +16,7 @@ _LOCK = threading.Lock()
 _NOTED: list = []                       # (ask_id, among) in order, since the last advance
 _AT: dict = {}                          # ask_id → when it was asked (the ear's clock, monotonic), the last `_KEEP`
 _KEEP = 64
-_OURS: list = []                        # (start, end, whole, asks) of each line of ours said or shown, the last `_KEEP`
+_OURS: list = []                        # (start, end, whole, ask_id) of each line of ours said or shown, the last `_KEEP`
 _FROZEN: dict = {"asks": [], "among": []}
 _SEEN: dict = {"reply": None}
 
@@ -42,25 +42,30 @@ def again(ask_id: str) -> None:
             _AT[str(ask_id)] = time.monotonic()
 
 
-def ours(start: float, end: float, whole: bool, asks: bool = False) -> None:
+def ours(start: float, end: float, whole: bool, ask_id: str = "") -> None:
     """A line of ours that SOUNDED (or was shown) from `start` to `end` (monotonic); `whole`: none of it was cut;
-    `asks`: it is a question."""
+    `ask_id`: the question of the one asker it voices or shows ("" for any other line)."""
     with _LOCK:
-        _OURS.append((float(start), float(end), bool(whole), bool(asks)))
+        _OURS.append((float(start), float(end), bool(whole), str(ask_id or "")))
         del _OURS[:-_KEEP]
 
 
 def said_since(ask_id: str) -> tuple | None:
-    """The first line of ours that started after this question was asked — `(start, whole, another_question_after)`:
-    when it began to sound, whether it played whole, and whether a QUESTION of ours followed it (a «still on it» does
-    not take his yes away) — `()` when nothing of ours sounded since, None when the question's time is not known (a
-    restart: the read of his words decides)."""
+    """How THIS question reached him since it was asked — `(start, heard, another_question_after)`: when it began to
+    sound (or was shown), whether any telling of it played whole, and whether another ASK of ours came after it. The
+    question is the lines that carry its `ask_id` (its card, its spoken notice — the same question, never «another»);
+    with none, the first line of ours after it (the conversation saying it). `()` when nothing of ours since, None
+    when its time is not known (a restart: the read of his words decides)."""
     at = asked_at(ask_id)
     if not at:
         return None
     with _LOCK:
         after = [x for x in _OURS if x[0] >= at]
-    return (after[0][0], after[0][2], any(x[3] for x in after[1:])) if after else ()
+    mine = [x for x in after if x[3] == str(ask_id)] or [x for x in after if not x[3]][:1]
+    if not mine:
+        return ()
+    other = any(x[3] and x[3] != str(ask_id) and x[0] >= mine[0][0] for x in after)
+    return mine[0][0], any(x[2] for x in mine), other
 
 
 def asked(ask: dict, waiting=None) -> bool:

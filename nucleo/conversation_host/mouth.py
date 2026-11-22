@@ -65,7 +65,7 @@ class WallMouth:
             return
         from nucleo.conversation_host import wall
         wall.ours(order, "shown")
-        _ours(time.monotonic(), True, order.text)       # shown whole on his screen, a card or a line: read
+        _ours(time.monotonic(), True, getattr(order, "notice_key", None))   # shown whole on his screen: read
         if notice:
             _card(order)                                # shown: its card, as every notice
         else:
@@ -99,7 +99,7 @@ class WallMouth:
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
                     if getattr(order, "origin", "") != COVER:   # a cover answers nothing: never the line he heard
                         _ours(begun[0] if begun else time.monotonic(), sig.heard_chars is None
-                              or sig.heard_chars >= len(order.text), order.text)
+                              or sig.heard_chars >= len(order.text), getattr(order, "notice_key", None))
                 if heard.strip():
                     observer.emit("transcript", "zaelar", text=heard, role="assistant",
                                   extra={"trace": trace_of(order), "conv_say": order.say_id, "conv": True,
@@ -113,10 +113,16 @@ class WallMouth:
             self.voice.stop()
 
 
-def _ours(start: float, whole: bool, text: str = "") -> None:
+def ask_of(notice_key) -> str:
+    """The question of the one asker a line voices or shows: its notice's identity `ask:<ask_id>` (`pulse/notices`)."""
+    k = str(notice_key or "")
+    return k.split("ask:", 1)[1] if "ask:" in k else ""
+
+
+def _ours(start: float, whole: bool, key: str = "") -> None:
     """A line of ours he heard (or read) ends now: noted for the yes it may be asked (`circuit/asked_last.ours`)."""
     try:
         from nucleo.circuit import asked_last
-        asked_last.ours(start, time.monotonic(), whole, str(text or "").rstrip().endswith("?"))
+        asked_last.ours(start, time.monotonic(), whole, ask_of(key))
     except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")

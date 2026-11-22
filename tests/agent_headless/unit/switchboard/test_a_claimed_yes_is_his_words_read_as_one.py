@@ -159,7 +159,7 @@ def _heard(p: dict, monkeypatch, *, whole: bool = True, onset: float = 0.0, anot
     start = asked_last.asked_at(p["ask_id"]) + 1.0
     asked_last.ours(start, start + 2.0, whole)
     if another:
-        asked_last.ours(start + 3.0, start + 4.0, True, another == "question")
+        asked_last.ours(start + 3.0, start + 4.0, True, "ask-other" if another == "question" else "")
     monkeypatch.setitem(typed._state, "last_onset", onset or start + 5.0)
     return start
 
@@ -254,21 +254,21 @@ def test_a_refused_yes_lets_the_question_said_again_take_the_next(monkeypatch):
     p, answered = _waiting("en", monkeypatch)
     asked_last.reset()
     asked_last.note(p["ask_id"])                                   # asked at 100
-    asked_last.ours(101.0, 102.0, True, True)                     # the question
-    asked_last.ours(103.0, 104.0, True, True)                     # another question of ours after it
+    asked_last.ours(101.0, 102.0, True, p["ask_id"])              # the question
+    asked_last.ours(103.0, 104.0, True, "ask-other")              # another question of ours after it
     monkeypatch.setitem(typed._state, "last_onset", 105.0)
     clock[0] = 106.0
     assert _say(HIS_YES["en"][0], monkeypatch).status == "failed" and answered == []   # noted again at 106
-    asked_last.ours(107.0, 108.0, True, True)                     # said again
+    asked_last.ours(107.0, 108.0, True)                           # said again by the conversation
     monkeypatch.setitem(typed._state, "last_onset", 109.0)
     r = _say(HIS_YES["en"][1], monkeypatch)
     assert r.status == "ok" and len(answered) == 1, r
     monkeypatch.setattr(asked_last, "again", lambda ask_id: None)  # disarmed: refused for ever
     asked_last.note(p["ask_id"]); clock[0] = 110.0                  # noqa: E702
-    asked_last.ours(111.0, 112.0, True, True)
-    asked_last.ours(113.0, 114.0, True, True)
+    asked_last.ours(111.0, 112.0, True, p["ask_id"])
+    asked_last.ours(113.0, 114.0, True, "ask-other")
     _say(HIS_YES["en"][0], monkeypatch)
-    asked_last.ours(115.0, 116.0, True, True)
+    asked_last.ours(115.0, 116.0, True)
     assert _say(HIS_YES["en"][1], monkeypatch).status == "failed", "the guard the test exists for"
 
 def test_a_typed_yes_to_a_question_shown_as_a_card_is_taken(monkeypatch):
@@ -303,3 +303,29 @@ def test_a_question_the_one_asker_puts_on_his_screen_is_read_there(monkeypatch):
     asker.ask("", {"ask_id": "ask-c", "question": "w_shall I?"})
     got = asked_last.said_since("ask-c")
     assert got and got[1] is True and got[2] is False, got
+
+
+
+@pytest.mark.parametrize("then, taken", [("same", True), ("same_cut", True), ("other", False)])
+def test_a_question_shown_and_then_spoken_is_one_question(monkeypatch, then, taken):
+    """A voice session: the asker puts its question on screen, then its notice SPEAKS it — the same ask, never «another
+    question after it» (the Auditor, reproduced at the guard); only another ask's question takes his yes away."""
+    import time
+    from nucleo.circuit import asked_last, asker
+    from nucleo.conversation_host import mouth
+    from nucleo.input import typed
+    from voice import attention
+    p, answered = _waiting("en", monkeypatch)
+    asked_last.reset()
+    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)
+    monkeypatch.setattr(asker, "keep", lambda uid, entry: None)
+    monkeypatch.setattr(asker, "_subscribe", lambda: None)
+    asker.ask("", {"ask_id": p["ask_id"], "question": QUESTION["en"]})         # its card
+    t = time.monotonic()
+    if then == "other":
+        asked_last.ours(t, t + 0.1, True, "ask-other")
+    else:
+        mouth._ours(t, then == "same", f"owed:ask:{p['ask_id']}")             # its notice, spoken (or cut)
+    monkeypatch.setitem(typed._state, "last_onset", time.monotonic() + 1.0)
+    r = _say(HIS_YES["en"][0], monkeypatch)
+    assert (r.status == "ok") is taken and len(answered) == int(taken), r

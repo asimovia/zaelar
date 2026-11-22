@@ -1281,3 +1281,4 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 3   # 2026-11-22: a question the asker pu
 # (`send.confirm_values` → `exit_risk.ready_question`)
 _PACKAGE_CEILINGS["widgets"] += 13
 _TOTAL_MAX += 16
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5   # 2026-11-22 (Auditor): a line carries the ask it voices or shows, one question

@@ -354,10 +354,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  and `deliver` takes a claimed yes to an open question (or a parked step) only when that reader reads his answer to
  THAT question as his yes (`GO_AHEAD`, in doubt false; unread or late → the question stays, `not_his_yes`; the
  verdict on the row's `EARLY_YES` slot and a `go_ahead` event, node 2.1826 — measured 2026-11-22: «¿Qué tal va lo
- del grupo?» created a group). Before that read, a yes answers a question only when he HEARD it — a line of ours
- said after it was asked played whole — his sentence began after that line began to sound, and no other line of ours
- came after it (`act.not_his_answer` over `circuit/asked_last`, the mouth noting each line; `not_heard` with why;
- typed: no onset; the guards a message's yes had, for every question, 2026-11-22). The card's button answers the same
+ del grupo?» created a group). Before that read, a yes answers a question only when he HEARD it — a telling of THAT
+ ask (its card on his screen, its spoken notice: lines carry the `ask_id` they voice; with none, the conversation's
+ first line after it) was whole — his sentence began after it began, and no other ASK of ours came after it
+ (`act.not_his_answer` over `circuit/asked_last`; unknown after a restart: the read decides; a refused yes notes the
+ ask again; `not_heard` with why; typed: no onset; the guards a message's yes had, for every question, 2026-11-22). The card's button answers the same
  `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
  send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); his words

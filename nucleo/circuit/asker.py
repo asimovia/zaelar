@@ -185,7 +185,7 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     opts = [str(o) for o in (entry.get("options") or []) if str(o or "").strip()]
     import time as _t
     _now = _t.monotonic()                      # put on his screen now: read there, whole (the yes guards, `asked_last`)
-    asked_last.ours(_now, _now, True, True)
+    asked_last.ours(_now, _now, True, ask_id)
     try:
         import bus
         bus.emit_sync("worker.ask", {"id": bus_id or uid, "task_id": uid or bus_id, "ask_id": ask_id,
