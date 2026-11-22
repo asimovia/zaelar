@@ -586,7 +586,6 @@ def test_an_exit_question_declares_its_two_answers_and_OPEN_lists_them(outbox, m
     async def _cross(r, a, p):
         return exit_gate.Exit(p, question="w_shall I create the group?")
     monkeypatch.setattr(exit_gate, "cross", _cross)
-    monkeypatch.setattr("nucleo.send.worker.hand", lambda *a, **k: asyncio.sleep(0, None))
     monkeypatch.setattr("nucleo.wording.word_soon", lambda fact, **k: asyncio.sleep(0, k.get("fallback")))
     got = asyncio.run(worker_api._one_act(rec, "widget_data", {"widget_id": "mensajeria", "action": "create_group",
                                                                 "payload": GROUP}))

@@ -1255,3 +1255,6 @@ _TOTAL_MAX -= 1139
 _PACKAGE_CEILINGS["nucleo/switchboard"] += 17
 _PACKAGE_CEILINGS["nucleo/circuit"] += 4
 _PACKAGE_CEILINGS["nucleo/queue"] += 4
+# 2026-11-22 (CRIT-T2b, second step): the message owner's package `nucleo/send` deleted, measured
+_PACKAGE_CEILINGS.pop("nucleo/send", None)
+_TOTAL_MAX -= 2276

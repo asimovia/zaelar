@@ -163,14 +163,9 @@ def _worker_door(monkeypatch):
     monkeypatch.setattr(worker_api, "_verify", lambda *_a: rec)
     monkeypatch.setattr(worker_api_answer, "_record_for", lambda _e: rec)
     from nucleo.pulse import notices
-    from nucleo.send import owner
-
-    async def _intake(said, hint=None, **kw):          # V2-938: what the door would ask is the message owner's
-        return "?"
 
     async def _notify(*a, **kw):
         return {}
-    monkeypatch.setattr(owner, "intake", _intake)
     monkeypatch.setattr(notices, "notify", _notify)
 
     def act(payload):

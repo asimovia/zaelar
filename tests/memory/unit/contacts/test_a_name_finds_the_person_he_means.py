@@ -66,8 +66,11 @@ def _names(rows) -> list[str]:
 
 
 def _send(name: str) -> dict:
-    from nucleo.send import people
-    return people.resolve(name)
+    """Who a send's worker finds for his word (`find_contact`, the bridge act): ONE person, or several to ask among."""
+    from nucleo.request.send_contact import find_contact
+    got = find_contact(name).get("result") or {}
+    people = got.get("people") or []
+    return {"one": people[0]} if got.get("match") == "one" and people else {"several": people}
 
 
 NAMESAKES = [{"name": f"Iker {s}", "channels": _tg(f"9{i}")} for i, s in enumerate(["Lasa", "Mendi", "Ortu", "Zabal"])]

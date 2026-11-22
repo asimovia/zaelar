@@ -26,7 +26,6 @@ from nucleo.conversation_host import acts
 def doors(monkeypatch):
     from nucleo import canvas_focus
     from nucleo.acts import canvas
-    from nucleo.send import turn
     from server import voice_api
     from widgets import runtime
     seen: dict = {"canvas": [], "open": []}
@@ -35,7 +34,6 @@ def doors(monkeypatch):
     monkeypatch.setattr(runtime, "catalog", lambda: list(manifests.values()))
     monkeypatch.setattr(voice_api, "open_instances", lambda: list(seen["open"]))
     monkeypatch.setattr(canvas_focus, "last_turn_card", lambda ids: "")
-    monkeypatch.setattr(turn, "is_message", lambda wid, action, payload=None: False)
     monkeypatch.setattr(canvas, "apply", lambda op, wid="", *, src, **kw: seen["canvas"].append((op, wid)) or True)
     return seen
 
