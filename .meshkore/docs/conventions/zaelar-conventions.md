@@ -11,14 +11,14 @@ status: current
 - Python 3.11+, async-first (asyncio / LiveKit Agents).
 - No type annotations required but preferred on public APIs.
 - No comments unless the WHY is non-obvious.
-- **No reasoning models on the voice path (hard rule).** The FlashBrain (voice layer) model MUST be non-reasoning.
+- **No reasoning models on the voice path (hard rule).** The conversation manager's (voice) model MUST be non-reasoning.
 
 ## Brain & model config (v2 «Colmena»)
 
 - The brain is zaelar's OWN, the `nucleo/` module (default `BRAIN=nucleo`). `active_brain()` lives in
   **`config/v2.py`** (env-first `BRAIN` → store `flags.brain` → default `nucleo`); `direct`/`local` are baselines.
-- **Model routing lives in `config/v2.py`, chosen per invocation** — the `fast` section (FlashBrain voice model,
-  `FAST_*`, always non-reasoning) and the `code_agent` section (SlowBrain CodeAgent, `CODE_AGENT_*`). `config/
+- **Model routing lives in `config/v2.py`, chosen per invocation** — the `fast` section (the conversation manager's voice model,
+  `FAST_*`, always non-reasoning) and the `code_agent` section (the Brain Workers' CodeAgent, `CODE_AGENT_*`). `config/
   settings.py` handles ONLY STT/TTS/voice/language — NOT the brain model.
 
 ## Modules
@@ -99,7 +99,7 @@ tests/
 Everything in this repo is **first-party (ours)** — including the **brain** (`nucleo/`, «Colmena») and **memory**
 (`memory/`). The clearly-bounded external pieces:
 
-- **SlowBrain CodeAgents**: the Claude Code / Codex CLIs invoked by `nucleo/agentes/` are installed software, not
+- **Brain Worker CodeAgents**: the Claude Code / Codex CLIs invoked by `nucleo/agentes/` are installed software, not
   our code. The repo holds only our `CodeAgent` interface + adapters (`nucleo/agentes/`).
 - **Vendored third-party assets**: the WhatsApp Baileys bridge (`connectors/whatsapp/bridge/`, copied+patched with
   `// ZAELAR-PATCH:` markers + `VENDORED_FROM.md`) and `frontend/vad/` (Silero VAD + ONNX runtime). Isolated in
@@ -129,7 +129,7 @@ Concretely:
   the UI writes: `config/settings.json` (⚙ panel: STT/TTS/voice/language + **attention gate** `attention_mode`/
   `attention_window` + the `zaelar_profile`/`config_profile`/`wizard_done` markers), `config/connectors.json`
   (connector enable flags + credentials, written by the messaging widget) and `config/v2.json` (model routing —
-  FlashBrain fast model + CodeAgent + memory). A small module owns each store (`config/settings.py`,
+  the conversation manager's fast model + CodeAgent + memory). A small module owns each store (`config/settings.py`,
   `config/connectors.py`, `config/v2.py`) with a **redacted public view** (secrets never returned to the frontend —
   replaced by a `<key>_set: bool`).
 - **Credential store, single writer.** Core API keys live in `.meshkore/credentials/zaelar.env` (gitignored, chmod

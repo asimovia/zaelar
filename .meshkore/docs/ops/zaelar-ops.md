@@ -12,8 +12,8 @@ status: current
 > where it makes sense** (see the provider catalogs). The visual map is `/architecture` → Diagrama; the live
 > provider table is → Sistema. Source-of-truth docs: this file, `.meshkore/docs/architecture/`, `.meshkore/docs/product/`.
 >
-> zaelar's brain is **its own**: the module `nucleo/` («Colmena», two speeds — **FlashBrain** on the voice turn +
-> **SlowBrain** async), with a **central memory** (`memory/`, SQLite) and an in-process **event bus** (`bus/`).
+> zaelar's brain is **its own**: the module `nucleo/` («Colmena» — the **conversation & turn manager**,
+> `conversation/`, on every voice and text line + **Brain Workers** for tasks), with a **central memory** (`memory/`, SQLite) and an in-process **event bus** (`bus/`).
 > There is no external agent to install or update.
 >
 > **Quick start for a fresh clone lives in the repo-root [`README.md`](../../../README.md)** (cross-platform: macOS /
@@ -26,10 +26,11 @@ status: current
   release binary on PATH). The core runs on the native `livekit-server`; **Docker is only a fallback** if the
   binary is missing.
 - **Ollama** — for the LOCAL model paths: memory embeddings (`embeddinggemma`, `ollama pull embeddinggemma`; fallback
-  `nomic-embed-text`), the local messaging triage classifier (`qwen2.5:3b`), and an optional local FlashBrain model.
+  `nomic-embed-text`) and an optional local model for the conversation manager. The messaging triage runs on the
+  cloud model of its row in `config/models.default.json` (`triage`).
   Cloud model routing does not need it. Ollama is a system service, not a pip package.
 - **Node ≥ 18 + Claude Code CLI** (`npm i -g @anthropic-ai/claude-code`, authenticated) — used by the on-demand
-  widget generator (`widgets/generator.py`) AND the SlowBrain code-agent tier (`nucleo/agentes/`, `claude -p`).
+  widget generator (`widgets/generator.py`) AND the Brain Workers' code-agent tier (`nucleo/agentes/`, `nucleo/workers/`, `claude -p`).
   zaelar auto-discovers `claude` on PATH/nvm/homebrew. (Codex is an alternative code-agent adapter.)
 - **Playwright Chromium** (only for the `navegador` widget) — `python -m playwright install chromium`.
 
@@ -74,7 +75,7 @@ Key choices:
   **§4** (what it is, where the token lives, how to test it).
 
 A **maximally-free** start: `make install-stt` (Whisper local) + `make install-tts` (Kokoro local TTS) + a LOCAL
-FlashBrain model on Ollama → zero per-turn cost. Zero-install STT fallback: `STT_PROVIDER=browser` (Chrome).
+conversation model on Ollama → zero per-turn cost. Zero-install STT fallback: `STT_PROVIDER=browser` (Chrome).
 
 ## 3. Brain («Colmena» = `nucleo/`) + memory + model routing
 
@@ -82,20 +83,20 @@ The brain runs **in-process** inside the server; the `server/` lifespan starts t
 orchestrator loop (`nucleo/pulse/loop.py`), its own cron/scheduler (`nucleo/pulse/scheduler.py`, panel at `/api/cron`,
 `nucleo/pulse/cron_api.py`), and the memory queue consumer. Nothing to install or upgrade separately.
 
-**Two speeds.** The **conversation & turn manager** (`conversation/`, hosted by `nucleo/conversation_host/`) owns the
+**The conversation and the tasks.** The **conversation & turn manager** (`conversation/`, hosted by `nucleo/conversation_host/`) owns the
 hard-realtime turn (~sub-second) and is the ONLY path for voice and text: the voice process hands his finished words
 to the body (`server/voice_child_api.py` ↔ `voice/remote_session.py`), a typed line enters through `nucleo/cli/turn.py`.
-**SlowBrain** (`nucleo/dispatch/` +
-`nucleo/memory_agent/` + `nucleo/agentes/`) does async memory/tools/reasoning off the voice path, reached via
-`escalate_to_slowbrain`.
+A request that is work is a **task**: one row and one **Brain Worker** (`nucleo/dispatch/` + `nucleo/workers/` +
+`nucleo/agentes/`), off the voice path, started by the manager's `start_task` act; `nucleo/memory_agent/` is the
+memory's single writer.
 
 **Model routing (`config/v2.py`, UI-managed, persists to `config/v2.json`, store wins over `.env`):**
 - **Fast (voice) model** — `fast` section (`FAST_PROVIDER`/`FAST_MODEL`/`FAST_BASE_URL`/`FAST_API_KEY`): a local
   Ollama model or a cloud model on its provider's direct endpoint, chosen **per invocation**. **Hard constraint: it MUST be a
   non-reasoning model** — a reasoning model adds seconds of thinking latency on the real-time path (5s+ TTFT) and
-  makes zaelar slow/silent. Reasoning belongs OFF the critical path (that is what SlowBrain does). Changes apply on
+  makes zaelar slow/silent. Reasoning belongs OFF the critical path (that is what the Brain Workers do). Changes apply on
   the next voice reconnect.
-- **Code agent (SlowBrain tier)** — `code_agent` section (`CODE_AGENT_*`): Claude Code / Codex behind the
+- **Code agent (Brain Worker tier)** — `code_agent` section (`CODE_AGENT_*`): Claude Code / Codex behind the
   `CodeAgent` interface in `nucleo/agentes/`.
 
 **Memory** (`memory/`) is a single local SQLite file `zaelar.db` (`memory/_data/`, WAL) — sqlite-vec vector search +
@@ -111,9 +112,11 @@ a searchable summary. Embeddings come from `embeddinggemma` via Ollama (fallback
 **What it is.** The MeshKore daemon is a **single service shared by the whole machine** (zaelar does NOT start
 it) that serves ALL of the operator's projects. Each project has a manager (**architect-master**) that plans,
 anchors tasks in its roadmap and dispatches coding agents; all activity is visible in the Architect cockpit.
-zaelar consumes it as a **code/project provider**: by voice, the brain passes the operator's intent on with the
-silent tags `[[architect.ask:<project>]]…` / `[[architect.new]]{json}`, and the result (asynchronous, 30 s–10 min)
-comes back through the out-of-turn mouth (`nucleo/pulse/notices`) and is recorded as a task matter.
+zaelar consumes it as a **code/project provider**: an intent goes to a project's manager through the silent tags
+`[[architect.ask:<project>]]…` / `[[architect.new]]{json}` (`voice/tag_protocol.py` → `connectors/architect/
+dispatch_tag`), and the result (asynchronous, 30 s–10 min) comes back through the out-of-turn mouth
+(`nucleo/pulse/notices`) and is recorded as a task matter. The conversation manager declares no architect act
+today (`nucleo/conversation_host/declared.json`), so nothing in a voice run emits these tags.
 Code: `connectors/architect/` (REST client · ask→poll→deliver service · brief with the live project list).
 Full doc: `zaelar-modules.md §Architect` · security: `zaelar-security.md §Architect provider channel`.
 
@@ -161,7 +164,7 @@ wait · no answer after 15 min → the errand may still be alive in the cockpit;
 make run                 # = BRAIN=nucleo scripts/run-livekit.sh → http://localhost:43917 (Chrome)
 ```
 `make run` brings up the full stack: the **native LiveKit server** (`make install-livekit`; Docker only as a
-fallback) + the web app with the **agent worker EMBEDDED** in the process, with the «Colmena» brain
+fallback) + the web app, which starts the **voice in its own process** (`python -m voice.engine`), with the «Colmena» brain
 (`BRAIN=nucleo`). Aliases: `make run-nucleo` (identical) · `make run-lk` (override `BRAIN=…`). Debugging the halves
 separately: `make lk-server` (the LiveKit dev server only) · `make agent-worker` (the worker only, against a
 LiveKit that is already up).
@@ -228,9 +231,9 @@ the process on demand can switch it on; every piece is a seam that does nothing 
 | Brain | **nucleo** («Colmena», own, in-process) | — | direct/local (OpenAI-compatible baselines). NO reasoning models on the voice layer |
 | Fast model | per invocation (`config/v2`) | depends on provider | local Ollama (free) · DeepSeek direct (cloud) — non-reasoning mandatory |
 | Memory embeddings | embeddinggemma (Ollama) | **yes·local** | fastembed (fallback) |
-| VAD/turn | LiveKit (Silero + turn-detector) | yes·local | — |
+| VAD/turn | Silero VAD (voice process) + the STT's end of turn (Deepgram Flux); the manager's ear closes the intervention | yes·local | — |
 | WebRTC TURN | Cloudflare/STUN | yes | — |
-| Widget code-gen / SlowBrain | Claude Code headless | — | Codex |
+| Widget code-gen / Brain Workers | Claude Code headless | — | Codex |
 
 ## 7. Distribution notes (so it reproduces everywhere)
 - **Bundle vs download**: keep models OUT of git. Local backends already shipped as one-command installers

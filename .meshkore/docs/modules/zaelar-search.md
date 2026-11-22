@@ -50,8 +50,8 @@ res.failure      # {kind, detail} when the chain collapsed (captcha · quota · 
 | `api.py` | The HTTP face. | — |
 
 The old import paths under `nucleo.*` (`websearch`, `listing_search`, `listing_extract`, `browser_search`,
-`image_search`) are gone: every caller imports `search.*`, and the turn reaches it through one search door over
-`search.find` (`nucleo/acts/search.py`).
+`image_search`) are gone: every caller imports `search.*`. The conversation manager reaches it through its `web_search`
+read (`nucleo/conversation_host/tools_read.py`) and the `search_listings` act (`nucleo/acts/search_listing.py`).
 
 ## Providers and keys (names only)
 
@@ -75,18 +75,18 @@ reads it and adds the catch-all row; the metering coverage gate fails otherwise)
 
 ## How the turn uses it
 
-- **The fact door** (`web_search`, `nucleo/flash/post_stream_lanes`, the same for voice and text) calls
-  `find(query, route="inline_fact", proposal="web_search")` and read `raw` (the chain's dict) for the composing pass.
+- **The fact read** (`web_search`, a read of the conversation manager, `nucleo/conversation_host/tools_read.py`, the
+  same for voice and text) calls `find(query, proposal="web_search", judge=None)`; the result goes back to the model
+  with its evidence.
 - **The worker** searches with `python -m nucleo.cli.bridge act use_tool "<query>"` — a quoted sentence, no JSON,
   no file (the form the worker's confinement guard accepts). `worker_api` runs `find()` and returns the
   chain dict plus `route`, `candidates` (sheet rows), `pages` and `unshown`; the rows reach the errand's sheet as before.
 - **The status panel** (`/api/status`) carries one line, «Búsqueda · proveedores», from the LAST probe (primed once
   45 s after boot, refreshed by `/api/search/health`), never probing on a poll.
 
-- The turn brief asks Jev the routing question (`search_module`, `route.question()`) in the same trip as its
-  other questions. `search/route.py` reads the verdicts and emits the route the service would take
-  as `🧭 ruta de búsqueda (sombra)` on both channels next to every `web_search` — **shadow mode**: the route is
-  recorded beside the current path, so it can be validated against real sessions before it takes over.
+- `search/route.py` decides the route from what the caller hands in: the verdicts (`find(…, verdicts=)`), a `judge`,
+  the model's proposal, a named site. The manager's `web_search` passes the proposal and no judge, so the proposal
+  and the defaults decide.
 - The sheet's `present` / `append` (`widgets/results/actions.py`) apply `candidacy.split` to every batch and return
   `not_candidates`, `criteria_unshown` and a `note_for_worker`; the prompt digest says the criterion no row shows.
 - A network agent's rows (`nucleo/cli/mesh._to_the_sheet`) travel as `Candidate(origin="mesh")`, keep rating, phone
@@ -98,8 +98,9 @@ reads it and adds the catch-all row; the metering coverage gate fails otherwise)
 
 ## Boundaries and extension points
 
-- `search_listings` (the listing fast pass, `flash/listing_turn.run`) calls `listing.search` directly — it already IS
-  the service's ladder and owns the sheet handoff; `images` (`image_turn`) calls `browser.images` directly. Both carry
+- `search_listings` (the listing fast pass, `nucleo/acts/search_listing.py`) calls `listing.search` directly — it
+  already IS the service's ladder and owns the sheet handoff; `show_images` (`nucleo/acts/images.py`) calls
+  `browser.images` directly. Both carry
   the service's shape through the sheet doors.
 - `find()` for a `local_service` asks the lead chain first (his words plus the place) and a places provider only when
   that found nobody: on twelve ES/US local requests the lead chain scored 7.3 of 10 and Foursquare 2.2 (4.0 with a

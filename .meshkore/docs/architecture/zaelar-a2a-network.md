@@ -83,7 +83,7 @@ operator console read the same story. The plan with its tasks and open decisions
 |---|---|---|---|
 | **daily job** (`A2A_DISCOVERY_CRON`, 09:00) | every contact's | once a day | the match depends on the OTHER side joining; a contact saved in May may appear in October |
 | **contact created / edited** (`widgets/contactos` emits when `emails[]`/`phones[]` change) | that contact's 1–3 | at once, debounced 60 s | a new contact is tried today, not tomorrow at 9 |
-| **the owner asks** (Flash tool `a2a_connect`, contactos action) | that contact's | now | the explicit path; his order IS the yes |
+| **the owner asks** (the conversation's act `a2a_connect`, contactos action) | that contact's | now | the explicit path; his order IS the yes |
 
 **D10 — the automatic paths propose, they never send.** With the mutual rule A and B usually discover each other the
 same day; two agents sending on their own would each read the other's request as the answer to its own, and two people

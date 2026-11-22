@@ -36,7 +36,8 @@ your messages, your files.
 
 - **Voice first.** Streaming speech in and out over a local LiveKit server; the voice turn is answered by a
   fast, non-reasoning model so it feels like a conversation, not a form.
-- **Two brains.** *FlashBrain* owns the sub-second turn: it routes and talks, never does the work. A request
+- **Two brains.** *FlashBrain*, the conversation and turn manager (`conversation/`), owns the turn for voice and
+  text alike: it decides when you finished, talks and takes the quick acts, never does the work. A request
   that is work becomes a **task** — one durable row plus one *Brain Worker* (a headless coding-agent CLI session,
   resumable by id) that chooses its playbook, declares its end state and acts through the agent's own doors; the
   task's ending is verified and written once, and Flash keeps talking while it works.
@@ -67,9 +68,9 @@ Zaelar orchestrates those services; it doesn't reimplement them. What they offer
 ```mermaid
 flowchart LR
     U(("🎙 You")) <-->|audio| LK["LiveKit<br/>(local)"]
-    LK <--> V["voice/<br/>STT · turn-taking · TTS"]
-    V <--> FB["FlashBrain<br/>nucleo/flash"]
-    FB -->|silent tags · SSE| UI["Canvas & widgets<br/>frontend/ · widgets/"]
+    LK <--> V["voice/<br/>STT · VAD · TTS"]
+    V <--> FB["FlashBrain<br/>conversation/ · the manager"]
+    FB -->|acts · SSE| UI["Canvas & widgets<br/>frontend/ · widgets/"]
     FB -->|route| T[("Task row<br/>tasks")]
     T <--> BW["Brain Worker<br/>Claude Code CLI · playbook"]
     BW -->|verify| ST["circuit.settle<br/>the one ending"]
@@ -223,9 +224,9 @@ Everything else (voice server, models, dependencies) is fetched into `.venv/` an
 
 | Folder | What lives there |
 |---|---|
-| [`server/`](server) | FastAPI app — transport and composition root; runs the voice engine in-process |
-| [`voice/`](voice) | the voice trunk: STT, turn-taking, audio filtering, TTS, LiveKit plumbing |
-| [`nucleo/`](nucleo) | the brain — FlashBrain (turn, router, mouth), tasks and Brain Workers, the circuit, the pulse, homeostasis |
+| [`server/`](server) | FastAPI app — transport and composition root; starts the voice in its own process (`python -m voice.engine`) |
+| [`voice/`](voice) | the voice trunk: STT, VAD, audio filtering, TTS, LiveKit plumbing; the turn is the manager's (`conversation/`) |
+| [`nucleo/`](nucleo) | the brain — the conversation manager's host (`conversation_host/`), the acts, tasks and Brain Workers, the circuit, the pulse, homeostasis |
 | [`memory/`](memory) | the central memory: one SQLite file with vectors, FTS5, a graph and forgetting |
 | [`widgets/`](widgets) | everything you see on the canvas, each widget self-contained |
 | [`connectors/`](connectors) | Google, email, Telegram, WhatsApp, Spotify, photos, the MeshKore network… |
@@ -248,7 +249,7 @@ Everything else (voice server, models, dependencies) is fetched into `.venv/` an
 | **Product & concepts** | [zaelar.com/guide](https://zaelar.com/guide/) |
 | **Technology** | [FlashBrain](https://zaelar.com/technology/flashbrain/) · [Brain Workers](https://zaelar.com/technology/brainworkers/) · [Memory](https://zaelar.com/technology/memory/) · [Architecture](https://zaelar.com/technology/architecture/) · [Developers](https://zaelar.com/technology/developers/) |
 | **Architecture (source)** | [`zaelar-architecture.md`](.meshkore/docs/architecture/zaelar-architecture.md) · [`zaelar-memory.md`](.meshkore/docs/architecture/zaelar-memory.md) · [`zaelar-i18n.md`](.meshkore/docs/architecture/zaelar-i18n.md) · [the MeshKore network](.meshkore/docs/architecture/zaelar-meshkore-network.md) |
-| **Modules** | [module map](.meshkore/docs/modules/zaelar-module-map.md) · [first run](.meshkore/docs/modules/zaelar-first-run.md) · [search](.meshkore/docs/modules/zaelar-search.md) · [update channel](.meshkore/docs/modules/zaelar-update-channel.md) |
+| **Modules** | [modules](.meshkore/docs/modules/zaelar-modules.md) · [first run](.meshkore/docs/modules/zaelar-first-run.md) · [search](.meshkore/docs/modules/zaelar-search.md) · [update channel](.meshkore/docs/modules/zaelar-update-channel.md) |
 | **Security** | [`zaelar-security.md`](.meshkore/docs/security/zaelar-security.md) · [daemon threat model](.meshkore/docs/security/zaelar-daemon-security.md) |
 | **Contributing & testing** | [`tests/README.md`](tests/README.md) · [conventions](.meshkore/docs/conventions/zaelar-conventions.md) |
 

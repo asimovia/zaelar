@@ -22,7 +22,7 @@ reason) and pulls the magnet out of whatever shape the agent answered with.
 | `connectors/torrent/search.py` | Magnet lookup through the MeshKore network. |
 | `connectors/torrent/service.py` | The fail-safe facade the widget and API call. Never raises. `available()` is **DERIVED** from the wheel importing — no hand-set flag; a machine without the wheel simply hides the connector. |
 | `connectors/torrent/server_api.py` | `/api/torrent/*`, loopback. The one non-trivial endpoint is `GET /api/torrent/stream/{id}`. |
-| `widgets/torrent/` | The `Descargas` widget: a MANAGER (see below), never a player. Its declared actions ARE the skills — the FlashBrain drives them through the generic `widget_data` tool, no bespoke model tool. |
+| `widgets/torrent/` | The `Descargas` widget: a MANAGER (see below), never a player. Its declared actions ARE the skills — the conversation manager drives them through its generic `widget_action` act, no bespoke model tool. |
 | `nucleo/torrent_router.py` | Hands a Descargas row to the widget that can actually play it (see below). |
 
 ## Streaming a file that is still downloading
@@ -81,7 +81,7 @@ seeds list forever. `delete_files=False` because the file already left the sandb
 
 A row's DELETE asks a real "¿Eliminar y borrar el fichero? Sí / Cancelar" inline before calling `remove`
 (`agenda`'s own two-step click-to-confirm pattern, `state.confirmDel`) — the manifest's `"confirm":true` on
-that action only gates the FlashBrain's own dispatch of it; a raw UI button click goes through the plain
+that action only gates the conversation manager's dispatch of it; a raw UI button click goes through the plain
 `/widgets/{id}/action` route and bypasses that gate entirely, so a destructive button needs its own confirm
 step in the widget itself.
 

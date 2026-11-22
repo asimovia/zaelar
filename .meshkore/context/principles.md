@@ -97,7 +97,7 @@ consequence of a sound system, never the target. So:
 
 1. **Name the class before touching code.** «The sheet rejects LG rows» is a case; «the sheet's subject is read
    from capital letters» is the class. If you cannot name the class, you have not found the cause yet.
-2. **Reach for structure in this order:** a verdict the turn already pays (Jev, the brief) → a datum someone
+2. **Reach for structure in this order:** a verdict already paid for (the conversation model's own call, a Jev question a door already asks) → a datum someone
    declares (a manifest action, the research brief, the connector catalogue) → one door / one reader that every
    route crosses → and only then language data, in `i18n/`, for every language at once.
 3. **The test proves the class, not the case:** it carries at least one variant the failing case did not — the

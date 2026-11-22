@@ -11,7 +11,7 @@ Every event answers four questions, and each one has its field. Understanding th
 | Axis | Field | What it answers | Where it comes from |
 |---|---|---|---|
 | **WHAT** | `kind` + `label` | what happened | the place that emits it |
-| **WHICH PIECE** | `cat` | FlashBrain · Brain Workers · Memory · Widgets · System · Pulse | `observer.py::_CAT` |
+| **WHICH PIECE** | `cat` | `flash` (the conversation, labelled «FlashBrain» in the viewer) · Brain Workers · Memory · Widgets · System · Pulse | `observer.py::_CAT` |
 | **WHICH FLOW** | `trace` → column `corr_id` | the **correlation id**: everything a stimulus sets off, from start to end | `voice/trace.py` (ContextVar) |
 | **WHO and WHEN** | `uid` · `sid` | the installation and the work session | `observability/identity.py` |
 
@@ -20,7 +20,7 @@ to an indexed column. A second, parallel id would drift from the first at the fi
 to stitch. Every operator request opens its own flow — even when it corrects an earlier one —; whatever continues a
 live flow (a worker delivering, a browser step) inherits its id.
 
-**The family says WHAT happened, not WHO did it.** A memory read is `memory` whether the FlashBrain or a worker did
+**The family says WHAT happened, not WHO did it.** A memory read is `memory` whether the conversation manager or a worker did
 it; who did it is said by the `span` (`worker:5`, `rail:music`, `web:t2`). To isolate by actor there is the Traces
 view (⛓).
 
@@ -187,7 +187,7 @@ switched on.
   partially on, so a partial filter is not mistaken for the whole family.
 - There is deliberately no second filter axis (no separate family chips): with a single axis, `visible(row)` has
   one answer and only one, and nobody has to reason «is this row hidden by the family or by the type?».
-- **Defaults**: the working families are on (FlashBrain · Brain Workers · Memory · Widgets), the plumbing ones off
+- **Defaults**: the working families are on (`flash` · Brain Workers · Memory · Widgets), the plumbing ones off
   (System/Code · Pulse) — **except `error` and `alert`, which start on even when their family is off**: an
   invisible error is the worst possible failure mode. The operator can switch them off, but as their decision, not
   by default.
@@ -288,11 +288,10 @@ the wrong widget opens.
 
 | Row | Where it comes from | What it says |
 |---|---|---|
-| `widget · show\|close\|move` | `providers/nucleo.py` (tag `[[show]]`/`[[close]]`) | the canvas order + `id` + `src=flash` + **the sentence** |
-| `widget · data:<action>` | `providers/nucleo.py::_apply_widget_data` | the DATA-OP itself (raise volume, maximize, mark done) with its `mode` (`fast`/`confirm`/`escalate`) + **the sentence** |
+| `widget · show\|close\|move` | `nucleo/acts/canvas.py::apply` (the one canvas door) | the canvas order + `id` + `src` (`flash` = the conversation manager, `worker:<id>` = a Brain Worker) + **the sentence** |
+| `widget · 🩹 …` data-op lines | `nucleo/acts/data_ops.py` (the door every tap and every `widget_action` takes) | a data-op that failed or saved without part of its data, said outside the run |
 | `widget · data` | `widgets/store.py::save()` | the EFFECT (the widget saved). Still marked as noise — it is a consequence, not an order |
 | `widget · action` | `widgets/server_api.py` | the operator pressing a button on the card (`src=user`) |
-| `widget · show\|close` | `nucleo/cli/worker_api.py` | the same, requested by a Brain Worker (`src=worker:<id>`) |
 | `widget · state` | `widgets/state.py` (V2-884) | what a screen REPORTED its face shows: `{id, dev, changed: {field: value≤60}}`, at most one per app and screen per `GROUP_S` (1 s) — the report, never the order. Two screens are two rows. Masked like any stored row (`observability/pii.py`) |
 | `widget · action` with `adopted: true` | `widgets/state_api.py` | his hand on a player adopted as his order, through the app's own action; `widget · adoption failed` `{id, action, error}` when the action raised |
 | `widget · 🩹 …` | `widgets/late_report.py` | an act the agent had just started that the app reports did NOT happen is said (`is_error`); and withdrawn when the app reported the contrary before it was said |
@@ -368,7 +367,7 @@ into a RICH row that says **the PLACE** (badge/category per site) + **the action
 And two frame rows: at **birth**, `worker · <backend>` with **model** (chip) + **layer** (chip) → which engine/model
 drives it; at the **end**, `fin` with input/output **tokens** (size chip) + **USD cost**. Everything is grouped
 under `span=worker:<id>` in the Traces view (⛓) and persisted in the jsonl files. The coarse phase (`rec.phase`) is
-kept for the FlashBrain's «PROCESOS DE FONDO» prompt, but does not duplicate the row. Source:
+kept on the session record, but does not duplicate the row. Source:
 `nucleo/workers/providers/claude.py` (`_tool_step`) + `nucleo/workers/session.py` (`_emit_step`/`_PLACE`) +
 `widgets/navegador/act_api/` (`_emit_nav`).
 
@@ -379,11 +378,9 @@ kept for the FlashBrain's «PROCESOS DE FONDO» prompt, but does not duplicate t
   ONE event `feedback` · `📝 support note (LOG:)` with the note as `text` and `extra = {support_note: true, dev}`, and
   answers `{ok: true, note: true}`: no reply, no routing, no errand, and no session is brought up for it. It is how
   whoever runs a session leaves a mark on the timeline for whoever reads it later.
-  A SPOKEN note has no prefix: a sentence that names the support team (the `voice` pack's `support_note.names`) only
-  proposes it, and the turn brief's `support_note` verdict decides it before the model, at the body's turn gate on
-  the whole sentence. A sure `note` writes the same event as `📝 support note (voice)` (`extra.verdict =
-  support_note`) and ends the turn, with at most a two-to-four-word acknowledgement; a doubt or a late verdict is an
-  ordinary turn, and a sentence that names no support pays nothing.
+  A SPOKEN note has no prefix: the conversation manager's model judges his words a note and calls its
+  `note_for_support` act (`nucleo/conversation_host/acts_tasks.py` → `support_note.spoken`), which writes the same
+  event as `📝 support note (voice)` (`extra.verdict = manager`) and does nothing else.
 - **A task's life (V2-851)** — what the battery, the viewer and «how is it going?» read, all family `worker` unless
   said (taxonomy in `voice/observer.py`):
   - **`task_state`** — `📌 task <state> (settle)`: a row moved into its ending, written ONLY by `circuit.settle`;
@@ -482,13 +479,6 @@ kept for the FlashBrain's «PROCESOS DE FONDO» prompt, but does not duplicate t
   `/voice/status` → `link.dropped`; a dropped batch's metrics and observer lines are lost with it (known gap). A memory read
   that left a LOCAL embedding over `embed_budget_ms` says `embedding local fuera de presupuesto` (`reason:
   embed_over_budget`, family `memory`).
-- **`whisper`** (family `flash`, V2-889 F2) — the whisperer between turns (`nucleo/whisper/`, off), in shadow: per
-  closed turn a **`gate`** event (`score`, `fired`, `reasons`, `vetoed`, `thread_id`, `why_not`: below · vetoed ·
-  in_flight · unchanged · no_route, `mode`); when it fired, a **`slot`** event (`outcome`: ok · empty · unparseable ·
-  no_answer · error, `latency_ms`, the typed `slot`, what it would render — `rendered`, `rendered_chars` — and the call's
-  `usage`); and on the NEXT closed turn a **`use`** event (`verdict`: fresh · stale · expired · late · empty,
-  `landed_before_next_turn`, `age_s`). The same close publishes `turn.closed` on the bus (`turn_id`, `started_at`,
-  `closed_at`). Nothing else is written: the slot reaches no prompt yet.
 - `worker_start` — session start: `profile`, `stt`, **`stt_device`** (metal/cuda/cpu), `llm_provider`, `tts`, `turn`.
 - `state` — 5-state machine (idle/listening/thinking/speaking…). Marked as "noise" in `/debug` (collapsible).
 - `transcript` (role=user|bot) — what was **said** (the user's STT / the brain's reply). `interim` = live partial,
@@ -509,7 +499,7 @@ kept for the FlashBrain's «PROCESOS DE FONDO» prompt, but does not duplicate t
 - **`widget`** — canvas action: `label` = `show` / `close` / `move` / `resize` / `data` / `action` / `delete` /
   `confirm` … with `extra.id`. **This is the source of truth for «did the widget open?»**, independent of whether
   the TTS sounded. **PROVENANCE (`extra.src`) — where the order came from**, to audit the frontend as an independent
-  piece: **`flash`** (the FlashBrain in a turn), **`worker:<task_id>`** (a Brain Worker through the bridges /
+  piece: **`flash`** (the conversation manager, in a run), **`worker:<task_id>`** (a Brain Worker through the bridges /
   browser / code agent), **`user`** (the operator touching the UI: opening/closing/dragging a card or pressing a
   widget button), **`system`** (lifecycle / background / reset / unknown). Every emit stamps the field; for the ONE
   blind spot (the data choke point `widgets/store.py::save()`) the intent registry `widgets/provenance.py`
@@ -593,8 +583,7 @@ The endpoint only forwards the fields on its allow-list (`where`/`state`/`detail
 one outside it is dropped **silently** — when instrumenting, add the field to the list or it will look instrumented
 and record nothing. And `src` is bounded to `user`/`frontend` — anything else falls back to `user`.
 
-- `brain` — prompts/replies of the «Colmena» brain (FlashBrain), escalations
-  (`escalate_to_slowbrain`).
+- `brain` — prompts/replies of the conversation manager, and the tasks it starts.
 - **`ambient`** — the ATTENTION gate (`voice/attention.py`): a turn that was NOT addressed to zaelar (no wake word
   and outside the conversation window). `label` = "🙉 ambiente — no dirigido a zaelar" with `extra.mode`
   (`smart`/`wakeword`/`ptt`/`always`) and `extra.reason` (`ambient`); or "✋ interrupción dura atendida"
@@ -664,8 +653,8 @@ it?» — it complements `/debug` (which is the flow of events, not the state).
    noise cut the speech? `resumed`?).
 3. The brain does not trigger widgets? Look for `widget` events. If there are NONE despite asking → the brain did
    not emit the tag (model not capable enough, or the prompt) — it is NOT the frontend.
-4. zaelar silent? Usually: (a) the FlashBrain gets a 4xx from the fast provider (look in zaelar's log for
-   `fast brain error`), (b) Metal TTS hits the mlx-audio shapes bug and the Kokoro-FastAPI fallback is not up.
+4. zaelar silent? Usually: (a) the conversation manager's model gets a 4xx from the fast provider (an `alert`,
+   see 7), (b) Metal TTS hits the mlx-audio shapes bug and the Kokoro-FastAPI fallback is not up.
 5. ⚠️ **A widget behaves as if your fix did not exist? Check WHICH FILE IS RUNNING.** `widgets/_user/<id>/` shadows
    `widgets/<id>/` in the catalog, in `identify`, in the `widget.js` that is served and in the **Python imports**
    (`widgets/paths.roots()` puts the generated root first), and it is **gitignored**: a fork leaves `git status`
@@ -684,7 +673,7 @@ it?» — it complements `/debug` (which is the flow of events, not the state).
      real error and `extra.relayed_from`/`relayed_to` if the fallback was tried within the same turn.
    Hot hand-over only happens in the CONNECTION phase: if the failure arrived mid-stream the turn is dropped on
    purpose (retrying would duplicate what was already spoken).
-8. **The panel says WHO is answering, and amber is not red.** The «Cerebro rápido · FlashBrain» and «Memoria ·
+8. **The panel says WHO is answering, and amber is not red.** The «Cerebro rápido» and «Memoria ·
    CORAZÓN» boxes name the primary and the fallback on every probe — not only when a light is on: as soon as the
    fallback answers, `fast_client` turns the light off on the first chunk, so the name is what tells you a
    successfully relayed engine is running on its fallback. Amber = working on the fallback; red = nobody answers.

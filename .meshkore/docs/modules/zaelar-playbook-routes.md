@@ -36,9 +36,8 @@ is derived; `connector` and `worker` are declared channels a row can carry.
 This maps a DOMAIN of errand to the ORDER of EXTERNAL channels, looked up by a function at zero prompt tokens.
 
 **2 · It is not a third opinion about what «reservar mesa» means.** `domain_of` asks
-`site_catalog.category_of` FIRST, because that is already the shared classifier behind `errand_kind` and
-`flash/router_guards`, whose own comment warns that *«two components deciding the same thing end up
-disagreeing»*. Only the verticals the catalogue cannot name are added — wellness, health, train, taxi,
+`site_catalog.category_of` FIRST, because that is already the shared classifier behind the workers' brief
+(`nucleo/workers/prompts/drawer.py`), and two components deciding the same thing end up disagreeing. Only the verticals the catalogue cannot name are added — wellness, health, train, taxi,
 car_rental, delivery, shipping, housing, home_services, image — and they are named after **the Oracle's own
 intents**, so both sides of the wire share one key.
 

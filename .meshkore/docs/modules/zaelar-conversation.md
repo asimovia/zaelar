@@ -126,15 +126,14 @@ too (`acts_network.py`): a cluster joined after his yes on the Clusters tab's ro
 tag door (said as sent only when it left), a collaboration's goal, his friends' agents by name — a message into a
 cluster or to a friend's agent is a leaving type (`cluster.send`, `a2a.message`) and stays held at the gateway while
 only the owner's lane is let go; what the network holds
-is the `network` topic of `read_state`. A listings hunt is the one hunt the old turn runs too
+is the `network` topic of `read_state`. A listings hunt
 (`search_listing.hunt`): the rows on his results sheet, the deep search started by itself when they are too few, and
 the fact — how many, the rows with their evidence — said by the model. The first-run presentation (once per install,
 language data, `nucleo/self/presentation.py`) rides every run as a PRESENT block while it is owed, and the batch whose
-reply named the agent settles it; the rest of the old introduction phase (its prose, its judge, the greeting) is not
-carried. A process of his in course or waiting on him is not routed before the model: it sees it in TASKS and answers it with
-`task_answer`, by the one delivery door (R-3); only an open message draft reads his words first. An errand the model starts carries what it decided — its kind, its consent class, the surface he will look
+reply named the agent settles it. A process of his in course or waiting on him is not routed before the model: it sees it in TASKS and answers it with
+`task_say`, by the one delivery door (R-3); only an open message draft reads his words first. An errand the model starts carries what it decided — its kind, its consent class, the surface he will look
 at and the declared action it starts with, `start_task`'s arguments whose choices are read from the modules that own
-them — with his words; a widget it orders built is his sure order (C4). Before the model only the Route's first stage acts, FlashBrain.Shortcut (`shortcut.py`, node 13.134):
+them — with his words; a widget it orders built is his sure order (C4). Before the model only the Route's first stage acts, the Shortcut (`conversation_host/shortcut.py`, node 13.134):
 his WHOLE utterance, when it is verbatim a row of `i18n/genesis/<code>/shortcut.json`, is the SAME declared call the
 model would make — only when its manifest makes it FAST with its fills present, its widget is on screen and his rule
 does not hold it — and the manager runs it through its gateway and doors (origin `shortcut`); anything else is the
@@ -184,8 +183,8 @@ heard back — his voice rose while one of our last lines sounded or right after
 of that line (`voice/echo_text.py`), never after a question of ours ended; a turn every segment of which the browser
 judged another voice, with «stick to my voice» on and a voice enrolled (`voice_lock`); and a turn the attention mode
 says was not said to us, judged in the body with the body's attention fed from the ear lane (his voice's edges, our playback, our
-reply re-anchoring the window as it starts). A cold turn let in notes why the conversation began (`attention_opening`), as the old gate does — but only the old
-turn's prompt reads that note today (`why_listening`); the manager's prompt does not. A voice entry the model then closes
+reply re-anchoring the window as it starts). A cold turn let in notes why the conversation began (`attention_opening`); nothing reads that note today (its reader
+`why_listening` has no caller). A voice entry the model then closes
 with no reply gives back the window its admission renewed (never a typed one, nor one whose voice cut ours). What they
 throw away is a discard with its reason; what was set aside as
 ambient comes back in front of the entry that called the agent by name — only what he said within `reclaim_tail_ms`
@@ -282,7 +281,7 @@ produces a flow for it to read.
 
 ## Not done yet
 
-The package runs behind the switch, for his text and his voice. It READS, STOPS and carries out the canvas and panel
+The package runs for his text and his voice (the only path). It READS, STOPS and carries out the canvas and panel
 acts, a widget's declared actions (music and video included), his errands, his messages, the agent itself and a
 widget's life, his network and the listings hunt (F2 steps 1-7c); the other acts that leave stay listed as held;
 they come one by one through the existing single doors (the widget action runner, dispatch, the send owner), never

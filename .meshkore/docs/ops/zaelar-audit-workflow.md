@@ -75,7 +75,7 @@ zaelar is audited in **four domains**. They are the same four every time — ext
 
 | # | Domain | Covers | Reference docs |
 |---|---|---|---|
-| A | **Voice core + brain (nucleo) + memory + bus + server** | `voice/`, `nucleo/` (FlashBrain + SlowBrain), `memory/`, `bus/`, `server/`, `config/` — pipeline, two speeds, escalation, central memory, nervous system, routers, settings | architecture §0-8, memory (all), product §2/§4/§5 |
+| A | **Voice core + brain (nucleo) + memory + bus + server** | `voice/`, `nucleo/` (the conversation manager's host + Brain Workers), `conversation/`, `memory/`, `bus/`, `server/`, `config/` — pipeline, the manager, tasks, central memory, nervous system, routers, settings | architecture §0-8, memory (all), product §2/§4/§5 |
 | B | **Frontend + widgets** | `frontend/`, `widgets/` — reactive shell, widget isolation, widget contract, generator, SSE | modules §Frontend, architecture §1-5, product §2/§4/§6, `widgets/AGENTS.md` |
 | C | **Cluster channel security** | `connectors/meshkore/` (channel on the untrusted profile: `brain.py`→`compose.py`, tools off but the granted errand) + hard controls in `security.py`, `bridge.py`, `voice/tag_protocol.py` | security (all) |
 | D | **Docs ↔ code ↔ cluster.yaml alignment** | the `.meshkore/docs/`, `cluster.yaml`, the planning state, the `/technology` diagrams (public site), `CLAUDE.md`, `.env.example`, Makefile | modules, product, architecture, ops, the whole standard |
@@ -94,20 +94,20 @@ and at the end a list of **Findings ordered by severity**.
 
 ### Domain A — Voice core + brain (nucleo) + memory + bus + server
 1. **Entrypoint + composition root**: `python -m server` (`server/__main__.py`); `server/__init__.py create_app`
-   mounts the routers and, in its lifespan, starts the EMBEDDED LiveKit worker, the `nucleo/` loop, the `backed`
+   mounts the routers and, in its lifespan, starts the voice process (`voice/child_process.py`), the `nucleo/` loop, the `backed`
    widget supervisor and the `memory/` queue consumer. Map which routers exist and how they are mounted.
 2. **Conditional mounting per brain**: `active_brain()` (env-first `BRAIN`, default `nucleo`; `direct`/`local` =
    bare baselines) decides what is mounted; the orchestrator loop + `/api/cron` **only** with `BRAIN=nucleo`. The
    UI must query `/api/brain` before polling. Nothing brain-specific wired unconditionally.
-3. **Two speeds — the conversation manager**: `conversation/`, hosted by `nucleo/conversation_host/` (the ONLY path
+3. **The conversation manager**: `conversation/`, hosted by `nucleo/conversation_host/` (the ONLY path
    for voice and text), serves each run with ONE fast model PER INVOCATION (not a global env) and decides when to
    start a task. Check that its acts (`start_task`, `set_rule`, …) are declared in
    `nucleo/conversation_host/declared.json` and reach their doors through `conversation_host/acts*.py`, and that what
    the fast model cannot do is enforced in code (not only in the prompt).
-4. **Two speeds — SlowBrain**: `nucleo/dispatch/` composes the [context+task] prompt → `CodeAgent`
-   (`nucleo/agentes/`) async, consumes `escalate.requested` from the bus and delivers through `voice/proactive`
-   (voice+UI); `nucleo/memory_agent/` is the ONLY writer of `memory/`. Check that the SlowBrain never blocks
-   the hot voice path and that the CodeAgent model is per invocation (`config/v2.py`, `code_agent` section).
+4. **Brain Workers**: `nucleo/dispatch/` consumes `escalate.requested` from the bus (`dispatch/listener.py`),
+   composes the [context+task] prompt and runs one worker session per task (`nucleo/workers/`); what a task ends in
+   is said by the out-of-turn mouth (`nucleo/pulse/notices.py`); `nucleo/memory_agent/` is the ONLY writer of
+   `memory/`. Check that a worker never blocks the hot voice path and that the CodeAgent model is per invocation (`config/v2.py`, `code_agent` section).
 5. **Orchestrator loop + OWN cron**: `nucleo/pulse/loop.py` (~1 Hz) + `nucleo/pulse/scheduler.py` (cron backed by
    `memory.journal`) + `nucleo/pulse/cron_api.py` (`/api/cron`) + `nucleo/pulse/sparks.py` (double-gated sparks) — scheduled
    tasks + proactivity + triggers the memory consolidator off the hot path. One loop, mounted in the lifespan;
@@ -116,9 +116,10 @@ and at the end a list of **Findings ordered by severity**.
    cross-loop delivery uses `bus.emit_sync`/`call_soon_threadsafe` (`bus/`), NOT a shared `asyncio.Lock`.
    Turn-taking/VAD/barge-in are governed by LiveKit (Silero VAD + turn detector). Check that no lock assuming a
    single event loop has crept back.
-7. **Pipeline order** in `voice/engine/pipeline/agent.py` (`input → VAD → stt → brain(nucleo) → tts → output`);
-   STT/TTS off the event loop; the LiveKit engine owns streaming/turns/barge-in/preemptive generation.
-8. **Tag protocol** (`voice/tag_protocol.py` + the `nucleo.py` provider): tags never reach TTS, a tag split
+7. **Voice path**: the voice process (`voice/engine/pipeline/child_session.py`) runs VAD, STT, TTS and barge-in and
+   feeds what it hears to the manager's ear (`pipeline/ear_feed.py`); the manager closes the intervention and its
+   mouth speaks through `/voice/say`. STT/TTS off the event loop.
+8. **Tag protocol** (`voice/tag_protocol.py`, composed by `nucleo/acts/frontend.py`): tags never reach TTS, a tag split
    across chunks is safe, which tags are recognised (widget + `msg.*` + `cluster.*` + `cron.*` + `architect.*`).
 9. **Nervous system** (`bus/`): in-process pub/sub (fnmatch + cross-loop `emit_sync`), `bus/log.py` durable SQLite
    log, `bus/sse.py` SSE bridge (`GET /events`). Check that the key signals (`escalate.requested`,
@@ -128,7 +129,7 @@ and at the end a list of **Findings ordered by severity**.
     `nucleo/memory_agent/` through the queue/writer; the retriever reads on the hot path (ms). Check there is no
     second direct writer, and that uploads go through the episodic layer (`memory/server_api.py`).
 11. **Layering / imports**: does `voice/` import internals of `nucleo/`/`memory/`/`widgets/`/`connectors/` directly
-    (coupling must go through the `nucleo.py` provider + `bus/`, not internal paths)? Does `nucleo/` import
+    (coupling must go through the body link — `voice/remote_session.py` ↔ `server/voice_child_api.py` — and `bus/`, not internal paths)? Does `nucleo/` import
     `voice/`? Does anything import `server/` upwards? Map the real edges and flag the undocumented ones.
 12. **Config**: `config/settings.py`→`settings.json` (⚙) and `config/v2.py`→`v2.json` (routing `fast`/`code_agent`)
     are applied at boot; redacted public view (secrets → `<key>_set: bool`); look for REASONING models offered for

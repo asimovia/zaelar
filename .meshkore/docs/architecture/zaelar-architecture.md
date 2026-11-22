@@ -1,7 +1,7 @@
 ---
 title: Zaelar Architecture
 category: architecture
-updated: 2026-11-05
+updated: 2026-11-22
 owner: ricart
 status: current
 ---
@@ -11,8 +11,9 @@ status: current
 > The portable mental model of the system. Read this to understand the whole engine and its seams.
 > Companion to [`.meshkore/docs/product/zaelar-product.md`](../product/zaelar-product.md) (onboarding/status).
 >
-> zaelar's brain is **its own**: the module `nucleo/` («Colmena», two speeds — **FlashBrain** owns the conversation,
-> the reflexes, the router and the mouth; a **Brain Worker** per task does the work), with a **central memory**
+> zaelar's brain is **its own**: the module `nucleo/` («Colmena» — the **conversation & turn manager** (`conversation/`,
+> hosted by `nucleo/conversation_host/`) is the one path for voice and text; a request that is work is a **task**, one
+> row and one **Brain Worker**), with a **central memory**
 > (`memory/`, SQLite) and an in-process **event bus** (`bus/`). The agent's state is the memory and the `tasks` rows;
 > the pulse (`nucleo/pulse/`) is the origin of every event, routed by the same door as his words (§5h). **This document is the design source of
 > truth**; the public architecture diagrams at zaelar.com/technology are a curated picture of it.
@@ -43,34 +44,33 @@ clause that is not the order, never by adding a pattern: `nucleo/danger.py` carr
 and says why in its own header.
 
 **2 · A TEXT GUARD MAY NOT OVERRULE A VERDICT THAT WAS ALREADY PAID FOR.** The shape: the engine asks
-Jev the right question, gets the right answer, and a regex running earlier in the turn has already
-written the decision (a grammar licence swallowing a tool call, an irreversibles gate escalating over a
-dispatched data-op, a create guard overruling a confident `catalog_widget` verdict). **The verdict has
+the decision model (or the conversation's model) the right question, gets the right answer, and a regex
+running earlier has already written the decision (a grammar licence swallowing a tool call, an
+irreversibles gate escalating over a dispatched data-op). **The verdict has
 to be read where the decision is made, not somewhere downstream of it.**
 
-**3 · A VERDICT THAT IS PAID FOR AND NOT READ.** Every question in the turn brief is asked and billed on
-every turn it applies to. A new question is not finished when it is asked — it is finished when
-something in the engine reads its answer at the point of decision (`catalog_widget`, `screen_action`).
+**3 · A VERDICT THAT IS PAID FOR AND NOT READ.** Every question asked of a model is billed each time it
+is asked. A new question is not finished when it is asked — it is finished when something in the engine
+reads its answer at the point of decision.
 
 **4 · A CAPABILITY THAT IS NOT DECLARED IS NARRATED, NOT DONE.** The model cannot pick a tool that is
 not in the catalog, so it says it did the thing. The symptom is always «dice que lo hace y no lo hace»,
 and the cause is never the model.
 
-**5 · A RULE INSTALLED ON ONE OF TWO BRANCHES IS NOT INSTALLED.** Voice and probe are parallel
-implementations, and a guard added to one is invisible in the other — which is why decisions return a
-DECISION and the channel spends it. **And «two branches» is not only two channels**: an escape hatch on
-the canvas `[[close]]` guard must also reach the DATA-OP close path, which is the branch that fires on a
-real player. When a guard goes in several places, the list of places is part of the guard
-(`looks_like_close` and its voice and probe call sites).
+**5 · A RULE INSTALLED ON ONE OF TWO BRANCHES IS NOT INSTALLED.** Voice and typed lines share one
+funnel (`nucleo/conversation_host/entry.py`), so a guard every entry needs goes there, once. **And «two
+branches» is not only two channels**: a guard on the canvas close must also reach a widget action that
+closes, which is the branch that fires on a real player. When a guard has to go in several places, the
+list of places is part of the guard.
 
 **6 · AN UNISOLATED TEST DOES NOT FAIL — IT LEAVES SOMETHING BEHIND** (a settings file, the database, a
 connected account). The isolation lives in the SUITE (the root `conftest.py`), so work that is not in
 the suite — an ad-hoc script outside pytest — has none of it.
 
-**7 · A TRUNCATED DECLARATION ROUTES NOTHING.** `screen_action` enumerates each open card's declared
-actions, and a `desc` cut too short can decapitate the very clause that makes an action routable
-(«vuelve al catálogo» on `youtube:show_tab`). **When an action is never chosen, read what the question
-actually said about it before blaming the model** — `turn_brief.MAX_DESC_CHARS`.
+**7 · A TRUNCATED DECLARATION ROUTES NOTHING.** A description cut too short can decapitate the very
+clause that makes an action or a widget choosable (the index cuts a widget's mission at
+`widgets/brief.INDEX_MISSION`; an action's name is never cut). **When an action is never chosen, read what
+the model was actually shown about it before blaming the model.**
 
 **8 · A POOL TIMEOUT IS NOT A VERDICT.** `widgets/server_api` gives up waiting after 8 s; the thread
 keeps running and usually finishes. Reading that timeout as «it failed» produces a false report either
@@ -84,9 +84,9 @@ NOT the browser UI — the user-facing audio I/O lives in `frontend/`.
 | Piece | Side | Role |
 |---|---|---|
 | `frontend/` | **client** (browser) | The whole UI: captures mic + camera, draws the orb (agent voice) and the mic spectrum, shows widgets on the canvas, text chat wall, ☾/☀ dark/light theme (dark default, one `--hb-*` CSS variable namespace shared with widgets). No business logic — a thin reactive shell (ES modules, no build). |
-| `server/` | server | FastAPI transport: serves the frontend, the WebRTC offer/ICE, `/events` SSE, settings, the widgets HTTP API, the first-run wizard (`/api/wizard/*`), the music connector control plane (`/api/spotify/*` OAuth + `/api/music/state`) and the **full-screen config area** (`/api/config*`: per-piece API/model + API balances). Composition root + entrypoint (`python -m server`); its lifespan also starts the voice in its OWN process (`python -m voice.engine`, §0b; `ZAELAR_VOICE_EMBEDDED=1` keeps the LiveKit worker embedded), the `nucleo/` loop, the widgets supervisor and the memory queue consumer. |
+| `server/` | server | FastAPI transport: serves the frontend, the WebRTC offer/ICE, `/events` SSE, settings, the widgets HTTP API, the first-run wizard (`/api/wizard/*`), the music connector control plane (`/api/spotify/*` OAuth + `/api/music/state`) and the **full-screen config area** (`/api/config*`: per-piece API/model + API balances). Composition root + entrypoint (`python -m server`); its lifespan also starts the voice in its OWN process (`python -m voice.engine`, §0b; `ZAELAR_VOICE_EMBEDDED=1` is refused with an alert), the `nucleo/` loop, the widgets supervisor and the memory queue consumer. |
 | `voice/` | server | The voice **engine** (`voice/engine/`, LiveKit AgentSession): receives mic audio → STT → brain → TTS → back to the client. Turn-taking/VAD/barge-in are governed by LiveKit (VAD Silero + `allow_interruptions`). With the default ear, Deepgram Flux (V2-863), the END OF TURN IS THE STT's own (`turn_detection="stt"`, ~260 ms after the last word; an EAGER end of turn before it is only a hint); the conversation manager's ear (`conversation/ear/`) closes his intervention on the provider's end of turn and full coverage, and its manager holds half a thought (no sentence mark) for a grace before a run answers it (`.meshkore/docs/modules/zaelar-conversation.md`). Top level = brain-agnostic contract: observer (SSE), prompt, `tag_protocol`, `proactive` (the speaking primitive the out-of-turn mouth uses), TTS/STT backends. |
-| `nucleo/` | server | zaelar's **own brain** (default `BRAIN=nucleo`). Two speeds: the **conversation & turn manager** (`conversation/`, hosted by `nucleo/conversation_host/`: the ONLY path for voice and text — ear, inbox, ledger, composer, gateway, mouth; ONE fast non-reasoning model per run, chosen per invocation) + **Brain Workers** (`nucleo/dispatch/` + `nucleo/workers/` + `nucleo/agentes/`, one resumable Claude Code / Codex session per task behind a `CodeAgent` interface, reaching the agent through the bridge `nucleo/cli/`). Pulse `nucleo/pulse/loop.py` (~1 Hz) + own cron `nucleo/pulse/scheduler.py` + panel `nucleo/pulse/cron_api.py` + `nucleo/pulse/sparks.py`; events `nucleo/events/`. The voice runs in its own process (`voice/child_process.py`, `voice/engine/pipeline/child.py`) and hands his finished words to the body (`server/voice_child_api.py` ↔ `voice/remote_session.py`); a typed line enters through `nucleo/cli/turn.py` (`POST /api/flash/say`) to the same manager. |
+| `nucleo/` | server | zaelar's **own brain** (default `BRAIN=nucleo`): the **conversation & turn manager** (`conversation/`, hosted by `nucleo/conversation_host/`: the ONLY path for voice and text — ear, inbox, ledger, composer, gateway, mouth; ONE fast non-reasoning model per run, chosen per invocation) + **Brain Workers** (`nucleo/dispatch/` + `nucleo/workers/` + `nucleo/agentes/`, one resumable Claude Code / Codex session per task behind a `CodeAgent` interface, reaching the agent through the bridge `nucleo/cli/`). Pulse `nucleo/pulse/loop.py` (~1 Hz) + own cron `nucleo/pulse/scheduler.py` + panel `nucleo/pulse/cron_api.py` + `nucleo/pulse/sparks.py`; events `nucleo/events/`. The voice runs in its own process (`voice/child_process.py`, `voice/engine/pipeline/child.py`) and hands his finished words to the body (`server/voice_child_api.py` ↔ `voice/remote_session.py`); a typed line enters through `nucleo/cli/turn.py` (`POST /api/flash/say`) to the same manager. |
 | `memory/` | server | **Central memory** — SQLite `zaelar.db` (sqlite-vec + FTS5 + RRF + graph + forgetting). Includes an episodic layer for files. |
 | `bus/` | server | In-process **event bus** (pub/sub, generalization of `voice/observer.py`) + durable SQLite log + SSE bridge. |
 | `widgets/` | server + client | Full-stack widgets: `widget.js` renders in the client, `data.py` serves data on the server, per-widget JSON store. Every widget declares the state its face shows and REPORTS it through one door (`widgets/state.py`, `POST /widgets/{id}/state`: a store per mounted screen, an order pending until that screen acks it, host facts only the body writes); the turn reads ONE line per open widget (`state_render`). Isolated from the voice core. |
@@ -112,13 +112,11 @@ no worker inherits it):
   The body REPLAYS them (`voice/remote_session.py`) through the same `agent_events` handlers the embedded session
   registers, handed a session that answers over HTTP — VAD edges, transcripts, the derived state, conversation items
   (with the speech id), the room's data packets (PTT, wake word, 🔊, typed text), metrics (the energy meter is the
-  body's), the preflight end of turn (the brief fires in the body), lag readings and LiveKit's degraded marks. Every
+  body's), lag readings, LiveKit's degraded marks and the ear's lossless lane for the manager (`ear_in.receive`). Every
   observer line of the voice process travels the same way, its piece read where it was emitted.
-- **voice → body, the turn** — `POST /api/turn/stream` (NDJSON, `voice/engine/pipeline/remote_brain.py`): the agent's
-  `llm_node` sends his last line, the LiveKit speech id and the screen that typed it; the body runs the voice provider
-  (`NucleoLLM`, one per voice session) inside the lead-in cover (`filler_audio.llm_node_with_filler`) and streams
-  `filler` (its own segment there: text + FlushSentinel) and `c` lines; closing the stream cancels the turn. A turn
-  waits at most 200 ms for the facts queued before it.
+- **voice → body, the LiveKit turn** — `POST /api/turn/stream` (NDJSON, `voice/engine/pipeline/remote_brain.py`): the
+  agent's `llm_node` still asks it, and the body answers with the turn's end only — the conversation manager decides,
+  and what the agent says reaches the voice process through `/voice/say`.
 - **body → voice** — the voice process's control routes on its worker port (app port + 1000): `/voice/say` (awaited
   until played), `/voice/reply` (a typed line, with its screen), `/voice/audio`, `/voice/clear_turn`, `/voice/tts`
   (re-point the live voice), `/voice/env` (the live `ZAELAR_*` settings, also piggybacked on each turn), `/voice/close`,
@@ -127,7 +125,7 @@ no worker inherits it):
 The body supervises the voice process like it supervised the embedded worker: `voice/child_process.VoiceChild` has the
 `AgentServer` shape the heartbeat reads (`run`, `aclose`, `id`, `_closed`, `_connecting`), so `voice_recycle` restarts
 the process (bounded close, verified registration), and over its RSS ceiling it is recycled BETWEEN sessions. The voice
-process exits when its parent does. `ZAELAR_VOICE_EMBEDDED=1` restores the single-process shape.
+process exits when its parent does. `ZAELAR_VOICE_EMBEDDED=1` is refused (an alert; the voice stays in its own process).
 
 **The body measures its own loop** (`nucleo/pulse/loop_lag.py`). The voice's lag watcher (`voice/lag.watch`) runs where
 the voice runs, so with two processes the body needs its own: a probe on the server loop reads every late wake, and
@@ -160,10 +158,10 @@ default) only says what it would do — one `provider` event per stream; `armed`
 shadow) and cools down after `armed_jumps` switches in a window.
 
 **Role of the brain (`nucleo/`):** it is zaelar's OWN brain — memory, cron/proactivity, tools, reasoning — no
-external agent. **FlashBrain** owns the hard-realtime turn (~sub-second): the conversation, the reflexes (one
-declared action, one call), the router, the mouth and the screen. Work that does not fit a turn becomes a **task**:
-one row and one Brain Worker off the voice path (`escalate_to_slowbrain` → the errand portal → `nucleo/dispatch/`),
-resumable by id (§5h). The brain drives the canvas through a thin tag contract (§2).
+external agent. The **conversation manager** owns the hard-realtime turn (§5i): the conversation, the acts through
+their doors and the mouth. Work that does not fit a turn becomes a **task**: the model's `start_task` opens one row and
+one Brain Worker off the voice path (the errand door → `nucleo/dispatch/`), resumable by id (§5h). The brain drives
+the canvas through one door that emits `widget` events (§2).
 
 ## 1. Three layers, decoupled
 
@@ -175,10 +173,10 @@ resumable by id (§5h). The brain drives the canvas through a thin tag contract 
 │      draggable + position-persisted chrome, non-overlapping placement,   │
 │      activity rail above the orb. The frontend/ ES-module app is the front.│
 └──────────────────────────────────────────────────────────────────────────┘
-        ▲ silent tags over SSE                │ user speech (turns)
-        │ (show/close/push/create/modify)     ▼
+        ▲ `widget` events over SSE            │ user speech (turns)
+        │ (show/close/fullscreen/arrange…)    ▼
 ┌── BRAIN («Colmena» = nucleo/, zaelar's OWN) ─────────────────────────────┐
-│  Decides + acts. Owns the canvas via SILENT TAGS in its reply.           │
+│  Decides + acts. Owns the canvas through ONE door (nucleo/acts/canvas).  │
 │  • Conversation manager (conversation/, hosted by                       │
 │    nucleo/conversation_host/) — the ONE path for voice and text, one    │
 │    fast model per run; the switchboard (nucleo/switchboard), the mouth  │
@@ -189,7 +187,7 @@ resumable by id (§5h). The brain drives the canvas through a thin tag contract 
 │  • Memory: memory/ (SQLite zaelar.db). Persona/instructions injected     │
 │    once per run by conversation_host/prefix.py + memory_read.py         │
 └──────────────────────────────────────────────────────────────────────────┘
-        │ POST /widgets/generate · /widgets/modify
+        │ build_widget → a task of kind `code` (nucleo/dispatch/)
         ▼
 ┌── COMPUTE (one atomic Claude Code agent) ────────────────────────────────┐
 │  widgets/generator.py — spawns ONE headless `claude -p` per task:        │
@@ -283,22 +281,17 @@ Key invariants (full detail in `.meshkore/docs/security/zaelar-security.md`):
   provenance: every exit a tainted session reaches that leaves the machine (a send, a network errand, a browser submit)
   is asked unless his rule's mandate covers it, and his yes clears it (`criteria.md` CRIT-T5).
 
-## 2. The brain ⇄ canvas contract — silent tags
+## 2. The brain ⇄ canvas contract — one door, one event
 
-The brain emits these in its spoken reply; `voice/tag_protocol.py` extracts them (never spoken) and emits a `widget` event on the bus that the frontend
-(`services/sse.js`) routes to the desktop. **This tag vocabulary is the entire coupling between the brain and the
-UI** — keep it small and stable.
+Every card the engine shows, closes, puts at full screen or arranges crosses ONE door, `nucleo/acts/canvas.apply`
+(op, widget, provenance `src`): the arbiter judges a show or a close by its provenance, the order is recorded in the
+screen ledger, and one `widget` event goes out on the bus; the frontend (`frontend/app/services/sse.js`) routes it to
+the desktop. The conversation manager reaches that door only through its declared canvas acts (§8); a worker through
+its bridge. **That event is the coupling between the brain and the UI** — keep it small and stable. A report of what
+the canvas already did (`src: "user"`) is never executed back as an order.
 
-| Tag | Meaning | Desktop action |
-|---|---|---|
-| `[[show:ID]]` | show a widget that loads its own data | `desktop.show(id)` |
-| `[[close:ID]]` / `[[close]]` | **hide** a widget (never deletes) | `desktop.close(id)` / `closeAll()` |
-| `[[push:ID]]{json}[[/push]]` | hand the brain's gathered DATA to a widget | `desktop.show(id,{data})` |
-| `[[create:ID]]<spec>[[/create]]` | build a NEW widget on demand | `desktop.createWidget(id,spec)` → `POST /widgets/generate` |
-| `[[modify:ID]]<change>[[/modify]]` | edit an existing widget | `desktop.modifyWidget(id,change)` → `POST /widgets/modify` |
-
-Streaming safety: tags can arrive split across token chunks; the parser holds any unclosed `[[…`/`[[push`/
-`[[create`/`[[modify` out of the TTS stream until complete, so a tag is never spoken and never half-parsed.
+`voice/tag_protocol.py` (`[[…]]` silent tags, held out of speech until complete) survives only for the cluster
+channel's own reply tags (`connectors/meshkore/bridge/turn.py`).
 
 ## 3. The widget contract — `widgets/<id>/`
 
@@ -313,49 +306,19 @@ A widget is a folder (catalog auto-discovers it from `manifest.json`, cached by 
 - `__init__.py` — empty (package).
 `transient:true` widgets (e.g. `search`) render in the **activity rail above the orb**; the rest are cards.
 
-## 3b. PROGRESSIVE capability selection — the prompt is O(K), not O(N)
+## 3b. What the model sees of the widgets — one index, the rest on request
 
-**The rule: what the model sees is O(K).** Growing the catalog must not grow an unrelated turn. Putting the
-entire widget catalog in every turn's prompt (and returning every manifest in full from `GET /widgets`) is O(N):
-with thousands of widgets a «¿qué hora es?» would drag hundreds of KB of irrelevant catalog — cost, latency, and
-above all decision noise for a small model.
+**The index** (`widgets/brief.index`): one line per widget of the catalogue, by id — its mission (cut at
+`INDEX_MISSION`) and the names of every GLOBAL action it offers, never cut, never written by hand. It rides the
+conversation's prefix (and the worker's widgets family), byte-stable while no widget changes, so the provider caches
+it; its whole cost is bounded by `INDEX_MAX_TOKENS` (a widget that pushes past it is a defect of size: fold the
+names, never drop one — `tests/infrastructure/unit/test_every_offered_action_is_in_the_widgets_index.py`).
 
-**`widgets/selection.py`** is the only place that decides which widgets enter a turn, in priority layers:
+**The rest is per run or on request.** The widget in front comes with its actions, their fields and what it holds
+(`nucleo/conversation_host/memory_read.py`); any other one is read by the model's `read_widget`. Resolution is
+server-side against the FULL catalogue (`runtime.identify`, by name or alias), so the model can pass his own words.
 
-| Layer | What it is | Why it can't be dropped |
-|---|---|---|
-| `open` | everything the operator has ON SCREEN | it's their screen — the source of truth |
-| `named` | what the operator NAMES this turn, resolved by `runtime.rank()` (name/alias) | **this is what makes thousands viable** — a widget at position 9,999 is promoted into the prompt the moment it's named |
-| `recent` | the MRU `state.recent_widgets`, capped | cross-turn continuity after it's closed |
-| `fill` | the rest of the catalog, in order, until the budget runs out | discoverability only — first thing to go |
-
-Hard budget `MAX_WIDGETS = 20`. The exact value barely matters: correctness does not depend on it, it depends on
-the `named` layer.
-
-**What it deliberately does NOT do:** classify intent with verb/keyword tables. It does not decide whether the turn
-"is about widgets" — it only RETRIEVES plausible candidates and lets the model decide by function-calling.
-Retrieval ≠ understanding.
-
-**Why truncating is safe — the escape hatch.** `show_widget` and `widget_data` resolve their argument server-side
-with `runtime.identify()` against the FULL catalog (the manager's widget acts, `nucleo/conversation_host/acts*.py`). If a named widget somehow missed the
-top-K, the model can pass the operator's own words and the server still resolves it. When anything is left out the
-prompt SAYS SO, with that instruction attached — otherwise the model would either deny capabilities that do exist
-or start inventing ids. **Trimming the prompt never trims what the system can open.**
-
-**Endpoints — progressive loading.** `GET /widgets` returns a COMPACT INDEX (id, name, title, aliases, origin,
-one-line purpose capped at 120 chars, `transient`) — several times smaller than the full manifests, without
-`actions`, payload schemas or `usage` prose. Full manifests come one at a time from
-`GET /widgets/{id}/manifest`, or via the explicit ADMIN escape hatch `?full=1` (debug/export — never the hot path).
-`?q=` + `?limit=` narrow the index server-side with the same name/alias ranking for consumers that can't take
-thousands of rows; `count` is always the real total, so nobody mistakes an extract for the inventory.
-
-**State can't swallow the catalog.** `state.widget_registry` is capped at `_REGISTRY_CAP = 200` rows + a
-`_truncated` marker. `compose_state()` does not include it today — but "today it doesn't" is not a guarantee, and a
-very large catalog leaking into a prompt through a future change would be expensive and silent.
-
-**Scaling guarantee.** For a turn that is NOT about widgets, the widget section of the prompt stays flat whether
-the catalog holds 100, 1,000 or 10,000 widgets, and naming the last widget of a 10,000-widget catalog finds it in
-milliseconds. Pinned by `tests/browser/unit/widgets/test_selection_scale.py` (synthetic 100 / 1,000 / 10,000).
+`widgets/selection.py` (the old top-K layers) is not on the conversation's path and is slated for deletion.
 
 ## 3c. The NETWORK is native, not a widget — public clusters
 
@@ -429,63 +392,16 @@ through the same consent and trust rules as everything else the brain does.
 
 ## 5b. Web search — a SHARED, model-agnostic capability
 
-Web search is **its own primitive** (`search/web.py`), shared by both brains — the engine does NOT rely on
-the model having native search (Grok/GLM/Z.AI don't; Claude Code does). **Who decides to search = the model itself,
-via function-calling** — no separate classifier. The FlashBrain gets the question + the tool catalog and decides
-in one step: answer from memory (the STATE block is already in the prompt), do the math itself, call `web_search`,
-or escalate.
+Search is a service (`search/`, one door `search.find()`), so the engine does not rely on a model having native
+search. **Who decides to search is the model, by function-calling**: the conversation's `web_search` read calls
+`search.find` with the model's proposal and no judge (`nucleo/conversation_host/tools_read.py`), and the model shapes
+the result into his answer in the same run. Three modalities stay distinct:
 
-**Three search modalities, kept distinct:**
-1. **Direct datum + SYNTHESIS** (`web_search`, this module) — "who won?", weather, a price, a forecast. The
-   FlashBrain resolves it **in the same turn** (~1-2s, no card, no browser) — a datum a snippet answers never
-   goes to the heavy browser.
-2. **Navigating a site / marketplace** (Amazon, Wallapop…) — NOT this: there's no search endpoint that returns that
-   datum, you must ENTER and browse. That is the **navegador** (`widgets/navegador/`, `automate_web`, a Brain Worker task).
-3. **Deep research / report** (a study needing many current data points) — a **Brain Worker** task (CodeAgent) with native
-   `WebSearch`/`WebFetch` (Claude Code, enabled in `dispatch._tools_for`) and/or this primitive in a loop; synthesis
-   happens inside the agent as it writes the report.
+1. **Direct datum** (`web_search`) — a result, the weather, a price: answered in the same run, no card, no browser.
+2. **Navigating a site or marketplace** — not a search: a Brain Worker task with the browser (`widgets/navegador/`).
+3. **Deep research / a report** — a Brain Worker task, reaching the same service through its bridge.
 
-**Layered provider — QUALITY first, cost second, auto-upgrade by key** (`websearch.provider()`):
-- **AI-answer** (already synthesized + cited): **Perplexity Sonar** → **Tavily** (if `PERPLEXITY_API_KEY` /
-  `TAVILY_API_KEY`). The answer arrives prepared; the brain only adapts it to voice/language.
-- **Snippets**: **Brave Search API** (`BRAVE_SEARCH_KEY`) → **DuckDuckGo HTML** (in-process `httpx`, **no key, always
-  available**). The brain synthesizes the spoken answer from snippets.
-- `WEBSEARCH_PROVIDER` forces one. With **no keys at all it works free** on DuckDuckGo. Credentials live in
-  `.meshkore/credentials/zaelar.env` (the store wins over `.env`; set from the wizard/UI, §5 credential seam).
-
-**Latency & cost**: the search is blocking network I/O → run under `asyncio.to_thread` (nothing blocking on the
-event loop). The answer is shaped to voice/language by the **model the turn already pays for**, in the
-read's result inside the same run (if the source is an AI-answer provider it only rephrases; if
-snippets, it synthesizes) → ≈0 marginal LLM cost, no
-mandatory paid MCP. Fail-open: providers degrade down the chain; if all are unavailable the brain says so — never
-crashes, never blocks the voice.
-
-**Routing** lives in the declared reads and acts (`nucleo/conversation_host/declared.json`), not in prose: factual
-datum → the `web_search` read; a web TASK → `start_task`. Observability: `search` events on `/debug` (provider + ai flag + count + ms).
-
-## 5c. RAILS — common behaviors, deterministically CONDUCTED
-
-A **RAIL** is a recurring behavior we know how to drive a fixed way — fuzzy music, video, data studies, deep
-site searches, messaging, agenda, recursive (cron+search) watches. The FlashBrain stays **non-reasoning**: it only
-fires a tool; the rail *conducts* in code. Each rail has four modular pieces:
-
-1. **A deterministic resolve→validate→act chain IN CODE**. Any 2nd model pass
-   (extract/validate) reuses the model the turn already pays for (the `web_search` pattern) — no extra reasoner.
-2. **A declared act or read** (`nucleo/conversation_host/declared.json`; the "when yes/no" lives in its declared
-   description, not prose).
-3. **Live RUNS in state** (`nucleo/rails.py` → `state.rails` → rendered "Rails en curso" in the composed STATE, so
-   both brains see what's being searched / playing / running). A run is a singleton per `kind`; an unresolved run is
-   kept **ISOLATED as `sin_resolver`** (label + attempts + TTL) so the *next* turn can resume it when the operator
-   adds a clue ("era de Sinatra"). Transitions emit `rail` events on `/debug`; `reset_all` clears runs
-   (`rails.clear_all`).
-4. **Typed memory writeback** (`memory.ingest_message(source=<rail>)`) → history + tastes readable via
-   `recent_by_source(<rail>)`.
-
-Per-rail prompt guidance is injected **only while a run is live** (`nucleo/rails.prompt_lines`) — zero prompt cost at rest (same situational discipline as the contextual
-tools). The first rail is fuzzy music (§5d). **The widget circuit (§4) is the FOUNDING rail**: its machinery already
-implements the four pieces with its own channels, and it is really three separated conductions — operate DATA
-(`widget_data`→`apply_action`), create/modify CODE (escalate), canvas open/close/delete (tags). The unification is
-taxonomic, not a rewrite.
+Providers, their order, the health probe and the HTTP face: `.meshkore/docs/modules/zaelar-search.md`.
 
 ## 5d. Music — a provider-agnostic capability
 
@@ -494,7 +410,7 @@ piece) can drive **any** streaming connector:
 
 - **The seam** (`connectors/music/`): `base.py` = the `MusicProvider` contract + `Track`/`NowPlaying`/`MusicResult`;
   `registry.py` = a lazy registry (`active()` picks the first connected, preferring the richer provider);
-  `__init__.py` = the facade `control(action, query)` used by the FlashBrain tool `play_music`.
+  `__init__.py` = the facade `control(action, query, …)` the music widget's actions call.
 - **Spotify** (`connectors/spotify/`): Web API client (search + `/me/player/*` with NO_ACTIVE_DEVICE recovery) +
   OAuth 2.0 Authorization Code + PKCE (`auth.py`; client_id via the credential store, tokens in
   `.meshkore/credentials/spotify.json`; one-click connect when `SPOTIFY_DEFAULT_CLIENT_ID` is set — a PKCE client_id
@@ -507,34 +423,23 @@ piece) can drive **any** streaming connector:
 For the conversation manager, music and video are widgets like any other: their play, pause and load are their
 cards' own declared actions, reached by the one widget act (`nucleo/conversation_host/acts_widget.py`).
 
-## 5e. «Sistema arena» — BRAIN RULES, USER RULES, and the auto-generation path
+## 5e. Brain rules, user rules, and the auto-generation path
 
-The design goal: capabilities should not require a developer to hardcode a tool + rail per use case — a
-user-invented use case should become a **widget + its rail + its rules, generated on the fly**. Much of this is
-already in place: the widget generator (§5) creates code+storage+declared actions+usage on demand; rails (§5c) are
-the pattern to make declarable; the brief is data-driven. Two named first-class concepts come out of it:
+A user-invented use case becomes a **widget + its declared actions + his rules**, generated on demand (the widget
+generator, §5, writes code, storage, declared actions and usage) — never a hardcoded tool per case.
 
-- **BRAIN RULES** = the hardcoded primal genetics every agent is born with: the language lock + operating layer
-  (the manager's prefix, `nucleo/conversation_host/prefix.py`), the per-act "when yes/no" in the declared descriptions (`declared.json`, §8), and the
-  deterministic invariant guards (`hard_interrupt`, `looks_like_*`, memory precision gates, `danger.py`).
-  Versioned with the code; never edited by use.
-- **USER RULES** = per-user behaviour rules that live in the **STATE** (`state.rules`, born empty), recognized by
-  the FlashBrain via the `set_style_directive` tool (§8) and rendered by `compose_state` — always in the prompt at
-  µs cost, persisting across sessions (the session directive stays as the immediate layer).
+- **Brain rules** = what every agent is born with: the manager's prefix (`nucleo/conversation_host/prefix.py`), the
+  per-act «when yes/no» in the declared descriptions (`declared.json`, §8), the genome
+  (`nucleo/genesis.json` + `i18n/genesis/<lang>/`) and the deterministic guards (`danger.py`, the memory precision
+  gates). Versioned with the code; never edited by use.
+- **User rules** = his standing rules and preferences, rows of ONE scoped table (`rules/`, `zaelar-rules.md`), born
+  empty, written by the model's `set_rule` (shaped once when written) and read by the doors and the prefix.
 
-**Native tool vs widget+rail — canonical criteria:** a capability earns a native §8 tool only if it is (a) an
-instinct every user wants from day 0 AND (b) needs tool-vs-tool discrimination in the turn (prose alone is not
-reliable on the non-reasoner) or (c) crosses subsystems. Everything else = widget + declared data-ops
-(+ a manifest-declared rail). **Extension point — transmissible genetics between networked agents:** the design
-leaves room for sharing artifacts only (widgets/rail declarations — never user rules/state/memory/credentials),
-with consented known peers only, imported as `trust=untrusted` through the generator's validation gate.
-
-## 5f. (removed) — the conversational auditor
-
-The conversational auditor («Susurro», `nucleo/susurro/`) and the notes mailbox it wrote into
-(`voice/brain_notes.py`) were removed in V2-851: nothing audits a turn after it and nothing glues a line onto the next
-turn's prompt. A stuck or killed worker is said by the pulse's relays on its task's row (§5h); a finding about the
-engine is a test, written through development.
+**Native act vs widget action:** a capability earns a declared act of its own (§8) only if every user wants it from
+day 0 AND the model must tell it apart from another act, or it crosses subsystems. Everything else is a widget and its
+manifest-declared actions, reached by `widget_action`. **Extension point:** networked agents may share artifacts only
+(widgets, never rules, state, memory or credentials), with consented peers, imported as `trust=untrusted` through the
+generator's validation gate.
 
 ## 5g. «Homeostasis» — the autonomic / health-supervisor layer
 
@@ -590,14 +495,13 @@ observability — what is counted is listed, a peer's chatter is not a task, a r
 1. **End state** — `nucleo/circuit/spec.py`. The request is born knowing what «done» means. An inline widget action
    carries it in its manifest (`actions.<a>.done_when`, a template over the payload); an escalation carries the
    `done_when` the model wrote in the escalate call (or that the playbook declares, e.g. the send's echo for an
-   answered message), or is asked for it once; the turn brief's `end_state` names the attestable end state the phrase
-   implies. Ledger: RAM for 30 minutes, plus the `spec` artefact of the task row.
+   answered message), or is asked for it once. Ledger: RAM for 30 minutes, plus the `spec` artefact of the task row.
 2. **Row** — `nucleo/circuit/ledger.py` over `memory/tasks_store.py`; born through `nucleo/request/model.py`. Every
    request that acts is ONE row of `tasks` (inline ones too, `kind=inline`). The row is the task's state, the worker
    session a cache: `session_id` + `cwd`, `waiting_for` (`user_answer | worker | send_echo | time | event:<topic>`),
    `waiting_since`, `deadline`, `ask_id` + `ask`, `playbook`, the turn's trace, and artefact slots (`ask`, `acts`,
    `taint`, files). A task that waits is `state=waiting`; a restart keeps it waiting (`nucleo/pulse/rehydrate.py`) and
-   re-shows its open question. Flash answers «how is it going?» from the row without waking the worker.
+   re-shows its open question. The conversation's model answers «how is it going?» from the row (its OPEN/TASKS block) without waking the worker.
 3. **Circuit** — `nucleo/circuit/__init__.py`. The pulse re-reads every open spec (at most every 5 s); a worker's
    ending is judged here, not by its own word — the worker asks `verify` through the bridge and gets the verdict; the
    retry bound is the operator's (genesis `circuit.retries`). **`circuit.settle` is the only writer of
@@ -608,15 +512,13 @@ observability — what is counted is listed, a peer's chatter is not a task, a r
    failure**: `unverifiable` is said as such and never opens a retry.
 
 **Asking him (one asker).** A worker's question (bridge `ask`), a door's consent ASK on an inline act
-(`nucleo/request/inline_ask.py`) and Flash's own question about a door's act (`nucleo/request/ask_outside_door.py`, `held`) go
+(`nucleo/request/inline_ask.py`, `held`) go
 through `nucleo/circuit/asker.py`: the row waits for `user_answer` with an `ask_id`, the retained act is the row's
 `ask` artefact, and `worker.ask` becomes one observer `ask` event — the question on the chat wall and under its task in
-the processes panel, with a way to answer. A screen answer carries its `ask_id` (`POST /api/tasks/{id}/answer`); a
-spoken chunk is routed at the turn's gate, before the model, by the switchboard (`nucleo/switchboard`): one board of
-what is open (every live worker session and every row waiting on his answer) and ONE decision — «for process N, or for
-none?». For a process it is delivered as he said it (a waiting question takes it as its answer, a running worker as
-his next words) and Flash does not run; a reply that is one of the two declared answers of the only waiting question
-needs no model; an unreadable or late decision is Flash's turn. The worker's process ENDS after asking; the answer resumes THAT session by
+the processes panel, with a way to answer. A screen answer carries its `ask_id` (`POST /api/tasks/{id}/answer`). His
+spoken words are never routed before the model: the switchboard's board (`nucleo/switchboard/board.open_processes`:
+every live worker session and every row waiting on his answer) is the model's numbered OPEN block, and his words reach
+process N only by the model's `task_say(#n)` (`switchboard/act.deliver`, as he said them). The worker's process ENDS after asking; the answer resumes THAT session by
 id in its stored cwd, re-briefed from the row (`nucleo/cli/worker_api_resume.py`). An answer about an act that leaves
 and needs composing hands the row to one Brain Worker with the `message` playbook (`nucleo/request/answered_task.py`).
 A `user_answer` wait ends at his rule (`answer_wait_days`, default 7) through `settle(cancelled)` with one line. A
@@ -630,7 +532,7 @@ compose · confirm · act · verify · report; `prompts/playbook.py`), the playb
 document | lista`, each with its own end state), one headline per family of the bridge catalogue
 (`prompts/catalog.py`) — then what changes per task (his rules as data, memory, the request). **The worker chooses
 its playbook**; the engine's reading of the facts it already has (the surface, the mandate, the request's shape,
-never its words) is only the suggestion, and Flash never picks one. Checkpoint 1 closes with `report playbook <name>`
+never its words) is only the suggestion, and the conversation never picks one. Checkpoint 1 closes with `report playbook <name>`
 and a readable `report goal` (the row's `playbook` and `done_when`); the harness holds it — an act that leaves the
 machine is refused until it is closed, and a `message` needs its declared end state first (`playbook.checkpoint_one`,
 read by `nucleo/workers/exit_gate.py`; CRIT-T2a). A family's full set comes on request (`bridge catalog <family>`).
@@ -765,7 +667,7 @@ Every line, voice or typed, goes to ONE conversation manager per account (`conve
 
 1. **Ear** (`conversation/ear/`) — closes his intervention on the provider's end of turn and full coverage; the host's
    guards (closed microphone, our own line heard back, another voice, the attention mode) are asked at every close
-   (`conversation_host/guards.py`). Nothing acts before the model: every act is the model's, through the gateway.
+   (`conversation_host/guards.py`). Nothing acts before the model but the verbatim shortcut (`conversation_host/shortcut.py`: his whole utterance, verbatim a row of `i18n/genesis/<code>/shortcut.json`, is the same declared call the model would make); every act goes through the gateway.
 2. **Inbox, ledger, manager** (`conversation/inbox/`, `conversation/ledger/`, `conversation/manager/`) — one order for
    everything that arrives, one ledger for every request and the reservation of every effect, one run at a time.
 3. **Composer** — the prompt is composed once per run (`conversation_host/prefix.py`, `memory_read.py`): who is who,
@@ -792,14 +694,13 @@ answers the same question exists; then the door is retired, not kept as a second
 
 The brain (`nucleo/`) is zaelar's own, but its MODELS are pluggable behind a thin contract — nothing model-specific
 is woven through voice/widgets/frontend:
-- **FlashBrain model** = the fast voice-turn model, chosen **per invocation** from `config/v2.py` `fast` section
+- **Conversation model** = the conversation manager's fast model (`conversation_host/model.py`), chosen **per invocation** from `config/v2.py` `fast` section
   (`FAST_PROVIDER`/`FAST_MODEL`/`FAST_BASE_URL`/`FAST_API_KEY`): a local Ollama model or a cloud model. The api-key is
   resolved **by endpoint** in `nucleo/energy/keys.py` (x.ai→`XAI_API_KEY`,
   groq.com→`GROQ_API_KEY`, gemini→`GEMINI_API_KEY`, deepseek.com→`DEEPSEEK_API_KEY`, …), so switching provider only
   needs the matching key in the credential store — that single resolver is shared by every LLM-calling module in
-  `nucleo/`, not reimplemented per caller. **The default is a non-reasoning DeepSeek V4 model on DeepSeek's direct
-  endpoint** (resolved from the model table in `config/v2.py`). `grok` is explicitly BANNED from the FlashBrain
-  (it mis-routes memory questions to `widget_data`) — NEVER a reasoning model, NEVER local on the voice path (a
+  `nucleo/`, not reimplemented per caller. **The default is the model table's `voice_brain` row**
+  (`config/models.default.json`, a non-reasoning model on a direct endpoint). NEVER a reasoning model, NEVER local on the voice path (a
   local model under GPU contention is far too slow for a voice turn).
   - **Automatic latency relay:** `nucleo/llm/provider_chain.py` watches the primary's TTFT; two slow turns in a
     row relay to the next provider in the chain. Prefer DIRECT provider endpoints over brokers: a direct endpoint
@@ -807,25 +708,18 @@ is woven through voice/widgets/frontend:
     capped (turn budget + short cooldown) and reverts to the primary on its own. **Self-host ships with NO relay
     by default** — an empty chain, so a self-hoster never gets silently switched to a provider they didn't choose;
     opt in via `fast.providers`.
-- **Worker tier** (a.k.a. "SlowBrain" in older docs) = the async agent tier, configured in `config/v2.py`
+- **Worker tier** = the async agent tier, configured in `config/v2.py`
   `code_agent` section (`CODE_AGENT_*`, Claude Code / Codex behind the `CodeAgent` interface in `nucleo/agentes/`).
-  **There is no separate reasoning brain** — a request Flash identifies as work becomes a task: one row and ONE
-  headless worker session per request that drives it, resumable by id (§5h). Flash keeps the conversation and the
-  contact with him about every task; the worker never speaks on its own channel nor closes its task. The tool that triggers this is `escalate_to_slowbrain` (legacy name) — see
-  the **canonical tool catalog in §8**.
-- **Slow-process seat** (`services.slow_process`, `config/v2 §slow_process`, V2-811) = a second, cheaper model seat
-  for background work that can wait: classification, extraction, per-item summaries, memory paraphrases, watch
-  probes. OFF by default (off = byte-identical). Reached through the same door the memory tasks use
-  (`memllm.chat_sync(…, via="slow")`), through `llm_egress.route` with its OWN family, metered like any call. It
-  points at any OpenAI-compatible endpoint — a cheap hosted pair, a local server, or an agent on the network that
-  routes by cost. Which work goes slow is decided ONCE per rule or task (one closed question to the decision model
-  in a trip that already happens) and stored; never per item. Context: `context/slow-lane.md`.
+  **There is no separate reasoning brain** — a request the model opens with `start_task` becomes a task: one row and
+  ONE headless worker session per request that drives it, resumable by id (§5h). The conversation manager keeps the
+  conversation and the contact with him about every task; the worker never speaks on its own channel nor closes its
+  task. See the **canonical tool catalog in §8**.
 - `active_brain()` (`config/v2.py`, env-first `BRAIN`, default `nucleo`) selects the brain; `BRAIN=direct`/`local`
   are plain-model baselines.
-Everything else — the tag vocabulary (§2), the widget contract (§3), the circuit (§4), and the compute layer (§5)
+Everything else — the canvas door (§2), the widget contract (§3), the circuit (§4), and the compute layer (§5)
 — is brain-agnostic and stays.
 
-**Hard constraint on the FlashBrain (voice) model: it MUST be non-reasoning.** A reasoning model on the real-time
+**Hard constraint on the conversation (voice) model: it MUST be non-reasoning.** A reasoning model on the real-time
 path adds seconds of thinking latency before the first token and may not close its turn in time, leaving zaelar
 silent. A non-reasoner answers in ~1s. Reasoning belongs OFF the critical path — that is exactly what the worker
 tier does in the background. Model routing changes apply on the next voice reconnect (`config/v2.py` is read after
@@ -848,7 +742,7 @@ tier does in the background. Model routing changes apply on the next voice recon
 > enters and leaves it. The same test holds all of it to the map.
 
 - Voice core: `voice/engine/` (LiveKit AgentSession, providers), `voice/tag_protocol.py`, `voice/observer.py`, `server/` (entry: `server/__main__.py`, `python -m server`).
-- Brain: `conversation/` (the conversation & turn manager: ear, inbox, ledger, composer, gateway, mouth, manager) hosted by `nucleo/conversation_host/` (`entry.py` = the one funnel, `prefix.py`/`memory_read.py` = the prompt, `acts*.py` + `declared.json` = the acts and their doors, `mouth.py`/`voice_mouth.py` = the mouth) + `nucleo/switchboard/` (one board for what is open) + `nucleo/acts/` (the acts' doors) + `nucleo/circuit/` (spec, ledger, settle, asker) + `nucleo/request/` (a request's birth, its questions, its ending) + `nucleo/events/` (events, `route.py` = their router, the stream worker) + `search/` (shared web search as a service, §5b) + `nucleo/rails.py` (RAILS, §5c) + `nucleo/dispatch/`/`nucleo/workers/`/`nucleo/agentes/` (Brain Workers; web search via native `WebSearch`/`WebFetch`) + `nucleo/cli/` (the worker's bridge) + `nucleo/pulse/loop.py`/`nucleo/pulse/scheduler.py`/`nucleo/pulse/cron_api.py`/`nucleo/pulse/sparks.py`/`nucleo/pulse/notices.py` (the out-of-turn mouth); the voice process (`voice/child_process.py`, `voice/engine/pipeline/child.py`, `child_session.py`, `remote_brain.py`) ↔ the body (`server/voice_child_api.py` ↔ `voice/remote_session.py`); the typed line `nucleo/cli/turn.py` (`POST /api/flash/say`). Memory: `memory/` (SQLite). Bus: `bus/`.
+- Brain: `conversation/` (the conversation & turn manager: ear, inbox, ledger, composer, gateway, mouth, manager) hosted by `nucleo/conversation_host/` (`entry.py` = the one funnel, `prefix.py`/`memory_read.py` = the prompt, `acts*.py` + `declared.json` = the acts and their doors, `mouth.py`/`voice_mouth.py` = the mouth) + `nucleo/switchboard/` (one board for what is open) + `nucleo/acts/` (the acts' doors) + `nucleo/circuit/` (spec, ledger, settle, asker) + `nucleo/request/` (a request's birth, its questions, its ending) + `nucleo/events/` (events, `route.py` = their router, the stream worker) + `search/` (shared web search as a service, §5b) + `nucleo/dispatch/`/`nucleo/workers/`/`nucleo/agentes/` (Brain Workers; web search via native `WebSearch`/`WebFetch`) + `nucleo/cli/` (the worker's bridge) + `nucleo/pulse/loop.py`/`nucleo/pulse/scheduler.py`/`nucleo/pulse/cron_api.py`/`nucleo/pulse/sparks.py`/`nucleo/pulse/notices.py` (the out-of-turn mouth); the voice process (`voice/child_process.py`, `voice/engine/pipeline/child.py`, `child_session.py`, `remote_brain.py`) ↔ the body (`server/voice_child_api.py` ↔ `voice/remote_session.py`); the typed line `nucleo/cli/turn.py` (`POST /api/flash/say`). Memory: `memory/` (SQLite). Bus: `bus/`.
 - Widget circuit: `widgets/{runtime,server_api,brief,generator}.py`, `widgets/<id>/` (data.py + widget.js), `frontend/app/widgets/desktop.js`.
 - Music (§5d): `connectors/music/` (agnostic seam) + `connectors/spotify/` (Web API + OAuth PKCE) + `connectors/music/youtube_audio.py` (free fallback) + `widgets/musica/` (surface) + `server/spotify_api.py` (`/api/spotify/*` + `/api/music/state`).
 - Front: `frontend/` — ES-module app (`app/core` reactive store, `app/services` WebRTC/audio/VAD/STT/SSE engine, `app/components`, SSE + voice-command fast-path). `index.html` is a thin bootstrap. Solid-migration-ready.
@@ -966,21 +860,21 @@ tokens and hold the why. The saving is mostly input cost on every run.
 
 ## 9. Server boot sequence — critical path vs. deferred
 
-Everything in `server/__init__.py::_lifespan` before the generator's `yield` runs **sequentially**, and the app
+Everything in `server/lifespan.py::lifespan` before its `yield` (`start_the_engine` → the boot phases in `server/boot/`) runs **sequentially**, and the app
 does not accept **any** HTTP/WS request — including the page load and the voice token endpoint — until `yield` is
 reached. Any network I/O awaited there (e.g. a cluster WebSocket handshake to a slow or unreachable host, which can
 take tens of seconds) would hold the entire app hostage, and a browser tab left open across a restart would race a
 half-up server.
 
 **Rule: the lifespan has exactly TWO kinds of startup work, and they must never mix.**
-1. **Critical path (`await`ed, sequential, must be FAST)** — only what voice/FlashBrain themselves need to exist:
+1. **Critical path (`await`ed, sequential, must be FAST)** — only what the voice and the conversation themselves need to exist:
    the memory queue consumer (`memory.api.start()`, local SQLite, sub-millisecond) and pure in-process wiring with
    zero I/O (`meshkore.init()`, `bridge.start_heartbeat()` — object construction, no network). Nothing that talks
    to a remote endpoint belongs here.
 2. **Deferred (`asyncio.create_task(...)`, fire-and-forget, own background task)** — anything that is genuine
    network I/O with unbounded latency: the MeshKore cluster **reconnect** loop, the messaging supervisor's
    WhatsApp/Telegram reconnects (`connectors/messaging/supervisor.py::start()` only schedules its `_loop()` task,
-   never awaits a connect inline), widget-generation resume, the FlashBrain/browser prewarm, the LiveKit
+   never awaits a connect inline), widget-generation resume, the voice-model/browser prewarm (`nucleo/llm/prewarm.py`), the LiveKit
    `AgentServer` (`voice/engine/pipeline/agent.py::make_server`), and the **autonomic homeostasis supervisor**
    (`nucleo/pulse/homeostasis.py::start(app)`, §5g — a sibling of the messaging and widgets supervisors:
    `start(app)`/`stop()`, off the voice loop, fail-open, gated by `ZAELAR_HOMEOSTASIS`). A strong ref goes on
@@ -988,9 +882,9 @@ half-up server.
    `create_task(...)` call in the function does not matter by itself (it doesn't block either way) — what matters
    is which operations `await` vs. which ones get wrapped in a task.
 
-**Verification method (repeatable):** grep `await ` inside `_lifespan` before `yield` — that list is exactly
-`memapi.start()` and nothing else. The boot log (`.meshkore/logs/run-*.log`) shows `LiveKit voice worker started in
-its OWN process` (or `EMBEDDED` under `ZAELAR_VOICE_EMBEDDED=1`) right after `Memoria v2 montada`, **concurrently with**, not after, the MeshKore cluster connects.
+**Verification method (repeatable):** grep `await ` in the boot phases (`server/boot/*.py`) outside a task they
+create — that list is exactly `memapi.start()` and nothing else. The boot log (`.meshkore/logs/run-*.log`) shows `LiveKit voice worker started in
+its OWN process` right after `Memoria v2 montada`, **concurrently with**, not after, the MeshKore cluster connects.
 
 **Scales to more connectors:** any connector (a new cluster type, a new messaging platform) that reconnects
 saved credentials on boot must follow pattern 2 — wrap its reconnect loop in its own `asyncio.create_task`, never

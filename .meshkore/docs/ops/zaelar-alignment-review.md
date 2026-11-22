@@ -26,7 +26,7 @@ instructions do not have to be repeated each time. It is the **quality gate** at
 ## 0. Does it apply to my change?
 
 It applies if the change does ANY of these:
-- touches a **piece of the system** (voice, FlashBrain, SlowBrain, memory, bus, widgets, connectors, server, config);
+- touches a **piece of the system** (voice, the conversation manager, Brain Workers, memory, bus, widgets, connectors, server, config);
 - changes a **flow** drawn in the public `/technology` diagrams (turn path, escalation, memory retrieval, widget refresh);
 - adds/removes/renames a **module, route, tag, env var, command or decision/invariant**;
 - changes **how something works** that a canonical doc describes (even if the layout does not change).

@@ -150,28 +150,26 @@ Before testing, make sure **the cases test the CURRENT version of the system**. 
 
 ---
 
-## FAST TEXT channel — the FlashBrain probe (3rd way of testing)
+## FAST TEXT channel — the conversation manager probe (3rd way of testing)
 
-Before the VOICE battery (slow, with STT noise), to iterate on the **fast brain / conversation / prompt /
-memory-state / tools** there is a **headless text channel** that runs the REAL FlashBrain turn (same
-`build_flash_system` + model + `router.TOOLS` + `dialog.py` defences) and returns an evaluable JSON — no voice, UI
-or LiveKit room. It is the fastest way to reproduce/validate a fix from Claude Code.
+Before the VOICE battery (slow, with STT noise), to iterate on the **conversation / prompt / memory-state / acts**
+there is a **headless text channel**: a typed line goes through the REAL conversation manager (the same path as
+voice, INI-078 F2) and the answer comes back as JSON — no voice, UI or LiveKit room. It is the fastest way to
+reproduce/validate a fix from a terminal.
 
 ```bash
 make reset                 # memory + observability to ZERO (keeps credentials/auth; boundary in scripts/reset-memory.sh)
 make flash-serve           # HEADLESS server (no voice/browser); in another terminal:
-make flash T="hola, ¿cómo te llamas?"     # one-shot  →  zaelar ▸ … [action=… ⚠️LOOP/DEGENERATE] (ms)
-make flash-repl                            # interactive conversation (/reset clears the window)
-curl -s localhost:43917/api/flash/say -H 'content-type: application/json' -d '{"text":"…","ingest":false}'
+make flash T="hola, ¿cómo te llamas?"     # one-shot
+make flash-repl                            # interactive conversation
+curl -s localhost:43917/api/flash/say -H 'content-type: application/json' -d '{"text":"…"}'
 ```
 
-Response: `{ok, reply, action, tool_calls, tags, degenerate, loop_run, turns, prompt_chars, spec, timings}`.
-`action` = what the real turn WOULD do (`chat`/`escalate`/`search`/`widget_data`/`delete_widget`/`canvas:show…`).
-`ingest=true` (default) writes to memory like the real turn (check against `curl /api/memory/map`); `ingest=false` =
-isolated chat. `degenerate`/`loop_run` flag the splicing/repetition pathologies. The defences live in
-`nucleo/flash/dialog.py` (loop breaking + pruning + anti-degeneration); text and voice run the SAME turn pipeline
-(`nucleo/turn/pipeline.py`) → what you validate by text runs the same way in voice. Endpoint only with `BRAIN=nucleo`.
-See `nucleo/cli/api.py` + `nucleo/cli/turn.py`.
+Response: `{ok, reply, channel, tool_calls, refused_calls, acts, trace, conv}` — the reads the model made, the ones
+refused, the acts it carried to their doors, and the run's trace for the observability timeline. `ingest`, `model`
+and `execute` are accepted and ignored: the manager decides with its own model and doors. When the manager may not
+answer (its switch says why), the reason is the answer. See `nucleo/cli/api.py` + `nucleo/cli/turn.py` →
+`nucleo/conversation_host/entry.typed_and_wait`.
 
 **The task battery (V2-851)** — `tests/agent_headless/e2e/task_battery/` (node 2.1011, opt-in
 `ZAELAR_TEST_LIVE_BATTERY=1`, a sandbox engine per language): twelve cases that assert MECHANISM — the flow's events
@@ -183,7 +181,7 @@ lines per mouth — never the judge's reading of the prose. Its readers are pinn
 ## The «susurro» group — retired
 
 The conversational auditor and its three test layers were retired in V2-851 F5: a task is born only from
-his words (the switchboard, `nucleo/switchboard/`, or Flash's own doors), and a stuck or killed worker is said by the pulse relays (`nucleo/pulse/workers.py`).
+the model's call (`start_task`), and a stuck or killed worker is said by the pulse relays (`nucleo/pulse/workers.py`).
 
 ## The «cluster channel» group — talking to AGENTS ("one mind")
 
@@ -196,11 +194,9 @@ which checks the conduct INTELLIGENCE (no re-introducing, phase, objective prese
    re-introduction after the 1st contact, phase progression (greeting→probing→work), the operator's objective
    present, capsule injected, `build_cluster_system` identity-safe (zero operator PII), structural tools-off, and the
    stall escalation (repetition → 1 assertive message → go quiet + notify). They run with normal pytest.
-2. **e2e with the REAL ENGINE** — `tests/cluster/e2e/run_cluster_suite.py`: scripts a peer conversation and passes it
-   through `nucleo/flash/cluster.py::respond` (GLM-5.2) with the SAME framing as the bridge (capsule + fence +
-   trailer). HARD invariants (machinery + identity-safe + no re-introduction) fail the suite; the soft judgement
-   (intro/on-goal/concise) is reported. Appends to `tests/cluster/e2e/history.jsonl` (longitudinal). Requires the
-   channel tier's key (loads `.env` + the credential store on its own).
+2. **e2e with the REAL ENGINE** — `tests/cluster/e2e/run_live_dialogue.py`: a simulated cluster where a second LLM
+   plays the peer, through the REAL bridge and the connector's own composer (`connectors/meshkore/compose.py`,
+   untrusted profile). Requires the channel tier's key (loads `.env` + the credential store on its own).
 
 ---
 
@@ -315,7 +311,7 @@ was extracted: are they REAL listings? do they meet price and km? Record the hum
 
 Besides the voice battery, memory has its own **re-verification cycle**: the test bot (`tests/memory/e2e/bot/`)
 role-plays a PERSONA over 1000+ steps and checks through the REAL PATH (writing with the configured CORAZÓN LLM +
-reading with the FlashBrain without an LLM) that every request lands/surfaces where it should, across a broad set of
+reading what the manager's prefix carries, without an LLM) that every request lands/surfaces where it should, across a broad set of
 typologies (STATE/SHORT/LONG + dedup, graph, multi-source, forgetting, episodic, scale, contradictions, adversarial,
 memory→action, anti-hallucination, temporal validity, cross-session identity…). It runs as an **autonomous
 advance-first loop** (wave of 80 → triage bug/flaky/test-flaw → commit) until a **fresh GOLD pass 0→N is green**.

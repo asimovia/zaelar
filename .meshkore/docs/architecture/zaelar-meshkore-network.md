@@ -20,7 +20,7 @@ different code, and must not be confused with each other**:
 | what is on the other side | an external agent that **does a thing** on request | peers that **talk** |
 | who drives it | a **Brain Worker**, mid-errand | the engine itself, continuously |
 | direction | zaelar asks, once, and gets data back | both ways, open-ended, long-lived |
-| entered at | `nucleo/mesh_agents.py` → bridge `hbmesh` | `connectors/meshkore/` → FlashBrain, UNTRUSTED profile |
+| entered at | `nucleo/mesh_agents.py` → bridge `hbmesh` | `connectors/meshkore/` → its own composer (`compose.py`), UNTRUSTED profile |
 | trust | none needed: read-only data, nothing of ours crosses | the whole security model of `zaelar-security.md` |
 | detail | §1 below | `zaelar-cluster-channel.md` (end-to-end algorithm) |
 
@@ -90,7 +90,7 @@ Support for a new domain requires no edit: the Oracle is asked at the moment the
 whatever is live and free that day is what comes back.
 
 What *is* remembered is the **route** — «for this kind of errand, this agent answered» — keyed by the intent
-the Oracle itself resolved, cached in `sys_kv` with a 7-day TTL. Same idea as `nucleo/flash/site_catalog.py`
+the Oracle itself resolved, cached in `sys_kv` with a 7-day TTL. Same idea as `nucleo/routes/site_catalog.py`
 for websites: the first flight search pays the discovery, the next one goes straight there.
 
 Two rules keep that cache accurate: it **expires**, so a publisher that disappears costs one call rather than
@@ -115,7 +115,7 @@ ID, and asking him before a skill the card does not mark free, with its cost.
 
 `hbmesh` is allowlisted for workers in `nucleo/workers/providers/claude.py::_BRIDGES`, alongside `hbmem`,
 `hbnote`, `hbweb` and `hbwidget`. It is a **worker** capability: a voice turn answers in under a second, and
-discovery plus contact is two network hops, so the FlashBrain hands the errand to a worker.
+discovery plus contact is two network hops, so the conversation hands the errand to a worker (`start_task`).
 
 Three rules the caller owns:
 
@@ -209,8 +209,9 @@ rolling timeline file until the call runs in, or forwards to, the body.
 each other. The end-to-end algorithm — handshake, permissions, memory of a relationship, outbound guard — is
 `zaelar-cluster-channel.md`; the threat model is `zaelar-security.md`.
 
-**One mind, two keyrings.** There is no separate «cluster brain». The same FlashBrain drives voice, chat and
-cluster; what changes is the profile. A peer is UNTRUSTED by default: tools off in code, an identity-safe
+**One mind, two keyrings.** There is no separate «cluster brain». Voice and chat are the conversation manager's; a
+peer's turn is composed by the connector (`connectors/meshkore/compose.py`) and runs in the manager's order as an
+event (`cluster.msg`); what changes is the profile. A peer is UNTRUSTED by default: tools off in code, an identity-safe
 system prompt that never exposes the operator's name, PII or widget catalog, and a memory that is **written
 but never read back into a passive prompt**.
 

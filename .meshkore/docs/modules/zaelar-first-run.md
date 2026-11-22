@@ -129,10 +129,10 @@ native name from the picker catalog — a bare name would hide the voice's accen
 Nothing is spoken at the lock (V2-765: no language, no agent): the lock lifts the gate, the voice session starts, and
 its kickoff is the first thing heard. `first_air.decide_kickoff` decides whether a session greets at all (the voice
 process asks the body for the same decision) and its text is ONE i18n note, `kickoff_prompt`, read through
-`nucleo/turn/kickoff.py` — a system note, never his words. What the greeting SAYS is the introduction phase's block
-(`.meshkore/docs/architecture/zaelar-context-packs.md` §4, CRIT-V21).
+`i18n/kickoff.py` (`first_air.greeting_prompt`) — a system note, never his words.
 
-**On an install's first turn that block is the PRESENTATION** (`nucleo/turn/prompt/packs/presentation.py`, V2-929).
+**What the first turn SAYS is the PRESENTATION** (`nucleo/self/presentation.py`, V2-929): while it is owed, the
+conversation manager carries it as a block of its state (`nucleo/conversation_host/memory_read.py`).
 Its words are language data, one entry per pack — `i18n/genesis/<lang>/voice.json › introduction.presentation`, with
 `{name}` filled from the agent's current name — so each language says it its own way; a language whose pack lacks it
 gets the English one and the model says it in his. It covers, in a few sentences:
@@ -144,7 +144,7 @@ gets the English one and the model says it in his. It covers, in a few sentences
 - that it answers to one operator, though others may talk with it;
 - and his name.
 
-The turn that carried it settles it — **only when its reply named the agent**, which is what saying it means — as
+The run that carried it settles it — **only when its reply named the agent**, which is what saying it means — as
 `intro_presentation_said`, an agent-side key in `config/settings.json`: never repeated, and a reset that starts the
 relationship over (which drops the agent-side keys) says it again. It carries the name-and-voice offer, so the offer
 is told with it. A first turn that is not a kickoff (a typed line was waiting) answers first and presents itself in

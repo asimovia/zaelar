@@ -390,11 +390,10 @@ on a clean clone, by design.
 | MeshKore network — external agents (Oracle) + clusters | `.meshkore/docs/architecture/zaelar-meshkore-network.md` |
 | Brain Worker doctrine | `.meshkore/docs/architecture/zaelar-brain-worker-doctrine.md` |
 | Multilingual / i18n | `.meshkore/docs/architecture/zaelar-i18n.md` |
-| Prompt that belongs to a PHASE (context packs) — read BEFORE adding a sentence to the turn prompt | `.meshkore/docs/architecture/zaelar-context-packs.md` |
 | First run, end to end | `.meshkore/docs/modules/zaelar-first-run.md` |
 | Product / context | `.meshkore/docs/product/zaelar-product.md` |
 | Conventions | `.meshkore/docs/conventions/zaelar-conventions.md` |
-| Modules, and the reference docs by mechanism | `.meshkore/docs/modules/zaelar-modules.md` · `.meshkore/docs/modules/zaelar-module-map.md` |
+| Modules, and the reference docs by mechanism | `.meshkore/docs/modules/zaelar-modules.md` |
 | Connectors — the list and where each piece is wired | `.meshkore/docs/modules/zaelar-connectors-inventory.md` |
 | An appointment someone else asks for — the authorisation rule | `.meshkore/docs/modules/zaelar-appointment-proposals.md` |
 | Contacts — import/sync with Google, and who wins a conflict | `.meshkore/docs/modules/zaelar-contacts-sync.md` |
@@ -432,7 +431,7 @@ Steps are not recalled from memory: they live in their doc. Each row is a comple
 
 Every module is declared in `.meshkore/public/cluster.yaml` before it exists. No loose `.py`/`.html` at the root;
 start-up is `make run` → `python -m server`. The detail — which pieces form each module and why:
-`.meshkore/docs/modules/zaelar-module-map.md`.
+`.meshkore/docs/modules/zaelar-modules.md`.
 
 | Module | What it is |
 |---|---|

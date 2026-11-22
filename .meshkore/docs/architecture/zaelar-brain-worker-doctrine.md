@@ -129,7 +129,7 @@ The reasoning is open; the FRAME it runs in is fixed, the same for every errand 
   report, with a bounded number of attempts per checkpoint (then `ask` or fail with the reason, never a silent retry).
   **The worker chooses its playbook** (`errand`, `message`, `document`, `lista`) from the catalogue its brief carries,
   each with its end state; the engine's reading of its facts (the surface, the mandate, the request's shape — never
-  words of the request) is only the suggestion. Flash routes and talks; it never picks a playbook. Checkpoint 1 is
+  words of the request) is only the suggestion. The conversation talks and opens the task; it never picks a playbook. Checkpoint 1 is
   closed by `report playbook` + a readable `report goal`, and the harness holds it: an act that leaves the machine is
   refused until it is closed (CRIT-T2a). His rules are DATA in the brief; the door is their only authoritative reader.
 - **The bridge's catalogue** (`nucleo/workers/prompts/catalog.py`) has two layers: the brief carries one headline per
@@ -158,7 +158,7 @@ The worker prompt (`nucleo/workers/prompts/`) is where breadth lives, and it mus
 
 ### Starting points, not fences
 
-`nucleo/flash/site_catalog.py` is the sharp edge of this doctrine, and it is worth being explicit about it. Naming
+`nucleo/routes/site_catalog.py` is the sharp edge of this doctrine, and it is worth being explicit about it. Naming
 a trusted site per category is legitimate **as a starting point**: it saves the worker a decision it was making
 badly. It would become a fence the moment an errand outside the catalog got *less* capability than one inside
 it — for example, a category that `category_of` does not detect must still have a real path when it hits a

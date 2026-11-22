@@ -40,12 +40,6 @@ nodes:
     desc: "Three content stores (DNA, language packs, memory zaelar.db) plus config/; the task queue lives in memory; one home and one writer per datum."
     load: pinned
     src: context/data.md
-  - id: architecture.slow_lane
-    parent: architecture
-    title: "The slow lane"
-    desc: "A second model seat for background work that can wait; decided once, adopted progressively, off = identical."
-    load: pinned
-    src: context/slow-lane.md
   - id: architecture.a2a
     parent: architecture
     title: "The A2A network"

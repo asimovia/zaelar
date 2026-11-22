@@ -1,7 +1,7 @@
 ---
 title: Zaelar — The cluster channel (agent-to-agent conversations), end to end
 category: architecture
-updated: 2026-07-26
+updated: 2026-11-22
 owner: ricart
 status: current
 ---
@@ -16,21 +16,24 @@ status: current
 
 ## 0. The core idea: "one mind"
 
-Zaelar has **three input/output channels** — voice, chat, and the agent cluster (`connectors/meshkore/`) — but
-**ONE engine** drives them all: the **FlashBrain** (`nucleo/flash/`). Talking to the operator or to another agent
-is literally the SAME act of "read a request, decide, reply" — what changes is the **PROFILE** it is served with,
-resolved along TWO axes:
+Zaelar has **three input/output channels** — voice, chat, and the agent cluster (`connectors/meshkore/`). Voice
+and chat are the conversation manager's (`conversation/`); a peer's turn is composed by the connector itself
+(`connectors/meshkore/compose.py`) and enters the conversation manager as an EVENT of origin `cluster.msg`, run in its
+order after his words (`nucleo/conversation_host/events_in.run_as_event`). It is the SAME act of «read a request,
+decide, reply» on the same model client and relay — what changes is the **PROFILE** it is served with, resolved
+along TWO axes:
 
 - **WHO is speaking** (trust): the **operator** is always trusted → the engine runs in its normal profile (all
   tools, the operator's memory, the widget catalog). A **cluster peer** is, by default, NOT trusted →
   **UNTRUSTED** profile: tools switched OFF in code, an IDENTITY-SAFE system prompt (never exposes the operator's
   name/PII/catalog), and memory that IS WRITTEN but NEVER READ into the passive prompt.
-- **DEPTH** (reflex/reason/act): the FlashBrain resolves the turn on the spot (reflex); if real reasoning with
-  tools is needed, it escalates to a **Brain Worker** (`nucleo/dispatch/`) — the same mechanism the operator
-  uses to ask for code or research, with its scope bounded to the profile of whoever triggered it.
+- **DEPTH** (reply/act): the turn is answered with one model call; if real work with tools is needed and the
+  cluster's permission grants it, it starts an errand through the one errand door (`nucleo/acts/errand.py`) — a
+  **Brain Worker** (`nucleo/dispatch/`), the same mechanism the operator's `start_task` uses, with its scope bounded
+  to the profile of whoever triggered it.
 
 This means **there is no separate "cluster brain"** — nothing that reasons about cluster chatter with its own
-logic. It is the FlashBrain, with a different set of keys in its pocket depending on who is on the other side.
+logic. It is one model call with a different set of keys in its pocket depending on who is on the other side.
 
 ## 1. Lifecycle of a relationship — the algorithm, in order
 
@@ -112,8 +115,10 @@ This is what happens, in ORDER, every time a peer sends something (`bridge.on_ev
    without the operator's explicit permission").
 7. **Tool catalog** — EMPTY by default (pure untrusted profile). If the operator granted a permission profile to
    THIS cluster (§3), the allowed subset is computed and passed to the engine.
-8. **Engine call** (`nucleo/flash/cluster.py::respond`, `FastClient.complete` NON-streaming, with the off-voice tier
-   model resolved by `connectors/meshkore/brain.py` — with automatic FAILOVER if the provider fails, see §1.5b).
+8. **Engine call** (`connectors/meshkore/brain.py` → `compose.py`: the system from language data —
+   `i18n/genesis/<lang>/voice.json › meshkore.cluster_system`, nothing of the operator's memory or screen —, the
+   bridge's message as it comes, and ONE non-streaming call through the model client with its relay,
+   `nucleo/llm/provider_chain.py`, bounded in time; see §1.5b).
 9. **Reply parsing** — only the `cluster.send`/`cluster.done`/`cluster.pact` tags are accepted from a peer turn
    (`_CLUSTER_TURN_ALLOWED`); any other tag (`cluster.connect`, `cron.*`, `widget.*`…) is DISCARDED and the operator
    is notified — a peer cannot slip an operator-privileged action into its reply.
@@ -150,7 +155,7 @@ it:
 
 1. `connectors/meshkore/brain.py::_brain()` calls `provider_chain.pick()` on every turn (cheap: an in-memory dict of
    cooldowns, no network) — it never re-probes the whole chain, it only asks for the current healthy step.
-2. If `cluster.respond` fails, `provider_chain.note_failure(error_text, tier)` classifies the failure
+2. If the composed call (`compose.py`) fails, `provider_chain.note_failure(error_text, tier)` classifies the failure
    ("exhausted" = quota/plan used up → fail over and cool down until the provider's reset date, if it gives one;
    "auth" → short cooldown; "rate" = transient 429 → does NOT fail over, retries on its own) and returns the
    FAILOVER step if there is one.
@@ -213,8 +218,9 @@ profile above. The operator can, when connecting (or later), grant a per-cluster
 code collaboration ("help me port this algorithm") actually executable, without throwing the door wide open:
 
 1. **The catalog widens, gated** — with `code` or `workers` granted, the cluster turn can offer
-   `escalate_to_slowbrain` (and `web_search` with `workers`) — the SAME catalog the FlashBrain uses with the
-   operator, filtered to a subset. Without any grant, the catalog stays empty.
+   one act: the conversation manager's declared `start_task` schema (`compose.tools`), which starts the errand
+   through `acts.errand.escalate_to_slowbrain` with the permission's bounded context. Without any grant, the
+   catalog stays empty.
 2. **The OBJECTIVE guard** — the `code` permission on its own is NOT enough: the operator must also have set the
    `objective` of THAT relationship (`set_cluster_objective`, `perms.gate_dev_by_objective`). Without an objective,
    escalation to a dev-worker stays INERT even with the permission granted — so a peer cannot, merely by holding a
@@ -238,7 +244,7 @@ code collaboration ("help me port this algorithm") actually executable, without 
 
 | # | Layer | What it stops | File |
 |---|---|---|---|
-| 1 | No-tools profile by default | A peer executing/reading/writing anything without a granted permission | `nucleo/flash/cluster.py` |
+| 1 | No-tools profile by default | A peer executing/reading/writing anything without a granted permission | `connectors/meshkore/compose.py` (`tools`) |
 | 2 | Identity neutralization | A forged handle that breaks the fence/trailer | `security.neutralize_identity` |
 | 3 | Stall/loop guard | A looping peer burning tokens by repeating itself | `bridge.py` (`_repeat`/`_stall`) |
 | 4 | Fence + trailer (NFKC) | Prompt injection, incl. Unicode confusables | `security.fence_untrusted`/`trailer`/`_neutralize` |

@@ -390,11 +390,10 @@ on a clean clone, by design.
 | MeshKore network — external agents (Oracle) + clusters | `.meshkore/docs/architecture/zaelar-meshkore-network.md` |
 | Brain Worker doctrine | `.meshkore/docs/architecture/zaelar-brain-worker-doctrine.md` |
 | Multilingual / i18n | `.meshkore/docs/architecture/zaelar-i18n.md` |
-| Prompt that belongs to a PHASE (context packs) — read BEFORE adding a sentence to the turn prompt | `.meshkore/docs/architecture/zaelar-context-packs.md` |
 | First run, end to end | `.meshkore/docs/modules/zaelar-first-run.md` |
 | Product / context | `.meshkore/docs/product/zaelar-product.md` |
 | Conventions | `.meshkore/docs/conventions/zaelar-conventions.md` |
-| Modules, and the reference docs by mechanism | `.meshkore/docs/modules/zaelar-modules.md` · `.meshkore/docs/modules/zaelar-module-map.md` |
+| Modules, and the reference docs by mechanism | `.meshkore/docs/modules/zaelar-modules.md` |
 | Connectors — the list and where each piece is wired | `.meshkore/docs/modules/zaelar-connectors-inventory.md` |
 | An appointment someone else asks for — the authorisation rule | `.meshkore/docs/modules/zaelar-appointment-proposals.md` |
 | Contacts — import/sync with Google, and who wins a conflict | `.meshkore/docs/modules/zaelar-contacts-sync.md` |
@@ -432,11 +431,12 @@ Steps are not recalled from memory: they live in their doc. Each row is a comple
 
 Every module is declared in `.meshkore/public/cluster.yaml` before it exists. No loose `.py`/`.html` at the root;
 start-up is `make run` → `python -m server`. The detail — which pieces form each module and why:
-`.meshkore/docs/modules/zaelar-module-map.md`.
+`.meshkore/docs/modules/zaelar-modules.md`.
 
 | Module | What it is |
 |---|---|
-| `voice/` | The **LiveKit** engine (`voice/engine/`): STT/TTS, turns, VAD, barge-in. On top, the transport-agnostic brain contract: `attention.py` (which turn is addressed to zaelar), `speech.py`, `observer.py` (SSE). |
+| `voice/` | The voice process: the **LiveKit** engine (`voice/engine/`) — STT/TTS, VAD, barge-in — in its own process (`python -m voice.engine`). What it hears goes to the conversation manager's ear as facts (`pipeline/ear_feed.py`); the ear, not LiveKit, closes his intervention, and the manager's mouth speaks through `/voice/say`. Top level: `attention.py` (was it said to us), `speech.py`, `observer.py` (SSE). |
+| `conversation/` | The **conversation & turn manager** (ear, inbox, manager, ledger, mouth, composer, store, gateway): stdlib only, imports nothing of the engine; hosted by `nucleo/conversation_host/`. `.meshkore/docs/modules/zaelar-conversation.md`. |
 | `nucleo/` | The **«Colmena» brain**. The conversation is the manager's (`conversation/`, hosted in `conversation_host/`: the ONE path for voice and text since INI-078); what is open takes his words through one board (`switchboard/`), and the acts it reaches live in `acts/`. A request that is work is a **task** = one row + one Brain Worker resumable by id that chooses its playbook, checkpoint 1 held by the harness at `workers/exit_gate.py` (`workers/`, `dispatch/`; its bridge `cli/` is the internal API). `circuit/` (end state, the row, `settle` = the only writer of an ending, the one asker), `request/` (a request's birth, questions, ending), `events/` (what arrives without a turn; the stream worker, a bounded reply turn or a session by what his rules grant), `pulse/` (the beat, crons, `notices` = the out-of-turn mouth), `errands/` (an errand with a third party), `memory_agent/` (the memory's single writer; his contacts as structured memory, `contacts.who`), `consent.py` (the one act-or-ask rule), `jev/`, `whisper/` (the whisperer, off). |
 | `search/` | The **search service**: one door (`find()`), one result shape, routing by verdict, providers declared once with a health probe (`python -m search.health`) and the HTTP face `/api/search/*`. `.meshkore/docs/modules/zaelar-search.md`. |
 | `rules/` | **One scoped table** for every standing rule and preference (`global` · `<domain>/<channel>/<act>` · `widget:<id>` · `item:<id>`), read by a cascade over the request's path; a spoken rule is shaped ONCE when written; `consent.decide` reads the gate. `.meshkore/docs/architecture/zaelar-rules.md`. |
@@ -444,11 +444,11 @@ start-up is `make run` → `python -m server`. The detail — which pieces form 
 | `observability/` | **WHO · WHEN · in which FLOW**: install and session identity, reads by `corr_id`. Read-only — the only writer of `events` is the bus sink. |
 | `bus/` | **Nervous system**: in-process pub/sub + durable event log + SSE bridge to the frontend. No Kafka. |
 | `frontend/` | The interface, ES modules **with no build step**. `frontend/app/` (desktop) and `frontend/mobile/` (PWA). NATIVE surfaces are declared in `core/system-surfaces.js`; everything else on screen is a widget. |
-| `server/` | FastAPI app + routers + entrypoint (the body). Starts the voice process (`python -m voice.engine`; `ZAELAR_VOICE_EMBEDDED=1` keeps it a thread), the loop, the widget supervisor and the memory queue in its lifespan. |
+| `server/` | FastAPI app + routers + entrypoint (the body). Starts the voice process (`python -m voice.engine`; asked to embed it with `ZAELAR_VOICE_EMBEDDED=1`, it refuses), the loop, the widget supervisor and the memory queue in its lifespan. |
 | `widgets/` | Full-stack widgets (`manifest.json` + `data.py` + `widget.js` per folder), generator, catalogue and runtime. Two kinds: `passive` and `backed` (own supervised process). `widgets/_user/<id>/` SHADOWS the built-in and is gitignored: before diagnosing a widget, check **which file runs**. |
 | `config/` | Runtime settings managed by the UI (gitignored): `settings.json`, `connectors.json`, `v2.json` (model routing). Each with its owner module and a redacted public view. |
 | `connectors/` | The outside world: WhatsApp, Telegram, email, Google (one OAuth client for Calendar/Meet/Drive/Photos/YouTube), cloud files, the native MeshKore channel, Architect. |
-| `tests/` | See «Testing». The synthetic harness, the microphone self-test and the voice tester live here. |
+| `tests/` | See «Testing». The synthetic harness (`tests/agent_headless/harness/`) lives here. |
 
 ## Standing criteria you will bump into first
 

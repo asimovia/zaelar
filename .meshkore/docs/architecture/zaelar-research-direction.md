@@ -1,7 +1,7 @@
 ---
 title: Zaelar — How a research task is DIRECTED (brief, funnel, composite proposals)
 category: architecture
-updated: 2026-10-23
+updated: 2026-11-22
 owner: ricart
 status: current
 ---
@@ -34,7 +34,7 @@ composite.
 |---|---|---|
 | **Research director** | `nucleo/workers/brief.py` | Turns the raw request into a BRIEF: what disqualifies, what scores, what an expert would add, how wide to search, how quality is judged, what shape the delivery takes. |
 | **Composite proposals + detail page** | `widgets/results/` | A result can be made of PIECES (`parts`), carry hard, queryable data (`facts`) and real photos (`images`); and the sheet has a DETAIL view of one item. |
-| **The brain sees the screen** | `widgets/refs.py::prompt_digest` | Generic hook: a widget publishes a summary of its content and the FlashBrain carries it in the prompt → it can ANSWER about what is on screen, not just name it. |
+| **The brain sees the screen** | `widgets/refs.py::prompt_digest` | Generic hook: a widget publishes a summary of its content and the conversation reads it with the widget (`widgets/read.py`, the widget in front or `read_widget`) → it can ANSWER about what is on screen, not just name it. |
 
 ## 2. The order, and why
 
@@ -42,8 +42,8 @@ composite.
 operator's sentence
       │
       ▼
-FlashBrain (nucleo/flash/) ── answers NOW («got it, starting the search») ── milliseconds, VOICE path
-      │  escalate_to_slowbrain(request)
+conversation manager (conversation/) ── answers NOW («got it, starting the search») ── VOICE path
+      │  start_task(request) → acts.errand.escalate_to_slowbrain
       ▼
 ASYNC PRE-FLIGHT  ← here, and only here, there is time to THINK
   nucleo/dispatch/::_compose_brief
@@ -65,12 +65,12 @@ Brain Worker (Claude Code + real Chromium)
 widgets/results  ── comparable list ──▶ (voice: «details of number 1») ──▶ full record
       │
       ▼
-refs.prompt_digest → the FlashBrain knows what is on screen → answers «does it have wifi?» without searching again
+refs.prompt_digest → the conversation knows what is on screen → answers «does it have wifi?» without searching again
 ```
 
 **Why the brief is composed in the PRE-FLIGHT and not in the voice turn.** Separating hard from soft criteria,
 deducing what will be needed but was not asked for, fixing the breadth and the yardstick is reasoning work. The
-voice FlashBrain must answer in milliseconds: there is no room for it there. The escalation, on the other hand,
+conversation's voice turn must answer in about a second: there is no room for it there. The escalation, on the other hand,
 is already asynchronous and the operator knows it takes time — it is the one point in the system where there is
 time to think before starting to work.
 
@@ -126,7 +126,7 @@ search. Asking twice means the first answer did not serve.
 ## 6. Auditability: `considered`
 
 `hbnote considered <N> --kept <M>` → `dispatch.session_considered` → `SessionRecord.considered/kept` →
-`active_sessions()` / `pending_summaries()` → the FlashBrain prompt and `/api/tasks`.
+`active_sessions()` / `pending_summaries()` (`nucleo/dispatch/registry.py`) → `/api/tasks`.
 
 Without this datum, «here are the 3 best» is **indistinguishable** from «here are the first 3», and neither the
 operator nor the brain can judge whether to keep going. `-1` means NOT APPLICABLE (a task that is not research

@@ -58,8 +58,8 @@ permission diagnosed as a broken connector.
 
 ## The skills — without any new tool
 
-The manifest's **declared actions** ARE the skills; the FlashBrain runs them through the existing generic
-`widget_data` tool. A connector catalogue must not make a turn that does not mention it more expensive: an
+The manifest's **declared actions** ARE the skills; the conversation manager runs them through its existing generic
+`widget_action` act. A connector catalogue must not make a turn that does not mention it more expensive: an
 entry costs one prompt line, not a tool slot.
 
 | action | for |

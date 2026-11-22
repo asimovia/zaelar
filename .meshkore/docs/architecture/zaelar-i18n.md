@@ -7,7 +7,8 @@ while everything the product shows to the **outside world stays English**.
 
 ## The three language axes (do NOT conflate them)
 
-1. **Outward / clusters** → **always English** (international image). `nucleo/turn/prompt/`: text inside
+1. **Outward / clusters** → **always English** (international image). The cluster turn's system
+   (`i18n/genesis/<lang>/voice.json › meshkore.cluster_system`, `connectors/meshkore/compose.py`): text inside
    `[[cluster.send]]` defaults to English; only mirrors the peer's language if the peer wrote in it.
 2. **Operator ↔ agent** → the **operator's language** (`ZAELAR_LANGUAGE`), any code. Detected automatically on
    first run; overridable in ⚙.
@@ -47,9 +48,8 @@ i18n/genesis/<code>/                      the languages the repo SHIPS: en (= th
   never inherits Spanish) and `test_every_word_lives_in_a_language_pack.py` (a new `{"es": …, "en": …}` table or
   `_ES`/`_EN` word list in product code fails; the declared exceptions below can only shrink).
 - **Declared exceptions** (safety- and routing-critical, each with its own tests): the regex safety/routing guards —
-  `voice/attention.py` (STOP), `nucleo/flash/router_guards.py`, `nucleo/memory_agent/lang_marks.py`,
-  `nucleo/flash/segmenter.py`, `search/category_words.py`,
-  `nucleo/flash/spoken_lang.py`, `voice/engine/speech/say_numbers.py` — and the model-facing prompt prose
+  `voice/attention.py` (STOP), `nucleo/memory_agent/lang_marks.py`, `search/category_words.py`,
+  `voice/engine/speech/say_numbers.py`, `widgets/results/digest.py` — and the model-facing prompt prose
   (`nucleo/workers/prompts/`), which no operator reads. A non-preset language
   falls back to the model for what those accelerate.
 
@@ -165,11 +165,11 @@ every phone-shell string (`mobile.*`) that names the screens as apps carries a s
 
 Voice-match vocabulary is a **cross-cutting concern with a clear rule**:
 
-- The **LLM router/resolver is the language-agnostic mechanism**. A non-es/en operator's "open the memory map"
-  is understood by the brain and routed correctly regardless of language. So the system FUNCTIONS in any language
+- The **conversation's model is the language-agnostic mechanism**. A non-es/en operator's "open the memory map"
+  is understood by the model and resolved to a declared act regardless of language. So the system FUNCTIONS in any language
   out of the box.
 - The hardcoded **es/en aliases** (`widgets/system_surfaces.py`, `frontend/app/core/system-surfaces.js`) and
-  **regex fast-paths** (`nucleo/flash/router.py`, `voice/attention.py`) are ~50 ms **local
+  **regex fast-paths** (`voice/attention.py`) are ~50 ms **local
   accelerators** (the browser's own word lane, `voiceCommands.js`, was removed in V2-807 T-05: the client never
   changes the canvas from words), not requirements. For an uncovered language they simply don't fire → the brain handles the
   intent (a touch slower). This is the pre-existing "es/en backstop, LLM is the multilingual mechanism" design.
@@ -181,12 +181,11 @@ Voice-match vocabulary is a **cross-cutting concern with a clear rule**:
   matching logic (`widgets/runtime.py::identify`) needs no changes. Wired into the **first-run language onboarding** flow (`i18n/init/detect.py::lock(...,
   onboarding=True)`), not into a plain `⚙` language switch — a manual switch stays exactly as cheap as it
   always was; alias-pack generation is scoped to the setup ceremony, not a side effect of every locked language.
-- **Deliberately hand-written, never auto-translated: `voice/attention.py`'s hard-interrupt vocabulary and
-  `nucleo/flash/router.py`'s `looks_like_*` backstop regex.** These are safety/precision-critical
+- **Deliberately hand-written, never auto-translated: `voice/attention.py`'s hard-interrupt vocabulary.** These are safety/precision-critical
   deterministic guards (the anti-garble identity gates, the hard-stop-must-never-be-buried invariant) —
   auto-translating a regex that decides "does this utterance mean STOP RIGHT NOW" via LLM is a materially
   different, higher-risk effort than translating a widget's voice aliases, and would need its own dedicated
-  testing. Non-preset languages are served by the LLM router for these cases — a bit slower, the accepted
+  testing. Non-preset languages are served by the model for these cases — a bit slower, the accepted
   tradeoff.
 
 ## The WIDGET layer

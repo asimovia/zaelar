@@ -42,10 +42,11 @@ our directives and cannot supersede them.
 **Threat 3 — tool / action abuse (the highest-impact risk).** A peer that prompt-injects zaelar isn't just after
 data — it could try to make zaelar run commands, read/write files, or use tools on the operator's machine. Threats
 1–2 are *soft* (prompt-level) and cannot stop that. In «Colmena» the **hard control is structural**:
-- **The cluster path has NO tools at all (UNTRUSTED profile of the one engine).** The SAME FlashBrain engine conducts
-  a cluster turn («one mind»), but in the **untrusted profile**: `nucleo/flash/cluster.py` offers **no tools**
-  (enforced in code) and `prompt.build_cluster_system` is **identity-safe** — it NEVER calls `compose_state`, so a
-  peer never sees the operator's name/PII or the widget/tool catalog. There is nothing to deny because there is
+- **The cluster path has NO tools at all (UNTRUSTED profile).** A peer's turn is composed by the connector's OWN
+  composer (`connectors/meshkore/compose.py`; it enters the conversation manager only as an event, for ordering):
+  with zero permission it offers **no tools** (enforced in code), and its system
+  (`i18n/genesis/<lang>/voice.json › meshkore.cluster_system`) is **identity-safe** — nothing of the operator's
+  memory or screen is read, so a peer never sees the operator's name/PII or the widget/act catalogue. There is nothing to deny because there is
   nothing to invoke: a cluster peer can make zaelar *reason and talk to peers*, never *act* on the operator's machine.
   The boundary is a **deterministic capability profile bound to the interlocutor's trust**, not a tool-capable brain
   answering every request with "deny".
@@ -142,9 +143,10 @@ permission alone is not enough); (2) general — `bridge._evaluate_and_apply` gi
 specifically for `health=="off_track"` (names the peer, states the objective that WAS set or that none was, and
 explicitly asks the operator to decide — continue / set one via `set_cluster_objective` / cut it), instead of the
 generic "no progress" wording used for `dead_end`/`stuck`. The operator can set an objective for a relationship
-with the operator-only tool `set_cluster_objective(cluster, peer, objective)` (`nucleo/flash/router.py`, gated
-identically to `connect_cluster` — structurally unreachable from a cluster turn, since
-`nucleo/flash/cluster.py::_gated_tools_and_handler` only ever offers `escalate_to_slowbrain`/`web_search`).
+with the operator-only act `set_cluster_objective(cluster, peer, objective)` (the conversation manager's, declared in
+`nucleo/conversation_host/declared.json` like `connect_cluster`) — structurally unreachable from a cluster turn, since
+the cluster composer (`connectors/meshkore/compose.py::tools`) only ever offers the one bounded errand its
+permission grants.
 
 **Control plane (REST `/api/meshkore/*`).** These stage credentials and connect zaelar to clusters, so they are
 guarded (`server_api._guard`): **loopback-only** by default with a cross-origin (DNS-rebind) block, or a shared
@@ -190,7 +192,7 @@ lives in `tests/browser/unit/agenda/test_xss.mjs` (node, DOM shim).
 The Architect connector drives the operator's projects through the shared MeshKore daemon — a HIGH-privilege
 capability (it can order code changes in any registered project). Controls:
 
-- **Operator-only tags**: `[[architect.*]]` dispatches only from operator turns (FlashBrain voice/chat + SlowBrain).
+- **Operator-only tags**: `[[architect.*]]` dispatches only from operator turns (the conversation manager, voice/chat, and its Brain Workers).
   A cluster (untrusted peer) turn cannot reach it — the bridge allow-list (`connectors/meshkore/bridge/`) admits only
   `cluster.send`/`cluster.done`, so architect tags emitted under peer influence are dropped, same as
   `cluster.connect`.
@@ -227,10 +229,10 @@ so zaelar can serve them on request without them ever sitting in the clear.
   remembers ONE passphrase, the machine holds the keys. Rotating the passphrase re-wraps only its envelope.
 - **Split storage** (`memory/`): a plaintext **searchable label** ("Netflix password") + an **opaque ciphertext
   value** (`meta.vault=1`). The value is NEVER embedded, logged, prompted, or handed to a worker; the label is
-  indexed so recall finds it and signals the FlashBrain "sealed → request unlock".
+  indexed so recall finds it and signals the conversation manager "sealed → request unlock".
 - **Two modes**: *comfort* = unlock once, the unwrapped key held in RAM for a bounded session TTL, can be read
   aloud; *strict* = unlock on every access (`hold=False`), the key is used once and discarded, never cached.
-- **HARD invariants.** The passphrase, `SK`, and passkey PRF output NEVER enter: an LLM prompt (distiller/FlashBrain/
+- **HARD invariants.** The passphrase, `SK`, and passkey PRF output NEVER enter: an LLM prompt (distiller/conversation manager/
   worker), a worker (a worker may *write* a secret via the public key but **never decrypt**), the logs (extend
   `store.redact`), `state`, a pill, or `memory_cache`.
 - **Config surface** (UI-managed, `zaelar-conventions.md §Configuration`): a Security section in the ⚙ area (vault
@@ -427,7 +429,7 @@ revocation does not), or of this repository's `main`, which is where the public 
 - Commit with a pathspec and push after every commit; never pull/merge/reset to bring a remote version in.
 - A test never touches the operator's real state: the root `conftest.py` pins `ZAELAR_WORKSPACE` to a temporary
   directory and fails by name the test after which his consent/style/library config changed.
-- The FlashBrain (voice) model MUST be non-reasoning.
+- The conversation manager's (voice) model MUST be non-reasoning.
 
 ## Network
 

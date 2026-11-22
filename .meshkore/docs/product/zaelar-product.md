@@ -16,7 +16,7 @@ status: current
 ## 1. What zaelar is
 A **voice-first personal-life assistant** (warm, remembers you, helps run your day). It speaks by voice, shows
 **graphical widgets** on a canvas when useful, and runs on its **OWN brain** — the `nucleo/` module («Colmena»):
-a two-speed brain (**FlashBrain** for the sub-second voice turn + **Brain Workers** for what does not fit in a turn) with its **own
+the **conversation & turn manager** (`conversation/`, every voice and text line) + **Brain Workers** for what does not fit in a turn with its **own
 central memory** (`memory/`, SQLite) and cron/proactivity. For the outside world — bookings, travel, events and
 thousands of other services — it orchestrates **external services**: the agents on the MeshKore network, external
 MCP servers and third-party APIs. Runs locally at **http://localhost:43917** (`cd zaelar && make run`).
@@ -38,19 +38,18 @@ denies the *app* (Chrome) microphone permission at the OS level even though the 
 that is fixed in System Settings, not in code.
 
 ## 2. The pieces (and the golden rule: layers are independent)
-- **Voice core** — the LiveKit **AgentSession** engine (`voice/engine/`): STT → brain → TTS, streaming. It runs
-  **EMBEDDED** in the server process (`AgentServer`, thread job executor), not as a separate process. Turn-taking,
-  VAD and barge-in are governed by LiveKit (Silero VAD + the `MultilingualModel` turn-detector +
-  `allow_interruptions`) — no custom watchdog on the critical path; proactivity comes from the nucleo loop/cron
-  instead. **STT and TTS are cloud services by default**, each with a failover so a provider outage is not a
+- **Voice core** — the LiveKit **AgentSession** engine (`voice/engine/`): STT, TTS, VAD and barge-in, streaming. It
+  runs in **its own process** (`python -m voice.engine`, started by the server; asked to embed it with
+  `ZAELAR_VOICE_EMBEDDED=1`, the body refuses and says so). What it hears goes to the conversation manager's ear as facts (`voice/engine/pipeline/ear_feed.py`); the
+  ear closes the intervention and the manager's mouth speaks through the voice process. Proactivity comes from the
+  nucleo pulse/cron. **STT and TTS are cloud services by default**, each with a failover so a provider outage is not a
   silent engine (`config/models.default.json` is the source of truth): STT = Deepgram → Voxtral, TTS =
   Inworld → ElevenLabs. Local Whisper (`make install-stt`) and local Kokoro (`make install-tts`) remain the free,
-  private options for a self-hoster. The top level of `voice/` is the
-  **brain-agnostic contract** (kept pure): `tag_protocol.py`, `prompt.py`, `proactive.py`, `observer.py` (SSE), plus
-  the STT/TTS backends; the voice runs in its own process (`child_process.py`) and hands his finished words to the
+  private options for a self-hoster. The top level of `voice/` holds the transport-agnostic pieces: `attention.py`, `speech.py`, `tag_protocol.py`,
+  `proactive.py`, `observer.py` (SSE); the voice runs in its own process (`child_process.py`) and hands his finished words to the
   body (`remote_session.py` ↔ `server/voice_child_api.py`).
-- **Brain = `nucleo/`** (zaelar's OWN, default `BRAIN=nucleo`; `config/v2.py` `active_brain()`). Two speeds:
-  the **conversation & turn manager** (`conversation/`, hosted by `nucleo/conversation_host/`) owns the conversation
+- **Brain = `nucleo/`** (zaelar's OWN, default `BRAIN=nucleo`; `config/v2.py` `active_brain()`). The
+  **conversation & turn manager** (`conversation/`, hosted by `nucleo/conversation_host/`) owns the conversation
   — the ONLY path for voice and text, ONE **non-reasoning** model per run chosen per-invocation (the `voice_brain` row
   of `config/models.default.json`: DeepSeek direct, OpenAI as the failover), its acts reaching the engine's existing
   doors (`conversation_host/acts*.py`); a typed line enters through `nucleo/cli/turn.py` (`POST /api/flash/say`). Work that does not fit a turn is a **task**: one `tasks`
@@ -133,7 +132,7 @@ loop** (`nucleo/pulse/loop.py` + `nucleo/pulse/scheduler.py`, own cron persisted
 
 ## 5. Brain config + models (nucleo)
 - **Model routing lives in `config/v2.py`** (env-first, hot-applied on reconnect), NOT in an external agent config:
-  - `fast` section (`FAST_PROVIDER`/`FAST_MODEL`/`FAST_BASE_URL`/`FAST_API_KEY`) — the FlashBrain voice model,
+  - `fast` section (`FAST_PROVIDER`/`FAST_MODEL`/`FAST_BASE_URL`/`FAST_API_KEY`) — the conversation manager's voice model,
     chosen **per invocation**; a **NON-reasoning** model (the `voice_brain` row). Do NOT use a
     reasoning model on the voice path (seconds of thinking latency; see §7).
   - `code_agent` section (`CODE_AGENT_*`) — the Brain Worker tier (Claude Code / Codex / Grok, `nucleo/workers/`).
@@ -147,13 +146,13 @@ loop** (`nucleo/pulse/loop.py` + `nucleo/pulse/scheduler.py`, own cron persisted
 Drop a folder `widgets/<id>/` with: `manifest.json` (id, version, title, description, whenToUse, keywords,
 entry:"widget.js"), `widget.js` (exports `render(el,data,ctx)`), and optionally `data.py` (`view_data(q="")`,
 `apply_action(action,payload)`, `coach_context()`). The catalog auto-discovers it (cached, mtime-invalidated);
-the brain learns it via `brief.for_brain()`; the desktop lazy-loads it. No server edits.
+the conversation manager learns it from the widgets' index in its state (`widgets/brief.py`) and `read_widget`; the desktop lazy-loads it. No server edits.
 
 ## 7. Decisions log (don't lose these)
 - **zaelar is an independent product** in its own repo; `.meshkore/docs/` is the portable knowledge.
-- **The brain is zaelar's OWN** (`nucleo/`, «Colmena») — an in-process two-speed brain with its own memory
-  (`memory/`) and event bus (`bus/`). No external agent, no per-turn CLI spawn: the FlashBrain is a warm streaming
-  provider in the LLM slot; a Brain Worker per task does async work off the voice path.
+- **The brain is zaelar's OWN** (`nucleo/`, «Colmena») — an in-process brain with its own memory
+  (`memory/`) and event bus (`bus/`). No external agent, no per-turn CLI spawn: the conversation manager runs one fast
+  model per run; a Brain Worker per task does async work off the voice path.
 - **Language**: voice-driven and multilingual. A first boot starts in **English** and switches to the operator's
   language as soon as it is detected; a returning user is greeted in their language from memory, and it switches
   live on request. UI strings come from `i18n/` (en+es shipped, any other generated on first contact).
@@ -161,11 +160,11 @@ the brain learns it via `brief.for_brain()`; the desktop lazy-loads it. No serve
   provider that actually spoke. Kokoro local (Apache-2.0, `make install-tts`) is the free, unlimited, private option;
   Cartesia is also wired. Cost taxonomy used in the UI: "gratis"=local·unlimited · "free-tier"=credit then paid ·
   "pago"=paid from the start.
-- **Voice (FlashBrain) model = a NON-reasoning model.** A reasoning model on the real-time path adds seconds of
+- **The conversation manager's (voice) model = a NON-reasoning model.** A reasoning model on the real-time path adds seconds of
   thinking latency (5s+ TTFT) and risks never closing the voice turn → zaelar goes silent. A non-reasoner answers
   in ~1s. Reasoning belongs OFF the critical path, in the Brain Workers (§5).
-- **Widgets isolated** (own layer, own store, lazy load) — designed for thousands; brain drives them via silent
-  tags, not hard-coupling.
+- **Widgets isolated** (own layer, own store, lazy load) — designed for thousands; the manager drives them through declared
+  acts (`show_widget`, `widget_action`, …), not hard-coupling.
 - **Speaker identity** = a client-side acoustic fingerprint (pitch+centroid+loudness) behind an interface that an
   embedding model can replace without changing callers.
 - **Cost framing**: paid hops = the brain models (DeepSeek direct for the voice turn, the memory writer and
@@ -188,7 +187,7 @@ through a lexical-semantic tier with disambiguation candidates.
 
 ## 10. Libraries & external APIs
 - **livekit-agents** (the AgentSession voice engine: STT/LLM/TTS plugins, Silero VAD, `MultilingualModel`
-  turn-detector — runs EMBEDDED in the server process) + the native **livekit-server** binary
+  turn-detector — runs in the voice's own process) + the native **livekit-server** binary
   (`make install-livekit`; **no Docker in the core**), **fastapi/uvicorn**, the vendored **LiveKit browser SDK**
   (`frontend/vendor/`), **loguru**, **python-dotenv**.
 - Models and voice: the rows of `config/models.default.json` (DeepSeek, OpenAI, Z.ai, Deepgram, Voxtral,
@@ -212,17 +211,17 @@ zaelar/
       components/ Orb · CameraUnit · TopBar · ConfigPanel · ConnStatus · Alert · ChatWall
       lib/       draggable.js · speaker-id.js       widgets/ desktop.js (window manager)
     vendor/      vendored LiveKit browser SDK
-  server/        SERVER — FastAPI app + routers + entrypoint (__main__.py); runs the LiveKit agent worker EMBEDDED
+  server/        SERVER — FastAPI app + routers + entrypoint (__main__.py); starts the voice process
   voice/         VOICE ENGINE (server-side): engine/ (LiveKit AgentSession + STT/TTS providers; pipeline/child.py = the
-                 voice's own process), child_process.py + remote_session.py (its link to the body), tag_protocol.py, observer.py, prompt.py, proactive.py, speech/
+                 voice's own process), child_process.py + remote_session.py (its link to the body), attention.py, tag_protocol.py, observer.py, proactive.py, speech.py
+  conversation/  the conversation & turn manager (ear, inbox, manager, ledger, mouth, composer, store, gateway)
   nucleo/        BRAIN «Colmena» (BRAIN=nucleo): conversation_host/ (hosts conversation/, the one path for voice and text) · switchboard/ · acts/ · dispatch/ + workers/ + cli/ (Brain Workers, the bridge) · circuit/ + request/ (a request's life: end state, row, settle, the asker) · events/ · pulse/ (loop, scheduler, notices) · consent.py · memory_agent/
   memory/        CENTRAL MEMORY — SQLite zaelar.db (sqlite-vec + FTS5 + RRF + graph + forgetting); absorbed old files/ as episodic layer
   bus/           EVENT BUS — in-process pub/sub (generalizes voice/observer.py) + durable SQLite log + SSE bridge
-  connectors/    external I/O: meshkore/ (cluster WS · FlashBrain untrusted profile · per-peer capsule) · architect/ · whatsapp/ · telegram/ · messaging/ (shared)
+  connectors/    external I/O: meshkore/ (cluster WS · its own composer, untrusted profile · per-peer capsule) · architect/ · whatsapp/ · telegram/ · messaging/ (shared)
   widgets/       WIDGETS full-stack per folder (manifest.json + widget.js + data.py) + runtime, store, server_api, brief, supervisor; _data/
   config/        .env.example · settings.py → settings.json (⚙ STT/TTS/voice/language) · v2.py (model routing + active_brain)
   tests/agent_headless/harness/       dev/eval: run.py, user_sim.py, judge.py, personas/  (not shipped)
-  tests/voice/e2e/agent/        voice tester: 2nd LiveKit participant that SPEAKS + LISTENS
   scripts/       install tooling (install-stt/tts-*.sh/.ps1)
   .meshkore/     MeshKore Standard — public/cluster.yaml, docs/, context/; logs → .meshkore/logs/
   Dockerfile · .dockerignore · Makefile · requirements.txt · CLAUDE.md   (root manifests; .venv shared)

@@ -8,8 +8,9 @@
 
 The **memory test-bot** (`tests/memory/e2e/bot/`) role-plays a PERSONA talking to Zaelar over a LONG
 conversation and, for every step, verifies that the HUMAN-like memory does the right thing along the **REAL
-path** (writing through the local LLM CORE `ingest_utterance`; reading the way the FlashBrain's `_brain_view`
-does = `memory_cache._compose` + `compose_recall`, WITHOUT an LLM). It does not measure what the bot SAYS but
+path** (writing through the local LLM CORE `ingest_utterance`; reading what the conversation manager's prefix
+carries of memory, `_brain_view` = `memory/state_cache._compose`, WITHOUT an LLM; recall is the model's own `recall`
+read). It does not measure what the bot SAYS but
 what the memory DOES.
 
 **The dimensions (A–Y + Z/AA/AB/AC)** — map in `TAXONOMY.md`. Core: **STATE** (A, Y), **SHORT** (B), **LONG**
@@ -55,7 +56,7 @@ flip-flop between fresh runs; re-verifying in a loop would just churn).
 
 - **(a) REAL memory bug** → fix the **CODE** as an improvement (`nucleo/memory_agent/processor/distill.py`,
   `nucleo/memory_agent/`, `memory/api/`, `memory/retriever/`, `memory/writer/`, `memory/consolidator.py`,
-  `nucleo/flash/*`). **NEVER soften the test.** Add a regression guard test.
+  `nucleo/conversation_host/memory_read.py`). **NEVER soften the test.** Add a regression guard test.
 - **(b) FLAKY** (passed before on a fresh run, differs now with no code change → variable canonicalisation by
   the CORE) → **ROBUST anchor**: a stable token + a query with a lexical bridge, or the category's PRIMARY member
   (verify with a `_brain_view` probe, not by re-running the whole wave).

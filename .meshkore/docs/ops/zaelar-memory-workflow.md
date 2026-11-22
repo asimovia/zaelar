@@ -12,8 +12,8 @@ status: current
 the memory change"), or when YOU have just touched something STRUCTURAL in memory and are about to call it done —
 run this checklist before saying you are finished.
 
-It exists because a memory change **radiates**: the substrate is written and read by many pieces (FlashBrain,
-memory agent, widgets, connectors, reset, episodic layer, viewer). Whenever the schema, the write HEART, the
+It exists because a memory change **radiates**: the substrate is written and read by many pieces (the conversation
+manager, memory agent, widgets, connectors, reset, episodic layer, viewer). Whenever the schema, the write HEART, the
 retriever or the read speeds change, you must verify that **all those interactions — on write AND on read — stay
 aligned**, document it in several places, test and commit. This workflow captures that once, so nobody has to
 re-investigate "who does this affect" every time.
@@ -60,7 +60,7 @@ any of the interactions above. Carry on as usual.
 |---|---|---|
 | **HEART — operator turn** | `nucleo/memory_agent.ingest_utterance` → `mem_processor.process` (LLM) / `classify` (fail-open) → `remember`/`_write_atom` | New pills respect the schema (`slot`/`meta`/`ttl`); fail-open still works without Ollama; wiring in the conversation manager's record (`nucleo/conversation_host/record.py`, in the background). |
 | **SHORT conversational buffer** | `nucleo/conversation_host/record.py` (the pair of each answered batch, filed by `conversation/manager/record.py`: `memory.write(kind='conv', level='short', ttl_days=…)`) | It stays EPHEMERAL (TTL), NOT durable; it feeds `recent_short`; it does not re-inflate memory with raw writes. |
-| **SlowBrain / agents** | `nucleo/memory_agent.remember({text,kind[,slot,meta]})` (the only sanctioned SlowBrain writer); `nucleo/dispatch/` | It passes `slot` for singular facts; it does not block. |
+| **Engine-side agents** | `nucleo/memory_agent.remember({text,kind[,slot,meta]})` (`memory_agent/external.py`, the sanctioned writer); `nucleo/dispatch/` | It passes `slot` for singular facts; it does not block. |
 | **Brain Workers (EXTERNAL)** | `hbmem remember` (`nucleo/cli/mem.py`) → `POST /api/memory/remember` (`memory/server_api.py`) → `memory_agent.remember_external` | It requires the per-task token (mem_cli headers); it applies the P0a gates + identity-slot veto + `meta.source="worker:<id>"`; it NEVER touches `state`; the worker's Bash stays limited to the CLIs (`dispatch._tools_for` without bare "Bash"). Session result: only if `ok` (`workers/session._deliver`). |
 | **Worker context at START** | `nucleo/dispatch._compose_context` → `memory_agent.compose_context` | The «CONTEXTO DE MEMORIA» block of the worker prompt is NOT empty (guard in `tests/agent_headless/unit/test_dispatch.py`). |
 | **Hard reset** | `nucleo/reset.py` (`set_state({trabajo_interrumpido})` + `memory.write(level='short')`) | Freezing to STATE + logging to SHORT stay valid with the new schema. |
@@ -81,7 +81,7 @@ any of the interactions above. Carry on as usual.
 | **SHORT (µs, whole working set)** | `memory.recent_short()` → `memory.compose_state()` (its recent-conversation section) | It still reads directly (no embeddings) and bounded (limit/max_chars). |
 | **LONG (ms, on demand, off-loop)** | the manager's `recall` read (`nucleo/conversation_host/memory_read.recall`) → `memory.query` → `retriever.search` → **reranker** (`memory/rerank.py`, fail-open); `asyncio.to_thread` | It NEVER enters the event loop; scoring stays coherent; the reranker stays fail-open. |
 | **Brain Workers (serial read)** | `hbmem recall` → `POST /api/memory/recall` → `memapi.query()` | It stays read-only and filters `untrusted` (the retriever does it); it never opens the DB. |
-| **SlowBrain (off-hot-path, may use an LLM)** | `nucleo/memory_agent.compose_context` | The only face that may use a recall LLM — verify it stays off-hot-path. |
+| **Worker context (off-hot-path, may use an LLM)** | `nucleo/memory_agent.compose_context` (`memory_agent/dossier.py`) | The only face that may use a recall LLM — verify it stays off-hot-path. |
 | **Viewer / diagnostics** | `memory/viewer.py` → `GET /api/memory/viewer/*` → `MemoryMap.js` + `components/memory/` | No stored row leaves the viewer and every total is a COUNT (node 1.11); a new kind that is not his own fact is kept out of `_OWN_KINDS_SQL`. |
 
 > **Golden latency rule (repeated because it is easy to break):** **LLM on WRITE (off-hot-path), DIRECT queries

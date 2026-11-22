@@ -15,7 +15,7 @@ it closed — run this checklist before saying you are done.
 > **Not every change under `widgets/` triggers it.** A comment, an internal rename, a style tweak inside one
 > widget that touches neither the contract nor the architecture → **this workflow is not needed**, carry on as
 > usual. It is for **structural** changes: a new tag, a new `manifest.json` field, a storage change, a change in
-> who may mutate what (SlowBrain/FlashBrain), a change in the refresh mechanism, a change in the validation gate,
+> who may mutate what (the conversation manager / a Brain Worker), a change in the refresh mechanism, a change in the validation gate,
 > or a new widget "kind". See [[zaelar-modules]] §Widgets for the current state of the system, and
 > [[zaelar-change-protocol]] / [[zaelar-docs-sync]] for the general protocols this one specialises for `widgets/`.
 
@@ -52,7 +52,7 @@ document is needed.
 | A new tag or a syntax change (`tag_protocol.py`) | `widgets/brief.py` (`TAG_PROTOCOL`) · `nucleo/conversation_host/prefix.py` if the conversation manager must know it or be blocked from it · `zaelar-modules.md §Widgets` · public diagram (`/technology`, outside this repo, + its `.ts`, only for a change that matters to an outside reader) |
 | A new `manifest.json` field (e.g. `actions`, `safe`, `kind`) | `widgets/AGENTS.md` (the contract for hand editors) · `widgets/generator.py` → `_CONTRACT`/`_CREATE_PROMPT`/`_MODIFY_PROMPT` (the contract for the code agent) · `widgets/brief.py` if the brain must read it |
 | The storage model (`widgets/store.py`) | a **lazy, automatic** migration, never a manual script nor data loss (same pattern as the `_v` schema migration) · `widgets/AGENTS.md` · the generator's `_CONTRACT` · doc + diagram |
-| Brain↔widget governance (who mutates what) | `nucleo/conversation_host/acts*.py` + `declared.json` (dispatch + the declaration of the acts `start_task`/`build_widget`/`set_rule`) · `nucleo/dispatch/` (SlowBrain) · `nucleo/conversation_host/prefix.py` · `widgets/brief.py` · doc + diagram |
+| Brain↔widget governance (who mutates what) | `nucleo/conversation_host/acts*.py` + `declared.json` (dispatch + the declaration of the acts `start_task`/`build_widget`/`set_rule`) · `nucleo/dispatch/` (Brain Workers) · `nucleo/conversation_host/prefix.py` · `widgets/brief.py` · doc + diagram |
 | The refresh mechanism (SSE/poll) | `desktop.js` · `sse.js` · `widgets/AGENTS.md` (the "no polling" rule) · doc + diagram |
 | **Any VISIBLE string of a built-in widget** (label, title, button, empty state, `placeholder`, `title`) | `tt("key", params, "<the literal>")` in the `widget.js` + the row in `i18n/genesis/en/ui.json` **and** `es.json` · bump `MANIFEST_VERSION` if the SET of keys changes · the gate at node 4.11 requires it and fails the build |
 | **The NAME of a widget or a surface** | `widgets.<id>.name` / `surfaces.<id>.name` in both bundles — NOT `manifest.json`, which stays as the fallback and as an alias so voice keeps answering to the factory word · `widgets/registry.py::display_name` is the only reader |
@@ -120,9 +120,8 @@ specifically:
 - `make test` (imports/health) and `make test-widgets` (contract + golden + ES-module parse of EVERY widget) —
   both green before continuing.
 - If the change touches brain↔widget dispatch/governance: test it **live** against the real system (not only by
-  reading code) — e.g. by calling `nucleo.llm.fast_client.FastClient()` (FlashBrain) and `nucleo.dispatch`
-  (SlowBrain) directly to confirm both speeds behave as expected with the new prompt/brief, and that
-  `escalate_to_slowbrain` escalates what it should. Clean up any test data left in the real stores when you
+  reading code) — through the text channel (`make flash-serve` + `make flash T="…"`, the real conversation manager)
+  confirm the act reaches its door, and that work becomes a task (`start_task`) only when it should. Clean up any test data left in the real stores when you
   finish (never leave a "test meeting" in the operator's agenda).
 - If you touched the public widgets diagram: build the site (it fails on type/syntax errors) and, if you touched
   the SVG geometry, check it by eye in the browser (no box spills out of its group, text fits the box height for

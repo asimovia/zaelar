@@ -58,7 +58,7 @@ Built (B9): the mouth's voice half (`nucleo/conversation_host/voice_mouth.py`) a
 - A line on the voice channel is said with the manager's `say_id` and `conv` set.
 - `/voice/say` takes `cut`: the speech in course stops first, and with no text that is a pure stop.
 - Its `done` says how much sounded (`spoken_chars`), from the speech's own chat item, which LiveKit cuts to the
-  synchronized transcript. A line of the manager's keeps that item, which never reaches the old turn's record.
+  synchronized transcript. A line of the manager's keeps that item.
 - The acks reach the conversation in its thread: `SayStarted`, then `SayEnded` — `cut` or `played`, what sounded as
   `agent_estimate` — or `unknown` on an error.
 - LiveKit interrupts nothing in a manual session, so the voice process cuts our voice itself: his voice that rose after

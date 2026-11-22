@@ -21,7 +21,7 @@ status: stable
 - Icons are SVG from `lib/icons.js` (no emoji as UI chrome); status colors are `--hb-ok/--hb-warn/--hb-risk` tokens; primary buttons share one gradient.
 
 **Never**:
-- NO reasoning model on the voice path — FlashBrain MUST be non-reasoning (latency hard rule).
+- NO reasoning model on the voice path — the conversation manager's model MUST be non-reasoning (latency hard rule).
 - No custom watchdog on the realtime voice path; proactivity comes from the nucleo loop/cron.
 - No business logic in `frontend/`; no fresh hex for status colors; no per-component icon-button sizes.
 - No external agent or cloud dependency on the default path — local-first, cloud is opt-in.

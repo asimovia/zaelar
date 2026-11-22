@@ -36,12 +36,12 @@ surface and should not know whom it talks to. If you need both, separate them fr
 proof the boundary is in the right place: *adding a second provider touches the registry and one client module,
 and ZERO lines of the widget*.
 
-**1.2 Does the FlashBrain need a new tool? Almost always NO.** The tool catalog travels WHOLE on every turn,
-including the one that says "hi", and it has a ceiling enforced by a test. **A widget's declared actions ARE its
-skills** — the FlashBrain runs them through the generic `widget_data` tool that already exists, and a catalog
-entry costs ONE line of prompt, not a tool slot. A new tool is only justified when the capability **has no
-widget** (`web_search`, `recall`). If you add one, you must trim another: the ceiling lives in
-`tests/agent_headless/unit/flash/test_router.py`.
+**1.2 Does the conversation manager need a new act or read? Almost always NO.** Its reads and acts
+(`nucleo/conversation_host/declared.json`) travel in the stable prefix on every run, including the one that says
+"hi", under the prefix's token ceiling. **A widget's declared actions ARE its skills** — the manager runs them
+through the generic `widget_action` act that already exists, and a widget entry costs ONE line of the widgets
+index, not an act. A new act or read is only justified when the capability **has no widget** (`web_search`,
+`recall`); the catalogue it belongs to is `zaelar-architecture.md §8`.
 
 **1.3 Does it run in the BACKGROUND?** (This must be decided, not omitted.) Does its data change on its own, off
 screen, in a way the operator might ask about by voice without opening the card? A mailbox, a feed, the weather →
@@ -170,7 +170,7 @@ them produce an empty surface or an invisible capability.
 | 9 | `connectors/catalog/<id>.json` with `state: "built"` | the connector does not show up in capability search, and if it was `planned` it keeps being offered as pending |
 | 10 | `ChatWall.js::CONN_FAMILY_ORDER` if the FAMILY is new | the family falls into the "alphabetical at the end" drawer and the connector is painted under Infrastructure |
 | 11 | `chat.connFamily.<fam>` in `en.json` **and** `es.json` | `t()` returns the KEY: `chat.connFamily.agenda` appears as a section title |
-| 12 | `nucleo/turn/prompt/catalogs.py` | the brain has the VERB but not the STATE — and narrates instead of acting |
+| 12 | `nucleo/self/catalogs.py` (`connector_facts`, read by the manager's state blocks) | the brain has the VERB but not the STATE — and narrates instead of acting |
 | 13 | `.meshkore/credentials/README.md` | nobody knows which variable to fill in, or where the credentials file goes |
 | 14 | `.meshkore/docs/modules/zaelar-connectors-inventory.md` | the list stops telling the truth the same day |
 | 15 | **`widgets.<id>.name` in `en.json` AND `es.json`** | the card is titled from `manifest.json`, i.e. in whatever language you wrote it, for everyone |
@@ -195,7 +195,7 @@ The check takes ten seconds: `grep -n "<field>"` in the producer and in the cons
 
 ---
 
-## 5. The FlashBrain's skills — how the capability is declared
+## 5. The widget's skills — how the capability is declared
 
 All of this lives in `manifest.json`, and all of this is what the model sees.
 
@@ -309,14 +309,12 @@ do that part, and the design has to say so instead of pretending otherwise.
   window opened after an `await` is blocked by every browser **silently**. That is why the card opens the popup
   SYNCHRONOUSLY in the click and fills its `location` afterwards.
 - **By voice, the action does the half it can: it leaves the card ON the step with the button.** Returning the
-  URL does not help: the turn's widget executor (`nucleo/flash/tool_executor_widget.py`) keeps `{widget, act}` and **drops the action's result**,
-  so nothing you return reaches the model or the operator. The nudge travels through `view_data()` with the token
+  URL is not the way: the nudge travels through `view_data()` with the token
   shape the pushed view already uses — a COUNTER (asking twice lands twice) and an `at` that EXPIRES (tomorrow's
   repaint does not open a setup screen on top of them).
 - **The screen moves even when the connector REFUSES.** If the nudge depended on the URL coming out right, the
   case that most needs a screen — no OAuth app registered — would be exactly the one without it.
-- **The sentence is declared by the MANIFEST, not by the result.** Since the result is dropped, the only way the
-  voice knows what to say is the action's `desc`, which does travel in the prompt: call it, tell them to press the
+- **The sentence is declared by the MANIFEST, not by the result.** The action's `desc` is what the model reads: call it, tell them to press the
   button, and **never dictate the URL**.
 - **A "web" OAuth client requires the return URIs registered BEFOREHAND**, or Google answers `invalid_client` at
   the END of a flow that looks healthy. Print the exact list and put it in the credentials README.
@@ -334,7 +332,7 @@ This is what gets skipped once the technical part works and it feels finished.
    registry; with a different id — even a nicer one — search will never know it is linked.
 3. **The registry row and its family**, with the family wired at points 10 and 11 of §4.
 4. **The list**: a row in `.meshkore/docs/modules/zaelar-connectors-inventory.md`, with its widget and its doc.
-5. **The brain**: its state in `nucleo/turn/prompt/catalogs.py`, and — if it introduces a capability the model has never
+5. **The brain**: its state in `nucleo/self/catalogs.py`, and — if it introduces a capability the model has never
    seen — **the sentence that NAMES its mechanism**. A capability named without its mechanism gets improvised: the
    model invents a tool that does not exist.
 
@@ -438,7 +436,7 @@ WIRING  (the 16 points of §4, one by one)
 [ ] _STDLIB_EXEMPT if relevant           [ ] run_testmap.py
 [ ] catalog/<id>.json state:"built", id == id of the live row
 [ ] CONN_FAMILY_ORDER + chat.connFamily.<fam> in both bundles (if the family is new)
-[ ] nucleo/turn/prompt/catalogs.py (the STATE, not just the verb)   [ ] credentials/README.md
+[ ] nucleo/self/catalogs.py (the STATE, not just the verb)   [ ] credentials/README.md
 
 ROUTING  (§5 — the half that gets forgotten)
 [ ] whenToUse names the service AND the linking verb, with its boundary, and FITS in 300

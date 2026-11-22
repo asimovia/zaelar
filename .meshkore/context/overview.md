@@ -8,8 +8,8 @@ status: stable
 Zaelar is a **personal operating system you talk to**: one voice agent that runs your agenda, your messages and
 your errands, opens what you ask for as **widgets** on a canvas, and **remembers** who you are. Public tagline
 (zaelar.com): «A personal agent you talk to — for your agenda, your messages and your errands. The Personal
-Operating System.» It runs on its **own brain** — `nucleo/` («Colmena»: FlashBrain for the sub-second voice turn,
-Brain Workers for errands that do not fit in a turn) — with its **own memory** (`memory/`, one SQLite file). No
+Operating System.» It runs on its **own brain** — `nucleo/` («Colmena»: the conversation manager for the sub-second
+voice and text turn, Brain Workers for errands that do not fit in a turn) — with its **own memory** (`memory/`, one SQLite file). No
 external agent in the loop.
 
 **Two ways to run the same engine** — one codebase, no fork:

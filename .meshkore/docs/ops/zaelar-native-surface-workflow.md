@@ -46,11 +46,10 @@ UNREACHABLE**, and an unreachable surface gets diagnosed as «the model did not 
 | 6 | `i18n/genesis/en/ui.json` **and** `es.json` — every label, empty state and tooltip, plus `surfaces.<id>.name` | `t()` returns the KEY, which is truthy — the raw key is painted |
 | 7 | `frontend/app/core/system-surfaces.js` — the entry with `name` + `aliases` (`phase: "tab"` when it is not mounted on its own) | the voice cannot name it |
 | 8 | `widgets/system_surfaces.py` — the backend mirror (the sync test fails if you skip it) | the resolver does not know it |
-| 9 | the tool executor (`nucleo/flash/tool_executor*.py`, run by the one turn pipeline for voice and text) — a `show_widget` that names the surface must route to it, not ask «which widget?» | the model picks `show_widget` and the turn ends in a clarifying question |
-| 10 | `nucleo/turn/prompt/catalogs.py::canon_panel` — the `show_panel` argument → tab id | the model's argument lands on the default tab |
-| 11 | `nucleo/flash/router_catalog.py` — the `show_panel` description names it (**paid for by compressing, never by raising a ceiling**: `test_router.py` + `test_the_prompt_prose_only_shrinks.py`) | the model has no reason to call the tool for it |
-| 12 | `tests/run_testmap.py` — the rendered test and the voice test, each with its node | the tests exist and nobody runs them |
-| 13 | `nucleo/self/catalog.json` — `surface:<id>` (and any new act, tool or Settings section) in an entry's `covers`, its words in `i18n/genesis/{en,es}/self.json` | the agent cannot say what the surface is or how to open it (V2-932; `test_everything_it_can_do_is_in_its_self_catalog.py` names it) |
+| 9 | `nucleo/self/catalogs.py::wall_tab_for` — a `show_widget` that names the surface (`nucleo/conversation_host/acts.py::_canvas`) must open its tab, not ask «which widget?» | the model picks `show_widget` and the run ends in a clarifying question |
+| 10 | `nucleo/conversation_host/declared.json` — the `show_panel` act: its `panel` enum and its `about` name the tab (**paid for by compressing, never by raising the prefix's ceiling**) | the model has no reason to call the act for it, or its argument is refused |
+| 11 | `tests/run_testmap.py` — the rendered test and the voice test, each with its node | the tests exist and nobody runs them |
+| 12 | `nucleo/self/catalog.json` — `surface:<id>` (and any new act, tool or Settings section) in an entry's `covers`, its words in `i18n/genesis/{en,es}/self.json` | the agent cannot say what the surface is or how to open it (V2-932; `test_everything_it_can_do_is_in_its_self_catalog.py` names it) |
 
 ## 3. Aliases: measure the NEIGHBOURHOOD, not the phrase
 

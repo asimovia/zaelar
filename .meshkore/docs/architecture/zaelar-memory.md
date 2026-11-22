@@ -3,8 +3,7 @@
 > **Status:** operational. Top-level module `memory/` — see §Modules. Key pieces: the SQLite substrate, a
 > three-speed read path, the write HEART (an LLM that distils every turn into pills), the memory map viewer and
 > observability, light and deep (REM) sleep, a canonical slot registry with the v2 `value`/`change` atom contract,
-> a gated external write path for Brain Workers, RAILS projected into `state.rails`, the `recall` tool of the
-> FlashBrain, the multi-axis worker dossier (`compose_context`), and memory models chosen by benchmark
+> a gated external write path for Brain Workers, the conversation's `recall` read, the multi-axis worker dossier (`compose_context`), and memory models chosen by benchmark
 > (model-benchmark log, kept outside this repo).
 >
 > **At a glance**
@@ -54,14 +53,14 @@ configurable providers: cloud by default so that every deployment measures the s
   (a **single writer**) touches the database → zero write collisions. Readers use **WAL** and never block.
 - **Search in milliseconds.** This is the **hot path**: a prompt arrives and the **minimal context** has to be
   composed as fast as possible.
-- **Writers:** the FlashBrain, the SlowBrain's memory agent, and widgets (e.g. messaging dumps what comes in).
+- **Writers:** the conversation manager (its record and his words to the HEART), the memory agent, and widgets (e.g. messaging dumps what comes in).
   **What is irrelevant is discarded on the fly**; what is relevant is kept.
 - **MONOLINGUAL — the memory lives in the OPERATOR'S LANGUAGE.** The whole system adapts to ONE language (the
   person's; if they speak German, everything moves to German — see `voice/engine/core/langs.py`,
   `ZAELAR_LANGUAGE`). The memory is NOT multilingual inside: the **HEART distils every pill in the canonical
   language** (`state.language`), **translating** whatever the operator says in another language — and **never
   discards a durable fact because it came in another language** (`nucleo/memory_agent/processor/distill_prompt.render`). So READING is
-  always same-language (no cross-lingual gap, no complexity of indexing N languages). The FlashBrain DOES
+  always same-language (no cross-lingual gap, no complexity of indexing N languages). The conversation's model DOES
   **understand** several languages (STT + model) and its gates/heuristics are es/en tolerant, but what is STORED
   and RECALLED stays in the operator's language. *Why:* a multilingual memory multiplies the cost (embeddings and
   recall across languages, duplicates per language) without helping the real case — one operator with their
@@ -69,17 +68,16 @@ configurable providers: cloud by default so that every deployment measures the s
 
 ## Layers (human-like memory)
 
-- **State** — the VARIABLE part of the context that is **ALWAYS injected into the prompt, without search** (a
-  fixed-table read, µs), as opposed to the FIXED part of the core (instructions/goal). It is the "what happened two
+- **State** — the VARIABLE part of the context, read **without search** (a fixed-table read, µs), as opposed to the
+  FIXED part of the core (instructions/goal); the conversation's Memory port reads what it needs of it every run
+  (`nucleo/conversation_host/memory_read.py`). It is the "what happened two
   hours ago is practically in context". It carries: our name and the person's, language, rules of address (direct
   vs elaborate…), where they live, topics discussed, and the **LIVE UI CONTEXT — what the operator has IN FRONT of
-  them right now**: `open_widgets` (widgets open on the canvas), `activity`/`sessions` (SlowBrain tasks/sessions in
-  progress) and **`rails`** (live runs of the FlashBrain RAILS — what is being searched/playing and the ISOLATED
-  `sin_resolver` failures that can be resumed — projected by `nucleo/rails.py`, rendered as "Rails in progress").
+  them right now**: `open_widgets` (widgets open on the canvas), `activity`/`sessions` (Brain Worker tasks/sessions in
+  progress).
   With that the brain resolves "modify/open the X widget" by looking at what is on screen — if it is open or the
   only one, it acts without asking. `open_widgets` is written by the frontend (authoritative for the canvas,
-  `POST /api/canvas/state` from `desktop._persist()`); `activity`/`sessions` by the SlowBrain dispatcher; `rails`
-  is projected by `nucleo/rails.py`. The operator's spoken RULES no longer live here: since V2-806 they are rows of
+  `POST /api/canvas/state` from `desktop._persist()`); `activity`/`sessions` by the dispatcher (`nucleo/dispatch/registry.py`). The operator's spoken RULES no longer live here: since V2-806 they are rows of
   the rules table (`rules/`, `zaelar-rules.md`), and the old `rules` / `rule_scopes` keys are imported there once.
   Schema in `memory/state.py`.
 - **Short term = RECENT memory (short term and recency are THE SAME module, ONE format).** They are so closely
@@ -105,8 +103,8 @@ a second, orthogonal dimension that the code builds: the **SCOPE** — WHOSE/WHA
 rings, from widest to narrowest:
 
 1. **The operator's GLOBAL state** (`memory/state.py`, table `state`, single row `id=1`) — the awareness of itself
-   and of its surroundings that the FlashBrain ALWAYS carries in the prompt: identity/mission, language, address,
-   location, `rules` (the operator's style rules), `open_widgets`/`activity`/`sessions`/`rails` (live UI context),
+   and of its surroundings: identity/mission, language, address,
+   location, `open_widgets`/`activity`/`sessions` (live UI context),
    `security` (hard flags such as `secrets_voice`). There is ONE operator and ONE row — this is the ring that voice
    and chat share.
 2. **Per-RELATIONSHIP state** (a cluster conversation with ANOTHER agent) — lives in TWO complementary pieces, both
@@ -133,7 +131,7 @@ rings, from widest to narrowest:
    phase was yesterday's finished task in?", only "how is the current one going?"); (c) mixing it with durable
    memory would bloat the database with thousands of rows of transient progress. Two bridges connect it to rings
    1-2 without persisting it whole: **upwards** — `nucleo/pulse/loop.py` projects the RAM registry into ring 1
-   (`state.sessions`, ~1 Hz) so the FlashBrain KNOWS there are tasks in progress and can send them follow-ups;
+   (`state.sessions`, ~1 Hz) so every reader KNOWS there are tasks in progress (the conversation reads them as its OPEN block, `nucleo/switchboard/board.py`);
    **on completion** — ONLY the final result, if `ok=True`, is written as a normal durable pill via
    `memory_agent.remember()` (with provenance `meta.source="worker:<id>"`) — the process disappears, the FACT it
    produced remains. A special sub-piece (`dispatch._WEB_RESUME`, also RAM) keeps the minimum needed to RESUME an
@@ -263,7 +261,7 @@ CREATE TABLE journal (
 
 ## Hybrid retriever (hot path · ms)
 
-**State** is always injected (no search). For everything else: vector (sqlite-vec) **∥** keyword (FTS5) in
+**State** is read without search. For everything else: vector (sqlite-vec) **∥** keyword (FTS5) in
 parallel, **RRF** fusion, and ordering by weighted score.
 
 **Lanes (2026-10-26, CRIT-M9).** Inbound messages (`kind='msg'`: WhatsApp, Telegram, email) are their OWN lane:
@@ -275,33 +273,11 @@ provenance (`memory.provenance`: id, date, level, kind, slot, source, lane), and
 reader, `memory.conversation(hours, query)` over the `conv` turns, exposed as `mem_cli history` and as
 `source=conversation` on `/api/memory/recall`.
 
-**The conversation lane of the turn's recall (V2-865).** The model's `recall` used to read only the durable pills
-(`mid`/`long`); a pill the distiller kept of an episode can be true and still miss the one datum (a name that was
-in zaelar's own reply). The old turn's recall composer also carried the matching `conv` turns of
-the last 48 h (the buffer's own reach), at most 4 turns, each side of a line cut at 200 chars as rendered, under
-«Lo hablado antes, literal y con hora:» — one line per turn `· HH:MM él: «…» · tú: «…»` — and returns a block even
-when no pill matched (`timings["recall_conv_turns"]`). It reads `memory.conversation(query, by="relevance",
-skip_newest=5)` twice: first with the operator's OWN sentence (`his_words`, handed over by the voice recall pass),
-then with the model's query, merged and put back in chronological order. The model's query is its paraphrase of his
-request, and the paraphrase's words reach the turns ABOUT the request rather than the one that answered it.
-`skip_newest` leaves out the LIVE CHAIN (`history.live_conv_ids`: the newest turns only while they chain to now with
-gaps under `LIVE_GAP_MIN`, 12 min — empty after a night's silence). `by="relevance"` puts first the turns that carry
-the most DISTINCT query terms (newest among equals; not bm25, which crowns the shortest row repeating one word), and
-three filters keep the echoes of the request out of the pick: a row whose operator words mostly ARE the query
-(`REPEAT_OVERLAP` 0.6, queries of four words or more) is his earlier attempt and is dropped — unless it is also the
-oldest matching turn there is, the original request said again almost word for word, which stays with its answer
-(`_oldest_repeat`); one episode (turns under
-12 min apart) gives at most `EPISODE_ROWS` (2) turns; and the FTS stop list drops the words of a REFERENCE to the
-conversation («asked», «earlier», «today», «ago», «pedí», «antes», «hoy», «hace»…) besides the English function
-words. Without them the top of the ranking was one complaint episode said five ways while the turn, hours older,
-that named what he meant waited below. The output stays chronological either way.
-
-A turn whose sentence refers to the conversation (`needs_recent`: «some messages ago», «I did ask you», «yesterday»,
-«last night», «the one you found», «te pedí», «anoche», «la que pusiste»…) fires the recall as `needs_recall` does.
-And an ORDER that needed the recalled fact is carried out: the recall's answer pass has no tools, so
-`nucleo/acts/repair_after_lookup.voice_after_recall` runs one bounded pass on the card the brief names, with what was
-recalled as the fact — the sibling of `voice_after_search` — unless the recall came back as an empty thread, the turn
-already acted, or a music request holds it.
+**The conversation's `recall` read** (`nucleo/conversation_host/memory_read.recall`) is `memory.query(query,
+limit=k, reinforce_used=False)` over the own lane: durable pills, no reinforcement. His past conversation turns are
+not part of it; they are read by `memory.conversation(hours, query)` (`mem_cli history`, `/api/memory/recall`
+with `source=conversation`). The manager's own conversation (the turns before the last long silence marked as an
+earlier session) comes from its ledger, not from memory.
 
 ```
 score = α·semantic_relevance + β·recency + γ·importance + δ·usage_weight
@@ -683,14 +659,13 @@ collisions; readers use WAL without blocking.
 
 | Operation | Path | Who uses it |
 |---|---|---|
-| `memory.write(item)` | async (queue) · slow is OK | FlashBrain · memory agent · widgets |
-| `memory.query(prompt, budget) → ctx` | **direct · ms** (read), but the FlashBrain calls it **off the event loop** (`asyncio.to_thread`) and **on demand** | SlowBrain dispatcher · FlashBrain (recall) |
-| `memory.state() → dict` | direct · µs (fixed table) | the composer (always) |
-| `memory.recent_short(limit, max_chars) → list` | direct · µs (direct read, NO embeddings) | the composer: SHORT term **whole** into the prompt |
-| `memory.day_ledger(hours, *, skip_newest, gap_min, max_episodes) → [{start,end,turns,u,a,last_a}]` | direct · µs (direct SQL, NO embeddings) | `day_block` and the composer's stats: the day's episodes (V2-865) |
-| `memory.day_block() → str` | direct · µs | «HOY, EN ESQUEMA» (V2-865) |
-| `memory.conversation(hours, query, limit, max_chars, *, skip_newest, by) → [{id,ts,at,who,text}]` | direct · ms (FTS5 with a query) | `mem_cli history`, `/api/memory/recall`, the conversation lane of the turn's recall (V2-865) |
-| `memory.recent_window(limit, max_chars, *, gap_min) → [{role,content}]` | direct · µs (direct read, NO embeddings) | seeds `brain._window` at startup with the LIVE episode only (`gap_min`, V2-865) + the second short-term pass (short-term circuit) |
+| `memory.write(item)` | async (queue) · slow is OK | the conversation's record (`conversation_host/record.py`, one `conv` pair per answered batch) · memory agent · widgets |
+| `memory.query(prompt, budget) → ctx` | **direct · ms** (read), always **off the event loop** (`asyncio.to_thread`) and **on demand** | dispatcher (worker context) · the conversation's `recall` read |
+| `memory.state() → dict` | direct · µs (fixed table) | the conversation's Memory port (every run) |
+| `memory.recent_short(limit, max_chars) → list` | direct · µs (direct read, NO embeddings) | the composed STATE block (unread on the conversation's path) |
+| `memory.day_ledger(…)` / `memory.day_block()` | direct · µs (direct SQL, NO embeddings) | the composed STATE block (unread on the conversation's path) |
+| `memory.conversation(hours, query, limit, max_chars, *, skip_newest, by) → [{id,ts,at,who,text}]` | direct · ms (FTS5 with a query) | `mem_cli history`, `/api/memory/recall` |
+| `memory.recent_window(limit, max_chars, *, gap_min) → [{role,content}]` | direct · µs (direct read, NO embeddings) | the workers' recent-conversation block (`nucleo/workers/prompts/context.py`), `memory_agent/answer_frame.py` |
 | `memory.reinforce(ids)` | async (event) | fired by the retriever when memories are used |
 | `memory.pin(id)` / `unpin(id)` | async | operator (by voice) · memory agent |
 | `memory.load_episode(id) → bytes/text` | direct (lazy) | agents when told to "look at the file" |
@@ -707,12 +682,11 @@ or touch the database directly.
 **WRITING (all async, through the `memory/api/` facade — never the database directly):**
 
 - **Is it something the operator said/wrote in a turn?** → do NOT call `memory.write` by hand. Pass it through the
-  HEART: `await nucleo.memory_agent.ingest_utterance(text)` (the FlashBrain already does this on every directed
-  turn). The LLM processor decides whether it is stored, where and how. That way the memory LEARNS instead of
+  HEART: `await nucleo.memory_agent.ingest_utterance(text)` (the conversation manager already does this for every
+  answered batch, `nucleo/conversation_host/record.py`). The LLM processor decides whether it is stored, where and how. That way the memory LEARNS instead of
   accumulating raw text.
-- **Are you the SlowBrain / an agent wanting to remember a result or a specific fact?** → `await
-  nucleo.memory_agent.remember({"text": …, "kind": "result"|"fact"|…})`. It is the SlowBrain's ONLY sanctioned
-  writer; it auto-classifies if you do not set `level`. You can set `slot` (singular fact → exact supersede) and
+- **Are you engine code wanting to remember a result or a specific fact?** → `await
+  nucleo.memory_agent.remember({"text": …, "kind": "result"|"fact"|…})`. It is the ONLY sanctioned writer for that; it auto-classifies if you do not set `level`. You can set `slot` (singular fact → exact supersede) and
   `meta`.
 - **Are you a Brain Worker (a headless process OUTSIDE the server)?** → talk HTTP to the live server:
   `python -m nucleo.cli.mem recall "<query>"` (read) and `… remember "<fact>" [--slot x]` (write via
@@ -721,17 +695,16 @@ or touch the database directly.
   that reason).
 - **Is it LIVE UI CONTEXT (what the operator has in front of them)?** → `memory.set_state({...})` (shallow patch).
   Two owners write it: the **frontend** reports the open widgets (`POST /api/canvas/state` from
-  `desktop._persist()` → `set_state({open_widgets})`) and the **SlowBrain dispatcher** the tasks in progress
-  (`nucleo/dispatch/` → `set_state({activity})`). It is ALWAYS in the prompt and visible in the map. It is not
+  `desktop._persist()` → `set_state({open_widgets})`) and the **dispatcher** the tasks in progress
+  (`nucleo/dispatch/registry.py` → `set_state({activity, sessions})`). It is visible in the map. It is not
   memory that learns: it is the reflection of the "now".
 - **Are you a CONNECTOR dumping incoming data from an external SOURCE (messaging, cluster, another agent)?** → use
   **`memory.ingest_message(source, entity, text, *, trust, durable, group, directed)`** — the UNIFIED TYPED path
   (multi-source). Whether there are two connectors or many, a cluster peer («Zalo») or a WhatsApp chat: they all
   come in here with their `source` (whatsapp/telegram/cluster/agent/email/**music**/…) and `entity` (who), which
   are **indexed in `meta`** (→ direct read by type with `recent_by_source`) **and** in the text (`[source] entity:
-  body`). It is also the writeback path of the **RAILS**: e.g. the music rail writes every playback with
-  `ingest_message(source="music", entity=<artist>, durable=True)` → history + tastes. **`trust`** is KEY:
-  `operator`/`external` (the owner's own data) enter the FlashBrain's passive block; **`untrusted`** (a cluster
+  body`). **`trust`** is KEY:
+  `operator`/`external` (the owner's own data) may enter the passive reads (`salient_long`, recall); **`untrusted`** (a cluster
   peer/foreign agent) stays in **QUARANTINE** — it is NEVER injected into the passive prompt (anti prompt
   injection), it only surfaces on an EXPLICIT query. `durable=True` → level `mid` (persists + concepts for the
   graph); `short` by default (recency). `slot` (optional) = canonical key → **exact supersede**: every ingestion
@@ -758,8 +731,8 @@ or touch the database directly.
   we talking about". Over-includes on purpose (cheap).
 - **LONG** (`memory.query(prompt, budget)`) — ms, retriever vec+FTS→RRF. For real recall ("where did Bartolo live",
   "a message from months ago"). It is the only layer that tolerates waiting; **on demand** and **off the event
-  loop** (`asyncio.to_thread`) from the FlashBrain. The SlowBrain may use `compose_context` (recall + a cheap LLM
-  router) because it runs off the hot path.
+  loop** (`asyncio.to_thread`) from the conversation's `recall` read. A worker's context uses `compose_context`
+  (recall + a cheap LLM router) because it runs off the hot path.
 - **BY TYPE / SOURCE** (`memory.recent_by_source(source, entity)`) — µs, DIRECT read by index (`json_extract` over
   `meta`), NO retriever or LLM. It is "what came in on WhatsApp?" / "what did Zalo tell me on the cluster?" / "what
   music have I listened to?" (`recent_by_source("music")` → history + tastes). It scales to N sources by changing
@@ -780,7 +753,7 @@ by the live sources (the widget catalogue, each widget's store, the scheduler…
   **life-cycle milestone** (widget created/deleted), an episode (paste/drop).
 - **Do NOT touch the memory** for what is ephemeral or already derivable from a live source: opening/closing/moving
   a widget, a state read, small talk with no new data. (The voice hot path **never** does synchronous memory I/O.)
-- **Who writes**: always through the `memory.write` facade (async queue, loop-agnostic). From the SlowBrain the
+- **Who writes**: always through the `memory.write` facade (async queue, loop-agnostic). From the engine the
   **memory agent** decides (`nucleo/memory_agent.remember`, the single decision point). **Widgets** and the
   **widget life cycle** (`widgets/lifecycle.py`) write directly through the facade (they are sanctioned writers).
 
@@ -790,13 +763,13 @@ code/data, but **writes an event** that it was deleted; the memory of its creati
 (not delete it) there is `valid=0 + superseded_by` (used by the consolidator on conflicts); a **life-cycle event**,
 on the other hand, invalidates nothing — it accumulates as history.
 
-Life cycle of a **widget** (implemented in `widgets/lifecycle.py`, triggered by the FlashBrain/SlowBrain):
+Life cycle of a **widget** (implemented in `widgets/lifecycle.py`, triggered by the conversation's acts and the Brain Workers):
 
 | Action | Executed by | Memory |
 |---|---|---|
-| **CREATE** | SlowBrain (headless code agent — writes code) | `record_created()` → event `[widget:<id>] «X» CREATED on <date> for: …` |
-| **MODIFY** | SlowBrain (code agent) | (the task result is already remembered by the dispatcher) |
-| **DELETE** | **FlashBrain, deterministic** (rm folder + store), after **confirmation** | `delete_widget()` → **tombstone** `[widget:<id>] «X» DELETED on <date> at the operator's request` (history kept) |
+| **CREATE** | a Brain Worker task of kind `code` (`build_widget`) | `record_created()` → event `[widget:<id>] «X» CREATED on <date> for: …` |
+| **MODIFY** | a Brain Worker task of kind `code` (`build_widget`, change) | (the task result is already remembered by the dispatcher) |
+| **DELETE** | the conversation's `delete_widget` act, deterministic (rm folder + store), after **his yes on its row** | `delete_widget()` → **tombstone** `[widget:<id>] «X» DELETED on <date> at the operator's request` (history kept) |
 
 **Browser authentication ↔ memory** (`widgets/navegador/auth_memory.py`): the same memory↔storage split. The
 **secret NEVER enters memory** (cookies live in the Chromium profile `widgets/_data/navegador/profile/`, encrypted at
@@ -810,18 +783,18 @@ survives a crash/restart to remind you that you left it halfway.
 ## Access points
 
 - **Writers** (through the queue, async): **the conversation manager** (the pair of each answered batch, and his
-  words to the memory agent: `nucleo/conversation_host/record.py`), **the SlowBrain's memory
+  words to the memory agent: `nucleo/conversation_host/record.py`), **the memory
   agent** (results, facts, summaries), **widgets** (messaging dumps what comes in) and **Brain Workers** (as a
   SERIAL piece over HTTP: `hbmem remember` → `POST /api/memory/remember` → `remember_external` with gates + a
   per-task token — they NEVER open the database; see §The write HEART). What is irrelevant is discarded before
   enqueuing.
-- **Readers** (direct, ms): the **retriever** (called by the SlowBrain dispatcher and by the conversation manager's
+- **Readers** (direct, ms): the **retriever** (called by the dispatcher and by the conversation manager's
   `recall` read). **The manager's read never blocks the event loop**: its Memory port
   (`nucleo/conversation_host/memory_read.py`) runs every read in a thread, and **recall** (`memory.query` →
   embeddings, no reinforcement) runs only when the model names the `recall` read. So a small-talk run never triggers
   the retriever, while real recall is preserved.
-- **State maintenance**: the memory agent and the consolidator write the `state` table; the composer reads it on
-  every prompt.
+- **State maintenance**: the memory agent and the consolidator write the `state` table; the conversation's Memory
+  port reads it on every run.
 
 ## Reading in the turn — THREE speeds (how requests come in and data goes back)
 
@@ -839,12 +812,12 @@ a thread, NEVER as synchronous memory I/O on the event loop).
 
 | Layer | Role | How it is READ | Code |
 |---|---|---|---|
-| **STATE** = *the stack* | What is burned in (name, goal/project, location…) **+ the LIVE UI CONTEXT** (open widgets `open_widgets`, tasks/sessions in progress `activity`/`sessions`, and live RAILS `rails` → "Rails in progress"): what the operator has IN FRONT of them. ALWAYS in the prompt. | **Every run** — the Memory port's state blocks, read in a thread and bounded by `state_tokens`. Zero query. | `memory_read.state_blocks` · `memory.state()` |
-| **SHORT TERM** = *working set* | What is recent/ephemeral (turns, today's messages). Small → fits whole. | **Direct and cheap** — a direct µs read WITHOUT the retriever. The conversation manager carries the conversation from its own ledger (no copy in its state); the buffer serves «what did I tell you» and the composed STATE. | `memory.recent_short()` |
+| **STATE** = *the stack* | What is burned in (how he likes to be treated, location, critical facts, the salient durable profile) **+ the LIVE UI CONTEXT** (what is on screen, the widget in front, the open tasks): what the operator has IN FRONT of them. In every run. | **Every run** — the Memory port's state blocks, read in a thread and bounded by `state_tokens`. Zero query. | `memory_read.state_blocks` · `memory.state()` |
+| **SHORT TERM** = *working set* | What is recent/ephemeral (turns, today's messages). Small → fits whole. | **Direct and cheap** — a direct µs read WITHOUT the retriever. The conversation manager carries the conversation from its own ledger (no copy in its state); the short rows serve the workers' recent-conversation block (`memory.recent_window`) and recall. | `memory.recent_short()` · `memory.recent_window()` |
 | **LONG TERM** = *the archive* | Durable, a lot of information, does not fit. | **Only by QUERY** — retriever vec+FTS→RRF (database, slower), **on demand** (the **`recall` read**, when the model names it) and **off the loop** (`asyncio.to_thread`). | `memory_read.recall` → `memory.query()` → `memory/retriever/` |
 
 > **Invariant:** STATE is read for free (cache), SHORT is read whole and cheaply (it fits), LONG is read by query (it
-> does not fit). The SlowBrain, by contrast, composes context with `nucleo/memory_agent.compose_context()` (the
+> does not fit). A Brain Worker, by contrast, gets its context from `nucleo/memory_agent.compose_context()` (the
 > multi-axis v2 dossier, see §The write HEART) — that one can afford search because it runs off the hot path.
 
 **The recall gate is the model's** («the model decides when to search», applied to memory): the `recall` read
@@ -858,30 +831,17 @@ The conversation manager is **situated** on every run (who the operator is, what
 you were talking about) by its own pieces: the state blocks of its Memory port (what is open first, the next days,
 the widget in front, the facts memory knows of him, the widgets' short index; the rest READ when the model names it)
 and the conversation from its own ledger — the turns before the last long silence marked as an earlier session, with
-their age (`.meshkore/docs/modules/zaelar-conversation.md`). The cached STATE block keeps a **sacred identity floor**
-(`memory/state_cache.py`): it is never overwritten with empty when `compose_state()` fails transiently.
+their age (`.meshkore/docs/modules/zaelar-conversation.md`).
 
-### The COMPOSED STATE — `memory.compose_state()` (contract)
+### The composed STATE block — no longer read by the conversation
 
-The brain's prompt is **[dynamically composed STATE] + [the operator's request]** (a compact prompt of a few dozen
-lines). The MEMORY owns the composition of that STATE: `memory.compose_state(*, mission_fallback="") -> (block,
-operator_name, stats)`. It is what the **two brains SHARE**; RESOURCES/tools diverge per brain (their own layer).
-**DIRECT** read (µs, no LLM or retriever) → safe to cache outside the turn (`memory/state_cache.py` caches it
-with TTL + async refresh + invalidation on `memory.updated`).
-Ordered structure:
-
-| Section | What it carries | Where from |
-|---|---|---|
-| **A · WHO YOU ARE** | The MISSION/identity (3-4 sentences, in the operator's language). It LIVES IN THE MEMORY — not in an English prompt. | `state.mission`, seeded at start-up by `memory/state_cache.prime()` from `langs.LangSpec.mission`; `mission_fallback` if not yet seeded (the caller passes it so as not to invert the memory→voice dependency). |
-| **B · WHO IS IN FRONT OF YOU** | VARIABLE situational data: operator (name/address/location + durable STATE fields), OPEN widgets, tasks/sessions IN PROGRESS, **RAILS in progress** (live FlashBrain runs), and the salient durable profile ("what you know about them"). | `memory.state()` + `memory.salient_long()` (terse cap). |
-| **C · TODAY, IN SCHEMA** (V2-865) | The day as a SCHEMA: one line per EPISODE of the last `DAY_HOURS` (16 h, env `ZAELAR_DAY_HOURS`) — when, how many turns, what he OPENED with and the first reply, and how it ended (`· HH:MM–HH:MM (N turnos) él: «…» → tú: «…» · al final: «…»`). **It is NOT rendered in this cached block**: `memory.day_block()` renders it as «HOY, EN ESQUEMA», fresh every turn — in the state block, tens of thousands of characters before his words, the model answered «I need the name» with the name in front of it; the composer only counts it (stats). The LIVE CHAIN is left out (at most `LIVE_WINDOW_TURNS` = 5, half the dialog window's `_WINDOW_MAX`, and only while they chain to now under 12 min) — the window carries it verbatim; after a night's silence nothing is left out. Budget `_DAY_MAX_CHARS` = 2200 (≈550 tokens a turn; seven ordinary episodes), the OLDEST line dropped first. The header tells the model the datum is here or in `recall` with his words, never «no access». Absent when there is nothing outside the window. | `memory.day_ledger()` — a direct SQL read over `kind='conv'`. A new episode opens after a silence over `EPISODE_GAP_MIN` (12 min), after a first-turn KICKOFF row (`meta.kickoff`, or `history.is_kickoff(u)` = any language's i18n `kickoff_prompt`), or when the current one reaches `EPISODE_MAX_TURNS` (10). A kickoff never opens or fills one: it is the engine speaking in his voice. No summary model — a cut of his words and the reply. Stats `day_count`, `day_chars`. |
-| **D · WHAT YOU WERE TALKING ABOUT** | A TIGHT synthesis of the recent conversation — the last lines of short term (aggressive cap), NOT the whole raw dump nor LONG memory. | `memory.recent_short(limit=5, max_chars=550)`. The cut IS the "synthesis" (it is still a direct read; an LLM synthesis, if ever wanted, would go OFF the turn). |
-
-The mission (A) seeded in `state.mission` is visible in the memory map (STATE column) and editable — identity is not
-hard-coded in `voice/prompt.py` (that English persona only serves the `BRAIN=direct|local|duo` baselines and the
-harness). The conversation manager's prompt is its own (`nucleo/conversation_host/prefix.py` + `memory_read.py`)
-and the SlowBrain has its own; "when to use each read or act" lives in its declared description
-(`nucleo/conversation_host/declared.json`), not duplicated in prose.
+`memory.compose_state()` (`memory/_prompt/compose.py`) and its cache (`memory/state_cache.py`, refreshed on
+`memory.updated`) still build the old turn's STATE block (mission, who is in front of you, the day as a schema, the
+recent lines). **The conversation manager does not read it**: its Memory port reads what it needs itself
+(`memory.state()` fields, `critical_facts`, `salient_long`, the screen) and carries the conversation from its own
+ledger. Nothing outside `memory/` reads the cached block today; `day_block` and `recent_short` have no reader on the
+conversation's path either. The mission (`state.mission`, seeded by `state_cache.prime()`) stays visible and editable
+in the memory map; the agent's identity in a run is the manager's prefix (`nucleo/conversation_host/prefix.py`).
 
 ### The SHAPE OF THE KEY decides whether a pill is a fact about the PERSON
 
@@ -925,7 +885,7 @@ removed) and `tests/memory/integration/test_memory_agent.py` (the dossier filter
 as long as it needs: placing each datum in its layer (STATE/SHORT/LONG), not duplicating, scoring weight/importance,
 organising the graph's concepts and computing embeddings/vectors — all **off the hot path** (async queue); there is
 no need for writes and reads to be immediate, so a SLOWER, MORE PRECISE write model is preferable. READING, on the
-other hand, is paid by the FlashBrain IN the turn (composing the prompt, answering, acting) → it **NEVER carries an
+other hand, is paid by the conversation IN the run (composing the prompt, answering, acting) → it **NEVER carries an
 LLM or synchronous memory I/O** (it would block the voice). The "heart" that decides, for each thing the operator
 says, **whether it is stored, WHERE (STATE/SHORT/LONG/DISCARD), with what importance/TTL and under which `slot`**,
 lives in `nucleo/memory_agent/` + `nucleo/memory_agent/processor/distill.py`:
@@ -963,7 +923,7 @@ lives in `nucleo/memory_agent/` + `nucleo/memory_agent/processor/distill.py`:
   everything else → `mid`. It is the fail-open when the LLM does not answer, and **it does not pollute**: the raw
   turn degrades to `short` + a 3-day TTL (an undistilled text is NEVER made durable), while the deterministic nets
   (health/commitments/routines) keep rescuing what is critical.
-- **`remember(item)`** — the SlowBrain's ONLY writer; accepts `slot`/`meta`/`ttl_days` (auto-classifies if the
+- **`remember(item)`** — the engine's ONLY writer for a result or fact; accepts `slot`/`meta`/`ttl_days` (auto-classifies if the
   caller does not set a destination). **`_write_atom(atom)`** maps an LLM pill → layer (state→state + long/pinned
   trace; long/short→a memory with its ttl/slot).
 - **`compose_context(prompt)`** — the worker's **multi-axis v2 DOSSIER**: the operator's profile (**without the
@@ -997,7 +957,7 @@ ERASE it (supersede by slot: "I'm vegetarian" overwriting "allergic to penicilli
 WRITER (the choke point, `_is_critical_health`, es/en) ensures a critical allergy/condition **never keeps a singular
 identity slot** (it stays additive → several allergies coexist; semantic dedup merges repetitions), is set **pinned
 + importance ≥0.95**, and is marked `meta.critical='health'`. At READ time, `memory.critical_facts()` feeds a
-**dedicated ⚠️ CRITICAL line** of `compose_state` that surfaces **ALWAYS**, independent of the ranking/cap of
+**dedicated ⚠️ CRITICAL line** of the conversation's state block (`memory_read._state`) that surfaces **ALWAYS**, independent of the ranking/cap of
 `salient_long` (under density the allergy could otherwise fall outside the top-N). Forgetting an allergy is a safety
 failure — that is why it does not depend on the retriever. A real diet (without an allergy marker) still supersedes
 another diet normally.
@@ -1068,7 +1028,7 @@ LLM drops too eagerly), these FILTER what the LLM keeps too eagerly. A small mod
   normally (there is no conflict). This keeps a polluted `state` from ever making the agent introduce the operator
   by a misheard name.
 - **(P1) EPHEMERAL preferences** (`_is_ephemeral_directive`): an immediate screen/action directive ("don't show me
-  anything now", "not now") is session style that the FlashBrain executes — NEVER a durable preference; pre-LLM
+  anything now", "not now") is session style the conversation executes — NEVER a durable preference; pre-LLM
   discard. It only becomes durable if it carries a durability marker ("I prefer/always/in general…").
 
 Covered by `tests/memory/integration/test_write_precision_v2033.py` (`MEM_PROCESSOR=0` → deterministic, no GPU) +
@@ -1078,14 +1038,12 @@ than on the embedding.
 
 **Hard reset ↔ memory** (`nucleo/reset.py`): when everything is stopped, the work in progress is **FROZEN in
 STATE** (`set_state({trabajo_interrumpido})`) and the order is recorded in **SHORT** (`memory.write
-level='short'`) before the processes are killed. It also clears the **live RAILS** (`rails.clear_all` →
-`state.rails=[]`): a run (`sin_resolver`, playing…) is SESSION state, not durable memory — what is durable was
-already dumped through its typed writeback.
+level='short'`) before the processes are killed.
 
 ## The operator's secrets vault — encryption + split storage
 
 > Memory modules: `memory/vault/` (crypto), `memory/secrets.py` (detection), `memory/vault_api.py`
-> (`/api/vault/*`). The brain's read flow lives in `nucleo/acts/memory.py` + the `reveal_secret` tool. Security
+> (`/api/vault/*`). The read flow is the vault's gate (`memory/vault/gate.py`, `reveal_secret`). Security
 > model in `zaelar-security.md`, configuration surface in `zaelar-conventions.md`. Here, what concerns the MEMORY.
 
 The **operator's secrets** (a Netflix password, IBAN/card, a crypto account number, a wallet's private key) cannot
@@ -1102,7 +1060,7 @@ live in a pill in plain text. The memory provides:
   an unlock** (the HEART encrypts and stores without more ado, and a worker can also *write* one); the **private**
   key (for READING) is wrapped by a passphrase and/or passkey. Crypto detail in `zaelar-security.md`.
 - **Reading:** the retriever finds by label and returns the signal **"sealed → ask for unlock"** (never the text) →
-  the FlashBrain requests the passkey/passphrase; decryption happens in the browser (strict mode) or on the server
+  the conversation asks for the passkey/passphrase; decryption happens in the browser (strict mode) or on the server
   for an instant (comfort mode, for TTS).
 
 ## Memory observability — event log + viewer
@@ -1164,8 +1122,8 @@ multi-turn** interaction + **regression checks** on every change + **human revie
 decide):
 - **The memory bot** (`tests/memory/e2e/bot/`, `python -m tests.memory.e2e.bot.runner`): feeds the memory turn by
   turn over a database that **ACCUMULATES** (as in MemoryAgentBench: incremental chunks), and checks the behaviour
-  along the REAL PATH — `_brain_view` reconstructs EXACTLY what the FlashBrain sees (cached block + recall if the
-  `needs_recall` gate fires), **with no LLM on the read**. Step types: `save`/`query`/`dedup`/`turn`/`connector`/
+  along the REAL PATH — `_brain_view` reconstructs the old turn's view (the cached STATE block + recall if the
+  `needs_recall` gate fires), **with no LLM on the read** — not yet the conversation manager's Memory port. Step types: `save`/`query`/`dedup`/`turn`/`connector`/
   `source_query`/`cluster_exchange`/`forget`/`unforget`/`consolidate`/`episode`/`scale`/`recall_probe`/
   `weight_check`.
 - **The focused conversational gateway** (`cases4.py`): the primary action of the Test Observatory. It passes
@@ -1235,7 +1193,7 @@ the distiller conversation context so a correction without a subject is attribut
 ## Modules (folders)
 
 > **Design decision:** the memory is a **top-level `memory/`** module (a sibling of `voice/`, `widgets/`), **NOT**
-> `nucleo/memoria/`. It is the shared substrate — written by the FlashBrain, the SlowBrain's memory agent and
+> `nucleo/memoria/`. It is the shared substrate — written by the conversation manager, the memory agent and
 > widgets; it is not part of the brain.
 
 - `memory/db.py` — SQLite connection `zaelar.db` (WAL) + loading `sqlite-vec` + schema migrations.

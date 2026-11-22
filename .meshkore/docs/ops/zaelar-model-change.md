@@ -45,8 +45,9 @@ prompt/docs mentions are cosmetic, config hits are load-bearing.
 1. Edit `config/models.default.json` (and clean any stale `config/v2.json` override).
 2. Restart the engine (never with a live voice session).
 3. Probe the REAL lane, not just the config:
-   `curl -X POST 127.0.0.1:43917/api/flash/say -d '{"text":"contesta solo: pong","ingest":false}'` — the
-   response's `spec` field names the provider/model that actually served the turn.
+   `curl -X POST 127.0.0.1:43917/api/flash/say -H 'content-type: application/json' -d '{"text":"contesta solo: pong"}'`
+   — the model call's measurements on the timeline (`model`, `provider`, `relayed_to`; declared as `done_keys` in
+   `nucleo/conversation_host/declared.json`), under the response's `trace`, name what actually served the run.
 4. If the memory writer changed: run one `tests run memory --case memory::group::1.4::v4 --no-open`.
 5. Verify the environment actually HOLDS the credential the new row's `key_env` names — a row pointing at
    an endpoint whose key is absent only errors at the first real call.
