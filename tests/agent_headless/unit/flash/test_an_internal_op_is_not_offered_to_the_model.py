@@ -50,4 +50,5 @@ def test_an_op_whose_only_object_is_a_held_row_is_named_by_that_row_not_by_the_c
     assert {"open_draft", "discard_draft"} <= row_verbs
     offered = brief._offered_action_names(acts)
     assert not [o for o in offered if o.split("(")[0] in row_verbs], "a row verb is offered on every turn"
-    assert "send_draft(confirmar)" in offered and "draft" in offered, "the draft ops he speaks are still offered"
+    # offered by NAME: whether it asks first is its friction (`actions.classify`), not whether it is offered
+    assert {"send_draft", "draft"} <= {o.split("(")[0] for o in offered}, "the draft ops he speaks are still offered"
