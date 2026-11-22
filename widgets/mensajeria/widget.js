@@ -157,12 +157,19 @@ function _paintBody(root, data, ctx, items, fItems, platforms, showChannels, rer
   const emptyMsg = S.platFilter
     ? tt("nothing_from_", null, "Nada de ")+((PLAT[S.platFilter]||{}).label||S.platFilter)+tt("_to_handle", null, " que atender ✓")
     : (hidden ? tt("nothing_for_you", null, "Nada dirigido a ti ✓") : tt("nothing_now", null, "Nada que atender ahora ✓"));
-  // V2-624 — the ACTIVITY view wins the lens when its platform has a criterion set: it is a different
-  // question («qué se ha movido») than the pending inbox («qué me espera»), and the operator set it
-  // explicitly. Applies in BOTH profiles — it is a lens-level view, not a density preference.
+  // V2-624 — a platform with no chat list (mail, the fuller profile) shows the ACTIVITY view when its criterion is set:
+  // a different question («qué se ha movido») than the pending inbox («qué me espera»), set explicitly.
   const crit = S.platFilter ? (data.lens_criteria || {})[S.platFilter] : null;
+  // A platform with a chat list always shows it, its kind tabs on top; a criterion only narrows it (a chip with ✕).
+  const lensList = S.platFilter ? (data.chat_list || {})[S.platFilter] : null;
+  if(lensList && S.profile !== "completo"){
+    if(!S.settingsOpen) S.screen = "chats";
+    root.appendChild(platformChats(S.platFilter, lensList, ctx, held, crit,
+      (data.activity_chats || []).filter(r=> r.platform === S.platFilter)));
+    return;
+  }
   if(crit){
-    root.appendChild(criteriaBar(S.platFilter, crit, ctx, rerender));
+    root.appendChild(criteriaBar(S.platFilter, crit, ctx));
     const rows = (data.activity_chats || []).filter(r=> r.platform === S.platFilter);
     if(rows.length) root.appendChild(activityList(rows, ctx));
     else root.appendChild(el("div","empty",
@@ -186,12 +193,6 @@ function _paintBody(root, data, ctx, items, fItems, platforms, showChannels, rer
     return;
   }
 
-  const lensList = S.platFilter ? (data.chat_list || {})[S.platFilter] : null;
-  if(lensList){
-    if(!S.settingsOpen) S.screen = "chats";
-    root.appendChild(platformChats(S.platFilter, lensList, ctx, held));
-    return;
-  }
   const chats = (data.chats || []).filter(c=> S.platFilter ? c.platform===S.platFilter : c.highlight);
   const lone = draftsByChat(held, []).lone; if(lone.length) root.appendChild(draftRows(lone, ctx));
   if(chats.length) root.appendChild(chatList(chats, ctx));

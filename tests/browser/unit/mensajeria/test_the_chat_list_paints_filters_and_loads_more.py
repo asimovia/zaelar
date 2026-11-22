@@ -71,11 +71,11 @@ def test_the_list_paints_every_chat_newest_first(page):
 def test_the_kind_filter_is_the_declared_act_and_the_search_narrows_it_without_a_round_trip(page):
     """A chip paints at once AND takes the act his voice takes (`show_view {kind}`): the model can do what the hand does."""
     _mount(page, _data(_ROWS))
-    page.locator(".cxchip", has_text="Grupos").click()
+    page.locator(".cxtab", has_text="Grupos").click()
     assert _names(page) == ["Viaje Lisboa"]
-    page.locator(".cxchip", has_text="No leídos").click()
+    page.locator(".cxtab", has_text="No leídos").click()
     assert _names(page) == ["Marta"]
-    page.locator(".cxchip", has_text="Todos").click()
+    page.locator(".cxtab", has_text="Todos").click()
     page.locator(".cxsearch").fill("noti")
     assert _names(page) == ["Noticias"]
     assert page.evaluate("window.__calls") == [["show_view", {"platform": "telegram", "kind": k}]
@@ -150,3 +150,18 @@ def test_a_file_attached_in_a_conversation_rides_in_its_draft(page):
     assert draft["files"] == ["up_x1_foto.jpg"]
     assert page.locator(".attchip").count() == 1
     assert not page.locator(".compose .bt-primary").is_disabled(), "a photo alone can be sent"
+
+
+def test_a_criterion_narrows_the_list_and_never_hides_the_tabs(page):
+    """A `window_h` set by voice is a chip with its ✕ over the SAME list: the tabs stay, the list keeps the chats that
+    moved in the window, and the ✕ is the declared act that clears it (live 2026-11-22: a 1 h criterion had replaced
+    the whole list with one row and no tabs)."""
+    data = {**_data(_ROWS), "lens_criteria": {"telegram": {"window_h": 1.5}}, "activity_chats": [
+        {"platform": "telegram", "chatId": "9", "name": "Paco", "isGroup": False, "lastTs": time.time() - 30,
+         "lastFrom": "Paco", "lastBody": "ya voy", "unread": 1}]}
+    _mount(page, data)
+    assert page.locator(".cxtab").count() == 5, "Todos · No leídos · Personas · Grupos · Canales stay on screen"
+    assert _names(page) == ["Paco", "Marta", "Viaje Lisboa"], "the 2 h old channel is outside the 1.5 h window"
+    assert "Actividad" in page.locator(".cxbar .critlbl").inner_text()
+    page.locator(".cxbar .critoff").click()
+    assert page.evaluate("window.__calls")[-1] == ["show_view", {"platform": "telegram", "window_h": 0}]

@@ -49,6 +49,7 @@ export const ACTION_SVG = {
   // Composing and the chat list — same 24px stroke language.
   clip:    [["path", {d: "m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"}]],
   pencil:  [["path", {d: "M12 20h9"}], ["path", {d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"}]],
+  megaphone: [["path", {d: "m3 11 18-5v12L3 14v-3z"}], ["path", {d: "M11.6 16.8a3 3 0 1 1-5.8-1.6"}]],
   users:   [["path", {d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}], ["circle", {cx: "9", cy: "7", r: "4"}],
             ["path", {d: "M22 21v-2a4 4 0 0 0-3-3.9"}], ["path", {d: "M16 3.1a4 4 0 0 1 0 7.8"}]],
   image:   [["rect", {x: "3", y: "3", width: "18", height: "18", rx: "2"}], ["circle", {cx: "9", cy: "9", r: "2"}],

@@ -4,7 +4,6 @@ import { _chatKind, _chatQuery, _newForm, tt } from "./state.js";
 import { actionIcon, el, iconButton, markBusy, platformChip, splitBody } from "./dom.js";
 import { displayBody, fmtWhen } from "./media.js";
 import { attachControls } from "./compose.js";
-import { bar as hbBar } from "/frontend/app/lib/toolbar.js";
 
 // CHAT list (simple profile, default): one item per conversation instead of per message. Shows name, pending
 // count, and the last message as preview. Click, or [[msg.open:N]] by voice, enters the full thread.
@@ -19,21 +18,8 @@ export function fmtWindow(h){
   return tt("last_m", null, "últimos ") + Math.round(n/24) + tt("_days", null, " días");
 }
 
-export function criteriaBar(platform, crit, ctx, rerender){
-  const bar = el("div","critbar"), acts = el("div","hb-bar-aux");   // a house bar (V2-882): the criterion leads, its buttons step aside
-  bar.appendChild(el("span","critlbl hb-bar-lead",tt("activity_", null, "Actividad · ") + fmtWindow(crit.window_h)));
-  if(platform === "telegram" || platform === "email"){
-    const fetchBtn = el("button","bt bt-ghost critfetch",tt("fetch_connector", null, "⟳ Traer del conector"));
-    fetchBtn.title = tt("fetch_connector_hint", null, "Pedirle al conector las conversaciones con actividad en ese período");
-    fetchBtn.onclick = ()=>{ fetchBtn.textContent = tt("fetch_asked", null, "⟳ Pedido…"); fetchBtn.disabled = true;
-      ctx.action("fetch_now", {platform: platform, since_hours: crit.window_h}); };
-    acts.appendChild(fetchBtn);
-  }
-  const off = el("button","critoff","✕");
-  off.title = tt("clear_criteria", null, "Quitar el criterio (volver a la vista de pendientes)");
-  off.onclick = ()=> ctx.action("show_view", {platform: platform, window_h: 0});
-  acts.appendChild(off); bar.appendChild(acts);
-  return hbBar(bar);
+export function criteriaBar(platform, crit, ctx){
+  const bar = el("div","critrow"); bar.appendChild(critChip(platform, crit, ctx)); return bar;
 }
 
 export function activityList(rows, ctx){
@@ -76,38 +62,52 @@ export function chatRowMatches(r, kind, q){
   return true;
 }
 
+// One row of a platform's list, shaped like the app it stands for: the avatar, the name and the time on one line,
+// the last message and the unread badge on the next.
 export function platformChatRows(platform, rows, ctx, drafts){
   const wrap = el("div","tl");
   rows.forEach(c=>{
-    const row = el("div","trow chatrow" + (c.archived ? " cxarch" : ""));
-    const lead = el("span","tlead");
-    lead.style.background = c.urgent ? "var(--hb-risk,#e5484d)"
-      : ((c.forMe || c.unread) ? "var(--hb-accent,#3D6FE0)" : "transparent");
-    row.appendChild(lead);
+    const row = el("div","trow chatrow cxrow" + (c.archived ? " cxarch" : ""));
+    row.appendChild(avatar(c));
     const main = el("div","tmain");
     const head = el("div","thead");
-    if(c.photo && String(c.photo).match(/^(\/widgets\/|data:image\/)/)){
-      const ph = document.createElement("img"); ph.className = "cxava"; ph.src = c.photo; ph.alt = ""; head.appendChild(ph);
-    }
     head.appendChild(el("span","tfrom", c.name));
-    const count = c.unread || c.pending || 0;
-    if(count) head.appendChild(el("span","tcount", String(count)));
-    if(c.kind === "group") head.appendChild(el("span","tpara", c.forum ? tt("forum", null, "· grupo con temas") : tt("group", null, "· grupo")));
-    if(c.kind === "channel") head.appendChild(el("span","tpara", tt("channel", null, "· canal")));
-    if(c.forMe) head.appendChild(el("span","tpara",tt("dot_for_you", null, "· para ti")));
+    if(c.forMe) head.appendChild(el("span","cxforme",tt("for_you", null, "para ti")));
     if(c.muted){ const m = el("span","cxtag"); m.appendChild(actionIcon("bellOff")); m.title = tt("muted_chat", null, "Silenciado"); head.appendChild(m); }
     if(c.archived) head.appendChild(el("span","cxtag",tt("archived", null, "archivado")));
+    const count = c.unread || c.pending || 0;
     const when = fmtWhen(c.ts);
-    if(when) head.appendChild(el("span","twhen", when));
+    if(when) head.appendChild(el("span","twhen" + (count ? " on" : ""), when));
     main.appendChild(head);
+    const line = el("div","cxline");
     const d = drafts && drafts.byChat[String(c.chatId)];
     const mine = c.fromMe ? tt("you_prefix", null, "Tú: ") : "";
-    main.appendChild(d ? draftPreview(d) : el("div","tprev", mine + displayBody(c.preview, c.mediaType)));
+    line.appendChild(d ? draftPreview(d) : el("div","tprev", mine + displayBody(c.preview, c.mediaType)));
+    if(count) line.appendChild(el("span","tcount" + (c.urgent ? " urgent" : ""), String(count)));
+    main.appendChild(line);
     row.appendChild(main);
     row.onclick = ()=> { ctx.top(); ctx.action("open", {platform: platform, chatId: c.chatId}); };
     wrap.appendChild(row);
   });
   return wrap;
+}
+
+// The photo the connector gave, else the first letter of the name (a group or a channel wears its own mark).
+function avatar(c){
+  if(c.photo && String(c.photo).match(/^(\/widgets\/|data:image\/)/)){
+    const ph = document.createElement("img"); ph.className = "cxava"; ph.src = c.photo; ph.alt = ""; return ph;
+  }
+  const a = el("span","cxava cxini" + (c.kind && c.kind !== "person" ? " k-" + c.kind : ""));
+  if(c.kind === "group") a.appendChild(actionIcon("users"));
+  else if(c.kind === "channel") a.appendChild(actionIcon("megaphone"));
+  else a.textContent = (String(c.name || "").trim().match(/\p{L}|\p{N}/u) || ["·"])[0].toUpperCase();
+  return a;
+}
+
+// A conversation of the ACTIVITY view (thread store, V2-624) in the shape of a chat-list row.
+function asListRow(a){
+  return {chatId: a.chatId, name: a.name, kind: a.isGroup ? "group" : "person", ts: a.lastTs, unread: a.unread,
+          preview: (a.lastFrom ? a.lastFrom + ": " : "") + (a.lastBody || ""), mediaType: a.lastMediaType};
 }
 
 // «Nuevo chat» / «Nuevo grupo»: the same doors the voice uses (`send_to`, `create_group`), with the same
@@ -149,8 +149,10 @@ export function newForm(platform, mode, ctx, close){
   return f;
 }
 
-// The first screen of a platform, like its own app: the conversations, not only what is unread.
-export function platformChats(platform, v, ctx, held){
+// The first screen of a platform, like its own app: the kind tabs, the search, then the conversations newest first.
+// A view criterion (`window_h`, V2-624) narrows THIS list to the chats that moved in that window — a chip with its ✕
+// beside the search, never a screen of its own that hides the tabs. A tab is the act the voice takes (`show_view {kind}`).
+export function platformChats(platform, v, ctx, held, crit, activity){
   const drafts = draftsByChat(held, v.rows);
   const box = el("div","cxwrap");
   const nb = el("div","cxnew");
@@ -160,52 +162,69 @@ export function platformChats(platform, v, ctx, held){
     formSlot.replaceChildren();
     if(_newForm[platform]) formSlot.appendChild(newForm(platform, mode, ctx, ()=>{ _newForm[platform] = null; formSlot.replaceChildren(); }));
   };
-  // V2-831 T-04 — new chat / new group: icons at the END of the one toolbar row, the word in tooltip + aria-label.
   const iconBtn = (icon, label)=>{ const b = el("button","cxnewbt"); b.type = "button"; b.title = label;
     b.setAttribute("aria-label", label); b.append(actionIcon(icon)); return b; };
   const nc = iconBtn("pencil", tt("new_chat", null, "Nuevo chat")); nc.onclick = ()=> openForm("chat");
   const ng = iconBtn("users", tt("new_group", null, "Nuevo grupo")); ng.onclick = ()=> openForm("group");
   nb.append(nc, ng);
   if(_newForm[platform]) formSlot.appendChild(newForm(platform, _newForm[platform], ctx, ()=>{ _newForm[platform] = null; formSlot.replaceChildren(); }));
-  const bar = el("div","cxbar");
-  const chips = el("div","cxchips");
-  const kind = _chatKind[platform] || "all";
+
+  // What the list holds: the connector's list, and under a criterion only what moved in its window (plus a
+  // conversation the thread store saw move that the list has not paged in yet).
+  let all = v.rows || [];
+  if(crit){
+    const cutoff = Date.now() / 1000 - Number(crit.window_h || 0) * 3600;
+    const ids = new Set(all.map(r=> String(r.chatId)));
+    all = all.filter(r=> Number(r.ts || 0) >= cutoff)
+      .concat((activity || []).filter(a=> !ids.has(String(a.chatId))).map(asListRow))
+      .sort((a, b)=> Number(b.ts || 0) - Number(a.ts || 0));
+  }
   const labels = {all: tt("kind_all", null, "Todos"), unread: tt("kind_unread", null, "No leídos"),
                   person: tt("kind_person", null, "Personas"), group: tt("kind_group", null, "Grupos"),
                   channel: tt("kind_channel", null, "Canales")};
+  const tabs = el("div","hb-tabs cxtabs");
+  tabs.setAttribute("role", "tablist");
   const listBox = el("div","cxlist");
   const fill = ()=>{
     const k = _chatKind[platform] || "all";
     const q = (_chatQuery[platform] || "").trim().toLowerCase();
-    const rows = (v.rows || []).filter(r=> chatRowMatches(r, k, q));
-    const lone = drafts.lone.filter(d=> chatRowMatches({name: draftName(d), kind: "person"}, k === "unread" ? "all" : k, q));
+    const rows = all.filter(r=> chatRowMatches(r, k, q));
+    const lone = crit ? [] : drafts.lone.filter(d=> chatRowMatches({name: draftName(d), kind: "person"}, k === "unread" ? "all" : k, q));
     listBox.replaceChildren();
     if(lone.length) listBox.appendChild(draftRows(lone, ctx));
     if(rows.length) listBox.appendChild(platformChatRows(platform, rows, ctx, drafts));
-    else if(v.loading || !v.asked) listBox.appendChild(el("div","empty",tt("chats_loading", null, "Cargando tus chats…")));
+    else if(!crit && (v.loading || !v.asked)) listBox.appendChild(el("div","empty",tt("chats_loading", null, "Cargando tus chats…")));
+    else if(crit && !q && k === "all") listBox.appendChild(el("div","empty", tt("no_activity", null, "Sin conversaciones guardadas con actividad en ese período")));
     else listBox.appendChild(el("div","empty", (q || k !== "all")
       ? tt("chats_none_match", null, "Ningún chat de los cargados coincide")
       : tt("chats_none", null, "No hay chats todavía")));
   };
+  const unread = all.filter(r=> r.unread || r.pending).length;
   (KIND_FILTERS[platform] || KIND_FILTERS.whatsapp).forEach(k=>{
-    const b = el("button","cxchip" + (k === kind ? " on" : ""), labels[k]);
-    b.onclick = ()=>{ _chatKind[platform] = k; chips.querySelectorAll(".cxchip").forEach(x=>x.classList.remove("on"));
-      b.classList.add("on"); fill(); ctx.action("show_view", {platform, kind: k}); };   // the same act his voice takes
-    chips.appendChild(b);
+    const on = k === (_chatKind[platform] || "all");
+    const b = el("button","hb-tab cxtab" + (on ? " is-on" : ""), labels[k]);
+    b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(on));
+    if(k === "unread" && unread) b.appendChild(el("span","cxtabn", String(unread)));
+    b.onclick = ()=>{ _chatKind[platform] = k;
+      tabs.querySelectorAll(".cxtab").forEach(x=>{ x.classList.toggle("is-on", x === b); x.setAttribute("aria-selected", String(x === b)); });
+      fill(); ctx.action("show_view", {platform, kind: k}); };   // the same act his voice takes
+    tabs.appendChild(b);
   });
+  const tabRow = el("div","cxtabrow"); tabRow.append(tabs, nb);
+
+  const bar = el("div","cxbar");
   const search = el("input","cxsearch");
   search.type = "search";
   search.placeholder = tt("chats_search", null, "Buscar un chat");
   search.value = _chatQuery[platform] || "";
   search.dataset.keep = "chatsearch:" + platform;
   search.oninput = ()=>{ _chatQuery[platform] = search.value; fill(); };
-  search.classList.add("hb-bar-lead"); chips.classList.add("hb-bar-views"); nb.classList.add("hb-bar-aux");   // V2-882: chips + new fold into ⋯
-  const tray = el("div","hb-bar-tray"); tray.append(chips, nb);
-  bar.append(search, tray); hbBar(bar, {more: tt("more", null, "Más")});
-  box.append(bar, formSlot);
-  box.appendChild(listBox);
+  bar.appendChild(search);
+  if(crit) bar.appendChild(critChip(platform, crit, ctx));
+  box.append(tabRow, bar, formSlot, listBox);
   fill();
   if(v.error) box.appendChild(el("div","cxnote", tt("chats_error", null, "La app no me ha dado más chats: ") + v.error));
+  if(crit) return box;                                   // the window bounds the list: no paging under it
   if(v.more){
     const more = el("button","bt bt-ghost cxmore", v.loading ? tt("chats_loading_more", null, "Cargando…") : tt("chats_more", null, "Cargar más"));
     more.disabled = !!v.loading;
@@ -218,6 +237,26 @@ export function platformChats(platform, v, ctx, held){
       : tt("chats_end", null, "No hay más chats")));
   }
   return box;
+}
+
+// The criterion as a chip (beside the search, or alone over the activity view): its window and its ✕; Telegram and
+// mail can also be asked again for that window.
+function critChip(platform, crit, ctx){
+  const chip = el("div","critbar cxcrit");
+  chip.appendChild(el("span","critlbl",tt("activity_", null, "Actividad · ") + fmtWindow(crit.window_h)));
+  if(platform === "telegram" || platform === "email"){
+    const f = el("button","critfetch",tt("fetch_connector", null, "⟳ Traer del conector"));
+    f.type = "button"; f.title = tt("fetch_connector_hint", null, "Pedirle al conector las conversaciones con actividad en ese período");
+    f.onclick = ()=>{ f.textContent = tt("fetch_asked", null, "⟳ Pedido…"); f.disabled = true;
+      ctx.action("fetch_now", {platform: platform, since_hours: crit.window_h}); };
+    chip.appendChild(f);
+  }
+  const off = el("button","critoff"); off.type = "button"; off.appendChild(actionIcon("close"));
+  const word = tt("clear_criteria", null, "Quitar el criterio (volver a la vista de pendientes)");
+  off.title = word; off.setAttribute("aria-label", word);
+  off.onclick = ()=> ctx.action("show_view", {platform: platform, window_h: 0});
+  chip.appendChild(off);
+  return chip;
 }
 
 export function chatList(chats, ctx){
@@ -279,9 +318,9 @@ function draftPreview(d){
 export function draftRows(drafts, ctx){
   const wrap = el("div","tl");
   drafts.forEach(d=>{
-    const row = el("div","trow chatrow draftrow"), main = el("div","tmain"), head = el("div","thead");
+    const row = el("div","trow chatrow cxrow draftrow"), main = el("div","tmain"), head = el("div","thead");
     head.appendChild(el("span","tfrom", draftName(d)));
-    main.append(head, draftPreview(d)); row.append(el("span","tlead"), main);
+    main.append(head, draftPreview(d)); row.append(avatar({name: draftName(d)}), main);
     row.onclick = ()=> { markBusy(row); ctx.action("open_draft", {key: d.key}); };
     wrap.appendChild(row);
   });

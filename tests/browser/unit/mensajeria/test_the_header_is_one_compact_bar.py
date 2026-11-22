@@ -140,16 +140,19 @@ def test_the_plug_and_settings_are_labelled_icons_not_emoji(page, platform):
         f"every action is an icon carrying its word in aria-label, never a glyph in the text: {texts}"
 
 
-def test_the_chat_list_tools_share_one_row_with_the_search(page):
+def test_the_kind_tabs_are_one_band_under_the_header_with_the_new_buttons(page):
+    """The chat list opens on the house tabs band (Todos · No leídos · Personas · Grupos), new chat / new group at its
+    end; the search sits under it at the small control height, a field with room around it."""
     _mount(page, "whatsapp")
+    tabs = _boxes(page, ".hb-msg .cxtabrow .cxtab")
+    news = _boxes(page, ".hb-msg .cxtabrow .cxnewbt")
+    assert len(tabs) == 4 and len(news) == 2, (tabs, news)
+    assert len({t + h // 2 for _, h, t in tabs}) == 1, f"the tabs wrapped: {tabs}"
+    (_, hh, htop), = _boxes(page, ".hb-msg .hd")
     (sw, sh, stop), = _boxes(page, ".hb-msg .cxbar .cxsearch")
-    row = _boxes(page, ".hb-msg .cxbar .cxchip, .hb-msg .cxbar .cxnewbt")
-    assert len(row) >= 6, row                                # 4 kinds + new chat + new group
-    same_line = [b for b in row if abs((b[2] + b[1] / 2) - (stop + sh / 2)) <= 4]
-    assert len(same_line) == len(row), f"the search took a row of its own: search top {stop}, tools {row}"
+    assert htop + hh <= tabs[0][2] < stop, "header, then the tabs, then the search"
+    tk = _tokens(page)
+    assert {(w, h) for w, h, _ in news} == {(tk["icon"], tk["icon"])}
+    assert sh == tk["ctl_sm"], f"the search is {sh}px, not the --hb-ctl-h-sm control height {tk}"
     bar_w = _boxes(page, ".hb-msg .cxbar")[0][0]
     assert sw < bar_w * 0.6, f"the search spans {sw}/{bar_w}px — it is a field with room around it, not a banner"
-    # The new chat / new group buttons wear the header's icon scale; the search is the small control height.
-    tk = _tokens(page)
-    assert {(w, h) for w, h, _ in _boxes(page, ".hb-msg .cxbar .cxnewbt")} == {(tk["icon"], tk["icon"])}
-    assert sh == tk["ctl_sm"], f"the search is {sh}px, not the --hb-ctl-h-sm control height {tk}"

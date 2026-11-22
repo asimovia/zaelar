@@ -185,33 +185,50 @@ export const READING_CSS = `  /* V2-680 retired .mdsubj/.mdmeta/.mdfrom/.mdwhen/
   .hb-msg .empty{text-align:center;color:var(--hb-muted-2,#9aa7b8);font-size:13px;padding:22px 0}
   .hb-msg .rest{text-align:center;color:var(--hb-muted-2,#9aa7b8);font-size:11px;opacity:.75;padding:8px 0 2px}
 
-  /* ACTIVITY criterion bar (V2-624): the per-platform view criterion the operator set, always visible with
-     its own off switch — a lens in a mode he cannot see is a lens that lies. */
-  .hb-msg .critbar{margin:2px 0 8px;
-    padding:6px 10px;border:1px solid var(--hb-line,#e3e8f0);border-radius:8px;
-    background:var(--hb-hover,#eef3f9)}
+  /* ACTIVITY criterion (V2-624): the per-platform view criterion he set, always visible with its own ✕. */
+  .hb-msg .critrow{display:flex;margin:0 0 var(--sp-2,8px)}
   .hb-msg .critlbl{font-size:12px;font-weight:600;color:var(--hb-ink,#26313d)}
-  .hb-msg .critfetch{font-size:12px;padding:3px 8px}
-  .hb-msg .critoff{flex:0 0 auto;border:0;background:transparent;cursor:pointer;font-size:13px;
-    color:var(--hb-muted-2,#9aa7b8);padding:2px 4px}
-  .hb-msg .critoff:hover{color:var(--hb-risk,#e5484d)}
 
   /* CHAT LIST of a platform: what the real app shows first — every conversation, newest first, a kind filter,
      a name search and «Cargar más». */
-  /* V2-831 T-04 — ONE toolbar row: search · kind chips · new chat/group; a house bar that steps, never wraps (V2-882) */
-  .hb-msg .cxbar{margin:0 0 var(--sp-2,8px)}
-  .hb-msg .cxbar[data-step="3"] .cxchips{flex-direction:row;flex-wrap:wrap}
-  /* search and chips one height, the text where the rows' names start (dot + gap = 17 px): one column (2026-11-22) */
+  /* The kind tabs are the house TABS band (components.css .hb-tabs: hairline, accent underline), with new chat /
+     new group at its right end; under them the search and, when one is set, the criterion chip with its ✕. */
+  .hb-msg .cxtabrow{display:flex;align-items:center;gap:var(--sp-2,8px);border-bottom:1px solid var(--hb-line-subtle,#eef1f6);
+    margin:0 0 var(--sp-2,8px)}
+  .hb-msg .cxtabs{flex:1 1 auto;border-bottom:0}
+  .hb-msg .cxtabn{min-width:18px;height:18px;padding:0 5px;border-radius:999px;box-sizing:border-box;display:inline-flex;
+    align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:var(--canvas,#fff);background:var(--hb-accent,#3D6FE0)}
+  .hb-msg .cxbar{display:flex;align-items:center;gap:var(--sp-2,8px);margin:0 0 var(--sp-2,8px);min-width:0}
   .hb-msg .cxsearch{flex:1 1 180px;min-width:140px;max-width:300px;box-sizing:border-box;height:var(--hb-ctl-h-sm,32px);
     border:1px solid var(--hb-line,#e3e8f0);border-radius:999px;padding:0 var(--sp-3,12px) 0 16px;font-size:var(--fs-caption,13px);
     background:var(--hb-bg-soft,#fbfdff);color:var(--hb-ink,#26313d)}
-  .hb-msg .cxsearch:focus{outline:none;border-color:var(--hb-accent,#3D6FE0)}  /* selected chip: accent tint + ring */
-  .hb-msg .cxchips{display:flex;gap:var(--sp-1,4px)}
-  .hb-msg .cxchip{border:1px solid var(--hb-line,#e3e8f0);background:transparent;color:var(--hb-muted,#6b7b92);
-    border-radius:999px;font-size:var(--fs-micro,12px);height:var(--hb-ctl-h-sm,32px);padding:0 var(--sp-3,12px);cursor:pointer;white-space:nowrap}
-  .hb-msg .cxchip:hover{color:var(--hb-ink,#26313d)}
-  .hb-msg .cxchip.on{background:color-mix(in srgb,var(--hb-accent,#3D6FE0) 18%,transparent);border-color:transparent;
-    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hb-accent,#3D6FE0) 55%,transparent);color:var(--hb-ink,#26313d)}
+  .hb-msg .cxsearch:focus{outline:none;border-color:var(--hb-accent,#3D6FE0)}
+  .hb-msg .critbar{display:inline-flex;align-items:center;gap:var(--sp-1,4px);padding:0 4px 0 var(--sp-3,12px);
+    height:var(--hb-ctl-h-sm,32px);box-sizing:border-box;border-radius:999px;border:0;white-space:nowrap;
+    background:color-mix(in srgb,var(--hb-accent,#3D6FE0) 18%,transparent);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hb-accent,#3D6FE0) 55%,transparent)}
+  .hb-msg .critbar .critfetch{border:0;background:transparent;cursor:pointer;color:var(--hb-accent,#3D6FE0);font-size:12px;font-weight:600}
+  .hb-msg .critbar .critoff{border:0;background:transparent;cursor:pointer;color:var(--hb-muted,#6b7b92);display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%}
+  .hb-msg .critbar .critoff svg{width:14px;height:14px}
+  .hb-msg .cxbar .critbar{margin-left:auto}
+  .hb-msg .critbar .critoff:hover{background:var(--hb-hover,#eef3f9)}
+  /* A ROW like the app it stands for: avatar · name … time / last message … unread badge. */
+  .hb-msg .cxrow{align-items:center;gap:12px;padding:10px 8px}
+  .hb-msg .cxrow .tmain{flex:1 1 auto;min-width:0}
+  .hb-msg .cxrow .thead{flex-wrap:nowrap;margin-bottom:2px}
+  .hb-msg .cxrow .tfrom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hb-msg .cxrow .twhen{font-size:11.5px}
+  .hb-msg .cxrow .twhen.on{color:var(--hb-accent,#3D6FE0);font-weight:600}
+  .hb-msg .cxline{display:flex;align-items:center;gap:var(--sp-2,8px);min-width:0}
+  .hb-msg .cxline .tprev{flex:1 1 auto;min-width:0}
+  .hb-msg .cxline .tcount{margin-left:auto;flex:0 0 auto;background:var(--hb-accent,#3D6FE0);color:var(--canvas,#fff);height:19px;min-width:19px}
+  .hb-msg .cxline .tcount.urgent{background:var(--hb-risk,#e5484d)}
+  .hb-msg .cxforme{font-size:11.5px;color:var(--hb-accent,#3D6FE0);font-weight:600;flex:0 0 auto}
+  .hb-msg .cxrow .cxava{width:40px;height:40px;margin:0;flex:0 0 auto}
+  .hb-msg .cxini{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;font-weight:600;
+    color:var(--hb-accent,#3D6FE0);background:color-mix(in srgb,var(--hb-accent,#3D6FE0) 16%,transparent)}
+  .hb-msg .cxini.k-group,.hb-msg .cxini.k-channel{color:var(--hb-accent2,#16B8A6);background:color-mix(in srgb,var(--hb-accent2,#16B8A6) 16%,transparent)}
+  .hb-msg .cxini svg{width:19px;height:19px}
   .hb-msg .cxnew{display:flex;gap:var(--sp-1,4px)}
   .hb-msg .cxnewbt{display:inline-flex;align-items:center;justify-content:center;width:var(--hb-icon-h,28px);
     height:var(--hb-icon-h,28px);padding:0;border:0;border-radius:var(--hb-r-s,8px);background:transparent;color:var(--hb-muted,#3a4757);cursor:pointer}
