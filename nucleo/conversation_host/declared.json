@@ -265,7 +265,7 @@
    "act": "widget.action",
    "door": "widget",
    "op": "action",
-   "about": "do one of a widget's declared actions not marked (task) — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload; one marked (task) is start_task",
+   "about": "do one of a widget's declared actions not marked (task) — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload; one marked (task) is start_task; its receipt says whether the widget is still on_screen (he asked to close it: close_widget too)",
    "schema": {
     "type": "object",
     "required": [

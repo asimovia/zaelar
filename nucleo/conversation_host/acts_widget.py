@@ -114,7 +114,16 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     ok = res.get("ok") is not False and not res.get("error")
     if ok:
         await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}")
-    return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **receipt(card, res, ok)})
+    return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **receipt(card, res, ok),
+                                                   "on_screen": await asyncio.to_thread(on_screen, card)})
+
+
+def on_screen(card: str) -> bool:
+    """Is the widget still open on his screen after its act? An act that stops what a card plays («close YouTube» ran
+    `youtube:close`) leaves the card open: the model reads it here and closes the widget with `close_widget` when he
+    asked to close it — never a word table."""
+    base = card.split("::", 1)[0]
+    return any(i.split("::", 1)[0] == base for i in _open())
 
 
 #: how much of a card's answer goes back to the model (a list cut to its first items, a text to its first characters)

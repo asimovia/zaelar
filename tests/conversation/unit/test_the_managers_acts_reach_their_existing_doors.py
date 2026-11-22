@@ -200,3 +200,14 @@ def test_the_widgets_index_names_what_each_widget_can_send_out(monkeypatch):
     names = {h + t for h, tails in re.findall(r"(\w+_)\{([^}]*)\}", mensajeria) for t in tails.split(",")}
     names |= set(re.findall(r"\b\w+\b(?![_{])", mensajeria.split(" · actions: ")[1]))   # folded by first word
     assert {"create_group", "leave_group", "send_to"} <= names
+
+
+def test_a_widgets_act_says_whether_the_widget_is_still_on_screen(widget_door, doors, monkeypatch):
+    """«cierra YouTube» ran `youtube:close`: the video stopped and the card stayed open, and the model said it had closed
+    it. The receipt says the card is still `on_screen`, so it closes the widget too; with the card gone, it says so."""
+    doors["open"] = [f"{NEW}::c1"]
+    got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
+    assert got.status == "ok" and got.data["on_screen"] is True
+    doors["open"] = []
+    got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
+    assert got.data["on_screen"] is False
