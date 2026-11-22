@@ -92,11 +92,13 @@ def read_his_go_ahead(rec, what: str = "", answer: str | None = None) -> bool:
         from nucleo.circuit import ledger
         store, uid = ledger.store(), str(getattr(rec, "uid", "") or "")
         row = store.task_get(uid) if uid else None
-        if answer is not None:
-            if not row or not str(answer).strip():
+        if answer is not None:          # a live session with no row yet (`session:<id>`) is read too; its slot is the row's
+            if not str(answer).strip():
                 return False
-            yes, why = _read([str(row.get("goal") or ""), f"asked «{what}» he answered: {answer.strip()}"], what)
-            store.artifact_put(uid, EARLY_YES, {"answered": time.time(), "confirmed": yes, "why": why[:160]})
+            yes, why = _read([str((row or {}).get("goal") or ""), f"asked «{what}» he answered: {answer.strip()}"], what)
+            if row:
+                store.artifact_put(uid, EARLY_YES, {**(store.artifact_get(uid, EARLY_YES) or {}),
+                                                    "answered": time.time(), "confirmed": yes, "why": why[:160]})
             _said_go_ahead(uid, yes, why, "🔏 his answer read as his yes" if yes
                            else "🔏 his answer is not his yes — the question stays")
             return yes

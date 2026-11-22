@@ -1177,6 +1177,6 @@ _TOTAL_MAX -= 30     # same, measured
 # 2026-11-22 CRIT-C13 (2.1826, replayed from his engine): a yes the model claims is HIS words read as one — the one
 # go-ahead reading generalised to any row's open question (`switchboard/act.read_his_go_ahead(answer=)`, `_read`, `_said_go_ahead`, checked in `deliver`),
 # and `task_say` delivering his batch, never the model's `text`, refusing `not_his_yes` with the question kept
-_PACKAGE_CEILINGS["nucleo/switchboard"] += 38
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 40    # (+2 the Auditor's GO fixes: a session with no row is read, the slot merged)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3
-_TOTAL_MAX += 48     # same cause, measured
+_TOTAL_MAX += 50     # same cause, measured

@@ -125,3 +125,22 @@ def test_a_parked_step_s_yes_is_read_from_his_words_too(said, taken, monkeypatch
     from widgets.navegador import tasks as nav
     monkeypatch.setattr(nav, "answer", lambda step, answer: clicked.append((step, answer)))
     assert act.deliver(p, said, act.YES) is taken and bool(clicked) is taken
+
+
+def test_a_parked_step_of_a_session_with_no_row_takes_his_yes(monkeypatch):
+    _waiting("en", monkeypatch)
+    p = {"key": "session:x", "dispatch": "x", "title": "w_trip", "state": board.WAITING,
+         "question": "Shall I press «Book»?", "ask_id": f"{board.STEP}s9", "since": 1}
+    clicked = []
+    from widgets.navegador import tasks as nav
+    monkeypatch.setattr(nav, "answer", lambda step, answer: clicked.append(step))
+    assert act.deliver(p, "yes, go ahead", act.YES) is True and clicked == ["s9"]
+    assert act.deliver(p, "How is the group thing going?", act.YES) is False and clicked == ["s9"]
+
+
+def test_the_answer_s_verdict_keeps_what_the_read_before_asking_left(monkeypatch):
+    p, _ = _waiting("es", monkeypatch)
+    ts.artifact_put(p["key"], act.EARLY_YES, {"read": 1.0, "n": 1})
+    _say("¿Qué tal va lo del grupo?", monkeypatch)
+    slot = ts.artifact_get(p["key"], act.EARLY_YES)
+    assert slot["read"] == 1.0 and slot["n"] == 1 and slot["confirmed"] is False
