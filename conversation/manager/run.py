@@ -429,16 +429,13 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
 
 
 async def _say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list, why: str) -> bool:
-    """Never silence. At the step cap the rest is a TASK (`stop.hand_over`) and he hears the line of a long piece of work —
-    never a word about steps; otherwise the language's own «I lost that» line (`mute_lines`), counted as `why`. False
-    with no line."""
-    handed = why == "max_steps" and await stop.hand_over(conv, r, steps)
-    line = (_line(conv, "covers_long", r) if handed else "") or _line(conv, "mute_lines", r)
+    """Never silence: the language's own «I lost that» line (`mute_lines`), counted as `why` — a run that called past its
+    last step (told to say what it did and what is still to do, `STEPS_DONE`) ends here too. False with no line."""
+    line = _line(conv, "mute_lines", r)
     if not line:
         return False
-    _emit(conv, "command", r, command=why, handed=handed)
-    if not handed:
-        r.origin, r.lost = FAILURE, why
+    _emit(conv, "command", r, command=why)
+    r.origin, r.lost = FAILURE, why
     held = commands.Reply(line, complete=r.reading)    # it waits the grace the model's last reading gave the thought
     if not _park(conv, r, batch, held, line, _real(steps), conv.clock.now_ms()):
         await _publish(conv, r, batch, line, _real(steps))
@@ -517,7 +514,7 @@ SAY_WHAT_WAS_FOUND = "you read for his words: a reply says what was found, or wh
 ORDERS_ID, CLAIMS_ID, READS_ID, STEPS_ID = "orders", "claims", "reads", "steps"
 PSEUDO = frozenset({ORDERS_ID, CLAIMS_ID, READS_ID, STEPS_ID})
 READS_DONE = "no more reads in this answer: reply with what you have, and say what is missing"
-STEPS_DONE = "last step of this answer: no more calls — reply now with what you have, and say what is missing"
+STEPS_DONE = "last step of this answer: no more calls — reply now: say what you did and what is still to do"
 
 
 def _real(steps: list) -> int:

@@ -95,11 +95,9 @@ class Config:
     #: manager never waits on one forever.
     say_end_ms: int = 20_000
     #: a run may call the model at most this many times (tool results fed back between calls).
-    #: A searched turn takes 2–3 (a read, maybe another, the order) and the repairs one each; a run that reaches the cap
-    #: still ends in a line he hears, never in a silent failure: the rest becomes a task through the host's own act
-    #: `cap_task` (his words and what the run did as its request) and he hears `covers_long`; with none, `mute_lines`.
+    #: A searched turn takes 2–3 (a read, maybe another, the order) and the repairs one each; its last step is offered
+    #: no call and says what it did and what is still to do; a run that calls past it ends in `mute_lines`, never silence.
     max_steps: int = 6
-    cap_task: str = ""
     #: a run reads at most this many times, and for at most this long in all: then the next step is offered no read
     #: and answers with what it has, saying what is missing — a timely honest answer over a slow spiral. Thresholds.
     max_reads: int = 2

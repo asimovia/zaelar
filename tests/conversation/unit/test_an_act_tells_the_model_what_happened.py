@@ -54,27 +54,22 @@ def test_a_field_that_does_not_fit_is_shrunk_never_dropped():
     assert got.get("w_folder") == "w_inbox" or got.get(acts_widget.CUT), "what does not fit is counted, not hidden"
 
 
-def _cap(store, tool, cap_task="task.start"):
-    h = Harness(store, grace=False, config=Config(max_steps=3, cap_task=cap_task))
+def _cap(store, tool):
+    h = Harness(store, grace=False, config=Config(max_steps=3))
     h.conv.words = FixedWords()
     h.model.default = lambda ids: [ToolCall(f"c{len(h.model.calls)}", tool, {"q": "w1"}), Done()]
     h.typed("w1", 0)
     h.settle(3000)
-    return [o.text for o in h.mouth.orders], [c for c in h.tools.calls if c[0] == "task.start"]
+    last = [r for r in h.model.calls[-1].prompt.steps if r[0].call_id == "steps"] if h.model.calls else []
+    return [o.text for o in h.mouth.orders], [c for c in h.tools.calls if c[0] == "task.start"], last
 
 
-
-def test_a_run_at_its_step_cap_becomes_a_task_with_his_words_and_what_was_done(store, tool="agenda_add"):
-    """The hand-over carries his words and only what was DONE — each ok act and its result — never a step's arguments:
-    the task does the rest from his words (C16), and an act already done is not done again."""
-    said, opened = _cap(store, tool)
-    assert said == ["w_long"], "the line of a long piece of work, never a word about steps"
-    request = opened[0][1]["request"] if len(opened) == 1 else ""
-    assert request.startswith("w1"), "his words are the task's request"
-    assert f"{tool} → ok" in request and "provider_accepted" in request, "what was done rides with them"
-    assert '"q"' not in request, "a step's arguments are never handed over: the task reads his words"
-
-
-@pytest.mark.parametrize("tool,cap_task", [("agenda_add", ""), ("search", "task.start")])
-def test_with_no_task_act_or_no_act_tried_the_cap_says_it_lost_the_answer(store, tool, cap_task):
-    assert _cap(store, tool, cap_task) == (["w_lost"], []), "a run that only read opens no task"
+@pytest.mark.parametrize("tool", ["agenda_add", "search"])
+def test_a_run_at_its_step_cap_says_what_it_did_and_opens_no_task(store, tool):
+    """Its last step is offered no call and told to say what it did and what is still to do (`STEPS_DONE`); a run that
+    calls past it ends in the language's own line — never a task opened for him by the cap (operator, 2026-11-22)."""
+    from conversation.manager import run
+    said, opened, last = _cap(store, tool)
+    assert said == ["w_lost"] and opened == [], "no task is opened by the cap"
+    assert last and "what you did and what is still to do" in str(last[0][1].data), "the last step says so"
+    assert run.STEPS_DONE.endswith("what is still to do")

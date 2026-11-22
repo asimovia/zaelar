@@ -398,8 +398,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  begins the work: an action that is WORK (its manifest makes it ESCALATE, a message too) is named to it without
  fields, marked `(task)` (`brief._offered_action_names`, the one reader); called anyway, `widget_action` opens the same
  task with his words and no payload. `start_task`'s `widget`/`action` are a NAME hint, never values; its worker
- locates, asks once, acts and ends. A run at its step cap hands over his words and only what was done (each ok act and
- its result, never a step's arguments, `stop.hand_over`). — since 2026-11-22 (rewritten, operator) · nodes 13.161,
+ locates, asks once, acts and ends. A run at its step cap opens no task: its last step says what it did and what is still
+ to do (CT9). — since 2026-11-22 (rewritten, operator) · nodes 13.161,
  13.185 · `nucleo/conversation_host/acts_tasks.py`, `nucleo/conversation_host/acts_widget.py`, `widgets/brief.py`,
  `conversation/manager/stop.py`.
 - **CRIT-C19 · His «no» to the act a task asked about ends that act's goal; it is never retried.** The answer is
@@ -1401,9 +1401,9 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  voice cut by a typed line went with the unplug, 2026-11-21). — since 2026-11-20 · nodes 13.91.
 - **CRIT-CT9 · A run reads and acts within its budget**: past `max_reads` or `read_wall_ms` every read is refused with
  the reason to answer with what it has; on the run's last step (`max_steps`) every call is refused the same way
- (`STEPS_DONE`), so a run that spends its steps ends with the model's answer; a run that still reaches the cap hands
- the rest to a TASK through the host's own act (`cap_task` = `start_task`, his words and every step with its outcome)
- and he hears the line of a long piece of work — never a word about steps (2026-11-22); the catalogue is never cut.
+ (`STEPS_DONE`: say what you did and what is still to do), so a run that spends its steps ends with the model's answer
+ of what it did and what remains; one that still calls past it ends in the language's own line (`mute_lines`) and
+ opens no task (operator, 2026-11-22); the catalogue is never cut.
  — since 2026-11-20, the steps since 2026-11-21 (INI-078) · nodes 13.107, 13.145.
 - **CRIT-CT10 · A voice answer with work to do is covered by ONE line**: chosen by the host's one function
  (`cover.cover_line`: Jev over the language pack's catalog, a tool narrowing it to the classes that fit, the picker of
