@@ -1,8 +1,8 @@
-"""nucleo/request/send_errand.py — the method a task's worker follows for ONE act that leaves and is not a message.
+"""nucleo/request/send_errand.py — the method a task's worker follows for ONE act that leaves.
 
-A message is its owner's (`nucleo/send`, CRIT-T2b). Any other act that leaves the machine — a group created, left or
-changed, an invitation — is a task (CRIT-T2e): the conversation manager opens it with his words and the act's NAME
-as its `first_act` (C16), and its worker reads THIS method (`brief_block`): who each person is (the bridge's `find_contact`), the act with its
+Every act that leaves the machine — a message, a group created, left or changed, an invitation — is a task
+(CRIT-T2b, CRIT-T2e): the conversation manager opens it with his words and the act's NAME as its `first_act` (C16),
+and its worker reads THIS method (`brief_block`): who each person is (the bridge's `find_contact`), the act with its
 declared fields, and nothing else — the engine asks his yes at the exit door, runs it and follows it to its receipt
 (`nucleo/request/send_receipt`). `withdraw` takes back what a refused request wrote where he reads it.
 """
@@ -74,15 +74,13 @@ def _act_steps(wid: str, act: str) -> str:
 
 
 def _leaving_first_act(ctx: dict) -> dict:
-    """The task's `first_act` when it is an act that leaves and is not a message (CRIT-T2e); {} else."""
+    """The task's `first_act` when it is an act that leaves — a message too (CRIT-T2e); {} else."""
     fa = ctx.get("first_act") if isinstance(ctx.get("first_act"), dict) else {}
     try:
         from nucleo.request import base
-        from nucleo.send import turn
         from widgets import effects
         wid, act = base(str(fa.get("widget") or "")), str(fa.get("action") or "")
-        return {**fa, "widget": wid} if wid and act and effects.leaves(wid, act) and not turn.is_message(wid, act) \
-            else {}
+        return {**fa, "widget": wid} if wid and act and effects.leaves(wid, act) else {}
     except Exception as e:  # noqa: BLE001 — unreadable: the generic first step stands
         _note(e)
         return {}
@@ -90,8 +88,7 @@ def _leaving_first_act(ctx: dict) -> dict:
 
 def brief_block(context: dict | None) -> str:
     """The method for the worker: the leaving act's own steps (a group, an invitation) — the task's `first_act` when it
-    leaves, by its NAME (the manager never fills its values, C16). A MESSAGE never reaches a worker — it is its owner's
-    (`nucleo/send`). '' for a task that is not one."""
+    leaves, by its NAME (the manager never fills its values, C16). '' for a task that is not one."""
     ctx = context or {}
     hint = ctx.get("send") or _leaving_first_act(ctx)
     if not hint and ctx.get("playbook") != PLAYBOOK:

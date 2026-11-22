@@ -367,7 +367,6 @@ async def _dispatch(wid: str, action: str, payload: dict):
     from . import text_home   # V2-807 T-09: a held message's text written on another card lands on its row
     if (home := text_home.route(wid, action, payload)) is not None:
         text_home.record(home); return await _dispatch(home["widget"], home["action"], home["payload"])  # noqa: E702
-    if (owned := __import__("widgets.owners", fromlist=["x"]).claim(wid, action, payload)) is not None: return owned  # noqa: E701 — C2 A3: the owner of its type answers it
     refused = contract.guard(wid, action, payload)
     if refused is not None:
         try:
@@ -500,7 +499,6 @@ async def widget_action(wid: str, payload: dict):
     res = await _dispatch(wid, action, data)
     if res is _MISSING:
         return JSONResponse({"error": "no data module"}, status_code=404)
-    __import__("widgets.owners", fromlist=["x"]).settle(wid, action, data, res)   # C2 A3: his act's owner reads its result
     __import__("widgets.late_report", fromlist=["x"]).deliver(wid, res)   # the card learnt what the agent started did not happen
     return JSONResponse(res)
 

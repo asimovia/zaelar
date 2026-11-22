@@ -145,10 +145,6 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         if _released and pol == CONFIRM:
             pol = ALLOW                                 # his order over the row he saw is the yes (CRIT-C9)
     _q_behalf = "" if _released or pol != ALLOW else _behalf.worker_question(rec, action, payload)
-    # V2-938 — a MESSAGE is its owner's (`nucleo/send`) unless an errand's standing mandate covers it: the owner asks
-    # him, sends on his yes and says the receipt. The door's refusals (above) stand as they are.
-    if (_handed := await __import__("nucleo.send.worker", fromlist=["x"]).hand(rec, action, payload)):
-        return _handed
     if _q_exit:                               # worded for his ear, never a fixed sentence (V2-933)
         from nucleo import wording
         from nucleo.request import send_receipt

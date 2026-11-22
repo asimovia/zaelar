@@ -99,19 +99,6 @@ def classify(spec: dict | None, name: str = "") -> str:
     return friction(spec, name)
 
 
-def is_work(spec: dict | None, name: str = "") -> bool:
-    """Is this action WORK — a task the conversation manager only names, never fills (C16, CRIT-T2e)? Every `ESCALATE`
-    action but a message: a message is its owner's (`nucleo/send`, CRIT-T2b), read off its declared event type."""
-    spec = spec if isinstance(spec, dict) else {}
-    if classify(spec, name) != ESCALATE:
-        return False
-    try:
-        from nucleo.events import vocabulary
-        return vocabulary.says(str(spec.get("consent_class") or spec.get("event") or "")) != "send"
-    except Exception as e:  # noqa: BLE001 — unreadable: not work, the act's door decides as before, and said
-        return __import__("loguru").logger.debug(f"actions: whether {name} is work is unread ({e!r})") or False
-
-
 def friction(spec: dict | None, name: str = "") -> str:
     """How much friction running this action costs, whoever runs it: `CONFIRM` (his yes first) or `FAST`."""
     spec = spec if isinstance(spec, dict) else {}

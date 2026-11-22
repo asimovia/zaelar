@@ -39,11 +39,13 @@ def adopted() -> list[str]:
 
 def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
     """Adopt, put back, relaunch. Never raises: a boot that could not take the queue back still starts."""
-    plan = {"adopted": [], "back": [], "relaunched": [], "drafts": []}
+    plan = {"adopted": [], "back": [], "relaunched": [], "ended": []}
     try:
-        from nucleo.send import row as _send_row
-        plan["drafts"] = _send_row.restore()      # the message being written comes back waiting for his yes
         plan["adopted"] = adopted()
+        for r in _q._store().queue_rows("send"):     # the old message lane: a message is a worker's task now (T2b)
+            if r.get("state") not in _q.ARCHIVED and _q.signal(str(r["id"]), "cancelled", by="pulse",
+                                                              outcome=SEND_LANE_GONE):
+                plan["ended"].append(str(r["id"]))
         from nucleo.request import send_receipt
         for r in _q._store().queue_rows("worker"):
             if r.get("state") != _q.RUNNING:
@@ -72,6 +74,8 @@ def _store():
     return ledger.store()
 
 
+#: what an open row of the old message lane ends saying at boot (CRIT-T2b): it was never sent
+SEND_LANE_GONE = "not sent: a message is a task now — ask for it again"
 #: what the archive of a list says: several things asked at once are several tasks now (INI-078, Q-7)
 LISTS_GONE = "las listas ya no existen"
 

@@ -10,11 +10,10 @@ whose act is a leaving type of the event vocabulary would be refused by the gate
   panel   the `panel` event the side panel obeys, on one of the tabs its schema declares (the panel is no widget)
   widget  ONE generic act (D-2, `acts_widget.py`): one of a widget's DECLARED actions, checked against its manifest, by the door
           every tap takes (`data_ops.dispatch_and_report`) on the engine's loop, by the mode the act declares — a
-          `confirm` act asks his yes on its row through the one asker; a message act goes to the send owner; music and
-          video are widgets like any other,
+          `confirm` act asks his yes on its row through the one asker; an act that is work opens its task (C16); music
+          and video are widgets like any other,
           their play, pause and load their cards' own actions. An act whose output lives in its card brings the card
   task    his errands: start, resume, reopen, stop, unschedule, sign in (`acts_tasks.py`)
-  send    a message: handed to the send owner with his words (`routing.send`), who asks and sends only on his yes
   self    its name, how it listens, his rules and style, its own controls (`acts_self.py`)
   life    a widget built, deleted, restored or named, and pictures shown (`acts_life.py`)
   network his clusters and his friends' agents: join (asked), write, a collaboration's goal, share (`acts_network.py`)
@@ -23,8 +22,7 @@ whose act is a leaving type of the event vocabulary would be refused by the gate
 The widget an act names is resolved against the CATALOGUE — every manifest, by id, name or declared alias
 (`widgets.runtime`) — and narrowed to the card open on screen (`widgets.instances`): a widget nobody wrote code for is
 covered as soon as it is installed. What cannot be resolved is a `failed` result naming what there is, never a guess;
-two cards of one widget open is a question. A message never crosses here (`nucleo.send.turn.is_message`): its owner is
-the send door.
+two cards of one widget open is a question.
 """
 from __future__ import annotations
 
@@ -229,21 +227,14 @@ def _choices(spec: dict, arg: str) -> list[str]:
     return list(((spec.get("schema") or {}).get("properties") or {}).get(arg, {}).get("enum") or [])
 
 
-def _a_message(args: dict, op: str) -> bool:
-    from nucleo.send import turn
-    return turn.is_message(str(args.get("widget") or ""), op, args)
-
-
 def run(name: str, args: dict, effect_id: str | None) -> ToolResult:
     """One reserved act at its door. `effect_id` is its reservation: the act's provenance on the canvas."""
     spec = ACTS.get(name)
     if spec is None:
         return ToolResult("rejected", {"reason": "unknown_tool", "tool": name})
     args = args if isinstance(args, dict) else {}
-    if _a_message(args, spec["op"]):
-        return ToolResult("rejected", {"reason": "a message is its owner's", "tool": name})
     src = f"turn:{effect_id or name}"
-    if spec["door"] in ("widget", "task", "send", "self", "life", "network", "memory"):   # their own doors, awaited by `HostTools.call`
+    if spec["door"] in ("widget", "task", "self", "life", "network", "memory"):   # their own doors, awaited by `HostTools.call`
         return ToolResult("rejected", {"reason": "not a canvas or panel act", "tool": name})
     if spec["door"] == "panel":
         from nucleo.self import catalogs
@@ -303,10 +294,6 @@ class HostTools:
             if ACTS[name]["door"] == "widget":
                 from nucleo.conversation_host.acts_widget import widget_act
                 return await widget_act(args, effect_id)
-            if ACTS[name]["door"] == "send":
-                from nucleo.conversation_host import routing
-                a = args if isinstance(args, dict) else {}
-                return await (routing.send(a) if ACTS[name]["op"] == "intake" else routing.draft(ACTS[name]["op"], a))
             if ACTS[name]["door"] == "network":
                 from nucleo.conversation_host import acts_network
                 return await acts_network.run(ACTS[name]["op"], args)

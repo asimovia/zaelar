@@ -10,9 +10,12 @@ among the rows still waiting, or a row our «which?» named. Nothing here reads 
 from __future__ import annotations
 
 import threading
+import time
 
 _LOCK = threading.Lock()
 _NOTED: list = []                       # (ask_id, among) in order, since the last advance
+_AT: dict = {}                          # ask_id → when it was asked (the ear's clock, monotonic), the last `_KEEP`
+_KEEP = 64
 _FROZEN: dict = {"asks": [], "among": []}
 _SEEN: dict = {"reply": None}
 
@@ -20,6 +23,15 @@ _SEEN: dict = {"reply": None}
 def note(ask_id: str, among=()) -> None:
     with _LOCK:
         _NOTED.append((str(ask_id or ""), tuple(str(t) for t in among or () if t)))
+        if ask_id:
+            _AT[str(ask_id)] = time.monotonic()
+            while len(_AT) > _KEEP:
+                _AT.pop(next(iter(_AT)))
+
+
+def asked_at(ask_id: str) -> float:
+    """When this question was asked (monotonic, the ear's clock); 0.0 when it is not known."""
+    return float(_AT.get(str(ask_id or ""), 0.0))
 
 
 def asked(ask: dict, waiting=None) -> bool:
@@ -31,5 +43,6 @@ def asked(ask: dict, waiting=None) -> bool:
 def reset() -> None:   # tests
     with _LOCK:
         _NOTED.clear()
+        _AT.clear()
         _FROZEN.update(asks=[], among=[])
         _SEEN["reply"] = None

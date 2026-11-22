@@ -57,13 +57,8 @@ def _widgets() -> dict:
 
 
 def _memory() -> dict:
-    from nucleo.send import draft
     from widgets import confirm
-    d = draft._open["draft"]
-    return {"draft": None if d is None else {**d.snapshot(), "confirm_line": d.confirm_line, "heard": d.heard,
-                                             "extra": d.extra},
-            # the messages queued behind it are pending rows of the send lane: the database part holds them
-            # the card questions are rows (C6): the database part holds them; this is their reading, for the diff
+    return {# the card questions are rows (C6): the database part holds them; this is their reading, for the diff
             "confirmations": {k: {x: v[x] for x in sorted(v) if x != "ts"} for k, v in sorted(confirm.pending().items())}}
 
 

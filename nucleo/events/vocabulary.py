@@ -65,7 +65,6 @@ class EventType(NamedTuple):
     level: str = ""       # OUT: its default sensitivity when the caller measured none (`consent.LEVELS`)
     effect: str = ""      # OUT: what an action of this class carries (`widgets.effects`: external.send, data.write)
     says: str = ""        # OUT: the lines he hears for it (`nucleo/wording.LINES`): "send" — a message — or the act's own
-    owner: str = ""       # the one door that owns the acts of this type ("send": the send owner), declared once here
 
 
 TYPES: tuple[EventType, ...] = (
@@ -79,9 +78,9 @@ TYPES: tuple[EventType, ...] = (
     EventType(WORKER_ASK, TASK, "a task of his asks him something"),
     # ── leaves: a message ──
     EventType("messaging.send_new", OUT, "a message is sent to someone", grant="message", level="sensitive",
-              effect="external.send", says="send", owner="send"),
+              effect="external.send", says="send"),
     EventType("messaging.autorespond", OUT, "a message is answered automatically", grant="message", level="sensitive",
-              effect="external.send", says="send", owner="send"),
+              effect="external.send", says="send"),
     # Group acts are tasks (CRIT-T2e) that touch other people: they ask once (born WITH a message: a send).
     EventType("messaging.create_group", OUT, "a group is created in a messaging app with people he named",
               grant="message", level="sensitive", effect="external.send"),
@@ -91,10 +90,9 @@ TYPES: tuple[EventType, ...] = (
               grant="message", level="sensitive", effect="external.send"),
     EventType("messaging.autoresponder_on", OUT, "his autoresponder is set: the agent will answer people who write "
               "to him", level="sensitive", effect="external.send"),
-    # ── on his screen: a message being written, shown in its card (the send owner's one draft, C2) ──
-    EventType("messaging.draft_write", LOCAL, "a message being written, shown in its card before it leaves",
-              owner="send"),
-    EventType("messaging.draft_discard", LOCAL, "a message being written is dropped from its card", owner="send"),
+    # ── on his screen: a message being written, shown in its card ──
+    EventType("messaging.draft_write", LOCAL, "a message being written, shown in its card before it leaves"),
+    EventType("messaging.draft_discard", LOCAL, "a message being written is dropped from its card"),
     # ── leaves: his agenda, as seen by the people in it ──
     EventType("calendar.invite_agreed", OUT, "an invitation to a meeting already agreed with its guests",
               grant="schedule", level="sensitive", effect="external.send"),
@@ -179,12 +177,6 @@ def says(name: str) -> str:
     an undeclared name too: «what you asked for is done» is never wrong, «message sent» can be."""
     t = of(name)
     return (t.says if t and t.says else "act")
-
-
-def owner_of(name: str) -> str:
-    """The one door that owns the acts of this type ("" when none does)."""
-    t = of(name)
-    return t.owner if t else ""
 
 
 def grant_of(name: str) -> str:

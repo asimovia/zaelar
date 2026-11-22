@@ -4,8 +4,8 @@ The act's own refusal was only read by an inline confirmation Flash no longer op
 asked about a reply that answers nothing. Now the door holds first — the act's own refusal
 (`widgets.contract.would_refuse`) — then the one question is asked, and his yes runs the retained act. ES and EN.
 
-Since V2-938 the question about a MESSAGE is its owner's (`nucleo/send`): the door's refusal still comes first, and
-what it would have asked is handed to the owner with nothing sent.
+A message is the worker's act like any act that leaves (CRIT-T2b, 2026-11-22): the door's refusal comes first, then
+its ONE question, with nothing sent before his yes.
 """
 from __future__ import annotations
 
@@ -41,18 +41,11 @@ def door(monkeypatch):
     monkeypatch.setattr(worker_api_answer, "_record_for", lambda _e: rec)
     worker_api._ACTS.clear()
     from nucleo.pulse import notices
-    from nucleo.send import owner
-    handed = []
-
-    async def _intake(said, hint=None, **kw):
-        handed.append(dict(hint or {}))
-        return "?"
 
     async def _notify(*a, **kw):
         return {}
-    monkeypatch.setattr(owner, "intake", _intake)
     monkeypatch.setattr(notices, "notify", _notify)
-    yield SimpleNamespace(api=worker_api, rec=rec, sent=sent, handed=handed)
+    yield SimpleNamespace(api=worker_api, rec=rec, sent=sent)
     worker_api._ACTS.clear()
     untrusted.reset()
     his_words.reset()
@@ -72,11 +65,10 @@ def _act(d, action="send_to", payload=None):
 
 # ── H4 · the one question, and his yes ───────────────────────────────────────────────────────────────────────────
 
-def test_with_checkpoint_one_closed_the_unnamed_recipient_is_handed_to_the_owner(door):
+def test_with_checkpoint_one_closed_the_unnamed_recipient_is_asked_once(door):
     his_words.note("find a plumber in Madrid and book")
     got = _act(door)
-    assert (got.get("result") or {}).get("handed") is True and door.sent == [] and not _asked(door), got
-    assert door.handed and door.handed[0]["to"] == "+34600999888"
+    assert got.get("status") == "pending" and door.sent == [] and _asked(door), got
 
 
 # ── H5 · a call the act would refuse is never asked about ──────────────────────────────────────────────────────

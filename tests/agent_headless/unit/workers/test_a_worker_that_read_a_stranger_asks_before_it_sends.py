@@ -5,8 +5,8 @@ leaving act crosses `nucleo/workers/exit_gate`: with the session tainted since h
 (the act retained, nothing sent), his yes clears the taint and runs it; a session under a mandate that covers the
 channel sends; an untainted session to somebody he named sends as before. ES and EN.
 
-Since V2-938 a MESSAGE the door would ask about is handed to the message owner (`nucleo/send`): the owner asks him
-and sends on his yes. What stays here: nothing leaves from the worker unless a mandate covers the channel.
+A message is the worker's act like any act that leaves (CRIT-T2b, 2026-11-22): the exit door asks him once and nothing
+leaves before his yes, unless a mandate covers the channel.
 """
 from __future__ import annotations
 
@@ -39,18 +39,11 @@ def door(monkeypatch):
                           native_sid="", waiting_on="", ask="", ask_corr="", parked=False, mandate={})
     monkeypatch.setattr(worker_api, "_verify", lambda *_a: rec)
     from nucleo.pulse import notices
-    from nucleo.send import owner
-    handed = []
-
-    async def _intake(said, hint=None, **kw):
-        handed.append(dict(hint or {}))
-        return "?"
 
     async def _notify(*a, **kw):
         return {}
-    monkeypatch.setattr(owner, "intake", _intake)
     monkeypatch.setattr(notices, "notify", _notify)
-    yield SimpleNamespace(api=worker_api, rec=rec, sent=sent, handed=handed)
+    yield SimpleNamespace(api=worker_api, rec=rec, sent=sent)
     untrusted.reset()
     his_words.reset()
 
@@ -69,15 +62,14 @@ def test_after_reading_the_mail_the_send_is_asked_and_nothing_leaves(door, monke
     his_words.note(said)
     taint.mark(door.rec, "recall:messages")
     got = _send(door)
-    assert (got.get("result") or {}).get("handed") is True and door.sent == []
-    assert door.handed[0]["contact"] == "Rowan Smith", "the owner asks him about his contact"
+    assert got.get("status") == "pending" and door.sent == [], got
 
 
 def test_an_untainted_session_is_asked_the_same_one_confirmation(door):
     """V2-931 — a send needs his confirmation, tainted or not: one rule, one question, nothing leaves before his yes."""
     his_words.note("tell Rowan Smith on telegram that I'm late")
     got = _send(door)
-    assert (got.get("result") or {}).get("handed") is True and door.sent == [] and door.handed
+    assert got.get("status") == "pending" and door.sent == [], got
 
 
 def test_a_mandate_that_covers_the_channel_sends_after_reading(door):
@@ -91,4 +83,5 @@ def test_a_mandate_for_another_channel_still_asks(door):
     his_words.note("habla con Rowan Smith por telegram y cierra la hora")
     door.rec.mandate = {"may": ["message"], "channels": ["email"]}
     taint.mark(door.rec, "recall:messages")
-    assert (_send(door).get("result") or {}).get("handed") is True and door.sent == []
+    got = _send(door)
+    assert got.get("status") == "pending" and door.sent == [], got

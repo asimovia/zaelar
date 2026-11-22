@@ -2,10 +2,10 @@
 one of a widget's DECLARED actions, checked against its manifest. WHO runs it is read from that manifest
 (`widgets/actions.classify`, CRIT-T2e): an act that does not leave runs here, through the door every tap takes
 (`data_ops.dispatch_and_report`) on the engine's loop — a `confirm` act asks his yes on its row through the one asker
-first; an act that is WORK (`actions.is_work`: it leaves, or escalates, and is not a message) is a TASK, opened here
+first; an act its manifest makes ESCALATE (it leaves — a message too — or escalates) is WORK: a TASK, opened here
 through the one errand door (`acts_tasks._start`) with his words and its name, never its fields (C16) — its worker
-locates, asks at its exit, acts and ends by the real call's end state. A message is its owner's
-(`nucleo/send`). An act whose output lives in its card brings the card. Music and video are widgets like any other.
+locates, asks at its exit, acts and ends by the real call's end state. An act whose output lives in its card brings
+the card. Music and video are widgets like any other.
 """
 from __future__ import annotations
 
@@ -24,13 +24,9 @@ def _offered(base: str) -> dict:
                                                                         or a.get("row_verb") is True))}
 
 
-#: why the model may not write the card of a message being written: it has one draft, and its owner holds it
-OWNERS = "the message being written is its owner's: what he wants changed is said, and the owner takes it from his words"
-
-
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """`(card, action, payload)` for a widget action, checked against its manifest — or the result that says why not.
-    A message is its owner's: handed over below, never run here. Any other act's id keys go to their rows here."""
+    Work is a task (C16); any other act's id keys go to their rows here."""
     from widgets import read as widget_read
     from widgets import actions as wactions
     from widgets import brief, instances, refs
@@ -45,15 +41,7 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
         return ToolResult("failed", {"reason": "no_such_action", "widget": base, "actions": sorted(offered),
                                      "fields": brief._payload_keys(offered, every=True)})
     card = instances.data_target(wid, _open())
-    from nucleo.send import draft, turn
-    if turn.composes(card, action) and (d := draft.current()) is not None:      # one draft: the owner's (C2, C)
-        return ToolResult("refused", {"reason": "its_owner", "draft": {"who": (d.target or {}).get("name") or d.who,
-                                                                       "text": d.text}, "why": OWNERS})
-    if turn.composes(card, action) and str(payload.get("text") or "").strip():  # C2 A4: a message to write opens
-        return card, action, {**payload, "_message": True, "_widget": base}   # the owner's draft paints it, with its act
-    if turn.is_message(card, action, payload):
-        return card, action, {**payload, "_message": True}       # a message: its owner's, handed over below
-    if wactions.is_work(offered[action], action):                # work: a task with his words, never its fields
+    if wactions.classify(offered[action], action) == wactions.ESCALATE:   # work: a task with his words, never its fields
         return card, action, {"_work": True}
     if not (got := refs.resolve_ids(base, action, payload)).ok:   # a name where an id goes: its row's, or he is asked
         return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one",
@@ -86,7 +74,7 @@ def _ask(card: str, action: str, payload: dict) -> ToolResult:
 
 
 def _task(card: str, action: str) -> ToolResult:
-    """An act its manifest makes WORK (`actions.is_work`, C16): the SAME task `start_task` opens, through the one errand
+    """An act its manifest makes WORK (ESCALATE, C16): the SAME task `start_task` opens, through the one errand
     door (`acts_tasks._start`) with his words and the act's NAME only — never its fields: the worker locates who and
     what, asks once at its exit door, acts by the declared action and ends by the real call's end state. A task is
     never started in two places."""
@@ -111,9 +99,6 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if isinstance(target, ToolResult):
         return target
     card, action, payload = target
-    if payload.pop("_message", False):                       # the send owner asks, and sends only on his yes
-        from nucleo.conversation_host import routing
-        return await routing.send(payload, act=action)
     if payload.pop("_work", False):                          # work: the task opens with his words (C16)
         return await asyncio.to_thread(_task, card, action)
     from nucleo.acts import frontend                      # the act policy's one public face (its import order)

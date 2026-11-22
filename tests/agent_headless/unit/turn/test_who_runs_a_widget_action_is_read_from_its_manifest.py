@@ -110,8 +110,7 @@ def test_disarmed_a_leaving_acts_prose_puts_a_second_door_in_front_of_its_exit(m
 
 def test_a_leaving_acts_yes_is_its_exit_doors_by_its_type():
     """With no `confirm`, a reply, a send and an invitation to somebody new still ask him — at their one door: the exit
-    asks by the declared type (`exit_risk.asks_by_itself`); a message is still its owner's, who asks before it leaves."""
-    from nucleo.send import turn
+    asks by the declared type (`exit_risk.asks_by_itself`); a message too, a task like any act that leaves."""
     from nucleo.workers import exit_risk
     for w, a, p in (("mensajeria", "reply", {"n": 1, "text": "w_hola"}),
                     ("mensajeria", "send_draft", {}), ("mensajeria", "compose", {"to": "w_ana", "text": "w_hi"}),
@@ -119,8 +118,8 @@ def test_a_leaving_acts_yes_is_its_exit_doors_by_its_type():
                     ("mensajeria", "set_autoresponder", {"platform": "whatsapp", "text": "w_away"})):
         assert exit_risk.asks_by_itself(w, a, p), f"{w}:{a}"
     for a in ("reply", "send_draft", "compose"):
-        assert turn.is_message("mensajeria", a), a
-    assert not turn.is_message("mensajeria", "set_autoresponder"), "turning it on is not a message to send now"
+        assert exit_risk.family("mensajeria", a) == "send", a
+    assert exit_risk.family("mensajeria", "set_autoresponder") != "send", "turning it on is not a message to send now"
     assert not exit_risk.asks_by_itself("agenda", "rsvp_meeting", {"title": "w_sync", "answer": "accepted"})
 
 
@@ -157,12 +156,13 @@ def test_a_worker_runs_a_tasks_act_and_never_an_escalation_that_stays_here():
 def test_the_tasks_worker_reads_the_leaving_acts_own_method_from_its_first_act(monkeypatch):
     """The task the manager opens carries the act as `first_act`; its worker reads the method for ONE act that leaves
     (`send_errand.brief_block`: who each person is by `find_contact`, the act and its fields — never values the
-    manager wrote, C16) — never the generic playbook, and never for a message (its owner's)."""
+    manager wrote, C16) — never the generic playbook; a message reads the same method (CRIT-T2b)."""
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     from nucleo.request import send_errand
     brief = send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "create_group"}})
     assert "mensajeria:create_group" in brief and "find_contact" in brief and "members" in brief
-    assert send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "send_to"}}) == ""
+    assert "find_contact" in send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "send_to"}}), \
+        "a message is a leaving act like any other: the same method (CRIT-T2b)"
     assert send_errand.brief_block({"first_act": {"widget": "agenda", "action": "add_meeting"}}) == ""
 
 
@@ -220,8 +220,8 @@ def test_an_act_whose_own_lane_is_held_is_refused_before_he_is_asked(door, monke
 
 
 def _is_message(w, a):
-    from nucleo.send import turn
-    return turn.is_message(w, a)
+    from nucleo.workers import exit_risk
+    return exit_risk.family(w, a) == "send"
 
 
 DEDUPED = [c for c in LEAVING if c[2].get("done_when") and not _is_message(c[0], c[1])]   # a message he repeats is new

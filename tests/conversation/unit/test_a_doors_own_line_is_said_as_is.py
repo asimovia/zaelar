@@ -40,26 +40,6 @@ def test_an_act_whose_result_is_no_door_line_is_answered_by_the_model(store):
     assert [o.text for o in h.mouth.orders] == ["w9"]
 
 
-def test_a_widgets_message_act_reaches_the_owner_and_comes_back_a_door_line(monkeypatch):
-    from types import SimpleNamespace
-
-    from nucleo.conversation_host import acts_widget, routing
-    from nucleo.send import draft, heard, owner
-    monkeypatch.setattr(acts_widget, "_widget_target", lambda args: ("w_chat", "w_send", {"text": "w_hi",
-                                                                                           "_message": True}))
-
-    async def intake(said, hint=None, last_line="", before=None, by="call"):
-        return LINE
-    monkeypatch.setattr(owner, "intake", intake)
-    got = asyncio.run(acts_widget.widget_act({"widget": "w_chat", "action": "w_send"}, "e1"))
-    assert got.status == "ok" and got.data == {"say": LINE, "says": "door"}
-    d = SimpleNamespace(confirm_line=LINE, heard=False, heard_at=0, confirm_mono=0)
-    monkeypatch.setattr(draft, "current", lambda: d)
-    monkeypatch.setattr(heard, "_talking", lambda: False)
-    routing.ours_heard(LINE)                       # the door's line, as it sounded: it IS the confirmation
-    assert d.heard is True
-
-
 class _HangsAfterTheAct:
     """A provider that calls the door's act and then holds its stream past the gap's deadline."""
 

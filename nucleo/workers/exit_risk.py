@@ -133,9 +133,8 @@ def _done_already(wid: str, act: str, inner: dict, uid: str = "") -> dict | str 
     try:
         import json
         from nucleo.circuit import spec, verify
-        from nucleo.send import turn
         mine = taken(uid, wid, act, inner)
-        other, num = ("", "") if mine or turn.is_message(wid, act, inner) else elsewhere(uid, wid, act, inner)
+        other, num = ("", "") if mine or family(wid, act, inner) == "send" else elsewhere(uid, wid, act, inner)
         if not (mine or other):
             return None
         dw = spec.render(wid, act, inner)

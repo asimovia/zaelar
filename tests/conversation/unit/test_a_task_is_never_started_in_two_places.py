@@ -2,11 +2,10 @@
 
 Measured on his engine at 20:19: a widget action that leaves became a worker task carrying a payload the manager had
 prepared — the manager invented the group names, the worker spent 3.5 min re-deriving them, the exit door refused.
-The rule: the conversation manager only IDENTIFIES work and hands it whole, with his words; the worker locates, asks
-once, acts, ends. So: an action that is WORK (`widgets/actions.is_work`: it escalates and is not a message) is named to
-the manager without fields; called anyway, it opens the same task with his words and no payload; a message stays its
-owner's; the end the exit door writes with the real call wins; with the question open, his words go to THAT task.
-Each guard disarmed is seen red.
+The rule: two paths only — the manager's ONE declared call, or the worker. An action its manifest makes ESCALATE
+(`widgets/actions.classify`: it leaves — a message too — or escalates) is WORK: named to the manager without fields;
+called anyway, it opens the same task with his words and no payload; the end the exit door writes with the real call
+wins; with the question open, his words go to THAT task. Each guard disarmed is seen red.
 """
 from __future__ import annotations
 
@@ -23,8 +22,8 @@ def _catalogue() -> list[tuple[str, str, dict]]:
             if isinstance(s, dict) and s.get("internal") is not True and s.get("row_verb") is not True]
 
 
-WORK = [(w, a) for w, a, s in _catalogue() if actions.is_work(s, a)]
-MESSAGES = [("mensajeria", "reply"), ("mensajeria", "send_to"), ("mensajeria", "forward")]
+WORK = [(w, a) for w, a, s in _catalogue() if actions.classify(s, a) == actions.ESCALATE]
+MESSAGES = [("mensajeria", "reply"), ("mensajeria", "send_to"), ("mensajeria", "send_draft"), ("mensajeria", "forward")]
 
 
 def _offered_fields() -> dict[str, set[str]]:
@@ -37,18 +36,17 @@ def _offered_fields() -> dict[str, set[str]]:
     return out
 
 
-def test_the_manager_is_offered_no_work_with_fields_and_messages_keep_theirs():
-    """The ratchet: no ESCALATE action but a message reaches the manager with fields; each is named, marked as work."""
+def test_the_manager_is_offered_no_escalate_action_with_fields():
+    """The ratchet: no ESCALATE action — a message included — reaches the manager with fields; each is named, marked."""
     assert {("mensajeria", a) for a in ("create_group", "add_to_group", "remove_from_group", "leave_group")} \
-        | {("agenda", "invite"), ("agenda", "rsvp_meeting")} <= set(WORK)
+        | {("agenda", "invite"), ("agenda", "rsvp_meeting")} | set(MESSAGES) <= set(WORK)
     fields, index = _offered_fields(), " | ".join(brief.index())
     assert not [(w, a) for w, a in WORK if a in fields.get(w, set())], "work offered with fields"
     assert all(f"{a.split('_', 1)[-1]}{brief.WORK}" in index or f"{a}{brief.WORK}" in index for w, a in WORK), index
-    assert all(a in fields["mensajeria"] for _w, a in MESSAGES), "a message keeps its fields: its owner's"
 
 
 def test_disarmed_work_is_offered_with_fields_again(monkeypatch):
-    monkeypatch.setattr(actions, "is_work", lambda spec, name="": False)
+    monkeypatch.setattr(actions, "classify", lambda spec, name="": actions.FAST)
     assert [(w, a) for w, a in WORK if a in _offered_fields().get(w, set())], "the guard the ratchet exists for"
 
 
@@ -57,14 +55,9 @@ def door(monkeypatch):
     from conversation.ports import ToolResult
     from nucleo.conversation_host import acts_tasks, routing
     from server import voice_api
-    got = {"started": [], "handed": []}
+    got = {"started": []}
     monkeypatch.setattr(voice_api, "open_instances", lambda: [])
     monkeypatch.setattr(routing, "said", lambda: "w_his words")
-
-    async def send(payload, act=""):
-        got["handed"].append(act)
-        return ToolResult("ok", {"says": "door"})
-    monkeypatch.setattr(routing, "send", send)
     monkeypatch.setattr(acts_tasks, "_start", lambda args: got["started"].append(args) or ToolResult("ok", {"task": 3}))
     return got
 
@@ -79,7 +72,7 @@ def test_widget_action_on_work_opens_the_task_with_his_words_and_no_payload(door
     """Called anyway with fields the model invented, the door opens THE task, never bounces it: his words, the act's
     name, nothing the manager prepared."""
     got = _act(wid, act, {"name": "w_invented", "members": ["w_nobody"], "groups": ["w_g"], "n": 9})
-    assert got.status == "ok" and got.data["runs_as"] == "task" and not door["handed"]
+    assert got.status == "ok" and got.data["runs_as"] == "task"
     assert [(a["request"], a.get("payload")) for a in door["started"]] == [("w_his words", None)]
     assert "w_invented" not in str(door["started"])
 
@@ -88,16 +81,19 @@ def test_disarmed_work_reaches_the_task_with_the_models_fields(door, monkeypatch
     """Without the guard the invented names resolve as ids first — the manager has started the work."""
     from widgets import refs
     seen = []
-    monkeypatch.setattr(actions, "is_work", lambda spec, name="": False)
+    monkeypatch.setattr(actions, "classify", lambda spec, name="": actions.FAST)
     monkeypatch.setattr(refs, "resolve_ids", lambda b, a, p: seen.append(p) or SimpleNamespace(ok=True, payload=p))
     _act("mensajeria", "create_group", {"name": "w_invented", "members": ["w_nobody"]})
     assert seen and seen[0]["name"] == "w_invented"
 
 
 @pytest.mark.parametrize("act", [a for _w, a in MESSAGES])
-def test_a_message_still_goes_to_its_owner(door, act):
-    _act("mensajeria", act, {"contact": "w_ana", "n": 1, "text": "w_hello"})
-    assert door["handed"] == [act] and not door["started"]
+def test_a_message_is_a_task_like_any_act_that_leaves(door, act):
+    """«dile a Tony que llego en 10 minutos»: the message act opens the task with his words and its NAME — the worker
+    finds the person, asks once at the exit, sends by the card's act and ends on the connector's receipt."""
+    got = _act("mensajeria", act, {"contact": "w_ana", "n": 1, "text": "w_hello"})
+    assert got.data["runs_as"] == "task"
+    assert [(a["request"], a.get("action"), a.get("payload")) for a in door["started"]] == [("w_his words", act, None)]
 
 
 @pytest.fixture

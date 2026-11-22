@@ -480,23 +480,17 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   picked by the model's `task_say` (C13) — never a word list. An errand's class is the model's `start_task(class)`, only a
   critical one asks at birth, and a send is asked once, at its exit (C14). A task is opened only by the model's call
   (`start_task`), never by his words (C16).
-- **A message has ONE owner, and what he says about a process reaches it through ONE door (§T, T2b, T3):** «send a message to X»
-  is owned end to end by `nucleo/send` — never by the conversation's model, a worker task or a verdict. The manager's
-  message act (`conversation_host/routing.send`) and a worker's message the exit door would ask about
-  (`send/worker.hand`) are HANDED OVER, and nothing else resolves, asks or sends. The owner keeps ONE draft: who he said, who it resolves to (`send/people`: the conversation
-  he has open first, then his contacts ranked — several or a word nobody carries is a question naming them, never a
-  pick), the text, what it last asked. The model acts on the open draft only by its `#n` in OPEN (`draft_edit` ·
-  `draft_send` · `draft_drop`, `send/by_number`): it brings the fields and the owner decides. Nothing leaves before
-  his yes over ONE person and a text; it leaves through the card's own act with the chosen row's id, and the final line
-  is the connector's RECEIPT (`send/receipt`). A worker under a mandate, and the exit door's refusals, stand as they
-  were. Nothing routes his words before the model: it reads what is open (the board, `nucleo/switchboard`) and his words
-  about a process go to it only by its `task_say(#n)`; a stop ends its row through the ONE cancel door. A remark commissions
-  nothing; a SURE order to build or change a card starts with no question, only doubt asks, once (§C, C4).
-- **Who runs a widget action is read from its manifest (§T, T2e):** an action that declares `external.send` is a
-  TASK (`widgets/actions.classify` → ESCALATE): a task is never started in two places (C16) — the manager is offered
-  it by NAME, without fields, and `widget_action` opens it with his words and no payload; its worker locates, asks at
-  the exit door, acts and ends by the real call's end state; a message stays its owner's; an act already taken out (by
-  its row, or another open or done task of his) is never run twice.
+- **Two paths only: the manager's ONE declared call, or the worker (§T, T2b, T2e, T3, C16):** who runs a widget action
+  is read from its manifest (`widgets/actions.classify`). An action that declares `external.send` — a message
+  (`reply`, `send_to`, `send_draft`, `forward`), a group act, an invitation — is ESCALATE: WORK, named to the manager
+  without fields and opened with his words (`widget_action` or `start_task`, never with a payload the manager wrote);
+  a task is never started in two places. Its worker finds who and what (`find_contact` over his contacts), asks ONCE at
+  the exit door through the one asker, acts by the card's own act and ends on the real call's end state — for a
+  message, the connector's RECEIPT (`request/send_receipt`). An act already taken out (by its row, or another open or
+  done task of his) is never run twice. Nothing routes his words before the model: it reads what is open (the board,
+  `nucleo/switchboard`) and his words about a process go to it only by its `task_say(#n)`; a yes begun before its
+  question was asked answers nothing; a stop ends its row through the ONE cancel door. A remark commissions nothing; a
+  SURE order to build or change a card starts with no question, only doubt asks, once (§C, C4).
 - **Nothing he hears is a fixed sentence (§C, C4w):** the engine decides the FACT and `nucleo/wording.py` has a model
   word it — short, different every time, about what he asked for and never about «tasks», «processes» or «flows»; the
   language's own line is the example and the last resort, never the line said every time.

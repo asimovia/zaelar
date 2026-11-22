@@ -1248,3 +1248,10 @@ _PACKAGE_CEILINGS["voice"] -= 378
 _PACKAGE_CEILINGS["widgets"] -= 140
 _PACKAGE_CEILINGS["nucleo/acts"] -= 67
 _TOTAL_MAX -= 1139
+# 2026-11-22 (CRIT-T2b rewritten, operator: «two paths only»): the message owner `nucleo/send` is gone; a message is a
+# worker's task. What it guarded that the worker path keeps, in the pieces that already carry it: a yes begun before
+# its question was asked answers nothing (`switchboard/act.began_before`, the asker's time in `circuit/asked_last`),
+# and the old message lane's open rows end at boot (`queue/boot`)
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 17
+_PACKAGE_CEILINGS["nucleo/circuit"] += 4
+_PACKAGE_CEILINGS["nucleo/queue"] += 4

@@ -1,7 +1,7 @@
 """The `Memory` port of a switched session (V2-941, the F1 plan §4.7, v3.1 B4): it reads the state the way the rest of
 the engine reads it, and writes nothing.
 
-  state_blocks   what is OPEN first (his tasks by #number, `open_block`; the message DRAFT), the next DAYS by date beside NOW,
+  state_blocks   what is OPEN first (his tasks by #number, `open_block`), the next DAYS by date beside NOW,
                  the widget in FRONT (at full screen, in front on a phone, the only one open, else the newest opened)
                  with its actions, their fields and what it holds, STATE (what the memory knows that is not the
                  conversation, as facts with plain labels) and the SCREEN (which widgets are open, at full screen,
@@ -139,11 +139,6 @@ def _connectors() -> str:
     return "\n\n".join(x for x in (catalogs.built_line(), facts) if x)
 
 
-def _draft() -> str:
-    from nucleo.send import row
-    return row.status()
-
-
 def _done() -> str:
     from nucleo import done_lines as live_record
     return "\n".join(live_record.done_ops_lines())
@@ -194,7 +189,7 @@ def _present() -> str:
 
 #: what every run carries, in this order: what is open first, the dates beside NOW, the widget in front, then the
 #: facts and the index
-READERS = (("DAYS", _days), ("OPEN", _open), ("ARRIVED", _arrived), ("DRAFT", _draft), ("PRESENT", _present),
+READERS = (("DAYS", _days), ("OPEN", _open), ("ARRIVED", _arrived), ("PRESENT", _present),
            ("FRONT", _front),
            ("STATE", _state), ("SCREEN", _on_screen))
 #: the readers of the topics `declared.json` declares (`state_topics`): read only when the model asks

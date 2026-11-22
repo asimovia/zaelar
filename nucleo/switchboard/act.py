@@ -31,8 +31,8 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
     if p["state"] == _board.WAITING and p.get("ask_id"):
         if kind == OTHER and _absorbed(p, text):     # an errand parked on his yes takes what he adds; its question stands
             return True
-        if kind == YES and not _his(p, text):        # the model points; his YES is read from his words (C13)
-            return False
+        if kind == YES and (began_before(p) or not _his(p, text)):   # his YES: begun after it was asked, and read
+            return False                                             # from his words (C13)
         from nucleo.cli import worker_api
         choice = {YES: 0, NO: 1}.get(kind)          # the caller passes yes/no only for a process waiting on a yes
         return bool(worker_api.answer_soon(p["ask_id"], text, choice))
@@ -40,6 +40,23 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
     return False
+
+
+def began_before(p: dict) -> bool:
+    """Did the sentence being read now BEGIN before this question was asked («send it» said while its task was still
+    getting it ready)? Then it is not its answer; a «yes» said after it is. A typed line has no onset: never. Read off
+    the ear's onset and the one asker's note (`circuit/asked_last.asked_at`); unknown, it did not."""
+    try:
+        from nucleo.circuit import asked_last
+        from nucleo.input import typed
+        from voice import attention
+        if attention.was_typed(within_s=10.0):
+            return False
+        on, at = typed.last_onset(), asked_last.asked_at(str(p.get("ask_id") or ""))
+        return bool(on and at) and on < at
+    except Exception as e:  # noqa: BLE001 — unreadable: the question stands only if the read says no
+        logger.debug(f"switchboard.act: the onset of his yes is unread ({e!r})")
+        return False
 
 
 def _his(p: dict, said: str) -> bool:

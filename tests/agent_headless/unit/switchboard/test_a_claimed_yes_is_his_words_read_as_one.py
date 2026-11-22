@@ -144,3 +144,33 @@ def test_the_answer_s_verdict_keeps_what_the_read_before_asking_left(monkeypatch
     _say("¿Qué tal va lo del grupo?", monkeypatch)
     slot = ts.artifact_get(p["key"], act.EARLY_YES)
     assert slot["read"] == 1.0 and slot["n"] == 1 and slot["confirmed"] is False
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_yes_begun_before_the_question_was_asked_answers_nothing(lang, monkeypatch):
+    """«mándalo» said while its task was still getting it ready is not the answer to the question asked after it
+    (INI-042 #44, the guard the message owner had): the yes's onset is read against when the one asker asked
+    (`circuit/asked_last.asked_at`). A yes said after it releases the act; a typed line has no onset."""
+    from nucleo.circuit import asked_last
+    from nucleo.input import typed
+    from voice import attention
+    p, answered = _waiting(lang, monkeypatch)
+    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)
+    asked_last.note(p["ask_id"])
+    at = asked_last.asked_at(p["ask_id"])
+    monkeypatch.setitem(typed._state, "last_onset", at - 1.0)           # he began before it was asked
+    assert _say(HIS_YES[lang][0], monkeypatch).status == "failed" and answered == []
+    monkeypatch.setitem(typed._state, "last_onset", at + 1.0)           # he began after it
+    assert _say(HIS_YES[lang][0], monkeypatch).status == "ok" and len(answered) == 1
+
+
+def test_disarmed_a_yes_begun_before_the_question_is_taken(monkeypatch):
+    from nucleo.circuit import asked_last
+    from nucleo.input import typed
+    from voice import attention
+    p, answered = _waiting("en", monkeypatch)
+    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)
+    asked_last.note(p["ask_id"])
+    monkeypatch.setitem(typed._state, "last_onset", asked_last.asked_at(p["ask_id"]) - 1.0)
+    monkeypatch.setattr(act, "began_before", lambda p: False)
+    assert _say(HIS_YES["en"][0], monkeypatch).status == "ok" and answered, "the guard the test exists for"

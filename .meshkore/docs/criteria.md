@@ -238,7 +238,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  in his terms, never «tasks», «processes» or «flows», nothing the fact does not state — and the language's own line as
  an example. The plain line is said only when no sentence comes back inside the line's budget: never silence. A line
  is worded off the loop that carries the voice. — since 2026-11-18 (V2-933) (rewritten 2026-11-21, INI-078 L1) · nodes
- 2.1806 · `nucleo/wording.py`, `nucleo/send/ask.py`, `nucleo/request/send_receipt.py`.
+ 2.1806 · `nucleo/wording.py`, `nucleo/request/send_receipt.py`.
 - **CRIT-C4x · While something he asked for is being worked on and nobody is talking, he is told it goes on — and it
  is his to silence.** The pulse says one short worded line (`nucleo/pulse/still_on_it.py`: that it goes on, and the
  step the errand reported) after a silence drawn at random between 5 and 40 s since the last thing said in the
@@ -301,7 +301,7 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-C9 · A send held for his word is a ROW, and it is asked once, in one place.** A message he wants to review
  first is a draft of the mail card (a NEW one to a person: `draft` with `contact`, keyed by who it goes to); a send
  for later is a scheduled row (`send_draft` with `at`/`in_minutes`, shown on the card, `cancel_send` until it leaves).
- The send itself is its owner's (CRIT-T2b): his yes over one person and a text is asked in the conversation, never
+ The send itself is a task (CRIT-T2b): his yes over one person and a text is asked once, at its exit door, never
  also on the card. A channel refines a send's class (`messaging.send_new@email`), so his rule for one channel governs
  that channel only, and his yes never clears his own «ask» rule for that class (`nucleo/consent.decide`). The
  confirmed act owes its declared end state (`send_draft.done_when`: a sent row for that recipient), so «confirmed» and
@@ -392,7 +392,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  model decides once, at the first step: conversation, ONE declared action that ends inside its own call (FAST or
  CONFIRM), or `start_task` with his words. A task starts when it calls `start_task` (or `plan_task`), one call per thing
  he asks; no door reads his sentence to open one, and nothing folds a new task into an open one. The manager never
- begins the work: an action that is WORK (`widgets/actions.is_work`: ESCALATE and not a message) is named to it without
+ begins the work: an action that is WORK (its manifest makes it ESCALATE, a message too) is named to it without
  fields, marked `(task)` (`brief._offered_action_names`, the one reader); called anyway, `widget_action` opens the same
  task with his words and no payload. `start_task`'s `widget`/`action` are a NAME hint, never values; its worker
  locates, asks once, acts and ends. A run at its step cap hands over his words and only what was done (each ok act and
@@ -778,28 +778,17 @@ Flash keeps the conversation; the row is what both brains read.
  Measured 2026-11-06: with only the prose «DONE WHEN» beside `report goal`, every first goal of eleven errands was
  prose and refused — a round trip and a late checkpoint 1 each. — since 2026-11-06 · nodes 2.1359 ·
  `nucleo/workers/prompts/playbook.py`, `nucleo/circuit/spec_declares.py`, `i18n/genesis/*/voice.json`.
-- **CRIT-T2b · A message has ONE owner (`nucleo/send`), from his words to the connector's receipt.** Every way a
- message can be asked for is a HAND-OVER to the owner and decides nothing: the conversation model's `send_message` act
- and any widget act whose event type is a message (`send/turn.is_message`), carried with his words to `owner.intake`
- (`conversation_host/routing.send`); a worker's message the exit door would ask about (`send/worker.hand`, after the
- door's refusals and a mandate's release). Only a MESSAGE is the owner's: a group created, left or changed is its
- widget's act, a task (CRIT-T2e), and an intake that is not a message opens nothing. The owner
- keeps ONE draft (`send/draft`) and decides by code over it: nobody resolved → the name resolved (`send/people`: the
- open conversation first, then `contactos/who.find`) — one person is that person, several or a word nobody carries is
- ONE question naming them, never a pick; no text → «what shall I tell her?»; both → ONE confirmation that reads the
- text. The model acts on the open draft only by its `#n` in OPEN (`draft_edit` · `draft_send` · `draft_drop`,
- `send/by_number`): it brings the fields and the owner decides; a number that is not the open draft fails and gives
- OPEN back. Nothing leaves before his yes over one person and a text — never at intake, whatever the order said; a
- go-ahead answers only a confirmation he HEARD, said last (`send/heard.answers`); what would stop it (a channel to
- choose, no way to reach her) is said BEFORE the confirmation; the confirmation is verified to carry his text verbatim
- and her name (`send/ask.confirm`); what the model called is read ONCE when it is handed over (`deliver.adopt`: a
- reply → its conversation's chat id, a forward → its source message id, a card draft → its text and person, a time →
- the moment, said in the confirmation and sent as the card's held draft); a second order while one is open waits its
- turn (`intake.open_the_next`); it leaves through the card's own act with the chosen row's id (`resolve_target`
- `contact_id`), and the final line is the connector's receipt (`send/receipt`). A draft nobody touches for 10 min is
- closed and reads nothing (`draft.IDLE_S`). — since 2026-11-18 (V2-938) (rewritten 2026-11-21, INI-078 L1) · nodes
- 2.1801 · `nucleo/send/`, `nucleo/cli/worker_api.py`, `widgets/mensajeria/outbound/targets.py`. End to end: `python -m
- tests.agent_headless.e2e.send_owner.bench` (a sandbox engine, real models, a WhatsApp double).
+- **CRIT-T2b · A message is a widget action its manifest gives to a worker: one circuit, no owner of its own.** Two
+ paths only (operator, 2026-11-22): the manager's ONE declared call, or the worker. `reply`, `send_to`, `send_draft`
+ and `forward` declare `external.send`, so `classify` makes them ESCALATE — work, named to the manager without fields
+ (C16); `widget_action` or `start_task` opens the task with his words. Its worker finds the person by what already
+ exists (`find_contact` over `widgets/contactos/who`, `widgets/refs.py`) — several or none is a question naming them,
+ never a pick — and composes the text from his words; the send is asked ONCE, at the exit door, through the one asker
+ (C13, C14); it leaves through the card's own act, and its row ends on the connector's receipt
+ (`request/send_receipt`, the act's `done_when`). A message the worker reaches mid-errand is the same act through the
+ same door. — since 2026-11-22 (rewritten; the V2-938 owner `nucleo/send` deleted) · nodes 13.185 ·
+ `widgets/actions.py`, `nucleo/conversation_host/acts_widget.py`, `nucleo/cli/worker_api.py`,
+ `nucleo/request/send_receipt.py`.
 - **CRIT-T2e · Who runs a widget action is read from its manifest: `external.send` ⇒ a task.** `widgets/actions.classify`
  is the one reader: an action that declares `external.send` (outright or by its event type's effect,
  `effects.spec_leaves`) — and therefore a `done_when` — is `ESCALATE`, and the conversation manager's `widget_action`
@@ -816,9 +805,9 @@ Flash keeps the conversation; the row is what both brains read.
  (`send_receipt.record_end_state`) is the row's and wins (`spec.held_by_its_act`): neither the end inferred at birth nor
  the worker's declared goal replaces it; with its question open, his words reach that task by `task_say(#n)`, never a
  second task; only an act that leaves rides as `first_act`. Every
- other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is still its owner's
+ other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is one of these tasks
  (CRIT-T2b). An act that leaves has ONE consent door: it declares no `confirm` and carries no friction of its own (no guess from
- its prose); its exit (or a message's owner) asks by its event type's level, and the call is still judged by the one
+ its prose); its exit asks by its event type's level, and the call is still judged by the one
  rule (a missing fact, a radius beyond what he named, his rule for its class: `action_mode_now`, `runner=False`). It
  names a leaving type of the one vocabulary (C11: `calendar.rsvp`, `messaging.autoresponder_on`); one that acts in his
  name over other people asks by it; a `lane` is declared only by an act that leaves. An explicit `escalate`

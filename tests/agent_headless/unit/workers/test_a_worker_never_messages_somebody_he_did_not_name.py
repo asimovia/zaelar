@@ -1,4 +1,4 @@
-"""A worker never messages somebody he did not name: the send becomes a question — the message owner's (V2-938).
+"""A worker never messages somebody he did not name: the send becomes ONE question at its exit door.
 
 `best-plumber-same-day__es` (2026-10-14, sandbox 20261014-010939-es): he asked to FIND a well-rated plumber
 who can come today. The brief the turn's model wrote said «Buscar y contactar fontaneros», and the worker
@@ -6,8 +6,8 @@ called `mensajeria send_to {to: 683139819, text: «Hola, ¿fontaneros de urgenci
 it (`classify_act` → `action_mode_now` → FAST, because `send_to` is `confirm:false` for a turn executing his
 order); only a missing directory entry stopped it.
 
-Since V2-938 the question is not the worker's: the act is handed to the message owner (`nucleo/send`), which asks
-him, sends on his yes and says the receipt (its own test: `unit/send/`). Here: nothing leaves from the worker.
+A message is the worker's act like any act that leaves (CRIT-T2b, 2026-11-22): the exit door asks him once, through the
+one asker, before anything leaves. Here: nothing leaves, and the question waits on the row.
 """
 import asyncio
 import json
@@ -46,20 +46,11 @@ def door(monkeypatch):
     monkeypatch.setattr(dispatch, "get_record", lambda tid: rec)
     worker_api._ACTS.clear()
     from nucleo.pulse import notices
-    from nucleo.send import draft, owner
-    handed: list = []
-
-    async def _intake(said, hint=None, **kw):
-        handed.append(dict(hint or {}))
-        return "¿Se lo mando?"
 
     async def _notify(*a, **kw):
         return {}
-    monkeypatch.setattr(owner, "intake", _intake)
     monkeypatch.setattr(notices, "notify", _notify)
-    rec.handed = handed
     yield rec, ran
-    draft.reset()
     worker_api._ACTS.clear()
     his_words.reset()
 
@@ -79,18 +70,17 @@ def test_the_premise_the_turn_has_and_the_worker_lacks():
     assert worker_policy.classify_act("widget_data", _SEND) == worker_policy.ALLOW
 
 
-def test_a_send_to_a_number_he_never_said_is_handed_to_the_owner_and_nothing_leaves(door):
+def test_a_send_to_a_number_he_never_said_asks_him_once_and_nothing_leaves(door):
     rec, ran = door
     his_words.note("Tengo una fuga en el baño y necesito un fontanero hoy sí o sí… uno que esté bien valorado")
     his_words.note("Madrid centro")
     out = _act(_SEND)
-    assert (out.get("result") or {}).get("handed") is True, out
     assert ran == [], "the message left without his word"
-    assert rec.handed and rec.handed[0]["to"] == "683139819", "the owner holds it, with the act's fields"
-    assert worker_api.pending_asks() == [], "no second question on the worker's row"
+    assert out.get("status") == "pending" and len(worker_api.pending_asks()) == 1, out
 
 
-def test_no_words_on_file_is_handed_too(door):
+def test_no_words_on_file_asks_too(door):
     """A restart, or a channel that never recorded the turn: not knowing what he said is not his yes."""
     rec, ran = door
-    assert (_act(_SEND).get("result") or {}).get("handed") is True and ran == []
+    out = _act(_SEND)
+    assert ran == [] and out.get("status") == "pending", out

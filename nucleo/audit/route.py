@@ -8,7 +8,6 @@ the acts with their arguments. The auditor marks each one right or wrong; the si
 computed here from the records alone (no store of their own), never the mark:
 
   · `undone:<act>` — a `task_unsay` or `task_restore` of a #number it acted on, within `UNDO_S` after it;
-  · `redrafted` — its `draft_edit` of a draft edited again within `UNDO_S`;
   · `stopped_soon` — a `stop_task` within `STOP_S` after its `start_task`;
   · `not_open:<act>` — an act on a number that was not open; `refused:<act>` — an act the gateway refused.
 Read-only.
@@ -64,15 +63,12 @@ def hints(decisions: list[dict]) -> list[dict]:
                 h.append(f"refused:{a.get('name')}")
             elif "not_open" in st:
                 h.append(f"not_open:{a.get('name')}")
-        drafted = _tasks(d, "draft_edit")
         touched = _tasks(d)
         for later in rows[i + 1:]:
             dt = (int(later.get("ts_ms") or 0) - t0) / 1000.0
             if dt > UNDO_S:
                 break
             h += [f"undone:{n}" for n in UNDOES if touched & _tasks(later, n)]
-            if drafted & _tasks(later, "draft_edit"):
-                h.append("redrafted")
             if dt <= STOP_S and "start_task" in _names(d) and "stop_task" in _names(later):
                 h.append("stopped_soon")
         d["hints"] = list(dict.fromkeys(h))
