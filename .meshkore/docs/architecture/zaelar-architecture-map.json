@@ -376,8 +376,7 @@
    "emits": [
     "thread"
    ],
-   "_doc": "Whose his words are, decided ONCE at the turn's gate, before the model: one board of the open processes (running, or a row waiting on him) and one decision per chunk. For process N the chunk is delivered there as he said it and Flash does not run; for none, Flash takes the turn. His stop for an open process ends its row through the one cancel door. The model only POINTS at a process (`task_say`, `task` and `is`): what is delivered is his batch, never the model's text, and a yes it claims for an open question is taken only when the exit door's reader of his go-ahead (`act.read_his_go_ahead`, in doubt false) reads his answer as his yes — else nothing is answered and the question stays (`not_his_yes`, a `go_ahead` event); a no is the model's pick. Retiring as a decider in front of the model: the conversation manager reaches it only through its route port, until the model answers an open process by id itself.",
-   "status": "retiring"
+   "_doc": "The board of what is open (`nucleo/switchboard/board`): the running processes and the rows waiting on him, numbered for OPEN. It decides nothing before the model: his words reach a process only by the model's `task_say(#n)`, and a stop ends its row through the one cancel door. A yes the model claims for an open question is taken only when `act.read_his_go_ahead` reads his answer as his yes (in doubt false; else `not_his_yes`, a `go_ahead` event); a no is the model's pick."
   },
   {
    "id": "f_jev",
@@ -394,26 +393,24 @@
   {
    "id": "f_state",
    "zone": "flash",
-   "name": "Turn state message",
+   "name": "App state reader",
    "paths": [
     "widgets/state_render.py"
    ],
    "emits": [],
-   "_doc": "What is true THIS turn (screen, clock, errands, record), sent as a second system message just before his line (`builder.split_state`), so the cached prefix never moves (V2-889 F1). The open apps' state lines ride here: ONE line per app as it REPORTS it, never as it was ordered (`widgets/state_render.py`, headed by its legend, a bounded budget; the apps the turn names lead).",
-   "status": "retiring"
+   "_doc": "The ONE reader of an app's reported state (`widgets/state_render.py`): each open app as it REPORTS it, never as it was ordered, and the stops it declares. The manager's composer reads it for the prompt (`conversation_host/memory_read.py`), and the acts and stops read it to know what is on screen."
   },
   {
    "id": "f_model",
    "zone": "flash",
-   "name": "Model call",
+   "name": "Model client",
    "paths": [
     "nucleo/llm/fast_client.py"
    ],
    "emits": [
     "perf"
    ],
-   "status": "retiring",
-   "_doc": "Retiring with the old turn; its client (`nucleo/llm/fast_client.py`) stays: the conversation manager's model port calls it."
+   "_doc": "The model client (`nucleo/llm/fast_client.py`) behind the manager's model port and the cluster connector's composer: the titular, then the one stand-in, through egress."
   },
   {
    "id": "f_self",
@@ -459,7 +456,7 @@
   {
    "id": "f_mouth",
    "zone": "flash",
-   "name": "Mouth",
+   "name": "Speech gate",
    "paths": [
     "voice/speech.py"
    ],
@@ -467,8 +464,7 @@
     "tts",
     "bot_speech"
    ],
-   "_doc": "The voice runs behind the same relay: titular, then the OpenAI stand-in; `relay_bound.py` bounds a titular that hangs (armed: switches the voice, with a cooldown; shadow: says so).",
-   "status": "retiring"
+   "_doc": "The speech gate (`voice/speech.py`): every string that reaches the speaker is sanitised here first. The voice runs behind the same relay: titular, then the OpenAI stand-in; `relay_bound.py` bounds a titular that hangs (armed: switches the voice, with a cooldown; shadow: says so)."
   },
   {
    "id": "m_api",
@@ -2586,15 +2582,6 @@
       "x_daemon"
      ],
      "side": "both"
-    },
-    {
-     "id": "v_legacy",
-     "label": "The old turn — retiring",
-     "stands_for": [
-      "flash"
-     ],
-     "side": "in",
-     "status": "retiring"
     }
    ],
    "edges": [
@@ -2747,13 +2734,6 @@
      "to": "a_conv",
      "label": "a window, the same agent",
      "dir": "both"
-    },
-    {
-     "from": "v_you",
-     "to": "v_legacy",
-     "label": "a session the manager does not take",
-     "dir": "a>b",
-     "status": "retiring"
     }
    ]
   },
