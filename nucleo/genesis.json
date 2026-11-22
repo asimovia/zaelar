@@ -3,8 +3,8 @@
   "generation": 7,
   "_generation": "V2-859 — the genome's GENERATION (was `version`). One integer for the whole genome (this file + i18n/genesis/<lang>/); `genome.identity()` names it with a hash of the canonical content, documentation keys stripped. A release that changes a gene bumps it; on boot a new generation absorbs the learned rows it now ships (`genome/absorb.py`).",
   "genome": {
-    "_comment": "V2-859 T564 — what may cross from this agent to another: STRUCTURED genes only (alias · route · nothing_serves · threshold), each with the evidence it needs here. Prose is never learned. `thresholds` is the closed list of knobs a learned value may move, with its bounds; a knob not listed here is never a gene.",
-    "evidence": {"alias_hits": 3, "route_closures": 1, "nothing_serves_answers": 1},
+    "_comment": "V2-859 T564 — what may cross from this agent to another: STRUCTURED genes only (route · nothing_serves · threshold), each with the evidence it needs here. Prose is never learned. `thresholds` is the closed list of knobs a learned value may move, with its bounds; a knob not listed here is never a gene.",
+    "evidence": {"route_closures": 1, "nothing_serves_answers": 1},
     "thresholds": {"consent.intent_act_at": [0.5, 0.95],
                    "conversation.complete_grace_ms": [0, 8000], "conversation.terminal_grace_ms": [0, 8000],
                    "conversation.nonterminal_start_ms": [0, 8000], "conversation.nonterminal_grace_ms": [0, 8000],
