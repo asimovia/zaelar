@@ -2,8 +2,8 @@
 
 The operator, 2026-10-26, on a screenshot of the home with an email draft above his messages: «no sé si estoy en la
 home o en alguno de los apartados». So: a house at the left of the title, lit with the title on the home and dim
-inside a section, whose name follows as the current crumb; the home holds only the messages addressed to him (a held
-draft lives in its own channel); the mail section opens on the Inbox with every folder one tap away; a draft opens
+inside a section, whose name is then the whole crumb; the home holds only the messages addressed to him (a held
+draft lives in its own conversation, as a row of its channel's list — never a banner above it); the mail section opens on the Inbox with every folder one tap away; a draft opens
 over the whole card with recipient, subject, text and Send · Save · Discard, and a way back to its folder.
 
 Rendered in a real browser from the real widget module, with the actions recorded — the claims are about what is
@@ -127,9 +127,12 @@ def test_inside_a_section_the_house_dims_and_the_section_is_the_current_crumb(_p
     assert _page.locator(".hd .homebtn.on").count() == 0
     assert _page.locator(".hd .hdtitle.on").count() == 0
     assert _page.locator(".hd .hdsec").inner_text() == "WhatsApp"
-    assert "Rowan Pike" in _page.locator(".pending").inner_text(), "its own held draft lives in its channel"
-    assert "See you at 4" not in _page.locator(".pending").inner_text(), "as one line: a draft has one face (V2-807)"
-    _page.locator(".pending .bt").click()
+    assert _page.locator(".hd .hdtitle").count() == 0, "the channel's name is the whole crumb, not a second title"
+    assert _page.locator(".pending").count() == 0, "a held draft is never a banner over the list (2026-11-22)"
+    row = _page.locator(".draftrow")
+    assert "Rowan Pike" in row.inner_text(), "a new message to a person with no chat is a row of the chat list"
+    assert "See you at 4" in row.locator(".tprev").inner_text(), "it reads like a chat: «Borrador: …»"
+    row.click()
     assert _calls(_page, "open_draft")[-1] == {"key": "to:whatsapp:rowan pike"}
     _page.locator(".hd .homebtn").click()
     assert _page.locator(".hd .homebtn.on").count() == 1

@@ -40,7 +40,6 @@ export function activityList(rows, ctx){
   const wrap = el("div","tl");
   rows.forEach(c=>{
     const row = el("div","trow chatrow");
-    row.title = tt("open_chat", null, "Abrir conversación");
     const lead = el("span","tlead");
     lead.style.background = c.unread ? "var(--hb-accent,#3D6FE0)" : "transparent";
     row.appendChild(lead);
@@ -77,11 +76,10 @@ export function chatRowMatches(r, kind, q){
   return true;
 }
 
-export function platformChatRows(platform, rows, ctx){
+export function platformChatRows(platform, rows, ctx, drafts){
   const wrap = el("div","tl");
   rows.forEach(c=>{
     const row = el("div","trow chatrow" + (c.archived ? " cxarch" : ""));
-    row.title = tt("open_chat", null, "Abrir conversación");
     const lead = el("span","tlead");
     lead.style.background = c.urgent ? "var(--hb-risk,#e5484d)"
       : ((c.forMe || c.unread) ? "var(--hb-accent,#3D6FE0)" : "transparent");
@@ -102,8 +100,9 @@ export function platformChatRows(platform, rows, ctx){
     const when = fmtWhen(c.ts);
     if(when) head.appendChild(el("span","twhen", when));
     main.appendChild(head);
+    const d = drafts && drafts.byChat[String(c.chatId)];
     const mine = c.fromMe ? tt("you_prefix", null, "Tú: ") : "";
-    main.appendChild(el("div","tprev", mine + displayBody(c.preview, c.mediaType)));
+    main.appendChild(d ? draftPreview(d) : el("div","tprev", mine + displayBody(c.preview, c.mediaType)));
     row.appendChild(main);
     row.onclick = ()=> { ctx.top(); ctx.action("open", {platform: platform, chatId: c.chatId}); };
     wrap.appendChild(row);
@@ -151,7 +150,8 @@ export function newForm(platform, mode, ctx, close){
 }
 
 // The first screen of a platform, like its own app: the conversations, not only what is unread.
-export function platformChats(platform, v, ctx){
+export function platformChats(platform, v, ctx, held){
+  const drafts = draftsByChat(held, v.rows);
   const box = el("div","cxwrap");
   const nb = el("div","cxnew");
   const formSlot = el("div");
@@ -178,8 +178,10 @@ export function platformChats(platform, v, ctx){
     const k = _chatKind[platform] || "all";
     const q = (_chatQuery[platform] || "").trim().toLowerCase();
     const rows = (v.rows || []).filter(r=> chatRowMatches(r, k, q));
+    const lone = drafts.lone.filter(d=> chatRowMatches({name: draftName(d), kind: "person"}, k === "unread" ? "all" : k, q));
     listBox.replaceChildren();
-    if(rows.length) listBox.appendChild(platformChatRows(platform, rows, ctx));
+    if(lone.length) listBox.appendChild(draftRows(lone, ctx));
+    if(rows.length) listBox.appendChild(platformChatRows(platform, rows, ctx, drafts));
     else if(v.loading || !v.asked) listBox.appendChild(el("div","empty",tt("chats_loading", null, "Cargando tus chats…")));
     else listBox.appendChild(el("div","empty", (q || k !== "all")
       ? tt("chats_none_match", null, "Ningún chat de los cargados coincide")
@@ -222,7 +224,6 @@ export function chatList(chats, ctx){
   const wrap = el("div","tl");
   chats.forEach(c=>{
     const row = el("div","trow chatrow");
-    row.title = tt("open_chat", null, "Abrir conversación");
     const lead = el("span","tlead");
     lead.style.background = c.urgencia === "alta" ? "var(--hb-risk,#e5484d)"
       : (c.dirigido_a_mi ? "var(--hb-accent,#3D6FE0)" : "transparent");
@@ -256,6 +257,32 @@ export function chatList(chats, ctx){
     acts.append(read,mute);
     row.appendChild(acts);
 
+    wrap.appendChild(row);
+  });
+  return wrap;
+}
+
+// A message he has not sent yet lives in its CONVERSATION, never as a banner over the list (operator, 2026-11-22): its
+// chat's row reads «Borrador: …» (the reply box holds the text, compose.js); one to a person with no chat yet is a row.
+export function draftsByChat(held, rows){
+  const ids = new Set((rows || []).map(r=> String(r.chatId))), byChat = {}, lone = [];
+  (held || []).forEach(d=>{ const t = d.target || {}, id = String(t.chatId || "");
+    if(id && ids.has(id)) byChat[id] = d; else if(t.new) lone.push(d); });
+  return {byChat, lone};
+}
+const draftName = d => (d.target || {}).name || (d.target || {}).to || "";
+function draftPreview(d){
+  const p = el("div","tprev");
+  p.append(el("span","tdraft", tt("draft_prefix", null, "Borrador: ")), String(d.text || "").replace(/\s+/g, " ").trim());
+  return p;
+}
+export function draftRows(drafts, ctx){
+  const wrap = el("div","tl");
+  drafts.forEach(d=>{
+    const row = el("div","trow chatrow draftrow"), main = el("div","tmain"), head = el("div","thead");
+    head.appendChild(el("span","tfrom", draftName(d)));
+    main.append(head, draftPreview(d)); row.append(el("span","tlead"), main);
+    row.onclick = ()=> { markBusy(row); ctx.action("open_draft", {key: d.key}); };
     wrap.appendChild(row);
   });
   return wrap;

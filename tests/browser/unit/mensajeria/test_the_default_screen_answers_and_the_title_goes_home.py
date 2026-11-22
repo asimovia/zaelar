@@ -145,7 +145,7 @@ def test_the_title_returns_to_the_unified_dashboard_from_any_screen(_page):
     _mount(_page, _base_data())
     _page.locator(".dots .picon.on").nth(2).click()               # narrow to email
     assert _page.locator(".mrow").count() == 2                    # only email's own items
-    _page.locator(".hdtitle").click()
+    _page.locator(".homebtn").click()                             # inside a channel the house is the way home
     # Back to the unified dashboard: `highlight`-filtered, so WhatsApp's item is visible again and the
     # non-highlighted bank email (item 3) is not — exactly the V2-607 shape the summary already promises.
     assert _page.get_by_text("Marta", exact=True).count() == 1

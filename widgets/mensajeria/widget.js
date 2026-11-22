@@ -16,7 +16,7 @@ import { el } from "./js/dom.js";
 import { connectPrompt, pendingStrip, settingsPanel } from "./js/settings.js";
 import { mailKey, richList } from "./js/list.js";
 import { mailDetail } from "./js/mail.js";
-import { activityList, chatList, criteriaBar, platformChats } from "./js/chats.js";
+import { activityList, chatList, criteriaBar, draftRows, draftsByChat, platformChats } from "./js/chats.js";
 import { threadView } from "./js/thread.js";
 import { mailAct } from "./js/mailrail.js";
 import { draftEditor, mailClient, mailMessage } from "./js/mailclient.js";
@@ -123,9 +123,10 @@ function _paintBody(root, data, ctx, items, fItems, platforms, showChannels, rer
   // V2-800: what waits for his word, and what leaves later — inside its OWN channel, never on the home (the
   // operator: the home holds only the messages addressed to him). Email's live in the mail section's Drafts.
   const pend = (S.platFilter && S.platFilter !== "email") ? pendingStrip({
-    drafts: Object.fromEntries(Object.entries(data.drafts || {}).filter(([, d]) => d && d.target && d.target.platform === S.platFilter)),
     sent: (data.sent || []).filter(r => r && r.platform === S.platFilter)}, ctx) : null;
   if(pend) root.appendChild(pend);
+  const held = S.platFilter ? Object.values(data.drafts || {}).filter(d => d && d.target && d.target.platform === S.platFilter
+    && (d.target.new || String(d.text || "").trim())) : [];
 
   if(S.settingsOpen) root.appendChild(settingsPanel(platforms, data, ctx, rerender));
 
@@ -177,10 +178,11 @@ function _paintBody(root, data, ctx, items, fItems, platforms, showChannels, rer
 
   const lensList = S.platFilter ? (data.chat_list || {})[S.platFilter] : null;
   if(lensList){
-    root.appendChild(platformChats(S.platFilter, lensList, ctx));
+    root.appendChild(platformChats(S.platFilter, lensList, ctx, held));
     return;
   }
   const chats = (data.chats || []).filter(c=> S.platFilter ? c.platform===S.platFilter : c.highlight);
+  const lone = draftsByChat(held, []).lone; if(lone.length) root.appendChild(draftRows(lone, ctx));
   if(chats.length) root.appendChild(chatList(chats, ctx));
   else root.appendChild(el("div","empty",emptyMsg));
   if(hidden) root.appendChild(restNote(hidden));

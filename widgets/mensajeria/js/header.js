@@ -15,19 +15,17 @@ export function _paintHeader(root, data, ctx, items, platforms, connectedCount, 
   homeBtn.onclick=()=>{ selectPlatform(null); ctx.top(); ctx.action("show_view",{platform:"all"}); rerender(); };
   lead.appendChild(homeBtn);
   // V2-616 — names the SCREEN (the unified inbox), not the catalog the card chrome already says; a click is the
-  // way back to it from any screen (V2-610).
-  const title=el("b","hdtitle",tt("title", null, "Mensajes")); title.title=tt("title_hint", null, "Ver la bandeja unificada de todos tus canales");
-  title.onclick=()=>{ selectPlatform(null); ctx.top(); ctx.action("show_view",{platform:"all"}); rerender(); };
-  if(home) title.classList.add("on");
-  lead.append(title);
+  // way back to it from any screen (V2-610). Inside a channel the house is the way back and its name the whole crumb.
   if(home){
+    const title=el("b","hdtitle on",tt("title", null, "Mensajes")); title.title=tt("title_hint", null, "Ver la bandeja unificada de todos tus canales");
+    title.onclick=()=>{ selectPlatform(null); ctx.top(); ctx.action("show_view",{platform:"all"}); rerender(); };
+    lead.append(title);
     // «para ti» counts what the home shows — what is addressed to him — not every unread the channels hold.
     const mine = items.filter(it=>it.highlight).length;
     lead.append(el("span","sub", mine ? tt("n_for_you", {n: mine}, `${mine} para ti`)
       : (connectedCount ? tt("up_to_date", null, "al día") : tt("not_connected", null, "sin conectar"))));
   } else {
-    lead.append(el("span","hdsep","›"),
-              el("b","hdsec", S.platFilter === "email" ? tt("mail_section", null, "Correo") : (PLAT[S.platFilter]||{}).label || S.platFilter));
+    lead.append(el("b","hdsec", S.platFilter === "email" ? tt("mail_section", null, "Correo") : (PLAT[S.platFilter]||{}).label || S.platFilter));
     // In the mail section the header says the one thing left: which entry of the rail is on screen.
     if(S.platFilter === "email" && data.mailbox) lead.append(el("span","hdsep","›"), el("span","hdcur", mailWhere(data.mailbox)));
   }

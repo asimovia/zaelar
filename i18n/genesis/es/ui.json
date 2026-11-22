@@ -1400,6 +1400,7 @@
  "widgets.mensajeria.channel": "· canal",
  "widgets.mensajeria.archived": "archivado",
  "widgets.mensajeria.you_prefix": "Tú: ",
+ "widgets.mensajeria.draft_prefix": "Borrador: ",
  "widgets.mensajeria.kind_all": "Todos",
  "widgets.mensajeria.kind_unread": "No leídos",
  "widgets.mensajeria.kind_person": "Personas",

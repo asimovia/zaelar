@@ -43,6 +43,7 @@ export const READING_CSS = `  /* V2-680 retired .mdsubj/.mdmeta/.mdfrom/.mdwhen/
   .hb-msg .chatrow:hover{background:var(--hb-hover,#eef3f9)}
   .hb-msg .tcount{background:var(--hb-neutral,#3a4a5c);color:#fff;font-size:10.5px;font-weight:700;border-radius:999px;
     min-width:17px;height:17px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center}
+  .hb-msg .tdraft{color:var(--hb-accent2,#16B8A6);font-weight:600}
   .hb-msg .tprev{font-size:13.5px;color:var(--hb-muted,#5f6b7c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-msg .thd{display:flex;align-items:center;gap:9px;margin:0 0 10px;padding-bottom:9px;border-bottom:1px solid var(--hb-line,#eef1f6)}
   /* V2-616 F3 — a real button, in the corner, never a bare underlined link: the operator's own words
@@ -200,13 +201,14 @@ export const READING_CSS = `  /* V2-680 retired .mdsubj/.mdmeta/.mdfrom/.mdwhen/
   /* V2-831 T-04 — ONE toolbar row: search · kind chips · new chat/group; a house bar that steps, never wraps (V2-882) */
   .hb-msg .cxbar{margin:0 0 var(--sp-2,8px)}
   .hb-msg .cxbar[data-step="3"] .cxchips{flex-direction:row;flex-wrap:wrap}
+  /* search and chips one height, the text where the rows' names start (dot + gap = 17 px): one column (2026-11-22) */
   .hb-msg .cxsearch{flex:1 1 180px;min-width:140px;max-width:300px;box-sizing:border-box;height:var(--hb-ctl-h-sm,32px);
-    border:1px solid var(--hb-line,#e3e8f0);border-radius:999px;padding:0 var(--sp-3,12px);font-size:var(--fs-caption,13px);
+    border:1px solid var(--hb-line,#e3e8f0);border-radius:999px;padding:0 var(--sp-3,12px) 0 16px;font-size:var(--fs-caption,13px);
     background:var(--hb-bg-soft,#fbfdff);color:var(--hb-ink,#26313d)}
   .hb-msg .cxsearch:focus{outline:none;border-color:var(--hb-accent,#3D6FE0)}  /* selected chip: accent tint + ring */
   .hb-msg .cxchips{display:flex;gap:var(--sp-1,4px)}
   .hb-msg .cxchip{border:1px solid var(--hb-line,#e3e8f0);background:transparent;color:var(--hb-muted,#6b7b92);
-    border-radius:999px;font-size:var(--fs-micro,12px);height:var(--hb-icon-h,28px);padding:0 var(--sp-3,12px);cursor:pointer}
+    border-radius:999px;font-size:var(--fs-micro,12px);height:var(--hb-ctl-h-sm,32px);padding:0 var(--sp-3,12px);cursor:pointer;white-space:nowrap}
   .hb-msg .cxchip:hover{color:var(--hb-ink,#26313d)}
   .hb-msg .cxchip.on{background:color-mix(in srgb,var(--hb-accent,#3D6FE0) 18%,transparent);border-color:transparent;
     box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hb-accent,#3D6FE0) 55%,transparent);color:var(--hb-ink,#26313d)}

@@ -1400,6 +1400,7 @@
  "widgets.mensajeria.channel": "· channel",
  "widgets.mensajeria.archived": "archived",
  "widgets.mensajeria.you_prefix": "You: ",
+ "widgets.mensajeria.draft_prefix": "Draft: ",
  "widgets.mensajeria.kind_all": "All",
  "widgets.mensajeria.kind_unread": "Unread",
  "widgets.mensajeria.kind_person": "People",

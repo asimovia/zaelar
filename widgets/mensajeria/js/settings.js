@@ -95,21 +95,10 @@ export function connectPrompt(platforms, ctx){
 // once, here, with the one control it needs. A held draft opens no conversation (there is none yet), so without
 // this strip «ya está escrito, revísalo» pointed at nothing he could see.
 export function pendingStrip(data, ctx){
-  const held = Object.values(data.drafts || {}).filter(d => d && d.target && d.target.new);
+  // What leaves LATER. A held draft is not here: it lives in its own conversation (chats.js `draftsByChat`).
   const later = (data.sent || []).filter(r => r && r.scheduled_for);
-  if(!held.length && !later.length) return null;
+  if(!later.length) return null;
   const box = el("div","pending");
-  // A held draft is one line that opens its own screen (V2-807 T-02): the draft has ONE face, and it is never its
-  // body painted over a list.
-  held.forEach(d => {
-    const t = d.target || {};
-    const row = el("div","prow");
-    row.append(el("b",null,tt("held_to", {to: t.name || t.to}, `Borrador para ${t.name || t.to}`)));
-    const open = el("button","bt",tt("open_draft", null, "Abrir"));
-    open.onclick = () => { markBusy(open); ctx.action("open_draft", {key: d.key}); };
-    row.append(open);
-    box.append(row);
-  });
   later.forEach(r => {
     const row = el("div","prow");
     const when = new Date(Number(r.scheduled_for) * 1000).toLocaleString(S.LANG, {weekday:"short", hour:"2-digit", minute:"2-digit"});
