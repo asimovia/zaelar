@@ -7,6 +7,10 @@ never sees an action says «I can't». So there is ONE index (`widgets.brief.ind
 offers (`_offered_action_names`: never an internal op, never written by hand, never a name cut), read by both
 catalogues — the conversation's cached prefix and the worker's widgets family — under its own token ceiling. Its
 sibling for the connectors: `test_every_built_connector_is_in_the_connectors_block.py`.
+
+An action declared `on` a screen (`"on": ["chats"]`) is not in the index: it reaches the model with the widget in
+front while it reports that screen (FRONT), and from any screen when the model reads the widget (`read_widget`, grouped
+by screen). One reader splits them, `brief._offered_action_names(screen=…)`.
 """
 from __future__ import annotations
 
@@ -40,7 +44,8 @@ def _offered() -> dict[str, set[str]]:
         acts = man.get("actions") if isinstance(man.get("actions"), dict) else {}
         out[str(man.get("id") or m.parent.name)] = {
             n for n, sp in acts.items()
-            if not (isinstance(sp, dict) and (sp.get("internal") is True or sp.get("row_verb") is True))}
+            if not (isinstance(sp, dict) and (sp.get("internal") is True or sp.get("row_verb") is True
+                                              or isinstance(sp.get("on"), list)))}
     return out
 
 
@@ -72,3 +77,31 @@ def test_both_catalogues_read_the_one_index():
     assert "WIDGETS: " + " | ".join(lines) in got.splitlines()
     family = catalog._FULL["widgets"]()
     assert all(f"  · {line}" in family for line in brief.index(catalog._MISSION_CAP))
+
+
+def test_a_screen_action_is_offered_on_its_screen_and_read_from_any_screen():
+    """The one split (`_offered_action_names(screen=…)`): the index carries the globals, the widget in front adds the
+    actions of the screen it reports, `read_widget` gives every one grouped by screen — and `on` only trims the offer."""
+    acts = {"show_view": {"payload": {}}, "chats_more": {"on": ["chats"]}, "load_more": {"on": ["thread", "group"]},
+            "mail_open": {"internal": True, "on": ["mail"]}}
+    assert brief._offered_action_names(acts, screen=None) == ["show_view"]
+    assert brief._offered_action_names(acts, screen="chats") == ["show_view", "chats_more"]
+    assert brief._offered_action_names(acts, screen="group") == ["show_view", "load_more"]
+    assert brief._offered_action_names(acts) == ["show_view", "chats_more", "load_more"]
+    assert brief.offered_by_screen(acts) == {"any": ["show_view"], "chats": ["chats_more"], "thread": ["load_more"],
+                                             "group": ["load_more"]}
+    index = _index()
+    assert "chats_more" not in index["mensajeria"] and "show_view" in index["mensajeria"]
+
+
+def test_the_widget_in_front_offers_the_actions_of_the_screen_it_reports(monkeypatch):
+    from nucleo.conversation_host import memory_read
+    from widgets import state_render
+    monkeypatch.setattr(state_render, "read", lambda app, *a, **k: {"declared": True,
+                                                                    "surfaces": [{"fields": {"screen": "chats"}}]})
+    front = memory_read.widget_facts("mensajeria")["actions"]
+    assert "chats_more" in front and not any(a.startswith("load_more") for a in front)
+    monkeypatch.setattr(state_render, "read", lambda app, *a, **k: {"declared": True, "surfaces": []})
+    assert any(a.startswith("load_more") for a in memory_read.widget_facts("mensajeria")["actions"])   # unknown: all
+    grouped = memory_read.widget_facts("mensajeria", every_screen=True)["actions"]
+    assert "chats_more" in grouped["chats"] and "chats_more" not in grouped["any"]

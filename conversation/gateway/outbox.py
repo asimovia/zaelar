@@ -49,6 +49,12 @@ class Refused:
     reason: str      # unknown_tool · undeclared · held · person_speaking · unsealed · no_authority · write_disabled …
 
 
+#: what a refusal's reason means for the model's next step, read beside the reason (a bare `unsealed` was repeated to
+#: the run's step cap); the rule that refuses is unchanged
+WHY = {"unsealed": "his newest entry was cut off before he finished it, so nothing is done on it yet: do not repeat "
+                   "this act — wait for him to finish, or ask him to say the end again"}
+
+
 Decision = Read | Claimed | Refused
 
 

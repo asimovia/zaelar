@@ -11,7 +11,7 @@
 // design, bordered cards + color badges). LOCAL preference (localStorage, cosmetic only); does not touch the store
 // contract or pass through Hermes. Settings replaces the old footer with "connected" chips.
 import { CSS } from "./js/style.js";
-import { S, ORDER, PLAT, selectPlatform, tt } from "./js/state.js";
+import { S, ORDER, PLAT, _chatKind, selectPlatform, tt } from "./js/state.js";
 import { el } from "./js/dom.js";
 import { connectPrompt, pendingStrip, settingsPanel } from "./js/settings.js";
 import { mailKey, richList } from "./js/list.js";
@@ -38,13 +38,15 @@ export function render(root, data, ctx){
 }
 
 // V2-884 — what the card SHOWS, said through the host's one door after every paint with the revision it applied: the
-// conversation or letter open, as its header reads it (a letter with no subject: its sender), with its channel.
+// conversation or letter open, as its header reads it (a letter with no subject: its sender), with its channel; the
+// screen `_paint` drew (`S.screen`, the manifest's `screen` enum) and the chat list's kind filter.
 function reportShown(root, ctx){
   if(!ctx || typeof ctx.state !== "function") return;
   const th = root.querySelector(".thread"), t = th && (th.querySelector(".thdname, .mltrsubj") || th.querySelector(".menvv"));
   const plat = th ? ((th.className.match(/plat-([a-z0-9_]+)/) || [])[1] || "") : "";
   const thread_open = t ? `${String(t.textContent || "").trim().slice(0, 48)} (${plat})` : "";
-  try{ Promise.resolve(ctx.state({thread_open}, {applied: true})).catch(()=>{}); }catch(_){}
+  const screen = S.screen || "list", kind = (screen === "chats" && _chatKind[S.platFilter]) || "all";
+  try{ Promise.resolve(ctx.state({thread_open, screen, kind}, {applied: true})).catch(()=>{}); }catch(_){}
 }
 
 function _paint(root, data, ctx){
@@ -68,6 +70,7 @@ function _paint(root, data, ctx){
   if(pushed && Number(pushed.n||0) > 0 && Number(pushed.n) !== S.viewN){
     S.viewN = Number(pushed.n);
     selectPlatform(pushed.platform);
+    if(pushed.kind && pushed.platform) _chatKind[pushed.platform] = pushed.kind;   // show_view {kind}: the list's filter
   }
 
   // V2-622 — an open thread/mail already carries its OWN header (platform + contact/subject + "← Volver");
@@ -78,7 +81,9 @@ function _paint(root, data, ctx){
   const showChannels = connectedCount===0;
   const fItems = S.platFilter ? items.filter(it=>it.platform===S.platFilter) : items.filter(it=>it.highlight);
   const activeChat = !showChannels ? (data.active_chat || null) : null;
+  S.screen = "list";
   if(activeChat){
+    S.screen = data.group ? "group" : "thread";
     // V2-680 — a reading screen owns the card: header fixed, messages scrolling in the middle, reply box
     // pinned at the bottom. See the `.full` block in the stylesheet for why only these two screens opt in.
     root.classList.add("full");
@@ -95,12 +100,14 @@ function _paint(root, data, ctx){
     if(pn.key === "saved" || pn.key === "sent") S.newMail = null; else S.newMail.pending = null;
   }
   if(!showChannels && (S.newMail || draftKey)){
+    S.screen = "compose";
     root.classList.add("full");
     root.appendChild(draftEditor(S.newMail || data.drafts[draftKey], S.newMail ? null : draftKey,
       mb || {folders:[], folder:"INBOX", role:"inbox", rows:[]}, data, ctx, mailAct(ctx, data, rerender), rerender));
     return;
   }
   if(!showChannels && S.platFilter==="email" && mb && mb.open){
+    S.screen = "letter";
     root.classList.add("full");
     root.appendChild(mailMessage(mb, data, ctx, mailAct(ctx, data, rerender), rerender));
     return;
@@ -109,6 +116,7 @@ function _paint(root, data, ctx){
     ? (fItems.find(x=>mailKey(x)===S.openMail) || items.find(x=>mailKey(x)===S.openMail))
     : null;
   if(openMailItem){
+    S.screen = "letter";
     root.classList.add("full");
     root.appendChild(mailDetail(openMailItem, data, ctx, ()=>{ S.openMail=null; rerender(); }, rerender));
     return;
@@ -128,12 +136,13 @@ function _paintBody(root, data, ctx, items, fItems, platforms, showChannels, rer
   const held = S.platFilter ? Object.values(data.drafts || {}).filter(d => d && d.target && d.target.platform === S.platFilter
     && (d.target.new || String(d.text || "").trim())) : [];
 
-  if(S.settingsOpen) root.appendChild(settingsPanel(platforms, data, ctx, rerender));
+  if(S.settingsOpen){ S.screen = "settings"; root.appendChild(settingsPanel(platforms, data, ctx, rerender)); }
 
   // CHANNELS area: onboarding when nothing is connected, or when the user opens it from the header connector
   // button, or when the brain pushed a `connect_focus`. Messaging starts EMPTY; do not dump every connection
   // form by default (V2-051 product decision, unchanged).
   if(showChannels){
+    if(!S.settingsOpen) S.screen = "connect";
     root.appendChild(connectPrompt(platforms, ctx));
     return;
   }
@@ -166,6 +175,7 @@ function _paintBody(root, data, ctx, items, fItems, platforms, showChannels, rer
     // The mail section is a MAIL CLIENT (mailbox.py): the rail and the list fill the card and scroll each on its
     // own, whatever the density profile, the same way a thread is a thread in both.
     root.classList.add("full");
+    if(!S.settingsOpen) S.screen = "mail";
     root.appendChild(mailClient(data, ctx, rerender));
     return;
   }
@@ -178,6 +188,7 @@ function _paintBody(root, data, ctx, items, fItems, platforms, showChannels, rer
 
   const lensList = S.platFilter ? (data.chat_list || {})[S.platFilter] : null;
   if(lensList){
+    if(!S.settingsOpen) S.screen = "chats";
     root.appendChild(platformChats(S.platFilter, lensList, ctx, held));
     return;
   }

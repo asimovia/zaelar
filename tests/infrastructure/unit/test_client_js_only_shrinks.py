@@ -50,6 +50,7 @@ JS_TOTAL_MAX += 107  # 2026-11-20 40f983eba (flows: one order is one flow — th
 JS_TOTAL_MAX += 5    # 2026-11-20 (4.616): the chat column reports its open state and tab to the timeline (`wall:state`, ChatWall.js) so a session replay can draw it
 JS_TOTAL_MAX += 1    # 2026-11-21 C2 A3 review: the mail draft screen's Send names its order with a ref, as the chat's (`mailclient.js` imports `_newRef`)
 JS_TOTAL_MAX -= 578  # 2026-11-21 INI-078 (the chat wall of one writer): `wall-legacy.js` and `attention_hold.js` deleted, the old path's branches out of the router, the anchored questions and the phone's filler class gone, the client writers through the bridge (`writeLine`)
+JS_TOTAL_MAX += 23   # 2026-11-22 (screen-scoped tools): the cards report the screen they drew (mensajeria, musica, contactos, youtube, archivos), the chat chips and the agenda's ‹ › / Hoy / tabs fire the act his voice takes
 JS_TOTAL_MAX += 103  # 2026-11-22 re-measured: landed with no ceiling — 67ae0e84b (+123, a group opens on Chat, Members and Files), 2e058c2a7 (+44, the voice lock on by default), 908016b3e/717199024/0cf3a0de1 (+13), net of 0195dba5c, c86548774 and 4cbe16a0a (-63) and the 14 lines of slack before them
 
 

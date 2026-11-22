@@ -18,9 +18,14 @@ import time
 _VIEW_TTL_S = 600
 
 
-def _push_view(db: dict, platform: str) -> None:
+def _push_view(db: dict, platform: str, kind: str | None = None) -> None:
+    """The view the card is pushed to; `kind` = the chat list's filter (`show_view {kind}`), kept while the same
+    platform is pushed again without one."""
     prev = db.get("view") or {}
     db["view"] = {"platform": platform, "n": int(prev.get("n", 0) or 0) + 1, "at": time.time()}
+    keep = prev.get("kind") if prev.get("platform") == platform else None
+    if kind or keep:
+        db["view"]["kind"] = kind or keep
 
 
 def _fresh_view(db: dict):

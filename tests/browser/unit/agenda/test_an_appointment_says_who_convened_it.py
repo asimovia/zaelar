@@ -115,6 +115,7 @@ def _open_detail(page, meeting):
     page.locator(".agtab[data-view='day']").click()
     page.locator(".agev").first.click()
     page.wait_for_selector(".agpanel")
+    page.evaluate("window.__calls = []")       # the day tab is `show_day`, as his voice: only the card's acts count
 
 
 # ── what he said mattered most ──────────────────────────────────────────────────────────────────────────

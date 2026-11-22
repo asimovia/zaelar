@@ -74,10 +74,10 @@ def test_youtube_declares_its_state_and_derives_its_facts(player):
 
 def test_the_brain_reads_the_report_and_the_digest_no_state(player):
     assert state_render.clause("youtube") == "youtube: state unreported"
-    _report(1, {"playing": True, "playing_id": VID, "muted": True, "volume": 80, "view": "player",
+    _report(1, {"playing": True, "playing_id": VID, "muted": True, "volume": 80, "screen": "player",
                 "title": "Never Gonna"})
     assert state_render.clause("youtube") == ('youtube@computer: playing (stop: pause), playing_id=dQw4w9WgXcQ, muted, volume=80, '
-                                              'view=player, title="Never Gonna" · facts: audio_blocked')
+                                              'screen=player, title="Never Gonna" · facts: audio_blocked')
     _report(9, {"playing": False})
     assert state_render.clause("youtube").startswith("youtube@computer: !playing,"), "a paused player read by omission"
     _report(10, {"playing": True})

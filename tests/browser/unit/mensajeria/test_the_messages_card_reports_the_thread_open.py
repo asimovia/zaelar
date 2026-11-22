@@ -54,6 +54,7 @@ def msg(tmp_path, monkeypatch):
 
 
 def _say(dev, n, full=False, **fields):
+    fields = {"screen": "thread" if fields.get("thread_open") else "list", "kind": "all", **fields}   # what it drew
     return state.report("mensajeria", {"dev": dev, "mount": "m1", "n": n, "full": full or n == 1, "patch": fields,
                                        "ack": state.stamp("mensajeria")})[0]
 
@@ -70,7 +71,7 @@ def test_two_screens_each_says_which_thread_is_open(msg, a, b):
     on(a, b)
     assert state_render.clause("mensajeria") == "mensajeria: state unreported"
     assert _say(a, 1, thread_open=OPEN) == 200 and _say(b, 1, thread_open="") == 200
-    assert state_render.clause("mensajeria", dev=a).endswith(f': thread_open="{OPEN}"')
+    assert state_render.clause("mensajeria", dev=a).endswith(f': thread_open="{OPEN}", screen=thread')
     assert state_render.clause("mensajeria", dev=b).endswith(": at rest")
     from widgets import read as widget_read
     assert f'thread_open="{OPEN}"' in widget_read.read("mensajeria")
@@ -78,7 +79,7 @@ def test_two_screens_each_says_which_thread_is_open(msg, a, b):
     for d in (a, b):
         assert "thread_open=?ordered" in state_render.clause("mensajeria", dev=d), f"open read as confirmed on {d}"
     assert _say(b, 2, full=True, thread_open=OPEN) == 200
-    assert state_render.clause("mensajeria", dev=b).endswith(f': thread_open="{OPEN}"')
+    assert state_render.clause("mensajeria", dev=b).endswith(f': thread_open="{OPEN}", screen=thread')
     assert "thread_open=?ordered" in state_render.clause("mensajeria", dev=a), "one screen's ack confirmed the other"
     _say(a, 2, full=True, thread_open=OPEN)
     data.apply_action("show_view", {"platform": "telegram"})                          # a lens push closes it
@@ -92,7 +93,7 @@ def test_the_rendered_card_says_which_thread_is_open_through_the_door(msg, card_
     first = {**data.view_data(), "_rev": state.stamp("mensajeria")}
     mount(card_page, "mensajeria", first, a)
     sent = posts(card_page)
-    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == first["_rev"] and sent[0]["patch"] == {"thread_open": ""}
+    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == first["_rev"] and sent[0]["patch"] == {"thread_open": "", "screen": "list", "kind": "all"}, sent
     deliver("mensajeria", sent)
     assert state_render.clause("mensajeria", dev=a).endswith(": at rest")
 
@@ -100,9 +101,9 @@ def test_the_rendered_card_says_which_thread_is_open_through_the_door(msg, card_
     pushed = {**data.view_data(), "_rev": state.stamp("mensajeria")}
     push(card_page, pushed)
     sent = posts(card_page)
-    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and sent[-1]["patch"] == {"thread_open": OPEN}, sent
+    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and sent[-1]["patch"] == {"thread_open": OPEN, "screen": "thread", "kind": "all"}, sent
     deliver("mensajeria", sent)
-    assert state_render.clause("mensajeria", dev=a).endswith(f': thread_open="{OPEN}"')
+    assert state_render.clause("mensajeria", dev=a).endswith(f': thread_open="{OPEN}", screen=thread')
 
     data.apply_action("close", {})
     push(card_page, {**data.view_data(), "_rev": state.stamp("mensajeria")})

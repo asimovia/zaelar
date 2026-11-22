@@ -12,14 +12,28 @@ from .. import groups as _gr
 
 # CHANGE WHAT IS SHOWN and ANSWER (V2-543): «vuelve a la lista principal» / «muéstrame solo el WhatsApp» are THIS
 # action — re-showing the widget changes nothing. Returns the matching chats so the turn answers with names.
-def _a_show_view(action, payload) -> dict:
+_NO_VIEW = ("no reconozco esa vista — vuelve a llamar a show_view con `platform`: 'all' "
+            "(la lista principal unificada), 'whatsapp', 'telegram' o 'email'")
+
+
+def view_of(payload: dict, db: dict) -> tuple[str, str | None, str | None]:
+    """`(platform, kind, error)` of a `show_view`: the platform it names — with only a `kind`, the chat list on screen —
+    and the kind filter of that list (`chatlist.kind_of`). One reading for the answer and the act."""
     raw = str(payload.get("platform") or payload.get("view") or "").strip().lower()
+    if not raw and payload.get("kind"):
+        raw = str((db.get("view") or {}).get("platform") or "")
     if raw not in _d._PLAT_ALIASES:
-        return {"ok": False,
-                "error": "no reconozco esa vista — vuelve a llamar a show_view con `platform`: 'all' "
-                         "(la lista principal unificada), 'whatsapp', 'telegram' o 'email'"}
+        return "", None, _NO_VIEW
     platform = _d._PLAT_ALIASES[raw]
+    kind, why = _cl.kind_of(platform, payload.get("kind"))
+    return platform, kind, why
+
+
+def _a_show_view(action, payload) -> dict:
     db = _d.load_db()
+    platform, kind, why = view_of(payload, db)
+    if why:
+        return {"ok": False, "error": why}
     db["active_chat"] = None            # every list view exits an open thread ("volver" included)
     if platform == "email":             # the mail section opens on its folder's list, never on a stale message
         from .. import mailbox as _mbx
@@ -38,7 +52,7 @@ def _a_show_view(action, payload) -> dict:
             crit[platform] = {"window_h": min(win, _d._WINDOW_MAX_H)}
         else:
             crit.pop(platform, None)
-    _d._push_view(db, platform)
+    _d._push_view(db, platform, kind)
     # Entering WhatsApp or Telegram shows its chat list; the first page is (re)asked from the connector here,
     # so the voice and the header icon both get it.
     _cl.ask(db, platform)
@@ -49,6 +63,8 @@ def _a_show_view(action, payload) -> dict:
               "chats": [{"n": c.get("n"), "name": c.get("name"), "platform": c.get("platform"),
                          "count": c.get("count")} for c in chats[:12]]}
     result.update(_d._activity_answer(_d.load_db(), platform))
+    if kind:                            # the chat list's filter: the rows it shows now, by name
+        result.update(_cl.of_kind(db, platform, kind))
     return {"ok": True, "result": result, **out}
 
 

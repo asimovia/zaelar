@@ -2,8 +2,10 @@
   "id": "mensajeria",
   "screens": "shared",
   "state": {
-    "order": {"chat": "active_chat", "mail": "mailbox.open"},
-    "report": {"thread_open": {"type": "text:60", "follows": ["chat", "mail"], "rest": ""}}
+    "order": {"chat": "active_chat", "mail": "mailbox.open", "view": "view.n", "kind": "view.kind"},
+    "report": {"thread_open": {"type": "text:60", "follows": ["chat", "mail"], "rest": ""},
+               "screen": {"type": "enum:list|connect|chats|thread|group|mail|letter|compose|settings", "follows": ["view", "chat", "mail"], "rest": "list"},
+               "kind": {"type": "enum:all|unread|person|group|channel", "follows": "kind", "rest": "all"}}
   },
   "claims_text": true,
   "size": {
@@ -78,7 +80,8 @@
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "platform": "string ('all' = lista principal | whatsapp | telegram | email)",
-        "window_h": "number opcional (horas de la ventana de actividad; 72 = 3 días; 0 = quitar el criterio)"
+        "window_h": "number opcional (horas de la ventana de actividad; 72 = 3 días; 0 = quitar el criterio)",
+        "kind": "opcional, la LISTA DE CHATS de whatsapp o telegram: all | unread | person | group | channel (solo telegram) — «enséñame los grupos» = group, «los no leídos» = unread; sin platform, la lista que se ve"
       },
       "safe": true,
       "view": true,
@@ -104,6 +107,7 @@
     "close": {
       "desc": "Cierra el chat abierto y VUELVE a la lista de chats",
       "hint": "closes the open chat, back to the list",
+      "on": ["thread", "group"],
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "safe": true,
@@ -428,6 +432,7 @@
       "payload": {
         "limit": "int opcional (cuántos, por defecto 30)"
       },
+      "on": ["thread", "group"],
       "safe": true,
       "worker": false
     },
@@ -436,6 +441,7 @@
       "payload": {
         "platform": "'whatsapp' | 'telegram' (opcional: el canal que se está viendo)"
       },
+      "on": ["chats"],
       "safe": true,
       "worker": false
     },
@@ -569,6 +575,7 @@
     "mail_more": {
       "desc": "Carga los siguientes mensajes (más antiguos) de la carpeta de correo abierta",
       "payload": {},
+      "on": ["mail"],
       "safe": true,
       "worker": false
     },
@@ -586,6 +593,7 @@
     },
     "mail_back": {
       "desc": "Desde un correo o un borrador abierto, VUELVE a la lista de su carpeta («vuelve a la bandeja», «atrás»)",
+      "on": ["letter", "compose"],
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "safe": true,

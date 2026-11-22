@@ -8,7 +8,7 @@
       "playing_id": {"type": "id", "follows": "video"},
       "muted": {"type": "bool", "follows": "muted", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
       "volume": {"type": "int:0-100", "follows": "volume", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
-      "view": {"type": "enum:inicio|player|cola|subs|listas", "rest": "inicio"},
+      "screen": {"type": "enum:inicio|player|cola|subs|listas|channel", "rest": "inicio"},
       "title": {"type": "text:60"}
     },
     "facts": {"audio_blocked": {"tell": "youtube.audio_blocked"}, "sound_on": {}}
@@ -338,27 +338,32 @@
       "desc": "en la página de canal abierta, cambia de sección: videos (vídeos), streams (directos, en directo), shorts, playlists (listas)",
       "payload": {
         "tab": "videos | streams | shorts | playlists"
-      }
+      },
+      "on": ["channel"]
     },
     "close_channel": {
       "desc": "cierra la página del canal y vuelve a la lista de suscripciones",
       "hint": "closes the channel page, back to the list",
-      "payload": {}
+      "payload": {},
+      "on": ["channel"]
     },
     "refresh_channel": {
       "desc": "(interno, la dispara el propio widget al entrar en un canal) busca los últimos vídeos del canal abierto",
-      "payload": {}
+      "payload": {},
+      "on": ["channel"]
     },
     "channel_more": {
       "desc": "(interno, la dispara el propio widget) carga la siguiente página de la sección abierta del canal",
-      "payload": {}
+      "payload": {},
+      "on": ["channel"]
     },
     "channel_playlist": {
       "desc": "(interno, la dispara el propio widget) abre una lista del canal abierto; sin playlist vuelve a sus listas",
       "payload": {
         "playlist": "id de la lista",
         "title": "título"
-      }
+      },
+      "on": ["channel"]
     },
     "sync_channels": {
       "desc": "(interno, la dispara el propio widget) trae la foto, suscriptores y nº de vídeos de los canales que sigue",

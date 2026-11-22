@@ -27,7 +27,7 @@ from conversation.composer import compose, view_from
 from conversation.composer.blocks import entry_facts
 from conversation.gateway import dispatch
 from conversation.gateway.authority import RunCtx, whole
-from conversation.gateway.outbox import Claimed, Read
+from conversation.gateway.outbox import WHY, Claimed, Read
 from conversation.inbox.mailbox import MONOLOGUE, Batch
 from conversation.inbox import ordering
 from conversation.manager import claims as CL
@@ -474,7 +474,8 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
         finally:
             r.effect_open = False
     r.acts_refused.append(call.name)
-    return ToolResult("refused", data={"reason": decision.reason})
+    why = WHY.get(decision.reason)                  # a bare reason was repeated to the step cap: say what it means
+    return ToolResult("refused", data={"reason": decision.reason, **({"why": why} if why else {})})
 
 
 async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Claimed, deadline: int) -> ToolResult:

@@ -68,7 +68,8 @@ def test_the_list_paints_every_chat_newest_first(page):
     assert "Tú: vuelos" in page.locator(".cxlist").inner_text()
 
 
-def test_the_kind_filter_and_the_search_narrow_it_without_a_round_trip(page):
+def test_the_kind_filter_is_the_declared_act_and_the_search_narrows_it_without_a_round_trip(page):
+    """A chip paints at once AND takes the act his voice takes (`show_view {kind}`): the model can do what the hand does."""
     _mount(page, _data(_ROWS))
     page.locator(".cxchip", has_text="Grupos").click()
     assert _names(page) == ["Viaje Lisboa"]
@@ -77,7 +78,8 @@ def test_the_kind_filter_and_the_search_narrow_it_without_a_round_trip(page):
     page.locator(".cxchip", has_text="Todos").click()
     page.locator(".cxsearch").fill("noti")
     assert _names(page) == ["Noticias"]
-    assert page.evaluate("window.__calls") == [], "filtering is local: nothing is asked of the server"
+    assert page.evaluate("window.__calls") == [["show_view", {"platform": "telegram", "kind": k}]
+                                               for k in ("group", "unread", "all")], "the search box stays local"
 
 
 def test_load_more_and_opening_a_chat_are_the_declared_actions(page):

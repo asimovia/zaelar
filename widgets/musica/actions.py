@@ -278,8 +278,8 @@ def _a_open_view(action: str, p: dict) -> dict:
     if kind in ("artist", "album"):                        # V2-795 — a catalogue page: fetched, then shown
         from . import browse
         return browse.open_page(kind, p)
-    # `collection` is the card's own «Your music» page (its `id` = the open tab); it is not declared to the model:
-    # a sentence reaches the same lists through `library` and `playlist`.
+    # `collection` is the card's own «Your music» page (its `id` = the open tab: playlists | favorites | top | recent),
+    # declared like every other face so his «enséñame mis favoritos» lands on the tab his hand reaches.
     if kind not in ("home", "library", "now", "playlist", "connect", "queue", "search", "collection"):
         kind = "home"
     if kind == "queue":

@@ -113,6 +113,8 @@ def _a_show_day(action, payload, db, _extra) -> dict:
         _sel = _d._resolve_date(_raw)                 # spoken relative date -> YYYY-MM-DD (today if unsaid)
     import time as _tm
     db["view"] = {"sel": _sel, "n": int((db.get("view") or {}).get("n", 0)) + 1, "at": _tm.time()}
+    if _sel in ("week", "month") and payload.get("anchor"):   # the week or month that holds this day, not today's
+        db["view"]["anchor"] = _d._resolve_date(str(payload["anchor"]))
     # WHAT the card now shows, as the action's answer (demo pass 31, R2). «when does anna's vacation start?
     # show me in the calendar» → show_day 2026-12-20, where «Anna vacation» sits; the turn then answered from
     # the op's return — the generic view, i.e. THIS week — and said «there's nothing in your calendar about

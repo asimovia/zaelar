@@ -190,7 +190,7 @@ export function platformChats(platform, v, ctx, held){
   (KIND_FILTERS[platform] || KIND_FILTERS.whatsapp).forEach(k=>{
     const b = el("button","cxchip" + (k === kind ? " on" : ""), labels[k]);
     b.onclick = ()=>{ _chatKind[platform] = k; chips.querySelectorAll(".cxchip").forEach(x=>x.classList.remove("on"));
-      b.classList.add("on"); fill(); };
+      b.classList.add("on"); fill(); ctx.action("show_view", {platform, kind: k}); };   // the same act his voice takes
     chips.appendChild(b);
   });
   const search = el("input","cxsearch");

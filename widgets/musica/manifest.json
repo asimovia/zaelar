@@ -3,12 +3,13 @@
   "screens": "single",
   "state": {
     "order": {"video": "yt.videoId", "paused": "yt.paused", "muted": "yt.muted", "volume": "yt.volume", "cmd": "yt.cmd_seq",
-              "refused": "yt.player_error", "file": "local.src", "file_paused": "local.paused"},
+              "refused": "yt.player_error", "file": "local.src", "file_paused": "local.paused", "view": "view"},
     "report": {
       "playing": {"type": "bool", "follows": ["!paused", "video", "!file_paused", "file"], "stop": {"act": "pause", "when": true}},
       "playing_id": {"type": "id", "follows": "video"},
       "muted": {"type": "bool", "follows": "muted"},
-      "volume": {"type": "int:0-100", "follows": "volume"}
+      "volume": {"type": "int:0-100", "follows": "volume"},
+      "screen": {"type": "enum:now|library|queue|playlist|collection|search|artist|album|connect", "follows": "view", "rest": "library"}
     },
     "facts": {"audio_blocked": {"tell": "music.audio_blocked"}}
   },
@@ -165,11 +166,11 @@
       }
     },
     "open_view": {
-      "desc": "cambia la cara del widget: la canción que suena (now), la biblioteca (library), la cola (queue), una lista (playlist), un artista o un álbum del catálogo (artist/album) o las fuentes (connect)",
+      "desc": "cambia la cara del widget: la canción que suena (now), la biblioteca (library), la cola (queue), una lista (playlist), «Tu música» con sus pestañas (collection), un artista o un álbum del catálogo (artist/album) o las fuentes (connect)",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
-        "kind": "now|library|queue|playlist|artist|album|search|connect|home",
-        "id": "id de la lista (playlist) o del artista/álbum si se conoce",
+        "kind": "now|library|queue|playlist|collection|artist|album|search|connect|home",
+        "id": "id de la lista (playlist), del artista/álbum si se conoce, o la pestaña de collection: playlists | favorites | top | recent",
         "name": "nombre del artista o del álbum (artist/album)"
       },
       "view": true

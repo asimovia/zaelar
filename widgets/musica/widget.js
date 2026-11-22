@@ -74,11 +74,8 @@ function drawView(el, data, ctx){
     queueOverlay(el, data, ctx, L.mode);
   }
   else if(kind === "collection") collectionView(el, data, ctx);
-  else if(kind === "playlist"){
-    const pl = (data.playlists || []).find(p => p.id === view.id);
-    if(pl) playlistView(el, data, ctx, pl);
-    else libraryView(el, data, ctx);
-  }
+  else if(kind === "playlist" && (data.playlists || []).some(p => p.id === view.id))
+    playlistView(el, data, ctx, (data.playlists || []).find(p => p.id === view.id));
   else if(kind === "connect") connectView(el, data, ctx);
   else if(kind === "queue") queueView(el, data, ctx);
   else if(kind === "search") searchView(el, data, ctx);
@@ -88,13 +85,20 @@ function drawView(el, data, ctx){
   // «Sonando», it falls back to the library instead of showing a frame around silence.
   else if(kind === "now" && L.mode === "mobile") nowView(el, data, ctx);   // the phone's tab: an empty player says so
   else if((kind === "now" || kind === "home") && nowPlaying(data)) nowView(el, data, ctx, {kind});
-  else libraryView(el, data, ctx, {kind: kind === "home" ? "home" : "library"});
+  else { libraryView(el, data, ctx, {kind: kind === "home" ? "home" : "library"}); kind = "library"; }
+  reportScreen(ctx, kind === "home" ? "now" : kind);
   if(!el._viewHost.querySelector(".hb-mus2-nowart.video") && el._ytHost){
     el._ytHost.classList.remove("vis"); el._ytHost.removeAttribute("style");
   }
   const tick = () => el._hbTickers.forEach(f => { try{ f(); }catch(_){} });
   tick();
   if(el._hbTickers.length) el._hbTick = setInterval(tick, 250);   // a local clock, no network
+}
+
+// V2-884 — the face the card drew (the manifest's `screen` enum), said through the host's one door after each draw.
+function reportScreen(ctx, screen){
+  if(!ctx || typeof ctx.state !== "function") return;
+  try{ Promise.resolve(ctx.state({screen}, {applied: true})).catch(()=>{}); }catch(_){}
 }
 
 export function render(el, data, ctx){

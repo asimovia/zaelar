@@ -84,6 +84,8 @@ _SCRIPT = [
     ("invite", {"who": "ivan@example.com", "meeting": "Reunión con Iván", "date": "TOM"}, "cuenta de correo"),
     ("dedupe_meetings", {"title": "Reunión con Iván", "date": "TOM"}, None),
     ("show_day", {"day": "month"}, None),
+    ("show_day", {"day": "week", "anchor": "mañana"}, None),
+    ("replan", {}, None),
     ("find_free", {"date": "tomorrow", "duration_min": 45, "from": "12:00"}, None),
     ("open_meeting", {"title": "Reunión con Iván"}, None),
     ("close_meeting", {}, None),

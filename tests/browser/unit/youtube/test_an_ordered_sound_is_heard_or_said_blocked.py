@@ -213,7 +213,7 @@ def test_a_card_reopened_on_the_same_page_says_everything_again(_page):
     _player_says(_page, True, until="() => window.__posts.filter(b => b.patch.muted === true).length >= 2")
     second = [b for b in _posts(_page) if b["n"] >= 1 and b["mount"] == _page.evaluate("() => window.__rep.mount")]
     assert any(b["patch"].get("muted") is True for b in second), "the reopened card did not say the player is silent"
-    assert any(b["patch"].get("view") == "player" for b in second), "the reopened card did not say its face"
+    assert any(b["patch"].get("screen") == "player" for b in second), "the reopened card did not say its face"
 
 
 def test_a_new_revision_is_acked_by_a_full_snapshot_once_the_player_spoke(_page):
@@ -223,7 +223,7 @@ def test_a_new_revision_is_acked_by_a_full_snapshot_once_the_player_spoke(_page)
     _player_says(_page, False, until="() => window.__posts.some(b => b.patch.muted === false)")
     _page.wait_for_function("() => window.__posts.some(b => b.ack && b.ack.rev === 7)", timeout=4000)
     full = next(b for b in _posts(_page) if b["ack"] and b["ack"]["rev"] == 7)
-    assert full["full"] and {"view", "muted", "volume"} <= set(full["patch"]), full
+    assert full["full"] and {"screen", "muted", "volume"} <= set(full["patch"]), full
 
 
 def test_another_video_forgets_the_old_player_and_waits_for_the_new_one(_page):
@@ -259,7 +259,7 @@ def test_the_face_he_sees_is_reported_after_an_order_and_on_his_click(_page):
     _page.wait_for_function("() => window.__posts.length && window.__posts.some(b => b.patch.view === 'inicio')",
                             timeout=3000)
     _page.wait_for_timeout(300)
-    views = [b["patch"]["view"] for b in _posts(_page) if "view" in b["patch"]]
+    views = [b["patch"]["screen"] for b in _posts(_page) if "screen" in b["patch"]]
     assert views[-1] == "inicio", views
     _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('cola')")
     _page.wait_for_function("() => window.__posts.some(b => b.patch.view === 'cola')", timeout=3000)

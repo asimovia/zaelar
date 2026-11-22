@@ -309,10 +309,18 @@
       "desc": "CAMBIA EL DÍA O LA VISTA que se está viendo en la agenda («muéstrame mañana», «el jueves», «la semana», «el mes», «la lista»). No modifica ningún dato: solo mueve lo que se ve. Es obligatoria para eso — mostrar el widget de nuevo lo abre siempre por HOY",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
-        "day": "«hoy», «mañana», «pasado mañana», un día de la semana, YYYY-MM-DD, o «semana»/«mes»/«lista» para esas vistas (también valen las claves view/mode/vista)"
+        "day": "«hoy», «mañana», «pasado mañana», un día de la semana, YYYY-MM-DD, o «semana»/«mes»/«lista» para esas vistas (también valen las claves view/mode/vista)",
+        "anchor": "opcional, con semana/mes: un día de la semana o del mes que quiere ver («la semana que viene» → un día de ella); sin él, la de hoy"
       },
       "view": true,
       "by_row": "open_meeting"
+    },
+    "replan": {
+      "desc": "RECALCULA el plan del día con lo que hay ahora en la agenda y las tareas («replanifícame el día», «rehaz el plan»). No mueve ni borra ninguna cita",
+      "hint": "recomputes today's plan; moves nothing",
+      "instant": "a recompute: the op's answer is the plan it computed, and no row changes",
+      "payload": {},
+      "safe": true
     },
     "add_task": {
       "positional": true,

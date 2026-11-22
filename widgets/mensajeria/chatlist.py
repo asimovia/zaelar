@@ -23,6 +23,36 @@ REFRESH_S = 300          # entering a platform again refreshes the first page at
 ASK_TIMEOUT_S = 45       # an unanswered ask stops counting as «loading» after this
 
 
+#: the chat list's kind filters per platform — the card's chips, and `show_view {kind}`: one declared state
+KINDS = {"whatsapp": ("all", "unread", "person", "group"), "telegram": ("all", "unread", "person", "group", "channel")}
+
+
+def kind_of(platform: str, raw) -> tuple[str | None, str | None]:
+    """`(kind, None)` for a kind this platform's list filters by, `(None, None)` when none was asked, else
+    `(None, why)` — the one reading of `show_view {kind}`, for its answer and its act."""
+    k = str(raw or "").strip().lower()
+    if not k:
+        return None, None
+    if k in KINDS.get(platform, ()):
+        return k, None
+    if platform not in KINDS:
+        return None, "`kind` filters a chat list: use it with platform 'whatsapp' or 'telegram'"
+    return None, f"`kind` for {platform} is one of: {' | '.join(KINDS[platform])}"
+
+
+def matches(r: dict, kind: str) -> bool:
+    """A row of the list under a kind filter (the client's `chatRowMatches`, without the typed search)."""
+    if kind == "unread":
+        return bool(r.get("unread") or r.get("pending"))
+    return kind == "all" or (r.get("kind") or "person") == kind
+
+
+def of_kind(db: dict, platform: str, kind: str) -> dict:
+    """What the list shows under `kind`: how many rows match, and the first names, for the turn's answer."""
+    rows = [r for r in view(db, platform)["rows"] if matches(r, kind)]
+    return {"kind": kind, "list_count": len(rows), "list": [r.get("name") for r in rows[:12]]}
+
+
 def _index(db: dict, platform: str) -> dict:
     return db.setdefault("chat_index", {}).setdefault(platform, {})
 

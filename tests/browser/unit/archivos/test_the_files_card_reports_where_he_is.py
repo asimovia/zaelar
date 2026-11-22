@@ -43,6 +43,7 @@ def files(tmp_path, monkeypatch):
 
 
 def _say(dev, n, full=False, **fields):
+    fields = {"tab": "none", "layout": "list", **fields}          # the torrents tab and the layout, at rest
     return state.report("archivos", {"dev": dev, "mount": "m1", "n": n, "full": full or n == 1, "patch": fields,
                                      "ack": state.stamp("archivos")})[0]
 
@@ -77,7 +78,8 @@ def test_the_rendered_card_says_its_folder_and_the_file_he_opened(files, card_pa
     mount(card_page, "archivos", shown, a)
     sent = posts(card_page)
     assert sent and sent[0]["full"] and sent[0]["patch"] == {"section": "biblioteca", "folder": "Lisboa 2024", "open": "",
-                                                                "search": "", "storage": "local"}
+                                                                "search": "", "storage": "local", "tab": "none",
+                                                                "layout": "list"}
     deliver("archivos", sent)
     card_page.evaluate("() => { document.getElementById('w')._arxUi.preview = {name: 'plano.pdf', kind: 'pdf', url: ''}; }")
     push(card_page, shown)                                                            # his double-click's repaint

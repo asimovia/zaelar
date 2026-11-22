@@ -48,6 +48,7 @@ def _id(d, name):
 
 
 def _say(dev, n, full=False, **fields):
+    fields = {"screen": "contact" if fields.get("selected") else "list", **fields}   # the screen it drew, beside
     return state.report("contactos", {"dev": dev, "mount": "m1", "n": n, "full": full or n == 1, "patch": fields,
                                       "ack": state.stamp("contactos")})[0]
 
@@ -64,7 +65,7 @@ def test_two_screens_each_says_whose_card_is_open(ct, a, b):
     on(a, b)
     assert state_render.clause("contactos") == "contactos: state unreported"
     assert _say(a, 1, selected=LUCIA) == 200 and _say(b, 1, selected="") == 200
-    assert state_render.clause("contactos", dev=a).endswith(f': selected="{LUCIA}"')
+    assert state_render.clause("contactos", dev=a).endswith(f': selected="{LUCIA}", screen=contact')
     assert state_render.clause("contactos", dev=b).endswith(": at rest"), "no card open must read as rest"
     from widgets import read as widget_read
     assert f'selected="{LUCIA}"' in widget_read.read("contactos")
@@ -73,7 +74,7 @@ def test_two_screens_each_says_whose_card_is_open(ct, a, b):
         assert "selected=?ordered" in state_render.clause("contactos", dev=dev), \
             f"show_contact read as confirmed on {dev}"
     assert _say(a, 2, full=True, selected=TOMAS) == 200
-    assert state_render.clause("contactos", dev=a).endswith(f': selected="{TOMAS}"')
+    assert state_render.clause("contactos", dev=a).endswith(f': selected="{TOMAS}", screen=contact')
     assert "selected=?ordered" in state_render.clause("contactos", dev=b), "one screen's ack confirmed the other"
 
 
@@ -84,7 +85,7 @@ def test_the_rendered_card_says_who_is_open_through_the_door(ct, card_page):
     data = {**d.view_data(), "_rev": state.stamp("contactos")}
     mount(card_page, "contactos", data, a)
     sent = posts(card_page)
-    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == data["_rev"] and sent[0]["patch"] == {"selected": ""}
+    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == data["_rev"] and sent[0]["patch"] == {"selected": "", "screen": "list"}
     deliver("contactos", sent)
     assert state_render.clause("contactos", dev=a).endswith(": at rest")
 
@@ -92,16 +93,16 @@ def test_the_rendered_card_says_who_is_open_through_the_door(ct, card_page):
                        LUCIA)
     card_page.wait_for_timeout(200)
     sent = posts(card_page)
-    assert len(sent) == 1 and not sent[0]["full"] and sent[0]["patch"] == {"selected": LUCIA}, sent
+    assert len(sent) == 1 and not sent[0]["full"] and sent[0]["patch"] == {"selected": LUCIA, "screen": "contact"}, sent
     deliver("contactos", sent)
 
     d.apply_action("show_contact", {"contactId": _id(d, TOMAS)})                       # the voice
     pushed = {**d.view_data(), "_rev": state.stamp("contactos")}
     push(card_page, pushed)
     sent = posts(card_page)
-    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and sent[-1]["patch"] == {"selected": TOMAS}
+    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and sent[-1]["patch"] == {"selected": TOMAS, "screen": "contact"}
     deliver("contactos", sent)
-    assert state_render.clause("contactos", dev=a).endswith(f': selected="{TOMAS}"')
+    assert state_render.clause("contactos", dev=a).endswith(f': selected="{TOMAS}", screen=contact')
     after = state_render.clause("contactos", dev=a)                       # the dust settles (step-5 audit P1-1)
     settle(card_page, "contactos")
     assert state_render.clause("contactos", dev=a) == after, "a previous paint spoke after the last one"

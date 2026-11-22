@@ -56,13 +56,12 @@ def _send_or_forward(action: str, payload: dict) -> dict | None:
 
 
 def _show_view(payload: dict) -> dict | None:
-    raw = str(payload.get("platform") or payload.get("view") or "").strip().lower()
-    if raw not in _d._PLAT_ALIASES:
-        return {"ok": False,
-                "error": "no reconozco esa vista — vuelve a llamar a show_view con `platform`: 'all' "
-                         "(la lista principal unificada), 'whatsapp', 'telegram' o 'email'"}
-    platform = _d._PLAT_ALIASES[raw]
+    from .actions.open import view_of          # the act's own reading of platform and kind: never refuse what it shows
+    from . import chatlist as _cl
     db = _d.load_db()
+    platform, kind, why = view_of(payload, db)
+    if why:
+        return {"ok": False, "error": why}
     chats = [c for c in _d._group_chats(_d._visible_items(db))
              if not platform or c.get("platform") == platform]
     result = {"platform": platform or "all", "count": len(chats),
@@ -89,6 +88,8 @@ def _show_view(payload: dict) -> dict | None:
                                     f"real del período")
     else:
         result.update(_d._activity_answer(db, platform))
+    if kind:
+        result.update(_cl.of_kind(db, platform, kind))
     return {"result": result}
 
 

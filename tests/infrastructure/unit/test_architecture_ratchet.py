@@ -1191,3 +1191,12 @@ _TOTAL_MAX += 12     # same cause, measured
 # minute the tap fails its running stream (`ear_tap._unless_given_up`) and the existing FallbackAdapter switches
 _PACKAGE_CEILINGS["voice"] += 32
 _TOTAL_MAX += 33     # same cause, measured (+1 the ear's line count re-measured with it)
+# 2026-11-22 (screen-scoped tools, 7.136): an action may be declared `on` the screens its widget reports — the ONE
+# reader of what is offered splits them (`brief._offered_action_names(screen=…)`, `offered_by_screen`): the index the
+# globals, the widget in front its reported screen's too (`memory_read.reported_screen`), `read_widget` all of them by
+# screen; the chat list's kind filter became `show_view {kind}` (mensajeria), `replan`/`auth_done` declared, the agenda's
+# week/month `anchor`, the music card's `collection` face; and an `unsealed` refusal says what it means (`outbox.WHY`)
+_PACKAGE_CEILINGS["widgets"] += 86
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 20
+_PACKAGE_CEILINGS["conversation"] += 7
+_TOTAL_MAX += 113    # same cause, measured

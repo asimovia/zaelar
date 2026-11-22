@@ -133,3 +133,15 @@ def test_no_act_while_his_newest_words_are_the_cut_ones(store, clock, telemetry)
     whole, cut = k.utterance("iv1", t=0), _cut(k, "iv2", 2000)
     assert k.gw.reserve(k.ctx(whole, cut), ADD) == Refused("unsealed") and not k.items("effect")
     assert _phase(store, "iv1") == "closed"                                    # nothing sealed by a refusal
+
+
+def test_an_unsealed_refusal_tells_the_model_to_wait_and_not_repeat_the_act():
+    """The refusal the model reads says WHY: a bare `{"reason": "unsealed"}` was repeated to the step cap."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    from conversation.manager import run as R
+    conv = NS(gw=NS(request=lambda ctx, call, held: Refused("unsealed")), clock=NS(mono_ms=lambda: 0), cfg=NS(tool_ms=1))
+    r = NS(ctx=None, actions_held=False, acts_refused=[])
+    got = asyncio.run(R._tool(conv, r, ADD))
+    assert got.status == "refused" and got.data["reason"] == "unsealed" and r.acts_refused == [ADD.name]
+    assert "cut off" in got.data["why"] and "do not repeat" in got.data["why"]

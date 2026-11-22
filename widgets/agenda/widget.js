@@ -37,6 +37,9 @@ export function render(el, data, ctx){
   if(!el._ag) el._ag = {view:"week", anchor:today, sel:null, confirmDel:false, viewN:null, add:null,
                         sec:"agenda", tl:"", tlN:null, tlNew:false, tlEdit:false, tlItem:"", tlAsk:""};
   const S = el._ag;
+  // Every move of the face is the act his voice takes (`show_day`, `show_tasks`): drawn at once, then said.
+  const goView = (view, anchor) => { S.view = view; S.anchor = anchor; S.sel = null; render(el, data, ctx);
+    ctx.action("show_day", view === "day" ? {day: anchor} : {day: view, anchor}); };
 
   // A VIEW PUSHED FROM VOICE (`show_day`). Applied only when its token MOVES, so a plain refresh never
   // yanks what the operator is reading — but asking twice for the same day still lands, because the token
@@ -51,7 +54,8 @@ export function render(el, data, ctx){
     // V2-770 — «ábreme la cita del dentista»: the detail card by voice. Opening keeps the lens he is using
     // and moves it to that day.
     if(pushed.open && /^\d{4}-\d{2}-\d{2}$/.test(want)){ S.anchor = want; if(S.view === "list") S.view = "day"; }
-    else if(want==="week" || want==="month" || want==="list"){ S.view = want; S.anchor = today; }
+    else if(want==="week" || want==="month" || want==="list"){ S.view = want;
+      S.anchor = (want !== "list" && /^\d{4}-\d{2}-\d{2}$/.test(String(pushed.anchor||""))) ? pushed.anchor : today; }
     else if(/^\d{4}-\d{2}-\d{2}$/.test(want)){ S.view = "day"; S.anchor = want; }
     S.sel = null; S.confirmDel = false;
     S.openWant = pushed.open || null;
@@ -98,7 +102,8 @@ export function render(el, data, ctx){
     const ico = svgEl(id === "agenda" ? ICO_CAL : ICO_CHECK); ico.setAttribute("class", "hb-bar-icon");
     b.appendChild(ico); b.appendChild(el2("span", "hb-bar-label", label)); b.setAttribute("aria-label", label);
     b.dataset.sec = id;
-    b.onclick = ()=>{ S.sec = id; S.sel = null; S.tlAsk = ""; render(el, data, ctx); };
+    b.onclick = ()=>{ S.sec = id; S.sel = null; S.tlAsk = ""; render(el, data, ctx);
+      if(id === "tasks") ctx.action("show_tasks", {}); else goView(S.view, S.anchor); };
     secs.appendChild(b);
   });
   lead.appendChild(secs); sub.appendChild(lead);
@@ -152,14 +157,13 @@ export function render(el, data, ctx){
   const nav = el2("div","agnav");
   const step = (n) => {
     const a = parseYmd(S.anchor);
-    S.anchor = ymd(S.view==="month" ? new Date(a.getFullYear(), a.getMonth()+n, 1)
-                                    : addDays(a, n * (S.view==="week" ? 7 : 1)));
-    S.sel = null; render(el, data, ctx);
+    goView(S.view, ymd(S.view==="month" ? new Date(a.getFullYear(), a.getMonth()+n, 1)
+                                         : addDays(a, n * (S.view==="week" ? 7 : 1))));
   };
   const prev = el2("button"); prev.appendChild(svgEl(ICO_PREV));
   prev.title = tt("prev", null, "Anterior"); prev.dataset.nav = "prev"; prev.onclick = ()=>step(-1);
   const now = el2("button", null, tt("today", null, "Hoy")); now.dataset.nav = "today";
-  now.onclick = ()=>{ S.anchor = today; S.sel = null; render(el, data, ctx); };
+  now.onclick = ()=> goView(S.view, today);
   const next = el2("button"); next.appendChild(svgEl(ICO_NEXT));
   next.title = tt("next", null, "Siguiente"); next.dataset.nav = "next"; next.onclick = ()=>step(1);
   if(S.view !== "list"){ nav.appendChild(prev); }
@@ -176,13 +180,13 @@ export function render(el, data, ctx){
   VIEWS.forEach(([id,label])=>{
     const t = el2("button","agtab hb-wide" + (S.view===id ? " on" : ""), label);
     t.dataset.view = id;
-    t.onclick = ()=>{ S.view = id; S.sel = null; render(el, data, ctx); };
+    t.onclick = ()=> goView(id, S.anchor);
     views.appendChild(t);
   });
   const vsel = document.createElement("select"); vsel.className = "agviewsel hb-narrow"; vsel.title = tt("view", null, "Vista");
   VIEWS.forEach(([id,label])=>{ const o = document.createElement("option"); o.value = id; o.textContent = label;
     o.selected = S.view === id; vsel.appendChild(o); });
-  vsel.onchange = ()=>{ S.view = vsel.value; S.sel = null; render(el, data, ctx); }; views.appendChild(vsel); tray.appendChild(views);
+  vsel.onchange = ()=> goView(vsel.value, S.anchor); views.appendChild(vsel); tray.appendChild(views);
   const right = el2("div","agviewsright hb-bar-aux");
   const defCal = renderDefaultCalendar(data, ctx);
   if(defCal) right.appendChild(defCal);

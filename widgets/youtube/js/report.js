@@ -47,6 +47,8 @@ export function playerReplaced(ctx, hasVid = true){ P.replaced(ctx, hasVid); }
 export function afterRender(data, ctx, tab, hasVid){
   if(ctx !== P.state.ctx) Y.facts = [];   // a new mount: none of the old one's facts
   P.rendered(ctx, data && data._rev, hasVid,
-             Object.assign({view: tab || "inicio"}, hasVid ? {title: String(data.title || "").slice(0, 60)} : {}),
+             // `screen`: the tab shown, or a channel page open inside «subs»
+             Object.assign({screen: tab === "subs" && ((data && data.channel_page) || {}).id ? "channel" : (tab || "inicio")},
+                           hasVid ? {title: String(data.title || "").slice(0, 60)} : {}),
              hasVid ? null : ["title"]);
 }

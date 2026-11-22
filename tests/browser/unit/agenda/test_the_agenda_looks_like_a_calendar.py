@@ -290,6 +290,9 @@ def test_the_arrows_move_a_week_and_today_comes_back(_page):
     assert moved != first, "› must move the week"
     _page.click("[data-nav=today]")
     assert _page.locator(".agrange").inner_text() == first, "Hoy comes back to the current week"
+    calls = _page.evaluate("window.__calls")                  # each move is the act his voice takes, with its week
+    assert [c[0] for c in calls] == ["show_day", "show_day"] and all(c[1]["day"] == "week" for c in calls), calls
+    assert calls[0][1]["anchor"] != calls[1][1]["anchor"], "› names the next week, Hoy this one"
 
 
 def test_the_month_is_a_calendar_grid_and_a_day_click_opens_that_day(_page):

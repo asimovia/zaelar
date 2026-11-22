@@ -281,13 +281,28 @@ def _payload_keys(acts: dict, *, every: bool = False) -> str:
 HINT_MAX = 60
 
 
-def _offered_action_names(acts: dict, *, hints: bool = False) -> list[str]:
+#: `screen=EVERY_SCREEN`: every offered action, whatever screen it is declared `on`
+EVERY_SCREEN = "*"
+
+
+def screens_of(spec) -> tuple[str, ...]:
+    """The screens an action is declared `on` (`"on": ["chats", …]`, values of the widget's `state.report.screen`
+    enum); () = global, offered from any screen."""
+    on = spec.get("on") if isinstance(spec, dict) else None
+    return tuple(str(s) for s in on) if isinstance(on, list) else ()
+
+
+def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None = EVERY_SCREEN) -> list[str]:
     """The declared action names the model is OFFERED, each marked when it asks first. An op the card fires by
     itself (`"internal": true`) is never named: the model must not call it, and naming it costs every turn.
 
     An op whose only object is a row the card holds for his word (`"row_verb": true`, e.g. opening or dropping a
     held draft) is not named here either: that row reaches every turn with its own verbs while it exists
     (`nucleo/pending_work`), and without the row the op has nothing to act on.
+
+    `screen` splits by where an action is declared `on`: `EVERY_SCREEN` = all of them; None = the globals only (the
+    prefix's index); a screen the widget reports = the globals plus that screen's. Only what is OFFERED changes: the
+    act's door takes any declared action from any screen.
 
     `hints`: each name with its declared `hint` — what it does in a few words, so a name that reads like a screen act
     (`reset`, `close`, `clear`) is not lost to closing the widget. Only for a widget named or on screen."""
@@ -297,10 +312,24 @@ def _offered_action_names(acts: dict, *, hints: bool = False) -> list[str]:
         spec = spec if isinstance(spec, dict) else {}
         if spec.get("internal") is True or spec.get("row_verb") is True:
             continue
+        on = screens_of(spec)
+        if on and screen != EVERY_SCREEN and screen not in on:
+            continue
         mark = "(confirmar)" if wactions.classify(spec, name) == wactions.CONFIRM else ""
         hint = str(spec.get("hint") or "").strip()[:HINT_MAX] if hints else ""
         names.append(f"{name}{mark}" + (f" ({hint})" if hint else ""))
     return names
+
+
+def offered_by_screen(acts: dict, *, hints: bool = False) -> dict[str, list[str]]:
+    """Every offered action grouped by where it is offered: `"any"` (the globals), then each declared screen — what
+    `read_widget` answers, so a screen act is reachable from any screen once the model asks for the widget."""
+    out = {"any": _offered_action_names(acts, hints=hints, screen=None)}
+    for spec in acts.values():
+        for s in screens_of(spec):
+            if s not in out:
+                out[s] = [n for n in _offered_action_names(acts, hints=hints, screen=s) if n not in out["any"]]
+    return {k: v for k, v in out.items() if v}
 
 
 #: how much of a widget's mission its line in the index carries — the names of its actions are never cut
@@ -313,15 +342,18 @@ INDEX_MAX_TOKENS = 1_300
 
 def index(mission_chars: int = INDEX_MISSION) -> list[str]:
     """THE index of what the widgets can do, one line per widget of the catalogue, by id: «id — mission · actions:
-    <every action it OFFERS>» — the names `_offered_action_names` gives (never an internal op, never a row's verb),
-    whole and none left out, never written by hand. Both catalogues read it: the conversation's prefix and the worker's
-    widgets family. Byte-stable while no widget changes (sorted by id), so the provider caches it."""
+    <every GLOBAL action it OFFERS>» — the names `_offered_action_names(screen=None)` gives (never an internal op,
+    never a row's verb, never one declared `on` a screen: those reach the model with the widget in front, FRONT, or
+    when it reads the widget, `read_widget`), whole and none left out, never written by hand. Both catalogues read it:
+    the conversation's prefix and the worker's widgets family. Byte-stable while no widget changes (sorted by id, and
+    no screen read), so the provider caches it."""
     out = []
     for w in sorted((w for w in runtime.catalog() if w.get("id")), key=lambda w: str(w["id"])):
         wid = str(w["id"])
         mission = _purpose(str(w.get("whenToUse") or w.get("title") or "").strip().replace("\n", " "), mission_chars)
         acts = (runtime.get(wid) or {}).get("actions")
-        names = [n.replace("(confirmar)", "") for n in _offered_action_names(acts)] if isinstance(acts, dict) else []
+        names = ([n.replace("(confirmar)", "") for n in _offered_action_names(acts, screen=None)]
+                 if isinstance(acts, dict) else [])
         out.append(f"{wid} — {mission}".rstrip(" —") + (f" · actions: {grouped(names)}" if names else ""))
     return out
 

@@ -81,15 +81,34 @@ def front_card() -> str:
     return show_target.at_full_screen() or canvas_focus.phone_front() or (open_ids[-1] if open_ids else "")
 
 
-def widget_facts(wid: str) -> dict:
+def reported_screen(wid: str) -> str:
+    """The screen the widget REPORTS it shows now (`state.report.screen`, read by `state_render`, the one reader of a
+    reported state); `brief.EVERY_SCREEN` when it reports none, or none known yet — nothing offered is then hidden."""
+    from widgets import brief, state_render
+    try:
+        surfaces = state_render.read(wid)["surfaces"]
+    except Exception:  # noqa: BLE001 — an unreadable state hides nothing
+        return brief.EVERY_SCREEN
+    got = surfaces[0]["fields"].get("screen") if surfaces else None
+    return str(got) if got else brief.EVERY_SCREEN
+
+
+def widget_facts(wid: str, *, every_screen: bool = False) -> dict:
     """One widget as the model reads it: its declared actions (`brief._offered_action_names`, internal ones never
     named, each with its declared `hint`), their fields (`brief._payload_keys`) and what it holds now (`widget_read.read`: the state it reports, its
-    digest). The same shape for the widget in front and for one `read_widget` reads."""
+    digest). The widget in front offers its globals plus the actions of the screen it reports (`reported_screen`);
+    `every_screen` (what `read_widget` reads) gives them all, grouped by the screen they are offered on."""
     from widgets import read as widget_read
     from widgets import brief, runtime
     acts = (runtime.get(wid.split("::", 1)[0]) or {}).get("actions")
     acts = acts if isinstance(acts, dict) else {}
-    return {"actions": brief._offered_action_names(acts, hints=True) if acts else [],
+    if not acts:
+        actions: list | dict = []
+    elif every_screen:
+        actions = brief.offered_by_screen(acts, hints=True)
+    else:
+        actions = brief._offered_action_names(acts, hints=True, screen=reported_screen(wid))
+    return {"actions": actions,
             "fields": brief._payload_keys(acts, every=True) if acts else "", "holds": widget_read.read(wid)}
 
 

@@ -3,7 +3,8 @@
   web_search(query)              `search.find` with the model's proposal and NO judge: the route is the service's
                                  own reading of the proposal, and the turn's classifier is never asked
   read_widget(widget, question)  the widget its name or alias declares: its own answer (`widget_read.lookup`), else
-                                 what it holds — with its actions and their fields
+                                 what it holds — with ALL its actions, grouped by the screen each is offered on,
+                                 and their fields
   read_state(topic)              one topic of his state `declared.json` declares (`state_topics`), by its reader
   recall(query)                  his memory through `memory.api.query`, with no reinforcement (a read leaves nothing)
   about_self(topic)              the agent's own catalogue entry and the live facts it names
@@ -82,7 +83,7 @@ def _widget(args: dict) -> ToolResult:
         return ToolResult("failed", {"reason": "no_such_widget", "named": named,
                                      "widgets": sorted(str(w.get("id")) for w in runtime.catalog() if w.get("id"))})
     from nucleo.conversation_host.memory_read import widget_facts
-    facts = widget_facts(wid)
+    facts = widget_facts(wid, every_screen=True)      # every action, grouped by the screen it is offered on
     text = widget_read.lookup(wid, q) or facts["holds"]
     return ToolResult("ok" if text or facts["actions"] else "failed",
                       {"widget": wid, "text": text or "nothing readable", "actions": facts["actions"],

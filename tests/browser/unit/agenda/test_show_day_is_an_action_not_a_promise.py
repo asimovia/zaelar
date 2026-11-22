@@ -135,3 +135,14 @@ def test_a_registry_that_cannot_be_read_is_not_a_connected_calendar(agenda, monk
         raise RuntimeError("registry unavailable")
     monkeypatch.setattr(registry, "descriptors", _boom)
     assert all(c["status"] == "unavailable" for c in agenda.calendars())
+
+
+def test_a_week_or_a_month_is_shown_around_the_day_it_names_not_always_today(agenda):
+    """The ‹ › arrows walk weeks and months, so the act they take (`show_day`) carries where: «la semana que viene»
+    is a week view anchored on a day of it. Without `anchor` it stays this week, as before."""
+    _today, tomorrow = _today_and_tomorrow(agenda)
+    agenda.apply_action("show_day", {"day": "semana", "anchor": "mañana"})
+    view = agenda.load_db()["view"]
+    assert view["sel"] == "week" and view["anchor"] == tomorrow
+    agenda.apply_action("show_day", {"day": "mes"})
+    assert "anchor" not in agenda.load_db()["view"]

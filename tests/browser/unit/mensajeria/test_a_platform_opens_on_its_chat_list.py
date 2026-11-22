@@ -145,3 +145,20 @@ def test_the_archive_fills_in_what_the_connector_can_no_longer_list():
     assert rows["999@s.whatsapp.net"]["preview"] == "¿y el barco?" and rows["999@s.whatsapp.net"]["name"] == "Pepe"
     assert rows["555@s.whatsapp.net"]["name"] == "Luis" and rows["555@s.whatsapp.net"]["preview"] == "nuevo"
     archive.reset()
+
+
+def test_the_kind_filter_is_show_view_and_answers_with_the_rows_it_shows():
+    """«enséñame los grupos» on the chat list: the chips' filter is `show_view {kind}`, so it works by voice too, with
+    the card closed, and its answer names the rows the filter shows."""
+    _page("whatsapp", [_chat("a", 1, name="Marta"), _chat("g", 2, name="Viaje", kind="group"),
+                       _chat("h", 3, name="Cena", kind="group", unread=2)], complete=True)
+    data.view_data()
+    out = data.apply_action("show_view", {"platform": "whatsapp", "kind": "group"})
+    assert out.get("ok") and out["result"]["kind"] == "group" and out["result"]["list"] == ["Viaje", "Cena"]
+    assert data.load_db()["view"]["kind"] == "group" and data.load_db()["view"]["platform"] == "whatsapp"
+    out = data.apply_action("show_view", {"kind": "unread"})                  # only a kind: the list on screen
+    assert out.get("ok") and out["result"]["platform"] == "whatsapp" and out["result"]["list"] == ["Cena"]
+    assert data.answer_action("show_view", {"platform": "whatsapp", "kind": "group"})["result"]["list_count"] == 2
+    for bad in ({"platform": "whatsapp", "kind": "channel"}, {"platform": "email", "kind": "group"}):
+        assert data.apply_action("show_view", bad).get("ok") is False
+        assert data.answer_action("show_view", bad).get("ok") is False, "the answer and the act read one rule"
