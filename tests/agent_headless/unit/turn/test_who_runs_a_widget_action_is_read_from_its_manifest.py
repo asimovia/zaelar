@@ -78,3 +78,17 @@ def test_a_worker_runs_a_tasks_act_and_never_an_escalation_that_stays_here():
     nav = [a for w, a, s in CASES if w == "navegador" and s.get("escalate") is True and not effects.spec_leaves(s)]
     if nav:
         assert wp.classify_act("widget_data", {"widget_id": "navegador", "action": nav[0], "payload": {}}) == wp.DENY
+
+
+def test_the_tasks_worker_reads_the_leaving_acts_own_method_from_its_first_act(monkeypatch):
+    """The task the manager opens carries the act as `first_act`; its worker reads the method for ONE act that leaves
+    (`send_errand.brief_block`: who each person is by `find_contact`, the act and its fields, the call as a hint) —
+    never the generic playbook, and never for a message (its owner's)."""
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
+    from nucleo.request import send_errand
+    grp = {"first_act": {"widget": "mensajeria", "action": "create_group",
+                         "payload": {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana"]}}}
+    brief = send_errand.brief_block(grp)
+    assert "mensajeria:create_group" in brief and "find_contact" in brief and "w_trip" in brief
+    assert send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "send_to"}}) == ""
+    assert send_errand.brief_block({"first_act": {"widget": "agenda", "action": "add_meeting"}}) == ""

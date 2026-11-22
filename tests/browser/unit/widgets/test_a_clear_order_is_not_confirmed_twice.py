@@ -59,7 +59,7 @@ _STILL_ASK = [
 
 @pytest.mark.parametrize("wid,act,payload,order", _RUNS, ids=[c[3] for c in _RUNS])
 def test_a_named_single_target_runs(wid, act, payload, order):
-    assert fe.action_mode_now(wid, act, payload) == wa.FAST, (
+    assert fe.action_mode_now(wid, act, payload, runner=False) == wa.FAST, (
         f"«{order}» still asks a second time after the reference already resolved to one thing")
 
 
@@ -67,7 +67,7 @@ def test_a_named_single_target_runs(wid, act, payload, order):
 def test_a_sweep_still_asks_because_its_radius_is_not_what_he_named(wid, act, payload, order):
     """The counterweight, and the half that must never be traded for speed: «vacía la agenda» is a different
     act from «borra la cita del dentista», and the friction belongs to the radius."""
-    assert fe.action_mode_now(wid, act, payload) == wa.CONFIRM, f"«{order}» stopped asking"
+    assert fe.action_mode_now(wid, act, payload, runner=False) == wa.CONFIRM, f"«{order}» stopped asking"
 
 
 def test_an_empty_selector_on_a_targeted_action_still_asks():

@@ -258,6 +258,9 @@ _DESTRUCTIVE_AND_FAST = {
     # RADIUS (V2-707 F1). Making it CONFIRM reopens the five-minute case that motivated F0 — «borra la
     # cita» parked a whole worker before it ran a single step.
     ("agenda", "cancel_meeting"),
+    # CRIT-T2e (2026-11-22): people out of one of his groups is a TASK's act — it leaves, and its worker's exit door
+    # asks his yes by its type (`messaging.group_members`, sensitive), so no second flag on the manifest
+    ("mensajeria", "remove_from_group"),
     ("agenda", "drop"),                    # a task the operator drops; the store snapshots what it wrote
     # V2-744 — ONE item out of one of his own lists («borra el ítem 2 de la compra»), and the whole point
     # of a checklist is that crossing things off it is cheap. It declares `ref: "task"`, so `contract.guard`
@@ -279,7 +282,7 @@ def test_the_destructive_actions_without_friction_are_a_DECISION_not_an_accident
     live = set()
     for w in _rt.catalog():
         for name, spec in (w.get("actions") or {}).items():
-            if contract.is_destructive(spec, name) and _acts.classify(spec, name) != _acts.CONFIRM:
+            if contract.is_destructive(spec, name) and _acts.friction(spec, name) != _acts.CONFIRM:
                 live.add((w["id"], name))
     assert live == _DESTRUCTIVE_AND_FAST, (
         "the set of destructive actions that run with no friction changed. Each one in this list has its "

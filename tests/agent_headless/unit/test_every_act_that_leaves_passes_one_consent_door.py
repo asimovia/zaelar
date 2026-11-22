@@ -158,10 +158,10 @@ def test_a_send_he_ordered_reads_his_rule_even_when_its_manifest_runs_it_fast():
     from nucleo.acts import frontend
     from widgets import actions as wa
     payload = {"contact": "hospitality@example.com", "text": "Hola"}
-    assert frontend.action_mode_now("mensajeria", "send_to", payload) == wa.FAST
+    assert frontend.action_mode_now("mensajeria", "send_to", payload, runner=False) == wa.FAST
     consent.set_class("messaging.send_new@email", "ask")
-    assert frontend.action_mode_now("mensajeria", "send_to", payload) == wa.CONFIRM
-    assert frontend.action_mode_now("mensajeria", "send_to", {"contact": "Rowan Pike", "text": "hi"}) == wa.FAST
+    assert frontend.action_mode_now("mensajeria", "send_to", payload, runner=False) == wa.CONFIRM
+    assert frontend.action_mode_now("mensajeria", "send_to", {"contact": "Rowan Pike", "text": "hi"}, runner=False) == wa.FAST
 
 
 # ── an errand sends under its mandate, and only there ────────────────────────────────────────────────────
@@ -320,10 +320,10 @@ def test_the_agenda_invitation_is_decided_once_at_the_door_and_published_after(m
     outbox = _invitation_scene(monkeypatch)
     assert frontend._policy_key("agenda", "invite", {"consent_class": "calendar.invite_new_party"},
                                 {"who": "stranger@example.com"}) == "calendar.invite_new_party"
-    assert frontend.action_mode_now("agenda", "invite", STRANGER) == wa.CONFIRM, "a third party is his to grant"
-    assert frontend.action_mode_now("agenda", "invite", AGREED) == wa.FAST, "the guest already in it is not"
+    assert frontend.action_mode_now("agenda", "invite", STRANGER, runner=False) == wa.CONFIRM, "a third party is his to grant"
+    assert frontend.action_mode_now("agenda", "invite", AGREED, runner=False) == wa.FAST, "the guest already in it is not"
     consent.set_class("calendar.invite_new_party", "allow")       # «invita a quien haga falta sin preguntarme»
-    assert frontend.action_mode_now("agenda", "invite", STRANGER) == wa.FAST
+    assert frontend.action_mode_now("agenda", "invite", STRANGER, runner=False) == wa.FAST
     res, reads = _invite_after_the_door(monkeypatch)
     assert res["ok"] and res["invited"] == ["lena@example.org"], res
     assert [(o["to"], o["ics_method"]) for o in outbox] == [("lena@example.org", "REQUEST")]
