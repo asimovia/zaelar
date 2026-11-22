@@ -20,17 +20,19 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
     running worker takes it as his next words."""
     if str(p.get("ask_id") or "").startswith(_board.STEP):      # his yes or no to a parked step goes to THAT step
         if kind in (YES, NO):
+            if kind == YES and not _his(p, text):    # a parked step's yes too: read from his words (C13)
+                return False
             from nucleo.request.consent_ask import yes_no
             from widgets.navegador import tasks as _nav
             _nav.answer(str(p["ask_id"])[len(_board.STEP):], yes_no()[0 if kind == YES else 1])
             return True
         from nucleo import dispatch as _d      # anything else is for the process that runs it
         return bool(p.get("dispatch")) and bool(_d.relay_his_words(p["dispatch"], text))
-    if kind == YES and p.get("ask_id") and not his_yes_to(p, text):    # the model only points: a yes is HIS (C13)
-        return False
     if p["state"] == _board.WAITING and p.get("ask_id"):
         if kind == OTHER and _absorbed(p, text):     # an errand parked on his yes takes what he adds; its question stands
             return True
+        if kind == YES and not _his(p, text):        # the model points; his YES is read from his words (C13)
+            return False
         from nucleo.cli import worker_api
         choice = {YES: 0, NO: 1}.get(kind)          # the caller passes yes/no only for a process waiting on a yes
         return bool(worker_api.answer_soon(p["ask_id"], text, choice))
@@ -38,6 +40,12 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
     return False
+
+
+def _his(p: dict, said: str) -> bool:
+    from types import SimpleNamespace
+    return read_his_go_ahead(SimpleNamespace(uid=str(p.get("key") or "")), str(p.get("question") or p.get("title") or ""),
+                             answer=str(said or ""))
 
 
 #: The row slot of a yes he gave BEFORE the question existed: the send's worker was still getting it ready.
@@ -65,19 +73,33 @@ def _go_ahead_model(words: str, what: str = "") -> str:
     return llm.chat_sync("switchboard", system, f"HIS WORDS:\n{words}", max_tokens=50, temperature=0.0, timeout=4.0) or ""
 
 
-def read_his_go_ahead(rec, what: str = "") -> bool:
-    """At the exit door of an act that asks, BEFORE he is asked: did he already give his go-ahead — with the order
-    itself («send her a message and I confirm you can send it») or in an answer he gave on this row since («yes,
-    create it, go ahead»)? His words on the row are read once by a model that is told WHAT the act is (`what`, the
-    event type's own line); a yes is kept in the same slot as a yes said while it was being prepared (`EARLY_YES`), so
-    the door takes it the same way, once, and only for a text of his own words. Read once per state of his words: a
-    reading that found none is remembered until he says something more. Blocking: call it off the loop. Never raises
-    — unread or unsure, the door asks."""
+def read_his_go_ahead(rec, what: str = "", answer: str | None = None) -> bool:
+    """THE exit door's reader of his go-ahead, in his own words (`GO_AHEAD`, in doubt false). Two moments:
+
+    · BEFORE he is asked (`answer` None, a message's row): did he already give it — with the order itself («send her a
+      message and I confirm you can send it») or in an answer on this row since? A yes is kept in `EARLY_YES` like a yes
+      said while it was being prepared, so the door takes it once, and only for a text of his own words; a reading that
+      found none is remembered until he says something more.
+    · His `answer` to an open exit question of ANY row (`what` = that question), when the model claims it is a yes
+      (`task_say is: yes`, `deliver`): the order and that answer are read; the verdict is kept in the same slot as
+      `answered` — never a yes a later act could take. Measured on his engine (2026-11-22): «¿Qué tal va lo del
+      grupo?» to «¿Te creo el grupo…?» was passed as `is: yes` and the group was created.
+
+    Both say a `go_ahead` event with its why. Blocking: call it off the loop. Never raises — unread, late or unsure is
+    no yes: the door asks, or the question stays."""
     try:
         import time
         from nucleo.circuit import ledger
         store, uid = ledger.store(), str(getattr(rec, "uid", "") or "")
         row = store.task_get(uid) if uid else None
+        if answer is not None:
+            if not row or not str(answer).strip():
+                return False
+            yes, why = _read([str(row.get("goal") or ""), f"asked «{what}» he answered: {answer.strip()}"], what)
+            store.artifact_put(uid, EARLY_YES, {"answered": time.time(), "confirmed": yes, "why": why[:160]})
+            _said_go_ahead(uid, yes, why, "🔏 his answer read as his yes" if yes
+                           else "🔏 his answer is not his yes — the question stays")
+            return yes
         if not row or str(row.get("playbook") or "") != "message":
             return False
         slot = store.artifact_get(uid, EARLY_YES) or {}
@@ -90,37 +112,12 @@ def read_his_go_ahead(rec, what: str = "") -> bool:
                        else "🔏 exit door: no go-ahead in his words — he is asked")
         return yes
     except Exception as e:  # noqa: BLE001
-        logger.debug(f"switchboard: his go-ahead unread, he is asked — {e!r}")
-        return False
-
-
-def his_yes_to(p: dict, said: str) -> bool:
-    """A yes the model claims for an open question (`task_say is: yes`) is taken only when HIS words — the order and
-    what he answered now to THAT question — read as his go-ahead, by the same one reading (`GO_AHEAD`), for any row
-    that asks. The verdict is kept in the same slot (`EARLY_YES`) as `answered`, never as a yes a later act could
-    take, and said as a `go_ahead` event with its why. Measured on his engine (2026-11-22): «¿Qué tal va lo del
-    grupo?» to «¿Te creo el grupo…?» was passed as `is: yes` and the group was created. Unread, late or unsure →
-    False: the question stays."""
-    try:
-        import time
-        from nucleo.circuit import ledger
-        store, uid = ledger.store(), str(p.get("key") or "")
-        row = store.task_get(uid) if uid else None
-        if not row or not str(said or "").strip():
-            return False
-        his = [str(row.get("goal") or ""), f"asked «{p.get('question') or ''}» he answered: {said.strip()}"]
-        yes, why = _read(his, str(p.get("question") or p.get("title") or ""))
-        store.artifact_put(uid, EARLY_YES, {"answered": time.time(), "confirmed": yes, "why": why[:160]})
-        _said_go_ahead(uid, yes, why, "🔏 his answer read as his yes" if yes
-                       else "🔏 his answer is not his yes — the question stays")
-        return yes
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"switchboard: his answer unread, the question stays — {e!r}")
+        logger.debug(f"switchboard: his go-ahead unread, no yes — {e!r}")
         return False
 
 
 def not_his_yes(uid: str) -> bool:
-    """Was the last claimed yes on this row read as NOT his (`his_yes_to`)? Read off the row's slot."""
+    """Was the last claimed yes on this row read as NOT his (`read_his_go_ahead(answer=)`)? Read off the row's slot."""
     try:
         from nucleo.circuit import ledger
         return (ledger.store().artifact_get(uid, EARLY_YES) or {}).get("confirmed") is False

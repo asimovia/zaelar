@@ -376,7 +376,7 @@
    "emits": [
     "thread"
    ],
-   "_doc": "Whose his words are, decided ONCE at the turn's gate, before the model: one board of the open processes (running, or a row waiting on him) and one decision per chunk. For process N the chunk is delivered there as he said it and Flash does not run; for none, Flash takes the turn. His stop for an open process ends its row through the one cancel door. Retiring as a decider in front of the model: the conversation manager reaches it only through its route port, until the model answers an open process by id itself.",
+   "_doc": "Whose his words are, decided ONCE at the turn's gate, before the model: one board of the open processes (running, or a row waiting on him) and one decision per chunk. For process N the chunk is delivered there as he said it and Flash does not run; for none, Flash takes the turn. His stop for an open process ends its row through the one cancel door. The model only POINTS at a process (`task_say`, `task` and `is`): what is delivered is his batch, never the model's text, and a yes it claims for an open question is taken only when the exit door's reader of his go-ahead (`act.read_his_go_ahead`, in doubt false) reads his answer as his yes — else nothing is answered and the question stays (`not_his_yes`, a `go_ahead` event); a no is the model's pick. Retiring as a decider in front of the model: the conversation manager reaches it only through its route port, until the model answers an open process by id itself.",
    "status": "retiring"
   },
   {

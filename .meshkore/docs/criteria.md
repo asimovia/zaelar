@@ -349,11 +349,12 @@ below is the first kind, or it names the mechanism that replaced the second.
  rule's ASK_CONSENT) is a durable question of the request's inline row through the one asker
  (`consent_ask.ask_consent`): its two answers are DECLARED candidates in the language (`answer_yes`/`answer_no`), the
  model points at one with `task_say(is: yes|no)` through the one delivery door (`switchboard/act.deliver` →
- `worker_api.answer_soon`). **The one asker's yes is the go-ahead read of his words; the model's `task_say is` only
- points:** what reaches the row is his batch, never the model's `text`, and a claimed yes passes only when
- `switchboard/act.his_yes_to` reads his answer to THAT question as his yes (`GO_AHEAD`, in doubt false; unread or
- late → the question stays, `not_his_yes`; the verdict on the row's `EARLY_YES` slot and a `go_ahead` event, node
- 2.1826 — measured 2026-11-22: «¿Qué tal va lo del grupo?» created a group). The card's button answers the same
+ `worker_api.answer_soon`). **The model points with `task_say`; his YES is read from his words by the exit door's
+ reader, `read_his_go_ahead`; a NO is the model's pick:** what reaches the row is his batch, never the model's `text`,
+ and `deliver` takes a claimed yes to an open question (or a parked step) only when that reader reads his answer to
+ THAT question as his yes (`GO_AHEAD`, in doubt false; unread or late → the question stays, `not_his_yes`; the
+ verdict on the row's `EARLY_YES` slot and a `go_ahead` event, node 2.1826 — measured 2026-11-22: «¿Qué tal va lo
+ del grupo?» created a group). The card's button answers the same
  `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
  send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); his words

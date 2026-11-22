@@ -115,3 +115,13 @@ def test_the_reading_is_said_as_a_go_ahead_event_with_its_why(monkeypatch):
     _say("How is the group thing going?", monkeypatch)
     ev = [k["extra"] for _a, k in events if (k.get("extra") or {}).get("event") == "go_ahead"]
     assert ev and ev[0]["confirmed"] is False and ev[0]["why"]
+
+
+@pytest.mark.parametrize("said, taken", [("How is the group thing going?", False), ("yes, go ahead", True)])
+def test_a_parked_step_s_yes_is_read_from_his_words_too(said, taken, monkeypatch):
+    p, _ = _waiting("en", monkeypatch)
+    p["ask_id"] = f"{board.STEP}s1"
+    clicked = []
+    from widgets.navegador import tasks as nav
+    monkeypatch.setattr(nav, "answer", lambda step, answer: clicked.append((step, answer)))
+    assert act.deliver(p, said, act.YES) is taken and bool(clicked) is taken

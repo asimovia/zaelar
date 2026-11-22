@@ -1175,8 +1175,8 @@ _PACKAGE_CEILINGS["nucleo/pulse"] += 7     # same: the errand's «time is over»
 _PACKAGE_CEILINGS["memory"] += 7          # same: the v14→v15 move (`migrate_errands`, temporary, with its downgrade note) net of `errands_store`
 _TOTAL_MAX -= 30     # same, measured
 # 2026-11-22 CRIT-C13 (2.1826, replayed from his engine): a yes the model claims is HIS words read as one — the one
-# go-ahead reading generalised to any row's open question (`switchboard/act.his_yes_to`, `_read`, `_said_go_ahead`),
+# go-ahead reading generalised to any row's open question (`switchboard/act.read_his_go_ahead(answer=)`, `_read`, `_said_go_ahead`, checked in `deliver`),
 # and `task_say` delivering his batch, never the model's `text`, refusing `not_his_yes` with the question kept
-_PACKAGE_CEILINGS["nucleo/switchboard"] += 41
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 38
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3
-_TOTAL_MAX += 51     # same cause, measured
+_TOTAL_MAX += 48     # same cause, measured
