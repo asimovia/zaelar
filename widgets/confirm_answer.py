@@ -2,8 +2,8 @@
 
 An irreversible data-op waits for his yes on the request's ROW (`nucleo/request/consent_ask`): the button answers THAT
 question — the same one the voice answers through the brief — choosing its declared yes or no, so one act runs per
-answer whoever answered first (`inline_ask.take`). None when no act of the card waits on a row: the caller keeps its
-in-memory path (a card's delete or restore, which have no row yet).
+answer whoever answered first (`inline_ask.take`). None when no act of the card waits on a row: there is nothing to
+answer (C6: every card question — a data-op, a delete or restore, a cluster act — is a row or is not asked).
 """
 from __future__ import annotations
 

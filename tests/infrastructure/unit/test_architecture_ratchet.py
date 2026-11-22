@@ -1146,3 +1146,9 @@ _PACKAGE_CEILINGS["nucleo/dispatch"] -= 20
 _PACKAGE_CEILINGS["nucleo/pulse"] -= 19
 _PACKAGE_CEILINGS["widgets"] -= 12
 _TOTAL_MAX -= 51     # same, measured
+# 2026-11-22 C6 (2): the readers nobody called went — the task gate's line, pick and resolve, the card gate's line,
+# early answer and resolve, and the two buttons' unreachable fallbacks (`answer_row` answers every row)
+_PACKAGE_CEILINGS["nucleo/dispatch"] -= 162
+_PACKAGE_CEILINGS["widgets"] -= 128
+_PACKAGE_CEILINGS["connectors"] -= 14
+_TOTAL_MAX -= 302    # same, measured (net of `tasks_where(waiting_for=)`, +3 in memory: a question never hides behind a LIMIT)

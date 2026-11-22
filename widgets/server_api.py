@@ -574,53 +574,16 @@ async def delete_widget(wid: str):
 
 @router.post("/widgets/{wid}/confirm")
 async def confirm_widget(wid: str, payload: dict):
-    """Resolve pending CONFIRMATION for an irreversible widget action, triggered by the card's Yes/No button.
-    `{ok: bool}`. With `ok` → execute; without `ok` → cancel and remove the overlay. Two classes, and BOTH have
-    to execute here (`widgets/confirm.py`): `delete` (the whole widget) and `data` (an irreversible data-op
-    declared `confirm:true` in the manifest, V2-025).
-
-    ⚠️ **`data` was not executed from the BUTTON, and that was worse than doing nothing** (found in session
-    319252e7, 2026-08-15). This endpoint only knew about `delete`; with a data-op it returned `400 unsupported
-    action: data` — but `confirm.resolve()` had already CONSUMED the pending confirmation. In other words,
-    pressing «Yes» destroyed the saved mutation and executed nothing: the only way out was to ask for it again,
-    which opened another confirmation, and so on in a loop. The operator said «I confirmed it myself with the
-    button» and the schedule remained full; Susurro diagnosed it correctly («the system did not execute the real
-    action after confirmation, repeating the question without making progress») and escalated to a worker, which
-    hit the SAME gate.
-
-    The VOICE half was complete (`providers/nucleo.py::_resolve_confirm`), and that asymmetry is what made the
-    failure difficult to see: the same action worked when saying «yes» and did not work when pressing «Yes».
-    """
-    from . import confirm, lifecycle
+    """The card's Yes/No button answers the question its act waits on — on its ROW, the same one the voice answers
+    (`confirm_answer.answer_row`, V2-857 phase 3), so the act runs once through its own door whoever answered. With
+    no question waiting there is nothing to answer: 409. (Found in session 319252e7, 2026-08-15: a button that only
+    knew one class consumed the pending data-op and ran nothing — every class now runs from the row.)"""
+    from . import confirm_answer
     wid = _safe(wid)
     ok = bool((payload or {}).get("ok"))
-    from . import confirm_answer      # V2-857 phase 3: an act waiting on its ROW is answered there, by the same button
     if (r := await confirm_answer.answer_row(wid, ok, _emit_confirmed)) is not None:
         return r
-    p = confirm.resolve(wid, ok)
-    if p is None:
-        return JSONResponse({"ok": False, "error": "no hay confirmación pendiente"}, status_code=409)
-    if not ok:
-        return JSONResponse({"ok": True, "cancelled": True, "id": p["widget_id"]})
-    if p.get("action") == "delete":
-        res = await lifecycle.delete_widget(p["widget_id"], "user")   # V2-039: confirmed by operator Yes/No button
-        return JSONResponse(res, status_code=200 if res.get("ok") else 500)
-    if p.get("action") == "restore":
-        # V2-515: same rule that bit `data` above — every confirmation class MUST execute from the button too,
-        # because resolve() has already consumed the pending by the time we branch.
-        res = await lifecycle.restore_widget(p["widget_id"], "user")
-        return JSONResponse(res, status_code=200 if res.get("ok") else 500)
-    if p.get("action") == "data" and isinstance(p.get("op"), dict):
-        op = p["op"]
-        name = str(op.get("action") or "").strip()
-        if not name:
-            return JSONResponse({"ok": False, "error": "confirmación sin acción guardada"}, status_code=400)
-        # Same dispatch as the voice branch: the mutation goes through the widget's own `apply_action`, NEVER to code.
-        res = await brain_action(p["widget_id"], name, op.get("payload") or {})
-        _emit_confirmed(p["widget_id"], name)
-        return JSONResponse({"ok": not (isinstance(res, dict) and res.get("error")),
-                             "id": p["widget_id"], "action": name, "result": res})
-    return JSONResponse({"ok": False, "error": f"acción no soportada: {p.get('action')}"}, status_code=400)
+    return JSONResponse({"ok": False, "error": "no hay confirmación pendiente"}, status_code=409)
 
 
 @router.post("/widgets/{wid}/restore")

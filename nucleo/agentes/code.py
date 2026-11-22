@@ -156,7 +156,7 @@ async def run(task) -> WorkResult:
         if not existing:
             return WorkResult(ok=False, deliver=True,
                               summary="No encuentro ese widget para borrarlo; ¿de cuál hablas?")
-        # V2-781 T531 — a worker never deletes a card: that is a confirmed act (`pending_confirm`).
+        # V2-781 T531 — a worker never deletes a card: that is a confirmed act (a question on its row).
         return WorkResult(ok=False, deliver=True, meta={"widget_id": existing, "deleted": False},
                           summary=f"No he borrado «{existing}»: borrar un widget se confirma aparte.")
 

@@ -18,7 +18,7 @@ import logging
 logger = logging.getLogger("zaelar.meshkore.send_gate")
 
 CLASS, CHANNEL = "messaging.send_new", "meshkore"
-#: The declared effect of a held cluster send: it LEAVES the machine (`widgets.confirm._leaves` reads it).
+#: The declared effect of a held cluster send: it LEAVES the machine (kept on its row's `op`).
 EFFECTS = ["external.send"]
 
 

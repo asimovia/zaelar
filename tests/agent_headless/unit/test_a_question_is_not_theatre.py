@@ -21,6 +21,28 @@ from nucleo.acts import clarifying as clar
 from nucleo.acts import errand as esc
 
 
+# ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
+def _parked_of(tid: str):
+    from nucleo.dispatch import confirm as _c
+    return next((p for p in _c.parked() if tid in (p["task_id"], p["uid"])), None)
+
+
+def _only():
+    from nucleo.dispatch import confirm as _c
+    waiting = _c.parked()
+    return waiting[0] if len(waiting) == 1 else None
+
+
+def _answer(yes: bool, tid: str = ""):
+    """His yes (`#0`) or no (`#1`), bound by the brief to the row; None when nothing waits there."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p = _parked_of(tid) if tid else _only()
+    if p is None:
+        return None
+    return {"ok": yes} if asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1)) else None
+
+
 @pytest.mark.parametrize("reply", [
     "Tienes razón, Ricardo, lo que toca es el widget de torrent. ¿Me pongo a revisar y dejar eso cableado?",
     "¿Quieres que te busque vuelos a Roma?",
@@ -73,7 +95,7 @@ def test_an_errand_offered_with_a_question_is_PARKED_not_launched(monkeypatch):
     assert [t for t, _ in published] == ["escalate.offered"], (
         "no se publica `escalate.requested` — y el ofrecimiento SÍ deja rastro, porque «no pasó nada» no puede "
         "ser la única evidencia")
-    p = dc.pending_confirm()
+    p = _only()
     assert p and p["request"] == "buscar vuelos a Roma" and p.get("offered") is True
 
 
@@ -84,7 +106,7 @@ def test_the_operators_YES_launches_exactly_that_errand(monkeypatch):
     launched = []
     monkeypatch.setattr(esc, "_emit_bus",
                         lambda topic, payload: launched.append((topic, payload.get("request"))))
-    out = dc.resolve_confirm(True)
+    out = _answer(True)
     assert out and out["ok"] is True
     assert ("escalate.requested", "buscar vuelos a Roma") in launched, (
         "el «sí» tiene que lanzar ESE encargo, no otro parecido")
@@ -96,21 +118,9 @@ def test_a_NO_drops_it_and_nothing_runs(monkeypatch):
                               context={"src": "voice", "asked": "¿Sigo?"})
     launched = []
     monkeypatch.setattr(esc, "_emit_bus", lambda topic, payload: launched.append(topic))
-    assert dc.resolve_confirm(False)["ok"] is False
+    assert _answer(False)["ok"] is False
     assert launched == []
-    assert dc.pending_confirm() is None
-
-
-def test_the_brain_is_TOLD_it_is_parked_and_in_the_right_words(monkeypatch):
-    """Sin esta línea el cerebro no sabe que hay algo esperando — que es exactamente cómo una tarea parada se
-    convirtió en progreso narrado. Y un OFRECIMIENTO no se anuncia como «acción IRREVERSIBLE»: asusta sin
-    motivo y le hace contestar otra cosa."""
-    monkeypatch.setattr(esc, "_emit_bus", lambda topic, payload: None)
-    esc.escalate_to_slowbrain("buscar vuelos a Roma",
-                              context={"src": "voice", "asked": "¿Quieres que te busque vuelos a Roma?"})
-    line = dc.confirm_line()
-    assert "OFRECISTE" in line and "buscar vuelos a Roma" in line
-    assert "IRREVERSIBLE" not in line
+    assert _only() is None
 
 
 def test_a_plain_escalation_is_untouched(monkeypatch):
@@ -120,7 +130,7 @@ def test_a_plain_escalation_is_untouched(monkeypatch):
     tid = esc.escalate_to_slowbrain("buscar vuelos a Roma",
                                     context={"src": "voice", "asked": "Voy a mirarlo, te aviso."})
     assert tid > 0 and published == ["escalate.requested"]
-    assert dc.pending_confirm() is None
+    assert _only() is None
 
 
 def test_a_channel_that_sends_no_reply_at_all_behaves_exactly_as_before(monkeypatch):

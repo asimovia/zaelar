@@ -27,15 +27,20 @@ class _Task:
         self.kind, self.trusted, self.context = kind, trusted, dict(context or {})
 
 
-@pytest.fixture(autouse=True)
-def _clean():
-    yield
+def _answer(yes: bool) -> bool:
+    """His yes (`#0`) or no (`#1`) to the one parked errand, through the row's answer door."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p, = dispatch.parked()
+    return asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1))
+
+
 _REQ = "Research the best value desktop monitors available for purchase in San Francisco"
 
 
 def test_the_parked_errand_remembers_the_sheet_already_on_screen():
     dispatch.remember_confirm("1", _REQ, _Task(), sheet="boot99-1")
-    assert dispatch.pending_confirm()["sheet"] == "boot99-1"
+    assert dispatch.parked()[0]["sheet"] == "boot99-1"
 
 
 def test_the_yes_carries_that_sheet_back_through_the_normal_door(monkeypatch):
@@ -46,7 +51,7 @@ def test_the_yes_carries_that_sheet_back_through_the_normal_door(monkeypatch):
     monkeypatch.setattr(escalate, "escalate_to_slowbrain",
                         lambda request, context=None, **k: seen.append((request, dict(context or {}))))
     dispatch.remember_confirm("1", _REQ, _Task(), sheet="boot99-1")
-    dispatch.resolve_confirm(True)
+    assert _answer(True)
     assert seen, "a yes must relaunch the errand"
     request, ctx = seen[0]
     assert request == _REQ
@@ -61,7 +66,7 @@ def test_a_no_relaunches_nothing(monkeypatch):
     monkeypatch.setattr(escalate, "escalate_to_slowbrain",
                         lambda request, context=None, **k: seen.append(request))
     dispatch.remember_confirm("1", _REQ, _Task(), sheet="boot99-1")
-    assert dispatch.resolve_confirm(False)["ok"] is False
+    assert _answer(False)
     assert seen == []
 
 
@@ -73,7 +78,7 @@ def test_an_errand_with_no_sheet_carries_none(monkeypatch):
     monkeypatch.setattr(escalate, "escalate_to_slowbrain",
                         lambda request, context=None, **k: seen.append(dict(context or {})))
     dispatch.remember_confirm("1", "cancela mi suscripción a Netflix", _Task())
-    dispatch.resolve_confirm(True)
+    assert _answer(True)
     assert "sheet" not in seen[0]
 
 

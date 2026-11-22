@@ -73,7 +73,7 @@ def open_asks() -> list[dict]:
     try:
         from nucleo.circuit import ledger
         _ts = ledger.store()
-        rows = _ts.tasks_where(states=("waiting",), visible_only=False, limit=50)
+        rows = _ts.tasks_where(states=("waiting",), visible_only=False, limit=50, waiting_for=USER_ANSWER)
     except Exception:  # noqa: BLE001
         rows = []
     for r in rows:

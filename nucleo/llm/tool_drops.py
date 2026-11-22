@@ -11,7 +11,7 @@ from loguru import logger
 
 
 # Actions the system threw away, kept just long enough to be said in the NEXT turn. Same remedy as
-# `widgets/navegador/tasks.recently_finished()` (V2-150) and a start question that ended unanswered (`dispatch.confirm._ended`, V2-190): a fact that
+# `widgets/navegador/tasks.recently_finished()` (V2-150) and an expired confirmation (V2-190): a fact that
 # only exists for one turn is a fact the conversation loses.
 _RECENT_DROPS: list[dict] = []
 _DROP_MEMORY_S = 180.0     # the immediate conversation, no more: an action dropped ten minutes ago is history

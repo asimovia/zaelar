@@ -254,7 +254,7 @@ def test_a_cluster_message_goes_through_the_door_and_his_ask_rule_holds_it():
         "the held send waits on a row, and the tab's question IS that row"
     op = ret.get("op") or {}
     assert ret.get("kind") == "cluster" and op["action"] == "cluster_send" and op["payload"]["text"] == "second line"
-    assert wc._leaves(wc.NATIVE_CLUSTERS, {"op": op}), "a held cluster send LEAVES: a long «ok …» is not its yes"
+    assert "external.send" in (op.get("effects") or []), "a held cluster send LEAVES: a long «ok …» is not its yes"
 
 
 @pytest.mark.parametrize("channel", ["voice_or_chat", "clusters_tab"])

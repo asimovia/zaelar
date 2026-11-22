@@ -21,6 +21,28 @@ import pytest
 from voice import attention, attention_lines
 from voice import trace as _trace
 
+
+# ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
+def _parked_of(tid: str):
+    from nucleo.dispatch import confirm as _c
+    return next((p for p in _c.parked() if tid in (p["task_id"], p["uid"])), None)
+
+
+def _only():
+    from nucleo.dispatch import confirm as _c
+    waiting = _c.parked()
+    return waiting[0] if len(waiting) == 1 else None
+
+
+def _answer(yes: bool, tid: str = ""):
+    """His yes (`#0`) or no (`#1`), bound by the brief to the row; None when nothing waits there."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p = _parked_of(tid) if tid else _only()
+    if p is None:
+        return None
+    return {"ok": yes} if asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1)) else None
+
 CAR = {
     "es": {"addressed": ("Ponnos música de Shakira.", "Suena Dai Dai — Shakira."),
            "side": ("Ostras, tenéis que sacar las maletas. ¿No?", "Suena Dai Dai — Shakira."),
@@ -218,7 +240,7 @@ def test_an_errand_from_an_assent_is_parked_on_a_question_in_his_language(lang, 
     task = dispatch.Task(id="77", request=req, context={"trace": "T9"})
     parked = asyncio.run(dispatch_confirm.unlicensed_gate(task, "77", req, wait_s=0.0))
     assert parked, "a worker started from a line that was not a request"
-    p = dispatch_confirm.pending_confirm("77")
+    p = _parked_of("77")
     assert p and p.get("unlicensed") and p.get("offered")
     assert p["question"] == langs.spec(lang).errand_unaddressed_confirm.format(what=req)
     assert langs.spec(lang).errand_unaddressed_confirm, f"no question in {lang}"
@@ -235,7 +257,7 @@ def test_an_errand_from_a_request_or_with_no_line_runs():
     for ctx in ({"trace": "T10"}, {"trace": "unknown"}, {}):
         task = dispatch.Task(id="79", request="find flights", context=ctx)
         assert not asyncio.run(dispatch_confirm.unlicensed_gate(task, "79", "find flights", wait_s=0.0)), ctx
-    assert dispatch_confirm.pending_confirm("79") is None
+    assert _parked_of("79") is None
 
 
 def test_the_worker_door_calls_the_gate(monkeypatch):

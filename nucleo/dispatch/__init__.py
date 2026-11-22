@@ -175,8 +175,7 @@ def rec_token(rec: "SessionRecord") -> str:
 # ── PENDING CONFIRMATION of an irreversible task (V2-126) — `nucleo/dispatch/confirm.py`: the question waits on the
 # errand's ROW through the one asker; every reader asks the row (no registry, no clock of its own). Re-exported.
 from nucleo.dispatch.confirm import (  # noqa: E402,F401
-    _EXPIRED_MEMORY_S, _deliver_confirm, absorb_refinement, confirm_line, parked, parked_errands, pending_confirm,
-    remember_code_change, remember_confirm, resolve_confirm,)
+    _deliver_confirm, absorb_refinement, parked, remember_code_change, remember_confirm,)
 
 
 # ── compat: llamada directa (tester) ───────────────────────────────────────────────────────────────────────

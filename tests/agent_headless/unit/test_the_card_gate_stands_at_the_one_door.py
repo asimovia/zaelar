@@ -16,6 +16,28 @@ from nucleo import dispatch
 from nucleo.dispatch import confirm as _dconf
 from nucleo.workers.session_record import SessionRecord
 
+
+# ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
+def _parked_of(tid: str):
+    from nucleo.dispatch import confirm as _c
+    return next((p for p in _c.parked() if tid in (p["task_id"], p["uid"])), None)
+
+
+def _only():
+    from nucleo.dispatch import confirm as _c
+    waiting = _c.parked()
+    return waiting[0] if len(waiting) == 1 else None
+
+
+def _answer(yes: bool, tid: str = ""):
+    """His yes (`#0`) or no (`#1`), bound by the brief to the row; None when nothing waits there."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p = _parked_of(tid) if tid else _only()
+    if p is None:
+        return None
+    return {"ok": yes} if asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1)) else None
+
 COMMISSION = ("Modificar el widget `youtube` del operador en dos cosas concretas: rediseñar el HEADER de la app "
               "para que quede más bonito y limpio")
 SURE = 0.95
@@ -50,13 +72,13 @@ def _run(req: str, verdict: str, monkeypatch) -> dict:
 def test_rewriting_a_card_of_his_parks_the_question_and_starts_no_worker(monkeypatch):
     seen = _run(COMMISSION, "change_card", monkeypatch)
     assert not seen["passed"], "a app of his was going to be rewritten without asking"
-    p = dispatch.pending_confirm()
+    p = _only()
     assert p and p["task_id"] == "c4" and p["code_change"] == "modify" and p["question"]
 
 
 def test_an_errand_that_is_not_card_code_passes_the_gate(monkeypatch):
     seen = _run("búscame vuelos a Roma para el jueves", "generic", monkeypatch)
-    assert seen["passed"] and not dispatch.pending_confirm()
+    assert seen["passed"] and not _only()
 
 
 # ── his sure order starts unasked; doubt asks once (his rule of 2026-11-18) ──────────────────────────────────────────
@@ -86,13 +108,13 @@ def test_a_sure_order_to_change_a_card_starts_with_no_question(monkeypatch):
     """His rule (2026-11-18): certainty that he asked needs no «shall I?». The model's build act carries it as a fact
     of the errand → the errand goes on to its worker, nothing is parked."""
     seen, rows = _run_read(COMMISSION, monkeypatch, sure=True)
-    assert seen["passed"] and not dispatch.pending_confirm() and rows == []
+    assert seen["passed"] and not _only() and rows == []
 
 
 def test_doubt_asks_once(monkeypatch):
     """Without that fact: ONE question, on its row, and no worker."""
     seen, rows = _run_read(COMMISSION, monkeypatch, sure=False)
-    p = dispatch.pending_confirm()
+    p = _only()
     assert not seen["passed"] and p and p["task_id"] == "c5" and p["code_change"] == "modify" and rows == []
     from nucleo.request import kind as _kind
     assert not _kind.sure_order({"sure_order": True, "errand_kind": {"choice": "generic", "confidence": SURE}}), \

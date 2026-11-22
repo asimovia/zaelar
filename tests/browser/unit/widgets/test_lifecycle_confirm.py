@@ -9,19 +9,20 @@ def setup_function():
 
 
 # ── confirm.py ─────────────────────────────────────────────────────────────────────────────────────────
-def test_confirm_request_pending_resolve():
+def _answer(wid: str, ok: bool) -> bool:
+    """The card's button answers its row (`confirm_answer.answer_row`): the one door every answer crosses."""
+    from widgets import confirm_answer
+    return asyncio.run(confirm_answer.answer_row(wid, ok, lambda *_a: None)) is not None
+
+
+def test_confirm_request_pending_answer(monkeypatch):
+    ran = []
+    monkeypatch.setattr(lifecycle, "delete_widget", lambda wid, by="": asyncio.sleep(0, {"ok": ran.append(wid) or True}))
     assert confirm.request("delete", "Meteo") == "meteo"           # normalizes to lowercase
-    assert "meteo" in confirm.pending()
-    p = confirm.resolve("meteo", ok=True)
-    assert p and p["widget_id"] == "meteo" and p["action"] == "delete"
-    assert "meteo" not in confirm.pending()                        # resolved → no longer pending
-    assert confirm.resolve("meteo", ok=True) is None               # there is nothing to resolve twice
-
-
-def test_confirm_resolve_without_id_picks_the_only_one():
-    confirm.request("delete", "agenda")
-    p = confirm.resolve("", ok=True)                               # voice does not always name the widget
-    assert p and p["widget_id"] == "agenda"
+    assert confirm.pending()["meteo"]["action"] == "delete"
+    assert _answer("meteo", True) and ran == ["meteo"]
+    assert "meteo" not in confirm.pending()                        # answered → no longer pending
+    assert not _answer("meteo", True) and ran == ["meteo"]         # there is nothing to answer twice
 
 
 def test_confirm_carries_data_op(monkeypatch):
@@ -29,23 +30,20 @@ def test_confirm_carries_data_op(monkeypatch):
     caller dispatches it through apply_action (it never escalates to code)."""
     op = {"action": "drop_project", "payload": {"projectId": "p1"}}
     assert confirm.request("data", "agenda", "¿Confirmas «drop_project»?", op=op) == "agenda"
-    line = confirm.pending_line()
-    assert "drop_project" in line                                  # the brain state names the action
-    p = confirm.resolve("agenda", ok=True)
-    assert p and p["action"] == "data" and p["op"] == op           # the mutation survives the confirmation
+    p = confirm.pending()["agenda"]
+    assert p["action"] == "data" and p["op"]["action"] == "drop_project" and p["op"]["payload"] == op["payload"]
 
 
 def test_confirm_carries_the_asking_turns_trace(monkeypatch):
     """V2-090 addenda (2026-08-15): the operator's yes/no reply lands in its OWN turn/trace — a different flow
     than the one that asked, in the master's observability, unless the resolver adopts the asking turn's trace.
-    `request()` must capture it so `resolve()` can hand it back."""
+    `request()` keeps it on the question's row, where every reader finds it."""
     from voice import trace
     trace.adopt("")
     tid = trace.begin("borra toda la agenda", origin="turno")
     confirm.request("data", "agenda", "¿Vacío la agenda entera?", op={"action": "clear_all", "payload": {}})
     trace.adopt("")   # simulate the reply landing in a fresh turn, as the real provider does
-    p = confirm.resolve("agenda", ok=True)
-    assert p and p.get("trace_id") == tid
+    assert confirm.pending()["agenda"]["trace_id"] == tid
     trace.adopt("")
 
 

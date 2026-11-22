@@ -33,6 +33,28 @@ from nucleo.dispatch import confirm as dc
 from widgets import confirm as wc
 
 
+# ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
+def _parked_of(tid: str):
+    from nucleo.dispatch import confirm as _c
+    return next((p for p in _c.parked() if tid in (p["task_id"], p["uid"])), None)
+
+
+def _only():
+    from nucleo.dispatch import confirm as _c
+    waiting = _c.parked()
+    return waiting[0] if len(waiting) == 1 else None
+
+
+def _answer(yes: bool, tid: str = ""):
+    """His yes (`#0`) or no (`#1`), bound by the brief to the row; None when nothing waits there."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p = _parked_of(tid) if tid else _only()
+    if p is None:
+        return None
+    return {"ok": yes} if asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1)) else None
+
+
 @pytest.fixture
 def no_model(monkeypatch):
     """Zero model calls: any reach for the fast model on this path fails the test."""
@@ -72,8 +94,8 @@ def test_a_parked_offer_survives_a_suspension_and_a_restart(clean, monkeypatch):
 
     woke = time.time() + 600                                     # the process was frozen ten minutes, then woke
     monkeypatch.setattr(time, "time", lambda: woke)
-    assert dc.pending_confirm(key), "the wall clock expired a question that waits on its row"
-    assert "CADUCÓ" not in dc.confirm_line() and "OFRECISTE" in dc.confirm_line()
+    assert _parked_of(key), "the wall clock expired a question that waits on its row"
+    assert dc.parked()[0].get("offered") is True
     assert "meteo" in wc.pending()
     a = _open(offer["ask_id"])
     assert a["candidates"] and len(a["candidates"]) == 2, "the row lost its declared answers"
@@ -128,6 +150,6 @@ def test_a_no_through_the_task_gate_ends_the_row_it_waited_on(clean):
     ask_id = dc.remember_confirm("k9", "paga la factura del gas", task,
                                  uid=asker.open_row("paga la factura del gas", kind="generic"))
     assert any(a["ask_id"] == ask_id for a in worker_api.open_asks())
-    assert dc.resolve_confirm(False, "k9")["ok"] is False
+    assert _answer(False, "k9")["ok"] is False
     assert not any(a["ask_id"] == ask_id for a in worker_api.open_asks()), "the row still waits on a «no»"
     assert not clean

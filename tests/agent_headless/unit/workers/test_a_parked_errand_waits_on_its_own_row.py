@@ -15,6 +15,28 @@ import pytest
 from nucleo.dispatch import confirm as dc
 
 
+# ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
+def _parked_of(tid: str):
+    from nucleo.dispatch import confirm as _c
+    return next((p for p in _c.parked() if tid in (p["task_id"], p["uid"])), None)
+
+
+def _only():
+    from nucleo.dispatch import confirm as _c
+    waiting = _c.parked()
+    return waiting[0] if len(waiting) == 1 else None
+
+
+def _answer(yes: bool, tid: str = ""):
+    """His yes (`#0`) or no (`#1`), bound by the brief to the row; None when nothing waits there."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p = _parked_of(tid) if tid else _only()
+    if p is None:
+        return None
+    return {"ok": yes} if asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1)) else None
+
+
 @pytest.fixture
 def gate(monkeypatch):
     from nucleo.acts import errand
@@ -69,7 +91,7 @@ def test_a_no_ends_the_row_and_starts_nothing(gate):
 def test_two_readers_of_the_yes_start_it_once(gate):
     gate.park()
     _uid, entry = gate.asked[0]
-    dc.resolve_confirm(True, "k1")                                 # the task gate took it first
+    _answer(True, "k1")                                 # the task gate took it first
     dc.rerun_start("row-1", entry, "", choice=0)                   # …and the bound durable ask arrives
     assert len(gate.launched) == 1
 

@@ -2,17 +2,16 @@
 
 It used to be a dead end. `dispatch.run_task` stopped the task, spoke the question through the proactive rail,
 dropped the SessionRecord — and NOTHING anywhere ever set `context["confirmed"]`, so a «sí» from the operator
-had nowhere to go. Worse, the task vanished from `pending_summaries()`, so the next turn saw zero live work and
-went back to narrating progress that did not exist (`cancel-subscription-before-charge__es`, and
-`pay-known-bill__es` where three tasks were gated and none of it was ever told to the operator).
+had nowhere to go. Now the question waits on its ROW (C6: the only place it lives) and his answer reaches it through
+the asker's one answer door (`worker_api.answer` → `confirm.rerun_start`).
 """
 from __future__ import annotations
 
+import asyncio
 import time
 
-import pytest
-
 from nucleo import danger, dispatch
+from nucleo.cli import worker_api
 
 
 class _Task:
@@ -20,30 +19,19 @@ class _Task:
         self.kind, self.trusted, self.context = kind, trusted, dict(context or {})
 
 
-def _expire(tid: str) -> dict:
-    """His rule's wait runs out on the question's ROW (`waits.expired_waits`, the pulse's own closer) — the only clock a
-    question has (CRIT-T4). Returns what was parked."""
-    from nucleo.circuit import ledger
-    p = dispatch.pending_confirm(tid)
-    assert p, "nothing was parked to expire"
-    ledger.expired_waits(now=time.time() + ledger.answer_wait_s() + 1)
-    return p
+def _parked(tid: str) -> dict | None:
+    return next((p for p in dispatch.parked() if p["task_id"] == tid), None)
+
+
+def _answer(tid: str, yes: bool) -> bool:
+    """His yes (`#0`) or no (`#1`), bound by the brief to the question's row."""
+    return asyncio.run(worker_api.answer(_parked(tid)["ask_id"], "", choice=0 if yes else 1))
+
+
 def test_the_question_survives_the_turn_that_asked_it():
     dispatch.remember_confirm("9", "cancela mi suscripción a Netflix", _Task())
-    p = dispatch.pending_confirm()
-    assert p and p["task_id"] == "9"
-    assert p["question"] == danger.confirm_question("cancela mi suscripción a Netflix")
-
-
-def test_the_brain_can_SEE_that_something_is_parked():
-    """The half that turned a gated task into narrated progress: with the record gone and no line in the live
-    state, the next turn had no way to know anything was waiting."""
-    assert dispatch.confirm_line() == ""
-    dispatch.remember_confirm("9", "paga la factura de la luz", _Task())
-    line = dispatch.confirm_line()
-    assert "CONFIRMACIÓN PENDIENTE" in line
-    assert "no ha empezado nada" in line          # explicitly contradicts "ya está en marcha"
-    assert "paga la factura de la luz" in line
+    p = _parked("9")
+    assert p and p["question"] == danger.confirm_question("cancela mi suscripción a Netflix")
 
 
 def test_a_yes_re_dispatches_the_SAME_request_with_confirmed_set(monkeypatch):
@@ -52,14 +40,12 @@ def test_a_yes_re_dispatches_the_SAME_request_with_confirmed_set(monkeypatch):
     monkeypatch.setattr(esc, "escalate_to_slowbrain",
                         lambda req, context=None: sent.append((req, dict(context or {}))) or 1)
     dispatch.remember_confirm("9", "cancela mi suscripción a Netflix", _Task(context={"src": "probe"}))
-    out = dispatch.resolve_confirm(True)
-    assert out["ok"] is True
-    assert len(sent) == 1
-    req, ctx = sent[0]
+    assert _answer("9", True)
+    (req, ctx), = sent
     assert req == "cancela mi suscripción a Netflix"
     assert ctx["confirmed"] is True        # …which is what makes the gate let it through this time
     assert ctx["src"] == "probe"           # the original context is preserved, not rebuilt
-    assert dispatch.pending_confirm() is None
+    assert _parked("9") is None
 
 
 def test_a_no_drops_it_and_launches_nothing(monkeypatch):
@@ -67,41 +53,29 @@ def test_a_no_drops_it_and_launches_nothing(monkeypatch):
     from nucleo.acts import errand as esc
     monkeypatch.setattr(esc, "escalate_to_slowbrain", lambda req, context=None: sent.append(req) or 1)
     dispatch.remember_confirm("9", "paga la factura de la luz", _Task())
-    out = dispatch.resolve_confirm(False)
-    assert out["ok"] is False
-    assert sent == []
-    assert dispatch.pending_confirm() is None
+    assert _answer("9", False)
+    assert sent == [] and _parked("9") is None
 
 
-def test_answering_when_nothing_is_pending_is_a_no_op():
-    assert dispatch.resolve_confirm(True) is None
-
-
-def test_a_confirmation_nobody_answers_expires():
-    """A question that hangs forever silently blocks the next one — so it ends by its ROW's rule (`answer_wait_days`).
-
-    Corrected on 2026-08-20 (V2-190): this test REQUIRED the status line to become empty on expiry, and
-    that turned out to be the harm. Observed in `renew-gym-membership__es`: once it became empty, the turn
-    no longer had any fact about that task and returned to its own earlier phrase («empiezo ya con la renovación»),
-    replying «sigo sin novedades de la web de Basic-Fit» about something that had never opened a page.
-
-    What this test protected —the GATE expiring, so that a «sí» half an hour later cannot initiate a charge—
-    is still required by the first assertion and by `test_but_the_gate_itself_still_expires`. What changes is
-    that expiry no longer DELETES the fact."""
+def test_a_confirmation_nobody_answers_ends_by_its_rows_rule(monkeypatch):
+    """A question that hangs forever silently blocks the next one — so it ends by its ROW's rule (`answer_wait_days`,
+    CRIT-T4), and a late «sí» has nothing left to start."""
+    from nucleo.circuit import ledger
+    sent: list = []
+    monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain", lambda req, context=None: sent.append(req) or 1)
     dispatch.remember_confirm("9", "paga la factura de la luz", _Task())
-    _expire("9")
-    assert dispatch.pending_confirm() is None          # the gate expires: nothing for a late «sí» to initiate
-    assert "PENDIENTE" not in dispatch.confirm_line()  # it is no longer announced as if it were still waiting…
-    assert "CADUCÓ" in dispatch.confirm_line()         # …but the fact that there was a question survives
+    ask_id = _parked("9")["ask_id"]
+    ledger.expired_waits(now=time.time() + ledger.answer_wait_s() + 1)
+    assert _parked("9") is None
+    assert not asyncio.run(worker_api.answer(ask_id, "", choice=0)) and not sent
+
+
 def test_two_irreversible_asks_wait_side_by_side():
     """V2-878 §4: a second ask no longer supersedes the first — «the most recent» answered a question he was not
-    answering. Both wait; with none named, no word picks one (the brief's pick over their rows does)."""
+    answering. Both wait; which one his reply answers is the brief's pick over their rows."""
     dispatch.remember_confirm("9", "paga la factura de la luz", _Task())
-    time.sleep(0.01)
     dispatch.remember_confirm("10", "cancela mi suscripción a Netflix", _Task())
-    assert dispatch.pending_confirm() is None
-    assert dispatch.pending_confirm("9")["task_id"] == "9" and dispatch.pending_confirm("10")["task_id"] == "10"
-    assert "Netflix" in dispatch.confirm_line()        # the brain's line still says what was asked last
+    assert sorted(p["task_id"] for p in dispatch.parked()) == ["10", "9"]
 
 
 # ── DINERO vs simplemente irreversible (V2-129, 2026-08-18) ──────────────────────────────────────────────
@@ -144,79 +118,3 @@ def test_a_non_money_irreversible_keeps_the_generic_question():
         q = _es(lambda: danger.confirm_question(req, cls="account_change"))
         assert "mueve dinero" not in q.lower(), req
         assert "irreversible" in q, req
-
-
-def test_the_live_line_carries_the_amount_promise(monkeypatch):
-    """The next turn must not contradict what was just promised to the operator — said by the errand's CLASS (the
-    model's verdict carried in its context), never by the words of the request."""
-    money = {"errand_class": {"choice": "moves_money", "confidence": 0.9}}
-    dispatch.remember_confirm("9", "Renueva mi cuota del gimnasio de este mes", _Task(context=money))
-    line = dispatch.confirm_line()
-    assert "MUEVE DINERO" in line
-    assert "importe exacto ANTES de cobrar" in line
-    dispatch.remember_confirm("10", "paga la factura de la luz", _Task())     # money words, no money class
-    assert "MUEVE DINERO" not in dispatch.confirm_line()
-
-
-# ── V2-190: a confirmation that EXPIRES without a response is also a fact ─────────────────────────────────
-#
-# `renew-gym-membership__es`, 2026-08-20 01:01 (overall 2/5, mechanism 1). The gate parked the renewal, the
-# operator was asked, five minutes passed during a normal conversation, `_sweep_confirm` removed the
-# entry, `confirm_line()` became empty — and from that turn onward the state said NOTHING about it. The
-# model returned to the only thing it had left, its own «Empiezo ya con la renovación en Basic-Fit», and replied
-# «sigo sin novedades de la web de Basic-Fit» about a task whose record said `status=done url= shot_rev=0`:
-# it had not opened a single page, and never would.
-#
-# The expiry is NOT the problem: a «¿de verdad lo pago?» answered yes after his rule closed it is exactly what it
-# protects against. What was wrong is that expiring the GATE also erased the MEMORY that one existed. Since C6 the
-# expiry is the row's own (`waits.expired_waits`) and the memory is that row's ending, read for `_EXPIRED_MEMORY_S`.
-def _ask(request="Renueva mi cuota del gimnasio de este mes.", tid="gym1"):
-    dispatch.remember_confirm(tid, request, _Task())
-    return tid
-
-
-def test_an_expired_confirmation_still_says_the_task_never_started():
-    _expire(_ask())
-    line = dispatch.confirm_line()
-    assert "CADUCÓ" in line and "NUNCA EMPEZÓ" in line
-    assert "gimnasio" in line                      # and WHICH one, or it cannot be resumed
-
-
-def test_but_the_gate_itself_still_expires():
-    """The safety half remains intact: a late «sí» cannot initiate an irreversible action that was asked about
-    half an hour ago. Without this test, «remember the expired one» and «never expires» would both pass."""
-    _expire(_ask())
-    assert dispatch.pending_confirm() is None
-    assert dispatch.resolve_confirm(True) is None
-
-
-def test_a_live_question_wins_over_the_memory_of_an_expired_one():
-    """What is waiting NOW is more important than what expired: otherwise, the turn would talk about the past
-    while having a live question in front of it."""
-    _expire(_ask(tid="gym1"))
-    dispatch.remember_confirm("bill1", "Paga la factura de la luz", _Task())
-    line = dispatch.confirm_line()
-    assert "PENDIENTE" in line and "factura" in line
-    assert "CADUCÓ" not in line
-
-
-def test_and_re_asking_the_same_thing_clears_its_expired_record(monkeypatch):
-    tid = _ask()
-    _expire(tid)
-    assert "CADUCÓ" in dispatch.confirm_line()
-    dispatch.remember_confirm(tid, "Renueva mi cuota del gimnasio de este mes.", _Task())
-    assert "PENDIENTE" in dispatch.confirm_line()
-    from nucleo.acts import errand as esc
-    sent = []
-    monkeypatch.setattr(esc, "escalate_to_slowbrain", lambda req, context=None: sent.append(req) or 1)
-    dispatch.resolve_confirm(True, tid)           # answered: the newer question is the fact, not the old expiry
-    assert sent and "CADUCÓ" not in dispatch.confirm_line()
-
-
-def test_the_memory_of_an_expired_one_does_not_last_forever():
-    """An expired item from an hour ago is no longer part of the turn; continuing to surface it would add noise to every state."""
-    from nucleo.circuit import ledger
-    p = _expire(_ask())
-    ledger.store().task_patch(p["uid"], finished_at=int(time.time() - dispatch._EXPIRED_MEMORY_S - 100))
-    assert dispatch.confirm_line() == ""
-

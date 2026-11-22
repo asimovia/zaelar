@@ -2,11 +2,10 @@
 
 Reusable seam for any action requiring explicit OK before execution. Before running it, a pending confirmation is
 registered and a "Yes / No" overlay is painted on the canvas card itself. This is host-level, so it works for any
-widget and does not touch its `widget.js`. The operator confirms in two ways, both resolving the same pending item:
-  - **card button** -> `POST /widgets/{id}/confirm {ok}` -> `resolve()`;
-  - **voice** -> the brief's pick over the question's row, a reply that IS one of its declared answers
-    (`answers_pending`), or the model's tool (`confirm_widget_delete`).
-Without a yes, or after TTL expiry, nothing is executed. Two pending classes exist today:
+widget and does not touch its `widget.js`. The operator confirms in two ways, both answering the same row:
+  - **card button** -> `POST /widgets/{id}/confirm {ok}` -> `confirm_answer.answer_row`;
+  - **voice** -> the brief's pick over the question's row (`worker_api.answer`).
+Without a yes, or once the row's own deadline ends it, nothing is executed. Two pending classes exist today:
   - **`delete`**: delete the whole widget (V2-017); execution is handled by `lifecycle.delete_widget`.
   - **`data`**: an irreversible data-op marked `confirm:true` in the manifest (V2-025, sibling of
     `nucleo/danger.py`). On confirmation, the provider dispatches the mutation (`op` = {action, payload}) through
@@ -14,7 +13,7 @@ Without a yes, or after TTL expiry, nothing is executed. Two pending classes exi
 
 V2-878 §4, C6 — the question WAITS ON A ROW, always and only: `request()` writes it through the one asker
 (`nucleo/request/consent_ask`, a `waiting_for=user_answer` row with its `ask_id` and two declared answers), and every
-reader here (`pending`, the brain's line, the voice's early answer, `resolve`) asks the ROWS that wait. There is no
+reader (`pending`) asks the ROWS that wait. There is no
 registry in this process and no clock of its own: the row's `deadline` ends a question (CRIT-T4), a restart loses
 nothing, and a question no row could hold is not asked. Which of several questions a reply answers is the brief's
 binding verdict (`nucleo/switchboard`), never «the most recent».
@@ -106,7 +105,7 @@ def request(action: str, widget_id: str, question: str = "", op: dict | None = N
     if not wid:
         return None
     # Observability (V2-090 addenda, 2026-08-15): the OPERATOR's yes/no reply lands in its OWN turn — a different
-    # trace than the one that asked. The asking turn's trace is kept on the row, so `resolve()` hands it back and
+    # trace than the one that asked. The asking turn's trace is kept on the row, so the answer finds it there and
     # the confirmation's whole life (ask → answer → executed action) reads as ONE flow, not two.
     try:
         from voice import trace as _trace
@@ -198,43 +197,6 @@ def pending() -> dict[str, dict]:
     return out
 
 
-def pending_line() -> str:
-    """Line for FlashBrain live state: a confirmation is in flight, so the model must interpret the operator's
-    yes/no as the answer to that and call `confirm_widget_delete`, not treat it as conversation. Covers both widget
-    deletion and a pending irreversible data-op."""
-    waiting = pending()
-    if not waiting:
-        return ""
-    def _what(v: dict) -> str:
-        if v.get("action") == "data" and isinstance(v.get("op"), dict):
-            return f"la acción «{v['op'].get('action')}»"
-        return "el borrado"
-    bits = "; ".join(f"«{wid}» — {_what(v)}" for wid, v in waiting.items())
-    return ("CONFIRMACIÓN PENDIENTE — le pediste al operador que confirme " + bits + ". Si dice que SÍ, llama a "
-            "`confirm_widget_delete(confirmed=true)`; si dice que NO, `confirm_widget_delete(confirmed=false)`. "
-            "No lo trates como charla nueva.")
-
-
-def resolve(widget_id: str = "", ok: bool = True) -> dict | None:
-    """Resolve one pending confirmation: the one for `widget_id`, or, with no id, the ONLY one. With several and no id
-    nothing is resolved here: which one his reply answers is the brief's binding verdict over their rows (V2-878 §4) —
-    «the most recent» answered the wrong question. Returns {'widget_id', 'action', ...} or None. Bookkeeping only: the
-    caller performs execution in its own loop; the row is ended here, once (`inline_ask.take`), so its own answer path
-    never runs the act a second time. If `ok` is False, notify the card to remove the overlay."""
-    waiting = pending()
-    wid = (widget_id or "").strip().lower()
-    p = waiting.get(wid) if wid else None
-    if not wid and len(waiting) == 1:
-        wid, p = next(iter(waiting.items()))
-    if p is None:
-        return None
-    if not _end_row(p, ok):
-        return None                                   # its row's own answer already ran it
-    if not ok:
-        _emit("confirm-cancel", wid)
-    return {"widget_id": wid, **p}
-
-
 def _end_row(p: dict, ok: bool, *, outcome: str = "") -> bool:
     """The answer read here ends the question's row — once: False when the row's answer was already taken."""
     try:
@@ -247,59 +209,6 @@ def _end_row(p: dict, ok: bool, *, outcome: str = "") -> bool:
     except Exception as e:  # noqa: BLE001 — the act is still his answer; the row is the part that failed
         __import__("loguru").logger.warning(f"confirm: the row of the answered question not ended ({e!r})")
     return True
-
-
-def only_pending() -> tuple[str, dict]:
-    """The one confirmation waiting, or ("", {}) when none or several — several are told apart by the brief only."""
-    items = list(pending().items())
-    return items[0] if len(items) == 1 else ("", {})
-
-
-def _options(p: dict):
-    """The two answers its row DECLARED (in his language when it was asked), or None for the pack's own."""
-    try:
-        from nucleo.circuit import asker
-        return asker.artefact(str(p.get("uid") or "")).get("options") or None
-    except Exception:  # noqa: BLE001
-        return None
-
-
-def answers_pending(text: str, brief=None) -> str | None:
-    """'yes' | 'no' | None — his reply to the ONE confirmation waiting, before the model (V2-090: a barge-in used to
-    lose his «yes»). Only a reply that IS one of the row's two declared answers is read here (`consent_ask
-    .declared_answer`, V2-878 §4b); anything longer, or several questions waiting, or a brief that read the binding
-    question over the rows, is the brief's pick — never a word table (the yes/no regexes went), never a second model
-    (the judge went in §4a). Demo pass 45: «ok book it, call it catch up with rowan» sent a pending mail on its «ok»."""
-    wid, p = only_pending()
-    if not wid:
-        return None
-    from nucleo.request import consent_ask as _ca
-    return _ca.declared_answer(text, _options(p))
-
-
-def _leaves(wid: str, p: dict) -> bool:
-    """Is the pending act one that leaves the machine (`external.send`)? Unreadable → yes (never a licence)."""
-    op = p.get("op") if isinstance(p.get("op"), dict) else {}
-    if "external.send" in (op.get("effects") or []):
-        return True                     # a row outside any widget declares its own effect (V2-805: a cluster send)
-    try:
-        from widgets import effects as _fx
-        return p.get("action") == "data" and _fx.carries(wid, str(op.get("action") or ""), _fx.EXTERNAL_SEND)
-    except Exception:  # noqa: BLE001
-        return True
-
-
-def backs_a_yes(text: str) -> bool:
-    """Do HIS words agree to the pending act — when that act LEAVES the machine (`external.send`)? Any other pending
-    act keeps the model's reading (True). Demo pass 133 (2026-10-15), E3→E4: the forward to Quinn asked «Shall I send
-    it?», the next turn was «oh and leave that inworld one as unread», and the model answered the question itself —
-    `confirm_widget_delete(confirmed=true)` — so the mail went out on a sentence that never said yes. His words back
-    it only when they ARE the row's declared yes; a longer yes is the brief's pick over the row, which answers it."""
-    wid, p = only_pending()
-    if not wid or not _leaves(wid, p):
-        return True
-    from nucleo.request import consent_ask as _ca
-    return _ca.declared_answer(text, _options(p)) == "yes"
 
 
 def reset() -> None:

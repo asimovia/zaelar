@@ -28,6 +28,28 @@ from memory import embeddings as mememb
 from nucleo import dispatch
 from nucleo.workers.base import WorkerBackend, WorkerEvent, WorkerSpec
 
+
+# ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
+def _parked_of(tid: str):
+    from nucleo.dispatch import confirm as _c
+    return next((p for p in _c.parked() if tid in (p["task_id"], p["uid"])), None)
+
+
+def _only():
+    from nucleo.dispatch import confirm as _c
+    waiting = _c.parked()
+    return waiting[0] if len(waiting) == 1 else None
+
+
+def _answer(yes: bool, tid: str = ""):
+    """His yes (`#0`) or no (`#1`), bound by the brief to the row; None when nothing waits there."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p = _parked_of(tid) if tid else _only()
+    if p is None:
+        return None
+    return {"ok": yes} if asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1)) else None
+
 HIS_WORDS = "i want to buy Through the Moon (2020), gime the amazon link"
 REPEAT = ('Find the Amazon listing where Richard can BUY the book "Through the Moon (2020)" — and give him the '
           "direct product link. He wants the URL of the product page where he can buy it.")
@@ -41,14 +63,14 @@ class _Task:
 
 def test_a_parked_errand_is_listed_in_the_dedup_shape():
     dispatch.remember_confirm("3", HIS_WORDS, _Task())
-    assert dispatch.parked_errands() == [("3", HIS_WORDS)]
+    assert [(p["task_id"], p["request"]) for p in dispatch.parked()] == [("3", HIS_WORDS)]
 
 
 def test_a_refinement_is_folded_in_and_returns_the_waiting_question():
     dispatch.remember_confirm("3", HIS_WORDS, _Task())
     q = dispatch.absorb_refinement("3", "provide the link to the product where I can buy it")
-    assert q == dispatch.pending_confirm()["question"]
-    assert dispatch.pending_confirm()["refinements"] == ["provide the link to the product where I can buy it"]
+    assert q == _only()["question"]
+    assert _only()["refinements"] == ["provide the link to the product where I can buy it"]
 
 
 def test_the_yes_carries_the_refinements_with_the_errand(monkeypatch):
@@ -58,7 +80,7 @@ def test_the_yes_carries_the_refinements_with_the_errand(monkeypatch):
                         lambda request, context=None, **k: seen.append(request))
     dispatch.remember_confirm("3", HIS_WORDS, _Task())
     dispatch.absorb_refinement("3", "the original edition, shipped to Spain")
-    dispatch.resolve_confirm(True)
+    _answer(True)
     assert seen and HIS_WORDS in seen[0] and "shipped to Spain" in seen[0]
 
 
@@ -68,7 +90,7 @@ def test_what_he_adds_is_kept_on_the_row():
     from nucleo.circuit import asker
     dispatch.remember_confirm("3", HIS_WORDS, _Task())
     dispatch.absorb_refinement("3", "give me the link now")
-    uid = dispatch.pending_confirm("3")["uid"]
+    uid = _parked_of("3")["uid"]
     assert asker.artefact(uid)["retained"]["pending"]["refinements"] == ["give me the link now"]
 
 

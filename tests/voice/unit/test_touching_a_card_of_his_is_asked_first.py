@@ -32,6 +32,28 @@ import pytest
 from nucleo import dispatch
 from nucleo.request import kind as errand_kind
 
+
+# ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
+def _parked_of(tid: str):
+    from nucleo.dispatch import confirm as _c
+    return next((p for p in _c.parked() if tid in (p["task_id"], p["uid"])), None)
+
+
+def _only():
+    from nucleo.dispatch import confirm as _c
+    waiting = _c.parked()
+    return waiting[0] if len(waiting) == 1 else None
+
+
+def _answer(yes: bool, tid: str = ""):
+    """His yes (`#0`) or no (`#1`), bound by the brief to the row; None when nothing waits there."""
+    import asyncio
+    from nucleo.cli import worker_api
+    p = _parked_of(tid) if tid else _only()
+    if p is None:
+        return None
+    return {"ok": yes} if asyncio.run(worker_api.answer(p["ask_id"], "", choice=0 if yes else 1)) else None
+
 #: The commission the engine actually wrote and dispatched, verbatim from the session log.
 THE_REAL_COMMISSION = (
     "Modificar el widget `youtube` del operador (Paco) en dos cosas concretas: (1) rediseñar el "
@@ -76,21 +98,11 @@ def test_the_gate_lives_where_EVERY_door_into_the_generator_passes():
 
 def test_the_parked_errand_keeps_its_question_and_its_context():
     dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task(context={"src": "voice"}))
-    p = dispatch.pending_confirm()
+    p = _only()
     assert p and p["task_id"] == "7"
     assert p["code_change"] == "modify"
     assert p["question"] == errand_kind.code_change_question(THE_REAL_COMMISSION)
     assert p["context"]["src"] == "voice"
-
-
-def test_the_brain_is_told_NOTHING_has_been_touched():
-    """«Muy bien… entonces lo dejo estar y sigo con los ajustes del widget» — said while a worker it could
-    not see was rewriting his card. The live state is what stops the turn narrating that."""
-    dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task())
-    line = dispatch.confirm_line()
-    assert "MODIFICAR un widget suyo" in line
-    assert "NI UNA LÍNEA" in line and "no digas que estás con ello" in line
-    assert "IRREVERSIBLE" not in line, "that is the other gate, and it frightens him for nothing"
 
 
 def test_a_yes_relaunches_the_SAME_errand_through_the_SAME_door(monkeypatch):
@@ -99,7 +111,7 @@ def test_a_yes_relaunches_the_SAME_errand_through_the_SAME_door(monkeypatch):
     monkeypatch.setattr(esc, "escalate_to_slowbrain",
                         lambda req, context=None: sent.append((req, dict(context or {}))) or 1)
     dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task(context={"src": "voice"}))
-    out = dispatch.resolve_confirm(True)
+    out = _answer(True)
     assert out["ok"] is True and len(sent) == 1
     req, ctx = sent[0]
     assert req == THE_REAL_COMMISSION
@@ -116,8 +128,8 @@ def test_HIS_OWN_RETRACTION_drops_it(monkeypatch):
     monkeypatch.setattr(esc, "escalate_to_slowbrain", lambda req, context=None: sent.append(req) or 1)
     dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task())
     # V2-878 §4b: «Olvídate de eso, no va por ti» is the brief's pick (#1, the declared no) — the gate resolves it so
-    assert dispatch.resolve_confirm(False)["ok"] is False
-    assert sent == [] and dispatch.pending_confirm() is None
+    assert _answer(False)["ok"] is False
+    assert sent == [] and _only() is None
 
 
 def test_a_silence_expires_into_never_started_not_into_a_new_card():
@@ -125,9 +137,8 @@ def test_a_silence_expires_into_never_started_not_into_a_new_card():
     from nucleo.circuit import ledger
     dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task())
     ledger.expired_waits(now=time.time() + ledger.answer_wait_s() + 1)    # his rule's wait ran out, on the row
-    assert dispatch.pending_confirm() is None
-    assert dispatch.resolve_confirm(True) is None          # a late «sí» builds nothing
-    assert "CADUCÓ" in dispatch.confirm_line()
+    assert _only() is None
+    assert _answer(True) is None          # a late «sí» builds nothing
 
 
 # ── B · UN ID QUE NO EXISTE NO SE MONTA ────────────────────────────────────────────────────────────────

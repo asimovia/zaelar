@@ -121,28 +121,14 @@ async def connect(body: ConnectBody, _=Depends(_guard)):
 
 @router.post("/api/meshkore/confirm")
 async def confirm(body: dict, _=Depends(_guard)):
-    """Resolve the Yes/No confirmation to CONNECT to a cluster from the native "Clusters" tab (V2-086).
-
-    This did not exist before: confirmation was requested on the `cluster-registro` widget card, but
-    `/widgets/{id}/confirm` only knew how to resolve DELETES — so the button never connected anything and the only
-    path that closed the loop was saying "yes" by voice. Now the button works through the SAME path
-    (`dispatch_tag("cluster.connect")`) and with the same gate: no socket opens without an explicit "yes"."""
+    """The Clusters tab's Yes/No answers the question a cluster act waits on (a connect, a send his rule held, V2-086 /
+    V2-805) — on its ROW, the same one the voice answers (`confirm_answer.answer_row`): the act runs once through
+    `dispatch_tag`, whoever answered. No question waiting: 409, and no socket opens without his explicit «yes»."""
     from widgets import confirm as _confirm, confirm_answer as _ca
     ok = bool((body or {}).get("ok"))
-    if (r := await _ca.answer_row(_confirm.NATIVE_CLUSTERS, ok, lambda *_a: None)) is not None:   # V2-857 phase 3
+    if (r := await _ca.answer_row(_confirm.NATIVE_CLUSTERS, ok, lambda *_a: None)) is not None:
         return r
-    p = _confirm.resolve(_confirm.NATIVE_CLUSTERS, ok)
-    if p is None:
-        return JSONResponse({"ok": False, "error": "no hay confirmación pendiente"}, status_code=409)
-    if not ok:
-        return JSONResponse({"ok": True, "cancelled": True})
-    op = p.get("op") or {}
-    from connectors.meshkore import send_gate
-    tag = send_gate.confirmed_tag(op)          # V2-805: a connect, or a send his rule held — one reader for every yes
-    if tag is None:
-        return JSONResponse({"ok": False, "error": f"acción no soportada: {op.get('action')}"}, status_code=400)
-    await meshkore.dispatch_tag(*tag)
-    return JSONResponse({"ok": True, "name": (op.get("payload") or {}).get("name", "")})
+    return JSONResponse({"ok": False, "error": "no hay confirmación pendiente"}, status_code=409)
 
 
 @router.post("/api/meshkore/send")

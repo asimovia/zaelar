@@ -72,8 +72,7 @@ def test_native_clusters_surface_owns_its_confirm():
     confirm.request("data", confirm.NATIVE_CLUSTERS, "¿Conectar?",
                     op={"action": "connect_cluster", "payload": {"name": "commons"}})
     try:
-        assert confirm.NATIVE_CLUSTERS in confirm.pending()
-        p = confirm.resolve(confirm.NATIVE_CLUSTERS, True)
-        assert p and p["op"]["action"] == "connect_cluster"
+        p = confirm.pending()[confirm.NATIVE_CLUSTERS]
+        assert p["op"]["action"] == "connect_cluster"
     finally:
-        confirm.resolve(confirm.NATIVE_CLUSTERS, False)
+        confirm.reset()

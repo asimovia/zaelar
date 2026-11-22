@@ -10,8 +10,9 @@ three cases: the process forgets everything (its modules re-executed) and the qu
 with what he added; a row that moved on elsewhere is closed for every reader at once; and neither module keeps a
 registry to come back (no module-level dict, list or set).
 
-Disarm (seen red): `dispatch.confirm._write` keeps a field only in this process (`asker.keep` dropped) → what he
-added is lost across the restart → `test_a_restart_forgets_nothing_the_row_holds` red.
+Disarms (seen red): `dispatch.confirm._write` keeps a field only in this process (`asker.keep` dropped) → what he
+added is lost across the restart → `test_a_restart_forgets_nothing_the_row_holds` red; `open_asks` reads every
+`waiting` row and filters afterwards (`waiting_for` out of the query) → `…_hidden_behind_rows_waiting…` red.
 """
 from __future__ import annotations
 
@@ -54,13 +55,13 @@ def _park() -> str:
 
 
 def test_a_restart_forgets_nothing_the_row_holds(launched):
-    _park()
+    ask_id = _park()
     _restart()
-    p = dc.pending_confirm("k1")
-    assert p and p["request"] == BILL and p["refinements"] == ["from the joint account"], p
-    assert "PENDIENTE" in dc.confirm_line()
+    p, = dc.parked()
+    assert p["request"] == BILL and p["refinements"] == ["from the joint account"] and p["ask_id"] == ask_id, p
     assert "meteo" in wc.pending() and wc.pending()["meteo"]["action"] == "delete"
-    assert dc.resolve_confirm(True, "k1")["ok"] is True
+    a = next(x for x in worker_api.open_asks() if x["ask_id"] == ask_id)
+    assert asyncio.run(worker_api.answer(ask_id, a["candidates"][0], choice=0))       # his yes, bound to the row
     (req, ctx), = launched
     assert BILL in req and "from the joint account" in req and ctx["confirmed"] is True
 
@@ -71,9 +72,7 @@ def test_a_row_that_moved_on_is_closed_for_every_reader(launched):
     assert asyncio.run(worker_api.answer(ask_id, a["candidates"][1], choice=1))        # his «no», on the screen
     w = wc.pending()["meteo"]
     assert asyncio.run(worker_api.answer(w["ask_id"], "no", choice=1))
-    assert dc.pending_confirm("k1") is None and dc.parked() == [] and "meteo" not in wc.pending()
-    assert dc.resolve_confirm(True, "k1") is None and wc.resolve("meteo", True) is None
-    assert "DESCARTADA" in dc.confirm_line()                  # his «no» is read off the row that ended
+    assert dc.parked() == [] and "meteo" not in wc.pending() and dc.absorb_refinement("k1", "x") == ""
     assert not launched
 
 
@@ -81,3 +80,17 @@ def test_a_row_that_moved_on_is_closed_for_every_reader(launched):
 def test_no_gate_keeps_a_registry_of_questions(mod):
     held = sorted(n for n, v in vars(mod).items() if not n.startswith("__") and isinstance(v, (dict, list, set)))
     assert held == [], f"{mod.__name__} keeps questions beside their rows: {held}"
+
+
+def test_a_question_is_never_hidden_behind_rows_waiting_on_something_else(launched):
+    """The row reader asks the store for what waits ON HIM: sixty older rows waiting on their worker never push a
+    question out of a bounded read (it read the 50 oldest `waiting` rows and filtered afterwards)."""
+    import time
+    from nucleo.circuit import ledger
+    old = int(time.time()) - 3600
+    for i in range(60):
+        ledger.store().task_put({"id": f"w-{i}", "goal": "a worker's errand", "kind": "generic", "mode": "now",
+                                 "state": "waiting", "waiting_for": ledger.WORKER, "created_at": old + i})
+    ask_id = _park()
+    assert any(a["ask_id"] == ask_id for a in worker_api.open_asks()), "the question vanished for every reader"
+    assert dc.parked() and "meteo" in wc.pending()

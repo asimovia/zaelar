@@ -277,7 +277,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  nodes 4.411, 4.520. A contrary reading of a report the surface made BEFORE the act was born is no verdict on it
  either: inside the grace it waits as asked (`reported.unheard`), and the mouth says the short asked line, never
  «it isn't on the widget, so it's not done». — since 2026-11-18 (V2-934) · nodes 2.1810.
-- **CRIT-C4b · A worker never deletes a card.** Deleting is a confirmed act (`pending_confirm`, the UI's Yes/No);
+- **CRIT-C4b · A worker never deletes a card.** Deleting is a confirmed act (a question on its row, the UI's Yes/No);
  the first verb of a request names its act, so a build that mentions deleting its own entries builds. — since
  2026-10-09 · nodes 2.246.
 - **CRIT-C5 · An act that LEAVES runs only when the verdict backs it and its recipient is certain.** A send, a
@@ -292,7 +292,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  The question names the person as he knows her (`directory.shown_as`) and the card carries its row's title
  (`asker.title_of`) — never a raw id, never «a process» (V2-886 D5). —
  nodes 2.106, 2.730, 2.1691 · `nucleo/acts/message.py` (`asked_if_leaving`), `widgets/mensajeria/outbound/`,
- `widgets/confirm.py::backs_a_yes`.
+ `nucleo/request/consent_ask.py::declared_answer`.
 - **CRIT-C6 · An action does not manufacture permission for its own side effects**; the confirm gate asks
  SOMEONE, and its «yes» returns to the click it stopped. — since 2026-09-18 · nodes 4.21.
 - **CRIT-C7 · A transactional op never enters the task list** (deleting an item, sending a message); the list is

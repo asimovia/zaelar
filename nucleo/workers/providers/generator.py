@@ -43,7 +43,7 @@ class GeneratorBackend(WorkerBackend):
             # widget basura. Ahora: existente + sin verbo de crear = MODIFY; borrado explícito = DELETE.
             action, existing = _code.widget_action(req)
             if action == "delete":
-                # V2-781 T531 — a worker never deletes a card. Deleting is a CONFIRMED act (`pending_confirm`, the
+                # V2-781 T531 — a worker never deletes a card. Deleting is a CONFIRMED act (a question on its row, the
                 # UI's Yes/No); inside an errand it ran with no question of its own and took the clock with it.
                 await self._emit("result", summary=f"No he borrado «{existing}»: borrar un widget se confirma "
                                  "aparte — pídemelo y te lo pregunto.", ok=False,

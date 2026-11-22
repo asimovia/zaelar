@@ -13,7 +13,7 @@ rows of the 17th) — and then:
     i=10873  he      «Are you stupid? You just did delete.»
 
 Both replies are CORRECT deductions from the only ledger the prompt carried:
-`widgets/confirm.pending_line()`, which says what is WAITING for a yes. Nothing anywhere told the turn what
+`widgets/confirm.pending()`, which says what is WAITING for a yes. Nothing anywhere told the turn what
 the engine had DONE, so it reasoned from the absence of a pending confirmation to the absence of an act,
 and told its owner his calendar was intact while it was nine rows lighter.
 
