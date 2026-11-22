@@ -106,11 +106,13 @@ def test_a_CLOSED_errand_owns_no_conversation_any_more(er):
 
 def test_a_finished_errand_owns_nothing_even_if_its_binding_SURVIVES(er):
     """Two guards for one property, on purpose, and this measures the second: `close()` releases the
-    conversations, and the lookup ALSO refuses a finished errand — because any path that moves the state
-    without going through `close()` would otherwise leave a dead errand answering in somebody's chat."""
+    conversations, and the lookup ALSO refuses a finished errand — because a path that ends it without going
+    through `close()` (the queue archiving a task whose life ran out) would otherwise leave a dead errand answering
+    in somebody's chat."""
+    from nucleo import queue
     a = _one(er)
     er.bind("telegram", "987", a["id"])
-    er.update(a["id"], state="closed")            # state moved, binding deliberately left in place
+    assert queue.signal(a["id"], "cancelled", by="pulse", outcome="expired")   # ended by the queue, binding kept
     assert er.threads(a["id"]), "the binding is still there — that is the case this covers"
     assert er.for_thread("telegram", "987") is None
 
@@ -139,7 +141,7 @@ def test_a_closed_errand_leaves_the_live_board_and_lands_in_the_finished_one(er)
     er.close(a["id"], why="mesa para 4 el sábado")
     assert _tasks.board("live") == []
     done = _tasks.board("done")
-    assert len(done) == 1 and done[0]["id"] == _tasks.errand_uid(a["id"])
+    assert len(done) == 1 and done[0]["id"] == a["id"]
     assert done[0]["state"] == "done" and done[0]["outcome"] == "mesa para 4 el sábado"
     assert done[0]["finished_at"] and done[0]["finished_at"] > 0
 

@@ -30,7 +30,7 @@ about it:
 | what | where it lives | how the job relates to it |
 |---|---|---|
 | live Brain Workers | `dispatch._SESSIONS`, a RAM dict | merged into the board on read |
-| third-party errands | the `errands` table | mirrored onto the job row |
+| third-party errands | the job row itself, a task of the queue (`owner='errand'`, its state in `progress`; v15) | it IS the job row; its conversations are `task_threads` rows |
 | crons, one-shots, agenda alerts | `journal` rows | mirrored onto the job row |
 | the RESULT | `task_artifacts` | durable, independent of any widget sheet |
 

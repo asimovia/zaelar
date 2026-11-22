@@ -217,7 +217,6 @@ PER_FILE: dict[str, int] = {
     'memory/embeddings/health.py': 1,
     'memory/embeddings/local.py': 2,
     'memory/episodic.py': 4,
-    'memory/errands_store.py': 9,
     'memory/graph_ppr.py': 1,
     'memory/kv_store.py': 3,
     'memory/model_cache.py': 1,

@@ -1,7 +1,7 @@
 """nucleo/queue — the orchestrator: his real tasks are ONE queue in the task table, and this is its ONE writer (INI-078).
 
-A row of the queue is a row of `tasks` with an `owner` (`worker` · `send` · `processor`): only work of several steps
-that one of them runs. What is conversation is never a task, and a row without an owner is not in the queue (a cron's
+A row of the queue is a row of `tasks` with an `owner` (`worker` · `send` · `processor` · `errand`): only work of
+several steps one of them runs. What is conversation is never a task; a row without an owner is not in the queue (a cron's
 mirror, an event flow, an inline row). A task of the queue is `pending`, `running` or `waiting`: when it ends it is
 ARCHIVED — its row stays, in the state it ended in (`done` · `failed` · `cancelled`) with its outcome, out of the
 queue's view and readable by its id, and his memory keeps one short pill of it; the REM prunes both later. How long
@@ -20,13 +20,14 @@ import time
 from loguru import logger
 
 #: who runs a task of the queue; each one is a lane
-OWNERS = ("worker", "send", "processor")
+OWNERS = ("worker", "send", "processor", "errand")
 #: who may send a signal
 SENDERS = ("pulse", "owner", "him")
 PENDING, RUNNING, WAITING = "pending", "running", "waiting"
 #: the task leaves the queue (`done`/`failed`/`cancelled`): its row is archived in the state it ended in
 ARCHIVE = "archive"
 ARCHIVED = ("done", "failed", "cancelled")
+ON_EXPIRY = "on_expiry"   #: the line an owner keeps in its row's `progress` for what running out of time MEANS
 FOLLOWING = "following its receipt"  #: the phase of a row his yes ran (`follow`): nothing beats for it, its life ends it
 #: state → the signals it accepts → the state they lead to; anything else is refused
 JUMPS = {
@@ -36,7 +37,8 @@ JUMPS = {
     RUNNING: {"wait": WAITING, "progress": RUNNING, "back": PENDING,
               "done": ARCHIVE, "failed": ARCHIVE, "cancelled": ARCHIVE},
     WAITING: {"back": PENDING, "progress": WAITING, "cancelled": ARCHIVE,   # a parked worker still beats
-              "follow": RUNNING},    # his yes ran its act: the engine follows the receipt, which ends it
+              "follow": RUNNING,     # his yes ran its act: the engine follows the receipt, which ends it
+              "done": ARCHIVE, "failed": ARCHIVE},   # what it waited for came: an errand verified, or not
     # his words to a task archived a moment ago bring it back to the head of its lane, the same task (`recent`)
     **{s: {"reopen": PENDING} for s in ARCHIVED},
 }
@@ -232,15 +234,13 @@ def lives_for(words: str, now: float | None = None) -> int | None:
 
 def expired(now: float | None = None) -> list[dict]:
     """Archive every open task whose life ran out (`lives_until` past) — pending, waiting, or a row whose receipt is
-    followed (a running one is alive by its own beat) — as `cancelled`, «expired»; the pulse says each ONE line."""
+    followed (a running one is alive by its own beat) — as `cancelled`, said with its owner's `ON_EXPIRY` line."""
     now = time.time() if now is None else now
-    out = []
-    for lane in view().values():
-        for r in lane[PENDING] + lane[WAITING] + [r for r in lane[RUNNING] if r.get("phase") == FOLLOWING]:
-            if r.get("lives_until") and now >= float(r["lives_until"]) and \
-                    signal(str(r["id"]), "cancelled", by="pulse", outcome="expired: its time ran out"):
-                out.append(r)
-    return out
+    return [r for lane in view().values()
+            for r in lane[PENDING] + lane[WAITING] + [r for r in lane[RUNNING] if r.get("phase") == FOLLOWING]
+            if r.get("lives_until") and now >= float(r["lives_until"]) and signal(
+                str(r["id"]), "cancelled", by="pulse",
+                outcome=(r.get("progress") or {}).get(ON_EXPIRY) or "expired: its time ran out")]
 
 
 #: how long an archived task is still listed with what is open, so his next words can bring it back: a rule with

@@ -18,6 +18,23 @@ def _row_beat(s: dict, now: float) -> None:
         pass
 
 
+async def lives_over(now: float, line, generic: str = "") -> list[dict]:
+    """INI-078 #5 — each open task whose life ran out is archived by the queue and said ONCE: with its owner's line for
+    that end (`queue.ON_EXPIRY`, a matter of its row), else the generic `line(goal)` by the out-of-turn mouth."""
+    from nucleo import queue
+    from nucleo.events import task_event
+    from nucleo.pulse import notices
+    for row in (out := queue.expired(now)):
+        goal = _errand_title.provisional(row.get("title") or row.get("goal") or generic, 48)
+        why = str((row.get("progress") or {}).get(queue.ON_EXPIRY) or "")
+        if why:
+            task_event.told(f"The time for «{goal}» is over: {why}. What does he want to do?",
+                            task_id=str(row["id"]), ask=True, ok=False)
+        else:
+            await notices.notify("zaelar", line(goal), key=f"task:{row['id']}:expired", kind="info")
+    return out
+
+
 #: How long after this process's first beat the questions a previous process left open go back on screen.
 RESHOW_AFTER_BOOT_S = 20.0
 
@@ -45,11 +62,7 @@ class WorkersPulse:
                 goal = _errand_title.provisional(row.get("title") or row.get("goal") or self._lang().generic_task, 48)
                 await notices.notify("zaelar", self._say("task_wait_expired", goal=goal, days=f"{row['days']:g}"),
                                      key=f"task:{row['id']}:expired", kind="info")
-            from nucleo import queue                 # INI-078 #5: a task whose life ran out (`lives_until`), said once
-            for row in queue.expired(now):
-                goal = _errand_title.provisional(row.get("title") or row.get("goal") or self._lang().generic_task, 48)
-                await notices.notify("zaelar", self._say("task_life_over", goal=goal), key=f"task:{row['id']}:expired",
-                                     kind="info")
+            await lives_over(now, lambda goal: self._say("task_life_over", goal=goal), self._lang().generic_task)
         except Exception as e:  # noqa: BLE001 — the pulse never breaks on a sweep; it says it
             _emit("task.expired_waits_failed", {"error": repr(e)[:160]})
 

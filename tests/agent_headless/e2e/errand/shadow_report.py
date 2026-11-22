@@ -44,18 +44,18 @@ def _decisions(limit: int) -> list[dict]:
 
 
 def _errand_rows(ids) -> dict:
-    from memory import errands_store as store
+    from nucleo import errands
     rows = {}
     for eid in ids:
-        r = store.errand_get(eid)
+        r = errands.get(eid)
         if r:
             rows[eid] = dict(r)
     return rows
 
 
 def _threads(eid: str) -> list[str]:
-    from memory import errands_store as store
-    return [f"{t.get('platform')}:{t.get('chat_id')}" for t in (store.errand_threads(eid) or [])]
+    from nucleo import errands
+    return [f"{t.get('platform')}:{t.get('chat_id')}" for t in (errands.threads(eid) or [])]
 
 
 def report(limit: int = 2000) -> dict:

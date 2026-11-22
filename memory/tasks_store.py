@@ -2,7 +2,7 @@
 
 The `tasks`/`task_artifacts` tables and nothing else. What OPENS a task, what makes it visible and when it
 closes are RULES, and they live in `nucleo/` (the dispatcher, the worker session, the scheduler) — exactly
-the boundary `memory/errands_store.py` keeps for its own table.
+the boundary every memory store keeps for its own table.
 
 Why the task is a durable row at all. Operator, 2026-09-20: *«si le digo resérvame hora en un restaurante,
 ya no quiero ir a nada más… ya me olvido de esa tarea»*. Forgetting only works if somebody else remembers,
@@ -14,7 +14,7 @@ TWO WRITE RATES, and keeping them apart is the point. A task row changes a handf
 (created, started, waiting, finished); the worker's phase/step/pct change every second and stay in
 `dispatch._SESSIONS`, in RAM, where they belong. Nothing here is on the voice path.
 
-Every function fails SOFT, for the same reason the errand ledger does: a store that raises would take down
+Every function fails SOFT: a store that raises would take down
 the turn that was merely trying to record what it had just been asked to do.
 """
 from __future__ import annotations
@@ -193,6 +193,7 @@ def task_forget(task_id: str) -> None:
     try:
         db = _db_mod.get_db()
         db.execute("DELETE FROM task_artifacts WHERE task_id=?", (tid,))
+        db.execute("DELETE FROM task_threads WHERE task_id=?", (tid,))
         db.execute("DELETE FROM fts_tasks WHERE task_id=?", (tid,))
         db.execute("DELETE FROM tasks WHERE id=?", (tid,))
     except Exception:  # noqa: BLE001
@@ -324,6 +325,54 @@ def queue_rows(owner: str = "") -> list[dict]:
     except Exception as e:  # noqa: BLE001
         logger.debug(f"tasks_store: the queue unread ({e!r})")
         return []
+
+
+# ── the conversations a task owns (an errand with a third party, `nucleo/errands`) ─────────────────────────
+def thread_bind(platform: str, chat_id, task_id: str, contact_id: str = "", *, replace: bool = False) -> bool:
+    """Give this conversation to this task. False when another task already holds it and `replace` is not asked: the
+    primary key is what makes «one task per conversation» structural. The caller decides who may be displaced."""
+    try:
+        _db_mod.get_db().execute(
+            f"INSERT {'OR REPLACE ' if replace else ''}INTO task_threads (platform, chat_id, task_id, contact_id, "
+            "bound_at) VALUES (?,?,?,?,?)",
+            (str(platform), str(chat_id), str(task_id), str(contact_id or ""), int(time.time())))
+        return True
+    except Exception as e:  # noqa: BLE001 — the primary key refused it (held by another task), or the store
+        logger.debug(f"tasks_store: {platform}:{chat_id} not given to {task_id} ({type(e).__name__})")
+        return False
+
+
+def thread_task(platform: str, chat_id) -> dict | None:
+    """The task this conversation belongs to, whatever its state, or None. ONE indexed lookup (it runs per message)."""
+    try:
+        rows = _db_mod.get_db().query(
+            "SELECT t.* FROM task_threads b JOIN tasks t ON t.id = b.task_id WHERE b.platform=? AND b.chat_id=?",
+            (str(platform), str(chat_id)))
+        return _row(rows[0]) if rows else None
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"tasks_store: the task of {platform}:{chat_id} unread ({e!r})")
+        return None
+
+
+def threads_of(task_id: str) -> list[dict]:
+    try:
+        rows = _db_mod.get_db().query(
+            "SELECT platform, chat_id, contact_id, bound_at FROM task_threads WHERE task_id=?", (str(task_id),))
+        return [dict(r) for r in rows]
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"tasks_store: the conversations of {task_id} unread ({e!r})")
+        return []
+
+
+def thread_unbind(task_id: str = "") -> None:
+    """Release this task's conversations (or every conversation: the tests, and a factory reset)."""
+    try:
+        if task_id:
+            _db_mod.get_db().execute("DELETE FROM task_threads WHERE task_id=?", (str(task_id),))
+        else:
+            _db_mod.get_db().execute("DELETE FROM task_threads")
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"tasks_store: the conversations of {task_id or 'every task'} not released ({e!r})")
 
 
 # ── read ─────────────────────────────────────────────────────────────────────────────────────────────────

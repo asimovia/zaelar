@@ -1165,3 +1165,12 @@ _PACKAGE_CEILINGS["widgets"] += 19        # same: the one reader of a declared s
 _TOTAL_MAX += 64     # same cause, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 9    # 2026-11-22 (13.134, audit): a bare stop is a whole stop PHRASE, never its single words («be up» is not a stop)
 _TOTAL_MAX += 9      # same cause, measured
+# 2026-11-22 INI-078 C7: an errand with a third party is a task of the ONE queue (`owner='errand'`): the `errands` table,
+# `memory/errands_store.py`, the board's mirror (`ledger.errand_mirrored`/`errand_uid`) and the errand's own expiry sweep
+# went; its conversations are `task_threads` rows; the pulse's one expiry (`workers.lives_over`) says an owner's
+# `ON_EXPIRY` line; `memory/migrate_errands.py` moves a v14 database in (goes with the `*_v14` tables next release)
+_PACKAGE_CEILINGS["nucleo/circuit"] -= 56
+_PACKAGE_CEILINGS["nucleo/errands"] -= 23
+_PACKAGE_CEILINGS["nucleo/pulse"] += 7     # same: the errand's «time is over» line moved here from `errands/watch` (one sweep)
+_PACKAGE_CEILINGS["memory"] += 1          # same: the v14→v15 move (`migrate_errands`, temporary) net of `errands_store`
+_TOTAL_MAX -= 34     # same, measured

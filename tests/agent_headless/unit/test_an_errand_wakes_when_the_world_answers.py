@@ -407,14 +407,16 @@ def test_the_SAME_message_arriving_twice_is_one_wake(watcher, env, monkeypatch):
 
 
 def test_an_expired_errand_is_TOLD_once(watcher, env, monkeypatch):
-    """Closing it in silence leaves him believing a gestión is still in flight."""
+    """Closing it in silence leaves him believing a gestión is still in flight. Its life is its task's, so the
+    pulse's one expiry (`workers.lives_over` over `queue.expired`) ends it and tells it, with the errand's own line."""
     notes = []
     from nucleo.events import task_event
+    from nucleo.pulse import workers
     monkeypatch.setattr(task_event, "told", lambda t, **k: notes.append(t))
     _errand(env)
-    asyncio.run(watcher.tick(__import__("time").time() + env.MAX_S + 10))
-    assert len(notes) == 1 and "The time for" in notes[0]
-    asyncio.run(watcher.tick(__import__("time").time() + env.MAX_S + 20))
+    asyncio.run(workers.lives_over(__import__("time").time() + env.MAX_S + 10, lambda g: g))
+    assert len(notes) == 1 and "The time for" in notes[0] and "nadie contestó" in notes[0]
+    asyncio.run(workers.lives_over(__import__("time").time() + env.MAX_S + 20, lambda g: g))
     assert len(notes) == 1, "an ending is news once, not on every beat"
 
 

@@ -179,9 +179,9 @@ def test_a_commitment_already_PAST_lets_the_conversation_go(env, monkeypatch):
     env.close(row["id"], "closed", "hecha")
     assert env.commitment_ahead(env.get(row["id"])) is False
     # WHERE it is released is not the property — that it IS, is. `close` lets go immediately when nothing
-    # is ahead (so an errand that arranged nothing never leaves a ghost) and `_sweep_bindings` is the
+    # is ahead (so an errand that arranged nothing never leaves a ghost) and `sweep_bindings` is the
     # backstop for the ones that were still holding a commitment when they closed.
-    env._sweep_bindings()
+    env.sweep_bindings()
     assert env.last_for_thread("telegram", "777") is None
 
 
@@ -189,7 +189,7 @@ def test_a_commitment_still_AHEAD_keeps_it(env, monkeypatch):
     row = _booked(env, monkeypatch)
     env.close(row["id"], "closed", "hecha")
     assert env.commitment_ahead(env.get(row["id"])) is True
-    env._sweep_bindings()
+    env.sweep_bindings()
     assert env.last_for_thread("telegram", "777")["id"] == row["id"]
 
 
@@ -197,7 +197,7 @@ def test_an_errand_that_arranged_NOTHING_releases_its_conversation_at_once(env):
     row = _order(env)
     env.bind("telegram", "777", row["id"], "c1")
     env.close(row["id"], "abandoned", "nadie contestó")
-    env._sweep_bindings()
+    env.sweep_bindings()
     assert env.last_for_thread("telegram", "777") is None
 
 
@@ -256,5 +256,5 @@ def test_the_sweep_retires_a_binding_once_its_commitment_has_PASSED(env, monkeyp
     env.close(row["id"], "closed", "hecha y verificada")
     assert env.last_for_thread("telegram", "777")["id"] == row["id"], "kept while the meeting is ahead"
     after = time.time() + 4 * 86400            # the meeting has now happened
-    assert env._sweep_bindings(after) >= 1
+    assert env.sweep_bindings(after) >= 1
     assert env.last_for_thread("telegram", "777") is None

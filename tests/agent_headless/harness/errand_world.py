@@ -141,6 +141,8 @@ class World:
             self.advance(watch.COALESCE_S + 0.1)
         asyncio.run(pump.tick(self.now))     # an inbound answer reaches its errand through the router (V2-851 F4)
         asyncio.run(watch.tick(self.now))
+        from nucleo.pulse import workers           # an errand whose life ran out: the queue archives it, said once
+        asyncio.run(workers.lives_over(self.now, lambda goal: goal))
         # A beat is the whole pulse, not just the errand watcher: the messaging owner's own cycle is what
         # pushes the outbound queues onto the bus, with the secret scan on the way. A reply an errand
         # composes during the tick above leaves the engine HERE, one beat later, exactly as in production.

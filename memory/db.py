@@ -205,6 +205,9 @@ class Database:
             if version < 10:      # a distilled `result` was always a request (refactor2710-11 T-01)
                 self.conn.execute("UPDATE memories SET kind='request' WHERE kind='result' "
                                   "AND json_extract(meta,'$.path')='llm'")
+            if "errands" in have:   # v14->v15 (INI-078 C7): an errand is a task of the queue; old tables kept `*_v14`
+                from . import migrate_errands
+                migrate_errands.run(self.conn)
             if version < _schema.SCHEMA_VERSION:
                 self.conn.execute(f"PRAGMA user_version={_schema.SCHEMA_VERSION}")
             self.conn.commit()

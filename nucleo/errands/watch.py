@@ -132,7 +132,7 @@ def _own_errand(ref: str) -> str:
     different objective, which is the exact failure `claim` was written for (V2-692).
 
     An errand's own voice is not a new order from the operator."""
-    head = str(ref or "").split(":", 1)[0].strip()
+    head = str(ref or "").rsplit(":", 1)[0].strip() if ":" in str(ref or "") else ""
     if not head:
         return ""
     try:
@@ -277,16 +277,14 @@ def _watched(now: float) -> list[dict]:
     The bus is an optimisation and this is the record — so the continuity `_note_inbound` gained has to
     exist here too, or it is lost to exactly what `_reconcile` was written for: a restart, a ⏻ that was off
     for longer than one process, a dropped event. A finished errand is only ever looked at while the thing
-    it arranged is still ahead; `_sweep_bindings` retires the rest.
+    it arranged is still ahead; `sweep_bindings` retires the rest.
     """
-    from . import commitment_ahead, live
-    from .. import errands as _e
+    from . import commitment_ahead, ended_rows, live
     rows = list(live(now))
     seen = {str(r.get("id") or "") for r in rows}
     try:
-        for raw in (_e._memory().errands_where(_e.DONE) or []):
-            row = _e._parse(raw)
-            if row and str(row.get("id") or "") not in seen and commitment_ahead(row, now):
+        for row in ended_rows():
+            if str(row.get("id") or "") not in seen and commitment_ahead(row, now):
                 rows.append(row)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"errands: no pude mirar los cerrados con cita por llegar: {e!r}")
@@ -432,27 +430,17 @@ def _wake_for_owed_links(now: float) -> None:
 
 
 def _report_expired(now: float) -> None:
-    """Errands that ENDED on this beat, each told once.
-
-    Two ways to end and they are told differently on purpose: one that was ACHIEVED is announced by the
-    thing that checked the product's own truth (`verify.py`), never by the model that hoped so; one that
-    ran out of time is announced because closing it in silence would leave him believing a gestión is still
-    in flight — the same class of lie as narrating it as done."""
-    from . import sweep
+    """Errands that were ACHIEVED on this beat, each told once — by the thing that checked the product's own truth
+    (`verify.py`), never by the model that hoped so. One that ran out of time is the queue's: `queue.expired` archives
+    it with the line its errand kept for that end (`expiry_why`), and the pulse tells it once (`pulse/workers`)."""
+    from . import sweep_bindings
     from . import verify as _verify
-    # ORDER MATTERS, and a test caught it: `verify.sweep_met` reads `live()`, which sweeps expired errands
-    # as a side effect — so running it first CLOSED the timed-out ones silently and left this loop with
-    # nothing to announce. The expiry sweep goes first and keeps its own list.
-    expired = sweep(now)
-    from nucleo.circuit import ledger
     from nucleo.events import task_event          # each a matter of its errand's row (V2-851 F4)
     for row in _verify.sweep_met(now):
-        task_event.told(f"«{str(row.get('objective') or '')[:90]}» is done and verified.",
-                        task_id=ledger.errand_uid(row.get("id")))
-    for row in expired:
-        # The SENTENCE is the row's own `outcome` (`errands.expiry_why`), never a fixed «nobody answered»: an errand
-        # that reached an agreement and expired unconfirmed is a different piece of news.
-        task_event.told(f"The time for «{str(row.get('objective') or '')[:90]}» is over: "
-                        f"{str(row.get('outcome') or 'nobody answered in time')}. What does he want to do?",
-                        task_id=ledger.errand_uid(row.get("id")), ask=True, ok=False)
+        task_event.told(f"«{str(row.get('objective') or '')[:90]}» is done and verified.", task_id=str(row.get("id")))
+    # LAST: a binding kept past its commitment is a ghost (V2-705)
+    try:
+        sweep_bindings(now)
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"errands: conversation sweep: {e!r}")
 

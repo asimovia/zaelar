@@ -92,9 +92,8 @@ def _tell_operator(errand: dict, proposal: dict) -> None:
     line = (f"{who} proposes a meeting on {when}" + (f" — {what}" if what else "")
             + ". It waits for his yes: it is not in the calendar yet (his yes is the agenda's `accept_proposal`).")
     try:
-        from nucleo.circuit import ledger
         from nucleo.events import task_event      # a question for him, on the errand's row (V2-851 F4)
-        task_event.told(line, task_id=ledger.errand_uid(errand.get("id")), ask=True, goal=what)
+        task_event.told(line, task_id=str(errand.get("id") or ""), ask=True, goal=what)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"errands: could not announce the proposal ({e!r})")
 
@@ -158,7 +157,6 @@ def accept(errand_id: str = "") -> dict:
     res = _book.book(row, decision, party=str(p.get("party") or ""))
     if not res.get("ok"):
         return {"ok": False, "error": str(res.get("why") or "no pude crear la cita")}
-    _retract(row.get("id"))
     return {"ok": True, "date": res.get("date"), "time": res.get("time"),
             "party": p.get("party"), "errand_id": row.get("id")}
 
@@ -176,14 +174,5 @@ def decline(errand_id: str = "") -> dict:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"errands: could not close the declined proposal {row.get('id')} ({e!r})")
         return {"ok": False, "error": "no pude guardar tu respuesta"}
-    _retract(row.get("id"))
     return {"ok": True, "party": p.get("party"), "errand_id": row.get("id")}
 
-
-def _retract(errand_id) -> None:
-    """His answer closed the proposal: the row stops waiting for it."""
-    try:
-        from nucleo.circuit import ledger
-        ledger.resumed(ledger.errand_uid(errand_id))
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"errands: the proposal's wait not cleared ({e!r})")

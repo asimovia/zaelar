@@ -282,9 +282,8 @@ def _newest_errand(errands):
     confirmed one second earlier. An instrument that can only see the happy path describes every other
     outcome as the one failure it knows.
     """
-    from memory import errands_store as store
-    rows = store.errands_where(("contacting", "gathering", "negotiating", "agreed",
-                                "closed", "abandoned", "blocked"), limit=50)
+    from nucleo import errands
+    rows = sorted(errands.live_rows() + errands.ended_rows(), key=lambda r: r.get("created_at") or 0)
     return dict(rows[-1]) if rows else None
 
 

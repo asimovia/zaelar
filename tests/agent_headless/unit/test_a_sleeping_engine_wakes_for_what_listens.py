@@ -141,8 +141,8 @@ def test_an_errand_expiry_and_a_waiting_row_deadline_are_reported_only_ahead():
     row = errands.start("book a table for two at the bistro", window_s=3600, now=now)
     try:
         got = deadlines.upcoming(now)
-        assert got.get("errand") == float(row["expires_at"])
-        assert "errand" not in deadlines.upcoming(row["expires_at"] + 1), "a past expiry is the awake pulse's"
+        assert got.get("task") == float(row["expires_at"]), "an errand's life is its task's: the queue's clock"
+        assert "task" not in deadlines.upcoming(row["expires_at"] + 1), "a past expiry is the awake pulse's"
         ts = ledger.store()
         ts.task_put({"id": "w-1", "goal": "ask him", "state": "running", "created_at": int(now)})
         ledger.waiting("w-1", ledger.USER_ANSWER, "a1", "which day?", now=now)

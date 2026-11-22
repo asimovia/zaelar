@@ -517,60 +517,6 @@ def remembered(rec, *, state: str = "done", outcome: str = "") -> None:
         return
 
 
-# ── errands (V2-683) ─────────────────────────────────────────────────────────────────────────────────────
-#: An errand's own state machine → the task vocabulary. Every LIVE state is `running` from the operator's
-#: side: whether we are contacting, negotiating or gathering is detail for the row's second line, not a
-#: different answer to «is this still going?».
-_ERRAND_STATE = {"gathering": "running", "contacting": "running", "negotiating": "running",
-                 "agreed": "running", "closed": "done", "abandoned": "cancelled", "blocked": "failed"}
-#: …but once its message went out the other party has the next word: the row WAITS for a `reply` (INI-042 #26).
-_AWAITS_REPLY = ("contacting", "negotiating")
-
-
-def errand_uid(errand_id) -> str:
-    """The task id of an errand. Namespaced rather than bare so a trail read by hand says what it came from;
-    the errand's own id is already durable (`errands.new_id()`), so nothing is composed with `boot_id`."""
-    return f"errand:{str(errand_id or '').strip()}"
-
-
-def errand_mirrored(row: dict) -> None:
-    """Keep the `tasks` row of an errand in step with the `errands` row.
-
-    An errand is a commission like any other from where the operator sits — it just happens to be carried by
-    a conversation with somebody rather than by a worker. Before this it had to be SYNTHESISED into the board
-    at the HTTP route (`errands.board_rows`), which is why the board had two row shapes stitched by hand.
-
-    The errand keeps its own table: its state machine, its deadlines and its thread bindings are real columns
-    that a generic task row would flatten, and —the reason it was a table in the first place— its silence is
-    not a stalled worker. This mirrors what the BOARD needs and leaves the rest where it is.
-    """
-    if not isinstance(row, dict) or not row.get("id"):
-        return
-    state = _ERRAND_STATE.get(str(row.get("state") or ""), "running")
-    closed = int(row.get("closed_at") or 0)
-    uid = errand_uid(row["id"])
-    awaits, before = state == "running" and row.get("state") in _AWAITS_REPLY, _ts.task_get(uid) or {}
-    _ts.task_put({
-        "id": uid,
-        "title": str(row.get("title") or row.get("objective") or ""),
-        "goal": str(row.get("objective") or ""),
-        "kind": "encargo",
-        "mode": "now",
-        "state": "waiting" if awaits else "running",   # live; its ending is settled below, an ended row is never rewound
-        "visible": True,
-        "origin": "voz",
-        "surface": "voz",
-        "trace_id": str(row.get("trace_id") or ""),
-        "outcome": str(row.get("outcome") or "")[:400],
-        "created_at": int(row.get("created_at") or 0),
-        "started_at": int(row.get("created_at") or 0),
-    })
-    if awaits != (before.get("waiting_for") == REPLY):          # its clock is kept while it still waits for the reply
-        _ts.task_patch(uid, waiting_for=REPLY if awaits else "", waiting_since=int(time.time()) if awaits else None)
-    if state != "running":
-        _settle(row=uid, state=state, outcome=str(row.get("outcome") or "")[:400], now=closed or None)
-
-
 # ── the operator's board ─────────────────────────────────────────────────────────────────────────────────
 #: Which sub-tab of «Tareas» asks for what. A closed vocabulary, for the reason `surfaces.py` keeps one: an
 #: open string drifts into a taxonomy nobody maintains and the frontend starts guessing.
@@ -600,10 +546,9 @@ def board(scope: str = "live", *, show_all: bool = False) -> list[dict]:
     elif scope in ("recurring", "scheduled"):
         rows = _ts.tasks_where(states=("pending", "running", "waiting"), modes=(scope,),
                                visible_only=not show_all, limit=100)
-    else:                  # his column: the queue's tasks in OPEN's order with their #n (S3), then his errands with people
+    else:                  # his column: the queue's tasks in OPEN's order with their #n (S3), his errands among them
         rows = (_ts.tasks_where(states=_ts.LIVE_STATES, modes=("now",), visible_only=False, limit=100) if show_all
-                else _queue().ordered() + [r for r in _ts.tasks_where(states=_ts.LIVE_STATES, modes=("now",))
-                                           if r.get("kind") == "encargo" and not r.get("owner")])
+                else _queue().ordered())
     if not rows:
         return []
     live: dict = {}
@@ -725,7 +670,7 @@ def scheduled_mirrored(entry: dict) -> None:
     the operator's standing commitments. The worst failure available here is a reminder that silently stops
     existing, which is exactly what a botched migration produces and exactly what nobody notices until the
     day it fails to sound (V2-121). So the scheduler keeps writing where it works, and this gives the board
-    the row it needs. It is the same shape as `errand_mirrored` above, for a different reason.
+    the row it needs.
 
     The move stays on the table; it is written down in V2-728 as deferred, not as done.
     """

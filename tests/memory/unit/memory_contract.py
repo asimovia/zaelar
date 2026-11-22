@@ -133,18 +133,11 @@ BLESSED_INTERNAL_IMPORTS: dict[str, str] = {
     "memory.state": "fixed state table — CLOSEABLE: re-export from the facade",
     "memory.journal": "task journal — CLOSEABLE: re-export from the facade",
     # ── internals with a legitimate, bounded caller ──
-    # V2-683/V2-684: the errand ledger. It IS a facade — the `errands`/`errand_threads` tables and nothing
-    # else, with `nucleo/errands/` owning every rule — and it lives beside `api.py` instead of inside it
-    # because the architecture ratchet asks for a module rather than a higher ceiling on the facade. So the
-    # two rules pointed opposite ways and the extraction won; blessing the result is what makes that
-    # decision visible instead of leaving the boundary test red for a reason nobody wrote down. Closeable
-    # the day `api.py` has room: re-export from there and delete this line.
-    "memory.errands_store": "errand ledger — a facade the size ratchet forced OUT of api.py (V2-683)",
-    # V2-728: the task ledger, for exactly the same reason and under the same rule — the `tasks`/
-    # `task_artifacts` tables and nothing else, with `nucleo/circuit/ledger.py` owning every decision. ONE
+    # V2-728: the task ledger — a facade the size ratchet forced OUT of `api.py` — the `tasks`/
+    # `task_artifacts`/`task_threads` tables and nothing else, with `nucleo/circuit/ledger.py` owning every decision. ONE
     # importer in production, on purpose: the HTTP layer asks `nucleo.circuit.ledger.board()` rather than
     # reaching in here, so blessing this costs the boundary one line and not a route.
-    "memory.tasks_store": "task ledger — same shape as errands_store, one production importer (V2-728)",
+    "memory.tasks_store": "task ledger (errands among its tasks since INI-078 C7), one production importer (V2-728)",
     "memory.writer": "the single writer — touched by memory_agent, which IS the writer",
     "memory.rerank": "reranker state for the config panel",
     "memory.embeddings": "backend state/dimension for the config panel and boot",

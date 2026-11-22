@@ -22,7 +22,9 @@ What this holds is the STATE of an errand; what to say and when to stop is brief
 model (row 4), inside a mandate the operator granted once.
 
 Not memory either. Nothing here is a fact about the operator: it is process state, the same boundary
-`rehydrate.py` draws for its own trail, and it lives in its own table rather than in a pill.
+`rehydrate.py` draws for its own trail. Its record is a task of the ONE queue (INI-078 C7): `owner='errand'`, born
+`waiting` for the other side's `reply`, living until `lives_until` (the queue's own expiry archives it), its
+third-party state in the row's `progress["errand"]`, and its conversations in `task_threads`.
 
 ## The two rules that keep it from becoming a nuisance
 
@@ -72,20 +74,33 @@ _WORD_HOURS = {"una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6
 _WORD_HOURS_RE = re.compile(r"\b(" + "|".join(_WORD_HOURS) + r")\s*(horas?|hours?)\b")
 
 
-def _memory():
-    """The errands' own facade inside the memory package (`memory/errands_store.py`). Same boundary
-    `nucleo/routes/` keeps — nothing here touches `db`, the schema or the retriever — and it is a
-    separate module rather than more of `memory/api.py` because that file is at its size ceiling and the
-    ratchet asks for a module instead of a bigger number."""
-    from memory import errands_store
-    return errands_store
+
+#: where an errand's own state rides in its task row's `progress`
+KEY = "errand"
+#: an errand's ending → the task's archived state
+_ENDS = {"closed": "done", "abandoned": "cancelled", "blocked": "failed"}
+_ENDED = {v: k for k, v in _ENDS.items()}
+#: the errand's own fields, kept in `progress[KEY]` (the rest of the errand is columns of its task row)
+_OWN = ("state", "objective", "mandate", "unknowns", "done_when", "last_inbound", "wake_count", "deadline",
+        "created_at")
+
+
+def _store():
+    """The task table, through the ledger's one handle (the memory boundary keeps one importer of it)."""
+    from nucleo.circuit import ledger
+    return ledger.store()
+
+
+def _queue():
+    from nucleo import queue
+    return queue
 
 
 def new_id() -> str:
-    """Unpredictable on purpose. `escalate._seq` restarts at 0 in every process, and an id that repeats
-    across restarts is how V2-259's errand landed in the previous session's sheet — here it would be how a
-    conversation binds to somebody else's errand."""
-    return f"e{int(time.time() * 1000) % 10_000_000}-{secrets.token_urlsafe(5)}"
+    """Unpredictable on purpose — and it IS the errand's task id. `escalate._seq` restarts at 0 in every process, and
+    an id that repeats across restarts is how V2-259's errand landed in the previous session's sheet — here it would
+    be how a conversation binds to somebody else's errand."""
+    return f"errand:e{int(time.time() * 1000) % 10_000_000}-{secrets.token_urlsafe(5)}"
 
 
 def window_from(text: str, default_s: float = DEFAULT_WINDOW_S) -> float:
@@ -155,26 +170,40 @@ def start(objective: str, *, kind: str = "", mandate: dict | None = None, title:
         "unknowns": list(unknowns or []), "done_when": dict(done_when or {}),
         "last_inbound": "", "wake_count": 0, "trace_id": trace or "",
         "deadline": int(deadline), "expires_at": int(min(deadline + grace, now + ceiling)),
-        "created_at": int(now), "updated_at": int(now), "closed_at": 0, "outcome": "",
+        "created_at": int(now), "closed_at": 0, "outcome": "",
     }
-    _save(row)
+    q = _queue()
+    # a task of the queue in the errand lane, born waiting for the other side's word; its life is `lives_until`
+    if not q.add("errand", row["title"], goal=obj, kind="encargo", trace=row["trace_id"], task_id=row["id"],
+                 playbook=row["kind"], lives_until=row["expires_at"], surface="voz", visible=True,
+                 started_at=row["created_at"], progress=_progress(row, {})) \
+            or not q.signal(row["id"], "wait", by="owner", waiting_for=_REPLY):
+        logger.warning(f"errands: {row['id']} not born in the queue")
+        return None
+    _changed()
     _emit("🎯 encargo abierto", row)
     return row
 
 
-def _save(row: dict) -> None:
-    """Persist an errand AND mirror it onto the operator's task board (V2-728).
+_REPLY = "reply"   # what an open errand waits for: the OTHER party has the next word (`circuit.waits.REPLY`)
 
-    One function rather than five call sites of `errand_put`, for the reason the board needed rebuilding in
-    the first place: a rule each writer has to remember is a rule that ends up missing from one of them.
-    The mirror is best-effort — a board that failed to update must never lose the errand itself.
-    """
-    _memory().errand_put(row)
-    try:
-        from nucleo.circuit import ledger as _tasks
-        _tasks.errand_mirrored(row)
-    except Exception:  # noqa: BLE001
-        logger.debug("errands: no pude reflejar el encargo en el tablero de tareas", exc_info=True)
+
+def _progress(row: dict, before: dict) -> dict:
+    """The row's `progress` with this errand's own state, and the line its expiry would mean (`queue.ON_EXPIRY`)."""
+    return {**(before or {}), KEY: {k: row.get(k) for k in _OWN}, "on_expiry": expiry_why(row)}
+
+
+def _save(row: dict) -> bool:
+    """Write an OPEN errand's own state onto its task row — a `progress` signal of its owner. False when the row is
+    not an open task of the queue (an ended errand changes only by `reopen`)."""
+    task = _store().task_get(row["id"]) or {}
+    ok = _queue().signal(row["id"], "progress", by="owner", progress=_progress(row, task.get("progress") or {}),
+                         title=str(row.get("title") or "")[:200], lives_until=int(row.get("expires_at") or 0) or None)
+    _changed()
+    return ok
+
+
+def _changed() -> None:
     try:
         from nucleo.pulse import wake          # its expiry and its conversations move the next wake instant
         wake.note_changed()
@@ -183,33 +212,38 @@ def _save(row: dict) -> None:
 
 
 def get(errand_id: str) -> dict | None:
-    return _parse(_memory().errand_get(errand_id))
+    return _parse(_store().task_get(errand_id))
+
+
+def _rows(open_only: bool) -> list[dict]:
+    """The errand lane's rows (open, or ended), parsed."""
+    q = _queue()
+    want = (q.PENDING, q.RUNNING, q.WAITING) if open_only else q.ARCHIVED
+    return [p for p in (_parse(r) for r in _store().queue_rows("errand") if r.get("state") in want) if p]
 
 
 def live(now: float | None = None) -> list[dict]:
-    """Every errand still running, expired ones swept first so nobody reads a dead one as open."""
-    sweep(now)
-    return [_parse(r) for r in _memory().errands_where(LIVE) if r]
+    """Every errand still running and still inside its life (one past it is the queue's to archive, never «open»)."""
+    now = time.time() if now is None else now
+    return [r for r in _rows(True) if not r.get("expires_at") or now <= float(r["expires_at"])]
 
 
 def live_rows() -> list[dict]:
-    """The errands still open, read WITHOUT sweeping — for a reader that must not close one in silence (the wake
-    report reads it; the expiry is announced only by the pulse's own sweep, `watch._report_expired`)."""
-    return [p for p in (_parse(r) for r in _memory().errands_where(LIVE)) if p]
+    """The errands still open, whatever their clock — for a reader that must not judge one ended (the wake report)."""
+    return _rows(True)
 
 
-def next_expiry(now: float | None = None) -> float | None:
-    """The earliest instant an open errand runs out of time (`expires_at`) still ahead of `now`, or None."""
-    now = time.time() if now is None else now
-    ahead = [float(r.get("expires_at") or 0) for r in _memory().errands_where(LIVE)]
-    ahead = [t for t in ahead if t > now]
-    return min(ahead) if ahead else None
+def ended_rows() -> list[dict]:
+    """The errands that ended (kept archived in the queue): their conversations may still remember them (V2-705)."""
+    return _rows(False)
+
+
 
 
 def bind(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
     """Give a conversation to an errand. False when another errand already holds it: a thread answered by
     two objectives is how the same person gets two different replies to one message."""
-    ok = _memory().errand_bind_thread(platform, chat_id, errand_id, contact_id)
+    ok = _store().thread_bind(platform, chat_id, errand_id, contact_id)
     if not ok:
         # A FINISHED incumbent is not an incumbent. Since V2-705 the binding OUTLIVES the close (see
         # `close`), so the row a new errand collides with is routinely one that is already over — and
@@ -217,14 +251,13 @@ def bind(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
         # incident with the roles swapped. A LIVE holder still wins here; displacing one is `claim`'s
         # decision, taken out loud, and never a side effect of binding.
         held = last_for_thread(platform, chat_id)
-        if held and str(held.get("state") or "") in DONE:
-            ok = _memory().errand_rebind_thread(platform, chat_id, errand_id, contact_id)
+        if not held or str(held.get("state") or "") in DONE:
+            ok = _store().thread_bind(platform, chat_id, errand_id, contact_id, replace=True)
     if ok:
-        logger.info(f"errands: {errand_id} ahora es dueño de {platform}:{chat_id}")
+        logger.info(f"errands: {errand_id} owns {platform}:{chat_id}")
     else:
-        logger.warning(f"errands: {platform}:{chat_id} ya pertenece a otro encargo — {errand_id} no lo toma")
+        logger.warning(f"errands: {platform}:{chat_id} belongs to another errand — {errand_id} does not take it")
     return ok
-
 
 def claim(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
     """Give a conversation to a NEWBORN errand, taking it from whatever still holds it (V2-692).
@@ -256,9 +289,8 @@ def claim(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
 
 def _tell(text: str, errand: dict | None = None) -> None:
     """A matter of this errand: on its row and said once out of turn (V2-851 F4)."""
-    from nucleo.circuit import ledger
     from nucleo.events import task_event
-    task_event.told(text, task_id=ledger.errand_uid((errand or {}).get("id")) if errand else "",
+    task_event.told(text, task_id=str((errand or {}).get("id") or ""),
                     key=f"errand:{abs(hash(text)) % 10**10}")
 
 
@@ -269,7 +301,7 @@ def last_for_thread(platform: str, chat_id) -> dict | None:
     answers «has anything been arranged in this conversation?», which is a different question and must not
     be answered by the same lookup — reading a closed errand as the owner is exactly how a message six
     weeks later would wake something that is over."""
-    return _parse(_memory().errand_for_thread(platform, chat_id))
+    return _parse(_store().thread_task(platform, chat_id))
 
 
 def commitment_ahead(row: dict | None, now: float | None = None) -> bool:
@@ -288,42 +320,42 @@ def commitment_ahead(row: dict | None, now: float | None = None) -> bool:
         return False
 
 
-def _sweep_bindings(now: float | None = None) -> int:
+def sweep_bindings(now: float | None = None) -> int:
     """Retire the bindings of finished errands whose commitment has passed. Returns how many were retired.
 
     This is the other half of «the binding outlives the close»: without it, every conversation would carry
     a dead gestión for ever and `bind` would be displacing ghosts. A LIVE errand is never touched here —
     only `close` ends one."""
     n = 0
-    for row in (_memory().errands_where(DONE) or []):
-        parsed = _parse(row) or {}
-        if commitment_ahead(parsed, now):
+    for row in ended_rows():
+        if commitment_ahead(row, now):
             continue
-        eid = str(parsed.get("id") or row.get("id") or "")
-        if eid and _memory().errand_threads(eid):
-            _memory().errand_unbind(eid)
+        if _store().threads_of(row["id"]):
+            _store().thread_unbind(row["id"])
             n += 1
     return n
 
 
 def for_thread(platform: str, chat_id) -> dict | None:
     """The errand a conversation belongs to, or None. Runs per inbound message, so it is ONE indexed read."""
-    row = _parse(_memory().errand_for_thread(platform, chat_id))
+    row = _parse(_store().thread_task(platform, chat_id))
     if row and row.get("state") in DONE:
         return None                      # a finished errand owns nothing, whatever the binding says
     return row
 
 
 def threads(errand_id: str) -> list[dict]:
-    return _memory().errand_threads(errand_id)
+    return _store().threads_of(errand_id)
 
 
 def update(errand_id: str, **fields) -> dict | None:
-    """Move an errand forward. Only the fields named travel; the rest of the row is untouched."""
-    row = _memory().errand_get(errand_id)
+    """Move an OPEN errand forward. Only the fields named travel; the rest of the row is untouched. An ending named
+    here is `close`'s."""
+    row = get(errand_id)
     if not row:
         return None
-    row = _parse(row)
+    if str(fields.get("state") or "") in DONE:
+        return close(errand_id, str(fields["state"]), str(fields.get("outcome") or ""))
     for k, v in fields.items():
         if k in ("state", "title", "objective", "kind", "last_inbound", "wake_count", "unknowns",
                  "done_when", "mandate", "deadline", "expires_at", "outcome"):
@@ -357,23 +389,25 @@ def close(errand_id: str, outcome: str = "closed", why: str = "", now: float | N
     existed, so it woke nothing, connected to nothing, and died in an inbox whose notify policy is `never`.
     In his words: «no es capaz de conectar una tarea con otra».
 
-    So the binding now outlives the close, and `_sweep_bindings` retires it when the COMMITMENT has passed —
+    So the binding now outlives the close, and `sweep_bindings` retires it when the COMMITMENT has passed —
     his own criterion over a fixed window: a conversation remembers its gestión for as long as the thing it
     arranged is still ahead, and goes back to being ordinary mail afterwards.
     """
     row = get(errand_id)
-    if not row:
-        return None
+    if not row or str(row.get("state") or "") in DONE:
+        return row                       # already ended: its row is archived, and an archive takes no more signals
     now = time.time() if now is None else now
     row["state"] = outcome if outcome in DONE else "closed"
     row["closed_at"] = int(now)
     row["outcome"] = (why or "")[:200]
-    _save(row)
+    _save(row)                           # its own state first, while the row still takes signals
+    _queue().signal(row["id"], _ENDS[row["state"]], by="owner", outcome=row["outcome"] or row["state"])
+    _changed()
     # An errand that arranged NOTHING leaves its conversation on the way out, exactly as it always did —
     # there is no commitment for the thread to remember, so keeping the row would only make a ghost that
-    # `_sweep_bindings` has to clean up later. The binding is kept ONLY where it means something.
+    # `sweep_bindings` has to clean up later. The binding is kept ONLY where it means something.
     if not commitment_ahead(row, now):
-        _memory().errand_unbind(errand_id)
+        _store().thread_unbind(errand_id)
     _emit("✅ encargo cerrado" if row["state"] == "closed" else "🕰 encargo terminado", row)
     return row
 
@@ -394,16 +428,17 @@ def reopen(errand_id: str, why: str = "", now: float | None = None) -> dict | No
     if not row or str(row.get("state") or "") not in DONE:
         return row
     now = time.time() if now is None else now
-    out = update(errand_id, state="negotiating", outcome=(why or "reabierto: la conversación sigue")[:200],
-                 deadline=int(max(int(row.get("deadline") or 0), now + DEFAULT_WINDOW_S)),
-                 expires_at=int(max(int(row.get("expires_at") or 0), now + 24 * 3600)))
-    if out is not None:
-        try:
-            _save({**out, "closed_at": None})
-        except Exception:  # noqa: BLE001
-            pass
-        logger.info(f"errands: {errand_id} REABIERTO — su conversación sigue viva y la cita no ha pasado")
-        _emit("↩️ encargo reabierto", out)
+    lives = int(max(int(row.get("expires_at") or 0), now + 24 * 3600))
+    q = _queue()      # the same task, back from its archive and waiting for the other side's word again
+    if not (q.signal(errand_id, "reopen", by="owner", lives_until=lives)
+            and q.signal(errand_id, "wait", by="owner", waiting_for=_REPLY)):
+        return row
+    out = {**row, "state": "negotiating", "outcome": (why or "reabierto: la conversación sigue")[:200],
+           "deadline": int(max(int(row.get("deadline") or 0), now + DEFAULT_WINDOW_S)), "expires_at": lives,
+           "closed_at": 0}
+    _save(out)
+    logger.info(f"errands: {errand_id} REOPENED — its conversation is alive and the meeting is still ahead")
+    _emit("↩️ encargo reabierto", out)
     return out
 
 
@@ -424,41 +459,18 @@ def expiry_why(row: dict) -> str:
     return "nadie contestó dentro del plazo"
 
 
-def sweep(now: float | None = None) -> list[dict]:
-    """Close what ran out of time. Returns the errands closed by THIS sweep, so the caller can tell him."""
-    now = time.time() if now is None else now
-    out = []
-    for r in _memory().errands_where(LIVE):
-        if int(r.get("expires_at") or 0) and now > int(r["expires_at"]):
-            parsed = _parse(r) or r
-            closed = close(r["id"], "abandoned", expiry_why(parsed), now=now)
-            if closed:
-                out.append(closed)
-    # LAST: a binding kept past its commitment is a ghost, and the errands closed just above are exactly
-    # the ones whose conversations must be released now (V2-705).
-    try:
-        _sweep_bindings(now)
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"errands: barrido de conversaciones: {e!r}")
-    return out
-
-
 # ── what the operator and the brain get to see ──────────────────────────────────────────────────────────
 def live_phases(now: float | None = None) -> dict:
     """`{task id → the errand's readable second line}` for the open ones, e.g. «esperando respuesta · quedan 2 h».
 
-    V2-728 — what is left of `board_rows()`. That function SYNTHESISED a whole worker-shaped row per errand so
-    the board could show it, which is how the board came to have two row shapes stitched together at the HTTP
-    route. The row itself is now mirrored into `tasks` when the errand is written (`_save`), and the only
-    thing left that cannot be a stored column is this line: it is derived from a clock, so it is computed
-    when read, exactly like a worker's `phase` is.
+    The errand IS a task row of the queue, so the board lists it like any other; the only thing that cannot be a
+    stored column is this line: it is derived from a clock, so it is computed when read, like a worker's `phase`.
     """
     now = time.time() if now is None else now
-    from nucleo.circuit import ledger as _tasks
     out = {}
     for r in live(now):
         left = max(0, int(r.get("deadline") or 0) - int(now))
-        out[_tasks.errand_uid(r["id"])] = _phase_line(r, left)
+        out[r["id"]] = _phase_line(r, left)
     return out
 
 
@@ -473,19 +485,25 @@ def _phase_line(row: dict, left_s: int) -> str:
 
 
 def _parse(row) -> dict | None:
-    """A stored row with its JSON columns read back. Never raises: an unreadable column costs a field, and
-    the errand still has to be visible and closable."""
-    if not row:
+    """An errand's task row read as the errand (its columns plus its own state in `progress[KEY]`). None for a row
+    that is not an errand's. Never raises: an unreadable field costs that field, and the errand still has to be
+    visible and closable."""
+    if not row or row.get("owner") != "errand":
         return None
-    out = dict(row)
-    for k in ("mandate", "done_when", "unknowns"):
-        v = out.get(k)
-        if isinstance(v, str):
-            try:
-                out[k] = json.loads(v or ("[]" if k == "unknowns" else "{}"))
-            except Exception:
-                out[k] = [] if k == "unknowns" else {}
-    return out
+    own = dict((row.get("progress") or {}).get(KEY) or {})
+    state = str(own.get("state") or "contacting")
+    if row.get("state") in _ENDED and state not in DONE:      # archived by the queue itself (its life ran out)
+        state = _ENDED[str(row["state"])]
+    return {
+        "id": str(row.get("id") or ""), "kind": str(row.get("playbook") or "generic"),
+        "title": str(row.get("title") or ""), "objective": str(own.get("objective") or row.get("goal") or ""),
+        "mandate": dict(own.get("mandate") or {}), "state": state, "unknowns": list(own.get("unknowns") or []),
+        "done_when": dict(own.get("done_when") or {}), "last_inbound": str(own.get("last_inbound") or ""),
+        "wake_count": int(own.get("wake_count") or 0), "trace_id": str(row.get("trace_id") or ""),
+        "deadline": int(own.get("deadline") or 0), "expires_at": int(row.get("lives_until") or 0),
+        "created_at": int(own.get("created_at") or row.get("created_at") or 0),
+        "closed_at": int(row.get("finished_at") or 0) if state in DONE else 0, "outcome": str(row.get("outcome") or ""),
+    }
 
 
 def _emit(label: str, row: dict) -> None:

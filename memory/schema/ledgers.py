@@ -1,4 +1,5 @@
-"""Process state that shares the file but is never a memory pill: playbook routes, errands, tasks, notices and push
+"""Process state that shares the file but is never a memory pill: playbook routes, tasks (errands among them) and the
+conversations they own, notices and push
 devices. Each table has one owner module that holds every rule; these are only its DDL."""
 
 # V2-594 · PLAYBOOK_ROUTES — for a DOMAIN of errand, the ORDER of external channels to try (one row per (domain,
@@ -28,55 +29,30 @@ PLAYBOOK_ROUTES_INDEXES = [
 ]
 
 
-# V2-683 · ERRANDS — an errand with a THIRD PARTY that outlives the turn, the worker and the restart (somebody
-# may answer in ten hours). PROCESS state, never a pill: nothing here is a fact about the operator. A TABLE and
-# not a `sys_kv` row because every inbound message asks «does this chat belong to an errand?», and that must be
-# an indexed lookup by (platform, chat_id), not a scan of every open errand.
-ERRANDS = """
-CREATE TABLE IF NOT EXISTS errands (
-  id            TEXT PRIMARY KEY,
-  kind          TEXT NOT NULL DEFAULT 'generic',
-  title         TEXT,
-  objective     TEXT NOT NULL,
-  mandate       TEXT,
-  state         TEXT NOT NULL DEFAULT 'contacting',
-  unknowns      TEXT,
-  done_when     TEXT,
-  last_inbound  TEXT,
-  wake_count    INTEGER NOT NULL DEFAULT 0,
-  trace_id      TEXT,
-  deadline      INTEGER NOT NULL,
-  expires_at    INTEGER NOT NULL,
-  created_at    INTEGER NOT NULL,
-  updated_at    INTEGER NOT NULL,
-  closed_at     INTEGER,
-  outcome       TEXT
-)
-"""
-# ONE errand per conversation, by construction: a thread licensed to two errands gets a reply answered twice, by
-# two objectives. The primary key makes it impossible; the second errand is refused naming the open one.
-ERRAND_THREADS = """
-CREATE TABLE IF NOT EXISTS errand_threads (
+# TASK_THREADS — which task a conversation with a third party belongs to (an errand, `nucleo/errands`; V2-683). ONE
+# task per conversation, by construction: a thread licensed to two errands gets a reply answered twice, by two
+# objectives — the primary key makes it impossible. Its own table, not a column of `tasks`, because every inbound
+# message asks «does this chat belong to a task?», and that is one indexed lookup by (platform, chat_id).
+# v14 → v15: the errand itself is a task of the queue (`owner='errand'`); the old `errands` / `errand_threads` tables
+# are copied in and kept renamed `*_v14` for one release (`memory/migrate_errands.py`), then dropped.
+TASK_THREADS = """
+CREATE TABLE IF NOT EXISTS task_threads (
   platform   TEXT NOT NULL,
   chat_id    TEXT NOT NULL,
-  errand_id  TEXT NOT NULL,
+  task_id    TEXT NOT NULL,
   contact_id TEXT,
   bound_at   INTEGER NOT NULL,
   PRIMARY KEY (platform, chat_id)
 )
 """
-ERRANDS_INDEXES = [
-    "CREATE INDEX IF NOT EXISTS idx_errands_state ON errands(state, expires_at)",
-    "CREATE INDEX IF NOT EXISTS idx_errand_threads_errand ON errand_threads(errand_id)",
-]
+TASK_THREADS_INDEXES = ["CREATE INDEX IF NOT EXISTS idx_task_threads_task ON task_threads(task_id)"]
 
 
 # V2-728 · TASKS — the durable record of a user commission: ONE thing that survives the turn, the worker and the
 # restart, so the operator can hand it over and forget it. The split of responsibilities is the design:
 #   · this table holds what is TRUE ABOUT THE TASK and changes rarely (name, ask, state, times, where the result is);
 #   · `dispatch._SESSIONS` keeps the worker's HOT detail (phase, steps, pct) in RAM — it churns every second;
-#   · `errands` keeps the third-party state machine and gains `task_id` rather than being absorbed: an errand's
-#     silence is not a stalled worker.
+#   · an errand with a third party is a row here too (v15, `owner='errand'`): its state machine rides in `progress`.
 # `id` is TEXT and must be STABLE ACROSS RESTARTS: a per-process counter repeats between runs (V2-259), and a row
 # that outlives the process cannot be keyed by one.
 TASKS = """

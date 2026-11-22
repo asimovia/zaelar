@@ -10,7 +10,8 @@
 > **At a glance**
 > - **Schema v9, 18 tables** (on a fresh `zaelar.db`): `state`, `memories` + `vec_memories` + `fts_memories`,
 >   `edges`, `episodic`, `journal`, `sys_kv`, `tasks` + `task_artifacts` + `fts_tasks` (v9 adds `tasks.verdict`),
->   `errands` + `errand_threads`, `playbook_routes`, `paraphrase_index` + `vec_paraphrases`,
+>   `task_threads` (v15: an errand is a task of the queue; the old `errands` + `errand_threads` are kept renamed
+>   `*_v14` for one release), `playbook_routes`, `paraphrase_index` + `vec_paraphrases`,
 >   `vault_meta` + `vault_secrets`.
 > - **Spoken rules are not memory** (V2-806): they are rows of the rules table (`rules/`, its own table in the same
 >   `zaelar.db`), imported once from the old `state.rules` / `state.rule_scopes`; memory neither holds nor renders

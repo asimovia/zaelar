@@ -125,13 +125,7 @@ def test_the_orphan_sweep_and_a_restart_cut_are_settled(fresh_db, states):
 
 
 def test_a_mirror_ends_through_settle_once_and_is_never_rewound(fresh_db, states):
-    errand = {"id": "e1", "objective": "book a table", "state": "closed", "closed_at": int(time.time()),
-              "outcome": "booked for 21:00", "created_at": int(time.time()) - 60}
-    T.errand_mirrored({**errand, "state": "contacting"})
-    T.errand_mirrored(errand)
-    T.errand_mirrored(errand)                           # the mirror is re-written; the ending is said once
-    assert ts.task_get("errand:e1")["state"] == "done"
-    assert _of(states, "errand:e1") == [("done", "settle")]
+    """A scheduled job's mirror row (an errand is no mirror since INI-078 C7: its row is its task of the queue)."""
     job = {"id": 5, "status": "fired", "updated": int(time.time()), "detail": {"schedule": {"type": "once"}}}
     T.scheduled_mirrored(job)
     T.scheduled_mirrored(job)

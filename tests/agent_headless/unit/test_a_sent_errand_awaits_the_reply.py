@@ -28,7 +28,7 @@ def er(tmp_path, monkeypatch):
 
 def _row(er, errand):
     from nucleo.circuit import ledger
-    return ledger.store().task_get(ledger.errand_uid(errand["id"]))
+    return ledger.store().task_get(errand["id"])
 
 
 def test_a_sent_errand_waits_for_the_reply_not_running(er):
@@ -39,19 +39,22 @@ def test_a_sent_errand_waits_for_the_reply_not_running(er):
     assert row["state"] == "waiting" and row["waiting_for"] == ledger.REPLY
     assert row["waiting_since"]
     board = ledger.board("live")
-    assert [r["id"] for r in board] == [ledger.errand_uid(e["id"])], "a waiting errand stays on the live board"
+    assert [r["id"] for r in board] == [e["id"]], "a waiting errand stays on the live board"
 
 
-def test_the_reply_wait_keeps_its_clock_and_ends_when_the_work_is_ours(er):
+def test_the_reply_wait_keeps_its_clock_for_the_errands_whole_life(er):
+    """An errand is a task of the queue that WAITS for the world for as long as it lives (INI-078 C7): who has the
+    next word is its own state (`negotiating` · `agreed`), read on its second line — the row never runs, so it never
+    holds its lane and never reads as a stalled worker."""
     from nucleo.circuit import ledger
     e = er.start("organizar una reunión con Iván esta tarde")
     since = _row(er, e)["waiting_since"]
     er.update(e["id"], state="negotiating")            # they answered, we answered back: their word again
     row = _row(er, e)
     assert row["state"] == "waiting" and row["waiting_for"] == ledger.REPLY and row["waiting_since"] == since
-    er.update(e["id"], state="agreed")                 # now the work is ours: it runs
+    er.update(e["id"], state="agreed")                 # agreed: it waits for the agenda's truth, same row, same clock
     row = _row(er, e)
-    assert row["state"] == "running" and not row["waiting_for"]
+    assert row["state"] == "waiting" and row["waiting_since"] == since and er.get(e["id"])["state"] == "agreed"
 
 
 def test_a_closed_errand_still_lands_in_done(er):

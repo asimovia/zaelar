@@ -376,7 +376,7 @@ def _tell_operator(text: str, errand: dict | None = None, *, ask: bool = False) 
     """A matter of this errand for him: on its row (a question makes it wait) and said once out of turn (V2-851 F4)."""
     from nucleo.circuit import ledger
     from nucleo.events import task_event
-    task_event.told(text, task_id=ledger.errand_uid(errand.get("id")) if errand else "", ask=ask,
+    task_event.told(text, task_id=str((errand or {}).get("id") or ""), ask=ask,
                     key=f"errand:{abs(hash(text)) % 10**10}")
 
 
