@@ -763,32 +763,6 @@
     }
    }
   },
-  "search_listings": {
-   "act": "listings.search",
-   "door": "task",
-   "op": "listings",
-   "about": "listings for sale or rent he wants found (a car, a flat, a laptop, tickets): real rows with price and link land on his results sheet; too few and the deep search starts by itself (never start_task for the same hunt); keep the filters he did not drop",
-   "schema": {
-    "type": "object",
-    "required": [
-     "query"
-    ],
-    "properties": {
-     "query": {
-      "type": "string"
-     },
-     "price_max": {
-      "type": "number"
-     },
-     "price_min": {
-      "type": "number"
-     },
-     "condition": {
-      "type": "string"
-     }
-    }
-   }
-  },
   "forget_memory": {
    "act": "memory.forget",
    "door": "memory",
@@ -962,7 +936,7 @@
  "cover": {
   "_comment": "The line said while a voice answer works (`cover.cover_line`): the class of each tool the model calls first (a read not named here is a look; an act not named here is an act), and the classes of the catalog a chosen line may come from for each — a short acknowledgement fits every one. The classes are the pack's: short = fillers, act = fillers_action, the rest covers_<class>.",
   "tools": {
-   "search": ["web_search", "search_listings", "show_images"],
+   "search": ["web_search", "show_images"],
    "recall": ["recall"],
    "long": ["start_task", "build_widget", "reopen_task"],
    "wait": ["a2a_send", "a2a_connect", "cluster_send", "connect_cluster"]
@@ -997,14 +971,13 @@
  },
  "route_class": {
   "_comment": "INI-078 segregation S1: what the one decider's acts say about his batch — B a new task, C words to a task already open, D a change to the queue; an act in none of them (or no act) is A, the conversation (`route.class_of`)",
-  "B": ["start_task", "build_widget", "search_listings"],
+  "B": ["start_task", "build_widget"],
   "C": ["task_say", "resume_task", "reopen_task"],
   "D": ["stop_task", "task_priority", "task_move"]
  },
  "task_acts": [
   "start_task",
-  "build_widget",
-  "search_listings"
+  "build_widget"
  ],
  "receipt_answer": [
   "result",

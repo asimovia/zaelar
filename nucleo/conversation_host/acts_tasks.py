@@ -13,8 +13,6 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
   note       `support_note.spoken`: his words kept as a note for the support team, nothing else done
   answer     `switchboard.act.deliver`, the one door his words take to a process: a waiting question's answer (a plain
              yes or no decides the act it held), a running worker's next words — the process the model named by id
-  listings   `search_listing.hunt`: the fast listings pass on the engine's loop — the rows on his results sheet, too few
-             and the deep search is an errand already started; the fact (how many, the rows, the sheet) is returned
 
 What each returns is the door's own fact: the model says it. His spoken words to a process already open are not an act
 of the model's: they reach that process by the switchboard (`route.py`) before the model is called.
@@ -182,28 +180,6 @@ def _note(args: dict) -> ToolResult:
     return ToolResult("ok" if kept else "failed", {"kept": True} if kept else {"reason": "no_note"})
 
 
-#: how much of the sheet's rows the fact carries back to the model
-LISTING_ROWS_CHARS = 1600
-
-
-def _listings(args: dict) -> ToolResult:
-    import asyncio
-
-    from nucleo.acts import search_listing
-    from nucleo.conversation_host import routing, tools_read
-    from nucleo.conversation_host.acts_widget import _on_engine_loop
-    if not str(args.get("query") or "").strip():
-        return ToolResult("failed", {"reason": "no_query"})
-    got = asyncio.run(_on_engine_loop(search_listing.hunt(routing.said() or str(args["query"]), args)))
-    res = got.get("res") or {}
-    rows = str(res.get("ctx") or "")[:LISTING_ROWS_CHARS]
-    fact = {"found": int(res.get("n") or 0), "on_his_results_sheet": bool(res.get("delivered")),
-            "deep_search_started": bool(res.get("escalated") or res.get("pending")), "rows": rows or None}
-    return ToolResult("ok" if fact["found"] or fact["deep_search_started"] else "failed",
-                      {k: v for k, v in fact.items() if v is not None},
-                      tools_read._text_evidence(f"listings:{res.get('sheet') or ''}", rows) if rows else ())
-
-
 def _say(args: dict) -> ToolResult:
     """His words to what an open task DOES, the task named by its `#n` (or a question's key OPEN lists): its question
     answered, a yes or a no, a fact added or changed — by the one delivery door (R-3: the model decides, no router)."""
@@ -244,7 +220,7 @@ def _reopen_it(row: dict, words: str) -> ToolResult:
                       if tid else {"reason": "the errand door did not reopen it", "task": tag})
 
 
-DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _listings, _start, _resume, _reopen, _stop,
+DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _start, _resume, _reopen, _stop,
                                              _unschedule, _sign_in, _note)}
 
 

@@ -794,7 +794,6 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `a2a_send` | act · network:a2a_send | write to a friend's agent he is connected with (read_state network), by the person's name | `a2a.message` |
 | `a2a_connect` | act · network:a2a_connect | ask to connect with a contact's agent, by the person's name: the other side accepts | `a2a.connect` |
 | `a2a_grant` | act · network:a2a_grant | share one of his items with a connected friend's agent, or stop (stop: true): calendar (free/busy), agenda.list, activity.history, activity.live | `a2a.grant` |
-| `search_listings` | act · task:listings | listings for sale or rent he wants found (a car, a flat, a laptop, tickets): real rows with price and link land on his results sheet; too few and the deep search starts by itself (never start_task for the same hunt); keep the … | `listings.search` |
 | `forget_memory` | act · memory:forget | forget pills of his memory he asks you to forget, by their ids (read them first with recall); undoable | `memory.forget` |
 | `correct_memory` | act · memory:correct | correct one pill of his memory he says is wrong, by its id (read it first with recall), with the right text | `memory.correct` |
 | `task_say` | act · task:say | his words to an open task, by its #number in OPEN, only when they are about what that task DOES: they answer its question, authorize or refuse it (is: yes or no), give or change a fact of it (is: answer or add). A remark about … | `errand.answer` |

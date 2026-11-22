@@ -1299,8 +1299,9 @@ Flash keeps the conversation; the row is what both brains read.
  how many to evaluate; the research brief's breadth is the composer's (CRIT-S11). — since 2026-10-10, narrowed
  2026-11-02 · nodes 12.3, 12.8, 12.840 · `search/criteria.py`.
 - **CRIT-S4 · ONE place says which search module a request goes to, and no verb table decides it.** In the
- conversation the model picks it among its DECLARED tools (`web_search` for a fact, `search_listings` for listings,
- `show_images`, `start_task` for a deep search: `conversation_host/declared.json`). `search/route.search_route` keeps
+ conversation the model picks it among its DECLARED tools (`web_search` for a fact, `show_images`, `start_task` for
+ listings and a deep search — a listings hunt is a worker's task whose first resource is the search service's listing
+ route, `use_tool`, operator 2026-11-22: `conversation_host/declared.json`). `search/route.search_route` keeps
  the precedence for a caller that hands it answers (a sure `search_module` answer → the model's named tool → an unsure
  answer → escalate + surface → default fact), pure and without network; nothing in the product calls it today, and the
  routing bank measures it. — since 2026-10-10 (rewritten 2026-11-21, INI-078 L1) · nodes 12.4, 12.8 ·
