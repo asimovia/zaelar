@@ -31,6 +31,7 @@ class Exit:
     subject: str = ""       # the contact id the act reaches, when it reaches exactly one person (V2-857 phase 2)
     slots: dict = field(default_factory=dict)   # {declared slot: its source} — recorded on the exit's event
     why: str = ""           # what released it, for the record («harmless by its declared type»)
+    on_yes: dict = field(default_factory=dict)  # asked: the call as his yes to that question runs it, lane stamped
 
     @property
     def verdict(self) -> str:
@@ -60,7 +61,7 @@ def leave(rec, action: str, payload: dict | None) -> Exit | None:
     ex = globals()[spec.body](rec, p)
     event, subject, who, channel = _event_of(spec, ex.payload if ex.payload else p)
     ex = Exit(ex.payload, ex.question, ex.refused, ex.released, event=event, subject=subject, slots=ex.slots,
-              why=ex.why)
+              why=ex.why, on_yes=ex.on_yes)
     _emit(f"🚪 exit door: {ex.verdict}", f"{event or action} → {', '.join(who) or channel or '?'}"[:200],
           {"id": str(getattr(rec, "task_id", "")), "exit": action, "event": event, "channel": channel,
            "subject": subject, "who": who[:3], "verdict": ex.verdict, "slots": dict(ex.slots),
@@ -211,9 +212,9 @@ def gate(rec, payload: dict) -> Exit:
     from nucleo.switchboard import act as _sb     # a yes he gave while it was being prepared is that yes, once
     if _sb.took_early_yes(str(getattr(rec, "uid", "") or "")):
         return Exit(go, released=True)
-    # the question carries the act as it will run, its lane stamped: his yes runs THIS payload (an unstamped one was
-    # held as `unlabelled` at the card, measured in the sandbox on 2026-11-22)
-    return Exit(go, question=ready_question(wid, act, inner, cls))
+    # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
+    # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
+    return Exit(out, question=ready_question(wid, act, inner, cls), on_yes=go)
 
 
 def mesh(rec, payload: dict) -> Exit:

@@ -181,7 +181,7 @@ async def _run_retained(e: dict, rec) -> dict:
         payload, refused = retained.get("payload") or {}, ""
         from nucleo.workers import exit_gate
         if rec is not None and (_ex := await exit_gate.cross(rec, str(retained["action"]), payload)) is not None:
-            payload = _ex.payload
+            payload = (_ex.on_yes or _ex.payload) if _ex.question else _ex.payload   # the question he answered: its yes
             refused = _ex.refused
         if refused:
             result = {"ok": False, "error": refused}

@@ -219,11 +219,35 @@ def test_the_same_act_waiting_for_his_answer_takes_his_words_never_a_second_task
 @pytest.mark.parametrize("wid,act,spec", LEAVING, ids=[f"{w}:{a}" for w, a, _s in LEAVING])
 def test_the_act_his_yes_runs_carries_its_lane(door, monkeypatch, wid, act, spec):
     """Measured in the sandbox (2026-11-22): his «sí» ran the retained group act and the card held it as `unlabelled`
-    — the door's question had kept the payload WITHOUT its lane. What the question retains is the act as it will run."""
+    — re-crossed, the door's question gave the call back WITHOUT its lane. His yes runs `on_yes`, stamped."""
     from connectors import exit as lanes
     monkeypatch.setattr(door, "_done_already", lambda *a: False)
     monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "")
     ex = door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}})
     if ex.refused or not ex.question:
         pytest.skip("this call is refused or released here: no question retains it")
-    assert lanes.stamped(ex.payload.get("payload", {}).get("_lane")) == lanes.WORKER, ex.payload
+    assert "_lane" not in ex.payload.get("payload", {}), "what he is asked keeps the call unstamped (node 5.77)"
+    assert lanes.stamped(ex.on_yes.get("payload", {}).get("_lane")) == lanes.WORKER, ex.on_yes
+
+
+
+def test_his_yes_runs_the_retained_act_by_its_lane(door, monkeypatch):
+    """Through the real re-crossing of his yes (`worker_api_answer._run_retained` → `exit_gate.cross`): what runs carries
+    the worker's lane. Disarmed (`on_yes` ignored): it runs unstamped, as the card held it in the sandbox."""
+    import asyncio
+    from connectors import exit as lanes
+    from nucleo.cli import worker_api, worker_api_answer
+    from nucleo.switchboard import act as sb
+    monkeypatch.setattr(door, "_done_already", lambda *a: False)
+    monkeypatch.setattr(sb, "read_his_go_ahead", lambda *a, **k: None, raising=False)
+    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "")
+    ran = []
+
+    async def _exec(action, payload, rec):
+        ran.append(payload)
+        return {"ok": False, "error": "w_stop"}
+    monkeypatch.setattr(worker_api, "_exec_allow", _exec)
+    grp = {"widget_id": "mensajeria", "action": "create_group", "payload": {"platform": "whatsapp", "name": "w_trip",
+                                                                            "members": ["w_ana"]}}
+    asyncio.run(worker_api_answer._run_retained({"retained": {"action": "widget_data", "payload": grp}}, _rec()))
+    assert ran and lanes.stamped(ran[0]["payload"].get("_lane")) == lanes.WORKER, ran
