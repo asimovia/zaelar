@@ -1047,7 +1047,8 @@
  "own_silences": [
   "empty_reply",
   "order_as_text",
-  "routed"
+  "routed",
+  "shortcut"
  ],
  "cover": {
   "_comment": "The line said while a voice answer works (`cover.cover_line`): the class of each tool the model calls first (a read not named here is a look; an act not named here is an act), and the classes of the catalog a chosen line may come from for each — a short acknowledgement fits every one. The classes are the pack's: short = fillers, act = fillers_action, the rest covers_<class>.",

@@ -1,5 +1,8 @@
 """His words before any model (plan F2 §3): something of his that is OPEN takes them by the host's doors (`Route`); the
-line the door answers is said and the run ends with that door as its origin. Split out of `run.py`, which calls it first thing in a run."""
+line the door answers is said and the run ends with that door as its origin. Then its first stage that can act,
+FlashBrain.Shortcut: his whole utterance, when it is verbatim a declared act the host may run now, is that act's
+`ToolCall`, run through the SAME gateway and doors as a model's (`run._tool`); not `ok`, the model answers as if it
+had not been tried. Split out of `run.py`, which calls it first thing in a run."""
 from __future__ import annotations
 
 import asyncio
@@ -35,6 +38,8 @@ async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list)
             continue
         if line is None:
             r.effect_open = False               # nobody took them: nothing was done
+            if await _shortcut(conv, r, batch, door, text):
+                return True
             continue
         from conversation.manager import run
         run._emit(conv, "command", r, command=origin, said=bool(line))
@@ -44,6 +49,45 @@ async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list)
             run._silent(conv, r, origin, conv.clock.now_ms())
         return True
     return False
+
+
+SHORTCUT = "shortcut"
+
+
+async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text: str) -> bool:
+    """His words as the declared act they are verbatim (`Route.shortcut`), run as a model's call would be: reserved
+    on his entries, at its door. `ok`: the act's own line (`say`) or nothing, and the run ends with origin `shortcut`;
+    anything else, the model — a gateway row left `unknown` is the same operation, so a model's repeat is that row."""
+    find = getattr(door, "shortcut", None)
+    if find is None:
+        return False
+    from conversation.manager import run
+    try:
+        call = await guard.call(conv.em, conv.cfg, "tools", find(conv.account, text), conv.cfg.tool_ms,
+                                {"run": r.run_id})
+    except Exception as e:  # noqa: BLE001 — a lookup that fails never silences him: the model
+        r.said.append((SHORTCUT, f"{type(e).__name__}"))
+        return False
+    if call is None:
+        return False
+    t0 = conv.clock.mono_ms()
+    result = await run._tool(conv, r, call)
+    ms = conv.clock.mono_ms() - t0
+    if result.status != "ok":
+        r.door_line = ""
+        if r.acts_refused and r.acts_refused[-1] == call.name:
+            r.acts_refused.pop()                # tried before the model: the model's run starts clean
+        run._emit(conv, "command", r, command="shortcut_missed", tool=call.name, status=result.status, act_ms=ms)
+        return False
+    data = result.data if isinstance(result.data, dict) else {}
+    line = r.door_line or str(data.get("say") or "").strip()
+    r.origin = SHORTCUT
+    run._emit(conv, "command", r, command=SHORTCUT, tool=call.name, said=bool(line), act_ms=ms)
+    if line:
+        await run._publish(conv, r, batch, line, 0)
+    else:
+        run._silent(conv, r, SHORTCUT, conv.clock.now_ms())
+    return True
 
 
 async def door(conv: "Conversation", r: "Running", batch: Batch, steps: int, stream) -> None:

@@ -1,0 +1,1163 @@
+{
+ "_comment": "The Route's first stage (FlashBrain.Shortcut): a WHOLE finalized utterance he says verbatim (accents, punctuation and a leading wake word aside) yields the SAME declared tool call the model would make, run through the same gateway and doors - only when that act's manifest makes it FAST, its declared fills are here, and its widget is on screen; anything else is the model's. Each `calls` row is one tool call and the phrases that mean it; a `grids` row expands VERBS x OBJECTS into rows (`$` is the object's value), and an explicit row wins over a grid's. `negators`: a phrase holding one is never a shortcut (a negated order is the model's). `bare_stops`: the conversation's own stop orders - a phrase made only of these words is never a shortcut, it would shadow the model's stop. An ambiguous word maps to the reversible act («para el temporizador» pauses it; «quita/cancela» ends it). Checked at load: tests/conversation/unit/test_a_shortcut_is_a_declared_fast_call.py.",
+ "version": 1,
+ "bare_stops": [
+  "para",
+  "parate",
+  "paralo",
+  "detente",
+  "basta",
+  "calla",
+  "callate",
+  "ya",
+  "silencio",
+  "stop"
+ ],
+ "negators": [
+  "no",
+  "ni",
+  "nunca",
+  "tampoco",
+  "jamas"
+ ],
+ "calls": [
+  {
+   "says": [
+    "limpia la pantalla",
+    "limpia la pantalla por favor",
+    "por favor limpia la pantalla",
+    "vacia la pantalla",
+    "despeja la pantalla",
+    "limpia el escritorio",
+    "borra todos los widgets",
+    "quita todos los widgets",
+    "cierra todos los widgets"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "all"
+   }
+  },
+  {
+   "says": [
+    "cierra whatsapp",
+    "cierra el whatsapp",
+    "cierra telegram",
+    "cierra la mensajeria",
+    "cierra los mensajes"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "mensajeria"
+   }
+  },
+  {
+   "says": [
+    "abre la agenda",
+    "ensename la agenda",
+    "muestrame la agenda",
+    "abre el calendario",
+    "abre mi dia"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "agenda"
+   }
+  },
+  {
+   "says": [
+    "cierra la agenda"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "agenda"
+   }
+  },
+  {
+   "says": [
+    "abre el reproductor",
+    "abre el reproductor de musica"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "musica"
+   }
+  },
+  {
+   "says": [
+    "abre youtube",
+    "abre el youtube"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "youtube"
+   }
+  },
+  {
+   "says": [
+    "abre las imagenes"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "imagenes"
+   }
+  },
+  {
+   "says": [
+    "abre el reloj"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "clock"
+   }
+  },
+  {
+   "says": [
+    "abre el temporizador"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "timer"
+   }
+  },
+  {
+   "says": [
+    "abre los contactos"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "contactos"
+   }
+  },
+  {
+   "says": [
+    "abre el chat"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "chat"
+   }
+  },
+  {
+   "says": [
+    "cierra el chat"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "chat",
+    "action": "close"
+   }
+  },
+  {
+   "says": [
+    "abre los procesos",
+    "ensename los procesos"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "procesos"
+   }
+  },
+  {
+   "says": [
+    "abre las alarmas",
+    "abre los avisos",
+    "abre los crons"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "crons"
+   }
+  },
+  {
+   "says": [
+    "abre los clusters"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "clusters"
+   }
+  },
+  {
+   "says": [
+    "abre las apps",
+    "abreme las apps",
+    "abre los widgets",
+    "abreme los widgets",
+    "abre la lista de widgets",
+    "abreme la lista de widgets",
+    "abre la lista de apps",
+    "abre el catalogo de widgets",
+    "abreme el catalogo de widgets",
+    "abre el catalogo de apps",
+    "abreme el catalogo de apps",
+    "que widgets tengo",
+    "que widgets tengo disponibles",
+    "que apps tengo",
+    "ensename los widgets",
+    "ensename las apps",
+    "quiero ver las apps",
+    "quiero ver los widgets",
+    "ponme la lista de apps",
+    "ponme la lista de widgets",
+    "llevame a las apps",
+    "dime que widgets tengo disponibles"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "apps"
+   }
+  },
+  {
+   "says": [
+    "ordena los widgets",
+    "ordena los widgets de la pantalla",
+    "ordena la pantalla",
+    "recoloca los widgets",
+    "organiza los widgets",
+    "organiza la pantalla",
+    "coloca bien los widgets",
+    "ajusta los widgets a la pantalla",
+    "ordename los widgets"
+   ],
+   "tool": "arrange_canvas",
+   "args": {}
+  },
+  {
+   "says": [
+    "para el video",
+    "pausa el video",
+    "pon el video en pausa",
+    "deten el video"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "pause"
+   }
+  },
+  {
+   "says": [
+    "reanuda el video",
+    "reproduce el video",
+    "reproduce el video otra vez",
+    "dale al play",
+    "quita la pausa",
+    "continua el video",
+    "sigue el video",
+    "sigue con el video",
+    "reanuda la reproduccion"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "play"
+   }
+  },
+  {
+   "says": [
+    "para la musica",
+    "pausa la musica"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "musica",
+    "action": "pause"
+   }
+  },
+  {
+   "says": [
+    "reanuda la musica"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "musica",
+    "action": "resume"
+   }
+  },
+  {
+   "says": [
+    "siguiente cancion",
+    "pasa a la siguiente cancion",
+    "pon la siguiente cancion",
+    "pasa a la siguiente",
+    "salta esta cancion",
+    "cambia de cancion"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "musica",
+    "action": "next"
+   }
+  },
+  {
+   "says": [
+    "cancion anterior",
+    "pon la cancion anterior",
+    "vuelve a la cancion anterior"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "musica",
+    "action": "previous"
+   }
+  },
+  {
+   "says": [
+    "quita los subtitulos"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "captions_off"
+   }
+  },
+  {
+   "says": [
+    "pon los subtitulos",
+    "activa los subtitulos"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "captions_on"
+   }
+  },
+  {
+   "says": [
+    "pon el video a pantalla completa",
+    "pon el video en pantalla completa",
+    "video a pantalla completa"
+   ],
+   "tool": "fullscreen_widget",
+   "args": {
+    "mode": "on",
+    "widget": "youtube"
+   }
+  },
+  {
+   "says": [
+    "minimiza el video",
+    "minimiza el widget de video",
+    "quita la pantalla completa"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "youtube",
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "cierra el video",
+    "cierra el widget de video",
+    "cierra el youtube",
+    "cierra youtube"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "youtube"
+   }
+  },
+  {
+   "says": [
+    "ensename la agenda de hoy",
+    "muestrame la agenda de hoy",
+    "abre la agenda de hoy"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "hoy"
+    }
+   }
+  },
+  {
+   "says": [
+    "ensename la agenda de manana",
+    "muestrame la agenda de manana",
+    "abre la agenda de manana"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "manana"
+    }
+   }
+  },
+  {
+   "says": [
+    "pon la agenda en vista mensual",
+    "pon la agenda en modo mensual",
+    "muestrame la agenda con vista mensual",
+    "ensename la agenda del mes"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "mes"
+    }
+   }
+  },
+  {
+   "says": [
+    "pon la agenda en vista semanal",
+    "pon la agenda en modo semanal",
+    "ensename la semana",
+    "ensename la agenda de la semana"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "semana"
+    }
+   }
+  },
+  {
+   "says": [
+    "abre el mapa",
+    "ensename el mapa"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "map"
+   }
+  },
+  {
+   "says": [
+    "cierra el mapa"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "map"
+   }
+  },
+  {
+   "says": [
+    "abre la bolsa",
+    "abre la grafica",
+    "ensename la bolsa"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "markets"
+   }
+  },
+  {
+   "says": [
+    "cierra la grafica",
+    "cierra la bolsa",
+    "cierra los mercados"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "markets"
+   }
+  },
+  {
+   "says": [
+    "minimizalos",
+    "minimiza todo",
+    "minimiza todos",
+    "minimiza todos los widgets",
+    "minimizalo todo",
+    "minimiza esos"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "all",
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "sal de pantalla completa",
+    "salir de pantalla completa",
+    "quita pantalla completa",
+    "fuera de pantalla completa"
+   ],
+   "tool": "fullscreen_widget",
+   "args": {
+    "mode": "off"
+   }
+  },
+  {
+   "says": [
+    "minimizalo",
+    "minimizala",
+    "minimiza eso",
+    "minimiza esto",
+    "minimiza eso mientras trabajas"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "minimiza los resultados",
+    "minimiza la hoja"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "results",
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "ponlo en pantalla completa",
+    "ponlo a pantalla completa",
+    "pon eso en pantalla completa",
+    "pon eso a pantalla completa",
+    "ponla en pantalla completa",
+    "ponla a pantalla completa",
+    "a pantalla completa",
+    "en pantalla completa"
+   ],
+   "tool": "fullscreen_widget",
+   "args": {
+    "mode": "on"
+   }
+  },
+  {
+   "says": [
+    "silencia el altavoz",
+    "silencia tu altavoz",
+    "silencia el altavoz por favor",
+    "mutea el altavoz",
+    "mutea tu altavoz",
+    "mutea el altavoz por favor",
+    "muteate",
+    "silenciate",
+    "apaga el altavoz",
+    "apaga tu altavoz",
+    "pon el altavoz en silencio",
+    "quitate el sonido",
+    "silencia tu voz",
+    "apaga tu voz"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "mute"
+   }
+  },
+  {
+   "says": [
+    "quita el mute",
+    "quitate el mute",
+    "quita el silencio",
+    "desmutea el altavoz",
+    "desmuteate",
+    "activa el altavoz",
+    "activa tu altavoz",
+    "enciende el altavoz",
+    "enciende tu altavoz",
+    "vuelve a hablar",
+    "ya puedes volver a hablar",
+    "activa tu voz",
+    "vuelve a activar el altavoz"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "unmute"
+   }
+  },
+  {
+   "says": [
+    "apagate",
+    "apagate ya",
+    "apagate por favor",
+    "por favor apagate",
+    "apagate del todo",
+    "desconectate",
+    "desconectate ya",
+    "apaga el agente"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "off"
+   }
+  },
+  {
+   "says": [
+    "prueba otra voz masculina",
+    "prueba con otra voz masculina",
+    "cambia a otra voz masculina",
+    "ponte otra voz de hombre",
+    "pon otra voz de hombre"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_male"
+   }
+  },
+  {
+   "says": [
+    "prueba otra voz femenina",
+    "prueba con otra voz femenina",
+    "cambia a otra voz femenina",
+    "ponte otra voz de mujer",
+    "pon otra voz de mujer"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_female"
+   }
+  },
+  {
+   "says": [
+    "qué voces tienes",
+    "qué voces hay",
+    "cuántas voces tienes",
+    "enséñame las voces"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_list"
+   }
+  },
+  {
+   "says": [
+    "abre los ajustes de voz",
+    "abre la configuración de voz",
+    "abre los ajustes de la voz"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_settings"
+   }
+  },
+  {
+   "says": [
+    "oculta tu cara",
+    "esconde tu cara",
+    "quita tu cara",
+    "oculta la cara",
+    "quita la cara",
+    "desactiva tu presencia",
+    "quita tu presencia física"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "presence_off"
+   }
+  },
+  {
+   "says": [
+    "muestra tu cara",
+    "enséñame tu cara",
+    "pon tu cara",
+    "muestra la cara",
+    "vuelve a mostrar tu cara",
+    "activa tu presencia"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "presence_on"
+   }
+  },
+  {
+   "says": [
+    "abre los ajustes de presencia",
+    "abre la configuración de presencia",
+    "abre los ajustes de tu cara",
+    "quiero cambiar tu cara",
+    "cambia tu cara"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "presence_settings"
+   }
+  },
+  {
+   "says": [
+    "apaga la cámara",
+    "apaga tu cámara",
+    "desactiva la cámara",
+    "desactiva tu cámara",
+    "deja de mirarme"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "camera_off"
+   }
+  },
+  {
+   "says": [
+    "enciende la cámara",
+    "enciende tu cámara",
+    "activa la cámara",
+    "activa tu cámara",
+    "mírame"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "camera_on"
+   }
+  },
+  {
+   "says": [
+    "cambia el idioma",
+    "cambia de idioma",
+    "cambia el idioma del sistema",
+    "ponte en inglés",
+    "ponte en español"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "language"
+   }
+  },
+  {
+   "says": [
+    "que apps tengo customizadas",
+    "que widgets tengo personalizados",
+    "abreme mis widgets personalizados",
+    "ensename mis widgets personalizados",
+    "abre mis apps personalizadas"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "apps-custom"
+   }
+  },
+  {
+   "says": [
+    "silencia el micrófono",
+    "silencia el micro",
+    "silencia tu micrófono",
+    "apaga el micrófono",
+    "apaga el micro",
+    "apaga tu micrófono",
+    "mutea el micrófono",
+    "mutea el micro",
+    "cierra el micrófono",
+    "cierra el micro"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "mic_off"
+   }
+  },
+  {
+   "says": [
+    "sube tu volumen",
+    "sube el volumen de tu voz",
+    "sube tu voz",
+    "habla más alto",
+    "habla un poco más alto"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "volume_up"
+   }
+  },
+  {
+   "says": [
+    "baja tu volumen",
+    "baja el volumen de tu voz",
+    "baja tu voz",
+    "habla más bajo",
+    "habla un poco más bajo"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "volume_down"
+   }
+  },
+  {
+   "says": [
+    "para el temporizador",
+    "pausa el temporizador",
+    "deten el temporizador",
+    "para el cronometro",
+    "pausa el cronometro",
+    "para la cuenta atras",
+    "pausa la cuenta atras"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "timer",
+    "action": "pause"
+   }
+  },
+  {
+   "says": [
+    "quita el temporizador",
+    "quitame el temporizador",
+    "cancela el temporizador",
+    "borra el temporizador",
+    "cancela la cuenta atras",
+    "quita la cuenta atras"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "timer",
+    "action": "reset"
+   }
+  },
+  {
+   "says": [
+    "reanuda el temporizador",
+    "sigue con el temporizador",
+    "continua el temporizador"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "timer",
+    "action": "start"
+   }
+  }
+ ],
+ "grids": [
+  {
+   "verbs": [
+    "abre",
+    "ábreme",
+    "ábreme ahora",
+    "muestra",
+    "muéstrame",
+    "muéstrame ahora",
+    "enséñame",
+    "enséñame ahora",
+    "ponme",
+    "sacame",
+    "saca",
+    "pon",
+    "puedes abrir",
+    "puedes abrirme",
+    "puedes ensenarme",
+    "puedes mostrarme",
+    "por favor abre",
+    "por favor abreme",
+    "quiero ver",
+    "abreme ya"
+   ],
+   "objects": {
+    "el whatsapp": "whatsapp",
+    "whatsapp": "whatsapp",
+    "el wasap": "whatsapp",
+    "wasap": "whatsapp",
+    "los whatsapp": "whatsapp",
+    "mis whatsapp": "whatsapp",
+    "los mensajes de whatsapp": "whatsapp",
+    "los mensajes del whatsapp": "whatsapp",
+    "solo el whatsapp": "whatsapp",
+    "solo los mensajes de whatsapp": "whatsapp",
+    "el telegram": "telegram",
+    "telegram": "telegram",
+    "mis telegram": "telegram",
+    "los mensajes de telegram": "telegram",
+    "los mensajes del telegram": "telegram",
+    "solo el telegram": "telegram",
+    "solo los mensajes de telegram": "telegram",
+    "el correo": "email",
+    "mi correo": "email",
+    "los correos": "email",
+    "mis correos": "email",
+    "el email": "email",
+    "los emails": "email",
+    "mis emails": "email",
+    "el mail": "email",
+    "el gmail": "email",
+    "mi gmail": "email",
+    "el outlook": "email",
+    "mi outlook": "email",
+    "los mensajes de correo": "email",
+    "solo el correo": "email",
+    "solo los mensajes de correo": "email",
+    "la lista principal": "all",
+    "la lista general": "all",
+    "la lista unificada": "all",
+    "todos los mensajes": "all",
+    "todos los chats": "all",
+    "la bandeja": "all",
+    "la bandeja de entrada": "all",
+    "la mensajería": "all",
+    "los mensajes": "all",
+    "mis mensajes": "all",
+    "mensajes": "all",
+    "la mensajeria": "all"
+   },
+   "tool": "widget_action",
+   "args": {
+    "widget": "mensajeria",
+    "action": "show_view",
+    "payload": {
+     "platform": "$"
+    }
+   }
+  },
+  {
+   "verbs": [
+    "abre",
+    "abreme",
+    "muestra",
+    "muestrame",
+    "ensename",
+    "ensename ahora",
+    "muestrame ahora",
+    "sacame",
+    "saca",
+    "pon",
+    "ponme",
+    "puedes abrir",
+    "puedes abrirme",
+    "puedes ensenarme",
+    "puedes mostrarme",
+    "por favor abre",
+    "por favor abreme",
+    "quiero ver",
+    "abreme ya"
+   ],
+   "objects": {
+    "los contactos": "contactos",
+    "el widget de contactos": "contactos",
+    "mis contactos": "contactos",
+    "el directorio": "contactos",
+    "la lista de contactos": "contactos",
+    "mis restaurantes favoritos": "contactos",
+    "la lista de restaurantes favoritos": "contactos",
+    "mi lista de restaurantes favoritos": "contactos",
+    "mis favoritos": "contactos",
+    "mis sitios favoritos": "contactos",
+    "la agenda": "agenda",
+    "el calendario": "agenda",
+    "el reloj": "clock",
+    "el temporizador": "timer",
+    "las imagenes": "imagenes",
+    "el visor de imagenes": "imagenes",
+    "la galeria": "fotos",
+    "la galeria de fotos": "fotos",
+    "mis fotos": "fotos",
+    "las fotos": "fotos",
+    "el reproductor": "musica",
+    "el reproductor de musica": "musica",
+    "youtube": "youtube",
+    "el youtube": "youtube",
+    "el navegador": "navegador",
+    "los resultados": "results",
+    "la hoja de resultados": "results",
+    "los archivos": "archivos",
+    "el explorador de archivos": "archivos",
+    "mis archivos": "archivos",
+    "el documento": "documento",
+    "el buscador": "search",
+    "mi agenda": "agenda",
+    "mi calendario": "agenda",
+    "el widget de la agenda": "agenda",
+    "el widget de agenda": "agenda",
+    "mi calendario del dia": "agenda",
+    "la musica": "musica",
+    "mi musica": "musica",
+    "el widget de musica": "musica",
+    "el widget de la musica": "musica",
+    "el reproductor de audio": "musica",
+    "el video": "youtube",
+    "el widget de video": "youtube",
+    "el reproductor de video": "youtube",
+    "el widget de youtube": "youtube",
+    "el video de youtube": "youtube",
+    "el visor de fotos": "fotos",
+    "el widget de imagenes": "imagenes",
+    "el widget de mensajes": "mensajeria",
+    "el widget de mensajeria": "mensajeria",
+    "el widget de archivos": "archivos",
+    "el widget del navegador": "navegador",
+    "el widget de busqueda": "search",
+    "el widget del reloj": "clock",
+    "la actividad": "activity",
+    "mi actividad": "activity",
+    "el widget de actividad": "activity",
+    "el widget del temporizador": "timer",
+    "el widget del documento": "documento"
+   },
+   "tool": "show_widget",
+   "args": {
+    "widget": "$"
+   }
+  },
+  {
+   "verbs": [
+    "cierra",
+    "cierrame",
+    "quita",
+    "quitame",
+    "cierra ya",
+    "puedes cerrar",
+    "puedes cerrarme",
+    "puedes quitar",
+    "por favor cierra",
+    "quiero cerrar",
+    "quita ya"
+   ],
+   "objects": {
+    "los contactos": "contactos",
+    "el widget de contactos": "contactos",
+    "mis contactos": "contactos",
+    "el directorio": "contactos",
+    "contactos": "contactos",
+    "la agenda": "agenda",
+    "el calendario": "agenda",
+    "el reloj": "clock",
+    "el temporizador": "timer",
+    "las imagenes": "imagenes",
+    "el visor de imagenes": "imagenes",
+    "la galeria": "fotos",
+    "la galeria de fotos": "fotos",
+    "las fotos": "fotos",
+    "el reproductor": "musica",
+    "el reproductor de musica": "musica",
+    "youtube": "youtube",
+    "el youtube": "youtube",
+    "el navegador": "navegador",
+    "los resultados": "results",
+    "la hoja de resultados": "results",
+    "los archivos": "archivos",
+    "el explorador de archivos": "archivos",
+    "el documento": "documento",
+    "el buscador": "search",
+    "las descargas": "archivos",
+    "el widget de descargas": "archivos",
+    "el torrent": "archivos",
+    "los torrents": "archivos",
+    "torrent": "archivos",
+    "la mensajeria": "mensajeria",
+    "los mensajes": "mensajeria",
+    "el whatsapp": "mensajeria",
+    "whatsapp": "mensajeria",
+    "el telegram": "mensajeria",
+    "telegram": "mensajeria",
+    "el correo": "mensajeria",
+    "mi agenda": "agenda",
+    "mi calendario": "agenda",
+    "el widget de la agenda": "agenda",
+    "el widget de agenda": "agenda",
+    "mi calendario del dia": "agenda",
+    "la musica": "musica",
+    "mi musica": "musica",
+    "el widget de musica": "musica",
+    "el widget de la musica": "musica",
+    "el reproductor de audio": "musica",
+    "el video": "youtube",
+    "el widget de video": "youtube",
+    "el reproductor de video": "youtube",
+    "el widget de youtube": "youtube",
+    "el video de youtube": "youtube",
+    "mis fotos": "fotos",
+    "el visor de fotos": "fotos",
+    "el widget de imagenes": "imagenes",
+    "el widget de mensajes": "mensajeria",
+    "el widget de mensajeria": "mensajeria",
+    "el widget de archivos": "archivos",
+    "mis archivos": "archivos",
+    "el widget del navegador": "navegador",
+    "el widget de busqueda": "search",
+    "el widget del reloj": "clock",
+    "la actividad": "activity",
+    "mi actividad": "activity",
+    "el widget de actividad": "activity",
+    "el widget del temporizador": "timer",
+    "el widget del documento": "documento"
+   },
+   "tool": "close_widget",
+   "args": {
+    "widget": "$"
+   }
+  },
+  {
+   "verbs": [
+    "abre",
+    "ábreme",
+    "ábreme ahora",
+    "muestra",
+    "muéstrame",
+    "muéstrame ahora",
+    "enséñame",
+    "enséñame ahora",
+    "ponme",
+    "sacame",
+    "saca",
+    "pon",
+    "puedes abrir",
+    "puedes abrirme",
+    "puedes ensenarme",
+    "puedes mostrarme",
+    "por favor abre",
+    "por favor abreme",
+    "quiero ver",
+    "abreme ya"
+   ],
+   "objects": {
+    "los torrents": "torrents",
+    "el torrent": "torrents",
+    "mis torrents": "torrents",
+    "torrent": "torrents",
+    "la seccion de torrents": "torrents",
+    "el apartado de torrents": "torrents",
+    "la biblioteca": "biblioteca",
+    "mi biblioteca": "biblioteca"
+   },
+   "tool": "widget_action",
+   "args": {
+    "widget": "archivos",
+    "action": "show_section",
+    "payload": {
+     "section": "$"
+    }
+   }
+  },
+  {
+   "verbs": [
+    "abre",
+    "ábreme",
+    "ábreme ahora",
+    "muestra",
+    "muéstrame",
+    "muéstrame ahora",
+    "enséñame",
+    "enséñame ahora",
+    "ponme",
+    "sacame",
+    "saca",
+    "pon",
+    "puedes abrir",
+    "puedes abrirme",
+    "puedes ensenarme",
+    "puedes mostrarme",
+    "por favor abre",
+    "por favor abreme",
+    "quiero ver",
+    "abreme ya"
+   ],
+   "objects": {
+    "las descargas": "descargas",
+    "mis descargas": "descargas",
+    "el widget de descargas": "descargas",
+    "lo que se esta descargando": "descargas",
+    "las semillas": "semillas",
+    "las semillas de torrent": "semillas",
+    "el catalogo de torrents": "catalogo",
+    "el catalogo de descargas": "catalogo"
+   },
+   "tool": "widget_action",
+   "args": {
+    "widget": "archivos",
+    "action": "show_section",
+    "payload": {
+     "tab": "$"
+    }
+   }
+  }
+ ]
+}

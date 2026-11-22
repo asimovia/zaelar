@@ -1,0 +1,1097 @@
+{
+ "_comment": "The Route's first stage (FlashBrain.Shortcut): a WHOLE finalized utterance he says verbatim (accents, punctuation and a leading wake word aside) yields the SAME declared tool call the model would make, run through the same gateway and doors - only when that act's manifest makes it FAST, its declared fills are here, and its widget is on screen; anything else is the model's. Each `calls` row is one tool call and the phrases that mean it; a `grids` row expands VERBS x OBJECTS into rows (`$` is the object's value), and an explicit row wins over a grid's. `negators`: a phrase holding one is never a shortcut (a negated order is the model's). `bare_stops`: the conversation's own stop orders - a phrase made only of these words is never a shortcut, it would shadow the model's stop. An ambiguous word maps to the reversible act («para el temporizador» pauses it; «quita/cancela» ends it). Checked at load: tests/conversation/unit/test_a_shortcut_is_a_declared_fast_call.py.",
+ "version": 1,
+ "bare_stops": [
+  "stop",
+  "stop it",
+  "halt",
+  "enough",
+  "quiet",
+  "shut",
+  "up",
+  "be",
+  "silence"
+ ],
+ "negators": [
+  "no",
+  "not",
+  "dont",
+  "don t",
+  "never"
+ ],
+ "calls": [
+  {
+   "says": [
+    "clear the screen",
+    "clear screen",
+    "clear the screen please",
+    "please clear the screen",
+    "empty the screen",
+    "clean the screen",
+    "clear the desktop",
+    "close all widgets",
+    "close all the widgets",
+    "remove all widgets",
+    "close everything"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "all"
+   }
+  },
+  {
+   "says": [
+    "close whatsapp",
+    "close telegram",
+    "close the messages"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "mensajeria"
+   }
+  },
+  {
+   "says": [
+    "open the agenda",
+    "show me the agenda",
+    "open the calendar",
+    "open my day"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "agenda"
+   }
+  },
+  {
+   "says": [
+    "close the agenda"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "agenda"
+   }
+  },
+  {
+   "says": [
+    "open the music player"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "musica"
+   }
+  },
+  {
+   "says": [
+    "open youtube"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "youtube"
+   }
+  },
+  {
+   "says": [
+    "open the images",
+    "open the photos"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "imagenes"
+   }
+  },
+  {
+   "says": [
+    "open the clock"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "clock"
+   }
+  },
+  {
+   "says": [
+    "open the timer"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "timer"
+   }
+  },
+  {
+   "says": [
+    "open the contacts"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "contactos"
+   }
+  },
+  {
+   "says": [
+    "open the chat"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "chat"
+   }
+  },
+  {
+   "says": [
+    "close the chat"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "chat",
+    "action": "close"
+   }
+  },
+  {
+   "says": [
+    "open the processes",
+    "show me the processes"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "procesos"
+   }
+  },
+  {
+   "says": [
+    "open the alarms",
+    "open the reminders",
+    "open the crons"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "crons"
+   }
+  },
+  {
+   "says": [
+    "open the clusters"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "clusters"
+   }
+  },
+  {
+   "says": [
+    "open the apps",
+    "open my apps",
+    "open the widgets",
+    "open my widgets",
+    "open the widget list",
+    "open the app list",
+    "open the widget catalog",
+    "open the app catalog",
+    "what widgets do i have",
+    "what apps do i have",
+    "show me my widgets",
+    "show me the apps",
+    "bring up the apps",
+    "bring up the widgets",
+    "i want to see the apps",
+    "show me the widget list"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "apps"
+   }
+  },
+  {
+   "says": [
+    "arrange the widgets",
+    "arrange the screen",
+    "tidy up the widgets",
+    "tidy the screen",
+    "organize the widgets",
+    "organize the screen"
+   ],
+   "tool": "arrange_canvas",
+   "args": {}
+  },
+  {
+   "says": [
+    "pause the video",
+    "stop the video"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "pause"
+   }
+  },
+  {
+   "says": [
+    "resume the video",
+    "play the video",
+    "unpause the video",
+    "continue the video",
+    "hit play"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "play"
+   }
+  },
+  {
+   "says": [
+    "pause the music",
+    "stop the music"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "musica",
+    "action": "pause"
+   }
+  },
+  {
+   "says": [
+    "next song",
+    "play the next song",
+    "skip this song",
+    "skip to the next song"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "musica",
+    "action": "next"
+   }
+  },
+  {
+   "says": [
+    "previous song",
+    "play the previous song",
+    "go back to the previous song"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "musica",
+    "action": "previous"
+   }
+  },
+  {
+   "says": [
+    "turn off the subtitles",
+    "turn off captions"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "captions_off"
+   }
+  },
+  {
+   "says": [
+    "turn on the subtitles",
+    "turn on captions"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "youtube",
+    "action": "captions_on"
+   }
+  },
+  {
+   "says": [
+    "put the video in full screen",
+    "put the video in fullscreen",
+    "full screen the video"
+   ],
+   "tool": "fullscreen_widget",
+   "args": {
+    "mode": "on",
+    "widget": "youtube"
+   }
+  },
+  {
+   "says": [
+    "minimize the video",
+    "minimize the video widget"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "youtube",
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "close the video",
+    "close the video widget",
+    "close youtube",
+    "close the youtube"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "youtube"
+   }
+  },
+  {
+   "says": [
+    "show me today s agenda",
+    "show me the agenda for today",
+    "open today s agenda"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "hoy"
+    }
+   }
+  },
+  {
+   "says": [
+    "show me tomorrow s agenda",
+    "show me the agenda for tomorrow"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "manana"
+    }
+   }
+  },
+  {
+   "says": [
+    "put the agenda in month view",
+    "show the agenda in month view",
+    "show me the month view"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "mes"
+    }
+   }
+  },
+  {
+   "says": [
+    "put the agenda in week view",
+    "show the agenda in week view"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "agenda",
+    "action": "show_day",
+    "payload": {
+     "day": "semana"
+    }
+   }
+  },
+  {
+   "says": [
+    "open the map",
+    "show me the map"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "map"
+   }
+  },
+  {
+   "says": [
+    "close the map"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "map"
+   }
+  },
+  {
+   "says": [
+    "open the stock chart",
+    "open the markets",
+    "show me the chart"
+   ],
+   "tool": "show_widget",
+   "args": {
+    "widget": "markets"
+   }
+  },
+  {
+   "says": [
+    "close the chart",
+    "close the stock chart",
+    "close the markets"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "markets"
+   }
+  },
+  {
+   "says": [
+    "minimise those",
+    "minimize those",
+    "minimise them",
+    "minimize them",
+    "minimise everything",
+    "minimize everything",
+    "minimise those while you work",
+    "minimize those while you work",
+    "minimise all the widgets",
+    "minimize all the widgets"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "all",
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "exit fullscreen",
+    "exit full screen",
+    "leave fullscreen",
+    "leave full screen",
+    "get out of fullscreen",
+    "get out of full screen"
+   ],
+   "tool": "fullscreen_widget",
+   "args": {
+    "mode": "off"
+   }
+  },
+  {
+   "says": [
+    "minimize that",
+    "minimise that",
+    "minimize it",
+    "minimise it",
+    "minimize this",
+    "minimise this",
+    "minimize that while you work",
+    "minimise that while you work",
+    "minimize this one",
+    "minimise this one"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "minimize the results",
+    "minimise the results",
+    "minimize the sheet",
+    "minimise the sheet"
+   ],
+   "tool": "close_widget",
+   "args": {
+    "widget": "results",
+    "mode": "minimize"
+   }
+  },
+  {
+   "says": [
+    "make it fullscreen",
+    "make it full screen",
+    "make that fullscreen",
+    "make that full screen",
+    "make this fullscreen",
+    "make this full screen",
+    "put it in fullscreen",
+    "put it in full screen",
+    "put it fullscreen",
+    "put it full screen",
+    "go fullscreen",
+    "go full screen"
+   ],
+   "tool": "fullscreen_widget",
+   "args": {
+    "mode": "on"
+   }
+  },
+  {
+   "says": [
+    "mute the speaker",
+    "mute your speaker",
+    "mute the speaker please",
+    "please mute the speaker",
+    "mute yourself",
+    "mute your voice",
+    "turn off the speaker",
+    "turn off your speaker",
+    "turn the speaker off",
+    "silence the speaker",
+    "speaker off"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "mute"
+   }
+  },
+  {
+   "says": [
+    "unmute the speaker",
+    "unmute your speaker",
+    "unmute yourself",
+    "turn on the speaker",
+    "turn on your speaker",
+    "turn the speaker back on",
+    "turn the speaker on",
+    "speaker on",
+    "you can talk again",
+    "you can speak again"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "unmute"
+   }
+  },
+  {
+   "says": [
+    "switch off",
+    "switch yourself off",
+    "turn yourself off",
+    "power off",
+    "power yourself off",
+    "shut yourself down",
+    "shut down",
+    "switch off now",
+    "turn off the agent"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "off"
+   }
+  },
+  {
+   "says": [
+    "try another male voice",
+    "try a different male voice",
+    "switch to another male voice",
+    "use another male voice",
+    "give me another male voice"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_male"
+   }
+  },
+  {
+   "says": [
+    "try another female voice",
+    "try a different female voice",
+    "switch to another female voice",
+    "use another female voice",
+    "give me another female voice"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_female"
+   }
+  },
+  {
+   "says": [
+    "what voices do you have",
+    "which voices do you have",
+    "what voices are there",
+    "list your voices",
+    "show me the voices"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_list"
+   }
+  },
+  {
+   "says": [
+    "open the voice settings",
+    "open voice settings",
+    "open the voice setting"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "voice_settings"
+   }
+  },
+  {
+   "says": [
+    "hide your face",
+    "hide the face",
+    "remove your face",
+    "turn off your face",
+    "turn off your presence"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "presence_off"
+   }
+  },
+  {
+   "says": [
+    "show your face",
+    "show me your face",
+    "show the face",
+    "bring your face back",
+    "turn on your presence"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "presence_on"
+   }
+  },
+  {
+   "says": [
+    "open the presence settings",
+    "open the face settings",
+    "open your face settings",
+    "change your face",
+    "i want to change your face"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "presence_settings"
+   }
+  },
+  {
+   "says": [
+    "turn off the camera",
+    "turn off your camera",
+    "switch off the camera",
+    "stop looking at me"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "camera_off"
+   }
+  },
+  {
+   "says": [
+    "turn on the camera",
+    "turn on your camera",
+    "switch on the camera",
+    "look at me"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "camera_on"
+   }
+  },
+  {
+   "says": [
+    "change the language",
+    "change language",
+    "change the system language",
+    "switch to spanish",
+    "switch to english"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "language"
+   }
+  },
+  {
+   "says": [
+    "open my custom widgets",
+    "show me my custom widgets",
+    "what custom widgets do i have",
+    "what custom apps do i have",
+    "open my custom apps"
+   ],
+   "tool": "show_panel",
+   "args": {
+    "panel": "apps-custom"
+   }
+  },
+  {
+   "says": [
+    "mute the microphone",
+    "mute the mic",
+    "mute your microphone",
+    "mute your mic",
+    "turn off the microphone",
+    "turn off the mic",
+    "turn the mic off",
+    "close the microphone",
+    "close the mic"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "mic_off"
+   }
+  },
+  {
+   "says": [
+    "turn your volume up",
+    "turn up your volume",
+    "turn your voice up",
+    "speak louder",
+    "talk louder"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "volume_up"
+   }
+  },
+  {
+   "says": [
+    "turn your volume down",
+    "turn down your volume",
+    "turn your voice down",
+    "speak more quietly",
+    "speak softer"
+   ],
+   "tool": "agent_controls",
+   "args": {
+    "act": "volume_down"
+   }
+  },
+  {
+   "says": [
+    "stop the timer",
+    "pause the timer",
+    "hold the timer",
+    "stop the countdown",
+    "pause the countdown"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "timer",
+    "action": "pause"
+   }
+  },
+  {
+   "says": [
+    "cancel the timer",
+    "remove the timer",
+    "clear the timer",
+    "cancel the countdown"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "timer",
+    "action": "reset"
+   }
+  },
+  {
+   "says": [
+    "resume the timer",
+    "continue the timer",
+    "unpause the timer"
+   ],
+   "tool": "widget_action",
+   "args": {
+    "widget": "timer",
+    "action": "start"
+   }
+  }
+ ],
+ "grids": [
+  {
+   "verbs": [
+    "open",
+    "show",
+    "show me",
+    "show me now",
+    "bring up",
+    "let me see",
+    "display",
+    "pull up",
+    "put up",
+    "can you open",
+    "can you show",
+    "can you show me",
+    "can you bring up",
+    "please open",
+    "please show me",
+    "i want to see",
+    "i wanna see",
+    "open up"
+   ],
+   "objects": {
+    "whatsapp": "whatsapp",
+    "the whatsapp": "whatsapp",
+    "my whatsapps": "whatsapp",
+    "only whatsapp": "whatsapp",
+    "the whatsapp messages": "whatsapp",
+    "telegram": "telegram",
+    "the telegram": "telegram",
+    "only telegram": "telegram",
+    "the telegram messages": "telegram",
+    "the email": "email",
+    "my email": "email",
+    "the mail": "email",
+    "my emails": "email",
+    "the inbox": "email",
+    "gmail": "email",
+    "outlook": "email",
+    "the email messages": "email",
+    "the main list": "all",
+    "all the messages": "all",
+    "the unified list": "all",
+    "the messages": "all",
+    "my messages": "all",
+    "all chats": "all",
+    "messages": "all",
+    "messaging": "all"
+   },
+   "tool": "widget_action",
+   "args": {
+    "widget": "mensajeria",
+    "action": "show_view",
+    "payload": {
+     "platform": "$"
+    }
+   }
+  },
+  {
+   "verbs": [
+    "open",
+    "show",
+    "show me",
+    "bring up",
+    "display",
+    "show me now",
+    "let me see",
+    "pull up",
+    "put up",
+    "can you open",
+    "can you show",
+    "can you show me",
+    "can you bring up",
+    "please open",
+    "please show me",
+    "i want to see",
+    "i wanna see",
+    "open up"
+   ],
+   "objects": {
+    "the contacts": "contactos",
+    "my contacts": "contactos",
+    "the contacts widget": "contactos",
+    "the directory": "contactos",
+    "my favorite restaurants": "contactos",
+    "my favourites": "contactos",
+    "my favorites": "contactos",
+    "the agenda": "agenda",
+    "the calendar": "agenda",
+    "the clock": "clock",
+    "the timer": "timer",
+    "the images": "imagenes",
+    "the image viewer": "imagenes",
+    "the gallery": "fotos",
+    "the photo gallery": "fotos",
+    "my photos": "fotos",
+    "the player": "musica",
+    "the music player": "musica",
+    "youtube": "youtube",
+    "the browser": "navegador",
+    "the results": "results",
+    "the results sheet": "results",
+    "the files": "archivos",
+    "the file explorer": "archivos",
+    "my files": "archivos",
+    "the document": "documento",
+    "the search": "search",
+    "my agenda": "agenda",
+    "my calendar": "agenda",
+    "the agenda widget": "agenda",
+    "the calendar widget": "agenda",
+    "my schedule": "agenda",
+    "the music": "musica",
+    "my music": "musica",
+    "the music widget": "musica",
+    "the music player widget": "musica",
+    "the player widget": "musica",
+    "the video": "youtube",
+    "the video widget": "youtube",
+    "the video player": "youtube",
+    "the youtube widget": "youtube",
+    "the youtube video": "youtube",
+    "the youtube player": "youtube",
+    "the pictures": "fotos",
+    "the photo viewer": "fotos",
+    "the images widget": "imagenes",
+    "the messages widget": "mensajeria",
+    "the messaging widget": "mensajeria",
+    "the files widget": "archivos",
+    "the browser widget": "navegador",
+    "the search widget": "search",
+    "the clock widget": "clock",
+    "the activity": "activity",
+    "my activity": "activity",
+    "the activity widget": "activity",
+    "the timer widget": "timer",
+    "the document widget": "documento"
+   },
+   "tool": "show_widget",
+   "args": {
+    "widget": "$"
+   }
+  },
+  {
+   "verbs": [
+    "close",
+    "hide",
+    "dismiss",
+    "close down",
+    "get rid of",
+    "put away",
+    "take away",
+    "can you close",
+    "can you hide",
+    "please close",
+    "i want to close"
+   ],
+   "objects": {
+    "the contacts": "contactos",
+    "my contacts": "contactos",
+    "the contacts widget": "contactos",
+    "the directory": "contactos",
+    "the agenda": "agenda",
+    "the calendar": "agenda",
+    "the clock": "clock",
+    "the timer": "timer",
+    "the images": "imagenes",
+    "the image viewer": "imagenes",
+    "the gallery": "fotos",
+    "the photo gallery": "fotos",
+    "the player": "musica",
+    "the music player": "musica",
+    "youtube": "youtube",
+    "the browser": "navegador",
+    "the results": "results",
+    "the results sheet": "results",
+    "the files": "archivos",
+    "the file explorer": "archivos",
+    "my files": "archivos",
+    "the document": "documento",
+    "the search": "search",
+    "the downloads": "archivos",
+    "the downloads widget": "archivos",
+    "the torrent": "archivos",
+    "the torrents": "archivos",
+    "torrent": "archivos",
+    "the messages": "mensajeria",
+    "whatsapp": "mensajeria",
+    "telegram": "mensajeria",
+    "the email": "mensajeria",
+    "the messaging": "mensajeria",
+    "my agenda": "agenda",
+    "my calendar": "agenda",
+    "the agenda widget": "agenda",
+    "the calendar widget": "agenda",
+    "my schedule": "agenda",
+    "the music": "musica",
+    "my music": "musica",
+    "the music widget": "musica",
+    "the music player widget": "musica",
+    "the player widget": "musica",
+    "the video": "youtube",
+    "the video widget": "youtube",
+    "the video player": "youtube",
+    "the youtube widget": "youtube",
+    "the youtube video": "youtube",
+    "the youtube player": "youtube",
+    "my photos": "fotos",
+    "the pictures": "fotos",
+    "the photo viewer": "fotos",
+    "the images widget": "imagenes",
+    "the messages widget": "mensajeria",
+    "the messaging widget": "mensajeria",
+    "the files widget": "archivos",
+    "the browser widget": "navegador",
+    "the search widget": "search",
+    "the clock widget": "clock",
+    "the activity": "activity",
+    "my activity": "activity",
+    "the activity widget": "activity",
+    "the timer widget": "timer",
+    "the document widget": "documento"
+   },
+   "tool": "close_widget",
+   "args": {
+    "widget": "$"
+   }
+  },
+  {
+   "verbs": [
+    "open",
+    "show",
+    "show me",
+    "show me now",
+    "bring up",
+    "let me see",
+    "display",
+    "pull up",
+    "put up",
+    "can you open",
+    "can you show",
+    "can you show me",
+    "can you bring up",
+    "please open",
+    "please show me",
+    "i want to see",
+    "i wanna see",
+    "open up"
+   ],
+   "objects": {
+    "the torrents": "torrents",
+    "the torrent": "torrents",
+    "my torrents": "torrents",
+    "torrent": "torrents",
+    "the torrents section": "torrents",
+    "my library": "biblioteca",
+    "the library": "biblioteca"
+   },
+   "tool": "widget_action",
+   "args": {
+    "widget": "archivos",
+    "action": "show_section",
+    "payload": {
+     "section": "$"
+    }
+   }
+  },
+  {
+   "verbs": [
+    "open",
+    "show",
+    "show me",
+    "show me now",
+    "bring up",
+    "let me see",
+    "display",
+    "pull up",
+    "put up",
+    "can you open",
+    "can you show",
+    "can you show me",
+    "can you bring up",
+    "please open",
+    "please show me",
+    "i want to see",
+    "i wanna see",
+    "open up"
+   ],
+   "objects": {
+    "the downloads": "descargas",
+    "my downloads": "descargas",
+    "the downloads widget": "descargas",
+    "the seeds": "semillas",
+    "the torrent catalog": "catalogo",
+    "the torrent catalogue": "catalogo"
+   },
+   "tool": "widget_action",
+   "args": {
+    "widget": "archivos",
+    "action": "show_section",
+    "payload": {
+     "tab": "$"
+    }
+   }
+  }
+ ]
+}

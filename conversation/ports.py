@@ -150,6 +150,10 @@ class Route(Protocol):
     for a take with nothing to say), or None when nobody did and the model answers. With nothing open it costs nothing."""
     async def take(self, account: str, text: str) -> str | None: ...
 
+    #: its first stage, FlashBrain.Shortcut: his WHOLE utterance when it is, verbatim, a declared act the host may run
+    #: now — the same `ToolCall` the model would make, run by the manager through the same gateway; None: the model's
+    async def shortcut(self, account: str, text: str) -> "ToolCall | None": ...
+
 
 class Stops(Protocol):
     """The host's hands for a stop the MODEL ordered (plan v3.2 §3): what each scope stops beyond our voice — what is

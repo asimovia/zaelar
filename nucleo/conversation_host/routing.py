@@ -1,5 +1,6 @@
-"""The `Route` port (INI-078 F2 steps 3-4, R-3, segregation S4): NOTHING decides his words before the model. The
-port only keeps the batch in course (`said`, and his sentences before it); the model is the one decider — an open task
+"""The `Route` port (INI-078 F2 steps 3-4, R-3, segregation S4): NOTHING decides his words before the model but a
+verbatim shortcut (`shortcut.py`), which only hands the manager the declared call the model would make. The
+port keeps the batch in course (`said`, and his sentences before it); the model is the one decider — an open task
 by its #number (`task_say`), the open message draft by its #number (`draft_edit` · `draft_send` · `draft_drop`).
 
 The send owner does not speak by itself: the line it would say is handed back for the manager's mouth. It runs on the
@@ -45,6 +46,13 @@ class HostRoute:
         _last["said"] = text
         _his(text)
         return None
+
+    async def shortcut(self, account: str, text: str):
+        """Its first stage that can act (`shortcut.call`): his whole utterance as the declared act it is verbatim, when
+        the manifest and the screen allow it now — the manager runs it through its gateway; None, the model's."""
+        import asyncio
+        from nucleo.conversation_host import shortcut
+        return await asyncio.to_thread(shortcut.call, text)
 
 
 async def send(args: dict, act: str = "") -> "object":

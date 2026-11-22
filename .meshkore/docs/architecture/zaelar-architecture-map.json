@@ -1066,7 +1066,21 @@
    "emits": [
     "route"
    ],
-   "_doc": "Before the model: an open message draft reads his sentence against itself (its one owner), then an open process or a row waiting on him (the switchboard). Taken, its line is said; not taken, the model answers."
+   "_doc": "Before the model: an open message draft reads his sentence against itself (its one owner), then an open process or a row waiting on him (the switchboard). Taken, its line is said; not taken, its first stage that acts (the Shortcut), then the model."
+  },
+  {
+   "id": "c_shortcut",
+   "zone": "conversation",
+   "name": "Shortcut — a verbatim phrase is a declared act",
+   "paths": [
+    "nucleo/conversation_host/shortcut.py",
+    "i18n/genesis/es/shortcut.json",
+    "i18n/genesis/en/shortcut.json"
+   ],
+   "emits": [
+    "shortcut"
+   ],
+   "_doc": "The Route's first stage that can act: his WHOLE utterance, when it is verbatim one row of the language's pack, is the SAME declared tool call the model would make (`widget_action`, `close_widget`, `show_widget`, `fullscreen_widget`, `arrange_canvas`, `show_panel`, `agent_controls`) — only when its manifest makes it FAST with its fills present, its widget is on screen and his rule does not hold it. The manager runs it through the gateway and the acts' doors, like a model's call; not `ok`, or no hit, the model answers."
   },
   {
    "id": "c_acts",
@@ -2215,6 +2229,20 @@
    "dir": "a>b"
   },
   {
+   "id": "c_route_shortcut",
+   "a": "c_route",
+   "b": "c_shortcut",
+   "label": "a verbatim phrase",
+   "dir": "both"
+  },
+  {
+   "id": "c_shortcut_acts",
+   "a": "c_shortcut",
+   "b": "c_acts",
+   "label": "the declared call, by its gateway",
+   "dir": "a>b"
+  },
+  {
    "id": "c_composer_memory",
    "a": "m_api",
    "b": "c_composer",
@@ -2742,6 +2770,7 @@
     "c_ear",
     "c_inbox",
     "c_route",
+    "c_shortcut",
     "c_manager",
     "c_composer",
     "c_gateway",
@@ -2885,6 +2914,18 @@
      "to": "c_route",
      "label": "what is open",
      "dir": "both"
+    },
+    {
+     "from": "c_route",
+     "to": "c_shortcut",
+     "label": "a verbatim phrase: the call the model would make",
+     "dir": "both"
+    },
+    {
+     "from": "c_shortcut",
+     "to": "c_acts",
+     "label": "the declared call, through the gateway",
+     "dir": "a>b"
     },
     {
      "from": "c_route",

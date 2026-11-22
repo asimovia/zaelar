@@ -1156,3 +1156,6 @@ _PACKAGE_CEILINGS["widgets"] += 26       # 2026-11-22 (4.619): an act that decla
 _TOTAL_MAX += 26     # same cause, measured
 _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-22: a start with nothing left says so instead of «ok» (`timer.start`)
 _TOTAL_MAX += 2      # same cause, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 167   # 2026-11-22 (13.134): the Route's first stage, FlashBrain.Shortcut — a verbatim phrase is the declared FAST call the model would make, gated by its manifest and the screen (`shortcut.py`)
+_PACKAGE_CEILINGS["conversation"] += 48   # same: the manager runs that call through its own gateway and doors (`before_model._shortcut`, the port's `shortcut`)
+_TOTAL_MAX += 220    # same cause, measured

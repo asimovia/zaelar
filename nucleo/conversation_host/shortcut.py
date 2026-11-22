@@ -1,0 +1,163 @@
+"""The Route's first stage, FlashBrain.Shortcut (INI-078): a WHOLE finalized utterance he says verbatim yields the SAME
+declared tool call the model would make — never an act of its own.
+
+The phrases are per-language data (`i18n/genesis/<code>/shortcut.json`): each row is one declared act (`declared.json`
+`acts`) with its arguments, and the phrases that mean it. The lookup is exact on the normalized utterance (accents,
+punctuation and a leading wake word aside) — never a split, never an intent read. A hit is offered only when:
+
+  · its act is one the manager declares, its arguments its schema allows, and — a widget's act — one its manifest
+    declares FAST (no `confirm`, no `external.send`) with its declared `fills` present (`problem`, also at load);
+  · the screen is the one it is for: the widget it acts on is open (`ready`) — the same words over another screen are
+    the model's — and his rule does not hold it (`action_mode_now`, the call's own friction).
+
+The call is then run by the manager through the SAME gateway and doors as a model's (`before_model.taken` →
+`run._tool`): reserved on his entries, idempotent by its operation, held while he speaks. Anything else — no hit, a
+check that fails, a door that does not answer `ok` — goes to the model unchanged: when in doubt, the model.
+"""
+from __future__ import annotations
+
+import re
+import time
+import unicodedata
+
+from conversation.ports import ToolCall
+
+#: the acts a shortcut may name: the canvas, the side panel, a widget's own declared action, the agent's own controls
+DOORS = frozenset({"canvas", "panel", "widget", "self"})
+#: the event a hit leaves (its piece in the canonical map: `c_shortcut`)
+KIND = "shortcut"
+
+_PUNCT = re.compile(r"[.,;:!?¡¿…\"'«»()\[\]]+")
+_WS = re.compile(r"\s+")
+_cache: dict[str, dict] = {}
+
+
+def normalize(text: str) -> str:
+    """Mechanics only: lowercase, accents and punctuation off, whitespace collapsed."""
+    t = unicodedata.normalize("NFD", str(text or "").strip().lower())
+    t = "".join(ch for ch in t if unicodedata.category(ch) != "Mn")
+    return _WS.sub(" ", _PUNCT.sub(" ", t)).strip()
+
+
+def pack(code: str) -> dict:
+    from i18n import packs
+    path = packs.preset_path(code, "shortcut")
+    return packs.read_json(path) if path.exists() else {}   # a language without the pack: the model
+
+
+def _fill(v, value: str):
+    if v == "$":
+        return value
+    if isinstance(v, dict):
+        return {k: _fill(x, value) for k, x in v.items()}
+    return v
+
+
+def rows(tree: dict) -> dict[str, dict]:
+    """phrase → `{"tool", "args"}`: the grids expanded, an explicit row winning over a grid's; a phrase holding a
+    negator, or made only of the conversation's stop words, is left out (`refused`)."""
+    out: dict[str, dict] = {}
+    for g in tree.get("grids") or ():
+        for verb in g.get("verbs") or ():
+            for obj, value in (g.get("objects") or {}).items():
+                out[normalize(f"{verb} {obj}")] = {"tool": g["tool"], "args": _fill(g.get("args") or {}, value)}
+    for c in tree.get("calls") or ():
+        for say in c.get("says") or ():
+            out[normalize(say)] = {"tool": c["tool"], "args": dict(c.get("args") or {})}
+    return {p: r for p, r in out.items() if p and not refused(p, tree)}
+
+
+def refused(phrase: str, tree: dict) -> str:
+    """Why a phrase can never be a shortcut, '' when it can: a negator in it, or nothing but stop words."""
+    padded = f" {phrase} "
+    if any(f" {normalize(n)} " in padded for n in tree.get("negators") or ()):
+        return "negated"
+    stops = {w for s in tree.get("bare_stops") or () for w in normalize(s).split()}
+    return "bare_stop" if set(phrase.split()) <= stops else ""
+
+
+def index(code: str | None = None) -> dict[str, dict]:
+    from i18n import langs
+    code = code or langs.current_code()
+    if code not in _cache:
+        _cache[code] = rows(pack(code))
+    return _cache[code]
+
+
+def problem(tool: str, args: dict) -> str:
+    """Why this call can never be a shortcut, '' when it can (pure of the screen: checked at load too)."""
+    from nucleo.conversation_host.acts import ACTS
+    from widgets import actions, runtime
+    spec = ACTS.get(tool)
+    if spec is None or spec["door"] not in DOORS:
+        return f"{tool}: not a declared canvas, panel, widget or self act"
+    schema = spec.get("schema") or {}
+    props = schema.get("properties") or {}
+    for k, v in args.items():
+        if k not in props:
+            return f"{tool}: {k} is not an argument"
+        if props[k].get("enum") and v not in props[k]["enum"]:
+            return f"{tool}: {k}={v!r} not in {props[k]['enum']}"
+    if missing := [k for k in schema.get("required") or () if k not in args]:
+        return f"{tool}: {missing} missing"
+    if tool == "agent_controls":
+        from nucleo.acts import self_controls
+        return "" if self_controls.canon(args.get("act")) else f"agent_controls: no act {args.get('act')!r}"
+    w = str(args.get("widget") or "")
+    if w and w != "all" and runtime.get(w) is None:
+        return f"{tool}: no widget {w!r}"
+    if tool != "widget_action":
+        return ""
+    from nucleo.conversation_host.acts_widget import _offered
+    name = str(args.get("action") or "")
+    a = _offered(w).get(name)
+    if a is None:
+        return f"widget_action: {w} declares no {name!r}"
+    if actions.classify(a, name) != actions.FAST:
+        return f"widget_action: {w}.{name} is not FAST"
+    missing = [f for f in a.get("fills") or () if f not in (args.get("payload") or {})]
+    return f"widget_action: {w}.{name} fills {missing}" if missing else ""
+
+
+def ready(tool: str, args: dict, open_ids: list[str]) -> bool:
+    """The screen it is for: the widget it acts on is open (opening one, the panel, the agent's controls and the canvas
+    as a whole need none); a widget's act, by its friction NOW (his rule may hold it)."""
+    w = str(args.get("widget") or "")
+    if tool in ("show_widget", "show_panel", "agent_controls", "arrange_canvas") or w == "all":
+        return True
+    if not w:
+        return bool(open_ids)                    # «put it in full screen»: the card in front, so one is open
+    if w not in {i.split("::", 1)[0] for i in open_ids}:
+        return False
+    if tool == "widget_action":
+        from nucleo.acts import frontend
+        from widgets import actions
+        return frontend.action_mode_now(w, str(args.get("action") or ""), args.get("payload") or {}) == actions.FAST
+    return True
+
+
+def match(text: str) -> dict | None:
+    """The row his whole utterance is, verbatim — retried once with a leading wake word off."""
+    idx = index()
+    got = idx.get(normalize(text))
+    if got is None:
+        from voice import attention
+        rest = attention.strip_leading_wakeword(text)
+        got = idx.get(normalize(rest)) if rest else None
+    return got
+
+
+def call(text: str) -> ToolCall | None:
+    """The tool call his words are, when they are one verbatim and it may run now; None: the model's."""
+    t0 = time.perf_counter()
+    hit = match(text)
+    if hit is None or problem(hit["tool"], hit["args"]):
+        return None
+    from nucleo.conversation_host.acts import _open
+    if not ready(hit["tool"], hit["args"], _open()):
+        return None
+    from voice.observer import emit
+    emit(KIND, f"⚡ shortcut: {hit['tool']}", text=str(text)[:160], role="user",
+         extra={"tool": hit["tool"], "args": hit["args"], "match_ms": round((time.perf_counter() - t0) * 1000, 2),
+                "origin": KIND, "src": KIND})
+    return ToolCall(f"{KIND}-{time.time_ns()}", hit["tool"], dict(hit["args"]))
