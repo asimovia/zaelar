@@ -106,3 +106,21 @@ def namer(people: list[dict] | None = None):
         return {"name": name, "photo": "", "contactId": ""}
 
     return resolve
+
+
+def name_of(platform, chat_id, fallback: str = "") -> str:
+    """The name said to him or to the model for a conversation: his card's, else the platform's. Never raises."""
+    try:
+        return namer()(platform, chat_id, fallback)["name"] or str(fallback or "")
+    except Exception:  # noqa: BLE001 — no directory: the platform's name stands
+        return str(fallback or "")
+
+
+def sender_of(item: dict, fallback: str = "") -> str:
+    """Who sent this message, as he knows them: the chat itself, or in a group the member (`senderId`)."""
+    it = item if isinstance(item, dict) else {}
+    said = str(it.get("from") or it.get("senderName") or fallback or "").strip()
+    if it.get("dir") == "out":
+        return said
+    group = it.get("isGroup") or it.get("kind") in ("group", "channel")
+    return name_of(it.get("platform"), it.get("senderId") if group else it.get("chatId"), said)

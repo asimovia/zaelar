@@ -23,7 +23,8 @@ def conversation(db: dict) -> dict | None:
     from .. import chatlist, thread
     th = thread._thread(db, platform, chat_id, create=False) or {}
     name = str(th.get("name") or (chatlist.row(db, platform, chat_id) or {}).get("name") or "").strip()
-    return {"platform": platform, "chatId": chat_id, "name": name}
+    from widgets.chat_names import name_of
+    return {"platform": platform, "chatId": chat_id, "name": name, "shown": name_of(platform, chat_id, name)}
 
 
 def named(db: dict, who: str, want: str, d) -> dict | None:
@@ -36,14 +37,14 @@ def named(db: dict, who: str, want: str, d) -> dict | None:
     from ... import textmatch
     owner = d.find_by_channel(front["platform"], front["chatId"])
     seen = {"name": front["name"], "channels": [], "aliases": list((owner or {}).get("aliases") or []),
-            "knownAs": [{"name": n} for n in (d.names(owner) if owner else [])]}
+            "knownAs": [{"name": n} for n in (d.names(owner) if owner else [front["shown"]])]}
     for span in textmatch.spans(who):
         q = d._norm(span.strip(d._QUOTES))
         if not q or d.strength(q, seen) < d.SOUND:
             continue
         others = [c for c in d.resolve(span, tolerant=False, platform=want or "")
                   if str(c.get("id")) != str((owner or {}).get("id") or "") and d.strength(q, c) == d.ALIAS]
-        row = owner or {"id": "", "name": front["name"] or front["chatId"]}
+        row = owner or {"id": "", "name": front["shown"] or front["chatId"]}
         if others:
             return {"ask": [row] + others}
         return {"ok": True, "platform": front["platform"], "to": front["chatId"], "chatId": front["chatId"],

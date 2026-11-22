@@ -169,15 +169,17 @@ def answer(db: dict, terms: list[str], norm) -> list[str]:
     """The chats of his LIST (what the connector says the account has, not what triage kept) that a question names,
     plus the ones that appeared in the last JUST_NOW_S — so «is the group there?» is answered from the real list."""
     from nucleo import untrusted as _u          # a chat's name is a stranger's string
+    from widgets.chat_names import name_of
     now, out = time.time(), []
     for platform in LIST_PLATFORMS:
         for r in _rows(db, platform):
-            name = str(r.get("name") or "")
+            said = str(r.get("name") or "")
+            name = said if r.get("kind") in ("group", "channel") else name_of(platform, r.get("chatId"), said)
             try:
                 fresh = now - float(r.get("ts") or 0) < JUST_NOW_S
             except (TypeError, ValueError):
                 fresh = False
-            if not (fresh or (terms and any(t in norm(name) for t in terms))):
+            if not (fresh or (terms and any(t in norm(name + " " + said) for t in terms))):
                 continue
             kind = "grupo" if r.get("kind") == "group" else ("canal" if r.get("kind") == "channel" else "chat")
             n = len(r.get("members") or [])

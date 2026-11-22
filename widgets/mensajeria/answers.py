@@ -157,4 +157,5 @@ def _archive_or_trash(action: str, payload: dict) -> dict | None:
         return {"ok": False,
                 "error": ("archivar/borrar en la app real solo está soportado para EMAIL hoy — para "
                           "WhatsApp/Telegram usa read (marcar leído) o dismiss (descartar del widget)")}
-    return {"result": {"action": action, "from": hit.get("from"), "subject": hit.get("subject", "")}}
+    from widgets.chat_names import sender_of
+    return {"result": {"action": action, "from": sender_of(hit), "subject": hit.get("subject", "")}}

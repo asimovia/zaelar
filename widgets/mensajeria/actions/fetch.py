@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .. import data as _d
 from ..words import say as _say
+from widgets.chat_names import sender_of
 
 
 # PULL through the connector on demand (V2-624): a platform-wide fetch the connector serves against its real
@@ -97,7 +98,7 @@ def _a_unread(action, payload) -> dict:
     # The message's time anchors WhatsApp's «mark as unread»; only carried when there is one.
     db.setdefault("pending_unread", []).append({**_d._key(m), **({"ts": m["ts"]} if m.get("ts") else {})})
     _d.store.save(_d.WIDGET_ID, db)
-    return {"ok": True, "result": {"unread": 1, "from": m.get("from") or m.get("who") or "",
+    return {"ok": True, "result": {"unread": 1, "from": sender_of(m, m.get("who") or ""),
                                    "subject": m.get("subject") or ""}}
 
 
@@ -123,6 +124,6 @@ def _a_archive(action, payload) -> dict:
     db["items"] = [it for it in db.get("items", []) if it is not hit]
     _d.store.save(_d.WIDGET_ID, db)
     verb = "archivado" if action == "archive" else "enviado a borrar"
-    return {"ok": True, "result": {"action": action, "from": hit.get("from"),
+    return {"ok": True, "result": {"action": action, "from": sender_of(hit),
                                    "subject": hit.get("subject", ""), "detail": verb},
             **_d.view_data()}

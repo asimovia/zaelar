@@ -1209,3 +1209,10 @@ _TOTAL_MAX += 92     # same cause, measured
 # 2026-11-22 (audit contacts-and-steps §2a): `widget_action` resolves a name in an id key to its row once, for every
 # widget (`refs.resolve_ids` at the end of `acts_widget._widget_target`), and none or several come back as candidates
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3
+# 2026-11-22 (audit contacts-and-steps §3, operator): the Contacts card's name is titular — ONE reader says who sent a
+# message or holds a chat (`chat_names.name_of`/`sender_of`), and every reader that names one to him or to the model
+# goes through it (the spoken notice, the inbox read, the chat list, peek, answers, fetch, events, held drafts, a send)
+_PACKAGE_CEILINGS["widgets"] += 36
+_PACKAGE_CEILINGS["connectors"] += 1
+_PACKAGE_CEILINGS["nucleo/send"] += 1
+_TOTAL_MAX += 42     # same cause, measured

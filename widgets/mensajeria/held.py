@@ -59,6 +59,12 @@ def when(payload: dict, now: float | None = None) -> tuple[float, str]:
     return ts, ""
 
 
+def _shown(t: dict) -> str:
+    """Who a held message goes to, by his card's name when one holds that chat."""
+    from widgets.chat_names import name_of
+    return name_of(t.get("platform"), t.get("chatId") or t.get("to"), t.get("name") or t.get("to") or "")
+
+
 def draft_for(db: dict, contact: str) -> str | None:
     """The key of the held draft that goes to `contact` (a name or an address he gave), or None."""
     want = _fold(contact)
@@ -66,7 +72,7 @@ def draft_for(db: dict, contact: str) -> str | None:
         return None
     for k, d in sorted((db.get("drafts") or {}).items(), key=lambda kv: -(kv[1].get("at") or 0)):
         t = d.get("target") or {}
-        names = [_fold(t.get("name")), _fold(t.get("to")), _fold(t.get("chatId"))]
+        names = [_fold(t.get("name")), _fold(_shown(t)), _fold(t.get("to")), _fold(t.get("chatId"))]
         if any(n and (want in n or n in want) for n in names):
             return k
     return None
@@ -77,7 +83,7 @@ def held(db: dict) -> list[dict]:
     out = []
     for k, d in (db.get("drafts") or {}).items():
         t = d.get("target") or {}
-        out.append({"key": k, "to": str(t.get("name") or t.get("to") or t.get("chatId") or ""),
+        out.append({"key": k, "to": _shown(t),
                     "platform": str(t.get("platform") or ""), "subject": str(t.get("subject") or ""),
                     "text": str(d.get("text") or ""), "at": float(d.get("at") or 0), "new": bool(t.get("new"))})
     return sorted(out, key=lambda r: -r["at"])
@@ -143,7 +149,7 @@ def prompt_lines(db: dict, now: float | None = None, *, drafts: bool = True) -> 
                    f"open_draft (contact: {d['to']!r}): ocupa el widget entero para revisarlo.")
     for o in scheduled(db, now)[:3]:
         hhmm = datetime.fromtimestamp(float(o.get("not_before") or 0)).strftime("%d/%m %H:%M")
-        out.append(f"· PROGRAMADO para el {hhmm} a {o.get('name') or o.get('to')}: «{str(o.get('text') or '')[:80]}» "
+        out.append(f"· PROGRAMADO para el {hhmm} a {_shown(o)}: «{str(o.get('text') or '')[:80]}» "
                    "(aún no ha salido; cancel_send lo cancela).")
     return out
 
@@ -198,6 +204,6 @@ def claim(db: dict, text: str, title: str = "") -> dict | None:
         score = _overlap(mine, _words(d.get("text")))
         if score >= SAME_MESSAGE or (named and score >= SAME_MESSAGE_ADDRESSED):
             return {"action": "save_draft", "payload": {"key": k, "text": body},
-                    "to": str(t.get("name") or t.get("to") or t.get("chatId") or ""),
+                    "to": _shown(t),
                     "why": f"overlap {score:.2f}" + (" + recipient named" if named else "")}
     return None

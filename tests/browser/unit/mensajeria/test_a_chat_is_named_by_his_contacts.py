@@ -97,3 +97,24 @@ def test_his_own_name_on_a_message_he_sent_does_not_title_the_chat(tmp_path, mon
                           "senderName": "Ricart", "chatName": "Ricart", "isGroup": False, "timestamp": 1761550000})
     o._apply_outbound()
     assert ms.load()["threads"][f"whatsapp|{_MAMA}"].get("name", "") == ""
+
+
+def test_what_he_and_the_model_hear_about_a_message_says_the_card_name(view, monkeypatch):
+    """The operator, 2026-11-22: the model read the inbox with the WhatsApp name, wrote that name as the recipient,
+    and the send found nobody. Every reader that names a message or a chat goes through `chat_names` — the inbox
+    the model reads, a thread's peek, the chat list's answer, the inbound event and the spoken notice."""
+    from widgets.mensajeria import chatlist, inbox_read
+    from widgets.mensajeria.views import thread
+    assert all(it["from"] == "mama" for it in inbox_read._items())
+    assert "+34 600 111 222" not in inbox_read._inbox_answer("¿qué dice el mensaje de mama sobre comer?")
+    peek = thread._peek_answer({"platform": "whatsapp", "chatId": _MAMA})["result"]
+    assert peek["name"] == "mama" and peek["messages"][0]["from"] == "mama"
+    db = view.load_db()
+    db["chat_index"] = {"whatsapp": {"rows": {_MAMA: {"chatId": _MAMA, "name": "Mamá ❤", "kind": "person"}}}}
+    assert any("«mama»" in line for line in chatlist.answer(db, ["mama"], inbox_read._norm))
+    from nucleo import events
+    assert events.of_message({"platform": "whatsapp", "chatId": _MAMA, "senderName": "Mamá ❤"})["fields"]["name"] == "mama"
+    from widgets.chat_names import sender_of
+    assert sender_of({"platform": "whatsapp", "chatId": "1@g.us", "isGroup": True, "senderId": _MAMA,
+                      "from": "Mamá ❤"}) == "mama", "a group's member is named too"
+    assert sender_of({"platform": "whatsapp", "chatId": "777@lid", "from": "Stranger"}) == "Stranger"

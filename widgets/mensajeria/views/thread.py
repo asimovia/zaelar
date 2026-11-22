@@ -147,18 +147,22 @@ def _peek_answer(payload: dict) -> dict:
         limit = max(1, min(_PEEK_MAX_MSGS, int(payload.get("limit") or _PEEK_MAX_MSGS)))
     except (TypeError, ValueError):
         limit = _PEEK_MAX_MSGS
+    from widgets.chat_names import name_of, sender_of
+    info = _th.meta(db, platform, chat_id)
+    group = bool(info.get("isGroup"))
     rows, used = [], 0
     for m in reversed(msgs[-limit:]):
         body = (m.get("body") or "")[:_PEEK_MAX_BODY]
         if used + len(body) > _PEEK_BUDGET and rows:
             break
         used += len(body)
-        rows.append({"from": m.get("who") or ("yo" if m.get("dir") == "out" else "?"),
+        said = m.get("who") or ("yo" if m.get("dir") == "out" else "?")
+        rows.append({"from": sender_of({**m, "from": said, "platform": platform, "chatId": chat_id, "isGroup": group}),
                      "dir": m.get("dir") or "in", "ts": m.get("ts") or 0, "body": body})
     rows.reverse()
-    info = _th.meta(db, platform, chat_id)
+    said = hit.get("name") or ""
     return {"result": {
-        "name": hit.get("name") or (info and "") or "",
+        "name": said if group else name_of(platform, chat_id, said),
         "platform": platform, "chatId": chat_id,
         "isGroup": bool(info.get("isGroup")), "held": len(msgs), "returned": len(rows),
         "complete": bool(info.get("complete")),

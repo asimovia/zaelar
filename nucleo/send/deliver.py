@@ -36,9 +36,10 @@ def _chat(it: dict | None) -> dict:
     platform, chat = str(it.get("platform") or ""), str(it.get("chatId") or "")
     if not (platform and chat):
         return {}
-    from widgets import directory
+    from widgets import chat_names, directory
     row = directory.find_by_channel(platform, chat) or {}
-    name = str(row.get("name") or it.get("chatName") or it.get("senderName") or it.get("from") or it.get("name") or chat)
+    said = str(it.get("chatName") or it.get("senderName") or it.get("from") or it.get("name") or "")
+    name = str(row.get("name") or chat_names.name_of(platform, chat, said) or chat)
     return {"name": name, "contact_id": str(row.get("id") or ""), "platform": platform, "chat_id": chat}
 
 

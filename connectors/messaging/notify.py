@@ -79,15 +79,16 @@ async def announce(platform_label: str, new_items: list[dict]) -> None:
     try:
         from nucleo.pulse import notices
         from voice.engine.core import langs
+        from widgets.chat_names import sender_of
         L = langs.current_language()
         if len(new_items) == 1:
             i = new_items[0]
             template = L.msg_notice_single_urgent if i.get("urgencia") == "alta" else L.msg_notice_single
-            spoken = template.format(platform=platform_label, sender=i.get("from") or L.someone)
+            spoken = template.format(platform=platform_label, sender=sender_of(i) or L.someone)
         else:
             spoken = L.msg_notice_multi.format(
                 count=len(new_items), platform=platform_label,
-                sender=new_items[0].get("from") or L.someone)
+                sender=sender_of(new_items[0]) or L.someone)
         newest = new_items[-1]
         mark = newest.get("id") or newest.get("ts") or int(now)
         await notices.notify(platform_label, spoken, kind="info",

@@ -49,10 +49,11 @@ def said(kind: str, label: str, text: str, **extra) -> None:
 def of_message(msg: dict) -> dict:
     """An inbound connector message (`connector.msg` on the bus) as its event. Mail is its own stream."""
     m = dict(msg or {})
+    from widgets.chat_names import sender_of        # the sender as he knows them: his card's name, else the platform's
     platform = str(m.get("platform") or "")
     topic = MAIL_IN if platform == "email" else CONNECTOR_MSG
     return event(topic, key=f"{platform}:{m.get('chatId')}", text=str(m.get("body") or ""),
                  platform=platform, sender=str(m.get("senderId") or m.get("chatId") or ""),
-                 name=str(m.get("senderName") or ""), chat=str(m.get("chatId") or ""),
+                 name=sender_of({**m, "from": m.get("senderName") or ""}), chat=str(m.get("chatId") or ""),
                  subject=str(m.get("subject") or ""), message=str(m.get("messageId") or ""),
                  group=bool(m.get("isGroup")), _raw=m)

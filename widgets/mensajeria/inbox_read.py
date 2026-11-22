@@ -66,9 +66,13 @@ def _items() -> list[dict]:
     from being two different inboxes."""
     try:
         from . import data as _data
-        return list(_data._visible_items(_data.load_db()) or [])
+        items = list(_data._visible_items(_data.load_db()) or [])
     except Exception:                                    # noqa: BLE001 — a broken inbox tells nothing
         return []
+    from widgets.chat_names import sender_of
+    # His card's name for each sender, the one the card shows: the platform's name stays in `senderName` to be found by.
+    return [{**it, "senderName": it.get("senderName") or it.get("from"), "from": sender_of(it)}
+            if isinstance(it, dict) else it for it in items]
 
 
 def _who(it: dict) -> str:
@@ -290,7 +294,8 @@ def on_screen(question: str = "") -> str:
     if v.get("draft"):
         d = (db.get("drafts") or {}).get(v["draft"]) or {}
         t = d.get("target") or {}
-        who = t.get("name") or t.get("to") or t.get("chatId") or "?"
+        from widgets.chat_names import name_of
+        who = name_of(t.get("platform"), t.get("chatId") or t.get("to"), t.get("name") or "") or t.get("to") or "?"
         to = f" <{t.get('to')}>" if t.get("to") and t.get("to") != who else ""
         return (f"EN PANTALLA está el BORRADOR que él está revisando (esto es el registro; aún NO se ha enviado): "
                 f"para {who}{to} por {t.get('platform') or '?'}" + (f", asunto «{t['subject']}»" if t.get("subject") else "")
