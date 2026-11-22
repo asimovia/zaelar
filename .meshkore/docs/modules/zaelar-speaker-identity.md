@@ -119,8 +119,8 @@ every voice is ignored, his too.
 - **The agent's own voice must never be enrolled as the operator.** TTS comes out of the speakers and back
   into the mic; echo cancellation attenuates it and does not remove it. `SpeakerID.suppressed()` (wired to
   `store.botSpeaking()`) discards anything in flight and fingerprints nothing while zaelar talks.
-- **The TV must never be learned as the operator.** A voice is learned only by «Train my voice», by the first segments
-  of a page with no calibration label, or under `?spk_calib=alone` — never under `tv` or `both` (`enrollAllowed`).
+- **The TV must never be learned as the operator.** A voice is learned only by «Train my voice» or under
+  `?spk_calib=alone` — never under `tv` or `both` (`enrollAllowed`).
 - **The model runs only where its verdict is read** (`session-lk.js::_speakerShadowOn`): a calibration page, a
   training, or «Stick to my voice» on with a threshold measured for the kept voice. Anywhere else no model is fetched
   and nothing is embedded — a device that never calibrates pays nothing.
@@ -181,10 +181,19 @@ room's measured noise — never under 0.012 (a voiced frame) nor twice the noise
 stands while neither is known. A fixed 0.02 never opened a segment on a quiet microphone, so his turns carried no
 verdict at all.
 
-His voice is learned by itself from his first segments on a device (`minEnroll`), and again after a reset or a first
-run (the browser's keys are wiped). Settings also offers «Train / identify the operator» — he reads sentences of the
-language pack (`config.voiceid.phrase_1…4`) while it listens — and «Reset the operator's voice», which forgets it here
-and in the session's fingerprint until it is learned again.
+His voice is learned by training it (the audit of INI-078 item 4 ended the auto-enrolment of an uncalibrated device;
+only a `?spk_calib=alone` page still enrols by itself). Settings › Voice › Voice recognition holds exactly two controls (operator, 2026-11-22): the switch «Only my
+voice | Everyone» — the orb bar's setting, applied at once — and ONE button that opens a wizard in place of the page:
+
+1. «You are going to repeat these sentences» lists the language pack's `config.voiceid.phrase_1…4`; the same screen
+   carries the reset, asked first («Do you want to delete your voice records?» → `forgetVoice`).
+2. One step per sentence with a live level meter (`store.micLevel`). While it trains the AGENT IS PAUSED: the session
+   parks its tap toward the voice process (`zaelar-tap` `parked`, `voice/mic_input.py`), so nothing he reads reaches
+   STT or the brain, while the local analyser the fingerprint reads keeps hearing him. A step advances when a segment
+   is enrolled (`onProgress`), so a sentence read with a long pause in the middle may count as two.
+3. «I have your new voice» → «Save your new voice» (`keepTrained` → `saveProfile`, which voids the old threshold) or
+   «Cancel and start again» (`discardTrained`: the candidate's `restore` gives the session's fingerprint the old voice
+   back). Nothing is kept before Save; a timeout, a stop, or leaving the page keeps the old voice.
 
 ## Extension points
 

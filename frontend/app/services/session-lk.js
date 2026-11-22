@@ -183,16 +183,23 @@ function _startSpeakerShadow(force = false) {
   }
 }
 let _spkLevelT = 0;
-// «Train my voice» (Settings): the next segments enrol a new voice, kept only on success; else the old one comes back.
+// «Train my voice» (Settings): the next segments enrol a new voice — a CANDIDATE the page keeps only on «Save»
+// (`vlock.keepTrained`); its `restore` puts the old voice back on «Cancel», a timeout or a stop. While it trains the
+// agent is paused: the tap is parked toward the voice process (`_sendTap`), so what he reads never reaches the brain,
+// while the local analyser the fingerprint reads keeps hearing him.
 let _train = null;
 function _endTrain(r) {
   const tr = _train; if (!tr) return;
   _train = null; clearTimeout(tr.timer);
-  if (!r.ok && _spk) { _spk.reset(); if (tr.old) _spk.profiles.operator = tr.old; }
-  tr.resolve(r);
-  if (_spk && !_speakerShadowOn()) _stopSpeakerShadow();   // trained, nothing reads a verdict yet: the model stops
+  _sendTap();
+  const old = tr.old;
+  const restore = () => { if (!_spk) return; _spk.reset(); if (old) _spk.profiles.operator = old; };
+  if (!r.ok) restore();
+  tr.resolve(r.ok ? { ...r, restore } : r);
+  if (_spk && !_speakerShadowOn()) _stopSpeakerShadow();   // nothing reads a verdict: the model stops (the next start
+                                                             // loads whichever voice is kept by then)
 }
-vlock.useTrainer(({ timeoutMs = 30000, onProgress = () => {} } = {}) => {
+vlock.useTrainer(({ timeoutMs = 120000, onProgress = () => {}, bindCancel = () => {} } = {}) => {
   if (!started) return Promise.resolve({ ok: false, why: "no_session" });
   _startSpeakerShadow(true);
   if (!_spk) return Promise.resolve({ ok: false, why: "no_session" });
@@ -200,6 +207,8 @@ vlock.useTrainer(({ timeoutMs = 30000, onProgress = () => {} } = {}) => {
   _spk.reset();
   return new Promise((resolve) => {
     _train = { resolve, onProgress, old, timer: setTimeout(() => _endTrain({ ok: false, why: "timeout" }), timeoutMs) };
+    bindCancel(() => _endTrain({ ok: false, why: "stopped" }));
+    _sendTap();
     onProgress(0, _spk.minEnroll);
   });
 });
@@ -450,7 +459,7 @@ function _applyMicTransport(want) {
     try { Promise.resolve(room.localParticipant.setMicrophoneEnabled(!off)).catch(() => {}).then(() => mic.readWire()); } catch (_) {}
   }
 }
-const _sendTap = () => _publish("zaelar-tap", { parked: _tapParked });
+const _sendTap = () => _publish("zaelar-tap", { parked: _tapParked || !!_train });   // training pauses the agent too
 // Park/unpark WITHOUT touching the switch, through the same transport; a no-op when unchanged (effect-driven).
 export function setTapParked(parked) {
   const next = !!parked;

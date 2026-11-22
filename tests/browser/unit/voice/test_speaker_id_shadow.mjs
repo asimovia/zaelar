@@ -214,7 +214,7 @@ function harness(opts = {}) {
   assert.ok(/function _speakerShadowOn\(\) \{\s*try \{ return !!vlock\.calibLabel\(\) \|\| \(vlock\.voiceLock\(\) && vlock\.threshold\(\) != null\)/.test(src),
     "the model loads only where its verdict is read: a calibration, or the lock with a measured threshold");
   assert.ok(src.includes("_startSpeakerShadow(true);"), "a training starts it on purpose");
-  assert.ok(/tr\.resolve\(r\);\s*\n\s*if \(_spk && !_speakerShadowOn\(\)\) _stopSpeakerShadow\(\);/.test(src),
+  assert.ok(/tr\.resolve\(r\.ok \? \{ \.\.\.r, restore \} : r\);\s*\n\s*if \(_spk && !_speakerShadowOn\(\)\) _stopSpeakerShadow\(\);/.test(src),
     "and once trained with nothing reading a verdict, the model stops");
   assert.ok(src.includes("vlock.labelUnderCalibration(v.label, calib)"), "under a calibration label the label decides");
   assert.ok(/suppressed:\s*\(\)\s*=>[^\n]*botSpeaking/.test(src), "the agent's own voice is suppressed");

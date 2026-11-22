@@ -39,30 +39,54 @@ const [learnedAt, setLearnedAt] = createSignal((loadProfile() || {}).learned_at 
 export { on as voiceLock, enrolled as voiceEnrolled, learnedAt as voiceLearnedAt };
 
 // «TRAIN MY VOICE» (Settings › Voice recognition, the ONLY place to re-learn it). The session registers the trainer,
-// which owns the microphone's analyser: it sets the kept voice aside, enrols afresh from what he says now, and keeps
-// the new voice only when the enrolment completes — a failed or abandoned one puts the old voice back. While it runs
-// nothing is enrolled, so «Stick to my voice» filters nothing (the voice process hears `enrolled: false`).
+// which owns the microphone's analyser: it sets the kept voice aside and enrols afresh from what he says now, with the
+// agent PAUSED (the session parks its tap toward the voice process while it trains: nothing he reads reaches the brain).
+// A completed enrolment is only a CANDIDATE: it replaces the kept voice when he presses «Save» (`keepTrained`), and
+// «Cancel» or an enrolment that never completes puts the old voice back. While it runs nothing is enrolled, so «Stick
+// to my voice» filters nothing (the voice process hears `enrolled: false`).
 const [training, setTraining] = createSignal(null);      // null | {count, need}
-export { training as voiceTraining };
-let _trainer = null;
+const [pending, setPending] = createSignal(null);        // null | {profile, restore, was}: learned, not yet saved
+export { training as voiceTraining, pending as voicePending };
+let _trainer = null, _cancel = null;
 export function useTrainer(fn) { _trainer = fn; }
 /** Train afresh. Resolves {ok, why}: why = "no_session" (the agent is not listening here) | "timeout" | "stopped". */
-export async function train({ timeoutMs = 30000 } = {}) {
+export async function train({ timeoutMs = 120000 } = {}) {
   if (!_trainer) return { ok: false, why: "no_session" };
   if (training()) return { ok: false, why: "busy" };
+  if (pending()) discardTrained();
   setTraining({ count: 0, need: 0 });
   const was = enrolled();
   setEnrolledRaw(false); sync();
   let r;
   try {
-    r = await _trainer({ timeoutMs, onProgress: (count, need) => setTraining({ count, need }) });
+    r = await _trainer({ timeoutMs, onProgress: (count, need) => setTraining({ count, need }),
+                         bindCancel: (fn) => { _cancel = fn; } });
   } catch (e) { r = { ok: false, why: String((e && e.message) || e) }; }
+  _cancel = null;
   setTraining(null);
-  if (r && r.ok && r.profile) saveProfile({ ...r.profile, learned_at: Date.now() });
+  if (r && r.ok && r.profile) setPending({ profile: r.profile, restore: r.restore || null, was });
   else { setEnrolledRaw(was && !!loadProfile()); sync(); }
   import("./api.js?v=2").then((api) => api.uiEvent("voice:train", { ok: !!(r && r.ok), why: (r && r.why) || "" }))
     .catch(() => {});
   return r && r.ok ? { ok: true } : { ok: false, why: (r && r.why) || "failed" };
+}
+/** Stop a training under way: it ends as «stopped» and the old voice stays. */
+export function cancelTraining() { if (_cancel) { try { _cancel(); } catch (_) {} } }
+/** «Save your new voice»: the learned voice replaces the kept one (and voids the old threshold, `saveProfile`). */
+export function keepTrained() {
+  const p = pending(); if (!p) return false;
+  setPending(null);
+  saveProfile({ ...p.profile, learned_at: Date.now() });
+  import("./api.js?v=2").then((api) => api.uiEvent("voice:train:saved", {})).catch(() => {});
+  return true;
+}
+/** «Cancel»: the learned voice is dropped and the kept one comes back, here and in the session's fingerprint. */
+export function discardTrained() {
+  const p = pending(); if (!p) return false;
+  setPending(null);
+  if (p.restore) { try { p.restore(); } catch (_) {} }
+  setEnrolledRaw(p.was && !!loadProfile()); sync();
+  return true;
 }
 
 // «RESET THE OPERATOR'S VOICE» (Settings): the kept voice is forgotten here and in the session's fingerprint, which then
@@ -70,6 +94,7 @@ export async function train({ timeoutMs = 30000 } = {}) {
 let _forget = null;
 export function useForget(fn) { _forget = fn; }
 export function forgetVoice() {
+  cancelTraining(); setPending(null);
   try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
   _forgetThreshold();
   setEnrolledRaw(false); setLearnedAt(0);

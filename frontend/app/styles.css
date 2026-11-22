@@ -990,6 +990,23 @@ canvas#orb.frozen{opacity:.32;filter:grayscale(1)}
 .set-btn:disabled,.set-page .set-btn:disabled{opacity:.45;cursor:default;filter:none}
 .set-btn:focus-visible{outline:none;box-shadow:var(--hb-focus-ring)}
 .set-page .pz-editfoot{justify-content:flex-end}
+/* Voice recognition (V2-651): the two-option switch and the training wizard */
+.set-seg{display:inline-flex;align-self:flex-start;padding:3px;gap:3px;border:1px solid var(--hb-line);border-radius:var(--hb-r-m);background:var(--hb-bg)}
+.set-seg-opt{min-height:calc(var(--st-ctl-h) - 8px);padding:0 14px;border:0;border-radius:calc(var(--hb-r-m) - 2px);background:transparent;
+  color:var(--hb-muted);font:600 0.8125rem var(--sans);cursor:pointer;transition:background .15s ease,color .15s ease}
+.set-seg-opt[aria-checked=true]{background:var(--hb-accent);color:var(--canvas)}
+.set-seg-opt:hover:not([aria-checked=true]){background:var(--hb-hover);color:var(--hb-ink)}
+.set-seg-opt:focus-visible{outline:none;box-shadow:var(--hb-focus-ring)}
+.set-ctl .cf-vid-train{align-self:flex-start}
+.cf-vid-wiz{display:flex;flex-direction:column;gap:14px;max-width:68ch;padding:20px 0;border-top:1px solid var(--hb-line);border-bottom:1px solid var(--hb-line)}
+.cf-vid-h{margin:0;font-size:1rem;font-weight:700;color:var(--hb-ink)}
+.cf-vid-list{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;font-size:0.9375rem;color:var(--hb-ink)}
+.cf-vid-step{margin:0;font-size:0.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--hb-muted)}
+.cf-vid-phrase{margin:0;font-size:1.375rem;font-weight:600;line-height:1.35;color:var(--hb-ink)}
+.cf-vid-meter{height:8px;border-radius:999px;background:var(--hb-line-subtle);overflow:hidden}
+.cf-vid-meter i{display:block;height:100%;width:0;border-radius:inherit;background:var(--hb-accent);transition:width .08s linear}
+.cf-vid-notice{color:var(--hb-risk)}
+.cf-vid-btns{display:flex;flex-wrap:wrap;gap:10px}
 .set-page--cx{max-width:760px}
 .set-page--cx .cf-crumb{margin:0}
 
