@@ -28,8 +28,8 @@ def test_every_row_of_the_pack_is_a_declared_fast_call(code):
 
 
 def test_a_call_its_manifest_does_not_make_fast_is_never_a_row():
-    assert "not FAST" in shortcut.problem("widget_action", {"widget": "agenda", "action": "clear_all"})
-    assert "not FAST" in shortcut.problem("widget_action", {"widget": "agenda", "action": "invite"})
+    assert "not direct" in shortcut.problem("widget_action", {"widget": "agenda", "action": "clear_all"})
+    assert "not direct" in shortcut.problem("widget_action", {"widget": "agenda", "action": "invite"})
     assert "fills" in shortcut.problem("widget_action", {"widget": "timer", "action": "set"})
     assert shortcut.problem("widget_action", {"widget": "timer", "action": "set", "payload": {"seconds": 60}}) == ""
     assert "declares no" in shortcut.problem("widget_action", {"widget": "timer", "action": "w9"})

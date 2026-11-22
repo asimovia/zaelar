@@ -69,6 +69,7 @@
       }
     },
     "search": {
+      "direct": true,
       "desc": "BUSCA por fecha («el año pasado», «en junio») y por la etiqueta del viaje, y CONTESTA con lo que encaja",
       "payload": {
         "query": "lo que se busca, p.ej. «fotos de Marruecos el año pasado»"

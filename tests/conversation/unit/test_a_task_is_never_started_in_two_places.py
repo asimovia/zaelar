@@ -47,7 +47,7 @@ def test_the_manager_is_offered_no_work_action_with_fields():
 
 
 def test_disarmed_work_is_offered_with_fields_again(monkeypatch):
-    monkeypatch.setattr(actions, "direct", lambda spec, name="": True)
+    monkeypatch.setattr(actions, "direct", lambda spec, name="", acts=None: True)
     assert [(w, a) for w, a in WORK if a in _offered_fields().get(w, set())], "the guard the ratchet exists for"
 
 
@@ -82,7 +82,7 @@ def test_disarmed_work_reaches_the_task_with_the_models_fields(door, monkeypatch
     """Without the guard the invented names resolve as ids first — the manager has started the work."""
     from widgets import refs
     seen = []
-    monkeypatch.setattr(actions, "direct", lambda spec, name="": True)
+    monkeypatch.setattr(actions, "direct", lambda spec, name="", acts=None: True)
     monkeypatch.setattr(actions, "classify", lambda spec, name="": actions.FAST)
     monkeypatch.setattr(refs, "resolve_ids", lambda b, a, p: seen.append(p) or SimpleNamespace(ok=True, payload=p))
     _act("mensajeria", "create_group", {"name": "w_invented", "members": ["w_nobody"]})
@@ -184,3 +184,38 @@ def test_by_default_an_action_is_the_workers_and_only_a_declared_direct_one_is_t
         assert (w, a) not in work, f"{w}:{a} is one call that ends in itself"
     assert not actions.direct({"direct": True, "effects": ["external.send"]}, "x"), "an act that leaves is never direct"
     assert not actions.direct({}, "x"), "undeclared: the worker's"
+
+
+OLD = {"refresh": {"desc": "w_refresh"}, "select_day": {"payload": {"day": "x"}}, "wipe": {"confirm": True},
+       "send": {"effects": ["external.send"]}, "tick": {"internal": True}}
+
+
+def test_a_manifest_that_declares_direct_nowhere_is_read_by_the_old_rule():
+    """A widget of his written before the key (a fork, `canvas-shows-day`): what does not leave runs at the manager,
+    as before; what leaves is still work. One that declares the key anywhere is read by it."""
+    assert [n for n, s in OLD.items() if actions.direct(s, n, OLD)] == ["refresh", "select_day", "wipe", "tick"]
+    marked = {**OLD, "refresh": {**OLD["refresh"], "direct": True}}
+    assert [n for n, s in marked.items() if actions.direct(s, n, marked)] == ["refresh"]
+
+
+def test_the_migration_marks_what_the_old_rule_ran_and_nothing_else(tmp_path):
+    from widgets import mark_direct
+    import json as _json
+    text = _json.dumps({"id": "w_old", "actions": OLD}, indent=2)
+    new, named = mark_direct.marks(text)
+    assert named == ["refresh", "select_day", "wipe"], "offered and not leaving: the internal op is not offered"
+    acts = _json.loads(new)["actions"]
+    assert all(acts[n].get("direct") is True for n in named) and "direct" not in acts["send"]
+    assert mark_direct.marks(new) == (new, []), "a manifest that declares the key is left as it is"
+
+
+def test_the_shortcut_reads_direct_by_the_same_reader(monkeypatch):
+    """«pon música» → music → play stays a shortcut because `play` is declared direct; an undeclared act of a widget
+    that declares the key is work, and the shortcut refuses it (ONE reader, `actions.direct`)."""
+    from nucleo.conversation_host import shortcut
+    from nucleo.conversation_host import acts_widget
+    acts = {"play": {"direct": True}, "search": {"payload": {"q": "x"}}}
+    monkeypatch.setattr(acts_widget, "_offered", lambda w: acts)
+    monkeypatch.setattr("widgets.runtime.get", lambda w: {"id": w, "actions": acts})
+    assert shortcut.problem("widget_action", {"widget": "musica", "action": "play"}) == ""
+    assert "not direct" in shortcut.problem("widget_action", {"widget": "musica", "action": "search"})

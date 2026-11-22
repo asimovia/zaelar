@@ -1271,3 +1271,7 @@ _TOTAL_MAX += 41
 # yes notes the question again (`asked_last.again`), only another QUESTION of ours after it takes the yes away
 _PACKAGE_CEILINGS["nucleo/circuit"] += 11
 _PACKAGE_CEILINGS["nucleo/switchboard"] += 3
+# 2026-11-22 (Architect, the frontier's review): a manifest that declares `direct` nowhere is read by the old rule and
+# said (`actions.declares_direct`, `_legacy`), and the one-off migration that marks it (`widgets/mark_direct.py`)
+_PACKAGE_CEILINGS["widgets"] += 24
+_TOTAL_MAX += 24

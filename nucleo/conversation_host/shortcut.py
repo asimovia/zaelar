@@ -119,11 +119,12 @@ def problem(tool: str, args: dict) -> str:
         return ""
     from nucleo.conversation_host.acts_widget import _offered
     name = str(args.get("action") or "")
-    a = _offered(w).get(name)
+    offered = _offered(w)
+    a = offered.get(name)
     if a is None:
         return f"widget_action: {w} declares no {name!r}"
-    if actions.classify(a, name) != actions.FAST:
-        return f"widget_action: {w}.{name} is not FAST"
+    if not actions.direct(a, name, offered) or actions.friction(a, name) != actions.FAST:
+        return f"widget_action: {w}.{name} is not direct with no friction"
     missing = [f for f in a.get("fills") or () if f not in (args.get("payload") or {})]
     return f"widget_action: {w}.{name} fills {missing}" if missing else ""
 
@@ -140,8 +141,11 @@ def ready(tool: str, args: dict, open_ids: list[str]) -> bool:
         return False
     if tool == "widget_action":
         from nucleo.acts import frontend
+        from nucleo.conversation_host.acts_widget import _offered
         from widgets import actions
-        return frontend.action_mode_now(w, str(args.get("action") or ""), args.get("payload") or {}) == actions.FAST
+        name, offered = str(args.get("action") or ""), _offered(w)
+        return actions.direct(offered.get(name), name, offered) and \
+            frontend.action_mode_now(w, name, args.get("payload") or {}) == actions.FAST
     return True
 
 

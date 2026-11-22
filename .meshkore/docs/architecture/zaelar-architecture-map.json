@@ -1064,7 +1064,7 @@
    "emits": [
     "shortcut"
    ],
-   "_doc": "The Route's first stage that can act: his WHOLE utterance, when it is verbatim one row of the language's pack, is the SAME declared tool call the model would make (`widget_action`, `close_widget`, `show_widget`, `fullscreen_widget`, `arrange_canvas`, `show_panel`, `agent_controls`) — only when its manifest makes it FAST with its fills present, its widget is on screen and his rule does not hold it. The manager runs it through the gateway and the acts' doors, like a model's call; not `ok`, or no hit, the model answers."
+   "_doc": "The Route's first stage that can act: his WHOLE utterance, when it is verbatim one row of the language's pack, is the SAME declared tool call the model would make (`widget_action`, `close_widget`, `show_widget`, `fullscreen_widget`, `arrange_canvas`, `show_panel`, `agent_controls`) — only when its manifest declares it direct (`actions.direct`, the one reader) with no friction and its fills present, its widget is on screen and his rule does not hold it. The manager runs it through the gateway and the acts' doors, like a model's call; not `ok`, or no hit, the model answers."
   },
   {
    "id": "c_acts",

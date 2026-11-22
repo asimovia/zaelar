@@ -41,7 +41,7 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
         return ToolResult("failed", {"reason": "no_such_action", "widget": base, "actions": sorted(offered),
                                      "fields": brief._payload_keys(offered, every=True)})
     card = instances.data_target(wid, _open())
-    if not wactions.direct(offered[action], action):          # work: a task with his words, never its fields
+    if not wactions.direct(offered[action], action, offered):  # work: a task with his words, never its fields
         return card, action, {"_work": True}
     if not (got := refs.resolve_ids(base, action, payload)).ok:   # a name where an id goes: its row's, or he is asked
         return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one",

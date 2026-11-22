@@ -541,6 +541,7 @@
       "worker": false
     },
     "chat_digest": {
+      "direct": true,
       "desc": "ESTADO destilado por chat desde el archivo: acciones ABIERTAS, plazos y resumen («¿tengo que hacer algo de este grupo?», «¿tengo algo pendiente de mis grupos?»). Con chat devuelve su digest; sin chat, los chats con acciones abiertas",
       "payload": {
         "chat": "string opcional (nombre del chat/grupo)"

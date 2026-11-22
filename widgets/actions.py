@@ -99,12 +99,37 @@ def classify(spec: dict | None, name: str = "") -> str:
     return friction(spec, name)
 
 
-def direct(spec: dict | None, name: str = "") -> bool:
+def direct(spec: dict | None, name: str = "", acts: dict | None = None) -> bool:
     """Does the conversation manager run this action itself — ONE call that ends in itself, as its manifest declares
     (`"direct": true`: a view, play or pause, an appointment added or deleted)? Anything else is WORK, a worker's task
-    (operator, 2026-11-22: when in doubt, the worker). An action that leaves is never direct."""
+    (operator, 2026-11-22: when in doubt, the worker). An action that leaves is never direct. A manifest that declares
+    `direct` on NONE of its `acts` (a widget of his written before the key, a fork) is read by the old rule — what
+    does not leave runs at the manager — and said once (`python -m widgets.mark_direct` marks it)."""
     spec = spec if isinstance(spec, dict) else {}
-    return spec.get("direct") is True and classify(spec, name) != ESCALATE
+    if classify(spec, name) == ESCALATE:
+        return False
+    if spec.get("direct") is True:
+        return True
+    if isinstance(acts, dict) and acts and not declares_direct(acts):
+        _legacy(acts)
+        return True
+    return False
+
+
+def declares_direct(acts: dict) -> bool:
+    """Does this manifest's `actions` declare the `direct` key on any action?"""
+    return any(isinstance(s, dict) and "direct" in s for s in (acts or {}).values())
+
+
+_said_legacy: set = set()
+
+
+def _legacy(acts: dict) -> None:
+    key = ",".join(sorted(acts))[:200]
+    if key not in _said_legacy:
+        _said_legacy.add(key)
+        __import__("loguru").logger.warning("actions: a manifest declares no `direct` action — read by the old rule "
+                                            f"(what does not leave runs at the manager): {key[:120]}")
 
 
 def friction(spec: dict | None, name: str = "") -> str:
