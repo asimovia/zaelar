@@ -83,10 +83,35 @@ def _task(card: str, action: str, payload: dict) -> ToolResult:
     (`first_act`, with the call's fields) in the turn's trace: the worker resolves the people, asks at its exit door,
     acts by the declared action, verifies its `done_when` and the row's ending is told by `settle`."""
     from nucleo.conversation_host import acts_tasks, routing
+    from widgets import effects
     base = card.split("::", 1)[0]
+    if (p := waiting_on(base, action)) is not None:       # this very act already waits for his answer: his words
+        from nucleo.switchboard import act                # are that question's, never a second task for it
+        ok = act.deliver(p, routing.said(), act.OTHER)
+        return ToolResult("ok" if ok else "failed", {"task": p.get("key"), "title": p.get("title"), "delivered": ok,
+                                                     "already_open": True})
     request = routing.said() or f"{action} ({base}): {payload}"
-    got = acts_tasks._start({"request": request, "widget": card, "action": action, "payload": payload})
+    # its first step is the act only when the worker runs it: one that leaves (an explicit escalation is the worker's
+    # own work, by its own tools)
+    act_of = {"widget": card, "action": action, "payload": payload} if effects.leaves(base, action) else {}
+    got = acts_tasks._start({"request": request, **act_of})
     return ToolResult(got.status, {**(got.data or {}), "widget": card, "action": action, "runs_as": "task"})
+
+
+def waiting_on(base: str, action: str) -> dict | None:
+    """The open process whose question retains THIS act (the widget's base and the action), or None."""
+    try:
+        from nucleo.cli.worker_api_asks import _artefact
+        from nucleo.request import base as _base
+        from nucleo.switchboard import board
+        for p in board.open_processes():
+            pay = ((_artefact(str(p.get("key") or "")) or {}).get("retained") or {}).get("payload") or {}
+            if p.get("state") == board.WAITING and pay.get("action") == action \
+                    and _base(str(pay.get("widget_id") or pay.get("id") or "")) == base:
+                return p
+    except Exception:  # noqa: BLE001 — unreadable: a task as before
+        return None
+    return None
 
 
 def _mount(card: str, action: str, src: str) -> None:

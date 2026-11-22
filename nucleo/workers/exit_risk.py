@@ -113,3 +113,28 @@ def _short(who: str) -> str:
     first = w.split(" ", 1)[0]
     plain = "," not in w and "@" not in w and not any(ch.isdigit() for ch in w)
     return first if plain and " " in w and len(first) > 2 else w
+
+
+def _lanes_of(wid: str, act: str) -> tuple[str, ...]:
+    """The lane an act leaves by when it is not the worker's stamp (`"lane"` on its manifest entry: an invitation goes
+    by the calendar's own lane)."""
+    from widgets import effects as _fx
+    spec = (_fx._manifest(wid).get("actions") or {}).get(act)
+    lane = str((spec or {}).get("lane") or "") if isinstance(spec, dict) else ""
+    return (lane,) if lane else ()
+
+
+def _done_already(wid: str, act: str, inner: dict) -> bool:
+    """Does this call's declared end state (`done_when`, its `added` read as `present`) already hold? True only on a
+    sure verdict: an unreadable one is not done."""
+    try:
+        import json
+        from nucleo.circuit import spec, verify
+        dw = spec.render(wid, act, inner)
+        if not dw:
+            return False
+        dw = json.loads(json.dumps(dw).replace('"expect": "added"', '"expect": "present"'))
+        return verify.check(dw) is True
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"exit_risk: the end state of {wid}:{act} unread ({e!r})")
+        return False

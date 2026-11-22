@@ -103,3 +103,114 @@ def test_the_prefix_never_tells_the_model_a_widgets_task_is_held():
     for t in ("messaging.create_group", "messaging.group_members", "messaging.leave_group", "messaging.send_new"):
         assert t not in held, t
     assert "payment.authorize" in held
+
+
+# ── the task's act at its exit door: its real lane, an end state that already holds, the act already waiting ──────
+LEAVING = [(w, a, s) for w, a, s in CASES if effects.spec_leaves(s)]
+LANED = [(w, a, s) for w, a, s in LEAVING if s.get("lane")]
+
+
+def _rec():
+    from types import SimpleNamespace
+    return SimpleNamespace(task_id="t-1", uid="u-1", mandate={}, playbook_chosen="errand", heard=[], reading=None)
+
+
+@pytest.fixture
+def door(monkeypatch):
+    from nucleo.request import send_receipt
+    from nucleo.workers import exit_gate
+    from nucleo.workers.prompts import playbook
+    from widgets import contract
+    monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
+    monkeypatch.setattr(send_receipt, "landed", lambda *a, **k: False)
+    monkeypatch.setattr(playbook, "continues_as", lambda *a, **k: "")
+    return exit_gate
+
+
+def test_a_declared_lane_is_a_lane():
+    from connectors import exit as lanes
+    assert LANED, "an act that leaves by its own lane declares it"
+    assert all(s["lane"] in lanes.LANES for _w, _a, s in LANED)
+    assert {(w, a) for w, a, _s in LANED} >= {("agenda", "invite"), ("agenda", "rsvp_meeting")}
+
+
+@pytest.mark.parametrize("wid,act,spec", LANED, ids=[f"{w}:{a}" for w, a, _s in LANED])
+def test_an_act_whose_own_lane_is_held_is_refused_before_he_is_asked(door, monkeypatch, wid, act, spec):
+    """Measured on his engine's switch: an invitation goes by the calendar's lane, which was held — he was asked his yes
+    and the act failed after it. The door asks the act's REAL lane first."""
+    monkeypatch.setattr(door, "_done_already", lambda *a: False)
+    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", spec["lane"])          # only that lane is held
+    call = {"widget_id": wid, "action": act, "payload": {}}
+    ex = door.gate(_rec(), call)
+    assert ex.refused and "held" in ex.refused and not ex.question, ex
+    monkeypatch.setattr(door, "_lanes_of", lambda w, a: ())           # disarmed: only the worker's stamp is asked
+    assert not door.gate(_rec(), call).refused
+
+
+@pytest.mark.parametrize("wid,act,spec", [c for c in LEAVING if c[2].get("done_when")],
+                         ids=[f"{w}:{a}" for w, a, s in LEAVING if s.get("done_when")])
+def test_an_act_whose_end_state_already_holds_is_never_done_twice(door, monkeypatch, wid, act, spec):
+    """H4 (22-nov): «I want you to create it» created the group a second time. Before acting, the act's own `done_when`
+    is read as «already there» (`added` read as `present`); when it holds, nothing is asked and nothing runs."""
+    import json
+    from nucleo.circuit import spec as _spec, verify
+    monkeypatch.setattr(_spec, "render", lambda w, a, p: {"widget": w, "collection": "outbox", "where": {},
+                                                          "expect": "added"})
+    monkeypatch.setattr(verify, "check", lambda dw, now=None: '"added"' not in json.dumps(dw))
+    ex = door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}})
+    assert ex.refused and "ALREADY DONE" in ex.refused and not ex.question, ex
+    monkeypatch.setattr(door, "_done_already", lambda *a: False)      # disarmed: it would run again
+    assert "ALREADY DONE" not in (door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}}).refused or "")
+
+
+ESCALATED = [(w, a, s) for w, a, s in CASES if actions.classify(s, a) == actions.ESCALATE]
+
+
+@pytest.mark.parametrize("wid,act,spec", ESCALATED, ids=[f"{w}:{a}" for w, a, _s in ESCALATED])
+def test_a_tasks_first_act_is_one_its_worker_may_run(monkeypatch, wid, act, spec):
+    """An explicit escalation that does not leave (the browser's clicks) opens its task with NO first act — the worker
+    does that work by its own tools, and the bridge refuses it the card's act; one that leaves carries it."""
+    from conversation.ports import ToolResult
+    from nucleo.cli import worker_policy as wp
+    from nucleo.conversation_host import acts_tasks, acts_widget
+    started = []
+    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a: None)
+    monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 1}))
+    acts_widget._task(wid, act, {})
+    named = started[0].get("action")
+    assert bool(named) == effects.spec_leaves(spec)
+    if named:
+        assert wp.classify_act("widget_data", {"widget_id": wid, "action": act, "payload": {}}) != wp.DENY
+
+
+def test_disarmed_a_first_act_the_worker_is_refused(monkeypatch):
+    from nucleo.cli import worker_policy as wp
+    nav = [(w, a) for w, a, s in ESCALATED if not effects.spec_leaves(s)]
+    assert nav and all(wp.classify_act("widget_data", {"widget_id": w, "action": a, "payload": {}}) == wp.DENY
+                       for w, a in nav), "the case the first-act rule exists for"
+
+
+def test_the_same_act_waiting_for_his_answer_takes_his_words_never_a_second_task(monkeypatch):
+    """Measured in the sandbox (2026-11-22): his «sí» to «shall I create the group?» was taken by the model as the order
+    again — a second task, a second question. The act already waiting is THAT task's: his words are its answer."""
+    import asyncio
+    from conversation.ports import ToolResult
+    from nucleo.cli import worker_api_asks
+    from nucleo.conversation_host import acts_tasks, acts_widget, routing
+    from nucleo.switchboard import act, board
+    from server import voice_api
+    monkeypatch.setattr(voice_api, "open_instances", lambda: [])
+    p = {"key": "u-9", "dispatch": "", "title": "w_group", "state": board.WAITING, "ask_id": "a-9", "question": "w_q?"}
+    monkeypatch.setattr(board, "open_processes", lambda: [p])
+    monkeypatch.setattr(worker_api_asks, "_artefact", lambda uid: {"retained": {"action": "widget_data", "payload": {
+        "widget_id": "mensajeria", "action": "create_group", "payload": {}}}} if uid == "u-9" else {})
+    delivered, started = [], []
+    monkeypatch.setattr(act, "deliver", lambda pp, text, kind=act.OTHER: delivered.append((pp["key"], text)) or True)
+    monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 2}))
+    monkeypatch.setattr(routing, "said", lambda: "w_sí")
+    call = {"widget": "mensajeria", "action": "create_group", "payload": {"name": "w_trip"}}
+    got = asyncio.run(acts_widget.widget_act(call, "x_1"))
+    assert got.status == "ok" and got.data["already_open"] and delivered == [("u-9", "w_sí")] and not started
+    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a: None)        # disarmed: a second task is born
+    asyncio.run(acts_widget.widget_act(call, "x_2"))
+    assert started

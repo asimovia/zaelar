@@ -424,6 +424,7 @@
       }
     },
     "invite": {
+      "lane": "invite",
       "desc": "MANDA LA INVITACIÓN de una reunión a alguien por correo — «¿me puedes mandar el enlace por mail?», «mándale la invitación a Ivan», «invita a marta@empresa.com». Si la cita está en el calendario, la invitación la manda el propio calendario y le llega como una invitación que puede ACEPTAR desde el suyo (Gmail, Apple o el que use); si no, se le manda por correo con el fichero .ics adjunto. `who` admite una dirección tal cual, el nombre de un contacto, o varios",
       "payload": {
         "who": "a quién: una dirección de correo, el nombre de un contacto, o varios separados por comas",
@@ -454,6 +455,7 @@
       }
     },
     "rsvp_meeting": {
+      "lane": "invite",
       "desc": "RESPONDE a una invitación que te ha enviado otra persona («acepta la reunión con Laura», «di que no voy»). Viaja a Google Calendar y el organizador lo ve. NO es lo mismo que update_meeting con status, que es una nota tuya sobre si la OTRA parte confirmó. Solo vale para citas venidas de Google en las que figuras como invitado",
       "ref": "title",
       "payload": {

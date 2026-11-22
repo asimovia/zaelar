@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 
 from loguru import logger
 
-from nucleo.workers.exit_risk import _short, asks_by_itself, family, klass, own_question, ready_question  # noqa: F401 — the door's readers
+from nucleo.workers.exit_risk import (  # noqa: F401 — the door's readers
+    _done_already, _lanes_of, _short, asks_by_itself, family, klass, own_question, ready_question)
 
 
 @dataclass(frozen=True)
@@ -177,6 +178,12 @@ def gate(rec, payload: dict) -> Exit:
               {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
         return Exit(payload, refused=f"{wid}:{act} is ALREADY DONE for this request: it ran and the service confirmed "
                                      "it. Do not repeat it and do not ask him about it — end now.")
+    if _done_already(wid, act, inner):              # its declared end state already holds: done before, never twice
+        _emit("✅ the act's end state already holds — not asked, not run again", f"{wid}:{act}"[:200],
+              {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
+        return Exit(payload, refused=f"{wid}:{act} is ALREADY DONE: its end state already holds on the card (done "
+                                     "before). Do not repeat it and do not ask him about it — tell him in one line it "
+                                     "was already done, and end.")
     out = dict(payload or {})
     from nucleo.workers.prompts import playbook as _pbk
     if (named := _pbk.continues_as(rec, wid, act)):
@@ -185,9 +192,10 @@ def gate(rec, payload: dict) -> Exit:
     mandated = under_mandate(rec, "message", channel)
     from connectors import exit as door           # the install's outbound switch, asked before any yes is asked for
     lane = door.MANDATE if mandated else door.WORKER
-    if (held := door.check(f"{wid}:{act}", lane, inner)):
-        return Exit(payload, refused=f"outbound is held on this install ({held}): nothing was sent and nothing will "
-                                     "be. Tell him so in one line and end.")
+    for road in (lane, *_lanes_of(wid, act)):       # every lane the act leaves by, asked BEFORE any question
+        if (held := door.check(f"{wid}:{act}", road, inner)):
+            return Exit(payload, refused=f"outbound is held on this install ({held}): nothing was sent and nothing "
+                                         "will be. Tell him so in one line and end.")
     go = {**out, "payload": door.by(lane, out["payload"])}   # the act PASSES: its lane stamped by code, never asked
     if mandated:
         return Exit(go)

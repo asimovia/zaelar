@@ -791,7 +791,10 @@ Flash keeps the conversation; the row is what both brains read.
  `effects.spec_leaves`) — and therefore a `done_when` — is `ESCALATE`, and the conversation manager's `widget_action`
  opens it as a task through the one errand door (`acts_tasks._start`, `first_act` = the act and the call's fields, in
  the turn's trace), never runs it nor bounces it back, and the prefix never lists its type among the acts held (`prefix.held_acts`); its Brain Worker resolves the people, asks at its exit door
- (C14, by the type's level), acts by the declared action and ends by `verify` over the `done_when` (`settle`). Every
+ (C14, by the type's level), acts by the declared action and ends by `verify` over the `done_when` (`settle`). The door asks every lane the act
+ leaves by — the worker's and the one its manifest declares (`lane`: an invitation's) — BEFORE any question, and an
+ act whose `done_when` already holds is refused as done, never run twice; the same act already waiting for his
+ answer takes his words (`acts_widget.waiting_on`), never a second task; only an act that leaves rides as `first_act`. Every
  other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is still its owner's
  (CRIT-T2b). A worker running a task's act reads its declared friction (`actions.friction`); an explicit `escalate`
  that does not leave stays refused to a worker. The worker's lane (`worker`, his yes at the exit door) is one the
