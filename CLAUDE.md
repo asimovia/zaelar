@@ -416,7 +416,7 @@ Steps are not recalled from memory: they live in their doc. Each row is a comple
 |---|---|
 | «run the protocol» | `.meshkore/docs/ops/zaelar-change-protocol.md` — restart+verify → version → docs → commit → push |
 | «audit the system» | `.meshkore/docs/ops/zaelar-audit-workflow.md` — recon → fan-out over 4 domains → synthesis → report + P0-P3 plan |
-| any change of STRUCTURE or invariants | `.meshkore/docs/ops/zaelar-docs-sync.md` — README, this file, `cluster.yaml`, the category doc, the public diagrams |
+| any change of STRUCTURE or invariants | `.meshkore/docs/ops/zaelar-docs-sync.md` — README, this file, `cluster.yaml`, the category doc, the public diagrams. Where the maintainers' commit hooks are installed they warn when a diff leaves a spoken line of `i18n/genesis/*/voice.json` with no reader, reads a `t('a.b')` key the bundles lack, or outgrows `.meshkore/docs/architecture/zaelar-architecture-map.json` (a named path gone, a module beside a piece no path covers, an event a piece does not declare in `emits`) — the map is what the public diagrams draw from |
 | «run the alignment review» | `.meshkore/docs/ops/zaelar-alignment-review.md` — code ↔ context ↔ docs ↔ diagrams ↔ tests tell the SAME story |
 | change the widget SYSTEM | `.meshkore/docs/ops/zaelar-widgets-workflow.md` — «what you touched → what to update» |
 | «add a connector for X» / «make a widget for Y» | `.meshkore/docs/ops/zaelar-new-widget-or-connector-workflow.md` — the four prior decisions, the wiring points, declaring it DONE |
