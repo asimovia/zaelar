@@ -5,7 +5,8 @@ The Master and the viewer count a turn by its root `trace` event (its title is h
 call it finished by its `flow end`; an absorbed turn is folded by its `merge` marker (`observability/flows.py`). The
 manager's own events keep their intervention traces; this listener only adds the old turn's units on top of them:
 
-  · an entry of his the inbox accepted (spoken or typed) opens a turn: `voice/trace.begin` — one per intervention;
+  · an entry of his the inbox accepted (spoken or typed) opens a turn: `voice/trace.begin` — one per intervention —
+    and is noted in `nucleo/his_words`, so a door that runs INSIDE that turn reads what he asked;
   · an entry attached to a request already open is absorbed into that request's turn (`merge`);
   · a request's close ends its turn (`flow end`, `ok` unless it failed: `recovered`, `stalled`) — except the other
     requests one run answered together, which are absorbed into the oldest one's (`merge`), never ended twice: the
@@ -89,6 +90,8 @@ def listen(kind: str, label: str, p: dict) -> None:
     if kind == "conv_inbox" and label == "accepted" and p.get("kind") in ENTRIES and refs.get("iv"):
         with _lock:
             _keep(_env_iv, str(refs.get("env") or ""), str(refs["iv"]))
+        from nucleo import his_words                # his words are his from the moment his entry is accepted: a
+        his_words.note(str(p.get("text") or ""))     # door inside his turn (the map, on his behalf, consent) reads them
         _fold(str(refs["iv"]), corr(refs["iv"], str(p.get("text") or "")))
     elif kind == "conv_ledger" and label == "attached":
         with _lock:
