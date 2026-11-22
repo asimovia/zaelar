@@ -10,7 +10,13 @@ row and every binding copied; the counts are checked; only then are the old tabl
 `errand_threads_v14` (kept for one release, so nothing is lost if a reading was wrong — a later version drops them).
 On any mismatch or error the savepoint is rolled back and both old tables stay exactly as they were. Never raises.
 
-This module goes, with the `*_v14` tables, in the release that drops them.
+A DOWNGRADE (a release rolled back) runs v14 code, which recreates `errands` EMPTY beside the kept `errands_v14`. On
+the next upgrade this move finds both: it moves what the new `errands` holds (nothing, or what the old code wrote
+meanwhile), keeps the `*_v14` copy it already has instead of renaming over it, and leaves `errands` in place — so it
+runs again at every open. Harmless: the upsert is idempotent and an empty table moves nothing.
+
+This module goes, with the `*_v14` tables, in the release that drops them — and that release also drops `errands`
+when it is empty (left by such a downgrade).
 """
 from __future__ import annotations
 

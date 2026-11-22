@@ -1172,5 +1172,5 @@ _TOTAL_MAX += 9      # same cause, measured
 _PACKAGE_CEILINGS["nucleo/circuit"] -= 56
 _PACKAGE_CEILINGS["nucleo/errands"] -= 23
 _PACKAGE_CEILINGS["nucleo/pulse"] += 7     # same: the errand's «time is over» line moved here from `errands/watch` (one sweep)
-_PACKAGE_CEILINGS["memory"] += 1          # same: the v14→v15 move (`migrate_errands`, temporary) net of `errands_store`
-_TOTAL_MAX -= 34     # same, measured
+_PACKAGE_CEILINGS["memory"] += 7          # same: the v14→v15 move (`migrate_errands`, temporary, with its downgrade note) net of `errands_store`
+_TOTAL_MAX -= 30     # same, measured
