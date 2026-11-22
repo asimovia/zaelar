@@ -429,15 +429,16 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
 
 
 async def _say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list, why: str) -> bool:
-    """Never silence: the language's own «I lost that» line (`mute_lines`), counted as `why` — or, when an act of the
-    run DID land, the line that says part was done (`lost_after_acts`): «I lost that» after acting is false. False
+    """Never silence. At the step cap the rest is a TASK (`stop.hand_over`) and he hears the line of a long piece of work —
+    never a word about steps; otherwise the language's own «I lost that» line (`mute_lines`), counted as `why`. False
     with no line."""
-    acted = any(res.status == "ok" and not _is_read(conv, call) and call.call_id not in PSEUDO for call, res in steps)
-    line = (_line(conv, "lost_after_acts", r) if acted else "") or _line(conv, "mute_lines", r)
+    handed = why == "max_steps" and await stop.hand_over(conv, r, steps)
+    line = (_line(conv, "covers_long", r) if handed else "") or _line(conv, "mute_lines", r)
     if not line:
         return False
-    _emit(conv, "command", r, command=why)
-    r.origin, r.lost = FAILURE, why
+    _emit(conv, "command", r, command=why, handed=handed)
+    if not handed:
+        r.origin, r.lost = FAILURE, why
     held = commands.Reply(line, complete=r.reading)    # it waits the grace the model's last reading gave the thought
     if not _park(conv, r, batch, held, line, _real(steps), conv.clock.now_ms()):
         await _publish(conv, r, batch, line, _real(steps))

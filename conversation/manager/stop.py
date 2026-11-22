@@ -1,4 +1,5 @@
-"""A stop the model ordered (plan v3.2 §3): its first-order rule, the host's hands, and the `stopped` close.
+"""A stop the model ordered (plan v3.2 §3): its first-order rule, the host's hands, and the `stopped` close — and the
+run's own stop at its step cap, whose rest is handed to a task (`hand_over`).
 
 The orders and their scopes are `commands.Stop`; the run (`run.py`) hands each one here and goes on, or ends, as the
 scope says. No word of his is read: the model chose the stop from what he said.
@@ -6,6 +7,7 @@ scope says. No word of his is read: the model chose the stop from what he said.
 from __future__ import annotations
 
 import asyncio
+import json
 
 from conversation import guard
 from conversation.composer.compose import STOPPED   # a batch closed with a stop: its inbox reason (a FACT in the
@@ -90,3 +92,21 @@ def cut(conv, r) -> bool:
         _emit(conv, "superseded", r, reason=r.interrupt, cut="waiting")
     r.said.append(("stopped", "cut_waiting"))
     return True
+
+
+#: the trace a run at its cap hands to the task it opens (`hand_over`)
+DONE_SO_FAR = "already done in the conversation (never repeat an ok act):"
+
+
+async def hand_over(conv, r, steps: list) -> bool:
+    """The run reached its cap: the host's own act (`cfg.cap_task`, its `start_task`) opens a task with his words and
+    what the run did — every step with its outcome, so a local act already done is not done again. True: opened."""
+    from conversation.manager import run
+    his = run._his_text(r)
+    if not (conv.cfg.cap_task and his):
+        return False
+    done = [f"{c.name}({json.dumps(c.args, ensure_ascii=False, default=str)[:160]}) → {res.status}"
+            + (f" ({res.data.get('reason')})" if isinstance(res.data, dict) and res.data.get("reason") else "")
+            for c, res in steps if c.call_id not in run.PSEUDO]
+    request = his + (f"\n\n{DONE_SO_FAR}\n" + "\n".join(done) if done else "")
+    return (await run._tool(conv, r, ToolCall("cap", conv.cfg.cap_task, {"request": request}))).status == "ok"

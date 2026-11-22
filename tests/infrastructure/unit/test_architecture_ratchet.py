@@ -1216,3 +1216,8 @@ _PACKAGE_CEILINGS["widgets"] += 36
 _PACKAGE_CEILINGS["connectors"] += 1
 _PACKAGE_CEILINGS["nucleo/send"] += 1
 _TOTAL_MAX += 42     # same cause, measured
+# 2026-11-22 (audit contacts-and-steps §2b, operator): a run at its step cap hands the rest to a TASK through the
+# host's own `start_task` (`Config.cap_task`, `stop.hand_over`: his words and every step with its outcome) and he hears
+# the line of a long piece of work; `lost_after_acts` («I ran out of steps») left the packs and `_say_lost`
+_PACKAGE_CEILINGS["conversation"] += 23
+_TOTAL_MAX += 23     # same cause, measured

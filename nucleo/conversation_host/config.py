@@ -39,7 +39,7 @@ def build(genesis: dict | None = None) -> tuple[Config, list[str]]:
         else:
             out[key] = v
     from nucleo.input import typed
-    cfg = Config(**out, cross_channel_hold_ms=int(typed.CAP_S * 1000))
+    cfg = Config(**out, cross_channel_hold_ms=int(typed.CAP_S * 1000), cap_task="start_task")
     cfg = dataclasses.replace(cfg, **_sandbox_deadline())
     return cfg, problems + cfg.misordered()
 

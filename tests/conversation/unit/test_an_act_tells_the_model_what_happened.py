@@ -2,7 +2,8 @@
 
 A widget act's receipt carries back what the card's door answered — its result, bounded — and, refused, WHY (the card's
 own sentence when it has one, else its reason): acting blind, the model repeated a refused act to its step cap. A run
-that hits its step cap after an act of it LANDED says that part was done (`lost_after_acts`), never «I lost that».
+that hits its step cap hands the rest to a TASK — the host's own `start_task` with his words and every step it made —
+and he hears the line of a long piece of work, never «I ran out of steps» (the operator, 2026-11-22).
 """
 from __future__ import annotations
 
@@ -53,18 +54,24 @@ def test_a_field_that_does_not_fit_is_shrunk_never_dropped():
     assert got.get("w_folder") == "w_inbox" or got.get(acts_widget.CUT), "what does not fit is counted, not hidden"
 
 
-def _cap(store, tool):
-    h = Harness(store, grace=False, config=Config(max_steps=3))
+def _cap(store, tool, cap_task="task.start"):
+    h = Harness(store, grace=False, config=Config(max_steps=3, cap_task=cap_task))
     h.conv.words = FixedWords()
     h.model.default = lambda ids: [ToolCall(f"c{len(h.model.calls)}", tool, {"q": "w1"}), Done()]
     h.typed("w1", 0)
     h.settle(3000)
-    return [o.text for o in h.mouth.orders]
+    return [o.text for o in h.mouth.orders], [c for c in h.tools.calls if c[0] == "task.start"]
 
 
 
+@pytest.mark.parametrize("tool", ["agenda_add", "search"])
+def test_a_run_at_its_step_cap_becomes_a_task_with_his_words_and_its_steps(store, tool):
+    said, opened = _cap(store, tool)
+    assert said == ["w_long"], "the line of a long piece of work, never a word about steps"
+    request = opened[0][1]["request"] if len(opened) == 1 else ""
+    assert request.startswith("w1"), "his words are the task's request"
+    assert f'{tool}({{"q": "w1"}}) → ok' in request, "what the run did rides with them, so none is done twice"
 
 
-@pytest.mark.parametrize("tool,line", [("agenda_add", "w_partly"), ("search", "w_lost")])
-def test_a_run_that_acted_says_part_was_done_and_one_that_only_read_says_it_lost_it(store, tool, line):
-    assert _cap(store, tool) == [line]
+def test_with_no_task_act_the_cap_says_it_lost_the_answer(store):
+    assert _cap(store, "agenda_add", cap_task="") == (["w_lost"], [])
