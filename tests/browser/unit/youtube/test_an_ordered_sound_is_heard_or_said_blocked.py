@@ -256,13 +256,13 @@ def test_nothing_is_reported_after_the_card_closed(_page):
 def test_the_face_he_sees_is_reported_after_an_order_and_on_his_click(_page):
     _mount(_page, _data())
     _remount(_page, _data(goto_tab={"seq": 5, "tab": "inicio"}))
-    _page.wait_for_function("() => window.__posts.length && window.__posts.some(b => b.patch.view === 'inicio')",
+    _page.wait_for_function("() => window.__posts.length && window.__posts.some(b => b.patch.screen === 'inicio')",
                             timeout=3000)
     _page.wait_for_timeout(300)
     views = [b["patch"]["screen"] for b in _posts(_page) if "screen" in b["patch"]]
     assert views[-1] == "inicio", views
     _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('cola')")
-    _page.wait_for_function("() => window.__posts.some(b => b.patch.view === 'cola')", timeout=3000)
+    _page.wait_for_function("() => window.__posts.some(b => b.patch.screen === 'cola')", timeout=3000)
 
 
 def test_his_hand_on_the_player_is_reported_never_sent_as_an_action(_page):

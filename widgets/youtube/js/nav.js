@@ -41,7 +41,7 @@ export function buildNav(root, ctx){
     const connBox = root._hbYtEls && root._hbYtEls.conn; if(connBox) connBox.textContent = "";
     if(ctx && ctx.top) ctx.top();
     const bd = root._hbYtEls && root._hbYtEls.body; if(bd) bd.scrollTop = 0;
-    reportState({view: tid});                              // V2-884 1a: the face he sees, the moment it changes
+    reportState({screen: tid});                            // V2-884 1a: the face he sees, the moment it changes
   };
   // The tabs' lit state has ONE painter: the chosen face wears .on, and while the connectors screen is open
   // no face is on screen, so none is lit. Every tab stays a way OUT (operator, 2026-10-26).
