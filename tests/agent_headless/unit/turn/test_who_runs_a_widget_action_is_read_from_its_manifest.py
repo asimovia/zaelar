@@ -140,7 +140,7 @@ def test_a_declared_lane_is_a_lane():
 def test_an_act_whose_own_lane_is_held_is_refused_before_he_is_asked(door, monkeypatch, wid, act, spec):
     """Measured on his engine's switch: an invitation goes by the calendar's lane, which was held — he was asked his yes
     and the act failed after it. The door asks the act's REAL lane first."""
-    monkeypatch.setattr(door, "_done_already", lambda *a: False)
+    monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
     monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", spec["lane"])          # only that lane is held
     call = {"widget_id": wid, "action": act, "payload": {}}
     ex = door.gate(_rec(), call)
@@ -164,7 +164,7 @@ def test_an_act_whose_end_state_already_holds_is_never_done_twice(door, monkeypa
     import json
     from nucleo.circuit import spec as _spec, verify
     from nucleo.workers import exit_risk as _er
-    monkeypatch.setattr(_er, "elsewhere", lambda *a: "landed")        # THIS act landed (its own test: real outbox rows)
+    monkeypatch.setattr(_er, "elsewhere", lambda *a: ("landed", "#1"))        # THIS act landed (its own test: real outbox rows)
     monkeypatch.setattr(_spec, "render", lambda w, a, p: {"widget": w, "collection": "outbox", "where": {},
                                                           "expect": "added"})
     monkeypatch.setattr(verify, "check", lambda dw, now=None: '"added"' not in json.dumps(dw))
@@ -176,7 +176,7 @@ def test_an_act_whose_end_state_already_holds_is_never_done_twice(door, monkeypa
     assert ex.refused and "ALREADY DONE" in ex.refused and not ex.question, ex
     # the row's end is the act's own, as it holds — never a goal the model wrote that the circuit would relaunch
     assert ends and ends[0]["expect"] == "present", ends
-    monkeypatch.setattr(door, "_done_already", lambda *a: None)       # disarmed: it would run again
+    monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: None)       # disarmed: it would run again
     assert "ALREADY DONE" not in (door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}}).refused or "")
 
 
@@ -245,7 +245,7 @@ def test_the_act_his_yes_runs_carries_its_lane(door, monkeypatch, wid, act, spec
     """Measured in the sandbox (2026-11-22): his «sí» ran the retained group act and the card held it as `unlabelled`
     — re-crossed, the door's question gave the call back WITHOUT its lane. His yes runs `on_yes`, stamped."""
     from connectors import exit as lanes
-    monkeypatch.setattr(door, "_done_already", lambda *a: False)
+    monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
     monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "")
     ex = door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}})
     if ex.refused or not ex.question:
@@ -262,7 +262,7 @@ def test_his_yes_runs_the_retained_act_by_its_lane(door, monkeypatch):
     from connectors import exit as lanes
     from nucleo.cli import worker_api, worker_api_answer
     from nucleo.switchboard import act as sb
-    monkeypatch.setattr(door, "_done_already", lambda *a: False)
+    monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
     monkeypatch.setattr(sb, "read_his_go_ahead", lambda *a, **k: None, raising=False)
     monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "")
     ran = []
@@ -363,10 +363,13 @@ def test_already_done_is_only_this_very_act_on_real_outbox_rows(outbox, act, cal
     never ran. Done only when this very act landed on a durable row (its `landed_acts`); a message he repeats is new."""
     from nucleo.request import send_receipt
     from nucleo.workers import exit_risk
+    from nucleo import circuit
     outbox.landed("g-1", "", "w_trip", kind="group")
-    send_receipt._mark_landed(_row("w_one"), "mensajeria", "create_group", GROUP)
+    send_receipt._mark_landed(one := _row("w_one"), "mensajeria", "create_group", GROUP)
+    circuit.settle(row=one, verdict="met", outcome="w_receipt")             # it ended done and met
     outbox.landed("m-1", "w_hello", "w_ana")
-    send_receipt._mark_landed(_row("w_two"), "mensajeria", "send_to", HELLO)
+    send_receipt._mark_landed(two := _row("w_two"), "mensajeria", "send_to", HELLO)
+    circuit.settle(row=two, verdict="met", outcome="w_receipt")
     assert bool(exit_risk._done_already("mensajeria", act, call, _row("w_again"))) is done
 
 
@@ -376,7 +379,7 @@ def test_a_followed_row_relaunched_after_a_restart_never_repeats_its_act(outbox)
     from nucleo.workers import exit_risk
     uid = _row("w_group")
     _took(uid, "create_group", GROUP)                                  # his yes ran it; the receipt not in yet
-    assert exit_risk._done_already("mensajeria", "create_group", GROUP, uid) == "sent"
+    assert exit_risk._done_already("mensajeria", "create_group", GROUP, uid) == "sent"   # this row: no #n
     outbox.landed("g-1", "", "w_trip", kind="group")                   # the receipt landed
     assert isinstance(exit_risk._done_already("mensajeria", "create_group", GROUP, uid), dict)
     assert exit_risk._done_already("mensajeria", "create_group", {**GROUP, "name": "w_b"}, uid) is None
@@ -393,7 +396,7 @@ def test_disarmed_the_row_is_not_read(outbox, monkeypatch):
 def test_disarmed_another_acts_row_reads_as_done(outbox, monkeypatch):
     from nucleo.workers import exit_risk
     outbox.landed("g-1", "", "w_trip", kind="group")
-    monkeypatch.setattr(exit_risk, "elsewhere", lambda *a: "landed")     # the identity check skipped
+    monkeypatch.setattr(exit_risk, "elsewhere", lambda *a: ("landed", "#1"))     # the identity check skipped
     assert exit_risk._done_already("mensajeria", "add_to_group", {"group": "w_trip", "members": ["w_marta"]})
 
 
@@ -490,14 +493,33 @@ def test_disarmed_the_clause_alone_reads_another_act_as_done(outbox, monkeypatch
 
 def test_an_act_another_task_already_took_out_is_not_run_again_while_its_receipt_is_awaited(outbox):
     """Measured in the sandbox (2026-11-22): his «sí» was taken as a new order — two tasks waited for his yes to the same
-    group, and both ran it: two groups. A task whose act another of his tasks already took out does not run it."""
+    group, and both ran it: two groups. A task whose act another OPEN task of his is following does not run it, and
+    says which; once that one ended done and met, it is done there."""
+    from memory import tasks_store as ts
+    from nucleo import circuit
     from nucleo.workers import exit_risk
-    first, second = _row("w_one"), _row("w_two")
+    first, second = _followed_row(), _row("w_two")
     _took(first, "create_group", GROUP)                                 # its receipt not in yet
-    assert exit_risk._done_already("mensajeria", "create_group", GROUP, second) == "sent"
+    num = ts.task_get(first)["num"]
+    assert exit_risk._done_already("mensajeria", "create_group", GROUP, second) == f"sent by #{num}"
     outbox.landed("g-1", "", "w_trip", kind="group")
-    assert isinstance(exit_risk._done_already("mensajeria", "create_group", GROUP, second), dict)
+    __import__("nucleo.request.send_receipt", fromlist=["x"])._mark_landed(first, "mensajeria", "create_group", GROUP)
+    circuit.settle(row=first, verdict="met", outcome="w_receipt")
+    got = exit_risk._done_already("mensajeria", "create_group", GROUP, second)
+    assert isinstance(got, dict) and got["_by"] == f"#{num}", got
     assert exit_risk._done_already("mensajeria", "send_to", HELLO, second) is None   # a message is never deduplicated
+
+
+@pytest.mark.parametrize("verdict", ["unmet", "unverifiable"])
+def test_a_task_that_failed_or_was_not_confirmed_blocks_no_retry(outbox, verdict):
+    """The auditor: create → `settle unmet` → «try again» was refused «ALREADY SENT» for an hour, with nobody following.
+    Only an OPEN task following its receipt, or one that ended done and met, is the act taken out."""
+    from nucleo import circuit
+    from nucleo.workers import exit_risk
+    first = _followed_row()
+    _took(first, "create_group", GROUP)
+    circuit.settle(row=first, verdict=verdict, outcome="w_no")
+    assert exit_risk._done_already("mensajeria", "create_group", GROUP, _row("w_retry")) is None
 
 
 def test_a_restart_follows_a_pending_receipt_again_and_it_ends_the_row(outbox, monkeypatch):
@@ -521,3 +543,60 @@ def test_a_restart_follows_a_pending_receipt_again_and_it_ends_the_row(outbox, m
     assert plan.get("followed") == [tid] and ts.task_get(tid)["state"] == "done", (plan, ts.task_get(tid)["state"])
     again = _followed_row()                                            # disarmed: a row with no end state goes back
     assert boot.at_boot(schedule=False)["back"] == [again]
+
+
+def test_an_exit_question_declares_its_two_answers_and_OPEN_lists_them(outbox, monkeypatch):
+    """Measured in the sandbox (2026-11-22): OPEN showed «#1 · worker · waiting · … · ASKED: «shall I create the group?»»
+    with no answers — unlike every other yes/no question (C13: «answers: yes / no») — and his «sí» was taken as the
+    order again. The exit door's question declares its two answers like the others; OPEN says them."""
+    import asyncio
+    from nucleo.cli import worker_api
+    from nucleo.conversation_host import open_block
+    from nucleo.request import consent_ask
+    from nucleo.workers import exit_gate
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
+    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    uid = _row("w_group")
+    rec = type("R", (), {"task_id": uid, "uid": uid, "mandate": {}, "heard": [], "reading": None, "trace_id": "",
+                          "surface": "", "sheet": "", "playbook_chosen": "errand"})()
+
+    async def _cross(r, a, p):
+        return exit_gate.Exit(p, question="w_shall I create the group?")
+    monkeypatch.setattr(exit_gate, "cross", _cross)
+    monkeypatch.setattr("nucleo.send.worker.hand", lambda *a, **k: asyncio.sleep(0, None))
+    monkeypatch.setattr("nucleo.wording.word_soon", lambda fact, **k: asyncio.sleep(0, k.get("fallback")))
+    got = asyncio.run(worker_api._one_act(rec, "widget_data", {"widget_id": "mensajeria", "action": "create_group",
+                                                                "payload": GROUP}))
+    assert got.get("status") == "pending", got
+    yes, no = consent_ask.yes_no()
+    line = open_block.text()
+    assert "w_shall I create the group?" in line and f"answers: {yes} / {no}" in line, line
+
+
+def test_a_second_task_for_an_act_being_done_ends_saying_where(outbox, door, monkeypatch):
+    """The refusal names the task that did it, and the second task has an ending of its own («already being done in
+    #n»), never left for the circuit to relaunch."""
+    from memory import tasks_store as ts
+    first, second = _followed_row(), _row("w_two")
+    _took(first, "create_group", GROUP)
+    num = ts.task_get(first)["num"]
+    rec = type("R", (), {"task_id": second, "uid": second, "mandate": {}, "playbook_chosen": "errand"})()
+    ex = door.gate(rec, {"widget_id": "mensajeria", "action": "create_group", "payload": GROUP})
+    assert ex.refused and f"#{num}" in ex.refused and "this task" not in ex.refused, ex.refused
+    row = ts.task_get(second)
+    assert row["state"] == "cancelled" and f"#{num}" in str(row["outcome"]), row
+
+
+def test_after_a_restart_the_receipt_is_followed_with_the_acts_own_call_and_ref(outbox, monkeypatch):
+    """`follow_again` once passed an empty call and result: the order's `ref` was lost (a failed receipt read as «no
+    receipt» ten minutes later) and `landed_acts` kept an empty identity. The row's end state keeps both."""
+    from nucleo.request import send_receipt
+    seen = []
+    monkeypatch.setattr(send_receipt, "follow_soon", lambda *a: seen.append(a))
+    tid = _followed_row()
+    send_receipt.record_end_state(tid, "mensajeria", "create_group", {**GROUP, "_lane": "w_stamp"},
+                                  done_when=send_receipt.end_state("mensajeria", "create_group", GROUP),
+                                  result={"ok": True, "result": {"ref": "w_ref-1"}})
+    assert send_receipt.follow_again(tid)
+    _uid, wid, act, call, result, _dw = seen[0]
+    assert (wid, act, call, result) == ("mensajeria", "create_group", GROUP, {"ref": "w_ref-1"}), seen[0]

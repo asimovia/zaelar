@@ -229,7 +229,8 @@ def follow_again(uid: str) -> bool:
     e = spec.of_task(uid) or {}
     if e.get("source") != "send" or not (e.get("widget") and e.get("action") and e.get("done_when")):
         return False
-    follow_soon(uid, str(e["widget"]), str(e["action"]), {}, {}, e["done_when"])
+    follow_soon(uid, str(e["widget"]), str(e["action"]), dict(e.get("call") or {}), {"ref": str(e.get("ref") or "")},
+                e["done_when"])
     return True
 
 
@@ -255,7 +256,7 @@ async def run_followed(rec, action: str, payload: dict, run) -> dict:
     result = await run()
     if wid and act and isinstance(result, dict) and result.get("ok"):
         uid = str(getattr(rec, "uid", "") or "")
-        record_end_state(uid, wid, act, inner, done_when=dw)
+        record_end_state(uid, wid, act, inner, done_when=dw, result=result)
         follow_soon(uid, wid, act, inner, result, dw)
     return result
 
@@ -273,7 +274,8 @@ def owns_the_verdict(uid: str) -> bool:
     return bool(uid) and (uid in _following or uid in _taken)
 
 
-def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said: str = "", *, done_when=None) -> None:
+def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said: str = "", *, done_when=None,
+                     result=None) -> None:
     """The send ran: its declared end state (the outbox row) goes on the task's row, where `bridge act verify` and the
     task's close read it. Not owed to the circuit's own tick: `follow` reads the receipt and ends the row."""
     if not uid:
@@ -287,6 +289,8 @@ def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said
         if e is not None:
             from nucleo.workers.exit_risk import act_identity
             e["act"] = act_identity(wid, action, payload)    # THIS act — another one may share its clause
+            e["call"] = {k: v for k, v in dict(payload or {}).items() if not str(k).startswith("_")}   # after a
+            e["ref"] = _ref_of(result)                                      # restart: followed again with both
             spec.withdraw(e)
             spec.persist(uid, e)
     except Exception as e:  # noqa: BLE001

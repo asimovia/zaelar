@@ -128,21 +128,23 @@ def _done_already(wid: str, act: str, inner: dict, uid: str = "") -> dict | str 
     """Whether THIS act was already taken out, read off durable rows only: by this row (`taken`: its end state names the
     act — a relaunch after a restart reads it) or, for an act that is not a message, by another request lately
     (`elsewhere`: a message he repeats is a new message). Its end state (`done_when`, `added` read as `present`) when
-    it holds; "sent" when it was taken out and its receipt is awaited; None otherwise, or when unreadable. Another act
-    with the same clause, or a message before, is never this act."""
+    it holds (`_by`: the other task's #n); "sent" (+ " by #n") when it was taken out and its receipt is awaited; None
+    otherwise, or when unreadable. Another act with the same clause, or a message before, is never this act."""
     try:
         import json
         from nucleo.circuit import spec, verify
         from nucleo.send import turn
         mine = taken(uid, wid, act, inner)
-        other = "" if mine or turn.is_message(wid, act, inner) else elsewhere(uid, wid, act, inner)
+        other, num = ("", "") if mine or turn.is_message(wid, act, inner) else elsewhere(uid, wid, act, inner)
         if not (mine or other):
             return None
         dw = spec.render(wid, act, inner)
         if not dw:
             return None
         dw = json.loads(json.dumps(dw).replace('"expect": "added"', '"expect": "present"'))
-        return dw if verify.check(dw) is True else ("sent" if mine or other == "sent" else None)
+        if verify.check(dw) is True:
+            return {**dw, "_by": num} if num else dw
+        return ("sent" + (f" by {num}" if num else "")) if mine or other == "sent" else None
     except Exception as e:  # noqa: BLE001
         logger.debug(f"exit_risk: the end state of {wid}:{act} unread ({e!r})")
         return None
@@ -168,25 +170,57 @@ def taken(uid: str, wid: str, action: str, payload: dict | None) -> bool:
         return False
 
 
-def elsewhere(uid: str, wid: str, action: str, payload: dict | None) -> str:
-    """Did another request of his lately (the open rows and those the recent window lists) take this very act out?
-    "landed" (its receipt is in: `landed_acts`) · "sent" (its row's end state names it, its receipt awaited) · "".
-    Read off each row, durable — never a registry in memory."""
+def elsewhere(uid: str, wid: str, action: str, payload: dict | None) -> tuple[str, str]:
+    """Did another request of his take this very act out? `("sent", #n)` — that task is still open and FOLLOWING its
+    receipt, its end state naming the act; `("landed", #n)` — it ended done and met, the act in its `landed_acts`;
+    `("", "")` otherwise: a task that failed, ended unverifiable or was cancelled blocks nothing. Read off each row."""
     try:
         from nucleo import queue
         from nucleo.circuit import ledger, spec
         from nucleo.request.send_receipt import LANDED
         me = act_identity(wid, action, payload)
-        rows = [str(r.get("id")) for lane in queue.view().values() for st in lane.values() for r in st] + [
-            str(r.get("id")) for r in queue.recent()]
-        if any(x.get("act") == me for r in rows if r != uid for x in (ledger.store().artifact_get(r, LANDED) or [])):
-            return "landed"
-        return "sent" if any((spec.of_task(r) or {}).get("act") == me for r in rows if r != uid) else ""
+        rows = [r for lane in queue.view().values() for st in lane.values() for r in st] + queue.recent()
+        for r in (r for r in rows if str(r.get("id")) != uid):
+            rid, num = str(r.get("id")), f"#{r.get('num')}"
+            if r.get("state") == queue.RUNNING and r.get("phase") == queue.FOLLOWING \
+                    and (spec.of_task(rid) or {}).get("act") == me:
+                return "sent", num
+            if r.get("state") == "done" and str(r.get("verdict") or "met") == "met" \
+                    and any(x.get("act") == me for x in (ledger.store().artifact_get(rid, LANDED) or [])):
+                return "landed", num
     except Exception as e:  # noqa: BLE001 — unread: no prior check
         logger.debug(f"exit_risk: unread ({e!r})")
-        return ""
+    return "", ""
 
 
 def base_of(wid: str) -> str:
     from nucleo.request import base
     return base(wid)
+
+
+def _taken_out(rec, wid: str, act: str, inner: dict) -> str:
+    """The exit door's refusal for an act already taken out (`_done_already`), or "": by this row or another task of his
+    (named by its #n). That other task's act being done ends THIS task saying where; one already done leaves its own end
+    state on this row (`record_end_state`), so this row is judged by it."""
+    from nucleo.request import send_receipt as _sr
+    uid = str(getattr(rec, "uid", "") or "")
+    held = _done_already(wid, act, inner, uid)
+    if isinstance(held, str):                       # taken out already: its receipt is awaited — never sent twice
+        by = held.partition(" by ")[2]
+        if by:                                      # another task of his is doing it: this one ends, saying where
+            from nucleo import circuit
+            circuit.settle(row=uid, state="cancelled", outcome=f"already being done in {by}")
+        end = f"end now in one line saying it is already being done in {by}." if by else \
+            "end now; the engine tells him the result."
+        return (f"{wid}:{act} was ALREADY SENT by {'task ' + by if by else 'this task'} and its receipt is awaited: do "
+                f"not repeat it and do not ask him about it — {end}")
+    if not held:
+        return ""
+    by = held.pop("_by", "")
+    _sr.record_end_state(uid, wid, act, inner, done_when=held)   # the row's end: the act's own
+    from nucleo.workers import exit_gate
+    exit_gate._emit("✅ the act's end state already holds — not asked, not run again", f"{wid}:{act}"[:200],
+                    {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
+    return (f"{wid}:{act} is ALREADY DONE{' by task ' + by if by else ''}: its end state already holds on the card. Do "
+            f"not repeat it and do not ask him about it — tell him in one line it was already done"
+            f"{' in ' + by if by else ''}, and end.")

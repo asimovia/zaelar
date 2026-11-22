@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from loguru import logger
 
 from nucleo.workers.exit_risk import (  # noqa: F401 — the door's readers
-    _done_already, _lanes_of, _short, asks_by_itself, family, klass, own_question, ready_question)
+    _done_already, _lanes_of, _short, _taken_out, asks_by_itself, family, klass, own_question, ready_question)
 
 
 @dataclass(frozen=True)
@@ -179,17 +179,8 @@ def gate(rec, payload: dict) -> Exit:
               {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
         return Exit(payload, refused=f"{wid}:{act} is ALREADY DONE for this request: it ran and the service confirmed "
                                      "it. Do not repeat it and do not ask him about it — end now.")
-    uid = str(getattr(rec, "uid", "") or "")
-    if (held_now := _done_already(wid, act, inner, uid)) == "sent":    # this row took it out: its receipt is awaited
-        return Exit(payload, refused=f"{wid}:{act} was ALREADY SENT by this task and its receipt is awaited: do not "
-                                     "repeat it and do not ask him about it — end now; the engine tells him the result.")
-    if held_now:                                    # its declared end state already holds: done before, never twice
-        _sr.record_end_state(uid, wid, act, inner, done_when=held_now)   # the row's end: the act's own
-        _emit("✅ the act's end state already holds — not asked, not run again", f"{wid}:{act}"[:200],
-              {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
-        return Exit(payload, refused=f"{wid}:{act} is ALREADY DONE: its end state already holds on the card (done "
-                                     "before). Do not repeat it and do not ask him about it — tell him in one line it "
-                                     "was already done, and end.")
+    if (already := _taken_out(rec, wid, act, inner)):   # this act was taken out already: never twice (CRIT-T2e)
+        return Exit(payload, refused=already)
     out = dict(payload or {})
     from nucleo.workers.prompts import playbook as _pbk
     if (named := _pbk.continues_as(rec, wid, act)):

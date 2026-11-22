@@ -1131,3 +1131,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 1     # same: the row's end state keeps i
 _PACKAGE_CEILINGS["nucleo/queue"] += 5       # same: at boot a followed row is followed again from its end state (`send_receipt.follow_again`)
 _PACKAGE_CEILINGS["nucleo/request"] -= 44    # measured: the act's identity and the «already done» readers left `send_receipt` for `exit_risk`
 _TOTAL_MAX += 23     # same causes, measured
+_PACKAGE_CEILINGS["nucleo/workers"] += 25  # 2026-11-22 audit: another task's act blocks only while it follows its receipt or once it ended met (`exit_risk.elsewhere`), named by its #n; the refusal and that task's own ending in ONE reader (`exit_risk._taken_out`)
+_PACKAGE_CEILINGS["nucleo/request"] += 4   # same: the row's end state keeps the act's call and its order's ref, so a restart follows the right receipt
+_PACKAGE_CEILINGS["nucleo/cli"] += 2       # same: the exit door's question declares its two answers (`consent_ask.yes_no`), as every yes/no question
+_TOTAL_MAX += 31     # same causes, measured

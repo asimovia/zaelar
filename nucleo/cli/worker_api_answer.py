@@ -197,7 +197,7 @@ async def _run_retained(e: dict, rec) -> dict:
             result = missing_datum.after(rec, str(retained["action"]), payload, result)
             if sends and isinstance(result, dict) and result.get("ok"):
                 uid = str(e.get("uid") or getattr(rec, "uid", "") or "")
-                send_receipt.record_end_state(uid, wid, act, inner, str(e.get("answer") or ""), done_when=dw)
+                send_receipt.record_end_state(uid, wid, act, inner, e.get("answer") or "", done_when=dw, result=result)
                 send_receipt.follow_soon(uid, wid, act, inner, result, dw)
                 e["followed"] = True               # the engine says the final line: the session is not resumed for it
         from nucleo.workers import task_files      # his yes ran it: its artefact on the task, at the door
