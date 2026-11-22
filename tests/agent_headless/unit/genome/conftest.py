@@ -15,14 +15,3 @@ def mem(tmp_path, monkeypatch):
     yield db
     memdb.reset_db()
 
-
-def learned_alias(db, lang, phrase, action_json, *, status="active", hits=5, agree=4, disagree=0, source="learned"):
-    db.execute("INSERT INTO action_map (lang, phrase, action, source, status, hits, agree, disagree, created_at) "
-               "VALUES (?,?,?,?,?,?,?,?,1)", (lang, phrase, action_json, source, status, hits, agree, disagree))
-    return db.query_one("SELECT id FROM action_map WHERE lang=? AND phrase=?", (lang, phrase))["id"]
-
-
-@pytest.fixture
-def alias_row(mem):
-    """`alias_row(lang, phrase, action_json, **kw)` writes one action-map row into this test's memory."""
-    return lambda *a, **kw: learned_alias(mem, *a, **kw)

@@ -1,12 +1,10 @@
 """genome/genes.py — the CLOSED set of heritable gene shapes (V2-859 T564).
 
-A gene that may cross from this agent to another is one of four typed shapes; anything else cannot be exported,
+A gene that may cross from this agent to another is one of three typed shapes; anything else cannot be exported,
 because there is no constructor for it and `invalid()` refuses it:
 
   | type             | key                       | value                         | scope        | evidence (genesis)  |
   |------------------|---------------------------|-------------------------------|--------------|---------------------|
-  | `alias`          | {lang, phrase}            | a DECLARED action (executor)  | one language | agree > disagree,   |
-  |                  |                           |                               |              | hits ≥ alias_hits   |
   | `route`          | {domain}                  | ordered channel ids           | universal    | closures ≥ k        |
   | `nothing_serves` | {domain, channel}         | null                          | universal    | empty answers ≥ k   |
   | `threshold`      | {knob}                    | a number inside its bounds    | universal    | measured            |
@@ -18,10 +16,9 @@ an agent, which is exactly what a playbook never names.
 """
 from __future__ import annotations
 
-import json
 import re
 
-TYPES = ("alias", "route", "nothing_serves", "threshold")
+TYPES = ("route", "nothing_serves", "threshold")
 
 #: A route's domain is a key from `nucleo/routes/domains.py` (`restaurant`, `transport.taxi`, …): lowercase words.
 _DOMAIN = re.compile(r"^[a-z][a-z_]*(?:\.[a-z][a-z_]*)*$")
@@ -37,17 +34,6 @@ def _need(genesis: dict, name: str, default: int) -> int:
         return int(((genesis.get("genome") or {}).get("evidence") or {}).get(name, default))
     except (TypeError, ValueError):
         return default
-
-
-def alias(row: dict) -> dict:
-    """A learned action-map row as a gene. The action is parsed; an unparsable one is refused by `invalid()`."""
-    try:
-        action = json.loads(row.get("action") or "")
-    except (TypeError, ValueError):
-        action = None
-    return {"type": "alias", "key": {"lang": row.get("lang") or "", "phrase": row.get("phrase") or ""},
-            "value": action, "evidence": {"hits": int(row.get("hits") or 0), "agree": int(row.get("agree") or 0),
-                                          "disagree": int(row.get("disagree") or 0)}}
 
 
 def routes(rows: list[dict]) -> list[dict]:
@@ -74,14 +60,6 @@ def invalid(gene: dict, genesis: dict) -> str:
     if not isinstance(gene, dict) or gene.get("type") not in TYPES:
         return f"unknown gene type {gene.get('type') if isinstance(gene, dict) else gene!r}"
     t, key, value, ev = gene["type"], gene.get("key") or {}, gene.get("value"), gene.get("evidence") or {}
-    if t == "alias":
-        from nucleo.actionmap import executor
-        why = executor.validate(value) if key.get("lang") and key.get("phrase") else "alias without lang/phrase"
-        if why:
-            return f"alias: {why}"
-        if not (ev.get("agree", 0) > ev.get("disagree", 0) and ev.get("hits", 0) >= _need(genesis, "alias_hits", 3)):
-            return "alias: not enough evidence"
-        return ""
     if t in ("route", "nothing_serves"):
         if not _DOMAIN.match(str(key.get("domain") or "")):
             return f"{t}: domain is not a key"

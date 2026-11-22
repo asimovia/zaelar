@@ -170,7 +170,7 @@ def for_ear(endpoint: str, text: str):
 
 
 #: the silent closes that are not the model's judgement on his words — our own failure (an empty reply, an order
-#: written as text) or a door that took them (`routed`, `actionmap`): declared data
+#: written as text) or a door that took them (`routed`): declared data
 OURS = frozenset(declared()["own_silences"])
 
 

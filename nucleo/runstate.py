@@ -386,12 +386,6 @@ async def language_ready() -> dict:
             return {"ok": True, "skipped": "gate off"}   # nothing was gated, so there is nothing to lift
         if language_pending():
             return {"ok": False, "state": STOPPED, "reason": LANGUAGE_SRC}
-        try:   # the action map for the new language, seeded off the loop before his first turn reads it
-            import asyncio as _aio
-            from nucleo.actionmap import store as _am_store
-            _aio.get_running_loop().run_in_executor(None, _am_store.index)
-        except Exception:  # noqa: BLE001
-            pass
         return await start(src=LANGUAGE_SRC)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"runstate.language_ready failed: {e!r}")

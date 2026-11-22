@@ -4,7 +4,7 @@
 runs, each with its evidence counts, and what was refused or dropped by kind (never by value). Deterministic,
 offline, and it sends nothing: what a deployment does with the output is outside this engine.
 
-Read only from the learned layer (`source='learned'` rows). The personal layer — rules, config, memory, contacts,
+Read only from the learned layer (the `source='learned'` route rows). The personal layer — rules, config, memory, contacts,
 the library — is never a source; the privacy filter reads names only to drop the genes that carry one.
 """
 from __future__ import annotations
@@ -12,27 +12,12 @@ from __future__ import annotations
 import json
 
 
-def _same(a, b) -> bool:
-    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
-
-
 def learned() -> list[dict]:
-    """Every learned gene candidate: active learned aliases that differ from the pack, and the learned routes."""
+    """Every learned gene candidate: the learned routes."""
     from memory import api as memory
-    from nucleo.actionmap import store as amap
 
     from . import genes
-    out, packs = [], {}
-    for row in memory.action_map_learned():
-        if row.get("status") != "active":
-            continue
-        lang = row.get("lang") or ""
-        packs.setdefault(lang, amap.factory(lang))
-        g = genes.alias(row)
-        if not _same(packs[lang].get(row.get("phrase") or ""), g["value"]):
-            out.append(g)
-    out.extend(genes.routes(memory.routes_learned()))
-    return out
+    return genes.routes(memory.routes_learned())
 
 
 def diff(genesis: dict | None = None, particulars: set[str] | None = None) -> dict:

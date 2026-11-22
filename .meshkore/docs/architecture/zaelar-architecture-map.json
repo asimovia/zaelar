@@ -127,7 +127,7 @@
    "block": "brain",
    "name": "Conversation & turn manager",
    "package": "conversation/ · nucleo/conversation_host/",
-   "_doc": "The turn: the ear closes his turn, the inbox orders his entries across channels, the manager runs one batch at a time with the model, the gateway is the only door to an effect, the mouth says. The package (`conversation/`) imports nothing of the engine; the host (`nucleo/conversation_host/`) puts the engine behind its ports: the guards in front of the ear, the action map's shortcut, the route of what is open, the declared reads and acts and their doors, the state readers, the voice and the chat wall."
+   "_doc": "The turn: the ear closes his turn, the inbox orders his entries across channels, the manager runs one batch at a time with the model, the gateway is the only door to an effect, the mouth says. The package (`conversation/`) imports nothing of the engine; the host (`nucleo/conversation_host/`) puts the engine behind its ports: the guards in front of the ear, the route of what is open, the declared reads and acts and their doors, the state readers, the voice and the chat wall."
   }
  ],
  "pieces": [
@@ -734,9 +734,7 @@
     "i18n/genesis",
     "genome"
    ],
-   "emits": [
-    "gene"
-   ]
+   "emits": []
   },
   {
    "id": "g_alias",
@@ -1078,18 +1076,6 @@
    "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay. Its last step refuses every call with the reason to answer now (STEPS_DONE), as the reads' budget does: a run that spends its steps ends with the model's answer, never a line that offers to go on. A run of his words that a new sentence supersedes, or that his resumed voice holds, is cut WHERE IT WAITS (the model, a read, the memory) and its batch goes back to join his new words (`cut_waiting`) — never while an effect is in flight (an act submitted, his words at a door, a publication sealed, a stop), never an event's run, never our voice."
   },
   {
-   "id": "c_shortcut",
-   "zone": "conversation",
-   "name": "Shortcut — a phrase the action map knows verbatim",
-   "paths": [
-    "nucleo/conversation_host/shortcut.py"
-   ],
-   "emits": [
-    "actionmap"
-   ],
-   "_doc": "Before any model: an exact whole-utterance hit in the action map runs its direct act and the run closes with that origin; no hit, the model."
-  },
-  {
    "id": "c_route",
    "zone": "conversation",
    "name": "Route — what is open takes his words",
@@ -1100,7 +1086,7 @@
    "emits": [
     "route"
    ],
-   "_doc": "Before the model, after the shortcut: an open message draft reads his sentence against itself (its one owner), then an open process or a row waiting on him (the switchboard). Taken, its line is said; not taken, the model answers."
+   "_doc": "Before the model: an open message draft reads his sentence against itself (its one owner), then an open process or a row waiting on him (the switchboard). Taken, its line is said; not taken, the model answers."
   },
   {
    "id": "c_acts",
@@ -2253,27 +2239,6 @@
    "dir": "a>b"
   },
   {
-   "id": "c_manager_shortcut",
-   "a": "c_manager",
-   "b": "c_shortcut",
-   "label": "a verbatim phrase",
-   "dir": "both"
-  },
-  {
-   "id": "c_shortcut_alias",
-   "a": "c_shortcut",
-   "b": "g_alias",
-   "label": "the action map",
-   "dir": "both"
-  },
-  {
-   "id": "c_shortcut_canvas",
-   "a": "c_shortcut",
-   "b": "u_canvas",
-   "label": "its direct act",
-   "dir": "a>b"
-  },
-  {
    "id": "c_manager_route",
    "a": "c_manager",
    "b": "c_route",
@@ -2680,12 +2645,6 @@
     },
     {
      "from": "a_conv",
-     "to": "a_dna",
-     "label": "a known phrase: the action map",
-     "dir": "both"
-    },
-    {
-     "from": "a_conv",
      "to": "a_widgets",
      "label": "open, close, read, a declared action",
      "dir": "both"
@@ -2820,7 +2779,6 @@
    "inside": [
     "c_ear",
     "c_inbox",
-    "c_shortcut",
     "c_route",
     "c_manager",
     "c_composer",
@@ -2966,24 +2924,6 @@
      "from": "c_inbox",
      "to": "c_manager",
      "label": "batches · a new one cuts the run that waits",
-     "dir": "a>b"
-    },
-    {
-     "from": "c_manager",
-     "to": "c_shortcut",
-     "label": "a verbatim phrase",
-     "dir": "both"
-    },
-    {
-     "from": "c_shortcut",
-     "to": "v_rules_dna",
-     "label": "lookup",
-     "dir": "both"
-    },
-    {
-     "from": "c_shortcut",
-     "to": "v_widgets",
-     "label": "its direct act",
      "dir": "a>b"
     },
     {

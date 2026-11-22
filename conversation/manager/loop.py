@@ -31,7 +31,7 @@ from conversation import guard
 from conversation.manager import hold, policy, run
 from conversation.manager import record as records
 from conversation.mouth import Device, SayEnded, SayStarted, Speaker
-from conversation.ports import (Clock, Events, Memory, Model, Mouth, Owed, Prefs, Record, Route, Shortcut, StaleEpoch, Stops, Store, Tasks,
+from conversation.ports import (Clock, Events, Memory, Model, Mouth, Owed, Prefs, Record, Route, StaleEpoch, Stops, Store, Tasks,
                                 Telemetry, Tools, Words)
 from conversation.telemetry import Emitter
 from conversation.types import Channel, ControlOp, Coverage, EnvelopeKind, Ids, ItemKind, MgrState, Op
@@ -92,7 +92,7 @@ class Conversation:
                  prefs: Prefs | None = None, record: Record | None = None, words: Words | None = None,
                  figures: Callable[[str], tuple] | None = None, ear_guard: Callable[[str, str], str | None] | None = None,
                  stops: Stops | None = None, foreign_voice: Callable[[str, int], bool] | None = None,
-                 route: Route | None = None, shortcut: Shortcut | None = None, events: Events | None = None) -> None:
+                 route: Route | None = None, events: Events | None = None) -> None:
         self.account, self.cfg, self.prefix = account, config or Config(), prefix
         self.prefs: Prefs = prefs or (lambda _key, default: default)
         self.record, self.words = record, words
@@ -105,7 +105,6 @@ class Conversation:
         #: person's — that voice then never holds our line. None: every open voice holds it
         self.foreign_voice = foreign_voice
         self.route = route                  # the host's doors for his words to what is open (`Route`); None: none
-        self.shortcut = shortcut            # a phrase the host knows verbatim, run before any door (`Shortcut`); None
         self.events = events                # the host's door for an event of the world (`Events`, R-2); None: refused
         self.lease = store.acquire(account, owner)
         self.em = Emitter(telemetry, clock, account, epoch=lambda: self.lease.epoch)

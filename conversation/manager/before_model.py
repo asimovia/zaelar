@@ -1,6 +1,5 @@
-"""His words before any model (plan F2 §3, V2-942): a phrase the host knows VERBATIM (`Shortcut`) runs its act, then
-something of his that is OPEN takes them by the host's doors (`Route`); the line the door answers is said and the run
-ends with that door as its origin. Split out of `run.py`, which calls it first thing in a run."""
+"""His words before any model (plan F2 §3): something of his that is OPEN takes them by the host's doors (`Route`); the
+line the door answers is said and the run ends with that door as its origin. Split out of `run.py`, which calls it first thing in a run."""
 from __future__ import annotations
 
 import asyncio
@@ -17,14 +16,13 @@ if TYPE_CHECKING:
 
 
 async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list) -> bool:
-    """Before any model, his words go first to a phrase the host knows VERBATIM (`Shortcut`, its act run, V2-942),
-    then to something of his that is OPEN by the host's doors (plan F2 §3): the line that door answers is said, and the
-    run ends with that door as its origin. No hit, nobody took them, or the doors failed or were late: the model
+    """Before any model, his words go to something of his that is OPEN by the host's doors (plan F2 §3): the line that
+    door answers is said, and the run ends with that door as its origin. No hit, nobody took them, or the doors failed or were late: the model
     answers, as always."""
     text = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in content).strip()
     if not text:
         return False
-    for origin, door in (("actionmap", conv.shortcut), ("routed", conv.route)):
+    for origin, door in (("routed", conv.route),):
         if door is None:
             continue
         r.effect_open = True                    # his words at a door: it may act on them — never cut meanwhile

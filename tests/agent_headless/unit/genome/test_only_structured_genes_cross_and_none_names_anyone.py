@@ -1,6 +1,6 @@
 """V2-859 T564 · only STRUCTURED genes cross, and no gene names anyone this agent knows.
 
-A heritable gene is one of four closed shapes (alias · route · nothing_serves · threshold), each with the evidence
+A heritable gene is one of three closed shapes (route · nothing_serves · threshold), each with the evidence
 it needs; anything else is refused. And before anything leaves, a deterministic filter drops every gene whose key or
 value carries something particular: a name of one of his contacts (or of the memory's concept hubs), an email, a
 phone, a URL, a number of three digits or more, a date. The names below are invented fixtures.
@@ -17,8 +17,6 @@ from genome import genes, privacy
 G = json.loads(genome.GENESIS.read_text(encoding="utf-8"))
 CONTACT = {"name": "Nadia Velasco", "channels": [{"platform": "whatsapp", "name": "Nadi V"}]}
 
-ALIAS = {"type": "alias", "key": {"lang": "es", "phrase": "cierra todo ya"}, "value": {"do": "close_all"},
-         "evidence": {"hits": 5, "agree": 4, "disagree": 1}}
 ROUTE = {"type": "route", "key": {"domain": "wellness"}, "value": ["mesh", "worker"], "evidence": {"closures": 2}}
 NONE = {"type": "nothing_serves", "key": {"domain": "wellness", "channel": "mesh"}, "value": None,
         "evidence": {"answers": 2}}
@@ -33,16 +31,14 @@ def _with(g, **kw):
     return out
 
 
-@pytest.mark.parametrize("gene", [ALIAS, ROUTE, NONE, THRESHOLD], ids=lambda g: g["type"])
+@pytest.mark.parametrize("gene", [ROUTE, NONE, THRESHOLD], ids=lambda g: g["type"])
 def test_each_closed_shape_with_its_evidence_is_a_gene(gene):
     assert genes.invalid(gene, G) == ""
 
 
 @pytest.mark.parametrize("gene,why", [
     ({"type": "brief", "key": {}, "value": "always book the cheapest"}, "unknown gene type"),
-    (_with(ALIAS, value={"do": "run_shell", "cmd": "x"}), "alias: unknown do"),
-    (_with(ALIAS, evidence={"hits": 9, "agree": 1, "disagree": 3}), "alias: not enough evidence"),
-    (_with(ALIAS, evidence={"hits": 1, "agree": 1, "disagree": 0}), "alias: not enough evidence"),
+    ({"type": "alias", "key": {"lang": "es", "phrase": "cierra todo"}, "value": {"do": "close_all"}}, "unknown gene type"),
     (_with(ROUTE, value=["mesh", "agent-7"]), "route: a channel that is not declared"),
     (_with(ROUTE, key={"domain": "Casa Ejemplo"}), "route: domain is not a key"),
     (_with(NONE, key={"domain": "wellness", "channel": "site"}), "nothing_serves: a channel that is not declared"),
@@ -70,12 +66,11 @@ KNOWN = {"nadia velasco", "nadia", "velasco", "nadi"}
 
 
 @pytest.mark.parametrize("gene", [
-    _with(ALIAS, key={"lang": "es", "phrase": "llama a nadia velasco"}),
-    _with(ALIAS, value={"do": "widget_data", "widget": "mensajeria", "action": "send", "to": "Velasco"}),
     _with(ROUTE, key={"domain": "velasco"}),
+    _with(ROUTE, value=["mesh", "Nadia Velasco"]),
     _with(NONE, key={"domain": "nadia", "channel": "mesh"}),
     _with(THRESHOLD, key={"knob": "nadia.velasco"}),
-], ids=["alias-phrase", "alias-payload", "route", "nothing_serves", "threshold"])
+], ids=["route-key", "route-value", "nothing_serves", "threshold"])
 def test_a_gene_naming_a_known_contact_is_dropped(gene):
     assert privacy.reason(gene, KNOWN) == "known name"
     kept, dropped = privacy.keep([gene, ROUTE], KNOWN)
@@ -90,11 +85,11 @@ def test_a_gene_naming_a_known_contact_is_dropped(gene):
     ("el 12/03", "date"),
 ])
 def test_a_gene_with_a_particular_shape_is_dropped_whoever_it_names(phrase, kind):
-    assert privacy.reason(_with(ALIAS, key={"lang": "es", "phrase": phrase}), set()) == kind
+    assert privacy.reason(_with(THRESHOLD, key={"knob": phrase}), set()) == kind
 
 
 def test_a_generic_gene_crosses():
-    for g in (ALIAS, ROUTE, NONE, THRESHOLD):
+    for g in (ROUTE, NONE, THRESHOLD):
         assert privacy.reason(g, KNOWN) == "", g
 
 
@@ -108,14 +103,15 @@ def test_what_he_knows_is_read_from_his_contacts_and_his_memory(monkeypatch):
     assert "v" not in got, "a one-letter word is never a name to match"
 
 
-def test_the_export_drops_a_learned_alias_that_names_a_contact(mem, alias_row, monkeypatch):
+def test_the_export_drops_a_learned_route_that_names_a_contact(mem, monkeypatch):
     from genome import diff
+    from memory import api as memory
     from widgets import directory
 
     monkeypatch.setattr(directory, "_contacts", lambda: [CONTACT])
-    alias_row("es", "cierra todo ya", json.dumps({"do": "close_all"}))
-    alias_row("es", "abre lo de nadia", json.dumps({"do": "show_widget", "widget": "mensajeria"}))
+    memory.route_upsert("wellness", "mesh", status="active", rank=1, source="learned")
+    memory.route_upsert("nadia", "mesh", status="active", rank=1, source="learned")
     d = diff.diff()
-    assert [g["key"]["phrase"] for g in d["genes"]] == ["cierra todo ya"]
+    assert [g["key"]["domain"] for g in d["genes"]] == ["wellness"]
     assert d["dropped"] == {"known name": 1}
     assert "nadia" not in json.dumps(d).lower()

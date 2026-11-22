@@ -1,5 +1,5 @@
-"""V2-665 — a SEARCH is not irreversible, a confirmation never recites our tool prose, and a bare name is not
-an errand.
+"""V2-665 — a SEARCH is not irreversible, a confirmation never recites our tool prose, and his name is read where a
+rename lands.
 
 Session e82f7fcb (2026-09-11). He asked for two things — «Ábreme el widget de vídeo» and «¿Me puedes poner el
 vídeo del Apolo 11?» — and reported three symptoms: the chat column opened on its own, «mensajes que creo que
@@ -104,47 +104,21 @@ def test_the_gate_refuses_a_confirmation_with_no_question_and_the_view_contradic
         {"actions": {"borrar": {"desc": "borra todo", "confirm": True, "confirm_q": "¿Lo borro?"}}}) is None
 
 
-# ── the trigger: a bare name is an address, not an errand ────────────────────────────────────────────────
+# ── his name is read where a rename actually lands ───────────────────────────────────────────────────────
 @pytest.fixture()
-def _renamed(monkeypatch, tmp_path):
-    """His engine is called «Johnny», and that is where the name REALLY lives — over a fresh Spanish action map,
-    whose `address`/`presence` rows say what may sit around the name (refactor2710-07)."""
-    from memory import db as memdb
-    from nucleo.actionmap import store
-    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
-    memdb.reset_db()
-    monkeypatch.setattr(store, "active_lang", lambda: "es")
-    store.invalidate()
+def _renamed():
     from voice import attention
     prev = attention.assistant_name()
     attention.set_assistant_name("Johnny")
     yield
     attention.set_assistant_name(prev)
-    store.invalidate()
-    memdb.reset_db()
-
-
-@pytest.mark.parametrize("txt", ["Johnny.", "johnny", "Oye Johnny", "Johnny, por favor", "zaelar"])
-def test_a_bare_call_by_name_is_a_summons(_renamed, txt):
-    from nucleo.self.presence import is_summons
-    assert is_summons(txt), txt
-
-
-@pytest.mark.parametrize("txt", ["Johnny, ponme el vídeo del Apolo 11", "Johnny ¿sigues ahí?",
-                                 "johnny cierra todo", "", "   "])
-def test_anything_after_the_name_is_a_real_turn(_renamed, txt):
-    from nucleo.self.presence import is_summons
-    assert not is_summons(txt), txt
 
 
 def test_the_name_is_read_where_a_rename_actually_lands(_renamed):
-    """⚠️ A defect OLDER than this batch, found while building it: both callers passed
-    `config.settings.get("assistant_name")`, a key NOBODY writes — a rename lands in memory state and is
-    pushed into `voice.attention`. So the vocative strip that recognises «Johnny, ¿sigues ahí?» was dead for
-    a renamed assistant, and the summons check would have been born dead the same way."""
+    """⚠️ A defect OLDER than this batch: the callers passed `config.settings.get("assistant_name")`, a key NOBODY
+    writes — a rename lands in memory state and is pushed into `voice.attention`, the gate's own authority."""
     from nucleo.self import presence as _p
     assert "johnny" in _p.assistant_names(), "the wake words are the authority on what his name is"
-    assert _p.is_presence_check("Johnny, ¿sigues ahí?"), "the vocative must come off a knock too"
     # Anchored on the IMPORT, not the words: both files explain this defect in prose, and a scan that the
     # explanation itself trips is a scan that will be weakened rather than believed.
     for rel in (("nucleo", "self", "presence.py"),):    # (the old turn's fast lane went with it, INI-078 L1)
