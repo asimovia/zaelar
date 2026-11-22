@@ -136,6 +136,9 @@ def _canvas(op: str, args: dict, src: str) -> ToolResult:
         return _apply("arrange", "", src)
     open_ids = _open()
     name = str(args.get("widget") or "").strip()
+    if op == "close" and name.lower() == "all":
+        from nucleo.conversation_host import acts_canvas
+        return acts_canvas.every(str(args.get("mode") or ""), open_ids, src)
     if op == "show":
         got = _resolve(name, open_ids, named_only=True)
         if got.get("system"):
@@ -163,6 +166,11 @@ def _canvas(op: str, args: dict, src: str) -> ToolResult:
     if card.get("ask"):
         return _which(card["ask"])
     if op == "close":
+        if open_ids and card["id"] not in open_ids:      # the canvas reported, and it is not there: never «done»
+            return ToolResult("failed", {"reason": "not_on_screen", "widget": card["id"], "open": open_ids})
+        from nucleo.conversation_host import acts_canvas
+        if (busy := acts_canvas.live_work([card["id"]])) and str(args.get("mode") or "") != "minimize":
+            return ToolResult("failed", {"reason": "live_work", "widget": card["id"], "tasks": busy})
         return _apply("minimize" if str(args.get("mode") or "") == "minimize" else "close", card["id"], src)
     if card["id"] not in open_ids:
         _apply("show", card["id"], src)      # full screen over a closed widget opens it first, as the old path did

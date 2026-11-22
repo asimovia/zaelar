@@ -1054,6 +1054,8 @@ _PACKAGE_CEILINGS["widgets"] += 168      # 2026-11-22: the messaging GROUP scree
 _PACKAGE_CEILINGS["connectors"] += 62    # same: one chat's info answer on `connector.chats` (`chat_id`, never moving the cursor), WhatsApp's `/chat/:id` members and Telegram's `iter_participants` on the chat-list drain
 _TOTAL_MAX += 230    # same, measured
 _TOTAL_MAX -= 513    # 2026-11-22: the word readers of `nucleo/danger.py` went; the parked question is worded by the class — measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 57   # 2026-11-22 C5 K1: the canvas door takes what only the phrase shortcut did — `close_widget` with `widget: "all"` (the one bulk close and its receipt) and the live-work guard (`acts_canvas.py`); the shortcut's deletion gives it back
+_TOTAL_MAX += 56     # same, measured
 
 
 def test_the_total_only_shrinks():
