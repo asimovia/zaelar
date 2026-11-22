@@ -10,6 +10,7 @@
 // this microphone in this room, so it means nothing on another screen. With no voice enrolled the switch filters
 // nothing, and the button says so.
 import { createSignal } from "../core/reactive.js?v=2";
+import { isProfile } from "../lib/speaker-id.js?v=2";
 
 const KEY = "hb_voice_lock";
 const PROFILE_KEY = "zaelar_spk_profile";
@@ -21,7 +22,7 @@ const _set = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
 export function loadProfile() {
   try {
     const p = JSON.parse(_get(PROFILE_KEY) || "null");
-    return p && p.pitch && p.centroid ? p : null;
+    return isProfile(p) ? p : null;      // a voice kept by the old acoustic fingerprint is learned again
   } catch (_) { return null; }
 }
 export function saveProfile(p) {
@@ -84,10 +85,36 @@ export function sync() {
   if (on() && _ensure) { try { _ensure(); } catch (_) {} }
   if (_publish) { try { _publish("zaelar-voicelock", { on: on(), enrolled: enrolled() }); } catch (_) {} }
 }
+// THE THRESHOLD (INI-078 item 4): the cosine to his voice above which a segment is his. Kept per DEVICE, like the
+// voice itself (it is a property of this mic in this room), and set by opening the app once with `?spk_thr=0.42`
+// (`?spk_thr=off` forgets it) — the number `python -m voice.voice_lock calibrate` reads from his labelled sessions.
+// With none, every verdict is «unsure» and is not sent: the ear admits every turn (fail-open).
+const THR_KEY = "zaelar_spk_threshold";
+const _param = (k) => { try { return new URLSearchParams(location.search).get(k); } catch (_) { return null; } };
+(() => {
+  const v = _param("spk_thr");
+  if (v === "off") { try { localStorage.removeItem(THR_KEY); } catch (_) {} }
+  else if (v != null && Number.isFinite(parseFloat(v))) _set(THR_KEY, String(parseFloat(v)));
+})();
+export function threshold() {
+  const v = parseFloat(_get(THR_KEY));
+  return Number.isFinite(v) ? v : null;
+}
+// THE CALIBRATION LABEL: `?spk_calib=alone|tv|both` names what this page hears while he records a labelled session
+// (him alone · a TV alone · both). Read from the URL only — a new tab without it records nothing labelled. The label
+// is the truth for that session, so it is also the verdict sent: alone → his, tv → another voice (the TV never
+// reaches the brain while it is measured), both → none (every turn passes, as today).
+const CALIB = ["alone", "tv", "both"];
+export function calibLabel() { const v = _param("spk_calib"); return CALIB.includes(v) ? v : null; }
+export function labelUnderCalibration(label, calib = calibLabel()) {
+  if (!calib || label === "enroll") return label;
+  return calib === "alone" ? "operator" : calib === "tv" ? "other" : "unsure";
+}
+
 /** One segment's verdict, sent only while the switch is on, with its distance to his voice (for the log only).
- *  `enroll` segments carry no verdict. */
+ *  `enroll` segments carry no verdict, and neither do `unsure` ones (no calibrated threshold yet). */
 export function verdict(label, dist = null) {
-  if (!on() || !_publish || !label || label === "enroll") return false;
+  if (!on() || !_publish || !label || label === "enroll" || label === "unsure") return false;
   try { return _publish("zaelar-speaker", { label, dist }) !== false; } catch (_) { return false; }
 }
 

@@ -20,8 +20,9 @@ from tests.browser.unit.mobile.phone_page import PACK, open_phone
 
 ROOT = Path(__file__).resolve().parents[4]
 ES = PACK["es"]
-OLD = {"pitch": {"m": 120, "s": 10}, "centroid": {"m": 900, "s": 80}, "rms": {"m": 0.1}, "learned_at": 1000}
-NEW = {"pitch": {"m": 210, "s": 12}, "centroid": {"m": 1800, "s": 90}, "rms": {"m": 0.2}}
+# voices as the speaker embedding keeps them (`lib/speaker-id.js` buildProfile): unit vectors of its model
+OLD = {"kind": "campplus-voxceleb-int8", "vec": [1, 0], "n": 4, "rms": {"m": 0.1}, "learned_at": 1000}
+NEW = {"kind": "campplus-voxceleb-int8", "vec": [0, 1], "n": 4, "rms": {"m": 0.2}}
 
 SETUP = """
   localStorage.setItem('hb_voice_lock', '0');
@@ -101,10 +102,10 @@ def test_training_replaces_the_voice_and_a_failed_one_keeps_it():
     with open_phone(SETUP, width=1280, height=800) as tab:
         tab.wait_for_timeout(300)
         bad = _retrain(tab, {"ok": False, "why": "timeout"})
-        assert bad["profile"]["pitch"]["m"] == 120 and bad["status"].startswith("✗"), bad
+        assert bad["profile"]["vec"] == [1, 0] and bad["status"].startswith("✗"), bad
         assert bad["status"] == "✗ " + ES["config.voiceid.train_fail_timeout"], bad["status"]
         good = _retrain(tab, {"ok": True, "profile": NEW})
-        assert good["profile"]["pitch"]["m"] == 210, f"the new voice replaces the old: {good['profile']}"
+        assert good["profile"]["vec"] == [0, 1], f"the new voice replaces the old: {good['profile']}"
         assert good["profile"]["learned_at"] > OLD["learned_at"], "and carries when it was learned"
         assert good["status"] == "✓ " + ES["config.voiceid.train_ok"], good["status"]
         assert tab.evaluate("() => window.__lock.voiceEnrolled()") is True
@@ -124,7 +125,7 @@ def test_the_disarm_a_training_that_keeps_nothing_is_red():
     with open_phone(SETUP, width=1280, height=800, routes=[route]) as tab:
         tab.wait_for_timeout(300)
         good = _retrain(tab, {"ok": True, "profile": NEW})
-        assert good["profile"]["pitch"]["m"] == 120, "with the save disarmed the old voice stays — the check sees it"
+        assert good["profile"]["vec"] == [1, 0], "with the save disarmed the old voice stays — the check sees it"
 
 
 def test_the_panel_lists_and_wires_the_page_after_voice():

@@ -1,227 +1,83 @@
-// V2-651 F0 — browser-side speaker fingerprint, shadow measurement.
+// V2-651 / INI-078 item 4 — browser-side speaker recognition by a speaker EMBEDDING (CAM++), fail-open until calibrated.
 //
-// The operator's directive: the browser carries the cost and sends only a tiny verdict. These drive the REAL
-// module (lib/speaker-id.js) — the pure DSP core with synthetic frames, and the SpeakerID adapter through a fake
-// AnalyserNode — and assert the session wiring runs it in shadow and stops it with the session.
+// The operator's directive: the browser carries the cost and sends only a tiny verdict. These drive the REAL module
+// (lib/speaker-id.js): the Kaldi fbank against kaldi-native-fbank's own numbers, the cosine profiles and the verdict,
+// the segmenter, and the SpeakerID adapter through a fake tap and a stand-in embedder (the ONNX model itself is
+// measured in the browser, not here) — and assert the session wiring.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  rmsOf, pitchOf, centroidOf, frameFeatures, snapshot, buildProfile, matchScore, classify, distancesTo,
-  Segmenter, SpeakerID,
+  rmsOf, fbank, normalize, buildProfile, isProfile, matchScore, distancesTo, classify, labelFor,
+  Segmenter, SpeakerID, MIN_SEG_S, MAX_SEG_S, MODEL_ID,
 } from "../../../../frontend/app/lib/speaker-id.js";
 
-const SR = 48000, N = 2048;
-
-// A clean sine at `hz` — a stand-in for a voiced frame whose fundamental the pitch tracker must find.
-function sine(hz, amp = 0.3, n = N, sr = SR) {
-  const a = new Float32Array(n);
-  for (let i = 0; i < n; i++) a[i] = amp * Math.sin(2 * Math.PI * hz * i / sr);
-  return a;
-}
-// A byte magnitude spectrum with a peak at `peakHz`, so centroidOf ≈ peakHz (a timbre stand-in).
-function spectrum(peakHz, bins = N / 2, sr = SR) {
-  const fd = new Uint8Array(bins);
-  const hzPerBin = sr / (bins * 2);
-  const k = Math.round(peakHz / hzPerBin);
-  for (let i = 0; i < bins; i++) fd[i] = Math.max(0, 200 - 12 * Math.abs(i - k));
-  return fd;
-}
+const SR = 16000;
+const sine = (hz, amp, n) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / SR));
 
 // ── the pure math ──
 {
-  assert.ok(rmsOf(new Float32Array(N)) < 1e-6, "silence has ~zero RMS");
-  assert.ok(rmsOf(sine(150)) > 0.15, "a 0.3-amp sine has real RMS");
-
-  const p = pitchOf(sine(150), SR);
-  assert.ok(Math.abs(p - 150) < 20, `pitch of a 150 Hz sine ≈ 150 (got ${p.toFixed(1)})`);
-  const p2 = pitchOf(sine(240), SR);
-  assert.ok(Math.abs(p2 - 240) < 25, `pitch of a 240 Hz sine ≈ 240 (got ${p2.toFixed(1)})`);
-
-  const c = centroidOf(spectrum(1200), SR);
-  assert.ok(Math.abs(c - 1200) < 120, `centroid tracks the spectral peak (got ${c.toFixed(0)})`);
+  assert.ok(rmsOf(new Float32Array(512)) < 1e-6, "silence has ~zero RMS");
+  assert.ok(rmsOf(sine(150, 0.3, 512)) > 0.15, "a 0.3-amp sine has real RMS");
 }
 
-// ── enroll + classify: the operator vs another voice, and a known household voice ──
+// ── the fbank IS Kaldi's: the model was trained on kaldi fbank, a drift here silently ruins every embedding ──
 {
-  // Voice A = the operator (low pitch, low centroid). Voice B = someone else (higher pitch, brighter timbre).
-  const featA = () => frameFeatures(sine(120, 0.32), spectrum(900), SR);
-  const featB = () => frameFeatures(sine(230, 0.32), spectrum(2400), SR);
-
-  // three enrollment segments per voice → a profile each
-  const opProf = buildProfile([0, 1, 2].map(() => snapshot([featA(), featA(), featA()])));
-  const kidProf = buildProfile([0, 1, 2].map(() => snapshot([featB(), featB(), featB()])));
-
-  const aSnap = snapshot([featA(), featA(), featA()]);
-  const bSnap = snapshot([featB(), featB(), featB()]);
-
-  assert.ok(matchScore(aSnap, opProf) >= 0.5, "the operator's own voice scores high against his profile");
-  assert.ok(matchScore(bSnap, opProf) < matchScore(aSnap, opProf),
-    "another voice scores lower against the operator's profile than his own does");
-
-  const profiles = { operator: opProf, "known:kid": kidProf };
-  assert.equal(classify(aSnap, profiles).id, "operator", "the operator's voice classifies as operator");
-  assert.equal(classify(bSnap, profiles).id, "known:kid", "a known household voice classifies as that person");
-}
-
-// ── the CONTINUOUS distance: the vote is too coarse to pick a threshold from, the distance is not ──
-{
-  const featA = () => frameFeatures(sine(120, 0.32), spectrum(900), SR);
-  const opProf = buildProfile([0, 1, 2].map(() => snapshot([featA(), featA(), featA()])));
-
-  // measured: across 60 distinct synthetic voices `matchScore` returns only THREE values — useless as a threshold
-  const votes = new Set(), dists = new Set();
-  for (const hz of [110, 120, 130, 150, 170, 190, 210, 230, 250, 300]) {
-    for (const pk of [700, 900, 1200, 1800, 2400, 3000]) {
-      const s = snapshot([frameFeatures(sine(hz, 0.32), spectrum(pk), SR),
-                          frameFeatures(sine(hz, 0.32), spectrum(pk), SR),
-                          frameFeatures(sine(hz, 0.32), spectrum(pk), SR)]);
-      votes.add(matchScore(s, opProf).toFixed(3));
-      const d = distancesTo(s, opProf);
-      if (d && d.mean != null) dists.add(d.mean.toFixed(3));
-    }
+  // the same deterministic signal kaldi-native-fbank was run on (140 Hz harmonics + Park–Miller noise, 0.5 s)
+  const n = 8000, x = new Float32Array(n);
+  let s = 12345;
+  for (let i = 0; i < n; i++) {
+    s = (16807 * s) % 2147483647;
+    let v = 0;
+    for (let k = 1; k < 9; k++) v += 0.3 / k * Math.sin(2 * Math.PI * 140 * k * i / 16000);
+    x[i] = v + 0.02 * (s / 2147483647 - 0.5);
   }
-  assert.ok(votes.size <= 4, "the vote is coarse by construction (3 criteria → at most 4 values)");
-  assert.ok(dists.size > 20,
-    `the continuous distance actually separates voices (got ${dists.size} distinct values over 60 voices)`);
+  const f = fbank(x);
+  assert.equal(f.frames, 48, "25 ms frames every 10 ms, snip edges: 48 frames in 0.5 s");
+  // kaldi_native_fbank 1.x, FbankOptions(dither=0, num_bins=80), then the per-bin mean subtracted
+  const REF = [[0, 0, 1.5668], [0, 9, 0.0088], [0, 40, -0.099], [0, 79, 0.051], [10, 0, 1.5454], [10, 9, 0.0032],
+    [10, 40, 0.6567], [10, 79, -0.3455], [25, 0, 1.5338], [25, 9, -0.0105], [25, 40, -0.734], [25, 79, -0.0655],
+    [47, 0, -2.6192], [47, 9, -0.0424], [47, 40, -1.1031], [47, 79, -0.4073]];
+  for (const [t, b, want] of REF) {
+    const got = f.data[t * 80 + b];
+    assert.ok(Math.abs(got - want) < 2e-3, `fbank[${t}][${b}] = ${got.toFixed(4)}, kaldi says ${want}`);
+  }
+  assert.equal(fbank(new Float32Array(399)).frames, 0, "under one frame: no frames, no crash");
+}
 
-  // and it points the right way: the operator's own voice is NEARER than a clearly different one
-  const near = distancesTo(snapshot([featA(), featA(), featA()]), opProf).mean;
-  const far = distancesTo(snapshot([frameFeatures(sine(235, 0.32), spectrum(2500), SR),
-                                    frameFeatures(sine(235, 0.32), spectrum(2500), SR),
-                                    frameFeatures(sine(235, 0.32), spectrum(2500), SR)]), opProf).mean;
-  assert.ok(far > near, `a different voice must be FARTHER from the profile (near=${near}, far=${far})`);
+// ── profiles, cosine, verdict: fail-OPEN until a threshold is calibrated ──
+{
+  const A = normalize(Float32Array.from([1, 0.1, 0])), A2 = normalize(Float32Array.from([0.9, 0.2, 0.05]));
+  const B = normalize(Float32Array.from([0.1, 1, 0.2])), K = normalize(Float32Array.from([0, 0.1, 1]));
+  const op = buildProfile([A, A2], 0.05), kid = buildProfile([K]);
+  assert.ok(isProfile(op) && op.kind === MODEL_ID && op.vec.length === 3 && op.rms.m === 0.05, "a profile of this model");
+  assert.ok(!isProfile({ pitch: { m: 120, s: 10 }, centroid: { m: 900, s: 80 }, rms: { m: 0.1 } }),
+    "a voice kept by the old acoustic fingerprint is NOT a profile — it is learned again");
+  assert.ok(matchScore(A, op) > 0.95 && matchScore(B, op) < 0.4, "his voice is near his profile, another one far");
+  assert.equal(matchScore(A, { pitch: {} }), 0, "an incompatible profile scores nothing");
+  assert.ok(Math.abs(distancesTo(A, op).mean - (1 - matchScore(A, op))) < 1e-9, "the distance is 1 − cosine");
+
+  const profiles = { operator: op, "known:kid": kid };
+  const bestA = classify(A, profiles), bestK = classify(K, profiles);
+  assert.equal(bestA.id, "operator");
+  assert.equal(bestK.id, "known:kid", "a known household voice classifies as that person");
+  assert.ok(bestA.gap > 0, "the gap to the runner-up is reported");
+  assert.equal(classify(A, {}).id, null, "nothing enrolled: no match");
+
+  assert.equal(labelFor(bestA, null), "unsure", "NO threshold → «unsure», never a guess (fail-open)");
+  assert.equal(labelFor(bestA, NaN), "unsure");
+  assert.equal(labelFor(bestA, 0.5), "operator", "with a threshold his voice is his");
+  assert.equal(labelFor(classify(B, profiles), 0.5), "other", "and a stranger is another voice");
+  assert.equal(labelFor(bestK, 0.5), "known:kid");
 }
 
 // ── the Segmenter opens once on speech and closes once on silence ──
 {
   const seg = new Segmenter();
   const evs = [];
-  for (let i = 0; i < 5; i++) { const e = seg.feed(0.05); if (e) evs.push(e); }   // speech
-  for (let i = 0; i < 15; i++) { const e = seg.feed(0.001); if (e) evs.push(e); } // silence
+  for (let i = 0; i < 5; i++) { const e = seg.feed(0.05); if (e) evs.push(e); }
+  for (let i = 0; i < 15; i++) { const e = seg.feed(0.001); if (e) evs.push(e); }
   assert.deepEqual(evs, ["start", "end"], "one start then one end across a speech→silence run");
-}
 
-// ── the SpeakerID ADAPTER end to end, through a fake AnalyserNode (no browser needed) ──
-{
-  const fake = {
-    fftSize: N, frequencyBinCount: N / 2, _td: new Float32Array(N), _fd: new Uint8Array(N / 2),
-    getFloatTimeDomainData(a) { a.set(this._td); },
-    getByteFrequencyData(a) { a.set(this._fd); },
-  };
-  const seen = [];
-  const spk = new SpeakerID(() => fake, () => SR, { minEnroll: 2, onUtterance: (v) => seen.push(v) });
-
-  // drive one segment: load a voice, feed loud frames, then quiet frames to close it. Throttle skips odd ticks,
-  // so feed generously.
-  const drive = (td, fd) => {
-    fake._td = td; fake._fd = fd;
-    for (let i = 0; i < 30; i++) spk.tick();
-    fake._td = new Float32Array(N); fake._fd = new Uint8Array(N / 2);
-    for (let i = 0; i < 30; i++) spk.tick();
-  };
-
-  drive(sine(120, 0.32), spectrum(900));   // operator segment 1 (enroll)
-  drive(sine(120, 0.32), spectrum(900));   // operator segment 2 (enroll completes at minEnroll=2)
-  assert.ok(spk.enrolled(), "auto-enrollment completes after minEnroll operator segments");
-  assert.ok(seen.slice(0, 2).every(v => v.label === "enroll"), "the enrollment segments are labelled enroll");
-
-  drive(sine(120, 0.32), spectrum(900));   // operator again → should classify as operator
-  const opTurn = seen[seen.length - 1];
-  assert.equal(opTurn.label, "operator", "after enrollment, the operator's own voice is labelled operator");
-  assert.ok(typeof opTurn.opScore === "number", "the verdict carries the operator score for shadow measurement");
-
-  drive(sine(235, 0.32), spectrum(2500));  // a different voice → not the operator
-  const otherTurn = seen[seen.length - 1];
-  assert.equal(otherTurn.label, "other", "a clearly different voice is labelled other, not operator");
-  assert.ok(otherTurn.opDist && typeof otherTurn.opDist.mean === "number",
-    "every verdict carries the continuous distance F1 will threshold on");
-}
-
-// ── SUPPRESSION: the agent's own voice never becomes a segment (it would be enrolled as the operator) ──
-{
-  const fake = {
-    fftSize: N, frequencyBinCount: N / 2, _td: new Float32Array(N), _fd: new Uint8Array(N / 2),
-    getFloatTimeDomainData(a) { a.set(this._td); },
-    getByteFrequencyData(a) { a.set(this._fd); },
-  };
-  const seen = [];
-  let botTalking = true;
-  const spk = new SpeakerID(() => fake, () => SR, {
-    minEnroll: 2, onUtterance: (v) => seen.push(v), suppressed: () => botTalking,
-  });
-  const drive = (td, fd) => {
-    fake._td = td; fake._fd = fd;
-    for (let i = 0; i < 30; i++) spk.tick();
-    fake._td = new Float32Array(N); fake._fd = new Uint8Array(N / 2);
-    for (let i = 0; i < 30; i++) spk.tick();
-  };
-
-  drive(sine(200, 0.32), spectrum(1800));   // this is the AGENT's own TTS coming back through the mic
-  drive(sine(200, 0.32), spectrum(1800));
-  assert.deepEqual(seen, [], "nothing is fingerprinted while the agent is speaking");
-  assert.ok(!spk.enrolled(), "and the agent's own voice can never be auto-enrolled as the operator");
-
-  botTalking = false;                        // the agent stops; the real person speaks
-  drive(sine(120, 0.32), spectrum(900));
-  assert.equal(seen.length, 1, "once the agent is quiet, real speech is measured again");
-}
-
-// ── the level check: a mic quieter than the start floor must be REPORTABLE, not a mystery ──
-{
-  const fake = {
-    fftSize: N, frequencyBinCount: N / 2, _td: new Float32Array(N), _fd: new Uint8Array(N / 2),
-    getFloatTimeDomainData(a) { a.set(this._td); },
-    getByteFrequencyData(a) { a.set(this._fd); },
-  };
-  const seen = [];
-  const spk = new SpeakerID(() => fake, () => SR, { minEnroll: 2, onUtterance: (v) => seen.push(v) });
-
-  // a mic far below the start floor: speech-like, but too quiet to ever open a segment
-  fake._td = sine(120, 0.004); fake._fd = spectrum(900);
-  for (let i = 0; i < 60; i++) spk.tick();
-
-  assert.deepEqual(seen, [], "too quiet to segment: no verdicts, as expected");
-  assert.ok(spk.peakRms() > 0, "but the peak level was still observed");
-  assert.ok(spk.peakRms() < spk.startFloor(),
-    `and it is measurably BELOW the start floor (peak=${spk.peakRms().toFixed(4)} < ${spk.startFloor()}) — `
-    + "which is what turns 'nothing is logged' into a diagnosis");
-}
-
-// ── the wiring: session-lk.js runs the shadow and stops it with the session, log-only and killable ──
-{
-  const src = readFileSync(new URL("../../../../frontend/app/services/session-lk.js", import.meta.url), "utf8");
-  assert.ok(src.includes('from "../lib/speaker-id.js'), "session-lk imports the speaker module");
-  // Anchor the CALL SITE, not two independent substrings. The first version of this asserted
-  // `includes("_startSpeakerShadow();") && includes("audio.initMic(stream);")`, which stayed GREEN with the two
-  // lines swapped — it verified nothing about where the shadow is started. (The lazy analyser getter means the
-  // order is not crash-critical, but a start that drifts out of the session's startup IS a regression.)
-  assert.ok(/audio\.initMic\(stream\);[^\n]*\n\s*_startSpeakerShadow\(\);/.test(src),
-    "the shadow is started inside start(), right after the mic analyser is built");
-  // anchor on the CALL site inside stop() (after _stopHeartbeat), not the function definition — a disarm that
-  // removes the call must go red.
-  assert.ok(/_stopHeartbeat\(\);[\s\S]{0,200}?_stopSpeakerShadow\(\);/.test(src),
-    "the shadow loop is stopped inside stop(), right after the heartbeat");
-  assert.ok(src.includes('api.clientLog("🎙️ speaker"'), "the verdict is logged to observability (shadow), not gated");
-  assert.ok(src.includes("zaelar_spk_shadow") && src.includes('"nospk"'), "the shadow is killable");
-  assert.ok(/suppressed:\s*\(\)\s*=>[^\n]*botSpeaking/.test(src),
-    "the agent's own voice is suppressed — an unsuppressed TTS segment could be enrolled as the operator");
-  assert.ok(src.includes("d_mean") && src.includes("d_pitch"),
-    "the continuous distances F1 will threshold on are logged, not just the coarse vote");
-  // DIAGNOSABILITY: measured 2026-09-10 — real sessions with the mic open produced zero verdicts, and with
-  // everything in silent try/catch a stale tab, a throwing constructor and a too-high floor all looked the same.
-  assert.ok(src.includes('"🎙️ speaker: armado"'), "arming says so, or its absence cannot be read");
-  assert.ok(src.includes('"⚠️ speaker: no arrancó"'), "a failure to arm is reported, never swallowed");
-  assert.ok(src.includes("peakRms()") && src.includes("startFloor()"),
-    "the level check reports the loudest frame against the start floor");
-  // F0 must not touch behaviour: no gate/turn/close call in the shadow path.
-  assert.ok(!/_startSpeakerShadow[\s\S]{0,600}(sendText|setGate|publishData)/.test(src),
-    "the shadow path neither gates nor sends turns — it only measures");
-}
-
-// ── «ONLY THE OPERATOR» (2026-11-21): the start floor follows his voice, so his turns carry a verdict ──
-{
-  // half his enrolled loudness, never under 0.012 (a voiced frame) nor twice the room's noise, never over 0.02
-  const seg = new Segmenter();
   seg.tune(0.026, 0.001);
   assert.ok(Math.abs(seg.on - 0.013) < 1e-9 && Math.abs(seg.off - 0.0078) < 1e-9, `floor from his voice (${seg.on})`);
   seg.tune(0.016, 0.001);
@@ -230,28 +86,143 @@ function spectrum(peakHz, bins = N / 2, sr = SR) {
   assert.ok(Math.abs(seg.on - 0.016) < 1e-9, `no voice yet: from the room's noise (${seg.on})`);
   seg.tune(0, null);
   assert.equal(seg.on, 0.02, "neither known: the old floor");
-
-  // a QUIET mic (rms ≈ 0.0134, under the old fixed 0.02): the segmenter opens, learns him, and judges him
-  const fake = {
-    fftSize: N, frequencyBinCount: N / 2, _td: new Float32Array(N), _fd: new Uint8Array(N / 2),
-    getFloatTimeDomainData(a) { a.set(this._td); }, getByteFrequencyData(a) { a.set(this._fd); },
-  };
-  const seen = [];
-  const spk = new SpeakerID(() => fake, () => SR, { minEnroll: 2, onUtterance: (v) => seen.push(v) });
-  const drive = (td, fd) => {
-    fake._td = td; fake._fd = fd; for (let i = 0; i < 30; i++) spk.tick();
-    fake._td = new Float32Array(N); fake._fd = new Uint8Array(N / 2); for (let i = 0; i < 30; i++) spk.tick();
-  };
-  drive(sine(120, 0.019), spectrum(900));
-  assert.equal(seen.length, 0, "before the room is measured the old floor stands: nothing is learned from noise");
-  for (let i = 0; i < 300; i++) spk.tick();                   // a few seconds of the room, quiet
-  drive(sine(120, 0.019), spectrum(900));
-  drive(sine(120, 0.019), spectrum(900));
-  assert.ok(spk.enrolled(), "a voice under the old 0.02 floor is learned all the same");
-  drive(sine(120, 0.019), spectrum(900));
-  const v = seen[seen.length - 1];
-  assert.equal(v.label, "operator", "and judged his");
-  assert.ok(v.opDist && typeof v.opDist.mean === "number", "with the distance the log measures a threshold by");
 }
 
-console.log("ok — speaker-id shadow (10 groups)");
+// ── the ADAPTER end to end: a fake tap posts chunks, a stand-in embedder tells a low voice from a high one ──
+// (zero crossings → one of two directions; the real CAM++ model is measured in the browser)
+function harness(opts = {}) {
+  let push = null, detached = 0;
+  const seen = [], states = [], models = [];
+  const embed = async (x) => {
+    let zc = 0;
+    for (let i = 1; i < x.length; i++) if ((x[i - 1] < 0) !== (x[i] < 0)) zc++;
+    const hz = zc * SR / 2 / x.length;
+    return normalize(Float32Array.from(hz < 200 ? [1, 0.05] : [0.2, 1]));
+  };
+  const an = { id: "mic" };
+  const spk = new SpeakerID(() => an, () => SR, {
+    minEnroll: 2, embed, resample: async (x) => x,
+    tap: (_an, n, onChunk) => { push = (c) => onChunk(c); return () => { detached++; }; },
+    onUtterance: (v) => seen.push(v), onState: (s) => states.push(s), onModel: (m) => models.push(m), ...opts,
+  });
+  spk.tick();                                   // attaches the tap
+  const N = 512;
+  const feed = (x) => { for (let o = 0; o + N <= x.length; o += N) push(x.slice(o, o + N)); };
+  const say = async (hz, secs = 1, amp = 0.3) => {
+    feed(sine(hz, amp, Math.round(secs * SR)));
+    feed(new Float32Array(15 * N));             // silence closes the segment
+    spk.tick();
+    await spk._jobs;
+  };
+  return { spk, seen, states, models, say, feed, detached: () => detached };
+}
+
+{
+  const h = harness();
+  await h.say(120);
+  await h.say(120);
+  assert.ok(h.spk.enrolled(), "auto-enrollment completes after minEnroll segments");
+  assert.ok(h.seen.slice(0, 2).every((v) => v.label === "enroll"), "the enrollment segments are labelled enroll");
+  assert.ok(h.states.some((s) => s.enrolled), "and the enrolment is announced (the session keeps the voice)");
+  assert.ok(h.spk.profiles.operator.rms.m > 0.1, "the profile keeps his loudness for the segmenter's floor");
+
+  await h.say(120);
+  let v = h.seen[h.seen.length - 1];
+  assert.equal(v.label, "unsure", "NOT CALIBRATED: his own voice is «unsure» — nothing is judged yet");
+  assert.ok(v.opScore > 0.99 && v.opDist.mean < 0.01, "but the cosine is measured and carried for calibration");
+  assert.ok(v.features.dur > 0.9 && v.features.dur < 1.2 && typeof v.features.ms === "number",
+    "with the segment's duration (trailing silence trimmed) and the model's time");
+  await h.say(300);
+  v = h.seen[h.seen.length - 1];
+  assert.equal(v.label, "unsure", "and a stranger too: fail-open until the threshold is set");
+  assert.ok(v.opScore < 0.5, "while the number already separates them");
+
+  h.spk.operatorThreshold = 0.6;
+  await h.say(120);
+  assert.equal(h.seen[h.seen.length - 1].label, "operator", "calibrated: his voice is his");
+  await h.say(300);
+  assert.equal(h.seen[h.seen.length - 1].label, "other", "calibrated: a stranger is another voice");
+
+  const before = h.seen.length;
+  await h.say(120, MIN_SEG_S * 0.6);
+  assert.equal(h.seen.length, before, "a segment too short to embed gives no verdict (fail-open)");
+
+  await h.say(300, MAX_SEG_S * 2 + 0.5);
+  assert.ok(h.seen.length - before >= 2, "a voice that never pauses (a TV) is judged every MAX_SEG_S, not never");
+
+  h.spk.stop();
+  assert.equal(h.detached(), 1, "stop() takes the tap off the analyser");
+}
+
+// ── SUPPRESSION: the agent's own voice never becomes a segment (it would be enrolled as the operator) ──
+{
+  let botTalking = true;
+  const h = harness({ suppressed: () => botTalking });
+  await h.say(250);
+  await h.say(250);
+  assert.deepEqual(h.seen, [], "nothing is embedded while the agent is speaking");
+  assert.ok(!h.spk.enrolled(), "and the agent's own voice can never be auto-enrolled as the operator");
+  botTalking = false;
+  await h.say(120);
+  assert.equal(h.seen.length, 1, "once the agent is quiet, real speech is measured again");
+}
+
+// ── a profile of another kind passed in (the old fingerprint) is dropped, so he is learned again ──
+{
+  const h = harness({ profiles: { operator: { pitch: { m: 120, s: 10 }, centroid: { m: 900, s: 80 }, rms: { m: 0.1 } } } });
+  assert.ok(!h.spk.enrolled(), "an acoustic profile from before the swap is not used");
+}
+
+// ── the level check: a mic quieter than the start floor is REPORTABLE, and the floor follows the room ──
+{
+  const h = harness();
+  await h.say(120, 1, 0.019);                   // rms ≈ 0.0134, under the old fixed 0.02
+  assert.equal(h.seen.length, 0, "before the room is measured the old floor stands: nothing is learned from noise");
+  assert.ok(h.spk.peakRms() > 0 && h.spk.peakRms() < h.spk.startFloor(), "the peak is observed, below the floor");
+  h.feed(new Float32Array(130 * 512)); h.spk.tick();   // a few seconds of a quiet room
+  await h.say(120, 1, 0.019);
+  await h.say(120, 1, 0.019);
+  assert.ok(h.spk.enrolled(), "a voice under the old 0.02 floor is learned all the same");
+}
+
+// ── the wiring: session-lk.js runs it, logs the cosine with its calibration label, and stops it ──
+{
+  const src = readFileSync(new URL("../../../../frontend/app/services/session-lk.js", import.meta.url), "utf8");
+  assert.ok(src.includes('from "../lib/speaker-id.js'), "session-lk imports the speaker module");
+  assert.ok(/audio\.initMic\(stream\);[^\n]*\n\s*_startSpeakerShadow\(\);/.test(src),
+    "the classifier is started inside start(), right after the mic analyser is built");
+  assert.ok(/_stopHeartbeat\(\);[\s\S]{0,200}?_stopSpeakerShadow\(\);/.test(src),
+    "it is stopped inside stop(), right after the heartbeat");
+  assert.ok(/function _stopSpeakerShadow[\s\S]{0,300}_spk\.stop\(\)/.test(src), "and its tap leaves the analyser");
+  assert.ok(src.includes('api.clientLog("🎙️ speaker"'), "every verdict is logged to observability");
+  assert.ok(/cos: v\.opScore/.test(src) && /\n\s*calib, shadow: true/.test(src),
+    "the cosine and the calibration label ride as FIELDS (the text is obfuscated in the log)");
+  assert.ok(src.includes("operatorThreshold: vlock.threshold()"), "the threshold is the device's, configurable");
+  assert.ok(src.includes("vlock.labelUnderCalibration(v.label, calib)"), "under a calibration label the label decides");
+  assert.ok(/suppressed:\s*\(\)\s*=>[^\n]*botSpeaking/.test(src), "the agent's own voice is suppressed");
+  assert.ok(src.includes('"🎙️ speaker: armado"') && src.includes('"⚠️ speaker: no arrancó"'), "arming is said");
+  assert.ok(src.includes('"🎙️ speaker: modelo"'), "the model's size and load time are said once");
+
+  const lock = readFileSync(new URL("../../../../frontend/app/services/voice-lock.js", import.meta.url), "utf8");
+  assert.ok(/label === "enroll" \|\| label === "unsure"\) return false/.test(lock),
+    "an «unsure» verdict is never sent — the ear admits the turn (fail-open)");
+  assert.ok(lock.includes("return isProfile(p) ? p : null"), "only a profile of this model is loaded");
+
+  const api = readFileSync(new URL("../../../../server/voice_api.py", import.meta.url), "utf8");
+  assert.ok(/"verdict", "cos", "dur", "ms", "calib"\) if k in payload/.test(api),
+    "the client-log route keeps the fields calibration reads");
+}
+
+// ── the calibration label: alone → his, tv → another voice, both → nothing sent ──
+{
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const vl = await import("../../../../frontend/app/services/voice-lock.js");
+  assert.equal(vl.labelUnderCalibration("unsure", "alone"), "operator");
+  assert.equal(vl.labelUnderCalibration("operator", "tv"), "other", "the TV never reaches the brain while measured");
+  assert.equal(vl.labelUnderCalibration("operator", "both"), "unsure");
+  assert.equal(vl.labelUnderCalibration("unsure", null), "unsure", "no label: the classifier's own verdict");
+  assert.equal(vl.labelUnderCalibration("enroll", "tv"), "enroll", "an enrolment segment stays one");
+  assert.equal(vl.threshold(), null, "no threshold stored → null (not calibrated)");
+}
+
+console.log("ok — speaker-id embedding (9 groups)");

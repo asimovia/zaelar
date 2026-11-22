@@ -1,39 +1,30 @@
 // ============================================================================
-// speaker-id.js — browser-side speaker recognition (V2-651, phase F0: SHADOW).
+// speaker-id.js — browser-side speaker recognition (V2-651; the speaker embedding, INI-078 item 4).
 //
-// WHY THIS LIVES IN THE BROWSER. The operator's architectural directive: the client
-// carries the CPU/latency cost, the backend receives only a tiny verdict, never the
-// audio-to-analyze. In cloud that matters — the backend runs on the server, the
-// browser on the client's laptop — so the fingerprint is computed HERE and only a
-// label ("operator" | "other" | "known:<id>") + a score cross the wire. In a local
-// self-host run it's all one machine and the split is free.
+// THE BROWSER CARRIES THE COST (operator's directive): the voiceprint is computed HERE and only a label
+// ("operator" | "other" | "known:<id>" | "unsure") + a score cross the wire, never the audio.
 //
-// WHAT F0 DOES. Shadow measurement only, ZERO behaviour change: per speech segment
-// it computes an acoustic fingerprint, matches it against the enrolled voices, and
-// LOGS the verdict to observability (through the existing client-log seam). Nothing
-// is gated, no memory is written, no prompt changes. Its whole job is to produce the
-// separability numbers that later phases threshold against — measured on the
-// operator's real mic and room, per the "measure, don't deduce" rule.
+// Per speech segment: a SPEAKER EMBEDDING (CAM++, 3D-Speaker, VoxCeleb, int8 ONNX, 512 dims —
+// `frontend/vendor/campplus/`), compared by cosine against the enrolled voices (a MAP: the operator and any known
+// household voice). It replaced an acoustic vote (pitch, centroid, loudness) that could not tell him from a TV,
+// behind THIS SAME interface. It gates nothing itself: the voice process decides (voice/voice_lock.py).
 //
-// THE FINGERPRINT is an acoustic descriptor (autocorrelation pitch + spectral
-// centroid + loudness), FFT/analyser-free in its math so the core is unit-testable
-// with synthetic frames. It separates timbres (you vs a child, you vs another adult)
-// reasonably, not perfectly — far-field, short utterances and TV/music voices are the
-// hard cases (the reason F0 measures before F3 ever hard-locks). For rock-solid
-// identity, swap `frameFeatures`/`matchScore` for an ONNX speaker embedding
-// (CAM++ via onnxruntime-web) behind THIS SAME interface — the multi-profile shape
-// below is already what an embedding classifier needs.
+// FAIL-OPEN UNTIL CALIBRATED: with no threshold (`operatorThreshold: null`) every verdict is "unsure", which the
+// caller does not send. The threshold is read from three labelled sessions by `python -m voice.voice_lock calibrate`.
 //
-// MULTI-PROFILE FROM THE START (the operator's "environment people"): `classify`
-// scores against a MAP of profiles — the operator plus any known household voices —
-// so when F2 adds `config/voices.json` (voiceprint + name + relation) this file does
-// not change: a known person just becomes another entry, matched the same way.
-//
-// The DSP core is a hardened descendant of the orphaned lib/speaker-gate.js, restructured
-// into pure functions (Node-importable) + a thin AnalyserNode adapter.
+// The pure core has no browser globals (unit-tested in Node); the adapter taps the mic analyser with an AudioWorklet
+// and runs the model on the onnxruntime-web the page already loads for the VAD.
 // ============================================================================
 
-// ---- pure DSP core (no browser globals; unit-tested with synthetic arrays) ------------------
+export const MODEL_ID = "campplus-voxceleb-int8";
+export const MODEL_URL = "/static/vendor/campplus/campplus_sv_en_voxceleb_int8.onnx.gz";
+// SHA-256 of the INFLATED model (it ships gzipped: the raw file is over the repository's 5 MB file limit).
+export const MODEL_SHA256 = "01efc11a057856e2cc5e745de632b615508268a9c8885c1640c96998c2157e3f";
+const ORT_WASM_PATH = "/static/vad/";
+export const MIN_SEG_S = 0.6;     // shorter segments give no verdict (an embedding of a «sí» is noise) — fail-open
+export const MAX_SEG_S = 4;       // a voice that never pauses (a TV) is judged every 4 s, never later (~100 ms of model per s)
+
+// ---- pure core (no browser globals; unit-tested) ---------------------------------------------
 
 // RMS of a time-domain frame (Float32Array in [-1,1]).
 export function rmsOf(td) {
@@ -42,112 +33,135 @@ export function rmsOf(td) {
   return Math.sqrt(s / (td.length || 1));
 }
 
-// Autocorrelation pitch over the human voice range 70–400 Hz. Returns Hz, or 0 if unvoiced.
-export function pitchOf(td, sr) {
-  const minLag = Math.floor(sr / 400), maxLag = Math.floor(sr / 70);
-  let best = -1, bestVal = 0, prev = 0, going = false;
-  for (let lag = minLag; lag <= maxLag && lag < td.length; lag++) {
-    let sum = 0;
-    for (let i = 0; i < td.length - lag; i++) sum += td[i] * td[i + lag];
-    if (sum > prev) going = true;
-    if (going && sum < prev && prev > bestVal) { bestVal = prev; best = lag - 1; }
-    prev = sum;
+// Kaldi log-mel fbank, as the model was trained on (16 kHz, 25/10 ms, DC removed, pre-emphasis 0.97, Povey window,
+// 512-point power, 80 bins from 20 Hz, no dither, snip edges), minus each bin's mean (`global-mean`). Unit-tested
+// against kaldi-native-fbank.
+export const FB = { sr: 16000, len: 400, shift: 160, nfft: 512, bins: 80, lo: 20, preemph: 0.97 };
+const FLT_EPS = 1.1920928955078125e-7;
+let _banks = null, _win = null;
+const melOf = (f) => 1127 * Math.log(1 + f / 700);
+function banks() {
+  if (_banks) return _banks;
+  const nf = FB.nfft / 2, hz = FB.sr / FB.nfft;
+  const lo = melOf(FB.lo), d = (melOf(FB.sr / 2) - lo) / (FB.bins + 1);
+  _banks = [];
+  for (let b = 0; b < FB.bins; b++) {
+    const l = lo + b * d, c = l + d, r = c + d, w = [];
+    let start = -1;
+    for (let i = 0; i < nf; i++) {
+      const m = melOf(i * hz);
+      if (m > l && m < r) { if (start < 0) start = i; w.push(m <= c ? (m - l) / (c - l) : (r - m) / (r - c)); }
+    }
+    _banks.push({ start, w: Float64Array.from(w) });
   }
-  return best > 0 ? sr / best : 0;
+  _win = new Float64Array(FB.len);
+  for (let i = 0; i < FB.len; i++) _win[i] = Math.pow(0.5 - 0.5 * Math.cos(2 * Math.PI * i / (FB.len - 1)), 0.85);
+  return _banks;
 }
 
-// Spectral centroid (Hz) from a byte magnitude spectrum (Uint8Array, as getByteFrequencyData gives).
-export function centroidOf(fd, sr) {
-  let num = 0, den = 0;
-  const hzPerBin = sr / (fd.length * 2);
-  for (let i = 0; i < fd.length; i++) { num += i * hzPerBin * fd[i]; den += fd[i]; }
-  return den ? num / den : 0;
+// In-place radix-2 FFT (re, im of length a power of two).
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const p = i + k, q = p + len / 2;
+        const tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
 }
 
-// One frame → {pitch, centroid, rms}. `fd` may be null (then centroid is 0 and simply not used).
-export function frameFeatures(td, fd, sr) {
-  return { pitch: pitchOf(td, sr), centroid: fd ? centroidOf(fd, sr) : 0, rms: rmsOf(td) };
+// 16 kHz samples in [-1,1] → {data: Float32Array(frames*80), frames}. Fewer than one frame → frames 0.
+export function fbank(x) {
+  const bk = banks();
+  const frames = x.length >= FB.len ? 1 + Math.floor((x.length - FB.len) / FB.shift) : 0;
+  const out = new Float32Array(frames * FB.bins);
+  const re = new Float64Array(FB.nfft), im = new Float64Array(FB.nfft);
+  for (let t = 0; t < frames; t++) {
+    const o = t * FB.shift;
+    let mean = 0;
+    for (let i = 0; i < FB.len; i++) mean += x[o + i];
+    mean /= FB.len;
+    for (let i = 0; i < FB.len; i++) re[i] = x[o + i] - mean;
+    for (let i = FB.len - 1; i > 0; i--) re[i] -= FB.preemph * re[i - 1];
+    re[0] -= FB.preemph * re[0];
+    for (let i = 0; i < FB.len; i++) re[i] *= _win[i];
+    re.fill(0, FB.len); im.fill(0);
+    fft(re, im);
+    for (let b = 0; b < FB.bins; b++) {
+      const { start, w } = bk[b];
+      let e = 0;
+      for (let k = 0; k < w.length; k++) { const i = start + k; e += w[k] * (re[i] * re[i] + im[i] * im[i]); }
+      out[t * FB.bins + b] = Math.log(Math.max(e, FLT_EPS));
+    }
+  }
+  for (let b = 0; b < FB.bins && frames; b++) {
+    let m = 0;
+    for (let t = 0; t < frames; t++) m += out[t * FB.bins + b];
+    m /= frames;
+    for (let t = 0; t < frames; t++) out[t * FB.bins + b] -= m;
+  }
+  return { data: out, frames };
 }
 
-// Collapse a set of per-frame features (one speech segment) into a stable snapshot:
-// pitch by MEDIAN (robust to octave errors), the rest by mean, near-silent frames dropped.
-export function snapshot(frames) {
-  const voiced = frames.filter(f => f.rms >= 0.012);
-  if (voiced.length < 3) return null;
-  const pitches = voiced.map(f => f.pitch).filter(p => p > 0).sort((a, b) => a - b);
-  const mean = k => voiced.reduce((s, f) => s + f[k], 0) / voiced.length;
-  return {
-    pitch: pitches.length ? pitches[Math.floor(pitches.length / 2)] : 0,
-    centroid: mean("centroid"),
-    rms: mean("rms"),
-  };
+export function normalize(v) {
+  const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
+  return Float32Array.from(v, (x) => x / n);
 }
 
-// Build a voice PROFILE from a list of enrollment snapshots (mean + std per feature).
-export function buildProfile(snaps) {
-  const stat = k => {
-    const v = snaps.map(s => s[k]).filter(x => x > 0);
-    const m = v.reduce((s, x) => s + x, 0) / (v.length || 1);
-    const sd = Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length || 1)) || 1;
-    return { m, s: sd };
-  };
-  return {
-    pitch: stat("pitch"),
-    centroid: stat("centroid"),
-    rms: { m: snaps.reduce((s, x) => s + x.rms, 0) / (snaps.length || 1) },
-  };
+// A voice PROFILE: the normalised mean of its enrolment embeddings (+ its loudness, which tunes the segmenter).
+export function buildProfile(embs, rms = 0) {
+  const dim = embs.length ? embs[0].length : 0, m = new Float32Array(dim);
+  for (const e of embs) for (let i = 0; i < dim; i++) m[i] += e[i];
+  return { kind: MODEL_ID, vec: Array.from(normalize(m), (v) => +v.toFixed(5)), n: embs.length, rms: { m: rms } };
+}
+// A profile of THIS model (an acoustic one kept from before the swap, or another model's, is not).
+export const isProfile = (p) => !!(p && p.kind === MODEL_ID && Array.isArray(p.vec) && p.vec.length);
+
+// Cosine of an embedding to a profile, -1..1 (higher = more like this voice); 0 when they cannot be compared.
+export function matchScore(e, p) {
+  if (!e || !isProfile(p) || e.length !== p.vec.length) return 0;
+  let s = 0;
+  for (let i = 0; i < e.length; i++) s += e[i] * p.vec[i];
+  return s;
 }
 
-// Score a snapshot against a profile, 0..1 (higher = more like this voice).
-export function matchScore(f, p) {
-  if (!f || !p) return 0;
-  let ok = 0, tot = 0;
-  if (f.pitch > 0 && p.pitch.m > 0) { tot++; if (Math.abs(f.pitch - p.pitch.m) <= 2.6 * p.pitch.s) ok++; }
-  if (p.centroid && p.centroid.m > 0) { tot++; if (Math.abs(f.centroid - p.centroid.m) <= 2.6 * p.centroid.s) ok++; }
-  // Loudness floor: a faint far-away voice at the mic is likely not the person enrolled up close.
-  if (p.rms && p.rms.m > 0) { tot++; if (f.rms >= 0.35 * p.rms.m) ok++; }
-  return tot ? ok / tot : 0;
+// The continuous distance (1 − cosine) the log carries: 0 = his voice exactly, 1 = unrelated.
+export function distancesTo(e, p) {
+  if (!e || !isProfile(p)) return null;
+  return { mean: 1 - matchScore(e, p) };
 }
 
-// CONTINUOUS distance of a snapshot to a profile — the number F0 exists to collect.
-//
-// `matchScore` is a 3-criteria VOTE, so it can only ever return 0, ⅓, ⅔ or 1: measured across 60 distinct
-// synthetic voices it produced exactly THREE distinct values. That is enough to classify, and useless to
-// THRESHOLD against — and choosing F1's threshold from real sessions is the whole point of the shadow phase.
-// So every verdict also carries per-feature z-distances (|x−μ|/σ, so 0 = dead on the profile, 1 = one standard
-// deviation out) plus their mean. Reported, never used to decide: F0 changes no behaviour.
-export function distancesTo(f, p) {
-  if (!f || !p) return null;
-  const z = (v, st) => (st && st.s > 0 && v > 0 && st.m > 0) ? Math.abs(v - st.m) / st.s : null;
-  const dPitch = z(f.pitch, p.pitch);
-  const dCentroid = z(f.centroid, p.centroid);
-  const parts = [dPitch, dCentroid].filter(x => x !== null);
-  return {
-    pitch: dPitch,
-    centroid: dCentroid,
-    mean: parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null,
-    // loudness as a RATIO to the enrolled level (1 = same loudness; « 1 = far from the mic)
-    rmsRatio: (p.rms && p.rms.m > 0) ? f.rms / p.rms.m : null,
-  };
-}
-
-// Classify a snapshot against a MAP {id: profile}. Returns the best {id, score} and the runner-up gap.
-// This is the seam the "environment people" feature and a future ONNX classifier both plug into. (2026-11-21: a
-// distance threshold was tried and measured unsafe — some of his own orders lay at 16 — so the vote stays until a
-// speaker embedding behind this same function is measured on labelled sessions.)
-export function classify(f, profiles) {
-  let best = { id: null, score: 0 }, second = 0;
+// Classify an embedding against a MAP {id: profile}. Returns the best {id, score} and the runner-up gap.
+export function classify(e, profiles) {
+  let best = { id: null, score: -Infinity }, second = -Infinity;
   for (const [id, p] of Object.entries(profiles || {})) {
-    const s = matchScore(f, p);
+    const s = matchScore(e, p);
     if (s > best.score) { second = best.score; best = { id, score: s }; }
     else if (s > second) { second = s; }
   }
-  return { id: best.id, score: best.score, gap: best.score - second };
+  if (best.id === null) return { id: null, score: 0, gap: 0 };
+  return { id: best.id, score: best.score, gap: second === -Infinity ? best.score : best.score - second };
 }
 
-// Energy segmenter (pure): feed per-frame rms, get "speech started / ended" transitions. This replaces the
-// server-side VAD FOR THE PURPOSE OF THE FINGERPRINT — on the LiveKit engine the browser has no VAD signal,
-// and running our own tiny energy gate here keeps the whole cost client-side.
+// The verdict from the best match and the threshold. No threshold (not calibrated) → "unsure", never a guess.
+export function labelFor(best, threshold) {
+  if (threshold == null || !Number.isFinite(threshold)) return "unsure";
+  return best && best.id && best.score >= threshold ? best.id : "other";
+}
+
+// Energy segmenter (pure): per-frame rms → "start" / "end" (the LiveKit engine gives the browser no VAD signal).
 export class Segmenter {
   constructor(opts = {}) {
     this.on = opts.onFloor ?? 0.02;     // rms to start counting speech
@@ -169,10 +183,8 @@ export class Segmenter {
   }
   active() { return this._in; }
   reset() { this._loud = 0; this._quiet = 0; this._in = false; }
-  // The start floor follows the voice it listens for (2026-11-21: a fixed 0.02 never opened a segment on his mic, so
-  // his turns carried no verdict): half his enrolled loudness, else four times the room's measured noise — never under
-  // 0.012 (the level a frame counts as voiced, `snapshot`) nor twice the noise, never over the old 0.02; with neither
-  // known (no voice, the room not measured yet) the old 0.02. Silence at 0.6 of it.
+  // The start floor follows the voice (a fixed 0.02 never opened on his mic): half his enrolled loudness, else 4× the
+  // room's noise — never under 0.012 nor 2× the noise, never over 0.02 (neither known: 0.02). Silence at 0.6 of it.
   tune(profileRms, noise = null) {
     const want = profileRms > 0 ? 0.5 * profileRms : noise != null ? 4 * noise : 0.02;
     this.on = Math.min(0.02, Math.max(0.012, 2 * (noise || 0), want));
@@ -180,108 +192,207 @@ export class Segmenter {
   }
 }
 
-// ---- thin AnalyserNode adapter (browser only; not exercised by the Node core test) ----------
+// ---- browser adapter (AudioWorklet tap + onnxruntime-web) ------------------------------------
 
-// SpeakerID drives the pure core off a live mic AnalyserNode. It self-segments, auto-enrolls the operator's
-// first speech segments, classifies every later segment, and hands each verdict to `onUtterance`. It NEVER
-// gates or blocks anything — F0 is measurement. The caller (session-lk.js) logs the verdict to observability.
+// The tap: an AudioWorklet that posts the mic's samples in chunks of `n` (≈32 ms, the segmenter's frame).
+const WORKLET = `class ZaelarSpkTap extends AudioWorkletProcessor {
+  constructor(o) { super(); this.n = o.processorOptions.n; this.b = new Float32Array(this.n); this.i = 0; }
+  process(ins) {
+    const x = ins[0] && ins[0][0];
+    if (x) for (let k = 0; k < x.length; k++) { this.b[this.i++] = x[k]; if (this.i === this.n) { this.port.postMessage(this.b.slice(0)); this.i = 0; } }
+    return true;
+  }
+}
+registerProcessor("zaelar-spk-tap", ZaelarSpkTap);`;
+const _worklets = new WeakSet();
+async function workletTap(an, n, onChunk) {
+  const ac = an.context;
+  if (!ac || !ac.audioWorklet) throw new Error("AudioWorklet unavailable");
+  if (!_worklets.has(ac)) {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+    try { await ac.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+    _worklets.add(ac);
+  }
+  const node = new AudioWorkletNode(ac, "zaelar-spk-tap", { numberOfInputs: 1, numberOfOutputs: 0, processorOptions: { n } });
+  node.port.onmessage = (e) => onChunk(e.data);
+  an.connect(node);
+  return () => { try { an.disconnect(node); } catch (_) {} node.port.onmessage = null; };
+}
+
+// The browser's own resampler, to the model's 16 kHz.
+export async function resampleTo16k(x, sr) {
+  const n = Math.max(1, Math.round(x.length * FB.sr / sr));
+  const oac = new OfflineAudioContext(1, n, FB.sr);
+  const b = oac.createBuffer(1, x.length, sr);
+  b.copyToChannel(x, 0);
+  const s = oac.createBufferSource();
+  s.buffer = b; s.connect(oac.destination); s.start();
+  return (await oac.startRendering()).getChannelData(0);
+}
+
+// The model on onnxruntime-web: `embed(x16) → normalised Float32Array(512)`, plus what loading it cost.
+export async function loadEmbedder(url = MODEL_URL) {
+  const ort = globalThis.ort;
+  if (!ort || !ort.InferenceSession) throw new Error("onnxruntime-web is not loaded on this page");
+  if (!ort.env.wasm.wasmPaths) ort.env.wasm.wasmPaths = ORT_WASM_PATH;
+  const t0 = performance.now();
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`speaker model: HTTP ${res.status}`);
+  const bytes = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const hex = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+  if (hex !== MODEL_SHA256) throw new Error("speaker model does not match its pinned hash");
+  const s = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+  const loadMs = performance.now() - t0;
+  const embed = async (x16) => {
+    const f = fbank(x16);
+    const out = await s.run({ [s.inputNames[0]]: new ort.Tensor("float32", f.data, [1, f.frames, FB.bins]) });
+    return normalize(out[s.outputNames[0]].data);
+  };
+  return { embed, loadMs, bytes: bytes.length };
+}
+
+// SpeakerID taps the live mic analyser, self-segments, auto-enrolls the operator's first speech segments, embeds
+// and classifies every later segment, and hands each verdict to `onUtterance`. It NEVER gates or blocks anything.
 export class SpeakerID {
   // getAnalyser: () => AnalyserNode|null   ·   getSampleRate: () => number
+  // Seams for tests: `tap(an, n, onChunk) → detach`, `embed(x16) → Promise<Float32Array>`, `resample(x, sr)`.
   constructor(getAnalyser, getSampleRate, opts = {}) {
     this.getAnalyser = getAnalyser;
     this.getSampleRate = getSampleRate;
     this.minEnroll = opts.minEnroll ?? 4;        // operator segments to finish auto-enrollment
-    this.operatorThreshold = opts.operatorThreshold ?? 0.5;
+    this.operatorThreshold = opts.operatorThreshold ?? null;   // cosine; null = not calibrated → "unsure"
     this.onUtterance = opts.onUtterance || (() => {});
     this.onState = opts.onState || (() => {});
-    this.isEnrollable = opts.isEnrollable || (() => true);   // F2 will gate this to DIRECTED turns
-    // SUPPRESSION — the agent's OWN voice must never become a segment. It comes out of the operator's speakers
-    // and back into his mic; echo cancellation attenuates it but does not remove it, and an unsuppressed TTS
-    // segment can be auto-enrolled AS the operator, which would poison the very measurement this phase exists
-    // for. Anything mid-segment when suppression starts is DISCARDED rather than half-kept.
+    this.onModel = opts.onModel || (() => {});   // once: {ok, loadMs, bytes, model} | {ok: false, error}
+    this.isEnrollable = opts.isEnrollable || (() => true);
+    // SUPPRESSION: the agent's own voice (back through his mic) must never become a segment — it could be enrolled.
     this.suppressed = opts.suppressed || (() => false);
-    this.profiles = opts.profiles || {};         // {operator: profile, "known:<id>": profile, ...}
+    this.profiles = {};                          // {operator: profile, "known:<id>": profile, ...}
+    for (const [id, p] of Object.entries(opts.profiles || {})) if (isProfile(p)) this.profiles[id] = p;
+    this._tap = opts.tap || workletTap;
+    this._embedFn = opts.embed || null;
+    this._resample = opts.resample || resampleTo16k;
+    this.modelUrl = opts.modelUrl || MODEL_URL;
     this._seg = new Segmenter(opts);
     this._fixed = opts.onFloor != null;
-    this._ring = [];                             // per-frame features of the current segment
-    this._enroll = [];                           // operator enrollment snapshots
-    this._td = null; this._fd = null;
-    this._tick = 0;
-    this._peakRms = 0;                           // loudest frame seen — the level check reports it
-    this._noise = 0; this._heard = 0;            // the room's floor (down at once, up slowly) and frames it rests on
+    this._an = null; this._detach = null; this._sr = 0;
+    this._q = []; this._pre = []; this._buf = []; this._bufN = 0;
+    this._enroll = []; this._enrollRms = [];
+    this._jobs = Promise.resolve(); this._pending = 0; this._embedP = null;
+    this._peakRms = 0; this._noise = 0; this._heard = 0;   // loudest chunk · the room's floor and chunks it rests on
     this._retune();
   }
 
   _retune() {
-    if (this._fixed) return;                     // a floor the caller set stays as set
+    if (this._fixed) return;
     const p = this.profiles.operator;
     this._seg.tune(p && p.rms ? p.rms.m : 0, this._heard >= 60 ? this._noise : null);
   }
 
   enrolled() { return !!this.profiles.operator; }
-  // Diagnostics. A shadow that produces no verdicts is either a mic quieter than the start floor or a stale
-  // build; these two make the first case answerable instead of a guess.
   peakRms() { return this._peakRms; }
   startFloor() { return this._seg.on; }
 
-  // Call from a render loop while the mic is live. Cheap on silence; the heavy pitch pass runs on speech frames.
+  // Call from a render loop while the mic is live: (re)attaches the tap and processes the chunks it posted.
   tick() {
     const an = this.getAnalyser && this.getAnalyser();
-    if (!an) return;
+    if (an !== this._an) this._attach(an);
     if (this.suppressed()) {                     // the agent is talking: drop anything in flight, listen to nothing
-      if (this._seg.active() || this._ring.length) { this._seg.reset(); this._ring = []; }
+      this._q.length = 0;
+      if (this._seg.active() || this._buf.length) { this._seg.reset(); this._buf = []; this._bufN = 0; }
       return;
     }
-    if (++this._tick % 2) return;                // throttle to ~every other frame
-    if (!this._td || this._td.length !== an.fftSize) {
-      this._td = new Float32Array(an.fftSize);
-      this._fd = new Uint8Array(an.frequencyBinCount);
+    while (this._q.length) this._feed(this._q.shift());
+  }
+
+  _attach(an) {
+    if (this._detach) { try { this._detach(); } catch (_) {} this._detach = null; }
+    this._an = an; this._q = []; this._buf = []; this._bufN = 0; this._seg.reset();
+    if (!an) return;
+    this._sr = this.getSampleRate() || 48000;
+    const n = 128 * Math.max(1, Math.round(this._sr * 0.032 / 128));
+    const maxQ = Math.ceil(10 * this._sr / n);   // a throttled background tab keeps at most ~10 s queued
+    Promise.resolve(this._tap(an, n, (c) => { this._q.push(c); if (this._q.length > maxQ) this._q.shift(); }))
+      .then((d) => { if (this._an === an) this._detach = d; else if (d) d(); })
+      .catch((e) => this.onModel({ ok: false, error: `tap: ${(e && e.message) || e}` }));
+    this._embedder().catch(() => {});           // load the model now, not on the first verdict
+  }
+
+  _embedder() {
+    if (!this._embedP) {
+      this._embedP = this._embedFn ? Promise.resolve(this._embedFn)
+        : loadEmbedder(this.modelUrl).then(({ embed, loadMs, bytes }) => {
+          this.onModel({ ok: true, model: MODEL_ID, loadMs, bytes });
+          return embed;
+        }, (e) => { this.onModel({ ok: false, error: String((e && e.message) || e) }); throw e; });
     }
-    an.getFloatTimeDomainData(this._td);
-    const rms = rmsOf(this._td);
+    return this._embedP;
+  }
+
+  _feed(chunk) {
+    const rms = rmsOf(chunk);
     if (rms > this._peakRms) this._peakRms = rms;
     if (!this._seg.active()) {
       this._noise = this._heard++ && rms > this._noise ? this._noise + 0.002 * (rms - this._noise) : rms;
-      if (!(this._tick % 120)) this._retune();
+      if (!(this._heard % 60)) this._retune();
     }
+    this._pre.push(chunk);
+    if (this._pre.length > this._seg.startFrames) this._pre.shift();
     const ev = this._seg.feed(rms);
-    if (ev === "start") { this._ring = []; }
-    if (this._seg.active() && rms >= 0.012) {
-      an.getByteFrequencyData(this._fd);
-      this._ring.push(frameFeatures(this._td, this._fd, this.getSampleRate()));
-      if (this._ring.length > 40) this._ring.shift();
+    if (ev === "start") { this._buf = this._pre.slice(); this._bufN = this._buf.reduce((s, c) => s + c.length, 0); }
+    else if (this._seg.active()) {
+      this._buf.push(chunk); this._bufN += chunk.length;
+      if (this._bufN >= MAX_SEG_S * this._sr) this._close(0);
     }
-    if (ev === "end") this._closeSegment();
+    if (ev === "end") this._close(this._seg.hangFrames - 1);   // the trailing silence is not his voice
   }
 
-  _closeSegment() {
-    const f = snapshot(this._ring);
-    this._ring = [];
-    if (!f) return;                              // too little voiced audio to describe
-    if (!this.profiles.operator) {               // ENROLLMENT (auto, F0): learn the operator's first segments
+  _close(trim) {
+    const buf = trim > 0 ? this._buf.slice(0, Math.max(0, this._buf.length - trim)) : this._buf;
+    this._buf = []; this._bufN = 0;
+    const n = buf.reduce((s, c) => s + c.length, 0);
+    if (n < MIN_SEG_S * this._sr || this._pending >= 2) return;   // too short to judge, or the model is behind
+    const x = new Float32Array(n);
+    let o = 0;
+    for (const c of buf) { x.set(c, o); o += c.length; }
+    const sr = this._sr;
+    this._pending++;
+    this._jobs = this._jobs.then(() => this._judge(x, sr)).catch(() => {}).finally(() => { this._pending--; });
+  }
+
+  async _judge(x, sr) {
+    const x16 = sr === FB.sr ? x : await this._resample(x, sr);
+    const embed = await this._embedder();
+    const t0 = performance.now();
+    const e = await embed(x16);
+    const features = { rms: rmsOf(x), dur: x16.length / FB.sr, ms: performance.now() - t0 };
+    if (!this.profiles.operator) {               // ENROLLMENT: learn the operator's first segments
       if (!this.isEnrollable()) return;
-      this._enroll.push(f);
+      this._enroll.push(e); this._enrollRms.push(features.rms);
       this.onState({ enrolling: true, count: this._enroll.length, need: this.minEnroll });
       if (this._enroll.length >= this.minEnroll) {
-        this.profiles.operator = buildProfile(this._enroll);
+        const rms = this._enrollRms.reduce((a, b) => a + b, 0) / this._enrollRms.length;
+        this.profiles.operator = buildProfile(this._enroll, rms);
+        this._enroll = []; this._enrollRms = [];
         this._retune();
         this.onState({ enrolling: false, enrolled: true });
       }
-      this.onUtterance({ label: "enroll", score: 0, features: f });
+      this.onUtterance({ label: "enroll", score: 0, features });
       return;
     }
-    const best = classify(f, this.profiles);
-    let label;
-    if (best.id === "operator" && best.score >= this.operatorThreshold) label = "operator";
-    else if (best.id && best.id !== "operator" && best.score >= this.operatorThreshold) label = best.id;
-    else label = "other";
-    // ALWAYS report the operator's own score AND continuous distance, so the shadow log measures operator
-    // separability directly — the vote alone is too coarse to pick a threshold from (see `distancesTo`).
-    const opScore = matchScore(f, this.profiles.operator);
-    const opDist = distancesTo(f, this.profiles.operator);
-    this.onUtterance({ label, score: best.score, opScore, opDist, matched: best.id, gap: best.gap, features: f });
+    const best = classify(e, this.profiles);
+    const label = labelFor(best, this.operatorThreshold);
+    const opScore = matchScore(e, this.profiles.operator);
+    this.onUtterance({ label, score: best.score, opScore, opDist: distancesTo(e, this.profiles.operator),
+      matched: best.id, gap: best.gap, features });
   }
 
-  addProfile(id, profile) { this.profiles[id] = profile; this._retune(); }
-  reset() { this._enroll = []; this._ring = []; this._seg.reset(); this.profiles = {}; this._retune(); }
+  // Stop listening: the tap leaves the analyser (the session's stop; a new SpeakerID starts afresh).
+  stop() { this._attach(null); }
+
+  addProfile(id, profile) { if (isProfile(profile)) { this.profiles[id] = profile; this._retune(); } }
+  reset() {
+    this._enroll = []; this._enrollRms = []; this._buf = []; this._bufN = 0; this._q = [];
+    this._seg.reset(); this.profiles = {}; this._retune();
+  }
 }

@@ -4450,11 +4450,12 @@ DOMAINS: list[dict] = [
             "paths": ["tests/browser/unit/agenda/test_the_tasks_half_is_two_delimited_panes.py"]},
         # 4.199 retired 2026-11-21 (the chat wall of one writer, INI-078): the client attention hold; his line is the ear's (4.580, 4.572)
         # 4.197 retired 2026-11-21 (the chat wall of one writer, INI-078): the client attention hold; his line is the ear's (4.580, 4.572)
-        {"id": "4.150", "title": "The operator's voice (F0, shadow): browser-side fingerprint, multi-profile "
-                                 "classification, self-voice suppression and a continuous distance — logged, "
-                                 "never gated",
+        {"id": "4.150", "title": "The operator's voice (INI-078 item 4): a browser-side speaker EMBEDDING (CAM++, "
+                                 "Kaldi fbank checked against kaldi-native-fbank), multi-profile cosine "
+                                 "classification, self-voice suppression; no calibrated threshold → «unsure», never "
+                                 "sent (fail-open); the cosine and the calibration label logged as fields",
             "ch": UNIT, "paths": ["tests/browser/unit/voice/test_speaker_id_shadow.py"]},
-        {"id": "4.584", "title": "«Only the operator» (V2-651 F1, 2026-11-21): the switch is ON by default; with a voice enrolled a turn every verdict of which says another voice is dropped before any model; no voice learned yet, the switch off, or no verdict lets it in (failing closed waits for a measured classifier); every close records the lock's reason with the verdicts and their distances; the segmenter's floor follows his voice and the room",
+        {"id": "4.584", "title": "«Only the operator» (V2-651 F1, 2026-11-21): the switch is ON by default; with a voice enrolled a turn every verdict of which says another voice is dropped before any model; no voice learned yet, the switch off, or no verdict lets it in (failing closed waits for a measured classifier); every close records the lock's reason with the verdicts and their distances; the segmenter's floor follows his voice and the room; the threshold is proposed from three labelled sessions (alone · tv · both) only when it keeps his voice and rejects the TV (`voice_lock.calibrate`)",
             "ch": UNIT, "paths": ["tests/voice/unit/test_stick_to_my_voice.py"]},
         {"id": "4.585", "title": "Four controls a side around the orb (RENDERED, phone 375 px and desktop bar): the device's tools (mic · speaker · camera) on one side, the voice's activation (wake word · stick to my voice) on the other; nothing overflows or overlaps, targets 44 px tall; the camera button is the presence camera switch both ways; «Stick to my voice» toggles, persists and says «nothing filtered» until a voice is enrolled; the eye keeps ⏻ at the apex of nine",
             "ch": UNIT, "paths": ["tests/browser/unit/voice/test_four_a_side_around_the_orb.py"]},

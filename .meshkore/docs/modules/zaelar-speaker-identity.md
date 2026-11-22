@@ -1,7 +1,8 @@
 # Speaker identity — knowing WHO is talking
 
-**Mode: shadow measurement.** The speaker identifier labels every speech segment and logs the verdict; it
-gates nothing, writes no memory and changes no prompt.
+**Mode: a speaker EMBEDDING, fail-open until calibrated.** The speaker identifier embeds every speech segment
+(CAM++, in the browser), logs the cosine to the enrolled voice, and returns a verdict only once a threshold measured on
+that device is set; until then every verdict is `unsure` and nothing is filtered.
 This document describes the MECHANISM. Deployment-specific policy is out of scope here.
 
 ## Why it exists
@@ -25,25 +26,32 @@ the per-session CPU off the server; in a local run it is one machine and the spl
 
 ```
 mic ──► AnalyserNode (audio.js, already owned by the visualiser)
-          └─► SpeakerID.tick()            ← rAF, browser
-                ├─ energy Segmenter        (the LiveKit engine gives the client no VAD signal)
-                ├─ frameFeatures()         pitch · spectral centroid · rms
-                ├─ snapshot() per segment  median pitch, mean centroid/rms
-                └─ classify() vs profiles  {operator, known:<id>, …}
-                      └─► onUtterance ──► api.clientLog("🎙️ speaker", …) ──► observability
+          └─► AudioWorklet tap            ≈32 ms chunks at the context's rate
+                └─► SpeakerID.tick()      ← rAF, browser: drains the chunks
+                      ├─ energy Segmenter       (the LiveKit engine gives the client no VAD signal)
+                      ├─ segment ≥ 0.6 s, ≤ 4 s → resample to 16 kHz (OfflineAudioContext)
+                      ├─ fbank()                Kaldi log-mel, 80 bins, mean-normalised
+                      ├─ CAM++ on onnxruntime-web → 512-d embedding, normalised
+                      └─ classify() vs profiles {operator, known:<id>, …} by cosine → labelFor(threshold)
+                            └─► onUtterance ──► api.clientLog("🎙️ speaker", …) ──► observability
+                                            └─► voice-lock.verdict() ──► zaelar-speaker ──► voice/voice_lock.py
 ```
 
 ## Files
 
 | File | Role |
 |---|---|
-| `frontend/app/lib/speaker-id.js` | Pure DSP core + the `SpeakerID` AnalyserNode adapter |
+| `frontend/app/lib/speaker-id.js` | Pure core (fbank, cosine profiles, verdict, segmenter) + the `SpeakerID` adapter (worklet tap, model) |
+| `frontend/vendor/campplus/` | The model (int8 CAM++, gzipped, hash-pinned), its licence and `VENDORED_FROM.md` |
+| `frontend/app/services/voice-lock.js` | The switch, the kept voice, the device's threshold and the calibration label |
 | `frontend/app/services/session-lk.js` | `_startSpeakerShadow()` / `_stopSpeakerShadow()`, the rAF, the log |
-| `tests/browser/unit/voice/test_speaker_id_shadow.{mjs,py}` | Node **4.150**, 8 groups |
+| `voice/voice_lock.py` | The ear's decision, and `calibrate` — the threshold read from labelled sessions |
+| `tests/browser/unit/voice/test_speaker_id_shadow.{mjs,py}` | Node **4.150** |
 
-The pure half (`rmsOf`, `pitchOf`, `centroidOf`, `frameFeatures`, `snapshot`, `buildProfile`, `matchScore`,
-`distancesTo`, `classify`, `Segmenter`) uses no browser globals, so it is driven directly from Node with
-synthetic frames; the adapter is driven through a fake AnalyserNode. Nothing in the test needs a browser.
+The pure half (`rmsOf`, `fbank`, `normalize`, `buildProfile`, `isProfile`, `matchScore`, `distancesTo`, `classify`,
+`labelFor`, `Segmenter`) uses no browser globals and is driven from Node; `fbank` is checked against
+kaldi-native-fbank's own numbers. The adapter is driven through a fake tap and a stand-in embedder; the model itself
+is measured in a browser (below).
 
 `frontend/app/lib/speaker-gate.js` is the predecessor from the legacy Pipecat path: still imported by the
 legacy `session.js`, inactive on the LiveKit engine, where `session-lk.js::getGate()` returns `null`. It stays
@@ -51,10 +59,16 @@ in place because the legacy path still imports it.
 
 ## Multi-profile from the start
 
-`classify(snapshot, profiles)` scores against a MAP, not a single profile. The operator is one entry;
-household voices become entries under `known:<id>`, and an ONNX embedding (CAM++ via onnxruntime-web) can
-replace `frameFeatures`/`matchScore` behind the same interface without the callers changing. That shape is
-deliberate: it is what an embedding classifier needs anyway.
+`classify(embedding, profiles)` scores against a MAP, not a single profile. The operator is one entry; household
+voices become entries under `known:<id>`. A profile is the normalised mean of its enrolment embeddings, tagged with
+the model (`kind`): a profile of another kind — the acoustic fingerprint this replaced (pitch, centroid, loudness) —
+is not loaded, and the voice is learned again.
+
+## The model
+
+CAM++ from 3D-Speaker, trained on VoxCeleb, **Apache-2.0** (its model card); the sherpa-onnx export, quantised to int8
+(8.9 MB; 4.96 MB gzipped, under the repository's file limit). Provenance, hashes and the quantisation in
+`frontend/vendor/campplus/VENDORED_FROM.md`. It runs on the onnxruntime-web the page already loads for the VAD.
 
 ## Reading the shadow log
 
@@ -62,11 +76,12 @@ Rows arrive as observability `client` events labelled `🎙️ speaker`, one per
 
 | Field | Meaning |
 |---|---|
-| `label` | `enroll` · `operator` · `other` · `known:<id>` |
-| `op_score` | the coarse VOTE against the operator's profile (0, ⅓, ⅔ or 1) |
-| `d_mean`, `d_pitch`, `d_centroid` | **continuous** z-distances (0 = dead on the profile, 1 = one σ out) |
-| `rms_ratio` | loudness vs the enrolled level (≪ 1 = far from the mic) |
-| `pitch`, `centroid`, `rms` | the raw snapshot, for offline analysis |
+| `verdict` | `enroll` · `unsure` (no threshold yet) · `operator` · `other` · `known:<id>` |
+| `cos` | the cosine to the operator's voice, −1…1 — **the number a threshold is chosen from** |
+| `calib` | the calibration label of the page (`alone` · `tv` · `both`), or null |
+| `dur`, `ms`, `rms` | the segment's length (s), the model's time (ms), its loudness |
+
+These ride as FIELDS of the event, not only in its `text`, because the log's privacy filter may rewrite the text.
 
 Three more rows make *silence in the log* itself readable:
 
@@ -74,13 +89,26 @@ Three more rows make *silence in the log* itself readable:
 |---|---|
 | `🎙️ speaker: armado` | the shadow started. **Its ABSENCE means the browser tab is running an older build** — the ES module is cached per page load, so a hard reload is required after any change here |
 | `⚠️ speaker: no arrancó` | arming threw. It is logged explicitly rather than swallowed by a silent `catch`, so a module that failed to start is visible |
+| `🎙️ speaker: modelo` | the model loaded: its size and load time (or, as `⚠️`, why it did not) |
 | `🎙️ speaker: nivel` | one-shot ~25 s in: the loudest frame seen vs the segmenter's start floor. If `peak_rms` < `start_floor`, no segment can ever open on that mic and the calibration — not the code — is what needs changing |
 
 So: no `armado` row → stale tab. `armado` but no verdicts → check the `nivel` row.
 
-**Use `d_mean`, not `op_score`, to choose a threshold.** `matchScore` is a three-criteria vote, so it can
-only return a handful of discrete values. That is enough to classify and useless to threshold against; the
-continuous distances are what a threshold should be chosen from.
+## Calibration — the threshold is measured, never assumed
+
+A cosine means nothing until it is measured on that microphone and room, so the threshold is per DEVICE
+(`localStorage.zaelar_spk_threshold`) and empty by default — and with none, every verdict is `unsure`, which the page
+does not send: the ear admits every turn, as with no classifier.
+
+1. **Learn the voice** in Settings › Voice › Voice recognition («Train my voice»), alone, in a quiet room.
+2. **Record three labelled sessions** of a few minutes each, opening the app with `?spk_calib=alone` (the operator
+   talks to the agent alone), `?spk_calib=tv` (the TV plays and nobody else speaks), `?spk_calib=both`. The label
+   tags every segment's row; it is also the verdict sent while it is on (alone → his, tv → another voice, both →
+   none), so the TV never reaches the brain while it is measured.
+3. **Read the threshold**: `python -m voice.voice_lock calibrate [--hours 72]` reads the labelled rows of the session
+   logs and proposes the cosine that keeps ≥ 98 % of his segments — only if at most 10 % of the TV's pass it, else it
+   says the voices do not separate on that mic. It is set by opening the app once with `?spk_thr=<value>`
+   (`?spk_thr=off` forgets it). Re-learning the voice invalidates the threshold: calibrate again.
 
 ## Two things that must never happen, and how they are prevented
 
@@ -92,10 +120,17 @@ continuous distances are what a threshold should be chosen from.
 
 ## Cost
 
-`pitchOf` (autocorrelation over 70–400 Hz on a 2048-sample frame) runs in under a millisecond per frame;
-throttled to every other rAF frame and only on speech, it uses a few percent of one core, and only while
-somebody is talking. Silence costs an RMS pass. It runs on the main thread — within a 16 ms frame budget, and
-an AudioWorklet is the escape hatch if an embedding model later makes this heavier.
+Measured in Chromium on an Apple-silicon laptop, onnxruntime-web 1.27 (wasm, one thread), 2026-11-22:
+
+| | |
+|---|---|
+| Model on disk | 8,928,543 bytes inflated · 4,957,320 gzipped |
+| Load (fetch + inflate + hash + session) | 785 ms cold from a local server, 243 ms warm |
+| One segment | ≈ 100 ms per second of audio (1 s → 104 ms, 3 s → 306 ms, 4 s cap → ≈ 400 ms); fbank ≈ 2 ms/s |
+| Separation on the release's test clips | same speaker 0.67–0.76, different ≤ 0.35 (identical to the Python run) |
+
+The model runs once per segment, after it closes, off the audio thread; silence costs an RMS pass per chunk. A verdict
+therefore lands ~0.3–0.7 s after the segment closes — a turn judged before it arrives has no verdict and enters.
 
 ## Design limits of single-track speaker identification
 
@@ -104,8 +139,8 @@ an AudioWorklet is the escape hatch if an embedding model later makes this heavi
 - **One STT utterance can contain TWO speakers** — background speech and the operator's sentence can fuse
   into a single transcript. A per-utterance label cannot express that; overlapping speech is the hard case of
   any single-track approach.
-- **The profile is per page load.** Each load re-enrolls, so a session's numbers are relative to that
-  session's enrollment.
+- **The profile is per device** (kept in the browser); a re-learned voice moves every cosine, so a threshold is valid
+  only for the enrolment it was measured against.
 - **Auto-enrollment trusts whoever speaks first**, which is appropriate for shadow measurement.
 - **Far-field and short utterances degrade any speaker verification**, which is why a hard voice-lock belongs
   behind an explicit opt-in, never a default.
@@ -129,10 +164,10 @@ verdict travels to the voice process (`zaelar-speaker`, with its distance to his
   the same guard. Every close records the lock's reason with the verdicts and distances it read (`conv_ear`
   `voice_lock`), which is what a threshold is chosen from.
 
-⚠️ **Failing closed is NOT on.** Measured the same day: a TV gave no verdict and entered, so «no verdict → out» would
-stop it — but today's descriptor (pitch, centroid, loudness) put some of his own orders at a mean distance of 16 against
-11 for the other voice, so no threshold separates them and closing would make him unheard. It waits for a speaker
-embedding behind `classify`/`distancesTo`, measured on labelled sessions (him alone, the TV alone, both).
+⚠️ **Failing closed is NOT on.** The acoustic descriptor this replaced put some of his own orders at a mean distance of
+16 against 11 for the other voice, so no threshold separated them. The speaker embedding now behind `classify` gives
+`unsure` until a threshold is calibrated (above); «no verdict → out» stays off until that threshold is measured and the
+operator agrees.
 
 The segmenter's start floor follows the voice (`Segmenter.tune`): half his learned loudness, else four times the
 room's measured noise — never under 0.012 (a voiced frame) nor twice the noise, never over the old fixed 0.02, which

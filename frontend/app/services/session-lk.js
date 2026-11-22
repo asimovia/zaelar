@@ -32,7 +32,7 @@ import { openSSE } from "./sse.js?v=6";
 import { clearDebugBuffer } from "./debugbus.js?v=2";
 import { asleep } from "./presence.js?v=1";   // V2-872: a sleeping tab retries nothing
 import { startVisualizer } from "./visualizer.js?v=2";
-import { SpeakerID } from "../lib/speaker-id.js?v=1";
+import { SpeakerID } from "../lib/speaker-id.js?v=2";
 import * as vlock from "./voice-lock.js?v=1";   // V2-651 F1: «Stick to my voice»
 import * as wake from "./wakeword.js?v=1";
 import { createEffect, createSignal } from "../core/reactive.js?v=2";   // T-18: ?v=1 was a 2nd instance, blind to the store
@@ -132,24 +132,27 @@ function _startSpeakerShadow() {
         // V2-651 F1: the first voice enrolled on this device is kept (a reload does not enrol whoever speaks next),
         // and the enrolment is what «Stick to my voice» filters against.
         profiles: (() => { const p = vlock.loadProfile(); return p ? { operator: p } : {}; })(),
+        operatorThreshold: vlock.threshold(),     // null until calibrated → every verdict «unsure» (fail-open)
+        onModel: (m) => api.clientLog(m.ok ? "🎙️ speaker: modelo" : "⚠️ speaker: modelo", { shadow: true, text: m.ok
+          ? `${m.model} · ${(m.bytes / 1e6).toFixed(1)} MB · cargado en ${Math.round(m.loadMs)} ms` : String(m.error) }),
         onState: (st) => {
           if (_train) { if (st && st.enrolling) _train.onProgress(st.count, st.need);
                         else if (st && st.enrolled && _spk) _endTrain({ ok: true, profile: _spk.profiles.operator }); return; }
           if (st && st.enrolled && _spk) vlock.saveProfile(_spk.profiles.operator);
         },
         onUtterance: (v) => {
-          vlock.verdict(v.label, v.opDist ? v.opDist.mean : null);   // only while the switch is on (+ distance, logged)
+          const calib = vlock.calibLabel();
+          // only while the switch is on (+ distance, logged); under a calibration label the label is the verdict
+          vlock.verdict(vlock.labelUnderCalibration(v.label, calib), v.opDist ? v.opDist.mean : null);
           try {
-            const d = v.opDist || {};
+            const f = v.features || {};
+            // `cos` (the cosine to his voice) is the number the threshold is chosen from, per `calib` label
             api.clientLog("🎙️ speaker", {
-              text: `label=${v.label} op=${(v.opScore ?? 0).toFixed(2)} dist=${d.mean != null ? d.mean.toFixed(2) : "—"}`,
-              label: v.label, score: v.score, op_score: v.opScore ?? null, matched: v.matched ?? null,
-              gap: v.gap ?? null,
-              // continuous distances are what F1's threshold will actually be chosen from
-              d_mean: d.mean ?? null, d_pitch: d.pitch ?? null, d_centroid: d.centroid ?? null,
-              rms_ratio: d.rmsRatio ?? null,
-              pitch: Math.round(v.features?.pitch || 0), centroid: Math.round(v.features?.centroid || 0),
-              rms: +(v.features?.rms || 0).toFixed(3), shadow: true,
+              text: `verdict=${v.label} cos=${v.opScore != null ? v.opScore.toFixed(3) : "—"} dur=${(f.dur || 0).toFixed(1)}s`
+                    + ` ms=${Math.round(f.ms || 0)}` + (calib ? ` calib=${calib}` : ""),
+              verdict: v.label, cos: v.opScore ?? null, matched: v.matched ?? null, gap: v.gap ?? null,
+              dur: +(f.dur || 0).toFixed(2), ms: Math.round(f.ms || 0), rms: +(f.rms || 0).toFixed(3),
+              calib, shadow: true,
             });
           } catch (_) {}
         } },
@@ -209,6 +212,7 @@ function _stopSpeakerShadow() {
   _endTrain({ ok: false, why: "stopped" });
   if (_spkRaf) { try { cancelAnimationFrame(_spkRaf); } catch (_) {} _spkRaf = 0; }
   clearTimeout(_spkLevelT); _spkLevelT = 0;
+  if (_spk) { try { _spk.stop(); } catch (_) {} }
   _spk = null;
 }
 

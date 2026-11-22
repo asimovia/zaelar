@@ -102,3 +102,94 @@ def judged_other(onset: float, now: float | None = None) -> bool:
 
 def state() -> dict:
     return {"on": _state["on"], "enrolled": _state["enrolled"], "pending": len(_state["verdicts"])}
+
+
+# ── CALIBRATION (INI-078 item 4) ───────────────────────────────────────────────────────────────────────────────
+# The browser's classifier is a speaker embedding whose verdict is a cosine to his enrolled voice; the threshold that
+# turns it into «his» / «another voice» is a property of HIS mic and room, so it is read from three labelled sessions,
+# never assumed: the page opened with `?spk_calib=alone|tv|both` tags every segment's row in the session log
+# (`🎙️ speaker`, fields `cos` and `calib`). The threshold keeps ≥ 98 % of his own segments (never deaf to him) and is
+# only proposed when it also rejects most of the TV's; setting it on the device (`?spk_thr=`) is the operator's call.
+
+CALIB_LABELS = ("alone", "tv", "both")
+CALIB_MIN_SEGMENTS = 15        # per labelled session (alone, tv) before a number is proposed
+CALIB_KEEP_HIS = 0.98          # share of his own segments the threshold must keep
+CALIB_MAX_TV_PASS = 0.10       # share of the TV's segments that may still pass for a threshold to be proposed
+
+
+def calibrate(rows: list[dict]) -> dict:
+    """PURE: the labelled segment rows (`{calib, cos}`) → per-label counts and quantiles, and the proposed threshold
+    (`None`, with the reason, when there is too little or the voices do not separate on this mic)."""
+    by: dict[str, list[float]] = {k: [] for k in CALIB_LABELS}
+    for r in rows:
+        lab, cos = r.get("calib"), r.get("cos")
+        if lab in by and isinstance(cos, (int, float)):
+            by[lab].append(float(cos))
+    for v in by.values():
+        v.sort()
+
+    def q(v: list[float], p: float):
+        return round(v[min(len(v) - 1, int(p * len(v)))], 3) if v else None
+
+    out = {"n": {k: len(v) for k, v in by.items()},
+           "quantiles": {k: {"p02": q(v, 0.02), "p50": q(v, 0.5), "p98": q(v, 0.98)} for k, v in by.items()},
+           "threshold": None, "reason": ""}
+    his, tv = by["alone"], by["tv"]
+    if len(his) < CALIB_MIN_SEGMENTS or len(tv) < CALIB_MIN_SEGMENTS:
+        out["reason"] = f"too few labelled segments (alone {len(his)}, tv {len(tv)}; need {CALIB_MIN_SEGMENTS} each)"
+        return out
+    thr = his[int((1 - CALIB_KEEP_HIS) * len(his))]
+    tv_pass = sum(c >= thr for c in tv) / len(tv)
+    out.update(tv_pass=round(tv_pass, 3), his_kept=round(sum(c >= thr for c in his) / len(his), 3))
+    if by["both"]:
+        out["both_pass"] = round(sum(c >= thr for c in by["both"]) / len(by["both"]), 3)
+    if tv_pass > CALIB_MAX_TV_PASS:
+        out["reason"] = f"the TV passes {tv_pass:.0%} at the threshold that keeps his voice — not separable on this mic"
+        return out
+    out["threshold"] = round(thr, 3)
+    return out
+
+
+def calibration_rows(paths) -> list[dict]:
+    """The labelled `🎙️ speaker` rows of the session logs at `paths` (JSONL)."""
+    import json
+    rows = []
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as f:
+                for line in f:
+                    if '"calib"' not in line:
+                        continue
+                    try:
+                        ev = json.loads(line)
+                    except ValueError:
+                        continue
+                    if ev.get("kind") == "client" and ev.get("calib") in CALIB_LABELS:
+                        rows.append({"calib": ev["calib"], "cos": ev.get("cos"), "t_ms": ev.get("t_ms")})
+        except OSError:
+            continue
+    return rows
+
+
+def _main(argv: list[str]) -> int:
+    import argparse
+    import glob
+    import json
+    import os
+    ap = argparse.ArgumentParser(prog="python -m voice.voice_lock",
+                                 description="Propose the speaker threshold from the labelled sessions.")
+    ap.add_argument("cmd", choices=["calibrate"])
+    ap.add_argument("--hours", type=float, default=72, help="session logs modified within this window (default 72)")
+    ap.add_argument("--logs", default="", help="the sessions folder (default: the engine's own)")
+    a = ap.parse_args(argv)
+    folder = a.logs or os.path.join(os.getenv("ZAELAR_LOG_DIR") or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".meshkore", "logs"), "sessions")
+    cut = time.time() - a.hours * 3600
+    paths = [p for p in glob.glob(os.path.join(folder, "*.jsonl")) if os.path.getmtime(p) >= cut]
+    print(json.dumps(calibrate(calibration_rows(paths)), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    raise SystemExit(_main(sys.argv[1:]))

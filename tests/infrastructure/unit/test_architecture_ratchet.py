@@ -1200,3 +1200,9 @@ _PACKAGE_CEILINGS["widgets"] += 86
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 20
 _PACKAGE_CEILINGS["conversation"] += 7
 _TOTAL_MAX += 113    # same cause, measured
+# 2026-11-22 INI-078 item 4 (4.150, 4.584): the speaker classifier is an embedding measured on his room — the
+# threshold is read from three labelled sessions by the piece that owns the verdicts (`voice_lock.calibrate`, its
+# reader of the session log and `python -m voice.voice_lock calibrate`), and the client-log route keeps its fields
+_PACKAGE_CEILINGS["voice"] += 91
+_PACKAGE_CEILINGS["server"] += 1
+_TOTAL_MAX += 92     # same cause, measured

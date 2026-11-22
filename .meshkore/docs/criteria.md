@@ -88,7 +88,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  reset), the switch off, or NO verdict lets it in — failing closed waits for a classifier measured on labelled
  sessions (today's fingerprint put some of his own orders at a distance of 16). Every close records the lock's reason
  with the verdicts and their distances. The segmenter's start floor follows his voice and the room's noise, so his
- turns carry a verdict.
+ turns carry a verdict. The verdict is a speaker embedding's cosine against a threshold measured on that device from
+ three labelled sessions (`voice_lock.calibrate`); with none, it is «unsure» and not sent (2026-11-22).
  — since 2026-11-21 · nodes 4.584, 4.587, 4.150 · `voice/voice_lock.py`, `frontend/app/lib/speaker-id.js`.
 - **CRIT-V8b · His own speaker and ⏻ are reachable by voice through their BUTTONS.** «Mute the speaker» (it keeps
  listening), «unmute», «switch yourself off» are one `controls` act (`nucleo/acts/self_controls.py`) reached by the
