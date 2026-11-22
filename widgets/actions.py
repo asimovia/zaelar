@@ -42,7 +42,7 @@ FAST = "fast"          # The FlashBrain executes it immediately.
 CONFIRM = "confirm"    # The FlashBrain executes it, but asks for confirmation first.
 ESCALATE = "escalate"  # Explicit escape hatch to the SlowBrain; rare and not for data.
 
-# Narrow irreversibility heuristic — deliberately related to `nucleo/danger.py::_DANGER_RE`, but LOCAL to the
+# Narrow irreversibility heuristic — LOCAL to the
 # widget module (it must not import from the voice core). Only verbs with real consequences are included:
 # pay/purchase/send/publish/delete-account/wipe-all. Reversible actions and blind stems are excluded to avoid
 # false positives. It applies to the action NAME and `desc`, both in the manifest language (es/en). An explicit

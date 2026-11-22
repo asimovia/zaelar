@@ -46,7 +46,7 @@ async def _run_session(task: "Task") -> None:
     trusted = bool(task.trusted)
 
     # CONFIRM-GATE (V2-007): the ONE act-or-ask rule over the errand's class — the brief's `errand_class` carried in its
-    # context, the money vocabulary only when there is none (refactor2710-06 T-03) — before anything starts.
+    # context (refactor2710-06 T-03) — before anything starts.
     from nucleo.acts import errand as _errand
     _cls = _errand.class_of(task.context.get("errand_class"), req)
     _confirmed = _dconf.confirmed(task.context)     # a fact of the ROW (V2-877 #2): a relay is never asked again

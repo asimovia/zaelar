@@ -20,7 +20,7 @@ resultado real por `proactive`+`[SISTEMA]` cuando termina. Por eso este agente d
 es async y su app/owner entrega el desenlace; aquí solo confirmamos que arrancó.
 
 El confirm-gate de acciones irreversibles NO se aplica al OBJETIVO (un "buscar y comprar" debe poder empezar a
-navegar): lo aplica el owner por-acción, justo antes del clic de compra/pago (`owner.py::_DANGER_RE`). Ver `danger.py`.
+navegar): lo aplica el owner por-acción, justo antes del clic de compra/pago (`owner.py::_DANGER_RE`).
 """
 from __future__ import annotations
 
