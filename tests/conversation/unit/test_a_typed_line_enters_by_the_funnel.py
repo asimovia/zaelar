@@ -42,8 +42,7 @@ def refused(monkeypatch):
 
 
 def _doors(monkeypatch):
-    seen = {"old": [], "new": []}
-    monkeypatch.setattr(agent_events, "_route_typed", lambda txt, **kw: seen["old"].append(txt))
+    seen = {"new": []}
     monkeypatch.setattr(entry, "typed", lambda txt, dev="", **kw: seen["new"].append(txt) or {"ok": True})
     return seen
 
@@ -51,7 +50,7 @@ def _doors(monkeypatch):
 def test_refused_the_data_channel_line_goes_nowhere_else(refused):
     seen = _doors(refused)
     agent_events.receive_typed("w1", _emit=lambda *a, **k: None, session=_Session())
-    assert seen == {"old": [], "new": []}, "no old path: the reason is on his screen, and silence"
+    assert seen == {"new": []}, "no old path: the reason is on his screen, and silence"
 
 
 def test_on_it_enters_by_the_funnel_and_never_by_the_old_lane(switched):
@@ -59,7 +58,7 @@ def test_on_it_enters_by_the_funnel_and_never_by_the_old_lane(switched):
     s = _Session()
     agent_events.receive_typed("w1", _emit=lambda *a, **k: None, session=s)
     agent_events.receive_typed("w2", _emit=lambda *a, **k: None, session=s)
-    assert seen == {"old": [], "new": ["w1", "w2"]}
+    assert seen == {"new": ["w1", "w2"]}
 
 
 def test_the_decision_is_read_once_per_session(switched):

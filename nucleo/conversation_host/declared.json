@@ -1004,21 +1004,17 @@
   "counters": [
    "manager_runs",
    "livekit_turns",
-   "legacy_prompts",
    "commit_user_turn",
    "effects_outside_read",
    "held_dispatch_attempts",
    "legacy_turn_attempts",
-   "wake_phrases",
-   "legacy_jev_calls"
+   "wake_phrases"
   ],
   "must_be_zero": [
    "livekit_turns",
-   "legacy_prompts",
    "commit_user_turn",
    "effects_outside_read",
-   "legacy_turn_attempts",
-   "legacy_jev_calls"
+   "legacy_turn_attempts"
   ]
  },
  "prefix_lines": [

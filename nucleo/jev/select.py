@@ -15,25 +15,6 @@ FIT = {
 }
 
 
-def select_many(candidates, criteria: str, *, key=None, label=None,
-                timeout_s: float | None = None, min_confidence: float = _j.MIN_CONFIDENCE) -> list:
-    """Score N candidates against `criteria` in ONE trip. Off the voice path by design.
-
-    `candidates` is any sequence; `label(c)` renders one as text (default `str`) and `key(c)` names
-    it in the result (default its index). Returns the ones that fit, best first:
-
-        [{"key", "candidate", "fit", "confidence"}]
-
-    Only `strong` verdicts at or above `min_confidence` are returned — «partial» is a shrug and an
-    unsure «strong» is the false-positive band the measurement found. Returns [] when disabled, on
-    any failure, or when nothing fits: the caller keeps whatever it would have done, as everywhere
-    else in this module. Raises `JevBriefTooBig` past `MAX_QUESTIONS` rather than truncating, so a
-    caller with a thousand rows pages them instead of silently scoring the first hundred.
-    """
-    return select_many_status(candidates, criteria, key=key, label=label, timeout_s=timeout_s,
-                              min_confidence=min_confidence)[0]
-
-
 #: What a selection round can END as. `[]` said all five of these at once, and the caller could not
 #: tell «nothing fits» (a real answer, act on it) from «the service was not there» (no answer, ask).
 #: V2-726 A6a gives them names; A1 generalises them to every bounded decision in the engine.

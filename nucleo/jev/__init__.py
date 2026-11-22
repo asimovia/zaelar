@@ -402,16 +402,6 @@ def choose_many_sync(state: str, questions: dict, *, timeout_s: float | None = N
     return out
 
 
-def ask_many(state: str, questions: dict, *, name: str = "jev-brief",
-             question_id: str = "brief", after=None) -> dict | None:
-    """Fire-and-forget multi-question brief for the hot path. Same handle shape `peek` reads. `after(handle)`, if
-    given, runs in the same background thread once the verdicts landed and before the handle reads ready."""
-    if not (state or "").strip() or not questions or not enabled():
-        return None
-    return ask_async(state, name=name, after=after,
-                     run=lambda: choose_many_sync(state, questions, question_id=question_id))
-
-
 def read(handle: dict | None, key: str, fallback, *, min_confidence: float = MIN_CONFIDENCE):
     """One verdict out of a brief: the choice when it is READY and SURE, else `fallback`.
 
@@ -566,42 +556,6 @@ def choose_sync(answer_key: str, text: str, *, instructions: str, criteria: dict
             "latency_ms": latency_ms}
 
 
-def ask_async(text: str, *, run, name: str = "jev", after=None) -> dict | None:
-    """Fire-and-forget Choice verdict for the hot path. `run` is a zero-arg callable returning a
-    verdict dict or None (typically a `choose_sync` partial); the handle shape is the same one
-    `peek` reads. None when there is nothing to wait for — the caller keeps its local verdict."""
-    text = (text or "").strip()
-    if not text or not enabled():
-        return None
-    handle: dict = {"event": threading.Event(), "result": None}
-
-    def _run() -> None:
-        try:
-            handle["result"] = run()
-        except Exception:
-            handle["result"] = None
-        if after is not None and handle["result"]:
-            try:                           # a follow-up question rides this thread: no reader waits on the loop for it
-                after(handle)
-            except Exception as e:  # noqa: BLE001
-                logger.debug(f"jev: the follow-up of {name} failed — {e!r}")
-        handle["event"].set()
-
-    threading.Thread(target=_run, name=name, daemon=True).start()
-    return handle
-
-
-def resolve_choice(handle: dict | None, fallback, *, min_confidence: float = MIN_CONFIDENCE):
-    """Fire-time decision over a generic Choice handle: Jev's choice when it is ready AND sure,
-    else the fallback. Same gate shape as `resolve_kind`, over {"choice", ...} verdicts."""
-    verdict = peek(handle)
-    if not verdict or not verdict.get("choice"):
-        return fallback, verdict
-    if verdict.get("confidence", 0.0) < min_confidence:
-        return fallback, {**verdict, "used": False}
-    return verdict["choice"], {**verdict, "used": True}
-
-
 def peek(handle: dict | None) -> dict | None:
     """Non-blocking read: the verdict dict, or None when still flying, failed, or never asked."""
     if not handle or not handle["event"].is_set():
@@ -609,20 +563,7 @@ def peek(handle: dict | None) -> dict | None:
     return handle["result"]
 
 
-def resolve_kind(handle: dict | None, fallback: str) -> tuple[str, dict | None]:
-    """Fire-time decision: Jev's pool when it is ready AND sure, else the regex fallback.
-
-    The confidence gate is the load-bearing guard: an unsure verdict must not move the cover —
-    a wrong pool is exactly the incoherence this module exists to remove."""
-    verdict = peek(handle)
-    if not verdict or not verdict.get("type") or not verdict.get("kind"):
-        return fallback, verdict
-    if verdict.get("confidence", 0.0) < MIN_CONFIDENCE:
-        return fallback, {**verdict, "used": False}
-    return verdict["kind"], {**verdict, "used": True}
-
-
 # ── refactor2710-07: the selection and the bounded decision live beside the client; their names stay here ──────
 from nucleo.jev.select import (  # noqa: E402,F401
-    DISABLED, EMPTY, FIT, NO_MATCH, SELECTED, UNAVAILABLE, select_many, select_many_status)
+    DISABLED, EMPTY, FIT, NO_MATCH, SELECTED, UNAVAILABLE, select_many_status)
 from nucleo.jev.decision import ABSTAINED, DECISION_STATUSES, EXPIRED, TOO_BIG, Decision, decide  # noqa: E402,F401

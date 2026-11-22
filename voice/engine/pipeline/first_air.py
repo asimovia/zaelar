@@ -46,113 +46,13 @@ barrier.
 from __future__ import annotations
 
 import asyncio
-import time
 
 from loguru import logger
-
-#: ONE KICKOFF PER ROOM (V2-047 F8, moved here from `agent.py` with V2-745's extraction — it is part of
-#: "does this session greet at all", which is the same question the veil's early lift answers). A 2nd job
-#: for the SAME room in a short window does not greet again (LiveKit double dispatch / rapid reconnect).
-_KICKOFF_SEEN: dict = {}
-_KICKOFF_WINDOW_S = 8.0
-
-
-def kickoff_recent(room: str) -> bool:
-    t = _KICKOFF_SEEN.get(room or "")
-    return t is not None and (time.time() - t) < _KICKOFF_WINDOW_S
-
-
-def mark_kickoff(room: str) -> None:
-    now = time.time()
-    _KICKOFF_SEEN[room or ""] = now
-    for k in [k for k, v in _KICKOFF_SEEN.items() if now - v > 300]:   # prune old entries
-        _KICKOFF_SEEN.pop(k, None)
-
-
-#: FIRST-RUN LANGUAGE ONBOARDING (V2-101, INVERTED by V2-672): on a brand-new install NOTHING IS SAID.
-#:
-#: That branch used to greet and ask the question OUT LOUD, deliberately, «in English (the product
-#: default)». The operator's rule, 2026-09-11: *«me pide los idiomas, pero por detrás está hablando ya en
-#: un idioma por defecto… no quiero que la gente hable hasta que no hayamos seleccionado el idioma»*. Half
-#: the people who see that screen do not speak the language it is spoken in, so the one utterance they
-#: cannot understand is the one asking them which language they understand — and the modal that blocks the
-#: UI already asks it, with flags, wordlessly. The session still STARTS (the mic has to be live to hear a
-#: spoken answer); the first thing the operator ever hears is `onboarding.confirmSpoken`, in the language
-#: he just chose, spoken by `i18n_api` after the lock — which is also the greeting.
-def silent_first_run() -> bool:
-    try:
-        from i18n.init import detect as _d
-        return bool(_d.should_detect())
-    except Exception as _swallowed:                                 # noqa: BLE001 — unreadable state greets, never mutes
-        logger.debug(f"{__name__}: {_swallowed!r}")   # said, never silent (the ratchet)
-        return False
-
-
-def greeting_prompt(lang) -> str:
-    """The FIRST-TURN note, in his language — ONE text for the whole engine (A7, 2026-11-12): the i18n
-    `kickoff_prompt` is read here, at the gate that recognises a first turn, and in the window that must not
-    keep it as his words. What the greeting SAYS (who the agent is, that its name and voice can change, his name) is
-    the introduction phase's block, a system section — not a second instruction composed here. V2-027: the verbose
-    capabilities brief is not re-injected either; the per-turn system prompt already carries the state."""
-    from i18n import kickoff as _kickoff
-    return _kickoff.text(lang)
 
 
 #: How long the veil may wait for a first audio frame before giving up on it. Generous against the cold
 #: handshake measured above (~4.6 s from kickoff to synthesis) and short enough that a dead TTS costs a
 #: pause rather than a dead screen.
-def decide_kickoff(room: str, emit) -> str:
-    """The FIRST TURN of a session: the instruction to greet, or "" when nothing must sound. One decision for the
-    embedded session and for the voice's own process (which asks the body for it, V2-891). Marks the room and says why.
-
-      · no language chosen yet → silent: the picker owns this screen (V2-765);
-      · a TYPED LINE IS WAITING (operator, 2026-11-08) → that line is the session's first turn, and a greeting over
-        it is the «good to have you» he got instead of an answer;
-      · another job greeted this room seconds ago → skip (V2-047 F8: a quick reconnection or a double dispatch
-        starts two jobs for the SAME room, and he heard the greeting twice);
-      · he spoke recently (`ZAELAR_RESUME_WINDOW_S`, 30 min) → a RECONNECTION to a conversation in progress resumes
-        in silence (2026-07-25: «I send it a message and it says ‘what do you need?’»);
-      · otherwise greet — and, in the modes that PARK the microphone, the greeting opens the attention window it
-        asks into (V2-749b, session 5789bad4: greeting at +4 s, the first thing heard at +33 s).
-    """
-    import os
-    if silent_first_run():
-        mark_kickoff(room)
-        emit("brain", "🤐 kickoff en silencio — no hay idioma elegido todavía (el selector manda)", role="system")
-        return ""
-    from voice.engine.core import langs
-    text = greeting_prompt(langs.current_language())
-    resume_window = float(os.getenv("ZAELAR_RESUME_WINDOW_S", "1800"))
-    try:
-        from memory import api as _mem
-        last_conv_age = _mem.seconds_since_last_conv()
-    except Exception:                                 # noqa: BLE001
-        last_conv_age = None
-    from voice import screens as _screens
-    if _screens.typed_waiting():
-        mark_kickoff(room)
-        emit("brain", "↩️ kickoff omitido — hay una línea escrita esperando, esa es el primer turno", role="system")
-        return ""
-    if kickoff_recent(room):
-        emit("brain", "🚫 kickoff duplicado evitado (otra sesión ya saludó esta sala)", role="system")
-        return ""
-    if last_conv_age is not None and last_conv_age < resume_window:
-        mark_kickoff(room)
-        emit("brain", f"↩️ kickoff omitido — reconexión a sesión en curso (último turno hace {int(last_conv_age)}s), "
-                      "retomando en silencio", role="system")
-        return ""
-    mark_kickoff(room)
-    emit("brain", "kickoff (saludo memory-aware vía cerebro)", role="system")
-    try:
-        from voice import attention as _attn
-        if _attn._has_wake_recovery():
-            _attn.note_addressed_speech()
-    except Exception as _swallowed:                                 # noqa: BLE001
-        logger.debug(f"{__name__}: {_swallowed!r}")   # said, never silent (the ratchet)
-        pass
-    return text
-
-
 READY_MAX_S = 12.0
 
 

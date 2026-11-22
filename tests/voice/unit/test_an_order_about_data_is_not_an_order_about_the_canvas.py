@@ -29,49 +29,6 @@ from voice import attention
 ENG = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
-# ── a bare quantifier is not the canvas until it says so ─────────────────────────────────────────────────
-@pytest.mark.parametrize("txt", [
-    "Johnny, cierra todos los widgets.",      # the order he gave at 09:38:43, which DID work
-    "cierra todo",
-    "ciérralo todo ya",
-    "quita todas las tarjetas",
-    "limpia la pantalla",
-    "cierra las ventanas",
-    "close everything",
-])
-def test_an_order_about_the_cards_still_closes_them_all(txt):
-    assert attention.hard_interrupt(txt) == "close", txt
-
-
-@pytest.mark.parametrize("txt", [
-    # THE MEASURED SENTENCE, exactly as the fragment accumulator glued it at 09:39:52
-    "Vale, quita, por favor, los datos de comidas de la agenda, Veo que varios días tengo asignada la comida,"
-    " de la una a las dos, todos esos todas esas entradas de la",
-    "borra todas esas entradas de la agenda",
-    "quita todos los datos de la agenda",
-    "elimina todas las citas de comida",
-    "Cierra la pantalla completamente.",      # V2-600's fullscreen veto is untouched
-    "cierra el widget de meteo",              # a NAMED close is one card, never the canvas
-])
-def test_an_order_about_what_is_INSIDE_a_widget_closes_nothing(txt):
-    assert attention.hard_interrupt(txt) is None, txt
-
-
-def test_the_quantifier_is_read_by_what_it_GOVERNS():
-    """The rule is structural and needs no lexicon of intentions — this is the whole of it."""
-    assert attention._quantifies_the_canvas("cierra todo")                 # governs nothing
-    assert attention._quantifies_the_canvas("quitalo todo ya")             # governs a particle
-    assert attention._quantifies_the_canvas("cierra todos los widgets")    # governs a card noun
-    assert not attention._quantifies_the_canvas("todas esas entradas")     # governs a thing inside a widget
-    assert not attention._quantifies_the_canvas("todos los datos de la agenda")
-
-
-def test_a_stop_order_is_untouched():
-    """The other half of `hard_interrupt` must not move: its own rules (V2-393/V2-584) are separate."""
-    assert attention.hard_interrupt("silencio") == "stop"
-    assert attention.hard_interrupt("para el vídeo") is None   # names a THING → the turn runs
-
-
 # ── the client carries the SAME rule (parallel implementation, V2-252/V2-555) ─────────────────────────────
 def test_the_canvas_fast_lane_no_longer_closes_anything():
     """V2-776 F: the client's close branch — the third copy of this rule — is gone. Closing belongs to the engine,

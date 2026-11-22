@@ -4,19 +4,15 @@ what it licenses (V2-812 T-03).
 Kept apart from `voice/attention.py` (which imports the public names back) because that file was at its size
 ceiling; the state it reads — the window anchor — stays there, and this module reaches it through the module, so a
 test that resets `attention` resets it too (`attention.reset` calls `reset` here).
+
+Since the conversation manager became the only path (INI-078) nothing registers a line here any more — the old
+turn's `open_line` and its judge are gone — so `licence()` reads «unknown» and every reader keeps its default path.
+What is left is the seam `nucleo/consent` and `nucleo/dispatch/confirm` read.
 """
 from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING
-
-from loguru import logger
-
-from voice.attention_judge import _as_judgement
-
-if TYPE_CHECKING:  # `voice.attention` imports this module back: the name is for the annotation only
-    from voice.attention import Verdict
 
 # ── V2-812 T-03 · THE LINE IS STILL JUDGED INSIDE THE WINDOW ───────────────────────────────────────────────
 # Measured in a car (session e52cd845, «always», 30 s window): 68 of 68 lines admitted, about half of them talk
@@ -40,7 +36,6 @@ if TYPE_CHECKING:  # `voice.attention` imports this module back: the name is for
 _LINES: dict = {}            # trace id → line record (insertion-ordered, bounded)
 _LINES_MAX = 64
 _LATEST = {"key": ""}        # the most recent line — what the agent's own mouth is answering
-_JUDGE_TASKS: set = set()    # strong refs: a fire-and-forget task may be collected mid-flight otherwise
 
 
 def _current_trace() -> str:
@@ -51,82 +46,6 @@ def _current_trace() -> str:
 def _line(trace: str = "") -> dict | None:
     key = trace or _current_trace()
     return _LINES.get(key) if key else None
-
-
-def open_line(verdict: "Verdict", *, text: str, context: str = "", trace: str = "",
-              now: float | None = None) -> dict:
-    """Register the line the gate just ADMITTED, keyed by its turn's trace, and judge it beside the turn when
-    nobody judged it on the way in. Called by the gate's caller (`attention_turn.judge`) BEFORE it renews the
-    window, so the anchor the line found is the one a negative verdict restores. Never raises, never blocks."""
-    from voice import attention as _a
-    now = time.time() if now is None else now
-    key = trace or _current_trace() or f"line:{now:.6f}"
-    prev = _LINES.get(key)   # a fragment that ADOPTED this trace keeps the anchor the line first found
-    line = {"key": key, "text": (text or "")[:300], "at": now,
-            "anchor": prev["anchor"] if prev else _a._state["last_directed"],
-            "recent": list(prev["recent"]) if prev else list(_a._state["recent_directed"]), "reason": verdict.reason,
-            "addressed": None, "request": None, "pending": False, "granted": False}
-    if verdict.by_act or _a.typed_line(text, now=now):
-        line["addressed"] = True                       # addressed by an act of his; licence stays unknown
-    elif verdict.judged:
-        line["addressed"], line["request"] = bool(verdict.directed), verdict.request
-    elif _a.mode() == "always" and verdict.directed and verdict.reason != "always":
-        # admitted with nobody judging it (the window, no frame, the unanswered streak) — judged beside the turn;
-        # a bare `always` admission is the judge having FAILED, and asking it again would only fail again
-        line["pending"] = True
-    _LINES.pop(key, None)
-    _LINES[key] = line
-    while len(_LINES) > _LINES_MAX:
-        _LINES.pop(next(iter(_LINES)))
-    _LATEST["key"] = key
-    if line["pending"]:
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            line["pending"] = False                    # no loop to judge on: unknown, today's behaviour
-            return line
-        task = loop.create_task(_judge_line(line, context))
-        _JUDGE_TASKS.add(task)
-        task.add_done_callback(_JUDGE_TASKS.discard)
-    return line
-
-
-async def _judge_line(line: dict, context: str) -> None:
-    from voice import attention as _a
-    try:
-        directed, request = _as_judgement(await _a._directed_judge(line["text"], context))
-    except Exception as e:  # noqa: BLE001 — the judge failing must leave the line as it was admitted
-        logger.warning(f"attention._judge_line: judge failed ({str(e)[:160]}) — the line keeps its admission")
-        directed, request = None, None
-    settle_line(line["key"], directed=directed, request=request)
-
-
-def settle_line(key: str, *, directed: bool | None, request: bool | None, now: float | None = None) -> None:
-    """The verdict on an admitted line arrived. A judge that failed (`directed=None`) leaves it as admitted —
-    addressed, licence unknown — because a broken judge must never take a turn away (fail-open, as the gate)."""
-    line = _LINES.get(key)
-    if not line:
-        return
-    line["pending"] = False
-    line["addressed"] = True if directed is None else bool(directed)
-    line["request"] = None if directed is None else (bool(request) if request is not None else None)
-    if line["addressed"]:
-        return
-    # Not addressed: the window goes back to the anchor the line found — but only while this is still the
-    # latest line. A newer one re-anchored on its own account, and rolling back would eat ITS window.
-    from voice import attention as _a
-    rolled = False
-    if _LATEST["key"] == key:
-        _a._state["last_directed"] = line["anchor"]
-        _a._state["recent_directed"] = list(line["recent"])
-        rolled = True
-    try:
-        from voice.observer import emit
-        emit("ambient", "🙉 en ventana — no iba dirigida (no renueva la ventana)", text=line["text"][:160],
-             role="user", extra={"reason": "window_unaddressed", "rolled_back": rolled, "trace": key,
-                                 "window_s": _a.window_s(), "window_open": _a.window_warm()})
-    except Exception as e:  # noqa: BLE001 — the observer is optional; the rollback above already happened
-        logger.debug(f"attention_lines: could not emit the unaddressed line ({e})")
 
 
 def licence(trace: str = "") -> bool | None:

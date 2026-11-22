@@ -182,17 +182,6 @@ def test_no_mute_line_asks_the_operator_to_repeat_himself_as_if_he_were_unclear(
                              "i lost that", "didn't follow", "on my end")), code
 
 
-def test_the_widgets_routing_line_still_mentions_connecting_after_the_brief_trims_it():
-    """V2-547's budget: the routing line is cut at a sentence boundary, so a `whenToUse` that mentions
-    connecting only in its LAST sentence loses exactly the half that routes this errand. Asserted through the
-    real brief, not against the manifest."""
-    from widgets import brief
-
-    line = next(ln for ln in brief.for_prompt().splitlines() if ln.strip().startswith("- youtube"))
-    routing = line.split(" · datos:")[0].lower()
-    assert "conectar" in routing or "vincular" in routing, routing
-
-
 # ── the connector is HIDDEN until its door can actually open (V2-603 F2) ──────────────────────────────────
 def test_the_account_layer_is_unavailable_while_no_oauth_client_exists_anywhere(sandbox):
     """Operator's directive, 2026-09-06: «until that is done I do not want the YouTube connector active —

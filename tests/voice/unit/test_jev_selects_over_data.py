@@ -21,6 +21,11 @@ BIKES = [
     {"id": 2, "txt": "Honda CRF 450 2019, 4-stroke, 5200 EUR"},
     {"id": 3, "txt": "Scooter Vespa 125, 1900 EUR, city bike"},
 ]
+
+def _select_many(*a, **kw) -> list:
+    """The rows of a selection round (`select_many_status`), the shape its readers use."""
+    return jev.select_many_status(*a, **kw)[0]
+
 CRIT = "CRITERIA: motocross bike, 250cc 2-stroke, under 4000 EUR, race ready."
 
 
@@ -59,7 +64,7 @@ def wire(monkeypatch):
 def test_a_hundred_candidates_are_one_trip(wire):
     """The whole point: N candidates cost what one costs, because the cost is the round trip."""
     many = [{"id": i, "txt": f"bike {i}"} for i in range(100)]
-    jev.select_many(many, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
+    _select_many(many, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
     assert len(wire.calls) == 1
     assert len(wire.calls[0]["questions"]) == 100
 
@@ -67,7 +72,7 @@ def test_a_hundred_candidates_are_one_trip(wire):
 def test_each_candidate_is_named_INSIDE_its_own_question(wire):
     """THE measured trap. With ten identical questions over a shared state, Jev answered `strong`
     to all ten — a 125cc Vespa included — at 0.82-0.89. The identity cannot live only in `state`."""
-    jev.select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
+    _select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
     qs = wire.calls[0]["questions"]
     assert len(qs) == 3
     for bike, q in zip(BIKES, qs.values()):
@@ -83,35 +88,35 @@ def test_only_confident_strong_verdicts_come_back(wire):
     found: the three real hits sat at 0.64-0.94, the three false ones all under 0.33."""
     wire.by_question = {"cand_1": ("strong", 0.94), "cand_2": ("strong", 0.31),
                         "cand_3": ("partial", 0.99)}
-    got = jev.select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
+    got = _select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
     assert [r["key"] for r in got] == [1]
 
 
 def test_the_best_fit_comes_first(wire):
     wire.by_question = {"cand_1": ("strong", 0.6), "cand_2": ("strong", 0.99),
                         "cand_3": ("strong", 0.8)}
-    got = jev.select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
+    got = _select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"])
     assert [r["key"] for r in got] == [2, 3, 1]
 
 
 def test_nothing_fitting_is_an_empty_answer_not_a_guess(wire):
     wire.by_question = {f"cand_{i}": ("no", 0.99) for i in (1, 2, 3)}
-    assert jev.select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"]) == []
+    assert _select_many(BIKES, CRIT, key=lambda b: b["id"], label=lambda b: b["txt"]) == []
 
 
 def test_a_failure_or_a_kill_switch_selects_nothing(wire, monkeypatch):
     wire.fail = True
-    assert jev.select_many(BIKES, CRIT) == []
+    assert _select_many(BIKES, CRIT) == []
     wire.fail = False
     monkeypatch.setenv("ZAELAR_JEV", "0")
-    assert jev.select_many(BIKES, CRIT) == []
+    assert _select_many(BIKES, CRIT) == []
     assert wire.calls == []
 
 
 def test_too_many_candidates_are_refused_not_truncated(wire):
     """A caller with a thousand rows must page them, not silently score the first hundred."""
     with pytest.raises(jev.JevBriefTooBig):
-        jev.select_many([{"txt": f"x{i}"} for i in range(jev.MAX_QUESTIONS + 1)], CRIT)
+        _select_many([{"txt": f"x{i}"} for i in range(jev.MAX_QUESTIONS + 1)], CRIT)
 
 
 # ── F5 · the call's hygiene ──────────────────────────────────────────────────────────────────────
@@ -129,28 +134,28 @@ def test_an_outage_stops_being_paid_for_every_turn(wire):
     for a verdict that was never going to arrive. An open breaker reads as a slow call."""
     wire.fail = True
     for _ in range(jev._BREAK_AFTER):
-        jev.select_many(BIKES, CRIT)
+        _select_many(BIKES, CRIT)
     assert jev._breaker_open(), "three consecutive failures must open the breaker"
     assert jev.enabled() is False, "an open breaker asks for no thread and no socket"
     wire.fail = False
     wire.calls.clear()
-    assert jev.select_many(BIKES, CRIT) == [], "while open, nothing is dialled"
+    assert _select_many(BIKES, CRIT) == [], "while open, nothing is dialled"
     assert wire.calls == []
     jev.reset_breaker()
-    jev.select_many(BIKES, CRIT)
+    _select_many(BIKES, CRIT)
     assert len(wire.calls) == 1, "a closed breaker dials again"
 
 
 def test_one_success_closes_the_breaker(wire):
     wire.fail = True
-    jev.select_many(BIKES, CRIT)
-    jev.select_many(BIKES, CRIT)
+    _select_many(BIKES, CRIT)
+    _select_many(BIKES, CRIT)
     assert not jev._breaker_open(), "two failures are not an outage yet"
     wire.fail = False
-    jev.select_many(BIKES, CRIT)
+    _select_many(BIKES, CRIT)
     for _ in range(jev._BREAK_AFTER - 1):
         wire.fail = True
-        jev.select_many(BIKES, CRIT)
+        _select_many(BIKES, CRIT)
         wire.fail = False
     assert not jev._breaker_open(), "a success in between must reset the streak"
 

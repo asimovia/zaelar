@@ -48,25 +48,6 @@ def canvas(monkeypatch):
 
 # ── the fact the model was never told ─────────────────────────────────────────────────────────────────────
 
-def test_the_prompt_says_which_card_is_at_full_screen(canvas):
-    canvas["maximized_widget"] = "youtube"
-    out = brief.for_prompt(["youtube", "agenda"])
-    row = next((l for l in out.split("\n") if l.startswith("- youtube ")), "")
-    assert "PANTALLA COMPLETA ahora" in row, "el canvas lo sabe y el prompt no lo dice"
-    assert "fullscreen_widget" in row, "decir el hecho sin nombrar la salida deja al modelo adivinando"
-
-
-def test_the_prompt_says_nothing_when_nothing_is_at_full_screen(canvas):
-    canvas["maximized_widget"] = ""
-    assert "PANTALLA COMPLETA ahora" not in brief.for_prompt(["youtube", "agenda"])
-
-
-def test_the_mark_lands_on_the_maximized_card_and_not_on_its_neighbour(canvas):
-    canvas["maximized_widget"] = "agenda"
-    out = brief.for_prompt(["youtube", "agenda"])
-    assert "PANTALLA COMPLETA ahora" in next(l for l in out.split("\n") if l.startswith("- agenda "))
-    assert "PANTALLA COMPLETA ahora" not in next(l for l in out.split("\n") if l.startswith("- youtube "))
-
 
 # ── the canvas reports it, and the server keeps it ────────────────────────────────────────────────────────
 

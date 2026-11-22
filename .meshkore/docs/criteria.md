@@ -1121,8 +1121,7 @@ Flash keeps the conversation; the row is what both brains read.
  set; without it, the operator's switch decides. — since 2026-09-30 · nodes 5.61 · `connectors/torrent/service.py`.
 - **CRIT-R7 · What leaves the machine is scrubbed.** The feedback evidence never carries `system` events (the
  forensic turn holds the whole prompt) and every string goes through one scrubber (vault detector + token
- shapes; a scrubber failure withholds, never passes); the full prompt capture is scrubbed, under the
- workspace, capped per session, and OFF when `ZAELAR_USER_ID` is set unless `ZAELAR_LOG_PROMPTS=1`. — since 2026-10-01 ·
+ shapes; a scrubber failure withholds, never passes). — since 2026-10-01 ·
  nodes 7.61 · `observability/scrub.py`, `server/feedback_api.py`, `voice/observer.py`.
 - **CRIT-R34 · The server log wears the same mask as the stored events.** While his `obfuscate` switch is on, every
  loguru record passes `pii.tag` through ONE patcher installed at boot (`observability/log_mask.py`): an email, a phone,

@@ -275,17 +275,6 @@ def test_prompt_digest_caps_rows_but_never_lies_about_the_total(ct):
     assert "y 3 entradas más" in d
 
 
-def test_the_open_card_digest_reaches_the_flash_prompt(ct):
-    """End to end through `brief.for_prompt`: with the card OPEN the digest travels (labelled as on-screen
-    content and taking precedence over the bare items line); with it CLOSED the prompt pays nothing."""
-    _seed_three(ct)
-    from widgets import brief
-    abierto = brief.for_prompt(open_ids={"contactos"}, query="mis restaurantes favoritos")
-    assert "contenido en pantalla" in abierto and "3 entradas" in abierto and "2 favoritas" in abierto
-    cerrado = brief.for_prompt(open_ids=set(), query="mis restaurantes favoritos")
-    assert "2 favoritas" not in cerrado
-
-
 # ── V2-693 · ONE TELEGRAM ACCOUNT BELONGS TO ONE CONTACT ─────────────────────────────────────────────────
 def test_a_second_NAME_for_an_account_we_already_hold_is_the_SAME_contact(ct):
     """⚠️ The operator found this himself, live: «¿cómo vamos a tener dos contactos que tienen el mismo

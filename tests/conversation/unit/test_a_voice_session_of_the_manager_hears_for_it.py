@@ -200,8 +200,6 @@ def test_the_old_turns_door_answers_nothing_in_a_session_of_the_manager(body, mo
     assert asyncio.run(go()) == [{"t": "end"}]
     assert proof.report("acct_t")["counters"]["livekit_turns"] == 1
     assert "livekit opened a turn" in body["alerts"]
-    from voice.engine.pipeline import first_air
-    monkeypatch.setattr(first_air, "decide_kickoff", lambda room, emit: "w_greet")   # the old door would greet
     assert remote_session.kickoff("r1") == {"greet": "", "env": {}}           # what is said is the manager's
     monkeypatch.setitem(remote_session._M, "session", SimpleNamespace())
     assert remote_session.kickoff("r1")["greet"] == ""                        # any session: the only path

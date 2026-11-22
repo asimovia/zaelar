@@ -95,64 +95,6 @@ def _his_rule_holds(widget_id: str, action: str, payload: dict | None) -> bool:
         return False
 
 
-def at_least_sensitive(widget_id: str, action: str) -> bool:
-    """Is this action's declared consent level `sensitive` or above (a message that leaves, a payment…)?
-
-    …or does it declare `external.send`: a message to a person that the operator deliberately runs without a
-    question (V2-692) still LEAVES, and the gate this feeds only ever adds friction (demo pass 2026-09-28, full19
-    C2-C3: two Telegrams to Rowan nobody asked for, over a verdict that read the turn as a question to the agenda)."""
-    try:
-        from widgets import effects as _fx
-        if _fx.carries(widget_id, action, _fx.EXTERNAL_SEND):
-            return True
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        from nucleo import consent
-        from widgets import runtime
-        wid = (widget_id or "").split("::", 1)[0].strip().lower()
-        man = runtime.get(wid) or {}
-        spec = (man.get("actions") or {}).get((action or "").strip())
-        spec = spec if isinstance(spec, dict) else {}
-        lvl = consent.level_of(spec, widget_security=str(man.get("security") or ""), action=action)
-        return consent.LEVELS.index(lvl) >= consent.LEVELS.index("sensitive")
-    except Exception:  # noqa: BLE001 — unreadable: treat as sensitive, the guard it feeds only ever adds friction
-        return True
-
-
-def action_is_view(widget_id: str, action: str) -> bool:
-    """True if the action is DECLARED by that widget and only changes what is DISPLAYED (V2-545).
-
-    The catalog-side half of the pure-show rule: a «muéstrame/ábreme X» may drive a widget's own view (switch a
-    lens, open an element, go back to its list) but never a mutation the model invented. The semantics live in
-    `widgets/actions.py::is_view`; this is the cached-catalog lookup, shared by the voice provider and the probe
-    exactly like `action_mode`. Fails CLOSED (False = only show the card) on anything it cannot read."""
-    try:
-        from widgets import actions, runtime
-        wid = (widget_id or "").split("::", 1)[0].strip().lower()   # the BASE declares; an instance is one card of it
-        name = (action or "").strip()
-        if not wid or not name:
-            return False
-        declared = (runtime.get(wid) or {}).get("actions") or {}
-        if name not in declared:
-            return False
-        return actions.is_view(declared.get(name), name)
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def is_safe_action(widget_id: str, action: str) -> bool:
-    """Compat: True si la acción es una data-op que la capa rápida ejecuta SIN confirmación (modo `FAST`). Se
-    conserva para llamantes/tests antiguos; el gate real usa `action_mode` para distinguir FAST/CONFIRM/ESCALATE."""
-    try:
-        from widgets import actions
-        return _fe.action_mode(widget_id, action) == actions.FAST
-    except Exception:
-        return False
-
-
-
-
 def action_mode(widget_id: str, action: str) -> str | None:
     """Modo de ejecución de una acción de widget: `FAST` (la capa rápida la hace ya), `CONFIRM` (la hace pero
     pide OK antes, irreversible) o `ESCALATE` (vía de escape explícita al SlowBrain). Devuelve **None** si la

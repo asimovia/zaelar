@@ -45,70 +45,6 @@ def _purpose_of(line):
     return line.split("  · datos:")[0].split(" — ", 1)[-1].split("  ◀")[0].split("  ·")[0].strip()
 
 
-def test_the_operators_own_phrase_reaches_the_model(catalog_lines):
-    """THE failure, as one assertion. «restaurantes favoritos» is in `contactos`'s manifest; the only question
-    is whether the catalog still carries it by the time a model reads it."""
-    line = next((l for l in catalog_lines if l.startswith("- contactos")), None)
-    assert line, "contactos is not in the catalog at all"
-    assert "favorito" in line, \
-        "the clause that routes «enséñame mis restaurantes favoritos» is being cut off before the model sees it"
-
-
-def test_no_routing_line_ends_INSIDE_a_word(catalog_lines):
-    """A cut inside a word does not lose meaning, it fabricates one: `search`'s «FRONTERA con `result‹CUT›»
-    reads as a different widget's name. Every line ends on a sentence or a word."""
-    bad = []
-    for line in catalog_lines:
-        p = _purpose_of(line)
-        if not p:
-            continue
-        # A truncated line is marked with «…»; anything else must be the manifest's own complete sentence.
-        if p.endswith("…"):
-            assert p[-2] == " " or not p[-2].isalnum(), f"cut inside a word: …{p[-40:]!r}"
-        else:
-            assert p[-1] in ".!?)»\"'", f"line ends mid-sentence with no ellipsis: …{p[-40:]!r}"
-        if len(p) < 40:
-            bad.append(p)
-    assert not bad, f"routing lines too short to route with: {bad}"
-
-
-def test_the_disambiguating_clauses_survive(catalog_lines):
-    """The clauses are NEGATIVE routing rules — «NO para X», «FRONTERA con Y» — which is the kind a small model
-    most needs and the kind a blind cut removes first, because they come after the positive description."""
-    joined = "\n".join(catalog_lines)
-    for wid, needle, why in [
-        ("clock", "meteorol", "«NO para el tiempo meteorológico» is what stops clock stealing a weather turn"),
-        ("mensajeria", "Telegram", "the connector names are how «ábreme el Telegram» finds its widget (V2-545)"),
-        ("imagenes", "foto de algo", "the examples are what make «enséñame la foto de X» land here"),
-    ]:
-        line = next((l for l in catalog_lines if l.startswith(f"- {wid}")), None)
-        if line is None:
-            continue                                  # the selector did not pick it this run; nothing to assert
-        assert needle in line, f"{wid}: {why}"
-    assert joined
-
-
-def test_it_is_still_BOUNDED_because_a_catalog_has_to_stay_cheap(catalog_lines):
-    """Un-truncating is not un-bounding. The number of widgets listed is already bounded by
-    `selection.candidates`; this bounds the prose per widget, so one verbose manifest cannot flood a prompt
-    that is paid for on EVERY turn (V2-526)."""
-    import sys
-    sys.path.insert(0, str(ENGINE))
-    from widgets import brief
-    assert brief._purpose("x" * 4000) != "x" * 4000, "an unbounded purpose can flood every turn's prompt"
-    assert len(brief._purpose("x" * 4000)) <= brief._PURPOSE_CAP + 1
-    for line in catalog_lines:
-        assert len(_purpose_of(line)) <= brief._PURPOSE_CAP + 1, line[:120]
-
-
-def test_a_short_purpose_is_left_exactly_as_written(catalog_lines):
-    import sys
-    sys.path.insert(0, str(ENGINE))
-    from widgets import brief
-    short = "Cuando el usuario pide su agenda."
-    assert brief._purpose(short) == short, "a description that fits must not be touched at all"
-
-
 def test_every_routing_line_reaches_the_model_WHOLE():
     """V2-549's rule, turned into a guard over the whole catalog instead of one widget.
 
@@ -140,19 +76,6 @@ def test_every_routing_line_reaches_the_model_WHOLE():
     assert not lost, (
         "routing prose is being trimmed before the model sees it — SHORTEN the manifest, never raise the cap:\n"
         + "\n".join(lost))
-
-
-def test_the_reading_sheet_and_the_live_browser_state_their_border(catalog_lines):
-    """V2-549 gave `documento` a border with `navegador` in BOTH manifests, and a border only works if both
-    halves arrive. This is the pair that decides «enséñame la receta»: read the text, or watch the page."""
-    for wid, needle, why in [
-        ("documento", "navegador", "the sheet must send a live page to the browser"),
-        ("navegador", "documento", "the browser must send «read the text itself» to the sheet"),
-    ]:
-        line = next((l for l in catalog_lines if l.startswith(f"- {wid}")), None)
-        if line is None:
-            continue                                  # the selector did not pick it this run; nothing to assert
-        assert needle in line, f"{wid}: {why}"
 
 
 def test_every_widget_manifest_still_declares_a_whenToUse():

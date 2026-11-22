@@ -189,23 +189,6 @@ def test_the_per_turn_doc_stays_small_and_the_long_contract_is_on_demand():
     assert len(man.get("worker_guide") or "") > len(usage), "el contrato largo existe, solo que bajo demanda"
 
 
-def test_the_turn_prompt_does_not_carry_the_long_contract(tmp_path, monkeypatch):
-    """Verified through the REAL path (`brief.for_prompt`), not by reading the JSON: that is where the cost is paid.
-
-    With the sheet deliberately EMPTY, to measure the cost of DOCUMENTATION rather than CONTENT. Results on screen
-    also travel (the digest), and that is money well spent: it allows answering “does that one have Wi-Fi?” without
-    searching again. What must not slip into every turn is the manual for filling the sheet, which matters only to
-    whoever fills it."""
-    from widgets import brief, store
-    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
-    opened = brief.for_prompt(open_ids=["results"], query="")
-    closed = brief.for_prompt(open_ids=[], query="")
-    assert "results" in opened
-    assert "@informe.json" not in opened and "kind:\"meter\"" not in opened
-    cost = len(opened) - len(closed)
-    assert cost < 1000, f"tener la hoja abierta cuesta {cost} chars de prompt en CADA turno: es un manual, no una guía"
-
-
 # ── WIPING A WIDGET MUST NOT BE SILENT (2026-08-10) ────────────────────────────────────────────────────────────
 # Blind spot discovered firsthand: in another session the results sheet was wiped TWICE in the middle of a
 # test (the cause was a test fixture that called the real reset), and there was no way to know — because the

@@ -42,13 +42,10 @@ def never_opens(monkeypatch):
 
 def test_a_data_channel_line_is_answered_no_other_way_when_the_conversation_never_opens(never_opens, monkeypatch):
     from voice.engine.pipeline import agent_events
-    routed = []
-    monkeypatch.setattr(agent_events, "_route_typed", lambda txt, **kw: routed.append(txt))
     session = SimpleNamespace(_conversation_switch=switch.Decision(True, "voice"))
     agent_events.receive_typed("w1", _emit=lambda *a, **k: None, session=session)
     for th in [th for th in threading.enumerate() if th.name == "conversation-open"]:
         th.join(5)
-    assert routed == []                                                        # no old path: said, never answered
     assert "a typed line was not answered: the conversation could not open" in never_opens
 
 

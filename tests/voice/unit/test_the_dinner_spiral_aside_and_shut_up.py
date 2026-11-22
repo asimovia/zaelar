@@ -35,34 +35,6 @@ def _src(rel: str) -> str:
     return _vts.read(os.path.join(ENG, rel))
 
 
-# ── the shut-up grammar ─────────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("txt", [
-    "Cállate.",
-    "cállate ya",
-    "Maldita sea, cállate. Apaga.",          # the session's literal sentence — the order lives mid-turn
-    "¿Por qué sigues escuchando? Maldita sea, cállate.",
-    "zaelar, cállate",                        # wake word stripped before matching
-    "Silencio.",
-    "deja de escucharme",
-    "shut up",
-])
-def test_a_shut_up_order_is_recognized(txt):
-    assert attention.is_shut_up(txt)
-
-
-@pytest.mark.parametrize("txt", [
-    "no te calles",                           # negated — never an order to shut
-    "apaga",                                  # names the POWER or a device, deliberately out
-    "apaga la música",
-    "calla a los niños",                      # somebody else is told to be quiet
-    "te lo digo para que no te calles nunca",
-    "cállate luego cuando acabe la canción",  # extra cargo after the verb: not the bare order
-    "",
-])
-def test_room_talk_is_not_a_shut_up_order(txt):
-    assert not attention.is_shut_up(txt)
-
-
 def test_close_window_wipes_the_anchor_and_tells_the_clients(monkeypatch):
     import voice.observer as observer
     monkeypatch.setenv("ZAELAR_ATTENTION", "smart")

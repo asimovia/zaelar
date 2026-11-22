@@ -39,19 +39,9 @@ def test_action_mode_three_ways(monkeypatch):
     assert frontend.action_mode("agenda", "inexistente") is None     # undeclared → None (the caller escalates)
 
 
-def test_is_safe_action_compat(monkeypatch):
-    """`is_safe_action` = compatibility; True ONLY in FAST mode (without confirmation)."""
-    import widgets.runtime as rt
-    monkeypatch.setattr(rt, "get", lambda wid: {"actions": {"done": {}, "drop_project": {"confirm": True}}})
-    assert frontend.is_safe_action("agenda", "done")                 # FAST
-    assert not frontend.is_safe_action("agenda", "drop_project")     # CONFIRM ≠ FAST
-    assert not frontend.is_safe_action("agenda", "inexistente")
-
-
 def test_action_mode_failclosed_on_error(monkeypatch):
     import widgets.runtime as rt
     def boom(wid):
         raise RuntimeError("catálogo roto")
     monkeypatch.setattr(rt, "get", boom)
     assert frontend.action_mode("agenda", "done") is None
-    assert not frontend.is_safe_action("agenda", "done")

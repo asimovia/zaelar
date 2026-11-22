@@ -64,9 +64,7 @@ def _always(monkeypatch):
     monkeypatch.setenv("ZAELAR_ATTENTION", "always")
     monkeypatch.delenv("ZAELAR_ATTENTION_WINDOW", raising=False)
     attention.reset()
-    attention.set_directed_judge(None)
     yield
-    attention.set_directed_judge(None)
     attention.reset()
     _trace.adopt("")
 
@@ -90,139 +88,6 @@ def _admit(text: str, *, context: str, now: float, trace: str):
         await asyncio.gather(*list(attention_lines._JUDGE_TASKS))
         return v
     return asyncio.run(go())
-
-
-@pytest.mark.parametrize("lang", ["es", "en"])
-def test_talk_between_passengers_is_admitted_but_does_not_keep_the_window_open(lang):
-    addressed, ctx = CAR[lang]["addressed"]
-    side, ctx2 = CAR[lang]["side"]
-    attention.set_directed_judge(_judge_says({side: {"directed": False, "request": False}}))
-    t0 = 1000.0
-    attention.note_directed(now=t0)                         # his order opened the conversation (wake word, say)
-    attention.open_line(attention.Verdict(True, "wakeword", by_act=True), text=addressed, trace="T1", now=t0)
-    v = _admit(side, context=ctx2, now=t0 + 10, trace="T2")
-    assert v.reason == "active_window"
-    assert attention._state["last_directed"] == t0, "a line judged not addressed gave its renewal back"
-    # The reply to it is not conversation with HIM either: its chunks renew nothing…
-    _trace.adopt("T2")
-    attention.note_directed(now=t0 + 12)
-    assert attention._state["last_directed"] == t0, "the reply to talk between passengers renewed the window"
-    # …and neither does its falling edge.
-    attention.note_bot_speech(True, now=t0 + 12)
-    attention.note_bot_speech(False, now=t0 + 15)
-    assert attention._state["last_directed"] == t0, "the agent's own mouth re-anchored a window nobody opened"
-    assert attention.window_warm(now=t0 + 29)
-    assert not attention.window_warm(now=t0 + 31), "the window must die 30 s after the last ADDRESSED exchange"
-    assert attention.licence("T2") is False
-
-
-@pytest.mark.parametrize("lang", ["es", "en"])
-def test_an_addressed_line_inside_the_window_renews_it(lang):
-    addressed, ctx = CAR[lang]["addressed"]
-    attention.set_directed_judge(_judge_says({addressed: {"directed": True, "request": True}}))
-    t0 = 1000.0
-    attention.note_directed(now=t0)
-    _admit(addressed, context=ctx, now=t0 + 20, trace="T3")
-    assert attention._state["last_directed"] == t0 + 20
-    _trace.adopt("T3")
-    attention.note_directed(now=t0 + 22)                    # the reply's chunk
-    assert attention._state["last_directed"] == t0 + 22
-    assert attention.licence("T3") is True
-
-
-@pytest.mark.parametrize("lang", ["es", "en"])
-def test_a_lone_operator_is_never_asked_anything_new(lang):
-    """The quiet room: everything he says is for the agent and every order is a request. Nothing renews less,
-    nothing licenses less, and an act that leaves runs exactly as before."""
-    from nucleo import consent
-    lines = LONE[lang]
-    attention.set_directed_judge(_judge_says({t: {"directed": True, "request": True} for t in lines}))
-    t0 = 1000.0
-    attention.note_directed(now=t0)
-    for i, text in enumerate(lines, 1):
-        now = t0 + 8 * i
-        v = _admit(text, context="ok", now=now, trace=f"L{i}")
-        assert v.reason == "active_window"
-        assert attention._state["last_directed"] == now, f"his own line did not renew the window: «{text}»"
-        _trace.adopt(f"L{i}")
-        assert consent.decide(level="standard", policy_key="messaging.send_new")["verdict"] == consent.RUN, \
-            f"his own clear order was asked about: «{text}»"
-
-
-@pytest.mark.parametrize("lang", ["es", "en"])
-def test_an_assent_after_an_offer_starts_nothing_without_asking(lang):
-    from nucleo import consent
-    assent, ctx = CAR[lang]["assent"]
-    attention.set_directed_judge(_judge_says({assent: {"directed": True, "request": False}}))
-    t0 = 1000.0
-    attention.note_directed(now=t0)
-    _admit(assent, context=ctx, now=t0 + 5, trace="T4")
-    assert attention._state["last_directed"] == t0 + 5, "an addressed line renews the window"
-    _trace.adopt("T4")
-    v = consent.decide(level="standard", policy_key="messaging.send_new", his_yes=True)
-    assert v["verdict"] == consent.ASK_CONSENT and v.get("unlicensed"), \
-        "an act that leaves ran from a line that was not a request — and his_yes may not clear it"
-    # A plain data-op on a card (standard, no consent class) is not an act that leaves: unchanged.
-    assert not consent.decide(level="standard").get("unlicensed")
-
-
-@pytest.mark.parametrize("lang", ["es", "en"])
-def test_a_wake_word_and_a_typed_line_are_never_judged(lang):
-    async def _judge(text, context):
-        raise AssertionError("a line addressed by an act of his is never judged")
-    attention.set_directed_judge(_judge)
-    text = "Johnny, pon música" if lang == "es" else "Johnny, play some music"
-    attention.set_assistant_name("Johnny")
-
-    async def go():
-        _trace.adopt("W1")
-        v = await attention.evaluate_content(text, context="ok", now=1000.0)
-        attention.open_line(v, text=text, now=1000.0)
-        await asyncio.gather(*list(attention_lines._JUDGE_TASKS))
-        return v
-    assert asyncio.run(go()).reason == "wakeword"
-    assert attention.licence("W1") is None, "a wake word licenses nothing new: unknown keeps today's path"
-    typed = "apúntame pan" if lang == "es" else "add bread to my list"
-    attention.note_directed(now=2000.0)
-    attention.note_typed(now=2000.0, text=typed)
-
-    async def go2():
-        _trace.adopt("Y1")
-        v = await attention.evaluate_content(typed, context="ok", now=2000.0)
-        attention.open_line(v, text=typed, now=2000.0)
-        await asyncio.gather(*list(attention_lines._JUDGE_TASKS))
-    asyncio.run(go2())
-    assert attention_lines._LINES["Y1"]["addressed"] is True and attention.licence("Y1") is None
-    attention.set_assistant_name("")
-
-
-def test_a_failed_judge_leaves_the_line_as_admitted():
-    async def _judge(text, context):
-        raise RuntimeError("provider down")
-    attention.set_directed_judge(_judge)
-    attention.note_directed(now=1000.0)
-    _admit("algo", context="ok", now=1005.0, trace="F1")
-    assert attention._state["last_directed"] == 1005.0
-    assert attention.licence("F1") is None
-
-
-def test_an_armed_delivery_still_reanchors_after_an_unaddressed_line():
-    attention.set_directed_judge(_judge_says({"bla": {"directed": False, "request": False}}))
-    attention.note_directed(now=1000.0)
-    _admit("bla", context="ok", now=1005.0, trace="D1")
-    attention.note_addressed_speech(now=1010.0)               # a finished errand is about to speak to him
-    attention.note_bot_speech(True, now=1010.0)
-    attention.note_bot_speech(False, now=1020.0)
-    assert attention._state["last_directed"] == 1020.0, "a delivery owed to him opens the window it always did"
-
-
-def test_the_judge_answers_both_questions_and_old_shapes_still_parse():
-    assert attention._parse_judgement('{"directed": true, "request": false}') == {"directed": True, "request": False}
-    assert attention._parse_judgement('```json\n{"directed": false}\n```') == {"directed": False, "request": None}
-    assert attention._parse_directed('{"directed": true, "request": true}') is True
-    assert attention._as_judgement(True) == (True, None)
-    assert attention._as_judgement({"directed": True, "request": False}) == (True, False)
-    assert '"request"' in attention._DIRECTED_SYSTEM
 
 
 # ── the one door a worker starts through ─────────────────────────────────────────────────────────────────

@@ -292,9 +292,3 @@ def test_every_new_op_is_declared_and_handled_and_the_cards_own_report_is_intern
     assert acts["search"].get("view") is True
 
 
-def test_the_model_is_offered_the_new_ops_and_never_the_internal_one():
-    from widgets import brief
-    row = next(ln for ln in brief.for_prompt(open_ids=["musica"]).splitlines() if ln.startswith("- musica "))
-    for op in NEW_OPS:
-        assert op in row, op
-    assert "played" not in row and "enrich_art" not in row

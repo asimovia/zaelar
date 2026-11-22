@@ -343,29 +343,6 @@ def _match_system(q: str, q_padded: str, q_tokens: list):
     return (best_id, best) if best >= _THRESHOLD else (None, 0.0)
 
 
-def rank(query: str, limit: int = 8) -> list[tuple[float, dict]]:
-    """PUBLIC widget ranking against a phrase, ONLY by name/alias — the same signal (and cached index) used by
-    `identify()`, but returning the top N instead of requiring an unambiguous winner.
-
-    Exists for PROGRESSIVE SELECTION (`widgets/selection.py`): the widget he NAMES is promoted to the top-K, so one
-    at position 4,000 is not invisible. RETRIEVAL, not understanding: only name/alias similarity.
-
-    Returns [(score, manifest)] sorted desc, already filtered by `_THRESHOLD` (below that there is no real signal).
-    Cost: O(N) over an already normalized in-RAM index (~µs per widget); does no I/O and does not re-parse manifests."""
-    q = _norm(query)
-    if not q:
-        return []
-    q_padded = f" {q} "
-    q_tokens = [t for t in q.split() if t not in _STOP]
-    scored = []
-    for row in _identify_index():
-        s = _alias_score(q, q_padded, q_tokens, row["aliases"], row["alias_tokens"])
-        if s >= _THRESHOLD:
-            scored.append((s, row["w"]))
-    scored.sort(key=lambda sw: (-sw[0], str(sw[1].get("id", ""))))
-    return scored[:max(0, int(limit))]
-
-
 def identify(query: str, open_ids: list | None = None, recent_ids: list | None = None) -> dict:
     """Two passes over ONE resolver (see `_identify_once` for the contract): the exact names first; only when they
     name NOTHING at all — no widget, no surface, no candidates — the same names again in any grammatical number

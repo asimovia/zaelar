@@ -20,15 +20,10 @@ from livekit.agents import (
 from ..core.config import SETTINGS
 from ..core.logging import setup_console_logging
 from ..speech.tts import start_prewarm
-from .first_air import FirstAir, decide_kickoff, greeting_prompt, kickoff_recent, mark_kickoff, silent_first_run  # noqa: F401
+from .first_air import FirstAir  # noqa: F401
 from .prewarm import prewarm  # noqa: E402,F401 — V2-778 F1: moved, imported back under its name
 
 logger = logging.getLogger("zaelar.agent")
-
-
-# GUARD: one kickoff per room (V2-047 F8) — moved to `first_air.py` with V2-745, re-exported under the
-# historical private names so every call site and test here reads unchanged.
-_kickoff_recent, _mark_kickoff = kickoff_recent, mark_kickoff
 
 
 def _endpointing_opts(flux: bool | None = None) -> dict:

@@ -17,7 +17,6 @@
 # back door closes and the front one stays open. Both halves are asserted here; a fix that took the hatch
 # out altogether would pass half of this file and fail the other.
 #
-import asyncio
 
 import pytest
 
@@ -29,10 +28,8 @@ def _clean_env(monkeypatch):
     for k in ("ZAELAR_ATTENTION", "ZAELAR_ATTENTION_WINDOW", "ZAELAR_WAKEWORDS"):
         monkeypatch.delenv(k, raising=False)
     attention.reset()
-    attention.set_directed_judge(None)
     yield
     attention.reset()
-    attention.set_directed_judge(None)
 
 
 def _streak(n: int, now: float) -> None:
@@ -52,16 +49,6 @@ def test_a_streak_of_discards_does_not_open_a_cold_turn_in_a_wake_word_mode(monk
     v = attention.evaluate("Me llamo Paco.", now=now)
     assert not v.directed, "his own measured case: answered without the word ever being said"
     assert v.reason == "ambient"
-
-
-def test_the_streak_still_opens_a_cold_turn_in_always(monkeypatch):
-    # V2-743 intact where it was measured to be needed: no wake word exists in this mode, so speech that
-    # keeps coming while nobody answers is the only signal left that he is talking to a wall.
-    monkeypatch.setenv("ZAELAR_ATTENTION", "always")
-    now = 1000.0
-    _streak(2, now)
-    v = asyncio.run(attention.evaluate_content("¿Hola?", context="Zaelar dijo algo", now=now))
-    assert v.directed and v.reason == "unanswered_repeat"
 
 
 @pytest.mark.parametrize("mode,expected", [

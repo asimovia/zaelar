@@ -159,32 +159,5 @@ def _brief(answers: dict, *, open_ids=("youtube",)):
 
 # ── 6 · THE RECORD HAS TO SAY WHAT THE MODEL HAD IN FRONT OF IT ───────────────────────────────────
 
-def test_the_prompt_excerpt_keeps_what_is_ON_SCREEN():
-    """Third time this excerpt has cost a diagnosis (V2-195 lost the tail, V2-255 the memory). The
-    on-screen band lives in the middle, and answering «did it know?» meant reconstructing the digest by
-    hand against a store that had already moved on."""
-    screen = ("items ahora (de lo ABIERTO — referéncialos por lenguaje natural):\n"
-              "- youtube (contenido en pantalla):\n  1. Apolo 11\n  2. El Viaje a La Luna\n")
-    out = _obs._prompt_excerpt("H" * 6000 + "relleno " * 600 + screen + "relleno " * 600 + "T" * 7000)
-    assert "2. El Viaje a La Luna" in out, "the record cannot answer «did the model see the band?»"
-    assert "OMITIDOS del centro" in out, "…and it still says what it dropped"
-
-
-def test_a_short_prompt_is_still_returned_whole():
-    assert _obs._prompt_excerpt("corto") == "corto"
-
-
-def test_a_prompt_with_no_screen_block_behaves_exactly_as_before():
-    out = _obs._prompt_excerpt("H" * 6000 + "x" * 4000 + "T" * 7000)
-    assert "OMITIDOS del centro" in out and out.startswith("H") and out.endswith("T")
-
-
-def test_the_screen_slice_is_BOUNDED():
-    """This is the excerpt, not the prompt: a long screen is cut with its own marker rather than
-    swallowing the budget the head and the tail are there to protect."""
-    big = "items ahora (de lo ABIERTO" + "z" * 20_000
-    out = _obs._prompt_excerpt("H" * 6000 + big + "T" * 7000)
-    assert "pantalla recortada" in out and len(out) < 6000 + 7000 + _obs._ON_SCREEN_MAX + 500
-
 
 # ── 7 · THE DISAGREEMENT THAT LEFT NO TRACE ───────────────────────────────────────────────────────

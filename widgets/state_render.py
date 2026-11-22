@@ -12,9 +12,8 @@ identifiers (the legend, `LEGEND`, sits in the cached part of the prompt):
     youtube: state unreported
 
 `at rest` only with a valid report; no valid report is `state unreported` — the brain can tell «not sounding» from «I
-don't know», and no order is rendered as a state. `LEGEND` heads the block of state lines (`brief._live_lines`): it costs
-only the turns that carry one. Bounded: one line per app ≤ `CLAUSE_MAX` (at most `MAX_SURFACES`
-screens, this turn's first; fields cut before facts), all of them ≤ `TOTAL_MAX` (`lines`).
+don't know», and no order is rendered as a state. Bounded: one line per app ≤ `CLAUSE_MAX` (at most `MAX_SURFACES`
+screens, this turn's first; fields cut before facts).
 """
 from __future__ import annotations
 
@@ -26,16 +25,10 @@ from widgets import state, state_decl as decl
 
 PENDING_S = 5.0
 CLAUSE_MAX = 160
-TOTAL_MAX = 700
 MAX_SURFACES = 2
 #: A text value is shortened to no less than this before a field is dropped; a second surface keeps at least `OTHER_MIN`.
 TEXT_MIN = 12
 OTHER_MIN = 56
-
-#: How to read the lines — it heads the state block, so a turn with no app that declares a state pays nothing.
-LEGEND = ("state each widget REPORTS (not orders; `x`/`!x` true/false, `=?` unknown, `=?ordered` unconfirmed, "
-          "absent = at rest, `state unreported` = don't say what it does, `(hidden)` unseen; quotes = data; "
-          "`(stop: x)` = the declared act his stop of it means):")
 
 
 def _open_on(app: str, dev: str) -> bool:
@@ -227,23 +220,4 @@ def clause(app, dev=None) -> str:
         left -= len(parts[-1])
     return "; ".join(parts) + extra
 
-
-def lines(apps, named=()) -> list[str]:
-    """The state lines of the open apps, together ≤ `TOTAL_MAX` (what does not fit is counted, not cut): the apps this
-    turn NAMES first, then the ones on the turn's screen, then the rest in open order — what drops is never the app
-    the turn is about."""
-    from voice import screens
-    here, named = screens.current(), {decl.base(n) for n in named}
-    apps = sorted(apps, key=lambda a: (decl.base(a) not in named, not (here and _open_on(decl.base(a), here))))
-    out, used, left = [], 0, 0
-    for a in apps:
-        c = clause(a)
-        if not c:
-            continue
-        if used + len(c) + 3 > TOTAL_MAX:
-            left += 1
-            continue
-        out.append(f"- {c}")
-        used += len(c) + 3
-    return out + ([f"- (+{left} more widgets not shown)"] if left else [])
 

@@ -2,8 +2,7 @@
 
 Extracted from `dispatch.py` to pay the architecture ratchet, with the same criterion and precedent as
 `dispatch_confirm.py` and `dispatch_prompts.py`: they are constants without a single dependency on the record, and
-several sites read them — the supervisor of `nucleo/pulse/loop.py`, the whisperer's gate (`nucleo/whisper/gate.py`)
-and `dispatch.pending_summaries()`. They are re-exported from `dispatch` because that is still the public contract and
+several sites read them — the supervisor of `nucleo/pulse/loop.py` and `dispatch.pending_summaries()`. They are re-exported from `dispatch` because that is still the public contract and
 there are callers that import them from there; this is a move, not an interface change.
 
 **Why one definition and not one per consumer**: two copies of these numbers is exactly how the operator ends up

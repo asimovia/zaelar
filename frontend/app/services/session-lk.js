@@ -724,7 +724,7 @@ export async function start() {
     health.watchAudioContext(audio.context());   // V2-788: suspended/interrupted → the speaker's health
 
     // --- LiveKit room ---
-    const tk = await api.lkToken(_outbox.size() > 0);
+    const tk = await api.lkToken();
     const { token, url, ok } = tk;
     if (arrival.tokenVerdict(tk) === "starting") {
       // V2-873 — the engine's worker is still registering: a room now would never get its agent. Release what this

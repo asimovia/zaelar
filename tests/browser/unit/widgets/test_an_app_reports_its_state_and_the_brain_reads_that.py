@@ -183,16 +183,6 @@ def test_the_clause_is_neutral_rest_is_not_unknown_and_data_is_quoted(probe):
         "a field never reported read as rest, or a hidden mount was not marked (or a patch unhid it)"
 
 
-def test_the_lines_keep_their_budget(probe):
-    big = {f"long_field_name_{j}": "x" * 60 for j in range(4)}
-    for i in range(6):
-        for d in (A, B):
-            assert _snap(app=f"share{i}", dev=d, **big)[0] == 200
-    got = state_render.lines([f"share{i}" for i in range(6)] + ["probe"])
-    assert all(len(ln) <= state_render.CLAUSE_MAX + 2 for ln in got), [len(ln) for ln in got]
-    assert sum(len(ln) + 1 for ln in got) <= state_render.TOTAL_MAX + 40 and got[-1].endswith("more widgets not shown)")
-    assert "facts:" in got[0], "the facts were cut before the fields"
-
 
 def test_a_declaration_is_checked(probe):
     assert state_decl.problem(PROBE) is None
@@ -204,16 +194,6 @@ def test_a_declaration_is_checked(probe):
     assert "enum" in state_decl.problem({"state": {"order": {}, "report": {"x": "enum:a|b, facts: sound_on"}}})
     assert "name" in state_decl.problem({"state": {"order": {}, "report": {"x": "bool"}, "facts": ["f\nx"]}})
 
-
-def test_the_state_lines_live_in_the_turns_state_and_the_shelf_does_not_move(probe):
-    from widgets import brief
-    _snap(**FULL)
-    shelf1, now1 = brief.for_prompt_split(["probe"], [])
-    _snap(n=2, full=False, playing=False, title="Another")
-    shelf2, now2 = brief.for_prompt_split(["probe"], [])
-    assert shelf1 == shelf2, "the cached shelf moved with a report"
-    assert f"{state_render.LEGEND}\n- {state_render.clause('probe')}" in now2 and now1 != now2
-    assert "probe@" not in shelf1 and state_render.LEGEND not in shelf1
 
 
 def test_the_worker_and_the_turn_read_the_same_state(probe):

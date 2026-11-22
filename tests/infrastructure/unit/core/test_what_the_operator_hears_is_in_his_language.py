@@ -201,14 +201,6 @@ def test_the_stalled_ending_is_formatted_from_the_table():
     assert "7 min" in line and "stopped answering" in line
 
 
-def test_a_language_with_no_spec_of_its_own_is_not_asked_either():
-    """A generated language has no `LangSpec`, so it inherits the product default — and the safe default is
-    not asking about a distinction we cannot confirm exists."""
-    from i18n import langs as L
-    assert L.LANGUAGES["en"].treatment_question == ""
-    assert L.spec("ja").treatment_question == L.LANGUAGES[L.current_code()].treatment_question
-
-
 # ── 4c · the DATA gate's own sentences (V2-707 F6, 2026-09-16) ─────────────────────────────────────────
 # V2-682 fixed the two gates in `nucleo/danger.py` and left the third one — the one that asks about a
 # widget's own DATA — composing its prose inside `widgets/confirm_gate.py`. Thirty

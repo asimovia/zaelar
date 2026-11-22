@@ -198,8 +198,8 @@ DOMAINS: list[dict] = [
             "paths": ["tests/browser/unit/documento/test_the_blank_sheet_holds_one_thing_to_read.py",
                       "tests/browser/unit/documento/test_the_sheet_goes_to_a_section.py"]},
         {"id": "2.2", "title": "Bucle de diálogo y anti-degeneración", "ch": UNIT, "paths": ["tests/agent_headless/unit/test_loop.py", "tests/agent_headless/unit/flash/test_the_wait_goes_out_with_the_rows.py"]},
-        {"id": "2.3", "title": "Prompt / skeleton / chispas", "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_promise_backstop_window.py", "tests/agent_headless/unit/flash/test_local_business.py", "tests/agent_headless/unit/flash/test_browser_progress_is_stated.py", "tests/agent_headless/unit/flash/test_opening_a_card_is_not_delivering.py", "tests/agent_headless/unit/flash/test_a_wall_names_where_to_go_next.py", "tests/agent_headless/unit/flash/test_finished_browser_task_is_a_fact.py", "tests/agent_headless/unit/test_skeleton.py", "tests/agent_headless/unit/test_sparks.py"]},
-        {"id": "2.4", "title": "Cliente LLM rápido, reintento y RELEVO por latencia", "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_provider_chain.py", "tests/agent_headless/unit/flash/test_the_relay_ceiling_does_not_revive_a_dead_tier.py", "tests/agent_headless/unit/flash/test_the_text_channel_relays_too.py", "tests/agent_headless/unit/flash/test_same_account_relay.py", "tests/agent_headless/unit/flash/test_zai_is_the_workers_only.py", "tests/agent_headless/unit/flash/test_the_third_surface_shows_pills_too.py", "tests/agent_headless/unit/flash/test_the_artifact_shows_the_memory_it_was_given.py", "tests/cluster/unit/test_brain_relay.py", "tests/agent_headless/unit/workers/test_deepseek_rung.py", "tests/agent_headless/unit/flash/test_fast_client.py", "tests/agent_headless/unit/flash/test_fast_client_retry.py", "tests/agent_headless/unit/flash/test_a_client_is_never_shared_across_event_loops.py", "tests/agent_headless/unit/flash/test_voice_failover.py"]},
+        {"id": "2.3", "title": "Prompt / skeleton / chispas", "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_promise_backstop_window.py", "tests/agent_headless/unit/flash/test_local_business.py", "tests/agent_headless/unit/flash/test_browser_progress_is_stated.py", "tests/agent_headless/unit/flash/test_a_wall_names_where_to_go_next.py", "tests/agent_headless/unit/flash/test_finished_browser_task_is_a_fact.py", "tests/agent_headless/unit/test_skeleton.py", "tests/agent_headless/unit/test_sparks.py"]},
+        {"id": "2.4", "title": "Cliente LLM rápido, reintento y RELEVO por latencia", "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_provider_chain.py", "tests/agent_headless/unit/flash/test_the_relay_ceiling_does_not_revive_a_dead_tier.py", "tests/agent_headless/unit/flash/test_the_text_channel_relays_too.py", "tests/agent_headless/unit/flash/test_same_account_relay.py", "tests/agent_headless/unit/flash/test_zai_is_the_workers_only.py", "tests/agent_headless/unit/flash/test_the_third_surface_shows_pills_too.py", "tests/cluster/unit/test_brain_relay.py", "tests/agent_headless/unit/workers/test_deepseek_rung.py", "tests/agent_headless/unit/flash/test_fast_client.py", "tests/agent_headless/unit/flash/test_fast_client_retry.py", "tests/agent_headless/unit/flash/test_a_client_is_never_shared_across_event_loops.py", "tests/agent_headless/unit/flash/test_voice_failover.py"]},
         {"id": "2.5", "title": "Escalado / dispatch / workers", "ch": UNIT, "paths": [
             # V2-530 — un encargo se LLAMA algo, y no es la cadena con la que se pidió. Medido en la sesión
             # `7cab1afd`: las dos hojas del operador se titulaban «Sanidad con Sanitas en Soria» y «Me parece
@@ -886,8 +886,6 @@ DOMAINS: list[dict] = [
                                 "que lo es, en vez de dejarle reintentar a ciegas",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_a_relieved_worker_stops_writing_the_state.py"]},
-        {"id": "2.17", "title": "Un «sí» a la confirmación arranca la tarea; no la termina", "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/flash/test_confirm_ack_is_a_start.py"]},
         # 2026-08-20: el turno que llevaba «Resérvame mesa en Casa Lucio» falló en el proveedor y devolvió
         # `ok: False` — la ventana se escribía SOLO al final, así que la petición se fue con él. Cinco turnos
         # después zaelar hablaba del encargo ANTERIOR y decía «no tengo constancia de ese encargo en mi
@@ -1088,14 +1086,10 @@ DOMAINS: list[dict] = [
         {"id": "2.10", "title": "Puente git acotado + dev worker (V2-076)", "ch": UNIT, "paths": [
             "tests/agent_headless/unit/test_dev_worker.py",
             "tests/agent_headless/unit/test_dev_worker_guard.py"]},
-        {"id": "2.11", "title": "Conversación sintética + juez", "ch": CHAT, "live": True,
-            "cmd": "./.venv/bin/python -m tests.agent_headless.harness.run"},
     ]},
     {"id": "3", "name": "VOZ", "nodes": [
         {"id": "3.1", "title": "Atención / VAD / endpointing", "ch": VOICE, "paths": [
             "tests/voice/unit/test_an_unanswered_operator_is_not_judged.py",
-            "tests/voice/unit/test_the_cold_judge_starts_on_the_eager_end_of_turn.py",
-            "tests/voice/unit/test_a_stop_keeps_the_rest_of_the_order.py",
             # V2-338: un 200 con cuerpo vacío no es una respuesta del juez — la regla existía solo en la pata
             # de DeepSeek; GLM vacío se devolvía como respuesta y el relevo (que salta por excepción) no corría.
             "tests/use_cases/unit/test_an_empty_judge_body_is_not_an_answer.py", "tests/voice/unit/test_endpointing.py",
@@ -1456,8 +1450,6 @@ DOMAINS: list[dict] = [
         # V2-833 F8 — disarmed 2026-11-02 (the drop of the reflex words, the hold, the first-word deadline, the wait at the
         # stream's end, the read-only calls, the LICENCE floor, the noise branch, the brief's question, the turn's trigger,
         # the notes re-queued, `heard`, the cover, the act that speaks, the configured-language door) → red, each alone.
-        {"id": "3.175", "title": "«Unreadable» is a STATE of the turn: the brief asks whether the sentence can be read (`readable`: clear · garbled · noise); under a sure unreadable verdict the reflex pass's words are held from the first word (a brief in flight waited for until it lands or the stream ends — V2-893 L2 replaced the filler deadline: the words follow the act) — a pass that ACTED keeps them, one that called nothing or only read is dropped unsaid — and the turn says ONE `not_understood_lines` line from the table; the model's own `not_understood` call says the same line when it said nothing; no model runs again on this path (V2-833 F7/F8; the deliberate second look went in V2-851 F5, disarmed 2026-11-05: the line removed → red); since 2026-11-12 (A5) the hold is read at the VETO floor — a `garbled` reading under 0.85 keeps the model's words (a 0.5 reader was eating the answer to his «sí»)",
-            "ch": UNIT, "paths": ['tests/voice/unit/test_an_unclear_turn_gets_one_deliberate_look.py']},
         # V2-832 (audit A13) — disarmed 2026-11-01 (the base card's view read for an instance; the search tied to a card name) → red.
         # V2-831 audit A2b — disarmed 2026-11-01 (widget_intent's close ignores the pick) → red.
         # V2-831 T-02c — disarmed 2026-11-01 (gestures not read as his act; the bulk close not recorded as one) → red.
@@ -1531,9 +1523,6 @@ DOMAINS: list[dict] = [
         # respuesta. 48 generados, 0 oídos a tiempo, y el operador diciéndole «parece que te has quedado tonto» a un
         # agente que estaba trabajando. Aquí se reproduce el pegado y se fija la costura fuera de banda.
         # V2-393 — un barge-in no tiene OBJETO: «páralo» va sobre una cosa y se comía el turno entero.
-        {"id": "3.14", "title": "«páralo» lleva objeto: no es un barge-in · y «párate» lo sigue siendo",
-            "ch": UNIT,
-            "paths": ["tests/voice/unit/test_paralo_lleva_objeto.py"]},
         # V2-095 (2026-08-14): el límite del turno era SOLO acústico, así que un operador que piensa en voz alta
         # abría un turno por pausa y el siguiente fragmento lo cancelaba — 22 prompts, 18 cancelados y CERO
         # respuestas en 161 s de dictado. El corpus del test son las 89 transcripciones REALES de esa sesión: la
@@ -1590,8 +1579,6 @@ DOMAINS: list[dict] = [
         # que se pueda apagar, y que apagada no vuelva.
         # A7 (2026-11-12) — disarmed the same day (start() returns before the language · the block ignores the turn · the
         # close needs the name only · the offer is never persisted: 4 reds).
-        {"id": "3.206", "title": "The introduction is one phase, run once, and it closes (A7): the watcher subscribes at boot BEFORE the language is locked and reads the condition per turn; the block reads THE TURN — his answer to our question (`answer_frame.answers_ours`, or a sure `answer` verdict) is told to the model CONDITIONALLY («if what he just said answers what you asked, you know it») — by the answer rule over the question the builder read ONCE and passed, or a sure `answer` verdict even when our reply did not end on the question; never a goal guessed from the order (I1: «sí, claro» / «Madrid», ES and EN) — while the state is still empty; the deterministic close needs his name AND the offer told (`intro_offer_told`, persisted by the close of the very turn whose prompt carried it — bound by the real `voice.trace`, so a compose outside a turn settles nothing — and only when our reply carries our own name slot, a necessary-not-sufficient residual); the recheck after the memory agent is deterministic only (the judge ran twice); `turn.completed` is published with the prompt capture off (the phase never closed); the wake-word line forbids asking his name only when the state has it; a fresh session ES and EN closes in three turns and the fourth prompt carries no block",
-            "ch": UNIT, "paths": ["tests/infrastructure/unit/core/test_the_introduction_closes_in_three_turns.py"]},
         # V2-929 (2026-11-17) — disarmed the same day (the presentation dropped from the block · a reply without the name
         # settles it · the voice verdict persists nothing · the line forgets the phone: each red).
         {"id": "3.236", "title": "The first-run presentation is said ONCE per install, in his language (V2-929): the first prompt of an install carries THAT language's `introduction.presentation` (its name, word activation, that its name and voice are his to change, one operator, his name) with the catalogue's name in it, ES and EN; the turn that carried it settles it only when its reply names the agent, and then no later first turn carries it or the bare offer it told; a reply that did not present itself leaves it for the next free turn; the flag is an agent-side key, so the reset that starts over says it again",
@@ -1676,9 +1663,6 @@ DOMAINS: list[dict] = [
                                  "le pone nombre a una cita", "ch": UNIT,
             "paths": ["tests/browser/unit/agenda/"
                       "test_a_connected_calendar_is_never_asked_to_connect.py"]},
-        {"id": "3.46", "title": "Un cierre COMPUESTO no se come el resto de la frase", "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/flash/"
-                      "test_a_compound_close_does_not_swallow_the_rest.py"]},
         # V2-807 T-06 — a word-level guess FILLS a missing target and never replaces the card the model named
         # («where is it? open it» + `show_widget(documento)` became the browser); a second pass never mints a web
         # address nobody said; the show grammar proposes and a sure verdict decides. Disarmed 2026-10-26 → red.
@@ -3531,9 +3515,6 @@ DOMAINS: list[dict] = [
             "ch": VOICE, "paths": ["tests/voice/unit/test_the_ear_and_the_voice_have_a_remote_stand_in.py"]},
         {"id": "3.231", "title": "Kill the titular ear or voice and the agent still hears and speaks through the stand-in (LiveKit's real FallbackAdapter as the engine builds it): the switch alert names the titular's error (also a raw refused socket or a 402 at the upgrade, one episode per cause, no spoken words), the stand-in's usage is billed to the stand-in across the voice process → body seam, a voice marked down comes back once it answers, a hung titular is bounded on its own clock (shadow by default), and the unused relay hands each frame on as the titular made it (V2-896)",
             "ch": VOICE, "paths": ["tests/voice/unit/test_a_dead_titular_is_heard_and_spoken_by_the_stand_in.py"]},
-        {"id": "2.770", "title": "A failed kickoff greets instead of asking the operator to repeat words he never said; a reply keeps «say that again»",
-            "ch": UNIT,
-            "paths": ["tests/voice/unit/test_a_failed_kickoff_never_asks_to_repeat.py"]},
         # V2-795 — «pon la siguiente» asked twice: the second identical `next {}` was eaten as context-bleed and the
         # turn said «No lo he hecho». A STEP is declared by its card (`"repeatable": true`) and read generically.
         {"id": "2.799", "title": "A step op asked again is another step, never a drag: the anti-drag guard reads the card's own `repeatable` declaration (music and video next/volume), and a repeated WRITE is still a drag (V2-795)",
@@ -3588,8 +3569,6 @@ DOMAINS: list[dict] = [
         {"id": "2.1658", "title": "An idle engine asks its host to SUSPEND it and falls back to the clean exit: the wake report goes out first (a failed one keeps it up), then the goodnight, then the sleep endpoint — 202 waits to be suspended and exits if nothing happens, 200 is a resume already, a refusal or no answer is the exit, and a suspend followed by a resume (read from the clocks on the pulse, before any stop decision) never exits; a resume starts the idle state over; a visible connected screen is presence; a widget's background tick is not activity; a job ⏻ held past its instant holds nothing up",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/test_an_idle_engine_sleeps_and_wakes.py"]},
-        {"id": "2.1659", "title": "The answer to a waiting question is yes, no or NEITHER (V2-873, ES/EN): a parked errand waiting on its row is answered by the brief's pick, never by the task gate's word reading; with no pick, «vale cierra los resultados» (a yes word opening a sure app order) is neither and the errand keeps waiting, a bare «vale» is the yes; the word reader decides alone only a reply made of answer words of one side («sí, hazlo», «ok go ahead») — «vale para el vídeo y cierra youtube» and «sí, y cierra el vídeo» are read by the verdicts — and a yes/no word that answered nothing is SAID (`errand_still_waiting`)",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_a_yes_that_opens_another_order_is_neither.py"]},
         {"id": "2.1661", "title": "A canvas gesture is an end state the SCREEN reports, and a card's own `close` declares what it does (V2-873, V7, ES/EN): close / minimise / full screen owe `canvas <card> closed|minimized|maximized` from the canvas report, checked by the circuit like any declared end state; youtube's `close` declares the player emptied (`videoId` absent), never the app closed, and no example of its descriptor calls the app by its catalogue name",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_a_canvas_gesture_is_owed_to_the_screen.py"]},
         {"id": "2.1663", "title": "Every CRITICAL event of the vocabulary has a door that emits it (V2-873): a critical errand class read unsure starts the errand only because money and accounts are still asked where they happen — `payment.authorize` at the browser's click gate, `errand.<class>` at the worker door",
@@ -3771,8 +3750,6 @@ DOMAINS: list[dict] = [
         # never · no TTL · no in-flight guard · no line ceiling · no char ceiling → each red).
         # 2026-11-12 (release v3.150): the default mode follows the deployment — disarmed (row read for `local` always ·
         # fallback always shadow → each red).
-        {"id": "2.1721", "title": "The whisperer fills a typed slot BETWEEN turns, in shadow (V2-889 F2): a deterministic gate over verdicts the turn already paid for (a doubt-band verdict, garbled, a complaint, several acts, an open/waiting/stalled thread in play, an undecided route, a would-split) fires at 2 — a sure music order scores 0, a sure greeting/comment/answer with no thread in play never fires, a door verdict not on the handle counts 0; a fired whisper writes nothing outside its `whisper` events (database, workspace, brief handle unchanged); its slot is stale when its thread moved, expired past 90 s, late when it lands after the next turn began, judged once; one call in flight and no refire while the thread has not moved; the slot keeps only declared, sourced fields and its rendering is ≤4 lines/≤600 chars, wired into no prompt; the reasoner's max_tokens carries its reasoning budget + 400; it lives beside the conversation manager (`nucleo/whisper/`), OFF by default on every deployment and with no subscriber (V2-942 W1), and `ZAELAR_WHISPER` still overrides it",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/whisper/test_the_whisperer_fills_a_slot_in_shadow.py"]},
         # The kindergarten bench, MULTI-TURN (2026-11-12): a conversation judged by where it LEFT things. The judge and the
         # one door the bench opens are pinned here; the bench itself (live, model calls) is the node below.
         {"id": "2.1722", "title": "The multi-turn kindergarten bench judges the END STATE, not the wording: every class (answer to its own «¿cuál?», «no, la otra», «I meant…», a pronoun «cancélalo», a request built over three turns, «sí» to its own offer) in ES and EN; a correction that added instead of moving is red, a message act to the other person is red even when the right one also went, a reply to an inbox row counts as a send; inside the dry turn only the agenda's and the directory's `widget.data` door opens (the isolated store) — a message, a worker, a cron stay closed",
@@ -3896,8 +3873,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_a_rename_never_takes_another_appointments_name.py"]},
         {"id": "2.450", "title": "The queue's `move` takes the OTHER row — «put X before/after Y» (`before`/`after`, a number or a title) and the widget does the slot arithmetic; the playing video keeps playing; same row or unknown row refused (la-cola-de-video, 2026-10-11)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_reorder_names_the_other_row.py"]},
-        {"id": "2.454", "title": "`move`'s descriptor carries the reorder words under the 200-char cut and `sort_list` points at it — «cambia el orden: ponlo antes que…» split the verdict (none 0.45, canvas arrange 0.84) and sent a 100 s Brain Worker",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_the_move_descriptor_carries_the_reorder_words.py"]},
         {"id": "2.460", "title": "The queue's `move` reads a SLOT («first», «el primero», «al final», `position` as the model spells `to`) and «the one playing»; a refusal names the MISSING half — the video or the slot — through a bundle key in both languages, and a move that changes nothing is refused so the repair reads his words (la-cola-de-video ES, 2026-10-11: «Dime a qué posición» over «ponlo el primero»)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_move_reads_the_slot_and_the_one_playing.py"]},
         # 2026-10-11 — `la-cola-de-video-con-palabras-imprecisas` (ES): «el último… no, el penúltimo, ponlo justo después
@@ -4024,8 +3999,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/browser/unit/widgets/test_a_show_naming_the_held_set_shows_it.py']},
         {"id": "2.617", "title": "Every empty-viewer refusal of `imagenes` names a `say` bundle key present in ES and EN, and the operator hears that line — not the generic «la app Imágenes no lo ha aceptado» repeated word for word",
             "ch": UNIT, "paths": ['tests/browser/unit/widgets/test_the_viewers_refusal_says_what_failed.py']},
-        {"id": "2.619", "title": "His sentence never fills a payload key declared as a list of records (`items: lista de {url, …}`, `places`): `payload_fill.fillable_key` declines it",
-            "ch": UNIT, "paths": ['tests/agent_headless/unit/flash/test_a_sentence_never_fills_a_list_of_records.py']},
         {"id": "2.610", "title": "A worker never messages somebody he did not name: `send_to` to a number his words never said parks as the worker's CONFIRM, his «sí» sends it, his «no» sends nothing (best-plumber-same-day ES: two WhatsApps to plumbers on a «find» errand)",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/workers/test_a_worker_never_messages_somebody_he_did_not_name.py']},
         {"id": "2.611", "title": "A worker sends to somebody HE named without a second question — address, number (country prefix or not), a name as a phrase; one named recipient does not carry another, and loose shared words name nobody (V2-719 kept)",
@@ -4106,8 +4079,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_full_viewer_takes_more_and_a_sure_select.py"]},
         {"id": "2.904", "title": "A series with one day moved off it is ONE reference: ending, cutting or removing it is never «which one?», the index names each title once, and a change of the RULE lands on the series row, not on the moved day (refactor2710-99, agenda-everyday-edits)",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_a_series_with_a_moved_day_is_one_reference.py"]},
-        {"id": "2.905", "title": "An answer to a confirmation that does not exist is no act: with nothing pending the confirm door resolves nothing and the turn says so in the agent's language, never «done»; a real pending confirmation is answered as before (refactor2710-99, msg-es-send-draft)",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_yes_with_nothing_pending_is_no_act.py"]},
         {"id": "2.893", "title": "An errand shows only its deliverable: every show that comes from an errand (worker or the sheet its search fills) is licensed at the canvas door by the Request's surface — document → documento, list → results, told → nothing — and a step is a `step` event, never an app (refactor2710-15, Master feedback 30e302f2)",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/workers/test_the_deliverable_decides_the_surface.py']},
         {"id": "2.850", "title": "The mouth says the verdict (refactor2710-03): an acting turn's last words come from what its acts ended in, one i18n key per verdict; `met` names its object, `unmet`/`cannot`/`asked` are always said, a promise is a start",
@@ -4130,8 +4101,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/infrastructure/unit/test_an_event_survives_request_and_circuit.py']},
         {"id": "2.832", "title": "One writer of «done»: `circuit.settle` writes a spec entry, its request row and ONE verdict event together; the spec and harness readers only read; a non-ending writes nothing (refactor2710-02b T-02)",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/test_one_writer_of_done.py']},
-        {"id": "2.824", "title": "A stop that names the activity to stop («Stop showing me the Social tab», «para de mostrarme los correos») runs the turn; a bare «stop talking», «para de hablar», «silencio» stays a hard interrupt",
-            "ch": UNIT, "paths": ['tests/voice/unit/test_a_stopped_activity_is_not_silence.py']},
         {"id": "2.822", "title": "Several row numbers («4,5,6») reach the action's declared plural key (`items`) when every number is a row of the app; otherwise the single-row resolution answers as before",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/flash/test_several_row_numbers_reach_the_plural_key.py']},
         {"id": "2.815", "title": "A use-case sandbox boots beside the operator's running engine: it takes its own one-engine lock inside its throwaway workspace (it owns no voice slot, port or connector the lock guards)",
@@ -4277,15 +4246,9 @@ DOMAINS: list[dict] = [
         {"id": "2.210", "title": "«Note it for Thursday, remind me on Wednesday» rings on Wednesday — add_meeting reads `remind`, "
                                  "an all-day item carries a notice, set_reminder takes a bare day (V2-781 T513)",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_remind_me_the_day_before_lands_on_that_day.py"]},
-        {"id": "2.106", "title": "An act that LEAVES (≥ sensitive) runs only when the verdict does not name another action — a draft never becomes a sent email",
-            "ch": UNIT,
-            "paths": ["tests/voice/unit/test_an_act_that_leaves_needs_both_readers.py"]},
         {"id": "2.103", "title": "A app INSTANCE (results::<sheet>) is read as its own sheet — never an empty read",
             "ch": UNIT,
             "paths": ["tests/browser/unit/widgets/test_an_instance_is_read_as_its_own_sheet.py"]},
-        {"id": "2.100", "title": "The WHOLE prompt of every turn is on disk (logs/prompts/<session>.jsonl), joined by trace",
-            "ch": UNIT,
-            "paths": ["tests/voice/unit/test_the_whole_prompt_is_on_disk.py"]},
         {"id": "2.99", "title": "A app read may REASON with what it holds (no meetings = free days) and never invents",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/flash/test_a_read_reasons_with_what_it_has.py"]},
@@ -4416,10 +4379,6 @@ DOMAINS: list[dict] = [
                                 "descriptor que lo hace enrutable llega ENTERO a la pregunta",
             "ch": UNIT,
             "paths": ["tests/voice/unit/test_stopping_the_video_is_not_a_close_verb.py"]},
-        {"id": "2.761", "title": "Los turnos van en el orden en que EMPEZARON: un texto pegado mientras una frase de voz "
-                                 "empezada antes aún no es turno espera a que lo sea y entra en cola tras ella (con tope)",
-            "ch": UNIT,
-            "paths": ["tests/voice/unit/test_a_typed_order_waits_for_the_voice_begun_before_it.py"]},
         # 4.210 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's owed voiced line
         {"id": "4.327", "title": "Mic and speaker LILAC while listening, GREY at full strength (no slash, no "
                                  "meter) while the tap waits for the wake word, crossed out when closed — "
@@ -5711,10 +5670,6 @@ DOMAINS: list[dict] = [
                                   "timer); every action's `hint` fits `brief.HINT_MAX` and reaches the model beside its "
                                   "name only for the widget in front or read (`widget_facts`), never every turn's index",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_an_act_that_declares_its_content_never_runs_without_it.py"]},
-        {"id": "4.473", "title": "The app his words name carries each act's declared slots on its own line — `[timer] "
-                                  "campos: set: seconds·label` — from the one declaration, never inside an act's name "
-                                  "(V2-879, V2-838): names only elsewhere; idle turn +0 tokens, timer turn +12",
-            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_the_catalogue_names_the_slots_of_the_card_he_names.py"]},
         {"id": "4.513", "title": "The timer's phase is what each screen's countdown shows (V2-884 C8 step 5): the card says `phase` (idle · running · paused · finished) and `label` after every paint — finished the second its own count reaches zero, while the store still says running; `set`/`pause`/`start`/`reset` are `?ordered` on each screen until it acks (the phase follows both `running` and the target); two screen pairs; disarmed → red",
             "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_reports_its_phase.py"]},
         {"id": "4.474", "title": "The empty act is a class (V2-879): `imagenes.add {images}` (declared `items`) answered "

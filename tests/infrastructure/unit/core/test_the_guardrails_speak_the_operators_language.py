@@ -12,7 +12,6 @@ side was a list of BARE STEMS, so it missed the forms an operator actually speak
 from __future__ import annotations
 
 
-
 import pytest
 
 
@@ -146,34 +145,6 @@ def test_position_is_resolved_from_the_one_table_that_holds_it():
 # Measured live 2026-09-12 (session 352268b5): the grammar deciding what may touch his canvas read our own
 # `[SISTEMA]` notes glued to the turn. Since V2-851 F5 no note is glued to a turn (the notes mailbox went), so what
 # stays is that his own orders still license, and an order about another card never replays this one.
-
-# ── K · The close-ALL door finally gets a grammar (V2-678) ────────────────────────────────────────────────
-# The most destructive thing the operator can trigger by accident: it bypasses the attention gate, executes
-# immediately, and there is no undo. It was also the ONLY close door with no grammar behind it.
-# Measured live 2026-09-12 (session 352268b5), twice in six seconds — both wiped his canvas.
-@pytest.mark.parametrize("said", [
-    "Close also the agenda. And reposition all the widgets.",   # 10:59:45, verbatim
-    "I said reposition widgets. Do not close the widgets.",     # 10:59:51, verbatim
-    "Do not close the widgets.",
-    "Don't close the widgets, just move them",
-    "reposition all the widgets",
-    "cierra el widget de música",                               # ONE named card is not a close-all
-    "no cierres los widgets",
-    "sal de pantalla completa",                                 # V2-600 stays
-])
-def test_these_never_wipe_the_canvas(said):
-    import voice.attention as attention
-    assert attention.hard_interrupt(said) != "close", said
-
-
-@pytest.mark.parametrize("said", [
-    "close everything", "close all the widgets", "cierra todos los widgets",
-    "quita todas las tarjetas", "ciérralo todo", "limpia el escritorio",
-])
-def test_a_real_close_all_still_fires(said):
-    """The counterweight — the guard errs toward not firing, it must not stop firing."""
-    import voice.attention as attention
-    assert attention.hard_interrupt(said) == "close", said
 
 
 def test_the_client_lane_carries_the_same_rule():

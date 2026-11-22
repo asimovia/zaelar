@@ -303,7 +303,6 @@ real). Run the one that owns the module you changed:
 | browser extraction | `python -m tests.scrape.live.bench` (`tests/scrape/bank/pages.json`) | what the extractor gets out of recorded pages |
 | voice | `python -m tests.voice.e2e.mic.mic_selftest` · `tests/voice/bench/` | the microphone→STT path; the screen and acts questions against the real fast model |
 | prompt cost | `python -m tests.agent_headless.e2e.prompt_cost.bench_fast_model` · `…bench_tools` | tokens and latency per turn, with and without the tools |
-| personas | `python -m tests.agent_headless.harness.run` | a synthetic multi-turn dialogue scored by a judge |
 | connectors | `python -m tests.connectors.live.bench [--send]` | mail and Telegram through the card's own door on a running engine: fetch, read, search, summarise; with `--send`, one marked line to each private test contact and the read-back that proves it left |
 | speech | `python -m tests.voice.bench.speech_bench` | every STT and TTS we can build over fixed phrases ES/EN: word error rate and latency per recogniser, first audio and round-trip WER per voice, and a TTS failover whose stand-in must really speak |
 

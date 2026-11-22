@@ -54,7 +54,6 @@ def test_front_names_the_declared_stop_where_it_holds():
     paused = {"fields": {"phase": "paused", "label": ""}, "pending": [], "unknown": []}
     assert [b[1] for b in state_render._bits(spec, run)] == ["phase=running (stop: pause)"]
     assert [b[1] for b in state_render._bits(spec, paused)] == ["phase=paused"]
-    assert "(stop: x)" in state_render.LEGEND
 
 
 def test_the_hosts_stop_runs_the_declared_stop_and_counts_it(monkeypatch):

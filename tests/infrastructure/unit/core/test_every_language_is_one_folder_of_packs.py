@@ -61,7 +61,7 @@ def test_a_language_with_nothing_generated_speaks_english_not_spanish(ws, monkey
     packs.write_json(ws / "fr" / "ui.json", {"version": 1, "strings": {"chat.send": "Envoyer"}, "src": {}})
     monkeypatch.setenv("ZAELAR_LANGUAGE", "fr")
     assert langs.current_code() == "fr", "an onboarded language is collapsed to another"
-    assert langs.spec().show_ack == packs.preset("voice", "en")["show_ack"]
+    assert langs.spec().data_ack == packs.preset("voice", "en")["data_ack"]
     assert langs.words("weekdays") == tuple(packs.preset("voice", "en")["weekdays"])
 
 

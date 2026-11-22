@@ -73,28 +73,6 @@ def test_the_words_the_model_is_likeliest_to_pass_resolve_too(word):
     assert canon_connector(word) in _GOOGLE
 
 
-def test_the_row_the_model_READS_still_says_the_calendar_is_the_agendas():
-    """T12's exact cause: of fifteen purpose lines, only messaging's mentioned connecting, so the model took
-    «open the google connector» to messaging. The agenda's row keeps naming Google Calendar as ITS connector,
-    in the artifact the turn prompt carries (`widgets/brief.for_prompt`), not just in the manifest."""
-    from widgets import brief
-    rows = [r for r in brief.for_prompt([], [], query="connect google calendar").splitlines()
-            if r.startswith("- agenda ")]
-    assert len(rows) == 1, "the agenda is not in the prompt"
-    low = rows[0].lower()
-    assert "google calendar" in low and "conect" in low
-    assert "connect" not in low.split("datos:")[-1], "and it declares no connect action of its own any more"
-
-
-def test_the_calendar_is_named_by_the_agenda_and_by_NOBODY_else():
-    """The frontier. Messaging keeps its channels — WhatsApp, Telegram, email, which is its job; what it may
-    not do is also take the calendar, which is what it did."""
-    from widgets import brief
-    rows = [r for r in brief.for_prompt([], [], query="connect google calendar").splitlines()
-            if r.startswith("- ") and "google calendar" in r.lower()]
-    assert len(rows) == 1 and rows[0].startswith("- agenda "), rows
-
-
 @pytest.mark.parametrize("concept,words", [
     ("calendario (es)", ("calendario",)),
     ("calendar (en)", ("calendar",)),

@@ -43,23 +43,6 @@ def _code_only(path: Path) -> str:
 
 # ── the mouth stays shut ──────────────────────────────────────────────────────────────────────────────────
 
-def test_the_first_run_branch_returns_before_it_can_generate_a_reply(monkeypatch):
-    """V2-891 moved the DECISION into `first_air.decide_kickoff` (one decision for the embedded session and for the
-    voice's own process, which asks the body for it). On the onboarding path it answers no greeting, and the caller
-    — here, and in the voice process — lifts the veil and returns before `session.generate_reply` is reachable."""
-    from voice.engine.pipeline import first_air
-    monkeypatch.setattr(first_air, "silent_first_run", lambda: True)
-    said = []
-    assert first_air.decide_kickoff("zaelar-first-run", lambda *a, **k: said.append(a)) == ""
-    assert said, "a silent first run says why on the timeline"
-    for path in (AGENT.parent / "child_session.py",):    # the embedded session went (INI-078 L1)
-        src = _vts.read(path)
-        assert "decide_kickoff(" in src or "/api/voice/child/kickoff" in src, path.name
-        branch = src[src.index("if not kickoff_text" if "kickoff_text" in src else "if not text"):]
-        branch = branch[:branch.index("return") + len("return")]
-        assert "generate_reply" not in branch and "lift()" in branch, (
-            f"{path.name}: no greeting must lift the veil and RETURN before anything can be generated")
-
 
 def test_no_utterance_is_composed_in_a_language_nobody_chose():
     """The old kickoff commanded English explicitly. The phrase may survive in the comment that explains why

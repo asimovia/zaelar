@@ -18,12 +18,11 @@ from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[3]
 
-FROZEN = {
+FROZEN: set = set()   # every frozen pair of the old turn went with it:
     # («💬 chat (canal de texto)» went with `cli/api._wall`: the manager's mouth paints both sides of a typed line)
     # («📩 system note → FlashBrain» went with the notes mailbox, V2-851 F5: no note is drained into a turn)
-    ("perf", "🧾 turno (prompt+ventana+tools+decisión)"),       # the turn's decision row, typed or spoken
+    # («🧾 turno (prompt+ventana+tools+decisión)» went with the old turn's prompt capture, `observer.turn_detail`)
     # («🔓 close licenciado por Jev …» went with the old turn's close licence, INI-078 L1)
-}
 #: Kinds emitted with a computed label: the kind itself must survive.
 FROZEN_KINDS = {"consequence"}
 
@@ -54,8 +53,6 @@ def test_no_frozen_event_of_the_typed_turn_vanishes():
 
 def test_disarm_a_dropped_event_is_named():
     pairs, kinds = _emitted()
-    turn_row = ("perf", "🧾 turno (prompt+ventana+tools+decisión)")
-    assert _missing(pairs - {turn_row}, kinds) == [turn_row]
     assert _missing(pairs, kinds - {"consequence"}) == ["consequence"]
 
 

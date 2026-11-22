@@ -520,8 +520,6 @@ BENCHES: tuple[dict, ...] = (
     {"id": "prompt-cost", "module": "prompt cost",
      "command": "python -m tests.agent_headless.e2e.prompt_cost.bench_fast_model · …bench_tools",
      "measures": "tokens and latency per turn, with and without the tools", "glob": "", "kind": ""},
-    {"id": "personas", "module": "personas", "command": "python -m tests.agent_headless.harness.run",
-     "measures": "a synthetic multi-turn dialogue scored by a judge", "glob": "", "kind": ""},
     {"id": "connectors", "module": "connectors", "command": "python -m tests.connectors.live.bench [--send]",
      "measures": "mail and Telegram through the card's own door on a running engine: fetch, read, search, summarise; with `--send`, one marked line to each private test contact and the read-back that proves it left",
      "glob": "connectors-bench-*.json", "kind": "connectors"},

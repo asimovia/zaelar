@@ -39,12 +39,3 @@ def test_push_recent_widgets_mru(tmp_path, monkeypatch):
     assert len(_read()["recent_widgets"]) <= state._RECENT_CAP
 
 
-def test_for_prompt_orders_and_marks():
-    from widgets import brief
-    txt = brief.for_prompt(open_ids=["agenda"], recent_ids=["clock"])
-    # The open widget is marked EN PANTALLA; the recent one, recently used.
-    assert "EN PANTALLA" in txt and "usado hace poco" in txt
-    lines = [l for l in txt.splitlines() if l.startswith("- ")]
-    ids = [l.split()[1] for l in lines]
-    assert ids and ids[0] == "agenda"                 # the open widget comes first
-    assert ids.index("clock") < ids.index("mensajeria")  # the recent one comes before any catalog item

@@ -89,22 +89,6 @@ def test_the_front_app_never_rides_the_cached_memory_block_nor_the_dossier():
     assert any("gravel bike" in ln for ln in sit), "the custom scalars of his state are still rendered"
 
 
-@pytest.mark.parametrize("dev,label,absent", [
-    (PHONE, "DELANTE (teléfono)", "A PANTALLA COMPLETA"),
-    (DESK, "A PANTALLA COMPLETA", "DELANTE"),
-])
-def test_the_front_app_is_in_front_on_a_phone_and_full_screen_on_a_desktop(on, dev, label, absent):
-    """P2-2: on a phone the front app was labelled «A PANTALLA COMPLETA (para salir: fullscreen_widget)» — an exit
-    the deck does not have, so «hazlo más pequeño» ended in «Hecho» over nothing."""
-    from memory import api as memory
-    from widgets import brief
-    memory.set_state({"open_widgets": ["agenda", "musica"], "maximized_widget": "musica",
-                      "minimized_widgets": ["agenda"], "front_reported": dev == PHONE})
-    on(dev)
-    out = brief.for_prompt(open_ids=["agenda", "musica"])
-    assert label in out and absent not in out, out[-600:]
-
-
 def test_a_phone_report_during_a_desktop_turn_never_touches_the_state(on):
     """P3: the phone reports while the desktop holds the turn — stored for the phone, the brain's screen untouched."""
     from memory import api as memory

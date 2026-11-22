@@ -73,7 +73,7 @@ is enforced for real by a throttle in `cluster.send` (`capsule.cadence_wait`). D
 **`ZAELAR_HOMEOSTASIS`** (the autonomous machine-health
 layer, `nucleo/pulse/homeostasis.py`).
 
-**Per piece:** `MEM_PROCESSOR` (the HEART) · `BROWSER_SEARCH` · `MESHKORE_MEMORY` · `ZAELAR_LOG_PROMPTS`
+**Per piece:** `MEM_PROCESSOR` (the HEART) · `BROWSER_SEARCH` · `MESHKORE_MEMORY`
 (forensic turn_detail capture; `turn.completed` needs it) ·
 `MEM_SEMANTIC_DEDUP` · `MEMORY_RERANK*` · `WIDGETS_BACKED_MAX_FAILS` · config flags `flags.brain`,
 `memory.rerank_provider='off'`, `attention_mode`.

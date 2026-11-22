@@ -36,29 +36,3 @@ def _clean():
     screens._reset_for_tests()
 
 
-def test_a_line_with_no_session_is_refused_and_nothing_waits():
-    assert asyncio.run(screens.deliver_typed("hello", "desktop:aa")) is False
-    assert not screens.typed_waiting()
-
-
-def test_a_delivered_line_marks_that_a_typed_line_is_waiting():
-    got: list = []
-
-    async def door(text, dev):
-        got.append(text)
-    screens.register_typed(door)
-    assert asyncio.run(screens.deliver_typed("put some music here", "desktop:aa")) is True
-    assert got == ["put some music here"] and screens.typed_waiting()
-
-
-def test_a_page_with_undelivered_lines_says_so_when_it_asks_for_its_room(monkeypatch):
-    from server import livekit_api
-    from nucleo import runstate
-    monkeypatch.setattr(runstate, "stopped", lambda: False)
-    try:
-        livekit_api.token(pending=1)
-    except Exception:  # noqa: BLE001 — minting the JWT needs LiveKit keys; the note is taken before it
-        pass
-    assert screens.typed_waiting()
-
-

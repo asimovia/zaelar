@@ -31,7 +31,6 @@ def _clean(monkeypatch):
     monkeypatch.setenv("ZAELAR_ATTENTION", "smart")
     attention.reset()
     attention_opening.reset()
-    attention.set_directed_judge(None)
     yield
     attention.reset()
     attention_opening.reset()

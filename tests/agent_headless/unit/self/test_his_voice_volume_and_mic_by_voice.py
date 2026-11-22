@@ -75,11 +75,3 @@ def test_every_line_exists_in_both_languages_and_one_way_names_the_button():
     assert self_controls.ONE_WAY == {"off", "mic_off"}
 
 
-def test_a_one_word_remainder_counts_only_when_it_is_a_declared_order():
-    from voice import interrupt_grammar as g
-    known = {"apágate"}.__contains__                       # the caller's reading of the declared orders
-    assert g.stop_remainder("cállate y apágate", known) == "apágate"
-    assert g.stop_remainder("cállate y apágate") == "", "without a reading of the declared orders, the old floor"
-    assert g.stop_remainder("cállate, música", known) == "", "a bare word that is no order buys no model turn"
-    assert g.stop_remainder("cállate, por favor", known) == ""
-    assert g.close_all_remainder("cierra todo y apágate", known) == "apágate"

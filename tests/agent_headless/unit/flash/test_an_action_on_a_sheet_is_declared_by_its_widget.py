@@ -14,10 +14,5 @@ def test_the_mode_of_a_sheet_action_is_the_widgets():
     assert frontend.action_mode("results::94b220-ls1", "detail") == frontend.action_mode("results", "detail")
 
 
-def test_the_declared_set_and_the_view_flag_follow_the_base():
-    assert frontend.declared_actions("results::x") == frontend.declared_actions("results")
-    assert frontend.action_is_view("results::x", "layout") == frontend.action_is_view("results", "layout")
-
-
 def test_an_undeclared_action_is_still_undeclared():
     assert frontend.action_mode("results::x", "launch_rockets") is None

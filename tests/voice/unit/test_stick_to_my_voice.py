@@ -51,36 +51,6 @@ def test_no_enrolment_or_switch_off_filters_nothing():
     assert VL.decide(on=False, enrolled=True, labels=[]) == (True, "off"), "off: anyone"
 
 
-# ── the state the data channel feeds ─────────────────────────────────────────────────────────────────────────────
-def test_admit_reads_the_turns_verdicts_and_consumes_them():
-    VL.set_state(True, True)
-    VL.note_verdict("other", now=100.0)
-    assert _run(VL.admit(onset=99.8, now=101.0, grace_s=0)) == (False, "other_voice")
-    VL.note_verdict("operator", now=102.0)
-    assert _run(VL.admit(onset=101.9, now=103.0, grace_s=0)) == (True, "operator")
-    assert VL.state()["pending"] == 0, "a verdict is consumed by the turn that read it"
-
-
-def test_a_verdict_older_than_the_utterance_does_not_vote():
-    VL.set_state(True, True)
-    VL.note_verdict("other", now=50.0)
-    assert _run(VL.admit(onset=60.0, now=61.0, grace_s=0)) == (True, "no_verdict")
-
-
-def test_a_late_verdict_inside_the_grace_still_decides():
-    VL.set_state(True, True)
-
-    async def late():
-        async def send():
-            await asyncio.sleep(0.15)
-            VL.note_verdict("other")
-        task = asyncio.create_task(send())
-        out = await VL.admit(onset=0.0, grace_s=0.6)
-        await task
-        return out
-    assert _run(late()) == (False, "other_voice")
-
-
 def test_the_enroll_label_carries_no_verdict_and_off_clears():
     VL.set_state(True, True)
     VL.note_verdict("enroll", now=10.0)
@@ -92,14 +62,6 @@ def test_the_enroll_label_carries_no_verdict_and_off_clears():
     VL.note_verdict("operator", now=11.0)
     VL.set_state(True, False)
     assert VL.state()["pending"] == 0, "a voice being re-learned voids what was judged against the old one"
-
-
-def test_the_disarm_a_decision_that_keeps_everything_lets_the_tv_through(monkeypatch):
-    monkeypatch.setattr(VL, "decide", lambda **_k: (True, "off"))
-    assert VL.decide(on=True, enrolled=True, labels=["other"])[0] is True, "the mutation landed"
-    VL.set_state(True, True)
-    VL.note_verdict("other", now=1.0)
-    assert _run(VL.admit(onset=0.9, now=2.0, grace_s=0))[0] is True   # the TV gets through: the guard is the decision
 
 
 # ── the wire ─────────────────────────────────────────────────────────────────────────────────────────────────────

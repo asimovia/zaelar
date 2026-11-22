@@ -130,18 +130,6 @@ def test_the_engine_records_when_the_paid_ear_last_finished_a_turn():
     assert '_wake["last_user_final"], _wake["last_user_text"] = time.time(), str(ev.transcript or "")' in on
 
 
-def test_the_greeting_is_not_asked_into_a_parked_microphone():
-    # The greeting ends in a question and `attention` deliberately kept the kickoff from opening a window
-    # — right for an always-open microphone, wrong once the tap parks: the agent asks somebody who pressed
-    # Start a second ago and then cannot hear the answer. Measured 2026-09-22 (session 5789bad4): greeting
-    # at +4 s, first thing the engine heard at +33 s.
-    s = _src(FIRST_AIR)
-    block = s.split('emit("brain", "kickoff (saludo memory-aware vía cerebro)", role="system")', 1)[1][:1200]
-    assert "note_addressed_speech()" in block, "an agent that asks has to be able to hear the answer"
-    assert "_has_wake_recovery()" in block, \
-        "scoped to the modes that park — in `always` the microphone is open anyway and nothing changes"
-
-
 def test_the_browser_publishes_on_the_topic_the_engine_listens_on():
     # One misspelling on either side and this feature is inert with nothing in the log to say so.
     s = _src(SESSION)

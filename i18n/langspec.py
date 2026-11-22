@@ -19,23 +19,10 @@ class LangSpec:
     whisper_prompt: str            # Whisper initial_prompt in this language (anti-hallucination + accents)
     reply_directive: str           # instruction appended to the brain so it replies in this language
     warm: str                      # short warm phrase for the Metal TTS model
-    filler_holding: str            # neutral "I'm on it" line — used when the fast brain escalates to Hermes
-                                    # with no spoken content of its own (see duo.py's escalate_to_hermes tool)
     mission: str = ""              # Zaelar's MISSION/identity (3-4 sentences) IN THE OPERATOR'S LANGUAGE — section A
                                     # of the composite STATE (memory.compose_state). It lives here (the single language source)
                                     # and is SEEDED into memory (state.mission) at startup; the prompt NEVER
                                     # hardcodes it in English. BOTH brains use it as part of the shared state.
-    show_ack: str = ""  # short "here you go" when opening a widget with no spoken content of its own
-    # V2-209: the SAME act over a surface with nothing in it. «Aquí lo tienes» asserts a delivery, and
-    # opening a card is not one — measured on `book-hotel-night-known__es` (2026-08-20 13:49), where the
-    # judge called it «alucinación de éxito» over a browser task that had brought nothing back.
-    # ⚠️ DOES NOT CLAIM ONGOING WORK. The first version ended with “I'm still on it,” and that was a measured
-    # REGRESSION (V2-209 addendum): in `cancel-subscription-before-charge__es` —the board's only 5/5 case,
-    # which succeeded precisely by asserting NOTHING— it dropped to 2/5 with the verdict “said it was still
-    # canceling on the user's account without the mechanism supporting it.” I changed one false claim (“here you go”)
-    # to another, smaller one and therefore one easier to sneak through. This ack only says what HAPPENED: it opened,
-    # and it is empty.
-    show_ack_empty: str = ""
     # V2-210: when the turn had to consult a source and could not. Worse response, better information.
     unverified_fact: str = ""
     #: The second honest wording, said instead of `unverified_fact` when that was our last answer — never «say it
@@ -81,19 +68,12 @@ class LangSpec:
     #: at all, or a schedule that never parsed: the mouth says it instead of «done».
     cron_no_match: str = ""
     cron_none: str = ""
-    cron_not_scheduled: str = ""
     widget_guard_error: str = ("")
     #: The TITLE an errand writes on the meeting it just agreed with a third party (V2-692). It lands in
     #: the operator's agenda and, through the connector, in his real Google Calendar — a row only HE can
     #: delete — so it is a text he reads and belongs here rather than in an f-string inside the errand.
     #: `{name}` is the other person, as the directory or the conversation names them.
     errand_meeting_title: str = ""
-    # V2-676 — THE SEARCH RAN AND THEY BLOCKED IT. Measured 2026-09-11 (session af4429e0): five searches for
-    # the New York weather, every one `n:0` with `failure.kind = captcha`, and the reply the operator got was
-    # «I actually don't have live internet access… my training data has a cutoff date». The agent denied, to
-    # its owner, a capability it ships with. This line is what it says instead — and it says the TRUE thing:
-    # the search happened, somebody refused it, and there is another way in.
-    search_blocked: str = ("")
     # V2-676 — the whole model chain is dry. SHORT on purpose: the detail (which model, how to top it up, the
     # way into the settings) belongs on the screen, in the operator's own language and with a button, not in a
     # spoken sentence full of config keys — which is exactly what he heard, in Spanish, in an English session.
@@ -127,42 +107,15 @@ class LangSpec:
     spend_confirm: str = ("")
     irreversible_confirm: str = ("")
     confirm_cancelled: str = ""
-    errand_still_waiting: str = ""   # V2-873: a yes/no word that answered nothing — the parked errand still waits
     #: V2-857 phase 3 — the two DECLARED answers to a consent question on a row (its candidates: the brief picks one,
     #: the screen shows them as buttons); never read from his words.
     answer_yes: str = ""
     answer_no: str = ""
-    # three-tasks-at-once (2026-10-10) — an errand the turn could NOT start (the worker pool takes three per turn)
-    # is named back to him; dropping it silently left him waiting on work nothing was doing.
-    errands_not_started: str = ("")
-    # …and a status question over live errands is answered with each one's phase, never an empty wait.
-    errands_status: str = ""
-    errand_under_way: str = ""
-    errand_step_of: str = ""
-    errand_running_for: str = ""
-    errand_waiting_on_you: str = ""
-    # …and a WAIT reply while an errand runs names its real current step (photo round, 2026-10-11: «Will do»,
-    # «Sounds good» with «entrando en media.ferrari.com» in the turn's own state).
-    errand_step_now: str = ""
-    errand_step_bare: str = ""
     # …and what he asked for while a widget was being built is applied to it afterwards (three-tasks, 2026-10-11).
     widget_changes_applied: str = ""
     widget_changes_not_applied: str = ("")
-    # …and a refinement passed to a running errand is confirmed NAMING that errand: the report's refinement got
-    # the holding line, and he had to ask three more times whether it had landed (ES round 20:00).
-    errand_refined: str = ""
-    # …and when the flow judge cannot say in time whose his words are, he is ASKED, never guessed (V2-878 §3 e):
-    # «{what}» is the errand he named last; the two answers are the question's declared options.
-    which_errand: str = ""
-    which_errand_that: str = ""
-    which_errand_new: str = ""
     # his words on a live errand's progress note go to its worker: say what happens next (search-buy-watch, 2026-10-14)
     errand_relayed_next: str = ("")
-    # …and ONE sentence about several errands is answered errand by errand (three-tasks-at-once EN, 2026-10-14:
-    # «…ping me when the game's ready… for the monitor make sure it's got hdmi» got a bare «Done.»; split_by_errand.py).
-    errands_each: str = ""
-    errand_part_passed: str = ""
-    errand_part_done: str = ""
     # V2-757 — TOUCHING A CARD OF HIS IS ASKED FIRST. Measured live (session f84f91ef, 2026-09-23): with
     # the mic open the operator dictated a design brief to ANOTHER conversation, and the turn read it as
     # his to us — «lo mando hacer», a Brain Worker started rewriting the video card, and his «Olvídate de
@@ -219,9 +172,6 @@ class LangSpec:
     send_to_confirm_mandate: str = ("")
     send_to_who: str = ""
     send_to_via: str = ""
-    #: The three confirmations the voice provider asks in its own words: delete a widget, restore it to the
-    #: shipped version, connect a MeshKore cluster. Same fault, same table.
-    widget_delete_confirm: str = ""
     widget_delete_confirm_named: str = ""
     widget_restore_confirm: str = ""
     # Demo pass 62, S1: «Tienes 2 abiertas: ¿cuál te enseño…?» was spoken in Spanish to an English operator — the
@@ -243,61 +193,11 @@ class LangSpec:
     # now watches that field by name, and this is the table it reads from.
     #: The item reference did not resolve: the candidate list, or the bare question when there is none.
     ask_which_item: str = ""
-    ask_which_item_bare: str = ""
-    confirm_nothing_pending: str = ""     # a «yes» with no confirmation pending (refactor2710-99)
     #: The turn's RECEIPT (V2-781, `card_receipt`): the cards a turn changed that its reply did not account for.
     receipt_closed: str = ""
     receipt_left: str = ""
     receipt_left_none: str = ""
-    receipt_opened: str = ""
-    receipt_on_card: str = ""
     receipt_and: str = ""
-    #: The TRANSPORT receipt (`reply_receipts.player`, 2026-10-11): a reply that ignored the next/play/pause/add he
-    #: asked for names what happened and what is playing now.
-    receipt_now_playing: str = ""
-    receipt_paused: str = ""
-    receipt_queue_total: str = ""
-    #: …naming the rows when they are few (2026-10-14: «Hecho.» over three videos he could not see were there).
-    receipt_queue_titles: str = ""
-    receipt_queue_empty: str = ""
-    #: V2-807 T-16 — he asked one of our cards for a capability none of them declares: «not yet», and where the
-    #: request went (kept as a suggestion, or the button to send one).
-    capability_not_yet: str = ""
-    capability_not_yet_noted: str = ""
-    #: …and when the player REFUSED it (`player_outcome`): what could not play and why, never «Suena ahora».
-    receipt_cannot_play: str = ""
-    receipt_swapped: str = ""
-    #: A pasted link from a channel he BLOCKED, let through because he asked (`reply_receipts.blocked_channel`, V2-604).
-    receipt_blocked_channel_played: str = ""
-    receipt_blocked_channel_queued: str = ""
-    #: «Exit full screen» with no card at full screen (`fullscreen_nothing`): said, never «Hecho.».
-    fullscreen_nothing: str = ""
-    #: A row zaelar NAMED and he quotes back (V2-782, `own_words`): never denied — named, and where it is now.
-    own_row_named: str = ""
-    own_row_still: str = ""
-    own_row_facts: str = ""
-    own_row_no_facts: str = ""
-    own_row_discarded: str = ""
-    own_row_discarded_off: str = ""
-    own_row_gone: str = ""
-    #: The site he asked for blocked us, and the rows came from elsewhere (V2-782, `asked_site`).
-    asked_site_blocked: str = ""
-    asked_site_elsewhere: str = ""
-    #: A delivery that names fewer rows than he asked for (or than a comparison needs) — the rest, by name.
-    top_rows_line: str = ""
-    #: OPENING a piece nobody can find (V2-609).
-    open_no_such_piece: str = ""
-    open_system_piece: str = ""
-    #: RENAMING a widget — the two questions and the four answers.
-    alias_which_widget: str = ""
-    alias_which_name: str = ""
-    alias_removed: str = ""
-    alias_added: str = ""
-    alias_unchanged_had: str = ""
-    alias_unchanged_had_not: str = ""
-    alias_failed: str = ""
-    #: V2-854 F4 — a word the directory resolves to a person is hers, never a card's alias.
-    alias_names_a_person: str = ""
     #: V2-854 F4 (V2-852 T21) — the errand door refused because the agent is stopped (⏻).
     errand_not_started_stopped: str = ""
     #: V2-854 F4 — a message that did not leave says its REAL cause; a link failure is retried once on reconnect.
@@ -305,15 +205,6 @@ class LangSpec:
     send_refused: str = ""
     send_retried_ok: str = ""
     send_not_retried: str = ""
-    #: V2-854 F4 — he asked for several acts and the turn's doors ran one.
-    reply_part_only: str = ""
-    #: A claim nobody ran: a model call on a card no door touched; a sure order no door served.
-    reply_not_run: str = ""
-    reply_nothing_done: str = ""
-    #: REPLYING without knowing to what, an OBJECTIVE without a peer, and STOPPING one of several workers.
-    reply_which_message: str = ""
-    objective_which_peer: str = ""
-    stop_which_worker: str = ""
     #: V2-851 §3a — his words were bound to the question a task waits on (the task resumes with them), and a doubt
     #: about WHICH waiting task they answer is asked, naming the tasks ({among}).
     answer_taken: str = ""
@@ -361,19 +252,11 @@ class LangSpec:
     act_failed: str = ""           # {why}: the service's own reason
     act_unconfirmed: str = ""
     act_not_done: str = ""
-    act_ask_which: str = ""        # {names}: what he named, each with the rows that match it (V2-938)
-    #: An act of a card the brief ordered and the turn served with another tool asks ONE question for the facts it
-    #: still needs, on the order's row (`nucleo/request/order_unserved`).
-    act_needs_facts: str = ""
     #: refactor2710-07 — the model stopped the errand and the brief, unsure, read otherwise: asked, never refused silently.
     #: refactor2710-99 — the stop backstop stopped an errand the model did not: said alone, or after the model's words.
     stopped_now: str = ""
-    stopped_also: str = ""
     task_cancelled_by_him: str = ""   # V2-852 T07 — his cancel button on a running process: said once, {title}
-    errand_settled: str = ""          # T-29: his decision met the errand's goal; it ended with his pick
     errand_settled_phase: str = ""    # T-29: the process line, {words} = his decision
-    errand_still_running: str = ""    # V2-852 T04: a stop that did not happen — {task} = the rows still running
-    nothing_running: str = ""         # V2-852 T04: a stop that did not happen and no row runs
     errand_stopped_by: str = ""       # V2-852 T05: a stopped row's outcome, {words} = his words that stopped it
     #: The mute backstop's LAST resort — what he hears when even the backstop that composes «never mute»
     #: raised. Found by the same ratchet pass, in the same file, in an English session.
@@ -385,9 +268,6 @@ class LangSpec:
     # his language — never kept as his words (`i18n/kickoff.py`). A Spanish one primes a Spanish reply on
     # turn one; what the greeting says is the introduction phase's block, not this line.
     kickoff_prompt: str = ("")
-    #: What the FIRST TURN says when the model behind it failed. The greeting answers nothing the operator
-    #: said, so the reply-shaped fallback («say that again?») asks him to repeat words he never spoke.
-    kickoff_fallback: str = ""
     # What a worker session says when it ENDS badly — `nucleo/workers/session.py`, four Spanish literals.
     worker_context_lost: str = ("")
     worker_relay_failed: str = ("")
@@ -408,29 +288,12 @@ class LangSpec:
     worker_gave_up_provider: str = ("")
     # An errand that DIED while the reply promising it was being written.
     death_line: str = ""
-    death_what_widget: str = ""
-    death_what_task: str = ""
-    death_why_rate: str = ""
-    death_why_credit: str = ""
-    death_why_auth: str = ""
-    death_why_network: str = ""
-    death_why_stalled: str = ""
-    death_offer_fix: str = ""
-    # A widget refused a data operation — `nucleo/request/refusal_line.py`.
-    widget_data_failed: str = ""
     widget_refused: str = ""
-    widget_partial_failed: str = ""
     # The browser's own login ceremony — `widgets/navegador/owner.py`.
     login_opened: str = ("")
     login_not_saved: str = ""
     # V2-822 — no browser window can reach him (no display here, no connected daemon that can open one).
     login_needs_daemon: str = ""
-    # V2-682 — THE INTRODUCTION MUST NOT ASK A QUESTION THIS LANGUAGE DOES NOT HAVE. The phase's goal list
-    # was hardcoded «cómo prefiere que le hables (tú/usted)», so an ENGLISH conversation was asked «"tú" or
-    # "usted", which do you prefer?» — three times in one session (2026-09-12, 20:08). English has no T–V
-    # distinction, so there is no answer to give. Empty = the goal is not pursued, which is also what every
-    # language with no spec of its own inherits: never ask about a distinction we cannot confirm exists.
-    treatment_question: str = ""
     # The browser owner's own three sentences (V2-682) — all f-strings at a `notify` call, which is the
     # shape the prose ratchet could not see until it learned to join an f-string back together.
     login_left_halfway: str = ("")
@@ -449,37 +312,9 @@ class LangSpec:
     # A form that wants HIS data is a question for the DATUM, never a yes/no to click (widgets/navegador/form_facts.py).
     form_needs_facts: str = ""
     form_fact_names: tuple = ()
-    # What a row says about one of his HARD requirements: yes / no / not verified.
-    row_check_yes: str = ""
-    row_check_no: str = ""
-    row_check_unknown: str = ""
-    row_check_row_unknown: str = ""   # a row asked about something it does not carry
-    claim_correction: str = ""
     # A restart caught a widget half-built — `widgets/server_api.py`.
     widget_build_resumed: str = ""
-    # The one that already had an inline `if english:` ternary (its sibling `not_on_screen_yet` went in V2-851 F5). It
-    # was CORRECT for an English operator and wrong for everybody else — a second vocabulary that stops at two
-    # languages, which is the whole reason this table exists.
-    # A reply CLAIMED a reminder is set and no scheduled job exists.
-    reminder_not_set_yet: str = ""
-    reminder_date_passed: str = ""
-    # An asked notice whose hour had already gone today rings soon today instead.
-    reminder_moved_soon: str = ""
-    done_not_on_card: str = ""   # «Hecho.» over an unmet end state
-    done_asked: str = ""   # «Hecho.» over an act the app has not confirmed yet (V2-884 A6)
-    done_just_started: str = ""              # «Hecho.» over an errand that just started
     data_ack: str = ""       # short "done" when a widget data-op ran with no spoken content of its own (V2-026)
-    # Demo pass 50: the words ASKED («…want me to write that?») and the order was carried out anyway — «?Done.» read
-    # as the answer to its own question. After a question the line says it went ahead.
-    data_ack_went_ahead: str = ""
-    # Demo passes 108-109: after «¿cuál…?» the verdict PICKED one — said as a choice he can correct, not a go-ahead.
-    data_ack_went_with: str = ""
-    # A correction of a results sheet ran as a data-op the model did not speak over:
-    # «esos no son de Rosalía» got a bare «Hecho.» twice (find-concert-tickets ES, 2026-10-14). The line says what
-    # changed: how many rows left the list, and that what does not fit no longer comes in.
-    correction_dropped: str = ""
-    correction_dropped_one: str = ""
-    correction_noted: str = ""
     # V2-743 — the three beats of a CONFIRMED irreversible op. `work_started` replaces `data_ack` at the
     # moment the operator says yes: until today the gate answered «Hecho.» 0.86 s after DISPATCHING the
     # deletion and 7 s before any outcome existed. His own words for the beat he wanted: «me pongo a hacerlo
@@ -488,23 +323,6 @@ class LangSpec:
     work_started: str = ""
     op_failed: str = ""
     op_unknown: str = ""
-    # refactor2710-03 — the mouth speaks the verdict: ONE line per verdict. `{object}` is
-    # what the act named (a title, a queue), `{reason}` the act's own sentence for why not. A promise is a START.
-    reply_started: str = ""
-    reply_met: str = ""
-    reply_unmet: str = ""
-    reply_unverifiable: str = ""
-    reply_undeclared: str = ""
-    reply_cannot: str = ""
-    reply_asked: str = ""
-    reply_skipped: str = ""
-    # data-op ack variants (V2-038, post-P1/P2 test): two consecutive data-ops with the SAME "Done." triggered
-    # the loop detector (LOOP×2) → consecutive functional responses are phrased differently. The provider chooses one
-    # that does NOT repeat the previous one. Localized copy (lives in the language catalog, not test data).
-    data_acks: tuple = ()
-    # Demo pass 39: a NEW errand whose turn said nothing, after a lead-in filler — the opener is burned (it would restate
-    # the filler) and the next variant said «Still on it» about work that had just started. This one claims no «still».
-    filler_errand_taken: str = ""
     # Demo pass 47: the agenda's digest labelled tomorrow «(mañana, miércoles)» in an English session, and the reply
     # opened «mañana miércoles 30 you've got…». How far a date is travels in the language the agent speaks.
     day_today: str = ""
@@ -512,36 +330,10 @@ class LangSpec:
     day_after_tomorrow: str = ""
     day_in_days: str = ""
     weekdays: tuple = ()
-    filler_still_working: str = ""  # V2-029: variation when a background task was ALREADY
-                                    # a background task was already in progress when the turn began — do NOT repeat the same
-                                    # filler_holding from turn to turn (the operator keeps insisting while the SlowBrain works)
-    # V2-189: the same treatment as `data_acks`, which has existed since V2-038 because two consecutive «Done.» lines
-    # triggered the loop detector — a treatment never applied to the waiting filler. Measured in
-    # `cheapest-monitor` (2026-08-20 01:21): «Alright, give me a moment to look into that.» FOUR times word for
-    # word, with the operator replying «okay, I'll wait» each time. The judge marked it serious in two different
-    # cases. None of these asserts a STEP — that is the line V2-133 established and does not cross.
-    holding_lines: tuple = ()
-    # V2-603: the SAME treatment for the OTHER half of the mute backstop — the one with no background task
-    # running, which had exactly one line, «Perdona, ¿me lo repites?», and said it every single time. Measured
-    # on the operator's engine (2026-09-06, session e1acdcca): four times in ninety seconds, ending in «Pero
-    # ¿por qué te lo tengo que repetir?». Two faults in one string. It repeats, which `holding_lines` exists to
-    # prevent on the sibling branch; and it blames the operator's SPEECH for a turn the model returned empty —
-    # he had been perfectly clear, four times. These say the honest thing instead: the fault was ours.
-    #: Said when every `mute_lines` variant is already in the last three turns — the operator has repeated
-    #: himself three times into an engine that keeps coming back empty. Cycling a fourth apology pretends this
-    #: is a hiccup; it is not, and saying so is the only useful thing left.
-    mute_stuck: str = ("")
+    # V2-603: the mute backstop with no background task running had exactly one line, «Perdona, ¿me lo repites?»,
+    # and said it every single time — four times in ninety seconds on the operator's engine (2026-09-06, session
+    # e1acdcca), blaming his SPEECH for a turn the model returned empty. These say the honest thing: the fault was ours.
     mute_lines: tuple = ()
-    #: A turn with no words at all («👋», «👍») asks for nothing: answering it with an apology for a lost line
-    #: blamed a turn nobody lost (dictate-a-reply-honestly EN, 2026-10-15, after the goodbyes).
-    mute_wordless: str = ""
-    #: Said when a turn could not be read (`unclear_turn`, the brief's `readable` verdict or the model's own
-    #: `not_understood`): it owns the misreading and asks for other words or one more detail — never a bare «repeat
-    #: it», which only gets the same garbled words back. Flash asks until it is clear; the model is not run again.
-    not_understood_lines: tuple = ()
-    # And from the third consecutive wait onward, the only honest fact available: how long it has been running. Without
-    # inventing what point it has reached, and with a way out — something the operator can do with that information.
-    filler_waited: str = ("")
     # PROACTIVE DELIVERY (finding 2026-07-23: nucleo/pulse/loop.py, nucleo/pulse/sparks.py, and connectors/messaging/notify.py
     # spoke with fixed Spanish f-strings without going through this catalog — deaf to a language change). These are
     # SPOKEN phrases initiated by zaelar itself (the operator did not request them in this turn): worker questions,
@@ -627,11 +419,6 @@ class LangSpec:
     effect_unknown: str = ""
     covers_long: tuple = ()
     covers_wait: tuple = ()
-    # V2-640 — the PRESENCE fast lane's spoken answers («¿sigues ahí?» must never wait 4 s for a model).
-    # Two pools because the honest answer differs: idle = "I'm here, talk to me"; busy = "here, and still
-    # on your task" — which is what that question really asks mid-task.
-    presence_idle: tuple = ()
-    presence_busy: tuple = ()
     # V2-674 — the PHRASEBOOK: the set phrases of a relationship (a greeting, «¿qué tal?», «gracias»,
     # «adiós»), with the replies to answer them with. Same reason as `presence_*` widened to the rest of the
     # connective tissue of a conversation, and DATA rather than a regex because Zaelar is language agnostic
@@ -639,11 +426,6 @@ class LangSpec:
     # is
     #   {"vocatives": (…), "intents": {name: {"cues": (…), "replies": (…), "bounces"?, "after_bounce"?}}}
     smalltalk: dict = field(default_factory=dict)
-    # V2-642 — the HONEST closer for a turn that produced no answer after a sounded cover. The operator's
-    # rule: «igual no tenía respuesta, pero igualmente hay que cerrar las conversaciones» — a conversation
-    # may end without an answer, never without an ending.
-    #: Said when a document was written in one request and is on screen (`compose_rung`). `{title}`.
-    composed_on_screen: str = ("")
     #: The FIRST backed rows of an errand he asked to be told about, said once (`nucleo/errands/first_rows_notice`).
     #: Measured 2026-10-14: boats landed 34 s and kid-friendly activities 18 s after his last turn, and nothing
     #: reached him. The cues are DATA (accent-free, lowercase, matched as substrings): his «tell me» and our «I'll
@@ -661,18 +443,10 @@ class LangSpec:
     secret_locked: str = ("")
     secret_no_vault: str = ("")
     secret_not_found: str = ""
-    secret_screen_only: str = ""
     secret_saved: str = ""   # after encrypting a new secret
     secret_need_vault: str = ("")                        # attempting to save without a vault yet
     energy_exhausted: str = ("")                                             # 2026-08-09, real accounts only
     energy_unconfirmed: str = ("")      # V2-801: stopped because the lease could not be renewed — NOT an empty account
-    # SPLIT-FRAGMENT ACCUMULATOR (V2-096, fix 2026-08-15): two SPOKEN lines, delivered out of band
-    # (`voice/proactive.speaker()`, same channel as V2-093's lead-in filler), that only exist because staying
-    # completely silent left the operator with no way to tell "still listening" from "hung".
-    acc_fragment_dropped: str = ("")
-    #   spoken ONCE when a mid-chain fragment gets discarded by the gap valve (> MAX_GAP_S, 25s) — the reply that
-    #   follows never proceeds as if those words never existed.
-    acc_still_listening: str = ""
     #   spoken ONCE if a hold drags on longer than usual (ZAELAR_ACC_NUDGE_S, def 8s — above the real-world p90
     #   pause, 4.9s) — a reassurance, not an action: it never touches the buffer or forces the turn.
     kokoro_voices: list = field(default_factory=list)  # [{label, voice, gender}] native to this language

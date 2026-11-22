@@ -19,20 +19,12 @@
 #
 from __future__ import annotations
 
-import asyncio
-import json
 import os
 import re
 import time
-import unicodedata
 from dataclasses import dataclass
 
-from loguru import logger
-from voice.interrupt_grammar import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names
-    _ALL_RE, _AND_SPLIT_RE, _CARD_WORD_RE, _CLOSE_VERB_RE, _COMMAND_RE, _COURTESY_CLAUSE_RE, _ENCLITIC,
-    _FULLSCREEN_RE, _NEGATION_CLAUSE_RE, _PARTICLE_RE, _QUANT_RE, _REST_SPLIT_RE, _STOP_HARD_RE, _STOP_OBJECT_RE,
-    _STOP_SOFT_RE, _closes_the_whole_canvas, _norm, _quantifies_the_canvas, clamp_input, close_all_remainder,
-    hard_interrupt, mentions_fullscreen, stop_remainder)
+from voice.interrupt_grammar import _norm  # noqa: E402
 
 # ── configuration (UI-managed; env = fallback) ──────────────────────────────────────────────────────────
 _VALID_MODES = ("smart", "wakeword", "ptt", "always")
@@ -296,101 +288,6 @@ def _window_ref(now: float) -> float:
     return now
 
 
-# ── CONTENT, not just mode (2026-08-16) ────────────────────────────────────────────────────────────────────
-# `evaluate()` in `always` mode (the default: microphone ALWAYS open, WITHOUT a wake word — a permanent decision by the
-# operator, not something to revert) is a no-op: EVERY turn is directed. With a real family in the room, this caused
-# background noise ("Look wherever you want, but give me the go-ahead...", phrases involving "daughter") to run through the
-# FULL turn — prompt, tool decision, and in one real case a `web_search` that took 3.3s and completed —
-# before being discarded as superseded. Real cost, zero value.
-#
-# `evaluate_content()` is the version that DOES judge: it still does not require a wake word (that does not change), but in `always`
-# it consults the fast model — the only signal left when there is no activation word is the NATURE of
-# the phrase: question, concrete fact, continuation of an ongoing task = directed; unrelated conversation/noise = no —.
-# `evaluate()` (synchronous, without network access) remains unchanged for callers that cannot afford a round trip (tests, probe,
-# accumulator, agent.py's non-hot-path uses) — the REAL voice turn is its only caller.
-# The judge itself — its prompt, the dialogue frame measured 2026-09-01 and the two questions it answers since
-# V2-812 T-03 — lives in `voice/attention_judge.py`; the names are imported back here for every caller and test.
-from voice.attention_judge import (  # noqa: E402,F401
-    _DIRECTED_SYSTEM, _as_judgement, _parse_directed, _parse_judgement)
-from voice.attention_judge import default_directed_judge as _default_directed_judge  # noqa: E402
-
-_directed_judge = _default_directed_judge
-
-
-def set_directed_judge(fn) -> None:
-    """Replaces the `evaluate_content()` judge in `always` mode. Signature: `async (text, context) -> bool | None`.
-    Injectable for tests (avoids a real network call) and for an alternative judge if one is ever needed.
-    `None` restores `_default_directed_judge`."""
-    global _directed_judge
-    _directed_judge = fn or _default_directed_judge
-
-
-async def evaluate_content(text: str, *, context: str = "", now: float | None = None) -> Verdict:
-    """Like `evaluate()`, but in `always` mode judges CONTENT instead of treating everything as directed — see the
-    comment above. `smart`/`wakeword`/`ptt` do not change (their heuristic already discriminates without needing the network).
-
-    INSIDE AN ACTIVE CONVERSATION, NOBODY JUDGES (2026-09-01, session 701fcc1b). `always` mode maintained the
-    conversation window (`note_directed()` on every handled turn) and never consulted it: EVERY turn went to the
-    LLM judge, including the operator's answer four seconds after Zaelar itself asked him a question. Measured
-    live: the judge returned {"directed": false} on 8 consecutive directed turns — «I see you have already opened it»,
-    «Are you listening to me?», «I told you that you have already opened it», «there are no messages in the list» — 15/15 on
-    replay, and the agent went deaf mid-dialogue until the operator gave up. Third occurrence of this family
-    (2026-08-16 noise-cost incident created the judge; 2026-08-17 filler-context dropped 4 follow-ups; today).
-    A binary coin-flip must not sit between the operator and an agent that JUST spoke to him: within the window
-    the turn is directed, full stop, and the judge only decides COLD turns — session start, or speech after
-    `window_s()` of silence, which is exactly the "session sitting in a meeting" case it was built for. The
-    known cost is honest: background noise within the window now runs a turn, and the module's own rule already
-    chose that side — better to process some noise than to leave the operator unattended."""
-    m = mode()
-    if m != "always":
-        return evaluate(text, now=now)
-    if has_wakeword(text):
-        return Verdict(True, "wakeword", by_act=True)   # free shortcut — no need to ask the model about the obvious
-    t = (text or "").strip()
-    if not t:
-        return Verdict(False, "ambient")
-    now = time.time() if now is None else now
-    if _state["last_directed"] and (_window_ref(now) - _state["last_directed"]) <= window_s():
-        return Verdict(True, "active_window")
-    # fix01 — NOBODY JUDGES THE THIRD UNANSWERED SPEECH. Measured 2026-09-18, session 6d19df41: the cold-start
-    # judge returned `llm_ambient` on «Hey, Tony. Open my messages.», then on «Are you copying?» — an explicit
-    # order and a direct second-person check-in, back to back, both dropped in silence. The pattern is the
-    # signal the judge keeps missing: one discard may be room noise, but speech that keeps coming while nobody
-    # answers is him talking to a wall. After `_UNANSWERED_OPENS_AT` consecutive discards the next cold turn
-    # is directed WITHOUT consulting the coin-flip — bounded to `_UNANSWERED_WITHIN_S` so a stray sentence
-    # from an hour ago never opens anything, and cleared by the first handled turn (`note_directed`) or any
-    # deliberate reset. The priced cost is honest and already priced by this module's own rule: sustained
-    # background chatter now runs one turn in three instead of none — better to process some noise than to
-    # leave the operator repeating himself into silence.
-    if unanswered_streak(now) >= _UNANSWERED_OPENS_AT:
-        return Verdict(True, "unanswered_repeat")
-    # WITHOUT A DIALOGUE FRAME THERE IS NO VERDICT (V2-704). The judge's one measured strength is the frame:
-    # `_DIRECTED_SYSTEM`'s own note records that presenting the assistant's last utterance as «Zaelar acaba de
-    # decir …» is what flips «¿me estás escuchando?» from ambient to directed, 3/3, and that without it a
-    # second-person sentence reads as two people in the room. When `context` is empty that frame does not
-    # exist — the model is shown a bare line of audio and asked to guess — so what comes back is not the
-    # judgement this gate was built on, and it must not be able to DISCARD anything.
-    #
-    # Measured 2026-09-15, session 08d9f6eb: the operator reconnected to a session that had been idle 1 014 s,
-    # so the window was cold and the brain had not spoken yet — `context` was "". He said «Contact» and then
-    # «Contact to the kryptonite»; both came back `llm_ambient` and were dropped. He spent three minutes
-    # talking to a wall, and the very first order of a session is the one most likely to arrive with no frame.
-    # The exposure this opens is bounded and already priced by this module's own rule («ante la duda, marca
-    # DIRIGIDO — dejar sin atender al operador es peor que procesar un poco de ruido»): it lasts until the
-    # assistant speaks once, after which every later turn is judged with the frame, exactly as before.
-    if not str(context or "").strip():
-        return Verdict(True, "no_frame")
-    try:
-        directed, request = _as_judgement(await (_prefire.prefired(t, context) or _directed_judge(t, context)))
-    except Exception as e:  # noqa: BLE001 — fail-open here ALSO covers an injected judge (set_directed_judge)
-        # if it blows up, not just the default: nothing replacing the judge may leave the agent mute.
-        logger.warning(f"attention.evaluate_content: judge failed ({str(e)[:160]}) — fail-open to directed")
-        directed, request = None, None
-    if directed is None:
-        return Verdict(True, "always")     # fail-open: a broken judge must never leave the agent mute
-    return Verdict(directed, "always" if directed else "llm_ambient", judged=True, request=request)
-
-
 def window_warm(now: float | None = None) -> bool:
     """Is a conversation ALREADY RUNNING — i.e. would this turn skip the judge entirely?
 
@@ -428,7 +325,7 @@ def window_open(now: float | None = None) -> bool:
 # V2-812 T-03 — the line is still judged inside the window: the registry of admitted lines, their verdict, the
 # window they may renew and the licence they carry, lives in `voice/attention_lines.py`.
 from voice.attention_lines import (  # noqa: E402,F401
-    grant_line, licence, open_line, settle_line, wait_licence)
+    grant_line, licence, wait_licence)
 from voice import attention_lines as _lines  # noqa: E402
 
 
@@ -720,32 +617,6 @@ def close_window(src: str = "voice-order") -> None:
         pass
 
 
-# V2-657 — the SPOKEN shut-up order. Whole-sentence grammar, vocative-stripped, per SENTENCE because the
-# order lives in the last sentence of a spoken turn (V2-652: «Maldita sea, cállate.»). Deliberately narrow:
-# «apaga»/«apágate» stay OUT (they name the POWER, or a device — «apaga la música» — and guessing here kills
-# a turn); a negated form («no te calles») never matches because the negation precedes the verb in the same
-# sentence.
-_SHUT_UP_RE = re.compile(
-    r"^(?:(?:maldita\s+sea|por\s+favor|por\s+dios|venga|ya|basta|vale|ok|okay|bueno|oye|hey)[,!\s]+)*"
-    r"(?:c[áa]llate(?:\s+ya)?|calla(?:te)?(?:\s+ya)?|silencio|"
-    r"deja\s+de\s+escuchar(?:me)?|shut\s+up|be\s+quiet|stop\s+listening(?:\s+to\s+me)?)"
-    r"[\s.!]*$", re.I)
-
-
-def is_shut_up(text: str) -> bool:
-    """Does this turn ORDER silence? Checked per sentence on the vocative-stripped text.
-    (`strip_leading_wakeword` returns '' when there was nothing to strip, so the un-stripped sentence is kept
-    when no wake word led it.)"""
-    for part in re.split(r"[.!?¡¿]+", _norm(text or "")):
-        part = part.strip(" ,")
-        part = strip_leading_wakeword(part) or part
-        # A negated form («no te calles») can never match: the grammar is anchored at the sentence start
-        # and «no» is not an admitted interjection.
-        if part and _SHUT_UP_RE.match(part):
-            return True
-    return False
-
-
 def reset() -> None:
     """Closes the window / clears PTT (new voice session or test)."""
     _state["last_directed"] = 0.0
@@ -762,10 +633,6 @@ def reset() -> None:
     _state["speech_onset"] = 0.0
     _state["speech_rise"] = 0.0
     _state["speech_end"] = 0.0
-    _prefire.clear()
     _state["unanswered"] = []
     _lines.reset()
 
-
-from voice import attention_prefire as _prefire  # noqa: E402 — the judge started on the eager end of turn (cloud speed (iii))
-prefire = _prefire.prefire

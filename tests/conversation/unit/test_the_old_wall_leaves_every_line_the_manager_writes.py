@@ -94,7 +94,6 @@ def test_a_typed_line_announced_carries_its_cid_and_the_managers_mark(monkeypatc
     from voice.engine.pipeline import agent_events
     monkeypatch.setattr(switch, "on", lambda session=None: manager)
     monkeypatch.setattr(entry, "typed", lambda *a, **k: None)
-    monkeypatch.setattr(agent_events, "_route_typed", lambda *a, **k: None)
     got = []
     agent_events.receive_typed("w1", _emit=lambda kind, label, **kw: got.append((kind, label, kw.get("extra") or {})),
                                session=SimpleNamespace(), dev="desktop:d1", cid="c_abc")

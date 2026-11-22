@@ -31,16 +31,6 @@ def test_the_cards_that_report_on_themselves_declare_it():
     assert {"player_error", "player_quality", "player_adopt"} <= set(declared.get("youtube", []))   # V2-884 1b
 
 
-def test_the_catalog_never_names_an_internal_op():
-    text = brief.for_prompt(open_ids=["musica", "youtube"])
-    for wid, names in _declared_internal().items():
-        row = next((ln for ln in text.splitlines() if ln.startswith(f"- {wid} ")), "")
-        assert row, f"{wid} is missing from the catalog"
-        for n in names:
-            assert f"{n}," not in row and not row.rstrip().endswith(n), f"{wid}:{n} offered to the model"
-    assert "add_tracks" in text and "play_playlist" in text, "ordinary ops are still offered"
-
-
 def test_an_op_whose_only_object_is_a_held_row_is_named_by_that_row_not_by_the_catalog():
     """`open_draft` / `discard_draft` act only on a held draft, and a held draft reaches every turn as a pending-work
     row that names those verbs (V2-807 T-10). Naming them in the catalog too cost every turn, with or without a

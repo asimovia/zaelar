@@ -29,7 +29,6 @@ def ear(monkeypatch):
                         lambda text, now=None: SimpleNamespace(directed=state["directed"], reason="active_window"))
     monkeypatch.setattr(attention, "note_ambient", lambda text, now=None: None)
     monkeypatch.setattr(attention, "note_directed", lambda now=None: None)
-    monkeypatch.setattr(attention, "is_shut_up", lambda text: "w_stop" in text)
     guards._lines.clear()
     ear_in._reset_for_tests()
     yield state

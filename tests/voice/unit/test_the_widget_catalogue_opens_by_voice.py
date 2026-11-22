@@ -60,25 +60,6 @@ def test_asking_for_HIS_widgets_opens_the_custom_sub_tab(phrase, tab):
     assert apps_tab(phrase) == tab
 
 
-def test_the_models_catalogue_says_which_widgets_are_his():
-    """«Las apps personalizadas que tengas tú hechas no me salen en la lista que veo» — the fact existed
-    (`origin`, `forked_from`) and never reached the model. The row now carries it."""
-    from widgets import brief, selection
-    cat = [{"id": "youtube", "whenToUse": "vídeo", "origin": "user", "forked_from": {"origin": "builtin"}},
-           {"id": "canvas-shows-day", "whenToUse": "mi día", "origin": "user"},
-           {"id": "musica", "whenToUse": "música"}]
-    real = selection.candidates
-    selection.candidates = lambda *a, **k: [{"w": w} for w in cat]
-    try:
-        out = brief.for_prompt([], [], "")
-    finally:
-        selection.candidates = real
-    rows = {ln.split(" — ")[0].strip("- "): ln for ln in out.splitlines() if ln.startswith("- ")}
-    assert "custom (su copia de la de sistema)" in rows["youtube"]
-    assert "custom (creada por él)" in rows["canvas-shows-day"]
-    assert "custom" not in rows["musica"]
-
-
 def test_the_video_cards_own_catalogue_is_not_this_one():
     assert runtime.identify("vuelve al catálogo")["system"] is None
 

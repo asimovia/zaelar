@@ -49,11 +49,9 @@ from voice import attention
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     attention.reset()
-    attention.set_directed_judge(None)
     monkeypatch.setenv("ZAELAR_ATTENTION", "smart")
     yield
     attention.reset()
-    attention.set_directed_judge(None)   # V2-749: an injected judge that outlives its test judges the next one
 
 
 #: His four consecutive discards, verbatim from the session.
@@ -82,19 +80,6 @@ async def _deaf_judge(_text, _context):
     return False
 
 
-def test_the_THIRD_speech_in_a_row_is_answered_in_ALWAYS(monkeypatch):
-    """The line of the defect, in the mode that kept it (V2-749). `always` has no wake word, so repeating
-    himself is the only way he can insist and the hatch is the only thing that hears it."""
-    import asyncio
-    monkeypatch.setenv("ZAELAR_ATTENTION", "always")
-    attention.set_directed_judge(_deaf_judge)
-    attention.note_ambient(HIS_STREAK[0], now=1000.0)
-    attention.note_ambient(HIS_STREAK[1], now=1001.0)
-    v = asyncio.run(attention.evaluate_content(HIS_STREAK[2], context="Zaelar dijo algo", now=1002.0))
-    assert v.directed is True
-    assert v.reason == "unanswered_repeat"
-
-
 def test_in_SMART_the_third_speech_waits_for_the_name(monkeypatch):
     """V2-749 — the reversal, asserted where it happens rather than left as a deleted test. The mode the
     🤖 button selects promises silence until its name; a hatch that opens a cold turn without one is the
@@ -105,24 +90,6 @@ def test_in_SMART_the_third_speech_waits_for_the_name(monkeypatch):
     assert v.directed is False and v.reason == "ambient"
     # …and the word still works, which is what makes the strictness liveable rather than deafness.
     assert attention.evaluate("Zaelar, " + HIS_STREAK[2], now=1002.0).reason == "wakeword"
-
-
-def test_his_whole_session_would_have_been_heard_in_always(monkeypatch):
-    """Replayed at the real offsets: the first two are discarded, and from the third on he is answered.
-    Kept as the record of what the hatch buys — if anyone ever takes it out of `always` too, this is the
-    session that has to be weighed against the saving."""
-    import asyncio
-    monkeypatch.setenv("ZAELAR_ATTENTION", "always")
-    attention.set_directed_judge(_deaf_judge)
-    at = {HIS_STREAK[0]: 2959.64, HIS_STREAK[1]: 2960.13,
-          HIS_STREAK[2]: 2970.23, HIS_STREAK[3]: 2974.64}
-    heard = []
-    for line in HIS_STREAK:
-        if asyncio.run(attention.evaluate_content(line, context="Zaelar dijo algo", now=at[line])).directed:
-            heard.append(line)
-        else:
-            attention.note_ambient(line, now=at[line])
-    assert heard == HIS_STREAK[2:], f"he was heard on {heard}"
 
 
 def test_a_stray_sentence_from_long_ago_opens_NOTHING():

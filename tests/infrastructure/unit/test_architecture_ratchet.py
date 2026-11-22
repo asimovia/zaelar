@@ -1227,3 +1227,17 @@ _TOTAL_MAX += 23     # same cause, measured
 # `first_act` payload left nucleo (measured below in its own ceiling, which only shrinks)
 _PACKAGE_CEILINGS["conversation"] += 11
 _PACKAGE_CEILINGS["widgets"] += 19
+# 2026-11-22 stabilisation audit: the old turn's dead code leaves — the old prompt's widget block and its progressive
+# selection, the attention judge and its content gate, the old interrupt grammar, the kickoff greeting, the typed-line
+# lane into LiveKit, the prompt capture, the word fills, Jev's async brief, the legacy proof counters; measured
+_PACKAGE_CEILINGS["voice"] -= 776
+_PACKAGE_CEILINGS["widgets"] -= 434
+_PACKAGE_CEILINGS["nucleo/acts"] -= 242
+_PACKAGE_CEILINGS["nucleo/jev"] -= 78
+_PACKAGE_CEILINGS["nucleo/input"] -= 44
+_PACKAGE_CEILINGS["nucleo/conversation_host"] -= 18
+_PACKAGE_CEILINGS["nucleo/request"] -= 25
+_PACKAGE_CEILINGS["nucleo/dispatch"] -= 1
+_PACKAGE_CEILINGS["nucleo/memory_agent"] -= 13
+_PACKAGE_CEILINGS["server"] -= 4
+_TOTAL_MAX -= 1635

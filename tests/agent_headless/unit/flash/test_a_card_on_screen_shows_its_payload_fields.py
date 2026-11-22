@@ -24,26 +24,6 @@ def _fields_line(text: str, wid: str) -> str:
                  and ln.split("] ", 1)[1].startswith("campos")), "")
 
 
-def test_the_sheet_on_screen_shows_the_turn_its_exclusion_field():
-    line = _fields_line(brief.for_prompt(open_ids=["results"]), "results")
-    assert "criteria: " in line and "excluded" in line.split("criteria: ", 1)[1].split(" ; ")[0]
-
-
-def test_another_card_on_screen_shows_its_own_declared_fields():
-    acts = json.loads((ROOT / "widgets" / "agenda" / "manifest.json").read_text(encoding="utf-8"))["actions"]
-    name, spec = next((n, s) for n, s in acts.items() if isinstance(s, dict) and isinstance(s.get("payload"), dict)
-                      and s["payload"] and s.get("how") and not s.get("internal"))
-    line = _fields_line(brief.for_prompt(open_ids=["agenda"]), "agenda")
-    assert f"{name}: {'·'.join(spec['payload'])}" in line
-
-
-def test_a_card_off_screen_costs_nothing_and_no_key_joins_a_name():
-    text = brief.for_prompt(open_ids=[], recent_ids=["results"])
-    assert not _fields_line(text, "results"), "payload fields paid for an app that is not on screen"
-    row = next(ln for ln in brief.for_prompt(open_ids=["results"]).splitlines() if ln.startswith("- results "))
-    assert "excluded" not in row, "a key read as part of an action's name"
-
-
 def test_only_an_action_that_declares_a_field_contract_is_listed():
     """An internal op is never named; an action whose manifest declares no `how` costs nothing on every turn."""
     acts = {"seen": {"payload": {"x": 1}, "how": "…", "internal": True}, "play": {"payload": {"q": "…", "at": 0}},

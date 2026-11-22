@@ -88,62 +88,6 @@ def test_of_three_sheets_the_one_with_a_record_open_is_shown(two):
     assert "results::s3@computer" in line and 'selected="' in line and line.endswith("; +1 more"), line
 
 
-def test_every_line_keeps_its_budget_with_every_text_full(two):
-    for s in ("s1", "s2", "s3"):
-        for d in (A, B):
-            _say("results", d, f"results::{s}", tab="results", selected=LONG if d == A else OTHER)   # each its own
-    for d in (A, B):
-        _say("mensajeria", d, thread_open=LONG if d == A else OTHER)
-    got = state_render.lines(["results", "mensajeria"])
-    assert all(len(ln) <= state_render.CLAUSE_MAX + 2 for ln in got), [len(ln) for ln in got]
-    assert sum(len(ln) + 1 for ln in got) <= state_render.TOTAL_MAX
-    assert all(ln.count('="') >= 2 for ln in got), f"a surface lost its text field: {got}"
-
-
 APPS6 = ["archivos", "documento", "fotos", "imagenes", "map", "youtube"]
 
 
-def test_six_apps_on_two_screens_keep_the_one_the_turn_names(two, monkeypatch):
-    """Step-5 audit P2-5: six apps on two screens overflowed 700 and the one dropped was by OPEN order — YouTube, the one
-    the turn was about. Equal screens fold, the apps the turn names lead, then the turn's screen; the ceiling stays."""
-    from server import canvas_api
-    from widgets import store
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": APPS6}, B: {"open": APPS6}})
-    screens.note_playing("youtube", A)
-    for app in APPS6:
-        store.save(app, {"x": 1})
-    t40 = "Una cadena de cuarenta caracteres llena."[:40]
-    vals = {"archivos": dict(section="biblioteca", folder=t40, open=t40, search="", storage="local"),
-            "documento": dict(title=LONG, at=t40), "fotos": dict(filter=t40, shown=120, year="2024"),
-            "imagenes": dict(shown=3, title=t40, slideshow=True), "map": dict(places=9, selected=t40, zoom=12),
-            "youtube": dict(playing=True, playing_id="dQw4w9WgXcQ", muted=False, volume=80, view="player", title=LONG)}
-    for app, v in vals.items():
-        for d in ((A,) if app == "youtube" else (A, B)):
-            assert _say(app, d, **v) == 200, app
-    got = state_render.lines(APPS6, named=["youtube"])                # every text at its maximum: something drops…
-    assert got[0].startswith("- youtube@"), f"the app the turn names was not first: {got}"
-    assert sum(len(ln) + 1 for ln in got) <= state_render.TOTAL_MAX + 40, got
-    real = {"archivos": dict(section="biblioteca", folder="Lisboa 2024", open="plano.pdf", search="", storage="local"),
-            "documento": dict(title="Contrato de alquiler", at="Cláusula 3"), "fotos": dict(filter="playa", shown=40,
-            year="2024"), "imagenes": dict(shown=3, title="Faro al amanecer", slideshow=False),
-            "map": dict(places=4, selected="Casa Lumbre", zoom=14),
-            "youtube": dict(playing=True, playing_id="dQw4w9WgXcQ", muted=False, volume=80, view="player",
-                            title="Never Gonna Give You Up")}
-    state._reset_for_tests()
-    for app, v in real.items():                                      # …realistic values: all six fit, no ceiling raised
-        for d in ((A,) if app == "youtube" else (A, B)):
-            assert state.report(app, {"instance": app, "dev": d, "mount": "m2", "n": 1, "full": True, "patch": v,
-                                      "ack": state.stamp(app)})[0] == 200, app
-    got = state_render.lines(APPS6, named=["map"])
-    assert got[0].startswith("- map@computer+phone: "), got
-    assert len(got) == 6 and sum(len(ln) + 1 for ln in got) <= state_render.TOTAL_MAX, got
-
-
-def test_an_open_app_the_turn_names_is_marked_and_handed_to_the_lines(monkeypatch):
-    from widgets import brief, selection, state_render as sr
-    picked = selection.candidates("pon el vídeo de youtube", ["map", "youtube"], [])
-    assert [p["w"]["id"] for p in picked if p.get("named")] == ["youtube"], [(p["w"]["id"], p.get("named")) for p in picked]
-    seen = {}
-    monkeypatch.setattr(sr, "lines", lambda apps, named=(): seen.update(named=list(named)) or [])
-    brief.for_prompt_split(open_ids=["map", "youtube"], query="pon el vídeo de youtube")
-    assert seen["named"] == ["youtube"], seen

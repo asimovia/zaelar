@@ -64,7 +64,7 @@ def test_no_new_blocking_jev_caller_appears():
     assert not new, (
         f"new blocking `choose_sync` caller(s): {sorted(new)}. `choose_sync` blocks its thread on "
         f"urlopen and the voice path runs on the event loop — ask the question in the turn brief "
-        f"(V2-726 F1) and peek the answer, or fire it with `ask_async`.")
+        f"(V2-726 F1) and peek the answer.")
 
 
 def test_the_declared_blocking_debt_only_goes_down():
@@ -83,7 +83,7 @@ def test_the_declared_blocking_debt_only_goes_down():
 def test_the_async_path_is_the_supported_one():
     """The non-blocking door exists and is what every hot-path caller is expected to use."""
     from nucleo import jev
-    assert callable(jev.ask_async) and callable(jev.peek) and callable(jev.resolve_choice)
+    assert callable(jev.peek) and callable(jev.read)
 
 
 # ── V2-726 A2 · WHERE the brief is fired, and that the voice door cannot block ───────────────────

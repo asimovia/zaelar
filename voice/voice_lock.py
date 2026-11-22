@@ -13,7 +13,6 @@ his own orders at a distance of 16), or any segment judged his → it passes. On
 """
 from __future__ import annotations
 
-import asyncio
 import time
 from collections import deque
 
@@ -61,22 +60,6 @@ def _labels_since(since: float) -> list[str]:
 
 def judged() -> list[dict]:                     # the verdicts the last decision read, `{label, dist}`: the ear's log
     return list(_state["judged"])
-
-
-async def admit(onset: float = 0.0, now: float | None = None, grace_s: float = GRACE_S) -> tuple[bool, str]:
-    """Does this turn come from the enrolled voice? `onset` = when the utterance began (0 = unknown)."""
-    now = time.time() if now is None else now
-    since = (onset - _SLACK_S) if onset and onset <= now else (now - _FALLBACK_S)
-    labels = _labels_since(since)
-    if _state["on"] and _state["enrolled"] and not labels and grace_s > 0:
-        waited = 0.0
-        while waited < grace_s and not labels:
-            await asyncio.sleep(0.1)
-            waited += 0.1
-            labels = _labels_since(since)
-    keep, why = decide(on=_state["on"], enrolled=_state["enrolled"], labels=labels)
-    _state["verdicts"].clear()   # consumed: the next utterance is judged by its own segments
-    return keep, why
 
 
 def admit_now(onset: float = 0.0, now: float | None = None) -> tuple[bool, str]:

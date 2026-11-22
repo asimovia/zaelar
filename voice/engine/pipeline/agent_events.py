@@ -311,17 +311,6 @@ def open_typed_door(*, _emit, _on_session_loop, session):
     # `no_session` and the page keeps the line in its outbox and tries again.
     return _typed_from_screen
 
-def _route_typed(txt: str, *, _emit, session) -> None:
-    """Turns run in the order he STARTED them: a sentence he began saying before this text is still a
-    turn-to-be, and its end-of-turn would interrupt this one (`typed_order`, 2026-10-22)."""
-    from nucleo.input import typed as _order
-    _since = time.monotonic()
-    if _order.must_wait(_since):
-        _emit("brain", "⏸ texto en espera: la voz empezó antes", text=txt, role="system", extra={"cat": "flash"})
-        asyncio.ensure_future(_typed_after_voice(txt, _since, _emit=_emit, session=session))
-    else:
-        _inject_typed(txt, _emit=_emit, session=session)
-
 
 def cut_current_speech(session) -> bool:
     """Interrupt the speech in course — generating, paused or sounding; only that one: a reply queued behind it (the
@@ -331,61 +320,6 @@ def cut_current_speech(session) -> bool:
         return False
     speech.interrupt()
     return True
-
-
-def _cut_for_typed(txt: str, *, _emit, session) -> None:
-    """The old path's barge-in for a typed line the manager takes while the voice stays old (text only): the speech
-    in course stops and a turn still composing is superseded — one brain answers his line, never two at once. In the
-    voice process the same door as a stop: `/voice/say` with `cut` and no text."""
-    from nucleo.input import typed as _order
-    _order.note_typed_cut()
-    try:
-        if getattr(session, "CUTS_IN_VOICE_PROCESS", False):
-            session.client.post_soon("/voice/say", {"text": "", "cut": True})
-        elif not cut_current_speech(session):
-            return
-        _emit("vad", "✂️ typed line — cuts the speech in course", text=txt[:80], role="user",
-              extra={"over_agent": True, "typed": True})
-    except Exception as e:  # noqa: BLE001 — a cut that fails never drops his line
-        _emit("alert", "typed line: the speech in course was not cut", text=f"{e!r}"[:160])
-
-
-def _inject_typed(txt: str, *, _emit, session, cut: bool = True) -> None:
-    """A typed line is his turn like a spoken one, through the same barge-in: it cuts the speech in course, whatever its
-    state, then its own reply is queued (audit 2026-11-14, failures 8 and 9 — «para» typed over a story queued behind
-    it; a close's receipt sounded 35 s late). `cut=False` only for a line that waited for HIS spoken sentence begun
-    before it (`nucleo.input.typed`): that one queues behind his own order, it does not barge into ours."""
-    remote = bool(getattr(session, "CUTS_IN_VOICE_PROCESS", False))   # the body's RemoteSession
-    if cut:
-        from nucleo.input import typed as _order
-        _order.note_typed_cut()        # a turn still composing is superseded, as by his voice (`resume_cut`)
-    if cut and not remote:
-        try:
-            if cut_current_speech(session):
-                _emit("vad", "✂️ typed line — cuts the speech in course", text=txt[:80], role="user",
-                      extra={"over_agent": True, "typed": True})
-        except Exception as e:  # noqa: BLE001 — a cut that fails never drops his line
-            _emit("alert", "typed line: the speech in course was not cut", text=f"{e!r}"[:160])
-    # generate_reply() is SYNC (returns a SpeechHandle and schedules the reply itself); calling it
-    # directly (wrapping in create_task raised "a coroutine was expected"). (fix 2026-07-07)
-    try:
-        if cut and remote:
-            session.generate_reply(user_input=txt, cut_speech=True)   # cut, then queue: one request
-        else:
-            session.generate_reply(user_input=txt)
-    except Exception as ge:
-        _emit("alert", "chat/paste generate_reply falló", text=str(ge)[:160])
-        _log.warning("chat-text generate_reply failed: %s", ge)
-
-
-async def _typed_after_voice(txt: str, since: float, *, _emit, session) -> None:
-    """Hold a typed order until the utterance that began before it is a turn, then queue it behind that turn."""
-    from nucleo.input import typed as _order
-    while _order.must_wait(since, time.monotonic()):
-        await asyncio.sleep(0.1)
-    _emit("brain", "▶️ texto en cola tras la voz", text=txt, role="system",
-          extra={"cat": "flash", "held_ms": round((time.monotonic() - since) * 1000)})
-    _inject_typed(txt, _emit=_emit, session=session, cut=False)
 
 
 def on_state_change(state: "State", *, _ONSET_MAX_S, _STATE_TRACE_SAFE, _air, _busy, _emit, _onset) -> None:
