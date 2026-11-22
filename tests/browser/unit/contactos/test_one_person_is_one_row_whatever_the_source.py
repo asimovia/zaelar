@@ -159,8 +159,9 @@ def test_a_pushed_rename_reaches_the_person_and_never_adds_a_stranger(book):
     assert directory.resolve("Odile Sunrise") and directory.resolve("Odi V"), "the new name works and the old still does"
 
 
-def test_a_source_renames_even_a_name_he_gave_and_his_name_still_finds_her(book):
-    """The connectors rule (2026-11-21): what a source says replaces what is here; the old name stays findable."""
+def test_a_source_never_renames_a_name_he_gave_and_its_name_still_finds_her(book):
+    """The name he set is titular (the operator, 2026-11-22, reversing 2026-11-21): a source's rename of her joins
+    the names she is known by, and his stays the one shown."""
     from widgets.contactos import imports
     db = book.load_db()
     imports.absorb(db, {"contacts": [_chat("Odi V", "1122@lid")]}, source="whatsapp")
@@ -170,7 +171,7 @@ def test_a_source_renames_even_a_name_he_gave_and_his_name_still_finds_her(book)
     db = book.load_db()
     imports.absorb(db, {"contacts": [_chat("Sunny", "1122@lid")]}, source="whatsapp", refresh=True)
     c = _people(db)[0]
-    assert c["name"] == "Sunny" and "Odile" in {r["name"] for r in c["knownAs"]}
+    assert c["name"] == "Odile" and "Sunny" in {r["name"] for r in c["knownAs"]}
 
 
 def test_a_number_learned_behind_an_account_joins_the_two_rows(book):

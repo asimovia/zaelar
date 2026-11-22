@@ -1018,8 +1018,8 @@ Flash keeps the conversation; the row is what both brains read.
  refresh — unless one source keeps two differently named rows on that line (a landline, a switchboard). Nothing is
  thrown away: the name not shown stays as a name the person is known by, with its source, and finds her; the folded
  row is kept whole, its id keeps answering, and `split_contact` restores it for good. ONE law for every source
- (2026-11-21, `imports._refresh`/`forget`): the source rules what it brings — its fields and name replace ours,
- edited here or not (his edits leave for Google only with its outbound switch on, off by default), its numbers and addresses join ours, its ★ only
+ (2026-11-21, `imports._refresh`/`forget`): the source rules what it brings — its fields replace ours,
+ edited here or not, and its name replaces one a source gave, never one he set here (titular, 2026-11-22) (his edits leave for Google only with its outbound switch on, off by default), its numbers and addresses join ours, its ★ only
  stars; whom it touches is decided by its own id, then PHONE > address > account; a person it removes goes, edited
  or ★ alike, unless what is left proves her better than anything it brought — then only its part goes (node 5.27). What a platform
  changes arrives by itself: pushed when the connector can tell (a `refresh` never adds anybody), read on every

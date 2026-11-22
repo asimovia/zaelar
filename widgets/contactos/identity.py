@@ -315,16 +315,17 @@ def name_rank(c: dict) -> int:
 
 def said(c: dict, name, source: str) -> bool:
     """`source` calls this person `name` — a rename on the platform, or its first word about a row another source
-    gave. The SHOWN name follows when the source is the one that gave the name, the name was given here (the
-    connectors rule, 2026-11-21), or the source's name is more his choice (his address book over the name she chose
-    in a chat app); otherwise it is one more the person is known by. The name it replaces stays findable."""
+    gave. The SHOWN name follows when the source is the one that gave the name or its name is more his choice (his
+    address book over the name she chose in a chat app) — never over a name HE set here: that one is titular, and
+    no connector changes it (the operator, 2026-11-22). Otherwise it is one more the person is known by. The name it
+    replaces stays findable."""
     n = re.sub(r"\s+", " ", str(name or "")).strip()[:120]
     src = model.source_key(source) or "his"
     if not n or model.norm(n) == model.norm(c.get("name")):
         return False
     gave = str(c.get("nameSource") or "") or source_of(c)
-    better = _NAME_RANK.get(src, 4) < name_rank(c) or gave == "his"    # 2026-11-21: the connectors rule, his edit too
-    if src != "his" and real_name(n) and (gave == src or better):
+    better = _NAME_RANK.get(src, 4) < name_rank(c)
+    if src != "his" and gave != "his" and real_name(n) and (gave == src or better):
         old, c["name"], c["nameSource"] = str(c.get("name") or ""), n, src
         c["knownAs"] = [r for r in c.get("knownAs") or [] if model.norm(r.get("name")) != model.norm(n)]
         known_as(c, old, gave)

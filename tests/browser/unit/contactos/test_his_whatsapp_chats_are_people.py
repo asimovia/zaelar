@@ -108,8 +108,8 @@ def test_the_import_the_card_asks_for_carries_the_chats(monkeypatch):
 
 def test_a_chat_is_linked_by_its_phone_and_found_by_either_name(ct):
     """His rule (2026-11-04): contacts are linked by phone or email. The chat «Unai Garmendia» (a @lid whose session
-    mapping knows the phone) is the «Unai FF» of his address book — one person, found by both names; the source
-    names the row he made here (the connectors rule, 2026-11-21) and the name he used still finds it."""
+    mapping knows the phone) is the «Unai FF» of his address book — one person, found by both names; the row he
+    made here keeps his name (titular, 2026-11-22) and the chat's name finds it too."""
     d, directory = ct
     from widgets.contactos import imports
     db = d.load_db()
@@ -119,7 +119,7 @@ def test_a_chat_is_linked_by_its_phone_and_found_by_either_name(ct):
     assert got["added"] == 0 and got["filled"] == 1, "matched by the phone, not added beside him"
     d.store.save(d.WIDGET_ID, db)
     unai = next(c for c in d.load_db()["contacts"] if c["id"] == "g9")
-    assert unai["name"] == "Unai Garmendia" and unai["channels"][0]["chatId"] == "100000000000747@lid"
+    assert unai["name"] == "Unai FF" and unai["channels"][0]["chatId"] == "100000000000747@lid"
     assert [c["id"] for c in directory.resolve("Unai Garmendia")] == ["g9"]
     assert directory.resolve("Unai")[0]["id"] == "g9", "the Unai he talks to comes first"
     assert [c["id"] for c in directory.resolve("Unai FF")] == ["g9"]
@@ -140,7 +140,7 @@ def test_asked_about_the_chat_name_the_record_says_it_is_the_same_person(ct):
                                                     "phoneNumber": "34600514378"})], source="whatsapp")
     d.store.save(d.WIDGET_ID, db)
     ans = lookup.read_query("Is there a contact named Unai Garmendia?")
-    assert "«Unai Garmendia»" in ans and "también se llama «Unai FF»" in ans
+    assert "«Unai FF» · también se llama «Unai Garmendia»" in ans, "his name is shown; the chat's name says it is her"
 
 
 def test_his_word_for_the_chat_names_the_contact_it_is_linked_to(ct):

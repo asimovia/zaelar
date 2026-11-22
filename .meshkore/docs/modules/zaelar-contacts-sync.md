@@ -41,7 +41,8 @@ agenda mirrors Google Calendar.
 
 That makes «who wins» a question every pass has to answer, and the answer (the operator, 2026-11-21) is **the
 source rules what it brings** — ONE law for every source (`imports._refresh`): its fields replace ours, its phones,
-addresses, channels and names join ours. What he changed here goes to Google only with his outbound switch on.
+addresses, channels and names join ours. The one exception is the NAME he set here (the operator, 2026-11-22): it is
+titular, no connector replaces it, and what the source calls her joins `knownAs` (`identity.said`). What he changed here goes to Google only with his outbound switch on.
 
 ```
   ┌── PUSH ──┐  rows whose `touchedAt` is newer than their `pushedAt` — he changed it, Google has not
