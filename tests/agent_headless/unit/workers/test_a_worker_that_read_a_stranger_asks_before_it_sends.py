@@ -33,6 +33,8 @@ def door(monkeypatch):
         sent.append((wid, act, dict(payload)))
         return {"ok": True}
     monkeypatch.setattr(server_api, "brain_action", _brain_action)
+    monkeypatch.setattr("widgets.mensajeria.actions.send._sent_to",     # who and how: resolved (not what this tests)
+                        lambda p: {"ok": True, "name": p.get("contact") or p.get("to"), "platform": p.get("platform") or "whatsapp"})
     monkeypatch.setattr(worker_api, "classify_act", lambda *_a: worker_api.ALLOW)
     monkeypatch.setattr(worker_api, "_piggyback", lambda *_a: [])
     rec = SimpleNamespace(task_id="c9", playbook_chosen="errand", uid="", started=time.time(), depth=0, trace_id="", surface="", sheet="",

@@ -63,3 +63,18 @@ def test_every_line_of_a_send_exists_in_his_language_and_names_no_machinery(lang
     assert "{why}" in lines["send_failed"] and "{who}" in lines["send_ready_confirm"] and "{text}" in lines["send_ready_confirm"]
 
 
+
+
+def test_a_message_question_names_the_channel_it_leaves_by_and_a_down_one_is_said_first(monkeypatch):
+    """«Tell Tony on Telegram…» with Telegram not connected was asked as a plain «shall I send it?» and would have left
+    by another app: the card resolves the call as the send will (`confirm_values` / `would_refuse`), so the question
+    names the person and the channel, and a channel that is down is refused BEFORE any question."""
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
+    from widgets import contract
+    from widgets.mensajeria.actions import send
+    monkeypatch.setattr(send, "_sent_to", lambda p: {"ok": True, "name": "Tony Estupiñá Jerez", "platform": "whatsapp"})
+    q = exit_gate.ready_question("mensajeria", "send_to", {"contact": "Tony", "text": "w_late"})
+    assert "Tony Estupiñá Jerez (WhatsApp)" in q and "«w_late»" in q, q
+    monkeypatch.setattr(send, "_sent_to", lambda p: {"ok": False, "error": "channel_down", "message": "w_telegram is down"})
+    got = contract.would_refuse("mensajeria", "send_to", {"contact": "Tony", "text": "w_late", "platform": "telegram"})
+    assert got and got["error"] == "channel_down" and got["message"] == "w_telegram is down"

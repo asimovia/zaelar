@@ -1276,3 +1276,8 @@ _PACKAGE_CEILINGS["nucleo/switchboard"] += 3
 _PACKAGE_CEILINGS["widgets"] += 24
 _TOTAL_MAX += 24
 _PACKAGE_CEILINGS["nucleo/circuit"] += 3   # 2026-11-22: a question the asker puts on his screen is read there (yes guards)
+# 2026-11-22 (Architect: the send's two findings): a `send_to` is resolved as the send will read it before he is asked
+# (`send.would_refuse`: a channel down or several people), and its question names the person and the channel
+# (`send.confirm_values` → `exit_risk.ready_question`)
+_PACKAGE_CEILINGS["widgets"] += 13
+_TOTAL_MAX += 16

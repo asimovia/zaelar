@@ -161,6 +161,10 @@ def would_refuse(action: str, payload: dict) -> dict | None:
         return members_refusal(p)
     if action == "send_draft" and not _card_send_of(p):
         return draft_named(_d.load_db(), p)[4]
+    if action == "send_to":                # who and how, read as the send will read them: a channel that is down, or
+        t = _sent_to(p)                    # several people his word names, is said BEFORE he is asked anything
+        if not t.get("ok"):
+            return {**t, "ok": False, "message": str(t.get("message") or t.get("error") or "")}
     if action == "reply" and not any(str(p.get(k) or "").strip() for k in ("contact", "to")):
         if p.get("n") is None and not p.get("messageId"):
             return {"ok": False, "error": "no_target", "message": _no_reply_say(_d.load_db())}
@@ -179,7 +183,16 @@ def confirm_values(action: str, payload: dict) -> dict:
     if action in ("add_to_group", "remove_from_group"):
         from .groups import members_shown
         return members_shown(dict(payload or {}))
+    if action == "send_to":                # the person it resolves to and the channel it leaves by, as the send reads them
+        t = _sent_to(dict(payload or {}))
+        return {"who": str(t.get("name") or ""), "channel": _d._outbound.label(str(t.get("platform") or ""))} \
+            if t.get("ok") else {}
     return {}
+
+
+def _sent_to(p: dict) -> dict:
+    """WHO and HOW a `send_to` call reaches, read-only (`outbound.resolve_target`): what the send itself will read."""
+    return _d._outbound.resolve_target({**p, "text": p.get("text") or "-"})
 
 
 def _card_send_of(payload: dict) -> bool:
