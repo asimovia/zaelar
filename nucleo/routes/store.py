@@ -22,9 +22,8 @@ the work it saves — the same rule the connector catalogue is held to.
 
 ## What it is NOT
 
-Not a second `action_map`. That maps a PHRASE to a LOCAL action on a widget and never leaves the machine;
-this maps a DOMAIN of errand to the ORDER of EXTERNAL channels. When a phrase is a local action, the action
-map wins and this is never consulted — the fast lane must not grow a network call.
+Not a map of phrases to local widget actions (those are the model's acts on the widgets it declares): this maps a
+DOMAIN of errand to the ORDER of EXTERNAL channels.
 """
 from __future__ import annotations
 
@@ -104,8 +103,7 @@ def _rows(domain: str) -> list[dict]:
 
 
 def _pinned(domain: str, channel: str) -> bool:
-    """True when the OPERATOR fixed this row by hand. Learning never overwrites a human decision — the same
-    invariant the action map holds for a disabled seed row."""
+    """True when the OPERATOR fixed this row by hand. Learning never overwrites a human decision."""
     for r in _rows(domain):
         if r.get("channel") == channel and r.get("source") == "operator":
             return True

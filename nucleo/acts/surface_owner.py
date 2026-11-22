@@ -101,7 +101,7 @@ def actor_of(src: str) -> str:
         return "operator"           # a permission, never an owner: his hands are always allowed
     if base in ("system", "client", "interrupt"):
         return ""
-    return f"turn:{_trace()}"       # the model, the backstop, the action map: the turn that is running
+    return f"turn:{_trace()}"       # the model, the backstop: the turn that is running
 
 
 def owner_of_sheet(sid: str) -> str:

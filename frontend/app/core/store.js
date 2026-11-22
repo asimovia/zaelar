@@ -715,11 +715,11 @@ export function openChatFrom(from, tab) {
 // routing, so it moved with the label.
 //
 // The OLD NAMES still arrive, from three directions that cannot be changed at once: the turn's panel reader
-// (`nucleo/self/catalogs.py`), the action map, and the localStorage of every operator who left the wall on
+// (`nucleo/self/catalogs.py`), rows stored by older engines, and the localStorage of every operator who left the wall on
 // one of them. So this setter NORMALISES instead of the callers doing it — a rule each caller has to
 // remember is a rule that ends up missing from one of them, which is a lesson already learned elsewhere.
 // `crons` lands on «Procesos ▸ Periódicos», which is where it now lives. `tareas` is kept here, and ONLY
-// here, for the rows an operator's own action map already stored: it is the same object he meant then.
+// here, for the rows an older engine already stored: it is the same object he meant then.
 const [chatTab, _setChatTab] = createSignal("chat");
 export { chatTab };
 const _TAB_ALIAS = { tareas: ["procesos", "live"], tasks: ["procesos", "live"], jobs: ["procesos", "live"],

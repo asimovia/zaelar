@@ -84,7 +84,7 @@ def test_every_canvas_report_is_still_an_echo_nobody_obeys():
     from voice import canvas_src
     for src in ("user", "client", "client:engine", "client:fast-path"):
         assert canvas_src.is_report(src), src
-    for src in ("flash", "worker:t1", "actionmap", "system", "clientele"):
+    for src in ("flash", "worker:t1", "system", "clientele"):
         assert not canvas_src.is_report(src), src
 
 

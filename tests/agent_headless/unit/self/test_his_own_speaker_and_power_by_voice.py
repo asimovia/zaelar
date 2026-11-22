@@ -5,11 +5,10 @@ He often talks to the agent from across the room. When its speaker bothers him h
 had a route: the 🔊 and the ⏻ were buttons and nothing else.
 
 The class: a control of the agent's own body that only a hand could reach. The mechanism: ONE `controls` act
-(`nucleo/acts/self_controls.py`) that two lanes reach — the action map for a known whole-utterance order and the
-model's `agent_controls` call for any other wording — and that the screen which heard him obeys by running its own
+(`nucleo/acts/self_controls.py`) that the model's `agent_controls` call reaches, and that the screen which heard him obeys by running its own
 button (`frontend/app/services/sse.js` → `session.toggleBotMute` / `power.setPower`). Pinned here: an unknown act
-is refused by the door and the map; the event is scoped to the screen that heard him (`origin_dev`), and that screen
-runs the button's function; both language packs seed every act. (The lanes that reach the door through a whole turn
+is refused by the door; the event is scoped to the screen that heard him (`origin_dev`), and that screen runs the
+button's function. (The lanes that reach the door through a whole turn
 are the conversation manager's, pinned in `tests/conversation/`.)
 """
 from __future__ import annotations
@@ -22,12 +21,10 @@ ENGINE = Path(__file__).resolve().parents[4]
 _HISTORY = [{"role": "user", "text": "hola"}, {"role": "assistant", "text": "Hola, aquí estoy."}]
 
 
-def test_an_unknown_act_is_refused_by_the_door_and_the_map():
-    from nucleo.actionmap import executor
+def test_an_unknown_act_is_refused_by_the_door():
     from nucleo.acts import self_controls
     fired = []
     assert self_controls.apply("explode", lambda *a, **k: fired.append(a), src="flash") is False
-    assert executor.validate({"do": "controls", "act": "explode"})
     assert fired == []
 
 
@@ -46,18 +43,6 @@ def test_the_act_is_scoped_to_the_screen_that_heard_him_and_runs_the_buttons_doo
     orb = (ENGINE / "frontend/app/components/Orb.js").read_text(encoding="utf-8")
     assert "session.openSpeakerHere" in orb and "session.toggleBotMute" in orb and "power.togglePower" in orb, \
         "the button doors this act reuses moved — follow them"
-
-
-def test_both_packs_seed_every_act_and_the_version_moved():
-    import json
-    for lang in ("es", "en"):
-        d = json.loads((ENGINE / f"i18n/genesis/{lang}/actionmap.json").read_text(encoding="utf-8"))
-        assert d["version"] >= 22, f"{lang}: new phrases in an old version reach no existing install"
-        acts = {(e.get("action") or {}).get("act") for e in d["entries"] if (e.get("action") or {}).get("do") == "controls"}
-        # `volume_set` carries a number, so it is the model's call only (V2-930), never a seed
-        assert acts == {"mute", "unmute", "off", "voice_male", "voice_female", "voice_list", "voice_settings", "language",
-                        "presence_on", "presence_off", "presence_settings", "mic_off", "volume_up", "volume_down",
-                        "camera_on", "camera_off"}, (lang, acts)
 
 
 # ── the disarm ────────────────────────────────────────────────────────────────────────────────────────────

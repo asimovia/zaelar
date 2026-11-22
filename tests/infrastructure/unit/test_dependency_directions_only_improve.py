@@ -74,7 +74,6 @@ _MOTOR_REACH: set[tuple[str, str]] = {
     ("connectors/messaging/notify.py", "voice.engine.core"),
     ("i18n/runtime.py", "voice.engine.core"),
     ("memory/state.py", "voice.engine.core"),
-    ("nucleo/actionmap/store.py", "voice.engine.core"),
     ("nucleo/agentes/web.py", "voice.engine.core"),
     ("nucleo/acts/images.py", "voice.engine.core"),
     ("memory/state_cache.py", "voice.engine.core"),

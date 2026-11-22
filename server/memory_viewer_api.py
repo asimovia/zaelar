@@ -58,13 +58,13 @@ _media_cache: dict = {"at": 0.0, "rows": None}
 # ── counts of the tables that have no read of their own ─────────────────────────────────────────────────────
 def _table_counts() -> dict:
     from bus import log as buslog
-    out = {"rules": 0, "phrases": 0, "paraphrases": 0, "events": 0, "events_week": 0, "vault": 0, "tasks": 0,
+    out = {"rules": 0, "paraphrases": 0, "events": 0, "events_week": 0, "vault": 0, "tasks": 0,
            "events_daily": {}, "sessions": 0, "session_days": 0, "sessions_since": 0, "sessions_daily": {}}
     path = str(buslog.db_path())
     if not os.path.exists(path):
         return out
     week_ms = (time.time() - 7 * 86400) * 1000
-    queries = {"rules": ("SELECT COUNT(*) FROM rules", ()), "phrases": ("SELECT COUNT(*) FROM action_map", ()),
+    queries = {"rules": ("SELECT COUNT(*) FROM rules", ()),
                "paraphrases": ("SELECT COUNT(*) FROM paraphrase_index", ()),
                "events": ("SELECT COUNT(*) FROM events", ()),
                "events_week": ("SELECT COUNT(*) FROM events WHERE ts_ms >= ?", (week_ms,)),
@@ -181,7 +181,7 @@ def _stats() -> dict:
          "apps": [] if dirs is None else [{"key": g["key"], "title": g.get("title", ""), "bytes": g["bytes"],
                                            "sheets": g.get("sheets", 0)} for g in dirs if g["bytes"]]},
         {"key": "rules", "total": rules},
-        {"key": "phrases", "total": tables["phrases"], "parts": {"paraphrases": tables["paraphrases"]}},
+        {"key": "phrases", "total": tables["paraphrases"], "parts": {"paraphrases": tables["paraphrases"]}},
         {"key": "events", "total": tables["events"], "week": tables["events_week"],
          "daily": _series(tables["events_daily"])},
         {"key": "vault", "total": tables["vault"]},

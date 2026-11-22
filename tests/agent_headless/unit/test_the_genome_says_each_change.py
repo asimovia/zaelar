@@ -1,7 +1,7 @@
 """The genome says each change on the timeline (`gene`), so a session replay shows the DNA move where it moved.
 
-V2-859 T567. The learned layer of the genome (playbook routes, action aliases) used to change in silence: a route the
-mesh taught, a domain it found empty, a route forgotten, a new seed pack imported — none of it left an event, so the
+V2-859 T567. The learned layer of the genome (playbook routes) used to change in silence: a route the
+mesh taught, a domain it found empty, a route forgotten — none of it left an event, so the
 session player could neither draw it nor show the before and after. Every write now emits ONE `gene` event with the
 row as it was and as it is; a write that changed nothing is silent, a row the operator pinned is never moved (and so
 never announced), and the event is stamped with the map piece that owns it.
@@ -13,7 +13,6 @@ import pytest
 from memory import api as memory
 from memory import db as memdb
 from nucleo import routes as wf
-from nucleo.actionmap import store as amap
 from observability import pieces
 from voice import observer
 
@@ -70,24 +69,7 @@ def test_a_route_the_operator_pinned_is_never_moved_so_nothing_is_announced(gene
     assert genes == []
 
 
-def test_a_new_seed_pack_is_one_factory_gene_not_one_per_phrase(genes, monkeypatch):
-    monkeypatch.setattr(amap, "seed_pack", lambda lang: {"version": 2, "entries": []} if lang == "xx" else {})
-    monkeypatch.setattr(amap, "_pack_entries", lambda pack: [
-        {"phrase": "abre la agenda", "action": {"op": "open", "widget": "agenda"}},
-        {"phrase": "cierra la agenda", "action": {"op": "close", "widget": "agenda"}}])
-    from nucleo.actionmap import executor
-    monkeypatch.setattr(executor, "validate", lambda action: "")
-    amap.ensure_seeded("xx")
-    assert len(genes) == 1, genes
-    g = genes[0]
-    assert g["layer"] == "factory" and g["type"] == "alias" and g["key"] == "xx/seed"
-    assert g["before"] is None and g["after"]["version"] == 2 and g["after"]["entries"] == 2
-    amap.ensure_seeded("xx")
-    assert len(genes) == 1, "the same pack version again imports nothing"
-
-
 def test_the_gene_event_is_stamped_with_the_genome_piece_that_owns_it():
     assert pieces.piece_for("nucleo/routes/store.py", "gene") == "g_route"
-    assert pieces.piece_for("nucleo/actionmap/store.py", "gene") == "g_alias"
     assert pieces.piece_for("memory/routes_store.py") == "st_route"
     assert pieces.piece_for("nucleo/genesis.json") == "g_factory"

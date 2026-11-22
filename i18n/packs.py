@@ -7,7 +7,7 @@ One language = one folder, the same files for every language:
 
 A pack is one kind of words: `ui` (what the screen shows, and what the engine sends the screen), `voice` (what
 the agent says and hears: its spoken lines, fillers, prompts' language directives, detector vocabulary), `smalltalk`,
-`aliases` (voice words for the system surfaces), `actionmap` (whole-utterance commands). English is the manifest of
+`aliases` (voice words for the system surfaces). English is the manifest of
 every pack: a generated language is a translation of the English one, topped up when the English changes.
 
 The rule this module exists to keep: a word meant for one human language lives HERE and nowhere else. A table of
@@ -41,7 +41,6 @@ PACKS: tuple[Pack, ...] = (
     Pack("self", "what the agent knows about itself: one entry per topic of `nucleo/self/catalog.json`"),
     Pack("smalltalk", "the greetings/thanks/goodbye phrasebook of the conversational lane"),
     Pack("aliases", "the voice words that name each system surface"),
-    Pack("actionmap", "whole-utterance commands mapped to a direct action"),
 )
 NAMES = tuple(p.name for p in PACKS)
 
@@ -155,48 +154,14 @@ def unflatten_onto(shape, flat: dict[str, str], prefix: str = ""):
     return shape
 
 
-# ── the actionmap pack: only its WORDS travel — the actions they map to are code, never translated ──────────
-
-def _actionmap_texts(tree: dict) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for i, e in enumerate(tree.get("entries") or []):
-        if isinstance(e, dict) and isinstance(e.get("phrase"), str):
-            out[f"entries.{i}.phrase"] = e["phrase"]
-    for i, g in enumerate(tree.get("grids") or []):
-        if not isinstance(g, dict):
-            continue
-        for j, v in enumerate(g.get("verbs") or []):
-            out[f"grids.{i}.verbs.{j}"] = v
-        for j, k in enumerate((g.get("objects") or {}).keys()):
-            out[f"grids.{i}.objects.{j}"] = k
-    return out
-
-
-def _actionmap_rebuild(tree: dict, flat: dict[str, str]) -> dict:
-    def tr(key: str, en: str) -> str:
-        v = flat.get(key)
-        return v.strip().lower() if isinstance(v, str) and v.strip() else en
-    entries = [dict(e, phrase=tr(f"entries.{i}.phrase", e["phrase"])) if isinstance(e, dict) and "phrase" in e else e
-               for i, e in enumerate(tree.get("entries") or [])]
-    grids = []
-    for i, g in enumerate(tree.get("grids") or []):
-        if not isinstance(g, dict):
-            grids.append(g)
-            continue
-        verbs = [tr(f"grids.{i}.verbs.{j}", v) for j, v in enumerate(g.get("verbs") or [])]
-        objects = {tr(f"grids.{i}.objects.{j}", k): v for j, (k, v) in enumerate((g.get("objects") or {}).items())}
-        grids.append(dict(g, verbs=verbs, objects=objects))
-    return dict(tree, entries=entries, grids=grids)
-
-
 def texts(name: str, tree: dict) -> dict[str, str]:
     """The translatable strings of a pack, flat — what a translator receives and the upgrade diff compares."""
-    return _actionmap_texts(tree) if name == "actionmap" else flatten(tree)
+    return flatten(tree)
 
 
 def rebuild(name: str, tree: dict, flat: dict[str, str]):
     """The English `tree` of a pack with its strings replaced by a translation's."""
-    return _actionmap_rebuild(tree, flat) if name == "actionmap" else unflatten_onto(tree, flat)
+    return unflatten_onto(tree, flat)
 
 
 def read(name: str, code: str):

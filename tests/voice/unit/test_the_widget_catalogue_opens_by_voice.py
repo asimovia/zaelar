@@ -4,11 +4,10 @@ The operator: *«el usuario solo va a poder abrir esto por voz… ábreme la lis
 apps, ábreme el catálogo de apps, ábreme el catálogo de widgets, dime qué widgets tengo disponibles»* — and it
 must answer to «apps» and «widgets» alike.
 
-There are three doors a voice order can come through, and each is pinned here:
+There are two doors a voice order can come through, and each is pinned here:
 
-1. the ACTION MAP (whole-utterance phrases, no model) — the seed packs carry the phrases and validate;
-2. the model's `show_panel` tool — its description names the tab and the canon maps the argument onto it;
-3. the model's `show_widget` tool (it picks the wrong one: «apps» sounds like a thing to show) — the name
+1. the model's `show_panel` tool — its description names the tab and the canon maps the argument onto it;
+2. the model's `show_widget` tool (it picks the wrong one: «apps» sounds like a thing to show) — the name
    resolver names the SYSTEM surface `apps`, and the provider routes that surface
    to the panel instead of asking «which widget?».
 
@@ -19,19 +18,17 @@ catálogo» (the video card's own words) still names nothing, «abre whatsapp» 
 from __future__ import annotations
 
 
-import json
 from pathlib import Path
 
 import pytest
 
-from nucleo.actionmap import executor
 from nucleo.self.catalogs import canon_panel
 from widgets import runtime
 
 ENGINE = Path(__file__).resolve().parents[3]
 
 
-# ── door 3: the name resolver ──────────────────────────────────────────────────────────────────────────────
+# ── door 2: the name resolver ──────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("phrase", [
     "ábreme las apps", "abre la lista de widgets", "ábreme el catálogo de widgets", "abre el catálogo de apps",
     "dime qué widgets tengo disponibles", "abre mis aplicaciones", "open my widgets", "open the app catalog",
@@ -96,7 +93,7 @@ def test_only_a_tab_of_the_wall_becomes_a_panel_event(sid, phrase, tab):
     assert wall_tab_for(sid, phrase) == tab
 
 
-# ── door 2: the show_panel tool ────────────────────────────────────────────────────────────────────────────
+# ── door 1: the show_panel tool ────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("arg,tab", [
     ("apps", "apps"), ("widgets", "apps"), ("lista de widgets", "apps"), ("catálogo de apps", "apps"),
     ("aplicaciones", "apps"), ("mis widgets custom", "apps-custom"), ("apps-custom", "apps-custom"),
@@ -104,40 +101,3 @@ def test_only_a_tab_of_the_wall_becomes_a_panel_event(sid, phrase, tab):
 ])
 def test_the_panel_argument_lands_on_the_apps_tab(arg, tab):
     assert canon_panel(arg) == tab
-
-
-# ── door 1: the action map ─────────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("lang,phrase", [("es", "abreme la lista de widgets"), ("es", "abre el catalogo de apps"),
-                                         ("es", "que widgets tengo disponibles"), ("en", "open the widget catalog"),
-                                         ("en", "what apps do i have")])
-def test_the_seed_packs_carry_the_phrases_and_they_execute(lang, phrase):
-    pack = json.loads((ENGINE / f"i18n/genesis/{lang}/actionmap.json").read_text(encoding="utf-8"))
-    hit = next((e for e in pack["entries"] if e.get("phrase") == phrase), None)
-    assert hit, f"{lang}: no seed for {phrase!r}"
-    assert hit["action"] == {"do": "show_panel", "tab": "apps", "action": "open"}
-    assert executor.validate(hit["action"]) == "", "the executor refuses the apps tab"
-
-
-@pytest.mark.parametrize("lang,phrase,tab", [
-    ("es", "quiero ver las apps", "apps"), ("es", "ponme la lista de apps", "apps"), ("es", "llevame a las apps", "apps"),
-    ("es", "dime que widgets tengo disponibles", "apps"), ("es", "que apps tengo customizadas", "apps-custom"),
-    ("es", "abreme mis widgets personalizados", "apps-custom"),
-    ("en", "bring up the apps", "apps"), ("en", "i want to see the apps", "apps"),
-    ("en", "open my custom widgets", "apps-custom"), ("en", "what custom apps do i have", "apps-custom"),
-])
-def test_what_the_lane_no_longer_takes_is_seeded_in_both_languages(lang, phrase, tab):
-    """V2-903 a6: the lane needs an open order now, and its verb grammar is Spanish — what it took on the noun alone,
-    and every English phrase, is DATA in the action map's seeds (custom tab included), never a new regex."""
-    pack = json.loads((ENGINE / f"i18n/genesis/{lang}/actionmap.json").read_text(encoding="utf-8"))
-    hit = next((e for e in pack["entries"] if e.get("phrase") == phrase), None)
-    assert hit and hit["action"] == {"do": "show_panel", "tab": tab, "action": "open"}, (lang, phrase)
-    assert executor.validate(hit["action"]) == ""
-    assert pack["version"] >= 19, "new seeds under an old version reach no existing install"
-
-
-def test_the_packs_were_versioned_so_existing_installs_import_them():
-    """A pack only re-imports on a version bump (`store.seed`) — new phrases in an old version reach nobody."""
-    for lang in ("es", "en"):
-        pack = json.loads((ENGINE / f"i18n/genesis/{lang}/actionmap.json").read_text(encoding="utf-8"))
-        assert pack["version"] >= 10, f"{lang}: the pack carries the apps phrases under an old version"
-

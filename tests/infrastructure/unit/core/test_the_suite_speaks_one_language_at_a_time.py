@@ -39,21 +39,6 @@ def test_speaking_NESTS_without_losing_the_outer_one():
         assert os.environ["ZAELAR_LANGUAGE"] == "es", "the inner block restores ITS caller, not the suite"
 
 
-def test_speaking_DROPS_the_action_map_pack_which_is_cached_per_language():
-    """The half four of the five hand-rolled helpers forgot. Without it a test that switches language reads
-    the table of whichever language was loaded first — and passes, describing the wrong language."""
-    from nucleo import actionmap
-    calls = []
-    real = actionmap.invalidate
-    actionmap.invalidate = lambda: calls.append(1)
-    try:
-        with speaking("es"):
-            pass
-    finally:
-        actionmap.invalidate = real
-    assert len(calls) == 2, "invalidated on the way in AND on the way out — both sides are a language change"
-
-
 def test_both_shipped_languages_answer_the_same_question():
     """A minimal parity smoke: whatever else differs, the language the engine reports is the one asked for."""
     from i18n import langs

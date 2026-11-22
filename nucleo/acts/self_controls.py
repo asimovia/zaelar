@@ -8,9 +8,8 @@ came from (`origin_dev`, V2-792 — `event-scope.js`), and that screen runs the 
 (`session.toggleBotMute` / `openSpeakerHere`, `power.setPower`): same server calls, same order, same audit, on the device
 where he was heard — a phone session is switched off on the phone, not on the desktop he is away from.
 
-Two lanes reach it: the action map (a known whole-utterance order, `nucleo/actionmap/executor.py`) and the model's `agent_controls`
-tool (any other wording, any language). Which one runs is decided upstream — an exact seed or the model's call — never by a
-word table over his sentence: a remark about the speaker matches no seed and the model has no order to obey, so nothing fires.
+One lane reaches it: the model's `agent_controls` tool (any wording, any language) — never a word table over his sentence: a
+remark about the speaker is no order for the model to obey, so nothing fires.
 
 Every act names a TARGET STATE, never a toggle: «mute» on a muted speaker leaves it muted (`self-controls.js` reads the
 button's state first). The volume is the agent's OWN voice on that screen (0-100, kept per device), never the device's

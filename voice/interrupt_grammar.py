@@ -240,7 +240,7 @@ def close_all_remainder(text: str, known=None) -> str:
 
 def _kept_order(kept: list[str], known=None) -> str:
     """The remainder's clauses as one order, or "" when they are too thin to be one. Two words carry an order; ONE
-    word does only when `known` (the caller's reading of declared orders — the action map) recognises it: «cállate y
+    word does only when `known` (the caller's reading of declared orders) recognises it: «cállate y
     apágate» is two orders, and «apágate» alone is a whole one (V2-930) — a bare «música» still buys no model turn."""
     rest = ", ".join(kept).strip(" ,;.")
     if len(rest.split()) >= 2:

@@ -27,8 +27,6 @@ from .. import state as _state
 from .. import viewer  # noqa: F401 — V2-808: the bounded reads behind the memory viewer
 from .. import writer as _writer
 from ..queue import get_queue
-from ..action_map_store import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names
-    action_map_absorb, action_map_active, action_map_add, action_map_has_seed, action_map_hit, action_map_learned, action_map_retarget_seed, action_map_seed_version, action_map_set_seed_version)
 from .. import notices_store as notices  # noqa: E402,F401 — V2-796: the notice ledger, through the front door
 from .. import conversation_store as conv  # noqa: E402,F401 — V2-941: the conversation manager's rows (`conversation` is the history's reader)
 from ..kv_store import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names

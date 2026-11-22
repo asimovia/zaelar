@@ -646,20 +646,13 @@ DOMAINS: list[dict] = [
                                 "reproducir · play/list normalizado UNA vez para voz y probe",
             "ch": UNIT,
             "paths": ["tests/browser/unit/youtube/test_a_media_search_fills_the_list_not_the_sheet.py", "tests/browser/unit/youtube/test_a_short_without_a_title_is_not_a_candidate.py"]},
-        # V2-588 — «ordena los widgets» era una capacidad CONSTRUIDA (⤢, Desktop.arrange, POST
-        # /api/canvas/arrange, SSE) sin ninguna cara hacia el modelo: en vivo llegó a negar que existiera el
-        # botón. Tres puertas comparten un rail: tool `arrange_canvas`, action map `arrange`, endpoint REST.
-        {"id": "4.112", "title": "Ordenar el canvas es alcanzable por voz: tool sin argumentos que sobrevive "
-                                 "al recorte · action map con semillas es/en (pack v4) · cableado en AMBOS canales",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/flash/test_arrange_is_voice_reachable.py"]},
         # His OWN 🔊 / ⏻ by voice, from across the room: «Johnny, mutea el altavoz» (it keeps listening) and «Johnny,
         # apágate» (the session ends as the ⏻ ends it). One `controls` act (nucleo/acts/self_controls.py) reached by the
-        # action map's seeds and by the model's `agent_controls`; the screen that heard him runs its own button.
-        {"id": "4.487", "title": "His own speaker (mute/unmute) and power-off by voice, ES+EN: action map and model "
-                                 "take the button's door on the origin screen · a remark does nothing",
+        # model's `agent_controls`; the screen that heard him runs its own button.
+        {"id": "4.487", "title": "His own speaker (mute/unmute) and power-off by voice, ES+EN: the model "
+                                 "takes the button's door on the origin screen · a remark does nothing",
             "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/actionmap/test_his_own_speaker_and_power_by_voice.py"]},
+            "paths": ["tests/agent_headless/unit/self/test_his_own_speaker_and_power_by_voice.py"]},
         {"id": "4.490", "title": "A closed mic releases the device (the browser's recording dot goes out) and opening it reacquires the same device and swaps the fresh track into the publication; a stale reopen never leaves the device captured; the wake-word park never releases",
          "ch": UNIT, "paths": ["tests/browser/unit/mic/test_a_closed_mic_releases_the_device.py"]},
         # V2-591 — «haz scroll en la lista» recibió un cambio de pestaña, un re-present y un worker puesto a
@@ -908,15 +901,6 @@ DOMAINS: list[dict] = [
         # vivo PARA ESTO». Medido: el encargo del hotel no escaló porque seguía vivo un worker del encargo
         # anterior, y luego cuatro turnos de «la reserva sigue en marcha» sobre una tarea de Ticketmaster ya
         # cancelada. Conservador a propósito: ante la duda, la conducta de antes.
-        # V2-539 — the ACTION MAP: a KNOWN short command (one utterance bounded by silence) skips the model —
-        # exact whole-utterance lookup against the seeded per-language table, allowlisted direct action through
-        # the SAME emit funnel the model uses, silence as the reply. The litmus pins hits AND misses (negation,
-        # the operator's compound example, novelty → the model, always), the closed allowlist (workflows are
-        # future scope), the LOUD seed import (born-dead lesson), and the wiring guard on BOTH channels
-        # (voice provider + probe — the parallel-impl rule).
-        {"id": "2.41", "title": "The ACTION MAP: a known phrase skips the model — and everything else falls "
-                                "to the model", "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/actionmap/test_a_known_phrase_skips_the_model.py"]},
         # V2-556 — LISTING search: the middle tier between web_search (facts) and the browser worker
         # (minutes). Pages DECLARE their listings (JSON-LD/OpenGraph); the module reads the declaration,
         # normalizes, dedups, price-filters, and says needs_browser HONESTLY when HTTP could not do the job.
@@ -969,9 +953,6 @@ DOMAINS: list[dict] = [
         {"id": "2.517", "title": "A row named in the index slot is found on the errand's sheet when the base has none",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/test_a_name_in_the_index_slot_finds_the_errands_row.py"]},
-        {"id": "2.49", "title": "One widget order, ONE mutation — and the boring ones never wait for a model",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/test_widget_orders_are_linear.py"]},
         # 2026-09-03 — measured in one session (20:10-20:52): the fast lane closed cards in silence, a close
         # order that reached the model got covered with «Déjame ver…», and two information questions were
         # answered «Hecho.» until the operator protested. The mouth now matches the order: action fillers for
@@ -1085,12 +1066,6 @@ DOMAINS: list[dict] = [
         # una tool y ningún texto), y en 7 turnos de voz reales la respuesta llegó 3,4-5,9 s DESPUÉS del evento
         # de la tool. La cobertura de trabajo se elige cuando el router ya ha decidido, así que puede NOMBRAR la
         # fuente — que es lo que evita que dos coberturas suenen como la misma espera dicha dos veces (V2-189).
-        {"id": "2.55", "title": "A widget order never needs a worker: the possessive and the courtesy form "
-                                "are ENTRIES in both packs, and the selector reads the REQUEST and not the "
-                                "sentence that closes it",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/actionmap/"
-                      "test_a_widget_order_never_needs_a_worker.py"]},
         {"id": "2.54", "title": "A provider that REJECTS the request relays like an outage — a deterministic "
                                 "4xx is not a quota, and a blown context is not a relay",
             "ch": UNIT,
@@ -1305,8 +1280,7 @@ DOMAINS: list[dict] = [
         # the verbatim seed and the model repeated its last tool), «minimiza» → fullscreen twice (the toggle
         # was the only route), «Johnny eres tonto» → an unasked close that emptied the video, and «Muy bien,
         # señora.» → a reload of the playing video. Grammar licenses (canvas_license) gate model closes,
-        # play_video and fullscreen_widget in BOTH channels; minimize is a first-class canvas order; the
-        # action map retries its lookup with the leading vocative stripped.
+        # play_video and fullscreen_widget in BOTH channels; minimize is a first-class canvas order.
         # V2-653 F0 — el ÁRBITRO del canvas: un solo árbol de decisión (procedencia + licencia) juzga toda
         # mutación de widgets; los incidentes medidos del mes son su suite de conformidad, y la sombra
         # (tap en observer.emit) emite veredictos `arbiter` sin imponer nada todavía.
@@ -1531,8 +1505,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/agent_headless/unit/workers/test_background_work_never_starves_the_voice.py']},
         {"id": "3.155", "title": "`hbmesh serve --agent <id>` asks THAT agent first — the shape workers reached for after `find` (they invented `--agent` pass after pass): declared in the bridge's usage, and it only reorders the agents the network returned, never one it did not (V2-831 A1)",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/workers/test_the_mesh_bridge_asks_the_agent_the_worker_chose.py']},
-        {"id": "3.154", "title": "A known close phrase for an app the canvas says is NOT on screen is not «All set.»: the action map falls through to the model, which sees the canvas; an empty canvas report still means «don't know» and keeps the fast lane (V2-831 T-19 R4d)",
-            "ch": UNIT, "paths": ['tests/agent_headless/unit/actionmap/test_a_close_of_a_card_not_on_screen_is_not_all_set.py']},
         {"id": "3.153", "title": "A app read answers the OPERATOR's words: the model's look-up query is shown only as what was looked up, after his words; the composer's instructions are the voice pack's `widget_read.*` in his language (EN source, ES preset, generated at init); no sentence tells it whom to address (V2-831 R3, audit A14)",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/flash/test_a_card_read_answers_him_in_the_second_person.py']},
         {"id": "3.152", "title": "A line the engine SAYS on behalf of a turn carries that turn's trace: the one door every say goes through (`agent_events._speak`) binds the speech it queues to the trace of the context that asked (`trace.bind_speech`), so a follow-up whose playout ends inside the next turn is still attributed to its own (demo 2026-10-29: a proactive say stamped T1·6857)",
@@ -1713,13 +1685,13 @@ DOMAINS: list[dict] = [
         # V2-807 T-07 — the widget fallback acts on the turn's sure canvas verdict, never on a verb stem plus a
         # catalogue noun (a signature edit opened the messaging card under `canvas=neither`). Disarmed → red.
         # V2-807 T-08 — a close that names no card spares the card in use (the newest card a data-op ran on, or one
-        # the turn kept) at every bulk-close door: fallback, hard interrupt, action map. es/en/ja. Disarmed → red.
+        # the turn kept) at every bulk-close door: fallback, hard interrupt, the manager's canvas door. es/en/ja. Disarmed → red.
         {"id": "3.133", "title": "A bulk close spares the app he is working on unless he names it "
                                  "(V2-807 T-08)", "ch": UNIT,
             "paths": ["tests/agent_headless/unit/flash/test_a_bulk_close_spares_the_card_in_use.py"]},
         # V2-812 T-04 — the car session: «ciérralo todo» spared the ONLY open card three times and the hard turn ended
         # silent. A spare that would leave nothing to close is no spare; every bulk close leaves a one-line receipt in
-        # his language (closed · still on screen), spoken by the hard interrupt and the action map. es/en. Disarmed → red.
+        # his language (closed · still on screen), spoken by the hard interrupt and the manager's canvas door. es/en. Disarmed → red.
         {"id": "3.135", "title": "A close-all never closes nothing, and never in silence: sparing that would leave "
                                  "nothing closes everything, and the turn says what closed and what stayed "
                                  "(V2-812 T-04)", "ch": UNIT,
@@ -2417,12 +2389,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_two_sheetless_errands_never_share_a_sheet.py"]},
         # V2-776 (2026-09-27): cerrar la hoja solo se aparta si un encargo vivo entrega EN ESA hoja — un worker
         # ajeno (seguimiento de Telegram) mandaba «Close the results» al modelo, que prometió y no cerró.
-        {"id": "3.92", "title": "Un worker ajeno no bloquea «Close the results» — solo el que entrega en esa hoja",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/actionmap/test_an_unrelated_worker_does_not_block_a_close.py"]},
         # V2-776 (2026-09-27, demo A2): «Minimise that» con varias apps = la de ENCIMA (z más alto, no minimizada)
         # según el último informe del lienzo; con empate se aparta como antes.
-        {"id": "3.95", "title": "«Minimise that» con varias apps abiertas minimiza la de encima",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/actionmap/test_minimise_that_means_the_card_on_top.py"]},
         # V2-776 (2026-09-27, demo M1): un `[[show:X]]` escrito por el modelo anota QUÉ app abrió, como la tool;
         # sin el id la reparación tras el show no corría y Markets salía VACÍA.
         # V2-776 (2026-09-27): el «Done.» que escribe el motor tras una acción silenciosa no es el modelo repitiéndose;
@@ -3513,7 +3481,7 @@ DOMAINS: list[dict] = [
             "ch": UNIT,
             "paths": ["tests/memory/unit/test_a_search_term_does_not_rename_the_assistant.py"]},
         # V2-761 — «ábreme la lista de widgets / el catálogo de apps / qué widgets tengo» opens the Apps tab by
-        # all three doors (action map, `show_panel`, and `show_widget` naming the system surface), while the
+        # both doors (`show_panel`, and `show_widget` naming the system surface), while the
         # neighbours keep their words: «la aplicación de música», «vuelve al catálogo», «abre whatsapp».
         {"id": "2.80", "title": "El catálogo de widgets se abre por voz por las tres puertas — y no le roba la "
                                 "palabra a «la aplicación de música» ni al catálogo del vídeo · a noun is not an order: "
@@ -4260,7 +4228,7 @@ DOMAINS: list[dict] = [
                                  "clash is said, and a cancellation (one, a day of a series, a cut) comes back (pass 109 C2-C4)",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_the_booking_circuit_closes.py"]},
         {"id": "2.236", "title": "An INSTRUCTION never reaches the voice: «[canvas:close:results]» is dropped whole or split "
-                                 "across chunks, at the TTS door too, and the action map records words (demo pass 109 S4)",
+                                 "across chunks, at the TTS door too (demo pass 109 S4)",
             "ch": UNIT, "paths": ["tests/voice/unit/test_an_instruction_never_reaches_the_voice.py"]},
         # 2026-10-04 — a consent window the browser blocks is SAID and offered as a link under the connector pressed:
         # the panel used to sit on «connecting…» for three minutes with nothing open. Rendered (ConfigPanel + bundle).
@@ -4273,7 +4241,7 @@ DOMAINS: list[dict] = [
         {"id": "2.233", "title": "A forward names its mail with decoration («Vendor AI (recibo #N)») and still finds it — the core "
                                  "of what he named is asked of the archive too (demo pass 107 E3, 2026-10-04)",
             "ch": UNIT, "paths": ["tests/browser/unit/mensajeria/test_a_decorated_sender_still_finds_the_mail.py"]},
-        {"id": "2.1745", "title": "The phone says which app is IN FRONT and the brain reads it — the deck reports `front` on every report and page change, the server stores it as maximized/minimized (and adopts it per screen), «that» never comes from the desktop geometry on a phone turn, the screen line and the brief focus name the front app first; a desktop turn reads as before (V2-903 phone UI §5a)",
+        {"id": "2.1745", "title": "The phone says which app is IN FRONT and the brain reads it — the deck reports `front` on every report and page change, the server stores it as maximized/minimized (and adopts it per screen), the screen line and the brief focus name the front app first; a desktop turn reads as before (V2-903 phone UI §5a)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_the_phone_says_which_app_is_in_front.py"]},
         {"id": "2.227", "title": "A Telegram said for a contact on file lands as his CHANNEL — a name in the payload is the "
                                  "reference on a closed app, and add_phone with a messaging handle is set_channel (demo pass 102)",
@@ -4292,7 +4260,7 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/connectors/unit/messaging/test_telegram_connects_with_the_install_app.py"]},
         {"id": "2.221", "title": "A blocked OAuth consent window is said and offered as a link the operator can click himself",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_blocked_consent_window_leaves_a_way_in.py"]},
-        {"id": "2.220", "title": "ONE door to connect a service — voice, text and the action map name the same `panel:conectores:<id>` "
+        {"id": "2.220", "title": "ONE door to connect a service — voice and text name the same `panel:conectores:<id>` "
                                  "from an id, a product name or a word in ES/EN; no widget keeps a connect action (ratchet); a browser "
                                  "«login» to Spotify/WhatsApp/Telegram/email opens the section, never the browser (operator 2026-10-04)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_one_door_to_connect_a_service.py"]},
@@ -4360,7 +4328,7 @@ DOMAINS: list[dict] = [
         {"id": "2.85", "title": "«It» / «that» is the app his last turn acted on — a sheet that arrives meanwhile does "
                                 "not steal «make it fullscreen», and the errand he just commissioned is «that»",
             "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/actionmap/"
+            "paths": ["tests/agent_headless/unit/screen/"
                       "test_that_is_the_card_his_last_turn_acted_on.py"]},
         {"id": "2.83", "title": "A name written into the id field reaches the contact, and a handle that is only "
                                 "his name never overwrites the real one (demo INIT «use his Telegram»)",
@@ -5440,7 +5408,7 @@ DOMAINS: list[dict] = [
                                  "button and is said over the model's words and with acks off, before the screen acts; "
                                  "«cállate y apágate» runs both; rendered on the phone dock and the desktop lid. Disarms: a "
                                  "blind toggle, no wait for the line, an assumed flash, the tail off, the one-word remainder",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/actionmap/test_his_voice_volume_and_mic_by_voice.py",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/self/test_his_voice_volume_and_mic_by_voice.py",
                                   "tests/browser/unit/voice/test_his_controls_move_the_buttons.py"]},
         # 2026-11-17 — the operator's rule: every bubble is stamped when it is COMMITTED (his words when final, the
         # agent's line when the voice starts it) and the wall is in that order. His line had landed under its reply.
@@ -6508,7 +6476,7 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_the_architecture_map_matches_the_code.py"]},
         {"id": "2.1372", "title": "Every event names its architecture piece: observer.emit and the bus log stamp `piece` from the emitting module against the map's paths + emitters (piece= where one module hosts several); every kind a piece of the map emits is emitted as that piece, and an unmapped module says so with its path instead of guessing",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_every_event_names_its_piece.py"]},
-        {"id": "2.1374", "title": "The genome says each change on the timeline (V2-859 T567): a learned route, a domain found empty and a forgotten route each emit ONE `gene` event with the row before and after; the same lesson again is silent, an operator-pinned route is never moved nor announced, a new seed pack is one factory gene (not one per phrase), and the event carries the genome piece of the map (g_route, g_alias)",
+        {"id": "2.1374", "title": "The genome says each change on the timeline (V2-859 T567): a learned route, a domain found empty and a forgotten route each emit ONE `gene` event with the row before and after; the same lesson again is silent, an operator-pinned route is never moved nor announced, and the event carries the genome piece of the map (g_route, g_alias)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_the_genome_says_each_change.py"]},
         {"id": "2.1356", "title": "A worker is named by its ROW from birth (V2-852 I1): the dispatcher stamps the row id and registers the record before its first act (the sheet it opens), and the delivery line and the stuck notice are keyed by the row, never by the boot-local number",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_worker_is_named_by_its_row_from_birth.py"]},

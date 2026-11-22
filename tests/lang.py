@@ -6,21 +6,19 @@ test that wants another language declares it — and until now five files each r
 shared:
 
     tests/agent_headless/unit/test_confirm_gate_task.py::_es
-    tests/agent_headless/unit/actionmap/test_a_known_phrase_skips_the_model.py::_lang
     tests/agent_headless/unit/flash/test_the_count_matches_the_names_it_gives.py::_es
     tests/infrastructure/unit/core/test_what_the_operator_hears_is_in_his_language.py::_in
     tests/infrastructure/unit/core/test_the_guardrails_speak_the_operators_language.py::_with_language
 
-Between them they did the job THREE different ways, and only one called `actionmap.invalidate()` — so a
-test that switched language while an action-map pack was cached measured the previous language's table and
-could not tell. Changing the language is three things, not one, and this is the only place that knows it.
+Between them they did the job several different ways. Changing the language is more than one thing, and this is
+the only place that knows it.
 
 ## The cache that cannot be reset, said out loud
 
 `voice/engine/core/config.SETTINGS.language` freezes `ZAELAR_LANGUAGE` at the module's FIRST import and
 has no reset function. Nothing here can undo that, and pretending otherwise is worse than saying it: a
 test whose subject reads that object gets the language of whatever imported it first, and the only real
-protection is import order (documented in `test_a_known_phrase_skips_the_model.py:21-28`).
+protection is import order.
 
 ## And a leak is a FAILURE, not the next test's problem
 
@@ -43,11 +41,9 @@ LANGS = ("es", "en")
 def speaking(code: str):
     """Make the engine speak `code` for the duration of the block, and put everything back.
 
-    The three things, in one place:
+    The two things, in one place:
       1. `ZAELAR_LANGUAGE` — what `langs.current_language()` reads live, per call, with no memoisation;
-      2. `actionmap.invalidate()` — the pack is indexed BY LANGUAGE and cached, so without this a test
-         measures the table of whichever language ran first;
-      3. `detect._should_cache` — the first-run gate, whose `None` means «not decided yet».
+      2. `detect._should_cache` — the first-run gate, whose `None` means «not decided yet».
 
     No `monkeypatch`: this is used from inside test bodies AND from a root-conftest fixture, and a
     root-conftest fixture's patches are undone AFTER any module fixture's teardown (the reason the two
@@ -69,11 +65,6 @@ def speaking(code: str):
 def _invalidate() -> None:
     """Drop every cache that is keyed on the language. Best-effort by design: a module that is not
     importable in this test's slice must not turn a language switch into an error."""
-    try:
-        from nucleo import actionmap
-        actionmap.invalidate()
-    except Exception:
-        pass
     try:
         from i18n.init import detect
         detect._should_cache = None

@@ -623,8 +623,7 @@ def mechanism_facts(mech: dict) -> str:
     _ta = mech.get("turn_actions") or []
     if _ta:
         _tr = " · ".join(f"t{a.get('turn')}→"
-                         + ("(mapa de acciones, sin modelo)" if a.get("mapa")
-                            else (", ".join(a.get("pedido") or []) or "(ninguna)"))
+                         + (", ".join(a.get("pedido") or []) or "(ninguna)")
                          + (f" [ejecutó {a['ejecutado']}]" if a.get("ejecutado") else "")
                          for a in _ta[:14])
         lines.append(f"· LO QUE PIDIÓ EL CEREBRO, turno a turno: {_tr}. Es lo que el modelo PIDIÓ, no lo "

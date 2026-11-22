@@ -221,33 +221,3 @@ def test_the_fallback_never_asks_and_falls_back_to_the_base():
 
 def test_an_unknown_canvas_changes_nothing():
     assert instances.show_id("navegador", [], "el navegador") == "navegador"
-
-
-# ── 7) THE FOURTH DOOR — the ACTION MAP fast lane (V2-605 F3) ─────────────────────────────────────────────────
-# «Enséñame el navegador» is a SEEDED phrase (V2-567's open/close grids), so it never reaches the model: the
-# action map executes it in ~0.08 ms. Measured on the live engine after F2 — the turn came back «Hecho.» with no
-# model call at all, still opening the BARE card. The two doors fixed before this one are the SLOW ones; this is
-# the lane a real operator actually hits, and it was the last one emitting a base id.
-
-def test_the_action_map_raises_the_card_not_the_bare_piece():
-    from nucleo.actionmap import executor
-    _thefork()
-    import server.voice_api as va
-    va.canvas_state._last_inst = list(CANVAS)
-    try:
-        assert executor._show_card("navegador") == "navegador::t1"
-    finally:
-        va.canvas_state._last_inst = None
-
-
-def test_the_action_map_never_turns_a_fast_answer_into_a_question():
-    """It is silent by design and cannot ask, so ambiguity must keep the old behaviour."""
-    from nucleo.actionmap import executor
-    _tab("t1", "https://a.example/", "A")
-    _tab("t2", "https://b.example/", "B")
-    import server.voice_api as va
-    va.canvas_state._last_inst = ["navegador::t1", "navegador::t2"]
-    try:
-        assert executor._show_card("navegador") == "navegador"
-    finally:
-        va.canvas_state._last_inst = None

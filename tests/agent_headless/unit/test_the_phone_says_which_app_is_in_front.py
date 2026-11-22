@@ -6,11 +6,10 @@ brain answered «it», «this one» or «pause» from guesses: the app the previ
 geometry (`canvas_layout`, one per install), and its screen line listed every app as «on screen».
 
 Now the deck reports `front` («» on its home) on every report and on every page change. The server stores it as
-`maximized_widget` and the rest as `minimized_widgets`, the facts their readers already use. `«that»` never falls back
-to the desktop's geometry on a phone turn. The screen line and the brief's focus name the front app first. A desktop
+`maximized_widget` and the rest as `minimized_widgets`, the facts their readers already use. The screen line and the brief's focus name the front app first. A desktop
 turn reads exactly what it read before. Each case runs the two screens: a desktop and a phone.
 
-Disarms: drop the server's `front` branch, the executor's phone guard, or the brief's front focus → red.
+Disarms: drop the server's `front` branch or the brief's front focus → red.
 """
 from __future__ import annotations
 
@@ -65,35 +64,6 @@ def test_a_desktop_report_is_read_as_before(on):
     st = _report({"open": ["agenda", "musica"], "dev": DESK,
                   "layout": [{"id": "agenda", "max": "1"}, {"id": "musica", "min": "1"}]})
     assert st.get("maximized_widget") == "agenda" and st.get("minimized_widgets") == ["musica"]
-
-
-# ── 2 · «that» on a phone never comes from the desktop's geometry ──────────────────────────────────────────────
-@pytest.fixture
-def desk_geometry(monkeypatch):
-    """The install's last DESKTOP layout says youtube is on top; three apps are open; nothing is maximized."""
-    from memory import api as memory
-    from server import voice_api
-    monkeypatch.setattr(voice_api, "open_instances", lambda: ["agenda", "musica", "youtube"])
-    memory.set_state({"open_widgets": ["agenda", "musica", "youtube"], "maximized_widget": "", "minimized_widgets": [],
-                      "front_reported": True})
-    memory.kv_set("canvas_layout", {"items": [{"id": "agenda", "t": "1", "z": "1"}, {"id": "musica", "t": "2", "z": "2"},
-                                              {"id": "youtube", "t": "9", "z": "9"}]})
-
-
-def test_that_on_a_phone_is_not_the_desktops_top_card(on, desk_geometry):
-    from nucleo.actionmap import executor
-    on(DESK)
-    assert executor._card_in_front() == "youtube", "the desktop reading changed"
-    on(PHONE)
-    assert executor._card_in_front() == "", "a phone turn read the desktop's geometry"
-
-
-def test_that_on_a_phone_is_its_front_app(on, desk_geometry):
-    from memory import api as memory
-    from nucleo.actionmap import executor
-    memory.set_state({"maximized_widget": "musica"})
-    on(PHONE)
-    assert executor._card_in_front() == "musica"
 
 
 def test_a_turn_that_moves_to_the_phone_adopts_its_front_app(on):

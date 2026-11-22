@@ -2,7 +2,7 @@
 
 Every show or close crossing the door (`nucleo.acts.canvas.apply`) is judged by its PROVENANCE, a closed set: the
 operator's hand, the canvas reporting what it already did, the lifecycle, a task's own card (one sheet per task), the
-manager's turn (`turn:<effect>`), a seeded phrase of the action map. Nothing else orders the canvas: an unknown
+manager's turn (`turn:<effect>`), the hard interrupt. Nothing else orders the canvas: an unknown
 provenance is refused (`unknown-src`), never judged by reading his words — the word licences of the old turn went
 with it. An internal error is the verdict `arbiter-error`, never a crash at a caller. The `arbiter` event records who
 asked for what.
@@ -31,7 +31,7 @@ def _v(allow: bool, rule: str, **evidence) -> Verdict:
 #: Provenance classes (closed set — anything unrecognized is refused).
 _SRC_OPERATOR = ("user",)
 _SRC_SYSTEM = ("system",)
-_SRC_DETERMINISTIC = ("actionmap", "interrupt")
+_SRC_DETERMINISTIC = ("interrupt",)
 _SRC_TASK = ("wall", "recall", "sheet")
 
 #: The closed op vocabulary: anything else is refused before the provenance is read.
@@ -40,7 +40,7 @@ _OPS = ("show", "close", "data", "screen")
 
 def decide(op: str, wid: str, src: str, *, action: str = "") -> Verdict:
     """`op` ∈ show|close|data|screen; `src` the V2-039 provenance string (`user`, `client:<cause>`, `system[:why]`,
-    `worker:<tid>`, `wall:<tid>`, `recall:<id>`, `sheet:<id>`, `turn:<effect>`, `actionmap`, `interrupt`). Never
+    `worker:<tid>`, `wall:<tid>`, `recall:<id>`, `sheet:<id>`, `turn:<effect>`, `interrupt`). Never
     raises: an unreadable input is refused with `arbiter-error`."""
     try:
         return _decide(op, wid, src, action=action)
@@ -75,5 +75,5 @@ def _decide(op: str, wid: str, src: str, *, action: str = "") -> Verdict:
     if base_src == "turn":
         return _v(True, "turn-owned", effect=(src.split(":", 1) + [""])[1])   # the manager's act, by its reservation
     if base_src in _SRC_DETERMINISTIC:
-        return _v(True, "seeded-grammar")       # the seeded phrase IS the licence (V2-539/V2-567)
+        return _v(True, "seeded-grammar")       # the hard interrupt's grammar IS the licence
     return _v(False, "unknown-src", src=base_src or "")

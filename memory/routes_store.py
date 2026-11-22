@@ -27,9 +27,8 @@ def routes_for(domain: str) -> list[dict]:
 def route_upsert(domain: str, channel: str, *, status: str = "active", rank: int = 100,
                     source: str = "learned", target: str = "", evidence: str = "",
                     ttl_s: int = 7 * 24 * 3600) -> None:
-    """Write what was just learned about (domain, channel). Unlike `action_map_add` this REPLACES on conflict:
-    an action-map row carries a user's veto that a seed upgrade must never overwrite, while a route row is
-    a perishable observation about the outside world — the whole point is that the newest measurement wins.
+    """Write what was just learned about (domain, channel). This REPLACES on conflict: a route row is a perishable
+    observation about the outside world — the whole point is that the newest measurement wins.
     A row the OPERATOR pinned is protected by the caller, which refuses to overwrite `source='operator'`."""
     import time as _time
     now = int(_time.time())

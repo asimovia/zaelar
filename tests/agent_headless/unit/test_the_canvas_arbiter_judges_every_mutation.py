@@ -39,8 +39,9 @@ def test_the_managers_act_signs_with_its_reservation():
     assert v.allow is True and v.rule == "turn-owned" and v.evidence.get("effect") == "e_42"
 
 
-def test_the_action_maps_seeded_phrase_is_the_license():
-    assert arb.decide("close", "mensajeria", "actionmap").rule == "seeded-grammar"
+def test_the_hard_interrupts_grammar_is_the_license():
+    assert arb.decide("close", "mensajeria", "interrupt").rule == "seeded-grammar"
+    assert not arb.decide("close", "mensajeria", "actionmap").allow, "a provenance nobody writes any more is refused"
 
 
 @pytest.mark.parametrize("src", ["flash", "backstop", "quien-sabe", ""])

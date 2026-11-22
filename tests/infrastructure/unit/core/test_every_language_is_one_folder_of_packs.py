@@ -16,7 +16,7 @@ import pytest
 
 from i18n import packs
 
-SHIPPED = ("ui", "voice", "smalltalk", "actionmap")
+SHIPPED = ("ui", "voice", "smalltalk")
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def test_each_shipped_language_has_every_pack_with_the_same_shape():
     for code in packs.PRESET:
         for name in SHIPPED:
             assert packs.preset_path(code, name).is_file(), f"{code}/{name}.json is missing"
-    for name in ("voice", "actionmap"):
+    for name in ("voice",):
         en, es = packs.texts(name, packs.preset(name, "en")), packs.texts(name, packs.preset(name, "es"))
         if name == "voice":
             shape = lambda flat: {re.sub(r"\.\d+(?=\.|$)", ".#", k) for k in flat}   # lists may differ in length

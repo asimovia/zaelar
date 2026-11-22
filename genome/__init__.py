@@ -13,10 +13,10 @@ Nothing moves and nothing is copied. This package adds what was missing:
   · `genesis()`   → the universal genes for every reader. A file that fails the check is said LOUD and the reader
     gets the LAST generation that passed (a snapshot this install keeps), never a half-read genome. With no
     snapshot yet, the reader gets `{}` and every reader's own code default — still never half a file.
-  · `boot()`      → called once at start: identity, snapshot, and absorption when the generation changed.
+  · `boot()`      → called once at start: identity, snapshot, and the generation recorded when it changed.
 
 Three layers, decided by WHERE a value lives (no flag): the factory is these files; the learned layer is the
-`source='learned'` rows of the action map and the playbook routes; the personal layer (rules, config, memory,
+`source='learned'` rows of the playbook routes; the personal layer (rules, config, memory,
 contacts, library) is never read by anything in this package except the privacy filter, which reads names in
 order to DROP them.
 """

@@ -185,21 +185,11 @@ def test_the_network_catalogue_unescapes_magnets_and_drops_the_agents_key(monkey
     assert "SECRET" not in json.dumps(got), "the agent's indexer key leaked into the catalogue"
 
 
-# ── the separate widget is gone, and its names reach the section ────────────────────────────────────────────
-def test_there_is_one_file_widget_and_its_torrent_words_open_the_section():
+# ── the separate widget is gone ────────────────────────────────────────────────────────────────────────
+def test_there_is_one_file_widget():
     from widgets import runtime
     runtime.invalidate()
     assert runtime.get("torrent") is None, "the separate torrent widget is still in the catalogue"
-    for lang in ("es", "en"):
-        pack = json.loads((ENGINE / f"i18n/genesis/{lang}/actionmap.json").read_text(encoding="utf-8"))
-        assert '"widget": "torrent"' not in json.dumps(pack), f"{lang}: a seed still targets the retired widget"
-    from nucleo.actionmap import store
-    from nucleo.actionmap.normalize import normalize
-    es = {normalize(e["phrase"]): e["action"] for e in store._pack_entries(
-        json.loads((ENGINE / "i18n/genesis/es/actionmap.json").read_text(encoding="utf-8")))}
-    assert es["abreme los torrents"] == {"do": "widget_data", "widget": "archivos", "action": "show_section",
-                                         "payload": {"section": "torrents"}}
-    assert es["ensename las semillas"]["payload"] == {"tab": "semillas"}
 
 
 def test_the_manifest_draws_the_frontier_with_the_generic_search():

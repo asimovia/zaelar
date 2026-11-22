@@ -5,7 +5,7 @@ Until 2026-10-04 seven widgets carried a connect screen of their own plus `conne
 one by luck — measured in the agenda (T12 routed its Google connector to MENSAJERÍA) and in the files card. Commit
 6a39a053 removed them; connecting, configuring and disconnecting live only in the Conectores section, reached the
 SAME way by voice or typed text (`show_panel panel='conectores' connector=…` — the typed channel runs the voice
-turn), by a known phrase (the action map) and by hand (`ctx.openConnector`).
+turn) and by hand (`ctx.openConnector`).
 
 Three things are pinned here, each disarm-proved:
   1. the connector argument — an id, a product name, a word in ES or EN — lands on the
@@ -81,17 +81,6 @@ def test_the_vocabulary_is_the_catalogs_own():
 
 
 # ── 1b. the voice turn's `show_panel` arm opens the section on the canon's connector ─────────────────────────
-
-
-def test_the_known_phrase_door_describes_and_emits_the_same_event():
-    """The action map (a phrase that skips the model) is the third door and names the connector the same way."""
-    from nucleo.actionmap import executor as AM
-    action = {"do": "show_panel", "tab": "conectores", "connector": "gdrive"}
-    assert AM.describe(action) == "panel:conectores:gdrive"
-    got = []
-    assert AM.execute(action, lambda k, a, text="", extra=None, **kw: got.append((k, a, extra or {})), "conecta mi drive")
-    assert got and got[0][0] == "panel" and got[0][1] == "open"
-    assert (got[0][2]["tab"], got[0][2]["connector"]) == ("conectores", "gdrive")
 
 
 # ── 2. no widget keeps a connect door (ratchet) ───────────────────────────────────────────────────────────────

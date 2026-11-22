@@ -6,8 +6,8 @@ was watching a video (V3: «Make it fullscreen» filled the screen with the shee
 conversation's subject, and the engine sees that directly: the cards the previous turn touched.
 
 Fed from the event funnel (`voice.observer.emit`): an operator turn (`transcript`, role user) closes the window of
-the turn before it; `widget` events inside a window are that turn's touches. What HE ordered — the fast lane, the
-model, the probe (`actionmap` / `flash` / `probe` / `jev`) — wins over a worker's show inside the same window,
+the turn before it; `widget` events inside a window are that turn's touches. What HE ordered — the model, the probe
+(`flash` / `probe` / `jev`) — wins over a worker's show inside the same window,
 which only counts when nothing else was touched (A1: the errand he just commissioned opens its sheet). The
 operator's own tab echoing the canvas back (`src: user`) and system housekeeping never count.
 """
@@ -17,7 +17,7 @@ import threading
 import time
 
 _ACTS = ("show", "fullscreen", "maximize", "minimize", "action", "select")
-_OPERATOR = ("actionmap", "flash", "probe", "jev")
+_OPERATOR = ("flash", "probe", "jev")
 _lock = threading.Lock()
 _state = {"current": [], "previous": [], "fs": "", "acts": [], "failed": [], "prev_failed": [],
           "t_cur": 0.0, "t_prev": 0.0, "writing": []}

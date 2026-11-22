@@ -53,12 +53,6 @@ _CAT = {
     # `logger.warning`, which is why 48 lost escalations went unnoticed for three days — from a conversation
     # log it reads as the assistant having lied about work it never did.
     "tool_dropped": "flash",
-    # `actionmap` (V2-539, 2026-09-01): the action map's own voice — the WATCH events that say what the map
-    # is missing (a phrase the model resolved with a single canvas action) and what it learned. Family
-    # `flash` because it is the turn's routing, but its own kind so «the map served this» can be counted and
-    # filtered apart from «the model decided this»: both used to arrive as an ordinary `brain` row, and the
-    # viewer's layer column then named the FlashBrain on turns where no model ran.
-    "actionmap": "flash",
     # `phase` (V2-675): a CONTEXT PACK opening or closing — the introduction ending, and whatever phases come
     # after it. Family `flash` because it is prompt the turn carried; its own kind because «this stretch of
     # the relationship is over» happens once and must stay findable, not be lost among the turn's own rows.
@@ -351,7 +345,7 @@ def turn_detail(*, system: str, window: list | None = None, tools: list | None =
                  extra=payload)
             _full_prompt_record(system or "", window or [], user or "", decision or {})
         # V2-053: SEMANTIC end-of-turn topic on the bus—the modularity connection point for programmatic
-        # consumers (the action map, the context packs). turn_detail is the ONLY place BOTH paths close (voice provider and probe), so a
+        # consumers (the context packs). turn_detail is the ONLY place BOTH paths close (voice provider and probe), so a
         # subscriber receives the complete turn without coupling to either one.
         try:
             import time as _time

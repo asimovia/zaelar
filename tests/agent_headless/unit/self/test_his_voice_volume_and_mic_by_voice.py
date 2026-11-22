@@ -6,15 +6,14 @@ turns the agent's speaker off and «enciende el altavoz» back on (it keeps list
 way: after them he cannot be heard, so the way back is the button, and the line before it says so.
 
 The class: an order to the agent's own body. The mechanism stays ONE door (`nucleo/acts/self_controls.py`) reached by
-the action map's seeds and the model's `agent_controls` call; this file pins what V2-930 added on the brain's side:
+the model's `agent_controls` call; this file pins what V2-930 added on the brain's side:
 
-  1. every new act reaches the door from both lanes and leaves exactly its `controls` event, in ES and EN;
+  1. every new act reaches the door and leaves exactly its `controls` event, in ES and EN;
   2. a level is a NUMBER clamped to 0-100, and a `volume_set` without one emits nothing (nothing to claim);
   3. a one-way act's line names the button as the way back and is said even over the model's own words, and even with
      short acks switched off — on both lanes;
   4. a combined order runs both acts in his order — two model calls, or the barge-in stop plus a one-word order
      («cállate y apágate»), whose remainder used to be dropped;
-  5. a bare «sube el volumen» is not seeded — a playing video or song owns that order as often as the agent does.
 
 The screen half (idempotent by state, volume persisted, the button moved) is `tests/browser/unit/voice/
 test_his_controls_move_the_buttons.mjs` and the rendered phone/desktop test beside it.
@@ -57,16 +56,6 @@ def _controls(out) -> list[tuple[str, object]]:
 def _line(act, lang, n=None):
     from i18n import langs
     return str(langs.words(f"controls_said.{act}", code=lang)).replace("{n}", str(n))
-
-
-def test_a_bare_volume_order_is_not_seeded_it_may_be_the_video_s():
-    from nucleo.actionmap.normalize import normalize as _n
-    for lang, bare in (("es", ("sube el volumen", "baja el volumen", "bajalo")), ("en", ("volume up", "turn it down"))):
-        d = json.loads((ENGINE / f"i18n/genesis/{lang}/actionmap.json").read_text(encoding="utf-8"))
-        have = {_n(e["phrase"]) for e in d["entries"]}
-        for b in bare:
-            assert _n(b) not in have, f"{lang}: «{b}» is seeded — a playing video/song owns that order as often"
-        assert d["version"] >= 21, "new phrases in an old version reach no existing install"
 
 
 def test_a_volume_set_without_a_level_emits_nothing():

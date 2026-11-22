@@ -270,21 +270,7 @@ def test_the_plan_speaks_the_active_language():
     assert any(b["label"] == "Lunch" for b in en["blocks"])
 
 
-# ── the deterministic lane: seeds and declarations ───────────────────────────────────────────────────────
-
-def test_seed_packs_carry_the_operators_view_phrases():
-    """The exact live sentence («Muéstrame la agenda con vista mensual») resolves without a model now."""
-    for lang, phrase, day in (("es", "muestrame la agenda con vista mensual", "mes"),
-                              ("es", "ensename la agenda de manana", "manana"),
-                              ("en", "put the agenda in month view", "mes"),
-                              ("en", "show me the agenda for today", "hoy")):
-        pack = json.loads((ENGINE / "i18n/genesis" / lang / "actionmap.json").read_text())
-        assert pack["version"] >= 7
-        hit = [e for e in pack["entries"] if e["phrase"] == phrase]
-        assert hit, f"{lang}: {phrase!r} not seeded"
-        a = hit[0]["action"]
-        assert a == {"do": "widget_data", "widget": "agenda", "action": "show_day", "payload": {"day": day}}
-
+# ── the declarations ───────────────────────────────────────────────────────────────────────────────
 
 def test_the_new_vocabulary_is_declared_and_fast():
     from widgets import actions as wactions

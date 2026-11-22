@@ -84,9 +84,9 @@ def test_the_tab_ID_moved_with_the_label_because_the_ID_is_what_a_voice_order_ca
     assert ".chatwall.tab-procesos .cw-tasks{display:flex}" in css, "the renamed tab must still be visible"
 
 
-def test_a_stored_action_map_row_that_still_says_tareas_keeps_working():
-    """The operator's own action map may hold rows recorded before today, and they meant this panel when
-    he recorded them. A rename that breaks his saved phrases is a rename that costs him something."""
+def test_an_old_name_that_still_says_tareas_keeps_working():
+    """Rows and saved tabs recorded before the rename meant this panel when he recorded them. A rename that breaks
+    them is a rename that costs him something."""
     import sys
     sys.path.insert(0, str(ENGINE))
     from nucleo.self.catalogs import canon_panel

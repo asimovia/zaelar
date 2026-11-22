@@ -10,7 +10,7 @@ in use, or an unknown canvas → the bare `closeAll()`, as before.
 
 A SPARE NEVER EMPTIES THE ORDER (V2-812 T-04: «ciérralo todo» spared the only open card, in silence): when sparing would
 leave nothing to close, everything closes. Every bulk close leaves its RECEIPT (`receipt()`), said by the doors that
-have no model reply of their own (the hard interrupt, the action map).
+have no model reply of their own (the hard interrupt, the manager's canvas door).
 
 AN EXPLICIT TOTAL SPARES NOTHING (V2-831 T-02): `scope="all"` from the grammar, or the closed question when it read none.
 
@@ -164,7 +164,7 @@ def close_all(emit, *, src: str, text: str = "", said: str = "", extra: dict | N
     """Close every card he is not using. Returns the cards spared ([] = the bare close-all went out).
 
     `text` is his sentence (read to see whether it names a card in use); `said` is the phrase a caller already
-    attaches to its canvas events (the action map does), passed through unchanged; `scope="all"` spares nothing. Each
+    attaches to its canvas events, passed through unchanged; `scope="all"` spares nothing. Each
     close crosses the canvas door with its provenance. Any `scope` is a decision already taken
     («all», or «some» when the closed question kept the card in use); "" asks it — off the voice loop only."""
     from nucleo.acts import canvas

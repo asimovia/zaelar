@@ -198,12 +198,6 @@ _DEFAULTS: dict[str, dict] = {
         "base_url": "",
         "api_key": "",                          # secret (redacted); empty = key by endpoint
     },
-    # Action map (V2-539): known phrases → direct actions, matched BEFORE the fast LLM. Deterministic and
-    # fail-open (any doubt or error → the model, as always), so it ships ON; env ZAELAR_ACTIONMAP=0 is the
-    # off-only override checked first in `nucleo.actionmap.enabled()`.
-    "actionmap": {
-        "enabled": True,
-    },
     # V2-866 — the agent-to-agent network (`a2a/`). OFF = no key read, no route answers, no network traffic at all.
     # `public_profile` is what the `profile` item shows a contact he granted it to (nothing by default).
     "a2a": {

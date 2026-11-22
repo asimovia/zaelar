@@ -340,7 +340,6 @@ _PACKAGE_CEILINGS: dict[str, int] = {
 #: line, it leaves the list in the same commit.
 _NUCLEO_NEW_FILE_MAX = 300
 _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
-    "nucleo/actionmap/executor.py",
     "nucleo/circuit/__init__.py",   # MOVED from nucleo/circuit.py (refactor2710-02 T-00)
     "nucleo/consent.py",
     "nucleo/dispatch/confirm.py",
@@ -1056,6 +1055,21 @@ _TOTAL_MAX += 230    # same, measured
 _TOTAL_MAX -= 513    # 2026-11-22: the word readers of `nucleo/danger.py` went; the parked question is worded by the class — measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 57   # 2026-11-22 C5 K1: the canvas door takes what only the phrase shortcut did — `close_widget` with `widget: "all"` (the one bulk close and its receipt) and the live-work guard (`acts_canvas.py`); the shortcut's deletion gives it back
 _TOTAL_MAX += 56     # same, measured
+# 2026-11-22 C5 K3: the phrase table that acted before the model is gone — `nucleo/actionmap/`, the manager's shortcut
+# and its port, its store and table DDL, the genome's `alias` gene and its absorption; every ceiling it moved goes down
+del _PACKAGE_CEILINGS["nucleo/actionmap"]
+_PACKAGE_CEILINGS["nucleo/conversation_host"] -= 103
+_PACKAGE_CEILINGS["memory"] -= 171
+_PACKAGE_CEILINGS["genome"] -= 84
+_PACKAGE_CEILINGS["nucleo/self"] -= 33
+_PACKAGE_CEILINGS["server"] -= 13
+_PACKAGE_CEILINGS["conversation"] -= 10
+_PACKAGE_CEILINGS["voice"] -= 10
+_PACKAGE_CEILINGS["config"] -= 6
+_PACKAGE_CEILINGS["nucleo (top)"] -= 6
+_PACKAGE_CEILINGS["nucleo/routes"] -= 2
+_PACKAGE_CEILINGS["nucleo/acts"] -= 1
+_TOTAL_MAX -= 1150   # same, measured
 
 
 def test_the_total_only_shrinks():
