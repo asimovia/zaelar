@@ -88,8 +88,28 @@ def landed(uid: str, wid: str, action: str, payload: dict | None) -> bool:
         return False
 
 
+#: the acts that reached their receipt in this process, by THEIR identity (`act_identity`), across requests: what
+#: «already done» reads first — another act's row, or a message before, is never this act (kept an hour)
+_LANDED_ANY: dict = {}
+
+
+def act_identity(wid: str, action: str, payload: dict | None) -> str:
+    """One act's identity: its card, its action and its call's own fields (never the door's `_lane`/`playbook`)."""
+    from nucleo.circuit import ask_trace
+    from nucleo.request import base
+    call = {k: v for k, v in dict(payload or {}).items() if k != "playbook" and not str(k).startswith("_")}
+    return ask_trace.terms_of({"retained": {"widget": base(wid), "action": action, "payload": call}})
+
+
+def landed_lately(wid: str, action: str, payload: dict | None) -> bool:
+    return act_identity(wid, action, payload) in _LANDED_ANY
+
+
 def _mark_landed(uid: str, wid: str, action: str, payload: dict | None) -> None:
     try:
+        now = _LANDED_ANY[act_identity(wid, action, payload)] = time.time()
+        for k in [k for k, at in _LANDED_ANY.items() if now - at > 3600]:
+            _LANDED_ANY.pop(k, None)
         from nucleo.circuit import ledger
         rows = list(ledger.store().artifact_get(uid, LANDED) or [])
         rows.append({"terms": _terms(uid, wid, action, payload), "at": time.time()})
@@ -212,8 +232,9 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
                 told_late = True
                 await _say(uid, "late", wording.line(fam, "late"))
             await asyncio.sleep(poll_s)
-    except Exception as e:  # noqa: BLE001 — a watcher that broke leaves the row to the circuit's own close
+    except Exception as e:  # noqa: BLE001 — a watcher that broke ends the row: never running for ever on the lane
         logger.warning(f"send_receipt: the receipt of {uid} was not followed — {e!r}")
+        circuit.settle(row=uid, verdict="unverifiable", outcome="its receipt could not be followed")
         return "unconfirmed"
     finally:
         _following.discard(uid)

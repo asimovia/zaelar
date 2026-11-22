@@ -23,12 +23,11 @@ from loguru import logger
 OWNERS = ("worker", "send", "processor")
 #: who may send a signal
 SENDERS = ("pulse", "owner", "him")
-PENDING = "pending"
-RUNNING = "running"
-WAITING = "waiting"
+PENDING, RUNNING, WAITING = "pending", "running", "waiting"
 #: the task leaves the queue (`done`/`failed`/`cancelled`): its row is archived in the state it ended in
 ARCHIVE = "archive"
 ARCHIVED = ("done", "failed", "cancelled")
+FOLLOWING = "following its receipt"  #: the phase of a row his yes ran (`follow`): nothing beats for it, its life ends it
 #: state → the signals it accepts → the state they lead to; anything else is refused
 JUMPS = {
     PENDING: {"start": RUNNING, "priority": PENDING, "move": PENDING, "progress": PENDING, "cancelled": ARCHIVE,
@@ -46,7 +45,7 @@ FIELDS = {
     "wait": ("ask", "ask_id", "waiting_for", "deadline"),
     "progress": ("phase", "progress", "heartbeat_at", "reported_at", "error_class", "attempts", "session_id", "cwd",
                  "playbook", "sheet", "title", "deadline", "lives_until"),
-    "start": ("lives_until",),
+    "start": ("lives_until",), "follow": ("lives_until", "phase"),
 }
 #: …and what a task is born with besides its words: where it shows and whose it is (read by the board and the sheets)
 BIRTH = FIELDS["progress"] + ("surface", "visible", "parent_id", "started_at")
@@ -231,12 +230,12 @@ def lives_for(words: str, now: float | None = None) -> int | None:
 
 
 def expired(now: float | None = None) -> list[dict]:
-    """Archive every open task whose life ran out (`lives_until` past) — pending or waiting: a running one is alive by
-    its own beat — as `cancelled`, «expired», and return them, so the pulse says each ONE line. Never in silence."""
+    """Archive every open task whose life ran out (`lives_until` past) — pending, waiting, or a row whose receipt is
+    followed (a running one is alive by its own beat) — as `cancelled`, «expired»; the pulse says each ONE line."""
     now = time.time() if now is None else now
     out = []
     for lane in view().values():
-        for r in lane[PENDING] + lane[WAITING]:
+        for r in lane[PENDING] + lane[WAITING] + [r for r in lane[RUNNING] if r.get("phase") == FOLLOWING]:
             if r.get("lives_until") and now >= float(r["lives_until"]) and \
                     signal(str(r["id"]), "cancelled", by="pulse", outcome="expired: its time ran out"):
                 out.append(r)

@@ -1121,3 +1121,5 @@ _PACKAGE_CEILINGS["nucleo/workers"] += 1  # 2026-11-22: `Exit.on_yes` — the ca
 _PACKAGE_CEILINGS["nucleo/queue"] += 1     # 2026-11-22: a wait his yes answered by running its act RUNS (`follow`), so its receipt ends it
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: `waits.resumed(followed=True)`
 _PACKAGE_CEILINGS["nucleo/workers"] += 1   # same day: an act whose end state already holds leaves THAT end state on the row (never a goal the circuit relaunches)
+_PACKAGE_CEILINGS["nucleo/workers"] += 5   # 2026-11-22 audit: «already done» only when the row holding it was written by THIS act (`send_receipt.landed_lately`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 2   # same: a followed row lives as long as its receipt is waited for (`lives_until`), so `queue.expired` ends it if nothing does

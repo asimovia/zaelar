@@ -68,7 +68,9 @@ def resumed(task_id: str, *, followed: bool = False) -> None:
     row = _store().task_get(uid) if uid else None
     if row and row.get("state") == "waiting" and row.get("owner"):   # a task of the queue: back to the HEAD of its
         from nucleo import queue                                     # lane — it runs again when its turn comes
-        if queue.signal(uid, "follow" if followed else "back", by="owner"):
+        from nucleo.request.send_receipt import LATE_S       # followed: it lives as long as its receipt is waited for
+        life = {"lives_until": time.time() + LATE_S + 60, "phase": queue.FOLLOWING} if followed else {}
+        if queue.signal(uid, "follow" if followed else "back", by="owner", **life):
             _progress.changed(uid, "resumed", row)
             _wake_changed()
         return

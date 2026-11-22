@@ -125,11 +125,16 @@ def _lanes_of(wid: str, act: str) -> tuple[str, ...]:
 
 
 def _done_already(wid: str, act: str, inner: dict) -> dict | None:
-    """This call's declared end state (`done_when`, its `added` read as `present`) when it already holds — None when it
-    does not, or cannot be read (an unreadable one is not done)."""
+    """This call's declared end state (`done_when`, its `added` read as `present`) when it already holds AND the row
+    that holds it was written by THIS act (same action, same call: `send_receipt.landed_lately`) — None otherwise, or
+    when it cannot be read (no prior check). A row another act wrote (the group's creation for «add Marta to it»), or a
+    message sent before to the same person, is never this act being done."""
     try:
         import json
         from nucleo.circuit import spec, verify
+        from nucleo.request import send_receipt
+        if not send_receipt.landed_lately(wid, act, inner):
+            return None
         dw = spec.render(wid, act, inner)
         if not dw:
             return None

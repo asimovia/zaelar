@@ -85,9 +85,13 @@ def _task(card: str, action: str, payload: dict) -> ToolResult:
     from nucleo.conversation_host import acts_tasks, routing
     from widgets import effects
     base = card.split("::", 1)[0]
-    if (p := waiting_on(base, action)) is not None:       # this very act already waits for his answer: his words
-        from nucleo.switchboard import act                # are that question's, never a second task for it
-        ok = act.deliver(p, routing.said(), act.OTHER)
+    if (p := waiting_on(base, action, payload)) is not None:   # this very act already waits for his answer: his
+        from nucleo.switchboard import act                     # words are that question's, never a second task
+        said = routing.said()
+        if not said:                                       # nothing of his to give it: the question stands as it is
+            return ToolResult("ok", {"task": p.get("key"), "title": p.get("title"), "waits_for": "his answer",
+                                     "already_open": True})
+        ok = act.deliver(p, said, act.OTHER)
         return ToolResult("ok" if ok else "failed", {"task": p.get("key"), "title": p.get("title"), "delivered": ok,
                                                      "already_open": True})
     request = routing.said() or f"{action} ({base}): {payload}"
@@ -98,16 +102,18 @@ def _task(card: str, action: str, payload: dict) -> ToolResult:
     return ToolResult(got.status, {**(got.data or {}), "widget": card, "action": action, "runs_as": "task"})
 
 
-def waiting_on(base: str, action: str) -> dict | None:
-    """The open process whose question retains THIS act (the widget's base and the action), or None."""
+def waiting_on(base: str, action: str, payload: dict | None = None) -> dict | None:
+    """The open process whose question retains THIS act — its widget, its action and the identity of its call
+    (`send_receipt.act_identity`: «create group B» is not the question about group A) — or None."""
     try:
         from nucleo.cli.worker_api_asks import _artefact
-        from nucleo.request import base as _base
+        from nucleo.request.send_receipt import act_identity
         from nucleo.switchboard import board
+        this = act_identity(base, action, payload)
         for p in board.open_processes():
             pay = ((_artefact(str(p.get("key") or "")) or {}).get("retained") or {}).get("payload") or {}
-            if p.get("state") == board.WAITING and pay.get("action") == action \
-                    and _base(str(pay.get("widget_id") or pay.get("id") or "")) == base:
+            if p.get("state") == board.WAITING and act_identity(str(pay.get("widget_id") or pay.get("id") or ""),
+                                                                str(pay.get("action") or ""), pay.get("payload")) == this:
                 return p
     except Exception:  # noqa: BLE001 — unreadable: a task as before
         return None

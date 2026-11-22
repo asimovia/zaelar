@@ -154,6 +154,8 @@ def test_an_act_whose_end_state_already_holds_is_never_done_twice(door, monkeypa
     is read as «already there» (`added` read as `present`); when it holds, nothing is asked and nothing runs."""
     import json
     from nucleo.circuit import spec as _spec, verify
+    from nucleo.request import send_receipt as _sr
+    monkeypatch.setattr(_sr, "landed_lately", lambda *a: True)        # THIS act landed (its own test: real outbox rows)
     monkeypatch.setattr(_spec, "render", lambda w, a, p: {"widget": w, "collection": "outbox", "where": {},
                                                           "expect": "added"})
     monkeypatch.setattr(verify, "check", lambda dw, now=None: '"added"' not in json.dumps(dw))
@@ -180,7 +182,7 @@ def test_a_tasks_first_act_is_one_its_worker_may_run(monkeypatch, wid, act, spec
     from nucleo.cli import worker_policy as wp
     from nucleo.conversation_host import acts_tasks, acts_widget
     started = []
-    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a: None)
+    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a, p=None: None)
     monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 1}))
     acts_widget._task(wid, act, {})
     named = started[0].get("action")
@@ -209,7 +211,7 @@ def test_the_same_act_waiting_for_his_answer_takes_his_words_never_a_second_task
     p = {"key": "u-9", "dispatch": "", "title": "w_group", "state": board.WAITING, "ask_id": "a-9", "question": "w_q?"}
     monkeypatch.setattr(board, "open_processes", lambda: [p])
     monkeypatch.setattr(worker_api_asks, "_artefact", lambda uid: {"retained": {"action": "widget_data", "payload": {
-        "widget_id": "mensajeria", "action": "create_group", "payload": {}}}} if uid == "u-9" else {})
+        "widget_id": "mensajeria", "action": "create_group", "payload": {"name": "w_trip"}}}} if uid == "u-9" else {})
     delivered, started = [], []
     monkeypatch.setattr(act, "deliver", lambda pp, text, kind=act.OTHER: delivered.append((pp["key"], text)) or True)
     monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 2}))
@@ -217,9 +219,16 @@ def test_the_same_act_waiting_for_his_answer_takes_his_words_never_a_second_task
     call = {"widget": "mensajeria", "action": "create_group", "payload": {"name": "w_trip"}}
     got = asyncio.run(acts_widget.widget_act(call, "x_1"))
     assert got.status == "ok" and got.data["already_open"] and delivered == [("u-9", "w_sí")] and not started
-    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a: None)        # disarmed: a second task is born
-    asyncio.run(acts_widget.widget_act(call, "x_2"))
-    assert started
+    other = {**call, "payload": {"name": "w_other"}}                       # «create group B» while A waits: B's task
+    asyncio.run(acts_widget.widget_act(other, "x_2"))
+    assert len(started) == 1 and delivered == [("u-9", "w_sí")]
+    monkeypatch.setattr(routing, "said", lambda: "")                        # no words of his: nothing is delivered
+    got = asyncio.run(acts_widget.widget_act(call, "x_3"))
+    assert got.data.get("waits_for") and delivered == [("u-9", "w_sí")] and len(started) == 1
+    monkeypatch.setattr(routing, "said", lambda: "w_sí")
+    monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a, p=None: None)   # disarmed: a second task is born
+    asyncio.run(acts_widget.widget_act(call, "x_4"))
+    assert len(started) == 2
 
 
 @pytest.mark.parametrize("wid,act,spec", LEAVING, ids=[f"{w}:{a}" for w, a, _s in LEAVING])
@@ -282,3 +291,102 @@ def test_a_task_whose_act_his_yes_ran_is_ended_by_its_receipt(monkeypatch, verdi
     waits.resumed(tid2)
     circuit.settle(row=tid2, verdict="met", outcome="w_receipt")
     assert ts.task_get(tid2)["state"] == queue.PENDING
+
+
+class _Outbox:
+    """The messaging card's outbox as the circuit reads it, opened and settled through the card's real `sent` helpers."""
+
+    def __init__(self, monkeypatch):
+        from widgets import rows as R
+        from widgets.mensajeria import sent as _sent
+        self.db: dict = {"outbox": []}
+        self._sent = _sent
+        monkeypatch.setattr(R, "declared", lambda wid: {"outbox": {"id": "ref", "from": "view"}, "sent": {"id": "id",
+                                                        "from": "view"}} if wid == "mensajeria" else {})
+        monkeypatch.setattr(R, "_rows", lambda wid, coll: _sent.outbox_view(self.db) if (wid, coll) == (
+            "mensajeria", "outbox") else [])
+
+    def landed(self, ref, body, name, kind=""):
+        self._sent.outbox_queue(self.db, ref, "whatsapp", "346@s.whatsapp.net", "", body, name=name, kind=kind)
+        assert self._sent.outbox_settle(self.db, ref, True)
+
+
+@pytest.fixture
+def outbox(tmp_path, monkeypatch):
+    from memory import db as memdb
+    from nucleo.circuit import spec
+    from nucleo.request import send_receipt
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    memdb.reset_db(); memdb.get_db(); spec.reset()
+    monkeypatch.setattr(send_receipt, "_LANDED_ANY", {})
+    yield _Outbox(monkeypatch)
+    spec.reset(); memdb.reset_db()
+
+
+GROUP = {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana"]}
+
+
+@pytest.mark.parametrize("act, call, done", [
+    ("create_group", GROUP, True),                                                     # THIS act, landed: done
+    ("create_group", {**GROUP, "name": "w_other"}, False),                             # another group
+    ("add_to_group", {"group": "w_trip", "members": ["w_marta"]}, False),              # the creation's row is not it
+    ("remove_from_group", {"group": "w_trip", "members": ["w_ana"]}, False),
+    ("send_to", {"contact": "w_ana", "text": "w_see you"}, False),                     # a message before is not it
+    ("forward", {"contact": "w_ana", "n": 1}, False),
+])
+def test_already_done_is_only_this_very_act_on_real_outbox_rows(outbox, act, call, done):
+    """Measured by the auditor with the real `spec.render`/`verify.check`: read as «present», the creation's row met
+    `add_to_group`/`remove_from_group` and any message before met `send_to`/`forward` — «ALREADY DONE» for acts that
+    never ran. Done only when the row was written by THIS act (same action, same call) — then it is never done twice."""
+    from nucleo.request import send_receipt
+    from nucleo.workers import exit_risk
+    outbox.landed("g-1", "", "w_trip", kind="group")
+    send_receipt._mark_landed("u-1", "mensajeria", "create_group", GROUP)
+    outbox.landed("m-1", "w_hello", "w_ana")
+    send_receipt._mark_landed("u-2", "mensajeria", "send_to", {"contact": "w_ana", "text": "w_hello"})
+    assert bool(exit_risk._done_already("mensajeria", act, call)) is done
+
+
+def test_disarmed_another_acts_row_reads_as_done(outbox, monkeypatch):
+    from nucleo.request import send_receipt
+    from nucleo.workers import exit_risk
+    outbox.landed("g-1", "", "w_trip", kind="group")
+    monkeypatch.setattr(send_receipt, "landed_lately", lambda *a: True)     # the identity check skipped
+    assert exit_risk._done_already("mensajeria", "add_to_group", {"group": "w_trip", "members": ["w_marta"]})
+
+
+def _followed_row():
+    from memory import tasks_store as ts
+    from nucleo import queue
+    from nucleo.circuit import waits
+    tid = queue.add("worker", "w_group", goal="w_group")
+    queue.signal(tid, "start", by="pulse")
+    queue.signal(tid, "wait", by="owner", waiting_for="user_answer", ask_id="a-1", ask="w_q?")
+    waits.resumed(tid, followed=True)
+    assert ts.task_get(tid)["state"] == queue.RUNNING and ts.task_get(tid)["lives_until"]
+    return tid
+
+
+def test_a_receipt_watcher_that_breaks_ends_the_row(monkeypatch):
+    """A followed row is ended by its receipt — and when the watcher itself breaks, by the same one writer, never left
+    RUNNING on the worker's lane for ever."""
+    import asyncio
+    from memory import tasks_store as ts
+    from nucleo.request import send_receipt
+    monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
+    tid = _followed_row()
+    monkeypatch.setattr(send_receipt, "_version", lambda wid: (_ for _ in ()).throw(RuntimeError("w_broken")))
+    assert asyncio.run(send_receipt.follow(tid, "mensajeria", "create_group", GROUP, {"ok": True}, None)) == "unconfirmed"
+    assert ts.task_get(tid)["state"] in ("done", "failed", "cancelled"), ts.task_get(tid)["state"]
+
+
+def test_a_followed_row_past_its_life_expires_and_a_working_one_does_not(monkeypatch):
+    from memory import tasks_store as ts
+    from nucleo import queue
+    monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
+    tid = _followed_row()
+    later = float(ts.task_get(tid)["lives_until"]) + 1
+    assert [r["id"] for r in queue.expired(later)] == [tid] and ts.task_get(tid)["state"] == "cancelled"
+    alive = _followed_row()                                                  # disarmed: a worker took it again
+    queue.signal(alive, "progress", by="owner", phase="w_working")
+    assert queue.expired(float(ts.task_get(alive)["lives_until"]) + 2) == [] and ts.task_get(alive)["state"] == "running"
