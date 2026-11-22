@@ -63,7 +63,6 @@ QUEUE = {
     "widgets/mensajeria/actions/groups.py::_a_create_group": 1,
     "widgets/mensajeria/actions/groups.py::_a_group_members": 1,   # 2026-11-21: who is in one of his groups — the group queue's own order
     "widgets/mensajeria/actions/leave.py::_a_leave_group": 1,
-    "nucleo/send/deliver.py::_reply": 1,                           # the message owner, a threaded reply
     "nucleo/errands/wake.py::_send": 1,                            # an errand's reply
 }
 CLIENT = {
@@ -74,7 +73,6 @@ CLIENT = {
     "connectors/email/mailbox/smtp.py": 1,
 }
 STAMP = {
-    "nucleo/send/deliver.py::lane": 1,                             # the message owner
     "widgets/server_api.py::widget_action": 1,                     # his hand
     "nucleo/workers/exit_gate.py::gate": 1,                        # a worker's act that passes: a mandate, or his order
     f"{EXIT}::by": 1,
@@ -85,7 +83,6 @@ ASKS = {
     "widgets/agenda/invite.py::run",               # an invitation through the calendar provider
     "widgets/agenda/invite.py::_mail_invitation",  # an invitation by mail
     "widgets/agenda/gcal.py::rsvp_google",         # the answer to an invitation
-    "nucleo/send/deliver.py::check",               # the message owner, before he is asked
 }
 
 

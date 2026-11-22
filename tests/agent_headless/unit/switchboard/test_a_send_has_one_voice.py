@@ -17,13 +17,21 @@ LANGS = ("es", "en")
 
 
 @pytest.mark.parametrize("lang", LANGS)
-def test_the_ask_is_one_short_sentence_with_her_name_as_he_says_it(monkeypatch, lang):
+def test_the_ask_is_one_sentence_with_her_name_as_he_says_it_and_the_text_word_for_word(monkeypatch, lang):
+    """He says yes to a message he HEARD: the one question names her and reads the text as it will leave."""
     monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
     from nucleo import on_his_behalf as ob
     monkeypatch.setattr(ob, "shown_who", lambda wid, act, inner: "Quinn Ferrer Soler")
-    q = exit_gate.ready_question("mensajeria", "send_draft", {"contact": "Quinn Ferrer Soler"})
-    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn")
-    assert len(q.split()) <= 12 and q.rstrip().endswith("?"), q
+    q = exit_gate.ready_question("mensajeria", "send_to", {"contact": "Quinn Ferrer Soler", "text": "w_on my  way"})
+    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn", text="w_on my way")
+    assert "«w_on my way»" in q and q.rstrip().endswith("?"), q
+
+
+def test_a_rewording_that_drops_the_text_is_not_said():
+    from nucleo import wording
+    plain = "To Quinn: «w_on my way». Shall I send it?"
+    assert wording.keeps_quoted(plain, "Shall I send Quinn «w_on my way»?")
+    assert not wording.keeps_quoted(plain, "The message for Quinn is ready, shall I send it?"), "the text was dropped"
 
 
 @pytest.mark.parametrize("who, said", [("Quinn Ferrer", "Quinn"), ("Quinn", "Quinn"), ("quinn@example.com", "quinn@example.com"),
@@ -57,6 +65,6 @@ def test_every_line_of_a_send_exists_in_his_language_and_names_no_machinery(lang
     assert all(lines.values()), lines
     for line in lines.values():
         assert not any(w in line.lower() for w in ("proceso", "process", "tarea", "task", "worker", "cola", "queue")), line
-    assert "{why}" in lines["send_failed"] and "{who}" in lines["send_ready_confirm"]
+    assert "{why}" in lines["send_failed"] and "{who}" in lines["send_ready_confirm"] and "{text}" in lines["send_ready_confirm"]
 
 

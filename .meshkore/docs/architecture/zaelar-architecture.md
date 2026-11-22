@@ -676,7 +676,7 @@ Every line, voice or typed, goes to ONE conversation manager per account (`conve
 5. **Gateway and acts** (`conversation/gateway/`) — the only door out: an act it reserves reaches the engine's
    existing door (`conversation_host/acts*.py`, declared in `conversation_host/declared.json`) — the canvas
    (`nucleo/acts/canvas.py`), a widget's declared action, his tasks (`acts_tasks.py` → the errand door and
-   `nucleo/dispatch/`), a message handed to the send owner (`routing.send`). A task is opened only by the model's call,
+   `nucleo/dispatch/`) — a message too, a worker's task like any act that leaves. A task is opened only by the model's call,
    never by his words (CRIT-C16).
 6. **Mouth and record** (`conversation/mouth/`, `conversation_host/mouth.py`, `voice_mouth.py`) — what our voice says
    and what he actually heard; the manager files the pair to memory (`conversation/manager/record.py`).
@@ -778,7 +778,6 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `stop_task` | act · task:stop | stop a task by its #number in OPEN — only when he asks to stop THAT task (hiding or closing a sheet is not stopping it) — or all of them (all) | `errand.stop` |
 | `cancel_scheduled` | act · task:unschedule | cancel one of his scheduled jobs by what it is | `schedule.cancel` |
 | `sign_in` | act · task:sign_in | open the browser on a site for him to sign in himself; done: true when he says he has | `web.sign_in` |
-| `send_message` | act · send:intake | a NEW message he asks you to send (no draft for it open in OPEN): it goes to the one owner of sends, who finds the person, asks what is missing and reads him the text for his yes — nothing leaves before it; say its line | `send.draft` |
 | `note_for_support` | act · task:note | he leaves a note for the people who build and maintain you, to read later: it is kept as he said it and nothing else is done | `support.note` |
 | `rename_yourself` | act · self:rename | he gives you a new name: from now on you answer to it | `self.rename` |
 | `set_attention` | act · self:attention | how you listen: smart (you judge), wakeword (only when called by name), ptt (only while he holds the button), always | `self.attention` |
@@ -801,9 +800,6 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `task_say` | act · task:say | his words to an open task, by its #number in OPEN, only when they are about what that task DOES: they answer its question, authorize or refuse it (is: yes or no), give or change a fact of it (is: answer or add). A remark about … | `errand.answer` |
 | `task_priority` | act · task:priority | he says a pending task is urgent (urgent true: it goes first in its line) or no longer is (urgent false), by its #number in OPEN | `errand.priority` |
 | `task_move` | act · task:move | he reorders his pending tasks: the task #number goes before another #number, or first, or last | `errand.move` |
-| `draft_edit` | act · send:edit | his words change the message draft open in OPEN, by its #number: who it goes to (to: the person, a full name exactly as the draft's question listed it when it asked which), what it says (text: the WHOLE message as it must now … | `send.draft` |
-| `draft_send` | act · send:go | his plain yes to the question the message draft #number asked him (ASKED in OPEN), with no change in the same words: its owner sends it only if he heard that confirmation, else reads it to him again; say its line | `send.draft` |
-| `draft_drop` | act · send:drop | he says not to send the message draft #number, to cancel it or forget it; say its line | `send.draft` |
 
 > **Brain Workers:** one worker session per task (`nucleo/workers/`, agent-agnostic backend: Claude Code
 > stream-json today; the `CodeAgent` interface admits Codex and others that resume by id). Three channels: ↓ inject

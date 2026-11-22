@@ -1267,3 +1267,7 @@ _TOTAL_MAX += 27
 _PACKAGE_CEILINGS["nucleo/circuit"] += 19
 _PACKAGE_CEILINGS["nucleo/switchboard"] += 4
 _TOTAL_MAX += 41
+# 2026-11-22 (Auditor's review of the yes guards): a question whose time is unknown is the read's to decide, a refused
+# yes notes the question again (`asked_last.again`), only another QUESTION of ours after it takes the yes away
+_PACKAGE_CEILINGS["nucleo/circuit"] += 11
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 3

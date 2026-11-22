@@ -39,8 +39,8 @@ SYSTEM = (
 
 
 #: The exit door's question: the plain one names who it goes to; the model asks it its own way.
-READY = ("What he asked to send is written and he can read it on screen. Ask him whether you should send it TO THE "
-         "PERSON the plain question names (the message goes to that person, never to him), and name that person. "
+READY = ("What he asked to send is written. Ask him whether you should send it TO THE PERSON the plain question names "
+         "(the message goes to that person, never to him): name that person and read him the text in «» WORD FOR WORD. "
          "The plain question: {plain}")
 #: The same door for an act that is NOT a message (a group, an invitation): its own question, never the message's.
 READY_ACT = ("What he asked for is ready to be done and needs his go-ahead first. Ask him the plain question below in "
@@ -108,6 +108,14 @@ def line(family: str, moment: str) -> str:
 def ready(family: str) -> str:
     """The exit door's question as a fact, for the act's family of lines ("send" — a message — or the act's own)."""
     return READY if family == "send" else READY_ACT
+
+
+def keeps_quoted(plain: str, worded: str) -> bool:
+    """Does the worded line still carry, word for word, what the plain one quotes in «»? (A message's confirmation reads
+    his text: a rewording that drops or changes it is not said.) True when the plain line quotes nothing."""
+    fold = lambda t: " ".join(str(t or "").lower().split())   # noqa: E731
+    quoted = [part.split("»", 1)[0] for part in str(plain or "").split("«")[1:]]
+    return all(fold(q) in fold(worded) for q in quoted if q.strip())
 
 
 def _clean(raw: str) -> str:

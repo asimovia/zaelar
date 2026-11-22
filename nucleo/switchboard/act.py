@@ -46,16 +46,19 @@ def not_his_answer(p: dict) -> str:
     """Why his yes cannot answer this question NOW (the guards a message's yes had, now for every question):
     he has not HEARD it (nothing of ours sounded whole since it was asked), his sentence BEGAN before it was said, or
     ANOTHER line of ours came after it — or "" when it can. Read off the one asker's time and the lines the mouth
-    noted (`circuit/asked_last`) and the ear's onset; a typed line has no onset. Unreadable: "" (the read still decides)."""
+    noted (`circuit/asked_last`) and the ear's onset; a typed line has no onset. Unknown or unreadable: "" (the read
+    of his words still decides)."""
     try:
         from nucleo.circuit import asked_last
         from nucleo.input import typed
         from voice import attention
         said = asked_last.said_since(str(p.get("ask_id") or ""))
-        if said is None or not said[1]:
+        if said is None:
+            return ""                                  # its time is not known (a restart): the read decides
+        if not said or not said[1]:
             return "he has not heard the question"
         if said[2]:
-            return "another line of ours came after the question"
+            return "another question of ours came after it"
         on = 0.0 if attention.was_typed(within_s=10.0) else typed.last_onset()
         return "his sentence began before the question was said" if on and on < said[0] else ""
     except Exception as e:  # noqa: BLE001 — unreadable: the read of his words still decides

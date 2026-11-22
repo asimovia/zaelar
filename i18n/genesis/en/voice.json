@@ -98,7 +98,7 @@
  "ask_confirmed": "{name} confirms it.",
  "ask_refused": "{name} does not confirm it.",
  "operator_generic": "The operator",
- "send_ready_confirm": "The message for {who} is ready — shall I send it?",
+ "send_ready_confirm": "To {who}: «{text}». Shall I send it?",
  "send_going": "OK, sending it. I'll tell you if anything goes wrong.",
  "send_done": "Message sent.",
  "send_failed": "The message could not be sent: {why}",

@@ -149,7 +149,9 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         from nucleo import wording
         from nucleo.request import send_receipt
         _fact = wording.ready(send_receipt.family_of({"action": action, "payload": payload}))
+        _plain = _q_exit
         _q_exit = await wording.word_soon(_fact.format(plain=_q_exit), examples=(_q_exit,), fallback=_q_exit)
+        _q_exit = _plain if not wording.keeps_quoted(_plain, _q_exit) else _q_exit   # a message's text is read as is
     _q_behalf = _q_exit or _q_behalf          # a send's one confirmation is the exit door's (V2-931)
     if pol == CONFIRM or _q_behalf:
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.

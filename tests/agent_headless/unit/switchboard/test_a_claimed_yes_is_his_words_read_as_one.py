@@ -159,13 +159,13 @@ def _heard(p: dict, monkeypatch, *, whole: bool = True, onset: float = 0.0, anot
     start = asked_last.asked_at(p["ask_id"]) + 1.0
     asked_last.ours(start, start + 2.0, whole)
     if another:
-        asked_last.ours(start + 3.0, start + 4.0, True)
+        asked_last.ours(start + 3.0, start + 4.0, True, another == "question")
     monkeypatch.setitem(typed._state, "last_onset", onset or start + 5.0)
     return start
 
 
 @pytest.mark.parametrize("case, why", [("unheard", "not heard"), ("cut", "not heard"), ("early", "began before"),
-                                        ("after", "another line")])
+                                        ("after", "another question")])
 def test_a_yes_to_a_question_he_did_not_hear_or_answer_releases_nothing(case, why, monkeypatch):
     """His yes answers a question only when he HEARD it whole, his sentence began after it began to sound, and no other
     line of ours came after it (the guards a message's yes had, for every question at the one door)."""
@@ -179,7 +179,7 @@ def test_a_yes_to_a_question_he_did_not_hear_or_answer_releases_nothing(case, wh
         start = _heard(p, monkeypatch)
         __import__("nucleo.input.typed", fromlist=["x"])._state["last_onset"] = start - 0.5
     elif case == "after":
-        _heard(p, monkeypatch, another=True)
+        _heard(p, monkeypatch, another="question")
     r = _say(HIS_YES["en"][0], monkeypatch)
     assert r.status == "failed" and r.data["reason"] == "not_heard" and why in r.data["why"] and answered == [], r
 
@@ -221,3 +221,73 @@ def test_the_mouth_notes_each_line_of_ours_that_sounded_for_the_yes_it_may_be_as
     wall._reset_for_tests()
     got = asked_last.said_since("ask-m")
     assert got is not None and got[1] is whole and got[2] is False, got
+
+
+
+def test_a_line_of_ours_that_asks_nothing_after_it_keeps_his_yes(monkeypatch):
+    """With two workers, task B's «still on it» after task A's question does not take A's yes away: only another
+    QUESTION of ours does."""
+    p, answered = _waiting("en", monkeypatch)
+    _heard(p, monkeypatch, another="still")
+    assert _say(HIS_YES["en"][0], monkeypatch).status == "ok" and len(answered) == 1
+
+
+def test_after_a_restart_the_read_of_his_words_decides(monkeypatch):
+    """The question's time lives in the process: after a restart it is not known, and the read decides (never
+    «not heard» for ever)."""
+    from nucleo.circuit import asked_last
+    p, answered = _waiting("en", monkeypatch)
+    asked_last.reset()                                # a restart: no note of the ask, a line of ours after it
+    asked_last.ours(1.0, 2.0, True)
+    assert _say(HIS_YES["en"][0], monkeypatch).status == "ok" and len(answered) == 1
+
+
+def test_a_refused_yes_lets_the_question_said_again_take_the_next(monkeypatch):
+    """Refused because another question of ours followed: the door notes the ask again, the model says it again, and
+    his next yes answers it."""
+    from nucleo.circuit import asked_last
+    from nucleo.input import typed
+    from voice import attention
+    clock = [100.0]
+    monkeypatch.setattr(asked_last.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)
+    p, answered = _waiting("en", monkeypatch)
+    asked_last.reset()
+    asked_last.note(p["ask_id"])                                   # asked at 100
+    asked_last.ours(101.0, 102.0, True, True)                     # the question
+    asked_last.ours(103.0, 104.0, True, True)                     # another question of ours after it
+    monkeypatch.setitem(typed._state, "last_onset", 105.0)
+    clock[0] = 106.0
+    assert _say(HIS_YES["en"][0], monkeypatch).status == "failed" and answered == []   # noted again at 106
+    asked_last.ours(107.0, 108.0, True, True)                     # said again
+    monkeypatch.setitem(typed._state, "last_onset", 109.0)
+    r = _say(HIS_YES["en"][1], monkeypatch)
+    assert r.status == "ok" and len(answered) == 1, r
+    monkeypatch.setattr(asked_last, "again", lambda ask_id: None)  # disarmed: refused for ever
+    asked_last.note(p["ask_id"]); clock[0] = 110.0                  # noqa: E702
+    asked_last.ours(111.0, 112.0, True, True)
+    asked_last.ours(113.0, 114.0, True, True)
+    _say(HIS_YES["en"][0], monkeypatch)
+    asked_last.ours(115.0, 116.0, True, True)
+    assert _say(HIS_YES["en"][1], monkeypatch).status == "failed", "the guard the test exists for"
+
+def test_a_typed_yes_to_a_question_shown_as_a_card_is_taken(monkeypatch):
+    """In a text session the question arrives as a notice card, shown and not spoken: the mouth notes it as read, and
+    a typed yes (no onset) answers it."""
+    import asyncio
+    from types import SimpleNamespace
+    from nucleo.circuit import asked_last
+    from nucleo.conversation_host import mouth, wall
+    from voice import attention
+    p, answered = _waiting("en", monkeypatch)
+    asked_last.reset()
+    asked_last.note(p["ask_id"])
+    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: True)
+    monkeypatch.setattr("bus.sse.publish", lambda ev: None)
+    monkeypatch.setattr(mouth, "_card", lambda order: None)
+    wall._reset_for_tests()
+    m = mouth.WallMouth(SimpleNamespace(now_ms=lambda: 5), voice=None, ack_later=lambda s: None)
+    asyncio.run(m.say(SimpleNamespace(say_id="s_2", text=QUESTION["en"], channels=frozenset({"text"}),
+                                      endpoint="holder", request_id="r_2", notice_key="n_1")))
+    wall._reset_for_tests()
+    assert _say(HIS_YES["en"][0], monkeypatch).status == "ok" and len(answered) == 1
