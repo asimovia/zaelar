@@ -41,7 +41,7 @@ FUNCTIONS = {
     'widgets/mensajeria/outbound/targets.py::resolve_target': 122,  # 2026-11-18 V2-938 + contacts one row: the chosen row's id and a reply's chat resolve here (d44a9272c, 6acb9baa4, 18b837d66); found red on main 2026-11-19; only shrinks
     'config/settings.py::update': 149,  # +3 2026-11-17 V2-928: the presence settings (face, on/off, camera) are one more validated group
     'memory/writer/__init__.py::insert_memory': 151,
-    'nucleo/dispatch/session.py::_run_session': 189,
+    'nucleo/dispatch/session.py::_run_session': 191,  # +2 2026-11-22 C6 (b5c6263ff): a question lives on its row — `confirm.park` hands its row id to what it remembers
     'nucleo/errands/wake.py::wake': 154,  # +1 2026-11-19 INI-042 #44 P-1: a watch errand leaves before the model turn
     'nucleo/llm/fast_client.py::FastClient._stream_inner': 267,
     'widgets/navegador/live_lines.py::navegador_lines': 147,   # refactor2710-08b: moved
