@@ -175,7 +175,9 @@ def test_by_default_an_action_is_the_workers_and_only_a_declared_direct_one_is_t
     manifest; a search outside, a list built from results, a download — and every act that leaves — is work."""
     work = set(WORK)
     for w, a in (("youtube", "search"), ("youtube", "add_results"), ("archivos", "torrent_search"),
-                 ("archivos", "torrent_download"), ("musica", "search"), ("mensajeria", "send_to")):
+                 ("archivos", "torrent_download"), ("musica", "search"), ("mensajeria", "send_to"),
+                 ("youtube", "add"), ("musica", "add_tracks"), ("musica", "add_to_playlist"),
+                 ("agenda", "accept_proposal")):          # a list filled call by call; a yes that tells the person
         assert (w, a) in work, f"{w}:{a} is work"
     for w, a in (("timer", "set"), ("musica", "play"), ("musica", "pause"), ("agenda", "add_meeting"),
                  ("agenda", "cancel_meeting"), ("mensajeria", "show_view"), ("youtube", "play")):

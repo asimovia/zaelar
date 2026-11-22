@@ -84,7 +84,6 @@
       }
     },
     "add_to_playlist": {
-      "direct": true,
       "desc": "añade una canción a una lista POR NOMBRE — si la lista no existe LA CREA, y sin canción explícita añade LA QUE SUENA AHORA (una sola llamada basta: «guárdame esta en una lista que se llame X»)",
       "payload": {
         "playlist": "nombre de la lista (se crea si no existe)",
@@ -102,7 +101,6 @@
       }
     },
     "add_tracks": {
-      "direct": true,
       "desc": "añade VARIAS canciones a una lista POR NOMBRE (la crea si no existe), cada una mapeada a una pista reproducible del proveedor conectado; se llama varias veces para llenarla poco a poco",
       "payload": {
         "playlist": "nombre de la lista (se crea si no existe)",

@@ -97,7 +97,6 @@
       }
     },
     "add": {
-      "direct": true,
       "desc": "añade UNO O VARIOS vídeos a la LISTA (pega el texto con todos los enlaces en 'url', o 'urls' como lista, o un nombre a buscar) — nunca reproduce solo",
       "payload": {
         "url": "URL(s) de youtube.com/youtu.be — puede llevar VARIOS enlaces en el mismo texto (opcional)",

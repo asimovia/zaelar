@@ -473,7 +473,6 @@
       "done_when_unreadable": "the calendar provider sends the invitation; no echo of it reaches this widget"
     },
     "accept_proposal": {
-      "direct": true,
       "desc": "ACEPTA una cita que otra persona (o el agente de otro, por el cluster) ha propuesto y que está esperando el visto bueno del operador. Al aceptarla se crea de verdad en el calendario y se le confirma a quien la pidió. Nunca se acepta sola: siempre la acepta él",
       "payload": {
         "errand_id": "string (opcional; sin él, la única propuesta pendiente)"
