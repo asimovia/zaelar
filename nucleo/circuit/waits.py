@@ -68,9 +68,7 @@ def resumed(task_id: str, *, followed: bool = False) -> None:
     row = _store().task_get(uid) if uid else None
     if row and row.get("state") == "waiting" and row.get("owner"):   # a task of the queue: back to the HEAD of its
         from nucleo import queue                                     # lane — it runs again when its turn comes
-        from nucleo.request.send_receipt import LATE_S       # followed: it lives as long as its receipt is waited for
-        life = {"lives_until": time.time() + LATE_S + 60, "phase": queue.FOLLOWING} if followed else {}
-        if queue.signal(uid, "follow" if followed else "back", by="owner", **life):
+        if queue.signal(uid, "follow" if followed else "back", by="owner", **(following() if followed else {})):
             _progress.changed(uid, "resumed", row)
             _wake_changed()
         return
@@ -78,6 +76,23 @@ def resumed(task_id: str, *, followed: bool = False) -> None:
         _store().task_patch(uid, state="running", waiting_for="", waiting_since=None, deadline=None)
         _progress.changed(uid, "resumed", row)
         _wake_changed()
+
+
+def following() -> dict:
+    """What a row whose act went says while its receipt is followed — ONE writing, read by `queue.expired` and the boot:
+    its phase, and a life as long as the receipt is waited for."""
+    from nucleo import queue
+    from nucleo.request.send_receipt import LATE_S
+    return {"lives_until": time.time() + LATE_S + 60, "phase": queue.FOLLOWING}
+
+
+def follows(task_id: str) -> None:
+    """A RUNNING row whose act went with no question (his yes came with the order): it follows its receipt the same way
+    — the same writing as `resumed(followed=True)`."""
+    from nucleo import queue
+    uid = str(task_id or "").strip()
+    if uid and (_store().task_get(uid) or {}).get("state") == queue.RUNNING:
+        queue.signal(uid, "progress", by="owner", **following())
 
 
 def _queue_wait(uid: str, row: dict, wf: str, since: int, now: float, ask_id: str, ask: str, quiet: bool) -> bool:

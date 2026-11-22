@@ -600,3 +600,25 @@ def test_after_a_restart_the_receipt_is_followed_with_the_acts_own_call_and_ref(
     assert send_receipt.follow_again(tid)
     _uid, wid, act, call, result, _dw = seen[0]
     assert (wid, act, call, result) == ("mensajeria", "create_group", GROUP, {"ref": "w_ref-1"}), seen[0]
+
+
+def test_an_act_released_with_no_question_follows_its_receipt_like_a_yes(outbox, monkeypatch):
+    """The auditor: an act his order released (his yes came with it: `run_followed`) left its row RUNNING with no follow
+    phase — another task was not blocked while its receipt was awaited, and a restart did not follow it again. It writes
+    what `waits.resumed(followed=True)` writes."""
+    import asyncio
+    from memory import tasks_store as ts
+    from nucleo import queue
+    from nucleo.request import send_receipt
+    from nucleo.workers import exit_risk
+    monkeypatch.setattr(send_receipt, "follow_soon", lambda *a: None)
+    first = _row("w_one")
+    rec = type("R", (), {"uid": first})()
+
+    async def _run():
+        return {"ok": True, "result": {"ref": "w_ref"}}
+    call = {"widget_id": "mensajeria", "action": "create_group", "payload": GROUP}
+    asyncio.run(send_receipt.run_followed(rec, "widget_data", call, _run))
+    row = ts.task_get(first)
+    assert row["state"] == queue.RUNNING and row["phase"] == queue.FOLLOWING and row["lives_until"], row
+    assert exit_risk._done_already("mensajeria", "create_group", GROUP, _row("w_two")) == f"sent by #{row['num']}"

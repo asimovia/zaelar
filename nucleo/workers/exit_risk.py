@@ -172,7 +172,8 @@ def taken(uid: str, wid: str, action: str, payload: dict | None) -> bool:
 
 def elsewhere(uid: str, wid: str, action: str, payload: dict | None) -> tuple[str, str]:
     """Did another request of his take this very act out? `("sent", #n)` — that task is still open and FOLLOWING its
-    receipt, its end state naming the act; `("landed", #n)` — it ended done and met, the act in its `landed_acts`;
+    receipt, its end state naming the act; `("landed", #n)` — it ended `done` with the act in its `landed_acts` (written
+    only when its receipt landed);
     `("", "")` otherwise: a task that failed, ended unverifiable or was cancelled blocks nothing. Read off each row."""
     try:
         from nucleo import queue
@@ -185,7 +186,7 @@ def elsewhere(uid: str, wid: str, action: str, payload: dict | None) -> tuple[st
             if r.get("state") == queue.RUNNING and r.get("phase") == queue.FOLLOWING \
                     and (spec.of_task(rid) or {}).get("act") == me:
                 return "sent", num
-            if r.get("state") == "done" and str(r.get("verdict") or "met") == "met" \
+            if r.get("state") == "done" \
                     and any(x.get("act") == me for x in (ledger.store().artifact_get(rid, LANDED) or [])):
                 return "landed", num
     except Exception as e:  # noqa: BLE001 — unread: no prior check

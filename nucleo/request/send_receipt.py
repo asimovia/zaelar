@@ -257,6 +257,7 @@ async def run_followed(rec, action: str, payload: dict, run) -> dict:
     if wid and act and isinstance(result, dict) and result.get("ok"):
         uid = str(getattr(rec, "uid", "") or "")
         record_end_state(uid, wid, act, inner, done_when=dw, result=result)
+        __import__("nucleo.circuit.waits", fromlist=["x"]).follows(uid)    # its row follows the receipt, as a yes's
         follow_soon(uid, wid, act, inner, result, dw)
     return result
 
