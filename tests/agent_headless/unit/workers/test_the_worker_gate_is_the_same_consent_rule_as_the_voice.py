@@ -67,10 +67,12 @@ def test_a_third_party_still_asks_through_the_worker_too(agenda):
 
 
 def test_the_worker_and_the_voice_give_one_verdict_for_one_call(agenda):
-    """The whole point: not «allowed», but «the same answer the voice gives»."""
+    """The whole point: not «allowed», but «the same answer the voice gives». An invitation leaves, so the voice opens
+    it as a task (CRIT-T2e); the friction of THIS call is one answer for both."""
     from nucleo.acts import frontend
     from widgets import actions as _wa
-    voice = frontend.action_mode_now("agenda", "invite", INVITE["payload"])
+    assert frontend.action_mode_now("agenda", "invite", INVITE["payload"]) == _wa.ESCALATE
+    voice = frontend.action_mode_now("agenda", "invite", INVITE["payload"], runner=False)
     assert voice == _wa.FAST
     assert classify_act("widget_data", INVITE) == ALLOW
 

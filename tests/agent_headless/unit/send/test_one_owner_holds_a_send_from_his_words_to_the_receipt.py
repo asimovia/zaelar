@@ -573,4 +573,4 @@ def test_a_message_to_write_that_names_the_message_it_answers_is_a_reply_and_ask
     write = effects.acts_of("mensajeria", "messaging.draft_write")[0]
     asyncio.run(owner.intake("answer the second one: ok, see you", {"n": 2, "text": "ok, see you", "_act": write}))
     d = _draft.current()
-    assert d is not None and d.kind == "message" and d.target.get("chat_id") == "c-2" and d.asked != _draft.WHO
+    assert d is not None and d.target.get("chat_id") == "c-2" and d.asked != _draft.WHO

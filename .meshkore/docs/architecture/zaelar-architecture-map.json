@@ -787,7 +787,7 @@
     "connector",
     "provider"
    ],
-   "_doc": "A message has one owner (`nucleo/send`): one draft, shown in its widget's box; his words or his hand on the box change it; one confirmation he heard, or his Send by gesture; it leaves through the connectors' one exit and ends on the connector's receipt. Each step is seen in the flow of the order that opened it. A group act — create a group, leave one, add people to one or remove them — is the same owner's draft as an act (`nucleo/send/act.py`): one question naming the group and the people, one yes, one receipt; it leaves by the messaging widget's group queue (`pending_group` with its `op`, `pending_group_leave`) through the same exit and its own lane. WhatsApp reaches each person by the phone the session maps to them; Telegram invites or removes. A failure is said once, in the receipt, naming who."
+   "_doc": "A message has one owner (`nucleo/send`): one draft, shown in its widget's box; his words or his hand on the box change it; one confirmation he heard, or his Send by gesture; it leaves through the connectors' one exit and ends on the connector's receipt. Each step is seen in the flow of the order that opened it. A group act — create a group, leave one, add people to one or remove them — is not a message: it declares `external.send`, so it is a task (CRIT-T2e) whose worker asks once at its exit door, acts and verifies its `done_when`; it leaves by the messaging widget's group queue (`pending_group` with its `op`, `pending_group_leave`) through the same exit, on the worker's lane. WhatsApp reaches each person by the phone the session maps to them; Telegram invites or removes. A failure is said once, in the receipt, naming who."
   },
   {
    "id": "s_contacts",
@@ -3785,7 +3785,7 @@
    "outside": [
     {
      "id": "s_open",
-     "label": "1 · His order heard — his words open its one draft: a message, or a group act",
+     "label": "1 · His order heard — his words open its one draft: a message",
      "stands_for": [],
      "side": "both",
      "paths": [

@@ -67,7 +67,7 @@ def test_leaving_a_group_is_declared_as_an_act_that_leaves_and_asks_by_its_event
     from widgets import runtime
     spec = runtime.get("mensajeria")["actions"]["leave_group"]
     assert spec["consent_class"] == "messaging.leave_group" and "external.send" in spec["effects"]
-    assert spec["types"] == {"groups": "list"} and "{groups}" in spec["confirm_q"] and spec["confirm"] is False
+    assert spec["types"] == {"groups": "list"} and "{groups}" in spec["confirm_q"] and "confirm" not in spec
     assert len(spec["desc"]) <= 200
     assert spec["done_when"]["where"]["kind"] == "group_leave"
     t = vocabulary.of("messaging.leave_group")

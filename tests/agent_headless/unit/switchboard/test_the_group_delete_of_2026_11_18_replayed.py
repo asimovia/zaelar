@@ -1,8 +1,7 @@
 """«Delete the groups X and "Shopping list"», replayed through the real card (V2-935).
 
-Since V2-938 leaving groups is the message owner's (`nucleo/send/act`): finding them, the one question naming them,
-his yes and his no, and the receipt are tested in `tests/agent_headless/unit/send/test_an_act_toward_a_messaging_
-platform_has_the_same_owner.py`. What stays here is the card's own resolution and the connector's echo.
+Leaving groups is a TASK (CRIT-T2e, 2026-11-22): its worker finds them, asks once at its exit door and verifies by
+the receipt. What stays here is the card's own resolution and the connector's echo.
 
 What he lived (2026-11-18, 11:19–11:26): no act existed that leaves or deletes a messaging group; the turn's reader
 took the nearest one (`dismiss`, which only hides a row here), a generic worker spent six minutes on it, asked him

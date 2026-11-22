@@ -997,7 +997,8 @@
  ],
  "sends_by": [
   "owner",
-  "hand"
+  "hand",
+  "worker"
  ],
  "proof": {
   "counters": [

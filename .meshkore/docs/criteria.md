@@ -370,8 +370,10 @@ below is the first kind, or it names the mechanism that replaced the second.
  `nucleo/danger.py`, `nucleo/dispatch/session.py`.
 - **CRIT-C21 · Leaving a messaging group is ONE declared act: found first, asked once, verified by its receipt.**
  `mensajeria:leave_group` (event type `messaging.leave_group`, sensitive; genesis `ask`) leaves each named group and
- removes its chat from his list — it cannot be undone. Every name is resolved against HIS group chats before
- anything is asked or queued (an exact name before a partial one; one name missing or ambiguous refuses the whole
+ removes its chat from his list — it cannot be undone. It leaves, so it is a TASK (CRIT-T2e): its worker finds,
+ asks once at its exit door and verifies; creating a group (`messaging.create_group`) and changing who is in one
+ (`messaging.group_members`) touch other people and ask the same way (sensitive; genesis `ask`). Every name is
+ resolved against HIS group chats before anything is asked or queued (an exact name before a partial one; one name missing or ambiguous refuses the whole
  call with the candidates, `would_refuse` first); the exit door asks ONE question for all of them, naming them as
  FOUND (the card fills the blank: a data module's `confirm_values(action, payload)`, read by `exit_risk`); his yes
  runs the retained act at once; one order per platform goes to its connector (`msg.group_leave`), which answers the
@@ -764,9 +766,10 @@ Flash keeps the conversation; the row is what both brains read.
  `nucleo/workers/prompts/playbook.py`, `nucleo/circuit/spec_declares.py`, `i18n/genesis/*/voice.json`.
 - **CRIT-T2b · A message has ONE owner (`nucleo/send`), from his words to the connector's receipt.** Every way a
  message can be asked for is a HAND-OVER to the owner and decides nothing: the conversation model's `send_message` act
- and any widget act whose event type is a message or leaves toward a messaging platform (`send/turn.is_message`,
- `send/turn.owned`), carried with his words to `owner.intake` (`conversation_host/routing.send`); a worker's message
- the exit door would ask about (`send/worker.hand`, after the door's refusals and a mandate's release). The owner
+ and any widget act whose event type is a message (`send/turn.is_message`), carried with his words to `owner.intake`
+ (`conversation_host/routing.send`); a worker's message the exit door would ask about (`send/worker.hand`, after the
+ door's refusals and a mandate's release). Only a MESSAGE is the owner's: a group created, left or changed is its
+ widget's act, a task (CRIT-T2e), and an intake that is not a message opens nothing. The owner
  keeps ONE draft (`send/draft`) and decides by code over it: nobody resolved → the name resolved (`send/people`: the
  open conversation first, then `contactos/who.find`) — one person is that person, several or a word nobody carries is
  ONE question naming them, never a pick; no text → «what shall I tell her?»; both → ONE confirmation that reads the
@@ -783,6 +786,17 @@ Flash keeps the conversation; the row is what both brains read.
  closed and reads nothing (`draft.IDLE_S`). — since 2026-11-18 (V2-938) (rewritten 2026-11-21, INI-078 L1) · nodes
  2.1801 · `nucleo/send/`, `nucleo/cli/worker_api.py`, `widgets/mensajeria/outbound/targets.py`. End to end: `python -m
  tests.agent_headless.e2e.send_owner.bench` (a sandbox engine, real models, a WhatsApp double).
+- **CRIT-T2e · Who runs a widget action is read from its manifest: `external.send` ⇒ a task.** `widgets/actions.classify`
+ is the one reader: an action that declares `external.send` (outright or by its event type's effect,
+ `effects.spec_leaves`) — and therefore a `done_when` — is `ESCALATE`, and the conversation manager's `widget_action`
+ opens it as a task through the one errand door (`acts_tasks._start`, `first_act` = the act and the call's fields, in
+ the turn's trace), never runs it nor bounces it back; its Brain Worker resolves the people, asks at its exit door
+ (C14, by the type's level), acts by the declared action and ends by `verify` over the `done_when` (`settle`). Every
+ other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is still its owner's
+ (CRIT-T2b). A worker running a task's act reads its declared friction (`actions.friction`); an explicit `escalate`
+ that does not leave stays refused to a worker. The worker's lane (`worker`, his yes at the exit door) is one the
+ manager carries (`declared.json` `sends_by`). — since 2026-11-22 (INI-078) · nodes 2.1825 ·
+ `widgets/actions.py`, `widgets/effects.py`, `nucleo/conversation_host/acts_widget.py`, `nucleo/cli/worker_policy.py`.
 - **CRIT-T2 · `circuit.settle` is the only writer of an ending.** `done | failed | cancelled` is written for every row
  — worker, inline, list, mirror — by `nucleo/circuit.settle` and nothing else; the move is said ONCE as a `task_state`
  event {task_id, state, writer, trace}

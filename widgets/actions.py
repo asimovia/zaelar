@@ -24,8 +24,8 @@ The SlowBrain is reserved ONLY for CREATING/MODIFYING a widget's CODE.
   - `CONFIRM` — the action is IRREVERSIBLE (pay/send/publish/wipe): the FlashBrain still executes it, but
     asks for confirmation first. Mark it with `"confirm": true` (alias `"irreversible": true`) or infer it
     from a narrow name-and-description heuristic.
-  - `ESCALATE` — an EXPLICIT escape hatch (`"escalate": true`) for the rare action that genuinely needs the
-    SlowBrain. It is NOT for data mutations.
+  - `ESCALATE` — a TASK, run by a Brain Worker: every action that declares `external.send` (its end lies outside
+    its call: the worker asks at its exit door and verifies its `done_when`), and the rare explicit `"escalate": true`.
 
 ## Compatibility with existing manifests (legacy `safe` flag)
 
@@ -40,7 +40,7 @@ import re
 
 FAST = "fast"          # The FlashBrain executes it immediately.
 CONFIRM = "confirm"    # The FlashBrain executes it, but asks for confirmation first.
-ESCALATE = "escalate"  # Explicit escape hatch to the SlowBrain; rare and not for data.
+ESCALATE = "escalate"  # A task: a Brain Worker runs it (an act that leaves, or an explicit `escalate`).
 
 # Narrow irreversibility heuristic — LOCAL to the
 # widget module (it must not import from the voice core). Only verbs with real consequences are included:
@@ -76,16 +76,33 @@ def _looks_irreversible(name: str, desc: str) -> bool:
     return bool(_IRREVERSIBLE_RE.search(f"{name or ''} {_own_clause(desc)}"))
 
 
-def classify(spec: dict | None, name: str = "") -> str:
-    """Return the execution mode (`FAST`/`CONFIRM`/`ESCALATE`) from one manifest action spec.
+def _leaves(spec: dict) -> bool:
+    try:
+        from .effects import spec_leaves
+        return spec_leaves(spec)
+    except Exception:  # noqa: BLE001 — unreadable: the friction the flags give
+        return False
 
-    Precedence: explicit `escalate` → explicit `confirm`/`irreversible` → legacy `safe` (never escalates) →
-    irreversibility heuristic. Malformed input falls back to `FAST`; a declared data-op must never accidentally
-    become code work.
+
+def classify(spec: dict | None, name: str = "") -> str:
+    """Return the execution mode (`FAST`/`CONFIRM`/`ESCALATE`) from one manifest action spec — WHO runs it.
+
+    An action that declares `external.send` (outright or by its class) is a TASK: `ESCALATE` — its end lies outside
+    its call, so a Brain Worker runs it, asks at its exit door and verifies its `done_when` (CRIT-T2e). Every other
+    action runs at the conversation manager: `FAST`, or `CONFIRM` (his yes on its row first).
+    Precedence: explicit `escalate` or `external.send` → explicit `confirm`/`irreversible` → legacy `safe` →
+    irreversibility heuristic. Malformed input falls back to `FAST`.
     """
     spec = spec if isinstance(spec, dict) else {}
-    if spec.get("escalate") is True:
+    if spec.get("escalate") is True or _leaves(spec):
         return ESCALATE
+    return friction(spec, name)
+
+
+def friction(spec: dict | None, name: str = "") -> str:
+    """How much friction running this action costs, whoever runs it: `CONFIRM` (his yes first) or `FAST`. The
+    manager reads it through `classify`; a worker running an act that leaves reads it here (its exit door asks too)."""
+    spec = spec if isinstance(spec, dict) else {}
     conf = spec.get("confirm")
     if conf is None:
         conf = spec.get("irreversible")

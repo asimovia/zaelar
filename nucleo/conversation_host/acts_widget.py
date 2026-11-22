@@ -1,9 +1,10 @@
 """The `Tools` port's widget door (INI-078 F2 step 2, D-2): ONE generic act, `widget_action(widget, action, payload)` —
-one of a widget's DECLARED actions, checked against its manifest, through the door every tap takes
-(`data_ops.dispatch_and_report`) on the engine's loop, by the mode the act declares: a `confirm` act asks his yes on its
-row through the one asker; a message act goes to the send owner; an act that leaves and is no message is held; an act
-whose output lives in its card brings the card. Music and video are widgets like any other: playing is their cards'
-own declared actions.
+one of a widget's DECLARED actions, checked against its manifest. WHO runs it is read from that manifest
+(`widgets/actions.classify`, CRIT-T2e): an act that does not leave runs here, through the door every tap takes
+(`data_ops.dispatch_and_report`) on the engine's loop — a `confirm` act asks his yes on its row through the one asker
+first; an act that declares `external.send` is a TASK, opened here through the one errand door (`acts_tasks._start`,
+`first_act`) — its worker asks at its exit, acts and verifies its `done_when`. A message is its owner's
+(`nucleo/send`). An act whose output lives in its card brings the card. Music and video are widgets like any other.
 """
 from __future__ import annotations
 
@@ -28,10 +29,9 @@ OWNERS = "the message being written is its owner's: what he wants changed is sai
 
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """`(card, action, payload)` for a widget action, checked against its manifest — or the result that says why not.
-    A message, or any act toward a messaging platform (a group created or left, `send.turn.owned`), is its owner's; any
-    other act that leaves is held: neither crosses here."""
+    A message is its owner's: handed over below, never run here."""
     from widgets import read as widget_read
-    from widgets import brief, effects, instances
+    from widgets import brief, instances
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     payload = args.get("payload") if isinstance(args.get("payload"), dict) else {}
     wid = widget_read.resolve(named)
@@ -49,12 +49,8 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
                                                                        "text": d.text}, "why": OWNERS})
     if turn.composes(card, action) and str(payload.get("text") or "").strip():  # C2 A4: a message to write opens
         return card, action, {**payload, "_message": True, "_widget": base}   # the owner's draft paints it, with its act
-    if turn.is_message(card, action, payload) or turn.owned(card, action, payload):
-        return card, action, {**payload, "_message": True}       # a message, or a group created or left toward a
-                                                                 # messaging platform: its owner's, handed over below
-    if effects.leaves(base, action):
-        return ToolResult("refused", {"reason": "held", "widget": base, "action": action,
-                                      "why": "it leaves to someone and is not a message: not from here"})
+    if turn.is_message(card, action, payload):
+        return card, action, {**payload, "_message": True}       # a message: its owner's, handed over below
     return card, action, payload
 
 
@@ -82,6 +78,17 @@ def _ask(card: str, action: str, payload: dict) -> ToolResult:
     return ToolResult("ok", {"asked": d["question"], "waits_for": "his yes", "widget": card, "action": action})
 
 
+def _task(card: str, action: str, payload: dict) -> ToolResult:
+    """An act its manifest makes a task, opened through the one errand door with the act as its first step
+    (`first_act`, with the call's fields) in the turn's trace: the worker resolves the people, asks at its exit door,
+    acts by the declared action, verifies its `done_when` and the row's ending is told by `settle`."""
+    from nucleo.conversation_host import acts_tasks, routing
+    base = card.split("::", 1)[0]
+    request = routing.said() or f"{action} ({base}): {payload}"
+    got = acts_tasks._start({"request": request, "widget": card, "action": action, "payload": payload})
+    return ToolResult(got.status, {**(got.data or {}), "widget": card, "action": action, "runs_as": "task"})
+
+
 def _mount(card: str, action: str, src: str) -> None:
     """An act whose output lives in its card (its manifest declares the mount, or that it produces) brings the card."""
     from widgets import effects, producers
@@ -103,8 +110,8 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     mode = await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
     if mode == wactions.CONFIRM:
         return await asyncio.to_thread(_ask, card, action, payload)
-    if mode != wactions.FAST:
-        return ToolResult("failed", {"reason": "an_errand", "widget": card, "action": action})
+    if mode != wactions.FAST:                              # its end lies outside its call: a task (CRIT-T2e)
+        return await asyncio.to_thread(_task, card, action, payload)
     from nucleo.acts import data_ops
     res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload))
     res = res if isinstance(res, dict) else {}

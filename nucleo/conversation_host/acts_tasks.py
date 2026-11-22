@@ -41,6 +41,8 @@ def errand_context(args: dict) -> dict:
         ctx["surface"] = str(args["surface"]).strip()
     if str(args.get("widget") or "").strip() and str(args.get("action") or "").strip():
         ctx["first_act"] = {"widget": str(args["widget"]).strip(), "action": str(args["action"]).strip()}
+        if isinstance(args.get("payload"), dict) and args["payload"]:     # the call's own fields, as a hint
+            ctx["first_act"]["payload"] = dict(args["payload"])
     return ctx
 
 

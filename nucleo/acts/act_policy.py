@@ -48,18 +48,22 @@ def _scope(wid: str, name: str, spec: dict, payload: dict | None) -> tuple[bool,
         return True, 1
 
 
-def action_mode_now(widget_id: str, action: str, payload: dict | None = None) -> str | None:
+def action_mode_now(widget_id: str, action: str, payload: dict | None = None, *, runner: bool = True) -> str | None:
     """`action_mode`, but decided for THIS call instead of for the action in the abstract (V2-712).
 
     The one seam the voice provider calls. A declared action whose target resolved to one thing, with the
     data to act and nothing sensitive about its class, comes back `FAST` — it runs, with no second question
     after the one `refs.resolve` already asked. Everything else comes back exactly what it came back before.
 
-    `ESCALATE` and «not declared» are untouched: this decides friction, never whether something is code work.
+    `ESCALATE` (a task, CRIT-T2e) and «not declared» are untouched. `runner=False` is the friction of THIS call
+    whoever runs it — what a worker running a task's act reads (`worker_policy`).
     """
     from nucleo import consent
     from widgets import actions as _wa
     mode = _fe.action_mode(widget_id, action)
+    if mode == _wa.ESCALATE and not runner:
+        spec = (_fe.declared_actions(widget_id) or {}).get(str(action or "").strip())
+        mode = _wa.friction(spec, str(action or "").strip())
     if mode == _wa.FAST and _fe._his_rule_holds(widget_id, action, payload):
         return _wa.CONFIRM
     if mode != _wa.CONFIRM:

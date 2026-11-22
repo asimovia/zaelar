@@ -164,6 +164,8 @@ def classify_act(action: str, payload: dict) -> str:
             return ALLOW
         if m == _wa.CONFIRM:
             return CONFIRM
+        if m == _wa.ESCALATE:       # an act that leaves is a TASK's (CRIT-T2e): the worker runs it, and its exit door
+            return _task_act(payload)   # asks (C14); its declared friction still stands
         return DENY
     if a in ("file_put", "files", "verify"):
         # V2-851 F2 §3 — the task's own files (slots of ITS row) and the circuit's verdict on its end state: they
@@ -208,3 +210,20 @@ def _confirm_question(action: str, payload: dict) -> str:
         wid = (payload or {}).get("widget_id") or (payload or {}).get("id") or ""
         return sp.worker_confirm_widget.format(action=(payload or {}).get("action") or "", widget=wid)
     return sp.worker_confirm_generic.format(action=action)
+
+
+def _task_act(payload: dict) -> str:
+    """A worker's act its manifest makes a task (`external.send`): the friction of THIS call (`action_mode_now`,
+    `runner=False`) — ALLOW or CONFIRM; its exit door asks too (C14). An explicit `escalate` that does not leave stays
+    DENY: a worker does not escalate."""
+    try:
+        from nucleo.acts.frontend import action_mode_now, declared_actions
+        from widgets import actions as _wa, effects as _fx
+        p = payload or {}
+        wid, act = str(p.get("widget_id") or p.get("id") or ""), str(p.get("action") or "").strip()
+        if not _fx.spec_leaves((declared_actions(wid) or {}).get(act)):
+            return DENY
+        inner = p.get("payload") if isinstance(p.get("payload"), dict) else {}
+        return CONFIRM if action_mode_now(wid, act, inner, runner=False) == _wa.CONFIRM else ALLOW
+    except Exception:  # noqa: BLE001 — unreadable: refused, never run blind
+        return DENY

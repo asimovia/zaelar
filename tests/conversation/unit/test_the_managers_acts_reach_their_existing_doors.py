@@ -163,33 +163,62 @@ def test_an_undeclared_action_fails_naming_the_declared_ones(widget_door, doors)
     assert got.status == "failed" and got.data["actions"] == ["w_play", "w_send", "w_wipe"] and "ran" not in doors
 
 
-def test_an_act_that_asks_waits_on_its_row_and_one_that_leaves_is_held(widget_door, doors):
+def test_an_act_that_asks_waits_on_its_row_and_one_that_leaves_opens_a_task(widget_door, doors, monkeypatch):
+    from conversation.ports import ToolResult
+    from nucleo.acts import frontend
+    from nucleo.conversation_host import acts_tasks
     asked = widget_door({"widget": NEW, "action": "w_wipe"})
     assert asked.status == "ok" and asked.data["asked"] == "w_sure?" and doors["asked"] == [(NEW, "w_wipe", "w_sure?")]
-    held = widget_door({"widget": NEW, "action": "w_send"})
-    assert held.status == "refused" and held.data["reason"] == "held" and "ran" not in doors
+    monkeypatch.setattr(frontend, "action_mode_now", lambda w, a, p=None: "escalate")     # its manifest: a task
+    monkeypatch.setattr(acts_tasks, "_start", lambda args: doors.setdefault("tasks", []).append(args)
+                        or ToolResult("ok", {"task": 7}))
+    task = widget_door({"widget": NEW, "action": "w_send", "payload": {"to": "w_ana"}})
+    assert task.status == "ok" and task.data["task"] == 7 and task.data["runs_as"] == "task" and "ran" not in doors
+    assert [(a["widget"], a["action"], a["payload"]) for a in doors["tasks"]] == [(NEW, "w_send", {"to": "w_ana"})]
 
 
-def test_a_group_created_on_a_messaging_platform_goes_to_the_send_owner_never_held(monkeypatch):
-    """«crea un grupo de WhatsApp con w_ana y w_luis»: `mensajeria · create_group` LEAVES and is no message — the door
-    held it («it leaves to someone and is not a message»). An act toward a messaging platform is the send owner's
-    (`send.turn.owned`): handed over like a message, and the owner asks his one yes (V2-938, 2026-11-21)."""
+def test_a_group_created_on_a_messaging_platform_opens_a_task_never_the_send_owner(monkeypatch):
+    """«crea un grupo de WhatsApp con w_ana y w_luis»: `mensajeria · create_group` declares `external.send`, so its
+    manifest makes it a TASK (CRIT-T2e): opened through the one errand door with the act as its first step — never
+    handed to the message owner, never run here (22-nov: created unasked, told done from a queue receipt, twice)."""
     import asyncio
     from server import voice_api
-    from nucleo.conversation_host import acts_widget, routing
+    from nucleo.conversation_host import acts_tasks, acts_widget, routing
     from conversation.ports import ToolResult
-    handed = []
+    handed, started = [], []
     monkeypatch.setattr(voice_api, "open_instances", lambda: [])
 
     async def send(payload, act=""):
         handed.append((act, payload))
         return ToolResult("ok", {"say": "w_shall I?", "says": "door"})
     monkeypatch.setattr(routing, "send", send)
+    monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 9}))
     payload = {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana", "w_luis"], "text": "w_hi"}
     got = asyncio.run(acts_widget.widget_act({"widget": "mensajeria", "action": "create_group", "payload": payload},
                                              "x_g"))
-    assert got.status == "ok" and got.data["say"] == "w_shall I?"
-    assert handed == [("create_group", payload)]
+    assert got.status == "ok" and got.data["task"] == 9 and not handed
+    assert [(a["widget"], a["action"], a["payload"]) for a in started] == [("mensajeria", "create_group", payload)]
+    ctx = acts_tasks.errand_context(started[0])
+    assert ctx["first_act"] == {"widget": "mensajeria", "action": "create_group", "payload": payload}
+
+
+def test_a_message_still_goes_to_its_owner(monkeypatch):
+    """`send_to` also leaves, but it is a MESSAGE: its owner's (CRIT-T2b), handed over, never a task."""
+    import asyncio
+    from server import voice_api
+    from nucleo.conversation_host import acts_tasks, acts_widget, routing
+    from conversation.ports import ToolResult
+    handed = []
+    monkeypatch.setattr(voice_api, "open_instances", lambda: [])
+
+    async def send(payload, act=""):
+        handed.append(act)
+        return ToolResult("ok", {"say": "w_shall I?", "says": "door"})
+    monkeypatch.setattr(routing, "send", send)
+    monkeypatch.setattr(acts_tasks, "_start", lambda args: pytest.fail("a message is never a task"))
+    got = asyncio.run(acts_widget.widget_act({"widget": "mensajeria", "action": "send_to",
+                                              "payload": {"contact": "w_ana", "text": "w_hi"}}, "x_m"))
+    assert got.status == "ok" and handed == ["send_to"]
 
 
 def test_the_widgets_index_names_what_each_widget_can_send_out(monkeypatch):

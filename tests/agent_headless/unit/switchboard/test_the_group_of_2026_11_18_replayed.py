@@ -10,8 +10,8 @@ group was finally created he heard «the message is sent».
 Each station, through the real code:
 
   · the router: a chunk the judge calls NEW is nobody's, whatever number came with it;
-  · the exit door: a group with people he named is declared harmless and runs on his order, unasked; born with a
-    first message it is a send and asks ONCE — its OWN question, never the message's;
+  · the exit door: a group with people he named asks ONCE (sensitive since 2026-11-22) — its OWN question, never
+    the message's; born with a first message it is a send and asks ONCE, the same way;
   · his go-ahead: what he ANSWERED on the row is read with the order, and the judge is told what the act is;
   · the lines: a group's start, go-ahead and receipt are told as what he asked for, never as «the message»;
   · a request whose act already landed never asks about it nor runs it again.
@@ -63,15 +63,19 @@ def world(tmp_path, monkeypatch):
 
 
 # ── the exit door ───────────────────────────────────────────────────────────────────────────────────────────────
-def test_a_group_with_people_he_named_runs_on_his_order_and_is_never_asked(world):
-    """02:05:47, 02:07:13, 02:07:46 — three questions for one group. The type declares it harmless: his order is the
-    yes, the door releases it and its event says why."""
-    assert voc.of("messaging.create_group").level == "standard" and not voc.asks_by_itself("messaging.create_group")
+def test_a_group_with_people_he_named_asks_once_with_its_own_question(world, monkeypatch):
+    """02:05:47, 02:07:13, 02:07:46 — three questions for one group, all of them the MESSAGE's. Since 2026-11-22 the
+    type is sensitive (it puts the people he named in it: same threshold as changing who is in one), so the worker's
+    exit door asks ONCE, with the group's own question, never the message's."""
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
+    assert voc.of("messaging.create_group").level == "sensitive" and voc.asks_by_itself("messaging.create_group")
     assert exit_gate.leaves("mensajeria", "create_group"), "it still leaves: it crosses the door and is followed"
     ex = exit_gate.leave(world.rec("g-1", "create a WhatsApp group with Odile called Shopping list"), "widget_data", CALL)
-    assert ex.verdict == "released" and not ex.question and not ex.refused, ex
-    assert ex.event == "messaging.create_group@whatsapp" and "harmless" in ex.why
-    # disarmed: a type nobody declared harmless asks — the rule reads the declaration, never the act's name
+    assert ex.verdict == "ask" and not ex.refused, ex
+    assert ex.event == "messaging.create_group@whatsapp" and "Shopping list" in ex.question
+    assert ex.question != exit_gate.ready_question("mensajeria", "send_to", {"contact": "Odile Varga"}), \
+        "never the message's sentence for a group"
+    # disarmed: a type nobody declared asks too — the rule reads the declaration, never the act's name
     assert voc.asks_by_itself("messaging.send_new") and voc.asks_by_itself("nothing.declared")
 
 

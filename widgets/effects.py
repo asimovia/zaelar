@@ -88,11 +88,32 @@ def unattestable(wid: str, action: str) -> str:
 
 def declared(wid: str, action: str) -> frozenset:
     """Only what the action's manifest spec names in `effects` — the refinement half, nothing derived."""
-    spec = ((_manifest(wid).get("actions") or {}).get(str(action or "").strip()))
-    raw = (spec or {}).get("effects") if isinstance(spec, dict) else None
+    return _named(((_manifest(wid).get("actions") or {}).get(str(action or "").strip())))
+
+
+def _named(spec) -> frozenset:
+    raw = spec.get("effects") if isinstance(spec, dict) else None
     if not isinstance(raw, (list, tuple, set)):
         return frozenset()
     return frozenset(str(e).strip() for e in raw if str(e).strip() in KNOWN)
+
+
+def _by_class(spec, where: str = "") -> str:
+    """The effect the action's CLASS declares (V2-857 phase 1): a leaving class is one declaration, not two."""
+    try:
+        from nucleo.events import vocabulary as _evoc
+        fx = _evoc.effect_of(str((spec or {}).get("consent_class") or "")) if isinstance(spec, dict) else ""
+        return fx if fx in KNOWN else ""
+    except Exception as e:  # noqa: BLE001 — an unreadable vocabulary leaves the manifest's own words
+        import logging
+        logging.getLogger("zaelar.widgets").debug(f"effects: the class of {where} could not be read ({e!r})")
+        return ""
+
+
+def spec_leaves(spec) -> bool:
+    """Does this action SPEC reach the world outside — named outright or by its class? What `actions.classify` reads
+    to decide who runs it: an act whose end lies outside its call is a task (CRIT-T2e)."""
+    return EXTERNAL_SEND in _named(spec) or _by_class(spec) == EXTERNAL_SEND
 
 
 def of(wid: str, action: str) -> frozenset:
@@ -111,14 +132,8 @@ def of(wid: str, action: str) -> frozenset:
             out.add(DATA_READ if _wa.is_view(spec, a) else DATA_WRITE)
         except Exception:  # noqa: BLE001
             pass
-        # the effect its CLASS declares (V2-857 phase 1): a leaving class is one declaration, not two
-        try:
-            from nucleo.events import vocabulary as _evoc
-            if (fx := _evoc.effect_of(str(spec.get("consent_class") or ""))) in KNOWN:
-                out.add(fx)
-        except Exception as e:  # noqa: BLE001 — an unreadable vocabulary leaves the manifest's own words
-            import logging
-            logging.getLogger("zaelar.widgets").debug(f"effects: the class of {w}:{a} could not be read ({e!r})")
+        if (fx := _by_class(spec, f"{w}:{a}")):
+            out.add(fx)
         # CONTENT ARRIVING is a mount too (`show-real-photo-of-a-new-car__us`, 2026-10-11): the picture viewer's
         # `show` declares `done_when: {field: items, expect: present}` — the card goes from empty to holding what
         # he asked to SEE, and that cannot happen off screen any more than the player's sound can. Read from the

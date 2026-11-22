@@ -98,10 +98,13 @@ widget, and the side panel's tabs — declared data (`declared.json`, `acts`) ca
 `nucleo/acts/canvas.apply` with the reservation as provenance (`turn:<effect>`) and the `panel` event; the widget an
 act names is resolved against the catalogue of manifests, so a new widget needs no code. Acting INSIDE a widget is one
 generic act, `widget_action(widget, action, payload)`: the action must be one the manifest declares (the widget in
-front and `read_widget` give them with their fields), it runs through the data-op door every tap takes
-(`data_ops.dispatch_and_report`, on the engine's loop) by the mode it declares — a `confirm` act asks his yes on its
-row through the one asker — and an act whose output lives in its card brings the card. Music and video are widgets
-like any other: playing is their cards' own declared actions. A message, or any act that leaves, is held here.
+front and `read_widget` give them with their fields), and WHO runs it is read from that manifest
+(`widgets/actions.classify`, CRIT-T2e): an act that does not leave runs here, through the data-op door every tap takes
+(`data_ops.dispatch_and_report`, on the engine's loop) — a `confirm` act asks his yes on its row through the one asker
+first — and an act whose output lives in its card brings the card; an act that declares `external.send` (a group
+created or left, an invitation) is a TASK, opened here through the one errand door with the act as its `first_act`:
+its worker asks at its exit door, acts and verifies its `done_when`. A message is its owner's (below). Music and video
+are widgets like any other: playing is their cards' own declared actions.
 His errands are acts too (`acts_tasks.py`): start one by the one errand gateway, resume the pending ones TASKS lists by
 id, reopen a finished one, stop one by the one cancel door, cancel a scheduled job, open the browser for him to sign
 in. And before the model is called, his words are offered to the host's `Route` (`routing.py`): with a process of his
@@ -109,8 +112,9 @@ in course or a row waiting on his answer, the switchboard decides whether they a
 answers with its line and no model is paid; with nothing open it costs nothing. A message has ONE owner (`nucleo/send`):
 with a draft open his sentence is read against it first; the model's `send_message` — or a widget's message act — is
 handed to the owner with his words, and the owner's line is what he hears. Nothing leaves before his yes over one
-person and a text, by the owner's lane: the switch lets the manager run with every other outside write held
-(`ZAELAR_HOLD_OUTBOUND=all,-owner`; `declared.json` `sends_by`). His words of every answered batch are filed by the
+person and a text, by the owner's lane: the switch lets the manager run with every other outside write held but the
+lanes it carries (`declared.json` `sends_by`: the owner's, his hand on a card, and a task's worker's act he said yes to
+at its exit door, each let go with a minus in `ZAELAR_HOLD_OUTBOUND`). His words of every answered batch are filed by the
 memory agent (`record.py`, typed or voice as they came; a batch closed silent is never filed), and a note he leaves for
 support is an act of its own (`note_for_support`): his words kept on the timeline, nothing else done. The agent
 itself is changed by its own doors (`acts_self.py`): its name, how it listens, the rules and the style he dictates

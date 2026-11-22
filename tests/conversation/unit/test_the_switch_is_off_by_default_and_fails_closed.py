@@ -34,7 +34,7 @@ def test_there_is_no_mode_every_session_goes_by_the_manager(clean):
         assert got.by == "manager" and (got.on or "configuration" in got.why)
 
 
-@pytest.mark.parametrize("hold", ["", "errand,mandate", "all,-owner,-worker"])
+@pytest.mark.parametrize("hold", ["", "errand,mandate", "all,-owner,-mandate"])
 def test_without_every_write_held_it_answers_nothing_and_says_why(clean, hold):
     if hold:
         clean.setenv("ZAELAR_HOLD_OUTBOUND", hold)
@@ -115,11 +115,15 @@ def _too_little() -> bool:
 
 
 def test_his_own_hand_is_a_lane_it_carries_and_no_other_lane_let_go_is(clean):
-    """His Send on a card is his yes by gesture (`send/card.settle`): `all,-owner,-hand` lets the manager run; any other
-    lane let go beside them leaves it silent, saying why."""
+    """His Send on a card is his yes by gesture (`send/card.settle`), and a task's act he said yes to at its worker's
+    exit door is the worker's lane (CRIT-T2e): every lane held but those three lets the manager run; any other lane let go
+    beside them leaves it silent, saying why (a mandate's act, with no question, stays held)."""
     from connectors import exit as _exit
     clean.setenv("ZAELAR_HOLD_OUTBOUND", "all,-owner,-hand")
     assert not _too_little()
-    for lane in sorted(_exit.LANES - {"owner", "hand"}):
-        clean.setenv("ZAELAR_HOLD_OUTBOUND", f"all,-owner,-hand,-{lane}")
+    carried = ",".join(["all"] + [f"-{lane}" for lane in ("owner", "hand", "worker")])
+    clean.setenv("ZAELAR_HOLD_OUTBOUND", carried)
+    assert not _too_little()
+    for lane in sorted(_exit.LANES - {"owner", "hand", "worker"}):
+        clean.setenv("ZAELAR_HOLD_OUTBOUND", f"{carried},-{lane}")
         assert _too_little(), lane

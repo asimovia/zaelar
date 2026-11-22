@@ -78,8 +78,6 @@ def _resolve(d, who: str, relation: str = "") -> None:
 
 async def _next(d, lead: str = "") -> str:
     """Ask what is missing, what stops it, or the confirmation. Returns the line."""
-    if d.kind == "act":
-        return await __import__("nucleo.send.act", fromlist=["x"]).next_step(d, lead)
     lead = await _card.lead(d, lead)             # its box painted first; a text of his it replaced is said in this line
     if not d.target:
         d.asked = _draft.WHO
@@ -165,28 +163,7 @@ async def _step(d, got: dict, last_line: str = "", said: str = "") -> str:
     if got.get("drop"):
         _draft.close(d, _draft.CANCELLED)
         _emit("dropped", d)
-        if d.kind == "act":
-            from nucleo.send import act as _act
-            return await _act.line(d, "no")
         return await _ask.line("send_not_sent")
-    if d.kind == "act":
-        from nucleo.send import act as _act
-        offered = {_ask._fold(c.get("name")) for c in d.candidates} | {_ask._fold(n) for n in d.names_said()}
-        if d.asked == _draft.WHO and got.get("send") and all(_ask._fold(n) in offered for n in got.get("names") or []):
-            # his answer to the question that NAMED every group found: explicit, or a bare yes said right after it
-            asked_all = d.heard and (not got.get("bare") or _ask._fold(d.confirm_line) in _ask._fold(last_line))
-            d.extra["every"] = True                      # «yes, all of them» to «which one, or all?»
-            line = await _next(d)
-            if d.asked == _draft.CONFIRM and asked_all and not _heard.began_before(d):
-                # «yes, delete them» to the question that NAMED every group found: that is his go-ahead — never asked
-                # a second time
-                d.heard, d.heard_at = True, _heard.now_ms()
-                return await _send(d)
-            return line
-        if _act.take_names(d, got.get("names") or []):   # other groups, other people: the same act, asked again
-            d.heard, d.confirm_line, d.asked = False, "", ""
-            _emit("act changed", d)
-            return await _next(d)
     changed = (got.get("text") is not None or bool(got.get("channel")) or bool(got.get("at"))
                or bool(got.get("who") and not _names_the_chosen(d, got["who"])))
     if changed:                                   # the confirmation he heard was of another message: it no longer
@@ -201,7 +178,7 @@ async def _step(d, got: dict, last_line: str = "", said: str = "") -> str:
         if not d.target and len(names) > 1:
             d.candidates = list(_people.resolve(got["list"]).get("several") or d.candidates)
         return await _ask.line("send_listed", who=got["list"], names=", ".join(names))
-    ready = d.kind == "act" or (d.target and (d.text or "attach_from" in d.extra))
+    ready = d.target and (d.text or "attach_from" in d.extra)
     if d.asked == _draft.CONFIRM and (got.get("send") or got.get("bare")):
         ok, why = _heard.answers(d, got, last_line, changed=changed, ready=bool(ready))
         if ok:
@@ -228,9 +205,6 @@ async def _still_asked(d, said: str) -> str:
 
 # ── the send ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def _run(d) -> dict:
-    if d.kind == "act":
-        from nucleo.send import act as _act
-        return _act.run(d)
     return _deliver.run(d)
 
 

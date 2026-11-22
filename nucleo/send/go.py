@@ -50,10 +50,6 @@ async def _sent(d) -> str:
     if not (isinstance(res, dict) and res.get("ok")):
         why = str((res or {}).get("message") or (res or {}).get("error") or "unknown")[:200]
         owner._emit("refused", d, why=why)
-        if d.kind == "act":
-            from nucleo.send import act as _act
-            _draft.close(d, _draft.FAILED)
-            return await _act.line(d, "failed", why=why)
         d.state, d.asked = _draft.OPEN, _draft.WHO        # his text stays: he decides what to do with it
         return await _ask.line("send_cannot", who=d.target.get("name"), why=why)
     d.ref = _deliver.ref_of(res)
@@ -64,7 +60,4 @@ async def _sent(d) -> str:
         return await _ask.line("send_later", who=d.target.get("name"), when=_ask.when(res["later"]))
     owner._emit("queued", d, ref=d.ref)
     _receipt.follow_soon(d)
-    if d.kind == "act":
-        from nucleo.send import act as _act
-        return await _act.line(d, "going")
     return await _ask.line("send_going", who=d.target.get("name"))

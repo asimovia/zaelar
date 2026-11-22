@@ -1106,3 +1106,8 @@ def test_a_new_nucleo_file_is_born_small():
     assert not shrunk and not missing, (
         "a grandfathered file is now under the line or gone — take it off _NUCLEO_GRANDFATHERED: "
         f"{shrunk + missing}")
+_PACKAGE_CEILINGS["widgets"] += 32       # 2026-11-22 CRIT-T2e: who runs an action is read from its manifest — `classify` reads `external.send` (`effects.spec_leaves`, one reader with `effects.of`) and `actions.friction` for whoever runs it
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 9   # same: `widget_action` opens a task's act through the one errand door (`acts_widget._task`, `first_act` with the call's fields)
+_PACKAGE_CEILINGS["nucleo/cli"] += 19    # same: a worker runs a task's act by THIS call's friction (`worker_policy._task_act`); an escalation that stays here stays refused
+_PACKAGE_CEILINGS["nucleo/acts"] += 4    # same: `action_mode_now(runner=False)`, the friction of one call whoever runs it
+_PACKAGE_CEILINGS["nucleo/events"] += 1  # same: the group types are no longer the message owner's, and a group created asks (sensitive)

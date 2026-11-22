@@ -2,8 +2,8 @@
 
 A message to somebody (its event type's family is `send`) is its owner's (`nucleo/send`): the conversation host hands
 it over instead of running it (`conversation_host/acts`, `acts_widget`); an act that writes or drops a message being
-written in its card (a LOCAL type the send owner owns) is the owner's draft, never a second one in the card; every
-act that leaves toward a messaging platform is the owner's too (`owned`).
+written in its card (a LOCAL type the send owner owns) is the owner's draft, never a second one in the card. Any other
+act that leaves (a group created or left) is its widget's: a task (CRIT-T2e), never this owner's.
 """
 from __future__ import annotations
 
@@ -37,17 +37,3 @@ def composes(wid: str, action: str) -> bool:
         _note(e)
         return False
 
-
-def owned(wid: str, action: str, payload: dict | None = None) -> bool:
-    """Is this an act that LEAVES toward a messaging platform — a message, a group created, a group left — by the event
-    type it declares (`messaging.*`)? Every such act is the owner's; any other act that leaves is not."""
-    try:
-        from nucleo.request import base
-        from nucleo.workers import exit_risk
-        from widgets import effects
-        b = base(wid)
-        return bool(b and action) and effects.leaves(b, action) and \
-            exit_risk.klass(b, action, payload or {}).startswith("messaging.")
-    except Exception as e:  # noqa: BLE001
-        _note(e)
-        return False

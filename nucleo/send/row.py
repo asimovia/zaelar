@@ -18,7 +18,7 @@ import time
 from loguru import logger
 
 #: the draft's fields its row carries (`progress.draft`): enough to write the same message after a restart
-KEPT = ("id", "said", "who", "channel", "text", "target", "candidates", "unmatched", "asked", "act", "kind", "widget",
+KEPT = ("id", "said", "who", "channel", "text", "target", "candidates", "unmatched", "asked", "act", "widget",
         "extra", "confirm_line", "by", "trace", "ref")
 #: a send whose receipt is not in by then no longer holds the lane (the receipt watcher still tells him when it lands)
 SENDING_S = 40.0
@@ -46,8 +46,6 @@ def _get(tid: str) -> dict:
 def title(d) -> str:
     """What the task DOES, in no language of his: the person and the text (never the sentence that ordered it)."""
     to = (d.target or {}).get("name") or d.who or "?"
-    if d.kind == "act":
-        return f"✉ {d.act} · {', '.join(d.names_said()) or to}"[:200]
     return f"✉ {to}" + (f" · «{d.text[:120]}»" if d.text else "")
 
 
@@ -184,7 +182,8 @@ def restore() -> list[str]:
     q, out = _q(), []
     for r in q.view()["send"][q.RUNNING] + q.view()["send"][q.WAITING]:
         kept = (r.get("progress") or {}).get("draft") or {}
-        if r.get("phase") == "sending" or kept.get("ref") or not kept or draft.current() is not None:
+        if r.get("phase") == "sending" or kept.get("ref") or not kept or draft.current() is not None \
+                or kept.get("kind", "message") != "message":    # a row of an act this owner no longer holds
             q.signal(str(r["id"]), "done" if r.get("phase") == "sending" else "cancelled", by="pulse",
                      outcome="sent — its receipt not followed after a restart" if r.get("phase") == "sending"
                      else "not restored after a restart")
@@ -213,11 +212,6 @@ def status() -> str:
     acts = (f"His plain yes to that question is draft_send({tag}); a change of who or what it says is "
             f"draft_edit({tag}, …) with the WHOLE new text; his no is draft_drop({tag}). You never say it is sent: "
             "its owner says so from the receipt.")
-    if d.kind == "act":
-        about = ", ".join(d.names_said()) or "what he named"
-        wait = "which ones (or all)" if d.asked == draft.WHO else "his yes"
-        return (f"{tag}: he asked for {d.act} ({about}) through the messaging card; it waits for {wait}: NOTHING is done "
-                f"until he answers. {acts}")
     to = d.target.get("name") if d.target else (f"not chosen ({d.who})" if d.who else "nobody yet")
     wait = {"who": "who it is for", "text": "what it should say", "confirm": "his yes to send it"}.get(d.asked, "")
     return f"{tag}: a message being written — to: {to}; text: «{d.text[:160]}»; waiting for {wait}. Not sent. {acts}"

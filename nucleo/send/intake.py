@@ -39,30 +39,6 @@ def _note(e: Exception) -> None:
     logger.debug(f"send.intake: {type(e).__name__}: {e}")
 
 
-#: The hand-overs that only LEAN to the messaging card: the owner's own reads decide what, if anything, was ordered.
-LEANS = ("order", "our question")
-
-
-async def _an_act_ordered(said: str, widget: str, last_line: str, before) -> dict | None:
-    """The declared act (not a message) of the card his words order, chosen by the read among what the card declares
-    — `{act, names}` — or None."""
-    try:
-        from nucleo.request import base
-        from nucleo.send import read_act, turn
-        from widgets import effects
-        b = base(widget)
-        from nucleo.workers import exit_risk
-        # the acts that ASK (a lean never runs one unasked, and a harmless one needs fields a lean does not carry)
-        acts = {name: str((sp or {}).get("desc") or "") for name, sp in (effects._manifest(b).get("actions") or {}).items()
-                if isinstance(sp, dict) and turn.owned(b, name) and not turn.is_message(b, name)
-                and exit_risk.asks_by_itself(b, name, {})}
-        got = await asyncio.to_thread(read_act.choose, said, acts, last_line, before)
-        return got if got.get("act") else None
-    except Exception as e:  # noqa: BLE001
-        _note(e)
-        return None
-
-
 def _orders_one(got: dict, by: str, act: str, h: dict | None = None) -> bool:
     """Do his words order a message? A read that is only a «yes» (nobody named, nothing said) orders none — unless the
     call names a card draft he can see (it carries its own text and person), or the model's own call carries a person
@@ -90,7 +66,6 @@ async def intake(said: str, hint: dict | None = None, last_line: str = "", befor
                  by: str = "call") -> str:
     from nucleo.send import owner
     h = dict(hint or {})
-    named_act = bool(h.get("_act"))              # the call (or the reading) NAMED an act; a lean names none
     act = str(h.pop("_act", "") or "send_to")
     widget = str(h.pop("_widget", "") or "mensajeria")
     row = str(h.pop("_row", "") or "")           # a queued message's own task, opened now (`open_the_next`)
@@ -122,7 +97,7 @@ async def intake(said: str, hint: dict | None = None, last_line: str = "", befor
                     other = fresh["who"]
                     h = {**h, "contact": other, **({"text": fresh["text"]} if fresh.get("text") else {})}
             if by not in NO_READ and open_.asked == _draft.CONFIRM and (elsewhere or (other and not _same_person(
-                    open_, other)) or (named_act and act != open_.act and open_.kind == "act")):
+                    open_, other))):
                 # a NEW order while the open one only waits for his yes: he moved on. The new one is decided FIRST;
                 # only when it opens is the first left undone (and said) — a queue behind a question he will not
                 # answer would hold it for good, and a lean that orders nothing must cancel nothing
@@ -170,29 +145,13 @@ async def _open(d, said: str, h: dict, act: str, last_line: str, before, by: str
     from nucleo.send import turn as _turn
     composes = _turn.composes(widget, act)          # a message to write (C2 A4): a message, never another act
     if not _turn.is_message(widget, act, h) and not composes:
-        # an act that is not a message (a group created or left): the call carries what it is; the card says what
-        # it would refuse and what it found, and asks its own question (`nucleo/send/act`)
-        from nucleo.request import base
-        d.kind, d.widget, d.extra = "act", base(widget), {k: v for k, v in h.items() if not str(k).startswith("_")}
-        if by not in NO_READ:                    # his words name what the act is about; the call is a hint
-            got = await asyncio.to_thread(_read.read, said, d, last_line, before)
-            from nucleo.send import act as _act
-            _act.take_names(d, got.get("names") or [], only_more=True)
-        owner._emit("opened", d, by=by)
-        return await owner._next(d, lead)
+        # only a MESSAGE is this owner's: any other act is its widget's (a task when it leaves, CRIT-T2e)
+        _draft.close(d, _draft.CANCELLED)
+        owner._emit("not a message", d, by=by, act=act)
+        return ""
     adopted = await asyncio.to_thread(_deliver.adopt, act, {**h, "_compose": composes})
     d.extra = dict(adopted.get("extra") or {})
     got = dict(_read.NOTHING) if by in NO_READ else await asyncio.to_thread(_read.read, said, d, last_line, before)
-    if by in LEANS and not _orders_one(got, by, act, h) and (chosen := await _an_act_ordered(said, widget, last_line,
-                                                                                               before)):
-        # not a message — an order of ANOTHER declared act of the card (leave the groups he names): that act's draft
-        from nucleo.request import base
-        d.kind, d.widget, d.act = "act", base(widget), chosen["act"]
-        d.extra = {}
-        from nucleo.send import act as _act
-        _act.take_names(d, chosen["names"])
-        owner._emit("opened", d, by=by, chosen=chosen["act"])
-        return await owner._next(d, lead)
     if by not in NO_READ and not _orders_one(got, by, act, h):
         # Only HIS words order a message. A call, a verdict or a lean over words that do not («a bare yes», «stop
         # repeating me», «forget that message») opens nothing.

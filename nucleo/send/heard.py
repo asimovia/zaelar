@@ -97,12 +97,10 @@ def answers(d, got: dict, last_line: str, *, changed: bool, ready: bool) -> tupl
     said_last = _ask._fold(d.confirm_line) in _ask._fold(last_line)
     if not d.heard:
         return False, "he has not heard the confirmation"
-    if d.kind == "act" and not (said_last or got.get("names") or not got.get("bare")):
-        return False, "an act's bare yes, and its question was not our last line"
     if d.other_at > d.heard_at:
         return False, "another line of ours came after the confirmation"
     if began_before(d):
         return False, "his sentence began before the confirmation was said"
-    if d.kind != "act" and got.get("bare") and not said_last:
+    if got.get("bare") and not said_last:
         return False, "a bare yes, and the confirmation was not our last line"
     return True, ""

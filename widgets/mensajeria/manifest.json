@@ -324,7 +324,6 @@
         "text": {"key": "text", "from": "composed"}
       },
       "confirm_q": "¿Creo el grupo «{name}» con {members}?",
-      "confirm": false,
       "consent_class": "messaging.create_group",
       "effects": [
         "present.mount",
@@ -343,7 +342,6 @@
       "on_his_behalf": "members",
       "types": {"members": "list"},
       "confirm_q": "¿Añado a {members} al grupo «{group}»?",
-      "confirm": false,
       "consent_class": "messaging.group_members",
       "effects": [
         "external.send"
@@ -361,7 +359,6 @@
       "on_his_behalf": "members",
       "types": {"members": "list"},
       "confirm_q": "¿Quito a {members} del grupo «{group}»?",
-      "confirm": false,
       "consent_class": "messaging.group_members",
       "effects": [
         "external.send"
@@ -378,7 +375,6 @@
       },
       "types": {"groups": "list"},
       "confirm_q": "He encontrado {groups}. ¿Confirmas que salga y los borre de tus chats? No se puede deshacer.",
-      "confirm": false,
       "consent_class": "messaging.leave_group",
       "effects": [
         "external.send"

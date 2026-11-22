@@ -41,7 +41,7 @@ def test_each_verb_is_declared_and_asks_once_by_its_event_type(act, op):
     assert spec["consent_class"] == "messaging.group_members" and spec["always_leaves"] is True
     assert "{members}" in spec["confirm_q"] and "{group}" in spec["confirm_q"] and len(spec["desc"]) <= 220
     t = vocabulary.of("messaging.group_members")
-    assert t and t.direction == vocabulary.OUT and t.owner == "send"
+    assert t and t.direction == vocabulary.OUT and t.owner == ""     # a task's act, not the message owner's
     assert exit_risk.asks_by_itself("mensajeria", act, {"group": "w_trip", "members": ["w_ana"]})
 
 

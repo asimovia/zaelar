@@ -82,17 +82,18 @@ TYPES: tuple[EventType, ...] = (
               effect="external.send", says="send", owner="send"),
     EventType("messaging.autorespond", OUT, "a message is answered automatically", grant="message", level="sensitive",
               effect="external.send", says="send", owner="send"),
-    # A group is a place, not words of his: creating one with people he named is undone by leaving it, and nothing he
-    # did not say reaches anyone. A group born WITH a first message is a send (the card's `consent_scope` says so).
+    # The group acts are tasks, not messages (CRIT-T2e): their worker asks at its exit by the level declared here.
+    # Creating a group puts the people he named in it and notifies them: it touches other people, so it asks once —
+    # the same threshold as changing who is in one. A group born WITH a first message is a send (`consent_scope`).
     EventType("messaging.create_group", OUT, "a group is created in a messaging app with people he named",
-              grant="message", level="standard", effect="external.send", owner="send"),
+              grant="message", level="sensitive", effect="external.send"),
     # Who is in one of his groups, changed as its administrator: people he named added, or removed — undone by the
     # opposite change, and it touches other people, so it asks once.
     EventType("messaging.group_members", OUT, "people he named are added to or removed from one of his messaging groups",
-              grant="message", level="sensitive", effect="external.send", owner="send"),
+              grant="message", level="sensitive", effect="external.send"),
     # Leaving a group removes him from it and deletes the chat from his list: nothing undoes it, so it asks once.
     EventType("messaging.leave_group", OUT, "he leaves a messaging group and it is removed from his chats",
-              grant="message", level="sensitive", effect="external.send", owner="send"),
+              grant="message", level="sensitive", effect="external.send"),
     # ── on his screen: a message being written, shown in its card (the send owner's one draft, C2) ──
     EventType("messaging.draft_write", LOCAL, "a message being written, shown in its card before it leaves",
               owner="send"),
