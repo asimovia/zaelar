@@ -11,8 +11,7 @@ it and says so once (`expired`).
 Every change is a SIGNAL (`signal(task_id, what, by=…)`) from the pulse, its owner or him. Each one is applied whole
 under one lock, in the order they take it, so when two touch the same field the last one wins; a jump `JUMPS` does not
 list is refused (`queue/refused`), and so is any signal for a task that already left. Every applied signal is said
-once, `queue/<what>`, in the task's own flow. Everyone else READS the row by id.
-"""
+once, `queue/<what>`, in the task's own flow. Everyone else READS the row by id."""
 from __future__ import annotations
 
 import threading
@@ -37,7 +36,8 @@ JUMPS = {
               "failed": ARCHIVE},    # it could not start (a provider asleep, a gate that refused it)
     RUNNING: {"wait": WAITING, "progress": RUNNING, "back": PENDING,
               "done": ARCHIVE, "failed": ARCHIVE, "cancelled": ARCHIVE},
-    WAITING: {"back": PENDING, "progress": WAITING, "cancelled": ARCHIVE},   # a parked worker still beats
+    WAITING: {"back": PENDING, "progress": WAITING, "cancelled": ARCHIVE,   # a parked worker still beats
+              "follow": RUNNING},    # his yes ran its act: the engine follows the receipt, which ends it
     # his words to a task archived a moment ago bring it back to the head of its lane, the same task (`recent`)
     **{s: {"reopen": PENDING} for s in ARCHIVED},
 }

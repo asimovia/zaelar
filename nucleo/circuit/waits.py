@@ -60,14 +60,15 @@ def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, 
     return True
 
 
-def resumed(task_id: str) -> None:
+def resumed(task_id: str, *, followed: bool = False) -> None:
     """The wait is over and the task works again: `running`, nothing to wait for. The question and its id stay on the
-    row as the record of what was last asked."""
+    row as the record of what was last asked. `followed`: his yes ran the act and the engine follows its receipt — the
+    row runs now (no worker is started for it) and the receipt ends it."""
     uid = str(task_id or "").strip()
     row = _store().task_get(uid) if uid else None
     if row and row.get("state") == "waiting" and row.get("owner"):   # a task of the queue: back to the HEAD of its
         from nucleo import queue                                     # lane — it runs again when its turn comes
-        if queue.signal(uid, "back", by="owner"):
+        if queue.signal(uid, "follow" if followed else "back", by="owner"):
             _progress.changed(uid, "resumed", row)
             _wake_changed()
         return

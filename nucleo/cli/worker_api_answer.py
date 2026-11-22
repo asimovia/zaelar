@@ -155,7 +155,7 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     _keep(uid, e)
     if uid:                                    # `ledger.resumed` owns the row's end of the wait (V2-851 F1a)
         from nucleo.circuit import ledger
-        ledger.resumed(uid)
+        ledger.resumed(uid, followed=bool(e.get("followed")))
     _m._clear_waiting(str(e.get("task_id") or ""), corr_id)
     if uid and e.get("refused_send"):
         from nucleo import circuit

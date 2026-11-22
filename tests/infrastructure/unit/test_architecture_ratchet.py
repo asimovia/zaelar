@@ -1118,3 +1118,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 25  # 2026-11-22 CRIT-T2e: the 
 _PACKAGE_CEILINGS["nucleo/workers"] += 32  # same: the exit door asks the act's real lane before any question (`exit_risk._lanes_of`) and never runs an act whose end state already holds (`exit_risk._done_already`)
 _PACKAGE_CEILINGS["nucleo/workers"] += 2  # 2026-11-22: the exit question retains the act as it will run, its lane stamped (an unstamped one was held `unlabelled`)
 _PACKAGE_CEILINGS["nucleo/workers"] += 1  # 2026-11-22: `Exit.on_yes` — the call his yes to that question runs, lane stamped (what he is asked stays unstamped, node 5.77)
+_PACKAGE_CEILINGS["nucleo/queue"] += 1     # 2026-11-22: a wait his yes answered by running its act RUNS (`follow`), so its receipt ends it
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: `waits.resumed(followed=True)`
+_PACKAGE_CEILINGS["nucleo/workers"] += 1   # same day: an act whose end state already holds leaves THAT end state on the row (never a goal the circuit relaunches)

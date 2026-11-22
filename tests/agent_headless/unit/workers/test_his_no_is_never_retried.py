@@ -67,7 +67,7 @@ def asked(row, monkeypatch):
     monkeypatch.setattr(m, "_exec_allow", lambda a, p, rec: ran.append(a) or asyncio.sleep(0, {"ok": True}))
     monkeypatch.setattr(m, "_clear_waiting", lambda *a: None)
     from nucleo.circuit import ledger
-    monkeypatch.setattr(ledger, "resumed", lambda uid: None, raising=False)
+    monkeypatch.setattr(ledger, "resumed", lambda uid, **kw: None, raising=False)
     from nucleo.workers import task_files
     monkeypatch.setattr(task_files, "record", lambda *a: None)
     monkeypatch.setattr(task_files, "said", lambda *a: None)

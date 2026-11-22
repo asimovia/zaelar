@@ -124,17 +124,17 @@ def _lanes_of(wid: str, act: str) -> tuple[str, ...]:
     return (lane,) if lane else ()
 
 
-def _done_already(wid: str, act: str, inner: dict) -> bool:
-    """Does this call's declared end state (`done_when`, its `added` read as `present`) already hold? True only on a
-    sure verdict: an unreadable one is not done."""
+def _done_already(wid: str, act: str, inner: dict) -> dict | None:
+    """This call's declared end state (`done_when`, its `added` read as `present`) when it already holds — None when it
+    does not, or cannot be read (an unreadable one is not done)."""
     try:
         import json
         from nucleo.circuit import spec, verify
         dw = spec.render(wid, act, inner)
         if not dw:
-            return False
+            return None
         dw = json.loads(json.dumps(dw).replace('"expect": "added"', '"expect": "present"'))
-        return verify.check(dw) is True
+        return dw if verify.check(dw) is True else None
     except Exception as e:  # noqa: BLE001
         logger.debug(f"exit_risk: the end state of {wid}:{act} unread ({e!r})")
-        return False
+        return None

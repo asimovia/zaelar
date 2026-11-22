@@ -157,9 +157,15 @@ def test_an_act_whose_end_state_already_holds_is_never_done_twice(door, monkeypa
     monkeypatch.setattr(_spec, "render", lambda w, a, p: {"widget": w, "collection": "outbox", "where": {},
                                                           "expect": "added"})
     monkeypatch.setattr(verify, "check", lambda dw, now=None: '"added"' not in json.dumps(dw))
+    from nucleo.request import send_receipt
+    ends = []
+    monkeypatch.setattr(send_receipt, "record_end_state", lambda uid, w, a, p, said="", *, done_when=None:
+                        ends.append(done_when))
     ex = door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}})
     assert ex.refused and "ALREADY DONE" in ex.refused and not ex.question, ex
-    monkeypatch.setattr(door, "_done_already", lambda *a: False)      # disarmed: it would run again
+    # the row's end is the act's own, as it holds — never a goal the model wrote that the circuit would relaunch
+    assert ends and ends[0]["expect"] == "present", ends
+    monkeypatch.setattr(door, "_done_already", lambda *a: None)       # disarmed: it would run again
     assert "ALREADY DONE" not in (door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}}).refused or "")
 
 
@@ -251,3 +257,28 @@ def test_his_yes_runs_the_retained_act_by_its_lane(door, monkeypatch):
                                                                             "members": ["w_ana"]}}
     asyncio.run(worker_api_answer._run_retained({"retained": {"action": "widget_data", "payload": grp}}, _rec()))
     assert ran and lanes.stamped(ran[0]["payload"].get("_lane")) == lanes.WORKER, ran
+
+
+@pytest.mark.parametrize("verdict, ended", [("met", "done"), ("unmet", "failed"), ("unverifiable", None)])
+def test_a_task_whose_act_his_yes_ran_is_ended_by_its_receipt(monkeypatch, verdict, ended):
+    """Measured in the sandbox (2026-11-22): his yes ran the group act and its receipt landed, but the row had gone back
+    to `pending` (as if a worker would start again) and the queue refused to end it there — it stayed «Pensando…» for
+    good. A wait his yes answered by running its act RUNS while the receipt is followed, and the receipt ends it."""
+    from memory import tasks_store as ts
+    from nucleo import circuit, queue
+    from nucleo.circuit import waits
+    monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
+    tid = queue.add("worker", "w_group", goal="w_group")
+    queue.signal(tid, "start", by="pulse")
+    queue.signal(tid, "wait", by="owner", waiting_for="user_answer", ask_id="a-1", ask="w_q?")
+    waits.resumed(tid, followed=True)
+    assert ts.task_get(tid)["state"] == queue.RUNNING
+    circuit.settle(row=tid, verdict=verdict, outcome="w_receipt")
+    state = ts.task_get(tid)["state"]
+    assert (state == ended) if ended else state in queue.ARCHIVED, state
+    tid2 = queue.add("worker", "w_group2", goal="w_group2")            # disarmed: back to the head of its lane, where
+    queue.signal(tid2, "start", by="pulse")                            # the receipt cannot end it
+    queue.signal(tid2, "wait", by="owner", waiting_for="user_answer", ask_id="a-2", ask="w_q?")
+    waits.resumed(tid2)
+    circuit.settle(row=tid2, verdict="met", outcome="w_receipt")
+    assert ts.task_get(tid2)["state"] == queue.PENDING
