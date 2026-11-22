@@ -31,8 +31,8 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
     if p["state"] == _board.WAITING and p.get("ask_id"):
         if kind == OTHER and _absorbed(p, text):     # an errand parked on his yes takes what he adds; its question stands
             return True
-        if kind == YES and (began_before(p) or not _his(p, text)):   # his YES: begun after it was asked, and read
-            return False                                             # from his words (C13)
+        if kind == YES and (not_his_answer(p) or not _his(p, text)):   # his YES: to a question he heard, said after
+            return False                                               # it, and read from his words (C13)
         from nucleo.cli import worker_api
         choice = {YES: 0, NO: 1}.get(kind)          # the caller passes yes/no only for a process waiting on a yes
         return bool(worker_api.answer_soon(p["ask_id"], text, choice))
@@ -42,21 +42,25 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
     return False
 
 
-def began_before(p: dict) -> bool:
-    """Did the sentence being read now BEGIN before this question was asked («send it» said while its task was still
-    getting it ready)? Then it is not its answer; a «yes» said after it is. A typed line has no onset: never. Read off
-    the ear's onset and the one asker's note (`circuit/asked_last.asked_at`); unknown, it did not."""
+def not_his_answer(p: dict) -> str:
+    """Why his yes cannot answer this question NOW (the guards a message's yes had, now for every question):
+    he has not HEARD it (nothing of ours sounded whole since it was asked), his sentence BEGAN before it was said, or
+    ANOTHER line of ours came after it — or "" when it can. Read off the one asker's time and the lines the mouth
+    noted (`circuit/asked_last`) and the ear's onset; a typed line has no onset. Unreadable: "" (the read still decides)."""
     try:
         from nucleo.circuit import asked_last
         from nucleo.input import typed
         from voice import attention
-        if attention.was_typed(within_s=10.0):
-            return False
-        on, at = typed.last_onset(), asked_last.asked_at(str(p.get("ask_id") or ""))
-        return bool(on and at) and on < at
-    except Exception as e:  # noqa: BLE001 — unreadable: the question stands only if the read says no
-        logger.debug(f"switchboard.act: the onset of his yes is unread ({e!r})")
-        return False
+        said = asked_last.said_since(str(p.get("ask_id") or ""))
+        if said is None or not said[1]:
+            return "he has not heard the question"
+        if said[2]:
+            return "another line of ours came after the question"
+        on = 0.0 if attention.was_typed(within_s=10.0) else typed.last_onset()
+        return "his sentence began before the question was said" if on and on < said[0] else ""
+    except Exception as e:  # noqa: BLE001 — unreadable: the read of his words still decides
+        logger.debug(f"switchboard.act: whether he heard the question is unread ({e!r})")
+        return ""
 
 
 def _his(p: dict, said: str) -> bool:

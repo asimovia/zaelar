@@ -1262,3 +1262,8 @@ _TOTAL_MAX -= 2276
 # (`lane_width`, `browser_width` in config/resources.default.json) instead of «one at a time»
 _PACKAGE_CEILINGS["nucleo/queue"] += 27
 _TOTAL_MAX += 27
+# 2026-11-22 (operator: the yes guards at the one door, for every question): the mouth notes each line of ours that
+# sounded (`asked_last.ours`) and `act.not_his_answer` reads it — not heard, begun before it, another line after
+_PACKAGE_CEILINGS["nucleo/circuit"] += 19
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 4
+_TOTAL_MAX += 41

@@ -16,6 +16,7 @@ _LOCK = threading.Lock()
 _NOTED: list = []                       # (ask_id, among) in order, since the last advance
 _AT: dict = {}                          # ask_id → when it was asked (the ear's clock, monotonic), the last `_KEEP`
 _KEEP = 64
+_OURS: list = []                        # (start, end, whole) of each line of ours that sounded or was shown, the last `_KEEP`
 _FROZEN: dict = {"asks": [], "among": []}
 _SEEN: dict = {"reply": None}
 
@@ -34,6 +35,23 @@ def asked_at(ask_id: str) -> float:
     return float(_AT.get(str(ask_id or ""), 0.0))
 
 
+def ours(start: float, end: float, whole: bool) -> None:
+    """A line of ours that SOUNDED (or was shown) from `start` to `end` (monotonic); `whole`: none of it was cut."""
+    with _LOCK:
+        _OURS.append((float(start), float(end), bool(whole)))
+        del _OURS[:-_KEEP]
+
+
+def said_since(ask_id: str) -> tuple | None:
+    """The first line of ours that started after this question was asked — `(start, whole, another_after)`: when it
+    began to sound, whether it played whole, and whether another line of ours followed it — or None (nothing of ours
+    sounded since it was asked, or the question is not known)."""
+    at = asked_at(ask_id)
+    with _LOCK:
+        after = [x for x in _OURS if at and x[0] >= at]
+    return (after[0][0], after[0][2], len(after) > 1) if after else None
+
+
 def asked(ask: dict, waiting=None) -> bool:
     """This waiting row asked him since our last reply ALONE among the rows still `waiting` (all asked when None)."""
     still = {str(a.get("ask_id") or "") for a in waiting} if waiting is not None else set(_FROZEN["asks"])
@@ -44,5 +62,6 @@ def reset() -> None:   # tests
     with _LOCK:
         _NOTED.clear()
         _AT.clear()
+        _OURS.clear()
         _FROZEN.update(asks=[], among=[])
         _SEEN["reply"] = None

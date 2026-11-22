@@ -34,6 +34,9 @@ def _waiting(lang: str, monkeypatch) -> tuple[dict, list]:
     p = {"key": tid, "dispatch": "", "title": ORDER[lang], "state": board.WAITING, "question": QUESTION[lang],
          "ask_id": f"ask-{tid}", "since": 1}
     monkeypatch.setattr(board, "open_processes", lambda: [p])
+    from nucleo.circuit import asked_last          # asked, and said to him whole: the yes guards hold (`_heard`)
+    asked_last.note(p["ask_id"])
+    _heard(p, monkeypatch)
     answered: list = []
     from nucleo.cli import worker_api
     monkeypatch.setattr(worker_api, "answer_soon", lambda ask_id, text, choice: answered.append((ask_id, text, choice)) or True)
@@ -146,31 +149,75 @@ def test_the_answer_s_verdict_keeps_what_the_read_before_asking_left(monkeypatch
     assert slot["read"] == 1.0 and slot["n"] == 1 and slot["confirmed"] is False
 
 
-@pytest.mark.parametrize("lang", ["es", "en"])
-def test_a_yes_begun_before_the_question_was_asked_answers_nothing(lang, monkeypatch):
-    """«mándalo» said while its task was still getting it ready is not the answer to the question asked after it
-    (INI-042 #44, the guard the message owner had): the yes's onset is read against when the one asker asked
-    (`circuit/asked_last.asked_at`). A yes said after it releases the act; a typed line has no onset."""
+
+def _heard(p: dict, monkeypatch, *, whole: bool = True, onset: float = 0.0, another: bool = False) -> float:
+    """Our line said after the question was asked (whole or cut), his onset, and another line of ours after it."""
     from nucleo.circuit import asked_last
     from nucleo.input import typed
     from voice import attention
-    p, answered = _waiting(lang, monkeypatch)
     monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)
-    asked_last.note(p["ask_id"])
-    at = asked_last.asked_at(p["ask_id"])
-    monkeypatch.setitem(typed._state, "last_onset", at - 1.0)           # he began before it was asked
-    assert _say(HIS_YES[lang][0], monkeypatch).status == "failed" and answered == []
-    monkeypatch.setitem(typed._state, "last_onset", at + 1.0)           # he began after it
-    assert _say(HIS_YES[lang][0], monkeypatch).status == "ok" and len(answered) == 1
+    start = asked_last.asked_at(p["ask_id"]) + 1.0
+    asked_last.ours(start, start + 2.0, whole)
+    if another:
+        asked_last.ours(start + 3.0, start + 4.0, True)
+    monkeypatch.setitem(typed._state, "last_onset", onset or start + 5.0)
+    return start
 
 
-def test_disarmed_a_yes_begun_before_the_question_is_taken(monkeypatch):
+@pytest.mark.parametrize("case, why", [("unheard", "not heard"), ("cut", "not heard"), ("early", "began before"),
+                                        ("after", "another line")])
+def test_a_yes_to_a_question_he_did_not_hear_or_answer_releases_nothing(case, why, monkeypatch):
+    """His yes answers a question only when he HEARD it whole, his sentence began after it began to sound, and no other
+    line of ours came after it (the guards a message's yes had, for every question at the one door)."""
     from nucleo.circuit import asked_last
-    from nucleo.input import typed
-    from voice import attention
     p, answered = _waiting("en", monkeypatch)
-    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)
+    asked_last.reset()
     asked_last.note(p["ask_id"])
-    monkeypatch.setitem(typed._state, "last_onset", asked_last.asked_at(p["ask_id"]) - 1.0)
-    monkeypatch.setattr(act, "began_before", lambda p: False)
+    if case == "cut":
+        _heard(p, monkeypatch, whole=False)
+    elif case == "early":
+        start = _heard(p, monkeypatch)
+        __import__("nucleo.input.typed", fromlist=["x"])._state["last_onset"] = start - 0.5
+    elif case == "after":
+        _heard(p, monkeypatch, another=True)
+    r = _say(HIS_YES["en"][0], monkeypatch)
+    assert r.status == "failed" and r.data["reason"] == "not_heard" and why in r.data["why"] and answered == [], r
+
+
+def test_disarmed_the_heard_guards_take_the_yes(monkeypatch):
+    from nucleo.circuit import asked_last
+    p, answered = _waiting("en", monkeypatch)
+    asked_last.reset()
+    asked_last.note(p["ask_id"])                      # nothing of ours said since it was asked
+    monkeypatch.setattr(act, "not_his_answer", lambda p: "")
     assert _say(HIS_YES["en"][0], monkeypatch).status == "ok" and answered, "the guard the test exists for"
+
+
+@pytest.mark.parametrize("heard_chars, whole", [(None, True), (11, True), (4, False)])
+def test_the_mouth_notes_each_line_of_ours_that_sounded_for_the_yes_it_may_be_asked(monkeypatch, heard_chars, whole):
+    """The guards read what the mouth that says a line reports: a line said after the question, whole or cut by him
+    (`mouth._sounded` → `asked_last.ours`). Without it no yes would ever be taken."""
+    import asyncio
+    from types import SimpleNamespace
+    from conversation.mouth import SayEnded, SayStarted
+    from nucleo.circuit import asked_last
+    from nucleo.conversation_host import wall
+    from nucleo.conversation_host.mouth import WallMouth
+    monkeypatch.setattr("bus.sse.publish", lambda ev: None)
+    wall._reset_for_tests()
+    asked_last.reset()
+    asked_last.note("ask-m")
+
+    class Voice:
+        def speak(self, order, ack):
+            self.ack = ack
+            return True
+    v = Voice()
+    m = WallMouth(SimpleNamespace(now_ms=lambda: 5), voice=v, ack_later=lambda s: None)
+    asyncio.run(m.say(SimpleNamespace(say_id="s_1", text="w_shall I?", channels=frozenset({"voice"}),
+                                      endpoint="holder", request_id="r_1", notice_key=None)))
+    v.ack(SayStarted("s_1", 1))
+    v.ack(SayEnded("s_1", "played" if whole else "cut", heard_chars, 2, "holder"))
+    wall._reset_for_tests()
+    got = asked_last.said_since("ask-m")
+    assert got is not None and got[1] is whole and got[2] is False, got

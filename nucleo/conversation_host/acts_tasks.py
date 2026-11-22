@@ -221,6 +221,9 @@ def _say(args: dict) -> ToolResult:
     text = routing.said()          # what reaches a row is HIS words; the model only points (`task`, `is`) — C13
     ok = act.deliver(p, text, kind)
     tag = f"#{row['num']}" if row else p.get("key")
+    if not ok and kind == act.YES and (why := act.not_his_answer(p)):    # he has not heard it, or not answered it
+        return ToolResult("failed", {"reason": "not_heard", "why": why, "task": tag, "question": p.get("question"),
+                                     "do": "the question stays open: say it to him again, or answer what he said"})
     if not ok and kind == act.YES and act.not_his_yes(str(p.get("key") or "")):
         return ToolResult("failed", {"reason": "not_his_yes", "task": tag, "question": p.get("question"),
                                      "do": "his words are not a yes to it: the question stays open; answer what he said"})

@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import time
 from typing import Callable
 
 from conversation.mouth import SayEnded, SayStarted
@@ -67,6 +68,7 @@ class WallMouth:
         if notice:
             _card(order)                                # shown: its card, as every notice
         else:
+            _ours(time.monotonic(), True)                # shown whole on his screen: read
             observer.emit("transcript", "zaelar", text=order.text, role="assistant", extra=extra, piece="f_mouth")
         if self.ack is not None:
             now = self._clock.now_ms()
@@ -76,13 +78,14 @@ class WallMouth:
     def _sounded(self, order) -> Callable:
         """The voice's acks of one line, on their way to the conversation: at its start the line's trace is the voice's
         (its `bot_speech` paints the owed line); at its end its row is written with what sounded."""
-        notice, started = bool(getattr(order, "notice_key", None)), []
+        notice, started, begun = bool(getattr(order, "notice_key", None)), [], []
 
         def ack(sig) -> None:
             from nucleo.conversation_host import wall
             from voice import observer, trace
             if isinstance(sig, SayStarted):
                 started.append(sig.t_ms)
+                begun.append(time.monotonic())
                 wall.ours(order, "started")
                 trace.adopt(trace_of(order))
                 if notice:
@@ -94,6 +97,9 @@ class WallMouth:
                     wall.ours(order, "shown")
                 else:                                   # ONE heard number: the words that sounded, as the record has it
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
+                    if getattr(order, "origin", "") != COVER:   # a cover answers nothing: never the line he heard
+                        _ours(begun[0] if begun else time.monotonic(), sig.heard_chars is None
+                              or sig.heard_chars >= len(order.text))
                 if heard.strip():
                     observer.emit("transcript", "zaelar", text=heard, role="assistant",
                                   extra={"trace": trace_of(order), "conv_say": order.say_id, "conv": True,
@@ -105,3 +111,12 @@ class WallMouth:
     def stop(self, endpoint, *, reason: str) -> None:
         if self.voice is not None:
             self.voice.stop()
+
+
+def _ours(start: float, whole: bool) -> None:
+    """A line of ours he heard (or read) ends now: noted for the yes it may be asked (`circuit/asked_last.ours`)."""
+    try:
+        from nucleo.circuit import asked_last
+        asked_last.ours(start, time.monotonic(), whole)
+    except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")

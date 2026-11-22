@@ -112,7 +112,7 @@ def _done(c: ToolCall, res: ToolResult) -> str:
 async def hand_over(conv, r, steps: list) -> bool:
     """A run that TRIED an act reached its cap: the host's own act (`cfg.cap_task`, `start_task`) opens a task with his
     words and only what was DONE — each ok act and its result, never a step's arguments: the task does the rest
-    from his words, and an act already done is not done again (C16). A run that only read: no task. True: opened."""
+    from his words, and an act already done is not done again. A run that only read: no task. True: opened."""
     from conversation.manager import run
     his = run._his_text(r)
     if not (conv.cfg.cap_task and his and any(c.call_id not in run.PSEUDO and not run._is_read(conv, c) for c, _ in steps)):
