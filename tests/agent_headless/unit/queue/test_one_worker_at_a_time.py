@@ -1,4 +1,5 @@
-"""One task at a time per lane, in order, and the queue takes its tasks back after a restart (INI-078 Q-5, step 3).
+"""As many tasks at a time per lane as it declares, in order, and the queue takes its tasks back after a restart (INI-078
+Q-5, step 3; the width, operator 2026-11-22: two workers, at most one on a site).
 
 His commission is born `pending` in the queue (`ledger.opened` → `queue.add`) and its session waits for its TURN at
 the one place a session waits to run (`dispatch/session._a_slot` → `lanes.my_turn`). The pulse's beat (`lanes.tick`)
@@ -11,9 +12,17 @@ from __future__ import annotations
 import asyncio
 import types
 
+import pytest
+
 from memory import tasks_store as ts
 from nucleo import queue
 from nucleo.queue import lanes
+
+
+@pytest.fixture(autouse=True)
+def _one_wide(monkeypatch):
+    """The order rules below, read on a lane one task wide; its declared width is measured on its own (the end)."""
+    monkeypatch.setattr(lanes, "width", lambda lane: 1)
 
 
 def _lane(results: dict, ids: list[str], *, gate=""):
@@ -240,3 +249,44 @@ def test_a_second_session_for_a_waiting_task_leaves_and_the_first_still_runs():
         await asyncio.wait_for(first, 1)
         return ts.task_get(b)["state"]
     assert asyncio.run(go()) == "running"
+
+
+def test_the_worker_lane_runs_two_at_once_and_only_one_on_a_site(monkeypatch):
+    """`lane_width.worker` = 2 and `browser_width` = 1 (`config/resources.default.json`): two tasks run side by side, a
+    third waits; a second task ON a site waits while one runs, and another kind starts beside it."""
+    monkeypatch.undo()
+    assert lanes.width("worker") == 2 and lanes._browser_width() == 1, "the declared widths"
+    results: dict = {}
+
+    async def go():
+        w1 = queue.add("worker", "book on a site", kind="web")
+        w2 = queue.add("worker", "another site", kind="web")
+        g1 = queue.add("worker", "a summary")
+        g2 = queue.add("worker", "a list")
+        waits = _lane(results, [w1, w2, g1, g2])
+        await asyncio.sleep(0.05)
+        assert set(results) == {w1, g1}, "two at once, never two on the one browser"
+        queue.signal(w1, "done", by="owner")
+        await asyncio.sleep(0.05)
+        assert set(results) == {w1, g1, w2}, "the site task starts once the other left"
+        for t in (g1, w2):
+            queue.signal(t, "done", by="owner")
+        await asyncio.sleep(0.05)
+        await asyncio.gather(*waits)
+    asyncio.run(go())
+
+
+def test_disarmed_the_browser_width_lets_two_on_a_site(monkeypatch):
+    monkeypatch.undo()
+    monkeypatch.setattr(lanes, "_browser_width", lambda: 2)
+    results: dict = {}
+
+    async def go():
+        w1, w2 = queue.add("worker", "site one", kind="web"), queue.add("worker", "site two", kind="web")
+        waits = _lane(results, [w1, w2])
+        await asyncio.sleep(0.05)
+        assert set(results) == {w1, w2}, "the guard the test exists for"
+        for t in (w1, w2):
+            queue.signal(t, "done", by="owner")
+        await asyncio.gather(*waits)
+    asyncio.run(go())

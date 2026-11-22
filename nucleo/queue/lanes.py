@@ -1,9 +1,11 @@
-"""The lanes of the queue: ONE task at a time per owner, in order (INI-078 Q-5, `LANES`).
+"""The lanes of the queue: as many tasks at a time per owner as its declared WIDTH, in order (INI-078 Q-5, `LANES`).
 
 A task of the queue does not start by itself. Its owner waits for its TURN (`my_turn`), and the pulse's beat (`tick`)
-gives it: in every lane with nothing `running`, the first `pending` task whose owner is waiting for it is started — a
-`start` signal, by the pulse — unless the lane's gate says why not now (the worker lane's is the resource envelope: the
-voice never starves). A task that leaves its lane running (it waits for him, or it ends) lets the next one start at once.
+gives it: in every lane running fewer than its width (`config/resources.default.json` → `lane_width`, 1 when a lane
+declares none), the first `pending` task whose owner is waiting for it is started — a `start` signal, by the pulse —
+unless the lane's gate says why not now (the worker lane's is the resource envelope: the voice never starves). Of the
+tasks done ON a site (`kind` web: the one browser), at most `browser_width` run at once. A task that leaves its lane
+running (it waits for him, or it ends) lets the next one start at once.
 """
 from __future__ import annotations
 
@@ -15,8 +17,27 @@ from loguru import logger
 
 from nucleo import queue as _q
 
-#: one lane per owner: one task of each runs at a time (a message is never held behind a long search)
+#: one lane per owner, each as wide as it declares (`width`)
 LANES = _q.OWNERS
+#: the task kind that runs ON a site, in the one browser (`start_task` `kind`)
+BROWSER_KIND = "web"
+
+
+def width(lane: str) -> int:
+    """How many tasks of this lane run at once (`lane_width`, at least 1)."""
+    from nucleo.workers import envelope
+    try:
+        return max(1, int((envelope.policy().get("lane_width") or {}).get(lane, 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _browser_width() -> int:
+    from nucleo.workers import envelope
+    try:
+        return max(1, int(envelope.policy().get("browser_width", 1)))
+    except (TypeError, ValueError):
+        return 1
 
 _lock = threading.Lock()
 #: task id → (its loop, its event, what to tell while it is held) — the owners waiting for a task's turn
@@ -109,25 +130,31 @@ def _held(task_id: str, why: str) -> None:
 
 
 def tick() -> list[str]:
-    """Start, in each lane with nothing running, its first pending task whose owner waits for it. Returns the ids
-    started. Called on the pulse's beat and whenever a task leaves its lane's running place."""
+    """Start, in each lane running fewer than its width, its first pending tasks whose owners wait for them — a task on
+    a site only while fewer than `browser_width` run. Returns the ids started. Called on the pulse's beat and whenever
+    a task leaves its lane's running place."""
     started = []
     lanes = _q.view()
     for lane in LANES:
-        if lanes[lane][_q.RUNNING]:
-            continue
-        nxt = next((r for r in lanes[lane][_q.PENDING] if waiting(str(r["id"]))), None)
-        if nxt is None:
-            continue
-        why = ""
-        try:
-            why = str((_gates.get(lane) or (lambda: ""))() or "")
-        except Exception as e:  # noqa: BLE001 — a gate that cannot be read holds nothing
-            logger.debug(f"queue: the {lane} lane's gate unread ({e!r})")
-        if why:
-            _held(str(nxt["id"]), why)
-            continue
-        if _q.signal(str(nxt["id"]), "start", by="pulse"):
-            _wake(str(nxt["id"]))
-            started.append(str(nxt["id"]))
+        running = list(lanes[lane][_q.RUNNING])
+        tried: set = set()
+        while len(running) < width(lane):
+            on_site = sum(str(r.get("kind") or "") == BROWSER_KIND for r in running)
+            nxt = next((r for r in lanes[lane][_q.PENDING] if str(r["id"]) not in tried and waiting(str(r["id"]))
+                        and not (str(r.get("kind") or "") == BROWSER_KIND and on_site >= _browser_width())), None)
+            if nxt is None:
+                break
+            tried.add(str(nxt["id"]))
+            why = ""
+            try:
+                why = str((_gates.get(lane) or (lambda: ""))() or "")
+            except Exception as e:  # noqa: BLE001 — a gate that cannot be read holds nothing
+                logger.debug(f"queue: the {lane} lane's gate unread ({e!r})")
+            if why:
+                _held(str(nxt["id"]), why)
+                break
+            if _q.signal(str(nxt["id"]), "start", by="pulse"):
+                _wake(str(nxt["id"]))
+                started.append(str(nxt["id"]))
+                running.append(nxt)
     return started

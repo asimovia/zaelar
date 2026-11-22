@@ -1,5 +1,8 @@
 {
   "_doc": [
+    "THE LANES (operator, 2026-11-22): `lane_width` is how many tasks of a queue lane run at once (1 when a lane declares",
+    "none) — two Brain Workers, in the cloud and locally — and `browser_width` how many of them may run ON a site at once",
+    "(the one browser). Each still waits for room under the envelope below.",
     "THE WORKER ENVELOPE (V2-831 T-27). Background work shares the host with the voice, and a host that runs out of",
     "memory freezes the voice first: on a small host with no swap, free memory can fall to zero while errands run,",
     "the VAD falls behind real time and the host freezes. Every number here is a RATIO of what the host measures at",
@@ -77,6 +80,8 @@
     "is measured — the rule is bound ≥ 1.5 × p99.9; `armed` makes the voice switch (the ear stays shadow), at most",
     "`armed_jumps` times within `armed_window_s` (then it only says so); a probe of a titular already down is always bounded."
   ],
+  "lane_width": {"worker": 2},
+  "browser_width": 1,
   "worker_nice": 10,
   "admit_free_ratio": 0.2,
   "pause_free_ratio": 0.1,

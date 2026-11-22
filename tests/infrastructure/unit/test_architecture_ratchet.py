@@ -1258,3 +1258,7 @@ _PACKAGE_CEILINGS["nucleo/queue"] += 4
 # 2026-11-22 (CRIT-T2b, second step): the message owner's package `nucleo/send` deleted, measured
 _PACKAGE_CEILINGS.pop("nucleo/send", None)
 _TOTAL_MAX -= 2276
+# 2026-11-22 (operator: two workers at once, at most one on a site): the queue's lanes read a declared width
+# (`lane_width`, `browser_width` in config/resources.default.json) instead of «one at a time»
+_PACKAGE_CEILINGS["nucleo/queue"] += 27
+_TOTAL_MAX += 27
