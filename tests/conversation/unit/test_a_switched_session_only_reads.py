@@ -112,8 +112,8 @@ def test_read_widget_reads_the_widget_its_name_or_alias_declares(monkeypatch):
     monkeypatch.setattr(runtime, "catalog", lambda: [{"id": "w_cal"}])
     monkeypatch.setattr(widget_read, "lookup", lambda wid, q: f"{wid} answers {q}")
     monkeypatch.setattr(widget_read, "read", lambda wid: "w_holds")
-    monkeypatch.setattr(runtime, "get", lambda wid: {"id": wid, "actions": {"w_add": {"payload": {"w_when": "x"}},
-                                                                "w_more": {"on": ["w_list"]}}}
+    monkeypatch.setattr(runtime, "get", lambda wid: {"id": wid, "actions": {"w_add": {"direct": True, "payload": {"w_when": "x"}},
+                                                                "w_more": {"direct": True, "on": ["w_list"]}}}
                         if wid == "w_cal" else None)
     got = _call(tools_read.ReadTools(), "read_widget", {"widget": "w_alias", "question": "w_q"})
     assert got.status == "ok" and got.data["widget"] == "w_cal" and got.data["text"] == "w_cal answers w_q"

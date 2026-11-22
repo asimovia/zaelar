@@ -70,6 +70,7 @@
   "relations": ["partner", "mother", "father", "child", "sibling", "grandparent", "family", "friend", "colleague"],
   "actions": {
     "add_contact": {
+      "direct": true,
       "on_his_behalf": "name",
       "desc": "guarda un contacto nuevo (persona, sitio o empresa: un amigo, un restaurante, un fontanero…) — con el mismo nombre y ciudad ACTUALIZA el existente en vez de duplicar",
       "payload": {
@@ -92,6 +93,7 @@
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"name~": "{name}"}, "expect": "present"}
     },
     "update_contact": {
+      "direct": true,
       "desc": "cambia los datos de un contacto existente — solo los campos que mandes; `group` AÑADE una etiqueta, `groups` sustituye la lista entera",
       "payload": {
         "contactId": "string",
@@ -111,6 +113,7 @@
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}"}, "with": {"name": "{name?}", "city": "{city?}", "email": "{email?}"}, "expect": "present"}
     },
     "remove_contact": {
+      "direct": true,
       "desc": "borra un contacto del directorio; queda en la papelera y restore_contact lo devuelve tal cual",
       "payload": {
         "contactId": "string"
@@ -120,6 +123,7 @@
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}"}, "expect": "absent"}
     },
     "restore_contact": {
+      "direct": true,
       "desc": "DEVUELVE el último contacto borrado («recupéralo», «deshaz eso», «vuelve a ponerme a Iván»), con sus mismos datos",
       "payload": {
         "name": "(opcional) a quién quiere de vuelta; sin él, el último borrado"
@@ -127,6 +131,7 @@
       "confirm": false
     },
     "set_channel": {
+      "direct": true,
       "desc": "guarda POR DÓNDE se escribe a un contacto («a Iván escríbele por Telegram, es @ivanm») y lo deja como su canal preferido — con `preferred:false` solo guarda el canal sin cambiar el preferido",
       "payload": {
         "contactId": "string",
@@ -143,6 +148,7 @@
     "a2a_grant": {"desc": "internal: the contact card's Share button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "item": "string", "verbs": "list", "ttl_s": "int"}, "internal": true},
     "a2a_revoke": {"desc": "internal: the contact card's Stop sharing button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "item": "string"}, "internal": true},
     "set_favorite": {
+      "direct": true,
       "desc": "marca o desmarca un contacto como favorito («mi restaurante favorito»)",
       "payload": {
         "contactId": "string",
@@ -151,6 +157,7 @@
       "types": {"favorite": "bool"}
     },
     "set_flag": {
+      "direct": true,
       "desc": "pone o quita una MARCA de un contacto: favorite, closed (un sitio que cerró), blocked, vip («Casa Lucio ha cerrado», «bloquea a Juan», «quítale el cerrado»)",
       "payload": {
         "contactId": "string",
@@ -161,6 +168,7 @@
       "confirm": false
     },
     "link_contact": {
+      "direct": true,
       "desc": "conecta un contacto con otro — la persona que conoces EN un restaurante o empresa cuelga de él; parentId vacío lo desconecta",
       "payload": {
         "contactId": "string",
@@ -168,6 +176,7 @@
       }
     },
     "show_view": {
+      "direct": true,
       "desc": "CAMBIA LO QUE SE VE en el directorio y CONTESTA la consulta («mi restaurante favorito en Barcelona», «los fontaneros de Soria», «mis contactos de Telegram», «las empresas de Madrid»): filtra por tipo, plataforma, grupo, ciudad, favoritos o texto y devuelve los que casan. Es obligatoria para eso — mostrar el widget de nuevo NO filtra, enseña todo",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -186,6 +195,7 @@
       "view": true
     },
     "show_contact": {
+      "direct": true,
       "desc": "abre la FICHA de un contacto concreto: sus datos, sus etiquetas y su gente o sitios conectados",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -194,6 +204,7 @@
       "view": true
     },
     "set_alias": {
+      "direct": true,
       "desc": "guarda cómo NOMBRA él a una persona: una palabra suya («Raquel» para su mujer, «mi tontita», «mamá») o quién es para él («es mi madre») — desde entonces es ella, sin preguntar",
       "how": "alias = la palabra tal y como la dice él; relation = uno de `relations`. remove:true quita la palabra («no, esa no»); relation vacío quita la relación. Una palabra es de UNA persona: si la tenía otra, se mueve",
       "payload": {"contactId": "string", "alias": "opcional: la palabra tal y como la dice él", "relation": "opcional: uno de relations (mother, father, partner…)", "remove": "true/false (false si se omite)"},
@@ -202,6 +213,7 @@
       "effects": ["data.write"]
     },
     "merge_contacts": {
+      "direct": true,
       "desc": "DOS filas del directorio son LA MISMA persona («Odile Varga y Odi son la misma», «es la misma persona»): las une en una, con los teléfonos, correos, canales y nombres de las dos",
       "how": "contactId = una de las dos; with = la otra (su id, o su nombre si nombra a UNA sola). Nunca por parecido de nombre: solo cuando él dice que son la misma — por teléfono o correo compartido se unen solas. El nombre que no queda a la vista sigue encontrándola",
       "payload": {"contactId": "string", "with": "string: el id o el nombre de la otra fila"},
@@ -210,6 +222,7 @@
       "effects": ["data.write"]
     },
     "split_contact": {
+      "direct": true,
       "desc": "DESHACE una unión de dos filas («no, no son la misma persona», «sepáralas»): la fila unida vuelve como estaba y no se vuelven a juntar solas",
       "how": "contactId = la persona; name = el nombre de la fila que hay que separar, si se unieron varias",
       "payload": {"contactId": "string", "name": "opcional: el nombre de la fila a separar"},
@@ -218,6 +231,7 @@
       "effects": ["data.write"]
     },
     "hide_contact": {
+      "direct": true,
       "desc": "OCULTA un contacto o un grupo del directorio sin borrarlo («quita a este de la lista», «no quiero ver este grupo»), o lo devuelve con hidden:false. Sigue mapeado a su plataforma, así que la siguiente importación NO lo vuelve a traer. Prefiérela a remove_contact para algo que vino de una plataforma: borrarlo solo lo quita de aquí y la siguiente pasada lo trae otra vez",
       "payload": {
         "contactId": "string",
@@ -226,6 +240,7 @@
       "types": {"hidden": "bool"}
     },
     "show_contact_members": {
+      "direct": true,
       "desc": "ENSEÑA QUIÉN ESTÁ en un grupo («quién está en el grupo de la familia», «los miembros del cluster commons»). Solo vale para entradas de tipo grupo. Un canal de difusión no puede enumerar a nadie y lo dice en vez de contestar «ninguno»",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -251,6 +266,7 @@
       "types": {"out": "bool"}
     },
     "add_phone": {
+      "direct": true,
       "desc": "añade OTRO teléfono a un contacto sin tocar los que ya tiene («el fijo de la oficina de Telefónica es el 915550000») — `label` dice de cuál es («centralita», «móvil»); con `remove:true` quita ese número",
       "payload": {
         "contactId": "string",
@@ -261,6 +277,7 @@
       "types": {"remove": "bool"}
     },
     "add_email": {
+      "direct": true,
       "desc": "añade OTRO correo a un contacto sin tocar los que ya tiene; con `remove:true` lo quita",
       "payload": {
         "contactId": "string",
@@ -271,12 +288,14 @@
       "types": {"remove": "bool"}
     },
     "show_sources": {
+      "direct": true,
       "desc": "ABRE la pantalla de FUENTES Y SINCRONIZACIÓN del directorio («¿de dónde vienen mis contactos?», «enséñame la sincronización de contactos»): qué fuentes existen, cuáles están enlazadas y el interruptor de sincronización de cada una. Devuelve el estado de todas para que contestes sin inventarte ninguna. CONECTAR una fuente NO es esto: es show_panel(panel='conectores', connector=…)",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
     "create_group": {
+      "direct": true,
       "desc": "crea un grupo LOCAL de su directorio, para ordenar sus contactos («ponme en un grupo a los padres del colegio»); NO crea nada en WhatsApp ni en Telegram (eso es mensajeria · create_group). Si ya dijo quiénes, con ellos dentro; si no, pregúntale quiénes",
       "payload": {
         "name": "el nombre del grupo tal y como lo dice",
@@ -285,6 +304,7 @@
       "done_when": {"widget": "contactos", "collection": "groups", "where": {"name~": "{name}"}, "expect": "present"}
     },
     "rename_group": {
+      "direct": true,
       "desc": "cambia el nombre de un grupo suyo (los de serie no se renombran)",
       "payload": {
         "groupId": "el grupo (id o nombre)",
@@ -292,6 +312,7 @@
       }
     },
     "delete_group": {
+      "direct": true,
       "desc": "borra un grupo suyo; sus contactos se quedan en el directorio (los de serie no se borran)",
       "payload": {
         "groupId": "el grupo (id o nombre)"
@@ -300,6 +321,7 @@
       "confirm_q": "¿Borro el grupo «{item}»? Sus contactos se quedan en el directorio."
     },
     "add_to_group": {
+      "direct": true,
       "desc": "mete uno o varios contactos en un grupo (favorites, family, friends, colleagues o uno suyo); con `remove:true` los saca. Un contacto puede estar en varios",
       "payload": {
         "groupId": "el grupo (id o nombre)",
@@ -309,6 +331,7 @@
       "types": {"remove": "bool"}
     },
     "set_agent": {
+      "direct": true,
       "desc": "vincula a una persona o empresa el AGENTE por el que se la alcanza (su id y su cluster); con `remove:true` lo desvincula",
       "payload": {
         "contactId": "string",

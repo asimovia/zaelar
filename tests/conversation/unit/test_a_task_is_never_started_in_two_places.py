@@ -22,7 +22,7 @@ def _catalogue() -> list[tuple[str, str, dict]]:
             if isinstance(s, dict) and s.get("internal") is not True and s.get("row_verb") is not True]
 
 
-WORK = [(w, a) for w, a, s in _catalogue() if actions.classify(s, a) == actions.ESCALATE]
+WORK = [(w, a) for w, a, s in _catalogue() if not actions.direct(s, a)]
 MESSAGES = [("mensajeria", "reply"), ("mensajeria", "send_to"), ("mensajeria", "send_draft"), ("mensajeria", "forward")]
 
 
@@ -36,8 +36,9 @@ def _offered_fields() -> dict[str, set[str]]:
     return out
 
 
-def test_the_manager_is_offered_no_escalate_action_with_fields():
-    """The ratchet: no ESCALATE action — a message included — reaches the manager with fields; each is named, marked."""
+def test_the_manager_is_offered_no_work_action_with_fields():
+    """The ratchet: no action its manifest does not declare `direct` — a message included — reaches the manager with
+    fields; each is named, marked."""
     assert {("mensajeria", a) for a in ("create_group", "add_to_group", "remove_from_group", "leave_group")} \
         | {("agenda", "invite"), ("agenda", "rsvp_meeting")} | set(MESSAGES) <= set(WORK)
     fields, index = _offered_fields(), " | ".join(brief.index())
@@ -46,7 +47,7 @@ def test_the_manager_is_offered_no_escalate_action_with_fields():
 
 
 def test_disarmed_work_is_offered_with_fields_again(monkeypatch):
-    monkeypatch.setattr(actions, "classify", lambda spec, name="": actions.FAST)
+    monkeypatch.setattr(actions, "direct", lambda spec, name="": True)
     assert [(w, a) for w, a in WORK if a in _offered_fields().get(w, set())], "the guard the ratchet exists for"
 
 
@@ -81,6 +82,7 @@ def test_disarmed_work_reaches_the_task_with_the_models_fields(door, monkeypatch
     """Without the guard the invented names resolve as ids first — the manager has started the work."""
     from widgets import refs
     seen = []
+    monkeypatch.setattr(actions, "direct", lambda spec, name="": True)
     monkeypatch.setattr(actions, "classify", lambda spec, name="": actions.FAST)
     monkeypatch.setattr(refs, "resolve_ids", lambda b, a, p: seen.append(p) or SimpleNamespace(ok=True, payload=p))
     _act("mensajeria", "create_group", {"name": "w_invented", "members": ["w_nobody"]})
@@ -165,3 +167,18 @@ def test_disarmed_a_task_open_question_is_not_found(row, monkeypatch):
     from nucleo.switchboard import board
     monkeypatch.setattr(board, "open_processes", lambda: [])
     assert acts_tasks.run("say", {"task": "#1"}).status == "failed"
+
+
+
+def test_by_default_an_action_is_the_workers_and_only_a_declared_direct_one_is_the_managers():
+    """Operator, 2026-11-22: «when in doubt, the worker». One call that ends in itself is declared `direct` in its
+    manifest; a search outside, a list built from results, a download — and every act that leaves — is work."""
+    work = set(WORK)
+    for w, a in (("youtube", "search"), ("youtube", "add_results"), ("archivos", "torrent_search"),
+                 ("archivos", "torrent_download"), ("musica", "search"), ("mensajeria", "send_to")):
+        assert (w, a) in work, f"{w}:{a} is work"
+    for w, a in (("timer", "set"), ("musica", "play"), ("musica", "pause"), ("agenda", "add_meeting"),
+                 ("agenda", "cancel_meeting"), ("mensajeria", "show_view"), ("youtube", "play")):
+        assert (w, a) not in work, f"{w}:{a} is one call that ends in itself"
+    assert not actions.direct({"direct": True, "effects": ["external.send"]}, "x"), "an act that leaves is never direct"
+    assert not actions.direct({}, "x"), "undeclared: the worker's"

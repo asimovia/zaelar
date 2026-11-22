@@ -35,6 +35,7 @@
   "actions": {
     "show": {
       "effects": ["present.mount"],
+      "direct": true,
       "desc": "pone un documento NUEVO en la hoja (reemplaza lo que hubiera; exige body o src). IR a una parte del que ya está NO es esto: es goto",
       "payload": {
         "kind": "markdown | html | pdf",
@@ -62,6 +63,7 @@
       }
     },
     "append": {
+      "direct": true,
       "desc": "añade más texto al final del documento, sin perder lo de antes",
       "payload": {
         "body": "lo que se añade (markdown o html)"
@@ -74,6 +76,7 @@
       }
     },
     "goto": {
+      "direct": true,
       "desc": "LLEVA la hoja a una SECCIÓN o pasaje y lo resalta («show me the section about…», «ve a la parte de…», «where it says…»): un título o una frase suya",
       "payload": {
         "text": "título de la sección o una frase del pasaje"
@@ -87,6 +90,7 @@
       }
     },
     "clear": {
+      "direct": true,
       "desc": "quita lo que haya y deja la hoja en blanco",
       "hint": "empties the sheet; the widget stays open",
       "payload": {},
@@ -97,6 +101,7 @@
       }
     },
     "save_to_library": {
+      "direct": true,
       "desc": "guarda el documento que hay en la hoja como fichero en la biblioteca del operador (carpeta Documentos del widget archivos)",
       "payload": {
         "name": "nombre del fichero (opcional: por defecto el título)"

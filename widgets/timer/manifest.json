@@ -46,6 +46,7 @@
   "usage": "A countdown on screen: «set a timer for 10 minutes» is `set` with the seconds; pause, resume and cancel are `pause`, `start`, `reset`.",
   "actions": {
     "set": {
+      "direct": true,
       "desc": "Start a countdown of N seconds on screen, with an optional short label (oven, pasta).",
       "payload": {
         "seconds": 600,
@@ -61,17 +62,20 @@
       "hint": "starts a new countdown"
     },
     "start": {
+      "direct": true,
       "desc": "Resume the paused countdown.",
       "hint": "resumes a paused countdown",
       "payload": {},
       "effects": ["present.mount"]
     },
     "pause": {
+      "direct": true,
       "desc": "Pause the running countdown.",
       "hint": "holds the countdown where it is",
       "payload": {}
     },
     "reset": {
+      "direct": true,
       "desc": "Cancel the countdown and clear the widget.",
       "hint": "ends the countdown",
       "payload": {}

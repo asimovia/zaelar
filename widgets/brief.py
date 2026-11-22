@@ -60,7 +60,7 @@ def _payload_keys(acts: dict, *, every: bool = False) -> str:
         spec = spec if isinstance(spec, dict) else {}
         pay = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
         if pay and (every or spec.get("how")) and spec.get("internal") is not True and spec.get("row_verb") is not True \
-                and wactions.classify(spec, name) != wactions.ESCALATE:   # work: named, never filled (C16)
+                and wactions.direct(spec, name):           # work is named, never filled, by the manager (C16)
             out.append(f"{name}: {'·'.join(pay)}")
     return " ; ".join(out)
 
@@ -69,8 +69,8 @@ def _payload_keys(acts: dict, *, every: bool = False) -> str:
 HINT_MAX = 60
 
 
-#: the mark of an action that is WORK (its manifest makes it `ESCALATE`): the manager names it, its fields are never
-#: offered, and `start_task` takes it with his words (C16)
+#: the mark of an action that is WORK (its manifest does not declare it `direct`): the manager names it, its fields are
+#: never offered, and `start_task` takes it with his words (C16)
 WORK = "(task)"
 
 #: `screen=EVERY_SCREEN`: every offered action, whatever screen it is declared `on`
@@ -109,7 +109,7 @@ def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None
         if on and screen != EVERY_SCREEN and screen not in on:
             continue
         mode = wactions.classify(spec, name)
-        mark = WORK if mode == wactions.ESCALATE else "(confirmar)" if mode == wactions.CONFIRM else ""
+        mark = WORK if not wactions.direct(spec, name) else "(confirmar)" if mode == wactions.CONFIRM else ""
         hint = str(spec.get("hint") or "").strip()[:HINT_MAX] if hints else ""
         names.append(f"{name}{mark}" + (f" ({hint})" if hint else ""))
     return names

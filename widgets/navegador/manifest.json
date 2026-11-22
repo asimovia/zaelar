@@ -53,6 +53,7 @@
   "entry": "widget.js",
   "actions": {
     "open": {
+      "direct": true,
       "desc": "abre una URL o web en el navegador (si el texto no es una URL, la busca en Bing)",
       "payload": {
         "url": "string — URL o dominio, p.ej. wallapop.com"
@@ -75,6 +76,7 @@
       }
     },
     "search": {
+      "direct": true,
       "desc": "busca en Bing (el buscador del navegador) y muestra la página de resultados",
       "payload": {
         "q": "string — lo que se busca"
@@ -102,6 +104,7 @@
       }
     },
     "youtube": {
+      "direct": true,
       "desc": "busca y reproduce un vídeo de YouTube (o abre una URL/id de vídeo concreta)",
       "payload": {
         "q": "string — búsqueda del vídeo",
@@ -125,6 +128,7 @@
       }
     },
     "auth_done": {
+      "direct": true,
       "desc": "Confirma que él YA inició sesión en la ventana real del navegador cuando un encargo lo esperaba («ya he entrado», «ya está, sigue»): el encargo que esperaba se reanuda solo. Sin `task_id`, el que espera",
       "hint": "he signed in: the waiting errand resumes",
       "instant": "his confirmation: the waiting errand resumes on its own row, whose end state the circuit checks",
@@ -132,6 +136,7 @@
       "safe": true
     },
     "back": {
+      "direct": true,
       "desc": "vuelve a la página anterior",
       "payload": {},
       "safe": true,
@@ -157,6 +162,7 @@
       }
     },
     "forward": {
+      "direct": true,
       "desc": "avanza a la página siguiente",
       "payload": {},
       "safe": true,
@@ -182,6 +188,7 @@
       }
     },
     "reload": {
+      "direct": true,
       "desc": "recarga la página actual",
       "payload": {},
       "safe": true,
@@ -202,12 +209,14 @@
       }
     },
     "close": {
+      "direct": true,
       "desc": "cierra la ventana del navegador (la sesión/logins se conservan para la próxima)",
       "hint": "closes the browser window; logins are kept",
       "payload": {},
       "safe": true
     },
     "scroll": {
+      "direct": true,
       "desc": "desplaza la página (dy>0 baja, dy<0 sube)",
       "payload": {
         "dy": "number — píxeles"

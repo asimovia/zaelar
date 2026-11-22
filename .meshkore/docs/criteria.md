@@ -395,8 +395,10 @@ below is the first kind, or it names the mechanism that replaced the second.
  model decides once, at the first step: conversation, ONE declared action that ends inside its own call (FAST or
  CONFIRM), or `start_task` with his words. A task starts when it calls `start_task` (or `plan_task`), one call per thing
  he asks; no door reads his sentence to open one, and nothing folds a new task into an open one. The manager never
- begins the work: an action that is WORK (its manifest makes it ESCALATE, a message too) is named to it without
- fields, marked `(task)` (`brief._offered_action_names`, the one reader); called anyway, `widget_action` opens the same
+ begins the work, and by default an action is WORK: only one its manifest declares `"direct": true` — ONE call
+ that ends in itself (a view, play or pause, an item added, changed or deleted; never an act that leaves) — is the
+ manager's (`widgets/actions.direct`); a search outside, a list built from results, a download, a message are work
+ (operator, 2026-11-22: when in doubt, the worker). Work is named to it without fields, marked `(task)` (`brief._offered_action_names`, the one reader); called anyway, `widget_action` opens the same
  task with his words and no payload. `start_task`'s `widget`/`action` are a NAME hint, never values; its worker
  locates, asks once, acts and ends. A run at its step cap opens no task: its last step says what it did and what is still
  to do (CT9). — since 2026-11-22 (rewritten, operator) · nodes 13.161,

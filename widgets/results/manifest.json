@@ -153,6 +153,7 @@
       }
     },
     "detail": {
+      "direct": true,
       "desc": "OPENS ONE result in full («open the best value option», «open the second one», «show me that one») — Abre el EXPEDIENTE completo de UN item: galería, valoración con su porqué, todos sus `facts`, la ficha a medida y cada pieza con su enlace y horarios. Acepta `title` o `index` 1-based — el ordinal sobrevive al STT mucho mejor que un nombre comercial largo.",
       "payload": {
         "index": 1
@@ -176,6 +177,7 @@
       }
     },
     "list": {
+      "direct": true,
       "desc": "Vuelve del expediente a la lista.",
       "payload": {},
       "view": true,
@@ -187,6 +189,7 @@
       }
     },
     "layout": {
+      "direct": true,
       "desc": "CAMBIA CÓMO SE VEN los resultados ya pintados («compare them visually», «side by side», «ponlos en fila»): tile = en paralelo con foto · row = lista densa · card = foto a la izquierda",
       "payload": {
         "layout": "tile (grid) | row | card | compare (side_by_side, table, comparison, columns)"
@@ -200,6 +203,7 @@
       }
     },
     "tab": {
+      "direct": true,
       "desc": "Cambia de pestaña: `results` · `summary` (estado y recuentos) · `sources` (webs consultadas y qué pasó en cada una) · `criteria` (con qué se busca) · `process` (abre el PANEL DE PROCESOS: lo que está haciendo ahora). Responde a «de dónde has sacado esto», «¿cómo va?», «con qué criterios buscas», «enséñame el proceso».",
       "payload": {
         "tab": "sources"
@@ -212,6 +216,7 @@
       }
     },
     "scroll": {
+      "direct": true,
       "desc": "Desplaza la hoja («haz scroll», «baja», «sube», «al principio», «al final») — mueve la vista, no cambia nada.",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -271,6 +276,7 @@
       }
     },
     "criteria": {
+      "direct": true,
       "desc": "Fija o corrige los criterios de búsqueda. Se siembran solos desde el brief, así que lo normal es AÑADIR una corrección del operador en `changes`. Un `goal` distinto = investigación nueva: vacía la hoja de la anterior (`reset:false` lo evita).",
       "how": "Lo que él EXCLUYE (un vendedor, una web, una marca) va además, por su nombre, en `excluded`: es lo único que saca filas por ese nombre.",
       "payload": {
@@ -284,6 +290,7 @@
       }
     },
     "clear": {
+      "direct": true,
       "desc": "Vacía la hoja entera (las cuatro pestañas).",
       "hint": "empties the whole sheet; the widget stays open",
       "payload": {},
@@ -294,6 +301,7 @@
       }
     },
     "choose": {
+      "direct": true,
       "desc": "Marca un item como elegido por el operador (requiere `choosable:true`): por su título o su número.",
       "payload": {
         "title": "Plan A — Ibiza en familia",
@@ -307,6 +315,7 @@
       }
     },
     "auth_done": {
+      "direct": true,
       "desc": "Confirma que el operador YA inició sesión en la ventana real del navegador (la hoja lo pide cuando una web exige login). Se reenvía al navegador que conduce el encargo de esta hoja y la tarea reanuda sola. Sin `task_id` usa el navegador vivo de la hoja.",
       "payload": {
         "task_id": "t3"

@@ -83,7 +83,8 @@ def test_both_catalogues_read_the_one_index():
 def test_a_screen_action_is_offered_on_its_screen_and_read_from_any_screen():
     """The one split (`_offered_action_names(screen=…)`): the index carries the globals, the widget in front adds the
     actions of the screen it reports, `read_widget` gives every one grouped by screen — and `on` only trims the offer."""
-    acts = {"show_view": {"payload": {}}, "chats_more": {"on": ["chats"]}, "load_more": {"on": ["thread", "group"]},
+    acts = {"show_view": {"direct": True, "payload": {}}, "chats_more": {"direct": True, "on": ["chats"]},
+            "load_more": {"direct": True, "on": ["thread", "group"]},
             "mail_open": {"internal": True, "on": ["mail"]}}
     assert brief._offered_action_names(acts, screen=None) == ["show_view"]
     assert brief._offered_action_names(acts, screen="chats") == ["show_view", "chats_more"]

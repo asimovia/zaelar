@@ -122,7 +122,7 @@ def widget_door(doors, monkeypatch):
     from nucleo.request import consent_ask
     from widgets import confirm_gate
     from widgets import effects, producers, runtime
-    acts_of = {"w_play": {"payload": {"query": "x"}}, "w_wipe": {"confirm": True}, "w_send": {},
+    acts_of = {"w_play": {"direct": True, "payload": {"query": "x"}}, "w_wipe": {"direct": True, "confirm": True}, "w_send": {},
                "w_tick": {"internal": True}}
     monkeypatch.setattr(runtime, "get", lambda wid: {"id": NEW, "actions": acts_of} if str(wid) == NEW else None)
     monkeypatch.setattr(widget_read, "resolve", lambda named, text="": NEW if named in (NEW, "w_title") else None)

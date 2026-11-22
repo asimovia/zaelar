@@ -99,6 +99,14 @@ def classify(spec: dict | None, name: str = "") -> str:
     return friction(spec, name)
 
 
+def direct(spec: dict | None, name: str = "") -> bool:
+    """Does the conversation manager run this action itself — ONE call that ends in itself, as its manifest declares
+    (`"direct": true`: a view, play or pause, an appointment added or deleted)? Anything else is WORK, a worker's task
+    (operator, 2026-11-22: when in doubt, the worker). An action that leaves is never direct."""
+    spec = spec if isinstance(spec, dict) else {}
+    return spec.get("direct") is True and classify(spec, name) != ESCALATE
+
+
 def friction(spec: dict | None, name: str = "") -> str:
     """How much friction running this action costs, whoever runs it: `CONFIRM` (his yes first) or `FAST`."""
     spec = spec if isinstance(spec, dict) else {}

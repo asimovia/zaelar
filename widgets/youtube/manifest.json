@@ -80,6 +80,7 @@
   "usage": "Para poner un vídeo usa 'load' con url/videoId (o 'query' con el nombre y lo busca). Para BUSCAR varios candidatos («búscame vídeos de X») usa 'search' con query: llena la lista para elegir y no toca el player. El vídeo empieza EN SILENCIO (autoplay): para que se oiga LLAMA a 'unmute'/'volume_up'; del SONIDO di solo lo que devuelve el widget (`muted`, `audio_blocked`; null = unconfirmed: say it was asked). Si el navegador bloquea el audio por no venir de un toque real (pedido por voz), el widget muestra un botón «toca para activar el sonido» sobre el vídeo — dile al operador que lo toque una vez para que suene. Controla la reproducción con play/pause/mute/unmute/volume_up/volume_down/set_volume/restart — son data-ops instantáneas, ninguna es irreversible. Para cerrar/quitar el vídeo del reproductor (deja de reproducirse de verdad y el widget muestra 'sin vídeo') usa 'close'. LISTA de reproducción (estilo YouTube, en limpio): 'add' mete un vídeo en la lista (link pegado de youtube.com/youtu.be, id o nombre) y NUNCA arranca la reproducción — como el «Añadir a la cola» de YouTube; con el reproductor vacío, 'play' arranca la lista. Los vídeos se reproducen uno detrás de otro solos (el widget avisa 'ended' y el servidor pasa al siguiente). 'next'/'previous' saltan por la lista, 'play_item' reproduce uno concreto (número o título). 'close' cierra el VÍDEO pero conserva la lista. Varios enlaces pegados = UNA sola llamada con todos dentro de 'url' (se añaden todos, en orden y sin duplicar). CANALES BLOQUEADOS: 'block_channel' filtra un canal de TODAS las búsquedas por nombre y barre sus vídeos de la lista ('unblock_channel' lo deshace); si el operador da un CRITERIO («no quiero canales de IA») en vez de un nombre, bloquea los canales concretos según los identifiques — un enlace pegado explícito nunca se filtra. PANTALLA DE INICIO: sin vídeo cargado el widget enseña la lista como catálogo con miniaturas (se elige tocando); con vídeo, el botón «⌂ Inicio» del widget alterna catálogo/reproductor sin cortar la reproducción. CUENTA DE YOUTUBE: conectarla NO es de este widget — show_panel(panel='conectores', connector='youtube'). Con la cuenta conectada, 'suggest' llena el inicio con los vídeos recientes de SUS suscripciones (canales bloqueados ya filtrados) — úsala cuando pida sugerencias; sin cuenta conectada dilo y ofrece conectarla. SU BIBLIOTECA (V2-604 — es NUESTRA, no depende de ninguna cuenta conectada): 'show_history' llena la lista con lo que ha visto de verdad (opcional 'query' para buscar dentro: «el de cocina que vi el martes») y 'clear_history' lo borra — el historial se graba solo al reproducir, así que existe siempre. CANALES QUE SIGUE: 'follow_channel'/'unfollow_channel' (es la lista de suscripciones NUESTRA, no la de YouTube) y 'channel_videos' llena la lista con lo más reciente de uno. LISTAS GUARDADAS: 'save_list' guarda la lista actual con un nombre, 'open_list' la recupera (no arranca la reproducción) y 'delete_list' la borra. PREFERENCIAS: 'set_preference' con key+value — 'min_definition' (144-2160), 'captions' (sí/no) y 'volume' (0-100) se APLICAN solas; cualquier otra cosa se guarda como nota y la respuesta lo dice, así que no prometas que se cumple sola. La calidad mínima AVISA, nunca salta un vídeo que él ha pedido, y solo se sabe cuando el reproductor ya tiene el vídeo.",
   "actions": {
     "load": {
+      "direct": true,
       "desc": "carga y reproduce un vídeo de YouTube (por URL, id o nombre)",
       "payload": {
         "url": "URL o id de YouTube (opcional)",
@@ -96,6 +97,7 @@
       }
     },
     "add": {
+      "direct": true,
       "desc": "añade UNO O VARIOS vídeos a la LISTA (pega el texto con todos los enlaces en 'url', o 'urls' como lista, o un nombre a buscar) — nunca reproduce solo",
       "payload": {
         "url": "URL(s) de youtube.com/youtu.be — puede llevar VARIOS enlaces en el mismo texto (opcional)",
@@ -119,6 +121,7 @@
       }
     },
     "play_item": {
+      "direct": true,
       "desc": "reproduce un vídeo de la lista (por número 1-N o por su título)",
       "payload": {
         "item": "número 1-N o texto del título"
@@ -135,6 +138,7 @@
       }
     },
     "next": {
+      "direct": true,
       "desc": "salta al siguiente vídeo de la lista",
       "payload": {},
       "sensitivity": "routine",
@@ -149,6 +153,7 @@
       }
     },
     "previous": {
+      "direct": true,
       "desc": "vuelve al vídeo anterior de la lista (al principio, reinicia el actual)",
       "payload": {},
       "repeatable": true,
@@ -160,10 +165,12 @@
       }
     },
     "ended": {
+      "direct": true,
       "desc": "(interno, la dispara el propio widget) el vídeo terminó — avanza la lista solo",
       "payload": {}
     },
     "remove": {
+      "direct": true,
       "desc": "quita vídeos de la COLA: uno con item (número 1-N o título), o VARIOS con items=\"4,5,6\" («bórrame los tres últimos» → items:\"4,5,6\"). Para vaciarla entera está clear_list",
       "payload": {
         "item": "número 1-N o texto del título",
@@ -172,6 +179,7 @@
       "ref": "item"
     },
     "move": {
+      "direct": true,
       "desc": "cambia el ORDEN de la cola recolocando UN vídeo («pon el de X antes que el de Y», «el tercero antes del segundo», «put X before Y»): item + before/after (el otro vídeo) o to",
       "payload": {
         "item": "número 1-N o texto del título del vídeo que se mueve",
@@ -182,18 +190,21 @@
       "ref": "item"
     },
     "sort_list": {
+      "direct": true,
       "desc": "ordena la cola ENTERA por título o por orden de añadido (recolocar un vídeo concreto es move)",
       "payload": {
         "by": "'title' o 'added'"
       }
     },
     "filter_list": {
+      "direct": true,
       "desc": "busca dentro de la lista: muestra solo los vídeos que casen (q vacío quita el filtro)",
       "payload": {
         "q": "texto a buscar (vacío = quitar filtro)"
       }
     },
     "clear_list": {
+      "direct": true,
       "desc": "vacía la lista de reproducción (lo que suena sigue sonando)",
       "payload": {}
     },
@@ -210,24 +221,28 @@
       "view": true
     },
     "block_channel": {
+      "direct": true,
       "desc": "bloquea un CANAL («no me enseñes/sugieras más este canal», «block this channel»): fuera de búsquedas, sugerencias y lista (lo que suena sigue); SIN canal = el del vídeo que suena",
       "payload": {
         "channel": "nombre del canal, o el número de su fila; vacío = el del vídeo que suena (si hay varios en pantalla, el widget pregunta cuál)"
       }
     },
     "unblock_channel": {
+      "direct": true,
       "desc": "desbloquea un canal bloqueado («vuelve a enseñarme ese canal», «unblock it»): vuelve a salir en búsquedas y sugerencias",
       "payload": {
         "channel": "nombre del canal (o parte)"
       }
     },
     "name_list": {
+      "direct": true,
       "desc": "pone nombre a la lista (vacío = quitarlo)",
       "payload": {
         "name": "cómo llamarla, p. ej. «la de la tarde» (vacío = quitar el nombre)"
       }
     },
     "play": {
+      "direct": true,
       "desc": "reanuda/reproduce el vídeo",
       "payload": {},
       "sensitivity": "routine",
@@ -235,6 +250,7 @@
       "done_when": {"widget": "youtube", "field": "report.playing", "is": "true"}
     },
     "pause": {
+      "direct": true,
       "desc": "PARA el vídeo y lo deja cargado: congelado en pantalla, listo para seguir con play. «Vale, para el vídeo», «páralo», «páralo un momento», «detenlo», «pausa» — «para» es el verbo, no la preposición",
       "hint": "freezes the video, ready to resume",
       "payload": {},
@@ -247,36 +263,43 @@
       }
     },
     "mute": {
+      "direct": true,
       "desc": "silencia el audio",
       "payload": {},
       "done_when": {"widget": "youtube", "field": "report.muted", "is": "true"}
     },
     "unmute": {
+      "direct": true,
       "desc": "quita el silencio (vuelve a oírse)",
       "payload": {},
       "done_when": {"widget": "youtube", "field": "report.muted", "is": "false"}
     },
     "captions_on": {
+      "direct": true,
       "desc": "activa los subtítulos del vídeo (la pista por defecto del reproductor)",
       "payload": {}
     },
     "captions_off": {
+      "direct": true,
       "desc": "quita los subtítulos del vídeo",
       "payload": {}
     },
     "volume_up": {
+      "direct": true,
       "desc": "sube el volumen",
       "payload": {},
       "repeatable": true,
       "done_when": {"widget": "youtube", "field": "report.volume", "expect": "changed"}
     },
     "volume_down": {
+      "direct": true,
       "desc": "baja el volumen",
       "payload": {},
       "repeatable": true,
       "done_when": {"widget": "youtube", "field": "report.volume", "expect": "changed"}
     },
     "set_volume": {
+      "direct": true,
       "desc": "pone el volumen a un nivel concreto (0-100)",
       "payload": {
         "level": "0-100"
@@ -284,16 +307,19 @@
       "done_when": {"widget": "youtube", "field": "report.volume", "is": "{level}"}
     },
     "restart": {
+      "direct": true,
       "desc": "reproduce OTRA VEZ el mismo vídeo desde el segundo 0 y sigue sonando («ponlo otra vez desde el principio», «repítelo»). No para nada y no cambia de pantalla",
       "payload": {}
     },
     "close": {
+      "direct": true,
       "desc": "QUITA el vídeo del reproductor: deja de sonar y el widget sigue abierto, sin vídeo. «quita el vídeo», «basta ya», «párralo y vuelve al inicio». Cerrar YouTube es el lienzo; congelarlo es pause",
       "hint": "stops and removes the video; the widget stays open",
       "payload": {},
       "done_when": {"widget": "youtube", "field": "videoId", "expect": "absent"}
     },
     "show_history": {
+      "direct": true,
       "desc": "llena la lista con el HISTORIAL de vídeos que ha reproducido de verdad (lo más reciente primero); con 'query' busca dentro del historial en vez de en la red",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -303,24 +329,28 @@
       "view": true
     },
     "clear_history": {
+      "direct": true,
       "desc": "borra el historial de vídeos reproducidos",
       "confirm_q": "¿Borro entero el historial de vídeos que has visto?",
       "payload": {},
       "confirm": true
     },
     "follow_channel": {
+      "direct": true,
       "desc": "sigue un canal/autor (referencia NUESTRA, sin tocar ninguna cuenta); SIN canal = el autor del vídeo actual («sigue a este», «guarda el autor»)",
       "payload": {
         "channel": "nombre del canal"
       }
     },
     "unfollow_channel": {
+      "direct": true,
       "desc": "deja de seguir un canal",
       "payload": {
         "channel": "nombre del canal (o parte)"
       }
     },
     "channel_videos": {
+      "direct": true,
       "desc": "llena la lista con los vídeos más recientes de un canal (si sigue solo uno, no hace falta nombrarlo)",
       "payload": {
         "channel": "nombre del canal (opcional si sigue uno solo)",
@@ -328,6 +358,7 @@
       }
     },
     "open_channel": {
+      "direct": true,
       "desc": "ABRE la página de un canal que sigue (sus vídeos, directos, shorts y listas, navegable) y busca sus vídeos nuevos. «ábreme el canal de X», «enséñame lo de X».",
       "how": "No suscribe a nada en YouTube: las suscripciones son NUESTRAS",
       "payload": {
@@ -336,6 +367,7 @@
       }
     },
     "channel_tab": {
+      "direct": true,
       "desc": "en la página de canal abierta, cambia de sección: videos (vídeos), streams (directos, en directo), shorts, playlists (listas)",
       "payload": {
         "tab": "videos | streams | shorts | playlists"
@@ -343,22 +375,26 @@
       "on": ["channel"]
     },
     "close_channel": {
+      "direct": true,
       "desc": "cierra la página del canal y vuelve a la lista de suscripciones",
       "hint": "closes the channel page, back to the list",
       "payload": {},
       "on": ["channel"]
     },
     "refresh_channel": {
+      "direct": true,
       "desc": "(interno, la dispara el propio widget al entrar en un canal) busca los últimos vídeos del canal abierto",
       "payload": {},
       "on": ["channel"]
     },
     "channel_more": {
+      "direct": true,
       "desc": "(interno, la dispara el propio widget) carga la siguiente página de la sección abierta del canal",
       "payload": {},
       "on": ["channel"]
     },
     "channel_playlist": {
+      "direct": true,
       "desc": "(interno, la dispara el propio widget) abre una lista del canal abierto; sin playlist vuelve a sus listas",
       "payload": {
         "playlist": "id de la lista",
@@ -371,18 +407,21 @@
       "payload": {}
     },
     "save_list": {
+      "direct": true,
       "desc": "guarda la lista actual con un nombre para poder recuperarla después",
       "payload": {
         "name": "cómo llamarla, p. ej. «la de la tarde»"
       }
     },
     "open_list": {
+      "direct": true,
       "desc": "recupera una lista guardada (sustituye la lista actual; no arranca la reproducción)",
       "payload": {
         "name": "nombre de la lista guardada"
       }
     },
     "delete_list": {
+      "direct": true,
       "desc": "borra una lista guardada",
       "confirm_q": "¿Borro esa lista guardada? Es permanente.",
       "payload": {
@@ -391,6 +430,7 @@
       "confirm": true
     },
     "set_preference": {
+      "direct": true,
       "desc": "guarda una PREFERENCIA de vídeo. Se aplican solas: 'min_definition' (calidad mínima en píxeles: 144-2160), 'captions' (subtítulos sí/no), 'volume' (0-100). Cualquier otra se guarda como nota y la respuesta lo dice",
       "payload": {
         "key": "min_definition | captions | volume (o como lo diga él)",
@@ -398,6 +438,7 @@
       }
     },
     "clear_preference": {
+      "direct": true,
       "desc": "quita una preferencia guardada (o una nota)",
       "payload": {
         "key": "cuál"
@@ -430,6 +471,7 @@
       }
     },
     "play_local": {
+      "direct": true,
       "desc": "reproduce un vídeo que ya está en la biblioteca del agente (por su ruta)",
       "payload": {
         "path": "ruta del fichero dentro de la biblioteca (p. ej. video/pelicula.mp4)"
@@ -460,6 +502,7 @@
       }
     },
     "play_result": {
+      "direct": true,
       "desc": "reproduce UN resultado de la búsqueda del inicio, por número 1-based («el tercero» → item:3)",
       "payload": {
         "item": "número del resultado (1-based)"
@@ -486,9 +529,11 @@
       }
     },
     "clear_search": {
+      "direct": true,
       "desc": "BORRA la banda de resultados de búsqueda del inicio (la lista numerada desaparece: «pon el cinco» ya no tiene de dónde). «Vuelve a la lista / a los resultados» NO es esto: eso es show_tab"
     },
     "show_tab": {
+      "direct": true,
       "desc": "CAMBIA de pantalla dentro del reproductor SIN tocar lo que suena. «vuelve al catálogo», «al inicio del widget de vídeo», «al dashboard», «enséñame la lista» → tab inicio; y player, cola, listas, subs",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {

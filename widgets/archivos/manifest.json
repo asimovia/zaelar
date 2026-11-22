@@ -68,12 +68,14 @@
       "view": true
     },
     "refresh": {
+      "direct": true,
       "desc": "vuelve a leer lo que hay en la carpeta actual (o repite la búsqueda si hay una)",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
     "open_folder": {
+      "direct": true,
       "desc": "entra en una carpeta y enseña lo que tiene dentro",
       "payload": {
         "folderId": "id de la carpeta (local: video/audio/documents/images/downloads; nube: su id o nombre)"
@@ -87,18 +89,21 @@
       }
     },
     "go_up": {
+      "direct": true,
       "desc": "sube a la carpeta de arriba",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
     "go_home": {
+      "direct": true,
       "desc": "vuelve a la raíz del proveedor actual",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
     "search_files": {
+      "direct": true,
       "desc": "BUSCA por nombre en el proveedor actual y CONTESTA: cambia lo que se ve y devuelve los que casan en `result.matches`",
       "payload": {
         "query": "lo que se busca",
@@ -112,12 +117,14 @@
       }
     },
     "clear_search": {
+      "direct": true,
       "desc": "quita la búsqueda y vuelve a enseñar la carpeta donde estaba",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
     "open_file": {
+      "direct": true,
       "desc": "abre un archivo: si es local y reproducible, lo abre en su reproductor o lo enseña aquí; si es de la nube, devuelve su ficha y su enlace web",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -127,6 +134,7 @@
       "view": true
     },
     "save_document": {
+      "direct": true,
       "desc": "GUARDA un texto como fichero en la biblioteca (por defecto en documents; .md si no lleva extensión) y enseña la carpeta donde quedó",
       "payload": {
         "name": "nombre del fichero (p. ej. «Declaración de Independencia.md»)",
@@ -143,6 +151,7 @@
       }
     },
     "reveal_local_file": {
+      "direct": true,
       "desc": "enseña dónde está un archivo LOCAL en el disco de este ordenador (self-host) en vez de descargar una segunda copia; en la nube no existe",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -152,6 +161,7 @@
       "view": true
     },
     "rename_file": {
+      "direct": true,
       "desc": "renombra un archivo de la biblioteca LOCAL (los servicios en la nube no lo permiten desde aquí)",
       "payload": {
         "fileId": "el archivo a renombrar",
@@ -167,6 +177,7 @@
       }
     },
     "copy_file": {
+      "direct": true,
       "desc": "duplica un archivo de la biblioteca LOCAL, al lado del original",
       "payload": {
         "fileId": "el archivo a copiar"
@@ -174,6 +185,7 @@
       "ref": "fileId"
     },
     "delete_file": {
+      "direct": true,
       "desc": "BORRA un archivo de la biblioteca LOCAL — irreversible",
       "confirm_q": "¿Borro «{item}» de tus archivos? No se puede deshacer.",
       "payload": {
@@ -191,6 +203,7 @@
       }
     },
     "set_view": {
+      "direct": true,
       "desc": "cambia entre lista y cuadrícula",
       "payload": {
         "mode": "list | grid"
@@ -203,6 +216,7 @@
       }
     },
     "set_provider": {
+      "direct": true,
       "desc": "cambia de proveedor: local (tu biblioteca) o un servicio de la nube conectado",
       "payload": {
         "provider": "local | gdrive | onedrive"
@@ -215,6 +229,7 @@
       }
     },
     "show_section": {
+      "direct": true,
       "desc": "CAMBIA de sección o de pestaña SIN tocar nada: «enséñame los torrents», «qué se está descargando», «las semillas», «vuelve a la biblioteca»",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -242,6 +257,7 @@
       "view": true
     },
     "torrent_open": {
+      "direct": true,
       "desc": "REPRODUCE una descarga de torrent: el vídeo va al reproductor, el audio (ya terminado) a la música",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -251,6 +267,7 @@
       "view": true
     },
     "torrent_save": {
+      "direct": true,
       "desc": "GUARDA una descarga de torrent TERMINADA en la biblioteca (para un formato no reproducible, o para quedársela)",
       "payload": {
         "id": "el id de la descarga"
@@ -258,6 +275,7 @@
       "ref": "id"
     },
     "torrent_remove": {
+      "direct": true,
       "desc": "CANCELA una descarga de torrent y BORRA el fichero — irreversible",
       "confirm_q": "¿Cancelo la descarga de «{item}» y borro el fichero? No se puede deshacer.",
       "payload": {
@@ -267,6 +285,7 @@
       "confirm": true
     },
     "torrent_poll": {
+      "direct": true,
       "desc": "refresca el progreso de las descargas de torrent",
       "payload": {}
     }

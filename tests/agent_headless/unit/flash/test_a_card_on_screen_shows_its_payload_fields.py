@@ -26,6 +26,6 @@ def _fields_line(text: str, wid: str) -> str:
 
 def test_only_an_action_that_declares_a_field_contract_is_listed():
     """An internal op is never named; an action whose manifest declares no `how` costs nothing on every turn."""
-    acts = {"seen": {"payload": {"x": 1}, "how": "…", "internal": True}, "play": {"payload": {"q": "…", "at": 0}},
-            "add": {"payload": {"title": "…", "when": "…"}, "how": "`when` is…"}}
+    acts = {"seen": {"payload": {"x": 1}, "how": "…", "internal": True}, "play": {"direct": True, "payload": {"q": "…", "at": 0}},
+            "add": {"direct": True, "payload": {"title": "…", "when": "…"}, "how": "`when` is…"}}
     assert brief._payload_keys(acts) == "add: title·when"

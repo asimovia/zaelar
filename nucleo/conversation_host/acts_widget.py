@@ -1,8 +1,8 @@
 """The `Tools` port's widget door (INI-078 F2 step 2, D-2): ONE generic act, `widget_action(widget, action, payload)` —
 one of a widget's DECLARED actions, checked against its manifest. WHO runs it is read from that manifest
-(`widgets/actions.classify`, CRIT-T2e): an act that does not leave runs here, through the door every tap takes
+(`widgets/actions.direct`, CRIT-T2e): an act it declares `direct` runs here, through the door every tap takes
 (`data_ops.dispatch_and_report`) on the engine's loop — a `confirm` act asks his yes on its row through the one asker
-first; an act its manifest makes ESCALATE (it leaves — a message too — or escalates) is WORK: a TASK, opened here
+first; an act its manifest does not declare `direct` (one call that ends in itself) is WORK: a TASK, opened here
 through the one errand door (`acts_tasks._start`) with his words and its name, never its fields (C16) — its worker
 locates, asks at its exit, acts and ends by the real call's end state. An act whose output lives in its card brings
 the card. Music and video are widgets like any other.
@@ -41,7 +41,7 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
         return ToolResult("failed", {"reason": "no_such_action", "widget": base, "actions": sorted(offered),
                                      "fields": brief._payload_keys(offered, every=True)})
     card = instances.data_target(wid, _open())
-    if wactions.classify(offered[action], action) == wactions.ESCALATE:   # work: a task with his words, never its fields
+    if not wactions.direct(offered[action], action):          # work: a task with his words, never its fields
         return card, action, {"_work": True}
     if not (got := refs.resolve_ids(base, action, payload)).ok:   # a name where an id goes: its row's, or he is asked
         return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one",

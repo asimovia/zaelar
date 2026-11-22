@@ -76,6 +76,7 @@
   ],
   "actions": {
     "show_view": {
+      "direct": true,
       "desc": "FILTRA lo que se ve por CANAL y PERIODO y CONTESTA («¿tengo whatsapps nuevos?», «do I have new WhatsApp messages?», «show me only today's emails»): platform email|whatsapp|telegram + window_h en horas (24 = hoy). 'all' vuelve a la LISTA PRINCIPAL unificada (y cierra el chat abierto). Devuelve los chats que casan en `result.chats` para que respondas con sus nombres. Es obligatoria para eso — mostrar el widget de nuevo NO cambia la vista. `window_h` (HORAS) fija el CRITERIO de esa vista: enseña las CONVERSACIONES con actividad en esa ventana (72 = últimos 3 días; 0 lo quita) — queda fijado por plataforma hasta cambiarlo, y devuelve las que casan en `result.activity`",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -89,6 +90,7 @@
       "worker": false
     },
     "open": {
+      "direct": true,
       "ref": "name",
       "desc": "Abre UN chat por `name` o `n`. «Ábrelo / open it» tras hablar de un correo o mensaje es ESE, no la bandeja; sin `name` ni `n` = lo último encontrado; `name` nunca lleva la frase de la orden",
       "payload": {
@@ -105,6 +107,7 @@
       "worker": false
     },
     "close": {
+      "direct": true,
       "desc": "Cierra el chat abierto y VUELVE a la lista de chats",
       "hint": "closes the open chat, back to the list",
       "on": ["thread", "group"],
@@ -115,6 +118,7 @@
       "worker": false
     },
     "read": {
+      "direct": true,
       "desc": "Con un chat ABIERTO: marca como leído el mensaje N de ese chat (propaga a su app real — quita el no-leído en WhatsApp/Telegram/correo)",
       "payload": {
         "n": "int (número del mensaje en el chat abierto)"
@@ -122,6 +126,7 @@
       "safe": true
     },
     "unread": {
+      "direct": true,
       "ref": "from",
       "desc": "ESCRIBE en su app real: marca SIN LEER un mensaje ya leído (el N de la lista o el ABIERTO) — «déjalo como no leído», «mark it unread». NO contesta si hay mensajes nuevos ni sin leer: eso es show_view",
       "payload": {
@@ -132,6 +137,7 @@
       "safe": true
     },
     "readchat": {
+      "direct": true,
       "desc": "Marca TODO el chat N como leído (en su app real) sin necesidad de abrirlo",
       "payload": {
         "n": "int (número del chat en la lista)"
@@ -139,6 +145,7 @@
       "safe": true
     },
     "dismiss": {
+      "direct": true,
       "desc": "Solo OCULTA el mensaje N de ESTA lista; nunca sale ni borra un grupo o un chat de su app — «quítalo de aquí». «Déjalo sin leer» NO es esto: eso es `unread`",
       "how": "«Elimina / borra / sal del grupo X» NO es esto: eso es `leave_group`.",
       "payload": {
@@ -147,11 +154,13 @@
       "safe": true
     },
     "clear": {
+      "direct": true,
       "desc": "Marca como leído TODO lo visible (todos los chats) y vacía la bandeja",
       "payload": {},
       "safe": true
     },
     "archive": {
+      "direct": true,
       "desc": "ARCHIVA el correo N en el buzón REAL (sale de Recibidos allí también). Solo email; para WhatsApp/Telegram usa read o dismiss",
       "payload": {
         "n": "int (número del correo en la lista)"
@@ -159,6 +168,7 @@
       "safe": true
     },
     "trash": {
+      "direct": true,
       "desc": "BORRA el correo N en el buzón REAL (a la papelera del proveedor). Solo email. Es permanente en la práctica",
       "payload": {
         "n": "int (número del correo en la lista)"
@@ -167,6 +177,7 @@
       "confirm_q": "¿Borro ese correo de tu buzón real? Irá a la papelera del proveedor."
     },
     "hide": {
+      "direct": true,
       "desc": "Silencia un canal entero: oculta todos sus mensajes actuales y futuros sin marcarlos como leídos en la app",
       "payload": {
         "n": "int (número del item en la lista)"
@@ -175,6 +186,7 @@
       "worker": false
     },
     "unhide": {
+      "direct": true,
       "desc": "Reactivar un canal silenciado para que sus mensajes vuelvan a aparecer",
       "payload": {
         "platform": "string (whatsapp|telegram|email)",
@@ -207,6 +219,7 @@
       }
     },
     "draft": {
+      "direct": true,
       "event": "messaging.draft_write",
       "desc": "Escribe un mensaje en el CUADRO del widget SIN enviarlo: respuesta (n) o mensaje NUEVO a una persona (contact). Dile «ya está escrito, revísalo y dime si lo mando ya o cuándo».",
       "taken_back_by": "discard_draft",
@@ -267,6 +280,7 @@
       "slots": {"recipient": {"key": "contact", "from": "his_words"}, "draft": {"key": "key", "from": "held"}}
     },
     "cancel_send": {
+      "direct": true,
       "desc": "Cancela un envío PROGRAMADO para más tarde que aún no ha salido — el de la persona que nombre (contact) o, si solo hay uno, ese.",
       "payload": {
         "contact": "opcional: a quién iba el envío programado",
@@ -415,6 +429,7 @@
       }
     },
     "set_notify": {
+      "direct": true,
       "desc": "Configura DOS cosas por canal, que son distintas: qué mensajes te INTERRUMPEN avisándote (notify: never|direct|important|all; por defecto never, nadie interrumpe) y si ese aviso puede hablarse en voz alta (speak). Y aparte, qué mensajes salen en el RESUMEN, la lista unificada sin filtro (highlight: direct|important|all; por defecto direct, solo lo dirigido a ti). No borra ni oculta nada: todos los mensajes siguen entrando y se ven en la sección de su canal.",
       "payload": {
         "platform": "string (whatsapp|telegram|email)",
@@ -428,6 +443,7 @@
       "worker": false
     },
     "load_more": {
+      "direct": true,
       "desc": "Trae MENSAJES ANTERIORES de la conversación abierta desde la app real (Telegram/correo/WhatsApp): «cárgame los anteriores», «tráeme los mensajes de antes», «¿qué me dijo la semana pasada?». No inventa nada: se los pide al conector",
       "payload": {
         "limit": "int opcional (cuántos, por defecto 30)"
@@ -437,6 +453,7 @@
       "worker": false
     },
     "chats_more": {
+      "direct": true,
       "desc": "Enseña MÁS CHATS en la lista de conversaciones de WhatsApp o Telegram: los siguientes, más antiguos. Para «enséñame más chats», «carga más conversaciones»; no son los mensajes de un chat abierto (eso es load_more)",
       "payload": {
         "platform": "'whatsapp' | 'telegram' (opcional: el canal que se está viendo)"
@@ -446,6 +463,7 @@
       "worker": false
     },
     "set_media_days": {
+      "direct": true,
       "desc": "Cuántos DÍAS se guardan en este dispositivo las fotos, vídeos, audios y adjuntos descargados de la mensajería; los más antiguos se borran de aquí y siguen en el móvil. Para «guarda las fotos un mes», «no borres los vídeos» (0 = siempre)",
       "payload": {
         "days": "7 | 14 | 30 | 90 | 0 (0 = guardar siempre)"
@@ -454,6 +472,7 @@
       "worker": false
     },
     "set_signature": {
+      "direct": true,
       "desc": "Fija la firma de EMAIL entera, una línea por elemento (ej. nombre / cargo / contacto). Se añade sola a cada correo que se envíe, nunca por el operador ni por Gmail — no lo prometas dos veces",
       "payload": {
         "lines": "array de strings, una por línea (máx. 10)"
@@ -461,6 +480,7 @@
       "worker": false
     },
     "set_signature_line": {
+      "direct": true,
       "desc": "Pone o cambia UNA línea de la firma de email (1ª, 2ª, 3ª…) sin tocar las demás — para cuando la dicta línea a línea: «en la primera pon mi nombre, en la segunda mi cargo»",
       "payload": {
         "line": "int (1, 2, 3…)",
@@ -469,6 +489,7 @@
       "worker": false
     },
     "clear_signature": {
+      "direct": true,
       "desc": "Borra la firma de email entera",
       "confirm_q": "¿Borro tu firma de correo entera?",
       "payload": {},
@@ -476,6 +497,7 @@
       "worker": false
     },
     "fetch_now": {
+      "direct": true,
       "desc": "PIDE al conector de esa plataforma que traiga YA las conversaciones con actividad reciente («chupa/refresca más mensajes del conector»): telegram y email. WhatsApp NO lo soporta (su transporte solo empuja en tiempo real; de un chat concreto sí hay load_more). Llegan a las conversaciones en unos segundos y se avisa al terminar",
       "payload": {
         "platform": "string (telegram|email)",
@@ -484,6 +506,7 @@
       "safe": true
     },
     "peek": {
+      "direct": true,
       "desc": "LEE una conversación entera (hasta 40 mensajes guardados) y te la DEVUELVE para que TÚ la resumas, la analices o extraigas lo relevante («resume el grupo del viaje», «la esencia de esos correos») — sin abrir nada en pantalla y sin tocar la memoria. Si necesita más pasado: open + load_more primero",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -509,6 +532,7 @@
       "done_when": {"widget": "mensajeria", "field": "autoresponder", "expect": "changed"}
     },
     "clear_autoresponder": {
+      "direct": true,
       "desc": "Apaga y borra el autorrespondedor (de una plataforma, o de todas sin `platform`)",
       "payload": {
         "platform": "string opcional (whatsapp|telegram|email|all)"
@@ -524,6 +548,7 @@
       "safe": true
     },
     "search_archive": {
+      "direct": true,
       "desc": "BUSCA en el ARCHIVO PERMANENTE de comunicaciones (todas las plataformas, entradas Y salidas — no caduca nunca) y DEVUELVE las coincidencias con su fecha para que TÚ contestes («¿cuándo me escribió el colegio?»; «¿le llegué a contestar?» → check_reply:true, que dice si hubo respuesta nuestra y cuándo). Una pregunta sobre mensajes PASADOS se contesta con esto, nunca de memoria",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -545,6 +570,7 @@
       ]
     },
     "mail_folder": {
+      "direct": true,
       "desc": "Abre una CARPETA del correo como un cliente de correo: «enséñame los enviados», «abre la papelera», «enséñame promociones».",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "how": "`folder` = inbox | flagged | drafts | sent | archive | all | junk | trash o una carpeta suya; `category` = una categoría de la bandeja SOLO si `result.categories` la trae. Devuelve `result.messages` y los no leídos reales en `result.unread`.",
@@ -557,6 +583,7 @@
       "worker": false
     },
     "mail_sort": {
+      "direct": true,
       "desc": "Cambia SUS criterios de las categorías de la bandeja: «los de Amazon que vayan a Principal», «no me enseñes Social», «quita esa regla». Se guarda como regla suya y NO mueve nada en su buzón real.",
       "how": "Las categorías son las que da el proveedor (por defecto, las de Gmail tal cual). «los de Amazon que vayan a Principal» → from + to; «no me enseñes Social» → hide; «vuelve a enseñarme Social» → show; «quita esa regla» → forget.",
       "payload": {
@@ -573,6 +600,7 @@
       "worker": false
     },
     "mail_more": {
+      "direct": true,
       "desc": "Carga los siguientes mensajes (más antiguos) de la carpeta de correo abierta",
       "payload": {},
       "on": ["mail"],
@@ -592,6 +620,7 @@
       "worker": false
     },
     "mail_back": {
+      "direct": true,
       "desc": "Desde un correo o un borrador abierto, VUELVE a la lista de su carpeta («vuelve a la bandeja», «atrás»)",
       "on": ["letter", "compose"],
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",

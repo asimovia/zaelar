@@ -70,6 +70,7 @@
   "usage": "CARA + LISTAS del conector de música. Conectar Spotify: show_panel(panel='conectores', connector='spotify'). Una canción/artista suelto va por la tool play_music; aquí, data-ops. LISTAS: add_to_playlist{playlist,title,artist} (crea la lista si falta; sin canción guarda la que suena; el artista SIEMPRE en su campo), create_playlist{name} solo para estrenar una vacía, remove_from_playlist{playlist,item}, rename_playlist{playlist,name}, delete_playlist{playlist}, move_track{playlist,item,to}, play_playlist{playlist[,from,shuffle:true]}, favorite_current{} (la que suena → Favoritos). COLA: queue{query} añade, queue_remove{item}, queue_move{item,to}, queue_clear{}. MODOS: shuffle{on}, repeat{mode:off|one|all}, set_volume{level} o {mute:true|false}. POSICIÓN: «ponla en el minuto dos» → seek{to:120}, «adelanta medio minuto» → seek{by:30}. CATÁLOGO: search{query}; open_view{kind:artist|album,name} abre su página; play_album{album,artist}. VISTAS: open_view{kind:now|library|queue|playlist(id)|connect}, back. Una lista larga curada ('hazme una lista de disco') es de un worker con add_tracks.",
   "actions": {
     "create_playlist": {
+      "direct": true,
       "desc": "crea una lista de reproducción vacía y la abre",
       "payload": {
         "name": "Disco de los 80"
@@ -83,6 +84,7 @@
       }
     },
     "add_to_playlist": {
+      "direct": true,
       "desc": "añade una canción a una lista POR NOMBRE — si la lista no existe LA CREA, y sin canción explícita añade LA QUE SUENA AHORA (una sola llamada basta: «guárdame esta en una lista que se llame X»)",
       "payload": {
         "playlist": "nombre de la lista (se crea si no existe)",
@@ -100,6 +102,7 @@
       }
     },
     "add_tracks": {
+      "direct": true,
       "desc": "añade VARIAS canciones a una lista POR NOMBRE (la crea si no existe), cada una mapeada a una pista reproducible del proveedor conectado; se llama varias veces para llenarla poco a poco",
       "payload": {
         "playlist": "nombre de la lista (se crea si no existe)",
@@ -114,12 +117,14 @@
       }
     },
     "favorite_current": {
+      "direct": true,
       "desc": "guarda la canción que suena ahora en una lista (por defecto «Favoritos»; acepta un nombre de lista y la crea si no existe)",
       "payload": {
         "playlist": "nombre de la lista destino (opcional, por defecto Favoritos)"
       }
     },
     "remove_from_playlist": {
+      "direct": true,
       "desc": "quita una canción de una lista (por título o número de fila)",
       "payload": {
         "playlist": "nombre de la lista",
@@ -127,6 +132,7 @@
       }
     },
     "rename_playlist": {
+      "direct": true,
       "desc": "cambia el nombre de una de sus listas",
       "payload": {
         "playlist": "nombre actual de la lista",
@@ -134,6 +140,7 @@
       }
     },
     "delete_playlist": {
+      "direct": true,
       "desc": "borra una lista entera (todas sus canciones)",
       "confirm": true,
       "payload": {
@@ -142,6 +149,7 @@
       "confirm_q": "¿Borro la lista «{item}» con todas sus canciones? No se puede deshacer."
     },
     "move_track": {
+      "direct": true,
       "desc": "cambia de sitio una canción dentro de una lista",
       "payload": {
         "playlist": "nombre de la lista",
@@ -150,6 +158,7 @@
       }
     },
     "play_playlist": {
+      "direct": true,
       "desc": "reproduce una lista entera (la 1ª suena ya, el resto a la cola), desde una canción o en aleatorio",
       "payload": {
         "playlist": "nombre de la lista",
@@ -166,6 +175,7 @@
       }
     },
     "open_view": {
+      "direct": true,
       "desc": "cambia la cara del widget: la canción que suena (now), la biblioteca (library), la cola (queue), una lista (playlist), «Tu música» con sus pestañas (collection), un artista o un álbum del catálogo (artist/album) o las fuentes (connect)",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
@@ -176,12 +186,14 @@
       "view": true
     },
     "back": {
+      "direct": true,
       "desc": "vuelve a la vista Home",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
     "play": {
+      "direct": true,
       "desc": "reproduce/reanuda la reproducción actual, o busca y reproduce si se da 'query'",
       "payload": {
         "query": "opcional: canción/artista a poner",
@@ -205,6 +217,7 @@
       ]
     },
     "play_local": {
+      "direct": true,
       "desc": "reproduce un audio que ya está en la biblioteca del agente (por su ruta)",
       "payload": {
         "path": "ruta del fichero dentro de la biblioteca (p. ej. audio/cancion.mp3)"
@@ -217,6 +230,7 @@
       }
     },
     "pause": {
+      "direct": true,
       "desc": "pausa la reproducción en curso",
       "hint": "stops the sound, keeps the track loaded",
       "payload": {},
@@ -229,6 +243,7 @@
       }
     },
     "resume": {
+      "direct": true,
       "desc": "reanuda la reproducción pausada",
       "payload": {},
       "sensitivity": "routine",
@@ -240,6 +255,7 @@
       }
     },
     "take_over": {
+      "direct": true,
       "desc": "toma Spotify de otro dispositivo de la cuenta y suena aquí",
       "payload": {},
       "sensitivity": "routine",
@@ -251,11 +267,13 @@
       }
     },
     "release": {
+      "direct": true,
       "desc": "deja Spotify en el otro dispositivo; el widget queda en blanco",
       "payload": {},
       "sensitivity": "routine"
     },
     "next": {
+      "direct": true,
       "desc": "salta a la siguiente canción de la cola",
       "payload": {},
       "sensitivity": "routine",
@@ -263,6 +281,7 @@
       "repeatable": true
     },
     "seek": {
+      "direct": true,
       "desc": "mueve el punto de reproducción de la canción que suena: a un momento concreto (to, en segundos) o hacia delante/atrás (by, en segundos, negativo para retroceder)",
       "payload": {
         "to": "segundos desde el principio de la canción (p. ej. 125 para «ponla en el minuto dos»)",
@@ -272,21 +291,25 @@
       "repeatable": true
     },
     "previous": {
+      "direct": true,
       "desc": "vuelve a la canción anterior",
       "payload": {},
       "repeatable": true
     },
     "volume_up": {
+      "direct": true,
       "desc": "sube el volumen",
       "payload": {},
       "repeatable": true
     },
     "volume_down": {
+      "direct": true,
       "desc": "baja el volumen",
       "payload": {},
       "repeatable": true
     },
     "set_volume": {
+      "direct": true,
       "desc": "fija el volumen a un nivel concreto (0-100), o silencia / devuelve el sonido",
       "payload": {
         "level": 70,
@@ -295,18 +318,21 @@
       "types": {"mute": "bool"}
     },
     "queue": {
+      "direct": true,
       "desc": "añade una canción al final de la cola de reproducción",
       "payload": {
         "query": "canción/artista"
       }
     },
     "queue_remove": {
+      "direct": true,
       "desc": "quita una canción de la cola de reproducción",
       "payload": {
         "item": "título o nº de la canción en la cola"
       }
     },
     "queue_move": {
+      "direct": true,
       "desc": "cambia de sitio una canción de la cola (to=1: que suene la siguiente)",
       "payload": {
         "item": "título o nº en la cola",
@@ -314,11 +340,13 @@
       }
     },
     "queue_clear": {
+      "direct": true,
       "desc": "vacía la cola: no suena nada más después de la canción actual",
       "confirm": false,
       "payload": {}
     },
     "shuffle": {
+      "direct": true,
       "desc": "activa o quita el modo aleatorio de la reproducción",
       "payload": {
         "on": "true para activarlo, false para quitarlo"
@@ -327,6 +355,7 @@
       "sensitivity": "routine"
     },
     "repeat": {
+      "direct": true,
       "desc": "modo repetir: no repetir, repetir la canción o repetir la cola/lista",
       "payload": {
         "mode": "off|one|all"
@@ -343,6 +372,7 @@
       "view": true
     },
     "play_album": {
+      "direct": true,
       "desc": "reproduce un álbum, una lista o un podcast entero del catálogo (por su uri, de search)",
       "payload": {
         "uri": "el uri que devolvió search (preferido)",
@@ -358,6 +388,7 @@
       }
     },
     "play_result": {
+      "direct": true,
       "desc": "pone UNO de los resultados que el widget encontró (la lista numerada del resumen): por su número, su nombre o su autor",
       "payload": {
         "item": "número, nombre o autor del resultado"
@@ -371,6 +402,7 @@
       }
     },
     "refresh": {
+      "direct": true,
       "desc": "refresca el widget con el estado real de reproducción",
       "payload": {}
     },
