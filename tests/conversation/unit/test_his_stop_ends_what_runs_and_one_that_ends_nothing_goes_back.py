@@ -3,8 +3,8 @@
   · a widget's reported field may declare what his stop of it means (`state.report.<field>.stop = {act, when}`): the
     timer's `phase` declares `pause` while `running`. ONE reader (`state_render.stops_now`) says what holds NOW;
   · FRONT names it on the state line (`phase=running (stop: pause)`), so the model sees what «stop» ends there;
-  · the host's stop (`media`, `all`) runs it at the door every tap takes, beside what sounds (a producer is the
-    suspension's, never stopped twice), and answers HOW MANY things it ended;
+  · the host's stop of everything (`all`) runs it at the door every tap takes, beside what sounds (a producer is the
+    suspension's, never stopped twice); `media` stops only what sounds; each answers HOW MANY things it ended;
   · a stop that ended nothing — no line of ours cut, the host's count zero — is handed back to the model
     (`nothing_to_stop`), which acts on what he named: never the fixed «Stopped.» over something still running; a host
     that cannot tell is a stop that may have worked and stands;
@@ -127,3 +127,28 @@ def test_a_close_never_hides_a_running_countdown(monkeypatch):
     monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "pause", "phase=running")] if app == "timer" else [])
     got = acts._canvas("close", {"widget": "timer"}, "turn:w0")
     assert got.status == "failed" and got.data["reason"] == "live_work" and got.data["tasks"] == ["timer: phase=running"]
+
+
+def test_stopping_what_plays_never_stops_a_countdown_he_did_not_name(monkeypatch):
+    """«para la música» with the music producing and a kitchen timer running: `stop_media` ends ONE thing, the music;
+    the countdown is not «what is playing» and keeps running. Only `stop_all` runs the declared stops."""
+    from nucleo import dispatch
+    from nucleo.conversation_host import stops
+    from voice import attention
+    ran = []
+
+    async def media():
+        ran.append("music")
+        return 1
+
+    async def declared():
+        ran.append("timer")
+        return 1
+    monkeypatch.setattr(dispatch, "_LOOP", None)
+    monkeypatch.setattr(attention, "close_window", lambda src="": None)
+    monkeypatch.setattr(stops, "_media", media)
+    monkeypatch.setattr(stops, "_declared", declared)
+    monkeypatch.setattr(stops, "_errands", lambda: 0)
+    assert asyncio.run(stops.HostStops().stop("media", "holder")) == 1 and ran == ["music"]
+    ran.clear()
+    assert asyncio.run(stops.HostStops().stop("all", "holder")) == 2 and ran == ["music", "timer"]

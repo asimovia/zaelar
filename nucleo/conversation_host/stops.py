@@ -2,9 +2,9 @@
 
 The package has already cut our voice (`voice`, `run`, `all`) when it hands the stop here. What is the host's:
   · `voice`, `run`, `all` — the attention window closes, as his spoken stop always closed it;
-  · `media`, `all`        — what is playing stops, through each card's declared suspension (`widgets/producers`), and
-                            what runs without sounding stops by its declared stop (`state.report.<field>.stop`, read
-                            by `state_render.stops_now`: a countdown is paused, never left running);
+  · `media`, `all`        — what is playing stops, through each card's declared suspension (`widgets/producers`);
+  · `all`                 — what runs without sounding stops by its declared stop (`state_render.stops_now`: a
+                            countdown is paused); a stop of that card alone is the model's act on it;
   · `all`                 — his errands in course are cancelled through the screen's own door (`control.cancel_row`),
                             each row ending `cancelled` with the reason. Nothing is deleted.
 Local and immediate: the card and errand doors run on the engine's own loop. It answers HOW MANY things it ended: none
@@ -29,8 +29,8 @@ class HostStops:
             attention.close_window(src="voice-order")
         if s in (Scope.MEDIA, Scope.ALL):
             n += await _on_engine_loop(_media())
+        if s is Scope.ALL:                  # what runs without sounding is not «what is playing»: only «stop everything»
             n += await _on_engine_loop(_declared())
-        if s is Scope.ALL:
             n += await _on_engine_loop(_on_loop(_errands))
         return n
 
