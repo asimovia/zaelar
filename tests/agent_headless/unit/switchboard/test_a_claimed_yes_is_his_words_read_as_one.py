@@ -291,3 +291,15 @@ def test_a_typed_yes_to_a_question_shown_as_a_card_is_taken(monkeypatch):
                                       endpoint="holder", request_id="r_2", notice_key="n_1")))
     wall._reset_for_tests()
     assert _say(HIS_YES["en"][0], monkeypatch).status == "ok" and len(answered) == 1
+
+
+def test_a_question_the_one_asker_puts_on_his_screen_is_read_there(monkeypatch):
+    """Measured on the sandbox (2026-11-22): a worker's question reached him only as its card, and his first yes was
+    refused «not heard». The one asker puts it on screen whole: that is the line his yes answers."""
+    from nucleo.circuit import asked_last, asker
+    asked_last.reset()
+    monkeypatch.setattr(asker, "keep", lambda uid, entry: None)
+    monkeypatch.setattr(asker, "_subscribe", lambda: None)
+    asker.ask("", {"ask_id": "ask-c", "question": "w_shall I?"})
+    got = asked_last.said_since("ask-c")
+    assert got and got[1] is True and got[2] is False, got

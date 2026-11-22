@@ -1275,3 +1275,4 @@ _PACKAGE_CEILINGS["nucleo/switchboard"] += 3
 # said (`actions.declares_direct`, `_legacy`), and the one-off migration that marks it (`widgets/mark_direct.py`)
 _PACKAGE_CEILINGS["widgets"] += 24
 _TOTAL_MAX += 24
+_PACKAGE_CEILINGS["nucleo/circuit"] += 3   # 2026-11-22: a question the asker puts on his screen is read there (yes guards)
