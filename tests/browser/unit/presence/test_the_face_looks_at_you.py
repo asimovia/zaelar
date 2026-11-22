@@ -331,3 +331,26 @@ def test_on_the_desktop_the_camera_badge_sits_in_the_top_bar_right_after_the_sta
     # in the bar it is an ICON (a camera with its red dot), never the word (operator 2026-11-18)
     assert where == {"parent": "tr", "prev": "statusBtn", "inBar": True, "icon": True, "word": "none"}, \
         f"the camera badge is not a camera icon beside the status: {where}"
+
+
+def test_in_the_top_bar_the_camera_stays_when_off_and_a_tap_turns_it_back_on():
+    # operator 2026-11-22: he turned the camera off from the top bar and its icon VANISHED; like every switch of that
+    # bar it stays, struck through, and the same tap turns it on again
+    q = """() => { const b = document.querySelector('.hb-cam');
+      return b && { inBar: b.classList.contains('in-bar'), off: b.classList.contains('is-off'),
+                    dot: getComputedStyle(b.querySelector('i')).display !== 'none', on: window.__look.lookCamera(),
+                    struck: b.querySelector('.hb-cam-ic svg').querySelectorAll('path').length === 2 }; }"""
+    with open_phone(FAKE_CAMERA + TOP_BAR + MOUNT, width=1280, height=800) as desk:
+        desk.wait_for_timeout(1200)
+        live = desk.evaluate(q)
+        assert live == {"inBar": True, "off": False, "dot": True, "on": True, "struck": False}, live
+        desk.click(".hb-cam")
+        desk.wait_for_timeout(300)
+        off = desk.evaluate(q)
+        assert off == {"inBar": True, "off": True, "dot": False, "on": False, "struck": True}, \
+            f"turned off, the camera left the bar instead of staying struck through: {off}"
+        desk.click(".hb-cam")
+        desk.wait_for_timeout(1200)
+        again = desk.evaluate(q)
+        assert again["on"] and not again["off"] and again["dot"], f"a second tap did not turn it back on: {again}"
+        assert not desk._errors, desk._errors

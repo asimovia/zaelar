@@ -54,6 +54,7 @@ JS_TOTAL_MAX += 23   # 2026-11-22 (screen-scoped tools): the cards report the sc
 JS_TOTAL_MAX += 103  # 2026-11-22 re-measured: landed with no ceiling — 67ae0e84b (+123, a group opens on Chat, Members and Files), 2e058c2a7 (+44, the voice lock on by default), 908016b3e/717199024/0cf3a0de1 (+13), net of 0195dba5c, c86548774 and 4cbe16a0a (-63) and the 14 lines of slack before them
 JS_TOTAL_MAX += 149  # 2026-11-22 INI-078 item 4 (4.150): the speaker classifier is a CAM++ embedding in the browser — Kaldi fbank, cosine profiles, the AudioWorklet tap and the model loader (`lib/speaker-id.js` +112), the device threshold bound to the voice it was measured on, the calibration label that never enrols the TV and says so on the lock button (`voice-lock.js` +37)
 JS_TOTAL_MAX += 159  # 2026-11-22 (operator): Voice recognition is one switch and one button that opens a guided wizard — the sentences, one step per sentence with a level meter, Save or Cancel (`settings/voice-id.js`, `voice-lock.js` keepTrained/discardTrained, session-lk.js)
+JS_TOTAL_MAX += 7    # 2026-11-22 (operator): the top bar's camera stays when off, struck through, and a tap turns it back on (`presence/LookAtMe.js`)
 
 
 def _ours(p: Path) -> bool:

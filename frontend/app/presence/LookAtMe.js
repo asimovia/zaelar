@@ -9,7 +9,7 @@
 // expression on the device and plays the face's gestures back — no image or number is sent anywhere; only the NAMES of
 // the last gestures (his and the face's answers) reach the agent, for half a minute (recent.js), so it can talk about them.
 import { h, raw } from "../core/dom.js?v=2";
-import { CAMERA_ICON } from "../lib/icons.js?v=2";
+import { CAMERA_ICON, CAMERA_OFF_ICON } from "../lib/icons.js?v=2";
 import { createEffect, createSignal, untrack } from "../core/reactive.js?v=2";
 import { t } from "../core/i18n.js?v=1";
 import * as store from "../core/store.js?v=2";
@@ -110,12 +110,17 @@ export function LookAtMe(face, { covered = null, speech = () => ({}) } = {}) {
       } else if (!want && headStop) { headStop(); headStop = null; }
     }));
 
-    // the badge: on screen exactly while the camera is. On the desktop it sits IN the top bar, right after the ◉
-    // status as a camera icon with a red dot, no word (operator 2026-11-18: it belongs to the user's side of that bar); where there is no visible bar (the
-    // phone shell) it floats at the top of the screen as before.
-    const badge = h("button", { type: "button", class: "hb-cam", title: () => t("presence.camera_off_title"),
-      "aria-label": () => t("presence.camera_off_title"), onClick: () => setLookCamera(false, "badge") },
-      h("b", { class: "hb-cam-ic", "aria-hidden": "true" }, raw(CAMERA_ICON)),
+    // the badge. On the desktop it is one of the top bar's switches, right after the ◉ status (operator 2026-11-18:
+    // the user's side of that bar), and like every switch there it STAYS when off (operator 2026-11-22: it vanished
+    // when he turned it off): a camera with a red dot while it runs, a struck-through camera when off, and a tap
+    // flips it. Where there is no visible bar (the phone shell) it floats at the top of the screen only while the
+    // camera runs — a privacy notice, not a switch.
+    const on = () => lookCamera() || cameraLive();
+    const badge = h("button", { type: "button", class: () => "hb-cam" + (on() ? "" : " is-off"),
+      title: () => on() ? t("presence.camera_off_title") : t("orb.camera_off"),
+      "aria-label": () => on() ? t("presence.camera_off_title") : t("orb.camera_off"),
+      "aria-pressed": () => String(on()), onClick: () => setLookCamera(!on(), "badge") },
+      h("b", { class: "hb-cam-ic", "aria-hidden": "true" }, () => raw(on() ? CAMERA_ICON : CAMERA_OFF_ICON)),
       h("i", { "aria-hidden": "true" }), h("span", null, () => t("presence.camera_badge")));
     const mountBadge = () => {
       const bar = document.querySelector(".trw:not(.is-pending) .tr");
@@ -126,7 +131,9 @@ export function LookAtMe(face, { covered = null, speech = () => ({}) } = {}) {
       } else { badge.classList.remove("in-bar"); document.body.append(badge); }
     };
     disposers.push(createEffect(() => {
-      if (cameraLive()) { if (!badge.isConnected) mountBadge(); } else badge.remove();
+      const live = cameraLive(); on();
+      if (!badge.isConnected || !badge.classList.contains("in-bar")) mountBadge();
+      if (!live && !badge.classList.contains("in-bar")) badge.remove();
     }));
 
     return () => {
