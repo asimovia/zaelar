@@ -142,3 +142,31 @@ def test_an_act_that_is_not_ok_goes_to_the_model(store, answer):
 def test_a_miss_goes_to_the_model(store):
     h = _harness(store, None)
     assert h.conv.route.asked == ["w0"] and h.model.calls and not h.tools.calls
+
+
+def test_a_shortcut_close_of_a_running_countdown_goes_to_the_model(store, monkeypatch):
+    """The Auditor's F2 inside the pack: «cierra el temporizador» is a grid row `close_widget(timer)`; with the
+    countdown running the real canvas door answers `live_work`, so the hit ends `shortcut_missed` and the model
+    answers — a row never hides a running countdown."""
+    from nucleo.conversation_host import acts
+    from widgets import producers, state_render
+    monkeypatch.setattr(acts, "_open", lambda: ["timer"])
+    monkeypatch.setattr(producers, "all_specs", lambda: {})
+    monkeypatch.setattr(state_render, "stops_now", lambda app: [("timer", "pause", "phase=running")]
+                        if app == "timer" else [])
+    applied = []
+    monkeypatch.setattr("nucleo.acts.canvas.apply", lambda *a, **k: applied.append(a) or True)
+    monkeypatch.setattr("i18n.langs.current_code", lambda: "es")
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    hit = shortcut.call("cierra el temporizador")
+    assert hit is not None and hit.name == "close_widget"
+    from tests.conversation.unit.convkit import Harness
+    h = Harness(store, grace=False)
+    h.conv.route, h.conv.tools = _Route(hit), acts.HostTools()
+    h.conv.gw.specs = lambda: {t.name: t for t in acts.catalog()}
+    from conversation.testing.scripted_model import reply
+    h.model.default = lambda ids: [reply("w8"), Done()]
+    h.typed("cierra el temporizador", 100)
+    h.at(1000).pump()
+    cmds = [(p.get("command"), p.get("status")) for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
+    assert ("shortcut_missed", "failed") in cmds and h.model.calls and applied == []

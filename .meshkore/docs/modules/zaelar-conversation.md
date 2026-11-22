@@ -198,8 +198,13 @@ provider writes, or the button**. The agent's name and its spellings are key ter
 **A stop is an order the model chooses** (plan v3.2 §3): no word of his is read for it on this path. Beside reply and
 no_reply the model has `stop_voice`, `stop_media`, `stop_run` and `stop_all`, valid as its first order before any read
 it asked for (a no_reply the manager pushed back on does not spend it). Our voice stops at once and the line it cut is
-never resumed; the host closes the attention window, stops what plays (each card's declared suspension) and, for
-`stop_all` only, cancels his errands in course. A stop and a question are answered; a stop alone is silence (a typed
+never resumed; the host closes the attention window, stops what plays (each card's declared suspension), stops what
+runs without sounding by the stop its widget declares (`state.report.<field>.stop`, read by `state_render.stops_now`:
+a running countdown is paused; FRONT names it on the state line, `phase=running (stop: pause)`) and, for `stop_all`
+only, cancels his errands in course — and says how many things it ended. A stop that cut no line of ours and ended
+nothing goes back to the model (`nothing_to_stop`), which acts on what he named: never the `stopped` line over
+something still running (node 13.181). A close never hides what runs without sounding either: `close_widget` of a
+running countdown is `live_work`. A stop and a question are answered; a stop alone is silence (a typed
 one gets the pack's `stopped` line). A batch that cut our voice and then fails says so on the screen only, never by
 voice, owed or not. His voice rising over ours still cuts it at once, by the voice process's own rule; a button's stop
 is still a control.

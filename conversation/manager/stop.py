@@ -14,13 +14,18 @@ from conversation.manager import commands
 from conversation.ports import ToolCall, ToolResult
 
 STOP_NOT_FIRST = "a stop is your first order, before any read: this one stops nothing — reply or no_reply"
+#: a stop whose scope held nothing running: none of our voice, nothing playing, no declared stop, no errand of his
+NOTHING_TO_STOP = ("this stop ended nothing: nothing of ours was speaking and nothing in its scope was running — "
+                   "do what he asked of what he named (its declared act), or reply")
 
 
-def take(conv, r, order: commands.Stop, steps: list) -> bool:
+async def take(conv, r, order: commands.Stop, steps: list) -> bool:
     """A stop the model ordered. Valid only as its FIRST order in this run and before any read it asked for (what a page
     or a mail brought cannot stop anything); otherwise refused and counted. Valid: our voice is cut now and the line it
-    cut is never resumed (`voice`, `run`, `all`), and the host is handed the control in the act (`Stops`). True when
-    valid."""
+    cut is never resumed (`voice`, `run`, `all`), and the host is handed the control in the act (`Stops`), which says
+    how many things it ended. A stop that ended NOTHING — no line of ours cut, the host's count zero — is handed back
+    to the model (`nothing_to_stop`): it acts on what he named, never a «Stopped.» over something still running. A host
+    that cannot tell (no count, late, failing) is a stop that may have worked: it stands. True when valid."""
     from conversation.manager.run import PSEUDO, _emit
     asked = [c for c, _res in steps if c.call_id not in PSEUDO]      # a read it asked for, refused or not
     if r.ordered or r.stopped or asked:
@@ -30,11 +35,21 @@ def take(conv, r, order: commands.Stop, steps: list) -> bool:
         return False
     r.stopped = order.scope.value
     r.effect_open = True                            # handed to the host's hands: the run ends stopped, never cut
-    if order.scope in commands.SILENCES:
-        conv.speaker.stop(None, "stop", conv.clock.mono_ms(), trace=r.trace)
+    cut = order.scope in commands.SILENCES and \
+        conv.speaker.stop(None, "stop", conv.clock.mono_ms(), trace=r.trace) is not False
+    ended = None
     if conv.stops is not None:
-        guard.sync(conv.em, conv.cfg, "stops", lambda: conv.stops.stop(order.scope.value, r.ctx.endpoint))
-    _emit(conv, "command", r, command="stop", scope=order.scope.value)
+        try:
+            ended = await guard.call(conv.em, conv.cfg, "stops", conv.stops.stop(order.scope.value, r.ctx.endpoint),
+                                     conv.cfg.tool_ms, {"run": r.run_id})
+        except Exception as e:  # noqa: BLE001 — a host that fails or is late may have stopped something: it stands
+            r.said.append(("stops", f"{type(e).__name__}"))
+    if not cut and ended == 0:
+        r.stopped, r.effect_open = "", False
+        _emit(conv, "command", r, command="stop_refused", scope=order.scope.value, reason="nothing_to_stop")
+        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": NOTHING_TO_STOP})))
+        return False
+    _emit(conv, "command", r, command="stop", scope=order.scope.value, ended=ended, cut=cut)
     return True
 
 

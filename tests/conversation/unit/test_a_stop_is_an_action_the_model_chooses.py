@@ -29,8 +29,9 @@ class _Stops:
     def __init__(self):
         self.calls = []
 
-    def stop(self, scope, endpoint):
+    async def stop(self, scope, endpoint):
         self.calls.append((scope, endpoint))
+        return 1
 
 
 class _Words:

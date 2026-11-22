@@ -4,7 +4,7 @@
   "state": {
     "order": {"running": "running", "target": "target_seconds", "label": "label"},
     "report": {
-      "phase": {"type": "enum:idle|running|paused|finished", "follows": ["running", "target"], "rest": "idle"},
+      "phase": {"type": "enum:idle|running|paused|finished", "follows": ["running", "target"], "rest": "idle", "stop": {"act": "pause", "when": "running"}},
       "label": {"type": "text:40", "follows": "label", "rest": ""}
     }
   },

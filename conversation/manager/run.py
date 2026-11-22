@@ -380,7 +380,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                           unclaimed=ev.args.get(UNCLAIMED))
                     if isinstance(order, commands.Stop):
                         called = True
-                        if stop.take(conv, r, order, steps) and order.scope in commands.ABANDONS:
+                        if await stop.take(conv, r, order, steps) and order.scope in commands.ABANDONS:
                             await stop.stopped(conv, r)  # the run in course is abandoned: nothing more of it
                             return
                         continue                         # a stop of our voice or of what plays: the run may go on

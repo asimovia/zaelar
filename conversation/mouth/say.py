@@ -148,19 +148,23 @@ class Speaker:
         self.em.emit("conv_mouth", "voice_unavailable", owner="mouth", cause={"kind": "device"},
                      refs={"run": run_id, "endpoint": endpoint}, trace=trace)
 
-    def stop(self, endpoint: str | None, reason: str, asked_ms: int, trace: str | None = None) -> None:
+    def stop(self, endpoint: str | None, reason: str, asked_ms: int, trace: str | None = None) -> bool:
         """The control lane: immediate and local, never through the inbox. Its event carries the trace of the line it
-        cuts (the newest in course), else the one the caller names (the run, the control)."""
+        cuts (the newest in course), else the one the caller names (the run, the control). True when it cut a line:
+        one in course, or one his voice had just cut."""
         self.mouth.stop(endpoint, reason=reason)
         with self.store.tx(self.lease()) as tx:
             live = [r for _k, r in tx.scan(SAYS, states=LIVE)]
             for r in live:                              # cut by us, not by his voice: never resumed
                 tx.put(SAYS, r["say_id"], {**r, "stopped": True})
+            cut = False
             for _k, r in tx.scan(SAYS, states=("ended",)):   # …and a line his voice had just cut: his stop wins over
                 if r.get("outcome") == "cut" and not r.get("resumed") and not r.get("stopped"):   # giving it back
                     tx.put(SAYS, r["say_id"], {**r, "stopped": True})
+                    cut = True
         line = max(live, key=lambda r: r["t_ms"], default=None)
         self.em.emit("conv_mouth", "cut", owner="mouth", cause={"kind": "control", "ref": reason},
                      refs={"endpoint": endpoint, "say": line["say_id"] if line else None,
                            "run": line["run"] if line else None},
                      trace=line["trace"] if line else trace, stop_to_silence_ms=self.clock.mono_ms() - asked_ms)
+        return bool(live) or cut

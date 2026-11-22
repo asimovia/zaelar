@@ -2,10 +2,13 @@
 
 The package has already cut our voice (`voice`, `run`, `all`) when it hands the stop here. What is the host's:
   · `voice`, `run`, `all` — the attention window closes, as his spoken stop always closed it;
-  · `media`, `all`        — what is playing stops, through each card's declared suspension (`widgets/producers`);
+  · `media`, `all`        — what is playing stops, through each card's declared suspension (`widgets/producers`), and
+                            what runs without sounding stops by its declared stop (`state.report.<field>.stop`, read
+                            by `state_render.stops_now`: a countdown is paused, never left running);
   · `all`                 — his errands in course are cancelled through the screen's own door (`control.cancel_row`),
                             each row ending `cancelled` with the reason. Nothing is deleted.
-Local and immediate: the card and errand doors run on the engine's own loop; nothing waits here.
+Local and immediate: the card and errand doors run on the engine's own loop. It answers HOW MANY things it ended: none
+is the manager's `nothing_to_stop` — the model is told and acts, never a «Stopped.» over something still running.
 """
 from __future__ import annotations
 
@@ -18,35 +21,48 @@ CANCELLED_BY = "stopped by his order"
 
 
 class HostStops:
-    def stop(self, scope: str, endpoint: str | None) -> None:
-        s = Scope(scope)
+    async def stop(self, scope: str, endpoint: str | None) -> int:
+        from nucleo.conversation_host.acts_widget import _on_engine_loop
+        s, n = Scope(scope), 0
         if s in SILENCES:
             from voice import attention
             attention.close_window(src="voice-order")
         if s in (Scope.MEDIA, Scope.ALL):
-            _on_loop(_media)
+            n += await _on_engine_loop(_media())
+            n += await _on_engine_loop(_declared())
         if s is Scope.ALL:
-            _on_loop(_errands)
+            n += await _on_engine_loop(_on_loop(_errands))
+        return n
 
 
-def _on_loop(fn) -> None:
-    """`fn` on the engine's loop (the one the cards and the errands live on); with none, here."""
-    from nucleo import dispatch
-    loop = dispatch._LOOP
-    if loop is None or not loop.is_running():
-        fn()
-        return
-    loop.call_soon_threadsafe(fn)
+async def _on_loop(fn) -> int:
+    """`fn` where it is awaited: on the engine's loop, where the errand doors live."""
+    return fn()
 
 
-def _media() -> None:
-    import asyncio
-
+async def _media() -> int:
+    """What sounds, suspended through each card's declared suspension: how many were."""
     from widgets import producers
-    try:
-        asyncio.get_running_loop().create_task(producers.suspend_all(reason=CANCELLED_BY))
-    except RuntimeError:                                # no loop: the cards stop as the engine's ⏻ would
-        asyncio.run(producers.suspend_all(reason=CANCELLED_BY))
+    return len(await producers.suspend_all(reason=CANCELLED_BY))
+
+
+async def _declared() -> int:
+    """What runs without sounding, stopped by its card's declared stop (`stops_now`), at the door every tap takes: how
+    many were. A producer is the suspension's, never stopped twice."""
+    from nucleo.acts import data_ops
+    from widgets import producers, runtime, state_render
+    n, sounding = 0, set(producers.all_specs())
+    for w in runtime.catalog():
+        app = str(w.get("id") or "")
+        if not app or app in sounding:
+            continue
+        for inst, act, _now in state_render.stops_now(app):
+            try:
+                res = await data_ops.dispatch_and_report(inst, act, {})
+                n += isinstance(res, dict) and res.get("ok") is not False and not res.get("error")
+            except Exception as e:  # noqa: BLE001 — one card that will not stop never keeps the others running
+                logger.warning(f"conversation stops: {inst} did not take its stop {act} ({e!r})")
+    return n
 
 
 def _errands() -> int:

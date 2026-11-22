@@ -56,7 +56,7 @@ def test_two_screens_each_its_phase_and_an_order_waits_for_each_ack(timer, a, b)
     on(a, b)
     assert state_render.clause("timer") == "timer: state unreported"
     assert _say(a, 1, phase="running", label="pasta") == 200 and _say(b, 1, phase="finished", label="pasta") == 200
-    assert state_render.clause("timer", dev=a).endswith(': phase=running, label="pasta"')
+    assert state_render.clause("timer", dev=a).endswith(': phase=running (stop: pause), label="pasta"')
     assert state_render.clause("timer", dev=b).endswith(': phase=finished, label="pasta"')
     data.apply_action("set", {"seconds": 600, "label": "pasta"})             # running → running: only the target moves
     for d in (a, b):
@@ -97,7 +97,7 @@ def test_a_voice_pause_or_cancel_lands_on_the_card(timer, card_page):
     on(a, b)
     mount(card_page, "timer", {**data.view_data(), "_rev": state.stamp("timer")}, a)
     settle(card_page, "timer")
-    assert state_render.clause("timer", dev=a).endswith(': phase=running, label="pasta"')
+    assert state_render.clause("timer", dev=a).endswith(': phase=running (stop: pause), label="pasta"')
     data.apply_action("pause", {})
     push(card_page, {**data.view_data(), "_rev": state.stamp("timer")})
     settle(card_page, "timer")

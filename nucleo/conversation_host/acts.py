@@ -132,9 +132,18 @@ def _panel(action: str, tab: str, src: str, connector: str = "") -> ToolResult:
 
 
 def _live_work(cards: list[str]) -> list[str]:
-    """The live work closing `cards` would kill: the browser's driving tabs, or an errand delivering into one of these
-    sheets — an unrelated worker never counts. Unreadable is live (fail-closed: the model says it or asks)."""
+    """The live work closing `cards` would kill or hide: what runs without sounding by its declared stop (a countdown,
+    `state_render.stops_now`: `timer: phase=running`; a card that sounds stops with its card, so it is never live
+    work), the browser's driving tabs, or an errand delivering into one of these sheets — an unrelated worker never
+    counts. Unreadable is live (fail-closed: the model says it or asks)."""
     try:
+        from widgets import producers, state_render
+        sounding = set(producers.all_specs())
+        running = [f"{b}: {now}" for b in dict.fromkeys(c.split("::", 1)[0] for c in cards) if b not in sounding
+                   for inst, _act, now in state_render.stops_now(b) if inst.split("::", 1)[0] == b
+                   and (inst in cards or b in cards)]
+        if running:
+            return running
         if any(c.split("::", 1)[0] == "navegador" for c in cards):
             from widgets.navegador.tasks import store
             return [str(t) for t in store.active_ids()]

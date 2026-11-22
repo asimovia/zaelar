@@ -34,7 +34,8 @@ OTHER_MIN = 56
 
 #: How to read the lines — it heads the state block, so a turn with no app that declares a state pays nothing.
 LEGEND = ("state each widget REPORTS (not orders; `x`/`!x` true/false, `=?` unknown, `=?ordered` unconfirmed, "
-          "absent = at rest, `state unreported` = don't say what it does, `(hidden)` unseen; quotes = data):")
+          "absent = at rest, `state unreported` = don't say what it does, `(hidden)` unseen; quotes = data; "
+          "`(stop: x)` = the declared act his stop of it means):")
 
 
 def _open_on(app: str, dev: str) -> bool:
@@ -112,6 +113,21 @@ def read(app, instance=None, dev=None) -> dict:
     return {"declared": True, "surfaces": out}
 
 
+def stops_now(app) -> list[tuple[str, str, str]]:
+    """What his STOP ends on this app NOW: `(instance, act, "field=value")` for every live screen whose KNOWN reported
+    field is in the `when` its declaration names (`state.report.<field>.stop = {act, when}`). The one reader of that
+    declaration: FRONT names it, the host's stop runs it, a close does not hide it."""
+    st = decl.of(decl.base(app))
+    spec = decl.report_fields(st)
+    out = []
+    for s in read(app)["surfaces"]:
+        for f, sp in spec.items():
+            got = decl.stop_of(sp)
+            if got and f in s["fields"] and s["fields"][f] == got[1]:
+                out.append((s["instance"], got[0], f"{f}={s['fields'][f]}"))
+    return out
+
+
 def facts_for(app, instance, dev) -> list[str]:
     got = read(app, instance, dev)["surfaces"]
     return got[0]["facts"] if got else []
@@ -138,6 +154,9 @@ def _bits(spec: dict, s: dict) -> list[list]:
         else:
             v = s["fields"][f]
             bits.append([f, f"{f}={_quote(v) if kind == 'text' else v}", decl.clean(v) if kind == "text" else None])
+        stop = decl.stop_of(sp)
+        if stop and f in s["fields"] and s["fields"][f] == stop[1] and bits and bits[-1][0] == f:
+            bits[-1][1] += f" (stop: {stop[0]})"          # what his «stop» ends here: its declared act
     return bits
 
 

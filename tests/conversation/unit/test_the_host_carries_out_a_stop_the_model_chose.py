@@ -57,7 +57,14 @@ def hands(monkeypatch):
     seen = {"window": 0, "media": 0, "errands": []}
     monkeypatch.setattr(attention, "close_window", lambda src="": seen.__setitem__("window", seen["window"] + 1))
     monkeypatch.setattr(dispatch, "_LOOP", None)
-    monkeypatch.setattr(stops, "_media", lambda: seen.__setitem__("media", seen["media"] + 1))
+    async def media():
+        seen["media"] += 1
+        return 1
+
+    async def declared():
+        return 0
+    monkeypatch.setattr(stops, "_media", media)
+    monkeypatch.setattr(stops, "_declared", declared)
     from nucleo.circuit import ledger
     from nucleo.dispatch import control
     ts = SimpleNamespace(LIVE_STATES=("running",),
@@ -71,8 +78,9 @@ def hands(monkeypatch):
     ("voice", 1, 0, []), ("media", 0, 1, []), ("run", 1, 0, []),
     ("all", 1, 1, [("t1", stops.CANCELLED_BY), ("t2", stops.CANCELLED_BY)])])
 def test_each_scope_stops_what_it_names_and_nothing_else(hands, scope, window, media, errands):
-    stops.HostStops().stop(scope, "holder")
+    n = asyncio.run(stops.HostStops().stop(scope, "holder"))
     assert (hands["window"], hands["media"], hands["errands"]) == (window, media, errands)
+    assert n == media + len(errands)                    # how many things it ended: the manager's nothing_to_stop
 
 
 def test_what_plays_stops_through_each_cards_declared_suspension(monkeypatch):
@@ -83,7 +91,7 @@ def test_what_plays_stops_through_each_cards_declared_suspension(monkeypatch):
         got.append(reason)
         return ["musica"]
     monkeypatch.setattr(producers, "suspend_all", suspend_all)
-    stops._media()
+    assert asyncio.run(stops._media()) == 1
     assert got == [stops.CANCELLED_BY]
 
 
@@ -116,7 +124,10 @@ def test_an_errand_cancelled_by_a_stop_never_announces_itself_by_voice(monkeypat
     monkeypatch.setattr(notices, "notify", said)
     monkeypatch.setattr(attention, "close_window", lambda src="": None)
     monkeypatch.setattr(dispatch, "_LOOP", None)
-    monkeypatch.setattr(stops, "_media", lambda: None)
+    async def none():
+        return 0
+    monkeypatch.setattr(stops, "_media", none)
+    monkeypatch.setattr(stops, "_declared", none)
     uid = asker.open_row("w1 w2", kind="generic")
-    stops.HostStops().stop("all", "holder")
+    asyncio.run(stops.HostStops().stop("all", "holder"))
     assert ledger.store().task_get(uid)["state"] == "cancelled" and spoken == []

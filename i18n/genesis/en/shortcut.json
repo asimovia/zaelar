@@ -1,5 +1,5 @@
 {
- "_comment": "The Route's first stage (FlashBrain.Shortcut): a WHOLE finalized utterance he says verbatim (accents, punctuation and a leading wake word aside) yields the SAME declared tool call the model would make, run through the same gateway and doors - only when that act's manifest makes it FAST, its declared fills are here, and its widget is on screen; anything else is the model's. Each `calls` row is one tool call and the phrases that mean it; a `grids` row expands VERBS x OBJECTS into rows (`$` is the object's value), and an explicit row wins over a grid's. `negators`: a phrase holding one is never a shortcut (a negated order is the model's). `bare_stops`: the conversation's own stop orders - a phrase made only of these words is never a shortcut, it would shadow the model's stop. An ambiguous word maps to the reversible act («para el temporizador» pauses it; «quita/cancela» ends it). Checked at load: tests/conversation/unit/test_a_shortcut_is_a_declared_fast_call.py.",
+ "_comment": "The Route's first stage (FlashBrain.Shortcut): a WHOLE finalized utterance he says verbatim (accents, punctuation and a leading wake word aside) yields the SAME declared tool call the model would make, run through the same gateway and doors - only when that act's manifest makes it FAST, its declared fills are here, and its widget is on screen; anything else is the model's. Each `calls` row is one tool call and the phrases that mean it; a `grids` row expands VERBS x OBJECTS into rows (`$` is the object's value), and an explicit row wins over a grid's. `negators`: a phrase holding one is never a shortcut (a negated order is the model's). `bare_stops`: the conversation's own stop orders - a phrase made only of these words is never a shortcut, it would shadow the model's stop (the load test also checks the voice pack's `stop_keyterms`). An ambiguous word maps to the reversible act («para el temporizador» pauses it; «quita/cancela» ends it). Checked at load: tests/conversation/unit/test_a_shortcut_is_a_declared_fast_call.py.",
  "version": 1,
  "bare_stops": [
   "stop",
@@ -7,9 +7,8 @@
   "halt",
   "enough",
   "quiet",
-  "shut",
-  "up",
-  "be",
+  "be quiet",
+  "shut up",
   "silence"
  ],
  "negators": [

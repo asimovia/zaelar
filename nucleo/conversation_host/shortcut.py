@@ -68,12 +68,21 @@ def rows(tree: dict) -> dict[str, dict]:
 
 
 def refused(phrase: str, tree: dict) -> str:
-    """Why a phrase can never be a shortcut, '' when it can: a negator in it, or nothing but stop words."""
+    """Why a phrase can never be a shortcut, '' when it can: a negator in it, or nothing but the pack's stop orders
+    (`bare_stops`, whole phrases: «para», «para para», «shut up»). The load test also holds every row against the
+    voice pack's `stop_keyterms`."""
     padded = f" {phrase} "
     if any(f" {normalize(n)} " in padded for n in tree.get("negators") or ()):
         return "negated"
-    stops = {w for s in tree.get("bare_stops") or () for w in normalize(s).split()}
-    return "bare_stop" if set(phrase.split()) <= stops else ""
+    stops = {tuple(normalize(s).split()) for s in tree.get("bare_stops") or ()}
+    words = phrase.split()
+    covered = [True] + [False] * len(words)        # words[:i] is a run of stop orders
+    for i in range(len(words)):
+        if covered[i]:
+            for st in stops:
+                if st and tuple(words[i:i + len(st)]) == st:
+                    covered[i + len(st)] = True
+    return "bare_stop" if covered[-1] else ""
 
 
 def index(code: str | None = None) -> dict[str, dict]:
