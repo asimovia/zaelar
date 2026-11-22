@@ -30,7 +30,7 @@ KINDS = {"whatsapp": ("all", "unread", "person", "group"), "telegram": ("all", "
 def kind_of(platform: str, raw) -> tuple[str | None, str | None]:
     """`(kind, None)` for a kind this platform's list filters by, `(None, None)` when none was asked, else
     `(None, why)` — the one reading of `show_view {kind}`, for its answer and its act."""
-    k = str(raw or "").strip().lower()
+    k = str(raw or "").strip().lower().removesuffix("s")   # «groups» = «group»: no kind ends in s
     if not k:
         return None, None
     if k in KINDS.get(platform, ()):
