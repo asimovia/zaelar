@@ -106,23 +106,17 @@ const SID = (() => {
 // as a function rather than the const so nothing outside can reassign the identity we heartbeat with.
 export function sessionId() { return SID; }
 
-// ── SPEAKER ID — SHADOW MEASUREMENT (V2-651 F0) ──────────────────────────────────────────────────────────────
+// ── SPEAKER ID (V2-651, INI-078 item 4) ──────────────────────────────────────────────────────────────────────
 // The whole cost lives HERE, in the browser (operator directive): we tap the mic analyser the visualiser already
-// owns, fingerprint each speech segment, and LOG the verdict to observability via client-log — nothing is gated,
-// no memory is written, the agent's behaviour is byte-for-byte unchanged. Its only purpose is to measure, on the
-// operator's real mic and room, how separable his voice is before any later phase thresholds against it. Killable
-// with `?nospk=1` or localStorage `zaelar_spk_shadow=0`. Entirely best-effort: it can never break the session.
+// owns, embed each speech segment (lib/speaker-id.js), LOG the verdict to observability and hand it to «Stick to my
+// voice» (voice-lock.js). Entirely best-effort: it can never break the session.
 let _spk = null, _spkRaf = 0;
+// The model (5 MB, ~100 ms/s of speech) runs ONLY where read: calibrating, training, or the lock with a threshold.
 function _speakerShadowOn() {
-  try {
-    const sp = new URLSearchParams(location.search);
-    if (vlock.voiceLock()) return true;   // «Stick to my voice» needs the fingerprint, whatever the shadow's kill switch says
-    if (sp.get("nospk") === "1") return false;
-    return localStorage.getItem("zaelar_spk_shadow") !== "0";
-  } catch (_) { return true; }
+  try { return !!vlock.calibLabel() || (vlock.voiceLock() && vlock.threshold() != null); } catch (_) { return false; }
 }
-function _startSpeakerShadow() {
-  if (_spk || !_speakerShadowOn()) return;
+function _startSpeakerShadow(force = false) {
+  if (_spk || !(force || _speakerShadowOn())) return;
   try {
     _spk = new SpeakerID(
       () => audio.micAnalyser(),
@@ -132,7 +126,8 @@ function _startSpeakerShadow() {
         // V2-651 F1: the first voice enrolled on this device is kept (a reload does not enrol whoever speaks next),
         // and the enrolment is what «Stick to my voice» filters against.
         profiles: (() => { const p = vlock.loadProfile(); return p ? { operator: p } : {}; })(),
-        operatorThreshold: vlock.threshold(),     // null until calibrated → every verdict «unsure» (fail-open)
+        operatorThreshold: () => vlock.threshold(),   // read per verdict: a re-learned voice has none → «unsure»
+        isEnrollable: () => vlock.enrollAllowed(),     // under `?spk_calib=tv|both` the TV would be learned as him
         onModel: (m) => api.clientLog(m.ok ? "🎙️ speaker: modelo" : "⚠️ speaker: modelo", { shadow: true, text: m.ok
           ? `${m.model} · ${(m.bytes / 1e6).toFixed(1)} MB · cargado en ${Math.round(m.loadMs)} ms` : String(m.error) }),
         onState: (st) => {
@@ -195,10 +190,11 @@ function _endTrain(r) {
   _train = null; clearTimeout(tr.timer);
   if (!r.ok && _spk) { _spk.reset(); if (tr.old) _spk.profiles.operator = tr.old; }
   tr.resolve(r);
+  if (_spk && !_speakerShadowOn()) _stopSpeakerShadow();   // trained, nothing reads a verdict yet: the model stops
 }
 vlock.useTrainer(({ timeoutMs = 30000, onProgress = () => {} } = {}) => {
   if (!started) return Promise.resolve({ ok: false, why: "no_session" });
-  _startSpeakerShadow();
+  _startSpeakerShadow(true);
   if (!_spk) return Promise.resolve({ ok: false, why: "no_session" });
   const old = _spk.profiles.operator || null;
   _spk.reset();

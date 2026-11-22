@@ -108,15 +108,22 @@ does not send: the ear admits every turn, as with no classifier.
 3. **Read the threshold**: `python -m voice.voice_lock calibrate [--hours 72]` reads the labelled rows of the session
    logs and proposes the cosine that keeps ≥ 98 % of his segments — only if at most 10 % of the TV's pass it, else it
    says the voices do not separate on that mic. It is set by opening the app once with `?spk_thr=<value>`
-   (`?spk_thr=off` forgets it). Re-learning the voice invalidates the threshold: calibrate again.
+   (`?spk_thr=off` forgets it). Learning or forgetting the voice forgets the threshold with it (`saveProfile`,
+   `forgetVoice`): a cosine measured against one voice means nothing against the next — calibrate again.
+
+While a calibration label is open the lock button waits (grey) and its text says what the label does — under `tv`,
+every voice is ignored, his too.
 
 ## Two things that must never happen, and how they are prevented
 
 - **The agent's own voice must never be enrolled as the operator.** TTS comes out of the speakers and back
   into the mic; echo cancellation attenuates it and does not remove it. `SpeakerID.suppressed()` (wired to
   `store.botSpeaking()`) discards anything in flight and fingerprints nothing while zaelar talks.
-- **The shadow must never change behaviour.** It writes no memory, gates no turn, sends no data channel
-  message, and touches no prompt. It is killable with `?nospk=1` or `localStorage.zaelar_spk_shadow=0`.
+- **The TV must never be learned as the operator.** A voice is learned only by «Train my voice», by the first segments
+  of a page with no calibration label, or under `?spk_calib=alone` — never under `tv` or `both` (`enrollAllowed`).
+- **The model runs only where its verdict is read** (`session-lk.js::_speakerShadowOn`): a calibration page, a
+  training, or «Stick to my voice» on with a threshold measured for the kept voice. Anywhere else no model is fetched
+  and nothing is embedded — a device that never calibrates pays nothing.
 
 ## Cost
 

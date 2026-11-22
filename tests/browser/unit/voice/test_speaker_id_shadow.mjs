@@ -137,9 +137,14 @@ function harness(opts = {}) {
   assert.equal(v.label, "unsure", "and a stranger too: fail-open until the threshold is set");
   assert.ok(v.opScore < 0.5, "while the number already separates them");
 
-  h.spk.operatorThreshold = 0.6;
+  let thr = 0.6;
+  h.spk.operatorThreshold = () => thr;          // the session reads the device's threshold per verdict
   await h.say(120);
   assert.equal(h.seen[h.seen.length - 1].label, "operator", "calibrated: his voice is his");
+  thr = null;
+  await h.say(120);
+  assert.equal(h.seen[h.seen.length - 1].label, "unsure", "a threshold forgotten mid-session (voice re-learned) is read at once");
+  thr = 0.6;
   await h.say(300);
   assert.equal(h.seen[h.seen.length - 1].label, "other", "calibrated: a stranger is another voice");
 
@@ -165,6 +170,13 @@ function harness(opts = {}) {
   botTalking = false;
   await h.say(120);
   assert.equal(h.seen.length, 1, "once the agent is quiet, real speech is measured again");
+}
+
+// ── under a calibration label other than `alone` nothing is learned: the first segments would be the TV ──
+{
+  const h = harness({ isEnrollable: () => false });
+  await h.say(250); await h.say(250); await h.say(250);
+  assert.ok(!h.spk.enrolled() && h.seen.length === 0, "a session that may not enrol learns nobody and judges nothing");
 }
 
 // ── a profile of another kind passed in (the old fingerprint) is dropped, so he is learned again ──
@@ -197,7 +209,13 @@ function harness(opts = {}) {
   assert.ok(src.includes('api.clientLog("🎙️ speaker"'), "every verdict is logged to observability");
   assert.ok(/cos: v\.opScore/.test(src) && /\n\s*calib, shadow: true/.test(src),
     "the cosine and the calibration label ride as FIELDS (the text is obfuscated in the log)");
-  assert.ok(src.includes("operatorThreshold: vlock.threshold()"), "the threshold is the device's, configurable");
+  assert.ok(src.includes("operatorThreshold: () => vlock.threshold()"), "the device's threshold, read per verdict");
+  assert.ok(src.includes("isEnrollable: () => vlock.enrollAllowed()"), "a tv / both calibration never enrols");
+  assert.ok(/function _speakerShadowOn\(\) \{\s*try \{ return !!vlock\.calibLabel\(\) \|\| \(vlock\.voiceLock\(\) && vlock\.threshold\(\) != null\)/.test(src),
+    "the model loads only where its verdict is read: a calibration, or the lock with a measured threshold");
+  assert.ok(src.includes("_startSpeakerShadow(true);"), "a training starts it on purpose");
+  assert.ok(/tr\.resolve\(r\);\s*\n\s*if \(_spk && !_speakerShadowOn\(\)\) _stopSpeakerShadow\(\);/.test(src),
+    "and once trained with nothing reading a verdict, the model stops");
   assert.ok(src.includes("vlock.labelUnderCalibration(v.label, calib)"), "under a calibration label the label decides");
   assert.ok(/suppressed:\s*\(\)\s*=>[^\n]*botSpeaking/.test(src), "the agent's own voice is suppressed");
   assert.ok(src.includes('"🎙️ speaker: armado"') && src.includes('"⚠️ speaker: no arrancó"'), "arming is said");
@@ -223,6 +241,27 @@ function harness(opts = {}) {
   assert.equal(vl.labelUnderCalibration("unsure", null), "unsure", "no label: the classifier's own verdict");
   assert.equal(vl.labelUnderCalibration("enroll", "tv"), "enroll", "an enrolment segment stays one");
   assert.equal(vl.threshold(), null, "no threshold stored → null (not calibrated)");
+  assert.ok(vl.enrollAllowed(null) && vl.enrollAllowed("alone"), "his own session may learn his voice");
+  assert.ok(!vl.enrollAllowed("tv") && !vl.enrollAllowed("both"), "a TV session never learns a voice");
 }
 
-console.log("ok — speaker-id embedding (9 groups)");
+// ── a re-learned or forgotten voice forgets the threshold measured against the old one ──
+{
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });   // the forget's audit event goes nowhere here
+  const store = new Map([["zaelar_spk_threshold", "0.42"]]);
+  globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  const vl = await import("../../../../frontend/app/services/voice-lock.js?fresh=1");
+  assert.equal(vl.threshold(), 0.42, "the device's threshold is read");
+  vl.saveProfile(buildProfile([normalize(Float32Array.from([1, 0]))]));
+  assert.equal(vl.threshold(), null, "a newly learned voice voids the threshold — his own words could read «other»");
+  store.set("zaelar_spk_threshold", "0.42");
+  vl.forgetVoice();
+  assert.equal(vl.threshold(), null, "and so does forgetting the voice");
+  const lock = readFileSync(new URL("../../../../frontend/app/services/voice-lock.js", import.meta.url), "utf8");
+  assert.ok(/export const lockWaits = \(\) => on\(\) && \(!enrolled\(\) \|\| !!calibLabel\(\)\)/.test(lock)
+    && lock.includes('calibLabel() ? CALIB_KEY[calibLabel()]'),
+    "under a calibration label the lock button waits and says what it does (tv: every voice ignored, his too)");
+}
+
+console.log("ok — speaker-id embedding (11 groups)");

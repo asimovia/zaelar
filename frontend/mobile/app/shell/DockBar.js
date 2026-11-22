@@ -26,7 +26,7 @@ import * as consent from "./ai-consent.js?v=1";   // V2-870: in the app the voic
 import { appsOpen, setAppsOpen } from "./AppsPane.js?v=2";
 import { APPS_ICON, CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../../../app/lib/icons.js?v=2";
 import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../../../app/presence/look-state.js?v=1";
-import { voiceLock, voiceEnrolled, toggleVoiceLock, lockTitleKey } from "../../../app/services/voice-lock.js?v=1";
+import { voiceLock, lockWaits, toggleVoiceLock, lockTitleKey } from "../../../app/services/voice-lock.js?v=1";
 import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
 import { VolumeSlider } from "../../../app/components/VolumeSlider.js?v=1";
 import * as wake from "./wake.js?v=1";
@@ -105,7 +105,7 @@ export function DockBar() {
       // «STICK TO MY VOICE» (V2-651 F1): only the voice enrolled on this device reaches the brain. On with nothing
       // enrolled filters nothing — grey (`wait`), and the long press says so.
       h("button", {
-        class: () => (voiceLock() && !voiceEnrolled() ? "zm-ic wait" : cls(voiceLock())), "data-ctl": "lock",
+        class: () => (lockWaits() ? "zm-ic wait" : cls(voiceLock())), "data-ctl": "lock",
         "aria-label": () => t(lockTitleKey()),
         onClick: () => toggleVoiceLock("dock"),
       }, raw(VOICE_LOCK_ICON)),

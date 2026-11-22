@@ -260,7 +260,7 @@ export class SpeakerID {
     this.getAnalyser = getAnalyser;
     this.getSampleRate = getSampleRate;
     this.minEnroll = opts.minEnroll ?? 4;        // operator segments to finish auto-enrollment
-    this.operatorThreshold = opts.operatorThreshold ?? null;   // cosine; null = not calibrated → "unsure"
+    this.operatorThreshold = opts.operatorThreshold ?? null;   // cosine (or a reader of it); null = not calibrated
     this.onUtterance = opts.onUtterance || (() => {});
     this.onState = opts.onState || (() => {});
     this.onModel = opts.onModel || (() => {});   // once: {ok, loadMs, bytes, model} | {ok: false, error}
@@ -381,7 +381,8 @@ export class SpeakerID {
       return;
     }
     const best = classify(e, this.profiles);
-    const label = labelFor(best, this.operatorThreshold);
+    const thr = this.operatorThreshold;
+    const label = labelFor(best, typeof thr === "function" ? thr() : thr);
     const opScore = matchScore(e, this.profiles.operator);
     this.onUtterance({ label, score: best.score, opScore, opDist: distancesTo(e, this.profiles.operator),
       matched: best.id, gap: best.gap, features });

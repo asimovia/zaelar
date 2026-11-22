@@ -27,6 +27,7 @@ export function loadProfile() {
 }
 export function saveProfile(p) {
   if (!p) return;
+  _forgetThreshold();                    // a threshold was measured against the voice it replaces: void now
   const kept = { ...p, learned_at: p.learned_at || Date.now() };
   _set(PROFILE_KEY, JSON.stringify(kept)); setEnrolledRaw(true); setLearnedAt(kept.learned_at); sync();
 }
@@ -70,6 +71,7 @@ let _forget = null;
 export function useForget(fn) { _forget = fn; }
 export function forgetVoice() {
   try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
+  _forgetThreshold();
   setEnrolledRaw(false); setLearnedAt(0);
   if (_forget) { try { _forget(); } catch (_) {} }
   sync();
@@ -88,12 +90,14 @@ export function sync() {
 // THE THRESHOLD (INI-078 item 4): the cosine to his voice above which a segment is his. Kept per DEVICE, like the
 // voice itself (it is a property of this mic in this room), and set by opening the app once with `?spk_thr=0.42`
 // (`?spk_thr=off` forgets it) — the number `python -m voice.voice_lock calibrate` reads from his labelled sessions.
-// With none, every verdict is «unsure» and is not sent: the ear admits every turn (fail-open).
+// With none, every verdict is «unsure» and is not sent: the ear admits every turn (fail-open). It belongs to the voice
+// it was measured against, so learning or forgetting the voice forgets it too (`saveProfile`, `forgetVoice`).
 const THR_KEY = "zaelar_spk_threshold";
+function _forgetThreshold() { try { localStorage.removeItem(THR_KEY); } catch (_) {} }
 const _param = (k) => { try { return new URLSearchParams(location.search).get(k); } catch (_) { return null; } };
 (() => {
   const v = _param("spk_thr");
-  if (v === "off") { try { localStorage.removeItem(THR_KEY); } catch (_) {} }
+  if (v === "off") _forgetThreshold();
   else if (v != null && Number.isFinite(parseFloat(v))) _set(THR_KEY, String(parseFloat(v)));
 })();
 export function threshold() {
@@ -106,6 +110,10 @@ export function threshold() {
 // reaches the brain while it is measured), both → none (every turn passes, as today).
 const CALIB = ["alone", "tv", "both"];
 export function calibLabel() { const v = _param("spk_calib"); return CALIB.includes(v) ? v : null; }
+/** Only a session of HIS voice may learn it: under `tv` or `both` the first segments would enrol the TV. */
+export const enrollAllowed = (calib = calibLabel()) => !calib || calib === "alone";
+/** The lock button waits (grey): on with no voice learned, or under a calibration label, whose verdict is the label. */
+export const lockWaits = () => on() && (!enrolled() || !!calibLabel());
 export function labelUnderCalibration(label, calib = calibLabel()) {
   if (!calib || label === "enroll") return label;
   return calib === "alone" ? "operator" : calib === "tv" ? "other" : "unsure";
@@ -129,4 +137,6 @@ export function setVoiceLock(v, by = "ui") {
 export const toggleVoiceLock = (by = "ui") => setVoiceLock(!on(), by);
 
 /** The tooltip's key: what the switch does NOW — off · on and filtering · on but nothing to filter against yet. */
-export const lockTitleKey = () => (!on() ? "orb.voice_lock_off" : enrolled() ? "orb.voice_lock_on" : "orb.voice_lock_unenrolled");
+const CALIB_KEY = { alone: "orb.voice_lock_calib_alone", tv: "orb.voice_lock_calib_tv", both: "orb.voice_lock_calib_both" };
+export const lockTitleKey = () => (!on() ? "orb.voice_lock_off" : calibLabel() ? CALIB_KEY[calibLabel()]
+  : enrolled() ? "orb.voice_lock_on" : "orb.voice_lock_unenrolled");
