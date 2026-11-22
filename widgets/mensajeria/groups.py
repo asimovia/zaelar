@@ -45,8 +45,8 @@ def ask_members(db: dict, platform: str, chat_id) -> bool:
         try:
             if now - float(row.get(k) or 0) < MEMBERS_REFRESH_S:
                 return False
-        except (TypeError, ValueError):
-            pass
+        except (TypeError, ValueError) as e:     # a malformed stamp reads as never asked, and says so
+            __import__("loguru").logger.debug(f"groups: {k} of {platform}:{chat_id} unreadable ({e!r})")
     db.setdefault("pending_chats", []).append({"platform": platform, "chatId": str(chat_id)})
     row["membersAskedAt"] = now
     return True

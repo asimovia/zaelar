@@ -1,4 +1,7 @@
-"""V2-728 — the «Tareas» tab RENDERS, with its four sub-tabs, and the counter counts his commissions.
+"""V2-728 — the «Tareas» tab RENDERS, with its sub-tabs, and the counter counts his commissions.
+
+Since INI-078 Q-2 a task that ended leaves the queue for his short-term memory: there is no «done» list, so its
+sub-tabs are three (now, repeating, waiting for its moment) and none asks for a finished scope.
 
 Why a real browser and not a source-text contract. Everything about this tab is a wiring question between
 four files — the store's one door that normalises the tab name, the CSS rule that decides whether the panel
@@ -178,21 +181,14 @@ def seen(run):
         pg.wait_for_timeout(700)
         out["live"] = pg.evaluate(READ)
 
-        for scope in ("done", "recurring", "scheduled"):
+        for scope in ("recurring", "scheduled"):
             pg.evaluate("""async (sc) => {
               const s = await import('/static/app/core/store.js?v=2');
               s.setTaskScope(sc); await s.fetchTaskScope(sc);
             }""", scope)
             pg.wait_for_timeout(400)
             out[scope] = pg.evaluate(READ)
-            if scope == "done":
-                # …and the button is CLICKED, because a drawn button that calls nothing looks identical.
-                btn = pg.query_selector(".cw-tasklist .cw-proc-row.hist .cron-b")
-                if btn:
-                    btn.click()
-                    pg.wait_for_timeout(300)
-                out["done"]["reopened"] = pg.evaluate("() => window.__reopened || []")
-                out["done"]["opened"] = pg.evaluate("() => window.__opened || []")
+
 
         # …and an empty list must SAY something rather than leave a blank panel. Emptied at the SERVER and
         # then refetched, not by writing the signal: an effect refreshes the visible scope whenever the live
@@ -235,21 +231,22 @@ def test_the_processes_tab_is_a_top_tab_and_crons_is_not_one(seen):
     assert not any(x.startswith("cron") for x in tabs), tabs
 
 
-def test_the_four_sub_tabs_are_rendered_in_order(seen):
-    """Four buttons AND four names. Counting nodes alone passes on four blank labels, which is exactly what
-    a missing i18n key produces — `t()` answers "" and the bar renders as four empty boxes."""
+def test_the_three_sub_tabs_are_rendered_in_order(seen):
+    """Three buttons AND three names. Counting nodes alone passes on blank labels, which is exactly what a missing
+    i18n key produces — `t()` answers "" and the bar renders as empty boxes."""
     subs = [x for x in seen["live"]["subtabs"] if x != "⚙"]
-    assert len(subs) == 4, subs
+    assert len(subs) == 3, subs
     assert all(x.strip() for x in subs), f"a sub-tab rendered with no label: {subs}"
-    assert len(set(subs)) == 4, f"two sub-tabs share a label: {subs}"
+    assert len(set(subs)) == 3, f"two sub-tabs share a label: {subs}"
     assert seen["live"]["activeSub"].strip() and seen["live"]["activeSub"] in subs
 
 
 # ── each sub-tab asks for ITS OWN list and paints it ────────────────────────────────────────────────────
 def test_each_sub_tab_fetches_its_own_scope(seen):
     asked = seen["scheduled"]["asked"]
-    for scope in ("live", "done", "recurring", "scheduled"):
+    for scope in ("live", "recurring", "scheduled"):
         assert scope in asked, f"nobody ever asked for the «{scope}» list: {asked}"
+    assert "done" not in asked, f"a finished list was asked for, and a task that ended is not one: {asked}"
 
 
 def test_the_live_list_shows_what_is_running_with_its_hour(seen):
@@ -257,38 +254,6 @@ def test_the_live_list_shows_what_is_running_with_its_hour(seen):
     assert "piso de alquiler en Gràcia" in titles, titles
     assert "mesa para 4 el sábado" in titles, titles
     assert any("desde" in m or "since" in m.lower() for m in seen["live"]["rowMetas"]), seen["live"]["rowMetas"]
-
-
-def test_a_finished_task_says_HOW_it_ended_and_a_failure_is_not_a_tick(seen):
-    """The outcome line is the thing a finished row was missing — and ✕ must not be ✓."""
-    assert "5 fuentes, sin incidencias" in seen["done"]["rowNotes"], seen["done"]["rowNotes"]
-    assert "agotadas" in seen["done"]["rowNotes"], seen["done"]["rowNotes"]
-    assert "✓" in seen["done"]["glyphs"] and "✕" in seen["done"]["glyphs"], seen["done"]["glyphs"]
-
-
-def test_only_a_finished_task_WITH_a_report_offers_to_reopen_it(seen):
-    """«Se va a esa lista, le da el botón y ve los datos derivados» (operator, 2026-09-20).
-
-    ONE button for two finished rows: the one whose report was kept. A button that opens nothing is worse
-    than no button, and before the task owned its result that was every older row — the 8-sheet cap had
-    already deleted it. Drawn off `has_results`, which the board answers per row."""
-    btns = seen["done"]["resultBtns"]
-    assert len(btns) == 1, f"one row has a report and the other does not; buttons drawn: {btns}"
-    assert btns[0].strip(), "the button has no label — a missing i18n key renders as an empty button"
-
-
-def test_and_clicking_it_asks_the_server_to_reopen_THAT_task(seen):
-    """The other half. A rendered button that calls nothing looks exactly like one that works, which is the
-    V2-690 lesson with a mouse: it is clicked here, and what the page SENT is what is asserted."""
-    assert seen["done"].get("reopened") == ["b1"], (
-        f"the click did not reach POST /api/tasks/reopen with the row's own id: {seen['done'].get('reopened')}")
-    # …and the CARD is asked for. The server deliberately emits no `show` (a click is the operator's hands,
-    # and the presentation door collapses `results::b1` and `results::b2` into one «results», which would
-    # suppress the second report while the first is open). The wall asks the desktop through the house
-    # `hb:*` document event instead — asserted here, because a POST that opens nothing is a dead button
-    # with a green network tab.
-    assert seen["done"].get("opened") == ["results::b1"], (
-        f"the reply came back and no app was asked for: {seen['done'].get('opened')}")
 
 
 def test_a_recurring_task_shows_its_cadence_and_its_next_moment(seen):
@@ -325,7 +290,7 @@ def test_the_rail_counter_matches_the_live_list(seen):
 # `document.createTextNode(String(v))`: a function becomes its own source. It throws nothing, it logs nothing,
 # and every assertion above this line stayed green while it was on his screen.
 def test_the_panel_never_paints_its_own_source(seen):
-    for scope in ("live", "done", "recurring", "scheduled", "blank"):
+    for scope in ("live", "recurring", "scheduled", "blank"):
         assert not seen[scope]["sourceLeak"], (
             f"the «{scope}» sub-tab is painting JavaScript at the operator: {seen[scope]['sourceLeak']!r}. "
             "A function reached the DOM layer where a node was expected and was String()-ed.")
@@ -335,7 +300,7 @@ def test_the_panel_has_no_form_to_create_a_job_by_hand(seen):
     """V2-883 — a periodic or scheduled job is created by ASKING the agent, which can read it back by reference and
     cancel it through one door; the hand-filled «when / name / what to do / Schedule» form is gone. Each row keeps
     its next run (above) and its delete button."""
-    for scope in ("live", "done", "recurring", "scheduled", "blank"):
+    for scope in ("live", "recurring", "scheduled", "blank"):
         assert seen[scope]["formFields"] == 0, f"«{scope}» still draws {seen[scope]['formFields']} form fields"
     for scope in ("recurring", "scheduled"):
         assert seen[scope]["rowDeletes"] == len(seen[scope]["rowTitles"]) > 0, (

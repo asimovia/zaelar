@@ -80,8 +80,8 @@ def _leaves(spec: dict) -> bool:
     try:
         from .effects import spec_leaves
         return spec_leaves(spec)
-    except Exception:  # noqa: BLE001 — unreadable: the friction the flags give
-        return False
+    except Exception as e:  # noqa: BLE001 — unreadable: the friction the flags give, and said
+        return __import__("loguru").logger.debug(f"actions: whether an act leaves is unread ({e!r})") or False
 
 
 def classify(spec: dict | None, name: str = "") -> str:

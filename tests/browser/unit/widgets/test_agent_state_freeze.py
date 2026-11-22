@@ -337,7 +337,7 @@ def test_the_run_sse_event_resolves_pausing_and_resumed_before_falling_back_to_s
     signal entirely. They have to resolve FIRST, not slip through the usual else."""
     body = SSE.read_text(encoding="utf-8")
     i = body.index('d.kind === "run"')
-    block = body[i:body.index('} else if (d.kind === "notify"', i)]
+    block = body[i:body.index('} else if (d.kind === ', i)]       # the run branch, up to whichever kind follows it
     assert '"pausing"' in block and "setPausing(true)" in block
     assert '"resumed"' in block and "setPausing(false)" in block
     assert block.index('"pausing"') < block.index("setPowerOff"), \

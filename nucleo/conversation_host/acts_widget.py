@@ -115,8 +115,8 @@ def waiting_on(base: str, action: str, payload: dict | None = None) -> dict | No
             if p.get("state") == board.WAITING and act_identity(str(pay.get("widget_id") or pay.get("id") or ""),
                                                                 str(pay.get("action") or ""), pay.get("payload")) == this:
                 return p
-    except Exception:  # noqa: BLE001 — unreadable: a task as before
-        return None
+    except Exception as e:  # noqa: BLE001 — unreadable: a task as before, and said
+        return __import__("loguru").logger.debug(f"acts_widget: the open questions of {base}:{action} unread ({e!r})")
     return None
 
 

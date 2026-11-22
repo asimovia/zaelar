@@ -64,7 +64,9 @@ def _route_in_browser(events):
             pg.on("pageerror", lambda e: errors.append(str(e)))
             await pg.route("http://zaelar.test/", lambda r: asyncio.ensure_future(
                 r.fulfill(status=200, content_type="text/html", body=_HTML)))
-            await pg.route("http://zaelar.test/app/**", lambda r: _serve(r, r.request.url))
+            # every client root the app imports from (`app/`, and the components beside it: `side/`, `chat-wall/`…)
+            for root in sorted(d.name for d in FRONT.iterdir() if d.is_dir()):
+                await pg.route(f"http://zaelar.test/{root}/**", lambda r: _serve(r, r.request.url))
             await pg.route("http://zaelar.test/api/**", lambda r: asyncio.ensure_future(
                 r.fulfill(status=200, content_type="application/json", body="{}")))
             await pg.goto("http://zaelar.test/")

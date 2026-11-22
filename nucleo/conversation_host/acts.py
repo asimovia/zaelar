@@ -263,8 +263,8 @@ class HostTools:
         try:
             from nucleo.acts import surface_owner
             return "provider_accepted" if surface_owner._LAUNCHED.get(str(effect_id or "")) else None
-        except Exception:  # noqa: BLE001 — unreadable: not known
-            return None
+        except Exception as e:  # noqa: BLE001 — unreadable: not known, and said
+            return __import__("loguru").logger.debug(f"acts: the receipt of {effect_id} unread ({e!r})")
 
     async def call(self, name: str, args: dict, *, effect_id: str | None, idempotency_key: str | None,
                    deadline_mono_ms: int) -> ToolResult:

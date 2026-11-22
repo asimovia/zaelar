@@ -22,8 +22,9 @@ from tests.memory.unit.memory_contract import BLESSED_INTERNAL_IMPORTS, MemoryCo
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 
-# Upper bound on internals leaks in PRODUCTION. It is a RATCHET: it can only go down. Measured today = 24.
-MAX_INTERNAL_IMPORTS = 24
+# Upper bound on internals leaks in PRODUCTION. It is a RATCHET: it can only go down. Measured today = 24; 19 on 2026-11-22
+# (the old turn's folders left with their imports of memory internals, INI-078 L1).
+MAX_INTERNAL_IMPORTS = 19
 
 _IMPORT_RE = re.compile(r"^[ \t]*from[ \t]+memory(\.[a-z_]+)?[ \t]+import[ \t]+(.+)$", re.MULTILINE)
 _SKIP_DIRS = ("/memory/", "/tests/", "/.venv/", "/TMP/", "/.meshkore/", "/.claude/")   # .claude/worktrees: other sessions' checkouts
