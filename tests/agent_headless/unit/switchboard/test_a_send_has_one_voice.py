@@ -71,6 +71,7 @@ def test_a_message_question_names_the_channel_it_leaves_by_and_a_down_one_is_sai
     names the person and the channel, and a channel that is down is refused BEFORE any question."""
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     from widgets import contract
+    from widgets.mensajeria import data as _md  # noqa: F401 — the card first (its actions import it back)
     from widgets.mensajeria.actions import send
     monkeypatch.setattr(send, "_sent_to", lambda p: {"ok": True, "name": "Tony Estupiñá Jerez", "platform": "whatsapp"})
     q = exit_gate.ready_question("mensajeria", "send_to", {"contact": "Tony", "text": "w_late"})

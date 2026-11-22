@@ -42,7 +42,9 @@ def door(monkeypatch):
     monkeypatch.setattr(worker_api, "_verify", lambda tid, tok: rec)
     monkeypatch.setattr(worker_api, "_piggyback", lambda tid: [])
     monkeypatch.setattr(worker_api, "_exec_allow", _exec)
-    monkeypatch.setattr("widgets.mensajeria.actions.send._sent_to",     # who and how: resolved (not what this tests)
+    from widgets.mensajeria import data as _md  # noqa: F401 — the card first (its actions import it back)
+    from widgets.mensajeria.actions import send as _send
+    monkeypatch.setattr(_send, "_sent_to",                              # who and how: resolved (not what this tests)
                         lambda p: {"ok": True, "name": p.get("contact") or p.get("to"), "platform": p.get("platform") or "whatsapp"})
     from nucleo import dispatch
     monkeypatch.setattr(dispatch, "get_record", lambda tid: rec)
