@@ -107,7 +107,9 @@ def apply_action(action: str, payload: dict) -> dict:
                 db["started_at"] = time.time() - (db["target_seconds"] - remaining)
                 db["paused_at"] = 0
                 _save(db)
-            return {"ok": True, "remaining": remaining, "running": remaining > 0}
+            if remaining <= 0:
+                return {"ok": False, "error": "nothing_to_start", "remaining": 0, "running": False}
+            return {"ok": True, "remaining": remaining, "running": True}
 
         elif action == "pause":
             db["remaining"] = _compute_remaining(db)

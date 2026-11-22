@@ -100,7 +100,7 @@ def _clean(raw) -> dict | None:
 
 
 def _places_in(payload: dict) -> list:
-    raw = payload.get("places") or payload.get("items") or payload.get("points") or []
+    raw = payload.get("places") or []      # one vocabulary: what its manifest declares (`fills`)
     if isinstance(raw, (str, dict)):
         raw = [raw]
     return [p for p in (_clean(r) for r in raw) if p][:_MAX_PLACES]
@@ -244,7 +244,7 @@ def apply_action(action: str, payload: dict = None) -> dict:
     db = _load()
     deadline = time.time() + 6.5
     if action in ("show", "add"):
-        raw = p.get("places") if p.get("places") is not None else (p.get("items") or p.get("points"))
+        raw = p.get("places")
         if isinstance(raw, str) and ("," in raw or re.search(r"\s(and|y|&)\s", raw, re.I)):
             # ONE text that may be SEVERAL places (demo pass 79, 2026-10-03, W1): «Griffith Observatory, Mount
             # Baldy, The Getty» was pinned as one place, and «highlight the second one» failed with «(1-1)» while
