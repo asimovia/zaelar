@@ -40,7 +40,7 @@ your messages, your files.
   text alike: it decides when you finished, talks and takes the quick acts, never does the work. A request
   that is work becomes a **task** — one durable row plus one *Brain Worker* (a headless coding-agent CLI session,
   resumable by id) that chooses its playbook, declares its end state and acts through the agent's own doors; the
-  task's ending is verified and written once, and Flash keeps talking while it works.
+  task's ending is verified and written once, and the manager keeps talking while it works.
 - **Memory that behaves like memory.** One local SQLite file (vectors + FTS5 + graph + forgetting), distilled
   after every turn and consolidated at night.
 - **Widgets, not walls of text.** Agenda, maps, music, video, photos, documents, messaging — opened,

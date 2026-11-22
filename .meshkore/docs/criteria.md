@@ -745,8 +745,8 @@ below is the first kind, or it names the mechanism that replaced the second.
 
 ## 4b · A task
 
-A request Flash identifies as work is a TASK: one row, one Brain Worker resumable by id, one writer of its ending.
-Flash keeps the conversation; the row is what both brains read.
+A request the conversation manager identifies as work is a TASK: one row, one Brain Worker resumable by id, one writer
+of its ending. The manager keeps the conversation; the row is what both read.
 
 - **CRIT-T1 · The row is the task's state; the worker session is a cache.** Every task is ONE row of `tasks` with
  what it waits for and how it resumes: `session_id` and `cwd` (a harness resumes by id but keeps no working

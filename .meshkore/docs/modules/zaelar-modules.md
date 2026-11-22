@@ -92,9 +92,8 @@ env-first); `BRAIN=direct`/`local` are plain-model baselines (no memory, no tool
   identity in `state`, no ephemeral preference made durable). `contacts.py` holds his contacts as structured memory
   (`contacts.who`).
 - **Web search** — the `search/` service (`zaelar-search.md`). The manager's `web_search` read
-  (`conversation_host/tools_read.py`) asks `search.find` for a fact in the same run; a hunt on a marketplace is the
-  `search_listings` act (`nucleo/acts/search_listing.py`); deep research is a task whose worker searches through the
-  bridge.
+  (`conversation_host/tools_read.py`) asks `search.find` for a fact in the same run; a hunt on a marketplace and deep research
+  are tasks whose worker searches through the bridge (a hunt starts on the service's listing route).
 - **The pulse** — `nucleo/pulse/loop.py` (~1 Hz) runs the orchestration; `scheduler.py` is zaelar's OWN cron backed
   by `memory.journal`; `cron_api.py` exposes `/api/cron` (the ⏰ panel); `sparks.py` fires scheduled tasks +
   double-gated sparks and triggers the memory consolidator off the hot path; `workers.py` supervises workers (a died
@@ -891,9 +890,9 @@ Ollama — nothing personal leaves the machine) and dumps content to `memory/`. 
   `pending_read` + **`pending_reply`** queues), `notify.py` (the proactive notice through `nucleo/pulse/notices`, shared throttle),
   `brief.py` (the combined numbered brief the brain sees), `ingest.py` (the bus seam: `connector.msg`/
   `connector.status`/`msg.mark_read`/**`msg.reply`**, `MarkReadInbox`/**`ReplyInbox`** per platform), `control.py`
-  (UI connect/disconnect), and `[[msg.*]]` dispatch routed by `item.platform`. **RESPONDER:** the FlashBrain
-  tool `reply_message` → the `mensajeria` `reply` data-op (`confirm:true`) → CONFIRM gate reads the draft and asks OK
-  → `pending_reply` → owner drains → `msg.reply` → the channel's connector sends. Generic across channels
+  (UI connect/disconnect), and `[[msg.*]]` dispatch routed by `item.platform`. **RESPONDER:** a reply is a worker's task — the
+  `mensajeria` `reply` action is not `direct` — whose worker asks his yes once at the exit door and acts by the card's
+  `reply` → `pending_reply` → `msg.reply` → the channel's connector sends; its receipt is the final line. Generic across channels
   (WhatsApp/Telegram reuse the same path). Writing first to a NAMED contact builds on contacts as PERSON-data in
   central memory, with channels per contact and default-channel deduction (`zaelar-contacts-sync.md`). How much of an account's past is copied
   and how much media stays on disk: `zaelar-messaging-history.md`.
@@ -1006,8 +1005,8 @@ unconfirmed is never done. `widgets/background.py` runs a widget's declared cycl
   row wait with an `ask_id` and one `ask` event; a spoken answer reaches its row by the model's `task_say` over the
   board of open processes (`nucleo/switchboard/`), `POST /api/tasks/{id}/answer` a screen one (criteria §4b).
   `nucleo/request/clarify_end.py` — a clarification ends with its conversation (moved on / expired), one `ask_closed`.
-  `nucleo/request/send_errand.py` — a send is ONE Brain Worker task with the `message` playbook; Flash only hands it
-  over. `nucleo/request/send_receipt.py` — the final line of a send is the connector's receipt.
+  `nucleo/request/send_errand.py` — the worker's method for ONE act that leaves (a message, a group act, an
+  invitation): who each person is, the declared fields, one yes at the exit door. `nucleo/request/send_receipt.py` — the final line of a send is the connector's receipt.
 - `nucleo/request/inline_answer.py` — the one `rerun` door every bound answer crosses (split from `inline_ask.py`,
   which keeps the ask and `claim`).
 - `nucleo/workers/prompts/playbook.py` + `catalog.py` — the worker's method (nine checkpoints), the playbook catalogue

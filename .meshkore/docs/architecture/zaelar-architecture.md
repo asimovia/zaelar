@@ -537,8 +537,8 @@ read by `nucleo/workers/exit_gate.py`; CRIT-T2a). A family's full set comes on r
 
 **The internal API (the worker's hands).** The worker reaches the agent only through the bridge (`nucleo/cli/bridge.py`
 → `/api/worker/act`, `nucleo/cli/worker_api*.py`, per-task token): `ask`/`wait`, `say`, `decide`, `act` (`use_tool`,
-`read_widget`/`show_widget`/`close_widget`, `widget_data` — a leaving act crosses the same message door Flash uses
-(`nucleo/workers/exit_gate.py`) —, `spawn`, `schedule`, `not_mine`, `mesh_serve`, `rules`/`propose_rule`, task files `file_put`/`files`, `verify`), plus the CLIs
+`read_widget`/`show_widget`/`close_widget`, `widget_data` — a leaving act crosses the exit door
+(`nucleo/workers/exit_gate.py`), where his yes is read for its own `ask_id` —, `spawn`, `schedule`, `not_mine`, `mesh_serve`, `rules`/`propose_rule`, task files `file_put`/`files`, `verify`), plus the CLIs
 `cli/widget.py`, `cli/mem.py`, `cli/nav.py`, `cli/report.py`, `cli/mesh.py`. Policy (ALLOW/CONFIRM/DENY) is evaluated
 at the door, every act records its artefact on the row and emits one `worker_act` event (`nucleo/workers/task_files.py`).
 **Taint:** an untrusted read (web, a page, inbound mail or message, a network agent's answer) marks THAT session
@@ -591,8 +591,7 @@ action's `slots` (`{"recipient": {"key": "contact", "from": "his_words"}, "chann
 `reading` (the task's carried reading names it), `held` (his sure order over the row he saw is the yes), `card`,
 `composed` — and the exit's event records each slot's source (`his` · `reading` · `held` · `card` · `agent` ·
 `stranger` · `none`). A call through `rows.*` fills the card's own row: its slots are the card's. An undeclared card
-gets the defaults its payload declaration implies (`contact`, `channel`). The card's licence, the leave rule
-(`message.asked_if_leaving`, shared with Flash) and the session taint stay beside it. `nucleo/consequence.DOORS` is deliberately NOT derived from it: those
+gets the defaults its payload declaration implies (`contact`, `channel`). The card's licence and the session taint stay beside it. `nucleo/consequence.DOORS` is deliberately NOT derived from it: those
 are the turn's dry-run funnels (speech, memory, the worker's own doors), wider than the world.
 
 **His order is the yes over a row he has seen.** A widget whose act delivers a row held for his word declares

@@ -99,22 +99,24 @@ widget, and the side panel's tabs — declared data (`declared.json`, `acts`) ca
 act names is resolved against the catalogue of manifests, so a new widget needs no code. Acting INSIDE a widget is one
 generic act, `widget_action(widget, action, payload)`: the action must be one the manifest declares (the widget in
 front and `read_widget` give them with their fields), and WHO runs it is read from that manifest
-(`widgets/actions.classify`, CRIT-T2e): an act that does not leave runs here, through the data-op door every tap takes
-(`data_ops.dispatch_and_report`, on the engine's loop) — a `confirm` act asks his yes on its row through the one asker
-first — and an act whose output lives in its card brings the card; an act that declares `external.send` (a group
-created or left, an invitation) is a TASK, opened here through the one errand door with the act as its `first_act`:
-its worker asks at its exit door, acts and verifies its `done_when`. A message is its owner's (below). Music and video
+(`widgets/actions.classify`, CRIT-T2e): by default an action is WORK, and only one declared `"direct": true` (one call
+that ends in itself, never an act that leaves; `widgets/actions.direct`) runs here, through the data-op door every tap
+takes (`data_ops.dispatch_and_report`, on the engine's loop) — a `confirm` act asks his yes on its row through the one
+asker first — and an act whose output lives in its card brings the card. Its receipt says whether the widget is still
+`on_screen`, so a following «close it» closes the widget. Work (a message, a group act, an invitation, a search
+outside) is named to the model without fields, marked `(task)`, and is a TASK opened through the one errand door with
+the act as its `first_act` and his words, never a payload: its worker asks at its exit door, acts and verifies its
+`done_when`. Music and video
 are widgets like any other: playing is their cards' own declared actions.
 His errands are acts too (`acts_tasks.py`): start one by the one errand gateway, resume the pending ones TASKS lists by
 id, reopen a finished one, stop one by the one cancel door, cancel a scheduled job, open the browser for him to sign
-in. And before the model is called, his words are offered to the host's `Route` (`routing.py`): with a process of his
-in course or a row waiting on his answer, the switchboard decides whether they are for it — a door that takes them
-answers with its line and no model is paid; with nothing open it costs nothing. A message has ONE owner (`nucleo/send`):
-with a draft open his sentence is read against it first; the model's `send_message` — or a widget's message act — is
-handed to the owner with his words, and the owner's line is what he hears. Nothing leaves before his yes over one
-person and a text, by the owner's lane: the switch lets the manager run with every other outside write held but the
-lanes it carries (`declared.json` `sends_by`: the owner's, his hand on a card, and a task's worker's act he said yes to
-at its exit door, each let go with a minus in `ZAELAR_HOLD_OUTBOUND`). His words of every answered batch are filed by the
+in. Before the model is called, his words pass the host's `Route` (`routing.py`), which keeps the batch and decides nothing:
+only a verbatim shortcut acts there, as the declared call the model would make; an open process gets his words only by
+the model's `task_say(#n)`. A message is a worker's task like any act that leaves (`widget_action` or `start_task`,
+named without fields and opened with his words): nothing leaves before his yes at the exit door, read for the question
+he heard by its `ask_id`. The switch lets the manager run with every other outside write held but the lanes it carries
+(`declared.json` `sends_by`; his hand on a card and a task's worker's act he said yes to, each let go with a minus in
+`ZAELAR_HOLD_OUTBOUND`). His words of every answered batch are filed by the
 memory agent (`record.py`, typed or voice as they came; a batch closed silent is never filed), and a note he leaves for
 support is an act of its own (`note_for_support`): his words kept on the timeline, nothing else done. The agent
 itself is changed by its own doors (`acts_self.py`): its name, how it listens, the rules and the style he dictates
@@ -124,14 +126,12 @@ reads as it stands. A widget's life — built or changed (an errand of kind code
 restored (his yes on its row), a name it opens by — and pictures shown go through theirs (`acts_life.py`). His network
 too (`acts_network.py`): a cluster joined after his yes on the Clusters tab's row, a message to a cluster by the bridge's
 tag door (said as sent only when it left), a collaboration's goal, his friends' agents by name — a message into a
-cluster or to a friend's agent is a leaving type (`cluster.send`, `a2a.message`) and stays held at the gateway while
-only the owner's lane is let go; what the network holds
-is the `network` topic of `read_state`. A listings hunt
-(`search_listing.hunt`): the rows on his results sheet, the deep search started by itself when they are too few, and
-the fact — how many, the rows with their evidence — said by the model. The first-run presentation (once per install,
+cluster or to a friend's agent is a leaving type (`cluster.send`, `a2a.message`) and stays held at the gateway unless its lane is let go; what the network holds
+is the `network` topic of `read_state`. A listings hunt is a worker's task, whose first resource is the search
+service's listing route. The first-run presentation (once per install,
 language data, `nucleo/self/presentation.py`) rides every run as a PRESENT block while it is owed, and the batch whose
 reply named the agent settles it. A process of his in course or waiting on him is not routed before the model: it sees it in TASKS and answers it with
-`task_say`, by the one delivery door (R-3); only an open message draft reads his words first. An errand the model starts carries what it decided — its kind, its consent class, the surface he will look
+`task_say`, by the one delivery door (R-3). An errand the model starts carries what it decided — its kind, its consent class, the surface he will look
 at and the declared action it starts with, `start_task`'s arguments whose choices are read from the modules that own
 them — with his words; a widget it orders built is his sure order (C4). Before the model only the Route's first stage acts, the Shortcut (`conversation_host/shortcut.py`, node 13.134):
 his WHOLE utterance, when it is verbatim a row of `i18n/genesis/<code>/shortcut.json`, is the SAME declared call the
@@ -282,8 +282,6 @@ produces a flow for it to read.
 ## Not done yet
 
 The package runs for his text and his voice (the only path). It READS, STOPS and carries out the canvas and panel
-acts, a widget's declared actions (music and video included), his errands, his messages, the agent itself and a
-widget's life, his network and the listings hunt (F2 steps 1-7c); the other acts that leave stay listed as held;
-they come one by one through the existing single doors (the widget action runner, dispatch, the send owner), never
-rebuilt.
-The public architecture diagrams show the package and mark those acts as next.
+acts, a widget's `direct` actions (music and video included), his tasks (every act that leaves is one, a message
+included), the agent itself and a widget's life, and his network. A lane not let go in `ZAELAR_HOLD_OUTBOUND` stays
+held at the gateway.

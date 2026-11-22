@@ -51,7 +51,7 @@ res.failure      # {kind, detail} when the chain collapsed (captcha · quota · 
 
 The old import paths under `nucleo.*` (`websearch`, `listing_search`, `listing_extract`, `browser_search`,
 `image_search`) are gone: every caller imports `search.*`. The conversation manager reaches it through its `web_search`
-read (`nucleo/conversation_host/tools_read.py`) and the `search_listings` act (`nucleo/acts/search_listing.py`).
+read (`nucleo/conversation_host/tools_read.py`); a listings hunt is a worker's task whose first resource is the service's listing route.
 
 ## Providers and keys (names only)
 
@@ -98,10 +98,8 @@ reads it and adds the catch-all row; the metering coverage gate fails otherwise)
 
 ## Boundaries and extension points
 
-- `search_listings` (the listing fast pass, `nucleo/acts/search_listing.py`) calls `listing.search` directly — it
-  already IS the service's ladder and owns the sheet handoff; `show_images` (`nucleo/acts/images.py`) calls
-  `browser.images` directly. Both carry
-  the service's shape through the sheet doors.
+- `show_images` (`nucleo/acts/images.py`) calls `browser.images` directly and carries the service's shape through the
+  sheet doors. A listings hunt is no longer a manager act: it is a worker's task, which reaches `listing.search` first.
 - `find()` for a `local_service` asks the lead chain first (his words plus the place) and a places provider only when
   that found nobody: on twelve ES/US local requests the lead chain scored 7.3 of 10 and Foursquare 2.2 (4.0 with a
   model-shaped query). `unshown` says which requested data the rows cannot show.

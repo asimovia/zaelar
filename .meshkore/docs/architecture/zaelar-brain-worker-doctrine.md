@@ -137,7 +137,7 @@ The reasoning is open; the FRAME it runs in is fixed, the same for every errand 
   rules); a family's full text comes on request — `python -m nucleo.cli.bridge catalog <family>`, read locally. A brief
   over its measured ceiling is a defect: model time is most of a worker's wall, and the first request is the slowest.
 - **The internal API is the worker's only hands.** Everything it does to the agent goes through the bridge
-  (`/api/worker/act`, per-task token) to the same doors Flash uses, consent inside each door; a session that read a
+  (`/api/worker/act`, per-task token) to the same doors the conversation manager uses, consent inside each door; a session that read a
   stranger's text is tainted and its exits ask him.
 
 ## 5b. What the reasoning half is allowed to look like
