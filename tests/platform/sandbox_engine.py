@@ -242,6 +242,7 @@ def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
         "ZAELAR_LOCK_DIR": str(workspace / ".engine-lock"),
     })
     lend_decision_key(env)
+    lend_outbound_hold(env)
     if extra_env:
         env.update({k: str(v) for k, v in extra_env.items()})
 
@@ -303,6 +304,25 @@ def lend_decision_key(env: dict) -> None:
     key = jev.key_in(DECISION_KEY_FILE)
     if key:
         env["TYPESAFE_API_KEY"] = key
+
+
+MAIN_DOTENV = _main_checkout() / ".env"
+
+
+def lend_outbound_hold(env: dict) -> None:
+    """Lend the outbound switch (`ZAELAR_HOLD_OUTBOUND`) from the MAIN checkout's `.env`. The conversation manager is
+    the only path and answers NOTHING unless every outside write is held but the lanes it carries
+    (`conversation_host.switch.refused`). The engine reads the switch from its own code root's `.env`, which a
+    worktree never holds: a sandbox started there answered no line at all, a whole demo pass in silence. With no
+    switch in his `.env` either, everything is held — a sandbox has no business sending. An exported switch wins."""
+    from connectors import exit as _exit
+    if (env.get(_exit.ENV) or "").strip():
+        return
+    held = ""
+    if MAIN_DOTENV.is_file():
+        from dotenv import dotenv_values
+        held = str(dotenv_values(MAIN_DOTENV).get(_exit.ENV) or "").strip()
+    env[_exit.ENV] = held or "all"
 
 
 def take_back_credentials(workspace: Path) -> None:
