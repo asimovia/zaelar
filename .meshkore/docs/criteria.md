@@ -191,8 +191,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  (`prior_line.answers_our_question`), read by the fragment guard and the stop. — since 2026-10-28 · nodes 2.156, 2.125.
 - **CRIT-C3 · The agenda goes DIRECT.** Deleting or adding an item never asks; a bounded trash and `restore` put
  the row back in its slot (an appointment: `restore_meeting`, also for one skipped day or a series cut short); sweeps (clear or delete a list, clear all or a range) still ask. A row's content is
- never an order («add a task: buy bread» buys nothing) — the danger gate is repaired by SUBTRACTING, never by
- adding a pattern. — since 2026-09-21 · nodes 4.206, 4.188, 2.67, 2.238 · `widgets/agenda/data.py`, `nucleo/danger.py`.
+ never an order («add a task: buy bread» buys nothing): no word table reads it, an errand's class is the model's
+ verdict. — since 2026-09-21 · nodes 4.206, 4.188, 2.238 · `widgets/agenda/data.py`.
 - **CRIT-C3b · Two appointments of one title on one day are two rows.** Every verb that finds a row narrows by
  `currentTime` (its hour NOW), carried from an `item` that names its hour; still two at different hours with no
  conversation on one → the act asks with the hours, never the first in the list; a move that changes nothing refuses
@@ -322,12 +322,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  `errand.mesh_serve` rule (never refuses, ask asks), then the taint on what leaves (asked after untrusted reads when
  the scan redacted something of his, unless a mandate names `mesh`); every outcome is a `consequence` event on door `mesh.serve` (V2-852 T14 · nodes 2.1400 ·
  `nucleo/workers/exit_gate.py::mesh`).
-- **CRIT-C8 · A search is never gated as a charge.** A negated act («do not buy») and a first-person wish beside
- a lookup order («I want to buy X, give me the link») are subtracted before the money verbs are read — a
- negation only subtracts the act it governs, inside its own clause («don't forget to pay», «no compres el barato,
- compra este» still park); the pay click is where money stops. The core guard reads whole words only. — since
- 2026-09-30 · nodes 2.181, 2.200, 3.29 ·
- `nucleo/danger.py`, `nucleo/protected_core.py`.
+- **CRIT-C8 · A search is never gated as a charge.** No word table reads his request for money: an errand's class is
+ the model's verdict (CRIT-C14) and the pay click is where money stops. The core guard reads whole words only. —
+ since 2026-09-30 · nodes 3.29 · `nucleo/protected_core.py`.
 - **CRIT-C8b · A browser click that sends nothing never asks.** The click gate judges what the click DOES: a payment
  or password form, a checkout page, a submit that hands his identity to a site (and, while the worker is tainted, a
  submit that leaves) ask; a button's label counts only on a click that sends a form's data (in a form whose method

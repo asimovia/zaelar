@@ -128,7 +128,7 @@ def _es(fn):
 
 
 def test_a_money_order_promises_the_amount_before_charging():
-    q = _es(lambda: danger.confirm_question("Renueva mi cuota del gimnasio de este mes"))
+    q = _es(lambda: danger.confirm_question("Renueva mi cuota del gimnasio de este mes", cls="moves_money"))
     assert "mueve dinero" in q.lower()
     assert "importe" in q                     # la promesa que el tester echó en falta
     assert "sin tu OK" in q
@@ -136,7 +136,7 @@ def test_a_money_order_promises_the_amount_before_charging():
 
 def test_the_money_promise_survives_the_translation():
     """The promise is the POINT of this question, so it has to be in every language's version of it."""
-    q = danger.confirm_question("Renew my gym membership for this month")   # default language: English
+    q = danger.confirm_question("Renew my gym membership for this month", cls="moves_money")   # default language: English
     assert "moves money" in q.lower() and "exact amount" in q.lower() and "your OK" in q
 
 
@@ -144,33 +144,21 @@ def test_a_non_money_irreversible_keeps_the_generic_question():
     """Deleting an account or publishing an ad is irreversible but costs nothing: promising an amount would be
     meaningless."""
     for req in ("borra la cuenta", "publica el anuncio en Wallapop", "cancela mi suscripción a Netflix"):
-        q = _es(lambda: danger.confirm_question(req))
+        q = _es(lambda: danger.confirm_question(req, cls="account_change"))
         assert "mueve dinero" not in q.lower(), req
         assert "irreversible" in q, req
 
 
-def test_moves_money_is_a_SUBSET_of_dangerous():
-    """Everything that moves money stops at the gate; not everything that stops at the gate moves money."""
-    for req in ("Paga la factura de la luz antes del día 5", "renuévame la cuota del gimnasio",
-                "compra la moto que te he dicho", "contrata la tarifa nueva de la luz"):
-        assert danger.moves_money(req) and danger.is_dangerous(req), req
-    for req in ("borra la cuenta", "publica el anuncio en Wallapop"):
-        assert danger.is_dangerous(req) and not danger.moves_money(req), req
-
-
-def test_a_reminder_about_money_moves_no_money():
-    """The same reminder distinction as in the rest of the module: «recuérdame pagar la cuota» does not charge anything."""
-    assert not danger.moves_money("recuérdame pagar la cuota del gimnasio")
-
-
 def test_the_live_line_carries_the_amount_promise(monkeypatch):
-    """The next turn must not contradict what was just promised to the operator."""
-    dispatch.remember_confirm("9", "Renueva mi cuota del gimnasio de este mes", _Task())
+    """The next turn must not contradict what was just promised to the operator — said by the errand's CLASS (the
+    model's verdict carried in its context), never by the words of the request."""
+    money = {"errand_class": {"choice": "moves_money", "confidence": 0.9}}
+    dispatch.remember_confirm("9", "Renueva mi cuota del gimnasio de este mes", _Task(context=money))
     line = dispatch.confirm_line()
     assert "MUEVE DINERO" in line
     assert "importe exacto ANTES de cobrar" in line
     dispatch._PENDING_CONFIRM.clear()
-    dispatch.remember_confirm("10", "borra la cuenta", _Task())
+    dispatch.remember_confirm("10", "paga la factura de la luz", _Task())     # money words, no money class
     assert "MUEVE DINERO" not in dispatch.confirm_line()
 
 

@@ -343,7 +343,6 @@ _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
     "nucleo/actionmap/executor.py",
     "nucleo/circuit/__init__.py",   # MOVED from nucleo/circuit.py (refactor2710-02 T-00)
     "nucleo/consent.py",
-    "nucleo/danger.py",
     "nucleo/dispatch/confirm.py",
     "nucleo/errands/__init__.py",
     "nucleo/errands/book.py",
@@ -1054,6 +1053,8 @@ _TOTAL_MAX += 2      # 2026-11-22: an entry a stop closed keeps its words, marke
 _PACKAGE_CEILINGS["widgets"] += 168      # 2026-11-22: the messaging GROUP screen — one platform-agnostic group model (`mensajeria/groups.py`: members, messages, files, its tab), `open {tab}`, members asked through the chat list's own queue, and the card's read names the chats of his real list (`chatlist.answer`)
 _PACKAGE_CEILINGS["connectors"] += 62    # same: one chat's info answer on `connector.chats` (`chat_id`, never moving the cursor), WhatsApp's `/chat/:id` members and Telegram's `iter_participants` on the chat-list drain
 _TOTAL_MAX += 230    # same, measured
+_TOTAL_MAX -= 513    # 2026-11-22: the word readers of `nucleo/danger.py` went; the parked question is worded by the class — measured
+
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())

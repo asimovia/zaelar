@@ -198,7 +198,7 @@ DOMAINS: list[dict] = [
             "paths": ["tests/browser/unit/documento/test_the_blank_sheet_holds_one_thing_to_read.py",
                       "tests/browser/unit/documento/test_the_sheet_goes_to_a_section.py"]},
         {"id": "2.2", "title": "Bucle de diálogo y anti-degeneración", "ch": UNIT, "paths": ["tests/agent_headless/unit/test_loop.py", "tests/agent_headless/unit/flash/test_the_wait_goes_out_with_the_rows.py"]},
-        {"id": "2.3", "title": "Prompt / skeleton / chispas", "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_promise_backstop_window.py", "tests/agent_headless/unit/flash/test_local_business.py", "tests/agent_headless/unit/flash/test_ending_a_commitment.py", "tests/agent_headless/unit/flash/test_browser_progress_is_stated.py", "tests/agent_headless/unit/flash/test_opening_a_card_is_not_delivering.py", "tests/agent_headless/unit/flash/test_a_wall_names_where_to_go_next.py", "tests/agent_headless/unit/flash/test_finished_browser_task_is_a_fact.py", "tests/agent_headless/unit/test_skeleton.py", "tests/agent_headless/unit/test_sparks.py"]},
+        {"id": "2.3", "title": "Prompt / skeleton / chispas", "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_promise_backstop_window.py", "tests/agent_headless/unit/flash/test_local_business.py", "tests/agent_headless/unit/flash/test_browser_progress_is_stated.py", "tests/agent_headless/unit/flash/test_opening_a_card_is_not_delivering.py", "tests/agent_headless/unit/flash/test_a_wall_names_where_to_go_next.py", "tests/agent_headless/unit/flash/test_finished_browser_task_is_a_fact.py", "tests/agent_headless/unit/test_skeleton.py", "tests/agent_headless/unit/test_sparks.py"]},
         {"id": "2.4", "title": "Cliente LLM rápido, reintento y RELEVO por latencia", "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_provider_chain.py", "tests/agent_headless/unit/flash/test_the_relay_ceiling_does_not_revive_a_dead_tier.py", "tests/agent_headless/unit/flash/test_the_text_channel_relays_too.py", "tests/agent_headless/unit/flash/test_same_account_relay.py", "tests/agent_headless/unit/flash/test_zai_is_the_workers_only.py", "tests/agent_headless/unit/flash/test_the_third_surface_shows_pills_too.py", "tests/agent_headless/unit/flash/test_the_artifact_shows_the_memory_it_was_given.py", "tests/cluster/unit/test_brain_relay.py", "tests/agent_headless/unit/workers/test_deepseek_rung.py", "tests/agent_headless/unit/flash/test_fast_client.py", "tests/agent_headless/unit/flash/test_fast_client_retry.py", "tests/agent_headless/unit/flash/test_a_client_is_never_shared_across_event_loops.py", "tests/agent_headless/unit/flash/test_voice_failover.py"]},
         {"id": "2.5", "title": "Escalado / dispatch / workers", "ch": UNIT, "paths": [
             # V2-530 — un encargo se LLAMA algo, y no es la cadena con la que se pidió. Medido en la sesión
@@ -362,9 +362,6 @@ DOMAINS: list[dict] = [
             # isolation and the chain was not, which is what let a created widget be opened by nobody.
             "tests/agent_headless/unit/workers/test_widget_creation_chain.py",
             "tests/agent_headless/unit/agentes/test_agentes.py",
-            # las 3 decisiones que hundieron la sesión del 2026-08-02 (llenar≠programar · confirm-gate sobre una
-            # investigación · la frase del operador perdida al pisarse los turnos del STT)
-            "tests/agent_headless/unit/test_search_report_flow.py",
             # el worker se ve trabajar desde el primer segundo (narración → observabilidad, nunca voz)
             "tests/agent_headless/unit/workers/test_worker_narration.py",
             # el worker puede llamar a sus puentes a la primera (intérprete real + allowlist completo)
@@ -486,17 +483,6 @@ DOMAINS: list[dict] = [
             # vacía para siempre. Un confirmado es una CONTINUACIÓN, como el relevo de proveedor.
             "tests/agent_headless/unit/test_a_confirmed_errand_keeps_its_sheet.py", "tests/agent_headless/unit/test_escalate_hygiene.py",
             "tests/agent_headless/unit/flash/test_frontend.py", "tests/agent_headless/unit/flash/test_memory_cache.py"]},
-        # V2-748 — la sesión 48e85cd5: «añade una nueva tarea, que sea comprar el pan» y «borra la tarea
-        # cuatro de compra del pan». El gate de irreversibles leyó el TÍTULO de la fila como la orden, así
-        # que dos escrituras de agenda se aparcaron pidiéndole un OK para un cargo que nadie proponía; y
-        # como `moves_money` corre la misma cadena de restas, su «sí» abrió el NAVEGADOR a buscar pan en
-        # internet. El backstop de la voz, además, disparó con la data-op YA despachada. Más ancho que el
-        # incidente: TODA frase sobre «la compra» —la lista de la compra, el ejemplo del propio widget—
-        # era un encargo de dinero para un navegador.
-        {"id": "2.67", "title": "Ninguna de las 30 órdenes de la agenda es una compra: ni irreversible, ni "
-                                "dinero, ni trabajo de navegador — y el backstop no desmiente a la pantalla",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/test_a_row_of_his_own_list_is_not_a_purchase.py"]},
         # V2-750 — la sesión b41925f6: «Entonces, vamos a hacer una cosa, ábreme el widget de vídeo».
         # `looks_like_create_widget` casó `hacer una cosa, abreme el widget` y mandó la orden al
         # GENERADOR: dos minutos de Brain Worker y un reproductor de vídeo duplicado en su catálogo
@@ -1073,18 +1059,14 @@ DOMAINS: list[dict] = [
                                 "la frase «no se ha tocado nada»",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/"
                                   "test_what_already_ran_is_a_fact_of_the_turn.py"]},
-        # V2-707 F6 — UNA QUEJA SOBRE LO YA HECHO NO ES UN ENCARGO. Sus tres quejas abrieron tres tareas de
-        # Brain Worker (i=10820, i=10856, i=10918), cada una aparcada en la puerta de irreversibles y
-        # descartada, mientras se le abrían superficies en el canvas y él pedía explicaciones. El arreglo es
-        # una RESTA en `danger.is_dangerous` —el clasificador que leen los TRES decisores— con la técnica que
-        # ese módulo ya usa dos veces: recortar la cláusula antes de buscar el verbo.
+        # V2-707 F6 — a complaint about what was done opened a parked Brain Worker task; an errand's class is
+        # now the model's verdict, never his words.
         {"id": "2.66", "title": "Lo que YA SE EJECUTÓ está en el prompt del cerebro rápido · «all thirty one» son "
                                 "31, y una FECHA sigue sin contar como cuenta",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/"
                                   "test_work_already_done_is_not_a_second_worker.py"]},
-        {"id": "2.65", "title": "Una queja sobre lo ya hecho no es una orden de hacerlo: el clasificador que "
-                                "leen los tres decisores recorta la cláusula en pasado · y una queja que "
-                                "TERMINA en una orden conserva la orden",
+        {"id": "2.65", "title": "A complaint about what was done is not an order: with no class verdict it starts "
+                                "nothing that asks, and the model's sure critical class still asks",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_complaint_is_not_an_errand.py"]},
         {"id": "2.62", "title": "Una acción que la puerta RECHAZÓ no se recuerda como hecha: el sello sigue al "
                                 "resultado, así que el reintento corregido —que el propio rechazo pide— sí corre",
@@ -3695,13 +3677,6 @@ DOMAINS: list[dict] = [
         {"id": "2.201", "title": "A data-op that did not run is said, and «Done.» never stands over it",
             "ch": UNIT,
             "paths": ["tests/voice/unit/test_an_op_that_did_not_run_is_said.py"]},
-        {"id": "2.200", "title": "The irreversible-act gate reads the ORDER, not the words (V2-509): one table of phrases — a negation subtracts only the act it governs, a money word a preposition governs is the topic, a link or price request, a modal buy inside a search, a row of his own list and a complaint are not charges",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/test_the_gate_reads_the_order_not_the_words.py"]},
-        {"id": "2.181", "title": "A request for a link or a price is not a charge: a negated act and a first-person "
-                                 "wish beside a lookup order are subtracted before the money verbs are read",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/test_a_link_request_is_not_a_charge.py"]},
         # Demo passes 33-54 (2026-09-29) — the audit's fixes, one node each.
         {"id": "2.178", "title": "hbmesh names its two forms when a worker misuses it",
             "ch": UNIT,
@@ -3748,9 +3723,6 @@ DOMAINS: list[dict] = [
         {"id": "2.144", "title": "An on-demand mail order wakes the email connector instead of waiting out its poll",
             "ch": UNIT,
             "paths": ["tests/connectors/unit/test_an_on_demand_mail_order_wakes_the_poll.py"]},
-        {"id": "2.143", "title": "A modal buy inside a search is not a charge",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/test_a_modal_buy_inside_a_search_is_not_a_charge.py"]},
         {"id": "2.140", "title": "A cluster's error status says why",
             "ch": UNIT,
             "paths": ["tests/cluster/unit/test_a_cluster_error_says_why.py"]},

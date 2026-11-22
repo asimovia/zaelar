@@ -172,8 +172,8 @@ def test_the_spend_gate_asks_in_his_language():
     """20:45:05, fired by the STT rendering «pause» as «pay» — so he got a money warning, in Spanish, over a
     request to pause the music."""
     from nucleo import danger
-    en = _in("en", lambda: danger.confirm_question("pay the booking with my card"))
-    es = _in("es", lambda: danger.confirm_question("paga la reserva con mi tarjeta"))
+    en = _in("en", lambda: danger.confirm_question("pay the booking with my card", cls="moves_money"))
+    es = _in("es", lambda: danger.confirm_question("paga la reserva con mi tarjeta", cls="moves_money"))
     assert "moves money" in en.lower() and "charge" in en.lower()
     assert "mueve dinero" in es.lower()
 

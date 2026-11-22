@@ -319,12 +319,11 @@ def confirm_line() -> str:
         return (f"UNA CONFIRMACIÓN QUE LE PEDISTE CADUCÓ SIN RESPUESTA: «{str(_e.get('request') or '')[:120]}». "
                 f"Esa tarea NUNCA EMPEZÓ y no va a empezar sola — no digas que sigue en marcha ni que esperas "
                 f"novedades suyas. Si sale a colación, dilo y ofrece retomarla desde cero.")
-    from nucleo import danger as _danger_line
-    # If mueve DINERO is says here also (V2-129): the operator already oyo «no hago ningun cargo without decirte the
-    # importe», and the turn siguiente no can contradecir esa promesa.
+    # A money class is said here too (V2-129): he already heard «nothing is charged without the amount», and the
+    # next turn must not contradict that promise. The class is the model's verdict the errand carries, never words.
     money = (" MUEVE DINERO: le prometiste decirle el importe exacto ANTES de cobrar nada, así que ni lo pagues"
              " ni digas que está pagado hasta haber mirado la cifra y habértela confirmado él."
-             if _danger_line.moves_money(p["request"]) else "")
+             if ((p.get("context") or {}).get("errand_class") or {}).get("choice") == "moves_money" else "")
     if p.get("code_change"):
         # V2-757 — not «irreversible»: a card being built or rewritten is expensive and visible, not
         # dangerous, and the brain must not dress the question up as a warning. What it MUST not do is

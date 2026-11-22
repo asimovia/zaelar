@@ -46,7 +46,6 @@ _SKIP_DIRS = {".venv", "node_modules", "__pycache__", ".git", "vendor", "tests",
 #: loses them re-widens a pattern that was deliberately narrowed. A module joins this list when its rules
 #: are load-bearing enough that «why is it like this» cannot be answered from the code alone.
 _CRITICAL = (
-    "nucleo/danger.py",          # the classifier the three decision points read
     "widgets/contract.py",       # the V2-705 refusal that stopped 147 DELETEs
     "nucleo/errands/party.py",   # the highest-consequence mouth in the engine
     "widgets/rows.py",           # the generic data door, where the friction is the RADIUS
@@ -117,13 +116,3 @@ def test_a_critical_module_says_what_it_is_for(rel):
     assert len(doc) >= 200, (
         f"{rel}'s preamble is {len(doc)} chars. This module's rules are load-bearing: what it is FOR, and "
         f"which incident shaped it, has to survive the next agent who reads only this file.")
-
-
-def test_the_gates_docstring_still_names_its_sibling_and_its_three_readers():
-    """The two facts the destroyed docstring carried that nothing else in the repo states: this gate is the
-    SIBLING of the browser's per-click one, and three decision points read this module for three different
-    questions. Losing either is how the four vocabularies drifted apart in the first place."""
-    doc = ast.get_docstring(ast.parse((ENGINE / "nucleo/danger.py").read_text(encoding="utf-8"))) or ""
-    assert "navegador" in doc, "the browser gate is its sibling and the docstring has to say so"
-    for reader in ("is_dangerous", "moves_money", "ends_a_commitment"):
-        assert reader in doc, f"the docstring no longer says what {reader} is for"

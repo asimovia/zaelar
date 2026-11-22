@@ -35,7 +35,6 @@ def events(monkeypatch):
 
 @pytest.mark.parametrize("lang", ["es", "en"])
 def test_the_words_no_longer_decide_the_class_only_the_brief_does(events, lang):
-    assert danger.is_dangerous(PAYS[lang]), "the vocabulary would have parked this — the premise of the test"
     assert errand.class_of(None, PAYS[lang]) == "none", "with no verdict the words decided the class"
     assert errand.class_of({"choice": "none", "confidence": 0.6}, PAYS[lang]) == "none"
     assert errand.class_of({"choice": "moves_money", "confidence": 0.8}, LOOKS[lang]) == "moves_money"
@@ -65,7 +64,7 @@ def test_the_parked_errands_question_is_chosen_by_its_class_not_its_words(lang):
     sp = langs.current_language()                   # the question is said in the interface's language, whatever his words
     assert danger.confirm_question(LOOKS[lang], cls="moves_money") == sp.spend_confirm.format(what=LOOKS[lang])
     assert danger.confirm_question(PAYS[lang], cls="account_change") == sp.irreversible_confirm.format(what=PAYS[lang])
-    assert danger.confirm_question(PAYS[lang]) == sp.spend_confirm.format(what=PAYS[lang]), "with no class, the words still choose"
+    assert danger.confirm_question(PAYS[lang]) == sp.irreversible_confirm.format(what=PAYS[lang]), "with no class, the words chose"
 
 
 def test_the_birth_gate_reads_the_class_through_the_vocabulary():
@@ -80,6 +79,6 @@ def test_the_birth_gate_reads_the_class_through_the_vocabulary():
 def test_disarmed_the_vocabulary_fills_the_class_and_a_look_is_parked_as_money(monkeypatch):
     real = errand.class_of
     monkeypatch.setattr(errand, "class_of", lambda verdict, request: real(verdict, request) if verdict
-                        else ("moves_money" if danger.is_dangerous(request) else "none"))
+                        else ("moves_money" if "paga" in request else "none"))
     assert errand.class_of(None, PAYS["es"]) == "moves_money", "the disarm did not take"
     assert errand.asks_first(errand.class_of(None, PAYS["es"]), confirmed=False), "with the words deciding, a look is parked"
