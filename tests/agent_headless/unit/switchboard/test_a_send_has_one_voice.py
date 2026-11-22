@@ -23,7 +23,8 @@ def test_the_ask_is_one_sentence_with_her_name_as_he_says_it_and_the_text_word_f
     from nucleo import on_his_behalf as ob
     monkeypatch.setattr(ob, "shown_who", lambda wid, act, inner: "Quinn Ferrer Soler")
     q = exit_gate.ready_question("mensajeria", "send_to", {"contact": "Quinn Ferrer Soler", "text": "w_on my  way"})
-    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn", text="w_on my way")
+    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn Ferrer Soler", text="w_on my way"), \
+        "the whole name: two Quinns never read as one"
     assert "«w_on my way»" in q and q.rstrip().endswith("?"), q
 
 
@@ -32,12 +33,6 @@ def test_a_rewording_that_drops_the_text_is_not_said():
     plain = "To Quinn: «w_on my way». Shall I send it?"
     assert wording.keeps_quoted(plain, "Shall I send Quinn «w_on my way»?")
     assert not wording.keeps_quoted(plain, "The message for Quinn is ready, shall I send it?"), "the text was dropped"
-
-
-@pytest.mark.parametrize("who, said", [("Quinn Ferrer", "Quinn"), ("Quinn", "Quinn"), ("quinn@example.com", "quinn@example.com"),
-                                       ("Ana Prat, Luis Mora", "Ana Prat, Luis Mora"), ("+34 600 111 222", "+34 600 111 222")])
-def test_only_a_persons_name_is_shortened(who, said):
-    assert exit_gate._short(who) == said
 
 
 def test_a_question_is_said_as_it_is_while_its_process_is_the_only_one_open():

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from loguru import logger
 
 from nucleo.workers.exit_risk import (  # noqa: F401 — the door's readers
-    _done_already, _lanes_of, _short, _taken_out, asks_by_itself, family, klass, own_question, ready_question)
+    _done_already, _lanes_of, _taken_out, asks_by_itself, family, klass, own_question, ready_question)
 
 
 @dataclass(frozen=True)
