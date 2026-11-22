@@ -1206,3 +1206,6 @@ _TOTAL_MAX += 113    # same cause, measured
 _PACKAGE_CEILINGS["voice"] += 91
 _PACKAGE_CEILINGS["server"] += 1
 _TOTAL_MAX += 92     # same cause, measured
+# 2026-11-22 (audit contacts-and-steps §2a): `widget_action` resolves a name in an id key to its row once, for every
+# widget (`refs.resolve_ids` at the end of `acts_widget._widget_target`), and none or several come back as candidates
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 3

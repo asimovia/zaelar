@@ -53,3 +53,22 @@ def test_a_lone_initial_in_a_strangers_name_does_not_tie_with_him(ct):
     from widgets import refs
     r = refs.resolve("contactos", "set_channel", "", {"contactId": "Rowan", "platform": "telegram"})
     assert r.ok and r.payload["contactId"] == _rowan(ct)["id"], (r.needs, r.candidates)
+
+
+def test_widget_action_resolves_a_name_once_for_every_key(ct, monkeypatch):
+    """Session 2026-11-22: `show_contact {contactId: «name»}` and `set_alias` without an id ended at the step cap —
+    `widget_action` handed the name to the card as an id. Its one door resolves it now, the second key too, and a
+    name his card knows only as an alias (`aliases`, `knownAs`) reaches the row."""
+    from nucleo.conversation_host import acts_widget
+    from widgets import read as widget_read
+    rowan = _rowan(ct)["id"]
+    ct.apply_action("add_contact", {"name": "Antonio Pérez"})
+    tony = next(c for c in ct.load_db()["contacts"] if c["name"] == "Antonio Pérez")["id"]
+    ct.apply_action("set_alias", {"contactId": tony, "alias": "Tony"})
+    monkeypatch.setattr(widget_read, "resolve", lambda named: "contactos")
+    card, action, payload = acts_widget._widget_target(
+        {"widget": "contactos", "action": "link_contact", "payload": {"contactId": "Tony", "parentId": "Rowan"}})
+    assert (payload["contactId"], payload["parentId"]) == (tony, rowan), payload
+    nobody = acts_widget._widget_target({"widget": "contactos", "action": "update_contact",
+                                         "payload": {"contactId": "Xavierovich", "name": "Tony"}})
+    assert nobody.status == "failed" and nobody.data["reason"] == "no_match", nobody

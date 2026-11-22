@@ -69,17 +69,14 @@ def _ref_index(widget_id: str) -> list[dict]:
     return []
 
 
-def _a_view_names_it(widget_id: str, action: str, ref: str, payload: dict, field: str, idx: list):
-    """A VIEW (`"view": true`) moves no row; its key only LOOKS like an indexed selector (`open_view {id}` names a playlist
-    the widget finds itself, while the index publishes playlists under `playlist`). With no rows published for its key
-    (`idx` empty), the name goes through to the widget; the old reading answered `no_match` → «¿a cuál te refieres?» on
-    every named view (play-music-and-build-playlist, V2-834 T06)."""
+def _unpublished_goes_through(ref: str, payload: dict, field: str, idx: list):
+    """A key the index publishes no rows for (`errand_id`, `calendarId`, `videoId`, a playlist `open_view` names by
+    `id`) is the widget's own to read: it goes through as given, or as the reference names it. The old reading asked
+    «¿a cuál te refieres?» on every such call (V2-834 T06) — and, once `widget_action` resolved, on valid ones."""
     if idx:
         return None
-    named = (ref or "").strip() or str(payload.get(field) or "").strip()
-    if named and ((((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}).get("view")):
-        return RefResult(True, {**payload, field: named})
-    return None
+    named = (ref or "").strip()
+    return RefResult(True, {**payload, field: named} if named else payload)
 
 
 def _his_words_go_through(payload: dict, field: str, ref: str, order: str) -> "RefResult":
@@ -158,32 +155,20 @@ def id_field_for_action(widget_id: str, action: str) -> str | None:
     """Payload key for this action that identifies an existing item, read from the manifest. None if the action
     does not operate on a preexisting item (e.g. `add_meeting`, which CREATES one) → there is nothing to resolve.
 
-    THREE ways to say it, and each one was added by an incident:
+    THREE ways to say it, each added by an incident:
 
-    1. `"ref": "<payload key>"` DECLARED in the action spec. Explicit, and the only one that works on a widget
-       whose list happens to be empty right now.
-    2. Failing that, the convention V2-026 wrote this module around: a payload key whose name ends in 'id'
-       (`taskId`, `projectId`, `chatId`).
+    1. `"ref": "<payload key>"` DECLARED in the action spec — the only one that works on an empty list.
+    2. Failing that, the V2-026 convention: a payload key whose name ends in 'id' (`taskId`, `projectId`, `chatId`).
+       The suffix alone was a NAMING assumption: `youtube` declares `play_item {item}` and publishes `field: "item"`
+       (V2-465), so this answered None and the widget got an EMPTY payload — «show me the first one, start it» →
+       «I can't find that video in the list» over a list of five (session `abe9942b`).
+    3. Failing both, the `id` a `collections` entry declares for the rows this action mutates in place
+       (`_collection_id_field`, V2-708): five `cancel_meeting {}` for «the Dentist appointment on Thursday the 17th»,
+       while the same manifest already said `collections.meetings.id == "title"`.
 
-    The suffix alone was a NAMING assumption the widget contract never made: the docstring at the top of this
-    module says `field` is «the payload key that identifies that item», not «a key whose name ends in id».
-    `youtube` declares `play_item`/`remove`/`move` with the key `item` and publishes `field: "item"` (V2-465,
-    built so «play the third one» could resolve) — so this function answered None, `resolve()` replied «nothing
-    to resolve» and handed over an EMPTY payload no matter what the operator had said, and the widget answered
-    `item_not_found`. Measured live in session `abe9942b`: «show me the first one, start it» → `play_item {}` →
-    «I can't find that video in the list», over a list of five with the right rows in it.
-
-    3. Failing both, the `id` a `collections` entry declares for the rows this action mutates in place — see
-       `_collection_id_field`. Added by V2-708, measured on the agenda: five voice turns naming «the Dentist
-       appointment on Thursday the 17th» produced five `cancel_meeting {}`, because `cancel_meeting` declares
-       `title`/`date` (no key ends in `id`) and the manifest never declared a `ref` — while the SAME manifest
-       already said `collections.meetings.id == "title"` two hundred lines up. The declaration existed; nobody
-       read it.
-
-    ⚠️ The first version of the V2-595 fix read the answer out of the widget's OWN `ref_index()`, which is where the
-    field name genuinely lives — and it was WRONG, caught by its own test: that index is DATA, so an empty list
-    publishes no rows and the action would quietly go back to being unresolvable exactly when the widget is
-    empty. What identifies an item is a property of the ACTION, so it belongs in the manifest, which is static.
+    ⚠️ Never read from the widget's OWN `ref_index()` (the first V2-595 fix, caught by its test): that index is DATA,
+    so an empty list would make the action unresolvable exactly when the widget is empty. What identifies an item
+    is a property of the ACTION, so it belongs in the manifest, which is static.
     """
     try:
         spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}
@@ -479,12 +464,9 @@ class RefResult:
 
 
 def _qualified(rows: list[dict]) -> list[str]:
-    """Candidate labels, each carrying its `hint` when the labels alone do not tell them apart — asking «which
-    one: New, New, New?» is not a question.
-
-    EVERY candidate list goes through here, including the ones for `ref` and `no_match` (V2-710): those
-    passed the raw labels straight through and he heard «Which one exactly? I have renovar el seguro del
-    coche, renovar el seguro del coche, Dentist.» — the same row twice, in a menu of three."""
+    """Candidate labels, each carrying its `hint` when the labels alone do not tell them apart («which one: New, New,
+    New?» is not a question). EVERY candidate list goes through here (V2-710: «renovar el seguro del coche,
+    renovar el seguro del coche, Dentist» — the same row twice, in a menu of three)."""
     labels = [str(i.get("label") or "") for i in rows]
     dup = {x for x in labels if labels.count(x) > 1}
     out: list[str] = []
@@ -555,8 +537,8 @@ def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
         return _his_words_go_through(payload, field, ref, order)
 
     idx = [i for i in _ref_index(widget_id) if i.get("field") == field]
-    if viewed := _a_view_names_it(widget_id, action, ref, payload, field, idx):
-        return viewed
+    if through := _unpublished_goes_through(ref, payload, field, idx):
+        return through
 
     given = str(payload.get(field) or "").strip()
     if (named_rows := _rows_already_named(widget_id, action, ref, given, idx, payload, field)) is not None:
@@ -650,9 +632,27 @@ def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
     return RefResult(True, payload)
 
 
+def resolve_ids(widget_id: str, action: str, payload: dict | None = None) -> RefResult:
+    """Every id key of a call to its row (`widget_action`'s one door): the first by `resolve`, and a second key
+    (`link_contact` `parentId`) by `match` against the rows published for it (a row names its other keys in `keys`).
+    A key with no rows, or empty, goes as given."""
+    got = resolve(widget_id, action, "", payload)
+    first = id_field_for_action(widget_id, action)
+    idx = _ref_index(widget_id) if got.ok and first and _exposes_ref_index(widget_id) else []
+    for k, v in list((got.payload or {}).items()) if idx else []:
+        rows = [i for i in idx if k in (i["field"], *(i.get("keys") or ()))]
+        if k == first or not rows or not str(v or "").strip() or any(str(i["id"]) == str(v) for i in rows):
+            continue
+        if not (m := match(str(v), rows)).ok:
+            return m
+        got.payload[k] = m.payload["id"]
+    return got
+
+
 def _ranked(query: str, idx: list[dict]) -> list[tuple[float, dict]]:
     """Every row scored against the reference, best first — the one ranking `resolve` and `match` read."""
-    return sorted(((_score(query, _norm(i["label"])), i) for i in idx), key=lambda s: -s[0])
+    return sorted(((_score(query, _norm(f'{i["label"]} {i.get("also") or ""}')), i) for i in idx),
+                  key=lambda s: -s[0])     # `also`: the other names a row answers to (a contact's aliases, knownAs)
 
 
 def match(ref: str, idx: list[dict]) -> RefResult:

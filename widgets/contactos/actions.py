@@ -79,9 +79,7 @@ def _a_add_contact(action, payload, q, db, contacts, now) -> dict:
 def _a_update_contact(action, payload, q, db, contacts, now) -> dict:
     c = _d._find(db, payload.get("contactId"))
     if not c:
-        return {"ok": False,
-                "error": "no encuentro ese contacto — vuelve a llamar a update_contact con su `contactId` "
-                         "(pásame el nombre en `item` y lo resuelvo yo)"}
+        return {"ok": False, "error": "no encuentro ese contacto"}
     for k in _d._FIELDS:
         if payload.get(k) is not None and str(payload.get(k)).strip() != "":
             c.update({"nameSource": "his"} if k == "name" and model.norm(c.get(k)) != model.norm(payload[k]) else {})
@@ -132,8 +130,7 @@ def _a_set_channel(action, payload, q, db, contacts, now) -> dict:
     # already exists, which is the other half of the same sentence («mejor por WhatsApp»).
     c = _d._find(db, payload.get("contactId"))
     if not c:
-        return {"ok": False, "error": "no encuentro ese contacto — set_channel necesita su `contactId` "
-                                      "(pásame el nombre en `item` y lo resuelvo yo)"}
+        return {"ok": False, "error": "no encuentro ese contacto"}
     p = _d._platform(payload.get("platform"))
     if not p:
         return {"ok": False, "error": "no me ha llegado la plataforma — set_channel necesita `platform` "
@@ -191,8 +188,7 @@ def _a_add_channel(action, payload, q, db, contacts, now) -> dict:
         return _a_set_channel("set_channel", {**payload, "platform": _plat}, q, db, contacts, now)
     c = _d._find(db, payload.get("contactId"))
     if not c:
-        return {"ok": False, "error": f"no encuentro ese contacto — {action} necesita su `contactId` "
-                                      "(pásame el nombre en `item` y lo resuelvo yo)"}
+        return {"ok": False, "error": "no encuentro ese contacto"}
     value = str(payload.get(field) or payload.get("value") or payload.get("handle") or "").strip()
     if not value:
         return {"ok": False,
@@ -280,7 +276,7 @@ def _a_set_flag(action, payload, q, db, contacts, now) -> dict:
     """One flag on or off (`model.FLAGS`). `favorite` goes to its own field — the one meaning, whichever door."""
     c = _d._find(db, payload.get("contactId"))
     if not c:
-        return {"ok": False, "error": "contact not found — set_flag needs its `contactId` (or its name in `item`)"}
+        return {"ok": False, "error": "no encuentro ese contacto"}
     fl = _d.model.flag(payload.get("flag") or payload.get("name_of_flag") or "")
     if not fl:
         return {"ok": False, "error": f"unknown flag «{payload.get('flag')}» — one of: {', '.join(_d.model.FLAGS)}"}

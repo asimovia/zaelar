@@ -29,9 +29,9 @@ OWNERS = "the message being written is its owner's: what he wants changed is sai
 
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """`(card, action, payload)` for a widget action, checked against its manifest — or the result that says why not.
-    A message is its owner's: handed over below, never run here."""
+    A message is its owner's: handed over below, never run here. Any other act's id keys go to their rows here."""
     from widgets import read as widget_read
-    from widgets import brief, instances
+    from widgets import brief, instances, refs
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     payload = args.get("payload") if isinstance(args.get("payload"), dict) else {}
     wid = widget_read.resolve(named)
@@ -51,7 +51,10 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
         return card, action, {**payload, "_message": True, "_widget": base}   # the owner's draft paints it, with its act
     if turn.is_message(card, action, payload):
         return card, action, {**payload, "_message": True}       # a message: its owner's, handed over below
-    return card, action, payload
+    if not (got := refs.resolve_ids(base, action, payload)).ok:   # a name where an id goes: its row's, or he is asked
+        return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one",
+                                     "candidates": got.candidates})
+    return card, action, got.payload
 
 
 async def _on_engine_loop(coro):

@@ -214,7 +214,8 @@ def _build_ref_index() -> list[dict]:
                 or _langs.words("hints.group", default="")
         else:
             hint = ", ".join(c.get("groups") or []) or str(c.get("kind") or "")
-        out.append({"id": c["id"], "label": label, "field": "contactId", "hint": hint})
+        also = " ".join(n for n in [*(c.get("aliases") or []), *_dir.names(c)] if n and n != c.get("name"))
+        out.append({"id": c["id"], "label": label, "field": "contactId", "keys": ("parentId", "otherId"), "hint": hint, "also": also})
     return out
 
 

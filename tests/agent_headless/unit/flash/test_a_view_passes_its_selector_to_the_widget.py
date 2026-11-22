@@ -7,8 +7,9 @@ existed: the music card publishes it under `playlist` (the key `add_to_playlist`
 was indexed under `id`, so every named `open_view` came back `no_match` and turned into a question. The widget finds
 the playlist by name itself (`_find_playlist`).
 
-Mechanism pinned here: an action declared `"view": true`, with no rows published for its key, takes the name as given
-and lets the widget decide; a mutating action keeps asking, and a view with nothing named is left alone.
+Mechanism pinned here: any action with no rows published for its key takes the name as given and lets the widget
+decide (2026-11-22: `widget_action` resolves every call, and `errand_id`/`calendarId` have no rows); a key WITH rows
+still asks when nothing matches, and a view with nothing named is left alone.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from widgets import refs, runtime
 MANIFEST = {"actions": {
     "open_view": {"payload": {"kind": "now|playlist", "id": "id de la lista"}, "view": True},
     "remove_playlist": {"payload": {"playlistId": "id de la lista"}},
+    "add_to_playlist": {"payload": {"playlist": "la lista"}, "ref": "playlist"},
 }}
 INDEX = [{"id": "curro", "label": "Curro", "field": "playlist", "hint": "1 song"}]
 
@@ -39,8 +41,13 @@ def test_a_named_view_reaches_the_widget(card, ref, said):
     assert got.ok and got.payload["id"] == ref, got
 
 
-def test_a_mutating_action_still_asks(card):
+def test_a_key_with_no_rows_goes_through_to_the_widget(card):
     got = refs.resolve("musica", "remove_playlist", "Curro", {}, order="borra la lista Curro")
+    assert got.ok and got.payload["playlistId"] == "Curro", got
+
+
+def test_a_key_with_rows_still_asks_when_nothing_matches(card):
+    got = refs.resolve("musica", "add_to_playlist", "Zumba", {}, order="añádela a la lista Zumba")
     assert not got.ok, got
 
 
