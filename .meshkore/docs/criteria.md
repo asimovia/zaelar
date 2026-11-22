@@ -790,13 +790,14 @@ Flash keeps the conversation; the row is what both brains read.
  is the one reader: an action that declares `external.send` (outright or by its event type's effect,
  `effects.spec_leaves`) — and therefore a `done_when` — is `ESCALATE`, and the conversation manager's `widget_action`
  opens it as a task through the one errand door (`acts_tasks._start`, `first_act` = the act and the call's fields, in
- the turn's trace), never runs it nor bounces it back; its Brain Worker resolves the people, asks at its exit door
+ the turn's trace), never runs it nor bounces it back, and the prefix never lists its type among the acts held (`prefix.held_acts`); its Brain Worker resolves the people, asks at its exit door
  (C14, by the type's level), acts by the declared action and ends by `verify` over the `done_when` (`settle`). Every
  other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is still its owner's
  (CRIT-T2b). A worker running a task's act reads its declared friction (`actions.friction`); an explicit `escalate`
  that does not leave stays refused to a worker. The worker's lane (`worker`, his yes at the exit door) is one the
  manager carries (`declared.json` `sends_by`). — since 2026-11-22 (INI-078) · nodes 2.1825 ·
- `widgets/actions.py`, `widgets/effects.py`, `nucleo/conversation_host/acts_widget.py`, `nucleo/cli/worker_policy.py`.
+ `widgets/actions.py`, `widgets/effects.py`, `nucleo/conversation_host/acts_widget.py`, `nucleo/conversation_host/prefix.py`,
+ `nucleo/cli/worker_policy.py`, `nucleo/request/send_errand.py` (the worker's method for that act).
 - **CRIT-T2 · `circuit.settle` is the only writer of an ending.** `done | failed | cancelled` is written for every row
  — worker, inline, list, mirror — by `nucleo/circuit.settle` and nothing else; the move is said ONCE as a `task_state`
  event {task_id, state, writer, trace}

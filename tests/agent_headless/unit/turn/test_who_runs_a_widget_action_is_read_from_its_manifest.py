@@ -92,3 +92,14 @@ def test_the_tasks_worker_reads_the_leaving_acts_own_method_from_its_first_act(m
     assert "mensajeria:create_group" in brief and "find_contact" in brief and "w_trip" in brief
     assert send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "send_to"}}) == ""
     assert send_errand.brief_block({"first_act": {"widget": "agenda", "action": "add_meeting"}}) == ""
+
+
+def test_the_prefix_never_tells_the_model_a_widgets_task_is_held():
+    """Measured in the sandbox (2026-11-22): «crea un grupo de WhatsApp…» → «no lo puedo hacer yo», because the prefix
+    listed `messaging.create_group` among the acts held now. A widget's act that leaves is a task its door opens: its
+    type is not held; one no widget action declares still is."""
+    from nucleo.conversation_host import acts, prefix
+    held = prefix.held_acts(acts.HostTools().catalog())
+    for t in ("messaging.create_group", "messaging.group_members", "messaging.leave_group", "messaging.send_new"):
+        assert t not in held, t
+    assert "payment.authorize" in held

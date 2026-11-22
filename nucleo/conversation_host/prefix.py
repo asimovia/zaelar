@@ -77,7 +77,16 @@ def held_acts(catalog: list[ToolSpec] = ()) -> tuple[str, ...]:
     acts = declared().get("acts") or {}
     opened = {t.act for t in catalog if t.effect_class is EffectClass.WRITE}
     opened |= {c for t in catalog if t.effect_class is EffectClass.WRITE for c in (acts.get(t.name) or {}).get("covers", ())}
+    if any(acts.get(t.name, {}).get("door") == "widget" for t in catalog):
+        opened |= _widget_tasks()      # a widget's act that leaves is a task its door opens (CRIT-T2e): not held
     return tuple(n for n in vocabulary.names(vocabulary.OUT) if n not in opened)
+
+
+def _widget_tasks() -> set:
+    """The event types the widgets' leaving actions declare, read from their manifests."""
+    from widgets import effects, runtime
+    return {str(sp.get("event") or sp.get("consent_class") or "") for w in runtime.catalog()
+            for sp in (w.get("actions") or {}).values() if isinstance(sp, dict) and effects.spec_leaves(sp)} - {""}
 
 
 def current(catalog: list[ToolSpec]) -> str:
