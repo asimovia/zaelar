@@ -116,7 +116,8 @@ class WallMouth:
 def ask_of(notice_key) -> str:
     """The question of the one asker a line voices or shows: its notice's identity `ask:<ask_id>` (`pulse/notices`)."""
     k = str(notice_key or "")
-    return k.split("ask:", 1)[1] if "ask:" in k else ""
+    k = k[len("owed:"):] if k.startswith("owed:") else k          # an owed line keeps its notice's identity after it
+    return k[len("ask:"):] if k.startswith("ask:") else ""        # never a task's `task:<id>:…`
 
 
 def _ours(start: float, whole: bool, key: str = "") -> None:

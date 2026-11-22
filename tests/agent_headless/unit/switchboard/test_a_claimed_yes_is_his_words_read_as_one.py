@@ -329,3 +329,10 @@ def test_a_question_shown_and_then_spoken_is_one_question(monkeypatch, then, tak
     monkeypatch.setitem(typed._state, "last_onset", time.monotonic() + 1.0)
     r = _say(HIS_YES["en"][0], monkeypatch)
     assert (r.status == "ok") is taken and len(answered) == int(taken), r
+
+
+def test_only_a_question_notice_names_an_ask():
+    """A task's line («the search is done») is `task:<id>:<digest>`, and «task:» holds «ask:»: it is never another ask."""
+    from nucleo.conversation_host import mouth
+    assert mouth.ask_of("ask:q1") == "q1" and mouth.ask_of("owed:ask:q1") == "q1"
+    assert mouth.ask_of("task:15:ab12") == "" and mouth.ask_of("still:x") == "" and mouth.ask_of(None) == ""
