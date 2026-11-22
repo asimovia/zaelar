@@ -131,14 +131,53 @@ def _panel(action: str, tab: str, src: str, connector: str = "") -> ToolResult:
     return ToolResult("ok", {"panel": tab, "action": action, **({"connector": connector} if connector else {})})
 
 
+def _live_work(cards: list[str]) -> list[str]:
+    """The live work closing `cards` would kill: the browser's driving tabs, or an errand delivering into one of these
+    sheets — an unrelated worker never counts. Unreadable is live (fail-closed: the model says it or asks)."""
+    try:
+        if any(c.split("::", 1)[0] == "navegador" for c in cards):
+            from widgets.navegador.tasks import store
+            return [str(t) for t in store.active_ids()]
+        sheets = [c for c in cards if c.split("::", 1)[0].startswith("results")]
+        from nucleo.dispatch import registry
+        return ["results"] if sheets and registry.sheets_have_live_work(sheets) else []
+    except Exception:  # noqa: BLE001
+        return ["unknown"]
+
+
+def _every(mode: str, open_ids: list[str], src: str) -> ToolResult:
+    """`widget: "all"`: every open card one step down (`minimize`), or the one bulk close — its spare, its scope from
+    his words, never a card with live work behind it, `ok` only when it closed something, and its OWN receipt."""
+    if mode == "minimize":
+        done = [c for c in open_ids if _apply("minimize", c, src).status == "ok"]
+        return ToolResult("ok", {"op": "minimize", "widget": "all", "cards": done}) if done \
+            else ToolResult("failed", {"reason": "nothing_open"})
+    busy = {c: w for c in (open_ids or ["navegador"]) if (w := _live_work([c]))}
+    if busy and not open_ids:                # an unknown canvas: the bare close-all would take the live card too
+        return ToolResult("failed", {"reason": "live_work", "widget": "all", "tasks": sorted({*sum(busy.values(), [])})})
+    from nucleo.acts import bulk_close
+    from nucleo.conversation_host import routing
+    from voice import interrupt_grammar
+    from voice.observer import emit
+    said = routing.said()
+    bulk_close.take_last()                   # an older close's record is never this one's receipt
+    bulk_close.close_all(emit, src=src, text=said, said=said[:160], scope=interrupt_grammar.close_scope(said),
+                         keep=list(busy))
+    last = bulk_close.take_last()
+    if not last or (open_ids and not last.get("closed")):   # the door refused it, or every close was refused
+        return ToolResult("failed", {"reason": "nothing_closed", "widget": "all", "kept": list(busy)})
+    line = bulk_close.receipt(last["closed"], last.get("kept"), opened=last.get("opened"))
+    return ToolResult("ok", {"op": "close", "widget": "all", "closed": last["closed"],
+                             **({"live_work": busy} if busy else {}), **({"say": line, "says": "door"} if line else {})})
+
+
 def _canvas(op: str, args: dict, src: str) -> ToolResult:
     if op == "arrange":
         return _apply("arrange", "", src)
     open_ids = _open()
     name = str(args.get("widget") or "").strip()
     if op == "close" and name.lower() == "all":
-        from nucleo.conversation_host import acts_canvas
-        return acts_canvas.every(str(args.get("mode") or ""), open_ids, src)
+        return _every(str(args.get("mode") or ""), open_ids, src)
     if op == "show":
         got = _resolve(name, open_ids, named_only=True)
         if got.get("system"):
@@ -168,8 +207,7 @@ def _canvas(op: str, args: dict, src: str) -> ToolResult:
     if op == "close":
         if open_ids and card["id"] not in open_ids:      # the canvas reported, and it is not there: never «done»
             return ToolResult("failed", {"reason": "not_on_screen", "widget": card["id"], "open": open_ids})
-        from nucleo.conversation_host import acts_canvas
-        if (busy := acts_canvas.live_work([card["id"]])) and str(args.get("mode") or "") != "minimize":
+        if (busy := _live_work([card["id"]])) and str(args.get("mode") or "") != "minimize":
             return ToolResult("failed", {"reason": "live_work", "widget": card["id"], "tasks": busy})
         return _apply("minimize" if str(args.get("mode") or "") == "minimize" else "close", card["id"], src)
     if card["id"] not in open_ids:

@@ -133,7 +133,7 @@ at and the declared action it starts with, `start_task`'s arguments whose choice
 them — with his words; a widget it orders built is his sure order (C4). Nothing acts before the model (C5, 2026-11-22: the phrase table
 that ran a direct act ahead of it is gone): «close everything» is `close_widget` with `widget: "all"` — the one bulk
 close and its receipt as the door's line — and a close with live work behind it is refused naming the work
-(`acts_canvas.py`). A pill of his memory is forgotten (soft, undoable) or corrected (through the
+(`acts.py`; «close all» keeps it too). A pill of his memory is forgotten (soft, undoable) or corrected (through the
 memory's one writer, the old pill superseded) by its id, which `recall` gives the model — no word of his is matched
 (`acts_memory.py`). Each tool's class is derived
 from what it declares, never listed; a door that fails is a result the model sees. The state comes from the engine's

@@ -6,9 +6,12 @@ sheet orphans the errand delivering into it, so a close with live work behind it
 work, and the model says it or asks; an unrelated worker never blocks it. A close of a card the canvas reported as NOT
 on screen is `failed: not_on_screen` (an «all set» over nothing is a false claim); an empty report still means «not
 known» and closes. `widget: "all"` is the bulk close (`bulk_close.close_all`, with the scope his words give and its
-receipt said as the door's own line), and with `mode: minimize` every open card goes one step down.
+receipt said as the door's own line), and with `mode: minimize` every open card goes one step down. «Close all» keeps the
+same guard: a card with live work behind it stays open (the receipt says it is still there), the result is `ok` only
+when the door closed something, and an older close's receipt is never this one's.
 
-Disarm: `test_disarm_the_live_work_guard` makes `acts_canvas.live_work` see nothing → the browser's close goes out.
+Disarms: `test_disarm_the_live_work_guard` makes `acts._live_work` see nothing → the browser's close goes out, alone and
+inside «close all».
 """
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from nucleo.conversation_host import acts, acts_canvas
+from nucleo.conversation_host import acts
 
 
 @pytest.fixture
@@ -74,27 +77,68 @@ def test_an_errand_delivering_into_that_sheet_blocks_it_and_an_unrelated_one_doe
     assert _close("results").status == "ok" and doors["canvas"] == [("close", "results::e6e498-7")]
 
 
-def test_every_card_goes_through_the_one_bulk_close_and_its_receipt_is_the_line(doors, monkeypatch):
+@pytest.fixture
+def his_words(monkeypatch):
     from nucleo.acts import bulk_close
     from nucleo.conversation_host import routing
+    from widgets import screen_doc
     monkeypatch.setattr(routing, "said", lambda: "cierra todo")
-    monkeypatch.setattr(bulk_close, "take_receipt", lambda: "He cerrado Agenda y Timer.")
-    calls = []
-    monkeypatch.setattr(bulk_close, "close_all", lambda emit, **kw: calls.append(kw) or [])
+    monkeypatch.setattr(bulk_close, "in_use", lambda opened, text="": [])
+    monkeypatch.setattr(screen_doc, "panel_over", lambda: "")
+    monkeypatch.setattr(bulk_close, "receipt", lambda closed, kept, opened=None: f"closed={closed} kept={kept}")
+    bulk_close.reset()
+    yield
+    bulk_close.reset()
+
+
+def test_every_card_goes_through_the_one_bulk_close_and_its_receipt_is_the_line(doors, his_words):
     doors["open"] = ["agenda", "timer"]
     got = _close("all")
-    assert got.status == "ok" and got.data["says"] == "door" and got.data["say"] == "He cerrado Agenda y Timer."
-    assert calls and calls[0]["text"] == "cierra todo" and calls[0]["src"] == "turn:x_1"
+    assert got.status == "ok" and got.data["says"] == "door" and doors["canvas"] == [("close", "")]
+    assert got.data["say"] == "closed=['agenda', 'timer'] kept=[]"
+    doors["canvas"].clear()
     assert _close("all", "minimize").status == "ok"
     assert doors["canvas"] == [("minimize", "agenda"), ("minimize", "timer")]
     doors["open"] = []
     assert _close("all", "minimize").data["reason"] == "nothing_open"
 
 
+def test_close_all_keeps_the_card_with_live_work_and_says_it_stayed(doors, his_words, monkeypatch):
+    from widgets.navegador.tasks import store
+    monkeypatch.setattr(store, "active_ids", lambda: ["t7"])
+    doors["open"] = ["agenda", "navegador"]
+    got = _close("all")
+    assert ("close", "navegador") not in doors["canvas"] and ("close", "") not in doors["canvas"], doors["canvas"]
+    assert doors["canvas"] == [("close", "agenda")]
+    assert got.status == "ok" and got.data["live_work"] == {"navegador": ["t7"]}
+    assert got.data["say"] == "closed=['agenda'] kept=['navegador']", "the line says what stayed on screen"
+    doors["canvas"].clear()
+    doors["open"] = []                                      # an unknown canvas: the bare close-all would take it too
+    assert _close("all").data["reason"] == "live_work" and not doors["canvas"]
+
+
+def test_close_all_is_ok_only_when_the_door_closed_and_never_with_an_older_receipt(doors, his_words, monkeypatch):
+    from nucleo.acts import bulk_close, canvas
+    bulk_close._note(closed=["mapa"], kept=[], opened=["mapa"])        # an older close's record, not taken
+    monkeypatch.setattr(canvas, "apply", lambda op, wid="", *, src, **kw: False)   # the door refuses every close
+    doors["open"] = ["agenda", "timer"]
+    got = _close("all")
+    assert got.status == "failed" and got.data["reason"] == "nothing_closed" and "say" not in got.data, got
+
+
 def test_disarm_the_live_work_guard(doors, monkeypatch):
     from widgets.navegador.tasks import store
     monkeypatch.setattr(store, "active_ids", lambda: ["t7"])
-    monkeypatch.setattr(acts_canvas, "live_work", lambda cards: [])
+    monkeypatch.setattr(acts, "_live_work", lambda cards: [])
     doors["open"] = ["navegador"]
     assert _close("navegador").status == "ok" and doors["canvas"] == [("close", "navegador")], \
         "with the guard disarmed the browser's live tab is closed — the guard is what stops it"
+
+
+def test_disarm_the_live_work_guard_inside_close_all(doors, his_words, monkeypatch):
+    from widgets.navegador.tasks import store
+    monkeypatch.setattr(store, "active_ids", lambda: ["t7"])
+    monkeypatch.setattr(acts, "_live_work", lambda cards: [])
+    doors["open"] = ["agenda", "navegador"]
+    _close("all")
+    assert doors["canvas"] == [("close", "")], "disarmed, «close all» takes the live browser with the rest"

@@ -160,8 +160,11 @@ def _panel_over() -> str:
 
 
 def close_all(emit, *, src: str, text: str = "", said: str = "", extra: dict | None = None,
-              open_ids=None, brief=None, scope: str = "") -> list[str]:
+              open_ids=None, brief=None, scope: str = "", keep=()) -> list[str]:
     """Close every card he is not using. Returns the cards spared ([] = the bare close-all went out).
+
+    `keep` are open cards no close may take, whatever the scope (live work behind them): they are spared, so the bare
+    close-all never goes out while one is open.
 
     `text` is his sentence (read to see whether it names a card in use); `said` is the phrase a caller already
     attaches to its canvas events, passed through unchanged; `scope="all"` spares nothing. Each
@@ -171,17 +174,16 @@ def close_all(emit, *, src: str, text: str = "", said: str = "", extra: dict | N
     base = {k: v for k, v in (extra or {}).items() if k not in ("id", "src")}
     opened = list(open_ids) if open_ids is not None else _open_instances()
     spare = spare_for(opened, text, emit=emit, src=src, scope=scope, brief=brief)
+    spare += [c for c in keep if c in opened and c not in spare]
     panel = _panel_over()      # INI-042 #47: the bare close-all shuts the native surface too (Settings over the canvas)
     if not spare:
         if canvas.apply("close", "", src=src, text=said, emit=emit, **base):
             _note(closed=opened + ([panel] if panel else []), kept=[], opened=opened)
         return []
-    for cid in opened:
-        if cid not in spare:
-            canvas.apply("close", cid, src=src, text=said, emit=emit, **base)
+    closed = [cid for cid in opened if cid not in spare and canvas.apply("close", cid, src=src, text=said, emit=emit, **base)]
     emit("brain", "🧷 bulk close: the app in use stays", text=",".join(spare), role="system",
          extra={"cat": "flash", "kept": spare, "src": src})
-    _note(closed=[c for c in opened if c not in spare], kept=spare + ([panel] if panel else []), opened=opened)
+    _note(closed=closed, kept=spare + ([panel] if panel else []), opened=opened)
     return spare
 
 
@@ -224,10 +226,14 @@ def _join(lang, cards) -> str:
     return ", ".join(names_[:-1]) + f" {getattr(lang, 'receipt_and', 'y')} " + names_[-1]
 
 
-def take_receipt(*, within_s: float = RECEIPT_S) -> str:
-    """The receipt of the bulk close this turn just made, ONCE ("" when none, or when it is stale)."""
+def take_last(*, within_s: float = RECEIPT_S) -> dict:
+    """The record of the bulk close this turn just made — closed · kept · opened — ONCE ({} when none, or stale)."""
     last = dict(_LAST)
     _LAST.clear()
-    if not last or time.time() - float(last.get("at") or 0) > within_s:
-        return ""
-    return receipt(last.get("closed"), last.get("kept"), opened=last.get("opened"))
+    return last if last and time.time() - float(last.get("at") or 0) <= within_s else {}
+
+
+def take_receipt(*, within_s: float = RECEIPT_S) -> str:
+    """The receipt of the bulk close this turn just made, ONCE ("" when none, or when it is stale)."""
+    last = take_last(within_s=within_s)
+    return receipt(last.get("closed"), last.get("kept"), opened=last.get("opened")) if last else ""

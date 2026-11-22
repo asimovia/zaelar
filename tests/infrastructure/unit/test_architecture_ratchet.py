@@ -358,6 +358,7 @@ _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
     "nucleo/runstate.py",
     "nucleo/sheets.py",
     "nucleo/circuit/spec.py",
+    "nucleo/conversation_host/acts.py",   # 2026-11-22 C5 audit (operator rule: one piece, no file beside it): the canvas door holds its live-work guard and «close all» itself (319)
     "nucleo/circuit/ledger.py",
 })
 
@@ -1070,6 +1071,7 @@ _PACKAGE_CEILINGS["nucleo (top)"] -= 6
 _PACKAGE_CEILINGS["nucleo/routes"] -= 2
 _PACKAGE_CEILINGS["nucleo/acts"] -= 1
 _TOTAL_MAX -= 1150   # same, measured
+_PACKAGE_CEILINGS["nucleo/acts"] += 6   # 2026-11-22 C5 audit: a bulk close takes `keep` (cards with live work behind them are never closed) and gives its own record once (`bulk_close.take_last`)
 
 
 def test_the_total_only_shrinks():

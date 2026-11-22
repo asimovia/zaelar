@@ -444,7 +444,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  browser driving a tab, an errand delivering into THAT sheet) is `failed: live_work` naming it, and a card the canvas
  reported as not on screen is `failed: not_on_screen`: nothing closes before the model, the phrase table that once
  did is gone (C5). — since 2026-11-21 (rewritten, INI-078 L1; C5 2026-11-22) · nodes 13.127, 13.180 ·
- `nucleo/conversation_host/acts.py`, `nucleo/conversation_host/acts_canvas.py`.
+ `nucleo/conversation_host/acts.py`, `nucleo/acts/bulk_close.py`.
 - **CRIT-K8b · A close that names no card closes the OTHERS, never nothing, and never in silence.** The card in use
  (the newest card a data-op ran on, still open, or one the turn kept) is spared unless his words name it; when
  sparing would leave nothing to close, everything closes; every bulk close leaves one short line in his language —
