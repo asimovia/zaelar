@@ -115,3 +115,30 @@ def test_a_count_mismatch_rolls_the_whole_move_back(v14, monkeypatch):
     with sqlite3.connect(v14) as c:
         assert c.execute("SELECT COUNT(*) FROM task_threads").fetchone()[0] == 0
         assert c.execute("SELECT owner FROM tasks WHERE id='errand:e1'").fetchone()[0] in (None, ""), "rolled back"
+
+
+def test_after_a_downgrade_a_closed_errand_never_comes_back(v14):
+    """upgrade → downgrade (v14 code recreates `errands` and writes an errand) → upgrade → close → reopen: the
+    recreated table was emptied by the move, so the old row is never written back over the closed task."""
+    import memory.db as _db
+    from nucleo import errands, queue
+    _db.get_db()
+    _db.reset_db()
+    conn = sqlite3.connect(v14)                       # the downgrade: v14 code recreates its tables and writes
+    for ddl in _V14:
+        conn.execute(ddl)
+    _errand(conn, "e9", "negotiating", mirror=False)
+    conn.execute("INSERT INTO errand_threads VALUES ('telegram','chat-9','e9','c-9',?)", (NOW - 100,))
+    conn.execute("PRAGMA user_version=14")
+    conn.commit()
+    conn.close()
+    _db.get_db()                                      # the re-upgrade
+    assert errands.for_thread("telegram", "chat-9")["id"] == "errand:e9"
+    with sqlite3.connect(v14) as c:
+        assert c.execute("SELECT COUNT(*) FROM errands").fetchone()[0] == 0, "the recreated table is emptied"
+        assert c.execute("SELECT COUNT(*) FROM errands_v14 WHERE id='e9'").fetchone()[0] == 1, "…its rows kept"
+    assert errands.close("errand:e9", "closed", why="met")
+    _db.reset_db()
+    _db.get_db()                                      # a plain restart
+    assert queue._store().task_get("errand:e9")["state"] == "done"
+    assert errands.for_thread("telegram", "chat-9") is None, "a released conversation is not given back"

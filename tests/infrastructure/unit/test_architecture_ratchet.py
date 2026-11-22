@@ -1180,3 +1180,5 @@ _TOTAL_MAX -= 30     # same, measured
 _PACKAGE_CEILINGS["nucleo/switchboard"] += 40    # (+2 the Auditor's GO fixes: a session with no row is read, the slot merged)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3
 _TOTAL_MAX += 50     # same cause, measured
+_PACKAGE_CEILINGS["memory"] += 7          # 2026-11-22 C7 audit: after a downgrade the recreated `errands` is EMPTIED once moved (its rows join `*_v14`), so an old row never comes back over a closed task
+_TOTAL_MAX += 7      # same, measured

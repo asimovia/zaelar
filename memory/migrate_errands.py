@@ -11,9 +11,9 @@ row and every binding copied; the counts are checked; only then are the old tabl
 On any mismatch or error the savepoint is rolled back and both old tables stay exactly as they were. Never raises.
 
 A DOWNGRADE (a release rolled back) runs v14 code, which recreates `errands` EMPTY beside the kept `errands_v14`. On
-the next upgrade this move finds both: it moves what the new `errands` holds (nothing, or what the old code wrote
-meanwhile), keeps the `*_v14` copy it already has instead of renaming over it, and leaves `errands` in place — so it
-runs again at every open. Harmless: the upsert is idempotent and an empty table moves nothing.
+the next upgrade this move finds both: it moves what the new `errands` holds (what the old code wrote meanwhile),
+adds those rows to the kept `*_v14` copy and EMPTIES the recreated table — so a later open moves nothing and can never
+write an old row back over a task the new code has since closed (or rebind a conversation it released).
 
 This module goes, with the `*_v14` tables, in the release that drops them — and that release also drops `errands`
 when it is empty (left by such a downgrade).
@@ -127,9 +127,16 @@ def _move(conn: sqlite3.Connection, have: set[str]) -> dict:
                                                 (task_id(r["id"]),)).fetchone())
     if moved != len(rows) or bound != threads:
         raise RuntimeError(f"count mismatch: {moved}/{len(rows)} errands, {bound}/{threads} conversations")
+    renamed = []
     for name in (OLD, OLD_THREADS):
-        if name in have and f"{name}_v14" not in have:
+        if name not in have:
+            continue
+        if f"{name}_v14" in have:   # recreated by a downgrade: its rows join the kept copy, and it is EMPTIED
+            conn.execute(f"INSERT OR REPLACE INTO {name}_v14 SELECT * FROM {name}")
+            conn.execute(f"DELETE FROM {name}")
+        else:
             conn.execute(f"ALTER TABLE {name} RENAME TO {name}_v14")
+            renamed.append(name)
     conn.execute("DROP INDEX IF EXISTS idx_errands_state")
     conn.execute("DROP INDEX IF EXISTS idx_errand_threads_errand")
-    return {"errands": len(rows), "threads": threads, "renamed": True}
+    return {"errands": len(rows), "threads": threads, "renamed": renamed}
