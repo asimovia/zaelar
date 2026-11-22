@@ -326,7 +326,6 @@ files from growing back.
 
 | Mechanism | Doc |
 |---|---|
-| A known phrase skips the model | `.meshkore/docs/modules/zaelar-action-map.md` |
 | One bounded-choice primitive and where it may sit | `.meshkore/docs/modules/zaelar-decision-model.md` |
 | One canonical home per datum; what memory is not for | `.meshkore/docs/architecture/zaelar-domain-stores.md` |
 | A commission's durable record | `.meshkore/docs/modules/zaelar-jobs.md` |

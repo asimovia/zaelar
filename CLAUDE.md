@@ -313,9 +313,8 @@ These are the rules. Everything else in this file is a pointer to where the deta
   (language, wording, domain). Product regexes and word tables only ever shrink (node 7.73).
 - **The genome is the inheritance; only STRUCTURED genes cross.** Factory = `nucleo/genesis.json` +
   `i18n/genesis/<lang>/` (`genome.identity()` names it, `generation` counts it); learned = the `source='learned'`
-  rows of the action map and the playbook routes; rules, config, memory and contacts are personal and never
-  heritable. A playbook's learned channel order is its **route** (`nucleo/routes/`): «workflow» is not an engine
-  word. `.meshkore/docs/modules/zaelar-genome.md`.
+  rows of the playbook routes; rules, config, memory and contacts are personal and never heritable. A playbook's
+  learned channel order is its **route** (`nucleo/routes/`): «workflow» is not an engine word. `.meshkore/docs/modules/zaelar-genome.md`.
 - **Mechanisms, not rails.** One question decides whether a change belongs in this engine: does it bound a
   CONSEQUENCE (stays — the mandate, the selector, the undo of the row that errand wrote) or a JUDGEMENT (goes —
   «don't argue», a verb table that decides intent)? A sentence about how to behave is a rail: delete it and find
@@ -438,7 +437,7 @@ start-up is `make run` → `python -m server`. The detail — which pieces form 
 | Module | What it is |
 |---|---|
 | `voice/` | The **LiveKit** engine (`voice/engine/`): STT/TTS, turns, VAD, barge-in. On top, the transport-agnostic brain contract: `attention.py` (which turn is addressed to zaelar), `speech.py`, `observer.py` (SSE). |
-| `nucleo/` | The **«Colmena» brain**. The conversation is the manager's (`conversation/`, hosted in `conversation_host/`: the ONE path for voice and text since INI-078); what is open takes his words through one board (`switchboard/`), and the acts it reaches live in `acts/`. A request that is work is a **task** = one row + one Brain Worker resumable by id that chooses its playbook, checkpoint 1 held by the harness at `workers/exit_gate.py` (`workers/`, `dispatch/`; its bridge `cli/` is the internal API). `circuit/` (end state, the row, `settle` = the only writer of an ending, the one asker), `request/` (a request's birth, questions, ending), `events/` (what arrives without a turn; the stream worker, a bounded reply turn or a session by what his rules grant), `pulse/` (the beat, crons, `notices` = the out-of-turn mouth), `errands/` (an errand with a third party), `memory_agent/` (the memory's single writer; his contacts as structured memory, `contacts.who`), `consent.py` (the one act-or-ask rule), `actionmap/`, `jev/`, `whisper/` (the whisperer, off). |
+| `nucleo/` | The **«Colmena» brain**. The conversation is the manager's (`conversation/`, hosted in `conversation_host/`: the ONE path for voice and text since INI-078); what is open takes his words through one board (`switchboard/`), and the acts it reaches live in `acts/`. A request that is work is a **task** = one row + one Brain Worker resumable by id that chooses its playbook, checkpoint 1 held by the harness at `workers/exit_gate.py` (`workers/`, `dispatch/`; its bridge `cli/` is the internal API). `circuit/` (end state, the row, `settle` = the only writer of an ending, the one asker), `request/` (a request's birth, questions, ending), `events/` (what arrives without a turn; the stream worker, a bounded reply turn or a session by what his rules grant), `pulse/` (the beat, crons, `notices` = the out-of-turn mouth), `errands/` (an errand with a third party), `memory_agent/` (the memory's single writer; his contacts as structured memory, `contacts.who`), `consent.py` (the one act-or-ask rule), `jev/`, `whisper/` (the whisperer, off). |
 | `search/` | The **search service**: one door (`find()`), one result shape, routing by verdict, providers declared once with a health probe (`python -m search.health`) and the HTTP face `/api/search/*`. `.meshkore/docs/modules/zaelar-search.md`. |
 | `rules/` | **One scoped table** for every standing rule and preference (`global` · `<domain>/<channel>/<act>` · `widget:<id>` · `item:<id>`), read by a cascade over the request's path; a spoken rule is shaped ONCE when written; `consent.decide` reads the gate. `.meshkore/docs/architecture/zaelar-rules.md`. |
 | `memory/` | **Central memory** in a single SQLite (`zaelar.db`): pills with `slot`, retriever (sqlite-vec + FTS5 + reranker), graph, consolidator and REM phase, episodic layer and the secrets vault. |
@@ -561,7 +560,7 @@ human. The deep playbook (how each battery is launched, formats, evaluation): `.
   turn is answered with one line that asks him, node 3.175). **Model PER INVOCATION**, never a global model env
   (concurrent sessions). Routing (`fast` + `code_agent`) lives in `config/v2.py` (managed by the UI).
 - **Nothing personal crosses from one agent to another.** A heritable gene is one of the closed shapes in
-  `genome/genes.py` (`alias · route · nothing_serves · threshold`) and passes `genome/privacy.py` (a known name, an
+  `genome/genes.py` (`route · nothing_serves · threshold`) and passes `genome/privacy.py` (a known name, an
   email, a phone, a URL, a 3+ digit number, a date drop it); prose is never learned. A release that changes a gene
   bumps `generation` in `nucleo/genesis.json`; a genesis that fails `genome.check()` is refused LOUD and read as
   the last good generation.

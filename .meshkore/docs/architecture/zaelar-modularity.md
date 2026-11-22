@@ -41,7 +41,7 @@ Every topic is ALSO persisted in `zaelar.db·events` by `bus/log.py` (when `ZAEL
 |---|---|---|---|
 | `conv_*` (7 kinds, family `conversation`) | the `Telemetry` port of `conversation/` (`conversation/telemetry.py` is the only source of labels); in F0 only `conversation.replay --events` writes them | the test observatory's brain screen (`CONV_STATIONS`), the operator console's mirror | `{t_ms, mono_ms, account, epoch, owner, cause, refs, trace}` + the kind's own fields |
 | `observer` | `voice/observer.emit` (bridge `bus/sse.py`) — EVERY timeline event | SSE `GET /events`, viewer, tester judge, the task battery | `{kind,label,text,role,extra,trace,span}` |
-| **`turn.completed`** | `voice/observer.turn_detail` (called by the one turn pipeline) | the action map's watch, the introduction pack | full turn: `{user, reply, system_prompt, window, tools, decision, engine, trace}` |
+| **`turn.completed`** | `voice/observer.turn_detail` (called by the one turn pipeline) | the introduction pack | full turn: `{user, reply, system_prompt, window, tools, decision, engine, trace}` |
 | `memory.updated` | `memory/queue`, `api._emit`, prompt(query) | SSE bridge (coalesced), `memory/state_cache` (sink) | `{op, ids}` |
 | `escalate.requested` / `escalate.done` | `nucleo/acts/errand` (the portal) | `nucleo/dispatch` (sole consumer) | `{id, request, context{trace}}` |
 | `worker.spawned/phase/result/say/done/error/cancelled` | `nucleo/workers/session` | log/UI; `worker.done` → the event pump (`nucleo/events/pump`) | per session |

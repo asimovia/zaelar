@@ -5,8 +5,6 @@
 kind of work is done; its **route** is the learned channel order for that work — same rows, same TTL, same «operator
 wins» pin. An existing install's `workflows` table is renamed in place at boot (`memory/db.py`). Heritable shape:
 `route` / `nothing_serves` genes (`genome/genes.py`, channel ids only — never the `target`).
-**Sibling doc:** `zaelar-action-map.md` — read that one too, because the first
-question anyone asks here is how the two differ.
 
 ## What it answers
 
@@ -34,10 +32,8 @@ is derived; `connector` and `worker` are declared channels a row can carry.
 
 ## The three rules that keep it honest
 
-**1 · It is not a second action map.** `action_map` maps a PHRASE to a LOCAL action on a widget and never
-leaves the machine. This maps a DOMAIN of errand to the ORDER of EXTERNAL channels. They meet only in that
-both are looked up by a function and cost zero prompt tokens. **When a phrase is a local action, the action
-map wins and this is never consulted** — the fast lane must not grow a network call.
+**1 · It is not a map of phrases.** A LOCAL action on a widget is the model's act on what that widget declares.
+This maps a DOMAIN of errand to the ORDER of EXTERNAL channels, looked up by a function at zero prompt tokens.
 
 **2 · It is not a third opinion about what «reservar mesa» means.** `domain_of` asks
 `site_catalog.category_of` FIRST, because that is already the shared classifier behind `errand_kind` and
@@ -64,7 +60,7 @@ join the MeshKore network all the time. Rows expire ON PURPOSE, or the
 system decides once, in its first week, and is wrong for ever.
 
 A row whose `source` is `operator` is never overwritten by learning — a human decision outranks a
-measurement, the same invariant the action map holds for a seed row the user disabled.
+measurement.
 
 ## The distinction that makes the negative row SAFE
 

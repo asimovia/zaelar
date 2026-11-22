@@ -49,9 +49,8 @@ UNREACHABLE**, and an unreachable surface gets diagnosed as «the model did not 
 | 9 | the tool executor (`nucleo/flash/tool_executor*.py`, run by the one turn pipeline for voice and text) — a `show_widget` that names the surface must route to it, not ask «which widget?» | the model picks `show_widget` and the turn ends in a clarifying question |
 | 10 | `nucleo/turn/prompt/catalogs.py::canon_panel` — the `show_panel` argument → tab id | the model's argument lands on the default tab |
 | 11 | `nucleo/flash/router_catalog.py` — the `show_panel` description names it (**paid for by compressing, never by raising a ceiling**: `test_router.py` + `test_the_prompt_prose_only_shrinks.py`) | the model has no reason to call the tool for it |
-| 12 | `nucleo/actionmap/executor.py::_PANEL_TABS` + `i18n/genesis/{es,en}/actionmap.json` with the pack `version` **bumped** | whole-utterance orders fall through to the model — and new phrases in an old version reach no existing install |
-| 13 | `tests/run_testmap.py` — the rendered test and the voice test, each with its node | the tests exist and nobody runs them |
-| 14 | `nucleo/self/catalog.json` — `surface:<id>` (and any new act, tool or Settings section) in an entry's `covers`, its words in `i18n/genesis/{en,es}/self.json` | the agent cannot say what the surface is or how to open it (V2-932; `test_everything_it_can_do_is_in_its_self_catalog.py` names it) |
+| 12 | `tests/run_testmap.py` — the rendered test and the voice test, each with its node | the tests exist and nobody runs them |
+| 13 | `nucleo/self/catalog.json` — `surface:<id>` (and any new act, tool or Settings section) in an entry's `covers`, its words in `i18n/genesis/{en,es}/self.json` | the agent cannot say what the surface is or how to open it (V2-932; `test_everything_it_can_do_is_in_its_self_catalog.py` names it) |
 
 ## 3. Aliases: measure the NEIGHBOURHOOD, not the phrase
 
@@ -72,7 +71,7 @@ catch «abre la APLICACIÓN de música» and opened the list instead of the musi
    exists, its icon, the panel paints, the rows are the right ones, a click reaches the door, and **every tab
    is reachable at every width**. Register the catch-all route FIRST — Playwright gives the last matching
    route priority, and a catch-all registered after the i18n route swallows the bundle.
-2. **Voice** (unit): the three doors (action map, `show_panel`, `show_widget` → surface) and the neighbours.
+2. **Voice** (unit): the two doors (`show_panel`, `show_widget` → surface) and the neighbours.
 
 Disarm the product change (restoring it in a `finally`) and watch both go red before trusting them.
 

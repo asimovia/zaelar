@@ -765,8 +765,7 @@ Every line, voice or typed, goes to ONE conversation manager per account (`conve
 
 1. **Ear** (`conversation/ear/`) — closes his intervention on the provider's end of turn and full coverage; the host's
    guards (closed microphone, our own line heard back, another voice, the attention mode) are asked at every close
-   (`conversation_host/guards.py`). A phrase the action map knows verbatim runs its direct act with no model
-   (`conversation_host/shortcut.py` over `nucleo/actionmap`).
+   (`conversation_host/guards.py`). Nothing acts before the model: every act is the model's, through the gateway.
 2. **Inbox, ledger, manager** (`conversation/inbox/`, `conversation/ledger/`, `conversation/manager/`) — one order for
    everything that arrives, one ledger for every request and the reservation of every effect, one run at a time.
 3. **Composer** — the prompt is composed once per run (`conversation_host/prefix.py`, `memory_read.py`): who is who,

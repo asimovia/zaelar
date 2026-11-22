@@ -29,9 +29,8 @@ i18n/genesis/<code>/                      the languages the repo SHIPS: en (= th
     voice.json       what the agent SAYS and the words its detectors READ: one LangSpec field per key, plus
                      per-module groups («agenda», «music», …) read with `langs.words("agenda.week_labels")`
     smalltalk.json   the phrasebook of the conversational lane (cues + reply pools)
-    actionmap.json   whole-utterance commands → direct actions (only the words travel; actions are code)
 <workspace>/i18n/generated/<code>/        any other language: the same files, generated at onboarding
-    ui.json · voice.json · actionmap.json → {"version", "strings": {path: text}, "src": {path: english}}
+    ui.json · voice.json                   → {"version", "strings": {path: text}, "src": {path: english}}
     smalltalk.json · aliases.json          → generated whole by their own prompt (no English to translate)
 ```
 
@@ -39,7 +38,7 @@ i18n/genesis/<code>/                      the languages the repo SHIPS: en (= th
   one reader `packs.read(name, code)` (shipped file, or English rebuilt with the generated strings), and the
   flatten/rebuild that lets ONE translator and ONE upgrade diff serve every pack.
 - **Readers**: screen → `t(key)` (frontend) / `i18n.runtime.text(key)` (server); spoken → `langs.spec()` fields and
-  `langs.words(path)`; phrasebook → `langs.smalltalk_book()`; commands → `nucleo/actionmap/store.seed_pack()`.
+  `langs.words(path)`; phrasebook → `langs.smalltalk_book()`.
   Fallback is always the active language → English → a default. **Never Spanish** for a third language.
 - **`i18n/langspec.py` is a SCHEMA**: its fields document each spoken line, their defaults are empty. The words
   are in `voice.json`; `langs.py` only joins them to the technical facts of a language (Kokoro voices).

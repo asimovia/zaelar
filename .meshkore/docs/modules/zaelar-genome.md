@@ -3,7 +3,7 @@
 **Module:** `genome/` (`__init__.py` identity · check · last good generation · boot; `genes.py` the closed shapes;
 `privacy.py` the filter; `diff.py` + `__main__.py` the command; `absorb.py` the generation change)
 **Initiative:** V2-859 (T562 one playbook, T563–T566 this module, T567 the `gene` event).
-**Sibling docs:** `zaelar-playbook-routes.md` (the learned route), `zaelar-action-map.md` (the learned alias).
+**Sibling doc:** `zaelar-playbook-routes.md` (the learned route).
 
 ## What the genome is
 
@@ -12,7 +12,7 @@ Two places that already existed, read as one thing — nothing moved:
 | Part | Lives in | What it carries |
 |---|---|---|
 | universal genes | `nucleo/genesis.json` | the default name (`persona`), knobs, consent classes, playbook end states and needs, the `genome` section |
-| culture | `i18n/genesis/<lang>/*.json` | playbook prose, action aliases, small talk, voice |
+| culture | `i18n/genesis/<lang>/*.json` | playbook prose, small talk, voice |
 
 `genome.identity()` → `{generation, hash, langs}`. The hash is sha256 over canonical JSON with every documentation
 key (`_comment`, `_*`) stripped at every depth, plus each pack under its `lang/file` name — a comment edit is the
@@ -24,7 +24,7 @@ changes a gene bumps it.
 | Layer | Where | Heritable |
 |---|---|---|
 | factory | the genome files | it IS the inheritance |
-| learned | `source='learned'` rows of `action_map` and `playbook_routes` | candidates, through `genome diff` |
+| learned | `source='learned'` rows of `playbook_routes` | candidates, through `genome diff` |
 | personal | `rules/`, `config/*.json`, memory, contacts, the library, an `operator`-pinned route | never |
 
 ## Boot: the check and the last good generation
@@ -55,7 +55,6 @@ he gives his agent is personal (memory). `persona` is a required section of `che
 
 | type | key | value | evidence (from `genesis.json#genome.evidence`) |
 |---|---|---|---|
-| `alias` | `{lang, phrase}` | an action the executor declares | `agree > disagree`, `hits ≥ alias_hits` (3) |
 | `route` | `{domain}` | ordered channel KINDS | closures ≥ `route_closures` (1) |
 | `nothing_serves` | `{domain, channel}` | `null` | answers ≥ `nothing_serves_answers` (1) |
 | `threshold` | `{knob}` | a number inside its bounds | `measured`; the knob must be listed in `genesis.json#genome.thresholds` |
@@ -72,29 +71,26 @@ counted by KIND, never listed. Every doubt drops.
 
 ## `python -m genome diff`
 
-Prints the identity, then one JSON line per heritable learned gene that differs from the generation (a learned
-alias the pack ships identical is not a difference), then `refused:` and `dropped (privacy):` counts. `--json`
+Prints the identity, then one JSON line per heritable learned gene, then `refused:` and `dropped (privacy):` counts. `--json`
 for one document. `identity` and `check` (exit 1 when the genesis on disk would be refused) are the other commands.
 Offline, read-only, sends nothing.
 
-## Absorption on a generation change (`absorb.py`)
+## A generation change (`absorb.py`)
 
-On the first boot whose identity hash differs from the one in `sys_kv['genome.identity']`: every ACTIVE learned
-alias the pack now ships identical becomes the factory row (`source='seed'`, same id and counters, one `gene`
-event `cause: absorbed`). A learned row that differs stays; a learned row he disabled stays his; a seed he
-disabled stays disabled (absorption never writes a seed; the importer is `INSERT OR IGNORE`); the personal layer is
-not read. Routes have no factory layer, so nothing is absorbed there today. The same generation booted again
-absorbs nothing.
+On the first boot whose identity hash differs from the one in `sys_kv['genome.identity']` the new identity is
+recorded; the same generation booted again does nothing. Nothing learned has a factory layer to fold into today (a
+route is only ever learned), and the personal layer is not read. The `alias` gene went with the phrase table that
+acted before the model (C5, 2026-11-22): local actions are the model's acts on what each widget declares, and a
+speaker's own words for a widget are its manifest's `aliases`, read by the one resolver (`widgets.runtime`).
 
 ## Tests
 
 `tests/agent_headless/unit/genome/` — identity/check/fallback and the in-place route table rename (T563), the
 closed shapes and a contact-naming gene dropped for every type (T564), the diff and its command (T565), the
-absorption keeping what is his (T566). Thirteen disarms, each seen red.
+generation recorded once, keeping what is his (T566). Thirteen disarms, each seen red.
 
 ## Open
 
 - `nucleo/circuit/__init__.py` reads `genesis.json` directly (outside this change's files).
-- The learned alias still has no writer (V2-859 §Open): `genome diff` lists nothing for aliases on a real install.
 - `nothing_serves` has no repeat counter on the row; its evidence is one answer until the table counts them.
 - The route's key is still the lexical `domains.domain_of`; a `playbook` column on the route is not added.
