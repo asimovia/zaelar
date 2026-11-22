@@ -5,10 +5,9 @@ one moment, or that you are on it; it looks as if you were not listening or not 
 says «still on it» now and then, and says where it is.
 
 The pulse asks `beat` once per tick. It speaks when ALL hold: an errand RUNS (not waiting on him, not queued, not
-paused); a voice session is live; nobody has said anything — he or the agent — for a wait drawn at random between
-`MIN_S` and `MAX_S` after the last thing said (a new wait is drawn every time somebody speaks, so it never falls
-into a rhythm); and his own rule allows it. The line is a FACT worded by a model (`nucleo/wording.py`): that it goes
-on, and the step it is at when the errand has reported one.
+paused); a voice session is live; nobody has said anything for `FIRST_S`, then for silences that double up to `MAX_S`
+(2026-11-22: a random 5–40 s wait said it eight times in three minutes); and his own rule allows it. The line is a
+FACT worded by a model (`nucleo/wording.py`): that it goes on, and the step it is at when the errand reported one.
 
 An errand that has NOT started — the admission gate holds it while the host has no room — is never told as «still
 on it»: after `HELD_FIRST_S` he hears that it has not begun, why, and that he can have it started anyway; then again
@@ -21,13 +20,12 @@ once as a rule turns it off (`nucleo/style_policy.still_working_lines`).
 """
 from __future__ import annotations
 
-import random
 import time
 
 from loguru import logger
 
-#: The bounds of the silence after which he is told it goes on — a new wait is drawn inside them every time.
-MIN_S, MAX_S = 5.0, 40.0
+#: The first silence before he is told it goes on, and the longest it grows to: each line doubles the next wait.
+FIRST_S, MAX_S = 30.0, 300.0
 #: The kinds of event that are «somebody said something» in the conversation: his turns, ours, a filler, a notice —
 #: never bare voice activity (a television in the room is not him talking to us).
 SAID = frozenset({"transcript", "bot_speech", "filler", "notify"})
@@ -38,11 +36,11 @@ FACT = ("You are still working on what he asked for; it is not finished yet. {st
         "apology, no promise of when, and nothing he has not been told to expect.")
 STEP = "Where it is right now: {phase}. "
 
-_state: dict = {"anchor": 0.0, "wait": 0.0}
+_said: dict = {}           # errand → how many times «still on it» was said for it
 
 
-def _draw() -> float:
-    return random.uniform(MIN_S, MAX_S)
+def _wait(n: int, first: float, cap: float) -> float:
+    return min(first * (2 ** n), cap)            # the silence owed before the n-th line: doubling, never past cap
 
 
 def last_said_at() -> float:
@@ -82,7 +80,7 @@ def held_due(sessions: list[dict], now: float) -> dict | None:
         _held_said.pop(k, None)
     for key, s in sorted(live.items(), key=lambda kv: -int(kv[1].get("held_s") or 0)):
         n, last = _held_said.get(key, (0, 0.0))
-        wait = min(HELD_FIRST_S * (2 ** n), HELD_MAX_S)
+        wait = _wait(n, HELD_FIRST_S, HELD_MAX_S)
         since = float(s.get("held_s") or 0) if not n else now - last
         if since >= wait and _allowed() and _floor_free():
             return s
@@ -118,17 +116,16 @@ def _floor_free() -> bool:
 
 
 def due(sessions: list[dict], now: float) -> dict | None:
-    """The errand to speak for on this tick, or None. Draws a new wait whenever the last thing said has moved."""
+    """The errand he has waited longest for, once the silence (never counted from before it started) reaches its
+    own doubling wait; or None."""
     run = running(sessions)
-    if not run:
-        _state.update(anchor=0.0, wait=0.0)
+    for k in set(_said) - {str(s.get("uid") or s.get("id") or "") for s in run}:
+        _said.pop(k)
+    s = max(run, key=lambda r: int(r.get("age_s") or 0)) if run else None
+    if s is None or now - max(last_said_at(), now - float(s.get("age_s") or 0)) < _wait(
+            _said.get(str(s.get("uid") or s.get("id") or ""), 0), FIRST_S, MAX_S):
         return None
-    last = max(last_said_at(), min(now - float(s.get("age_s") or 0) for s in run))   # never before it started
-    if last != _state["anchor"]:
-        _state.update(anchor=last, wait=_draw())
-    if now - last < _state["wait"] or not _allowed() or not _floor_free():
-        return None
-    return max(run, key=lambda s: int(s.get("age_s") or 0))      # the one he has waited longest for
+    return s if _allowed() and _floor_free() else None
 
 
 def line(s: dict, say) -> str:
@@ -160,11 +157,11 @@ async def beat(sessions: list[dict], now: float, say) -> bool:
         s = due(sessions, now)
         if s is None:
             return False
+        uid = str(s.get("uid") or s.get("id") or "")
+        _said[uid] = _said.get(uid, 0) + 1                       # said or not, the next one waits twice as long
         text = await asyncio.to_thread(line, s, say)
-        _state.update(anchor=time.time(), wait=_draw())          # said or not, the next one waits its own turn
         if not text:
             return False
-        uid = str(s.get("uid") or s.get("id") or "")
         await notices.notify("zaelar", text, key=f"still:{uid}:{int(now)}", task_id=uid, kind="info",
                              ephemeral=True, opens_window=False)
         return True

@@ -116,19 +116,12 @@ def resolve(db: dict, payload: dict) -> tuple[list[dict], dict | None]:
     found, problems, candidates = [], [], {}
     for s in said[:20]:
         hits = _match(pool, s)
-        if len(hits) > 1 and payload.get("every") is True:      # he said «all of them»: every group that name is
+        # one; «all of them»; or twins bearing the very name he said (2026-11-22: three twins), told by count
+        if len(hits) == 1 or hits and (payload.get("every") is True or {_norm(h["name"]) for h in hits} == {_norm(s)}):
             found += [h for h in hits if h not in found]
             continue
-        if len(hits) == 1:
-            if hits[0] not in found:
-                found.append(hits[0])
-            continue
-        if hits:
-            candidates[s] = [f"{h['name']} ({h['platform']})" for h in hits[:6]]
-            problems.append(f"«{s}»: hay varios — {', '.join(candidates[s])}")
-        else:
-            candidates[s] = []
-            problems.append(f"«{s}»: no está en tu lista de grupos")
+        candidates[s] = [f"{h['name']} ({h['platform']})" for h in hits[:6]]
+        problems.append(f"«{s}»: " + (f"hay varios — {', '.join(candidates[s])}" if hits else "no está en tu lista de grupos"))
     if problems:
         return [], {"ok": False, "error": "no salgo de ningún grupo hasta saber cuáles son: " + " | ".join(problems),
                     "missing": "groups", "candidates": candidates}
@@ -143,7 +136,8 @@ def refusal(payload: dict) -> dict | None:
 def shown(payload: dict) -> dict:
     """The groups as FOUND in his list, for the confirmation's `{groups}` blank — never his raw words."""
     found, no = resolve(_d.load_db(), dict(payload or {}))
-    return {} if no else {"groups": ", ".join(f"«{r['name']}»" for r in found)}
+    n = [r["name"] for r in found]
+    return {} if no else {"groups": ", ".join(f"«{x}»" + f" ({n.count(x)} grupos)" * (n.count(x) > 1) for x in dict.fromkeys(n))}
 
 
 def _a_leave_group(action, payload) -> dict:

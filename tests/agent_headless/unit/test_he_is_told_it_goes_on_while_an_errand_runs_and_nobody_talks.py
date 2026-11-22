@@ -1,8 +1,8 @@
 """While something he asked for is being worked on and nobody is talking, he is told it goes on (V2-935).
 
 Measured on his engine (2026-11-18): an errand ran six minutes and he heard nothing of it — «you don't even say one
-moment, or that you are on it». The pulse now says a short worded line after a silence drawn at random between
-`MIN_S` and `MAX_S`, a new draw every time somebody speaks; it names the step the errand reported; it is his to turn
+moment, or that you are on it». The pulse now says a short worded line after `FIRST_S` of silence, then after
+silences that double up to `MAX_S` (2026-11-22: a random 5–40 s wait said it eight times in three minutes); it names the step the errand reported; it is his to turn
 off with a rule of his own (a `voice` row, the genesis knob `still_working_lines`); and a line that could not be said
 is dropped — never pushed to his phone, never owed and said when the errand is long over.
 """
@@ -30,7 +30,6 @@ def world(tmp_path, monkeypatch):
     rules._reset_for_tests()
     w = {"last": NOW - 100.0, "voice": True, "he_speaks": False, "we_speak": False, "said": [], "kw": []}
     monkeypatch.setattr(still_on_it, "last_said_at", lambda: w["last"])
-    monkeypatch.setattr(still_on_it, "_draw", lambda: 20.0)
     from voice import proactive
     monkeypatch.setattr(proactive, "has_voice", lambda: w["voice"])
     monkeypatch.setattr(proactive, "user_speaking", lambda: w["he_speaks"])
@@ -42,7 +41,7 @@ def world(tmp_path, monkeypatch):
         w["kw"].append(kw)
         return w["voice"]
     monkeypatch.setattr(proactive, "notify", spoken)
-    still_on_it._state.update(anchor=0.0, wait=0.0)
+    still_on_it._said.clear()
     yield w
     rules._reset_for_tests()
     memdb.reset_db()
@@ -64,10 +63,10 @@ def test_only_an_errand_being_worked_on_counts(world):
     assert _beat([waits, queued, paused]) is False and world["said"] == [], "nothing runs: nothing to say"
 
 
-def test_after_the_drawn_silence_he_hears_one_short_line_about_what_he_asked_for(world):
-    world["last"] = NOW - 19.0
-    assert _beat([RUNS]) is False, "19 s of silence, 20 drawn: not yet"
-    world["last"] = NOW - 21.0
+def test_after_the_first_silence_he_hears_one_short_line_about_what_he_asked_for(world):
+    world["last"] = NOW - 29.0
+    assert _beat([RUNS]) is False, "29 s of silence, 30 owed: not yet"
+    world["last"] = NOW - 31.0
     assert _beat([RUNS]) is True
     assert world["said"] == ["Still on it."], "the suite's wording double says the language's own line"
     assert world["kw"][0].get("opens_window") is False, "it asks him nothing"
@@ -85,16 +84,15 @@ def test_the_fact_names_the_step_the_errand_reported(world, monkeypatch):
     assert got["fallback"] == "Still on it." and got["examples"] == ("Still on it.",)
 
 
-def test_a_new_wait_is_drawn_every_time_somebody_speaks(world, monkeypatch):
-    draws = iter([8.0, 35.0])
-    monkeypatch.setattr(still_on_it, "_draw", lambda: next(draws))
-    world["last"] = NOW - 10.0
-    assert still_on_it.due([RUNS], NOW) is RUNS, "8 s drawn, 10 s quiet"
-    world["last"] = NOW + 1.0                                   # he said something: the clock starts again
-    assert still_on_it.due([RUNS], NOW + 11.0) is None, "35 s drawn now, 10 s quiet"
-    assert still_on_it.MIN_S == 5.0 and still_on_it.MAX_S == 40.0
-    assert all(still_on_it.MIN_S <= still_on_it.random.uniform(still_on_it.MIN_S, still_on_it.MAX_S) <= still_on_it.MAX_S
-               for _ in range(50))
+def test_each_line_doubles_the_silence_before_the_next(world):
+    said = []
+    for t in range(0, 300):                     # five minutes of one errand, a beat a second, nobody else talking
+        now = NOW + t
+        if _beat([RUNS], now):
+            said.append(t)
+            world["last"] = now                 # the line itself is the last thing said
+    assert said == [0, 60, 180], "30 s already quiet, then 60, then 120: three lines in five minutes, not fifteen"
+    assert still_on_it._wait(9, still_on_it.FIRST_S, still_on_it.MAX_S) == still_on_it.MAX_S, "never past the cap"
 
 
 def test_an_errand_just_born_is_not_announced_before_its_own_silence(world):

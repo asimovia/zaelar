@@ -135,6 +135,40 @@ def test_a_missing_or_ambiguous_name_refuses_before_anything_is_queued_or_asked(
         assert any("Book club archive" in c for c in no["candidates"]["Book"])
 
 
+TWINS = ["120363700000001@g.us", "120363700000002@g.us", "120363700000003@g.us"]
+
+
+@pytest.fixture
+def twins(box):
+    """Three groups with the very same name (2026-11-22: three twins could never be left by name)."""
+    db = box.load_db()
+    for i, cid in enumerate(TWINS):
+        db["chat_index"]["whatsapp"]["rows"][cid] = {"chatId": cid, "name": "Test run", "kind": "group", "ts": 10 + i}
+    box.store.save(box.WIDGET_ID, db)
+    return box
+
+
+def test_groups_no_name_tells_apart_are_each_what_that_name_means_and_the_question_says_how_many(twins):
+    from nucleo.workers import exit_risk
+    from widgets.mensajeria.actions import leave
+    found, no = leave.resolve(twins.load_db(), {"groups": "test run"})
+    assert no is None and sorted(r["chatId"] for r in found) == TWINS
+    assert "«Test run» (3 grupos)" in exit_risk.ready_question("mensajeria", "leave_group", {"groups": "Test run"})
+
+
+def test_the_list_read_says_the_twins_once_with_how_many(twins):
+    from widgets.mensajeria import chatlist
+    from widgets.mensajeria.actions import leave
+    lines = chatlist.answer(twins.load_db(), ["test run"], leave._norm)
+    assert len(lines) == 1 and "«Test run»" in lines[0] and "×3 con este mismo nombre" in lines[0], lines
+
+
+def test_a_partial_name_over_several_groups_is_still_asked(twins):
+    from widgets.mensajeria.actions import leave
+    _found, no = leave.resolve(twins.load_db(), {"groups": "Test"})
+    assert no and "varios" in no["error"] and len(no["candidates"]["Test"]) == 3
+
+
 def test_disarmed_without_its_dry_check_the_door_would_ask_about_a_group_that_is_not_there(box, monkeypatch):
     from widgets import contract
     from widgets.mensajeria.actions import leave

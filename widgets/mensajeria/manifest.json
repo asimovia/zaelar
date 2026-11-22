@@ -371,7 +371,7 @@
     "leave_group": {
       "always_leaves": true,
       "desc": "SALE de uno o varios grupos de WhatsApp o Telegram y los BORRA de sus chats. No se puede deshacer. Para «elimina / borra / sal del grupo X», «delete the groups X and Y»",
-      "how": "`groups`: los nombres tal como los dijo (lista, o un texto con «,», « y », « and »). Se buscan en SU lista de chats de grupo; si uno no está o es ambiguo no se hace nada y se le pregunta cuál.",
+      "how": "`groups`: los nombres tal como los dijo (lista, o un texto con «,», « y », « and »). Se buscan en SU lista de chats de grupo; si uno no está o es ambiguo no se hace nada y se le pregunta cuál. Varios grupos con EXACTAMENTE el mismo nombre: ese nombre UNA vez y sale de todos (la confirmación dice cuántos); nunca les inventes un número.",
       "payload": {
         "groups": "lista de nombres de grupo tal como los dijo",
         "platform": "opcional: 'whatsapp' | 'telegram'"

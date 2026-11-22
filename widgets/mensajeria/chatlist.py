@@ -170,7 +170,7 @@ def answer(db: dict, terms: list[str], norm) -> list[str]:
     plus the ones that appeared in the last JUST_NOW_S — so «is the group there?» is answered from the real list."""
     from nucleo import untrusted as _u          # a chat's name is a stranger's string
     from widgets.chat_names import name_of
-    now, out = time.time(), []
+    now, out, seen = time.time(), [], {}       # one line per name: twins say how many (2026-11-22, «… 2», «… 3»)
     for platform in LIST_PLATFORMS:
         for r in _rows(db, platform):
             said = str(r.get("name") or "")
@@ -182,7 +182,11 @@ def answer(db: dict, terms: list[str], norm) -> list[str]:
             if not (fresh or (terms and any(t in norm(name + " " + said) for t in terms))):
                 continue
             kind = "grupo" if r.get("kind") == "group" else ("canal" if r.get("kind") == "channel" else "chat")
-            n = len(r.get("members") or [])
+            if (same := (platform, kind, norm(name))) in seen:
+                i, many = seen[same] = (seen[same][0], seen[same][1] + 1)
+                out[i] = out[i].split(" · ×")[0] + f" · ×{many} con este mismo nombre (nombrado así, son todos)"
+                continue
+            n, seen[same] = len(r.get("members") or []), (len(out), 1)
             out.append(f"· {platform} · {kind} «{_u.neutralize(name[:60])}»" + (f" · {n} miembros" if n else "")
                        + (" · acaba de aparecer en su lista" if fresh else ""))
             if len(out) >= 8:
