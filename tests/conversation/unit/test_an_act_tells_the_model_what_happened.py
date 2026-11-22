@@ -64,8 +64,7 @@ def _cap(store, tool, cap_task="task.start"):
 
 
 
-@pytest.mark.parametrize("tool", ["agenda_add", "search"])
-def test_a_run_at_its_step_cap_becomes_a_task_with_his_words_and_its_steps(store, tool):
+def test_a_run_at_its_step_cap_becomes_a_task_with_his_words_and_its_steps(store, tool="agenda_add"):
     said, opened = _cap(store, tool)
     assert said == ["w_long"], "the line of a long piece of work, never a word about steps"
     request = opened[0][1]["request"] if len(opened) == 1 else ""
@@ -73,5 +72,6 @@ def test_a_run_at_its_step_cap_becomes_a_task_with_his_words_and_its_steps(store
     assert f'{tool}({{"q": "w1"}}) → ok' in request, "what the run did rides with them, so none is done twice"
 
 
-def test_with_no_task_act_the_cap_says_it_lost_the_answer(store):
-    assert _cap(store, "agenda_add", cap_task="") == (["w_lost"], [])
+@pytest.mark.parametrize("tool,cap_task", [("agenda_add", ""), ("search", "task.start")])
+def test_with_no_task_act_or_no_act_tried_the_cap_says_it_lost_the_answer(store, tool, cap_task):
+    assert _cap(store, tool, cap_task) == (["w_lost"], []), "a run that only read opens no task"

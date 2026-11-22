@@ -635,9 +635,9 @@ def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
 def resolve_ids(widget_id: str, action: str, payload: dict | None = None) -> RefResult:
     """Every id key of a call to its row (`widget_action`'s one door): the first by `resolve`, and a second key
     (`link_contact` `parentId`) by `match` against the rows published for it (a row names its other keys in `keys`).
-    A key with no rows, or empty, goes as given."""
-    got = resolve(widget_id, action, "", payload)
+    A key with no rows, or EMPTY, goes as given (an empty `item` beside `items` is the handler's to read)."""
     first = id_field_for_action(widget_id, action)
+    got = resolve(widget_id, action, "", payload) if not first or str((payload or {}).get(first) or "").strip() else RefResult(True, dict(payload or {}))
     idx = _ref_index(widget_id) if got.ok and first and _exposes_ref_index(widget_id) else []
     for k, v in list((got.payload or {}).items()) if idx else []:
         rows = [i for i in idx if k in (i["field"], *(i.get("keys") or ()))]
