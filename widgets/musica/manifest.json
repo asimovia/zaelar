@@ -217,6 +217,7 @@
     },
     "pause": {
       "desc": "pausa la reproducción en curso",
+      "hint": "stops the sound, keeps the track loaded",
       "payload": {},
       "sensitivity": "routine",
       "activation": true,

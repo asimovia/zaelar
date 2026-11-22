@@ -13,6 +13,9 @@ data is exactly what it was before, the answer becomes the refusal (`slots_unfil
 turn's one mouth says it in his language, never «done». An act whose content is a subset of its slots declares it
 (`fills`, V2-879 O1): a call that fills only its modifiers (`title`, `near`) fills nothing. An act that DID change
 the card keeps its answer, and what it changed is judged by the act's declared end state (`done_when`), not here.
+An act that declares `fills` is judged BEFORE it runs: its content is named, so a call that fills none of it is
+refused without touching the card (measured: `timer.set {"minutes": 5}` zeroed a running countdown, so the card had
+changed and the after-judgement kept its `ok`).
 A backed card (queued to its owner) and an unreadable view are left as they are: this never invents a failure it
 cannot see.
 """
@@ -56,16 +59,25 @@ async def run(wid: str, action: str, payload: dict, act):
     filled none of the act's declared slots and the card did not change. Never raises beyond what `act` raises."""
     from . import contract
     try:
-        probe = contract.unfilled(wid, action, what_it_fills(contract._spec(wid, action)), payload)
+        spec = contract._spec(wid, action)
+        probe = contract.unfilled(wid, action, what_it_fills(spec), payload)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"empty_act: {wid}:{action} unreadable — {e!r}")
-        probe = None
+        spec, probe = {}, None
+    if probe and isinstance((spec or {}).get("fills"), list):
+        return _refused(wid, action, probe)     # its content is declared and none came: never run (the card unchanged)
     before = await _view(wid, payload) if probe else None
     res = await act(wid, action, payload)
     if probe is None or before is None or not isinstance(res, dict) or res.get("ok") is False or res.get("queued"):
         return res
     if await _view(wid, payload) != before:
         return res
+    return _refused(wid, action, probe)
+
+
+def _refused(wid: str, action: str, probe: dict) -> dict:
+    """The `slots_unfilled` refusal, said on the timeline."""
+    from . import contract
     try:
         from voice.observer import emit
         emit("widget", "action_refused", text=str(probe.get("detail") or "")[:160],

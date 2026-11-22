@@ -245,6 +245,7 @@
     },
     "close_meeting": {
       "desc": "CIERRA LA FICHA de la cita abierta y deja la agenda donde estaba («cierra la ficha», «vale, quítala de la pantalla»). No borra nada ni cierra la agenda",
+      "hint": "closes the open appointment's card, not the agenda",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "view": true,
       "payload": {}

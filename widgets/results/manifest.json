@@ -285,6 +285,7 @@
     },
     "clear": {
       "desc": "Vacía la hoja entera (las cuatro pestañas).",
+      "hint": "empties the whole sheet; the widget stays open",
       "payload": {},
       "done_when": {
         "widget": "results",

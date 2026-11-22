@@ -54,5 +54,5 @@ def test_through_the_funnel_an_empty_show_is_refused_and_the_map_stays(tmp_path,
 
 
 def test_an_act_with_no_fills_is_judged_by_all_its_slots_as_before():
-    timer_set = (runtime.get("timer") or {})["actions"]["set"]
-    assert empty_act.what_it_fills(timer_set) is timer_set
+    append = (runtime.get("documento") or {})["actions"]["append"]
+    assert "fills" not in append and empty_act.what_it_fills(append) is append

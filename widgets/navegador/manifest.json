@@ -196,6 +196,7 @@
     },
     "close": {
       "desc": "cierra la ventana del navegador (la sesión/logins se conservan para la próxima)",
+      "hint": "closes the browser window; logins are kept",
       "payload": {},
       "safe": true
     },

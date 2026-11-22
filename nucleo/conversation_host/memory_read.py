@@ -83,13 +83,13 @@ def front_card() -> str:
 
 def widget_facts(wid: str) -> dict:
     """One widget as the model reads it: its declared actions (`brief._offered_action_names`, internal ones never
-    named), their fields (`brief._payload_keys`) and what it holds now (`widget_read.read`: the state it reports, its
+    named, each with its declared `hint`), their fields (`brief._payload_keys`) and what it holds now (`widget_read.read`: the state it reports, its
     digest). The same shape for the widget in front and for one `read_widget` reads."""
     from widgets import read as widget_read
     from widgets import brief, runtime
     acts = (runtime.get(wid.split("::", 1)[0]) or {}).get("actions")
     acts = acts if isinstance(acts, dict) else {}
-    return {"actions": brief._offered_action_names(acts) if acts else [],
+    return {"actions": brief._offered_action_names(acts, hints=True) if acts else [],
             "fields": brief._payload_keys(acts, every=True) if acts else "", "holds": widget_read.read(wid)}
 
 

@@ -56,19 +56,24 @@
         "field": "running",
         "is": true
       },
-      "effects": ["present.mount"]
+      "effects": ["present.mount"],
+      "fills": ["seconds"],
+      "hint": "starts a new countdown"
     },
     "start": {
       "desc": "Resume the paused countdown.",
+      "hint": "resumes a paused countdown",
       "payload": {},
       "effects": ["present.mount"]
     },
     "pause": {
       "desc": "Pause the running countdown.",
+      "hint": "holds the countdown where it is",
       "payload": {}
     },
     "reset": {
       "desc": "Cancel the countdown and clear the widget.",
+      "hint": "ends the countdown",
       "payload": {}
     }
   }

@@ -44,13 +44,16 @@ def test_the_declared_slot_starts_the_timer_and_meets_its_end_state():
     assert verify.check(_done_when()) is True, "a running timer does not meet its declared end state"
 
 
-def test_a_running_timer_reset_by_another_vocabulary_fails_its_end_state():
-    """The card CHANGED (it was running, the call zeroed it), so the door keeps the card's answer — and the act's
-    declared end state is what says it is not done."""
+@pytest.mark.parametrize("payload", [{"minutes": 10}, {"minutes": 5, "label": "pasta"}, {"seconds": 0}, {}])
+def test_a_running_timer_is_never_zeroed_by_a_set_that_names_no_time(payload):
+    """Measured on his engine: `set {"minutes": 5}` over a timer that had run zeroed it — the card CHANGED, so the
+    after-judgement kept its `ok`. `set` declares what it fills (`seconds`): a call that fills none of it is refused
+    BEFORE it runs, and the card refuses a set of no time itself, so the countdown he had is still running."""
     asyncio.run(server_api._dispatch("timer", "set", {"seconds": 600}))
-    res = asyncio.run(server_api._dispatch("timer", "set", {"minutes": 10}))
-    assert res.get("ok") is not False and timer.view_data()["running"] is False
-    assert verify.check(_done_when()) is False
+    res = asyncio.run(server_api._dispatch("timer", "set", payload))
+    assert res["ok"] is False, res
+    assert timer.view_data()["running"] is True, "the refused set still zeroed the countdown he had"
+    assert verify.check(_done_when()) is True
 
 
 def test_a_handler_that_reads_an_undeclared_key_keeps_working():

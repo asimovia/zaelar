@@ -87,6 +87,7 @@
     },
     "clear": {
       "desc": "quita lo que haya y deja la hoja en blanco",
+      "hint": "empties the sheet; the widget stays open",
       "payload": {},
       "done_when": {
         "widget": "documento",

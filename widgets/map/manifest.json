@@ -112,6 +112,7 @@
     },
     "clear": {
       "desc": "empties the map",
+      "hint": "empties the map; the widget stays open",
       "payload": {}
     }
   },

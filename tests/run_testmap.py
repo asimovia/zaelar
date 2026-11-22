@@ -5700,10 +5700,16 @@ DOMAINS: list[dict] = [
                                   "(V2-879): `timer.set {minutes}` / `{duration}` come back as `slots_unfilled` naming "
                                   "`seconds`, the turn says the refusal in his language (es/en; ja on the base pack), "
                                   "never «Listo»; `{seconds}` starts it and meets its declared end state (`running`); a "
-                                  "running timer zeroed by another vocabulary fails that end state; a handler that reads "
+                                  "running timer is never zeroed by a set that names no time (refused before it runs); a handler that reads "
                                   "an undeclared key (`documento.append {text}`) keeps working; an empty call is the "
                                   "handler's business",
             "ch": UNIT, "paths": ["tests/browser/unit/timer/test_an_act_that_fills_no_slot_is_not_done.py"]},
+        # 2026-11-22 — disarmed (the pre-act refusal off in `empty_act.run`) → red.
+        {"id": "4.619", "title": "An act that declares what it fills (`fills`) is refused BEFORE it runs when the call "
+                                  "fills none of it, for every card (`timer.set {minutes}` no longer zeroes a running "
+                                  "timer); every action's `hint` fits `brief.HINT_MAX` and reaches the model beside its "
+                                  "name only for the widget in front or read (`widget_facts`), never every turn's index",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_an_act_that_declares_its_content_never_runs_without_it.py"]},
         {"id": "4.473", "title": "The app his words name carries each act's declared slots on its own line — `[timer] "
                                   "campos: set: seconds·label` — from the one declaration, never inside an act's name "
                                   "(V2-879, V2-838): names only elsewhere; idle turn +0 tokens, timer turn +12",

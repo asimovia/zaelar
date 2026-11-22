@@ -235,6 +235,7 @@
     },
     "pause": {
       "desc": "PARA el vídeo y lo deja cargado: congelado en pantalla, listo para seguir con play. «Vale, para el vídeo», «páralo», «páralo un momento», «detenlo», «pausa» — «para» es el verbo, no la preposición",
+      "hint": "freezes the video, ready to resume",
       "payload": {},
       "sensitivity": "routine",
       "activation": true,
@@ -287,6 +288,7 @@
     },
     "close": {
       "desc": "QUITA el vídeo del reproductor: deja de sonar y el widget sigue abierto, sin vídeo. «quita el vídeo», «basta ya», «párralo y vuelve al inicio». Cerrar YouTube es el lienzo; congelarlo es pause",
+      "hint": "stops and removes the video; the widget stays open",
       "payload": {},
       "done_when": {"widget": "youtube", "field": "videoId", "expect": "absent"}
     },
@@ -340,6 +342,7 @@
     },
     "close_channel": {
       "desc": "cierra la página del canal y vuelve a la lista de suscripciones",
+      "hint": "closes the channel page, back to the list",
       "payload": {}
     },
     "refresh_channel": {

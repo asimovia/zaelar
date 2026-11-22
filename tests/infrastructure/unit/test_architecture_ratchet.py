@@ -1152,3 +1152,5 @@ _PACKAGE_CEILINGS["nucleo/dispatch"] -= 162
 _PACKAGE_CEILINGS["widgets"] -= 128
 _PACKAGE_CEILINGS["connectors"] -= 14
 _TOTAL_MAX -= 302    # same, measured (net of `tasks_where(waiting_for=)`, +3 in memory: a question never hides behind a LIMIT)
+_PACKAGE_CEILINGS["widgets"] += 26       # 2026-11-22 (4.619): an act that declares `fills` is refused before it runs when none comes (`empty_act.run`); the timer refuses a set of no time; an action's `hint` beside its name (`brief._offered_action_names(hints=True)`)
+_TOTAL_MAX += 26     # same cause, measured

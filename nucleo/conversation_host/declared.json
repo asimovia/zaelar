@@ -171,7 +171,7 @@
    "act": "canvas.close",
    "door": "canvas",
    "op": "close",
-   "about": "close a widget on screen, or put it away (minimize); no widget: the one in front; widget \"all\": every widget on screen",
+   "about": "close a widget on screen, or put it away (minimize); no widget: the one in front; widget \"all\": every widget on screen. It only leaves the screen: what the widget runs (a countdown, music, a video) keeps running — to stop, cancel or remove that, use the widget's own action",
    "schema": {
     "type": "object",
     "required": [],

@@ -80,6 +80,7 @@
     },
     "stop": {
       "desc": "End the activity being recorded and keep its summary.",
+      "hint": "ends the recording, keeps its summary",
       "payload": {},
       "done_when": {
         "widget": "activity",

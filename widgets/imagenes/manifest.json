@@ -138,10 +138,12 @@
     },
     "slideshow_stop": {
       "desc": "detiene el pase automático (las fotos se quedan donde están)",
+      "hint": "stops the slideshow; the images stay",
       "payload": {}
     },
     "clear": {
       "desc": "vacía el visor",
+      "hint": "empties the viewer; the widget stays open",
       "payload": {}
     },
     "wallpaper": {

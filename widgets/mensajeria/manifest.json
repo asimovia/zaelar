@@ -103,6 +103,7 @@
     },
     "close": {
       "desc": "Cierra el chat abierto y VUELVE a la lista de chats",
+      "hint": "closes the open chat, back to the list",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "safe": true,

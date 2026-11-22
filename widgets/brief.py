@@ -277,13 +277,20 @@ def _payload_keys(acts: dict, *, every: bool = False) -> str:
     return " ; ".join(out)
 
 
-def _offered_action_names(acts: dict) -> list[str]:
+#: the longest an action's `hint` may be: a few words of what it does, read beside its name (CRIT-K7)
+HINT_MAX = 60
+
+
+def _offered_action_names(acts: dict, *, hints: bool = False) -> list[str]:
     """The declared action names the model is OFFERED, each marked when it asks first. An op the card fires by
     itself (`"internal": true`) is never named: the model must not call it, and naming it costs every turn.
 
     An op whose only object is a row the card holds for his word (`"row_verb": true`, e.g. opening or dropping a
     held draft) is not named here either: that row reaches every turn with its own verbs while it exists
-    (`nucleo/pending_work`), and without the row the op has nothing to act on."""
+    (`nucleo/pending_work`), and without the row the op has nothing to act on.
+
+    `hints`: each name with its declared `hint` — what it does in a few words, so a name that reads like a screen act
+    (`reset`, `close`, `clear`) is not lost to closing the widget. Only for a widget named or on screen."""
     from . import actions as wactions
     names = []
     for name, spec in acts.items():
@@ -291,7 +298,8 @@ def _offered_action_names(acts: dict) -> list[str]:
         if spec.get("internal") is True or spec.get("row_verb") is True:
             continue
         mark = "(confirmar)" if wactions.classify(spec, name) == wactions.CONFIRM else ""
-        names.append(f"{name}{mark}")
+        hint = str(spec.get("hint") or "").strip()[:HINT_MAX] if hints else ""
+        names.append(f"{name}{mark}" + (f" ({hint})" if hint else ""))
     return names
 
 

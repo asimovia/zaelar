@@ -84,7 +84,13 @@ def apply_action(action: str, payload: dict) -> dict:
     try:
         db = _load()
         if action == "set":
-            secs = max(0, int(payload.get("seconds", 0)))
+            try:
+                secs = int(float(payload.get("seconds") or 0))
+            except (TypeError, ValueError):
+                secs = 0
+            if secs <= 0:          # a set that names no time never touches the countdown he has (ending it is `reset`)
+                return {"ok": False, "error": "seconds_missing",
+                        "detail": "`set` needs `seconds` above 0 (minutes × 60); the countdown was left as it was"}
             db["target_seconds"] = secs
             db["remaining"] = secs
             db["label"] = str(payload.get("label", ""))[:40]
@@ -101,7 +107,7 @@ def apply_action(action: str, payload: dict) -> dict:
                 db["started_at"] = time.time() - (db["target_seconds"] - remaining)
                 db["paused_at"] = 0
                 _save(db)
-            return {"ok": True, "remaining": remaining, "running": True}
+            return {"ok": True, "remaining": remaining, "running": remaining > 0}
 
         elif action == "pause":
             db["remaining"] = _compute_remaining(db)

@@ -245,8 +245,9 @@
       "desc": "ALIAS de sync_contacts, por compatibilidad. Usa sync_contacts.", "internal": true,
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "payload": {
-        "provider": "opcional: google (el único hoy)"
-      }
+        "out": "true para enviar sus cambios a Google, false para dejar de enviarlos"
+      },
+      "types": {"out": "bool"}
     },
     "add_phone": {
       "desc": "añade OTRO teléfono a un contacto sin tocar los que ya tiene («el fijo de la oficina de Telefónica es el 915550000») — `label` dice de cuál es («centralita», «móvil»); con `remove:true` quita ese número",
