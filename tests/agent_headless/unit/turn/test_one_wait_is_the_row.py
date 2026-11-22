@@ -8,8 +8,8 @@ was no question at all once it had been said.
 
 The mechanism, each class with its test:
 
-  1. Every gate question waits on a ROW through the one asker, with its `ask_id` and two declared answers; the memory
-     registries are this process's index of those rows. Which question a reply answers is the brief's binding pick
+  1. Every gate question waits on a ROW through the one asker, with its `ask_id` and two declared answers; since C6
+     there is no registry beside the rows — every reader asks them. Which question a reply answers is the brief's binding pick
      over the rows (`worker_api_bind`), never `max(ts)` — and no model is asked anything to decide it (2.1680).
   2. Nothing on a row expires by the wall clock: an offer parked ten minutes of a frozen clock still waits, and after a
      restart its row alone answers (2.1681).
@@ -47,17 +47,12 @@ def no_model(monkeypatch):
 def clean(monkeypatch):
     from nucleo.request import inline_ask
     wc.reset()
-    dc._PENDING_CONFIRM.clear()
-    dc._EXPIRED_CONFIRM.clear()
     inline_ask._TAKEN.clear()
     launched: list = []
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: launched.append((req, context)) or 1)
     yield launched
     wc.reset()
-    dc._PENDING_CONFIRM.clear()
-
-
 def _open(ask_id_of: str) -> dict:
     return next(a for a in worker_api.open_asks() if a["ask_id"] == ask_id_of)
 
@@ -71,22 +66,21 @@ def _open(ask_id_of: str) -> dict:
 def test_a_parked_offer_survives_a_suspension_and_a_restart(clean, monkeypatch):
     dc.remember_offer("busca vuelos a Roma para el puente", context={"kind": "web"}, question="¿Te busco vuelos?")
     wc.request("delete", "meteo", "¿Borro la app del tiempo?", notify_ui=False)
-    (key, offer), = dc._PENDING_CONFIRM.items()
+    offer, = dc.parked()
+    key = offer["task_id"]
     assert offer.get("ask_id"), "the offer is not on a row"
 
     woke = time.time() + 600                                     # the process was frozen ten minutes, then woke
     monkeypatch.setattr(time, "time", lambda: woke)
     assert dc.pending_confirm(key), "the wall clock expired a question that waits on its row"
     assert "CADUCÓ" not in dc.confirm_line() and "OFRECISTE" in dc.confirm_line()
-    assert "meteo" in wc.pending() and not wc.drain_expired_notices()
-
-    dc._PENDING_CONFIRM.clear()                                  # a restart: this process's memory is gone
-    wc._PENDING.clear()
+    assert "meteo" in wc.pending()
     a = _open(offer["ask_id"])
     assert a["candidates"] and len(a["candidates"]) == 2, "the row lost its declared answers"
     assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][0], choice=0))
     (req, ctx), = clean
-    assert req == "busca vuelos a Roma para el puente" and ctx["confirmed"] is True
+    # his yes to OUR offer relaunches it `offered` — from the row alone, as in the process that asked (V2-931)
+    assert req == "busca vuelos a Roma para el puente" and ctx["offered"] is True and not ctx.get("confirmed")
 
 
 # ── 2.1682 · a scheduled notice that asks is a waiting row the brief's binding sees ─────────────────────────────
@@ -129,10 +123,10 @@ def test_a_notice_that_only_tells_opens_no_question(clean, quiet_notice):
 
 
 def test_a_no_through_the_task_gate_ends_the_row_it_waited_on(clean):
-    """His «no» read by the in-memory gate ends the parked errand's row too — it left it waiting until its deadline."""
+    """His «no» read by the task gate ends the parked errand's row too — it left it waiting until its deadline."""
     task = SimpleNamespace(kind="generic", trusted=True, context={})
-    dc.remember_confirm("k9", "paga la factura del gas", task)
-    ask_id = dc.make_durable("k9", SimpleNamespace(uid=asker.open_row("paga la factura del gas", kind="generic")))
+    ask_id = dc.remember_confirm("k9", "paga la factura del gas", task,
+                                 uid=asker.open_row("paga la factura del gas", kind="generic"))
     assert any(a["ask_id"] == ask_id for a in worker_api.open_asks())
     assert dc.resolve_confirm(False, "k9")["ok"] is False
     assert not any(a["ask_id"] == ask_id for a in worker_api.open_asks()), "the row still waits on a «no»"

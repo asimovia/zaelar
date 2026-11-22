@@ -29,11 +29,7 @@ class _Task:
 
 @pytest.fixture(autouse=True)
 def _clean():
-    dispatch._PENDING_CONFIRM.clear()
     yield
-    dispatch._PENDING_CONFIRM.clear()
-
-
 _REQ = "Research the best value desktop monitors available for purchase in San Francisco"
 
 

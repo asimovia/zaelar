@@ -12,7 +12,7 @@ from tests.agent_headless.unit.workers.test_a_parked_errand_waits_on_its_own_row
 
 def test_the_question_declares_its_two_answers(gate):
     from nucleo.request.consent_ask import yes_no
-    dc.make_durable("k1", gate.rec)
+    gate.park()
     _uid, entry = gate.asked[0]
     assert entry["candidates"] == entry["options"] == yes_no() and len(yes_no()) == 2
 
@@ -21,7 +21,7 @@ def test_the_question_declares_its_two_answers(gate):
 def test_the_briefs_yes_pick_relaunches_whatever_his_words(gate, lang, words):
     """«venga, adelante con eso» is no plain yes to the word reader: the brief's `#0` is the answer that binds."""
     from nucleo.request import inline_ask
-    dc.make_durable("k1", gate.rec)
+    gate.park()
     _uid, entry = gate.asked[0]
     import asyncio
     assert asyncio.run(inline_ask.rerun("row-1", entry, words, choice=0))["ok"] is True
@@ -30,7 +30,7 @@ def test_the_briefs_yes_pick_relaunches_whatever_his_words(gate, lang, words):
 
 def test_the_briefs_no_pick_ends_the_row_even_over_a_yes_word(gate):
     from nucleo.request import inline_ask
-    dc.make_durable("k1", gate.rec)
+    gate.park()
     _uid, entry = gate.asked[0]
     import asyncio
     assert asyncio.run(inline_ask.rerun("row-1", entry, "sí… bueno, mejor no", choice=1))["ok"] is False

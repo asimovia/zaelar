@@ -66,7 +66,7 @@ def test_a_quick_tick_is_summed_into_a_beat_and_a_slow_one_stands_alone(rows):
 def test_the_loop_measures_each_cycle_and_the_signal_carries_its_ms(monkeypatch):
     seen: list[tuple[str, dict]] = []
     lp = nloop.OrchestratorLoop()
-    for name in ("_supervise_workers", "_supervise_confirms", "_supervise_harness", "_supervise_events",
+    for name in ("_supervise_workers", "_supervise_harness", "_supervise_events",
                  "_supervise_errands", "_supervise_stale_flows", "_fire_due", "_report_wake", "_maybe_spark",
                  "_maybe_consolidate"):
         async def step(now):

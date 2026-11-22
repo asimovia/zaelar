@@ -1,19 +1,17 @@
 """nucleo/dispatch/confirm.py — the pending-confirmation gate for an IRREVERSIBLE task (V2-126).
 
-Split out of `dispatch.py` in F3 of the 2026-08-23 architecture audit. It was already the cleanest seam in that
-file — its own registry, its own TTL, its own vocabulary, and (measured before moving anything) **zero reads of
-`_SESSIONS`**, which is what made it safe to move while the rest of the file's seams are not: that registry is
-rebound by `monkeypatch` in 26 tests, so a module holding its own reference to it would silently keep the old
-dict. Nothing here touches it.
+A start gate (money, irreversible, a card build, a line that was no clear request, our own offer) PARKS its errand on
+a question. The question lives on the errand's ROW, through the one asker (`nucleo/circuit/asker`): the row waits
+(`waiting_for=user_answer`, its `ask_id`, its `deadline`) and its `ask` artefact retains what his yes relaunches
+(`retained.kind == "start"`, `retained.pending`: request, kind, context, sheet, what he added, whether it was said).
 
-Same contract as `widgets/confirm.py`, the sibling gate for irreversible WIDGET actions: remember the ask, expire
-it rather than let it hang forever, and expose a line the FlashBrain can read in its live state. Two registries
-on purpose — that one is keyed by widget id and executes through `apply_action`, this one RE-DISPATCHES a worker
-task; fusing them would couple two unrelated execution paths for the sake of a shared TTL.
+Every reader here asks the ROW whether a question is open and what it holds — there is no registry in this process and
+no clock of its own (CRIT-T4: a question waits as long as its row's rule says, and a restart loses nothing). What
+changes about a parked errand while it waits (what he adds, the sheet it adopts, that it was said) is written on the
+row too (`_write`). What an ended question leaves behind — his «no», or a wait his rule closed — is read off the rows
+that ended lately (`_ended`), never a second store.
 
-`dispatch.py` re-exports every public name here, so `dispatch.confirm_line()`, `dispatch.resolve_confirm(...)`
-and the tests that mutate `dispatch._PENDING_CONFIRM` keep working untouched. Mutation survives a re-export
-(same dict object); only REBINDING would not, and nothing rebinds these.
+`dispatch.py` re-exports the public names here (`dispatch.confirm_line()`, `dispatch.resolve_confirm(...)`).
 """
 from __future__ import annotations
 
@@ -28,53 +26,121 @@ if TYPE_CHECKING:                      # runtime import would be circular; the a
 
 logger = logging.getLogger("zaelar.dispatch.confirm")
 
-# Same contract as `widgets/confirm.py` (the sibling gate for irreversible WIDGET actions): remember the ask,
-# expire it rather than let it hang forever, and expose a line the FlashBrain can read in its live state. It is
-# a separate registry on purpose — that one is keyed by widget id and executes through `apply_action`, this one
-# re-dispatches a worker task; fusing them would couple two unrelated execution paths for a shared TTL.
-_PENDING_CONFIRM: dict[str, dict] = {}
-_CONFIRM_TTL = 300.0     # 5 min. Longer than the widget gate's 90 s: this question ("shall I really pay?")
-                         # arrives mid-conversation and the operator may reasonably think about it.
+#: The retained kind of an errand's start question on its row (`inline_answer.rerun` routes its answer here).
+START = "start"
+#: How long an ENDED question is still a fact the brain is told (his «no», a wait his rule closed): long enough to
+#: outlive the conversation that asked (V2-190). A window over rows that ended, never the lifetime of a question.
+_EXPIRED_MEMORY_S = 900.0
 
 
-# V2-190 — an expired confirmation is a FACT (renew-gym-membership: the entry was swept and the turn narrated work
-# that never started). The gate still expires — a late «yes» cannot arm it — but the memory of it moves here.
-_EXPIRED_CONFIRM: dict[str, dict] = {}
-_EXPIRED_MEMORY_S = 900.0     # 15 min: long enough to outlive the conversation that asked
-
-# A «no» that dropped a parked errand is a fact too, for the same reason as an expiry. three-tasks-at-once (EN,
-# 2026-10-11 02:58): a «no» read off a sentence about the monitors dropped the parked game; the state then said
-# nothing about the game at all, and asked about it, the agent explained «it got built and then everything got
-# wiped in a reset» — no reset happened. What the state does not say, the model invents.
-_DECLINED_CONFIRM: dict[str, dict] = {}
+# ── the rows are the truth ─────────────────────────────────────────────────────────────────────────────────────
+def _of(uid: str, ask_id: str, art: dict) -> dict:
+    """A parked errand as its row holds it: what his yes relaunches, plus where it waits."""
+    p = dict((art.get("retained") or {}).get("pending") or {})
+    p.setdefault("context", {})
+    p.update(task_id=str(art.get("task_id") or uid), uid=str(uid), ask_id=str(ask_id or art.get("ask_id") or ""),
+             question=str(art.get("question") or ""), ts=float(art.get("created") or 0))
+    return p
 
 
-def _sweep_confirm(now: float | None = None) -> None:
-    now = time.time() if now is None else now
-    # A question on its row (`make_durable`) waits as every durable ask does (CRIT-T4): only the in-memory one expires.
-    # The entry is this process's INDEX of the row (V2-878 §4): once the row stops waiting on its question — answered on
-    # the screen, ended by its own `deadline` — the index lets it go; the wall clock never ends it.
+def parked() -> list[dict]:
+    """Every errand parked on its start question, oldest first — read from the rows that wait on it (the one asker)."""
+    out = []
+    try:
+        from nucleo.circuit import asker
+        from nucleo.cli import worker_api
+        for a in worker_api.open_asks():
+            art = asker.artefact(a["task_id"])
+            if (art.get("retained") or {}).get("kind") == START:
+                out.append(_of(a["task_id"], a["ask_id"], art))
+    except Exception as e:  # noqa: BLE001 — unreadable rows: nothing is said to be parked, nothing is invented
+        logger.debug(f"parked: rows unreadable ({e!r})")
+    return out
+
+
+def _find(task_id: str) -> dict | None:
+    """The parked errand `task_id` names — its dispatch key or its row id."""
+    tid = str(task_id or "")
+    return next((p for p in parked() if tid in (p["task_id"], p["uid"])), None) if tid else None
+
+
+def _write(p: dict, **fields) -> None:
+    """What changes about a parked errand while it waits is written on its row's question, never beside it."""
     from nucleo.circuit import asker
-    for k in [k for k, v in _PENDING_CONFIRM.items()
-              if v.get("ask_id") and not asker.row_waits(str(v.get("uid") or ""), str(v["ask_id"]))]:
-        _PENDING_CONFIRM.pop(k, None)
-    for k in [k for k, v in _PENDING_CONFIRM.items() if now - v["ts"] > _CONFIRM_TTL and not v.get("ask_id")]:
-        _EXPIRED_CONFIRM[k] = {**_PENDING_CONFIRM.pop(k), "expired_at": now}
-    for k in [k for k, v in _EXPIRED_CONFIRM.items() if now - float(v.get("expired_at") or 0) > _EXPIRED_MEMORY_S]:
-        _EXPIRED_CONFIRM.pop(k, None)
-    for k in [k for k, v in _DECLINED_CONFIRM.items() if now - float(v.get("declined_at") or 0) > _EXPIRED_MEMORY_S]:
-        _DECLINED_CONFIRM.pop(k, None)
+    art = asker.artefact(p["uid"])
+    art.setdefault("retained", {}).setdefault("pending", {}).update(fields)
+    asker.keep(p["uid"], art)
+    p.update(fields)
 
 
-def _forget_declined_like(request: str) -> None:
-    """Asked again for the same errand: the old «no» is no longer the fact about it."""
-    from nucleo.matching import same_errand
-    for k in [k for k, v in _DECLINED_CONFIRM.items() if same_errand(str(v.get("request") or ""), request)]:
-        _DECLINED_CONFIRM.pop(k, None)
+def _ended(now: float) -> list[dict]:
+    """The start questions whose rows ENDED unconfirmed within `_EXPIRED_MEMORY_S`, newest first:
+    `{request, declined, at}` — his «no» (`declined` on the question), or a wait his rule closed (`waits.EXPIRED`).
+    A newer question about the same errand makes an older ending no longer the fact about it."""
+    try:
+        from nucleo.circuit import asker, ledger, waits
+        from nucleo.matching import same_errand
+        st = ledger.store()
+        rows = st.tasks_where(states=st.LIVE_STATES + st.DONE_STATES, visible_only=False, newest_first=True,
+                              since=now - _EXPIRED_MEMORY_S, limit=50)
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"ended: rows unreadable ({e!r})")
+        return []
+    asks = []
+    for r in rows:
+        art = asker.artefact(str(r.get("id") or ""))
+        if (art.get("retained") or {}).get("kind") == START:
+            asks.append((r, art, str(((art.get("retained") or {}).get("pending") or {}).get("request") or "")))
+    out = []
+    for r, art, req in asks:
+        declined = bool(art.get("declined"))
+        if r.get("state") != "cancelled" or not (declined or str(r.get("outcome") or "").startswith(waits.EXPIRED)):
+            continue
+        if any(o is not art and float(o.get("created") or 0) > float(art.get("created") or 0) and same_errand(oq, req)
+               for _r, o, oq in asks):
+            continue
+        out.append({"request": req, "declined": declined, "at": float(r.get("finished_at") or 0)})
+    return out
 
 
-def remember_confirm(task_id: str, request: str, task: "Task", *, sheet: str = "", cls: str = "") -> None:
-    """Keep the question the gate just asked, so a later «si» has somewhere to go.
+def _ask(task_id: str, p: dict, uid: str = "", *, row_kind: str = "") -> str:
+    """The parked errand's question on its ROW, through the one asker (V2-857 P0-1) — the ONE writer of a start
+    question. With no row yet (an offer, a gate reached outside a session) the asker opens one. The row WAITS on it and
+    keeps what his yes relaunches; the turn already said it (`_deliver_confirm`), so the pulse never relays it again.
+    Returns the `ask_id`, "" when no row could hold it (then nothing waits: a question only in memory is no question)."""
+    import json
+    try:
+        from nucleo.circuit import asker
+        from observability import identity
+        from nucleo.runtime_ids import boot_id, next_seq
+        ctx = p.get("context") or {}
+        uid = uid or asker.open_row(str(p.get("request") or ""), kind=row_kind or str(p.get("kind") or "generic"),
+                                    surface=str(ctx.get("surface") or ""))
+        if not uid:
+            return ""
+        # One id per ASK, never per row (V2-877 #2): a re-ask under the row's old id was a spent question — his
+        # every later yes was «bound» and refused, and the row waited a week. Unique across restarts (`boot_id`).
+        ask_id = f"{uid}-start-{boot_id()}-{next_seq('confirm.start')}"
+        keep = json.loads(json.dumps({k: v for k, v in p.items() if k != "question"}, default=str))
+        entry = {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": str(task_id), "inline": True,
+                 "consent": "ask_consent", "question": str(p.get("question") or ""), "answer": "", "result": None,
+                 "session": identity.session_id(), "said": True, "retained": {"kind": START, "pending": keep}}
+        from nucleo.request.consent_ask import yes_no
+        entry["candidates"] = entry["options"] = yes_no()   # the two DECLARED answers the brief picks (`#0` is yes)
+        asker.ask(uid, entry, bus_id=str(task_id))
+        # The notice that SAID it (`_deliver_confirm`, keyed before the ask existed) is the question's: once it is
+        # answered the notice settles instead of being painted on the next screen (V2-877 #2 N2).
+        from nucleo.pulse import notice_ask as _notice_ask
+        _notice_ask.bind_ask(f"approval:{task_id}", ask_id)
+        return ask_id
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"confirm: the parked errand's question is not on its row ({e!r})")
+        return ""
+
+
+# ── the gates park ─────────────────────────────────────────────────────────────────────────────────────────────
+def remember_confirm(task_id: str, request: str, task: "Task", *, sheet: str = "", cls: str = "", uid: str = "") -> str:
+    """Park the errand on the question the gate asks, so a later «si» has somewhere to go — on row `uid`.
 
     …AND the SHEET it had already opened (V2-508). The gate parks the errand and pops its record, but the
     sheet is on the operator's screen by then: `run_listener` opens it at the moment of the errand, on
@@ -84,80 +150,58 @@ def remember_confirm(task_id: str, request: str, task: "Task", *, sheet: str = "
 
     A CONFIRMED ERRAND IS A CONTINUATION, exactly like the provider relay and the context handoff that
     `_sheet_open` already inherits for: same errand, same request, and the operator is already looking at
-    its box."""
+    its box. Returns the `ask_id`."""
     from nucleo import danger as _danger
-    _sweep_confirm()
-    _EXPIRED_CONFIRM.pop(str(task_id), None)      # se vuelve a preguntar: ya no es un caducado sin respuesta
-    _forget_declined_like(request)
-    _PENDING_CONFIRM[str(task_id)] = {
+    return _ask(task_id, {
         "request": request, "kind": (task.kind or "generic"), "trusted": bool(task.trusted),
         "context": dict(task.context or {}), "question": _danger.confirm_question(request, cls=cls),
-        "sheet": str(sheet or ""), "ts": time.time(), "asked": _SPOKEN.pop(str(task_id), False)}
+        "sheet": str(sheet or "")}, uid)
 
 
-def remember_code_change(task_id: str, request: str, task: "Task", *, sheet: str = "", question: str = "") -> None:
+def remember_code_change(task_id: str, request: str, task: "Task", *, sheet: str = "", question: str = "",
+                         uid: str = "") -> str:
     """Park an errand that would BUILD OR REWRITE one of his cards, and keep the question (V2-757).
 
-    Same registry as the irreversible gate on purpose — it already solves everything hard here: the yes/no
-    arrives through `turn/confirm_gates.py`'s deterministic classifier, `confirm_line()` tells the brain
-    something is stopped so it cannot narrate progress, `_sweep_confirm` turns a silence into «that never
-    started» instead of into an execution, and `resolve_confirm` relaunches through the SAME door with
-    `confirmed` set. What differs is the SENTENCE and what the brain is told about it: building a card is
-    not a dangerous act, it is an expensive and visible one, and calling it «irreversible» to his face
-    would make him answer a different question.
+    Same question on its row as the irreversible gate on purpose — it already solves everything hard here: the yes/no
+    is the brief's pick over the row's two declared answers, `confirm_line()` tells the brain something is stopped so
+    it cannot narrate progress, and `resolve_confirm` relaunches through the SAME door with `confirmed` set. What
+    differs is the SENTENCE and what the brain is told about it: building a card is not a dangerous act, it is an
+    expensive and visible one, and calling it «irreversible» to his face would make him answer a different question.
     """
     from nucleo.request import kind as _ek
-    _sweep_confirm()
-    _EXPIRED_CONFIRM.pop(str(task_id), None)
-    _forget_declined_like(request)
-    _PENDING_CONFIRM[str(task_id)] = {
+    change = _ek.code_change((task.context or {}).get("errand_kind"))
+    return _ask(task_id, {
         "request": request, "kind": (task.kind or "code"), "trusted": bool(task.trusted),
-        "context": dict(task.context or {}),
-        "question": question or _ek.code_change_question(request, _ek.code_change((task.context or {}).get("errand_kind"))),
-        "sheet": str(sheet or ""), "code_change": _ek.code_change((task.context or {}).get("errand_kind")) or "modify",
-        "ts": time.time(), "asked": _SPOKEN.pop(str(task_id), False)}
+        "context": dict(task.context or {}), "question": question or _ek.code_change_question(request, change),
+        "sheet": str(sheet or ""), "code_change": change or "modify"}, uid)
 
 
-def remember_offer(request: str, *, context: dict, question: str) -> None:
-    """Aparca un encargo que el turno OFRECIÓ en vez de lanzar (V2-655).
+def remember_offer(request: str, *, context: dict, question: str) -> str:
+    """Park an errand the turn OFFERED instead of starting (V2-655).
 
-    Medido 2026-09-10: el modelo preguntó «¿Me pongo a revisar y dejar eso cableado?» y en el MISMO segundo el
-    encargo ya existía, con un worker en camino. La pregunta era decoración sobre una decisión ya tomada, y el
-    operador la leyó literalmente: contestó, y esperaba que su respuesta decidiera algo.
+    Measured 2026-09-10: the model asked «shall I go over it and leave that wired?» and in the SAME second the errand
+    already existed, with a worker on its way. The question was decoration over a decision already taken, and he read
+    it literally: he answered, and expected his answer to decide something.
 
-    Reusa el registro del confirm-gate a propósito, porque ya resuelve todo lo difícil: el «sí/no» llega por el
-    clasificador determinista de `turn/confirm_gates.py`, `confirm_line()` le dice al cerebro que hay algo
-    parado —para que no narre progreso— y `_sweep_confirm` hace que un silencio caduque en «esa tarea NUNCA
-    empezó» en vez de en una ejecución. Lo único distinto es la PREGUNTA: aquí es la del modelo, con sus
-    palabras, no la fórmula de `danger.confirm_question` — el operador tiene que reconocer lo que contestó."""
-    _sweep_confirm()
-    _forget_declined_like(request)
-    key = f"offer:{int(time.time() * 1000)}"
-    _PENDING_CONFIRM[key] = {
+    An offer has no errand row yet: it gets one through the asker (V2-878 §4), so it waits like every parked errand —
+    no wall clock, a restart keeps it, the brief's pick answers it. Only the QUESTION differs: the model's own words,
+    not `danger.confirm_question`'s formula — he has to recognise what he answered."""
+    return _ask(f"offer:{int(time.time() * 1000)}", {
         "request": request, "kind": str((context or {}).get("kind") or "generic"), "trusted": True,
         "context": {k: v for k, v in dict(context or {}).items() if k != "asked"},
-        "question": question, "sheet": "", "offered": True, "ts": time.time()}
-    # V2-878 §4 — an offer has no errand row yet: it gets one through the asker, so it waits like every parked errand
-    # (no wall clock, a restart keeps it, the brief's pick answers it) instead of expiring in this process's memory.
-    from nucleo.circuit import asker
-    from types import SimpleNamespace
-    uid = asker.open_row(request, kind="offer", surface=str((context or {}).get("surface") or ""))
-    if uid:
-        make_durable(key, SimpleNamespace(uid=uid))
+        "question": question, "sheet": "", "offered": True}, row_kind="offer")
 
 
-def remember_unlicensed(task_id: str, request: str, task: "Task", *, question: str, sheet: str = "") -> None:
+def remember_unlicensed(task_id: str, request: str, task: "Task", *, question: str, sheet: str = "",
+                        uid: str = "") -> str:
     """Park an errand started from a line that was not a clear request to the agent, and keep the question
-    (V2-812 T-03). Same registry as the other gates — the yes/no, the brain's line («no has empezado nada»),
-    the expiry and the relaunch with `confirmed` are all theirs; it is marked `offered` because what he is asked
-    is whether HE wants it, not whether it is safe."""
-    _sweep_confirm()
-    _EXPIRED_CONFIRM.pop(str(task_id), None)
-    _forget_declined_like(request)
-    _PENDING_CONFIRM[str(task_id)] = {
+    (V2-812 T-03). Same question on its row as the other gates — the yes/no, the brain's line («nothing started»)
+    and the relaunch with `confirmed` are all theirs; it is marked `offered` because what he is asked is whether HE
+    wants it, not whether it is safe."""
+    return _ask(task_id, {
         "request": request, "kind": (task.kind or "generic"), "trusted": bool(task.trusted),
         "context": dict(task.context or {}), "question": question, "sheet": str(sheet or ""),
-        "offered": True, "unlicensed": True, "ts": time.time(), "asked": _SPOKEN.pop(str(task_id), False)}
+        "offered": True, "unlicensed": True}, uid)
 
 
 def unlicensed_question(request: str) -> str:
@@ -173,14 +217,12 @@ async def park(key: str, rec, remember) -> None:
     """A start gate parks its errand: the question is ON ITS ROW before it is said (V2-931). It used to be spoken first
     and made durable after — and the voice waits for him to stop talking: 45 s measured (2026-11-17), during which
     his «don't change anything» found no open question and reached nothing. From the instant the gate decides to ask,
-    his answer has somewhere to go; no window, no timer."""
+    his answer has somewhere to go; no window, no timer. `remember(uid)` writes the question on the record's row."""
     from nucleo import dispatch as _d
-    remember()
-    rec.start_ask = _d.make_durable(key, rec)     # the row waits on the question (V2-857 P0-1)
+    rec.start_ask = remember(str(getattr(rec, "uid", "") or ""))     # the row waits on the question (V2-857 P0-1)
     _d.sync_state()
-    await _d._deliver_confirm(rec)
-    if (p := _PENDING_CONFIRM.get(str(key))) is not None:
-        p["asked"] = _SPOKEN.pop(str(key), False) or bool(p.get("asked"))
+    if await _d._deliver_confirm(rec) and (p := _find(key)) is not None:
+        _write(p, asked=True)                     # it reached his ears: never owed to the next reply
     _d._SESSIONS.pop(key, None)
     _d.sync_state()
 
@@ -223,25 +265,22 @@ async def unlicensed_gate(task: "Task", key: str, req: str, *, wait_s: float = 2
         rec.status = "done"
         rec.result_summary = question
         _sheet = _d.sheet_of(rec)
-        await park(key, rec, lambda: remember_unlicensed(key, req, task, question=question, sheet=_sheet))
+        await park(key, rec, lambda uid: remember_unlicensed(key, req, task, question=question, sheet=_sheet, uid=uid))
     else:
         remember_unlicensed(key, req, task, question=question)
     return True
 
 
+# ── the readers ────────────────────────────────────────────────────────────────────────────────────────────────
 def parked_errands() -> list[tuple[str, str]]:
     """(task_id, request) of every errand PARKED on a question — the same shape `dispatch._live_errands()` hands
     the dedup, because a parked errand has to be VISIBLE to it (2026-09-29, session 81095d8d).
 
     The gate pops the session record when it parks (`_run_session` sets `done` and drops it from `_SESSIONS`),
     so the dedup — which only compares against `queued|running` — saw `live: 0` every time the operator
-    repeated himself. Measured: «i want to buy Through the Moon (2020), gime the amazon link» → parked with
-    the money question; «provide the link to the product» → `dedup_miss live:0` → a SECOND errand, a second
-    sheet, the same question spoken again; «give me the link and don't ask me again» → a THIRD. Four tasks,
-    four result boxes on his screen, one intention. A task that is waiting on him is not dead, and the dedup
-    has to see it as what it is: the errand he is still talking about."""
-    _sweep_confirm()
-    return [(k, str(v.get("request") or "")) for k, v in _PENDING_CONFIRM.items()]
+    repeated himself. A task that is waiting on him is not dead, and the dedup has to see it as what it is: the
+    errand he is still talking about."""
+    return [(p["task_id"], str(p.get("request") or "")) for p in parked()]
 
 
 def absorb_refinement(task_id: str, text: str) -> str:
@@ -249,29 +288,26 @@ def absorb_refinement(task_id: str, text: str) -> str:
     Returns the QUESTION still waiting for him ("" when nothing was parked under that id).
 
     The refinement travels with the «yes»: `resolve_confirm` re-escalates the request WITH what he added while
-    waiting, so the worker that finally runs has all of it. The clock is refreshed on purpose — repeating the
-    order is the opposite of forgetting it, and letting the ask expire under a still-talking operator is how
-    a gated task turns into narrated work (V2-190)."""
-    p = _PENDING_CONFIRM.get(str(task_id))
+    waiting, so the worker that finally runs has all of it. It is written on the row, so it survives a restart."""
+    p = _find(task_id)
     if not p:
         return ""
     refs = list(p.get("refinements") or [])
     t = (text or "").strip()
     if t and t not in refs and t != p.get("request"):
         refs.append(t[:300])
-    p["refinements"] = refs[-5:]
-    p["ts"] = time.time()
+    _write(p, refinements=refs[-5:])
     return str(p.get("question") or "")
 
 
 def adopt_sheet(task_id: str, sheet: str) -> str:
     """The parked errand `task_id` takes `sheet` when it has none, so his «yes» relaunches it there (V2-843 S3).
     Returns the errand's sheet after the call ("" when nothing is parked under that id)."""
-    p = _PENDING_CONFIRM.get(str(task_id))
+    p = _find(task_id)
     if not p:
         return ""
     if not str(p.get("sheet") or "").strip() and str(sheet or "").strip():
-        p["sheet"] = str(sheet).strip()
+        _write(p, sheet=str(sheet).strip())
     return str(p.get("sheet") or "")
 
 
@@ -279,44 +315,34 @@ def pending_confirm(task_id: str = "") -> dict | None:
     """The confirmation `task_id` names (the reply named it), else the ONLY one waiting; None otherwise. With several
     waiting and none named, which one his reply answers is the brief's binding verdict over their rows (V2-878 §4) —
     «the most recent wins» answered a question he was not answering."""
-    _sweep_confirm()
-    if str(task_id or "") in _PENDING_CONFIRM:
-        tid = str(task_id)
-    elif len(_PENDING_CONFIRM) == 1:
-        tid = next(iter(_PENDING_CONFIRM))
-    else:
-        return None
-    return {"task_id": tid, **_PENDING_CONFIRM[tid]}
+    if task_id and (p := _find(task_id)) is not None:
+        return p
+    waiting = parked()
+    return waiting[0] if len(waiting) == 1 else None
 
 
 def _newest() -> dict | None:
     """The question asked last, for the brain's LINE only — saying what waits is not answering it."""
-    if not _PENDING_CONFIRM:
-        return None
-    tid = max(_PENDING_CONFIRM, key=lambda k: _PENDING_CONFIRM[k]["ts"])
-    return {"task_id": tid, **_PENDING_CONFIRM[tid]}
+    waiting = parked()
+    return max(waiting, key=lambda p: p["ts"]) if waiting else None
 
 
 def confirm_line() -> str:
     """Line for the FlashBrain's live state. Without it the brain has NO idea a task is parked waiting on the
     operator — which is precisely how a gated task turned into narrated progress."""
-    _sweep_confirm()
     p = _newest()
     if not p:
-        # V2-190: nothing waiting — but maybe something EXPIRED waiting, and that is not the same as nothing.
-        _sweep_confirm()
-        if _DECLINED_CONFIRM and not p:
-            _d = max(_DECLINED_CONFIRM.values(), key=lambda v: float(v.get("declined_at") or 0))
-            if not _EXPIRED_CONFIRM or float(_d["declined_at"]) >= max(
-                    float(v.get("expired_at") or 0) for v in _EXPIRED_CONFIRM.values()):
-                return (f"UNA TAREA QUE LE PREGUNTASTE QUEDÓ DESCARTADA porque leí un NO en su respuesta: "
-                        f"«{str(_d.get('request') or '')[:120]}». NUNCA EMPEZÓ y no está en marcha: no le des otra "
-                        f"causa (ningún reinicio, ningún fallo). Si pregunta por ella, dile que la di por descartada "
-                        f"y ofrece hacerla ahora.")
-        if not _EXPIRED_CONFIRM:
+        # V2-190: nothing waiting — but maybe something that ENDED unanswered or refused, and that is not nothing.
+        ended = _ended(time.time())
+        if not ended:
             return ""
-        _e = max(_EXPIRED_CONFIRM.values(), key=lambda v: float(v.get("expired_at") or 0))
-        return (f"UNA CONFIRMACIÓN QUE LE PEDISTE CADUCÓ SIN RESPUESTA: «{str(_e.get('request') or '')[:120]}». "
+        _e = ended[0]
+        if _e["declined"]:
+            return (f"UNA TAREA QUE LE PREGUNTASTE QUEDÓ DESCARTADA porque leí un NO en su respuesta: "
+                    f"«{_e['request'][:120]}». NUNCA EMPEZÓ y no está en marcha: no le des otra "
+                    f"causa (ningún reinicio, ningún fallo). Si pregunta por ella, dile que la di por descartada "
+                    f"y ofrece hacerla ahora.")
+        return (f"UNA CONFIRMACIÓN QUE LE PEDISTE CADUCÓ SIN RESPUESTA: «{_e['request'][:120]}». "
                 f"Esa tarea NUNCA EMPEZÓ y no va a empezar sola — no digas que sigue en marcha ni que esperas "
                 f"novedades suyas. Si sale a colación, dilo y ofrece retomarla desde cero.")
     # A money class is said here too (V2-129): he already heard «nothing is charged without the amount», and the
@@ -324,6 +350,7 @@ def confirm_line() -> str:
     money = (" MUEVE DINERO: le prometiste decirle el importe exacto ANTES de cobrar nada, así que ni lo pagues"
              " ni digas que está pagado hasta haber mirado la cifra y habértela confirmado él."
              if ((p.get("context") or {}).get("errand_class") or {}).get("choice") == "moves_money" else "")
+    request = str(p.get("request") or "")
     if p.get("code_change"):
         # V2-757 — not «irreversible»: a card being built or rewritten is expensive and visible, not
         # dangerous, and the brain must not dress the question up as a warning. What it MUST not do is
@@ -331,44 +358,46 @@ def confirm_line() -> str:
         # los ajustes del widget» while nothing of his had been touched.
         _what = ("CONSTRUIR un widget nuevo" if p["code_change"] == "create"
                  else "MODIFICAR un widget suyo")
-        return (f"LE HAS PREGUNTADO SI {_what} y AÚN NO ha contestado: «{p['request'][:120]}». No has "
+        return (f"LE HAS PREGUNTADO SI {_what} y AÚN NO ha contestado: «{request[:120]}». No has "
                 f"tocado NI UNA LÍNEA de ese widget, así que no digas que estás con ello ni que va en "
                 f"marcha. Si dice que SÍ, arranca; si dice que NO, olvídalo y confírmaselo.")
     if p.get("offered"):
-        # V2-655: no es una acción irreversible, es algo que TÚ te ofreciste a hacer. Decirle «irreversible» a
-        # una oferta corriente asusta sin motivo y le hace contestar otra cosa.
-        return (f"TE OFRECISTE A HACER ESTO y él AÚN NO ha contestado: «{p['request'][:120]}». No has empezado "
+        # V2-655: not an irreversible act, something YOU offered to do. Calling an ordinary offer «irreversible»
+        # scares him for no reason and makes him answer a different question.
+        return (f"TE OFRECISTE A HACER ESTO y él AÚN NO ha contestado: «{request[:120]}». No has empezado "
                 f"nada, así que no digas que está en marcha. Si dice que SÍ, arranca; si dice que NO, olvídalo.")
-    return (f"CONFIRMACIÓN PENDIENTE de una acción IRREVERSIBLE: «{p['request'][:120]}».{money} Le preguntaste al "
+    return (f"CONFIRMACIÓN PENDIENTE de una acción IRREVERSIBLE: «{request[:120]}».{money} Le preguntaste al "
             f"operador y AÚN NO ha contestado, así que la tarea está PARADA y no ha empezado nada — no digas "
             f"que está en marcha. Si dice que SÍ, arranca; si dice que NO, olvídalo y confírmaselo. Si vuelve a "
             f"pedir LO MISMO con otras palabras, es ESTA tarea: no la escales otra vez, repítele la pregunta en "
             f"una frase.")
 
 
+def _declined(uid: str) -> None:
+    """His «no» is a fact of the question on its row: the brain's line reads it there after the row ended."""
+    from nucleo.circuit import asker
+    art = asker.artefact(uid)
+    if art:
+        asker.keep(uid, {**art, "declined": True})
+    from nucleo import circuit
+    circuit.settle(row=uid, state="cancelled", outcome="he did not confirm it")
+
+
 def resolve_confirm(ok: bool, task_id: str = "") -> dict | None:
-    """Answer the pending confirmation (`task_id`'s when given, else the most recent). `True` re-dispatches the SAME
+    """Answer the pending confirmation (`task_id`'s when given, else the only one). `True` re-dispatches the SAME
     request with `confirmed` set (the gate lets it through this time); `False` drops it. Returns what was resolved,
-    or None if nothing was pending."""
+    or None if nothing was pending. One act per answer (`inline_ask.take`), whichever reader got it first."""
     p = pending_confirm(task_id)
     if not p:
         return None
-    _PENDING_CONFIRM.pop(p["task_id"], None)
+    from nucleo.request import inline_ask
+    if not inline_ask.take(str(p["ask_id"])):
+        return {**p, "ok": ok}                  # the durable ask's own answer already acted on it
     if not ok:
-        _DECLINED_CONFIRM[str(p["task_id"])] = {**p, "declined_at": time.time()}
-        if p.get("ask_id"):          # its row stops waiting too, once (V2-878 §4: a «no» here left it waiting a week)
-            from nucleo.request import inline_ask
-            if inline_ask.take(str(p["ask_id"])):
-                from nucleo import circuit
-                circuit.settle(row=str(p.get("uid") or ""), state="cancelled", outcome="he did not confirm it")
+        _declined(p["uid"])
         return {**p, "ok": False}
-    # Se re-lanza by the MISMA puerta that any escalada (`escalate.requested` → `run_listener`), no by a
-    # atajo: so preserves the trace, the dedup and the record of tasks. Lo only distinto es `confirmed`, that es
-    # it that the gate mira for dejarla pasar this vez.
-    if p.get("ask_id"):
-        from nucleo.request import inline_ask
-        if not inline_ask.take(str(p["ask_id"])):
-            return {**p, "ok": True}            # the durable ask's own answer already relaunched it
+    # Relaunched through the SAME door as any escalation (`escalate.requested` → `run_listener`), never a shortcut:
+    # the trace, the dedup and the task record are kept. The only difference is `confirmed`, which the gate reads.
     return {**_relaunch(p), "ok": True}
 
 
@@ -443,41 +472,6 @@ def _relaunch(p: dict) -> dict:
     return p
 
 
-def make_durable(task_id: str, rec) -> str:
-    """The parked errand's question on its OWN row, through the one asker (V2-857 P0-1). The gates used to forget the
-    row (`ledger.withdrawn`) and keep the question only in this process: a restart lost it, his «yes» went nowhere,
-    and «how is it going?» found no task. Now the row WAITS on the question (`circuit.asker`), keeps what the yes
-    relaunches, and the in-memory entry is only this process's index (dedup, refinements, the brain's line). The
-    turn already said the question (`_deliver_confirm`), so the pulse never relays it again. Returns the `ask_id`."""
-    import json
-    p = _PENDING_CONFIRM.get(str(task_id))
-    uid = str(getattr(rec, "uid", "") or "")
-    if not p or not uid:
-        return ""
-    try:
-        from nucleo.circuit import asker
-        from observability import identity
-        from nucleo.runtime_ids import boot_id, next_seq
-        # One id per ASK, never per row (V2-877 #2): a re-ask under the row's old id was a spent question — his
-        # every later yes was «bound» and refused, and the row waited a week. Unique across restarts (`boot_id`).
-        ask_id = f"{uid}-start-{boot_id()}-{next_seq('confirm.start')}"
-        keep = json.loads(json.dumps({k: p.get(k) for k in ("request", "kind", "trusted", "context", "sheet",
-                                                             "refinements")}, default=str))
-        entry = {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": str(task_id), "inline": True,
-                 "consent": "ask_consent", "question": str(p.get("question") or ""), "answer": "", "result": None,
-                 "session": identity.session_id(), "said": True, "retained": {"kind": "start", "pending": keep}}
-        from nucleo.request.consent_ask import yes_no
-        entry["candidates"] = entry["options"] = yes_no()   # the two DECLARED answers the brief picks (`#0` is yes)
-        asker.ask(uid, entry, bus_id=str(task_id))
-        p.update(uid=uid, ask_id=ask_id)
-        # The notice that SAID it (`_deliver_confirm`, keyed before the ask existed) is the question's: once it is
-        # answered the notice settles instead of being painted on the next screen (V2-877 #2 N2).
-        from nucleo.pulse import notice_ask as _notice_ask
-        _notice_ask.bind_ask(f"approval:{task_id}", ask_id)
-        return ask_id
-    except Exception as e:  # noqa: BLE001 — the in-memory gate still holds it; the row is the part that failed
-        logger.warning(f"make_durable: the parked errand's question is not on its row ({e!r})")
-        return ""
 
 
 def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
@@ -491,36 +485,24 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
         return {"ok": False, "row": uid, "unclear": True}
     if not inline_ask.take(str(entry.get("ask_id") or "")):
         return None
-    retained = entry.get("retained") or {}
-    task_id = str(entry.get("task_id") or "")
-    p = _PENDING_CONFIRM.pop(task_id, None) or dict(retained.get("pending") or {})
-    p.setdefault("context", {})
-    p.update(uid=uid)
-    yes = said == "yes"
-    if not yes:
-        _DECLINED_CONFIRM[task_id] = {**p, "declined_at": time.time()}
-        from nucleo import circuit
-        circuit.settle(row=uid, state="cancelled", outcome="he did not confirm it")
+    if said != "yes":
+        _declined(uid)
         return {"ok": False, "row": uid}
-    _relaunch(p)
+    _relaunch(_of(uid, str(entry.get("ask_id") or ""), entry))
     return {"ok": True, "row": uid}
 
 
-#: Was the gate's question actually SPOKEN to him (`proactive.notify`'s own answer)? By task id; read once by
-#: `remember_*`, which park the errand right after the delivery.
-_SPOKEN: dict[str, bool] = {}
-
-
-async def _deliver_confirm(rec: "SessionRecord") -> None:
+async def _deliver_confirm(rec: "SessionRecord") -> bool:
+    """Say the gate's question; True when it was SPOKEN to him (`proactive.notify`'s own answer)."""
     try:
         # V2-796 — an errand waiting on his yes is a notice that must reach him: his phone when he is away.
         from nucleo.pulse import notices as _notices
         _res = await _notices.notify("zaelar", rec.result_summary, kind="approval", key=f"approval:{rec.task_id}",
                                      task_id=str(rec.task_id), speak=True, detail={"task": rec.task_id},
                                      ask_id=str(getattr(rec, "start_ask", "") or ""))
-        _SPOKEN[str(rec.task_id)] = "voice" in str(_res.get("channel") or "")
+        return "voice" in str(_res.get("channel") or "")
     except Exception:
-        pass
+        return False
 
 
 def owed_question(spoken: str) -> str:
@@ -528,13 +510,10 @@ def owed_question(spoken: str) -> str:
     not already name that errand (three-tasks-at-once EN, 2026-10-15). With no live speaker the gate's question
     falls back to a note, and the reply that should carry it said only the car's refinement: the game sat parked
     on «build you a new card?» that he never heard, and «make that one jump higher» went to the car report."""
-    _sweep_confirm()
     from nucleo.errands import named as _ne
-    for p in sorted(_PENDING_CONFIRM.values(), key=lambda v: v["ts"]):
+    for p in parked():
         if p.get("asked") or not p.get("question"):
             continue
-        p["asked"] = True                 # said now — by this reply's own words, or by the line returned
+        _write(p, asked=True)             # said now — by this reply's own words, or by the line returned
         return "" if _ne.named(spoken or "", [{"request": p.get("request") or ""}]) else str(p["question"])
     return ""
-
-

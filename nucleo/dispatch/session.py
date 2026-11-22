@@ -62,7 +62,8 @@ async def _run_session(task: "Task") -> None:
             # not exist (`cancel-subscription-before-charge`, `pay-known-bill`). …and with its SHEET, already on
             # screen, so the yes returns to it (V2-508). On its ROW before it is said (`confirm.park`).
             _sheet = _d.sheet_of(rec)
-            await _dconf.park(key, rec, lambda: _d.remember_confirm(key, req, task, sheet=_sheet, cls=_cls))
+            await _dconf.park(key, rec, lambda uid: _d.remember_confirm(key, req, task, sheet=_sheet, cls=_cls,
+                                                                              uid=uid))
         return
 
     # THE GATE FOR TOUCHING A CARD OF HIS (V2-757): a card of his is not built or rewritten unless he said so, knowing he
@@ -77,7 +78,8 @@ async def _run_session(task: "Task") -> None:
             rec.status = "done"
             rec.result_summary = _q = await _ek_gate.asked(req, task.context)
             _sheet = _d.sheet_of(rec)
-            await _dconf.park(key, rec, lambda: _d.remember_code_change(key, req, task, sheet=_sheet, question=_q))
+            await _dconf.park(key, rec, lambda uid: _d.remember_code_change(key, req, task, sheet=_sheet, question=_q,
+                                                                                  uid=uid))
         return
 
     _dconf.passed(task.context)          # the start gates passed on HIS yes: a fact of the row from now on (V2-877 #2)

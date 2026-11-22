@@ -39,15 +39,6 @@ class _Task:
         self.kind, self.trusted, self.context = kind, trusted, dict(context or {})
 
 
-@pytest.fixture(autouse=True)
-def _clean():
-    dispatch._PENDING_CONFIRM.clear()
-    yield
-    dispatch._PENDING_CONFIRM.clear()
-
-
-# ── the registry side ────────────────────────────────────────────────────────────────────────────────────
-
 def test_a_parked_errand_is_listed_in_the_dedup_shape():
     dispatch.remember_confirm("3", HIS_WORDS, _Task())
     assert dispatch.parked_errands() == [("3", HIS_WORDS)]
@@ -71,14 +62,14 @@ def test_the_yes_carries_the_refinements_with_the_errand(monkeypatch):
     assert seen and HIS_WORDS in seen[0] and "shipped to Spain" in seen[0]
 
 
-def test_absorbing_refreshes_the_clock():
-    """Repeating the order is the opposite of forgetting it: the ask must not expire under a still-talking
-    operator (V2-190's lesson, the other way round)."""
+def test_what_he_adds_is_kept_on_the_row():
+    """Repeating the order is the opposite of forgetting it: what he adds is written on the question's ROW, so it
+    travels with his yes even from another process (C6: no registry of this one holds it)."""
+    from nucleo.circuit import asker
     dispatch.remember_confirm("3", HIS_WORDS, _Task())
-    dispatch._PENDING_CONFIRM["3"]["ts"] -= dispatch._CONFIRM_TTL - 5
     dispatch.absorb_refinement("3", "give me the link now")
-    dispatch._sweep_confirm()
-    assert dispatch.pending_confirm() is not None
+    uid = dispatch.pending_confirm("3")["uid"]
+    assert asker.artefact(uid)["retained"]["pending"]["refinements"] == ["give me the link now"]
 
 
 def test_nothing_parked_under_that_id_absorbs_nothing():

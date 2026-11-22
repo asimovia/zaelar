@@ -21,21 +21,6 @@ from nucleo.acts import clarifying as clar
 from nucleo.acts import errand as esc
 
 
-@pytest.fixture(autouse=True)
-def _clean():
-    dc._PENDING_CONFIRM.clear()
-    dc._EXPIRED_CONFIRM.clear()
-    yield
-    from nucleo import circuit
-    for p in list(dc._PENDING_CONFIRM.values()):   # V2-878 §4: a parked offer waits on a ROW — end it with the test
-        if p.get("uid"):
-            circuit.settle(row=str(p["uid"]), state="cancelled", outcome="test ended")
-    dc._PENDING_CONFIRM.clear()
-    dc._EXPIRED_CONFIRM.clear()
-
-
-# ── la gramática: pedir PERMISO no es pedir un DATO ──────────────────────────────────────────────────────
-
 @pytest.mark.parametrize("reply", [
     "Tienes razón, Ricardo, lo que toca es el widget de torrent. ¿Me pongo a revisar y dejar eso cableado?",
     "¿Quieres que te busque vuelos a Roma?",

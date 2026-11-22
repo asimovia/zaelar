@@ -158,7 +158,7 @@ _shot_lock = asyncio.Lock()  # serialize bring_to_front+capture across parallel 
 _LOGIN_TIMEOUT = float(os.environ.get("NAVEGADOR_LOGIN_TIMEOUT", "600"))  # 10 min unfinished → the login wait ENDS (V2-835)
 
 # CONFIRM-GATE deadline: the answer often comes through the CONVERSATION (the brain asks on its next turn, the operator
-# answers on the one after), so it matches the sibling gate's TTL (`dispatch._CONFIRM_TTL`), not a button's 60 s.
+# answers on the one after), so it is five minutes, not a button's 60 s.
 _CONFIRM_TIMEOUT = float(os.environ.get("NAVEGADOR_CONFIRM_TIMEOUT", "300"))
 _LOGIN_POLL = float(os.environ.get("NAVEGADOR_LOGIN_POLL", "2.5"))        # how often to watch the login window
 _auth_resume: dict = {}     # task_id -> {"goal","plan","site"} for tasks to RESUME after login (requester + paused tasks)

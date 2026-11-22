@@ -151,7 +151,7 @@ def answer_from_turn(text: str) -> dict | None:
     nothing waiting or the turn was not an answer.
 
     V2-202 — a confirm-gate hit during a voice/text errand needs a route back besides the card's button. The
-    decision lives HERE with the state it resolves (like `dispatch.resolve_confirm` with `_PENDING_CONFIRM`): both
+    decision lives HERE with the state it resolves (like `dispatch.resolve_confirm` with the row it reads): both
     channels call this one function (V2-153). Read as every waiting question is: a reply that IS one of the two declared
     answers in his language (`consent_ask.declared_answer`, V2-878 §4b) — never a word table, never a model.
     """

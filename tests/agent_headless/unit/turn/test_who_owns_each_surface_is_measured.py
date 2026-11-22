@@ -34,7 +34,7 @@ def events(monkeypatch):
     monkeypatch.setattr("voice.observer.emit",
                         lambda kind, label, **kw: rows.append({"kind": kind, **(kw.get("extra") or {})}))
     monkeypatch.setattr("nucleo.dispatch._SESSIONS", {})
-    monkeypatch.setattr(confirm, "_PENDING_CONFIRM", {})
+    monkeypatch.setattr(confirm, "parked", lambda: [])
     monkeypatch.setattr("nucleo.circuit.ledger.get", lambda uid: None)
     yield rows
     trace.adopt("")

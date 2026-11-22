@@ -348,7 +348,6 @@
  "task_life_over": "He cerrado «{goal}»: se le acabó el tiempo que tenía. Si aún lo quieres, pídemelo otra vez.",
  "worker_stuck_stop": "El proceso «{goal}» lleva {minutes} minutos sin dar señales. Ya lo reinicié una vez: si sigue así {left} minutos más, lo paro y te lo digo.",
  "worker_stuck_watch": "El proceso «{goal}» lleva {minutes} minutos sin dar señales. Lo sigo vigilando.",
- "confirm_expired": "Dejé de esperar tu confirmación sobre: {question} Dímelo otra vez si quieres que lo haga.",
  "spark_pending": "Sigo con una cosa pendiente: {title}. ¿Lo retomamos?",
  "generic_task": "la tarea",
  "someone": "alguien",

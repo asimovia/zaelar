@@ -1140,3 +1140,9 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 15    # same day: ONE writing of «its re
 _PACKAGE_CEILINGS["nucleo/request"] += 1     # same
 _PACKAGE_CEILINGS["nucleo/workers"] += 1     # same: the dead verdict check went, its docstring says what it reads
 _TOTAL_MAX += 17     # same causes, measured
+# 2026-11-22 C6: the two in-memory registries of open questions went (`dispatch/confirm._PENDING_CONFIRM`,
+# `widgets/confirm._PENDING`), their TTLs and the expiry queue with them — every reader asks the question's row
+_PACKAGE_CEILINGS["nucleo/dispatch"] -= 20
+_PACKAGE_CEILINGS["nucleo/pulse"] -= 19
+_PACKAGE_CEILINGS["widgets"] -= 12
+_TOTAL_MAX -= 51     # same, measured

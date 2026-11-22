@@ -34,25 +34,23 @@ def bus(monkeypatch):
     published = []
     monkeypatch.setattr(esc, "_emit_bus", lambda topic, payload: published.append(topic))
     monkeypatch.setattr(dispatch, "pending_summaries", lambda: [])
-    monkeypatch.setattr(dc, "_PENDING_CONFIRM", {})
-    monkeypatch.setattr(dc, "_EXPIRED_CONFIRM", {})
     return published
 
 
 def test_our_note_in_his_turn_parks_nothing(bus):
     tid = esc.escalate_to_slowbrain(HIS, context={"src": "probe", "asked": NOTE + "\n\n" + HIS})
     assert tid and bus == ["escalate.requested"], bus
-    assert not dc._PENDING_CONFIRM, "his refinement is not an offer of ours"
+    assert not dc.parked(), "his refinement is not an offer of ours"
 
 
 def test_re_asking_a_parked_errand_does_not_park_another_one(bus):
-    dc._PENDING_CONFIRM["7"] = {"request": GAME, "kind": "code", "trusted": True, "context": {}, "sheet": "",
-                                "ts": time.time(), "question": "¿La hago?"}
+    from types import SimpleNamespace
+    dc.remember_code_change("7", GAME, SimpleNamespace(kind="code", trusted=True, context={}), question="¿La hago?")
     reply = ("Hecho: al informe le quito los híbridos. Y lo otro: el juego de plataformas hay que construirlo de cero. "
              "¿Quieres que te lo monte?")
     tid = esc.escalate_to_slowbrain(HIS, context={"src": "probe", "asked": reply})
     assert tid and bus == ["escalate.requested"]
-    assert list(dc._PENDING_CONFIRM) == ["7"], "the game stays the one waiting on him"
+    assert [p["task_id"] for p in dc.parked()] == ["7"], "the game stays the one waiting on him"
 
 
 def test_an_offer_of_this_very_errand_is_still_parked(bus):

@@ -348,7 +348,6 @@
  "task_life_over": "I closed «{goal}»: its time ran out. If you still want it, just ask me again.",
  "worker_stuck_stop": "The «{goal}» process hasn't shown a sign of life for {minutes} minutes. It was already restarted once: if it stays silent {left} more minutes, I'll stop it and tell you.",
  "worker_stuck_watch": "The «{goal}» process hasn't shown a sign of life for {minutes} minutes. I'm keeping an eye on it.",
- "confirm_expired": "I stopped waiting for your confirmation on: {question} Just tell me again if you still want me to do it.",
  "spark_pending": "I've still got something pending: {title}. Should we pick it back up?",
  "generic_task": "the task",
  "someone": "someone",

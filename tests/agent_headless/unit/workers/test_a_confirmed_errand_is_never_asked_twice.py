@@ -47,7 +47,6 @@ def _gate_run(monkeypatch, context: dict) -> dict:
     from nucleo.dispatch import confirm as _dconf
     seen = {"asked": False, "passed": False}
     monkeypatch.setattr(dispatch, "remember_code_change", lambda *a, **k: seen.__setitem__("asked", True))
-    monkeypatch.setattr(dispatch, "make_durable", lambda *a, **k: "")
 
     async def _quiet(rec):
         return None
@@ -93,13 +92,10 @@ def test_a_new_ask_on_the_same_row_gets_a_new_id(monkeypatch):
     from nucleo.pulse import notice_ask
     bound = []
     monkeypatch.setattr(notice_ask, "bind_ask", lambda key, ask_id: bound.append((key, ask_id)) or True)
-    dc._PENDING_CONFIRM.clear()
     task = SimpleNamespace(kind="code", trusted=True, context={"kind": "code"})
     rec = SimpleNamespace(uid="c1-1", task_id="7")
     for _ in range(2):
-        dc.remember_code_change("7", "build me an app that shows the time in Tokyo", task)
-        dc.make_durable("7", rec)
-    dc._PENDING_CONFIRM.clear()
+        dc.remember_code_change("7", "build me an app that shows the time in Tokyo", task, uid=rec.uid)
     first, second = asked
     assert first.startswith("c1-1-start-") and second.startswith("c1-1-start-")
     assert first != second, "the row's second question reused the first one's (spent) id"

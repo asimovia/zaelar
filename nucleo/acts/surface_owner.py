@@ -117,9 +117,9 @@ def owner_of_sheet(sid: str) -> str:
             if sid in (str(getattr(r, "sheet", "") or ""), uid):
                 return _errand_of_rec(r)
         from nucleo.dispatch import confirm as _dc
-        for tid, p in list((getattr(_dc, "_PENDING_CONFIRM", None) or {}).items()):
+        for p in _dc.parked():
             if str(p.get("sheet") or "") == sid:
-                return _errand(tid)
+                return _errand(p["task_id"])
         from nucleo.circuit import ledger as _ledger
         if _ledger.get(sid):
             return f"errand:{sid}"

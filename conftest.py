@@ -424,6 +424,20 @@ def _no_row_asked_him_before_the_test():
 
 
 @_pytest5.fixture(autouse=True)
+def _no_question_is_open_before_the_test():
+    """C6 — a question he was asked lives only on its ROW (the one asker: the row waits, its `ask` artefact holds what
+    it asked), and the suite's database is one file for the session. A test that asked never leaves its question open
+    — or its ending told — for the next one: what each test once cleared in a process registry is cleared here."""
+    mdb = _sys5.modules.get("memory.db")
+    if mdb is not None and getattr(mdb, "_DB", None) is not None:
+        d = mdb.get_db()
+        if d.query_one("SELECT name FROM sqlite_master WHERE type='table' AND name='task_artifacts'") is not None:
+            d.execute("DELETE FROM tasks WHERE id IN (SELECT task_id FROM task_artifacts WHERE slot='ask')")
+            d.execute("DELETE FROM task_artifacts WHERE slot='ask'")
+    yield
+
+
+@_pytest5.fixture(autouse=True)
 def _the_rules_table_starts_empty():
     store = _sys5.modules.get("rules.store")
     if store is not None:

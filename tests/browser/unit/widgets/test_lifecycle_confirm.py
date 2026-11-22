@@ -89,30 +89,16 @@ def test_answering_the_same_widget_twice_in_a_row_does_not_close_its_own_live_fl
     trace.adopt("")
 
 
-def test_an_expired_confirmation_closes_its_flow_and_queues_a_notice(monkeypatch):
-    """The 90s TTL sweep must not just vanish the entry: the flow closes (so the master stops showing it as
-    active) AND the expiry gets queued so `nucleo/pulse/loop.py` can tell the operator (2026-08-16). Since V2-878 §4
-    only a question NO row could be written for expires in memory — one on its row waits for the row's deadline."""
-    from voice import observer, trace
-
-    monkeypatch.setattr(confirm, "_on_its_row", lambda wid, p: {})     # no store could hold it
-    trace.adopt("")
-    tid = trace.begin("borra toda la agenda", origin="turno")
-    confirm.request("data", "agenda", "¿Vacío la agenda entera?", op={"action": "clear_all", "payload": {}})
-    trace.adopt("")
-
-    confirm._PENDING["agenda"]["ts"] -= (confirm._TTL + 1)   # simulate 90s+ of silence
-    confirm._sweep()
-
+def test_a_question_no_row_could_hold_is_not_asked(monkeypatch):
+    """C6 — the question is a ROW or nothing: there is no in-memory gate with a clock of its own behind it. When no
+    row can be written, nothing is said to wait and no overlay is painted for a yes that could reach nothing."""
+    from voice import observer
+    monkeypatch.setattr(confirm, "_on_its_row", lambda wid, p, trace_id="": "")     # no store could hold it
+    before = len(observer.debug_events(kind="widget"))
+    assert confirm.request("data", "agenda", "¿Vacío la agenda entera?",
+                           op={"action": "clear_all", "payload": {}}) is None
     assert "agenda" not in confirm.pending()
-    closes = [e for e in observer.debug_events(kind="flow") if e.get("trace") == tid]
-    assert closes and closes[-1].get("reason") == "confirm_expired"
-
-    notices = confirm.drain_expired_notices()
-    assert len(notices) == 1
-    assert notices[0]["widget_id"] == "agenda"
-    assert notices[0]["question"] == "¿Vacío la agenda entera?"
-    assert confirm.drain_expired_notices() == [], "drain must consume, never re-deliver the same notice twice"
+    assert len(observer.debug_events(kind="widget")) == before, "an overlay for a question nobody holds"
 
 
 def test_delete_widget_unknown_is_safe():

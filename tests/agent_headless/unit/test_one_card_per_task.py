@@ -36,8 +36,8 @@ def world(monkeypatch):
                         lambda kind, label, **kw: rows.append({"kind": kind, "label": label, **(kw.get("extra") or {})}))
     sessions: dict = {}
     monkeypatch.setattr("nucleo.dispatch._SESSIONS", sessions)
-    pending: dict = {}
-    monkeypatch.setattr(confirm, "_PENDING_CONFIRM", pending)
+    pending: dict = {}                  # what the question rows hold, by task id (`confirm.parked` reads the rows)
+    monkeypatch.setattr(confirm, "parked", lambda: [{**v, "task_id": k} for k, v in pending.items()])
     monkeypatch.setattr("nucleo.circuit.ledger._boot_id", lambda: "b7")
     ledger: dict = {}
     monkeypatch.setattr("nucleo.circuit.ledger.get", lambda uid: ledger.get(uid))

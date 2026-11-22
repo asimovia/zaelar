@@ -1,4 +1,4 @@
-"""The pulse's slower revisits (confirmations, the harness, abandoned flows) and the phrases it speaks with."""
+"""The pulse's slower revisits (the harness, abandoned flows) and the phrases it speaks with."""
 from __future__ import annotations
 
 from loguru import logger
@@ -6,24 +6,6 @@ from loguru import logger
 
 
 class FlowsPulse:
-    async def _supervise_confirms(self, now: float) -> None:
-        """A pending irreversible-action confirmation the operator never answered must not die in silence
-        (2026-08-16, operator request after a diagnosed real incident: two turns asked the same "delete all my
-        agenda data" confirmation on the same widget — split by the segmenter — and both sat stuck with no way
-        to answer either one, and no signal that anything had gone wrong). `widgets/confirm.py` already closes
-        the orphaned/expired confirmation's flow synchronously (so the observability viewer stops showing it "EN CURSO"
-        forever); this is the other half — telling the operator, over the SAME proactive rails (voice+chat) a
-        stuck/timed-out worker already uses just above, so the task doesn't just quietly stay undone."""
-        try:
-            from widgets import confirm
-            expired = confirm.drain_expired_notices()
-        except Exception:
-            return
-        for e in expired:
-            q = (e.get("question") or "").strip() or self._lang().generic_task
-            await self._deliver_keyed("zaelar", self._say("confirm_expired", question=q),
-                                      f"confirm_expired:{e.get('widget_id') or ''}:{e.get('trace_id') or q[:40]}")
-
     async def _supervise_harness(self, now: float) -> None:
         """V2-660 — re-verify the open errand goals against the product's own state: a goal a worker (or a
         later turn) met is CLOSED here with an event, an expired one is retired. No voice: the delivery

@@ -250,7 +250,8 @@ def test_a_cluster_message_goes_through_the_door_and_his_ask_rule_holds_it():
     assert len(m.sent) == 1, "his rule for the cluster holds the message"
     from widgets import confirm as wc
     a, ret = _held_cluster_question()
-    assert a is not None and not wc.pending(), "the held send waits on a row, nothing in memory"
+    assert a is not None and wc.pending()[wc.NATIVE_CLUSTERS]["uid"] == a["task_id"], \
+        "the held send waits on a row, and the tab's question IS that row"
     op = ret.get("op") or {}
     assert ret.get("kind") == "cluster" and op["action"] == "cluster_send" and op["payload"]["text"] == "second line"
     assert wc._leaves(wc.NATIVE_CLUSTERS, {"op": op}), "a held cluster send LEAVES: a long «ok …» is not its yes"

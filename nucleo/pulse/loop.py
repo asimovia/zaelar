@@ -8,9 +8,9 @@ supervisor). It is zaelar's own heartbeat — it replaces **Hermes' native cron*
   - 🔥 **sparks** — spontaneous thought, with a dual gate (frequency + utility, `nucleo/pulse/sparks.py`).
   - **consolidation** ("sleep") — triggers `memory.consolidate()` on an interval, OUTSIDE the hot path
     (`asyncio.to_thread`: the consolidator is synchronous sqlite and must not block voice).
-  - **expired confirmations** and **abandoned conversational flows** (2026-08-16) — revisits, in its own
-    slower-than-the-pulse window, closing decisions that a turn could only make ONCE (see
-    `_supervise_confirms`/`_supervise_stale_flows`). It never touches a flow with a live Brain Worker on it.
+  - **abandoned conversational flows** (2026-08-16) — revisits, in its own slower-than-the-pulse window, closing
+    decisions that a turn could only make ONCE (see `_supervise_stale_flows`); a question his rule closed is said by
+    the row's own end (`_close_expired_waits`). It never touches a flow with a live Brain Worker on it.
   - **signals** over the bus: `loop.tick`, `loop.scheduled_fired`, `loop.spark` (observable by the testers' judges).
 
 Loop-agnostic: mounted in the server lifespan as a task (strong ref in app.state), like the rest of the
@@ -146,7 +146,6 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
         await self._supervise_workers(now)
         self._next_of_the_queue()            # INI-078: each lane with nothing running starts its next task
         self._supervise_memory(now)          # V2-831 T-27 — pressure pauses the newest worker, room resumes it
-        await self._supervise_confirms(now)
         await self._supervise_harness(now)
         await self._supervise_events(now)
         await self._supervise_errands(now)

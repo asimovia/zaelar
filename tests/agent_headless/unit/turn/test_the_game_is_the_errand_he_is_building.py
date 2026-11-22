@@ -34,7 +34,7 @@ def live(monkeypatch):
          "phase": "creating a widget", "waiting_on": ""}])
     monkeypatch.setattr(dispatch, "get_record", lambda tid: types.SimpleNamespace(
         label="", title="Super Mario-style platformer game"))
-    monkeypatch.setattr(dc, "_PENDING_CONFIRM", {})
+    monkeypatch.setattr(dc, "parked", lambda: [])
 
 
 def test_the_game_is_named_by_its_given_name(live):
@@ -43,6 +43,6 @@ def test_the_game_is_named_by_its_given_name(live):
 
 def test_a_parked_game_is_named_too(monkeypatch):
     monkeypatch.setattr(dispatch, "pending_summaries", lambda: [])
-    monkeypatch.setattr(dc, "_PENDING_CONFIRM", {"6": {"request": "Build a small Super Mario-style platform game "
-                                                       "widget", "context": {}, "ts": time.time(), "question": "?"}})
+    monkeypatch.setattr(dc, "parked", lambda: [{"task_id": "6", "request": "Build a small Super Mario-style platform "
+                                                "game widget", "context": {}, "ts": time.time(), "question": "?"}])
     assert [e["id"] for e in named_errand.named(ASKED)] == ["6"]

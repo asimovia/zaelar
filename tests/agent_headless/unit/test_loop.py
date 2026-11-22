@@ -143,48 +143,8 @@ async def _noop(title, text):
     return None
 
 
-# ── expired confirmations get told to the operator, over the same proactive rails (2026-08-16) ────────────
-def test_tick_delivers_an_expired_confirmations_notice(fresh_db, monkeypatch):
-    """Real incident: a confirmation nobody ever answered (superseded, or plain silence past the 90s TTL) used
-    to just vanish — the task stayed undone with zero signal. `widgets/confirm.py::_sweep()` already closes its
-    flow synchronously; the loop's job is the other half, telling the operator, exactly like a stuck/timed-out
-    worker gets a heads-up."""
-    from widgets import confirm
-
-    delivered = []
-
-    async def deliver(title, text):
-        delivered.append((title, text))
-
-    confirm.reset()
-    confirm._EXPIRED_QUEUE.clear()
-    confirm._EXPIRED_QUEUE.append({"widget_id": "agenda", "question": "¿Vacío la agenda entera?"})
-
-    lp = nloop.OrchestratorLoop(spark_gate=_never_spark(), deliver=deliver, consolidate_every_s=1e9)
-    asyncio.run(lp.tick())
-
-    assert len(delivered) == 1
-    title, text = delivered[0]
-    assert title == "zaelar"
-    assert "¿Vacío la agenda entera?" in text
-    assert confirm.drain_expired_notices() == [], "the loop must drain the queue, not leave it for the next tick"
-
-
-def test_tick_says_nothing_when_no_confirmation_expired(fresh_db):
-    from widgets import confirm
-
-    confirm.reset()
-    confirm._EXPIRED_QUEUE.clear()
-
-    delivered = []
-
-    async def deliver(title, text):
-        delivered.append((title, text))
-
-    lp = nloop.OrchestratorLoop(spark_gate=_never_spark(), deliver=deliver, consolidate_every_s=1e9)
-    asyncio.run(lp.tick())
-
-    assert delivered == []
+# ── a question his rule closed is told by its row's own end (`pulse/workers._close_expired_waits`, V2-851 §11.1);
+# the widget gate's in-memory expiry queue went with its registry (C6) ─────────────────────────────────────────────
 
 
 # ── _supervise_stale_flows (2026-08-16) — a conversational flow the operator walked away from ─────────────────
@@ -268,9 +228,12 @@ def test_a_stale_flow_with_a_pending_confirmation_is_left_for_the_operators_answ
     from voice import observer
 
     tid = _make_stale_flow("borra todos los datos de mi agenda")
+    from voice import trace
     confirm.reset()
-    confirm._PENDING["agenda"] = {"action": "data", "question": "¿seguro?", "op": None,
-                                   "ts": time.time(), "trace_id": tid}
+    with trace.scope(tid):                       # the question is asked in that flow: its row keeps the trace
+        assert confirm.request("data", "agenda", "¿seguro?", op={"action": "clear_all", "payload": {}},
+                               notify_ui=False) == "agenda"
+    assert confirm.pending()["agenda"]["trace_id"] == tid
     try:
         lp = nloop.OrchestratorLoop(spark_gate=_never_spark(), deliver=_noop, consolidate_every_s=1e9)
         asyncio.run(lp._supervise_stale_flows(time.time() + lp._stale_flow_secs + 1))

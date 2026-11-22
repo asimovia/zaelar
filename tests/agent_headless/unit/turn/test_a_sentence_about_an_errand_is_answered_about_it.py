@@ -48,10 +48,10 @@ def errands(monkeypatch):
     """The report and the monitor live; the game parked on «shall I build it?» with his refinement absorbed."""
     monkeypatch.setattr(dispatch, "pending_summaries", lambda: [dict(REPORT), dict(MONITOR)])
     monkeypatch.setattr(dispatch, "get_record", lambda tid: types.SimpleNamespace(label="Investigando…"))
-    monkeypatch.setattr(dc, "_PENDING_CONFIRM", {"9": {
-        "request": GAME, "kind": "code", "trusted": True, "context": {}, "sheet": "", "ts": time.time(),
+    monkeypatch.setattr(dc, "parked", lambda: [{
+        "task_id": "9", "request": GAME, "kind": "code", "trusted": True, "context": {}, "sheet": "", "ts": time.time(),
         "question": "If I've got this right, you're asking me to BUILD you a new app. Shall I?",
-        "refinements": ["sweet. btw on the game one, can you make the jump a bit higher?"]}})
+        "refinements": ["sweet. btw on the game one, can you make the jump a bit higher?"]}])
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain", lambda req, context=None: 1)
 
 

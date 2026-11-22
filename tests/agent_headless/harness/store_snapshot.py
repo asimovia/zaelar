@@ -63,7 +63,8 @@ def _memory() -> dict:
     return {"draft": None if d is None else {**d.snapshot(), "confirm_line": d.confirm_line, "heard": d.heard,
                                              "extra": d.extra},
             # the messages queued behind it are pending rows of the send lane: the database part holds them
-            "confirmations": {k: {x: v[x] for x in sorted(v) if x != "ts"} for k, v in sorted(confirm._PENDING.items())}}
+            # the card questions are rows (C6): the database part holds them; this is their reading, for the diff
+            "confirmations": {k: {x: v[x] for x in sorted(v) if x != "ts"} for k, v in sorted(confirm.pending().items())}}
 
 
 def parts() -> dict:

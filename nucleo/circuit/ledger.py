@@ -304,8 +304,7 @@ def withdrawn(rec) -> None:
     V2-757 widget) before any worker started. The operator's «sí» dispatches a NEW commission with its own
     row, so this one would stay `pending` forever — measured 2026-09-27: two accountancy-widget rows sat
     «pending» for hours after the widget gate asked, the operator said «Yes», and a fresh task ran and died.
-    The question itself is remembered by the dispatcher (`remember_confirm`/`remember_code_change`); the row
-    is not the record of it."""
+    The question itself waits on the record's own row (`dispatch.confirm.park`)."""
     uid = str(getattr(rec, "uid", "") or "")
     if uid:
         row = _ts.task_get(uid)

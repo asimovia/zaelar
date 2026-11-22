@@ -211,7 +211,6 @@ def test_an_errand_from_an_assent_is_parked_on_a_question_in_his_language(lang, 
     from nucleo import dispatch
     from nucleo.dispatch import confirm as dispatch_confirm
     monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
-    dispatch._PENDING_CONFIRM.clear()
     attention_lines._LINES["T9"] = {"key": "T9", "text": "Eso es.", "at": 0.0, "anchor": 0.0, "recent": [],
                               "reason": "active_window", "addressed": True, "request": False, "pending": False,
                               "granted": False}
@@ -219,7 +218,7 @@ def test_an_errand_from_an_assent_is_parked_on_a_question_in_his_language(lang, 
     task = dispatch.Task(id="77", request=req, context={"trace": "T9"})
     parked = asyncio.run(dispatch_confirm.unlicensed_gate(task, "77", req, wait_s=0.0))
     assert parked, "a worker started from a line that was not a request"
-    p = dispatch._PENDING_CONFIRM.get("77")
+    p = dispatch_confirm.pending_confirm("77")
     assert p and p.get("unlicensed") and p.get("offered")
     assert p["question"] == langs.spec(lang).errand_unaddressed_confirm.format(what=req)
     assert langs.spec(lang).errand_unaddressed_confirm, f"no question in {lang}"
@@ -227,9 +226,6 @@ def test_an_errand_from_an_assent_is_parked_on_a_question_in_his_language(lang, 
     task2 = dispatch.Task(id="78", request=req, context={"trace": "T9", "confirmed": True})
     assert not asyncio.run(dispatch_confirm.unlicensed_gate(task2, "78", req, wait_s=0.0))
     assert attention.licence("T9") is True
-    dispatch._PENDING_CONFIRM.clear()
-
-
 def test_an_errand_from_a_request_or_with_no_line_runs():
     from nucleo import dispatch
     from nucleo.dispatch import confirm as dispatch_confirm
@@ -239,7 +235,7 @@ def test_an_errand_from_a_request_or_with_no_line_runs():
     for ctx in ({"trace": "T10"}, {"trace": "unknown"}, {}):
         task = dispatch.Task(id="79", request="find flights", context=ctx)
         assert not asyncio.run(dispatch_confirm.unlicensed_gate(task, "79", "find flights", wait_s=0.0)), ctx
-    assert "79" not in dispatch._PENDING_CONFIRM
+    assert dispatch_confirm.pending_confirm("79") is None
 
 
 def test_the_worker_door_calls_the_gate(monkeypatch):

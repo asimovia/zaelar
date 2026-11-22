@@ -160,6 +160,7 @@ def worker_resumes_due(now: float | None = None) -> list[dict]:
 #: How long a task waits for his answer before the pulse closes it — a RULE (scope `global`, key below) with
 #: readers, not a constant: genesis `tasks` gives the default, a row of his own at the same key wins (V2-851 §11.1).
 ANSWER_WAIT_KEY, ANSWER_WAIT_DAYS = "answer_wait_days", 7.0
+EXPIRED = "closed: no answer"   #: how a wait his rule closed begins its outcome (told apart from his «no»)
 
 
 def answer_wait_s(now: float | None = None) -> float:
@@ -183,6 +184,6 @@ def expired_waits(now: float | None = None) -> list[dict]:
         if row.get("waiting_for") != USER_ANSWER or not since or now < since + period:
             continue
         _settle(row=row["id"], state="cancelled", now=now,
-                outcome=f"closed: no answer in {period / 86400:g} days" + (f" to «{row['ask'][:160]}»" if row.get("ask") else ""))
+                outcome=f"{EXPIRED} in {period / 86400:g} days" + (f" to «{row['ask'][:160]}»" if row.get("ask") else ""))
         out.append({**row, "days": round(period / 86400.0, 1)})
     return out

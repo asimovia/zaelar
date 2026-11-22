@@ -351,9 +351,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  model picks one with `task_say(is: yes|no)` through the one delivery door (`switchboard/act.deliver` →
  `worker_api.answer_soon`), the card's button answers the same `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
- send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm.make_durable`); his words
- are read only when an answer arrives with no pick (`worker_api_answer.says_yes`), and `widgets/confirm.py` holds a
- question only when no row could be opened (said by its own event). Every question card carries a ✕: closing it is his
+ send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); his words
+ are read only when an answer arrives with no pick (`worker_api_answer.says_yes`), and a question no row could hold is
+ not asked (C6: `widgets/confirm.py` keeps no registry). Every question card carries a ✕: closing it is his
  no — the row ends through his cancel door, once, never re-asked (V2-886 D7, `POST
  /api/tasks/<row>/asks/<ask_id>/dismiss`); a card sits under the turn that opened its row (the row's trace), never
  pinned at the foot of the chat (D6, node 4.359). — since 2026-11-06 (rewritten 2026-11-21, INI-078 L1) · nodes
@@ -847,8 +847,10 @@ Flash keeps the conversation; the row is what both brains read.
  `waiting_since` plus his period — a `rules` row, scope `global`, key `answer_wait_days`, default 7 from genesis —
  through `circuit.settle(cancelled)`, with ONE line by the out-of-turn mouth; a rule he changes applies to the waits
  already open. Until then the question stays on screen (shown again after a restart) and the turn's prompt
- reads it from the row, with since when. — since 2026-11-05 · nodes 2.1015 ·
- `nucleo/circuit/waits.py::expired_waits` (re-exported by the ledger), `nucleo/pulse/workers.py`.
+ reads it from the row, with since when. The row is the ONLY place a question lives: no gate keeps a registry or a
+ clock of its own — the task gate and the card gate read and write what it asks on the row (C6, 2026-11-22). — since
+ 2026-11-05 · nodes 2.1015 · 2.1830 · `nucleo/circuit/waits.py::expired_waits` (re-exported by the ledger),
+ `nucleo/pulse/workers.py`, `nucleo/dispatch/confirm.py::parked`, `widgets/confirm.py::pending`.
 - **CRIT-T5 · A worker that read a stranger's text asks before anything leaves.** Taint is PROVENANCE, not permission:
  every untrusted read a worker session does (a web search, a page, a browser page, an inbound message or mail, a
  network agent's answer) marks THAT session (`nucleo/untrusted.py` per session, read through `nucleo/workers/taint.py`,

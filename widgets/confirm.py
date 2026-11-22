@@ -12,30 +12,14 @@ Without a yes, or after TTL expiry, nothing is executed. Two pending classes exi
     `nucleo/danger.py`). On confirmation, the provider dispatches the mutation (`op` = {action, payload}) through
     the same `apply_action`, without escalating to code. That is the point: irreversible does not mean code work.
 
-V2-878 §4 — the question WAITS ON A ROW, always: `request()` writes it through the one asker
-(`nucleo/request/consent_ask`, a `waiting_for=user_answer` row with its `ask_id` and two declared answers). The registry
-below is this process's INDEX of those rows — what the voice's early answer and the brain's line read — never the truth:
-an entry whose row no longer waits on its `ask_id` is dropped, and an entry on a row never expires by the wall clock
-(a suspension's frozen hours are not his silence; the row's own `deadline` ends it). Only an entry no row could be
-written for keeps the old in-memory TTL. Which of several questions a reply answers is the brief's binding verdict
-(`nucleo/switchboard`), never «the most recent».
+V2-878 §4, C6 — the question WAITS ON A ROW, always and only: `request()` writes it through the one asker
+(`nucleo/request/consent_ask`, a `waiting_for=user_answer` row with its `ask_id` and two declared answers), and every
+reader here (`pending`, the brain's line, the voice's early answer, `resolve`) asks the ROWS that wait. There is no
+registry in this process and no clock of its own: the row's `deadline` ends a question (CRIT-T4), a restart loses
+nothing, and a question no row could hold is not asked. Which of several questions a reply answers is the brief's
+binding verdict (`nucleo/switchboard`), never «the most recent».
 """
 from __future__ import annotations
-
-import time
-
-_PENDING: dict[str, dict] = {}     # widget_id -> {action, question, ts, trace_id, uid?, ask_id?} — an index of rows
-_TTL = 90.0                        # only an entry with NO row expires in memory (no store could hold its question)
-
-# Queue of confirmations that JUST expired unanswered, awaiting a proactive notice to the operator (2026-08-16,
-# operator request after a real diagnosed incident: two turns for the same "delete all my agenda" instruction —
-# split by the segmenter — each opened its OWN confirmation on the same widget, silently clobbering one another
-# in `_PENDING`; nothing ever told the operator, and one of the two flows sat "EN CURSO" forever with no way to
-# answer it). `_sweep()` (called constantly, from request/pending/resolve) only enqueues here; it never notifies
-# directly — that would require an async call from a function with no guaranteed running loop. `nucleo/pulse/loop.py`'s
-# ~1Hz tick, which already owns the proactive-delivery rails (voice+chat), drains this once per tick instead.
-_EXPIRED_QUEUE: list[dict] = []
-
 
 def _emit(action: str, wid: str, extra: dict | None = None) -> None:
     try:
@@ -50,8 +34,8 @@ def _close_flow(trace_id: str, reason: str) -> None:
     (2026-08-16). Without this, that flow shows "EN CURSO" in the flow viewer forever: the turn that opened it made
     its ONE close decision (`nucleo.py::_maybe_close_flow`, at the moment IT finished) and correctly chose not
     to close while its confirmation was alive — nothing ever revisits that decision afterward, so once the
-    confirmation disappears from `_PENDING` (superseded by a new ask on the same widget, or TTL-expired) the
-    flow would otherwise never get a close event again. Best-effort, never blocks `request()`/`_sweep()`."""
+    confirmation is superseded by a new ask on the same widget the
+    flow would otherwise never get a close event again. Best-effort, never blocks `request()`."""
     if not trace_id:
         return
     try:
@@ -62,33 +46,9 @@ def _close_flow(trace_id: str, reason: str) -> None:
         pass
 
 
-def _sweep() -> None:
-    now = time.time()
-    for k, v in list(_PENDING.items()):
-        if v.get("ask_id"):
-            from nucleo.circuit import asker
-            if not asker.row_waits(str(v.get("uid") or ""), str(v["ask_id"])):
-                _PENDING.pop(k, None)          # answered on its row (the brief's pick, the card's button) or ended there
-            continue
-        if now - v["ts"] > _TTL:
-            _PENDING.pop(k, None)
-            _close_flow(v.get("trace_id", ""), "confirm_expired")
-            _EXPIRED_QUEUE.append({"widget_id": k, **v})
-
-
-def drain_expired_notices() -> list[dict]:
-    """Pops every confirmation that just expired unanswered, for the caller to tell the operator — a pending
-    question can never just die in silence (2026-08-16 operator request). Meant to be called once per tick by
-    `nucleo/pulse/loop.py`, the only caller that acts on the return value; every other `_sweep()` call site (far more
-    frequent) only needs the flow closed, which already happened inside `_sweep()` itself."""
-    out = list(_EXPIRED_QUEUE)
-    _EXPIRED_QUEUE.clear()
-    return out
-
-
 # Reserved id for a native surface that also asks for confirmation (V2-086). It is not a catalog widget: it is the
-# ChatWall "Clusters" tab. This module's store has always been generic (a dict by key), so reusing it avoids a
-# parallel confirmation mechanism. The only specifics are where the Yes/No UI is painted (tab, not card) and who
+# ChatWall "Clusters" tab. Its question waits on a row like any card's, keyed by this id, so there is no parallel
+# confirmation mechanism. The only specifics are where the Yes/No UI is painted (tab, not card) and who
 # resolves it (`/api/meshkore/confirm`, not `/widgets/{id}/confirm`).
 NATIVE_CLUSTERS = "clusters"
 
@@ -136,46 +96,47 @@ def request(action: str, widget_id: str, question: str = "", op: dict | None = N
     through `apply_action` on confirmation; it never escalates to code.
 
     `notify_ui=False` (2026-08-15, operator request): some widgets are voice-only by DESIGN — a visual Yes/No
-    overlay pinned on the card is unwanted "chrome" for them. The confirmation itself is UNCHANGED (still
-    registered, still expires, still resolved the exact same way): this only skips the SSE emit that paints the
-    overlay, so voice ("sí"/"no") is the ONLY way to answer. The caller (`nucleo.py`) decides this per widget by
-    reading its manifest's `confirm_ui` flag — this module stays widget-agnostic."""
-    _sweep()
+    overlay pinned on the card is unwanted "chrome" for them. The confirmation itself is UNCHANGED (still on its
+    row, resolved the exact same way): this only skips the SSE emit that paints the overlay, so voice ("sí"/"no") is
+    the ONLY way to answer. The caller decides this per widget by reading its manifest's `confirm_ui` flag.
+
+    The question is written on a ROW (`_on_its_row`) or not asked at all: None when no row could hold it, or when no
+    act is declared that a yes could run."""
     wid = (widget_id or "").strip().lower()
     if not wid:
         return None
     # Observability (V2-090 addenda, 2026-08-15): the OPERATOR's yes/no reply lands in its OWN turn — a different
-    # trace than the one that asked — and today those show up as two unrelated flows in the flow viewer. Capturing the
-    # asking turn's trace here lets `resolve()` hand it back so the resolver can adopt it: the confirmation's
-    # whole life (ask → answer → executed action) reads as ONE flow, not two.
+    # trace than the one that asked. The asking turn's trace is kept on the row, so `resolve()` hands it back and
+    # the confirmation's whole life (ask → answer → executed action) reads as ONE flow, not two.
     try:
         from voice import trace as _trace
         _trace_id = _trace.current()
     except Exception:
         _trace_id = ""
-    # SUPERSEDE explicitly, never silently drop (2026-08-16): a second ask for the same widget before the first
-    # got answered used to overwrite the dict entry in place, orphaning the FIRST asking trace forever (see the
-    # `_EXPIRED_QUEUE` comment above for the incident). The new ask's question gets spoken/chatted the normal
-    # way (the provider's "never mute" fallback fires whenever a confirmation just opened); this only makes sure
-    # the OLD one's flow doesn't linger unclosed once it can no longer be answered.
-    _old = _PENDING.get(wid)
+    # SUPERSEDE explicitly, never silently drop (2026-08-16): a second ask for the same widget before the first got
+    # answered orphaned the FIRST asking trace forever (two turns, split by the segmenter, each opened its own
+    # «delete all my agenda» question and one sat «in progress» with no way to answer it). The old question's row
+    # ends and its flow closes once it can no longer be answered.
+    _old = pending().get(wid)
     if _old and _old.get("trace_id") and _old["trace_id"] != _trace_id:
         _close_flow(_old["trace_id"], "confirm_superseded")
-    if _old and _old.get("ask_id"):
+    if _old:
         _end_row(_old, False, outcome="a newer question on the same widget replaced it")
-    _PENDING[wid] = {"action": (action or "delete").strip(), "question": (question or "").strip(),
-                     "op": op if isinstance(op, dict) else None, "ts": time.time(), "trace_id": _trace_id}
-    _PENDING[wid].update(_on_its_row(wid, _PENDING[wid]))
+    p = {"action": (action or "delete").strip(), "question": (question or "").strip(),
+         "op": op if isinstance(op, dict) else None}
+    if not _on_its_row(wid, p, _trace_id):
+        return None
     if notify_ui:
-        _emit("confirm", wid, {"action": _PENDING[wid]["action"], "question": _PENDING[wid]["question"]})
+        _emit("confirm", wid, {"action": p["action"], "question": p["question"]})
     return wid
 
 
-def _on_its_row(wid: str, p: dict) -> dict:
-    """The question on a ROW through the one asker (V2-878 §4): `{uid, ask_id}`, or {} when no row could be written —
-    then, and only then, this registry holds it alone. What his yes runs is retained on the row exactly as the
-    consent door retains it, so an answer after a restart runs the same act (`inline_ask.rerun`)."""
+def _on_its_row(wid: str, p: dict, trace_id: str = "") -> str:
+    """The question on a ROW through the one asker (V2-878 §4): the row id, or "" when no row could be written or no
+    act is declared. What his yes runs is retained on the row exactly as the consent door retains it — with the act's
+    whole `op` and the asking trace — so an answer after a restart runs the same act (`inline_ask.rerun`)."""
     try:
+        from nucleo.circuit import asker
         from nucleo.request import consent_ask as _ca
         op = p.get("op") if isinstance(p.get("op"), dict) else {}
         action, question = str(p.get("action") or ""), str(p.get("question") or "")
@@ -186,11 +147,17 @@ def _on_its_row(wid: str, p: dict) -> dict:
         elif str(op.get("action") or "").strip():
             row, ask_id = _ca.ask_consent(wid, str(op["action"]), op.get("payload") or {}, question)
         else:
-            return {}                                 # no act declared: nothing a yes could run, nothing to keep
-        return {"uid": row, "ask_id": ask_id} if row and ask_id else {}
-    except Exception as e:  # noqa: BLE001 — the in-memory entry still holds the question
+            return ""                                 # no act declared: nothing a yes could run, nothing to ask
+        if not (row and ask_id):
+            return ""
+        art = asker.artefact(row)
+        ret = art.setdefault("retained", {})
+        ret.update(trace_id=trace_id, **({"op": dict(op)} if op and not ret.get("op") else {}))
+        asker.keep(row, art)
+        return row
+    except Exception as e:  # noqa: BLE001 — no row: the question is not asked
         __import__("loguru").logger.warning(f"confirm: the question of {wid} is not on a row ({e!r})")
-        return {}
+        return ""
 
 
 def _cluster_op(op: dict) -> bool:
@@ -201,23 +168,48 @@ def _cluster_op(op: dict) -> bool:
         return False
 
 
+#: The retained kinds of a card's consent question (`consent_ask.ACTS`); "" is a card's own data-op.
+_CARD_KINDS = ("", "delete", "restore", "cluster")
+
+
 def pending() -> dict[str, dict]:
-    _sweep()
-    return dict(_PENDING)
+    """widget id → its open consent question, read off the ROWS that wait on it (oldest first, so the newest of a
+    widget wins): `{action, question, op, ts, trace_id, uid, ask_id}`. The only answer to «is it still asked?»."""
+    out: dict[str, dict] = {}
+    try:
+        from nucleo.circuit import asker
+        from nucleo.cli import worker_api
+        for a in worker_api.open_asks():
+            art = asker.artefact(a["task_id"])
+            ret = art.get("retained") or {}
+            wid = str(ret.get("widget") or "").strip().lower()
+            kind = str(ret.get("kind") or "")
+            if not (wid and art.get("inline") and art.get("consent") == "ask_consent" and kind in _CARD_KINDS):
+                continue
+            action = kind if kind in ("delete", "restore") else "data"
+            op = ret.get("op") or ({"action": ret.get("action"), "payload": ret.get("payload") or {}}
+                                   if action == "data" else None)
+            out[wid] = {"action": action, "question": str(art.get("question") or a.get("question") or ""), "op": op,
+                        "ts": float(art.get("created") or 0),
+                        "trace_id": str(ret.get("trace_id") or asker.trace_of(a["task_id"])),
+                        "uid": a["task_id"], "ask_id": a["ask_id"]}
+    except Exception as e:  # noqa: BLE001 — unreadable rows: nothing is said to wait
+        __import__("loguru").logger.debug(f"confirm: open questions unreadable ({e!r})")
+    return out
 
 
 def pending_line() -> str:
     """Line for FlashBrain live state: a confirmation is in flight, so the model must interpret the operator's
     yes/no as the answer to that and call `confirm_widget_delete`, not treat it as conversation. Covers both widget
     deletion and a pending irreversible data-op."""
-    _sweep()
-    if not _PENDING:
+    waiting = pending()
+    if not waiting:
         return ""
     def _what(v: dict) -> str:
         if v.get("action") == "data" and isinstance(v.get("op"), dict):
             return f"la acción «{v['op'].get('action')}»"
         return "el borrado"
-    bits = "; ".join(f"«{wid}» — {_what(v)}" for wid, v in _PENDING.items())
+    bits = "; ".join(f"«{wid}» — {_what(v)}" for wid, v in waiting.items())
     return ("CONFIRMACIÓN PENDIENTE — le pediste al operador que confirme " + bits + ". Si dice que SÍ, llama a "
             "`confirm_widget_delete(confirmed=true)`; si dice que NO, `confirm_widget_delete(confirmed=false)`. "
             "No lo trates como charla nueva.")
@@ -229,16 +221,14 @@ def resolve(widget_id: str = "", ok: bool = True) -> dict | None:
     «the most recent» answered the wrong question. Returns {'widget_id', 'action', ...} or None. Bookkeeping only: the
     caller performs execution in its own loop; the row is ended here, once (`inline_ask.take`), so its own answer path
     never runs the act a second time. If `ok` is False, notify the card to remove the overlay."""
-    _sweep()
+    waiting = pending()
     wid = (widget_id or "").strip().lower()
-    p = None
-    if wid and wid in _PENDING:
-        p = _PENDING.pop(wid)
-    elif not wid and len(_PENDING) == 1:
-        wid, p = _PENDING.popitem()
+    p = waiting.get(wid) if wid else None
+    if not wid and len(waiting) == 1:
+        wid, p = next(iter(waiting.items()))
     if p is None:
         return None
-    if p.get("ask_id") and not _end_row(p, ok):
+    if not _end_row(p, ok):
         return None                                   # its row's own answer already ran it
     if not ok:
         _emit("confirm-cancel", wid)
@@ -313,8 +303,6 @@ def backs_a_yes(text: str) -> bool:
 
 
 def reset() -> None:
-    """Clear the registry for tests — and end the rows it indexed, so no question outlives the test that asked it."""
-    for p in list(_PENDING.values()):
-        if p.get("ask_id"):
-            _end_row(p, False, outcome="reset")
-    _PENDING.clear()
+    """For tests: end every open card question's row, so no question outlives the test that asked it."""
+    for p in pending().values():
+        _end_row(p, False, outcome="reset")

@@ -56,11 +56,11 @@ def known(*, with_finished: bool = False) -> list[dict]:
     except Exception as e:  # noqa: BLE001 — a reader never breaks a turn
         logger.debug(f"named_errand: live errands unreadable — {type(e).__name__}: {e}")
     try:
-        from nucleo.dispatch import confirm as _dc     # the gate's own store (`pending_confirm` reads this one)
-        for tid, p in list((getattr(_dc, "_PENDING_CONFIRM", None) or {}).items()):
+        from nucleo.dispatch import confirm as _dc     # a parked errand is read off the row its question waits on
+        for p in _dc.parked():
             refs = " ".join(str(r) for r in (p.get("refinements") or []))
             ctx = p.get("context") or {}
-            out.append({"id": str(tid), "label": "", "request": str(p.get("request") or "").strip(),
+            out.append({"id": str(p["task_id"]), "label": "", "request": str(p.get("request") or "").strip(),
                         "heard": str(ctx.get("said") or ctx.get("heard") or ""),
                         "extra": refs, "phase": "", "note": "", "waiting_on": "user", "parked": True,
                         "sheet": str(p.get("sheet") or ""), "surface": str((p.get("context") or {}).get("surface") or "")})

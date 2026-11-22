@@ -172,12 +172,11 @@ def rec_token(rec: "SessionRecord") -> str:
     return tok
 
 
-# ── PENDING CONFIRMATION of an irreversible task (V2-126) — moved to `nucleo/dispatch/confirm.py` (F3, 2026-08-23):
-# own registry and TTL, no `_SESSIONS` reads. Re-exported; tests mutating `dispatch._PENDING_CONFIRM` still work.
+# ── PENDING CONFIRMATION of an irreversible task (V2-126) — `nucleo/dispatch/confirm.py`: the question waits on the
+# errand's ROW through the one asker; every reader asks the row (no registry, no clock of its own). Re-exported.
 from nucleo.dispatch.confirm import (  # noqa: E402,F401
-    _CONFIRM_TTL,     _EXPIRED_CONFIRM,     _EXPIRED_MEMORY_S,     _PENDING_CONFIRM,     _deliver_confirm,
-    _sweep_confirm,     absorb_refinement,     confirm_line,     parked_errands,     pending_confirm,
-    make_durable,     remember_code_change,     remember_confirm,     resolve_confirm,)
+    _EXPIRED_MEMORY_S, _deliver_confirm, absorb_refinement, confirm_line, parked, parked_errands, pending_confirm,
+    remember_code_change, remember_confirm, resolve_confirm,)
 
 
 # ── compat: llamada directa (tester) ───────────────────────────────────────────────────────────────────────

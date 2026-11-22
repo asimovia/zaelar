@@ -84,9 +84,10 @@ def test_el_No_cancela_y_no_toca_nada(agenda):
 
 def test_una_confirmacion_sin_accion_guardada_no_ejecuta_a_ciegas(agenda):
     from widgets import confirm, server_api
-    confirm.request("data", "agenda", "¿?", op={"action": "", "payload": {}})
+    assert confirm.request("data", "agenda", "¿?", op={"action": "", "payload": {}}) is None, \
+        "no act declared: nothing a yes could run, so nothing is asked (C6: a question is a row or nothing)"
     res = asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
-    assert res.status_code == 400
+    assert res.status_code == 409
     assert agenda.load_db()["meetings"], "sin acción declarada no se toca nada"
 
 

@@ -572,11 +572,6 @@ class LangSpec:
     voice_lag_notice: str = ("")   # T-30: the voice fell behind real time; background work was paused
     worker_stuck_stop: str = ("")    # the same silence when the restart was already spent: the watchdog only stops it
     worker_stuck_watch: str = ("")   # the watchdog is off (`ZAELAR_WORKER_STALL_S=0`): nothing will act on it
-    # CONFIRMATION TIMEOUT (2026-08-16): a pending irreversible-action confirmation the operator never answered
-    # (`widgets/confirm.py`'s 90s TTL) must not just vanish — the task stays undone and the operator has no way
-    # to know unless told. Spoken/chatted once by `nucleo/pulse/loop.py::_supervise_confirms`, same proactive rails as
-    # a stuck/timed-out worker above.
-    confirm_expired: str = ("")
     spark_pending: str = ""
     generic_task: str = ""        # fallback for {goal} when the worker has no title of its own
     someone: str = ""              # fallback for {sender} when the connector provides no sender

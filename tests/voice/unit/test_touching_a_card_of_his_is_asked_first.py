@@ -43,15 +43,6 @@ class _Task:
         self.kind, self.trusted, self.context = kind, trusted, dict(context or {})
 
 
-@pytest.fixture(autouse=True)
-def _clean():
-    dispatch._PENDING_CONFIRM.clear()
-    dispatch._EXPIRED_CONFIRM.clear()
-    yield
-    dispatch._PENDING_CONFIRM.clear()
-    dispatch._EXPIRED_CONFIRM.clear()
-
-
 def _es(fn):
     """Pin the language: these sentences come from the table and the table answers in HIS language."""
     prev = os.environ.get("ZAELAR_LANGUAGE")
@@ -131,8 +122,9 @@ def test_HIS_OWN_RETRACTION_drops_it(monkeypatch):
 
 def test_a_silence_expires_into_never_started_not_into_a_new_card():
     import time
+    from nucleo.circuit import ledger
     dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task())
-    dispatch._PENDING_CONFIRM["7"]["ts"] = time.time() - dispatch._CONFIRM_TTL - 1
+    ledger.expired_waits(now=time.time() + ledger.answer_wait_s() + 1)    # his rule's wait ran out, on the row
     assert dispatch.pending_confirm() is None
     assert dispatch.resolve_confirm(True) is None          # a late «sí» builds nothing
     assert "CADUCÓ" in dispatch.confirm_line()

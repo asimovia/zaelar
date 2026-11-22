@@ -21,30 +21,35 @@ from nucleo.dispatch import confirm as dc
 GAME = "Build a playable platform game widget, Super Mario style, with coins"
 
 
-@pytest.fixture(autouse=True)
-def clean(monkeypatch):
-    monkeypatch.setattr(dc, "_PENDING_CONFIRM", {})
-    monkeypatch.setattr(dc, "_EXPIRED_CONFIRM", {})
-    monkeypatch.setattr(dc, "_DECLINED_CONFIRM", {})
+def _park(tid: str = "2", request: str = GAME) -> None:
+    from types import SimpleNamespace
+    dc.remember_code_change(tid, request, SimpleNamespace(kind="code", trusted=True, context={}), question="Shall I?")
 
 
 def test_a_declined_errand_is_said_as_declined():
-    dc._PENDING_CONFIRM["2"] = {"request": GAME, "kind": "code", "trusted": True, "context": {}, "sheet": "",
-                                "ts": time.time(), "question": "Shall I?"}
+    _park()
     assert dc.resolve_confirm(False)["ok"] is False
     line = dc.confirm_line()
     assert "DESCARTADA" in line and "Super Mario" in line and "reinicio" in line, line
 
 
 def test_asking_again_retires_the_old_no(monkeypatch):
-    dc._DECLINED_CONFIRM["2"] = {"request": GAME, "declined_at": time.time()}
+    _park()
+    dc.resolve_confirm(False)
     dc.remember_offer(GAME + " and a higher jump", context={"kind": "code"}, question="Shall I?")
-    assert not dc._DECLINED_CONFIRM
     assert "DESCARTADA" not in dc.confirm_line()
+    sent = []
+    monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain", lambda req, context=None: sent.append(req) or 1)
+    dc.resolve_confirm(True)                     # the newer question answered: the old «no» is still not the fact
+    assert sent and "DESCARTADA" not in dc.confirm_line()
 
 
 def test_a_declined_fact_ages_out():
-    dc._DECLINED_CONFIRM["2"] = {"request": GAME, "declined_at": time.time() - dc._EXPIRED_MEMORY_S - 5}
+    from nucleo.circuit import ledger
+    _park()
+    uid = dc.pending_confirm("2")["uid"]
+    dc.resolve_confirm(False)
+    ledger.store().task_patch(uid, finished_at=int(time.time() - dc._EXPIRED_MEMORY_S - 5))
     assert dc.confirm_line() == ""
 
 

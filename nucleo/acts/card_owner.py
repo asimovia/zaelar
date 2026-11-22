@@ -45,9 +45,9 @@ def live_owner_of_sheet(sid: str) -> str:
             if sid in (str(getattr(r, "sheet", "") or ""), uid):
                 return errand_of_rec(r)
         from nucleo.dispatch import confirm as _dc
-        for tid, p in list((getattr(_dc, "_PENDING_CONFIRM", None) or {}).items()):
+        for p in _dc.parked():
             if str(p.get("sheet") or "") == sid:
-                return errand(tid)
+                return errand(p["task_id"])
     except Exception as e:  # noqa: BLE001
         logger.debug(f"card_owner: live owner of {sid} unreadable — {type(e).__name__}: {e}")
     return ""
@@ -78,7 +78,7 @@ def is_live(name: str) -> bool:
         from nucleo import dispatch as _d
         from nucleo.dispatch import confirm as _dc
         return (any(errand_of_rec(r) == name for r in list(_d._SESSIONS.values()))
-                or any(errand(tid) == name for tid in list(getattr(_dc, "_PENDING_CONFIRM", None) or {})))
+                or any(errand(p["task_id"]) == name for p in _dc.parked()))
     except Exception:  # noqa: BLE001
         return True                 # unreadable: keep the claim as it is — a measurement never invents a takeover
 

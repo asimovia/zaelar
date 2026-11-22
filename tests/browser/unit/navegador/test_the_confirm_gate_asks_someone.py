@@ -96,11 +96,10 @@ def test_nothing_waiting_means_nothing_answered(tasks):
 def test_the_deadline_outlives_a_conversational_round_trip():
     """60 s was the card-button deadline. Through the conversation the answer cannot arrive that fast: the brain
     learns of the question when it composes its NEXT turn, asks then, and the operator answers on the turn after.
-    Aligned with the sibling gate (`dispatch._CONFIRM_TTL`) — this is the number that made the measured run
-    refuse a click with the operator standing right there."""
-    from nucleo import dispatch
+    Five minutes — 60 s is the number that made the measured run refuse a click with the operator standing right
+    there."""
     from widgets.navegador import owner
-    assert owner._CONFIRM_TIMEOUT >= dispatch._CONFIRM_TTL
+    assert owner._CONFIRM_TIMEOUT >= 300.0
 
 
 def test_a_login_handoff_does_NOT_swallow_the_operators_words(tasks):

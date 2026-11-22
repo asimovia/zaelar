@@ -23,16 +23,10 @@ SURE = 0.95
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    dispatch._PENDING_CONFIRM.clear()
-    dispatch._EXPIRED_CONFIRM.clear()
     monkeypatch.setattr(dispatch, "_deliver_confirm", lambda rec: asyncio.sleep(0))
     monkeypatch.setattr(dispatch, "_task_row", lambda *a, **k: None)
     monkeypatch.setattr(dispatch, "sync_state", lambda *a, **k: None)
     yield
-    dispatch._PENDING_CONFIRM.clear()
-    dispatch._EXPIRED_CONFIRM.clear()
-
-
 def _run(req: str, verdict: str, monkeypatch) -> dict:
     """Run the door; `passed` is True when the errand went beyond the card gate (towards a worker)."""
     seen = {"passed": False}

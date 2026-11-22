@@ -11,7 +11,6 @@ one its id names when it has none yet — and a folded launch never leaves its b
 from __future__ import annotations
 
 import asyncio
-import time
 
 import pytest
 
@@ -55,15 +54,9 @@ def scene(monkeypatch):
     monkeypatch.setattr("nucleo.request.append.about_a_live_errand", lambda text, live: judge["id"])
     monkeypatch.setattr("nucleo.dispatch.pending_summaries", lambda: [])
     monkeypatch.setattr("nucleo.acts.errand.pending", lambda: [])
-    monkeypatch.setattr(confirm, "_PENDING_CONFIRM", {})
+    monkeypatch.setattr(confirm, "parked", lambda: [])
     yield calls, judge
     launches.reset()
-
-
-def _park(tid: str, request: str, sheet: str = "") -> dict:
-    confirm._PENDING_CONFIRM[tid] = {"request": request, "question": "¿Lo hago?", "sheet": sheet, "ts": time.time(),
-                                     "context": {}}
-    return confirm._PENDING_CONFIRM[tid]
 
 
 # ── S2 · the reserved id is the errand's; an unreserved escalation is unchanged ──────────────────────────────

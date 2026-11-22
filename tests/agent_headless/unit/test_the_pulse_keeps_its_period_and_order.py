@@ -13,7 +13,7 @@ import asyncio
 
 from nucleo.pulse import loop as nloop
 
-ORDER = ["_supervise_workers", "_supervise_confirms", "_supervise_harness", "_supervise_errands",
+ORDER = ["_supervise_workers", "_supervise_harness", "_supervise_errands",
          "_supervise_stale_flows", "_fire_due", "_report_wake", "_maybe_spark", "_maybe_consolidate",
          "_close_idle_session"]
 

@@ -20,13 +20,14 @@ class _Task:
         self.kind, self.trusted, self.context = kind, trusted, dict(context or {})
 
 
-@pytest.fixture(autouse=True)
-def clean():
-    dispatch._PENDING_CONFIRM.clear()
-    yield
-    dispatch._PENDING_CONFIRM.clear()
-
-
+def _expire(tid: str) -> dict:
+    """His rule's wait runs out on the question's ROW (`waits.expired_waits`, the pulse's own closer) — the only clock a
+    question has (CRIT-T4). Returns what was parked."""
+    from nucleo.circuit import ledger
+    p = dispatch.pending_confirm(tid)
+    assert p, "nothing was parked to expire"
+    ledger.expired_waits(now=time.time() + ledger.answer_wait_s() + 1)
+    return p
 def test_the_question_survives_the_turn_that_asked_it():
     dispatch.remember_confirm("9", "cancela mi suscripción a Netflix", _Task())
     p = dispatch.pending_confirm()
@@ -77,7 +78,7 @@ def test_answering_when_nothing_is_pending_is_a_no_op():
 
 
 def test_a_confirmation_nobody_answers_expires():
-    """Same reason the widget gate has a TTL: a question that hangs forever silently blocks the next one.
+    """A question that hangs forever silently blocks the next one — so it ends by its ROW's rule (`answer_wait_days`).
 
     Corrected on 2026-08-20 (V2-190): this test REQUIRED the status line to become empty on expiry, and
     that turned out to be the harm. Observed in `renew-gym-membership__es`: once it became empty, the turn
@@ -87,15 +88,11 @@ def test_a_confirmation_nobody_answers_expires():
     What this test protected —the GATE expiring, so that a «sí» half an hour later cannot initiate a charge—
     is still required by the first assertion and by `test_but_the_gate_itself_still_expires`. What changes is
     that expiry no longer DELETES the fact."""
-    dispatch._EXPIRED_CONFIRM.clear()
     dispatch.remember_confirm("9", "paga la factura de la luz", _Task())
-    dispatch._PENDING_CONFIRM["9"]["ts"] = time.time() - dispatch._CONFIRM_TTL - 1
+    _expire("9")
     assert dispatch.pending_confirm() is None          # the gate expires: nothing for a late «sí» to initiate
     assert "PENDIENTE" not in dispatch.confirm_line()  # it is no longer announced as if it were still waiting…
     assert "CADUCÓ" in dispatch.confirm_line()         # …but the fact that there was a question survives
-    dispatch._EXPIRED_CONFIRM.clear()
-
-
 def test_two_irreversible_asks_wait_side_by_side():
     """V2-878 §4: a second ask no longer supersedes the first — «the most recent» answered a question he was not
     answering. Both wait; with none named, no word picks one (the brief's pick over their rows does)."""
@@ -157,7 +154,6 @@ def test_the_live_line_carries_the_amount_promise(monkeypatch):
     line = dispatch.confirm_line()
     assert "MUEVE DINERO" in line
     assert "importe exacto ANTES de cobrar" in line
-    dispatch._PENDING_CONFIRM.clear()
     dispatch.remember_confirm("10", "paga la factura de la luz", _Task())     # money words, no money class
     assert "MUEVE DINERO" not in dispatch.confirm_line()
 
@@ -171,18 +167,16 @@ def test_the_live_line_carries_the_amount_promise(monkeypatch):
 # «sigo sin novedades de la web de Basic-Fit» about a task whose record said `status=done url= shot_rev=0`:
 # it had not opened a single page, and never would.
 #
-# The TTL is NOT the problem and is not changed: a «¿de verdad lo pago?» answered yes forty minutes later is
-# exactly what it protects against. What was wrong is that expiring the GATE also erased the MEMORY that one existed.
+# The expiry is NOT the problem: a «¿de verdad lo pago?» answered yes after his rule closed it is exactly what it
+# protects against. What was wrong is that expiring the GATE also erased the MEMORY that one existed. Since C6 the
+# expiry is the row's own (`waits.expired_waits`) and the memory is that row's ending, read for `_EXPIRED_MEMORY_S`.
 def _ask(request="Renueva mi cuota del gimnasio de este mes.", tid="gym1"):
-    dispatch._PENDING_CONFIRM.clear()
-    dispatch._EXPIRED_CONFIRM.clear()
     dispatch.remember_confirm(tid, request, _Task())
     return tid
 
 
 def test_an_expired_confirmation_still_says_the_task_never_started():
-    tid = _ask()
-    dispatch._PENDING_CONFIRM[tid]["ts"] = time.time() - (dispatch._CONFIRM_TTL + 100)
+    _expire(_ask())
     line = dispatch.confirm_line()
     assert "CADUCÓ" in line and "NUNCA EMPEZÓ" in line
     assert "gimnasio" in line                      # and WHICH one, or it cannot be resumed
@@ -191,8 +185,7 @@ def test_an_expired_confirmation_still_says_the_task_never_started():
 def test_but_the_gate_itself_still_expires():
     """The safety half remains intact: a late «sí» cannot initiate an irreversible action that was asked about
     half an hour ago. Without this test, «remember the expired one» and «never expires» would both pass."""
-    tid = _ask()
-    dispatch._PENDING_CONFIRM[tid]["ts"] = time.time() - (dispatch._CONFIRM_TTL + 100)
+    _expire(_ask())
     assert dispatch.pending_confirm() is None
     assert dispatch.resolve_confirm(True) is None
 
@@ -200,30 +193,30 @@ def test_but_the_gate_itself_still_expires():
 def test_a_live_question_wins_over_the_memory_of_an_expired_one():
     """What is waiting NOW is more important than what expired: otherwise, the turn would talk about the past
     while having a live question in front of it."""
-    old = _ask(tid="gym1")
-    dispatch._PENDING_CONFIRM[old]["ts"] = time.time() - (dispatch._CONFIRM_TTL + 100)
-    dispatch.confirm_line()                                    # fuerza el barrido
+    _expire(_ask(tid="gym1"))
     dispatch.remember_confirm("bill1", "Paga la factura de la luz", _Task())
     line = dispatch.confirm_line()
     assert "PENDIENTE" in line and "factura" in line
     assert "CADUCÓ" not in line
 
 
-def test_and_re_asking_the_same_thing_clears_its_expired_record():
+def test_and_re_asking_the_same_thing_clears_its_expired_record(monkeypatch):
     tid = _ask()
-    dispatch._PENDING_CONFIRM[tid]["ts"] = time.time() - (dispatch._CONFIRM_TTL + 100)
-    dispatch.confirm_line()
-    assert dispatch._EXPIRED_CONFIRM
+    _expire(tid)
+    assert "CADUCÓ" in dispatch.confirm_line()
     dispatch.remember_confirm(tid, "Renueva mi cuota del gimnasio de este mes.", _Task())
-    assert tid not in dispatch._EXPIRED_CONFIRM
     assert "PENDIENTE" in dispatch.confirm_line()
+    from nucleo.acts import errand as esc
+    sent = []
+    monkeypatch.setattr(esc, "escalate_to_slowbrain", lambda req, context=None: sent.append(req) or 1)
+    dispatch.resolve_confirm(True, tid)           # answered: the newer question is the fact, not the old expiry
+    assert sent and "CADUCÓ" not in dispatch.confirm_line()
 
 
 def test_the_memory_of_an_expired_one_does_not_last_forever():
     """An expired item from an hour ago is no longer part of the turn; continuing to surface it would add noise to every state."""
-    tid = _ask()
-    dispatch._PENDING_CONFIRM[tid]["ts"] = time.time() - (dispatch._CONFIRM_TTL + 100)
-    dispatch.confirm_line()
-    dispatch._EXPIRED_CONFIRM[tid]["expired_at"] = time.time() - (dispatch._EXPIRED_MEMORY_S + 100)
+    from nucleo.circuit import ledger
+    p = _expire(_ask())
+    ledger.store().task_patch(p["uid"], finished_at=int(time.time() - dispatch._EXPIRED_MEMORY_S - 100))
     assert dispatch.confirm_line() == ""
 

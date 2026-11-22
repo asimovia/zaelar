@@ -54,8 +54,8 @@ def _connect(args: dict) -> ToolResult:
     op = {"action": "connect_cluster", "payload": payload}
     row, _ask = consent_ask.ask_consent(confirm.NATIVE_CLUSTERS, "cluster", {}, question, text=question,
                                         kind="cluster", op=op)
-    if not row:                             # no row could open: the tab's in-memory gate holds it, as before
-        confirm.request("data", confirm.NATIVE_CLUSTERS, question, op=op, notify_ui=True)
+    if not row:                             # no row could hold the question: nothing is asked, nothing connects
+        return ToolResult("failed", {"reason": "the question could not be kept"})
     return ToolResult("ok", {"asked": question, "waits_for": "his yes", "cluster": name})
 
 
