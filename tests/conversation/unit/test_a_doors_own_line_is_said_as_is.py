@@ -53,7 +53,7 @@ def test_a_widgets_message_act_reaches_the_owner_and_comes_back_a_door_line(monk
     monkeypatch.setattr(owner, "intake", intake)
     got = asyncio.run(acts_widget.widget_act({"widget": "w_chat", "action": "w_send"}, "e1"))
     assert got.status == "ok" and got.data == {"say": LINE, "says": "door"}
-    d = SimpleNamespace(confirm_line=LINE, heard=False, heard_at=0, heard_mono=0)
+    d = SimpleNamespace(confirm_line=LINE, heard=False, heard_at=0, confirm_mono=0)
     monkeypatch.setattr(draft, "current", lambda: d)
     monkeypatch.setattr(heard, "_talking", lambda: False)
     routing.ours_heard(LINE)                       # the door's line, as it sounded: it IS the confirmation

@@ -133,3 +133,15 @@ def test_a_fall_of_the_previous_intervention_does_not_cut_the_next(ear):
     out = feed(ear, beats(840, 9000), span(2, 1, False, words("w2", t0=9000)))   # words with no new rise
     assert [s for s, _iv in states(out)] == [OPEN] and not utterances(out)
     assert states(out)[0][1] != first.body.intervention_id
+
+
+def test_words_after_a_fall_move_the_cap_with_them(ear, telemetry):
+    """2026-11-22: a pause, then more of his sentence — the cap counted from the pause and cut the whole order
+    `no_final` while words were still arriving. It counts from the later of the fall and the last word."""
+    out = feed(ear, S.VadEdge(D, "rise", 0), span(1, 1, False, words("w1")), S.VadEdge(D, "fall", 300),
+               beats(300, 2600), span(1, 2, False, words("w1", "w2", "w3", t0=0)),
+               beats(2600, 4000))
+    assert not states(out)[1:], "ended while his words were still arriving"
+    out = feed(ear, beats(4000, 5400))
+    assert [s for s, _iv in states(out)] == [INCOMPLETE] and out[-1].body.reason == "no_final"
+    assert [p for k, lab, p in telemetry.events if lab == "incomplete"][-1]["vad_fall_ms"] == 300

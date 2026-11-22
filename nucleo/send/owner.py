@@ -105,8 +105,8 @@ async def _next(d, lead: str = "") -> str:
     d.asked, d.heard = _draft.CONFIRM, False
     files = int(d.extra.get("files_n") or 0)
     who = d.target["name"] + (f" ({d.target['note']})" if d.target.get("note") else "")   # a namesake, told apart
-    d.confirm_line = await _ask.confirm(who, d.target.get("platform") or d.channel,
-                                        d.text + (f" (📎×{files})" if files else ""), at=_deliver.at(d), lead=lead)
+    d.confirm_line, d.confirm_mono = await _ask.confirm(who, d.target.get("platform") or d.channel, d.text + (
+        f" (📎×{files})" if files else ""), at=_deliver.at(d), lead=lead), time.monotonic()   # stamped as it starts to sound
     return d.confirm_line
 
 

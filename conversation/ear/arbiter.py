@@ -240,8 +240,8 @@ class Ear:
         # and the next intervention starts here (below)
         caught_up = v.fall_ms is None or (v.watermark_ms or 0) >= v.fall_ms
         cap = self.cfg.close_cap_ms + self.cfg.patience_ms.get(v.expect or "", 0)
-        # the cap counts from the fall, else from the provider's end, else from the last word (else the onset)
-        anchor = next(x for x in (v.fall_ms, v.eot_end_ms, v.last_word_ms, v.onset_ms) if x is not None)
+        # the cap counts from the fall, else the provider's end, else the onset — never from before his last word
+        anchor = max(next(x for x in (v.fall_ms, v.eot_end_ms, v.last_word_ms, v.onset_ms) if x is not None), v.last_word_ms or 0)
         if v.eot_end_ms is not None and covered and caught_up:
             self._close(v, t, "eot", out)
             if v.up:                            # born where the voice rose again, or here if it never fell
@@ -326,7 +326,7 @@ class Ear:
         out.append(self._utterance(v, t, Coverage.INCOMPLETE, reason))
         self.em.emit("conv_ear", "incomplete", owner="ear", cause={"kind": "cap" if reason in ("no_final", "too_long")
                                                                    else "stall"},
-                     refs=self._refs(v), text=text, reason=reason, watermark_ms=v.watermark_ms)
+                     refs=self._refs(v), text=text, reason=reason, watermark_ms=v.watermark_ms, vad_fall_ms=v.fall_ms)
 
     # ── out ─────────────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -41,7 +41,7 @@ class Draft:
     heard: bool = False                         # that confirmation was SAID to him (not only written)
     heard_at: float = 0.0                       # when it was handed to the mouth (ms on the observer's clock)
     other_at: float = 0.0                       # when another line of ours was said after it
-    heard_mono: float = 0.0                     # the same instant on the ear's clock (`nucleo/input/typed`)
+    confirm_mono: float = 0.0                   # when that confirmation STARTED to be said (the ear's clock)
     row: str = ""                               # its task of the queue (`send/row`): its #n, its state, its truth
     by: str = ""                                # who handed it over (the model's call, a verdict, a worker)
     box_key: str = ""                           # its view in its card: the box the owner painted it in (`send/card`)

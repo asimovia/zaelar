@@ -18,7 +18,7 @@ CONFIRM = "w_shall I send it to w_ana?"
 
 def _draft(monkeypatch):
     from nucleo.send import draft, heard
-    d = SimpleNamespace(confirm_line=CONFIRM, heard=False, heard_at=0, heard_mono=0)
+    d = SimpleNamespace(confirm_line=CONFIRM, heard=False, heard_at=0, confirm_mono=0)
     monkeypatch.setattr(draft, "current", lambda: d)
     monkeypatch.setattr(heard, "_talking", lambda: False)
     return d

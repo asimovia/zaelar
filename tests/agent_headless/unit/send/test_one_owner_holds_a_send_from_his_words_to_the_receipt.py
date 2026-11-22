@@ -534,10 +534,23 @@ def test_a_sentence_begun_before_the_confirmation_is_not_its_answer(world, monke
     world.reads = [_read(who="Odile Marsh", text="I'm late")]
     asyncio.run(owner.intake("tell Odile Marsh I'm late", {}))
     _said()
-    monkeypatch.setattr(typed, "last_onset", lambda: _draft.current().heard_mono - 1.0)
+    monkeypatch.setattr(typed, "last_onset", lambda: _draft.current().confirm_mono - 1.0)
     world.reads = [_read(send=True)]
     taken, _l = _take_after("send it now", "")
     assert taken and not world.sent
+
+
+def test_a_yes_said_over_the_tail_of_the_confirmation_is_its_answer(world, monkeypatch):
+    """2026-11-22: his «sí» began while «¿Te lo envío?» was still sounding and was thrown away — the guard compared
+    with the END of the question. It compares with when the confirmation STARTED to be said."""
+    from nucleo.input import typed
+    world.reads = [_read(who="Odile Marsh", text="I'm late")]
+    line = asyncio.run(owner.intake("tell Odile Marsh I'm late", {}))
+    _said()
+    monkeypatch.setattr(typed, "last_onset", lambda: _draft.current().confirm_mono + 0.5)
+    world.reads = [_read(send=True, bare=True)]
+    _take_after("sí", line)
+    assert world.sent, "a yes begun after the question started is its answer"
 
 
 def test_a_second_order_naming_nobody_in_the_call_waits_its_turn(world):
