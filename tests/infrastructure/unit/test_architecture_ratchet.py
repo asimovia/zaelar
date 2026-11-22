@@ -1116,3 +1116,4 @@ _TOTAL_MAX -= 253    # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 9   # 2026-11-22 CRIT-T2e: the prefix's held list derives what a widget's door opens as a task (`prefix._widget_tasks`): measured in the sandbox, the model said «I can't» for a group
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 25  # 2026-11-22 CRIT-T2e: the act already waiting for his answer takes his words, never a second task (`acts_widget.waiting_on`); a first act only when its worker runs it
 _PACKAGE_CEILINGS["nucleo/workers"] += 32  # same: the exit door asks the act's real lane before any question (`exit_risk._lanes_of`) and never runs an act whose end state already holds (`exit_risk._done_already`)
+_PACKAGE_CEILINGS["nucleo/workers"] += 2  # 2026-11-22: the exit question retains the act as it will run, its lane stamped (an unstamped one was held `unlabelled`)

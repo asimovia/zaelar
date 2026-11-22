@@ -211,7 +211,9 @@ def gate(rec, payload: dict) -> Exit:
     from nucleo.switchboard import act as _sb     # a yes he gave while it was being prepared is that yes, once
     if _sb.took_early_yes(str(getattr(rec, "uid", "") or "")):
         return Exit(go, released=True)
-    return Exit(out, question=ready_question(wid, act, inner, cls))
+    # the question carries the act as it will run, its lane stamped: his yes runs THIS payload (an unstamped one was
+    # held as `unlabelled` at the card, measured in the sandbox on 2026-11-22)
+    return Exit(go, question=ready_question(wid, act, inner, cls))
 
 
 def mesh(rec, payload: dict) -> Exit:

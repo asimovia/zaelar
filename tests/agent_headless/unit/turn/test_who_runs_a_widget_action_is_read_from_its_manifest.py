@@ -214,3 +214,16 @@ def test_the_same_act_waiting_for_his_answer_takes_his_words_never_a_second_task
     monkeypatch.setattr(acts_widget, "waiting_on", lambda b, a: None)        # disarmed: a second task is born
     asyncio.run(acts_widget.widget_act(call, "x_2"))
     assert started
+
+
+@pytest.mark.parametrize("wid,act,spec", LEAVING, ids=[f"{w}:{a}" for w, a, _s in LEAVING])
+def test_the_act_his_yes_runs_carries_its_lane(door, monkeypatch, wid, act, spec):
+    """Measured in the sandbox (2026-11-22): his «sí» ran the retained group act and the card held it as `unlabelled`
+    — the door's question had kept the payload WITHOUT its lane. What the question retains is the act as it will run."""
+    from connectors import exit as lanes
+    monkeypatch.setattr(door, "_done_already", lambda *a: False)
+    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "")
+    ex = door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}})
+    if ex.refused or not ex.question:
+        pytest.skip("this call is refused or released here: no question retains it")
+    assert lanes.stamped(ex.payload.get("payload", {}).get("_lane")) == lanes.WORKER, ex.payload
