@@ -118,7 +118,7 @@ def test_the_pool_hands_out_copies_never_the_store_rows():
 # ── the decision, called directly: what inherits, what redirects, what neither ───────────────────────────
 
 def test_an_escalation_that_declared_its_own_box_is_left_alone():
-    """`search_listing.fast_pass`'s own auto-escalation already carries its sheet — re-deciding it here would be a
+    """`search_sheet.fast_pass`'s own auto-escalation already carries its sheet — re-deciding it here would be a
     second yardstick, and it is also what makes the redirect→insufficient→worker chain loop-free."""
     ended.note_listing_delivery(_DELIVERY_GOAL, _SHEET, n=20)
     ctx, redirected = errand_continuity.inherit_and_maybe_rerun(

@@ -4,7 +4,7 @@ Audit V2-783 P1-2 (2026-10-16), three holes the sheet gates did not cover:
   · `_a_criteria` emptied the sheet whenever the brief's `goal` changed — and a worker re-words its goal mid-errand,
     so a paraphrase wiped the delivered rows. A NAMED sheet belongs to one errand (`sheet_id_for(task_id)`); only
     the shared sheet, or an explicit `reset`, starts over;
-  · `search_listing.fast_pass` on an INHERITED sheet (the same hunt refined) opened it `fresh`, losing its criteria, the
+  · `search_sheet.fast_pass` on an INHERITED sheet (the same hunt refined) opened it `fresh`, losing its criteria, the
     sentence that opened it and the rows he rejected;
   · the delivery backstop read the rows of the FIRST live task, so with two errands running the reply about one
     carried the other's rows (the judge's «the result is in another card»).
@@ -12,7 +12,7 @@ Audit V2-783 P1-2 (2026-10-16), three holes the sheet gates did not cover:
 from __future__ import annotations
 
 from widgets.results import data as sheet_mod
-from nucleo.acts import search_listing
+from nucleo.acts import search_sheet as search_listing
 from widgets.navegador import live_lines as live_browser
 
 _SHEET = "results--t-live-1"

@@ -1,6 +1,6 @@
 """The listing fast pass and the ONE sheet it writes (V2-556 / V2-570; refactor2710-06 T-05).
 
-`fast_pass` is blocking (network) and never raises; the turn runs it in a thread through `search_listing.listings`.
+`fast_pass` is blocking (network) and never raises; a continued hunt re-runs it in a thread (`request/append`).
 """
 from __future__ import annotations
 

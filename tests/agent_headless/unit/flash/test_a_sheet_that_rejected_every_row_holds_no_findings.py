@@ -14,7 +14,7 @@ import pytest
 
 from memory import db as memdb
 from memory import embeddings as mememb
-from nucleo.acts import search_listing as SL
+from nucleo.acts import search_sheet as SL
 from nucleo.acts import search_sheet as SS
 from widgets import store
 from widgets.results import data as sheet

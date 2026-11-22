@@ -15,7 +15,7 @@ import asyncio
 import pytest
 
 from nucleo import sheets
-from nucleo.acts import search_listing
+from nucleo.acts import search_sheet as search_listing
 from nucleo.dispatch import confirm
 from nucleo.errands import launches
 
