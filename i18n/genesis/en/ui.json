@@ -2368,6 +2368,8 @@
  "rules.scope.a.invite_agreed": "invite who you agreed with",
  "rules.scope.a.invite_new_party": "invite someone new",
  "rules.scope.a.reschedule_committed": "move something already agreed",
+ "rules.scope.a.rsvp": "answer an invitation",
+ "rules.scope.a.autoresponder_on": "turn on an automatic answer",
  "rules.listing.none": "You have no rules of your own yet.",
  "config.rules.v.off": "Off",
  "config.rules.v.smart": "Only when thinking",

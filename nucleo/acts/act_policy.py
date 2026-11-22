@@ -51,12 +51,10 @@ def _scope(wid: str, name: str, spec: dict, payload: dict | None) -> tuple[bool,
 def action_mode_now(widget_id: str, action: str, payload: dict | None = None, *, runner: bool = True) -> str | None:
     """`action_mode`, but decided for THIS call instead of for the action in the abstract (V2-712).
 
-    The one seam the voice provider calls. A declared action whose target resolved to one thing, with the
-    data to act and nothing sensitive about its class, comes back `FAST` — it runs, with no second question
-    after the one `refs.resolve` already asked. Everything else comes back exactly what it came back before.
-
-    `ESCALATE` (a task, CRIT-T2e) and «not declared» are untouched. `runner=False` is the friction of THIS call
-    whoever runs it — what a worker running a task's act reads (`worker_policy`).
+    The one seam the voice provider calls. A declared action whose target resolved to one thing, with the data to
+    act and nothing sensitive about its class, comes back `FAST`: no second question after `refs.resolve`'s.
+    `ESCALATE` (a task, CRIT-T2e) and «not declared» are untouched. `runner=False` is the friction of THIS call whoever
+    runs it (`worker_policy`): an act that leaves has none of its own, but the call is judged by the one rule below.
     """
     from nucleo import consent
     from widgets import actions as _wa
@@ -64,6 +62,8 @@ def action_mode_now(widget_id: str, action: str, payload: dict | None = None, *,
     if mode == _wa.ESCALATE and not runner:
         spec = (_fe.declared_actions(widget_id) or {}).get(str(action or "").strip())
         mode = _wa.friction(spec, str(action or "").strip())
+        if __import__("widgets.effects", fromlist=["x"]).spec_leaves(spec):
+            mode = _wa.CONFIRM
     if mode == _wa.FAST and _fe._his_rule_holds(widget_id, action, payload):
         return _wa.CONFIRM
     if mode != _wa.CONFIRM:

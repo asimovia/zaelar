@@ -185,7 +185,6 @@
         "n": "int (número del mensaje/chat en la lista)",
         "text": "string (el texto a enviar)"
       },
-      "confirm": true,
       "usage": "Úsala vía la tool reply_message del cerebro, que pide confirmación antes de enviar. Enviar no se deshace.",
       "consent_class": "messaging.send_new",
       "effects": [
@@ -231,7 +230,6 @@
         "in_minutes": "opcional, alternativa a at: dentro de cuántos minutos («dentro de 10 horas» = 600)",
         "key": "opcional: la clave exacta del borrador (la usa el botón Enviar del borrador abierto)"
       },
-      "confirm": true,
       "usage": "El botón «Enviar» del propio widget hace exactamente esto. Por voz: primero 'draft' (con contact si es nuevo), él lo revisa, y su «envíalo» llama a 'send_draft'.",
       "consent_class": "messaging.send_new",
       "done_when": {
@@ -497,10 +495,11 @@
         "enabled": "bool opcional (false = dejar configurado pero apagado)"
       },
       "types": {"enabled": "bool"},
-      "confirm": true,
       "confirm_q": "¿Activo el autorrespondedor con ese mensaje? Contestará él solo en tu nombre.",
       "fans_out": true,
-      "worker": false
+      "lane": "autorespond",
+      "consent_class": "messaging.autoresponder_on",
+      "done_when": {"widget": "mensajeria", "field": "autoresponder", "expect": "changed"}
     },
     "clear_autoresponder": {
       "desc": "Apaga y borra el autorrespondedor (de una plataforma, o de todas sin `platform`)",
@@ -646,7 +645,6 @@
         "channel": "opcional (email por defecto)"
       },
       "types": {"send": "bool"},
-      "confirm": true,
       "confirm_q": "¿Envío ese correo?",
       "consent_class": "messaging.send_new",
       "effects": [

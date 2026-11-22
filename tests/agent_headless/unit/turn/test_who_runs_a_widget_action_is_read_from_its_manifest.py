@@ -52,6 +52,78 @@ def test_every_declared_action_has_a_runner_its_manifest_derives(wid, act, spec)
         assert pb in playbook.NAMES, f"{wid}:{act} declares a playbook nobody has: {pb!r}"
 
 
+def _incoherent(wid: str, act: str, spec: dict) -> list[str]:
+    """What a declaration says that is not true under the rule (the sweep of 22-nov, §2): an act that leaves has ONE
+    consent door — its exit's, or a message's owner's, by its event type's level — so it declares no `confirm` and
+    carries no friction of its own; it names an event type the one vocabulary declares as leaving (C11), and one that
+    acts in his name over other people asks by that type; a road out (`lane`) is declared only by an act that leaves."""
+    from nucleo.events import vocabulary as voc
+    out = []
+    leaves = effects.spec_leaves(spec)
+    if leaves:
+        if spec.get("confirm") is True or spec.get("irreversible") is True:
+            out.append("two consent doors: `confirm` on an act its exit asks for")
+        if actions.friction(spec, act) != actions.FAST:
+            out.append("a friction of its own in front of its exit door")
+        t = voc.of(effects.event_of(wid, act))
+        if t is None or t.direction != voc.OUT:
+            out.append("it leaves with no leaving event type")
+        elif spec.get("on_his_behalf") and not voc.asks_by_itself(t.name):
+            out.append("it reaches other people in his name and its type never asks")
+        if spec.get("worker") is False:
+            out.append("a task whose worker may not run its act")
+    elif spec.get("lane"):
+        out.append("a road out declared on an act that does not leave")
+    return out
+
+
+@pytest.mark.parametrize("wid,act,spec", CASES, ids=[f"{w}:{a}" for w, a, _s in CASES])
+def test_every_declaration_says_what_is_true(wid, act, spec):
+    assert not _incoherent(wid, act, spec), f"{wid}:{act}: {_incoherent(wid, act, spec)}"
+
+
+@pytest.mark.parametrize("wid,act,patch", [
+    ("mensajeria", "reply", {"confirm": True}),                                  # I2
+    ("agenda", "rsvp_meeting", {"consent_class": None}),                         # I3
+    ("navegador", "click", {"lane": "browser"}),                                 # I4
+    ("mensajeria", "set_autoresponder", {"worker": False}),                      # I5
+    ("mensajeria", "create_group", {"consent_class": "calendar.rsvp"}),          # I1: a harmless type over people
+], ids=["I2", "I3", "I4", "I5", "I1"])
+def test_disarmed_each_incoherence_of_the_sweep_is_red_again(monkeypatch, wid, act, patch):
+    spec = dict(next(s for w, a, s in CASES if (w, a) == (wid, act)))
+    spec.update(patch)
+    spec = {k: v for k, v in spec.items() if v is not None}
+    if "consent_class" in patch:
+        monkeypatch.setattr(effects, "event_of", lambda w, a: str(spec.get("consent_class") or ""))
+        if patch["consent_class"] is None:
+            spec["effects"] = ["external.send"]
+    assert _incoherent(wid, act, spec), f"the disarm of {wid}:{act} stayed green"
+
+
+def test_disarmed_a_leaving_acts_prose_puts_a_second_door_in_front_of_its_exit(monkeypatch):
+    """`friction` reads no irreversibility guess on an act that leaves; disarmed, `reply`'s prose asks again."""
+    reply = next(s for w, a, s in CASES if (w, a) == ("mensajeria", "reply"))
+    assert actions.friction(reply, "reply") == actions.FAST
+    monkeypatch.setattr(actions, "_leaves", lambda spec: False)
+    assert actions.friction(reply, "reply") == actions.CONFIRM
+
+
+def test_a_leaving_acts_yes_is_its_exit_doors_by_its_type():
+    """With no `confirm`, a reply, a send and an invitation to somebody new still ask him — at their one door: the exit
+    asks by the declared type (`exit_risk.asks_by_itself`); a message is still its owner's, who asks before it leaves."""
+    from nucleo.send import turn
+    from nucleo.workers import exit_risk
+    for w, a, p in (("mensajeria", "reply", {"n": 1, "text": "w_hola"}),
+                    ("mensajeria", "send_draft", {}), ("mensajeria", "compose", {"to": "w_ana", "text": "w_hi"}),
+                    ("agenda", "invite", {"who": "w_stranger@example.com"}),
+                    ("mensajeria", "set_autoresponder", {"platform": "whatsapp", "text": "w_away"})):
+        assert exit_risk.asks_by_itself(w, a, p), f"{w}:{a}"
+    for a in ("reply", "send_draft", "compose"):
+        assert turn.is_message("mensajeria", a), a
+    assert not turn.is_message("mensajeria", "set_autoresponder"), "turning it on is not a message to send now"
+    assert not exit_risk.asks_by_itself("agenda", "rsvp_meeting", {"title": "w_sync", "answer": "accepted"})
+
+
 def test_disarmed_the_acts_that_leave_run_at_the_manager_again(monkeypatch):
     """The test of the class goes red when `classify` stops reading `external.send`."""
     leaving = [(w, a, s) for w, a, s in CASES if effects.spec_leaves(s)]

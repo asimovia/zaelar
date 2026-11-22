@@ -802,7 +802,11 @@ Flash keeps the conversation; the row is what both brains read.
  by THAT (`spec.born`), never by a goal the model or the worker writes; the same act already waiting for his
  answer takes his words (`acts_widget.waiting_on`), never a second task; only an act that leaves rides as `first_act`. Every
  other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is still its owner's
- (CRIT-T2b). A worker running a task's act reads its declared friction (`actions.friction`); an explicit `escalate`
+ (CRIT-T2b). An act that leaves has ONE consent door: it declares no `confirm` and carries no friction of its own (no guess from
+ its prose); its exit (or a message's owner) asks by its event type's level, and the call is still judged by the one
+ rule (a missing fact, a radius beyond what he named, his rule for its class: `action_mode_now`, `runner=False`). It
+ names a leaving type of the one vocabulary (C11: `calendar.rsvp`, `messaging.autoresponder_on`); one that acts in his
+ name over other people asks by it; a `lane` is declared only by an act that leaves. An explicit `escalate`
  that does not leave stays refused to a worker. The worker's lane (`worker`, his yes at the exit door) is one the
  manager carries (`declared.json` `sends_by`). — since 2026-11-22 (INI-078) · nodes 2.1825 ·
  `widgets/actions.py`, `widgets/effects.py`, `nucleo/conversation_host/acts_widget.py`, `nucleo/conversation_host/prefix.py`,

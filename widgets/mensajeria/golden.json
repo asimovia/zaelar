@@ -1,5 +1,6 @@
 {
   "view_data_shape": {
+    "autoresponder": "dict",
     "count": "int",
     "items": "list",
     "platforms": "dict",

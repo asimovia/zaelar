@@ -100,8 +100,7 @@ def classify(spec: dict | None, name: str = "") -> str:
 
 
 def friction(spec: dict | None, name: str = "") -> str:
-    """How much friction running this action costs, whoever runs it: `CONFIRM` (his yes first) or `FAST`. The
-    manager reads it through `classify`; a worker running an act that leaves reads it here (its exit door asks too)."""
+    """How much friction running this action costs, whoever runs it: `CONFIRM` (his yes first) or `FAST`."""
     spec = spec if isinstance(spec, dict) else {}
     conf = spec.get("confirm")
     if conf is None:
@@ -115,6 +114,8 @@ def friction(spec: dict | None, name: str = "") -> str:
     # a sibling action. An explicit `confirm: true` still wins: a widget author who marks both is telling us
     # something the flags cannot, and we obey the one that asks for friction.
     if conf is None and spec.get("view") is True:
+        return FAST
+    if conf is None and _leaves(spec):     # ONE consent door: its exit asks by its type's level (CRIT-T2e, C14)
         return FAST
     if conf is None:
         # No reliable new or legacy flag: infer it. (`safe:true` explicitly signals "trivial/reversible", so

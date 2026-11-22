@@ -685,5 +685,7 @@ def test_ANSWERING_something_that_arrived_is_still_gated(env):
     reply is nobody's order — it is the engine deciding to speak for him about something he has not seen."""
     from nucleo.acts.frontend import declared_actions
     from widgets import actions as wa
-    assert wa.friction(declared_actions("mensajeria")["reply"], "reply") == wa.CONFIRM   # whoever runs it
+    from nucleo.workers import exit_risk     # one door: its exit asks by its type, whoever runs it (CRIT-T2e)
+    assert wa.friction(declared_actions("mensajeria")["reply"], "reply") == wa.FAST
+    assert exit_risk.asks_by_itself("mensajeria", "reply", {"n": 1, "text": "w_x"})
     del env

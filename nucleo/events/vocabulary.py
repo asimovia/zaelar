@@ -82,18 +82,15 @@ TYPES: tuple[EventType, ...] = (
               effect="external.send", says="send", owner="send"),
     EventType("messaging.autorespond", OUT, "a message is answered automatically", grant="message", level="sensitive",
               effect="external.send", says="send", owner="send"),
-    # The group acts are tasks, not messages (CRIT-T2e): their worker asks at its exit by the level declared here.
-    # Creating a group puts the people he named in it and notifies them: it touches other people, so it asks once —
-    # the same threshold as changing who is in one. A group born WITH a first message is a send (`consent_scope`).
+    # Group acts are tasks (CRIT-T2e) that touch other people: they ask once (born WITH a message: a send).
     EventType("messaging.create_group", OUT, "a group is created in a messaging app with people he named",
               grant="message", level="sensitive", effect="external.send"),
-    # Who is in one of his groups, changed as its administrator: people he named added, or removed — undone by the
-    # opposite change, and it touches other people, so it asks once.
     EventType("messaging.group_members", OUT, "people he named are added to or removed from one of his messaging groups",
               grant="message", level="sensitive", effect="external.send"),
-    # Leaving a group removes him from it and deletes the chat from his list: nothing undoes it, so it asks once.
     EventType("messaging.leave_group", OUT, "he leaves a messaging group and it is removed from his chats",
               grant="message", level="sensitive", effect="external.send"),
+    EventType("messaging.autoresponder_on", OUT, "his autoresponder is set: the agent will answer people who write "
+              "to him", level="sensitive", effect="external.send"),
     # ── on his screen: a message being written, shown in its card (the send owner's one draft, C2) ──
     EventType("messaging.draft_write", LOCAL, "a message being written, shown in its card before it leaves",
               owner="send"),
@@ -103,6 +100,8 @@ TYPES: tuple[EventType, ...] = (
               grant="schedule", level="sensitive", effect="external.send"),
     EventType("calendar.invite_new_party", OUT, "an invitation that puts somebody new in a meeting",
               grant="schedule", level="sensitive", effect="external.send"),
+    EventType("calendar.rsvp", OUT, "his answer to a meeting invitation travels to its organiser",
+              grant="schedule", level="standard", effect="external.send"),
     EventType("calendar.reschedule_committed", OUT, "a meeting somebody else holds is moved",
               grant="schedule", level="sensitive", effect="data.write"),
     # ── leaves: a site, his accounts, his money ──

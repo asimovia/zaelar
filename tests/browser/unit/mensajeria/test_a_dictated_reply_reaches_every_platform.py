@@ -71,4 +71,5 @@ def test_the_manifest_no_longer_claims_email_only():
     desc = m["actions"]["reply"]["desc"].lower()
     assert "whatsapp" in desc and "telegram" in desc
     assert "hoy email" not in desc
-    assert m["actions"]["reply"].get("confirm") is True    # dictating is guided; SENDING still asks first
+    from nucleo.workers import exit_risk                      # dictating is guided; SENDING still asks first —
+    assert exit_risk.asks_by_itself("mensajeria", "reply", {"n": 1, "text": "w_x"})   # at its one door, by its type

@@ -214,7 +214,8 @@ def test_the_manifest_declares_it_and_does_NOT_ask_again(box):
     a = m["actions"]["send_to"]
     assert a["confirm"] is False, "he already gave the order; a second ask is the one that stalled the errand"
     assert set(a["payload"]) >= {"contact", "text", "channel", "objective"}
-    assert m["actions"]["reply"]["confirm"] is True, \
+    from nucleo.workers import exit_risk     # the OTHER act keeps its gate, at its exit by its type (CRIT-T2e)
+    assert exit_risk.asks_by_itself("mensajeria", "reply", {"n": 1, "text": "w_x"}), \
         "and the OTHER door keeps its gate — this is not a blanket opening of the mouth"
 
 

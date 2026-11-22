@@ -433,7 +433,6 @@
         "message": "una línea propia para el cuerpo del correo (opcional)",
         "via": "opcional: «email» para mandarla por correo con el .ics aunque la cita esté en el calendario — solo esta vez"
       },
-      "confirm": true,
       "consent_class": "calendar.invite_new_party",
       "on_his_behalf": "who",
       "confirm_q": "¿Invito a {who} a «{meeting}»? Verá la hora y el enlace de la reunión.",
@@ -458,6 +457,7 @@
       "lane": "invite",
       "desc": "RESPONDE a una invitación que te ha enviado otra persona («acepta la reunión con Laura», «di que no voy»). Viaja a Google Calendar y el organizador lo ve. NO es lo mismo que update_meeting con status, que es una nota tuya sobre si la OTRA parte confirmó. Solo vale para citas venidas de Google en las que figuras como invitado",
       "ref": "title",
+      "consent_class": "calendar.rsvp",
       "payload": {
         "title": "string (título de la cita, aunque sea parcial)",
         "date": "YYYY-MM-DD (opcional, si hay varias con ese título)",
