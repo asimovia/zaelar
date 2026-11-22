@@ -288,8 +288,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  spelling-only near contact is named back, never written to, and the engine never turns a draft into a send to
  somebody he did not name. When it was asked, the yes is HIS words (a plain yes, or the judge's YES), never the
  model's `confirmed=true` over a sentence about something else. A WORKER's send is never dropped or run on a reading of whose
- words named the person: it is asked, once, at its exit (CRIT-T2b), and no send worker is born from a lean alone
- (`message_channel.backs_a_send`). — since 2026-09-29 ·
+ words named the person: it is asked, once, at its exit (CRIT-T2b),. — since 2026-09-29 ·
  The question names the person as he knows her (`directory.shown_as`) and the card carries its row's title
  (`asker.title_of`) — never a raw id, never «a process» (V2-886 D5). —
  nodes 2.106, 2.730, 2.1691 · `nucleo/acts/message.py` (`asked_if_leaving`), `widgets/mensajeria/outbound/`,
@@ -890,13 +889,6 @@ Flash keeps the conversation; the row is what both brains read.
  back, an empty reply, an order written as words) gets ONE repair round BEFORE anything is published; once a line is
  said nothing re-runs the model over it, and a failed run's line is worded by the host in his language (`Owed.owe`),
  never by the model that failed. — since 2026-11-05 (rewritten 2026-11-21, INI-078 L1) · nodes 3.175.
-- **CRIT-T7b · A whisper is a typed slot filled BETWEEN requests, never a voice.** The whisperer (`nucleo/whisper/`)
- is OFF on every deployment and nothing subscribes it today (V2-942); its entry is `run.on_turn_closed`, on its own
- thread; a deterministic gate (`gate.py`) decides whether it is worth one reasoning call (`whisperer` row of the model
- table, metered); its output is a slot with declared, sourced fields and no instruction field (`slot.py`), judged
- against the next turn (fresh · stale · expired · late) and dropped past 90 s. In `shadow` (`ZAELAR_WHISPER`) it
- writes nothing but `whisper` events — its rendering is wired into no prompt, memory, task or reply. — since
- 2026-11-12 (rewritten 2026-11-21, INI-078 L1) · nodes 2.1721.
 - **CRIT-T8 · A worker gets its method and the headlines, never the whole catalogue.** The brief is composed in the
  session's language as a stable prefix (the shell's rules, the playbook's nine checkpoints with `done_when`, one
  headline per family of the catalogue) followed by what changes per task, under a measured ceiling; a family's full

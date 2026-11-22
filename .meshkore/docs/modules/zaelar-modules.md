@@ -115,7 +115,7 @@ env-first); `BRAIN=direct`/`local` are plain-model baselines (no memory, no tool
   and caps the total. Distinct from the widgets `supervisor.py` (which watches backed widgets' owner processes).
   Emits `homeostasis` events (`start`/`degraded`/`recycle`/`rotate`/`evict`/`alert`); tests
   `tests/infrastructure/unit/core/test_homeostasis.py`. The numbers: `config/resources.default.json`.
-- **Dead or off:** `nucleo/whisper/` (the whisperer, off; nothing in a live run calls it) and `nucleo/rails.py` (a RAM
+- **Dead or off:** `nucleo/rails.py` (a RAM
   registry of «rail» runs that nothing starts any more; only `reset` clears it).
 
 The cluster channel has its own composer (`connectors/meshkore/compose.py`) in the UNTRUSTED profile — no tools but

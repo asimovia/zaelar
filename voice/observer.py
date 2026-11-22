@@ -34,7 +34,7 @@ _t0 = {"v": None}
 _CAT = {
     # ── FlashBrain (ON) — the TURN: what was said, decided by the orchestrator, or searched.
     "brain": "flash", "transcript": "flash", "ambient": "flash", "search": "flash", "wall": "flash",   # wall: INI-042 #49
-    "rail": "flash", "trace": "flash", "whisper": "flash",   # whisper: V2-889 F2, the slot between turns (gate·slot·use)
+    "rail": "flash", "trace": "flash",
     # `filler` (V2-122 addenda, 2026-08-18): the lead-in wait-filler ("Un segundo…"), explicitly PUSHED to the
     # chat wall (see `voice/engine/speech/filler_audio.py`) — same family as the turn that spoke it, but its own kind so the
     # frontend can mark it distinctly (never confused with a real LLM-generated reply).

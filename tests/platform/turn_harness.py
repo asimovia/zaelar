@@ -326,19 +326,6 @@ def _forget_what_the_turns_did() -> None:
     done_ops.reset()
 
 
-def _await_the_turns_own_threads() -> bool:
-    """The threads a turn starts AFTER it closes (the whisperer, off `turn.closed`, V2-889 F2) end inside the case's
-    world: they read the keys and the database this case lent. Measured 2026-11-12 on the multi-turn bench: the last
-    turn's whisper resolved its key after the case had given the operator's keys back, so DeepSeek answered 401 to a
-    `local` sentinel — and its event would have landed in the install's database. Bounded by the whisperer's own clock:
-    its two rungs and the brief it may wait for. True when they all ended."""
-    try:
-        from nucleo.whisper import run as whisper
-    except Exception:  # noqa: BLE001 — no whisperer, nothing to wait for
-        return True
-    return whisper.wait(2 * whisper.DEFAULT_TIMEOUT_S + whisper.BRIEF_WAIT_S)
-
-
 def _relative_day(spec: str) -> _dt.date:
     """`+1` = tomorrow, `+0` = today, or an ISO date — fixtures never carry a date that goes stale."""
     if spec.startswith(("+", "-")):

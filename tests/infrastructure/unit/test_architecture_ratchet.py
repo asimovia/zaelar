@@ -1241,3 +1241,10 @@ _PACKAGE_CEILINGS["nucleo/dispatch"] -= 1
 _PACKAGE_CEILINGS["nucleo/memory_agent"] -= 13
 _PACKAGE_CEILINGS["server"] -= 4
 _TOTAL_MAX -= 1635
+# 2026-11-22 stabilisation audit, step 2: the old turn's files leave — the whisperer, the progressive selection, the old
+# voice prompt and client, the preemptive tap, the attention judge and its prefire, two unread act modules; measured
+del _PACKAGE_CEILINGS["nucleo/whisper"]
+_PACKAGE_CEILINGS["voice"] -= 378
+_PACKAGE_CEILINGS["widgets"] -= 140
+_PACKAGE_CEILINGS["nucleo/acts"] -= 67
+_TOTAL_MAX -= 1139

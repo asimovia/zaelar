@@ -442,18 +442,6 @@
    "_doc": "Stays: other doors use it, whatever turn runs."
   },
   {
-   "id": "f_whisper",
-   "zone": "conversation",
-   "name": "Whisperer (off)",
-   "paths": [
-    "nucleo/whisper"
-   ],
-   "emits": [
-    "whisper"
-   ],
-   "_doc": "Beside the conversation manager, OFF and with no subscriber (V2-942 W1): a deterministic gate over a closed request's verdicts, then a typed slot with no instruction field. When switched on in shadow it is only measured — `whisper` events, wired into no prompt (V2-889 F2)."
-  },
-  {
    "id": "f_mouth",
    "zone": "flash",
    "name": "Speech gate",
@@ -1113,7 +1101,6 @@
  "planned": [],
  "emitters": {
   "_doc": "Which piece an observability event comes from (`piece`), for modules the pieces' `paths` do not name. Read by observability/pieces.py: an exact file here beats a piece's own path; otherwise the deepest folder (here or in a piece's paths) wins. A value is a piece id, or {kind: piece, '*': default} where one module hosts several pieces. A module drawn nowhere stamps piece='unmapped' with its path — never a guess.",
-  "nucleo/whisper": "f_whisper",
   "voice/engine/pipeline/agent.py": {
    "vad": "f_ear",
    "worker_start": "t_dispatch",
@@ -1510,18 +1497,6 @@
    "a": "f_jev",
    "b": "x_jev",
    "label": "System One"
-  },
-  {
-   "id": "whisperllm",
-   "a": "f_whisper",
-   "b": "x_dspro",
-   "label": "whisper"
-  },
-  {
-   "id": "whisper_fb",
-   "a": "f_whisper",
-   "b": "x_gpt",
-   "label": "whisper (fallback)"
   },
   {
    "id": "llm",

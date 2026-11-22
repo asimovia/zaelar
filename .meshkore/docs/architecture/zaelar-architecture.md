@@ -318,8 +318,6 @@ names, never drop one — `tests/infrastructure/unit/test_every_offered_action_i
 (`nucleo/conversation_host/memory_read.py`); any other one is read by the model's `read_widget`. Resolution is
 server-side against the FULL catalogue (`runtime.identify`, by name or alias), so the model can pass his own words.
 
-`widgets/selection.py` (the old top-K layers) is not on the conversation's path and is slated for deletion.
-
 ## 3c. The NETWORK is native, not a widget — public clusters
 
 Joining a MeshKore cluster — private or public — is a native capability of the engine, built on four pieces
