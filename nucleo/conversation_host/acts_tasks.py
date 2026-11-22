@@ -222,10 +222,13 @@ def _say(args: dict) -> ToolResult:
     if p is None:
         return _not_open(which)
     kind = {"yes": act.YES, "no": act.NO}.get(str(args.get("is") or "").lower(), act.OTHER)
-    text = str(args.get("text") or "").strip() or routing.said()
+    text = routing.said()          # what reaches a row is HIS words; the model only points (`task`, `is`) — C13
     ok = act.deliver(p, text, kind)
-    return ToolResult("ok" if ok else "failed", {"task": f"#{row['num']}" if row else p.get("key"),
-                                                 "title": p.get("title"), "delivered": ok})
+    tag = f"#{row['num']}" if row else p.get("key")
+    if not ok and kind == act.YES and act.not_his_yes(str(p.get("key") or "")):
+        return ToolResult("failed", {"reason": "not_his_yes", "task": tag, "question": p.get("question"),
+                                     "do": "his words are not a yes to it: the question stays open; answer what he said"})
+    return ToolResult("ok" if ok else "failed", {"task": tag, "title": p.get("title"), "delivered": ok})
 
 
 def _reopen_it(row: dict, words: str) -> ToolResult:

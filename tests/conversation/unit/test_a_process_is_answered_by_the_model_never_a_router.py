@@ -20,7 +20,8 @@ def test_the_model_answers_the_process_it_names_by_the_one_delivery_door(monkeyp
     monkeypatch.setattr(act, "deliver", lambda p, text, kind: delivered.append((p["key"], text, kind)) or True)
     monkeypatch.setitem(routing._last, "said", "w_yes book it")
     assert acts_tasks.run("say", {"task": "d7", "is": "yes"}).data["task"] == "u1"
-    assert acts_tasks.run("say", {"task": "u2", "text": "w_cheaper"}).status == "ok"
-    assert delivered == [("u1", "w_yes book it", act.YES), ("u2", "w_cheaper", act.OTHER)]
+    monkeypatch.setitem(routing._last, "said", "w_cheaper")
+    assert acts_tasks.run("say", {"task": "u2", "text": "w_the_model_s_own_word"}).status == "ok"
+    assert delivered == [("u1", "w_yes book it", act.YES), ("u2", "w_cheaper", act.OTHER)]   # his words, never its text
     other = acts_tasks.run("say", {"task": "w_invented"})
     assert other.status == "failed" and other.data["reason"] == "not_open" and len(delivered) == 2

@@ -26,6 +26,8 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
             return True
         from nucleo import dispatch as _d      # anything else is for the process that runs it
         return bool(p.get("dispatch")) and bool(_d.relay_his_words(p["dispatch"], text))
+    if kind == YES and p.get("ask_id") and not his_yes_to(p, text):    # the model only points: a yes is HIS (C13)
+        return False
     if p["state"] == _board.WAITING and p.get("ask_id"):
         if kind == OTHER and _absorbed(p, text):     # an errand parked on his yes takes what he adds; its question stands
             return True
@@ -48,7 +50,9 @@ GO_AHEAD = (
     "EXPLICITLY said that it may go ahead without asking him again — for example «and do it without asking me», "
     "«I already confirm it», «consider it confirmed», «mándalo directamente, no me preguntes», «ya te confirmo que "
     "puedes mandarlo», «sí, créalo, adelante» said to a question about this very thing. Asking for it is NOT that: "
-    "the order is the request itself, and he is asked once before it leaves. Only a go-ahead he gave counts; in "
+    "the order is the request itself, and he is asked once before it leaves. A line «asked «Q» he answered: A» is "
+    "his answer A to the assistant's question Q: a yes to Q («sí», «yes», «vale, hazlo») IS that go-ahead; an answer "
+    "that asks something, comments, or speaks of something else is NOT. Only a go-ahead he gave counts; in "
     "doubt, answer false.\n"
     'Reply with JSON only: {{"confirmed": true|false, "why": "<a few words>"}}'
 )
@@ -70,8 +74,6 @@ def read_his_go_ahead(rec, what: str = "") -> bool:
     reading that found none is remembered until he says something more. Blocking: call it off the loop. Never raises
     — unread or unsure, the door asks."""
     try:
-        import json
-        import re
         import time
         from nucleo.circuit import ledger
         store, uid = ledger.store(), str(getattr(rec, "uid", "") or "")
@@ -82,21 +84,67 @@ def read_his_go_ahead(rec, what: str = "") -> bool:
         his = _his_words(store, uid, row)
         if slot.get("at") or (slot.get("read") and int(slot.get("n") or 0) == len(his)):
             return bool(slot.get("at"))
-        words = "\n".join(f"- {w.strip()}" for w in his if w.strip())
-        m = re.search(r"\{.*\}", _go_ahead_model(words, what) if words else "", re.S)
-        got = json.loads(m.group(0)) if m else {}
-        yes = got.get("confirmed") is True
+        yes, why = _read(his, what)
         store.artifact_put(uid, EARLY_YES, {"at": time.time(), "by": "order"} if yes else {"read": time.time(), "n": len(his)})
-        try:
-            from voice.observer import emit
-            emit("thread", "🔏 exit door: his go-ahead was in his own words" if yes else "🔏 exit door: no go-ahead in his words — he is asked",
-                 text=str(got.get("why") or "")[:160], role="system", extra={"cat": "flash", "event": "go_ahead", "task_id": uid, "confirmed": yes})
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"switchboard: go-ahead event not emitted — {e!r}")
+        _said_go_ahead(uid, yes, why, "🔏 exit door: his go-ahead was in his own words" if yes
+                       else "🔏 exit door: no go-ahead in his words — he is asked")
         return yes
     except Exception as e:  # noqa: BLE001
         logger.debug(f"switchboard: his go-ahead unread, he is asked — {e!r}")
         return False
+
+
+def his_yes_to(p: dict, said: str) -> bool:
+    """A yes the model claims for an open question (`task_say is: yes`) is taken only when HIS words — the order and
+    what he answered now to THAT question — read as his go-ahead, by the same one reading (`GO_AHEAD`), for any row
+    that asks. The verdict is kept in the same slot (`EARLY_YES`) as `answered`, never as a yes a later act could
+    take, and said as a `go_ahead` event with its why. Measured on his engine (2026-11-22): «¿Qué tal va lo del
+    grupo?» to «¿Te creo el grupo…?» was passed as `is: yes` and the group was created. Unread, late or unsure →
+    False: the question stays."""
+    try:
+        import time
+        from nucleo.circuit import ledger
+        store, uid = ledger.store(), str(p.get("key") or "")
+        row = store.task_get(uid) if uid else None
+        if not row or not str(said or "").strip():
+            return False
+        his = [str(row.get("goal") or ""), f"asked «{p.get('question') or ''}» he answered: {said.strip()}"]
+        yes, why = _read(his, str(p.get("question") or p.get("title") or ""))
+        store.artifact_put(uid, EARLY_YES, {"answered": time.time(), "confirmed": yes, "why": why[:160]})
+        _said_go_ahead(uid, yes, why, "🔏 his answer read as his yes" if yes
+                       else "🔏 his answer is not his yes — the question stays")
+        return yes
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"switchboard: his answer unread, the question stays — {e!r}")
+        return False
+
+
+def not_his_yes(uid: str) -> bool:
+    """Was the last claimed yes on this row read as NOT his (`his_yes_to`)? Read off the row's slot."""
+    try:
+        from nucleo.circuit import ledger
+        return (ledger.store().artifact_get(uid, EARLY_YES) or {}).get("confirmed") is False
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _read(his: list[str], what: str) -> tuple[bool, str]:
+    """THE one reading of his go-ahead: his words, in order, put to the `GO_AHEAD` question. In doubt, no."""
+    import json
+    import re
+    words = "\n".join(f"- {w.strip()}" for w in his if str(w or "").strip())
+    m = re.search(r"\{.*\}", _go_ahead_model(words, what) if words else "", re.S)
+    got = json.loads(m.group(0)) if m else {}
+    return got.get("confirmed") is True, str(got.get("why") or "")
+
+
+def _said_go_ahead(uid: str, yes: bool, why: str, label: str) -> None:
+    try:
+        from voice.observer import emit
+        emit("thread", label, text=why[:160], role="system",
+             extra={"cat": "flash", "event": "go_ahead", "task_id": uid, "confirmed": yes, "why": why[:160]})
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"switchboard: go-ahead event not emitted — {e!r}")
 
 
 #: The row slot of the text a send's worker last wrote for it (`wrote`), read when his early yes is taken.

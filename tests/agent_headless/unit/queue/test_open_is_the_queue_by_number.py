@@ -61,7 +61,9 @@ def test_urgent_and_move_and_stop_by_number():
 
 
 def test_his_words_reach_the_task_he_numbered(monkeypatch):
+    from nucleo.conversation_host import routing
     from nucleo.switchboard import act, board
+    monkeypatch.setitem(routing._last, "said", "9:30")       # his words reach the row, never the model's `text`
     tid, n = _task("a table for four", "waiting", ask="9:00 or 9:30?", waiting_for="user_answer")
     monkeypatch.setattr(board, "open_processes", lambda: [{"key": tid, "dispatch": "", "title": "a table for four",
                                                            "state": "waiting", "question": "9:00 or 9:30?"}])

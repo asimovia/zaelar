@@ -1,0 +1,117 @@
+"""A yes the model claims is taken only when HIS words read as one (CRIT-C13, node 2.1826).
+
+Replayed from his engine (2026-11-22, run_16x000031): a task asked «¿Te creo el grupo «Viaje» con Tony…?»,
+he said «¿Qué tal va lo del grupo?», and the manager called `task_say {"text": "Sí", "is": "yes"}` — the asker took
+choice 0 and the group was created. What reaches a row is now his batch (`routing.said()`), never the model's
+`text`; a claimed yes to an open question passes only when the one go-ahead reading (`switchboard/act.GO_AHEAD`,
+in doubt false) reads his answer as his yes; otherwise the tool fails `not_his_yes`, nothing is answered and the
+question stays open. A no is not read (a false no costs one question). The reading here is a double that answers by
+his words; the real model is measured in the sandbox.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from memory import tasks_store as ts
+from nucleo import queue
+from nucleo.conversation_host import acts_tasks, routing
+from nucleo.switchboard import act, board
+
+QUESTION = {"es": "¿Te creo el grupo «Viaje» con Tony?", "en": "Shall I create the group «Viaje» with Tony?"}
+ORDER = {"es": "crea un grupo de WhatsApp con Tony que se llame Viaje",
+         "en": "create a WhatsApp group with Tony called Viaje"}
+HIS_YES = {"es": ["sí, créalo", "vale, hazlo"], "en": ["yes, go ahead", "sure, create it"]}
+NOT_YES = {"es": ["¿Qué tal va lo del grupo?", "uf, qué día llevo", "vale, ¿y mañana qué tiempo hace?"],
+           "en": ["How is the group thing going?", "what a day I'm having", "ok, and what's the weather tomorrow?"]}
+
+
+def _waiting(lang: str, monkeypatch) -> tuple[dict, list]:
+    tid = queue.add("worker", ORDER[lang])
+    queue.signal(tid, "start", by="pulse")
+    queue.signal(tid, "wait", by="owner", ask=QUESTION[lang], waiting_for="user_answer")
+    p = {"key": tid, "dispatch": "", "title": ORDER[lang], "state": board.WAITING, "question": QUESTION[lang],
+         "ask_id": f"ask-{tid}", "since": 1}
+    monkeypatch.setattr(board, "open_processes", lambda: [p])
+    answered: list = []
+    from nucleo.cli import worker_api
+    monkeypatch.setattr(worker_api, "answer_soon", lambda ask_id, text, choice: answered.append((ask_id, text, choice)) or True)
+    read: list = []
+
+    def _model(words, what=""):
+        read.append((words, what))
+        last = words.strip().splitlines()[-1]
+        return json.dumps({"confirmed": any(f"he answered: {y}" in last for ys in HIS_YES.values() for y in ys),
+                           "why": "his answer to the question"})
+    monkeypatch.setattr(act, "_go_ahead_model", _model)
+    return p, answered
+
+
+def _say(text: str, monkeypatch, model_text: str = "Sí"):
+    monkeypatch.setitem(routing._last, "said", text)
+    return acts_tasks._say({"task": f"#{ts.task_get(next(iter(board.open_processes()))['key'])['num']}",
+                            "text": model_text, "is": "yes"})
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_the_status_question_of_12_33_releases_nothing(lang, monkeypatch):
+    p, answered = _waiting(lang, monkeypatch)
+    r = _say(NOT_YES[lang][0], monkeypatch)
+    assert r.status == "failed" and r.data["reason"] == "not_his_yes" and answered == []
+    assert ts.task_get(p["key"])["state"] == "waiting"
+    slot = ts.artifact_get(p["key"], act.EARLY_YES) or {}
+    assert slot.get("confirmed") is False and slot.get("why") and not slot.get("at")   # never a yes a later act takes
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("i", [1, 2])
+def test_a_remark_or_an_unrelated_vale_is_not_his_yes(lang, i, monkeypatch):
+    _p, answered = _waiting(lang, monkeypatch)
+    assert _say(NOT_YES[lang][i], monkeypatch).data.get("reason") == "not_his_yes" and answered == []
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("i", [0, 1])
+def test_his_yes_to_the_question_is_delivered_as_he_said_it(lang, i, monkeypatch):
+    p, answered = _waiting(lang, monkeypatch)
+    said = HIS_YES[lang][i]
+    r = _say(said, monkeypatch, model_text="w_the_model_s_own_word")
+    assert r.status == "ok" and answered == [(p["ask_id"], said, 0)]      # his words, never the model's `text`
+    assert (ts.artifact_get(p["key"], act.EARLY_YES) or {}).get("confirmed") is True
+
+
+def test_the_reading_sees_the_question_and_his_answer_not_earlier_answers(monkeypatch):
+    p, _ = _waiting("es", monkeypatch)
+    seen = []
+    monkeypatch.setattr(act, "_go_ahead_model", lambda words, what="": seen.append(words) or "")
+    _say("¿Qué tal va lo del grupo?", monkeypatch)
+    assert seen and f"asked «{QUESTION['es']}» he answered: ¿Qué tal va lo del grupo?" in seen[0]
+    assert "Sí" not in seen[0].split("he answered:")[-1]
+
+
+@pytest.mark.parametrize("model", [lambda w, what="": "", lambda w, what="": "not json",
+                                   lambda w, what="": (_ for _ in ()).throw(TimeoutError("late"))])
+def test_an_unread_late_or_failing_reading_leaves_the_question(model, monkeypatch):
+    p, answered = _waiting("en", monkeypatch)
+    monkeypatch.setattr(act, "_go_ahead_model", model)
+    r = _say("yes, go ahead", monkeypatch)
+    assert r.status == "failed" and answered == [] and ts.task_get(p["key"])["state"] == "waiting"
+
+
+def test_a_no_is_not_read_and_reaches_the_question(monkeypatch):
+    p, answered = _waiting("es", monkeypatch)
+    monkeypatch.setattr(act, "_go_ahead_model", lambda *a, **k: pytest.fail("a no is never read"))
+    monkeypatch.setitem(routing._last, "said", "no, déjalo")
+    assert acts_tasks._say({"task": f"#{ts.task_get(p['key'])['num']}", "is": "no"}).status == "ok"
+    assert answered == [(p["ask_id"], "no, déjalo", 1)]
+
+
+def test_the_reading_is_said_as_a_go_ahead_event_with_its_why(monkeypatch):
+    _p, _ = _waiting("en", monkeypatch)
+    events = []
+    import voice.observer as obs
+    monkeypatch.setattr(obs, "emit", lambda *a, **k: events.append((a, k)))
+    _say("How is the group thing going?", monkeypatch)
+    ev = [k["extra"] for _a, k in events if (k.get("extra") or {}).get("event") == "go_ahead"]
+    assert ev and ev[0]["confirmed"] is False and ev[0]["why"]
