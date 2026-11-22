@@ -1111,3 +1111,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 9   # same: `widget_action` ope
 _PACKAGE_CEILINGS["nucleo/cli"] += 19    # same: a worker runs a task's act by THIS call's friction (`worker_policy._task_act`); an escalation that stays here stays refused
 _PACKAGE_CEILINGS["nucleo/acts"] += 4    # same: `action_mode_now(runner=False)`, the friction of one call whoever runs it
 _PACKAGE_CEILINGS["nucleo/events"] += 1  # same: the group types are no longer the message owner's, and a group created asks (sensitive)
+_PACKAGE_CEILINGS["nucleo/send"] -= 253  # 2026-11-22 CRIT-T2e: the message owner holds a MESSAGE only — `send/act.py` and `send/read_act.py` deleted (a group act is a task)
+_TOTAL_MAX -= 253    # same, measured

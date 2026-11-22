@@ -3790,9 +3790,7 @@
      "side": "both",
      "paths": [
       "nucleo/send/intake.py",
-      "nucleo/send/draft.py",
-      "nucleo/send/act.py",
-      "nucleo/send/read_act.py"
+      "nucleo/send/draft.py"
      ],
      "in_frame": true
     },

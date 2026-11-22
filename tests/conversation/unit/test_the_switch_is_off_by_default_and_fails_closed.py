@@ -116,8 +116,8 @@ def _too_little() -> bool:
 
 def test_his_own_hand_is_a_lane_it_carries_and_no_other_lane_let_go_is(clean):
     """His Send on a card is his yes by gesture (`send/card.settle`), and a task's act he said yes to at its worker's
-    exit door is the worker's lane (CRIT-T2e): every lane held but those three lets the manager run; any other lane let go
-    beside them leaves it silent, saying why (a mandate's act, with no question, stays held)."""
+    exit door is the worker's lane (CRIT-T2e): every lane held but those three lets the manager run; any other lane
+    let go beside them leaves it silent, saying why (a mandate's act, with no question, stays held)."""
     from connectors import exit as _exit
     clean.setenv("ZAELAR_HOLD_OUTBOUND", "all,-owner,-hand")
     assert not _too_little()
