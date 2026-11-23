@@ -4,7 +4,9 @@
   · his spoken line: `append` pending at the instant his voice rises — empty: its place is where he STARTS (id = the
     intervention, writer `ear:<device>`) — `update` with his words as he speaks (dimmed until judged), over the stream
     only, never stored (W-1), `update` final with the words the inbox accepted; a line the ear discards before it is
-    final is deleted; one whose voice never opened here is appended final;
+    final stays if it showed words — final, `kind` «unheard» — and only an empty one is deleted (M11: the operator's
+    line erased when the attention gate ruled it not for us, 2026-11-23); one whose voice never opened here is
+    appended final;
   · his typed line: id = the screen's own `cid` (`keyboard:<device>`), a malformed one replaced by the intervention;
     the `cid` travels from `POST /api/chat` to the manager's entry, which keeps a well-formed one and mints otherwise;
   · our line: `append` live when its voice starts, answering his (`re`), with NOTHING heard yet (`heard` 0: the screen
@@ -58,14 +60,19 @@ def test_his_spoken_line_is_pending_then_final(ops):
         ("ear:holder", "update", "final", "w1 w2 w3", False)]
 
 
-def test_a_discarded_line_goes_and_one_whose_voice_never_opened_here_is_appended_final(ops):
+def test_a_discarded_line_that_showed_words_stays_unheard_and_one_whose_voice_never_opened_here_is_appended_final(ops):
     _ear("opened", "iv_1")
-    wall.heard("holder", 1, "w1")
-    _ear("discarded", "iv_1")
+    wall.heard("holder", 1, "w1 w2")
+    _ear("discarded", "iv_1", reason="not_addressed")
+    _ear("opened", "iv_3")
+    _ear("discarded", "iv_3", reason="no_voice")                # it never showed a word: its empty place goes
     wall.listen("conv_inbox", "accepted", {"kind": "user.utterance", "text": "w5",
                                            "refs": {"iv": "iv_2", "endpoint": "holder"}})
-    assert [(o["op"], o["id"], o.get("state")) for _w, o, _l in ops if o["op"] != "update"] == [
-        ("append", "iv_1", "pending"), ("delete", "iv_1", None), ("append", "iv_2", "final")]
+    assert [(o["op"], o["id"], o.get("state"), o.get("kind"), o.get("text"), live) for _w, o, live in ops] == [
+        ("append", "iv_1", "pending", None, "", False), ("update", "iv_1", None, None, "w1 w2", True),
+        ("update", "iv_1", "final", "unheard", "w1 w2", False),
+        ("append", "iv_3", "pending", None, "", False), ("delete", "iv_3", None, None, None, False),
+        ("append", "iv_2", "final", None, "w5", False)]
 
 
 @pytest.mark.parametrize("cid, line", [("c_abc123", "c_abc123"), ("NOT a cid!", "iv_9")])
@@ -174,7 +181,8 @@ def test_a_successor_shows_only_its_own_words(ops):
 @pytest.mark.parametrize("leaves", ["refused", "reset"])
 def test_a_line_left_open_is_swept_when_the_session_leaves_the_manager(ops, leaves):
     """Nobody closes a line the manager left open once the session goes the old way or the conversation is reset: it is
-    deleted then, with its own writer. A final line stays."""
+    closed then, with its own writer — ours deleted, his kept final and unheard since it showed words (M11). A final
+    line stays."""
     from nucleo.conversation_host import entry, switch
     from nucleo.conversation_host.mouth import WallMouth
 
@@ -196,5 +204,5 @@ def test_a_line_left_open_is_swept_when_the_session_leaves_the_manager(ops, leav
         switch.silent(SimpleNamespace(), "w0")
     else:
         entry.reset()
-    assert sorted((w, o["op"], o["id"]) for w, o, _l in ops) == [("ear:holder", "delete", "iv_2"),
-                                                                 ("mouth", "delete", "s_1")]
+    assert sorted((w, o["op"], o["id"], o.get("kind")) for w, o, _l in ops) == [
+        ("ear:holder", "update", "iv_2", "unheard"), ("mouth", "delete", "s_1", None)]

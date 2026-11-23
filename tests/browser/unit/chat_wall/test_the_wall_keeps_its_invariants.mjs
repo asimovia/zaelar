@@ -67,9 +67,16 @@ for (let i = 0; i < 6000; i++) {
   if (op.op === "append" && res.ok && !res.ack) assert.equal(lines.at(-1).id, op.id, `M2 appended at the end at ${i}`);
   for (const [id, b] of before) {
     const a = after.get(id);
-    if (!a) { assert.ok(b.owner === me && b.state !== "final" && op.op === "delete" && op.id === id, `M3/M4 deleted at ${i}`); continue; }
+    if (!a) {
+      assert.ok(b.owner === me && b.state !== "final" && op.op === "delete" && op.id === id, `M3/M4 deleted at ${i}`);
+      assert.ok(!(b.role === "you" && b.text.trim()), `M11 a line of his that showed words deleted at ${i}`);
+      continue;
+    }
     if (!same(a, b)) assert.ok(b.owner === me && !forged && op.id === id, `M3 a foreign change at ${i}`);
     if (b.state === "final" && b.role === "you") assert.ok(same(a, b), `M4 at ${i}`);
+    if (op.op === "delete" && op.id === id && b.role === "you" && b.state !== "final" && b.text.trim() && b.owner === me && !forged) {
+      assert.ok(a.state === "final" && a.kind === "unheard" && a.text === b.text, `M11 closed unheard at ${i}`);
+    }
     if (b.state === "final" && b.role === "agent") {
       assert.equal(a.text, b.text, `M5 text at ${i}`);
       const was = b.heard === undefined ? b.text.length : b.heard, now = a.heard === undefined ? a.text.length : a.heard;

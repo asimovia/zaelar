@@ -89,10 +89,13 @@ def test_its_four_actions_and_three_notices_work_alone(page):
       __w.mouth.apply({ op: 'update', id: 's_1', state: 'final', heard: 5 });
       __w.tasks.apply({ op: 'append', id: 't_1', role: 'box', kind: 'task', data: { v: 1 } });
       __w.tasks.apply({ op: 'replace', id: 't_1', data: { v: 2 } });
-      __w.ear.apply({ op: 'append', id: 'iv_2', role: 'you', state: 'live', text: 'w9' });
+      __w.ear.apply({ op: 'append', id: 'iv_2', role: 'you', state: 'live', text: '' });
       __w.ear.apply({ op: 'delete', id: 'iv_2' });
+      __w.ear.apply({ op: 'append', id: 'iv_3', role: 'you', state: 'live', text: 'w9' });
+      __w.ear.apply({ op: 'delete', id: 'iv_3' });                 // M11: words he saw stay, closed unheard
     }""")
-    assert pg.evaluate(READ) == ["H: w1 w2", "Z: w3 w4…", "B: task 2"]
+    assert pg.evaluate(READ) == ["H: w1 w2", "Z: w3 w4…", "B: task 2", "H: w9"]
+    assert pg.evaluate("() => { const l = __wall.lines().at(-1); return [l.state, l.kind]; }") == ["final", "unheard"]
     pg.fill(".cw-input", "w6 w7")
     pg.press(".cw-input", "Enter")
     until_sync(lambda: pg.evaluate("() => __seen.submit.length") == 1, "the submit notice")

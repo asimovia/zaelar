@@ -41,7 +41,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  accepted), his typed line the keyboard's (its `cid`), our line the mouth's (live when its voice starts, showing only
  what sounded), a notice's 🔔 line, an answered question's record line and an errand's box the engine's
  (`wall_notes`); a line's place is where it STARTS, so his line stands above the reply it caused. The screen paints
- only `wall` events; the still-listening nudge is never said into a closed mic (2026-11-17). — since 2026-09-22,
+ only `wall` events; the still-listening nudge is never said into a closed mic (2026-11-17). A line of his that
+ showed words is never taken off the wall: when the ear drops it (not addressed, another voice, a lost close) it
+ stays final and marked unheard, and only an empty one is deleted (M11, 2026-11-23). — since 2026-09-22,
  one writer since 2026-11-21 (INI-078) · nodes 4.572, 4.580, 4.615, 13.165 · `nucleo/conversation_host/wall.py`,
  `nucleo/conversation_host/wall_notes.py`, `frontend/app/services/wall-bridge.js`.
 - **CRIT-V22 · A typed line barges in like a spoken one.** Any line he types while our speech is in course cuts it,

@@ -5,7 +5,9 @@ Every action names its writer — the component sets a line's owner from it and 
   · `ear:<device>`      his spoken line, id = its intervention: `append` pending at the instant his voice rises (its
                         onset: a line's place is when it STARTS; empty it shows nothing, with words it is dimmed — the
                         guards have not judged it yet), `update` while he speaks (over the stream only, never stored:
-                        W-1), `update` final with the words the inbox accepted, `delete` when the ear discards it. A
+                        W-1), `update` final with the words the inbox accepted. When the ear discards it, a line that
+                        showed words stays: `update` final, `kind` «unheard» (said, not acted on) — a line of his that
+                        appeared on the wall is never taken off it; only an empty one is deleted. A
                         successor opened inside one provider turn shows only its own words, never its predecessor's;
   · `keyboard:<device>` his typed line, id = the screen's own `cid` (the component's id for it): the same line on the
                         screen that typed it and on every other; a repeated `cid` is one line;
@@ -17,7 +19,8 @@ Every action names its writer — the component sets a line's owner from it and 
                         errand's reference box (`wall_notes.py`), written through `_say` too.
 The package's telemetry carries no words: they come from the ear's own lane (`ear_in.receive` → `heard`), the inbox's
 acceptance and the mouth. A line still open when the session leaves the manager (it falls back to the old path, or the
-conversation is reset) is deleted then (`sweep`): nobody would ever close it.
+conversation is reset) is closed then (`sweep`): nobody would ever close it — an empty one is deleted, one of his
+that showed words is kept final and unheard.
 """
 from __future__ import annotations
 
@@ -38,6 +41,7 @@ _run_ivs: dict[str, list] = {}              # a run → the interventions of his
 _open_lines: dict[str, str] = {}            # a line appended and not final yet → its writer (what `sweep` deletes)
 _last: dict[str, dict] = {}                 # device → {provider turn: its words}, whichever intervention heard them
 _before: dict[str, dict] = {}               # device → what the open intervention's predecessor had of each turn
+_words: dict[str, str] = {}                 # his open line → the words it shows (kept if the ear drops it)
 _last_line: list = [None]                       # the last line appended on the wall from here: (role, text)
 TURNS_KEPT = 8
 
@@ -86,6 +90,8 @@ def heard(device: str, turn: int, text: str) -> None:
         if new and words:
             _keep(_lines, iv, f"ear:{device}")
             _keep(_open_lines, iv, f"ear:{device}")
+        if iv and words:
+            _keep(_words, iv, words)
     if not iv or not words:
         return
     if new:
@@ -114,12 +120,15 @@ def listen(kind: str, label: str, p: dict) -> None:
                 _keep(_cid_of, iv, cid)
     elif kind == "conv_ear" and label == "discarded" and iv:
         with _lock:
-            writer = _lines.pop(iv, "")
+            writer = _lines.get(iv, "") if iv in _open_lines else ""
             _open_lines.pop(iv, None)
+            words = _words.pop(iv, "")
+            if not words:
+                _lines.pop(iv, None)
             if _open.get(device) == iv:
                 _open.pop(device, None)
         if writer:
-            _say(writer, {"op": "delete", "id": iv})
+            _say(writer, _close(iv, words))
     elif kind == "conv_inbox" and label == "accepted" and iv and str(p.get("text") or "").strip():
         with _lock:
             _keep(_env_iv, str(refs.get("env") or ""), iv)
@@ -128,6 +137,13 @@ def listen(kind: str, label: str, p: dict) -> None:
         with _lock:                             # the lines our line answers: every intervention of its batch
             ivs = [_env_iv[e] for e in p.get("batch_envs") or () if e in _env_iv]
             _keep(_run_ivs, str(refs["run"]), list(dict.fromkeys(_run_ivs.get(str(refs["run"]), []) + ivs)))
+
+
+def _close(line: str, words: str) -> dict:
+    """The action that closes his line nobody will accept: kept final and unheard if it showed words, else deleted."""
+    if words:
+        return {"op": "update", "id": line, "state": "final", "kind": "unheard", "text": words}
+    return {"op": "delete", "id": line}
 
 
 def _accepted(kind, iv: str, device: str, text: str) -> None:
@@ -144,6 +160,7 @@ def _accepted(kind, iv: str, device: str, text: str) -> None:
         writer = _lines.get(iv) or f"ear:{device}"
         _keep(_lines, iv, writer)
         _open_lines.pop(iv, None)
+        _words.pop(iv, None)
         if _open.get(device) == iv:
             _open.pop(device, None)
             _turns.pop(device, None)
@@ -184,16 +201,18 @@ def sweep(why: str = "") -> int:
     """The session leaves the manager (it falls back to the old path, or the conversation is reset): every line this
     adapter left open is deleted — nobody would ever close it. How many."""
     with _lock:
-        gone = list(_open_lines.items())
+        gone = [(line, writer, _words.pop(line, "") if writer.startswith("ear:") else "")
+                for line, writer in _open_lines.items()]
         _open_lines.clear()
-        for iv, _w in gone:
+        _words.clear()
+        for iv, _w, _said in gone:
             _lines.pop(iv, None)
         _open.clear()
         _turns.clear()
         _before.clear()
         _last_line[0] = None
-    for line, writer in gone:
-        _say(writer, {"op": "delete", "id": line, **({"why": why} if why else {})})
+    for line, writer, said in gone:
+        _say(writer, {**_close(line, said), **({"why": why} if why else {})})
     return len(gone)
 
 
@@ -207,6 +226,7 @@ def _reset_for_tests() -> None:
         _env_iv.clear()
         _run_ivs.clear()
         _open_lines.clear()
+        _words.clear()
         _last.clear()
         _before.clear()
         _last_line[0] = None

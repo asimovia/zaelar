@@ -1,12 +1,13 @@
 """The chat wall's model keeps its invariants under thousands of random actions, and the component imports nothing
-from outside its folder (INI-042 #49, plan of the wall §2, M1–M6, M9, M10).
+from outside its folder (INI-042 #49, plan of the wall §2, M1–M6, M9–M11).
 
 The model's half runs under Node (`test_the_wall_keeps_its_invariants.mjs`): four writers, random actions, a forged
 owner now and then, every invariant checked after every action. M10 is read from the source: every import of
 `frontend/chat-wall/` names a file of that folder, and nothing outside it imports the component but its bridge.
 
 Disarms seen red: a writer allowed to update a line it does not own (M3); an append inserted at the top (M2); a final
-line of his updatable (M4); a forged owner taken (the forged-owner check).
+line of his updatable (M4); a forged owner taken (the forged-owner check); a pending line of his with words deleted instead of
+closed unheard (M11 — the operator's line erased once the ear judged it not addressed to us, 2026-11-23).
 """
 from __future__ import annotations
 

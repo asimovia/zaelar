@@ -14,7 +14,7 @@
 // is told (`onRejected`). Invariants (M1–M9 of the plan; each has its test):
 //   M2 only appended at the end; M3 a writer touches only its own lines; M4 a final line of his never changes;
 //   M5 a final line of ours only shortens to what sounded; M6 nothing is found by text, prefix, position or time;
-//   M9 a line with `re` comes after every line it names (a missing cause is counted, `cause_missing`).
+//   M9 a line with `re` comes after every line it names; M11 a delete of his line that showed words closes it unheard.
 
 export const ROLES = Object.freeze(["you", "agent", "box", "note"]);
 export const STATES = Object.freeze(["pending", "live", "final"]);
@@ -85,7 +85,7 @@ export function createModel({ cap = 200, onChange = () => {}, onRejected = () =>
     }
     if (op.text !== undefined) line.text = String(op.text);
     if (op.heard !== undefined) line.heard = Math.max(0, Number(op.heard) || 0);
-    if (op.state !== undefined) line.state = op.state;
+    if (op.state !== undefined) line.state = op.state; if (op.kind !== undefined) line.kind = op.kind;   // M11
     if (op.at !== undefined) line.at = Number(op.at) || line.at;
     onChange({ op: "update", id: line.id });
     return { ok: true };
@@ -107,8 +107,8 @@ export function createModel({ cap = 200, onChange = () => {}, onRejected = () =>
     if (!line) return reject(op, owner, "no_line");
     if (line.owner !== owner) return reject(op, owner, "not_owner");
     if (line.state === "final") return reject(op, owner, "final");
-    byId.delete(line.id);
-    order = order.filter((x) => x !== line.id);
+    if (line.role === "you" && line.text.trim()) return update(owner, { id: line.id, state: "final", kind: "unheard" });
+    byId.delete(line.id); order = order.filter((x) => x !== line.id);
     onChange({ op: "delete", id: line.id });
     return { ok: true };
   }

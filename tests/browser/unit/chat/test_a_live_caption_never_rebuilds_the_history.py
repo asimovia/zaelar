@@ -128,10 +128,13 @@ def test_his_partials_and_the_agents_crawl_leave_the_history_nodes_alone(browser
             caption = node
         else:
             assert pg.evaluate("([a, b]) => a === b", [caption, node]), "a partial replaced his line's own node"
-    pg.evaluate(_EAR, {"op": "delete", "id": "iv_1"})     # the ear discarded it: not his words to us
+    pg.evaluate(_EAR, {"op": "update", "id": "iv_1", "state": "final", "kind": "unheard",
+                       "text": "quiero que me recuerdes la cita"})    # the ear discarded it: not his words to us
     pg.evaluate(_FRAME)
     assert pg.evaluate("() => document.querySelectorAll('#chatwall .cw-pending').length") == 0, "the caption outlived him"
-    assert pg.evaluate(_SAME)["kept"], "clearing his caption touched the history"
+    assert pg.evaluate("([n]) => n.isConnected && n.classList.contains('cw-unheard')", [caption]), \
+        "his words left the wall (M11): the same node stays, marked unheard"
+    assert pg.evaluate(_SAME)["kept"], "closing his caption touched the history"
 
     reply = "Te he apuntado la cita del dentista para el martes."
     pg.evaluate("""async (r) => { window.__route({ kind: 'wall', writer: 'mouth',

@@ -6,7 +6,7 @@
 //   · a line born on this screen (a file it added, an A2A box) → `writeLine(owner, op)`, by that component's writer;
 //   · `submit` → `send(text, id, extra)`: the line goes out with its own id, so the engine's acknowledgement of it
 //     (written by this screen's keyboard, `keyboard:<device>`) is the same line, here and on every other screen.
-// A line of his left open by a writer that never closed it (its event lost) is swept after `STALE_MS` with no news.
+// A line of his left open by a writer that never closed it (its event lost) is closed after `STALE_MS` with no news.
 // Every action the wall refuses is reported (`report`: the host's debug stream), with the wall's counts.
 // Nothing else imports the component (a static test holds it).
 import { createChatWall } from "../../chat-wall/chat-wall.js";
@@ -45,7 +45,7 @@ export function createWallBridge({ mount, device, labels = {}, renderers = {}, s
     }
     return r;
   }
-  const sweep = () => {                 // his line no writer closed (its event lost): gone after STALE_MS with no news
+  const sweep = () => {                 // his line no writer closed (its event lost): closed after STALE_MS (unheard if it showed words, M11)
     for (const [lid, [owner, at]] of [...open]) if (now() - at >= STALE_MS) { open.delete(lid); writer(owner).apply({ op: "delete", id: lid }); }
   };
   const sweeping = setInterval(sweep, Math.min(STALE_MS, 15000));

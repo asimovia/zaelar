@@ -104,7 +104,7 @@ function lineClasses(l) {
   if (l.role === "box") return "";
   const role = l.role === "note" ? (l.kind === "record" ? "record" : l.kind === "peer" ? "peer" : "sys") : ROLE_CLASS[l.role] || "you";
   const speaking = l.role === "agent" && l.state === "live" && l.heard !== undefined && l.heard < l.text.length;
-  return `cw-msg ${role}` + (l.state === "live" && l.role === "you" ? " cw-live" : "") + (speaking ? " cw-speaking" : "");
+  return `cw-msg ${role}` + (l.state === "live" && l.role === "you" ? " cw-live" : "") + (speaking ? " cw-speaking" : "") + (l.kind === "unheard" ? " cw-unheard" : "");
 }
 function lineBody(l, said) {
   const box = document.createDocumentFragment();
