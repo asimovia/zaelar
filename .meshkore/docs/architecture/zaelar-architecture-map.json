@@ -2,13 +2,13 @@
  "_doc": "The canonical map of the agent's architecture, measured on the code. Source: the code. This map is the one representation the others (the web's Technology pages, the operator's session player, the observability events) are aligned to. A test (tests/infrastructure/unit/test_the_architecture_map_matches_the_code.py) fails when a path stops existing, a model id leaves config/models.default.json, or a flow names a piece that is not here.",
  "_schema": {
   "_doc": "Optional fields every reader may use; a reader that does not know one ignores it.",
-  "status": "On a zone or a piece: absent = built and live; \"retiring\" = still in the code and still running for some sessions, being replaced (a diagram draws it dashed or apart, never as the current path).",
+  "status": "On a zone or a piece: absent = built and live; \"retiring\" = still in the code and still running for some sessions, being replaced (a diagram draws it dashed or apart, never as the current path). On a view's aggregate box or edge: \"decided\" = in design — what it stands for is not live yet (drawn dashed amber).",
   "dir": "On a flow or a view edge: \"a>b\" (a sends to b), \"b>a\", or \"both\" (a call that goes and comes back). Absent on a flow = not stated yet; a flow's `a`/`b` order alone carries no direction.",
   "planned": "Top-level list: pieces whose mechanism is decided and not built yet. They have no `paths` (nothing to point at); `will_live_in` names where they will be, `replaces` the ids they take over. They never appear in `flows`; a view may draw them with status \"decided\".",
   "views": "Top-level map of named diagrams over the same ids: a frame (the big block), the pieces inside it (`inside`), aggregate boxes (`outside`; `in_frame: true` draws one inside the frame as a summarised part of it) and directed edges. An aggregate box names what it summarises: `stands_for` (zones or pieces of this map) and/or `paths` (code that exists). A view adds no piece: every id it names is a piece, an external, a planned item, a zone or one of its own boxes."
  },
  "version": 1,
- "measured": "2026-11-21",
+ "measured": "2026-11-23",
  "blocks": [
   {
    "id": "origins",
@@ -581,7 +581,7 @@
   {
    "id": "t_dispatch",
    "zone": "tasks",
-   "name": "Dispatch",
+   "name": "Dispatch — two workers at a time, one of them in the browser",
    "paths": [
     "nucleo/dispatch/listener.py",
     "nucleo/workers/envelope.py"
@@ -589,7 +589,7 @@
    "emits": [
     "worker_start"
    ],
-   "_doc": "A worker is admitted under the memory floor its declared pieces need (`workers/envelope.py`) — held with its reason (`waiting_room`, `waiting_host`, `waiting_voice`) otherwise."
+   "_doc": "At most `lane_width.worker` Brain Workers run at once (2), and of them at most `browser_width` on a site, in the one browser (1) — the queue's lanes (`nucleo/queue/lanes.py`, `config/resources.default.json`). Each is admitted under the memory floor its declared pieces need (`workers/envelope.py`) — held with its reason (`waiting_room`, `waiting_host`, `waiting_voice`) otherwise."
   },
   {
    "id": "t_row",
@@ -746,15 +746,17 @@
   {
    "id": "s_nav",
    "zone": "services",
-   "name": "Browser",
+   "name": "Browser — launched here, or reached over CDP: a fixed endpoint or a lease",
    "paths": [
     "widgets/navegador",
-    "nucleo/cli/nav.py"
+    "nucleo/cli/nav.py",
+    "nucleo/remote_browser.py"
    ],
    "emits": [
     "navegador",
     "perf"
-   ]
+   ],
+   "_doc": "Every consumer of a browser (the navigator widget, the search's browser) asks `nucleo/remote_browser.py` first: with nothing configured it launches a Chromium on this host; with `ZAELAR_BROWSER_CDP_URL` or `ZAELAR_BROWSER_LEASE` it launches none and reaches one over CDP — a fixed endpoint, or one leased for 10 minutes (lease · renew only when used · release) — whose contexts start blank (V2-918)."
   },
   {
    "id": "s_conn",
@@ -1327,6 +1329,15 @@
    ]
   },
   {
+   "id": "x_browser",
+   "zone": "world",
+   "name": "Remote browser",
+   "called_from": [
+    "nucleo/remote_browser.py"
+   ],
+   "_doc": "A Chromium the engine reaches over CDP instead of launching: a fixed endpoint, or one leased and given back (lease · renew · release). Headless, no persistent profile."
+  },
+  {
    "id": "x_wa",
    "zone": "world",
    "name": "WhatsApp",
@@ -1581,6 +1592,13 @@
    "a": "s_nav",
    "b": "x_sites",
    "label": "pages"
+  },
+  {
+   "id": "browser_cdp",
+   "a": "s_nav",
+   "b": "x_browser",
+   "label": "CDP · a lease",
+   "dir": "both"
   },
   {
    "id": "wa_out",
@@ -2444,7 +2462,7 @@
     },
     {
      "id": "a_tasks",
-     "label": "Tasks and Brain Workers — one row, one worker; the circuit writes the ending",
+     "label": "Tasks and Brain Workers — one row, one worker, two at a time (one in the browser); the circuit writes the ending",
      "stands_for": [
       "tasks",
       "worker"
@@ -2538,6 +2556,14 @@
       "x_google",
       "x_web",
       "x_sites"
+     ],
+     "side": "both"
+    },
+    {
+     "id": "v_browser",
+     "label": "A remote browser — reached over CDP, on a lease, when it does not run here",
+     "stands_for": [
+      "x_browser"
      ],
      "side": "both"
     },
@@ -2689,6 +2715,12 @@
      "from": "a_services",
      "to": "v_world",
      "label": "",
+     "dir": "both"
+    },
+    {
+     "from": "a_services",
+     "to": "v_browser",
+     "label": "CDP · a lease",
      "dir": "both"
     },
     {
@@ -3457,10 +3489,19 @@
    },
    "inside": [
     "o_peers",
-    "o_peerturn",
-    "a_mail"
+    "o_peerturn"
    ],
    "outside": [
+    {
+     "id": "v_a2a",
+     "label": "A2A · agent-to-agent mail — a mailbox, not a socket; written, switched off",
+     "stands_for": [
+      "a_mail"
+     ],
+     "side": "both",
+     "in_frame": true,
+     "status": "decided"
+    },
     {
      "id": "v_mesh",
      "label": "MeshKore network — the peer's agent",
@@ -3564,10 +3605,11 @@
      "dir": "a>b"
     },
     {
-     "from": "a_mail",
+     "from": "v_a2a",
      "to": "v_mesh",
      "label": "agent-to-agent mail: a mailbox, not a socket",
-     "dir": "both"
+     "dir": "both",
+     "status": "decided"
     }
    ]
   },
