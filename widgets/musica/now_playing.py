@@ -9,9 +9,10 @@ _log = logging.getLogger("zaelar.widgets.musica")
 
 
 def _spotify_status() -> dict:
+    """The Spotify connection as the music connector reports it — never past `connectors.music` into a provider (L1)."""
     try:
-        from connectors.spotify import auth
-        return auth.status()
+        from connectors import music
+        return dict((music.status().get("providers") or {}).get("spotify") or {})
     except Exception as _e:
         _log.debug("_spotify_status: degraded, carrying on without it: %s", _e)
         return {}
