@@ -364,6 +364,7 @@
       "sensitivity": "routine"
     },
     "search": {
+      "direct": true,
       "effects": ["present.mount"],
       "hint": "finds songs or playlists to choose; plays none",
       "desc": "busca en el catálogo canciones, artistas, álbumes, listas y podcasts, enseña los resultados y devuelve candidates con su uri",
