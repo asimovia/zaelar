@@ -70,8 +70,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  is the declared argument of `rename_yourself` (`conversation_host/acts_self._rename` → `nucleo/self/identity.py`):
  the wake word tracks it at once and it is stored as `state.assistant_name`; nothing is read from his words. The
  memory processor files an `assistant.name` atom only for the name he ordered a moment ago (`identity.rename_heard`):
- a search term or a quoted name never renames the assistant. Only that name (or the default one, with its
- spellings) wakes it; «zaelar» only when no name can be read — the product's name said as a noun is not a call
+ a search term or a quoted name never renames the assistant. «zaelar» always wakes it, plus that name (or the
+ default one before he names it), with its spellings — the same list in the engine gate and the browser ear
  (2026-11-23). — since 2026-11-21 · nodes 13.129.
 - **CRIT-V8c · The default name is DATA, and every spelling of it is his word.** An agent nobody named goes by the
  genome's per-language catalogue (`nucleo/genesis.json › persona.name`, `*` for any other language — «Johnny» today),

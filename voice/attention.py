@@ -96,14 +96,12 @@ def _wakewords() -> tuple[str, ...]:
         ws = tuple(_norm(w) for w in env.split(",") if w.strip())
         if ws:
             return ws
-    # The wake word is the name HE gave the agent, with every spelling the STT writes for it («Yoni» opens the gate as
-    # «Johnny» does — V2-929); the rename reaches here through `set_assistant_name()` (V8, fails closed). Once he has
-    # named it, «zaelar» — the product's name — no longer wakes it (operator, 2026-11-23: «…el icono del micrófono en
-    # Zaelar…» opened the gate and started a task). Until he names it, «zaelar» AND the genome's default name
-    # (`genome/persona.py`) both do: a default he never chose is not his name, and dropping «zaelar» there left an
-    # unnamed agent deaf to the word he calls it by (live 2026-11-23, every turn not_addressed).
+    # The wake words are «zaelar» — always — PLUS the name he gave the agent (or the genome's default before he names
+    # it), with every spelling the STT writes for it («Yoni» opens the gate as «Johnny» does — V2-929). The rename
+    # reaches here through `set_assistant_name()` (V8, fails closed). The browser ear (`wakeword.js::wakeNames`)
+    # answers to the same list (operator, 2026-11-23).
     name = _state["assistant_name"]
-    out = [] if name else list(_DEFAULT_WAKEWORDS)
+    out = list(_DEFAULT_WAKEWORDS)
     try:
         from genome import persona
         spellings = persona.heard_as(name or persona.default_name())

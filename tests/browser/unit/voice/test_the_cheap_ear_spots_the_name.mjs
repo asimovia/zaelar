@@ -38,21 +38,21 @@ const wake = await import("../../../../frontend/app/services/wakeword.js");
 const tick = () => new Promise(r => setTimeout(r, 0));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// ══ 1 · THE NAME IS WHATEVER HE NAMED IT, «zaelar» ONLY WHILE THERE IS NONE ══════════════════════════════
+// ══ 1 · «zaelar» ALWAYS, PLUS WHATEVER HE NAMED IT ══════════════════════════════
 // V2-747: he renames the assistant by voice, mid-session. A spotter with the word compiled in would stop
 // working the moment he does — which is the whole reason this is a general recogniser and not a keyword
-// model. The same list as `attention._wakewords()`: his name, «zaelar» only with none.
-assert.deepEqual(wake.wakeNames("Johnny"), ["johnny"], "the product's name is not his agent's (2026-11-23)");
+// model. The same list as `attention._wakewords()`: «zaelar» plus his name.
+assert.deepEqual(wake.wakeNames("Johnny"), ["zaelar", "johnny"], "«zaelar» plus his name (2026-11-23)");
 assert.deepEqual(wake.wakeNames(""), ["zaelar"], "no rename yet — the default still answers");
 assert.deepEqual(wake.wakeNames("Zaelar"), ["zaelar"], "never the same word twice");
 // V2-929 — the default «Johnny» is chosen for how it SOUNDS: every spelling the genome lists for it
 // (`persona.heard_as`, served as `wake_names`) is a name this ear answers to, and only for THAT name.
 const HEARD = { johnny: ["jonny", "yoni"] };
-assert.deepEqual(wake.wakeNames("Johnny", HEARD), ["johnny", "jonny", "yoni"]);
+assert.deepEqual(wake.wakeNames("Johnny", HEARD), ["zaelar", "johnny", "jonny", "yoni"]);
 assert.equal(wake.spotIn("oye Yoni, ¿qué tiempo hace?", wake.wakeNames("Johnny", HEARD)), "yoni");
-assert.deepEqual(wake.wakeNames("Lola", HEARD), ["lola"], "a spelling only while it is the name");
+assert.deepEqual(wake.wakeNames("Lola", HEARD), ["zaelar", "lola"], "a spelling only while it is the name");
 wake.setHeard(HEARD);
-assert.deepEqual(wake.wakeNames("Johnny"), ["johnny", "jonny", "yoni"], "the table the settings served");
+assert.deepEqual(wake.wakeNames("Johnny"), ["zaelar", "johnny", "jonny", "yoni"], "the table the settings served");
 wake.setHeard({});
 
 // ══ 2 · THE MATCH IS THE ENGINE'S MATCH ══════════════════════════════════════════════════════════════
