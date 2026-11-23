@@ -38,7 +38,7 @@ SETUP = """
   // the session's trainer, stood in: it reports progress, waits for __finish, and records a restore
   window.__restored = 0;
   window.__lock.useTrainer(({ onProgress, bindCancel }) => new Promise((res) => {
-    onProgress(0, 4);
+    onProgress(0, 0);                       // getting ready: no sentence is asked yet
     window.__progress = onProgress;
     window.__finish = (r) => res(r && r.ok ? { ...r, restore: () => { window.__restored++; } } : r);
     bindCancel(() => res({ ok: false, why: 'stopped' }));
@@ -54,7 +54,9 @@ _PAGE = """() => { const p = document.querySelector('[data-settings-page="voicei
            buttons: [...p.querySelectorAll('.set-body button:not(.set-seg-opt)')].map(b => b.textContent),
            checkboxes: p.querySelectorAll('input[type=checkbox]').length, bar: vis(q('.set-actions')),
            state: txt('#cf_vid_state'), step: (q('.cf-vid-wiz') || {dataset: {}}).dataset.step || null,
-           stepText: txt('.cf-vid-step'), phrase: txt('.cf-vid-phrase'), meter: !!q('.cf-vid-meter'),
+           card: (q('#cf_vid_card') || {className: ''}).className, cardTitle: txt('.cf-vid-txt b'),
+           prompt: txt('.cf-vid-prompt'), phrase: q('.cf-vid-phrase') && !q('.cf-vid-phrase').hidden ? txt('.cf-vid-phrase') : null,
+           meter: !!q('.cf-vid-meter') && !!q('.cf-vid-mic'), dots: p.querySelectorAll('.cf-vid-dots i.is-done').length,
            heading: txt('.cf-vid-h'), list: [...p.querySelectorAll('.cf-vid-list li')].map(li => li.textContent),
            notice: txt('.cf-vid-notice'), lock: window.__lock.voiceLock(), stored: localStorage.getItem('hb_voice_lock'),
            orb: document.querySelector('#orbwrap [data-ctl="lock"]').className, restored: window.__restored,
@@ -85,6 +87,7 @@ def _mirror(tab) -> tuple[dict, dict]:
 def _train_to_the_end(tab) -> dict:
     _click(tab, ".cf-vid-train")
     _click(tab, ".cf-vid-start")
+    tab.evaluate("() => window.__progress(0, 4)")
     tab.evaluate("() => window.__finish({ ok: true, profile: %s })" % json.dumps(NEW))
     tab.wait_for_timeout(150)
     return tab.evaluate(_PAGE)
@@ -97,8 +100,10 @@ def test_the_page_is_one_switch_and_one_button():
         assert p["crumb"] == [ES["config.tab.settings"], ES["config.sec.voice"], ES["config.sec.voiceid"]], p["crumb"]
         assert p["title"] == ES["config.voiceid.title"], p
         assert p["seg"] == [[ES["config.voiceid.lock_mine"], "false"], [ES["config.voiceid.lock_all"], "true"]], p["seg"]
-        assert p["buttons"] == [ES["config.voiceid.train_btn"]], f"ONE button, nothing else: {p['buttons']}"
+        assert p["buttons"] == [ES["config.voiceid.train_again"], ES["config.voiceid.forget_btn"]], \
+            f"a trained voice: «Train again» and the quiet delete, nothing else: {p['buttons']}"
         assert p["checkboxes"] == 0 and not p["bar"], "no checkbox and no Cancel/Save bar"
+        assert "is-on" in p["card"] and p["cardTitle"] == ES["config.voiceid.state_on"], p
         assert p["state"].startswith(ES["config.voiceid.state_learned"].split("{when}")[0]), p["state"]
         assert not tab._errors, tab._errors
 
@@ -118,14 +123,18 @@ def test_the_wizard_asks_each_sentence_and_keeps_the_voice_only_on_save():
         intro = _click(tab, ".cf-vid-train")
         assert intro["step"] == "intro" and intro["heading"] == ES["config.voiceid.intro"], intro
         assert intro["list"] == [ES[f"config.voiceid.phrase_{i}"] for i in (1, 2, 3, 4)], intro["list"]
-        one = _click(tab, ".cf-vid-start")
-        assert one["step"] == "steps" and one["meter"], one
+        wait = _click(tab, ".cf-vid-start")
+        assert wait["step"] == "steps" and wait["meter"], "the live microphone is drawn from the first second"
+        assert wait["prompt"] == ES["config.voiceid.wait"] and wait["phrase"] is None, f"no sentence before ready: {wait}"
+        tab.evaluate("() => window.__progress(0, 4)")
+        tab.wait_for_timeout(80)
+        one = tab.evaluate(_PAGE)
+        assert one["prompt"] == ES["config.voiceid.say_now"], one["prompt"]
         assert one["phrase"] == "«" + ES["config.voiceid.phrase_1"] + "»", one["phrase"]
-        assert one["stepText"] == ES["config.voiceid.step"].format(n=1, of=4), one["stepText"]
         tab.evaluate("() => window.__progress(1, 4)")
         tab.wait_for_timeout(80)
         two = tab.evaluate(_PAGE)
-        assert two["phrase"] == "«" + ES["config.voiceid.phrase_2"] + "»", "a learned sentence moves to step 2"
+        assert two["phrase"] == "«" + ES["config.voiceid.phrase_2"] + "»" and two["dots"] == 1, "a learned sentence moves to step 2"
         tab.evaluate("() => window.__finish({ ok: true, profile: %s })" % json.dumps(NEW))
         tab.wait_for_timeout(150)
         done = tab.evaluate(_PAGE)
@@ -158,9 +167,9 @@ def test_a_failed_or_stopped_training_keeps_the_old_voice():
         tab.evaluate("() => window.__finish({ ok: false, why: 'timeout' })")
         tab.wait_for_timeout(150)
         bad = tab.evaluate(_PAGE)
-        assert bad["step"] == "intro" and bad["notice"] == "✗ " + ES["config.voiceid.train_fail_timeout"], bad
+        assert bad["step"] == "intro" and bad["notice"] == ES["config.voiceid.train_fail_timeout"], bad
         _click(tab, ".cf-vid-start")
-        stopped = _click(tab, ".cf-vid-stop")
+        stopped = _click(tab, ".cf-vid-stop")   # stopped while it still got ready
         assert stopped["step"] is None and stopped["profile"]["vec"] == [1, 0], stopped
         assert not tab._errors, tab._errors
 
@@ -207,11 +216,24 @@ def test_deleting_his_voice_is_asked_and_forgets_it():
     with open_phone(SETUP, width=1280, height=800) as tab:
         tab.wait_for_timeout(300)
         tab.evaluate("() => { window.__forgot = 0; window.__lock.useForget(() => { window.__forgot++; }); }")
-        _click(tab, ".cf-vid-train")
         ask = _click(tab, ".cf-vid-forget")
         assert ask["step"] == "confirm" and ask["heading"] == ES["config.voiceid.forget_ask"], ask
         p = _click(tab, ".cf-vid-forget-yes")
         assert p["profile"] is None and tab.evaluate("() => window.__lock.voiceEnrolled()") is False, p
         assert tab.evaluate("() => window.__forgot") == 1, "the session's fingerprint forgets it too"
         assert p["step"] is None and p["state"] == ES["config.voiceid.state_none"], p
+        assert p["buttons"] == [ES["config.voiceid.train_btn"]] and "is-on" not in p["card"], f"no voice: «Train my voice» only: {p}"
+        assert not tab._errors, tab._errors
+
+
+def test_with_his_microphone_off_the_first_step_turns_it_on():
+    with open_phone(SETUP, width=1280, height=800) as tab:
+        tab.wait_for_timeout(300)
+        tab.evaluate("async () => { const m = await import('/frontend/app/services/mic.js?v=1'); window.__mic = m; m.setMuted(true, 'test'); }")
+        p = _click(tab, ".cf-vid-train")
+        assert p["step"] == "mic" and p["heading"] == ES["config.voiceid.mic_needed"], p
+        p = _click(tab, ".cf-vid-mic-on")
+        assert p["step"] == "intro" and tab.evaluate("() => window.__mic.muted()") is False, f"the mic is on, on to the sentences: {p}"
+        tab.evaluate("() => window.__mic.setMuted(false, 'test')")
+        assert _click(tab, ".cf-vid-back")["step"] is None
         assert not tab._errors, tab._errors

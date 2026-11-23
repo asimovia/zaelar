@@ -245,7 +245,7 @@ async def client_log(payload: dict):
     text = str(payload.get("text", ""))[:300]
     return JSONResponse(emit("client", label, text=text, extra={k: payload[k] for k in
                              ("device", "muted", "enabled", "state", "rms", "raw", "dev",
-                              "verdict", "cos", "dur", "ms", "calib") if k in payload}))
+                              "verdict", "cos", "dur", "ms", "calib", "peak_rms", "start_floor", "ready_ms") if k in payload}))
 
 
 @router.post("/api/ui-event")

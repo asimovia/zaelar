@@ -23,6 +23,7 @@ export const MODEL_SHA256 = "01efc11a057856e2cc5e745de632b615508268a9c8885c1640c
 const ORT_WASM_PATH = "/static/vad/";
 export const MIN_SEG_S = 0.6;     // shorter segments give no verdict (an embedding of a «sí» is noise) — fail-open
 export const MAX_SEG_S = 4;       // a voice that never pauses (a TV) is judged every 4 s, never later (~100 ms of model per s)
+export const READY_CHUNKS = 30;  // ~1 s of 32 ms chunks: the room measured before a training asks for a sentence
 
 // ---- pure core (no browser globals; unit-tested) ---------------------------------------------
 
@@ -280,13 +281,25 @@ export class SpeakerID {
     this._enroll = []; this._enrollRms = [];
     this._jobs = Promise.resolve(); this._pending = 0; this._embedP = null;
     this._peakRms = 0; this._noise = 0; this._heard = 0;   // loudest chunk · the room's floor and chunks it rests on
+    this._model = false; this._readyWaits = [];            // the model loaded · who waits for `ready()`
     this._retune();
+  }
+
+  // READY = the model is loaded, the tap is on the analyser and ~1 s of the room is measured (the start floor then
+  // follows the room instead of the fixed 0.02 a quiet mic never reaches). A training asks for its first sentence
+  // only then: before it, words he says open nothing, or are judged against a floor that is not his room's.
+  isReady() { return this._model && !!this._detach && this._heard >= READY_CHUNKS; }
+  ready() { return this.isReady() ? Promise.resolve() : new Promise((r) => this._readyWaits.push(r)); }
+  _checkReady() {
+    if (!this._readyWaits.length || !this.isReady()) return;
+    this._retune();
+    for (const r of this._readyWaits.splice(0)) { try { r(); } catch (_) {} }
   }
 
   _retune() {
     if (this._fixed) return;
     const p = this.profiles.operator;
-    this._seg.tune(p && p.rms ? p.rms.m : 0, this._heard >= 60 ? this._noise : null);
+    this._seg.tune(p && p.rms ? p.rms.m : 0, this._heard >= READY_CHUNKS ? this._noise : null);
   }
 
   enrolled() { return !!this.profiles.operator; }
@@ -303,6 +316,7 @@ export class SpeakerID {
       return;
     }
     while (this._q.length) this._feed(this._q.shift());
+    this._checkReady();
   }
 
   _attach(an) {
@@ -320,11 +334,12 @@ export class SpeakerID {
 
   _embedder() {
     if (!this._embedP) {
-      this._embedP = this._embedFn ? Promise.resolve(this._embedFn)
+      this._embedP = (this._embedFn ? Promise.resolve(this._embedFn)
         : loadEmbedder(this.modelUrl).then(({ embed, loadMs, bytes }) => {
           this.onModel({ ok: true, model: MODEL_ID, loadMs, bytes });
           return embed;
-        }, (e) => { this.onModel({ ok: false, error: String((e && e.message) || e) }); throw e; });
+        }, (e) => { this.onModel({ ok: false, error: String((e && e.message) || e) }); throw e; }))
+        .then((embed) => { this._model = true; return embed; });
     }
     return this._embedP;
   }

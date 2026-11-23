@@ -182,18 +182,29 @@ stands while neither is known. A fixed 0.02 never opened a segment on a quiet mi
 verdict at all.
 
 His voice is learned by training it (the audit of INI-078 item 4 ended the auto-enrolment of an uncalibrated device;
-only a `?spk_calib=alone` page still enrols by itself). Settings › Voice › Voice recognition holds exactly two controls (operator, 2026-11-22): the switch «Only my
-voice | Everyone» — the orb bar's setting, applied at once — and ONE button that opens a wizard in place of the page:
+only a `?spk_calib=alone` page still enrols by itself). Settings › Voice › Voice recognition holds the switch «Only my
+voice | Everyone» — the orb bar's setting, applied at once — and the card of the learned voice (trained or not, and
+since when) with ONE button, «Train my voice» / «Train again», plus a quiet «Delete my voice» asked first («Do you want
+to delete your voice records?» → `forgetVoice`). The button opens a wizard in place of the page:
 
-1. «You are going to repeat these sentences» lists the language pack's `config.voiceid.phrase_1…4`; the same screen
-   carries the reset, asked first («Do you want to delete your voice records?» → `forgetVoice`).
-2. One step per sentence with a live level meter (`store.micLevel`). While it trains the AGENT IS PAUSED: the session
-   parks its tap toward the voice process (`zaelar-tap` `parked`, `voice/mic_input.py`), so nothing he reads reaches
-   STT or the brain, while the local analyser the fingerprint reads keeps hearing him. A step advances when a segment
-   is enrolled (`onProgress`), so a sentence read with a long pause in the middle may count as two.
-3. «I have your new voice» → «Save your new voice» (`keepTrained` → `saveProfile`, which voids the old threshold) or
+1. **The microphone.** If his mic switch is off, the first screen asks for it and turns it on (`mic.setMuted(false)`);
+   with it on, this screen is skipped.
+2. **The sentences** of the language pack (`config.voiceid.phrase_1…4`), listed.
+3. **Ready, then each sentence.** The trainer reports `need: 0` until `SpeakerID.ready()` — the model loaded, the tap on
+   the analyser and `READY_CHUNKS` (~1 s) of the room measured, after which the start floor follows the room. The page
+   blinks «One moment…» and asks for nothing; nothing said meanwhile is enrolled (`isEnrollable` waits for it). Then
+   «Now, say this sentence out loud», one sentence per enrolled segment, with step dots. The live microphone is drawn
+   from the first second (a halo and a meter from `store.micLevel`). While it trains the AGENT IS PAUSED: the session
+   parks its tap toward the voice process (`zaelar-tap` `parked`), so nothing he reads reaches STT or the brain, while
+   the local analyser the fingerprint reads keeps hearing him. A sentence read with a long pause may count as two.
+4. «I have your new voice» → «Save your new voice» (`keepTrained` → `saveProfile`, which voids the old threshold) or
    «Cancel and start again» (`discardTrained`: the candidate's `restore` gives the session's fingerprint the old voice
    back). Nothing is kept before Save; a timeout, a stop, or leaving the page keeps the old voice.
+
+Measured 2026-11-23, Chromium on Apple silicon, the real CAM++ model and a silent source: ready in ~1.0 s (model 0.26–
+0.46 s, the rest the room). The `🎙️ speaker: ready` row carries `ready_ms` and the tuned `start_floor`, and the level
+row its `peak_rms`/`start_floor`, as fields. The words he reads are NOT highlighted as he says them: with the agent
+paused no transcript reaches the page, and none is invented.
 
 ## Extension points
 

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   rmsOf, fbank, normalize, buildProfile, isProfile, matchScore, distancesTo, classify, labelFor,
-  Segmenter, SpeakerID, MIN_SEG_S, MAX_SEG_S, MODEL_ID,
+  Segmenter, SpeakerID, MIN_SEG_S, MAX_SEG_S, MODEL_ID, READY_CHUNKS,
 } from "../../../../frontend/app/lib/speaker-id.js";
 
 const SR = 16000;
@@ -197,6 +197,20 @@ function harness(opts = {}) {
   assert.ok(h.spk.enrolled(), "a voice under the old 0.02 floor is learned all the same");
 }
 
+// ── READY (operator 2026-11-23: he spoke and nothing happened for seconds): a training asks for its first sentence
+//    only once the model is loaded, the tap attached and ~1 s of the room measured ──
+{
+  const h = harness();
+  let ready = false;
+  h.spk.ready().then(() => { ready = true; });
+  await h.spk._embedder();                      // the model is in; the room is not measured yet
+  await Promise.resolve();
+  assert.ok(!ready && !h.spk.isReady(), "with the model loaded but the room unmeasured it is not ready");
+  h.feed(new Float32Array(READY_CHUNKS * 512)); h.spk.tick();
+  await Promise.resolve();
+  assert.ok(ready && h.spk.isReady(), `after ${READY_CHUNKS} chunks of the room it is ready`);
+}
+
 // ── the wiring: session-lk.js runs it, logs the cosine with its calibration label, and stops it ──
 {
   const src = readFileSync(new URL("../../../../frontend/app/services/session-lk.js", import.meta.url), "utf8");
@@ -227,8 +241,8 @@ function harness(opts = {}) {
   assert.ok(lock.includes("return isProfile(p) ? p : null"), "only a profile of this model is loaded");
 
   const api = readFileSync(new URL("../../../../server/voice_api.py", import.meta.url), "utf8");
-  assert.ok(/"verdict", "cos", "dur", "ms", "calib"\) if k in payload/.test(api),
-    "the client-log route keeps the fields calibration reads");
+  assert.ok(/"verdict", "cos", "dur", "ms", "calib", "peak_rms", "start_floor", "ready_ms"\) if k in payload/.test(api),
+    "the client-log route keeps the fields calibration and the level check read");
 }
 
 // ── the calibration label: alone → his, tv → another voice, both → nothing sent ──

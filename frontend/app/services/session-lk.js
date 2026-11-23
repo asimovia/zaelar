@@ -127,7 +127,7 @@ function _startSpeakerShadow(force = false) {
         // and the enrolment is what «Stick to my voice» filters against.
         profiles: (() => { const p = vlock.loadProfile(); return p ? { operator: p } : {}; })(),
         operatorThreshold: () => vlock.threshold(),   // read per verdict: a re-learned voice has none → «unsure»
-        isEnrollable: () => vlock.enrollAllowed(),     // under `?spk_calib=tv|both` the TV would be learned as him
+        isEnrollable: () => vlock.enrollAllowed() && (!_train || _train.ready),   // never the TV (`tv`/`both`), nor what he said before a training was ready
         onModel: (m) => api.clientLog(m.ok ? "🎙️ speaker: modelo" : "⚠️ speaker: modelo", { shadow: true, text: m.ok
           ? `${m.model} · ${(m.bytes / 1e6).toFixed(1)} MB · cargado en ${Math.round(m.loadMs)} ms` : String(m.error) }),
         onState: (st) => {
@@ -206,10 +206,18 @@ vlock.useTrainer(({ timeoutMs = 120000, onProgress = () => {}, bindCancel = () =
   const old = _spk.profiles.operator || null;
   _spk.reset();
   return new Promise((resolve) => {
-    _train = { resolve, onProgress, old, timer: setTimeout(() => _endTrain({ ok: false, why: "timeout" }), timeoutMs) };
+    const tr = _train = { resolve, onProgress, old, ready: false, t0: performance.now(),
+      timer: setTimeout(() => _endTrain({ ok: false, why: "timeout" }), timeoutMs) };
     bindCancel(() => _endTrain({ ok: false, why: "stopped" }));
     _sendTap();
-    onProgress(0, _spk.minEnroll);
+    onProgress(0, 0);   // need 0 = getting ready: the page says «one moment» and asks for no sentence yet
+    _spk.ready().then(() => {
+      if (_train !== tr || !_spk) return;
+      tr.ready = true; _spk.reset();   // nothing said while it got ready is learned
+      try { api.clientLog("🎙️ speaker: ready", { text: `ready to train in ${Math.round(performance.now() - tr.t0)} ms`,
+        ready_ms: Math.round(performance.now() - tr.t0), start_floor: +_spk.startFloor().toFixed(4), shadow: true }); } catch (_) {}
+      onProgress(0, _spk.minEnroll);
+    });
   });
 });
 vlock.useForget(() => { _endTrain({ ok: false, why: "stopped" }); if (_spk) _spk.reset(); });
