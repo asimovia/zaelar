@@ -11,20 +11,11 @@ from nucleo.conversation_host.declared import declared
 
 from conversation.ports import ToolSpec
 
-#: measured with names of 23 letters, never the short ones (the stop review's P-2). 600 → 650 on 2026-11-20: the four
-#: stops are named among the orders (P-1: the model must see them as orders, not a silence), paid in part by their
-#: descriptions in the tool list, cut from ~530 characters to under 300. 650 → 750 on 2026-11-20: the STYLE line (the
-#: language pack's `speech_style`, ~60 tokens: the manager read back phone numbers and a message's text like a robot)
-#: and the narrower stop rule (E-2: «te paso la tarea dos» chose `stop_voice`); measured 732 in Spanish with both
-#: reply budgets, the held acts having grown to 20 names. 750 → 800 on 2026-11-20 (F2 step 1): the `read_state` read and
-#: `read_widget`'s actions — what each run no longer carries in its state (the connectors, what was done, the browser,
-#: every open widget beside the one in front) is read when named; measured 784 with names of 23 letters. 800 → 850 the
-#: same day (F2 step 6): STYLE carries the turn's shape as genesis and his rules set it (`style_line`, ONE source of
-#: the style), measured 810 in Spanish with names of 23 letters. 850 → 920 on 2026-11-23: no_reply is for what is not
-#: his (a voice batch of his closed silent), a widget's act is said done only on its receipt, and his «I hear nothing»
-#: or complaint is that act done whole, never a question (a song said playing that never started, then asked about
-#: again); measured 902 in Spanish with names of 23 letters (a shorter wording of the receipt rule measured worse)
-MAX_TOKENS = 920
+#: measured with names of 23 letters, never the short ones (the stop review's P-2); it grew with what the prefix must declare
+#: (history in git): the stops among the orders (650), STYLE and the narrower stop rule (750), `read_state` and `read_widget`'s
+#: actions (800), the turn's shape in STYLE (850), and on 2026-11-23 what a reply to him owes — never silent, a widget's act
+#: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979)
+MAX_TOKENS = 990
 
 #: the only lines a prefix carries, in this order
 LINES = tuple(declared()["prefix_lines"])                     # declared data (`declared.json`), in their order
@@ -56,12 +47,12 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                 else "none held in this session",
         "WIDGETS": " | ".join(widgets) or "none",
         "ORDERS": "reply(text, claims, complete, later) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
-                  f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you (noise, someone else); "
-                  "one to you, even «forget it», gets at least a word or two; a widget's act is said as playing or "
-                  "done only when its receipt or STATE confirms it, else as being put on or not started; his ask again "
-                  "or complaint about what did not happen («I hear nothing») is that act done whole, never a question; "
-                  "an act held or refused, or information missing: a reply "
-                  "saying so or asking for it",
+                  f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you (noise, someone else); one to you, even «forget it», "
+                  "gets at least a word or two; by voice only what he asked, older news only if asked or needed for it; "
+                  "a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else as being put on or not started; "
+                  "his ask again or complaint about what did not happen («I hear nothing») is that act done whole, never a question; typed «can you "
+                  "hear me?»: you read him, his voice is not reaching you (his mic); an act held or refused, or "
+                  "information missing: a reply saying so or asking for it",
         "CLAIMS": "one per figure in the text, with its evidence id (a read, his entry, or NOW for the time and date "
                   "it shows); derived: true for a "
                   "figure computed from evidence, citing every id its operands are in, op and operands, "
