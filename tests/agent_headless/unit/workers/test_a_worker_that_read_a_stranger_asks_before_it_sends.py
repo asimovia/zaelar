@@ -78,7 +78,7 @@ def test_an_untainted_session_is_asked_the_same_one_confirmation(door):
 
 def test_a_mandate_that_covers_the_channel_sends_after_reading(door):
     his_words.note("habla con Rowan Smith por telegram y cierra la hora")
-    door.rec.mandate = {"may": ["message"], "channels": ["telegram"]}
+    door.rec.mandate = {"may": ["message"], "channels": ["telegram"], "parties": ["Rowan Smith"]}   # bound to her
     taint.mark(door.rec, "recall:messages")
     assert _send(door).get("ok") and door.sent
 
