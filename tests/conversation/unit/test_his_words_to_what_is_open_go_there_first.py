@@ -78,7 +78,9 @@ def test_a_note_for_support_keeps_his_words_and_does_nothing_else(monkeypatch):
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.input import support_note
     kept = []
-    monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: kept.append(note))
+    monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: kept.append((note, kw.get("said"))))
     monkeypatch.setitem(routing._last, "said", "w_the_latency_again")
     assert acts_tasks.run("note", {"note": "w_model_words"}).data == {"kept": True}
-    assert kept == ["w_the_latency_again"]                                   # his words, never the model's rewording
+    # the note is the model's clean wording of his whole request (one per request, not one per voice fragment —
+    # 2026-11-23), his own words kept beside it
+    assert kept == [("w_model_words", "w_the_latency_again")]
