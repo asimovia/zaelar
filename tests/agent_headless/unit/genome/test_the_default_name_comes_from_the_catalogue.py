@@ -102,7 +102,8 @@ def test_the_default_name_opens_the_gate_however_the_stt_spells_it(unnamed, hear
 def test_a_spelling_is_a_wake_word_only_while_that_is_the_name(unnamed):
     unnamed.set_assistant_name("Lola")
     assert unnamed.has_wakeword("Lola, pon música") and not unnamed.has_wakeword("Yoni, pon música")
-    assert unnamed.has_wakeword("zaelar, pon música"), "the product's name keeps working after a rename"
+    assert not unnamed.has_wakeword("el icono del micrófono en zaelar"), \
+        "the product's name is not his agent's: only the name he gave it wakes it (2026-11-23)"
 
 
 def test_the_spellings_are_data_of_the_name(catalogue, unnamed):

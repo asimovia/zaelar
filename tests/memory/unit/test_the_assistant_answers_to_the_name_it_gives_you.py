@@ -69,7 +69,7 @@ def test_the_name_in_state_is_what_the_microphone_answers_to():
         attention.set_assistant_name("Johnny")
         assert attention.has_wakeword("Johnny?"), "the name it gave the operator must wake it"
         assert attention.has_wakeword("Tony? Johnny?"), "the real accumulated utterance, at 694.4 s"
-        assert attention.has_wakeword("zaelar, ¿sigues ahí?"), "the default never stops working (habit)"
+        assert not attention.has_wakeword("zaelar, ¿sigues ahí?"), "the product's name is not his agent's (2026-11-23)"
     finally:
         attention.set_assistant_name("")
 

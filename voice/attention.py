@@ -41,7 +41,7 @@ _DEFAULT_WINDOW_S = 30.0
 _SMART_WINDOW_S = 5.0    # was 12.0 — operator rule 2026-09-10: no conversational pause may exceed 5s
 _SMART_WINDOW_MAX_S = 5.0  # hard ceiling for smart mode, applied AFTER the env override (see window_s)
 
-# Wake word: "zaelar". Extendable via env (`ZAELAR_WAKEWORDS`, comma-separated) with phonetic variants that STT
+# Last-resort wake word, when no name can be read (`_wakewords`). Replaceable via env (`ZAELAR_WAKEWORDS`, comma-separated) with phonetic variants that STT
 # might confuse — the previous ones (harvey/arbi/jarbi…) were specific mishearings of "harbee" and no longer apply.
 # They are searched for as a complete word in the normalized text (without accents).
 _DEFAULT_WAKEWORDS = ("zaelar",)
@@ -96,30 +96,23 @@ def _wakewords() -> tuple[str, ...]:
         ws = tuple(_norm(w) for w in env.split(",") if w.strip())
         if ws:
             return ws
-    # A renamed assistant's own name is ALSO a wake word (2026-09-09, session a9b3a813): the operator
-    # renamed zaelar to "Johnny" mid-session, and every following "Johnny, …" turn was marked `ambient`
-    # forever — this list was still hardcoded to "zaelar" and nothing had ever wired the rename to it. See
-    # `set_assistant_name()` below for who calls in. Additive, never a replacement: "zaelar" keeps working
-    # even after a rename (habit, or a stray "oye zaelar" from before it).
-    # V2-929 — and before anybody named it, the genome's default name (`genome/persona.py`, «Johnny»), with every
-    # spelling the STT writes for it: the name is chosen for how it SOUNDS, so «Yoni» must open the gate as «Johnny»
-    # does. A name not in the catalogue's table is just itself.
-    out = list(_DEFAULT_WAKEWORDS)
+    # The wake word is the name HE gave the agent, or the genome's default name (`genome/persona.py`, «Johnny») before
+    # he named it, with every spelling the STT writes for it («Yoni» opens the gate as «Johnny» does — V2-929). The
+    # rename reaches here through `set_assistant_name()` (V8, fails closed). «zaelar» is the product's name, not his
+    # agent's: only when no name can be read at all (operator, 2026-11-23 — «…el icono del micrófono en Zaelar…»,
+    # a noun about the product, opened the gate and started a task while he dictated to somebody else).
     try:
         from genome import persona
-        name = _state["assistant_name"] or persona.default_name()
-        spellings = persona.heard_as(name)
-    except Exception:  # noqa: BLE001 — an unreadable genome: the pushed name alone, as before
+        spellings = persona.heard_as(_state["assistant_name"] or persona.default_name())
+    except Exception:  # noqa: BLE001 — an unreadable genome: the pushed name alone
         spellings = (_state["assistant_name"],)
-    for w in (_norm(x) for x in spellings):
-        if w and w not in out:
-            out.append(w)
-    return tuple(out)
+    out = list(dict.fromkeys(w for w in (_norm(x) for x in spellings) if w))
+    return tuple(out or _DEFAULT_WAKEWORDS)
 
 
 def set_assistant_name(name: str | None) -> None:
     """PROCESS-level cache of zaelar's current spoken name (renamed via voice — the rename act in
-    `nucleo/conversation_host/acts_self.py`, through `nucleo/self/identity.apply_rename_now`). Extends `_wakewords()` so a
+    `nucleo/conversation_host/acts_self.py`, through `nucleo/self/identity.apply_rename_now`). It IS `_wakewords()` from then on, so a
     rename does not silently break `wakeword`/`smart` mode. Deliberately no DB access HERE — this module never
     touches memory (see the file docstring): the caller reads `state.assistant_name` and pushes it in, the
     same shape `note_directed()`/`set_ptt()` already use for other process-level facts. Called (a) immediately

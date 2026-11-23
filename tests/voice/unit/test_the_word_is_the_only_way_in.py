@@ -67,7 +67,7 @@ def test_the_word_still_opens_it_after_a_streak(monkeypatch, mode):
     monkeypatch.setenv("ZAELAR_ATTENTION", mode)
     now = 1000.0
     _streak(4, now)
-    v = attention.evaluate("Zaelar, ¿qué hora es?", now=now)
+    v = attention.evaluate("Johnny, ¿qué hora es?", now=now)
     assert v.directed and v.reason == "wakeword"
 
 

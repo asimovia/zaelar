@@ -75,13 +75,13 @@ def test_the_guard_reads_that_set_and_not_the_wider_one():
 
 def test_the_new_name_becomes_a_wake_word():
     """Why the rename is not cosmetic, and why the gate needed no change: `attention` extends its own wake
-    words from the name, additively — «zaelar» keeps working, which is what makes a rename safe."""
+    words from the name — and from then on only that name wakes it (2026-11-23)."""
     from voice import attention
     prev = attention.assistant_name()
     try:
         attention.set_assistant_name("Johnny")
         assert attention.has_wakeword("Hola, Johnny, ¿estás ahí?"), (
             "he said exactly this, three times, to a gate that ruled it ambient")
-        assert attention.has_wakeword("oye zaelar"), "the original name is never dropped"
+        assert not attention.has_wakeword("oye zaelar"), "only the name he gave it wakes it (2026-11-23)"
     finally:
         attention.set_assistant_name(prev)

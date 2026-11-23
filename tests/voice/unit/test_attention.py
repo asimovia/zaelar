@@ -13,8 +13,10 @@ def _clean_env(monkeypatch):
     for k in ("ZAELAR_ATTENTION", "ZAELAR_ATTENTION_WINDOW", "ZAELAR_WAKEWORDS"):
         monkeypatch.delenv(k, raising=False)
     attention.reset()
+    attention.set_assistant_name("Zaelar")      # the gate is read with an agent named «Zaelar» (only a NAME wakes it)
     yield
     attention.reset()
+    attention.set_assistant_name("")
 
 
 # ── mode ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -364,3 +366,4 @@ def test_warm_is_a_different_question_from_open():
     attention.note_directed(now=now)
     assert attention.window_warm(now=now + 5) is True
     assert attention.window_warm(now=now + attention.window_s() + 1) is False
+

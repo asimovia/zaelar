@@ -89,7 +89,7 @@ def test_in_SMART_the_third_speech_waits_for_the_name(monkeypatch):
     v = attention.evaluate(HIS_STREAK[2], now=1002.0)
     assert v.directed is False and v.reason == "ambient"
     # …and the word still works, which is what makes the strictness liveable rather than deafness.
-    assert attention.evaluate("Zaelar, " + HIS_STREAK[2], now=1002.0).reason == "wakeword"
+    assert attention.evaluate("Johnny, " + HIS_STREAK[2], now=1002.0).reason == "wakeword"
 
 
 def test_a_stray_sentence_from_long_ago_opens_NOTHING():

@@ -110,9 +110,8 @@ export function normalize(text) {
   return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-// The names this ear answers to: whatever he renamed it to, plus "zaelar",
-// which keeps working after a rename (habit, or a stray «oye zaelar» from
-// before it) — additive exactly like `attention._wakewords()`. V2-929: and
+// The names this ear answers to: the name he gave it — «zaelar» only while
+// none is known, exactly like `attention._wakewords()` (2026-11-23). V2-929: and
 // every spelling a recogniser writes for that name (`heard`, the genome's
 // `persona.heard_as`, served by GET /api/settings as `wake_names`) — the
 // browser's own STT writes «Yoni» for «Johnny» in Spanish.
@@ -121,9 +120,8 @@ export function setHeard(table) {
   _heard = (table && typeof table === "object") ? table : {};
 }
 export function wakeNames(assistantName, heard = _heard) {
-  const out = ["zaelar"];
   const n = normalize(assistantName).trim();
-  if (n && n !== "zaelar") out.push(n);
+  const out = [n || "zaelar"];
   for (const v of ((heard || {})[n] || [])) {
     const k = normalize(v).trim();
     if (k && !out.includes(k)) out.push(k);
