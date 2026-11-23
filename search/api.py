@@ -32,12 +32,8 @@ def cached_rows() -> list[dict]:
 def prime_cache() -> None:
     """One probe at boot, so the panel has something to say before anyone asks.
 
-    The boot probe asks only the FREE indexes, on every deployment. Every paid probe is a real paid request, and a
-    boot is not something anyone asked for: measured 2026-10-22, a brand-new account nobody had opened was billed
-    for two web searches ~95 s after its machine started — this probe. That fix covered leased machines only; an
-    unleased engine (self-hosted, a dev checkout, every test sandbox) still paid one call per keyed index on each
-    start — measured 2026-11-23: ~1,200 «wikipedia» searches in one month on one Tavily key, nearly all of its
-    plan. The paid rows say `unprobed` until someone asks (`/api/search/health?fresh=1` or the CLI).
+    It asks only the FREE indexes, leased or not: a paid probe is a paid request nobody asked for (one per keyed
+    index per boot). The paid rows say `unprobed` until someone asks (`/api/search/health?fresh=1` or the CLI).
 
     Nor does it START the search Chromium (V2-872): the rows that run in it (`google`, `images`, `youtube_browser`
     — the providers switched off by `BROWSER_SEARCH`) are probed only when the browser is already up. Every boot
