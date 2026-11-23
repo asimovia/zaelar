@@ -10,7 +10,7 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
   stop       `dispatch.cancel_soon` through the row's one cancel door, by the id TASKS gives
   unschedule `pulse.scheduler.unschedule`, by its reference — said as it ended, found or not
   sign_in    `request.web_login.start` / `finish`: the real browser opened for HIM to sign in, and his «done»
-  note       `support_note.spoken`: his words kept as a note for the support team, nothing else done
+  note       `support_note.spoken`: his report kept on the timeline and sent to the feedback list (the form's door)
   answer     `switchboard.act.deliver`, the one door his words take to a process: a waiting question's answer (a plain
              yes or no decides the act it held), a running worker's next words — the process the model named by id
 
@@ -176,8 +176,12 @@ def _note(args: dict) -> ToolResult:
     """A note for support (`support_note.spoken`): the model's clean `note` of his whole request, one per request."""
     from nucleo.conversation_host import routing
     from nucleo.input import support_note
-    kept = support_note.spoken(str(args.get("note") or "").strip() or routing.said(), said=routing.said())
-    return ToolResult("ok" if kept else "failed", {"kept": True} if kept else {"reason": "no_note"})
+    sent = support_note.spoken(str(args.get("note") or "").strip() or routing.said(), said=routing.said(),
+                               kind=str(args.get("kind") or "issue").strip().lower())
+    if not sent:
+        return ToolResult("failed", {"reason": "no_note"})
+    return ToolResult("ok" if sent.get("ok") else "failed", {"sent": True} if sent.get("ok") else
+                      {"kept": True, "sent": False, "reason": sent.get("error") or "send_failed"})
 
 
 def _say(args: dict) -> ToolResult:

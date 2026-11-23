@@ -74,13 +74,15 @@ def test_the_task_acts_reach_their_one_doors(monkeypatch):
     assert other.status == "failed" and other.data["pending"] == [{"id": "p1", "title": "w_flat"}]
 
 
-def test_a_note_for_support_keeps_his_words_and_does_nothing_else(monkeypatch):
+def test_a_note_for_support_keeps_his_words_and_sends_the_report(monkeypatch):
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.input import support_note
+    from server import feedback_api
     kept = []
     monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: kept.append((note, kw.get("said"))))
+    monkeypatch.setattr(feedback_api, "from_agent", lambda note, kind="issue": {"ok": True})
     monkeypatch.setitem(routing._last, "said", "w_the_latency_again")
-    assert acts_tasks.run("note", {"note": "w_model_words"}).data == {"kept": True}
+    assert acts_tasks.run("note", {"note": "w_model_words"}).data == {"sent": True}
     # the note is the model's clean wording of his whole request (one per request, not one per voice fragment —
     # 2026-11-23), his own words kept beside it
     assert kept == [("w_model_words", "w_the_latency_again")]

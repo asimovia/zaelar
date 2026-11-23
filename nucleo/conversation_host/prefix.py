@@ -48,11 +48,11 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
         "WIDGETS": " | ".join(widgets) or "none",
         "ORDERS": "reply(text, claims, complete, later) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you (noise, someone else); one to you, even «forget it», "
-                  "gets at least a word or two; by voice only what he asked, older news only if asked or needed for it; "
-                  "a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else as being put on or not started; "
+                  "gets at least a word or two; by voice only what he asked; older news only if asked or needed; "
+                  "a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else being put on or not started; "
                   "his ask again or complaint about what did not happen («I hear nothing») is that act done whole, never a question; typed «can you "
-                  "hear me?»: you read him, his voice is not reaching you (his mic); an act held or refused, or "
-                  "information missing: a reply saying so or asking for it",
+                  "hear me?»: you read him, his voice does not reach you; an act held or refused, or a fact "
+                  "missing: say so or ask for it; a fault or wish you can't fix: offer note_for_support, sent on his yes",
         "CLAIMS": "one per figure in the text, with its evidence id (a read, his entry, or NOW for the time and date "
                   "it shows); derived: true for a "
                   "figure computed from evidence, citing every id its operands are in, op and operands, "

@@ -1291,3 +1291,6 @@ _TOTAL_MAX -= 1024  # 2026-11-23 (operator): the modules the retired roads used 
 _PACKAGE_CEILINGS["nucleo/cli"] += 6        # 2026-11-23: the card act a worker runs as its task moves out of `_exec_allow` (`_card_act`), so that function shrinks
 _TOTAL_MAX += 22    # 2026-11-23 (operator, v3.177): the time every turn shows (NOW) is evidence of the turn, like his words, in the ways it is said
 _TOTAL_MAX += 4      # 2026-11-23: Spotify's devices report says each listed device's type and flags — why a start missed his phone
+_TOTAL_MAX += 23    # 2026-11-23 (operator): a report the agent writes with him lands in his feedback list — `feedback_api.from_agent`, the form's door, from the note act
+_PACKAGE_CEILINGS["server"] += 18          # same cause: `from_agent`
+_PACKAGE_CEILINGS["nucleo/input"] += 4     # same cause: `support_note.spoken` sends it and returns the door's receipt

@@ -27,7 +27,8 @@ def test_the_orders_say_what_no_reply_is_for_and_that_a_held_act_is_a_reply():
     assert "one to you, even «forget it», gets at least a word or two" in orders     # a voice batch closed silent
     assert "said as playing, or on a device, only when its receipt or STATE confirms it" in orders   # a song said playing, unheard
     assert "complaint about what did not happen («I hear nothing») is that act done whole, never a question" in orders
-    assert "an act held or refused, or information missing: a reply saying so or asking for it" in orders
+    assert "an act held or refused, or a fact missing: say so or ask for it" in orders
+    assert "a fault or wish you can't fix: offer note_for_support, sent on his yes" in orders   # his feedback reaches the list
 
 
 def test_complete_is_whether_the_thought_is_finished_not_whether_it_can_be_answered():

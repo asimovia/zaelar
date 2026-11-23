@@ -131,6 +131,24 @@ async def submit_feedback(
     return await _deliver(body, evidence)
 
 
+def from_agent(message: str, kind: str = "issue") -> dict:
+    """The agent's own report (`note_for_support`, his yes given): the form's ONE door, so it lands in the same feedback
+    list, with this session attached. Called from the act's worker thread; never raises."""
+    import asyncio
+    from observability import identity as _identity
+    message = str(message or "").strip()
+    if not message:
+        return {"ok": False, "error": "empty_message"}
+    body: dict = {"message": message, "type": kind if kind in ("issue", "idea") else "issue"}
+    evidence = _build_evidence(_identity.session_info().get("session_id") or "")
+    if evidence is not None:
+        body["session_evidence"] = evidence
+    try:
+        return asyncio.run(_deliver(body, evidence))
+    except Exception as e:  # noqa: BLE001 — a report that cannot leave is said as not sent, never a crash
+        return {"ok": False, "error": "send_failed", "detail": type(e).__name__}
+
+
 def _lang() -> str | None:
     """The language this instance is CONFIGURED in (⚙ → `ZAELAR_LANGUAGE`, validated by `i18n.langs`).
 

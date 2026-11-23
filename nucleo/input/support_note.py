@@ -97,11 +97,15 @@ def question(ctx) -> dict | None:
     return {"instructions": INSTRUCTIONS, "criteria": dict(CRITERIA)}
 
 
-def spoken(note: str, said: str = "") -> bool:
-    """A note the conversation manager's model judged his words to be (its own act): recorded as the same `feedback`
-    event, with his raw words (`said`) beside it when they differ, nothing else. True when there was a note to keep."""
+def spoken(note: str, said: str = "", kind: str = "issue") -> dict:
+    """A report the conversation manager's model wrote with him (its own act, his yes given): recorded as the same
+    `feedback` event, with his raw words (`said`) beside it when they differ, and SENT to the feedback list by the
+    form's door (`server.feedback_api.from_agent`), as a bug (`issue`) or a suggestion (`idea`). The door's answer
+    is the receipt: {} when there was no note."""
     note, said = str(note or "").strip(), str(said or "").strip()
-    if note:
-        _write(note, "📝 support note (voice)", verdict="manager", said=said[:MAX_CHARS] if said != note else "")
-    return bool(note)
+    if not note:
+        return {}
+    _write(note, "📝 support note (voice)", verdict="manager", said=said[:MAX_CHARS] if said != note else "")
+    from server import feedback_api
+    return feedback_api.from_agent(note, kind)
 
