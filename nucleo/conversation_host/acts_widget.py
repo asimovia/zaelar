@@ -114,8 +114,11 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     ok = res.get("ok") is not False and not res.get("error")
     if ok:
         await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}")
-    return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **receipt(card, res, ok),
-                                                   "on_screen": await asyncio.to_thread(on_screen, card)})
+    got = receipt(card, res, ok)
+    from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
+    return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got,
+                                                   "on_screen": await asyncio.to_thread(on_screen, card)},
+                      _text_evidence(f"widget:{card}", got) if ok else ())
 
 
 def on_screen(card: str) -> bool:

@@ -54,6 +54,27 @@ def test_a_field_that_does_not_fit_is_shrunk_never_dropped():
     assert got.get("w_folder") == "w_inbox" or got.get(acts_widget.CUT), "what does not fit is counted, not hidden"
 
 
+def test_what_an_act_answered_backs_a_figure_as_a_read_does(monkeypatch):
+    """Live 2026-11-23 (run_9x000017): «which test groups did you create?» — `show_view` answered 4 groups with their
+    counts, and every reply was refused (`reply_blocked`, `value`) because an act's answer carried no evidence."""
+    import asyncio
+    from conversation.manager import claims
+    from nucleo.acts import data_ops, frontend
+    from widgets import actions as wactions
+    monkeypatch.setattr(acts_widget, "_widget_target", lambda a: ("w_mensajeria", "show_view", {}))
+    monkeypatch.setattr(frontend, "action_mode_now", lambda *a: wactions.FAST)
+    async def answer(*a):
+        return {"ok": True, "result": {"count": 4, "chats": [{"name": "w_group a", "count": 1}]}}
+    monkeypatch.setattr(data_ops, "dispatch_and_report", answer)
+    monkeypatch.setattr(acts_widget, "_on_engine_loop", lambda coro: coro)
+    monkeypatch.setattr(acts_widget, "_mount", lambda *a: None)
+    monkeypatch.setattr(acts_widget, "on_screen", lambda card: True)
+    res = asyncio.run(acts_widget.widget_act({}, "x1"))
+    (ev,) = res.evidence
+    for said in (4, 1):
+        assert claims.mismatch(claims.Claim("", "", "", "", said, ev.id), ev) is None, said
+
+
 def _cap(store, tool):
     h = Harness(store, grace=False, config=Config(max_steps=3))
     h.conv.words = FixedWords()
