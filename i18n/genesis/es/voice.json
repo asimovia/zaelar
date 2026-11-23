@@ -387,7 +387,7 @@
   "elsewhere": "«{device}» está usando {provider} ahora mismo, no este dispositivo; no lo toco desde aquí para no molestar a quien lo esté escuchando.",
   "named_not_here": "{provider} no está abierto en este dispositivo, así que suena aquí, en el reproductor de esta pantalla.",
   "held_elsewhere": "«{device}» está escuchando {provider} ahora mismo. Si lo pongo aquí se cortará allí; si quieres, toma el control.",
-  "no_device_here": "No veo ningún dispositivo tuyo de Spotify en esta pantalla al que traerlo.",
+  "no_device_here": "No encuentro tu Spotify entre los dispositivos: abre Spotify en el móvil y dale a play un segundo, y lo traigo aquí.",
   "played_here_instead": "Lo he puesto aquí por YouTube porque {provider} está sonando en «{device}»; si lo quieres en {provider}, dime que tome el control.",
   "youtube": {
    "play": "Suena «{label}».",

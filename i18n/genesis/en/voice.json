@@ -382,7 +382,7 @@
   "elsewhere": "\"{device}\" is using {provider} right now, not this device; I won't touch it from here so I don't disturb whoever is listening.",
   "named_not_here": "{provider} isn't open on this device, so it's playing here, in this screen's player.",
   "held_elsewhere": "\"{device}\" is listening to {provider} right now. Playing it here would cut it off there; take control if you want.",
-  "no_device_here": "I can't see any Spotify device of yours on this screen to bring it to.",
+  "no_device_here": "I can't find your Spotify among the devices: open Spotify on your phone and press play for a second, and I'll bring it here.",
   "played_here_instead": "I put it on here through YouTube because {provider} is playing on \"{device}\"; if you want it on {provider}, tell me to take control.",
   "youtube": {
    "play": "Now playing «{label}».",
