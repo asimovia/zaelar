@@ -117,8 +117,9 @@ body {
    one shell can read the other without learning a second vocabulary. */
 .zm-ic.on { color: var(--hb-accent); }
 .zm-ic.off { color: var(--hb-muted-2); }
-/* Armed but with nothing to act on yet («Stick to my voice» with no voice enrolled): grey, full strength. */
-.zm-ic.wait { color: var(--hb-muted-2); }
+/* Armed but with nothing to act on yet («Stick to my voice» with no voice enrolled): a STRONG neutral, never the pale
+   grey of off — with the two alike a tap from armed to off changed nothing on screen (the desktop dims off instead). */
+.zm-ic.wait { color: var(--hb-ink); }
 /* 2026-11-16 — NO USABLE MICROPHONE: red, slashed glyph (DockBar.js), red disc that pulses. Never the grey of his own
    mute. A tap recovers it; the line above the dock (.zm-micnote) says why in words. */
 .zm-ic.problem, .zm-ic.problem.on, .zm-ic.problem.off { color: var(--hb-risk);
