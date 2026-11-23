@@ -2,7 +2,7 @@
    hb-toolbar, hb-btn, hb-iconbtn, hb-badge, hb-input) and on palette tokens only — a profile swap repaints it.
    Layout: a header with the tabs, then ONE view at a time filling the rest. Phone width: everything stacks. */
 
-.memmap{position:fixed;inset:0;z-index:9500;background:var(--canvas);color:var(--hb-ink);display:none;
+.memmap{position:fixed;inset:0 0 var(--sys-bottom,58px) 0;z-index:9500;background:var(--canvas);color:var(--hb-ink);display:none;
   flex-direction:column;font-family:var(--sans)}
 .memmap.open{display:flex}
 .mv-head{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-5);min-height:60px;padding:0 var(--sp-5);
@@ -118,6 +118,11 @@
 html.mv-doc,html.mv-doc body{height:auto;overflow:auto}
 html.mv-doc body>*:not(.memmap){visibility:hidden}
 html.mv-doc .memmap{position:absolute;inset:auto;top:0;left:0;right:0;min-height:100vh;display:block}
+/* …but the bottom bar stays: the orb and the mic are never hidden while the agent works (`--sys-bottom`, operator
+   2026-11-23). The page leaves the bar's band free at its end. */
+html.mv-doc #wrail,html.mv-doc .orbwrap{visibility:visible}
+html.mv-doc #desk{z-index:9501}   /* the desk is a fixed box, so the bar and the orb stack INSIDE it: lift the box (hidden but for them) */
+html.mv-doc .memmap{box-sizing:border-box;padding-bottom:var(--sys-bottom,58px)}
 html.mv-doc .mv-body,html.mv-doc .mv-body>[data-view]{display:block}
 html.mv-doc .mv-overview{overflow:visible}
 @media (max-width:760px){

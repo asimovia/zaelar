@@ -176,6 +176,27 @@ def _contrast(a: str, b: str) -> float:
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+#: Each system panel opened through its own signal: is the bottom bar still what the eye meets on its band? Probed at
+#: three points along the bar (left, centre, right — the debug dock sits on the right).
+_PANELS = """async () => {
+  const st = await import('/static/app/core/store.js?v=2');
+  const rail = document.querySelector('#wrail');
+  const r = rail && getComputedStyle(rail).display !== 'none' ? rail.getBoundingClientRect() : null;
+  const seen = () => [0.1, 0.5, 0.9].every((f) => { const e = document.elementFromPoint(r.left + f * r.width, r.top + r.height / 2);
+    return !!(e && e.closest('#wrail')); });
+  const open = { config: ['setConfigOpen', '.cfgfull'], memory: ['setMemOpen', '.memmap'], debug: ['setDebugOpen', '.dbgpanel'],
+                 apps: ['setAppsWindowOpen', '.appswin'] };
+  const out = { rail: !!r };
+  for (const [k, [fn, css]] of Object.entries(open)) {
+    st[fn](true); await new Promise((res) => setTimeout(res, 700));
+    const e = document.querySelector(css);
+    out[k] = { open: !!e && getComputedStyle(e).display !== 'none', barSeen: !!r && seen() };
+    st[fn](false); await new Promise((res) => setTimeout(res, 250));
+  }
+  return out;
+}"""
+
+
 @pytest.fixture(scope="module")
 def measured():
     try:
@@ -216,6 +237,7 @@ def measured():
             pg.evaluate("() => window.zaelar.panel('chat')")
             pg.wait_for_timeout(400)
             out["bubbles"] = pg.evaluate(_BUBBLES)
+            out["panels"] = pg.evaluate(_PANELS)
             b.close()
     finally:
         proc.terminate()
@@ -363,3 +385,13 @@ def test_the_shell_boots_without_a_page_error(measured):
     """Everything above measures a page that came up; this says so out loud, because a chrome test that runs
     against a half-dead shell measures the fallbacks (V2-559's class: the module dies and nothing says it)."""
     assert not measured["errors"], "; ".join(measured["errors"][:3])
+
+
+def test_no_system_panel_covers_the_bottom_bar(measured):
+    """Operator 2026-11-23: after training his voice the agent was still listening and he could not see it — Settings
+    covered the bottom bar (the orb, the mic). Every system panel ends where `--sys-bottom` says: above the bar."""
+    p = measured["panels"]
+    assert p["rail"], f"the bottom bar is not on screen: {p}"
+    for k in ("config", "memory", "debug", "apps"):
+        assert p[k]["open"], f"the {k} panel did not open: {p}"
+        assert p[k]["barSeen"], f"the {k} panel covers the bottom bar: {p}"

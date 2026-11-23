@@ -865,7 +865,7 @@ canvas#orb.frozen{opacity:.32;filter:grayscale(1)}
 
 /* ── Full-screen settings area (⚙, V2-043) — Settings/Chrome-style side menu: one section
    visible at a time, a slim form panel on the right with grouped rows + save button. ── */
-.cfgfull{position:fixed;inset:0;z-index:9600;background:var(--hb-bg);display:none;flex-direction:column}
+.cfgfull{position:fixed;inset:0 0 var(--sys-bottom,58px) 0;z-index:9600;background:var(--hb-bg);display:none;flex-direction:column}
 .cfgfull.open{display:flex}
 .cf-shell{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
 .cf-head{flex:0 0 auto;display:flex;align-items:center;gap:14px;min-height:52px;padding:0 var(--sp-5);
@@ -1292,7 +1292,7 @@ canvas#orb.frozen{opacity:.32;filter:grayscale(1)}
    the panel never overlaps zaelar's stage. See components/DebugPanel.js.
    ============================================================================ */
 :root{ --dbg-w:0px; }
-.dbgpanel{position:fixed;top:0;right:0;height:100vh;z-index:99990;display:none;flex-direction:column;
+.dbgpanel{position:fixed;top:0;right:0;bottom:var(--sys-bottom,58px);z-index:99990;display:none;flex-direction:column;
   background:var(--hb-bg);border-left:1px solid var(--hb-line);box-shadow:-10px 0 30px rgba(0,0,0,.30)}
 body.dbg-open .dbgpanel{display:flex}
 body.dbg-resizing{cursor:ew-resize;user-select:none}
@@ -1501,7 +1501,7 @@ body.dbg-open .orbwrap{left:calc(50% - var(--dbg-w) / 2)}
    rail under it stays usable (its apps icon is the toggle). The list is the left column, the page the right one.
    Buttons, toolbar, section titles and badges are the house kit (core/components.css); the rows and the app's page
    are core/shared-surfaces.css (the phone's ☰ «Apps» draws the same page); only the WINDOW's layout is here. */
-.appswin{position:fixed;left:0;right:0;top:0;bottom:var(--wrail-h,58px);z-index:9500;display:none;
+.appswin{position:fixed;left:0;right:0;top:0;bottom:var(--sys-bottom,58px);z-index:9500;display:none;
   align-items:center;justify-content:center;padding:var(--sp-5,24px);box-sizing:border-box;
   background:color-mix(in srgb,#000 22%,transparent)}
 .appswin.open{display:flex}
@@ -1525,7 +1525,7 @@ body.dbg-open .orbwrap{left:calc(50% - var(--dbg-w) / 2)}
 }
 
 /* ── Secret vault (V2-060): centered NATIVE modal with backdrop ─────────────────────────────────────── */
-.vault-modal{position:fixed;inset:0;z-index:9600;display:none;align-items:center;justify-content:center;
+.vault-modal{position:fixed;inset:0 0 var(--sys-bottom,58px) 0;z-index:9600;display:none;align-items:center;justify-content:center;
   background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
 .vault-modal.open{display:flex}
 .vault-card{width:min(92vw,420px);background:var(--hb-bg);border:1px solid var(--hb-line);border-radius:var(--hb-r-l);

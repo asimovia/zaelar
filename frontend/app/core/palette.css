@@ -75,6 +75,10 @@
                        V2-692 — 64 → 58 (operator: «reducir un 10% la altura de esta barra, la veo como muy
                        grande»). It is a band of chrome, not a row of content: every pixel it takes is a pixel
                        the desk does not get, and at 64 the 44px controls were floating in 10px of nothing. */
+  --sys-bottom:var(--wrail-h);   /* where every system panel (Settings, the memory map, the debug dock, the apps window,
+                       the vault) ENDS: above the bottom bar, never over it — the orb and the mic stay in sight
+                       while the agent works (operator 2026-11-23: after training his voice it was still listening
+                       and he could not see it, the Settings panel covered the bar). */
 
   /* type scale (V2-617): base 17px ≈ everything authored at 16 scales up ~6% — «fuentes más grandes en todo
      el escritorio» without touching a thousand declarations; the ⚙ size knob moves this one token. */

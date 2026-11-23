@@ -38,7 +38,7 @@ const docFlow = (on) => {
 };
 
 function ensureStyles() {
-  const href = new URL("./memory/memory-viewer.css?v=5", import.meta.url).href;
+  const href = new URL("./memory/memory-viewer.css?v=6", import.meta.url).href;
   if ([...document.querySelectorAll("link[rel=stylesheet]")].some((l) => l.href === href)) return;
   const l = document.createElement("link");
   l.rel = "stylesheet"; l.href = href;
