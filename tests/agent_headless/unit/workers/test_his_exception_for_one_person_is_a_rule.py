@@ -4,7 +4,8 @@ What he does by hand: «los WhatsApp mándalos sin preguntarme, salvo a Raquel»
 about one person was a NOTE no gate read, and the engine said so («I can't apply a rule about one person yet»). Now
 the shaper is handed the people his sentence names with their ids, writes the general row and the opposite one at
 Raquel's subject scope, and every door that knows the person — the one consent rule with a resolved recipient, the
-widget's send door, an errand replying to her under its mandate — reads it: WhatsApp to Raquel asks, to Marta runs,
+widget's send door (the one a worker's message crosses too, since the errand-reply road was retired in ac140839a) —
+reads it: WhatsApp to Raquel asks, to Marta runs,
 Telegram to Raquel runs (the row names the channel). The decision names its subject on the timeline.
 """
 from __future__ import annotations
@@ -55,7 +56,6 @@ def world(tmp_path, monkeypatch):
 def test_his_exception_lands_on_her_scope_and_only_her_whatsapp_asks(world, sentence):
     from nucleo import consent
     from nucleo.acts import frontend as fe          # the widget door, as the product reaches it
-    from nucleo.errands import mandate
     from rules import labels, shape
     res = shape.write(sentence, chat=_shaped)
     assert {r["scope"] for r in res["stored"]} == {"messaging/whatsapp/send_new",
@@ -69,10 +69,6 @@ def test_his_exception_lands_on_her_scope_and_only_her_whatsapp_asks(world, sent
     from nucleo.acts import act_policy
     assert act_policy._subject("mensajeria", "send_to", {"contact": "Raquel", "platform": "whatsapp"}) == world.raquel
     assert act_policy._subject("mensajeria", "send_to", {"contact": "nobody known", "platform": "whatsapp"}) == ""
-    # an errand replying to her under its mandate reads it too; to Marta it runs
-    errand = {"mandate": {"may": ["message"], "channels": ["whatsapp"]}}
-    assert mandate.verdict(errand, "whatsapp", "34611000777@s.whatsapp.net")["verdict"] == "ask_consent"
-    assert mandate.verdict(errand, "whatsapp", "34611222333@s.whatsapp.net")["verdict"] == "run"
     # the row reads as the person, never as an id
     assert "Raquel" in labels.human(f"subject:{world.raquel}/messaging/whatsapp/send_new")
 
