@@ -21,7 +21,7 @@
   ],
   "title": "Música",
   "description": "Tu música por voz y a mano, como un reproductor de verdad: la canción que suena ocupa el widget (portada, título, artista, barra de progreso), tu biblioteca guarda listas, favoritas, más escuchadas y recientes, hay cola, aleatorio y repetir, y un buscador de canciones, artistas y álbumes. Conecta tu Spotify o suena gratis desde YouTube-audio.",
-  "whenToUse": "Música: poner canciones, artistas y álbumes, buscar, listas, cola, aleatorio y repetir. Conectar Spotify es de aquí (nunca authenticate_web).",
+  "whenToUse": "Música: poner una canción o artista con play+query (Spotify o YT-audio). Buscar, listas, cola, aleatorio y repetir. Conectar Spotify es de aquí (nunca authenticate_web).",
   "keywords": [
     "música",
     "musica",
@@ -193,6 +193,7 @@
     "play": {
       "direct": true,
       "desc": "reproduce/reanuda la reproducción actual, o busca y reproduce si se da 'query'",
+      "hint": "puts a song or artist on now, by name (query)",
       "payload": {
         "query": "opcional: canción/artista a poner",
         "source": "spotify | youtube, solo si la nombra"
@@ -362,6 +363,7 @@
     },
     "search": {
       "effects": ["present.mount"],
+      "hint": "shows results to choose, plays none; to put one on: play",
       "desc": "busca en el catálogo canciones, artistas, álbumes, listas y podcasts, enseña los resultados y devuelve candidates con su uri",
       "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
