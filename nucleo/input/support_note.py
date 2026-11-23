@@ -97,11 +97,11 @@ def question(ctx) -> dict | None:
     return {"instructions": INSTRUCTIONS, "criteria": dict(CRITERIA)}
 
 
-def spoken(note: str) -> bool:
+def spoken(note: str, said: str = "") -> bool:
     """A note the conversation manager's model judged his words to be (its own act): recorded as the same `feedback`
-    event, nothing else. True when there was a note to keep."""
-    note = str(note or "").strip()
+    event, with his raw words (`said`) beside it when they differ, nothing else. True when there was a note to keep."""
+    note, said = str(note or "").strip(), str(said or "").strip()
     if note:
-        _write(note, "📝 support note (voice)", verdict="manager")
+        _write(note, "📝 support note (voice)", verdict="manager", said=said[:MAX_CHARS] if said != note else "")
     return bool(note)
 

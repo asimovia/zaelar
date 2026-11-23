@@ -173,10 +173,10 @@ def _sign_in(args: dict) -> ToolResult:
 
 
 def _note(args: dict) -> ToolResult:
-    """His words as a note for the support team (`support_note.spoken`): kept on the timeline, nothing else done."""
+    """A note for support (`support_note.spoken`): the model's clean `note` of his whole request, one per request."""
     from nucleo.conversation_host import routing
     from nucleo.input import support_note
-    kept = support_note.spoken(routing.said() or str(args.get("note") or ""))
+    kept = support_note.spoken(str(args.get("note") or "").strip() or routing.said(), said=routing.said())
     return ToolResult("ok" if kept else "failed", {"kept": True} if kept else {"reason": "no_note"})
 
 
