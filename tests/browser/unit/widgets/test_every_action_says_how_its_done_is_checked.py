@@ -64,3 +64,51 @@ def test_the_debt_names_only_actions_that_exist():
     real = {(w, a) for w, a, _s in _ALL}
     gone = sorted((w, a) for w, acts in _UNDECLARED.items() for a in acts if (w, a) not in real)
     assert not gone, f"listed actions no manifest declares any more — take them off: {gone}"
+
+
+# L5 (search plan, 2026-11-24): what puts something on ends when it plays or shows. An act that starts output (the
+# derived effect `output.start`, `widgets.effects.of`) declares a `done_when` with at least one FIELD clause read live
+# from what sounds or shows — never a row, and never a name of what was ordered (`state.order`, its keys or its store
+# paths). Measured 2026-11-24 (engine bbd42806d); the debt only shrinks. Internal acts (the card's own bookkeeping,
+# `ended`) are not his.
+_NOT_LIVE: dict[str, set[str]] = {
+    "imagenes": {"slideshow"},
+    "musica": {"next", "previous"},
+    "youtube": {"restart", "queue_search", "ended"},   # `ended`: the player's own report, not declared `internal`
+}
+
+
+def _reads_live(wid: str, spec: dict) -> bool:
+    from nucleo.circuit import verify
+    from widgets import runtime
+    order = ((runtime.get(wid) or {}).get("state") or {}).get("order") or {}
+    ordered = set(order) | {str(v) for v in order.values()}
+    _mode, clauses = verify._clauses(spec.get("done_when") or {})
+    return any(verify.kind_of(c) == "field" and str(c.get("field") or "") not in ordered for c in clauses)
+
+
+def _starts():
+    from widgets import effects
+    return [(w, a, s) for w, a, s in _ALL if s.get("internal") is not True and effects.OUTPUT_START in effects.of(w, a)]
+
+
+def test_what_puts_something_on_ends_on_what_plays_or_shows():
+    starts = _starts()
+    for wid, action, spec in starts:
+        listed = action in _NOT_LIVE.get(wid, set())
+        if _reads_live(wid, spec):
+            assert not listed, f"{wid}:{action} now ends on what plays or shows — take it off `_NOT_LIVE`"
+        else:
+            assert listed, (f"{wid}:{action} starts output and ends on nothing read live: declare a `done_when` field "
+                            f"of what sounds or shows (not a row, not a `state.order` name)")
+    gone = sorted((w, a) for w, acts in _NOT_LIVE.items() for a in acts if (w, a) not in {(x, y) for x, y, _s in starts})
+    assert not gone, f"listed acts no longer start output — take them off `_NOT_LIVE`: {gone}"
+
+
+def test_the_live_rail_refuses_an_ordered_field():
+    """The disarm, kept as a case: a start that ends on what was ORDERED is not live."""
+    from widgets import runtime
+    order = ((runtime.get("youtube") or {}).get("state") or {}).get("order") or {}
+    some = next(iter(order.values()))
+    assert not _reads_live("youtube", {"done_when": {"widget": "youtube", "field": some, "expect": "changed"}})
+    assert _reads_live("youtube", {"done_when": {"widget": "youtube", "field": "report.playing", "is": "true"}})

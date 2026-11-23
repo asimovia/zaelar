@@ -221,3 +221,31 @@ def test_the_shortcut_reads_direct_by_the_same_reader(monkeypatch):
     monkeypatch.setattr("widgets.runtime.get", lambda w: {"id": w, "actions": acts})
     assert shortcut.problem("widget_action", {"widget": "musica", "action": "play"}) == ""
     assert "not direct" in shortcut.problem("widget_action", {"widget": "musica", "action": "search"})
+
+
+#: L3 (search plan, 2026-11-24): the finds that are work, each with its reason. A find the engine answers itself runs at
+#: the manager (`direct`); one that asks another agent (up to 100 s) or fills something call by call is a task. This
+#: list only shrinks; a find that joins it needs its reason.
+#: Empty on 2026-11-24: no work-find declares `output.answer` yet. `archivos:torrent_search` stays work (it commissions
+#: a torrent agent of the network, 60–100 s) — pinned by name above; if it ever declares `output.answer`, it joins here.
+FINDS_THAT_ARE_WORK: dict[tuple[str, str], str] = {}
+
+
+def _answers(spec) -> bool:
+    from widgets import effects
+    return effects.OUTPUT_ANSWER in (spec.get("effects") or []) if isinstance(spec, dict) else False
+
+
+def test_a_find_the_engine_answers_itself_is_direct():
+    """Every act declaring `output.answer` (it exists to answer him) is `direct`, unless it is a listed find that is work."""
+    for w, a, s in _catalogue():
+        if _answers(s) and (w, a) not in FINDS_THAT_ARE_WORK:
+            assert actions.direct(s, a), f"{w}:{a} answers him with what it finds: declare it `direct`, or list it here with why it is work"
+    for (w, a), why in FINDS_THAT_ARE_WORK.items():
+        assert why and (w, a) in WORK, f"{w}:{a} is listed as work but runs at the manager — take it off the list"
+
+
+def test_the_find_rail_sees_an_answer_that_is_not_direct():
+    """The disarm, kept as a case: an answering act without `direct` is refused."""
+    spec = {"effects": ["output.answer"], "desc": "w_find"}
+    assert _answers(spec) and not actions.direct(spec, "w_find"), "this is exactly what the rail above refuses"

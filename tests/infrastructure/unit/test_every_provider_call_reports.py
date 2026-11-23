@@ -151,3 +151,46 @@ def test_the_song_lookup_says_why_it_came_back_empty(events, monkeypatch, page, 
 def test_the_kind_is_classified_on_the_engine_side():
     from voice import observer
     assert observer._CAT.get("provider") == "system"
+
+
+# L1 (search plan, 2026-11-24): a built-in widget never calls a service — a service's functions live in its connector,
+# or in a provider of the search library for an index anyone can ask. Every network call under `widgets/` is counted,
+# REPORTED OR NOT (the door says what happened; it does not make the widget the right home). Measured 2026-11-24 on
+# engine bbd42806d: the count per file only falls, and no file joins. `widgets/_user/` is out of scope: a widget he
+# writes is a self-contained `data.py` by contract (stdlib, no connector), so it fetches its own public data.
+_WIDGET_CALLS = {
+    "widgets/youtube/channel_fetch.py": 2,   # YouTube channel pages and feeds → connectors/video (plan step 6)
+    "widgets/youtube/embed_check.py": 1,     # oEmbed, also in helpers.py → once, in connectors/video (step 6)
+    "widgets/youtube/helpers.py": 1,         # oEmbed → connectors/video (step 6)
+    "widgets/map/data.py": 1,                # geocoding → a provider of search/ (step 8)
+    "widgets/markets/data.py": 1,            # quotes → a provider of search/ (step 8)
+    "widgets/search/data.py": 1,             # weather → a provider of search/ (step 8)
+}
+#: Not a widget calling a service: the widget framework's own seam (`desktop_props`) fetches the image he chose as his
+#: wallpaper — listed with its reason, never counted against the widgets.
+_WIDGET_FRAMEWORK = {"widgets/desktop_props.py": "the framework downloads the wallpaper image he picked"}
+
+
+def _widget_calls(files: dict[str, str]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for rel, src in files.items():
+        if rel.startswith("widgets/") and not rel.startswith("widgets/_user/") and rel not in _WIDGET_FRAMEWORK:
+            n = sum(1 for node in ast.walk(ast.parse(src)) if _net_call(node))
+            if n:
+                out[rel] = n
+    return out
+
+
+def test_no_built_in_widget_calls_a_service_and_the_count_only_falls():
+    got = _widget_calls(_product())
+    grown = {f: n for f, n in got.items() if n > _WIDGET_CALLS.get(f, 0)}
+    assert not grown, f"a built-in widget calls a service itself — move it to its connector or a provider of search/: {grown}"
+    fallen = {f: n for f, n in _WIDGET_CALLS.items() if got.get(f, 0) < n}
+    assert not fallen, f"fewer calls now — lower `_WIDGET_CALLS` to what it measures (the table only falls): {fallen}"
+
+
+def test_the_widget_rail_sees_a_new_call():
+    """The disarm, kept as a case: a widget that starts calling a service is counted."""
+    src = "import urllib.request\n\ndef f():\n    return urllib.request.urlopen('https://x')\n"
+    assert _widget_calls({"widgets/w_new/data.py": src}) == {"widgets/w_new/data.py": 1}
+    assert _widget_calls({"widgets/_user/w_his/data.py": src}) == {}, "his own widget fetches its own public data"
