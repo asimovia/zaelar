@@ -96,17 +96,20 @@ def _wakewords() -> tuple[str, ...]:
         ws = tuple(_norm(w) for w in env.split(",") if w.strip())
         if ws:
             return ws
-    # The wake word is the name HE gave the agent, or the genome's default name (`genome/persona.py`, «Johnny») before
-    # he named it, with every spelling the STT writes for it («Yoni» opens the gate as «Johnny» does — V2-929). The
-    # rename reaches here through `set_assistant_name()` (V8, fails closed). «zaelar» is the product's name, not his
-    # agent's: only when no name can be read at all (operator, 2026-11-23 — «…el icono del micrófono en Zaelar…»,
-    # a noun about the product, opened the gate and started a task while he dictated to somebody else).
+    # The wake word is the name HE gave the agent, with every spelling the STT writes for it («Yoni» opens the gate as
+    # «Johnny» does — V2-929); the rename reaches here through `set_assistant_name()` (V8, fails closed). Once he has
+    # named it, «zaelar» — the product's name — no longer wakes it (operator, 2026-11-23: «…el icono del micrófono en
+    # Zaelar…» opened the gate and started a task). Until he names it, «zaelar» AND the genome's default name
+    # (`genome/persona.py`) both do: a default he never chose is not his name, and dropping «zaelar» there left an
+    # unnamed agent deaf to the word he calls it by (live 2026-11-23, every turn not_addressed).
+    name = _state["assistant_name"]
+    out = [] if name else list(_DEFAULT_WAKEWORDS)
     try:
         from genome import persona
-        spellings = persona.heard_as(_state["assistant_name"] or persona.default_name())
+        spellings = persona.heard_as(name or persona.default_name())
     except Exception:  # noqa: BLE001 — an unreadable genome: the pushed name alone
-        spellings = (_state["assistant_name"],)
-    out = list(dict.fromkeys(w for w in (_norm(x) for x in spellings) if w))
+        spellings = (name,)
+    out += [w for w in (_norm(x) for x in spellings) if w and w not in out]
     return tuple(out or _DEFAULT_WAKEWORDS)
 
 

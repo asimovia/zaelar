@@ -106,6 +106,11 @@ def test_a_spelling_is_a_wake_word_only_while_that_is_the_name(unnamed):
         "the product's name is not his agent's: only the name he gave it wakes it (2026-11-23)"
 
 
+def test_an_unnamed_agent_still_wakes_on_zaelar(unnamed):
+    assert unnamed.evaluate("Zaelar, ¿me estás escuchando?").reason == "wakeword", \
+        "a default he never chose is not his name: «zaelar» must wake it until he names it (live 2026-11-23)"
+
+
 def test_the_spellings_are_data_of_the_name(catalogue, unnamed):
     catalogue(lambda p: {**p, "heard_as": {}})
     assert not unnamed.has_wakeword("Yoni, pon música"), "a spelling answered with no row declaring it"
