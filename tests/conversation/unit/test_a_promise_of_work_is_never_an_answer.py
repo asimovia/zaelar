@@ -7,10 +7,14 @@ same kind of field as `complete`): `later: true` is refused once with the reason
 failure — the request is never `answered` by a promise.
 
 Disarm: drop the `cmd.later` branch in `conversation/manager/run._command` → red.
+
+A promise of a task this answer DID start is no promise (RJJ 2026-11-23, «se me ha ido» after `start_task` landed): an act
+that landed (`ok`) and says it `started` work is the proof; refused, or claimed with no receipt, it still blocks.
+Disarm: drop the `started` test from that branch → the first case below goes red.
 """
 from __future__ import annotations
 
-from conversation.ports import Done
+from conversation.ports import Done, ToolCall, ToolResult
 from conversation.testing.scripted_model import reply
 from tests.conversation.unit.convkit import Harness
 
@@ -49,3 +53,25 @@ def test_a_reply_that_promises_nothing_is_answered_as_ever(store):
     h.typed("w1", 10)
     h.settle(2000)
     assert [o.text for o in h.mouth.orders] == ["w9"]
+
+
+def _after_a_start(store, result):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["task.start"] = result
+    rounds = [[ToolCall("t1", "task.start", {"request": "w"})], [reply("w8 on it", later=True), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1", 10)
+    h.settle(2000)
+    return [o.text for o in h.mouth.orders]
+
+
+def test_a_task_this_answer_started_is_no_unstarted_promise(store):
+    said = _after_a_start(store, ToolResult("ok", data={"task": 1, "started": "w"}, receipt={"delivered": True}))
+    assert "w8 on it" in said and "w_lost" not in said
+
+
+def test_a_start_that_did_not_land_still_blocks_the_promise(store):
+    for res in (ToolResult("refused", data={"reason": "w"}), ToolResult("unknown", data={"state": "claimed"})):
+        said = _after_a_start(store, res)
+        assert "w8 on it" not in said

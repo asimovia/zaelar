@@ -594,8 +594,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         if not await _say_lost(conv, r, batch, steps, "order_as_text"):
             _silent(conv, r, "order_as_text", now)
         return True
-    if isinstance(cmd, commands.Reply) and cmd.later:
-        _emit(conv, "command", r, command="promise_unstarted")   # work promised, neither done nor started
+    if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and "started" in x.data for _, x in steps):
+        _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act that says `started` is)
         if not last_try:
             steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
             return False
