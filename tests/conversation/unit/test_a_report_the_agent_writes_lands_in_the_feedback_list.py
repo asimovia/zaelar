@@ -86,3 +86,22 @@ def test_the_same_report_said_again_is_not_sent_twice(monkeypatch):
     assert acts_tasks.run("note", {"note": again}).data == {"sent": True, "already": True}
     assert acts_tasks.run("note", {"note": other}).data == {"sent": True}
     assert [p["message"] for p in sent] == [first, other]
+
+
+def test_his_addition_to_the_report_is_sent(monkeypatch):
+    """The same report with words of HIS this turn that the last one lacked is an addition: it goes (the whole report,
+    as the act asks); his bare «yes, that» adds none of his words to the report, and stays once."""
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.input import support_note
+    monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
+    monkeypatch.setattr(support_note, "_LAST", {})
+    sent = _capture(monkeypatch)
+    first = "[ZAELAR-PRUEBA] La agenda tarda mucho en abrirse en el móvil por la mañana."
+    monkeypatch.setitem(routing._last, "said", "apunta para el equipo que la agenda tarda mucho en abrirse en el móvil por la mañana")
+    acts_tasks.run("note", {"note": first})
+    monkeypatch.setitem(routing._last, "said", "sí, eso, apúntalo")
+    assert acts_tasks.run("note", {"note": first.replace("tarda mucho", "tarda bastante")}).data["already"] is True
+    added = "[ZAELAR-PRUEBA] La agenda tarda mucho en abrirse en el móvil por la mañana y también por la tarde."
+    monkeypatch.setitem(routing._last, "said", "y añade que también pasa por la tarde")
+    assert acts_tasks.run("note", {"note": added}).data == {"sent": True}
+    assert [p["message"] for p in sent] == [first, added]
