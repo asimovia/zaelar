@@ -3,7 +3,7 @@
 The live suite found the model choosing `no_reply` where it had something to say: «send a message to Rowan» read the
 contacts and closed silent with the send held («the send is held… I can't send it»), and «and for dinner?» closed
 silent while its own reason said the place was still unknown. The prefix DECLARES what each order is for — `no_reply`
-for an entry not addressed to the assistant, or with nothing to say; a held or refused act, or missing information, a
+for an entry not addressed to the assistant (one addressed to it, even «forget it», gets at least a word or two); a held or refused act, or missing information, a
 reply saying so or asking — and what `complete` means: the person finished the thought, whether or not it can be
 answered yet. Replayed with a scripted model: the act refused at the gateway reaches the model as its result, and the
 reply that follows is said.
@@ -23,7 +23,9 @@ def _lines() -> dict:
 def test_the_orders_say_what_no_reply_is_for_and_that_a_held_act_is_a_reply():
     orders = _lines()["ORDERS"]
     assert orders.startswith("reply(text, claims, complete, later) | no_reply(reason, complete)")
-    assert "no_reply: an entry not addressed to you, or nothing to say" in orders
+    assert "no_reply: an entry not addressed to you (noise, someone else)" in orders
+    assert "one to you, even «forget it», gets at least a word or two" in orders     # a voice batch closed silent
+    assert "said as playing or done only when its receipt or STATE confirms it" in orders   # a song said playing, unheard
     assert "an act held or refused, or information missing: a reply saying so or asking for it" in orders
 
 
