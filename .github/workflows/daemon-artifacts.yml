@@ -216,7 +216,16 @@ jobs:
                 -Headers @{ Host = 'evil.example'; Authorization = "Bearer $token" } | Out-Null
             } catch { if ($_.Exception.Response.StatusCode.value__ -eq 401) { $refused = $true } }
             if (-not $refused) { throw "the rebind guard did not survive the build" }
-          } finally { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          } finally {
+            # The onefile build is a bootloader with the daemon as its CHILD: stopping the parent's id alone left the
+            # child holding 45997, and the next step's health check answered from it while the new resident exited
+            # «already listening» (v3.168, v3.170, v3.175). Stop the whole tree and wait until the port is free.
+            & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null
+            foreach ($i in 1..40) {
+              try { Invoke-RestMethod -Uri 'http://127.0.0.1:45997/health' -TimeoutSec 1 | Out-Null; Start-Sleep -Milliseconds 250 }
+              catch { break }
+            }
+          }
 
       # The packaged program's default is the resident WITH its notification-area icon. Built and started here;
       # nobody clicks it on a runner — that is a manual check.
@@ -226,6 +235,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $env:ZAELAR_WORKSPACE = Join-Path $env:RUNNER_TEMP 'ws'
+          $stale = $false
+          try { Invoke-RestMethod -Uri 'http://127.0.0.1:45997/health' -TimeoutSec 1 | Out-Null; $stale = $true } catch {}
+          if ($stale) { throw "45997 is still answered by the previous step's daemon — this check would read it, not the resident" }
           $proc = Start-Process -FilePath ./dist/daemon/zaelar-daemon.exe -PassThru `
             -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'tray.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'tray.err')
           try {
@@ -238,7 +250,7 @@ jobs:
             Start-Sleep -Seconds 2
             if ($proc.HasExited) { throw "the resident died with its tray (exit $($proc.ExitCode))" }
           } finally {
-            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null
             Get-Content (Join-Path $env:RUNNER_TEMP 'tray.log'), (Join-Path $env:RUNNER_TEMP 'tray.err') -ErrorAction SilentlyContinue
           }
 
