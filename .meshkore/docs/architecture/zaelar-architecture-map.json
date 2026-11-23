@@ -4087,6 +4087,299 @@
      "dir": "a>b"
     }
    ]
+  },
+  "search": {
+   "title": "Search — every source is its own action",
+   "_doc": "There is no search router. The conversation manager has four generic reads (web_search, recall, read_widget, read_state) and one generic act (widget_action) whose menu is the widgets' manifests: the manifest is all the model sees (hint, fields, direct, done_when), the widget's function does the work. A search that only reads a catalogue is declared direct and runs at the manager; what is not direct is a worker's task, with its playbook. `search/` is the shared library of external indexes (web, video, media ranking) with one result shape; it imports no connector and no widget. Drawn dashed: what the auditor's study proposes and is not built — the network's oracle as a read of the manager, and one result shape (`candidates`) for every source.",
+   "frame": {
+    "id": "search",
+    "label": "Search — the manager's reads and the widgets' actions",
+    "zones": []
+   },
+   "inside": [
+    "c_manager",
+    "s_search",
+    "m_retriever",
+    "s_contacts",
+    "s_nav",
+    "w_run",
+    "w_play",
+    "s_mesh"
+   ],
+   "outside": [
+    {
+     "id": "q_you",
+     "label": "You — a request in your words",
+     "stands_for": [
+      "you"
+     ],
+     "side": "in"
+    },
+    {
+     "id": "q_manifest",
+     "label": "Manifests — hint, fields, direct, done_when: all the model sees of a widget",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/brief.py",
+      "widgets/musica/manifest.json",
+      "widgets/youtube/manifest.json"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_reads",
+     "label": "Reads — web_search · recall · read_widget · read_state",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "nucleo/conversation_host/tools_read.py",
+      "nucleo/conversation_host/declared.json"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_act",
+     "label": "widget_action — direct runs here; the rest is a worker's task",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "nucleo/conversation_host/acts_widget.py",
+      "widgets/actions.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_music",
+     "label": "Music widget — search · play · play_result · play_album",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/musica/browse.py",
+      "widgets/musica/actions.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_video",
+     "label": "Video widget — search · load · play_result",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/youtube"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_local",
+     "label": "Files · photos · calendar · message archive — each its own search action",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/archivos",
+      "widgets/fotos",
+      "widgets/agenda",
+      "widgets/mensajeria/views/archive.py",
+      "connectors/email/search.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_catalog",
+     "label": "Music connector — the connected catalogue: Spotify, else iTunes",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "connectors/music",
+      "connectors/spotify"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_shape",
+     "label": "One result shape — candidates, for every source",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "search/result.py"
+     ],
+     "in_frame": true,
+     "status": "decided"
+    },
+    {
+     "id": "q_web",
+     "label": "Search providers and web pages",
+     "stands_for": [
+      "world",
+      "x_web",
+      "x_sites"
+     ],
+     "side": "out"
+    },
+    {
+     "id": "q_services",
+     "label": "Music and video services — Spotify, iTunes, YouTube",
+     "stands_for": [
+      "world"
+     ],
+     "side": "out",
+     "paths": [
+      "connectors/spotify",
+      "search/video.py"
+     ]
+    },
+    {
+     "id": "q_network",
+     "label": "MeshKore network — live agents",
+     "stands_for": [
+      "world",
+      "x_mesh"
+     ],
+     "side": "out"
+    }
+   ],
+   "edges": [
+    {
+     "from": "q_you",
+     "to": "c_manager",
+     "label": "you ask",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_manifest",
+     "to": "c_manager",
+     "label": "the menu it reads",
+     "dir": "a>b"
+    },
+    {
+     "from": "c_manager",
+     "to": "q_reads",
+     "label": "a read",
+     "dir": "both"
+    },
+    {
+     "from": "c_manager",
+     "to": "q_act",
+     "label": "an action",
+     "dir": "both"
+    },
+    {
+     "from": "q_reads",
+     "to": "s_search",
+     "label": "web_search",
+     "dir": "both"
+    },
+    {
+     "from": "q_reads",
+     "to": "m_retriever",
+     "label": "recall",
+     "dir": "both"
+    },
+    {
+     "from": "q_reads",
+     "to": "s_contacts",
+     "label": "read_widget",
+     "dir": "both"
+    },
+    {
+     "from": "q_act",
+     "to": "q_music",
+     "label": "direct",
+     "dir": "both"
+    },
+    {
+     "from": "q_act",
+     "to": "q_video",
+     "label": "direct",
+     "dir": "both"
+    },
+    {
+     "from": "q_act",
+     "to": "q_local",
+     "label": "direct",
+     "dir": "both"
+    },
+    {
+     "from": "q_act",
+     "to": "s_nav",
+     "label": "direct · shows a page",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_music",
+     "to": "q_catalog",
+     "label": "its catalogue",
+     "dir": "both"
+    },
+    {
+     "from": "q_music",
+     "to": "s_search",
+     "label": "media ranking",
+     "dir": "both"
+    },
+    {
+     "from": "q_video",
+     "to": "s_search",
+     "label": "find videos",
+     "dir": "both"
+    },
+    {
+     "from": "s_search",
+     "to": "q_web",
+     "label": "the indexes",
+     "dir": "both"
+    },
+    {
+     "from": "q_catalog",
+     "to": "q_services",
+     "label": "Spotify · iTunes",
+     "dir": "both"
+    },
+    {
+     "from": "q_act",
+     "to": "w_run",
+     "label": "not direct: a task",
+     "dir": "a>b"
+    },
+    {
+     "from": "w_run",
+     "to": "w_play",
+     "label": "its playbook",
+     "dir": "a>b"
+    },
+    {
+     "from": "w_run",
+     "to": "s_search",
+     "label": "its bridge",
+     "dir": "both"
+    },
+    {
+     "from": "w_run",
+     "to": "s_mesh",
+     "label": "the oracle",
+     "dir": "both"
+    },
+    {
+     "from": "s_mesh",
+     "to": "q_network",
+     "label": "find · ask",
+     "dir": "both"
+    },
+    {
+     "from": "q_reads",
+     "to": "s_mesh",
+     "label": "the oracle as a read",
+     "dir": "both",
+     "status": "decided"
+    },
+    {
+     "from": "s_search",
+     "to": "q_shape",
+     "label": "one shape for all",
+     "dir": "a>b",
+     "status": "decided"
+    }
+   ]
   }
  },
  "not_drawn": {
