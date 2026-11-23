@@ -19,9 +19,9 @@ from . import outbound as _outbound
 from . import sent as _sent
 from . import groups as _groups
 from . import names as _names   # V2-819: one resolver names every conversation the card shows
-# The READ side lives in views.py (names, thread/activity views, peek, autoresponder previews, the open reference,
+# The READ side lives in views.py (names, thread/activity views, peek, the open reference,
 # the effective notify policy). One direction only: views.py lazy-imports this module where it needs the store.
-from .views import (_activity_answer, _activity_chats, _autoresponder_preview, _autoresponder_view,
+from .views import (_activity_answer, _activity_chats,
                     _criteria_for, _find_chat_by_name, _group_chats, _notify_policy_view, _open_ref,
                     _chat_digest_answer, _peek_answer, _search_archive_answer, _thread_meta,
                     _thread_view)
@@ -126,8 +126,6 @@ def view_data(q: str = "") -> dict:
         "lens_criteria": {p: c for p in _PLATFORMS if (c := _criteria_for(db, p))},
         "activity_chats": [row for p in _PLATFORMS if (c := _criteria_for(db, p))
                            for row in _activity_chats(db, p, c["window_h"])],
-        # The autoresponder state, for the settings panel and read_widget (V2-624); only configured platforms.
-        "autoresponder": _autoresponder_view(db),
         # A message to a person, being written on screen right now (see `_COMPOSE_*`): the card types it into
         # that conversation's box and presses send at `send_at`, the moment the queued order is released.
         "composing": composing,
@@ -149,7 +147,7 @@ from .found_mail import (  # noqa: E402,F401 — re-exported under their names
 
 # The action handlers live in `actions/`, imported back under their names (that package reads this module).
 from .actions import (  # noqa: E402,F401
-    _a_show_view, _a_fetch_now, _a_set_autoresponder, _a_clear_autoresponder,
+    _a_show_view, _a_fetch_now,
     _a_search_archive, _a_peek, _a_reply, _a_draft, _a_send_draft, _a_send_to, _a_forward,
     _a_unread, _a_set_signature, _a_set_signature_line, _a_clear_signature, _a_hide, _a_set_notify, _a_unhide,
     _a_open, _a_close, _a_load_more, _a_readchat, _a_archive, _a_chats_more,
@@ -168,8 +166,6 @@ from . import mailbox as _mailbox  # noqa: E402
 ACTIONS = {
     "show_view": _a_show_view,
     "fetch_now": _a_fetch_now,
-    "set_autoresponder": _a_set_autoresponder,
-    "clear_autoresponder": _a_clear_autoresponder,
     "search_archive": _a_search_archive,
     "peek": _a_peek,
     "chat_digest": _a_peek,

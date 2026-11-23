@@ -112,15 +112,11 @@ def test_open_by_identity_only_opens_what_we_hold():
 
 
 def test_a_reset_preserves_the_operator_configuration():
-    """`blank()` (the operator's Reset) wipes messages and queues — never the autoresponder he set for his
-    vacation nor his view criteria: a reset that silently stops answering in his name is the worse surprise."""
-    from widgets.mensajeria import autorespond
+    """`blank()` (the operator's Reset) wipes messages and queues — never his view criteria."""
     _seed_threads()
     db = data.load_db()
-    autorespond.set_config(db, "whatsapp", text="De vacaciones")
     db["lens_criteria"] = {"telegram": {"window_h": 48.0}}
     wstore.save("mensajeria", db)
     fresh = data.blank()
-    assert fresh["autoresponder"]["whatsapp"]["text"] == "De vacaciones"
     assert fresh["lens_criteria"] == {"telegram": {"window_h": 48.0}}
     assert fresh["items"] == [] and fresh["threads"] == {}

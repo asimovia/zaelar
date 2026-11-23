@@ -53,7 +53,6 @@ _STILL_ASK = [
     ("agenda", "drop_project", {"projectId": "p2"}, "congela el proyecto entero"),
     ("youtube", "clear_history", {}, "borra el historial"),
     ("mensajeria", "clear_signature", {}, "borra mi firma"),
-    ("mensajeria", "set_autoresponder", {"text": "estoy fuera"}, "activa el autorrespondedor"),
 ]
 
 

@@ -77,8 +77,7 @@ def outbox_queue(db: dict, ref: str, platform: str, chat_id, key: str, text: str
     """Record a send the card just made. `key` is the composer's own conversation key, so the card finds its row.
 
     The row also names WHO the order was for (`name`, `contactId`): it is the record of OUR order, so the end state
-    of a send (`send_to`, `forward`, `send_draft`) is read here — a message he typed on his phone, or an
-    autoresponder's, lands in the conversation but never opens a row of this outbox."""
+    of a send (`send_to`, `forward`, `send_draft`) is read here — a message he typed on his phone lands in the conversation but never opens a row of this outbox."""
     row = {"ref": str(ref), "platform": str(platform or ""), "chatId": str(chat_id or ""), "key": str(key or ""),
            "name": str(name or ""), "contactId": str(contact_id or ""),
            "text": str(text or "")[:4000], "state": "queued", "reason": "", "at": time.time()}

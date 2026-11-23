@@ -5,7 +5,7 @@ lane is not a field a caller fills in the order — it is set ONCE, by the code 
 reserved payload key `_lane`, and read here for the length of that one `apply_action` call. An action that runs
 another (`forward` → `send_to`, a mail draft saved and sent) keeps the lane it came in with.
 
-An act with no lane, or with a lane the switch holds, is refused where it would queue (`passes` raises `Held`): the
+An act with no declared lane is refused where it would queue (`passes` raises `Held`): the
 card answers «not sent» with the reason, and nothing is written.
 """
 from __future__ import annotations
@@ -60,7 +60,7 @@ def refusal(why: str) -> dict:
     """What a held act answers: nothing was sent, and why."""
     from ..words import say
     return {"ok": False, "error": "held", "held": why,
-            "message": say("held_outbound", "Sending is paused on this account right now, so nothing was sent.")}
+            "message": say("held_outbound", "This send came by no declared road, so nothing was sent.")}
 
 
 def early(action: str, payload: dict | None, *, sends: bool = False) -> dict | None:

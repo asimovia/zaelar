@@ -16,7 +16,7 @@ when both hold:
          exist because a rule subscribed, and the rule decides);
        · a live errand with a third party bound to a conversation there (an errand with no conversation yet waits on
          every channel it could be answered through);
-       · his own explicit preference about arrivals there: a notify level other than `never`, or the autoresponder on.
+       · his own explicit preference about arrivals there: a notify level other than `never`.
 
 The DEFAULT triage alone is not a listener: it sorts an inbox, and the next start sorts it just the same.
 
@@ -135,13 +135,12 @@ def _errand_threads() -> list[list[str]]:
 
 
 def _prefs() -> set[str]:
-    """Channels where he asked to hear about arrivals (notify level) or to answer them (autoresponder)."""
+    """Channels where he asked to hear about arrivals (notify level)."""
     try:
         from connectors.messaging import store
-        from widgets.mensajeria import autorespond, policy
+        from widgets.mensajeria import policy
         db = store.load()
-        return {c for c in CATCH_UP if policy.policy_for(db, c)["notify"] != "never"
-                or autorespond.config_for(db, c)["enabled"]}
+        return {c for c in CATCH_UP if policy.policy_for(db, c)["notify"] != "never"}
     except Exception as e:  # noqa: BLE001
         logger.debug(f"listeners: messaging preferences unreadable: {e!r}")
         return set()

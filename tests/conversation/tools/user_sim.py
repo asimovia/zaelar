@@ -11,7 +11,7 @@ its goals are met or given up, or at `--max-turns`.
 
 Pieces of one turn are posted `after_ms` apart without waiting (as a person types in bursts or pauses mid-sentence);
 the next turn starts after the last answer arrived plus a reaction gap drawn from the profile. Everything goes through
-`/api/flash/say` on a DISPOSABLE engine started with `ZAELAR_HOLD_OUTBOUND=all` — never the operator's.
+`/api/flash/say` on a DISPOSABLE engine (every connector off) — never the operator's.
 
 Per conversation it keeps the transcript, the structure it imposed, and what the engine did (tools, model turns,
 Jev reads, tasks), and at the end asks the judge (the engine's ONE judge, Claude Code with the licence) for J1–J5 and

@@ -1282,3 +1282,4 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 3   # 2026-11-22: a question the asker pu
 _PACKAGE_CEILINGS["widgets"] += 13
 _TOTAL_MAX += 16
 _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # 2026-11-22 (Auditor): a line carries the ask it voices or shows, one question
+_TOTAL_MAX -= 284   # 2026-11-23 (operator): ZAELAR_HOLD_OUTBOUND retired — no variable decides whether the agent works; the errand reply is a worker task, the autoresponder and the bounded stream turn are gone

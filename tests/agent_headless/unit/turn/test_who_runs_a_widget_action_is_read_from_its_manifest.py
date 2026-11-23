@@ -86,7 +86,7 @@ def test_every_declaration_says_what_is_true(wid, act, spec):
     ("mensajeria", "reply", {"confirm": True}),                                  # I2
     ("agenda", "rsvp_meeting", {"consent_class": None}),                         # I3
     ("navegador", "click", {"lane": "browser"}),                                 # I4
-    ("mensajeria", "set_autoresponder", {"worker": False}),                      # I5
+    ("mensajeria", "send_to", {"worker": False}),                                # I5
     ("mensajeria", "create_group", {"consent_class": "calendar.rsvp"}),          # I1: a harmless type over people
 ], ids=["I2", "I3", "I4", "I5", "I1"])
 def test_disarmed_each_incoherence_of_the_sweep_is_red_again(monkeypatch, wid, act, patch):
@@ -114,12 +114,10 @@ def test_a_leaving_acts_yes_is_its_exit_doors_by_its_type():
     from nucleo.workers import exit_risk
     for w, a, p in (("mensajeria", "reply", {"n": 1, "text": "w_hola"}),
                     ("mensajeria", "send_draft", {}), ("mensajeria", "compose", {"to": "w_ana", "text": "w_hi"}),
-                    ("agenda", "invite", {"who": "w_stranger@example.com"}),
-                    ("mensajeria", "set_autoresponder", {"platform": "whatsapp", "text": "w_away"})):
+                    ("agenda", "invite", {"who": "w_stranger@example.com"})):
         assert exit_risk.asks_by_itself(w, a, p), f"{w}:{a}"
     for a in ("reply", "send_draft", "compose"):
         assert exit_risk.family("mensajeria", a) == "send", a
-    assert exit_risk.family("mensajeria", "set_autoresponder") != "send", "turning it on is not a message to send now"
     assert not exit_risk.asks_by_itself("agenda", "rsvp_meeting", {"title": "w_sync", "answer": "accepted"})
 
 
@@ -207,11 +205,12 @@ def test_a_declared_lane_is_a_lane():
 
 
 @pytest.mark.parametrize("wid,act,spec", LANED, ids=[f"{w}:{a}" for w, a, _s in LANED])
-def test_an_act_whose_own_lane_is_held_is_refused_before_he_is_asked(door, monkeypatch, wid, act, spec):
-    """Measured on his engine's switch: an invitation goes by the calendar's lane, which was held — he was asked his yes
-    and the act failed after it. The door asks the act's REAL lane first."""
+def test_an_act_whose_own_lane_is_not_declared_is_refused_before_he_is_asked(door, monkeypatch, wid, act, spec):
+    """An invitation goes by the calendar's lane: the door asks the act's REAL lane first, so a lane no road declares
+    is refused before he is asked his yes, never after it."""
     monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
-    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", spec["lane"])          # only that lane is held
+    assert not door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}}).refused   # its own lane leaves
+    monkeypatch.setattr(door, "_lanes_of", lambda w, a: ("w_nobody",))
     call = {"widget_id": wid, "action": act, "payload": {}}
     ex = door.gate(_rec(), call)
     assert ex.refused and "held" in ex.refused and not ex.question, ex
@@ -282,7 +281,6 @@ def test_the_act_his_yes_runs_carries_its_lane(door, monkeypatch, wid, act, spec
     — re-crossed, the door's question gave the call back WITHOUT its lane. His yes runs `on_yes`, stamped."""
     from connectors import exit as lanes
     monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
-    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "")
     ex = door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}})
     if ex.refused or not ex.question:
         pytest.skip("this call is refused or released here: no question retains it")
@@ -300,7 +298,6 @@ def test_his_yes_runs_the_retained_act_by_its_lane(door, monkeypatch):
     from nucleo.switchboard import act as sb
     monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
     monkeypatch.setattr(sb, "read_his_go_ahead", lambda *a, **k: None, raising=False)
-    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "")
     ran = []
 
     async def _exec(action, payload, rec):

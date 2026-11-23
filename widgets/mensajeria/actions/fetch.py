@@ -1,4 +1,4 @@
-"""Messaging actions that ask the CONNECTOR or read without changing the screen: fetch_now, the autoresponder,
+"""Messaging actions that ask the CONNECTOR or read without changing the screen: fetch_now,
 search_archive, peek, unread and archive/trash in the real mailbox.
 
 Every module-level name of `data` is read through it (`_d.<name>`), so a patch on `data` still governs every call.
@@ -37,43 +37,6 @@ def _a_fetch_now(action, payload) -> dict:
                        "detail": "se lo he pedido al conector; las conversaciones de ese período irán "
                                  "apareciendo en unos segundos"},
             **_d.view_data()}
-
-
-# THE AUTORESPONDER (V2-624). Config only: the decision runs in
-# autorespond.py at the owner's ingest, the send travels the same reply seam a dictated reply uses.
-def _a_set_autoresponder(action, payload) -> dict:
-    from .. import autorespond
-    raw = str(payload.get("platform") or "all").strip().lower()
-    plats = list(_d._PLATFORMS) if raw in ("all", "todas", "todos", "") else [_d._PLAT_ALIASES.get(raw, raw)]
-    if any(p not in _d._PLATFORMS for p in plats):
-        return {"ok": False,
-                "error": "set_autoresponder necesita `platform`: 'whatsapp', 'telegram', 'email' o 'all'"}
-    text = payload.get("text")
-    enabled = payload.get("enabled")
-    db = _d.load_db()
-    if enabled and not str(text or "").strip() and \
-            not any(autorespond.config_for(db, p)["text"] for p in plats):
-        return {"ok": False,
-                "error": "no hay ningún mensaje que responder — pásame `text` con lo que debe contestar"}
-    try:
-        for p in plats:
-            autorespond.set_config(db, p, text=text, hours=payload.get("hours"), enabled=enabled)
-    except ValueError as e:
-        return {"ok": False, "error": str(e)}
-    _d.store.save(_d.WIDGET_ID, db)
-    return {"ok": True, "result": {"autoresponder": _d._autoresponder_view(db)}, **_d.view_data()}
-
-
-def _a_clear_autoresponder(action, payload) -> dict:
-    from .. import autorespond
-    raw = str(payload.get("platform") or "all").strip().lower()
-    plats = list(_d._PLATFORMS) if raw in ("all", "todas", "todos", "") else [_d._PLAT_ALIASES.get(raw, raw)]
-    db = _d.load_db()
-    for p in plats:
-        if p in _d._PLATFORMS:
-            autorespond.clear_config(db, p)
-    _d.store.save(_d.WIDGET_ID, db)
-    return {"ok": True, "result": {"autoresponder": _d._autoresponder_view(db)}, **_d.view_data()}
 
 
 # `peek` (V2-624), `search_archive` and `chat_digest` (V2-628) are ANSWER-ONLY: answer_action returns the conversation's content and nothing here has

@@ -1616,21 +1616,6 @@ DOMAINS: list[dict] = [
                                 "desconocido no mueven NADA (sombra, sin tools, dirección fija, ⏻)",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/test_an_errand_wakes_when_the_world_answers.py"]},
-        # V2-684 — 3.41 y 3.42 miden las PIEZAS con los vecinos doblados; esto conduce el ARCO, que es donde
-        # vive todo lo interesante de un encargo: es la única forma en la que «contesta dentro de diez
-        # horas», «quiere hablar con Ricart», «no contesta nunca» y «el mensaje no llegó a salir» se
-        # distinguen entre sí. Un solo doble en el TRANSPORTE (`harness/errand_world.py`) y otro para el
-        # turno del tercero; entre medias todo es producto. Y trae la mitad que el operador dijo que más le
-        # importa —«sin necesidad de que lo tengamos que programar»—: el mismo arco con las palabras
-        # cambiadas (reunión→cena), sin playbook ninguno, y con SU fichero mandando sobre génesis.
-        # ⚠️ El arco encontró un defecto real de V2-683: la respuesta que compone el encargo se quedaba en
-        # `pending_send` para siempre (la única purga vivía dentro de `_Owner.handle`), así que un encargo
-        # ARMADO no habría contestado a nadie. Invisible en sombra, que es por lo que sobrevivió.
-        {"id": "3.43", "title": "El encargo de punta a punta: nace de un sí, sigue la conversación diez "
-                                "horas después, se bloquea si piden al operador, caduca si nadie contesta — "
-                                "y aguanta el cambio de palabra",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/test_an_errand_runs_the_whole_errand.py"]},
         # V2-684 — la puerta de ARMADO, convertida en un número. La condición del operador para entregar la
         # autoridad es «unos cuantos encargos reales cuyas decisiones en sombra lea y le parezcan bien, con
         # CERO que hubieran escrito a la persona equivocada»: eso es una medida, y no había instrumento.
@@ -4596,11 +4581,10 @@ DOMAINS: list[dict] = [
         # durable ledger, hours window with wrap-around). The rendered file proves the bar/rows/buttons
         # actually paint and fire — a criterion whose bar never paints is a silent mode.
         {"id": "4.134", "title": "Mensajería pro: criterio de actividad por plataforma, fetch_now, peek "
-                                 "(la conversación entera al cerebro) y el autorrespondedor",
+                                 "(la conversación entera al cerebro)",
             "ch": UNIT,
             "paths": ["tests/browser/unit/mensajeria/test_view_criteria_and_the_fetch_door.py",
                       "tests/browser/unit/mensajeria/test_peek_hands_the_conversation_whole.py",
-                      "tests/browser/unit/mensajeria/test_the_autoresponder_speaks_once_and_never_in_groups.py",
                       "tests/browser/e2e/mensajeria/test_the_activity_lens_paints_and_clears.py"]},
         # V2-654 — the microphone switch. Two halves of ONE fact and they are tested apart because they fail
         # apart: the frontend node is a RATCHET (nobody writes the mic state outside `services/mic.js`, and
@@ -5810,14 +5794,11 @@ DOMAINS: list[dict] = [
             "tests/connectors/unit/email/test_mailbox.py", "tests/connectors/unit/email/test_oauth.py",
             "tests/connectors/unit/email/test_providers.py"]},
         # The exit door: every order to a connector carries the lane that asked for it, is counted, and is held —
-        # answered as «not sent» — when the lane is unknown or the hold switch names it.
-        {"id": "5.77", "title": "An order leaves by ONE door: its lane, its count, and the switch that holds it",
+        # answered as «not sent» — when the lane is unknown. No variable holds a declared lane.
+        {"id": "5.77", "title": "An order leaves by ONE door: its lane, its count, and the unlabelled order it holds",
             "ch": UNIT, "paths": ["tests/connectors/unit/messaging/test_every_order_leaves_by_one_door.py",
                                   "tests/infrastructure/unit/test_a_message_leaves_by_one_door.py",
-                                  "tests/agent_headless/unit/send/test_the_hold_switch_holds_an_errands_reply.py",
-                                  "tests/browser/unit/agenda/test_a_held_install_sends_no_invitation.py",
                                   "tests/agent_headless/unit/send/test_a_preflight_writes_nothing.py",
-                                  "tests/agent_headless/unit/send/test_the_hold_switch_holds_a_workers_act.py",
                                   "tests/agent_headless/unit/send/test_the_acts_that_always_leave_are_declared.py"]},
         {"id": "5.2", "title": "Mensajería (ingest/reply)", "ch": UNIT, "paths": [
             "tests/connectors/unit/messaging/test_ingest.py", "tests/connectors/unit/messaging/test_reply.py",
@@ -6455,8 +6436,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_a_parked_errands_yes_is_the_briefs_pick.py"]},
         {"id": "2.1623", "title": "The words ratchet sees every regex the code writes (V2-857 review): `re.compile` through any alias (`import re as _re`) and every inline `re.search/sub/…` whose pattern is written in the call are counted, so a rail removed or added through an alias moves the count; the exit door's slot rules are one table keyed by their own function names, in order (no second list of names)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_the_words_counter_sees_every_regex.py"]},
-        {"id": "2.1617", "title": "A stream rule that only answers takes the BOUNDED turn (V2-857 phase 7, ES/EN): one stream task, two playbooks chosen by what his rules GRANT — «cuando me escriba Quinn, dile que estoy de viaje» (`may: [message]`) → one model turn with no tools, the engine sends to the same chat through `mandate.deliver`, no session; a `schedule` grant or an answer that `needs_hands` → the worker session; an unreadable answer sends nothing and the row rests failed; disarmed (`fits` False) the answering rule takes the session",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_stream_rule_that_only_answers_takes_the_bounded_turn.py"]},
         {"id": "2.1616", "title": "A card's delete or restore, a cluster connect and a held cluster send wait on a ROW (V2-857 phase 3, «sí, tarea con fila»): asked through the one asker, his yes (the brief's pick, the button, his words) runs the same door once, a no ends the row; the browser click reads his yes through the one reader",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_a_card_gesture_waits_on_its_row.py"]},
         {"id": "2.1615", "title": "Every act of a worker that leaves crosses ONE declared exit door (V2-857 phase 5, ES/EN): the acts that leave are declared once (`exit_gate.EXITS`), the bridge and the answer path ask `exit_gate.leave` and nothing by name, each exit records its event type (`messaging.send_new@whatsapp`, `errand.mesh_serve@mesh`), person, channel and verdict; an undeclared act crosses no door; disarmed (nothing declared) a send leaves through no door",
@@ -6471,8 +6450,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_his_rule_about_a_leaving_class_reaches_its_exit.py"]},
         {"id": "2.1610", "title": "One vocabulary of events (V2-857 phase 1): every class the code names is a declared event type (`nucleo/events/vocabulary`); the rule reader's topics, the scopes a rule may name, the mandate's grants, a leaving class's default level and the effect a manifest action carries by its class are all read off that one table",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_one_vocabulary_of_events.py"]},
-        {"id": "2.1609", "title": "One arriving message, one answer (V2-857 P0-4): the autoresponder yields to whoever else owns the message — a waiting task, an errand's thread, a standing rule whose declared fields it carries (`flow_events.owned`, no model call)",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_an_arriving_message_gets_one_answer.py"]},
         {"id": "2.1608", "title": "A standing rule's grant is read by the exit it names (V2-857 P0-3): one grant vocabulary (`mandate.MAY`) the rule reader asks for, old words read as their act, the exit door reading the same words",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_a_rules_grant_is_read_by_the_exit_it_names.py"]},
         {"id": "2.1607", "title": "A task matter's question is a durable ask he can answer (V2-857 P0-2): `task_event.told(ask=True)` goes through the one asker with its ask_id, and his answer ends the row's wait",
@@ -7849,7 +7826,7 @@ DOMAINS: list[dict] = [
         {"id": "13.51", "title": "The `complete` bench (§1.6 quater's gate) on the frozen labelled set `fixtures/complete/v3` (`--set v3`, each item read three times and decided by majority; or items from the frozen corpus — a thought cut after a piece that ends with a mark (unmarked cuts fill when there are too few, reported apart), and whole thoughts — asked alone with the real prefix on the routing table's voice model; per language at least 6 of 10 incomplete read false and 85 of 100 complete read true, a missing field against (by request)",
             "ch": UNIT, "live": True, "cmd": "./.venv/bin/python -m tests.conversation.benchmarks.complete_bench --set v3 --samples 3 --lang es en",
             "paths": ["tests/conversation/benchmarks/complete_bench.py"]},
-        {"id": "13.52", "title": "A disposable engine with the manager switched on for the live passes: its own port, database, workspace and logs; ZAELAR_CONVERSATION=1, ZAELAR_HOLD_OUTBOUND=all and the language (the three conditions the switch fails closed on); Rowan, Inworld and three appointments seeded (by request)",
+        {"id": "13.52", "title": "A disposable engine with the manager switched on for the live passes: its own port, database, workspace and logs; ZAELAR_CONVERSATION=1 and the language (the conditions the switch fails closed on); Rowan, Inworld and three appointments seeded (by request)",
             "ch": CHAT, "live": True, "cmd": "./.venv/bin/python -m tests.conversation.e2e.sandbox --lang es",
             "paths": ["tests/conversation/e2e/sandbox.py"]},
         {"id": "13.53", "title": "The live instruments judge what they claim (v3.1 B7): the suite's judge goes red on a request closed twice or never, a forbidden route where gated, an act or a task left, another owner, and stays green on a route that is only a rate; the suite runs end to end over the manager in-process with a scripted model (an act refused by the gateway is no effect); the bench reads the order's field, a missing one counts against, its gate is the design's; the sandbox boots with the switch on, every write held, the language and Rowan",

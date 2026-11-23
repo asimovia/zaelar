@@ -68,9 +68,6 @@
     "firma",
     "mi firma",
     "firma de correo",
-    "autorespondedor",
-    "autoresponder",
-    "respuesta automática",
     "resume",
     "resumen"
   ],
@@ -515,30 +512,6 @@
       },
       "view": true,
       "safe": true
-    },
-    "set_autoresponder": {
-      "desc": "Activa un AUTORRESPONDEDOR («pon un autorrespondedor en WhatsApp: estoy de vacaciones»): contesta solo con `text`, UNA vez por chat cada 24 h, NUNCA en grupos, y en email solo a correos dirigidos a él. `hours` opcional acota la franja horaria («22:00-08:00», admite cruzar medianoche). Cada plataforma puede llevar su propio mensaje",
-      "payload": {
-        "platform": "string (whatsapp|telegram|email|all)",
-        "text": "string (lo que debe contestar)",
-        "hours": "string opcional (franja «HH:MM-HH:MM»)",
-        "enabled": "bool opcional (false = dejar configurado pero apagado)"
-      },
-      "types": {"enabled": "bool"},
-      "confirm_q": "¿Activo el autorrespondedor con ese mensaje? Contestará él solo en tu nombre.",
-      "fans_out": true,
-      "lane": "autorespond",
-      "consent_class": "messaging.autoresponder_on",
-      "done_when": {"widget": "mensajeria", "field": "autoresponder", "expect": "changed"}
-    },
-    "clear_autoresponder": {
-      "direct": true,
-      "desc": "Apaga y borra el autorrespondedor (de una plataforma, o de todas sin `platform`)",
-      "payload": {
-        "platform": "string opcional (whatsapp|telegram|email|all)"
-      },
-      "safe": true,
-      "worker": false
     },
     "chat_digest": {
       "direct": true,

@@ -824,8 +824,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  rule (a missing fact, a radius beyond what he named, his rule for its class: `action_mode_now`, `runner=False`). It
  names a leaving type of the one vocabulary (C11: `calendar.rsvp`, `messaging.autoresponder_on`); one that acts in his
  name over other people asks by it; a `lane` is declared only by an act that leaves. An explicit `escalate`
- that does not leave stays refused to a worker. The worker's lane (`worker`, his yes at the exit door) is one the
- manager carries (`declared.json` `sends_by`). — since 2026-11-22 (INI-078) · nodes 2.1825 ·
+ that does not leave stays refused to a worker. — since 2026-11-22 (INI-078) · nodes 2.1825 ·
  `widgets/actions.py`, `widgets/effects.py`, `nucleo/conversation_host/acts_widget.py`, `nucleo/conversation_host/prefix.py`,
  `nucleo/cli/worker_policy.py`, `nucleo/request/send_errand.py` (the worker's method for that act).
 - **CRIT-T2 · `circuit.settle` is the only writer of an ending.** `done | failed | cancelled` is written for every row
@@ -918,12 +917,11 @@ of its ending. The manager keeps the conversation; the row is what both read.
  per item, one item at a time, with a budget per event, recycled after a bounded number of items, held while the agent
  is stopped, under the mandate the rule grants (CRIT-T5 for the rest). — since 2026-11-05 · nodes 2.1172, 2.1011 ·
  `rules/subscriptions.py`, `nucleo/events/stream.py`.
-- **CRIT-T12 · One stream task, two playbooks, chosen by what his rules GRANT.** A stream item whose rules grant only
- a reply (`may` = `message`, read through `mandate.acts`) takes the BOUNDED turn: one model turn holding no tools, the
- item marked untrusted data, and the ENGINE sends — only to the conversation the item came from, through
- `mandate.deliver` (sent · held as a draft · dropped by his «never»). Any other grant, or a model answer that
- `needs_hands`, takes the worker session; an unreadable answer sends nothing and the row rests `failed`. The choice is
- never read off his words. — since 2026-11-06 · nodes 2.1617, 2.1172 · `nucleo/events/stream_reply.py`, `nucleo/events/stream.py`.
+- **CRIT-T12 · A stream item, and an errand's answer, are worker tasks.** Every stream item takes the worker session
+ under what his rules GRANT; an answer on an errand's conversation resumes the errand's own task as a worker task under
+ its mandate (`watch._fire_wakes` → `worker_api_resume.resume_soon`). No turn of its own writes to the party: what
+ leaves crosses the worker's exit door. — since 2026-11-23 (was: a bounded no-tools turn the engine sent from) ·
+ `nucleo/events/stream.py`, `nucleo/errands/watch.py`.
 
 - **CRIT-T13 · A task lives until its own time, ends archived in place, and is reopened by his words a while.** An
  open task of the queue carries `lives_until` (his order's bound, or its owner's): past it, pending or waiting, the

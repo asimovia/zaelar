@@ -882,11 +882,6 @@
   "screen",
   "network"
  ],
- "sends_by": [
-  "owner",
-  "hand",
-  "worker"
- ],
  "proof": {
   "counters": [
    "manager_runs",

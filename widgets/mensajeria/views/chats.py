@@ -1,6 +1,6 @@
 #
 # views/chats.py — the read side of the chat LISTS: the per-platform activity criteria and their rows, the grouped
-# inbox, the open reference, the effective notify policy and the autoresponder previews. Same one-directional seam
+# inbox, the open reference, and the effective notify policy. Same one-directional seam
 # as the rest of `views/`: anything that needs data.py imports it LAZILY inside the function.
 #
 import time
@@ -64,45 +64,6 @@ def _activity_answer(db: dict, platform: str) -> dict:
         out["detail"] = (f"solo tengo {len(rows)} conversación(es) guardadas en esa ventana — "
                          f"fetch_now {{platform:'{platform}'}} le pide al conector la actividad real del período")
     return out
-
-
-def _autoresponder_preview(payload: dict) -> dict | None:
-    """Validation + preview for set_autoresponder on the backed route — computed on a COPY, because this hook
-    must never write (the owner persists). The ack the model sees has to say what WILL be active."""
-    from .. import autorespond, data as _d
-    raw = str(payload.get("platform") or "all").strip().lower()
-    plats = list(_d._PLATFORMS) if raw in ("all", "todas", "todos", "") \
-        else [_d._PLAT_ALIASES.get(raw, raw)]
-    if any(p not in _d._PLATFORMS for p in plats):
-        return {"ok": False,
-                "error": "set_autoresponder necesita `platform`: 'whatsapp', 'telegram', 'email' o 'all'"}
-    db = _d.load_db()
-    text = payload.get("text")
-    if payload.get("enabled") and not str(text or "").strip() and \
-            not any(autorespond.config_for(db, p)["text"] for p in plats):
-        return {"ok": False,
-                "error": "no hay ningún mensaje que responder — pásame `text` con lo que debe contestar"}
-    preview = {}
-    try:
-        for p in plats:
-            scratch = {"autoresponder": {k: dict(v) for k, v in (db.get("autoresponder") or {}).items()
-                                         if isinstance(v, dict)}}
-            preview[p] = autorespond.set_config(scratch, p, text=text, hours=payload.get("hours"),
-                                                enabled=payload.get("enabled"))
-    except ValueError as e:
-        return {"ok": False, "error": str(e)}
-    return {"result": {"autoresponder": preview,
-                       "detail": "queda configurado; responde una sola vez por chat cada 24 h, nunca en "
-                                 "grupos, y en email solo a correos dirigidos a él"}}
-
-
-def _autoresponder_view(db: dict) -> dict:
-    try:
-        from .. import autorespond, data as _d
-        raw = db.get("autoresponder") or {}
-        return {p: autorespond.config_for(db, p) for p in _d._PLATFORMS if p in raw}
-    except Exception:
-        return {}
 
 
 def _group_chats(items: list) -> list:

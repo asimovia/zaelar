@@ -9,8 +9,8 @@ adapters (`zaelar-conversation-adapter.md` is the speech half of that contract);
 
 `nucleo/conversation_host/` is the engine side. There is no mode and no old path to fall back to: every session —
 voice, a typed line, the text channel, a step of his list — goes by the manager. It still runs only when it may (it
-fails closed): every outside write held but the lanes it carries, each with his yes (`ZAELAR_HOLD_OUTBOUND=all` or
-`all,-owner`), its language chosen and its configuration passing. Short of that the session answers NOTHING and the
+fails closed): its language chosen and its configuration passing — no variable decides whether the agent works
+(`ZAELAR_HOLD_OUTBOUND` was retired on 2026-11-23: unset, it left every cloud account mute). Short of that the session answers NOTHING and the
 reason is put on his screen (`switch.silent`, an alert). Nothing of the engine imports the host at its top: every import
 of it is inside a function. One `Conversation` runs per account, in its own thread.
 
@@ -114,9 +114,8 @@ in. Before the model is called, his words pass the host's `Route` (`routing.py`)
 only a verbatim shortcut acts there, as the declared call the model would make; an open process gets his words only by
 the model's `task_say(#n)`. A message is a worker's task like any act that leaves (`widget_action` or `start_task`,
 named without fields and opened with his words): nothing leaves before his yes at the exit door, read for the question
-he heard by its `ask_id`. The switch lets the manager run with every other outside write held but the lanes it carries
-(`declared.json` `sends_by`; his hand on a card and a task's worker's act he said yes to, each let go with a minus in
-`ZAELAR_HOLD_OUTBOUND`). His words of every answered batch are filed by the
+he heard by its `ask_id`. What leaves goes by a declared lane (`connectors/exit.LANES`: his hand on a card, a task's
+worker's act, an errand's mandate, a calendar invitation); an order by no declared lane is held. His words of every answered batch are filed by the
 memory agent (`record.py`, typed or voice as they came; a batch closed silent is never filed), and a note he leaves for
 support is an act of its own (`note_for_support`): his words kept on the timeline, nothing else done. The agent
 itself is changed by its own doors (`acts_self.py`): its name, how it listens, the rules and the style he dictates
@@ -283,5 +282,4 @@ produces a flow for it to read.
 
 The package runs for his text and his voice (the only path). It READS, STOPS and carries out the canvas and panel
 acts, a widget's `direct` actions (music and video included), his tasks (every act that leaves is one, a message
-included), the agent itself and a widget's life, and his network. A lane not let go in `ZAELAR_HOLD_OUTBOUND` stays
-held at the gateway.
+included), the agent itself and a widget's life, and his network.

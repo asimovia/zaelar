@@ -260,9 +260,6 @@ def run(db: dict, payload: dict) -> dict:
 
     note = str(payload.get("message") or payload.get("text") or "").strip()
     via = _via(payload)
-    if (held := door.check("invite", door.INVITE)):      # the install's outbound switch: no rung runs while held
-        return {"ok": False, "error": held,
-                "message": say("agenda", "say_invite_held", "Invitations are held on this install: nothing was sent.")}
     # RUNG 1 — the meeting has a calendar behind it: the calendar sends the invitation. He may NAME the rung
     # (`via: email`) for this call only: then the .ics goes by mail even when a calendar is behind the meeting.
     s = _gcal().svc()
@@ -350,7 +347,7 @@ def _offer_second_rung(payload: dict, guests: dict, why: str) -> dict:
 
 def _mail_invitation(m: dict, guests: dict, note: str) -> dict:
     """The .ics rung. It leaves through THE exit door (`connectors/exit.leave`, lane `invite`) every other message
-    uses, so it is archived, echoed, counted and held exactly like anything else this house sends."""
+    uses, so it is archived, echoed and counted exactly like anything else this house sends."""
     try:
         from connectors.calendar import ics as _ics
         from connectors.email import config as _mailcfg
@@ -382,9 +379,6 @@ def _mail_invitation(m: dict, guests: dict, note: str) -> dict:
                                   "subject": str(m.get("title") or "Invitación"), "text": body,
                                   "ics": text, "ics_method": "REQUEST", "lane": door.INVITE}):
             sent.append(addr)
-    if not sent:
-        return {"ok": False, "error": door.reason(door.held(door.INVITE) or door.SWITCH, door.INVITE),
-                "message": say("agenda", "say_invite_held", "Invitations are held on this install: nothing was sent.")}
     return {"ok": True, "invited": sent, "already": [], "how": "email",
             "message": say("agenda", "say_invited_email", "Invitation emailed to {who}.", who=", ".join(sent))}
 

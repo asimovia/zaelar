@@ -26,7 +26,6 @@ class _Session:
 
 @pytest.fixture
 def switched(monkeypatch):
-    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "all")
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     from config import settings
     monkeypatch.setattr(settings, "_read", lambda: {})
@@ -36,8 +35,7 @@ def switched(monkeypatch):
 
 @pytest.fixture
 def refused(monkeypatch):
-    monkeypatch.delenv("ZAELAR_HOLD_OUTBOUND", raising=False)          # too little held: the manager may not run
-    monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "")          # no language chosen yet: the manager may not run
     return monkeypatch
 
 
@@ -65,7 +63,7 @@ def test_the_decision_is_read_once_per_session(switched):
     seen = _doors(switched)
     s = _Session()
     agent_events.receive_typed("w1", _emit=lambda *a, **k: None, session=s)
-    switched.delenv("ZAELAR_HOLD_OUTBOUND")                  # the install changes halfway: not this session
+    switched.setenv("ZAELAR_LANGUAGE", "")                  # the install changes halfway: not this session
     agent_events.receive_typed("w2", _emit=lambda *a, **k: None, session=s)
     assert seen["new"] == ["w1", "w2"]
 

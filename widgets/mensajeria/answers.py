@@ -21,11 +21,6 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
         return _d._search_archive_answer(payload)
     if action == "chat_digest":
         return _d._chat_digest_answer(payload)
-    if action == "set_autoresponder":
-        return _d._autoresponder_preview(payload)
-    if action == "clear_autoresponder":
-        return {"result": {"cleared": True,
-                           "detail": "autorespondedor apagado y borrado — confírmaselo al operador"}}
     if action == "open":
         return _open(payload)
     if action == "load_more":

@@ -33,9 +33,9 @@ def blank() -> dict:
     cur = store.load(WIDGET_ID, {})
     if isinstance(cur.get("platforms"), dict):
         fresh["platforms"] = cur["platforms"]
-    # His own CONFIGURATION (autoresponder, view criteria — V2-624) and his unsent DRAFTS (V2-680) survive a reset:
+    # His own CONFIGURATION (view criteria — V2-624) and his unsent DRAFTS (V2-680) survive a reset:
     # a reset clears what arrived, never his settings or his own writing.
-    for k in ("autoresponder", "lens_criteria", "drafts"):
+    for k in ("lens_criteria", "drafts"):
         if isinstance(cur.get(k), dict) and cur.get(k):
             fresh[k] = cur[k]
     return fresh

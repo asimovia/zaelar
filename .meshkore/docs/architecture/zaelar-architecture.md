@@ -554,11 +554,9 @@ pump and routed by its own door, `route` (`nucleo/events/route.py`), and enters 
 for it (or its claimant, an errand bound to that conversation) resumes; a rule subscribed to it — an `on_event` row read
 once from his spoken rule (`rules/subscriptions.py`), matched on the event's declared fields — hands it to the stream
 worker (`nucleo/events/stream.py`: one `mode=recurring` row per stream, one item at a time, held while the agent is
-stopped, under the rule's mandate); else the source's own handling stands. The stream task has TWO playbooks, chosen by
-what the rules GRANT, never by his words (CRIT-T12): a rule that only answers (`may: [message]`) takes the BOUNDED turn
-(`nucleo/events/stream_reply.py` — one model turn with no tools; the engine sends to the item's own conversation through
-`mandate.deliver`); anything that needs hands, or an answer that says so, takes the worker SESSION (one always-on
-session per stream resumed by id per item, budget per event, recycled after a bounded number of items).
+stopped, under the rule's mandate); else the source's own handling stands. The stream task is the worker SESSION
+(CRIT-T12: one always-on session per stream resumed by id per item, budget per event, recycled after a bounded number of
+items), under what the rules GRANT, never by his words.
 
 ## 5h-bis. Acts that reach the real world — one consent door, one pending row, one surface
 
@@ -623,7 +621,7 @@ manifest (`send_to`) still reads his `ask`/`never` rule for its class and channe
 
 | Door | Decision | Why |
 |---|---|---|
-| Errand reply (`nucleo/errands/wake.py` → `errands/mandate.py`) | **Kept as a consequence bound, and routed inside it** | The mandate (`may: message`, `channels`) is his grant for that conversation: a reply it does not cover is held as a draft row of the mail card (what his «send it» sends), never sent on a class default. Inside it, `decide_act("messaging.send_new", channel=<thread>, his_yes=True)`: his «ask»/«never» for that channel still stops it. |
+| Errand reply (`nucleo/errands/watch.py` → the errand's task resumed as a worker task) | **Kept as a consequence bound, and routed inside it** | The mandate (`may: message`, `channels`) rides on the worker session (`rec.mandate`); its exit door reads it (`exit_gate.under_mandate` → `mandate.covers`) and his «ask»/«never» for that channel still stops it. |
 | Cluster message (`connectors/meshkore/bridge/` → `send_gate.py`) | **Routed** | Each `cluster.send` is `messaging.send_new@meshkore`, with connecting (his yes) as `his_yes`. Asked → one pending row under the Clusters id in `widgets/confirm.py`, op with `effects: external.send`; refused → not sent, said. A confirmed row is dispatched with `confirmed`, read by `send_gate.confirmed_tag` from both the voice/chat resolver and the Clusters tab's button. |
 | Worker's click (`widgets/navegador/click_gate.py`) | **Routed for what it can name; unreadable stays a bound** | `kind_of` names what the click IS; `CONSENT_OF` maps it to the event type `payment.authorize` or `web.commit`, whose declared level (critical · sensitive) the door reads, both `ask` in genesis — the gate's old behaviour. `may_act` asks `decide_act`: `allow` runs, `never` refuses. A page that cannot be read has no class and keeps asking. Since V2-857 phase 4 the errand's birth class is the brief's verdict alone (`errand.class_of`) — `nucleo/danger.py` no longer fills it from his words; only a critical class asks at birth, and a send is decided once, at its exit. |
 | Agenda invitation (`widgets/agenda/invite.py`) | **Kept — a follow-up, not a second gate** | The door decides `invite` once (`consent_scope` → `calendar.invite_agreed` / `invite_new_party`); `run` publishes what was decided and only refuses on a missing fact or a doubt. |

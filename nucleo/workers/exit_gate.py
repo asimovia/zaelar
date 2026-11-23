@@ -187,11 +187,11 @@ def gate(rec, payload: dict) -> Exit:
         out["payload"] = inner = {**inner, "playbook": named}
     channel = str(inner.get("platform") or inner.get("channel") or "")
     mandated = under_mandate(rec, "message", channel)
-    from connectors import exit as door           # the install's outbound switch, asked before any yes is asked for
+    from connectors import exit as door           # the one exit: an act by no declared lane never leaves
     lane = door.MANDATE if mandated else door.WORKER
     for road in (lane, *_lanes_of(wid, act)):       # every lane the act leaves by, asked BEFORE any question
         if (held := door.check(f"{wid}:{act}", road, inner)):
-            return Exit(payload, refused=f"outbound is held on this install ({held}): nothing was sent and nothing "
+            return Exit(payload, refused=f"this act has no declared way out ({held}): nothing was sent and nothing "
                                          "will be. Tell him so in one line and end.")
     go = {**out, "payload": door.by(lane, out["payload"])}   # the act PASSES: its lane stamped by code, never asked
     if mandated:

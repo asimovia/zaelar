@@ -19,7 +19,7 @@ import threading
 from pathlib import Path
 
 #: the switch on, every outside write held — without the hold the switch refuses the session (it fails closed)
-ENV = {"ZAELAR_CONVERSATION": "1", "ZAELAR_HOLD_OUTBOUND": "all", "ZAELAR_CONVERSATION_SANDBOX": "1"}
+ENV = {"ZAELAR_CONVERSATION": "1", "ZAELAR_CONVERSATION_SANDBOX": "1"}
 #: the sandbox's own config: its events keep their text (obfuscation is for a real account's stored events)
 V2 = {"privacy": {"obfuscate": False}}
 
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     tmp = None if a.keep else tempfile.TemporaryDirectory(prefix="zaelar-conv-sandbox-")
     workspace = a.keep or Path(tmp.name)
     eng, _seeded = boot(a.lang, workspace=workspace, port=a.port)
-    print(f"sandbox up: port {port_of(eng)} · lang {a.lang} · switch on · ZAELAR_HOLD_OUTBOUND=all · workspace {workspace}")
+    print(f"sandbox up: port {port_of(eng)} · lang {a.lang} · switch on · workspace {workspace}")
     print(f"proof: http://127.0.0.1:{port_of(eng)}/api/debug/conversation/me — Ctrl-C stops it", flush=True)
     done = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: done.set())

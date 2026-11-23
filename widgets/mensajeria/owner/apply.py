@@ -1,6 +1,6 @@
 #
 # owner/apply.py — what the owner does with what the bus BROUGHT: messages he sent or read in his own app, failed
-# sends, older history, chat-list and mailbox pages, the media sweep, the triage batch and the autoresponder.
+# sends, older history, chat-list and mailbox pages, the media sweep, and the triage batch.
 #
 from loguru import logger
 
@@ -198,74 +198,11 @@ class _Apply:
             if not items:
                 continue
             msgstore.upsert_items(platform, items)   # UI store + memory dump (kind='msg')
-            self._auto_reply(platform, items)        # V2-624: the autoresponder, AFTER storing, never instead
             notice = notify.deserving(items)
             logger.info(f"mensajeria: +{len(items)} from {platform} ({len(notice)} avisan)")
             if notice:
                 await notify.announce(_f._LABEL.get(platform, platform), notice)
 
-    def _auto_reply(self, platform: str, items: list[dict]) -> int:
-        """The autoresponder (V2-624). The DECISION lives whole in `autorespond.py`: never a group, email only when
-        addressed to him, inside the configured hours, once per chat per 24 h against a DURABLE ledger. The reply
-        travels the same `msg.reply` seam a dictated reply uses. The original item is NOT marked read nor removed:
-        an automatic «estoy fuera» announces the absence, the message still waits for him."""
-        try:
-            import time as _time
-            from datetime import datetime
-            from .. import autorespond
-            # His standing rule decides at the MOUTH (V2-712): «por defecto no autorrespondemos» is HIS rule, preset in
-            # genesis, and turning the responder on IS him changing it (`autorespond.set_config` → `consent.set_class`,
-            # the one door code writes a rule through). Since V2-857 each reply is read by the one act door with the
-            # person it goes to, so his «never» for one contact stops her reply too.
-            from nucleo import consent as _consent
-            from widgets import directory as _directory
-            db = msgstore.load()
-            if not autorespond.config_for(db, platform)["enabled"]:
-                return 0
-            from connectors import exit as door
-            now_ts = _time.time()
-            now = datetime.now()
-            sent = 0
-            for it in items:
-                text = autorespond.should_reply(db, it, now_ts, (now.hour, now.minute))
-                if not text or _owned_elsewhere(platform, it):
-                    continue
-                if _consent.decide_act("messaging.autorespond", channel=platform,
-                                       subject=_directory.subject_of(platform, it.get("chatId") or it.get("senderId"))
-                                       ).get("verdict") != _consent.RUN:
-                    continue                       # his rule for the channel, or for this person, says no
-                if not door.leave(door.REPLY, {
-                        "lane": door.AUTORESPOND, "platform": platform, "chatId": it.get("chatId"),
-                        "to": it.get("senderId") or it.get("chatId"),
-                        "messageId": it.get("messageId"), "subject": it.get("subject", ""),
-                        "msgid": it.get("msgid", ""), "text": text}):
-                    continue                       # held at the exit: she is not answered, and it is counted
-                autorespond.note_replied(db, platform, it.get("chatId"), now_ts)
-                sent += 1
-            if sent:
-                msgstore.save(db)      # the ledger is durable ON PURPOSE (V2-607: memory guards cannot dedupe)
-                logger.info(f"mensajeria: autoresponder replied to {sent} chat(s) on {platform}")
-            return sent
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"mensajeria autoresponder: {e}")
-            return 0
-
 
 from .. import owner as _f  # noqa: E402 — the facade: a patch on `owner.<name>` governs the calls above
-
-
-def _owned_elsewhere(platform: str, item: dict) -> str:
-    """A message a waiting task, an errand or one of his standing rules owns is theirs, not the autoresponder's
-    (V2-857 P0-4): «when Quinn writes, tell her I'm travelling» and the «I'm away» reply both answered her. The event
-    router's own owner reading (`flow_events.owned`), with no model call. "" when nobody else owns it."""
-    try:
-        from nucleo import events
-        from nucleo.events import route as flow_events
-        who = flow_events.owned(events.of_message({**dict(item or {}), "platform": platform}))
-        if who:
-            logger.info(f"mensajeria autoresponder: {platform}:{item.get('chatId')} is owned by {who} — no automatic reply")
-        return who
-    except Exception as e:  # noqa: BLE001 — unreadable: the autoresponder keeps its own rule
-        logger.debug(f"mensajeria autoresponder: owner unread ({e!r})")
-        return ""
 

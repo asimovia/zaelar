@@ -81,26 +81,3 @@ def test_a_sandbox_from_a_worktree_runs_with_the_decision_layer_on(monkeypatch, 
     env = {"TYPESAFE_API_KEY": "exported"}
     SE.lend_decision_key(env)
     assert env["TYPESAFE_API_KEY"] == "exported"
-
-
-def test_a_sandbox_from_a_worktree_holds_the_outbound_like_his_engine(monkeypatch, tmp_path):
-    """The manager answers nothing unless the outbound switch holds every lane it does not carry; the engine reads the
-    switch from its own `.env`, which a worktree never holds — a sandbox started there was silent for a whole demo
-    pass (2026-11-22). The child is handed the main checkout's switch; with none there, everything is held; an
-    exported switch wins."""
-    dotenv = tmp_path / "main.env"
-    dotenv.write_text("OTHER=1\nZAELAR_HOLD_OUTBOUND=all,-owner,-hand,-worker\n", encoding="utf-8")
-    monkeypatch.setattr(SE, "MAIN_DOTENV", dotenv)
-    monkeypatch.delenv("ZAELAR_HOLD_OUTBOUND", raising=False)
-    seen = {}
-    monkeypatch.setattr(SE.subprocess, "Popen", lambda argv, **kw: seen.update(kw["env"]) or _FakeProc())
-    monkeypatch.setattr(SE, "_wait_ready", lambda eng, timeout: None)
-    with SE.sandbox_engine(keep_workspace=tmp_path / "ws"):
-        assert seen.get("ZAELAR_HOLD_OUTBOUND") == "all,-owner,-hand,-worker", "the sandbox's manager would be silent"
-    monkeypatch.setattr(SE, "MAIN_DOTENV", tmp_path / "missing.env")
-    env = {}
-    SE.lend_outbound_hold(env)
-    assert env["ZAELAR_HOLD_OUTBOUND"] == "all"
-    env = {"ZAELAR_HOLD_OUTBOUND": "exported"}
-    SE.lend_outbound_hold(env)
-    assert env["ZAELAR_HOLD_OUTBOUND"] == "exported"

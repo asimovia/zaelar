@@ -4,8 +4,8 @@ the switch exists, the «after» (test plan §7).
     ./.venv/bin/python -m tests.conversation.tools.corpus_drive --port 43951 --lang es --version v1 [--classes U22]
         [--seed] [--limit 2] [--out DIR]
 
-One conversation at a time, each in its own session, on a disposable engine started with `ZAELAR_HOLD_OUTBOUND=all`
-(never the operator's). The schedule comes from the corpus and is the same on both paths: the pieces of a thought
+One conversation at a time, each in its own session, on a disposable engine (every connector off, never the
+operator's). The schedule comes from the corpus and is the same on both paths: the pieces of a thought
 are posted `after_ms` apart WITHOUT waiting for an answer, as a person types in bursts; the first piece of the next
 thought goes `after_ms` after the last answer to the previous one arrived, as a person who heard it.
 

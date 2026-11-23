@@ -241,7 +241,6 @@ def test_the_typed_door_sends_the_screen_that_typed_it(monkeypatch):
         await asyncio.sleep(0.05)
         remote_session.handle_batch([{"k": "session", "what": "closed"}])
     from nucleo.conversation_host import entry
-    monkeypatch.setenv("ZAELAR_HOLD_OUTBOUND", "all")             # the install the manager may run on
     monkeypatch.setenv("ZAELAR_LANGUAGE", "es")
     typed = []
     monkeypatch.setattr(entry, "typed", lambda text, dev="", **kw: typed.append((text, dev)) or {"ok": True})

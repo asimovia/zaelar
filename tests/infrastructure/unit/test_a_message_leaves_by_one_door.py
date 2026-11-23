@@ -10,11 +10,11 @@ its lane.
 
   TOPIC      the four outbound topics are emitted only by their own publisher;
   PUBLISHER  those publishers are named only by the exit door;
-  LEAVE      `exit.leave` is called only by the queue's flush, the autoresponder and the calendar's mail invitation;
+  LEAVE      `exit.leave` is called only by the queue's flush and the calendar's mail invitation;
   QUEUE      the outbound queues are written only by the card's own acts and the two roads that queue directly;
   CLIENT     a connector's send is called only inside that connector;
   STAMP      a lane is stamped on a payload only by the doors that may name one;
-  ASKS       every door that lets an act leave by another road asks the exit first.
+  ASKS       every door that lets an act leave by another road asks the exit for its lane first.
 
 The disarm runs here, on every pass, in memory: the same scanner is given the real source with ONE door taken out, and
 it must report the site.
@@ -50,7 +50,6 @@ TOPIC = {
 PUBLISHER = {f"{EXIT}::_publish": 4}
 LEAVE = {
     "widgets/mensajeria/owner/handle.py::_flush_queues": 4,
-    "widgets/mensajeria/owner/apply.py::_auto_reply": 1,
     "widgets/agenda/invite.py::_mail_invitation": 1,
 }
 QUEUE = {
@@ -80,9 +79,6 @@ STAMP = {
 ASKS = {
     "nucleo/workers/exit_gate.py::gate",           # a worker's act, before any question
     "nucleo/errands/mandate.py::deliver",          # an errand's or a stream's reply
-    "widgets/agenda/invite.py::run",               # an invitation through the calendar provider
-    "widgets/agenda/invite.py::_mail_invitation",  # an invitation by mail
-    "widgets/agenda/gcal.py::rsvp_google",         # the answer to an invitation
 }
 
 
@@ -265,9 +261,9 @@ def hold(''')
 
 
 def test_a_topic_emitted_by_hand_is_seen():
-    got = _mutated("widgets/mensajeria/owner/apply.py", "from connectors import exit as door\n",
-                   'from connectors import exit as door\n            bus.emit_sync("msg.reply", {})\n')
-    assert _diff(got["TOPIC"], TOPIC) == ["NEW  widgets/mensajeria/owner/apply.py::_auto_reply ×1 (the table says 0)"]
+    got = _mutated("widgets/mensajeria/owner/handle.py", "from connectors import exit as door\n",
+                   'from connectors import exit as door\nbus.emit_sync("msg.reply", {})\n')
+    assert _diff(got["TOPIC"], TOPIC) == ["NEW  widgets/mensajeria/owner/handle.py::<module> ×1 (the table says 0)"]
 
 
 def test_a_stamp_put_by_another_door_is_seen():

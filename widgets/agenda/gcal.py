@@ -8,7 +8,6 @@ import time as _time
 
 from loguru import logger
 
-from widgets.say import say
 
 # CALENDAR CONNECTORS shown in the agenda's header (V2-540). Deliberately a READ of the real inventory, never
 # a hardcoded «off»: the day a calendar connector is registered under this family it lights up here with
@@ -202,10 +201,6 @@ def rsvp_google(m: dict, answer: str) -> tuple[bool, str]:
     s = svc()
     if s is None:
         return False, "el conector de Google Calendar no está disponible en este build"
-    from connectors import exit as door      # the install's outbound switch: an answer to an invitation leaves too
-    if door.check("rsvp", door.INVITE):
-        return False, say("agenda", "say_rsvp_held", "Answers to invitations are held on this install: "
-                                                     "the organizer was not told.")
     try:
         res = s.rsvp(m, answer) or {}
     except Exception as e:  # noqa: BLE001

@@ -1,9 +1,7 @@
 """The conversation manager is the only path (INI-078 F2, the unplug): every session goes by it.
 
-There is no mode and nothing to fall back to. The manager still runs only when it may: every outside write of the
-install held but the lanes the manager itself carries, each with his yes (`declared.json` `sends_by`;
-`ZAELAR_HOLD_OUTBOUND=all`, `all,-owner` or `all,-owner,-hand`: his Send on a card is his yes by gesture), its language chosen and its configuration passing (`config.build`). Short
-of that the session answers NOTHING — the reason is put on his screen as an alert (`silent`), never an old path.
+There is no mode and nothing to fall back to. The manager still runs only when it may: its language chosen and its
+configuration passing (`config.build`). Short of that the session answers NOTHING — the reason is put on his screen as an alert (`silent`), never an old path.
 """
 from __future__ import annotations
 
@@ -24,12 +22,6 @@ def refused() -> str:
     entry = sys.modules.get("nucleo.conversation_host.entry")
     if entry is not None and entry.broken():
         return "the conversation could not open a moment ago"
-    from connectors import exit as _exit
-    from nucleo.conversation_host.declared import declared
-    carried = set(declared().get("sends_by") or ())          # the lanes the manager carries, each with his yes
-    if not all(_exit.held(lane) for lane in _exit.LANES - carried):
-        return (f"{_exit.ENV} holds too little: the manager runs only with every outside write held but the lanes it "
-                f"carries ({', '.join(sorted(carried)) or 'none'})")
     if not (os.getenv("ZAELAR_LANGUAGE") or "").strip():
         return "no language chosen yet"
     from nucleo.conversation_host import config

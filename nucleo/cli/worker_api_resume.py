@@ -48,17 +48,18 @@ def rebrief(row: dict, entry: dict) -> str:
     return "\n".join(lines)
 
 
-def context_for(row: dict, entry: dict, src: str = "answer") -> dict:
-    """The escalation context that resumes `row`: same row, same session id, same cwd, the re-brief."""
+def context_for(row: dict, entry: dict, src: str = "answer", mandate: dict | None = None) -> dict:
+    """The escalation context that resumes `row`: same row, same session id, same cwd, the re-brief — and the grant
+    it runs under when it has one (an errand's mandate)."""
     uid = str(row.get("id") or "")
-    return {"src": src, "kind": str(row.get("kind") or "generic"), "task_uid": uid,
+    return {"src": src, **({"mandate": dict(mandate)} if mandate else {}), "kind": str(row.get("kind") or "generic"), "task_uid": uid,
             "playbook": str(row.get("playbook") or ""),        # a send resumes on the same playbook and model
             "sheet": str(row.get("sheet") or ""), "surface": str(row.get("surface") or ""),
             "resume": {"answer": str(entry.get("answer") or ""), "native_sid": str(row.get("session_id") or ""),
                        "cwd": str(row.get("cwd") or ""), "rebrief": rebrief(row, entry), "brief_task": uid}}
 
 
-def resume_soon(uid: str, entry: dict, src: str = "answer") -> int:
+def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None = None) -> int:
     """Relaunch the session of row `uid` with his answer. Returns the new dispatch id (0 if nothing was launched)."""
     try:
         from nucleo.circuit import ledger
@@ -68,7 +69,7 @@ def resume_soon(uid: str, entry: dict, src: str = "answer") -> int:
             return 0
         from nucleo.acts import errand as _esc
         tid = _esc.escalate_to_slowbrain(str(row.get("goal") or row.get("title") or ""),
-                                         context=context_for(row, entry, src))
+                                         context=context_for(row, entry, src, mandate))
         logger.info(f"worker_api: answer resumes row {uid} (session {str(row.get('session_id') or '')[:12]}) → {tid}")
         return int(tid or 0)
     except Exception as e:  # noqa: BLE001

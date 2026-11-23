@@ -25,28 +25,6 @@ export function settingsPanel(platforms, data, ctx, rerender){
   // Connect/disconnect lives in the CHANNELS panel from the header button, with credential-deletion confirmation.
   // Settings only contains profile + muted channels, to avoid two different disconnection paths.
 
-  // V2-624 — the autoresponder's state, VISIBLE: something that answers people in the operator's name while
-  // he is away must never be a mode he has to remember. Configured by voice (set_autoresponder); this panel
-  // shows it and offers the off switch.
-  const auto = data.autoresponder || {};
-  const autoOn = Object.keys(auto).filter(p=> (auto[p]||{}).enabled);
-  if(autoOn.length){
-    wrap.appendChild(el("div","stitle",tt("autoresponder", null, "Autorespondedor")));
-    const box = el("div","conns");
-    autoOn.forEach(p=>{
-      const cfg = auto[p] || {};
-      const chip = el("span","ok");
-      const win = cfg.hours ? (" · " + cfg.hours) : "";
-      chip.append(document.createTextNode("🤖 " + ((PLAT[p]||{}).label||p) + win + " — «" +
-                                          String(cfg.text||"").slice(0,80) + "»"));
-      const off = el("span","lk",tt("autoresp_remove", null, "quitar"));
-      off.onclick = ()=>{ off.textContent="…"; ctx.action("clear_autoresponder", {platform: p}); };
-      chip.append(document.createTextNode(" · "), off);
-      box.appendChild(chip);
-    });
-    wrap.appendChild(box);
-  }
-
   // How long downloaded media stays on this device (widgets/mensajeria/media.py). Older pictures, videos and
   // voice notes leave this device and stay on the phone; the message keeps saying what was there.
   wrap.appendChild(el("div","stitle",tt("media_keep", null, "Multimedia en este dispositivo")));

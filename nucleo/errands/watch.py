@@ -12,7 +12,8 @@ and no task of its own to leak.
   2. `connector.msg_out` carrying that `ref` — the message REALLY went out and the connector resolved
      which conversation it created. THAT is when the errand is born and the thread is bound, in one step.
      (`msg.send_failed` drops the pending birth; the connector has already told him.)
-  3. `connector.msg` on a bound conversation — somebody answered. The errand wakes.
+  3. `connector.msg` on a bound conversation — somebody answered. The errand's task resumes as a WORKER task, its
+     mandate riding along (`worker_api_resume.resume_soon`): the worker answers through its own exit door.
 
 ## The coalesce, and why it is not optional
 
@@ -36,7 +37,7 @@ RECONCILE_S = 30.0
 
 _subs: dict = {}
 _pending_births: dict[str, dict] = {}     # ref → the order that will become an errand, if it goes out
-_pending_wakes: dict[str, dict] = {}      # errand id → {"at", "inbound"}
+_pending_wakes: dict[str, dict] = {}      # errand id → {"at", "inbound", "text"}
 _last_reconcile = 0.0
 
 
@@ -239,7 +240,9 @@ def on_claimed(got: dict, ev: dict, now: float) -> None:
     mid = str(((ev or {}).get("fields") or {}).get("message") or "")
     if mid and mid == str(row.get("last_inbound") or ""):
         return                                # already handled: a re-publication is not a second answer
-    _pending_wakes[row["id"]] = {"at": now, "inbound": mid}
+    f = (ev or {}).get("fields") or {}
+    said = f"[{(ev or {}).get('origin') or 'message'} · {f.get('name') or f.get('sender') or ''} on {f.get('platform') or ''}] "
+    _pending_wakes[row["id"]] = {"at": now, "inbound": mid, "text": said + str((ev or {}).get("text") or "")}
 
 
 def _route_inbound_here() -> None:
@@ -378,30 +381,28 @@ def _queued_at(row: dict, now: float) -> float:
 
 
 async def _fire_wakes(now: float) -> None:
-    """One errand at a time, and only once the coalesce window has passed.
+    """One errand at a time, and only once the coalesce window has passed: its task resumes as a worker task.
 
-    ⚠️ The ⏻ gate is HERE, above the queue, and that is the fix for a defect the first live run found
-    (2026-09-13, V2-684): a person answered while the agent was stopped, this loop POPPED the pending wake
-    and `wake()` then refused with «parado» — so the answer was not postponed, it was LOST, and the errand
-    could only ever move if that person happened to write again. «Postpone, don't lose» is the rule
-    (`loop._fire_due` for crons, V2-655 for the interrupted-work trail), and consuming the queue six lines
-    before the refusal is exactly how it gets broken. `wake()` keeps its own gate: two of them cost
-    nothing, and this one has to survive somebody calling `wake()` from anywhere else.
-    """
-    from . import get, wake as _wake_mod
+    The ⏻ gate is HERE, above the queue (V2-684): a wake popped while the agent is stopped would be LOST, so nothing
+    is consumed until it runs again."""
+    from . import get, note_wake
     try:
         from nucleo import runstate
         if runstate.blocks_new_work():
             return                            # nothing is consumed: the same wake is due on the next beat
     except Exception:
         return                                # fails CLOSED, like every other reader of this switch
+    from nucleo.cli import worker_api_resume as _resume
     due = [(eid, row) for eid, row in _pending_wakes.items() if now - _queued_at(row, now) >= COALESCE_S]
     for eid, row in due:
         _pending_wakes.pop(eid, None)
         errand = get(eid)
         if not errand or errand.get("state") in ("closed", "abandoned", "blocked"):
             continue
-        await _wake_mod.wake(errand, reason="inbound", inbound_id=str(row.get("inbound") or ""), now=now)
+        note_wake(eid, str(row.get("inbound") or ""))     # marked BEFORE the worker runs: never answered twice
+        text = str(row.get("text") or "") or ("[errand] The video link this errand promised now exists: send it on "
+                                               "the errand's conversation.")
+        _resume.resume_soon(eid, {"answer": text}, src="event", mandate=errand.get("mandate") or {})
 
 
 def _wake_for_owed_links(now: float) -> None:

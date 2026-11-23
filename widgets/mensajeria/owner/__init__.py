@@ -10,7 +10,7 @@
 # widget behaves as the passive version (actions fall to data.apply_action).
 #
 # The owner lives by concern: `lifecycle` (subscriptions, start/stop, the beat), `apply` (what the bus brought,
-# triage, autoresponder), `handle` (the action door and the queue flush) and `seams` (the small doors they share).
+# triage), `handle` (the action door and the queue flush) and `seams` (the small doors they share).
 # `_Owner` is composed here from those mixins; every name a test imports or patches stays reachable on this module.
 #
 import os

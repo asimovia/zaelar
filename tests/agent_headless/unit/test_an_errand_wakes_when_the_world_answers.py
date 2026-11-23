@@ -323,9 +323,11 @@ class _Beat:
 
 
 @pytest.fixture
-def watcher(env):
+def watcher(env, monkeypatch):
+    from nucleo.conversation_host import events_in
     from nucleo.errands import watch
     from nucleo.events import pump
+    monkeypatch.setattr(events_in, "_on", lambda: False)     # the pump obeys the route itself: that is what is measured
     watch.stop()
     pump.stop()
     watch._pending_births.clear()
@@ -342,15 +344,21 @@ def _emit(topic, payload):
     bus.emit_sync(topic, payload)
 
 
-def test_an_answer_on_a_BOUND_conversation_wakes_it_after_the_coalesce(watcher, env, monkeypatch):
+def _resumed(monkeypatch) -> list:
+    """What the beat hands the worker: the errand's own task resumed, the inbound as its re-brief, its mandate on."""
+    from nucleo.cli import worker_api_resume
+    got = []
+    monkeypatch.setattr(worker_api_resume, "resume_soon",
+                        lambda uid, entry, src="answer", mandate=None: got.append((uid, entry, src, mandate)) or 1)
+    return got
+
+
+def test_an_answer_on_a_BOUND_conversation_resumes_its_task_as_a_worker_after_the_coalesce(watcher, env, monkeypatch):
+    """The errand's answer is a WORKER task (operator, 2026-11-23): no turn of its own writes to the party any more."""
     from connectors.messaging import ingest
     from nucleo.errands import wake as wake_mod
-    woke = []
-
-    async def _fake(errand, **kw):
-        woke.append((errand["id"], kw.get("inbound_id")))
-        return {"ok": True}
-    monkeypatch.setattr(wake_mod, "wake", _fake)
+    woke = _resumed(monkeypatch)
+    monkeypatch.setattr(wake_mod, "wake", lambda *a, **k: pytest.fail("the old self-sending turn ran"))
 
     row = _errand(env)
     asyncio.run(watcher.tick())
@@ -360,18 +368,14 @@ def test_an_answer_on_a_BOUND_conversation_wakes_it_after_the_coalesce(watcher, 
     asyncio.run(watcher.tick(now))
     assert woke == [], "the thread store has not caught up yet — waking now reads a conversation without it"
     asyncio.run(watcher.tick(now + watcher.COALESCE_S + 1))
-    assert woke == [(row["id"], "m1")]
+    assert [(u, src) for u, _e, src, _m in woke] == [(row["id"], "event")]
+    assert "¿a las seis?" in woke[0][1]["answer"] and woke[0][3]["may"] == ["message", "schedule"]
+    assert env.get(row["id"])["last_inbound"] == "m1", "marked before the worker runs: never answered twice"
 
 
 def test_an_answer_in_a_conversation_NOBODY_owns_wakes_nothing(watcher, env, monkeypatch):
     from connectors.messaging import ingest
-    from nucleo.errands import wake as wake_mod
-    woke = []
-
-    async def _fake(errand, **kw):
-        woke.append(errand["id"])
-        return {"ok": True}
-    monkeypatch.setattr(wake_mod, "wake", _fake)
+    woke = _resumed(monkeypatch)
     _errand(env)
     asyncio.run(watcher.tick())
     now = __import__("time").time()
@@ -384,26 +388,19 @@ def test_an_answer_in_a_conversation_NOBODY_owns_wakes_nothing(watcher, env, mon
 def test_the_SAME_message_arriving_twice_is_one_wake(watcher, env, monkeypatch):
     """A connector re-publishing is not a second answer."""
     from connectors.messaging import ingest
-    from nucleo.errands import wake as wake_mod
-    woke = []
-
-    async def _fake(errand, **kw):
-        woke.append(kw.get("inbound_id"))
-        env.note_wake(errand["id"], kw.get("inbound_id") or "")
-        return {"ok": True}
-    monkeypatch.setattr(wake_mod, "wake", _fake)
+    woke = _resumed(monkeypatch)
     _errand(env)
     asyncio.run(watcher.tick())
     now = __import__("time").time()
     _emit(ingest.TOPIC_MSG, {"platform": "telegram", "chatId": "987", "messageId": "m1", "body": "sí"})
     asyncio.run(watcher.tick(now + 1))
     asyncio.run(watcher.tick(now + watcher.COALESCE_S + 2))       # handled here
-    assert woke == ["m1"]
+    assert len(woke) == 1
     # the connector re-publishes the very same message
     _emit(ingest.TOPIC_MSG, {"platform": "telegram", "chatId": "987", "messageId": "m1", "body": "sí"})
     asyncio.run(watcher.tick(now + 30))
     asyncio.run(watcher.tick(now + 60))
-    assert woke == ["m1"], "a re-publication is not a second answer"
+    assert len(woke) == 1, "a re-publication is not a second answer"
 
 
 def test_an_expired_errand_is_TOLD_once(watcher, env, monkeypatch):
@@ -436,18 +433,12 @@ def test_a_wake_queued_as_DUE_NOW_actually_fires(watcher, env, monkeypatch):
     re-queueing, nothing logged again either. The operator saw a Meet link that existed in his calendar and
     never reached the person waiting for it.
     """
-    from nucleo.errands import wake as wake_mod
-    woke = []
-
-    async def _fake(errand, **kw):
-        woke.append(errand["id"])
-        return {"ok": True}
-    monkeypatch.setattr(wake_mod, "wake", _fake)
+    got = _resumed(monkeypatch)
 
     row = _errand(env)
     watcher._pending_wakes[row["id"]] = {"at": 0.0, "inbound": ""}
     asyncio.run(watcher.tick(__import__("time").time()))
-    assert woke == [row["id"]], "a wake queued as «due now» must fire on the very next beat"
+    assert [g[0] for g in got] == [row["id"]], "a wake queued as «due now» must fire on the very next beat"
     assert row["id"] not in watcher._pending_wakes
 
 
@@ -457,21 +448,15 @@ def test_a_wake_queued_JUST_NOW_still_waits_its_coalesce(watcher, env, monkeypat
     The window exists because a burst of messages is ONE answer, and a fix that made 0.0 work by dropping
     the arithmetic would have paid for the link by breaking that.
     """
-    from nucleo.errands import wake as wake_mod
-    woke = []
-
-    async def _fake(errand, **kw):
-        woke.append(errand["id"])
-        return {"ok": True}
-    monkeypatch.setattr(wake_mod, "wake", _fake)
+    got = _resumed(monkeypatch)
 
     row = _errand(env)
     now = __import__("time").time()
     watcher._pending_wakes[row["id"]] = {"at": now, "inbound": "m1"}
     asyncio.run(watcher.tick(now + 1))
-    assert woke == []
+    assert got == []
     asyncio.run(watcher.tick(now + watcher.COALESCE_S + 1))
-    assert woke == [row["id"]]
+    assert [g[0] for g in got] == [row["id"]]
 
 
 # ── V2-693 · WHAT THE DOSSIER CLAIMS IS STILL OPEN ───────────────────────────────────────────────────────

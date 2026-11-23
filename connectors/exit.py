@@ -1,10 +1,9 @@
 """connectors/exit.py — the ONE door a message crosses on its way out of this machine.
 
 A message to somebody outside leaves in two steps: an order is put in the messaging card's outbound queue, and the
-card's owner publishes it on the bus, where the platform's connector drains it and sends. Many roads lead to the
-queue — the message owner of the conversation, his own hand on the card, a worker, an errand that wakes when the
-other party answers, the autoresponder, a calendar invitation — and each of them used to publish, or queue, in its
-own way. This module is the last step they all share:
+card's owner publishes it on the bus, where the platform's connector drains it and sends. Few roads lead to the
+queue — his own hand on the card, a worker (with his yes, or under an errand's mandate), a calendar invitation — and
+each of them used to publish, or queue, in its own way. This module is the last step they all share:
 
     leave(kind, order)   the only caller of the four bus publishers (`msg.send`, `msg.reply`, `msg.group`,
                          `msg.group_leave`). It reads the order's LANE, counts it, records one event, and either
@@ -18,49 +17,32 @@ queued it — never by a model, never read from a payload a model filled: on a p
 only `stamp()` makes. An order whose lane is missing or unknown is `unlabelled`: it is held and counted, so a road
 nobody declared cannot send.
 
-The switch is one environment variable, read at every use:
-
-    ZAELAR_HOLD_OUTBOUND=            nothing is held
-    ZAELAR_HOLD_OUTBOUND=all         every outside write is held (also `1`, `true`, `yes`, `on`)
-    ZAELAR_HOLD_OUTBOUND=errand,mandate   only those lanes are held
-    ZAELAR_HOLD_OUTBOUND=all,-owner      every lane is held but the ones named with a minus (a lane added later is
-                                         held too: what is let go is named, never what is kept)
-
-A value that names something that is not a lane holds EVERYTHING: a typo in a safety switch must not read as «off».
+No variable decides whether a message leaves: a declared lane leaves, an unlabelled one never does.
 
 What is recorded is numbers and names — the kind, the lane, the outcome, the order's own reference and platform —
 never the text of a message nor who it is for.
 """
 from __future__ import annotations
 
-import os
 import threading
 
 from loguru import logger
 
-#: The variable that holds outside writes on this install.
-ENV = "ZAELAR_HOLD_OUTBOUND"
-
 #: Who may ask for an exit. One name per road, declared once.
-OWNER = "owner"                # the conversation's message owner: his words, one confirmation he heard
 HAND = "hand"                  # his own hand on the card
 WORKER = "worker"              # a worker's act he said yes to at the worker's exit door
 MANDATE = "mandate"            # a worker's act an errand's standing mandate covers, with no question
 ERRAND = "errand"              # an errand's or a stream's own reply when the other party writes
 AUTORESPOND = "autorespond"    # the «I am away» reply
 INVITE = "invite"              # a calendar invitation, or the answer to one
-A2A = "a2a"                    # a message to a contact's agent
-CLUSTER = "cluster"            # a message into a peer cluster
-MESH = "mesh"                  # a request to an agent that serves it
-BROWSER = "browser"            # a form submitted on a web page
-LANES = frozenset({OWNER, HAND, WORKER, MANDATE, ERRAND, AUTORESPOND, INVITE, A2A, CLUSTER, MESH, BROWSER})
+LANES = frozenset({HAND, WORKER, MANDATE, ERRAND, AUTORESPOND, INVITE})
 
 #: The orders `leave` publishes, each on its own bus topic.
 SEND, REPLY, GROUP, GROUP_LEAVE = "send", "reply", "group", "group_leave"
 KINDS = (SEND, REPLY, GROUP, GROUP_LEAVE)
 
 #: Why an exit was held (`held`).
-UNLABELLED, SWITCH, LANE_HELD = "unlabelled", "switch", "lane"
+UNLABELLED = "unlabelled"
 #: What happened to an exit (`counters`).
 OUT, HELD = "out", "held"
 
@@ -94,35 +76,14 @@ _counts: dict[tuple[str, str, str], int] = {}
 _lock = threading.Lock()
 
 
-def _switch() -> tuple[bool, frozenset]:
-    """The switch as it stands NOW: `(everything, lanes)`. A token that is not a lane holds everything."""
-    raw = str(os.environ.get(ENV) or "").strip().lower()
-    if not raw:
-        return False, frozenset()
-    tokens = {t.strip() for t in raw.replace(";", ",").split(",") if t.strip()}
-    freed = {t[1:].strip() for t in tokens if t.startswith("-")}
-    rest = tokens - {t for t in tokens if t.startswith("-")}
-    if freed and freed <= LANES and rest and not rest & LANES:   # `all,-owner`: every lane but those let go
-        return False, LANES - frozenset(freed)
-    if not tokens <= LANES:           # `all`, `1`, `on`, a typo, a minus over no lane… hold everything
-        return True, frozenset()
-    return False, frozenset(tokens)
-
-
 def held(lane: str) -> str:
-    """'' when an exit asked by `lane` may leave; else why it may not: `unlabelled` · `switch` · `lane`."""
-    lane = str(lane or "")
-    if lane not in LANES:
-        return UNLABELLED
-    everything, lanes = _switch()
-    if everything:
-        return SWITCH
-    return LANE_HELD if lane in lanes else ""
+    """'' when an exit asked by `lane` may leave; else why it may not: `unlabelled` (no declared road asked)."""
+    return "" if str(lane or "") in LANES else UNLABELLED
 
 
 def reason(why: str, lane: str = "") -> str:
     """The reason as it travels with a failed order — a code for the record, never a sentence for him."""
-    return f"held:{why}" + (f":{lane}" if lane and why == LANE_HELD else "")
+    return f"held:{why}"
 
 
 def is_held(text) -> bool:
