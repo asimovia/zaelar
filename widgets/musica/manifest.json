@@ -195,9 +195,9 @@
     "play": {
       "direct": true,
       "desc": "reproduce/reanuda la reproducción actual, o busca y reproduce si se da 'query'",
-      "hint": "ONE song or artist by name (query); a list of X: search",
+      "hint": "ONE song or artist only; a list or playlist of X: search",
       "payload": {
-        "query": "opcional: canción/artista a poner",
+        "query": "opcional: UNA canción o artista (una lista o playlist de X no: eso es search)",
         "source": "spotify | youtube, solo si la nombra"
       },
       "sensitivity": "routine",
