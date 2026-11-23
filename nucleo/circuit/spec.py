@@ -304,8 +304,10 @@ def attest(e: dict | None, *, now: float | None = None) -> bool | None:
 
 def landed(wid: str, action: str, res, *, entry: dict | None = None) -> None:
     """A write the card absorbed into a row it ALREADY held answers `existing` (T-19 R10): the end state that write
-    owed is met by that row — the same outcome the list's done count reads, so the two never contradict."""
-    row = res.get("existing") if isinstance(res, dict) and res.get("ok") is not False else None
+    owed is met by that row — the same outcome the list's done count reads, so the two never contradict. So is a
+    start the card answered as already happening (`noop`): no `changed` can come, and `on_unmet` must not run."""
+    ok = isinstance(res, dict) and res.get("ok") is not False
+    row = (res.get("existing") or ({"noop": True} if res.get("noop") else None)) if ok else None
     if not isinstance(row, dict) or not row:
         return
     e = entry or next((x for x in reversed(_OPEN) if x.get("widget") == wid and x.get("action") == action

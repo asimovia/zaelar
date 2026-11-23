@@ -304,6 +304,9 @@ def _next_step(e: dict, now: float) -> bool:
         nxt = str(step.get("action") or "").strip()
         if not nxt:
             return False
+        need = [v[1:-1] for v in (step.get("payload") or {}).values() if isinstance(v, str) and v[:1] == "{" and v[-1:] == "}"]
+        if any(k[-1:] != "?" and not str((e.get("payload") or {}).get(k) or "").strip() for k in need):
+            return False                   # a step without a «{key}» it needs (a resume with no words) is not a retry
         payload = _render_step(step.get("payload") or {}, e.get("payload") or {})
         e["step"], e["born"], e["tries"] = i + 1, now, int(e.get("tries") or 0) + 1
         import asyncio

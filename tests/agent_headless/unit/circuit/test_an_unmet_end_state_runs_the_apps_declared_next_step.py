@@ -81,3 +81,21 @@ def test_every_declared_step_names_an_action_its_app_has():
         for name, spec in acts.items():
             for step in (spec or {}).get("on_unmet") or [] if isinstance(spec, dict) else []:
                 assert step.get("action") in acts, f"{mf.parent.name}:{name} steps to an unknown action {step}"
+
+
+def test_a_step_without_the_words_it_needs_does_not_run(world):
+    """A resume (`play` with no query) left unmet must not start another provider with nothing (2026-11-24)."""
+    assert circuit._next_step(_entry("play", {}), now=1.0) is False and world == []
+    assert circuit._next_step(_entry("play", {"query": "  "}), now=1.0) is False and world == []
+
+
+def test_a_start_the_card_answered_as_already_sounding_owes_nothing(monkeypatch):
+    """«The same song, while it sounds»: the card answers `noop`, the end state is already true — met, so its
+    `on_unmet` never starts a second player over the first (measured 2026-11-24 on the local engine, ev 14337→14349)."""
+    monkeypatch.setattr(_spec, "render", lambda wid, action, payload: {"widget": wid, "field": "here.title", "expect": "changed"})
+    e = _spec.open_for_action("musica", "play", {"query": "bohemian rhapsody"})
+    _spec.landed("musica", "play", {"ok": True, "noop": True}, entry=e)
+    assert _spec.attest(e) is True
+    other = _spec.open_for_action("musica", "play", {"query": "creep"})
+    _spec.landed("musica", "play", {"ok": True, "now_playing": "Creep"}, entry=other)
+    assert "existing" not in other, "a start that did something still owes its change"

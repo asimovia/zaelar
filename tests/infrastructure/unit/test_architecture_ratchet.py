@@ -1297,3 +1297,5 @@ _PACKAGE_CEILINGS["nucleo/input"] += 4     # same cause: `support_note.spoken` s
 _TOTAL_MAX += 29    # 2026-11-23 (Architect): the same report said again is sent once (`support_note._LAST`, words compared), and the Master sees the row as the agent's (the bundle's marker)
 _PACKAGE_CEILINGS["nucleo/input"] += 22    # same cause: `support_note._words`, the window and the share
 _PACKAGE_CEILINGS["server"] += 5           # same cause: `from_agent` marks the bundle `origin: agent` with its session
+_TOTAL_MAX += 7     # 2026-11-24 (search plan, step 0b): a start the card answers as already sounding owes no change (`spec.landed` reads `noop`), and a declared next step without the «{key}» it needs does not run
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5   # same cause
