@@ -2,7 +2,7 @@
  "_doc": "The canonical map of the agent's architecture, measured on the code. Source: the code. This map is the one representation the others (the web's Technology pages, the operator's session player, the observability events) are aligned to. A test (tests/infrastructure/unit/test_the_architecture_map_matches_the_code.py) fails when a path stops existing, a model id leaves config/models.default.json, or a flow names a piece that is not here.",
  "_schema": {
   "_doc": "Optional fields every reader may use; a reader that does not know one ignores it.",
-  "status": "On a zone or a piece: absent = built and live; \"retiring\" = still in the code and still running for some sessions, being replaced (a diagram draws it dashed or apart, never as the current path). On a view's aggregate box or edge: \"decided\" = in design — what it stands for is not live yet (drawn dashed amber).",
+  "status": "On a zone or a piece: absent = built and live; \"retiring\" = still in the code and still running for some sessions, being replaced (a diagram draws it dashed or apart, never as the current path). On a view's aggregate box or edge: \"decided\" = in design — what it stands for is not live yet (drawn dashed amber). On a view's aggregate box, \"retiring\" = code that runs today in the wrong place and is being moved (drawn apart, dashed, with its ⚠).",
   "dir": "On a flow or a view edge: \"a>b\" (a sends to b), \"b>a\", or \"both\" (a call that goes and comes back). Absent on a flow = not stated yet; a flow's `a`/`b` order alone carries no direction.",
   "planned": "Top-level list: pieces whose mechanism is decided and not built yet. They have no `paths` (nothing to point at); `will_live_in` names where they will be, `replaces` the ids they take over. They never appear in `flows`; a view may draw them with status \"decided\".",
   "views": "Top-level map of named diagrams over the same ids: a frame (the big block), the pieces inside it (`inside`), aggregate boxes (`outside`; `in_frame: true` draws one inside the frame as a summarised part of it) and directed edges. An aggregate box names what it summarises: `stands_for` (zones or pieces of this map) and/or `paths` (code that exists). A view adds no piece: every id it names is a piece, an external, a planned item, a zone or one of its own boxes."
@@ -737,7 +737,11 @@
    "name": "Search",
    "paths": [
     "search/route.py",
-    "search/web.py"
+    "search/web.py",
+    "search/media.py",
+    "search/video.py",
+    "search/result.py",
+    "search/providers/__init__.py"
    ],
    "emits": [
     "search"
@@ -1097,9 +1101,29 @@
    ],
    "emits": [],
    "_doc": "ONE function, `cover_line(his words, the first tool)`: Jev chooses, in parallel with the model, the line of the language pack's catalog that fits what he asked (never one said lately); the manager says it at the first tool's seam or when the model's first token is late, once per run, and the picker answers if Jev is late, unsure or off."
+  },
+  {
+   "id": "s_media",
+   "zone": "services",
+   "name": "Media connectors — music registry (Spotify · iTunes · YouTube audio) and the video account",
+   "paths": [
+    "connectors/music",
+    "connectors/spotify",
+    "connectors/video"
+   ],
+   "emits": [
+    "music"
+   ]
   }
  ],
- "planned": [],
+ "planned": [
+  {
+   "id": "s_open_indexes",
+   "zone": "services",
+   "name": "Geocoding, quotes and weather as providers of the search library",
+   "will_live_in": "search/providers/"
+  }
+ ],
  "emitters": {
   "_doc": "Which piece an observability event comes from (`piece`), for modules the pieces' `paths` do not name. Read by observability/pieces.py: an exact file here beats a piece's own path; otherwise the deepest folder (here or in a piece's paths) wins. A value is a piece id, or {kind: piece, '*': default} where one module hosts several pieces. A module drawn nowhere stamps piece='unmapped' with its path — never a guess.",
   "voice/engine/pipeline/agent.py": {
@@ -2423,6 +2447,27 @@
    "b": "x_google",
    "label": "his book in · out only if switched on",
    "dir": "both"
+  },
+  {
+   "id": "media_library",
+   "a": "s_media",
+   "b": "s_search",
+   "dir": "both",
+   "label": "find_media(catalogue=…) · a song's audio"
+  },
+  {
+   "id": "media_canvas",
+   "a": "u_canvas",
+   "b": "s_media",
+   "dir": "both",
+   "label": "the music and video widgets' actions"
+  },
+  {
+   "id": "torrent_mesh",
+   "a": "u_canvas",
+   "b": "s_mesh",
+   "dir": "both",
+   "label": "torrent search: a network agent is asked"
   }
  ],
  "_flows": "Who talks to whom. `a`/`b` alone carry no direction; `dir` (see `_schema`) says it where it is stated. `uncaptured` = the flow exists in the code but leaves no event (e.g. the rules read into every prompt).",
@@ -4089,8 +4134,8 @@
    ]
   },
   "search": {
-   "title": "Search — source, connector, widget action, manager or worker",
-   "_doc": "One direction, left to right; each arrow is a call. Only a connector talks to a service; the external indexes and their result shape live once in `search/`, which a connector hands its catalogue to and which never imports a connector; a widget's action is declared in its manifest (desc, hint, payload, direct, done_when) and its function runs it with the connector; a `direct` action is the manager's, in the turn, anything else is a worker's task, which reads the widget's card and closes on the action's done_when. The manager's reads (web_search, recall, read_widget, read_state) are the same idea without a widget. Marked ⚠: where a widget still talks to a service itself (YouTube's page, maps, markets, weather). Dashed: the auditor's proposal, not built — those calls move into connectors, the worker's card carries the widget's usage and each action's done_when, and the network's oracle becomes a read of the manager.",
+   "title": "Search — source, where its functions live, widget action, manager or worker",
+   "_doc": "One direction, left to right; each arrow is a call's answer travelling to who asked. A service's functions live once, outside the widgets: in its connector (catalogue, player, account, pages) or, for an index anyone can ask, in the search library, which never imports a connector or a widget — a connector hands it its catalogue. A widget's action is declared in its manifest (desc, hint, payload, direct, done_when, on_unmet). Finding is reading: a find the engine answers itself is `direct`, the manager's, in the turn, and its receipt carries the rows found; building something, or asking another agent, is a worker's task. A question about his own data is a read: the widget answers with the record. An action that puts something on is done when the surface reports it sounding or showing. There is no router: the model picks the source from the manifests. Marked ⚠ and drawn retiring: where a widget still talks to a service itself (YouTube's pages, the browser's second video door, maps, markets, weather). Dashed: decided, not built.",
    "frame": {
     "id": "search",
     "label": "Search — inside the agent",
@@ -4107,29 +4152,31 @@
    "outside": [
     {
      "id": "q_src_music",
-     "label": "Spotify · iTunes · YouTube audio",
+     "label": "Spotify · iTunes",
      "stands_for": [
       "world"
      ],
      "side": "in",
      "paths": [
-      "connectors/spotify"
+      "connectors/spotify",
+      "connectors/music/itunes.py"
      ]
     },
     {
      "id": "q_src_video",
-     "label": "YouTube — the Data API and the web page",
+     "label": "YouTube — the results page, the Data API, channel pages",
      "stands_for": [
       "world"
      ],
      "side": "in",
      "paths": [
+      "search/video.py",
       "connectors/video"
      ]
     },
     {
      "id": "q_src_web",
-     "label": "Web search providers",
+     "label": "Web and image indexes",
      "stands_for": [
       "world",
       "x_web"
@@ -4148,17 +4195,21 @@
      "side": "in"
     },
     {
-     "id": "q_src_people",
-     "label": "Google contacts · your channels",
+     "id": "q_src_cloud",
+     "label": "His cloud accounts — contacts, files, photos, calendar",
      "stands_for": [
       "world",
       "x_google"
      ],
-     "side": "in"
+     "side": "in",
+     "paths": [
+      "connectors/files",
+      "connectors/photos"
+     ]
     },
     {
      "id": "q_src_mesh",
-     "label": "MeshKore — the oracle of live agents",
+     "label": "MeshKore — the oracle and its agents",
      "stands_for": [
       "world",
       "x_mesh"
@@ -4167,19 +4218,21 @@
     },
     {
      "id": "q_src_public",
-     "label": "Maps · markets · weather — public APIs",
+     "label": "Open indexes — geocoding, quotes, weather",
      "stands_for": [
       "world"
      ],
      "side": "in",
      "paths": [
       "widgets/map/data.py",
-      "widgets/markets/data.py"
+      "widgets/markets/data.py",
+      "widgets/search/data.py",
+      "nucleo/where.py"
      ]
     },
     {
      "id": "q_c_music",
-     "label": "Music connector — the registry: Spotify, iTunes, YouTube audio",
+     "label": "Music connector — registry, catalogue, placement: Spotify, iTunes, YouTube audio",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -4190,7 +4243,7 @@
     },
     {
      "id": "q_c_video",
-     "label": "Video connector — the YouTube Data API",
+     "label": "Video connector — the account: OAuth and the Data API",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -4200,20 +4253,57 @@
     },
     {
      "id": "q_c_msg",
-     "label": "Messaging — the bus and archive: mail, WhatsApp, Telegram",
+     "label": "Messaging — the bus, the permanent archive, email search",
      "stands_for": [],
      "side": "both",
      "paths": [
       "connectors/messaging",
-      "connectors/email",
+      "connectors/email/search.py",
       "connectors/whatsapp",
       "connectors/telegram"
      ],
      "in_frame": true
     },
     {
+     "id": "q_c_own",
+     "label": "Files · photos · calendar connectors",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "connectors/files",
+      "connectors/photos",
+      "connectors/calendar"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_c_torrent",
+     "label": "Torrent connector — a magnet through a network agent",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "connectors/torrent"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_lib",
+     "label": "Search library — find(), find_media(), find_videos(), images; providers declared once",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "search/media.py",
+      "search/video.py",
+      "search/images.py",
+      "search/result.py",
+      "search/providers/__init__.py"
+     ],
+     "in_frame": true,
+     "_doc": "The same package as the piece s_search, drawn whole: it never imports a connector or a widget; a connector hands it its catalogue."
+    },
+    {
      "id": "q_w_music",
-     "label": "musica — search · play · play_album · play_result direct; building a list is a task",
+     "label": "music — search · play · play_result · play_album direct; a list of X is search, then play_result",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -4223,15 +4313,96 @@
      "in_frame": true
     },
     {
+     "id": "q_w_music_build",
+     "label": "music — add_tracks · add_to_playlist: building a list is a task",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/musica/actions.py"
+     ],
+     "in_frame": true
+    },
+    {
      "id": "q_w_video",
-     "label": "youtube — search · load · play_item direct",
+     "label": "video — search · load · play_result direct; play only resumes",
      "stands_for": [],
      "side": "both",
      "paths": [
       "widgets/youtube/manifest.json",
-      "widgets/youtube/channels.py"
+      "widgets/youtube/actions.py"
      ],
      "in_frame": true
+    },
+    {
+     "id": "q_w_video_pages",
+     "label": "⚠ the video widget reads YouTube's pages itself — channels, feeds, oEmbed twice",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/youtube/channels.py",
+      "widgets/youtube/channel_fetch.py",
+      "widgets/youtube/embed_check.py",
+      "widgets/youtube/helpers.py"
+     ],
+     "in_frame": true,
+     "status": "retiring"
+    },
+    {
+     "id": "q_w_nav_video",
+     "label": "⚠ the browser widget's own «youtube» action — a second door that finds and plays a video",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/navegador/owner_actions.py"
+     ],
+     "in_frame": true,
+     "status": "retiring"
+    },
+    {
+     "id": "q_w_msg",
+     "label": "messaging — search_archive · open direct",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/mensajeria/views/archive.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_w_own",
+     "label": "files · photos · agenda — search_files · search · find_free direct",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/archivos/local.py",
+      "widgets/archivos/cloud.py",
+      "widgets/fotos/data.py",
+      "widgets/agenda/manifest.json"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_w_torrent",
+     "label": "files — torrent_search · torrent_download: an agent is asked, so it is a task",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/archivos/torrents.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_w_public",
+     "label": "⚠ map · markets · weather call the open indexes from the widget",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "widgets/map/data.py",
+      "widgets/markets/data.py",
+      "widgets/search/data.py"
+     ],
+     "in_frame": true,
+     "status": "retiring"
     },
     {
      "id": "q_reads",
@@ -4245,30 +4416,55 @@
      "in_frame": true
     },
     {
-     "id": "q_w_msg",
-     "label": "mensajeria — search_archive · open direct",
+     "id": "q_read_query",
+     "label": "read_query — a widget answers a question with the record: contacts, agenda, inbox, archive",
      "stands_for": [],
      "side": "both",
      "paths": [
-      "widgets/mensajeria/views/archive.py"
+      "widgets/read.py",
+      "widgets/contactos/lookup.py",
+      "widgets/agenda/query.py",
+      "widgets/mensajeria/inbox_read.py"
      ],
      "in_frame": true
     },
     {
-     "id": "q_w_public",
-     "label": "map · markets · search — show direct",
+     "id": "q_act",
+     "label": "widget_action — runs what a manifest declares direct; the receipt carries what was found",
      "stands_for": [],
      "side": "both",
      "paths": [
-      "widgets/map/data.py",
-      "widgets/markets/data.py",
-      "widgets/search/data.py"
+      "nucleo/conversation_host/acts_widget.py",
+      "widgets/actions.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_images",
+     "label": "show_images — pictures found and shown",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "nucleo/conversation_host/acts_life.py",
+      "nucleo/acts/images.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_circuit",
+     "label": "Circuit — the action's done_when is owed; unmet, its declared next step runs",
+     "stands_for": [
+      "t_circuit"
+     ],
+     "side": "both",
+     "paths": [
+      "nucleo/circuit/__init__.py"
      ],
      "in_frame": true
     },
     {
      "id": "q_card",
-     "label": "The widget's card a worker reads — whenToUse, desc, payload",
+     "label": "The widget's card a worker reads — whenToUse, each action's desc and fields",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -4277,23 +4473,60 @@
      "in_frame": true
     },
     {
-     "id": "q_p_conn",
-     "label": "One connector per service — YouTube's page reading, maps, markets and weather move into connectors",
+     "id": "q_w_tools",
+     "label": "The worker's tools — web search bridge, network agents, browser",
+     "stands_for": [
+      "w_tools"
+     ],
+     "side": "both",
+     "paths": [
+      "nucleo/workers/web_search_bridge.py",
+      "nucleo/cli/mesh.py",
+      "nucleo/cli/nav.py"
+     ],
+     "in_frame": true
+    },
+    {
+     "id": "q_p_video",
+     "label": "YouTube's pages move to the video connector; channel search through the library's one reader; the browser's second door is retired",
      "stands_for": [],
      "side": "both",
      "paths": [
-      "connectors/video"
+      "connectors/video",
+      "search/video.py"
+     ],
+     "in_frame": true,
+     "status": "decided"
+    },
+    {
+     "id": "q_p_public",
+     "label": "Geocoding, quotes and weather become providers of the search library",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "search/providers/__init__.py"
      ],
      "in_frame": true,
      "status": "decided"
     },
     {
      "id": "q_p_card",
-     "label": "The card carries the usage and each action's done_when — a list is done when it sounds",
+     "label": "The card carries each action's hint and done_when and the widget's worker_guide — a list built to be played is done when it sounds",
      "stands_for": [],
      "side": "both",
      "paths": [
       "nucleo/workers/widget_card.py"
+     ],
+     "in_frame": true,
+     "status": "decided"
+    },
+    {
+     "id": "q_p_rows",
+     "label": "Every find answers under one key, candidates, read first in the receipt",
+     "stands_for": [],
+     "side": "both",
+     "paths": [
+      "nucleo/conversation_host/declared.json"
      ],
      "in_frame": true,
      "status": "decided"
@@ -4303,31 +4536,37 @@
     {
      "from": "q_src_music",
      "to": "q_c_music",
-     "label": "its API",
+     "label": "catalogue · player",
      "dir": "a>b"
     },
     {
      "from": "q_src_video",
      "to": "q_c_video",
-     "label": "the Data API",
+     "label": "the Data API, his account",
      "dir": "a>b"
     },
     {
      "from": "q_src_video",
-     "to": "s_search",
-     "label": "the page, read once",
+     "to": "q_lib",
+     "label": "the results page, one reader",
      "dir": "a>b"
     },
     {
      "from": "q_src_video",
-     "to": "q_w_video",
-     "label": "⚠ the page, read by the widget",
+     "to": "q_w_video_pages",
+     "label": "⚠ pages read by the widget",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_src_video",
+     "to": "q_w_nav_video",
+     "label": "⚠ the results page, a third reader",
      "dir": "a>b"
     },
     {
      "from": "q_src_web",
-     "to": "s_search",
-     "label": "the indexes",
+     "to": "q_lib",
+     "label": "the indexes, in measured order",
      "dir": "a>b"
     },
     {
@@ -4337,7 +4576,13 @@
      "dir": "a>b"
     },
     {
-     "from": "q_src_people",
+     "from": "q_src_cloud",
+     "to": "q_c_own",
+     "label": "his accounts",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_src_cloud",
      "to": "s_contacts",
      "label": "imported",
      "dir": "a>b"
@@ -4345,7 +4590,7 @@
     {
      "from": "q_src_mesh",
      "to": "s_mesh",
-     "label": "find · ask",
+     "label": "find ≈1 s · serve 60–100 s",
      "dir": "a>b"
     },
     {
@@ -4356,39 +4601,93 @@
     },
     {
      "from": "q_c_music",
-     "to": "s_search",
-     "label": "its catalogue, ranked",
+     "to": "q_lib",
+     "label": "hands it its catalogue",
+     "dir": "both"
+    },
+    {
+     "from": "q_lib",
+     "to": "q_c_music",
+     "label": "a song's audio on YouTube",
      "dir": "a>b"
     },
     {
      "from": "q_c_music",
      "to": "q_w_music",
-     "label": "its functions",
+     "label": "search · start",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_c_music",
+     "to": "q_w_music_build",
+     "label": "each song to a playable track",
      "dir": "a>b"
     },
     {
      "from": "q_c_video",
      "to": "q_w_video",
-     "label": "its functions",
+     "label": "the account",
      "dir": "a>b"
     },
     {
-     "from": "s_search",
+     "from": "q_lib",
      "to": "q_w_video",
-     "label": "find videos",
+     "label": "find_videos()",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_w_video_pages",
+     "to": "q_w_video",
+     "label": "channels, titles",
      "dir": "a>b"
     },
     {
      "from": "q_c_msg",
      "to": "q_w_msg",
-     "label": "its archive",
+     "label": "the archive",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_c_msg",
+     "to": "q_read_query",
+     "label": "inbox, archive",
+     "dir": "a>b"
+    },
+    {
+     "from": "s_contacts",
+     "to": "q_read_query",
+     "label": "the directory",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_c_own",
+     "to": "q_w_own",
+     "label": "library and cloud",
+     "dir": "a>b"
+    },
+    {
+     "from": "s_mesh",
+     "to": "q_c_torrent",
+     "label": "serve: a torrent agent",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_c_torrent",
+     "to": "q_w_torrent",
+     "label": "a catalogue of releases",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_lib",
+     "to": "q_reads",
+     "label": "web_search",
      "dir": "a>b"
     },
     {
      "from": "s_search",
-     "to": "q_reads",
-     "label": "web_search",
-     "dir": "a>b"
+     "to": "q_lib",
+     "label": "route · the web chain",
+     "dir": "both"
     },
     {
      "from": "m_retriever",
@@ -4397,21 +4696,63 @@
      "dir": "a>b"
     },
     {
-     "from": "s_contacts",
+     "from": "q_read_query",
      "to": "q_reads",
-     "label": "read_widget",
+     "label": "read_widget(question): the record, as text",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_lib",
+     "to": "q_images",
+     "label": "image indexes",
      "dir": "a>b"
     },
     {
      "from": "q_w_music",
-     "to": "c_manager",
-     "label": "direct",
+     "to": "q_act",
+     "label": "direct · candidates",
      "dir": "a>b"
     },
     {
      "from": "q_w_video",
-     "to": "c_manager",
+     "to": "q_act",
      "label": "direct",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_w_nav_video",
+     "to": "q_act",
+     "label": "⚠ direct today",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_w_msg",
+     "to": "q_act",
+     "label": "direct",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_w_own",
+     "to": "q_act",
+     "label": "direct",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_w_public",
+     "to": "q_act",
+     "label": "direct · a view",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_act",
+     "to": "q_circuit",
+     "label": "done_when: it sounds, it shows",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_circuit",
+     "to": "q_w_music",
+     "label": "on_unmet: the next provider",
      "dir": "a>b"
     },
     {
@@ -4421,21 +4762,21 @@
      "dir": "a>b"
     },
     {
-     "from": "q_w_msg",
+     "from": "q_act",
      "to": "c_manager",
-     "label": "direct",
+     "label": "the receipt",
      "dir": "a>b"
     },
     {
-     "from": "q_w_public",
+     "from": "q_images",
      "to": "c_manager",
-     "label": "direct",
+     "label": "shown",
      "dir": "a>b"
     },
     {
-     "from": "q_w_music",
+     "from": "c_manager",
      "to": "w_run",
-     "label": "a task: build a list",
+     "label": "anything else: a task, his words",
      "dir": "a>b"
     },
     {
@@ -4445,43 +4786,61 @@
      "dir": "a>b"
     },
     {
-     "from": "s_search",
+     "from": "q_w_tools",
      "to": "w_run",
-     "label": "its bridge",
+     "label": "its tools",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_lib",
+     "to": "q_w_tools",
+     "label": "find()",
      "dir": "a>b"
     },
     {
      "from": "s_mesh",
-     "to": "w_run",
-     "label": "only a worker",
+     "to": "q_w_tools",
+     "label": "who can do it · ask it",
      "dir": "a>b"
     },
     {
-     "from": "q_p_conn",
+     "from": "q_w_music_build",
+     "to": "w_run",
+     "label": "a task: build a list",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_w_torrent",
+     "to": "w_run",
+     "label": "a task",
+     "dir": "a>b"
+    },
+    {
+     "from": "q_p_video",
      "to": "q_w_video",
-     "label": "YouTube through its connector",
+     "label": "channels and titles through the connector",
      "dir": "a>b",
      "status": "decided"
     },
     {
-     "from": "q_p_conn",
+     "from": "q_p_public",
      "to": "q_w_public",
-     "label": "maps, markets, weather as connectors",
+     "label": "the widgets call the library",
      "dir": "a>b",
      "status": "decided"
     },
     {
      "from": "q_p_card",
      "to": "w_run",
-     "label": "usage · done_when",
+     "label": "hint · done_when · worker_guide",
      "dir": "a>b",
      "status": "decided"
     },
     {
-     "from": "q_reads",
-     "to": "s_mesh",
-     "label": "the oracle as a read",
-     "dir": "both",
+     "from": "q_p_rows",
+     "to": "q_act",
+     "label": "candidates first",
+     "dir": "a>b",
      "status": "decided"
     }
    ]
