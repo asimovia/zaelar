@@ -3,6 +3,7 @@
 # Endpoints are catalog-driven so adding a widget = drop a folder with manifest.json + widget.js + a data module.
 #
 import asyncio
+import contextvars
 import importlib
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -77,7 +78,8 @@ async def _run_widget(wid: str, fn: str, caller):
     """Run a widget hook off the event loop with a hard timeout. Returns _MISSING (no module/hook) or the hook's
     result; a crash becomes a degraded {"error": …}; a timeout becomes {"error": …, "pending": token} — the hook
     keeps running and `wait_pending(token)` hands over what it finally answered."""
-    fut = asyncio.get_running_loop().run_in_executor(_POOL, lambda: _call_widget(wid, fn, caller))
+    ctx = contextvars.copy_context()      # the caller's context travels with the hook, as `asyncio.to_thread` does
+    fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, caller))
     try:
         return await asyncio.wait_for(asyncio.shield(fut), timeout=_TIMEOUT)
     except asyncio.TimeoutError:

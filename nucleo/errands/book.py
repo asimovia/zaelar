@@ -20,6 +20,8 @@ makes («te paso el enlace») is one the engine keeps in the same message.
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from loguru import logger
 
@@ -340,3 +342,79 @@ def _link_of(date: str, start: str, title: str) -> str:
                 and str(m.get("title") or "") == title:
             return str(m.get("meetLink") or m.get("hangoutLink") or "")
     return ""
+
+
+#: The errand a worker acts for, set by CODE from the task's row (`worker_api_exec`, `acting_for`) — never from a field
+#: a model filled: the agenda's own `add_meeting`/`cancel_meeting` read it (`errand_now`) and become the errand's.
+_ACTING: "ContextVar[str]" = ContextVar("errand_acting", default="")
+
+
+@contextmanager
+def acting_for(errand_id: str):
+    """While a worker's act runs: the errand its task is (or none)."""
+    tok = _ACTING.set(str(errand_id or ""))
+    try:
+        yield
+    finally:
+        _ACTING.reset(tok)
+
+
+def errand_now() -> dict | None:
+    """The errand the act in course is for, or None (any other caller: the agenda behaves as always)."""
+    eid = _ACTING.get()
+    if not eid:
+        return None
+    from . import get
+    return get(eid)
+
+
+def meeting_act(action: str, payload: dict, errand: dict) -> dict:
+    """The agenda's `add_meeting` / `cancel_meeting` when an errand's worker calls them: the errand's own (`act`), in
+    the agenda's shape — what was written, parked for his yes, or refused, said plainly."""
+    p = payload if isinstance(payload, dict) else {}
+    if action == "cancel_meeting":
+        res = act(errand, {"cancel": True, "reason": p.get("reason") or p.get("why")})
+    else:
+        date, start, end = str(p.get("date") or ""), str(p.get("startTime") or ""), str(p.get("endTime") or "")
+        who = p.get("attendees") or []
+        res = act(errand, {"start": f"{date} {start}", "end": f"{date} {end}" if end else "",
+                           "medium": "meet" if p.get("meet") else str(p.get("medium") or ""),
+                           "party": str(who[0] if isinstance(who, list) and who else p.get("with") or "")})
+    if res.get("ok"):
+        return {"ok": True, "result": {"errand": errand.get("id"), **res}}
+    if res.get("parked"):                      # said as a refusal: the worker must never read it as written
+        return {"ok": False, "error": "proposed to him for his yes — NOT written in the calendar",
+                "detail": "its mandate does not include scheduling: tell the other side it is pending his yes"}
+    return {"ok": False, "error": str(res.get("why") or "the errand's meeting was not written")}
+
+
+def act(errand: dict, payload: dict) -> dict:
+    """The errand's worker books or calls off ITS meeting (through the agenda's own actions): the errand's two acts.
+
+    `{"start": "YYYY-MM-DD HH:MM", "end"?, "medium"?, "party"?}` books the hour the other side agreed — written only
+    inside the mandate's `schedule` grant, else parked as a proposal for his yes (`book`); `{"cancel": true,
+    "reason"?}` unwrites the one row this errand wrote (`unbook`) and closes the errand. Its record follows the fact:
+    the closing condition names the slot (and the link it still owes), the state becomes `agreed`."""
+    from . import close, update
+    tok = _ACTING.set("")                      # its own writes go to the agenda as plain writes: never back here
+    try:
+        return _act(errand, payload if isinstance(payload, dict) else {}, close, update)
+    finally:
+        _ACTING.reset(tok)
+
+
+def _act(errand: dict, p: dict, close, update) -> dict:
+    eid = str(errand.get("id") or "")
+    stored = str((errand.get("done_when") or {}).get("party") or "")    # the name ITS row was titled by: the key
+    if p.get("cancel"):
+        out = unbook(errand, stored or str(p.get("party") or ""))
+        if out.get("ok"):                     # refused (no grant, no row of its own): the errand is left as it was
+            close(eid, "closed", str(p.get("reason") or "la otra parte canceló la reunión")[:200])
+        return out
+    party = str(p.get("party") or stored)
+    booked = book(errand, {"agreed": {k: p.get(k) for k in ("start", "end", "medium")}}, party)
+    if booked.get("ok") and booked.get("date"):
+        link = str(booked.get("link") or "")
+        spec = done_spec(errand, booked["date"], booked["time"], owed=bool(booked.get("video")) and not link)
+        update(eid, state="agreed", done_when={**spec, **({"party": party} if party else {})})
+    return booked

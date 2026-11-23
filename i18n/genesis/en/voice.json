@@ -654,6 +654,7 @@
   "cpu_starved": "The machine is short of CPU; the voice may be slow for a moment."
  },
  "worker_brief": {
+  "errand_answer": "This answer is on the errand «{objective}». Reply on its conversation as a message. To BOOK the hour the other side agreed, add it with the agenda's own `add_meeting` (date, startTime, endTime, attendees, meet for a video call): it becomes this errand's meeting — outside its mandate it is proposed to him, never written. If they CALLED IT OFF, `cancel_meeting` removes only this errand's own meeting.",  "playbooks_intro": "PLAYBOOKS — the method above is the general one; pick the playbook THIS task is (the engine suggests «{name}»), each with its end state:",
   "playbooks_intro": "PLAYBOOKS — the method above is the general one; pick the playbook THIS task is (the engine suggests «{name}»), each with its end state:",
   "playbooks_checkpoint": "Checkpoint 1 is closed by `python -m nucleo.cli.report playbook <name>` and then your goal with `report goal` — a send, a submit or an agent call is refused until you did.",
   "goal_grammar": "The end state you record with `report goal` is NOT prose: it is what HE asked for, in the grammar, read on the widget you fill — shape: {shape} (`where`: field · field~ contains · >= <= > < · field!). {declares}.",

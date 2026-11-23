@@ -402,6 +402,12 @@ async def _fire_wakes(now: float) -> None:
         note_wake(eid, str(row.get("inbound") or ""))     # marked BEFORE the worker runs: never answered twice
         text = str(row.get("text") or "") or ("[errand] The video link this errand promised now exists: send it on "
                                                "the errand's conversation.")
+        try:
+            from i18n import langs as _langs
+            how = str(_langs.words("worker_brief.errand_answer", default="") or "")
+            text += "\n" + how.replace("{objective}", str(errand.get("objective") or "")[:120]) if how else ""
+        except Exception as e:  # noqa: BLE001 — the answer still resumes; only the how-to line is missing
+            logger.debug(f"errands: the errand's how-to line unread ({e!r})")
         bound = [f"{t.get('platform')}:{t.get('chat_id')}" for t in threads(eid) if t.get("platform") and t.get("chat_id")]
         mandate = {**(errand.get("mandate") or {}), "chats": bound}     # the address is the binding (`mandate.reaches`)
         _resume.resume_soon(eid, {"answer": text}, src="event", mandate=mandate)

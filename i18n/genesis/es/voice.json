@@ -650,6 +650,7 @@
   "cpu_starved": "La máquina va corta de CPU; la voz puede ir lenta un momento."
  },
  "worker_brief": {
+  "errand_answer": "Esta respuesta es del encargo «{objective}». Contesta en su conversación con un mensaje. Para AGENDAR la hora que la otra parte aceptó, añádela con el `add_meeting` de la agenda (date, startTime, endTime, attendees, meet para videollamada): será la cita de este encargo — fuera de su mandato se le propone a él, nunca se escribe. Si la han CANCELADO, `cancel_meeting` quita solo la cita de este encargo.",  "playbooks_intro": "PLAYBOOKS — el método de arriba es el general; elige el playbook que ES esta tarea (el motor sugiere «{name}»), cada uno con su estado final:",
   "playbooks_intro": "PLAYBOOKS — el método de arriba es el general; elige el playbook que ES esta tarea (el motor sugiere «{name}»), cada uno con su estado final:",
   "playbooks_checkpoint": "El punto 1 se cierra con `python -m nucleo.cli.report playbook <nombre>` y luego tu objetivo con `report goal` — un envío, un submit o una llamada a un agente se rechazan hasta que lo hayas hecho.",
   "goal_grammar": "El estado final que registras con `report goal` NO es prosa: es lo que ÉL pidió, en la gramática, leído en el widget que tú rellenas — forma: {shape} (`where`: campo · campo~ contiene · >= <= > < · campo!). {declares}.",

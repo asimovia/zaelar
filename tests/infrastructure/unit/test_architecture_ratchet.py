@@ -1285,3 +1285,6 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # 2026-11-22 (Auditor): a line carrie
 _TOTAL_MAX -= 284   # 2026-11-23 (operator): ZAELAR_HOLD_OUTBOUND retired — no variable decides whether the agent works; the errand reply is a worker task, the autoresponder and the bounded stream turn are gone
 _TOTAL_MAX += 34    # 2026-11-23 (Auditor): a mandate covers only the conversation it is bound to (`mandate.reaches`, its `chats`)
 _PACKAGE_CEILINGS["nucleo/errands"] += 30   # same cause
+_TOTAL_MAX += 95    # 2026-11-23 (Architect): an errand's worker books and calls off its own meeting through the agenda's own add_meeting/cancel_meeting (`book.meeting_act`, the errand read off the task's row)
+_PACKAGE_CEILINGS["nucleo/errands"] += 82  # same cause
+_PACKAGE_CEILINGS["nucleo/cli"] += 3        # same cause: the worker bridge names the errand its task is (`book.acting_for`)

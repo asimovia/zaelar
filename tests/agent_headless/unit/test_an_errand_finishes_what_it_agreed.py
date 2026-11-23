@@ -689,3 +689,44 @@ def test_ANSWERING_something_that_arrived_is_still_gated(env):
     assert wa.friction(declared_actions("mensajeria")["reply"], "reply") == wa.FAST
     assert exit_risk.asks_by_itself("mensajeria", "reply", {"n": 1, "text": "w_x"})
     del env
+
+
+def test_the_errands_worker_books_and_calls_off_its_own_meeting_through_the_agendas_acts(env, monkeypatch):
+    """An errand's answer is a worker task (2026-11-23): its worker books the agreed hour and calls it off with the
+    agenda's own `add_meeting` / `cancel_meeting`, which become the errand's when the task IS an errand (read off the
+    task's row, never a payload field): written inside the mandate, proposed to him without `schedule`. Any other
+    worker's call is the plain agenda write. Disarmed (`errand_now` ignored), the errand records nothing."""
+    from types import SimpleNamespace
+    from nucleo.cli import worker_api_exec
+    from widgets import runtime
+    from widgets.agenda import data as agenda
+    _man, _get = runtime.get("agenda"), runtime.get     # the test's store dir is no widget root: keep the card found
+    monkeypatch.setattr(runtime, "get", lambda w, *a, **k: _man if w == "agenda" else _get(w, *a, **k))
+    row = _order(env)
+    rec = SimpleNamespace(uid=row["id"], task_id="t-1", trace_id="")
+
+    def _card(act, p, r=rec):
+        return asyncio.run(worker_api_exec._exec_allow("widget_data", {"widget_id": "agenda", "action": act,
+                                                                        "payload": p}, r))
+
+    def _on(day):
+        return [m for m in agenda.view_data()["meetings"] if m.get("date") == day]
+    got = _card("add_meeting", {"date": "2031-03-04", "startTime": "17:00", "attendees": ["Iván"], "title": "w_call",
+                                "errand": "w_other"})
+    assert got["ok"], got
+    assert [m["startTime"] for m in _on("2031-03-04")] == ["17:00"]
+    assert env.get(row["id"])["state"] == "agreed" and env.get(row["id"])["done_when"]["at"] == "2031-03-04 17:00"
+    off = _card("cancel_meeting", {"title": "Meeting with Iván", "date": "2031-03-04", "reason": "w_no"})
+    assert off["ok"] and not _on("2031-03-04"), off
+    bare = env.start("tomar un café con Iván", kind="meeting", mandate={"channels": ["telegram"], "may": ["message"]})
+    rec.uid = bare["id"]
+    got = _card("add_meeting", {"date": "2031-03-05", "startTime": "10:00", "attendees": ["Iván"], "title": "w_coffee"})
+    assert not got["ok"] and "NOT written" in got["error"] and not _on("2031-03-05"), got
+    from nucleo.errands import proposals
+    assert [p["errand_id"] for p in proposals.pending()] == [bare["id"]], "proposed to him for his yes"
+    assert not _card("cancel_meeting", {"title": "w_coffee", "date": "2031-03-05"})["ok"] \
+        and env.get(bare["id"])["state"] != "closed", \
+        "a cancel it could not carry out leaves the errand (and its proposal) as they were"
+    plain = SimpleNamespace(uid="w_not_an_errand", task_id="t-2", trace_id="")
+    assert _card("add_meeting", {"date": "2031-03-06", "startTime": "09:00", "title": "w_dentist"}, plain)["ok"]
+    assert [m["title"] for m in _on("2031-03-06")] == ["w_dentist"], "any other worker: the plain agenda write"

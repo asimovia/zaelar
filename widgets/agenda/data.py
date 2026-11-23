@@ -230,6 +230,11 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
 
 
 def _apply_action(action: str, payload: dict | None = None) -> dict:
+    if action in ("add_meeting", "cancel_meeting"):
+        from nucleo.errands import book as _errand_book     # an errand's worker: its own meeting, its own record
+        if (errand := _errand_book.errand_now()) is not None:
+            return {**view_data(), **_errand_book.meeting_act(
+                action, series.normalize(payload or {}) if action == "add_meeting" else (payload or {}), errand)}
     if action == "move_meeting" and (payload or {}).get("day") and not payload.get("newDate"):
         payload = {**payload, "newDate": payload["day"]}   # in a move, a bare `day` is where it goes
         payload.pop("day")
