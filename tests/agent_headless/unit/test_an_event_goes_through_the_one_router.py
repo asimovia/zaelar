@@ -39,6 +39,8 @@ def _db(tmp_path, monkeypatch):
     monkeypatch.setattr(stream, "_QUEUE", {})
     from nucleo import runstate
     monkeypatch.setattr(runstate, "stopped", lambda: False)
+    from nucleo.conversation_host import events_in
+    monkeypatch.setattr(events_in, "_on", lambda: False)    # the pump obeys the route itself: that is what is measured
     yield
     rules._reset_for_tests()
     memdb.reset_db()
