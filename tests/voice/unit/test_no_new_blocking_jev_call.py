@@ -24,6 +24,15 @@ _ROOTS = ("nucleo", "voice", "server", "widgets", "memory")
 # The two measured in V2-726 §3.2. Shape: "<module path>::<enclosing function>".
 KNOWN_BLOCKING: set[str] = set()   # the last one went with the old turn (INI-078 L1)
 
+# Callers of `choose_sync` that are NEVER on the event loop, each with why. Not debt: the reason is pinned by
+# `test_off_loop_callers_stay_off_the_loop` below, so it turns red the day it stops being true.
+#   cover._choose — reached only through `cover_line` ← `PackWords.cover`, which the manager calls only as
+#   `asyncio.to_thread(conv.words.cover, …)` (conversation/manager/cover.py: `start` in parallel with the model, `say`
+#   under `wait_for(cover_pick_ms)`). Its wait blocks a worker thread, never STT, TTS or barge-in.
+OFF_LOOP: dict[str, str] = {
+    "nucleo/conversation_host/cover.py::_choose": "run in a thread by conversation/manager/cover.py",
+}
+
 
 def _blocking_callers() -> set[str]:
     """Every function in the engine that calls `choose_sync`, by `path::function`.
@@ -60,7 +69,7 @@ def _blocking_callers() -> set[str]:
 def test_no_new_blocking_jev_caller_appears():
     """A third blocking caller is a third way to freeze a live turn. Add it to the brief instead."""
     found = _blocking_callers()
-    new = found - KNOWN_BLOCKING
+    new = found - KNOWN_BLOCKING - set(OFF_LOOP)
     assert not new, (
         f"new blocking `choose_sync` caller(s): {sorted(new)}. `choose_sync` blocks its thread on "
         f"urlopen and the voice path runs on the event loop — ask the question in the turn brief "
@@ -71,10 +80,22 @@ def test_the_declared_blocking_debt_only_goes_down():
     """The other half of a ratchet: when F2 lands, this list must shrink, and the shrink is what
     proves it. Leaving a retired entry declared would hide the next regression behind it."""
     found = _blocking_callers()
-    stale = KNOWN_BLOCKING - found
+    stale = (KNOWN_BLOCKING | set(OFF_LOOP)) - found
     assert not stale, (
         f"declared blocking callers that no longer exist: {sorted(stale)}. Remove them from "
         f"KNOWN_BLOCKING — a ratchet that over-declares stops catching anything.")
+
+
+def test_off_loop_callers_stay_off_the_loop():
+    """The reason `cover._choose` is in OFF_LOOP: every call of `words.cover` in the manager is the target of an
+    `asyncio.to_thread`, never a direct call on the loop."""
+    tree = ast.parse((_ENGINE / "conversation/manager/cover.py").read_text(encoding="utf-8"))
+    is_cover = lambda n: isinstance(n, ast.Attribute) and n.attr == "cover" and \
+        isinstance(n.value, ast.Attribute) and n.value.attr == "words"            # noqa: E731
+    threaded = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "to_thread"
+                and n.args and is_cover(n.args[0])]
+    direct = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and is_cover(n.func)]
+    assert len(threaded) == 2 and not direct, "words.cover must only be run through asyncio.to_thread"
 
 
 # The voice provider's coroutine, and the functions that would freeze it if it named them.
