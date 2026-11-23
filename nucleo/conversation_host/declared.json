@@ -122,7 +122,7 @@
    ],
    "core": false,
    "reads": true,
-   "about": "his state by topic: connectors, done (just done to his data), browser, screen (every open widget), network (his clusters and friends' agents)"
+   "about": "his state by topic: connectors, done (just done to his data), browser, screen (every open widget), network (his clusters and friends' agents). How a task of his is going is not a topic and needs no read: it is in OPEN, by its #number"
   },
   "recall": {
    "args": [
