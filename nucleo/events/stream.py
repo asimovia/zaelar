@@ -111,8 +111,10 @@ def mandate_of(ev: dict, rules: list[dict]) -> dict:
     f = ev.get("fields") or {}
     from nucleo.errands import mandate as _mandate   # one vocabulary of grants (V2-857 P0-3)
     may = sorted({a for r in rules for a in _mandate.acts((r.get("value") or {}).get("may") or [])})
+    chat = str(f.get("chat") or f.get("sender") or "")
     return {"may": may, "channels": [f["platform"]] if f.get("platform") else [],
-            "parties": [f["sender"]] if f.get("sender") else []}
+            "parties": [f["sender"]] if f.get("sender") else [],
+            "chats": [f"{f['platform']}:{chat}"] if f.get("platform") and chat else []}   # the item's own conversation
 
 
 def _launch(stream: str, topic: str, ev: dict, rules: list[dict], row: dict) -> int:

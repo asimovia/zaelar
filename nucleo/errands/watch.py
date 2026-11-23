@@ -385,7 +385,7 @@ async def _fire_wakes(now: float) -> None:
 
     The ⏻ gate is HERE, above the queue (V2-684): a wake popped while the agent is stopped would be LOST, so nothing
     is consumed until it runs again."""
-    from . import get, note_wake
+    from . import get, note_wake, threads
     try:
         from nucleo import runstate
         if runstate.blocks_new_work():
@@ -402,7 +402,9 @@ async def _fire_wakes(now: float) -> None:
         note_wake(eid, str(row.get("inbound") or ""))     # marked BEFORE the worker runs: never answered twice
         text = str(row.get("text") or "") or ("[errand] The video link this errand promised now exists: send it on "
                                                "the errand's conversation.")
-        _resume.resume_soon(eid, {"answer": text}, src="event", mandate=errand.get("mandate") or {})
+        bound = [f"{t.get('platform')}:{t.get('chat_id')}" for t in threads(eid) if t.get("platform") and t.get("chat_id")]
+        mandate = {**(errand.get("mandate") or {}), "chats": bound}     # the address is the binding (`mandate.reaches`)
+        _resume.resume_soon(eid, {"answer": text}, src="event", mandate=mandate)
 
 
 def _wake_for_owed_links(now: float) -> None:

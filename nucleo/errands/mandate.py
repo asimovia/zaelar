@@ -106,3 +106,30 @@ def hold(platform: str, chat_id: str, text: str, party: str) -> bool:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"errands: could not hold the reply for {chat_id} as a draft ({e!r}) — nothing was sent")
         return False
+
+
+def reaches(mandate: dict, wid: str, act: str, inner: dict, platform: str) -> bool:
+    """Does this message go ONLY to the conversation the mandate is bound to — its `chats` (`platform:chatId`, the
+    errand's threads or the stream item's own) or its `parties` (contact ids, or a stream item's sender)? Every
+    recipient the call names must be one of them; a recipient it cannot place, or no recipient at all, is not.
+    A grant for a channel is never a grant to write to anybody on it: the address is the binding."""
+    m = mandate if isinstance(mandate, dict) else {}
+    chats = {str(c) for c in (m.get("chats") or []) if str(c).strip()}
+    parties = {str(p) for p in (m.get("parties") or []) if str(p).strip()}
+    if not (chats or parties):
+        return False
+    try:
+        from nucleo import on_his_behalf as _ob
+        from widgets import directory
+        who = _ob.who_of(wid, act, inner or {})
+    except Exception as e:  # noqa: BLE001 — unread: not placed, so not covered (he is asked)
+        logger.debug(f"mandate: the recipients of {wid}:{act} unread ({e!r}) — not covered")
+        return False
+    if not who:
+        return False
+    plat = str(platform or "").strip().lower()
+    ids = {c.split(":", 1)[1] for c in chats if ":" in c and (not plat or c.split(":", 1)[0].lower() == plat)}
+
+    def _bound(r: str) -> bool:
+        return r in ids or r in parties or (directory.subject_id(r, plat) or "\0") in parties
+    return all(_bound(str(r)) for r in who)

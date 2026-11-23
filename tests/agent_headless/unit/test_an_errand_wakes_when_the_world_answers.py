@@ -370,6 +370,7 @@ def test_an_answer_on_a_BOUND_conversation_resumes_its_task_as_a_worker_after_th
     asyncio.run(watcher.tick(now + watcher.COALESCE_S + 1))
     assert [(u, src) for u, _e, src, _m in woke] == [(row["id"], "event")]
     assert "¿a las seis?" in woke[0][1]["answer"] and woke[0][3]["may"] == ["message", "schedule"]
+    assert woke[0][3]["chats"] == ["telegram:987"], "the mandate is bound to the errand's own conversation"
     assert env.get(row["id"])["last_inbound"] == "m1", "marked before the worker runs: never answered twice"
 
 

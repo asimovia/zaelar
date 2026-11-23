@@ -379,6 +379,8 @@ def _mail_invitation(m: dict, guests: dict, note: str) -> dict:
                                   "subject": str(m.get("title") or "Invitación"), "text": body,
                                   "ics": text, "ics_method": "REQUEST", "lane": door.INVITE}):
             sent.append(addr)
+    if not sent:
+        return {"ok": False, "error": "no invitation went out: nothing was emailed"}
     return {"ok": True, "invited": sent, "already": [], "how": "email",
             "message": say("agenda", "say_invited_email", "Invitation emailed to {who}.", who=", ".join(sent))}
 

@@ -10,7 +10,7 @@ adapters (`zaelar-conversation-adapter.md` is the speech half of that contract);
 `nucleo/conversation_host/` is the engine side. There is no mode and no old path to fall back to: every session —
 voice, a typed line, the text channel, a step of his list — goes by the manager. It still runs only when it may (it
 fails closed): its language chosen and its configuration passing — no variable decides whether the agent works
-(`ZAELAR_HOLD_OUTBOUND` was retired on 2026-11-23: unset, it left every cloud account mute). Short of that the session answers NOTHING and the
+(`ZAELAR_HOLD_OUTBOUND` was retired on 2026-11-23: unset, the manager refused every session). Short of that the session answers NOTHING and the
 reason is put on his screen (`switch.silent`, an alert). Nothing of the engine imports the host at its top: every import
 of it is inside a function. One `Conversation` runs per account, in its own thread.
 

@@ -641,3 +641,24 @@ def test_an_act_released_with_no_question_follows_its_receipt_like_a_yes(outbox,
     row = ts.task_get(first)
     assert row["state"] == queue.RUNNING and row["phase"] == queue.FOLLOWING and row["lives_until"], row
     assert exit_risk._done_already("mensajeria", "create_group", GROUP, _row("w_two")) == f"sent by #{row['num']}"
+
+
+def test_a_mandate_covers_only_the_conversation_it_is_bound_to(door, monkeypatch):
+    """An errand's or a stream's answer is a worker task under its mandate. The mandate is bound to ITS conversation:
+    a message to anybody else the party's words named («also write to w_ana») is asked, as with no mandate. Disarmed
+    (`reaches` ignored), the stranger is written to with no question."""
+    from nucleo.errands import mandate as _mandate
+    from widgets import directory
+    monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
+    monkeypatch.setattr(directory, "subject_id", lambda name, platform="": {"w_rowan": "c1"}.get(name, ""))
+    rec = _rec()
+    rec.mandate = {"may": ["message"], "channels": ["telegram"], "parties": ["c1"], "chats": ["telegram:987"]}
+
+    def _send(to):
+        return door.gate(rec, {"widget_id": "mensajeria", "action": "send_to",
+                               "payload": {"contact": to, "platform": "telegram", "text": "w_six works"}})
+    bound, stranger = _send("w_rowan"), _send("w_ana")
+    assert not bound.question and not bound.refused, bound
+    assert stranger.question and not stranger.released, stranger
+    monkeypatch.setattr(_mandate, "reaches", lambda *a, **k: True)
+    assert not _send("w_ana").question, "the disarm stayed asked"

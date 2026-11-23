@@ -18,9 +18,10 @@ from nucleo.workers import exit_gate
 
 @pytest.mark.parametrize("may", [["reply"], ["forward"], ["message"], ["send"]])
 def test_every_word_for_a_message_grant_covers_a_message_exit(may):
-    rec = SimpleNamespace(mandate={"may": may, "channels": ["whatsapp"]})
-    assert exit_gate.under_mandate(rec, "message", "whatsapp")
-    assert not exit_gate.under_mandate(rec, "message", "telegram")          # its channel still bounds it
+    rec = SimpleNamespace(mandate={"may": may, "channels": ["whatsapp"], "chats": ["whatsapp:w_chat"]})
+    to_her = ("mensajeria", "send_to", {"contact": "w_chat"})
+    assert exit_gate.under_mandate(rec, "message", "whatsapp", *to_her)
+    assert not exit_gate.under_mandate(rec, "message", "telegram", *to_her)          # its channel still bounds it
 
 
 def test_a_grant_nothing_reads_is_no_grant():

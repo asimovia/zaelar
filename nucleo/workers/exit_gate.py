@@ -126,15 +126,16 @@ def leaves(wid: str, act: str) -> bool:
         return True
 
 
-def under_mandate(rec, kind: str, channel: str = "") -> bool:
-    """Does the session's mandate cover this exit? `message` reads the errand rule itself (`mandate.covers`); any
-    other kind must be named in `may`. No mandate → no."""
+def under_mandate(rec, kind: str, channel: str = "", wid: str = "", act: str = "", inner: dict | None = None) -> bool:
+    """Does the session's mandate cover this exit? `message` reads the errand rule itself (`mandate.covers`) AND that
+    every recipient is the conversation it is bound to (`mandate.reaches`): any other person is asked, as without a
+    mandate. Any other kind must be named in `may`. No mandate → no."""
     m = getattr(rec, "mandate", None)
     if not isinstance(m, dict) or not m:
         return False
-    from nucleo.errands.mandate import acts, covers
+    from nucleo.errands.mandate import acts, covers, reaches
     if kind == "message":
-        return covers({"mandate": m}, channel)
+        return covers({"mandate": m}, channel) and reaches(m, wid, act, inner or {}, channel)
     return kind in acts(m.get("may")) or kind in [str(x) for x in (m.get("may") or [])]
 
 
@@ -186,7 +187,7 @@ def gate(rec, payload: dict) -> Exit:
     if (named := _pbk.continues_as(rec, wid, act)):
         out["payload"] = inner = {**inner, "playbook": named}
     channel = str(inner.get("platform") or inner.get("channel") or "")
-    mandated = under_mandate(rec, "message", channel)
+    mandated = under_mandate(rec, "message", channel, wid, act, inner)
     from connectors import exit as door           # the one exit: an act by no declared lane never leaves
     lane = door.MANDATE if mandated else door.WORKER
     for road in (lane, *_lanes_of(wid, act)):       # every lane the act leaves by, asked BEFORE any question
