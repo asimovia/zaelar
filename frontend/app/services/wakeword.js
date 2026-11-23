@@ -266,9 +266,34 @@ function _onHeard() {
 
 export function install(deps) { _deps = deps || null; if (_deps) _askHeard(); }
 
+// ON THE DEVICE FIRST (operator, 2026-11-23). Chrome can run this same recogniser locally (`processLocally`, with a
+// language pack it downloads once — the API refuses to start that download without a click, so the first click
+// does it). Then nothing leaves the machine and an 8-hour tab costs nothing. Where the pack is missing, or the
+// browser has no local mode (Safari, older Chrome), or the local run fails, the vendor's service stays the ear.
+let _local = false, _probed = false;
+// The pack is ~350 MB: nobody downloads it unasked. Until the operator decides how that is said, only a screen
+// opened once with `?wake_local=1` installs it; one that already has it uses it.
+function _optIn() {
+  try { if (/[?&]wake_local=1/.test(window.location.search)) localStorage.setItem("zaelar.wake_local", "1");
+        return localStorage.getItem("zaelar.wake_local") === "1"; } catch (_) { return false; }
+}
+function _probeLocal(lang) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (_probed || !SR || typeof SR.available !== "function") return;
+  _probed = true;
+  const opts = { langs: [lang], processLocally: true }, log = m => { try { _deps && _deps.log && _deps.log(m); } catch (_) {} };
+  const go = () => Promise.resolve(SR.install(opts)).then(ok => { _local = !!ok; log("wakeword: on-device " + (ok ? "ready" : "refused")); }, () => {});
+  Promise.resolve(SR.available(opts)).then(a => {
+    if (a === "available") { _local = true; log("wakeword: on-device"); }
+    else if (a === "downloading") go();
+    else if (a === "downloadable" && _optIn() && window.addEventListener) window.addEventListener("pointerdown", go, { once: true });
+  }, () => {});
+}
+
 export function start() {
   if (_dead || _wantRunning || !supported() || !_deps) return false;
   _wantRunning = true;
+  _probeLocal((_deps.getLang && _deps.getLang()) || "en");
   _spin();
   return true;
 }
@@ -281,6 +306,7 @@ function _spin() {
   r.lang = (_deps.getLang && _deps.getLang()) || "en";   // the instance language decides; English when unknown
   r.continuous = true;
   r.interimResults = true;           // the spot lives here — see the note above `_MAX_TAIL`
+  if (_local) r.processLocally = true;
   r.onstart = _onRunStart;
   r.onresult = e => {
     _onHeard();
@@ -292,6 +318,7 @@ function _spin() {
   };
   r.onerror = ev => {
     const err = (ev && ev.error) || "";
+    if (r.processLocally && err !== "no-speech" && err !== "aborted") { _local = false; return; }   // local failed: `onend` respins on the service
     if (_FATAL.has(err)) {
       // Permission refused, no input device, or the browser refusing the
       // service: there is no recovery and pretending otherwise would leave the
@@ -309,7 +336,7 @@ function _spin() {
     _rec = null;
     if (!_wantRunning || _dead) { _disarm("ended"); return; }
     if (!_runHeard && _runStart && (Date.now() - _runStart) < _SHORT_RUN_MS) {
-      if (++_emptyRuns >= _DEAF_RUNS) _disarm("deaf");
+      if (++_emptyRuns >= _DEAF_RUNS) { if (r.processLocally) { _local = false; _emptyRuns = 0; } else _disarm("deaf"); }
     } else {
       _emptyRuns = 0;
     }
@@ -339,5 +366,5 @@ export function _reset() {
   _rec = null; _armed = false; _dead = false; _tail = []; _deps = null; _spotted = false;
   _wantRunning = false; clearTimeout(_restartT); _restartT = null;
   clearTimeout(_graceT); _graceT = null;
-  _runStart = 0; _runHeard = false; _emptyRuns = 0;
+  _runStart = 0; _runHeard = false; _emptyRuns = 0; _local = false; _probed = false;
 }

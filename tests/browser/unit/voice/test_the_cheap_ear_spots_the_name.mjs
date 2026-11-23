@@ -272,4 +272,32 @@ assert.equal(wake.start(), false);
 assert.equal(wake.armed(), false, "no ear, no licence, no parking — the whole feature is inert");
 globalThis.window = saved;
 
+// ══ 8 · ON THE DEVICE FIRST, THE SERVICE WHEN THAT FAILS (operator, 2026-11-23) ══════════════════════
+// Chrome's local recogniser costs nothing and sends nothing; where its language pack is present the ear runs
+// there, and a local run that fails hands the next run to the service instead of leaving him unheard.
+wake._reset();
+FakeSR.available = async () => "available";
+FakeSR.install = async () => true;
+globalThis.window = { SpeechRecognition: FakeSR };
+wake.install({ getNames: () => ["johnny"], getLang: () => "es-ES", onSpot: () => {} });
+wake.start();
+await tick();
+FakeSR.last.stop();                                    // a routine end: the next run is built after the probe
+await wait(450);
+assert.equal(FakeSR.last.processLocally, true, "the language pack is there: the ear runs on the device");
+FakeSR.last.fail("language-not-supported");
+FakeSR.last.stop();
+await wait(450);
+assert.notEqual(FakeSR.last.processLocally, true, "a local run that failed: the next one is the service's");
+// …and a local ear that runs but never hears is swapped for the service, not left deaf with no error.
+FakeSR.last.stop(); await wait(450);
+wake._reset();
+wake.install({ getNames: () => ["johnny"], getLang: () => "es-ES", onSpot: () => {} });
+wake.start(); await tick(); FakeSR.last.stop(); await wait(450);
+assert.equal(FakeSR.last.processLocally, true);
+for (let i = 0; i < 3 && FakeSR.last.processLocally; i++) { FakeSR.last.stop(); await wait(450); }
+assert.notEqual(FakeSR.last.processLocally, true, "empty local runs: the ear goes back to the service");
+assert.equal(wake.armed(), false, "…without ever having claimed to hear");
+wake.stop(); wake._reset(); delete FakeSR.available; delete FakeSR.install;
+
 console.log("ok — the cheap ear spots the name");
