@@ -2,12 +2,10 @@
 
 ## What was measured (2026-09-16)
 
-Three mechanisms in this engine run in SHADOW — they decide, they log a verdict, and they change nothing:
+Two mechanisms in this engine run in SHADOW — they decide, they log a verdict, and they change nothing:
 
   · `nucleo/acts/canvas_arbiter.py` (V2-653 F0, `kind="arbiter"`), whose promotion gate is declared in writing as
     *«CERO vetos falsos sobre sus sesiones reales, auditado desde los veredictos en sombra»*;
-  · `nucleo/errands/wake.py`, where errands ship shadow-by-default because autonomy that writes to real
-    people in the operator's name is handed over after he has read a few of those rows;
   · and, from T1.3, the browser's consequence-side click signal (`kind="gate_shadow"`).
 
 **None of them had a reader.** No `/api/observability` route, no report, no counter. So the condition that

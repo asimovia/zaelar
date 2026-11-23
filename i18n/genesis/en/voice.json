@@ -720,10 +720,6 @@
  },
  "errands": {
   "_comment": "V2-859 T562 — how a playbook that continues with a third party is briefed on each wake (`nucleo/errands`). The kind is the playbook the task named (`worker_brief.done_when`), never a reading of the objective's words; `needs` are ids declared in nucleo/genesis.json and worded here.",
-  "brief": {
-   "meeting": "Propose two CONCRETE times inside the window your operator gave you, looking at what he already has booked. Accept the first one the other person confirms and stop negotiating after that. Propose nothing outside that window unless the errand names an alternative. Once there is a time, say it clearly and only once.",
-   "booking": "Ask for what is missing before committing to anything, confirm the day, the time and the number of people with the other side, and never treat as made a booking they have not confirmed."
-  },
   "needs": {
    "party": "who with",
    "window": "date window",
@@ -733,9 +729,7 @@
    "when": "day and time",
    "people": "how many people",
    "holder": "whose name it is under"
-  },
-  "reply_held": "[SYSTEM] About «{topic}»: {party} is waiting for an answer, but outbound messages are held on this install. Nothing was sent.{kept} Tell the operator.",
-  "reply_held_kept": " The reply is kept as a draft: «{text}»."
+  }
  },
  "navegador": {
   "_comment": "V2-877 #10 — what the agent SAYS when a browser task ends (a proactive notice, spoken as-is). {summary} is the task's user-facing summary.",

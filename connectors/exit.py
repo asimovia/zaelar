@@ -32,10 +32,8 @@ from loguru import logger
 HAND = "hand"                  # his own hand on the card
 WORKER = "worker"              # a worker's act he said yes to at the worker's exit door
 MANDATE = "mandate"            # a worker's act an errand's standing mandate covers, with no question
-ERRAND = "errand"              # an errand's or a stream's own reply when the other party writes
-AUTORESPOND = "autorespond"    # the «I am away» reply
 INVITE = "invite"              # a calendar invitation, or the answer to one
-LANES = frozenset({HAND, WORKER, MANDATE, ERRAND, AUTORESPOND, INVITE})
+LANES = frozenset({HAND, WORKER, MANDATE, INVITE})
 
 #: The orders `leave` publishes, each on its own bus topic.
 SEND, REPLY, GROUP, GROUP_LEAVE = "send", "reply", "group", "group_leave"

@@ -576,10 +576,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  its process entry in the processes panel (V2-822). — since 2026-09-21 · nodes 2.43, 4.109.
 - **CRIT-E5 · A report is a DOCUMENT**, and a fast listing pass serves the turn or hands off with its sheet inside
  its budget — a turn is never left mute. — since 2026-09-29 · nodes 4.143, 2.43.
-- **CRIT-E6 · An errand with a third party offers the model NO tools**: it returns one JSON object and the engine
- executes what the mandate allows — the template of every rail on consequences; a reply the mandate does not cover
- is held for his word (CRIT-C10). — since 2026-09-13 · nodes 3.44, 2.808 · `nucleo/errands/party.py`,
- `nucleo/errands/mandate.py`.
+- **CRIT-E6 · An errand's answer to a third party is a worker task under its mandate**: the errand's own task resumes
+ with the inbound as its re-brief and the mandate on the session; what leaves crosses the worker's exit door, which
+ reads the mandate (`exit_gate.under_mandate` → `mandate.covers`); a reply it does not cover asks him (CRIT-C10). No
+ turn of its own writes to the party. — since 2026-11-23 (was 2026-09-13: a no-tools turn the engine sent from) ·
+ `nucleo/errands/watch.py`, `nucleo/errands/mandate.py`.
 - **CRIT-E7 · A worker's endpoint comes from its spec or the provider chain**, never from the inherited shell; a
  worker never depends on ONE provider. — since 2026-09-19 · nodes 2.82, 4.27.
 - **CRIT-E8 · A parked errand is still the errand.** The dedup compares against the errands waiting on his

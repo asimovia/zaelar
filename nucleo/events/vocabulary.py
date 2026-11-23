@@ -79,8 +79,6 @@ TYPES: tuple[EventType, ...] = (
     # ── leaves: a message ──
     EventType("messaging.send_new", OUT, "a message is sent to someone", grant="message", level="sensitive",
               effect="external.send", says="send"),
-    EventType("messaging.autorespond", OUT, "a message is answered automatically", grant="message", level="sensitive",
-              effect="external.send", says="send"),
     # Group acts are tasks (CRIT-T2e) that touch other people: they ask once (born WITH a message: a send).
     EventType("messaging.create_group", OUT, "a group is created in a messaging app with people he named",
               grant="message", level="sensitive", effect="external.send"),

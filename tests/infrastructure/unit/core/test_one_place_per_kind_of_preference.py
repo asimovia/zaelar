@@ -60,16 +60,3 @@ def test_an_older_store_is_imported_once(tmp_path):
     store._done.clear()
     yt.view_data()
     assert len(_user_rows("widget:youtube")) == 2, "even a re-run of the import inserts nothing: the ids are stable"
-
-
-# ── the autoresponder's rule is scoped to its platform ───────────────────────────────────────────────────
-
-def test_turning_one_platforms_responder_on_never_opens_another():
-    from widgets.mensajeria import autorespond, data
-    db = data.load_db()
-    autorespond.set_config(db, "whatsapp", text="De viaje hasta el lunes")
-    assert consent.class_policy("messaging.autorespond@whatsapp") == "allow"
-    assert consent.class_policy("messaging.autorespond@email") == "never"
-    assert consent.class_policy("messaging.autorespond") == "never", "the class for every channel is untouched"
-    row = rules.deciding_rule(rules.path(cls="messaging.autorespond", channel="whatsapp"))
-    assert (row["scope"], row["source"]) == ("messaging/whatsapp/autorespond", "user")

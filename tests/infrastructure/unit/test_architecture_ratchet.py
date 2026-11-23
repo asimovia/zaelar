@@ -345,7 +345,6 @@ _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
     "nucleo/dispatch/confirm.py",
     "nucleo/errands/__init__.py",
     "nucleo/errands/book.py",
-    "nucleo/errands/wake.py",
     "nucleo/errands/watch.py",
     "nucleo/acts/data_ops.py",
     "nucleo/llm/fast_client.py",
@@ -1288,3 +1287,5 @@ _PACKAGE_CEILINGS["nucleo/errands"] += 30   # same cause
 _TOTAL_MAX += 95    # 2026-11-23 (Architect): an errand's worker books and calls off its own meeting through the agenda's own add_meeting/cancel_meeting (`book.meeting_act`, the errand read off the task's row)
 _PACKAGE_CEILINGS["nucleo/errands"] += 82  # same cause
 _PACKAGE_CEILINGS["nucleo/cli"] += 3        # same cause: the worker bridge names the errand its task is (`book.acting_for`)
+_TOTAL_MAX -= 1024  # 2026-11-23 (operator): the modules the retired roads used go after the restart — errands/wake, errands/party, events/stream_reply, mensajeria/autorespond
+_PACKAGE_CEILINGS["nucleo/cli"] += 6        # 2026-11-23: the card act a worker runs as its task moves out of `_exec_allow` (`_card_act`), so that function shrinks

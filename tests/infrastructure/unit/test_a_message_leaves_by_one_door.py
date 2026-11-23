@@ -11,7 +11,7 @@ its lane.
   TOPIC      the four outbound topics are emitted only by their own publisher;
   PUBLISHER  those publishers are named only by the exit door;
   LEAVE      `exit.leave` is called only by the queue's flush and the calendar's mail invitation;
-  QUEUE      the outbound queues are written only by the card's own acts and the two roads that queue directly;
+  QUEUE      the outbound queues are written only by the card's own acts;
   CLIENT     a connector's send is called only inside that connector;
   STAMP      a lane is stamped on a payload only by the doors that may name one;
   ASKS       every door that lets an act leave by another road asks the exit for its lane first.
@@ -62,7 +62,6 @@ QUEUE = {
     "widgets/mensajeria/actions/groups.py::_a_create_group": 1,
     "widgets/mensajeria/actions/groups.py::_a_group_members": 1,   # 2026-11-21: who is in one of his groups — the group queue's own order
     "widgets/mensajeria/actions/leave.py::_a_leave_group": 1,
-    "nucleo/errands/wake.py::_send": 1,                            # an errand's reply
 }
 CLIENT = {
     "connectors/whatsapp/service/outbound.py": 3,
@@ -78,7 +77,6 @@ STAMP = {
 }
 ASKS = {
     "nucleo/workers/exit_gate.py::gate",           # a worker's act, before any question
-    "nucleo/errands/mandate.py::deliver",          # an errand's or a stream's reply
 }
 
 
@@ -252,11 +250,11 @@ def test_taking_the_door_off_one_lane_is_seen():
 
 
 def test_a_new_road_into_the_queue_is_seen():
-    got = _mutated("nucleo/errands/mandate.py", "def hold(", '''def _around(db, order):
+    got = _mutated("nucleo/errands/mandate.py", "def covers(", '''def _around(db, order):
     db.setdefault("pending_send", []).append(order)
 
 
-def hold(''')
+def covers(''')
     assert _diff(got["QUEUE"], QUEUE) == ["NEW  nucleo/errands/mandate.py::_around ×1 (the table says 0)"]
 
 

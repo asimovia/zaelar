@@ -1,7 +1,6 @@
 """V2-624 — the activity lens RENDERED: a platform criterion paints a visible bar (label + off switch), the
 matching conversations paint as rows whose click opens by IDENTITY (platform+chatId — these rows have no `n`
-on purpose), the «traer del conector» button exists exactly where the transport can serve it, and the
-autoresponder's state shows in the settings panel with its own off switch. Source reads cannot see any of
+on purpose), the «traer del conector» button exists exactly where the transport can serve it,. Source reads cannot see any of
 this — a criterion whose bar never paints is a silent mode, the exact thing the design forbids.
 """
 from __future__ import annotations
@@ -38,8 +37,6 @@ _TG_CRIT = {**_BASE, "view": {"platform": "telegram", "n": 1, "at": _NOW},
 _WA_CRIT = {**_BASE, "platforms": {**_BASE["platforms"], "whatsapp": {"status": "connected"}},
             "view": {"platform": "whatsapp", "n": 2, "at": _NOW},
             "lens_criteria": {"whatsapp": {"window_h": 24.0}}, "activity_chats": []}
-_AUTO = {**_BASE, "autoresponder": {"whatsapp": {"enabled": True, "text": "De vacaciones hasta el lunes",
-                                                  "hours": "22:00-08:00"}}}
 
 _MEASURE = """() => {
   const el = document.querySelector('.hb-msg');
@@ -98,15 +95,6 @@ def _run():
             await _mount(pg, _WA_CRIT)
             out["wa"] = await pg.evaluate(_MEASURE)
 
-            await _mount(pg, _AUTO)
-            await pg.click(".gear")
-            await pg.wait_for_timeout(40)
-            out["auto_text"] = await pg.evaluate(
-                "() => (document.querySelector('.settings')||{}).textContent || ''")
-            await pg.click(".settings .conns .lk")
-            await pg.wait_for_timeout(40)
-            out["after_clear"] = await pg.evaluate("() => window.__acts")
-
             out["errors"] = errors
             await b.close()
             return out
@@ -158,10 +146,3 @@ def test_whatsapp_gets_no_fetch_button_and_an_honest_empty(result):
         "offering a fetch the transport cannot serve is the lie this view exists to avoid"
     assert "Sin conversaciones" in m["empty"]
     assert "Traer del conector" not in m["empty"]
-
-
-def test_the_autoresponder_shows_in_settings_and_clears(result):
-    assert "Autorespondedor" in result["auto_text"]
-    assert "De vacaciones" in result["auto_text"] and "22:00-08:00" in result["auto_text"]
-    clears = [a for a in result["after_clear"] if a[0] == "clear_autoresponder"]
-    assert clears and clears[0][1] == {"platform": "whatsapp"}, clears

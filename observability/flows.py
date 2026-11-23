@@ -412,9 +412,9 @@ def stats() -> dict:
 def shadow(kind: str = "", limit: int = 200, days: float = 7.0) -> dict:
     """WHAT A SHADOW MECHANISM WOULD HAVE DONE, with its rules broken out (V2-711 T1.4).
 
-    Three mechanisms in this engine run in SHADOW — they decide, they log, and they change nothing:
-    the canvas arbiter (V2-653 F0, `kind="arbiter"`), errands (`nucleo/errands/wake.py`, shadow by
-    default) and, from T1.3, the browser's consequence-side click signal (`kind="gate_shadow"`).
+    The mechanisms in this engine that run in SHADOW — they decide, they log, and they change nothing:
+    the canvas arbiter (V2-653 F0, `kind="arbiter"`) and, from T1.3, the browser's consequence-side click signal
+    (`kind="gate_shadow"`); `wake` rows are the retired errand turn's, still read in old records.
 
     None of them had a reader. That is not a phase, it is a function that runs and is thrown away: the
     arbiter's own promotion gate is declared as «ZERO false vetoes over his real sessions, audited from the

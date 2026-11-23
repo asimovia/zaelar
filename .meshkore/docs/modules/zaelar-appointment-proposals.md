@@ -22,8 +22,11 @@ treating it as a proposal would produce the same appointment twice.
 
 ## How it hooks into the errand flow
 
-An inbound message can already become a calendar entry: `nucleo/errands/wake.py` negotiates with the other
-party and calls `nucleo/errands/book.py::book()`. The proposal path is the branch where the errand has no
+⚠️ Since 2026-11-23 an inbound on an errand's conversation resumes the errand's task as a WORKER task
+(`errands/watch._fire_wakes`): the no-tools turn below (`errands/wake.py`) is gone, so nothing in the engine calls
+`book()` or `park()` from an inbound any more — the worker books through the agenda's own actions. What follows is the
+design as it was. Until then: `nucleo/errands/wake.py` negotiated with the other
+party and called `nucleo/errands/book.py::book()`. The proposal path is the branch where the errand has no
 mandate to schedule (`may_schedule()` is False): instead of silently returning, `book()` parks the agreed slot
 as a proposal for the operator.
 

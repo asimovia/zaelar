@@ -163,7 +163,7 @@ def intent_act_at() -> float:
 def class_policy(key: str, scope: dict | None = None) -> str:
     """The standing rule for a class: 'never' | 'ask' | 'allow' | '' (no row covers it).
 
-    His own example is the one that ships: `messaging.autorespond: "never"` — PRESET, not hardcoded. A class
+    A class rule is PRESET in genesis, not hardcoded. A class
     REFINED by a channel (`messaging.send_new@email`) is covered by his rule for that channel, else by the class's
     rule for every channel — a rule for one channel never reaches another (`rules/scope.py`).
     """
@@ -227,7 +227,7 @@ def decide(*, level: str = "standard", missing=(), candidates=(), radius: int | 
       · `radius`    — how many things this will touch, when it is known. `None` means «not counted».
       · `bounded`   — whether the call names WHAT it hits at all. A sweep with no selector is unbounded, and
                       that is the V2-707 rail: «vacía la agenda» is not «borra la cita del dentista».
-      · `policy_key`— the class this belongs to, for the operator's standing rules (`messaging.autorespond`).
+      · `policy_key`— the class this belongs to, for the operator's standing rules (`calendar.rsvp`).
       · `scope`     — what else names the request's place for the rules cascade: `widget`, `action`, `item`
                       (V2-806). With the class, it is the request's path; the cascade reads only rows covering it.
       · `his_yes`   — his own order already IS the consent: the act delivers a row he has SEEN, held for his
@@ -406,7 +406,7 @@ def asks(verdict: dict | str) -> bool:
 # ── Writes: his standing rules are rows of the rules table ──────────────────────────────────────────────
 # A spoken rule is understood ONCE, when it is written, by `rules.shape` (one structured call over the declared
 # vocabulary) — no word table here decides what a sentence means (V2-806). This module keeps the one door code
-# uses to write a class rule: the autoresponder's switch, a «yes, and don't ask me again».
+# uses to write a class rule: a «yes, and don't ask me again».
 
 def set_class(key: str, value: str, text: str = "") -> dict:
     """Set one standing class rule ('never'|'ask'|'allow') — a user row at the class's scope, refined by its

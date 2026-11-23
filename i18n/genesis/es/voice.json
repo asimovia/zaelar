@@ -716,10 +716,6 @@
  },
  "errands": {
   "_comment": "V2-859 T562 — how a playbook that continues with a third party is briefed on each wake (`nucleo/errands`). The kind is the playbook the task named (`worker_brief.done_when`), never a reading of the objective's words; `needs` are ids declared in nucleo/genesis.json and worded here.",
-  "brief": {
-   "meeting": "Propón dos horas CONCRETAS dentro de la ventana que te dio tu operador, mirando lo que ya tiene ocupado. Acepta la primera que la otra persona confirme y no sigas negociando después. No propongas nada fuera de esa ventana salvo que el encargo nombre una alternativa. Cuando haya hora, dilo claro y una sola vez.",
-   "booking": "Pide lo que falta antes de comprometer nada, confirma con la otra parte el día, la hora y el número de personas, y no des por hecha una reserva que no te han confirmado."
-  },
   "needs": {
    "party": "con quién",
    "window": "ventana de fechas",
@@ -729,9 +725,7 @@
    "when": "día y hora",
    "people": "cuántas personas",
    "holder": "a nombre de quién"
-  },
-  "reply_held": "[SISTEMA] Sobre «{topic}»: {party} espera respuesta, pero los envíos están retenidos en esta instalación. No se ha enviado nada.{kept} Díselo al operador.",
-  "reply_held_kept": " La respuesta queda en borrador: «{text}»."
+  }
  },
  "navegador": {
   "_comment": "V2-877 #10 — what the agent SAYS when a browser task ends (a proactive notice, spoken as-is). {summary} is the task's user-facing summary.",

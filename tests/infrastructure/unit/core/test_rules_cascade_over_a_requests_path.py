@@ -41,7 +41,7 @@ def _verdict(channel: str, **kw) -> str:
 def test_with_defaults_only_the_genesis_rows_decide():
     assert rules.gate(_send("email")) == "allow"
     assert rules.deciding_rule(_send("email"))["source"] == "default"
-    assert rules.gate(rules.path(cls="messaging.autorespond", channel="whatsapp")) == "never"
+    assert rules.gate(rules.path(cls="messaging.create_group", channel="whatsapp")) == "ask"
     assert rules.gate(rules.path(cls="web.commit")) == "ask"
     assert _verdict("email") == consent.RUN
 
@@ -87,18 +87,18 @@ def test_an_expired_until_is_read_as_absent_by_the_clock():
 
 
 def test_at_the_same_level_his_row_beats_the_default_and_a_default_cannot_be_deleted(monkeypatch):
-    rules.add("messaging/*/autorespond", "gate", "consent", "allow")
-    assert rules.gate(rules.path(cls="messaging.autorespond")) == "allow"
+    rules.add("messaging/*/create_group", "gate", "consent", "allow")
+    assert rules.gate(rules.path(cls="messaging.create_group")) == "allow"
     from rules import defaults
     shipped_later = [dict(r, created_at=time.time() + 3600) for r in defaults.rows()]
     monkeypatch.setattr(defaults, "rows", lambda: [dict(r) for r in shipped_later])
-    assert rules.gate(rules.path(cls="messaging.autorespond")) == "allow", "a genesis newer than his row still loses"
-    dflt = "default:consent@messaging/*/autorespond"
+    assert rules.gate(rules.path(cls="messaging.create_group")) == "allow", "a genesis newer than his row still loses"
+    dflt = "default:consent@messaging/*/create_group"
     assert rules.get(dflt)["source"] == "default"
     assert rules.remove(dflt) is None, "a factory row is overridden, never deleted"
-    edited = rules.set_value(dflt, "ask")
-    assert edited["source"] == "user" and rules.gate(rules.path(cls="messaging.autorespond")) == "ask"
-    assert rules.get(dflt)["value"] == "never", "the factory row stays as shipped"
+    edited = rules.set_value(dflt, "never")
+    assert edited["source"] == "user" and rules.gate(rules.path(cls="messaging.create_group")) == "never"
+    assert rules.get(dflt)["value"] == "ask", "the factory row stays as shipped"
 
 
 # ── one channel's rule stays in that channel ─────────────────────────────────────────────────────────────

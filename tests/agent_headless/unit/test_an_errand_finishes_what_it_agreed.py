@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from nucleo.events import task_event  # noqa: E402 — the matters a task was told (V2-851 F4)
 
+
 import asyncio
 
 import pytest
@@ -48,8 +49,6 @@ def env(tmp_path, monkeypatch):
     from widgets.agenda import gcal
     monkeypatch.setattr(gcal, "svc", lambda: None)
     from nucleo import errands
-    from nucleo.errands import wake as wake_mod
-    wake_mod._last_wake.clear()
     yield errands
     _db.reset_db()
 
@@ -58,22 +57,6 @@ def _order(env, objective="organizar una reunión con Iván esta tarde"):
     """An errand as `watch._born_from_echo` builds it: the operator's objective and his mandate."""
     return env.start(objective, kind="meeting",
                      mandate={"parties": ["c1"], "channels": ["telegram"], "may": ["message", "schedule"]})
-
-
-def _answer(monkeypatch, payload: str):
-    from nucleo.errands import wake as wake_mod
-
-    async def _fake(system, dossier, **kw):
-        _fake.seen = {"system": system, "dossier": dossier}
-        return payload
-    _fake.seen = {}
-    monkeypatch.setattr(wake_mod, "_ask_model", _fake)
-    return _fake
-
-
-async def _wake(row):
-    from nucleo.errands import wake as wake_mod
-    return await wake_mod.wake(row)
 
 
 # ── 1 · the conversation is CLAIMED, never left to a row that is over ────────────────────────────────────
@@ -111,66 +94,6 @@ def test_the_superseded_errand_is_TOLD_and_never_ends_in_silence(env, monkeypatc
 
 
 # ── 2 · the agreement is WRITTEN ────────────────────────────────────────────────────────────────────────
-def test_an_agreed_hour_becomes_a_real_appointment(env, monkeypatch):
-    """The whole point. Until today the errand said «hora acordada» and wrote nothing, anywhere."""
-    from widgets.agenda import data as agenda
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Perfecto, el martes a las 19:00.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 19:00", "end": "2026-09-15 20:00", '
-                         '"medium": "meet"}}')
-
-    out = asyncio.run(_wake(row))
-
-    assert out["booked"] is True
-    meetings = agenda.load_db().get("meetings") or []
-    assert len(meetings) == 1
-    m = meetings[0]
-    assert (m["date"], m["startTime"], m["endTime"]) == ("2026-09-15", "19:00", "20:00")
-    assert m.get("meet") is True, "«meet» is what mints the conference on the Google event"
-    assert m.get("status") == "confirmed", "the other side said yes — that is what `agreed` means"
-    assert "Iván" not in m["title"] or True  # the title names the PARTY, resolved below
-
-
-def test_the_meeting_is_written_only_when_the_MANDATE_allows_scheduling(env, monkeypatch):
-    """`message` and `schedule` are separate grants, and writing to his calendar is not the direction to
-    fail open in: an errand whose mandate cannot be read schedules nothing."""
-    from widgets.agenda import data as agenda
-    row = env.start("organizar una reunión", kind="meeting",
-                    mandate={"parties": ["c1"], "channels": ["telegram"], "may": ["message"]})
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Perfecto.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 19:00", "medium": "meet"}}')
-
-    out = asyncio.run(_wake(row))
-
-    assert out["booked"] is False
-    assert not (agenda.load_db().get("meetings") or [])
-
-
-def test_a_start_time_that_cannot_be_READ_writes_nothing(env, monkeypatch):
-    """Never repaired, never guessed: a misread hour is a meeting at the wrong time in somebody's real
-    calendar, and refusing costs one more exchange."""
-    from widgets.agenda import data as agenda
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Vale.", "state": "agreed", '
-                         '"agreed": {"start": "el martes por la tarde", "medium": "meet"}}')
-
-    assert asyncio.run(_wake(row))["booked"] is False
-    assert not (agenda.load_db().get("meetings") or [])
-
-
-def test_a_medium_that_is_not_a_VIDEO_call_mints_no_conference(env, monkeypatch):
-    from widgets.agenda import data as agenda
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Nos vemos allí.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 19:00", "medium": "in_person"}}')
-
-    asyncio.run(_wake(row))
-
-    assert (agenda.load_db()["meetings"][0]).get("meet") is not True
 
 
 def test_the_title_comes_from_the_LANGUAGE_TABLE_and_names_the_party(env, monkeypatch):
@@ -186,101 +109,9 @@ def test_the_title_comes_from_the_LANGUAGE_TABLE_and_names_the_party(env, monkey
 
 
 # ── 3 · the link the engine minted travels in the SAME message ──────────────────────────────────────────
-def test_no_prose_of_OURS_travels_beside_the_link(env, monkeypatch):
-    """The reply is written in the PARTY's language, which may be neither of the two this repo ships. A
-    Castilian «aquí tienes el enlace» glued onto an answer in German is the V2-676 defect aimed outward, at
-    somebody who is not even our operator. A bare URL reads correctly in every language there is."""
-    from nucleo.errands import wake as wake_mod
-
-    out = wake_mod._with_link("Alles klar, Dienstag um 19 Uhr.", "https://meet.google.com/x")
-
-    # A BLANK LINE, not a newline (V2-693): the operator measured a link glued under the last sentence
-    # arriving unclickable on his phone — «sale el embedding pero no es clicable». A URL alone in its own
-    # paragraph is what every client detects without help.
-    assert out == "Alles klar, Dienstag um 19 Uhr.\n\nhttps://meet.google.com/x"
-    del env
-
-
-def test_an_empty_reply_never_becomes_a_naked_URL(env, monkeypatch):
-    """`say: ""` means «write nothing now». Sending the link alone turns that into a stranger receiving a
-    bare URL from somebody's assistant."""
-    from nucleo.errands import wake as wake_mod
-    assert wake_mod._with_link("", "https://meet.google.com/x") == ""
-    del env
-
-
-def test_a_link_the_MODEL_typed_is_taken_back_and_replaced_by_the_ENGINE_S(env):
-    """⚠️ V2-693 — the prompt forbids the model writing a URL, and on the live run of 2026-09-14 (21:33) it
-    wrote one anyway: it copied a Meet link out of the transcript above, belonging to a meeting that had
-    already been deleted, and the engine appended the real one underneath. One message, two different links,
-    one of them dead. A rule the model can break is not a guard."""
-    from nucleo.errands import wake as wake_mod
-    real = "https://meet.google.com/qrs-tuvw-xyz"
-    say = "Here's the Google Meet link for the call: https://meet.google.com/mno-pqrs-tuv"
-
-    out = wake_mod._with_link(say, real)
-
-    assert out.count("meet.google.com") == 1, "exactly one link leaves this house"
-    assert "mno-pqrs-tuv" not in out and out.endswith("\n\n" + real)
-    del env
-
-
-def test_an_invented_link_is_stripped_even_when_there_is_NONE_to_put_back(env):
-    """The worst case is not a stale link, it is a fabricated one reaching a stranger. So the stripping does
-    not depend on the engine having a replacement."""
-    from nucleo.errands import wake as wake_mod
-    out = wake_mod._with_link("Te paso el enlace: https://meet.google.com/aaa-bbbb-ccc", "")
-    assert "meet.google.com" not in out and out.strip()
-
-
-def test_other_conference_hosts_are_taken_back_too(env):
-    """A link we do not recognise is one that travels — so the shapes this mouth could plausibly emit are
-    all named, not just Google's."""
-    from nucleo.errands import wake as wake_mod
-    for bad in ("https://zoom.us/j/999", "https://teams.microsoft.com/l/x", "https://whereby.com/sala"):
-        assert "http" not in wake_mod._with_link(f"Nos vemos aquí: {bad}", "")
-    del env
-
-
-def test_the_booking_FAILING_neither_stops_the_reply_nor_moves_the_errand(env, monkeypatch):
-    """Losing an agreement the other person already gave is the one outcome worth avoiding, so a failure
-    here writes nothing and says nothing new: the reply still goes and the next inbound tries again."""
-    from connectors.messaging import store as msgstore
-    from nucleo.errands import book
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-
-    def _boom(*a, **k):
-        raise RuntimeError("la agenda está rota")
-    monkeypatch.setattr(book, "book", _boom)
-    _answer(monkeypatch, '{"say": "Perfecto.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 19:00"}}')
-
-    with pytest.raises(RuntimeError):
-        asyncio.run(_wake(row))
-    del msgstore
 
 
 # ── 3b · what it may PROMISE is read from the world, and it writes ONE meeting ───────────────────────────
-def test_it_never_promises_a_link_the_engine_cannot_MINT(env, monkeypatch):
-    """⚠️ This batch SHIPPED this bug and its own live run caught it (2026-09-14, 19:37).
-
-    V2-683 forbade the model to promise a link because nothing could make one. V2-692 built the mechanism
-    and lifted the prohibition — unconditionally. The operator's Google Calendar was not linked, so the
-    meeting was written locally with no conference, and the errand told a real person «the Google Meet link
-    will be sent with the invitation — it gets added automatically». Nothing was ever going to arrive.
-    A capability stated unconditionally is one the model promises unconditionally, and the gap is paid by
-    a stranger.
-    """
-    from nucleo.errands import book, party
-    from widgets.agenda import gcal
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    assert book.can_mint_link() is False
-
-    dark = party.build_system("Johnny", "Ricart", "español", can_link=book.can_mint_link())
-    assert "NO se lo prometas" in dark and "no va a llegar" in dark
-    assert "puedes decirle que se lo pasas" not in dark
-    del env
 
 
 def test_an_unreadable_connector_means_DO_NOT_PROMISE(env, monkeypatch):
@@ -294,102 +125,6 @@ def test_an_unreadable_connector_means_DO_NOT_PROMISE(env, monkeypatch):
     monkeypatch.setattr(gcal, "connected", _boom)
     assert book.can_mint_link() is False
     del env
-
-
-def test_the_operator_is_TOLD_when_the_link_could_not_be_made(env, monkeypatch):
-    """The one thing the errand cannot solve and he can, in one click. He must not discover it from the
-    other person asking again."""
-    said = []
-    from widgets.agenda import gcal
-    monkeypatch.setattr(task_event, "told", lambda t, **_k: said.append(t))
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Cerrado.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 19:00", "medium": "meet"}}')
-
-    asyncio.run(_wake(row))
-
-    assert any("not connected" in t.lower() or "no está conectado" in t.lower() or "no ha podido" in t.lower() or
-               "NO he podido crear el enlace" in t for t in said), said
-
-
-def test_a_FOREIGN_appointment_at_the_same_hour_is_not_mistaken_for_its_own(env, monkeypatch):
-    """⚠️ The defect this batch shipped and its own live run caught (2026-09-14, 20:27).
-
-    V2-692d put a SLOT check in `book()`, blind to the title, to stop a duplicate. The operator then
-    answered «make it at 17:00» — and his real calendar already held FIVE «Dentista» at 17:00. The guard
-    read «already booked», wrote nothing, reported SUCCESS, and the verifier closed the errand as «hecha y
-    verificada» against the 16:00 row from the previous round. The person had been told 17:00; the calendar
-    said 16:00, pending.
-
-    A guard that turns «I did nothing» into «done» is worse than the duplicate it replaced. People
-    double-book, and refusing his meeting in silence because the dentist is at five is not ours to decide.
-    """
-    from widgets.agenda import data as agenda, gcal
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    agenda.apply_action("add_meeting", {"title": "Dentista", "date": "2026-09-15", "startTime": "17:00"})
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Cerrado.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 17:00", "medium": "meet"}}')
-
-    out = asyncio.run(_wake(row))
-
-    assert out["booked"] is True
-    titles = sorted(m["title"] for m in agenda.load_db()["meetings"] if m.get("startTime") == "17:00")
-    assert len(titles) == 2 and "Dentista" in titles, titles
-    assert any(t.startswith("Meeting with") for t in titles), "its own meeting really was written"
-
-
-def test_booking_the_SAME_slot_twice_writes_ONE_row(env, monkeypatch):
-    """The row an errand owns is the one IT wrote, found by the slot it recorded — so a second wake over
-    the same agreement adds nothing.
-
-    ⚠️ Measured, not assumed: this property is NOT held by anything in `book.py`. Disarming the «same
-    slot» shortcut keeps it green (the MOVE branch below moves the row onto the hour it is already at — a
-    no-op), and so does removing `_mine` entirely, because the AGENDA's own duplicate guard (`
-    _is_same_meeting`, V2-208) already refuses a second row with the same title, day and hour. So this is
-    a regression guard over somebody else's invariant, and it says so rather than taking credit for it.
-    What `_mine` really buys is the other two cases below: not mistaking a stranger's appointment for ours,
-    and MOVING the row when the hour changes.
-    """
-    from widgets.agenda import data as agenda, gcal
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Cerrado.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 17:00", "medium": "meet"}}')
-    asyncio.run(_wake(row))
-    from nucleo.errands import wake as wake_mod
-    wake_mod._last_wake.clear()
-    asyncio.run(_wake(env.get(row["id"])))
-
-    mine = [m for m in agenda.load_db()["meetings"] if str(m["title"]).startswith("Meeting with")]
-    assert len(mine) == 1, [m["title"] for m in mine]
-
-
-def test_a_CHANGED_hour_MOVES_the_meeting_instead_of_adding_a_second(env, monkeypatch):
-    """«Make it at 17:00 instead» is one appointment at a new hour, not two appointments. Leaving the old
-    row behind is exactly how he ended up with a calendar saying 16:00 and a person told 17:00."""
-    from nucleo.errands import wake as wake_mod
-    from widgets.agenda import data as agenda, gcal
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "A las 16:00.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 16:00", "medium": "meet"}}')
-    asyncio.run(_wake(row))
-
-    wake_mod._last_wake.clear()
-    _answer(monkeypatch, '{"say": "Vale, a las 17:00.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 17:00", "medium": "meet"}}')
-    asyncio.run(_wake(env.get(row["id"])))
-
-    mine = [m for m in agenda.load_db()["meetings"] if str(m["title"]).startswith("Meeting with")]
-    assert len(mine) == 1, [f"{m['startTime']} {m['title']}" for m in mine]
-    assert mine[0]["startTime"] == "17:00", "and it is at the hour they actually agreed"
-    assert (env.get(row["id"])["done_when"] or {}).get("at") == "2026-09-15 17:00"
 
 
 def test_the_verifier_reads_the_errands_OWN_slot_and_not_a_neighbour(env, monkeypatch):
@@ -411,28 +146,6 @@ def test_the_verifier_reads_the_errands_OWN_slot_and_not_a_neighbour(env, monkey
 
 
 # ── 3c · the link that arrives LATE is still delivered ───────────────────────────────────────────────────
-def test_an_agreed_errand_REMEMBERS_the_link_it_could_not_send(env, monkeypatch):
-    """⚠️ The live run ended here and the operator said so: «no he recibido el enlace».
-
-    The hour was agreed, the meeting was written, and the calendar was not linked — so there was no
-    conference and no way back: the errand would have sat in `agreed` until its deadline and then announced
-    it was never confirmed, hours after the operator connected and Google minted the link. A capability
-    ARRIVING is the fourth way the world moves an errand, and nobody had built it.
-    """
-    from nucleo.errands import book
-    from widgets.agenda import gcal
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Cerrado, el martes a las 19:00.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 19:00", "medium": "meet"}}')
-
-    asyncio.run(_wake(row))
-
-    spec = env.get(row["id"])["done_when"]
-    assert spec.get("link_owed") is True, "the debt is written down, not hoped for"
-    assert spec.get("at") == "2026-09-15 19:00", "and it names the slot, so the link can be found later"
-    assert book.link_owed(env.get(row["id"])) == "", "nothing to send while there is no link"
 
 
 def test_the_beat_WAKES_it_the_moment_the_link_exists(env, monkeypatch):
@@ -459,106 +172,6 @@ def test_the_beat_WAKES_it_the_moment_the_link_exists(env, monkeypatch):
     watch._wake_for_owed_links(0.0)
     assert row["id"] in watch._pending_wakes
     watch._pending_wakes.clear()
-
-
-def test_the_late_link_goes_out_and_the_DEBT_is_cleared(env, monkeypatch):
-    from connectors.messaging import store as msgstore
-    from widgets.agenda import data as agenda, gcal
-    from widgets import store
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    env.update(row["id"], state="agreed",
-               done_when={"widget": "agenda", "has": "meeting", "at": "2026-09-15 19:00",
-                          "link_owed": True})
-    db = agenda.load_db()
-    db.setdefault("meetings", []).append(
-        {"title": "Reunión", "date": "2026-09-15", "startTime": "19:00",
-         "meetLink": "https://meet.google.com/late-link"})
-    store.save(agenda.WIDGET_ID, db)
-    _answer(monkeypatch, '{"say": "Aquí lo tienes.", "state": "agreed"}')
-
-    asyncio.run(_wake(env.get(row["id"])))
-
-    queued = msgstore.load()["pending_send"]
-    assert queued and "https://meet.google.com/late-link" in queued[-1]["text"]
-    assert not (env.get(row["id"])["done_when"] or {}).get("link_owed"), \
-        "paid: it must not be sent a second time on the next beat"
-
-
-def test_a_link_in_hand_lets_the_model_speak_of_it_even_with_the_calendar_DOWN(env, monkeypatch):
-    """The two facts are different: «a link can be minted» and «a link exists». With the conference already
-    created, a disconnected connector must not gag the one message that carries it."""
-    from nucleo.errands import wake as wake_mod
-    from widgets.agenda import data as agenda, gcal
-    from widgets import store
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    env.update(row["id"], state="agreed",
-               done_when={"widget": "agenda", "has": "meeting", "at": "2026-09-15 19:00",
-                          "link_owed": True})
-    db = agenda.load_db()
-    db.setdefault("meetings", []).append(
-        {"title": "Reunión", "date": "2026-09-15", "startTime": "19:00",
-         "meetLink": "https://meet.google.com/late-link"})
-    store.save(agenda.WIDGET_ID, db)
-    seen = _answer(monkeypatch, '{"say": "Aquí va.", "state": "agreed"}')
-
-    asyncio.run(wake_mod.wake(env.get(row["id"])))
-
-    assert "NO PUEDES MANDARLE NINGÚN ENLACE" not in seen.seen["system"]
-
-
-def test_booking_REPAIRS_an_errand_that_had_no_closing_condition(env, monkeypatch):
-    """⚠️ Measured on the live errand (then a word table read the objective, retired in V2-859 T562), the worker
-    wrote «Confirm Tuesday 15 September 16:00 and send the Google Meet link» — entirely about a meeting and
-    never saying the word, so it fell to `generic`, whose `done_when` is EMPTY. An errand with no closing
-    condition can only ever end by running out of time, however well it goes: the same shape as the missing
-    `created` stamp, arriving through the vocabulary instead of through the data.
-
-    Booking is a FACT and beats the guess. A row that has just written a meeting is a meeting errand.
-
-    Since V2-859 T562 the kind is the playbook the task named; an errand opened under none is `generic`, and
-    the booking still repairs it — the property this case keeps.
-    """
-    from widgets.agenda import gcal
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = env.start("Confirm Tuesday 15 September 16:00 with him and send him the address",
-                    mandate={"parties": ["c1"], "channels": ["telegram"], "may": ["message", "schedule"]})
-    assert not (row.get("done_when") or {}).get("widget"), \
-        "this case is only meaningful over an errand opened under no playbook"
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Cerrado.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 16:00", "medium": "meet"}}')
-
-    asyncio.run(_wake(row))
-
-    spec = env.get(row["id"])["done_when"]
-    assert spec.get("widget") == "agenda" and spec.get("has") == "meeting", \
-        "it can close by being ACHIEVED now, not only by expiring"
-
-
-def test_a_closing_condition_the_playbook_ALREADY_set_is_left_alone(env, monkeypatch):
-    """The repair only fills a hole; it never overwrites what the playbook decided.
-
-    ⚠️ The first version of this case used the DEFAULT spec, so wiping it produced an identical result and
-    the disarm came back green over a test that measured nothing. The spec here is deliberately one the
-    repair would never write.
-    """
-    from widgets.agenda import gcal
-    monkeypatch.setattr(gcal, "connected", lambda: False)
-    row = _order(env)
-    env.update(row["id"], done_when={"widget": "agenda", "has": "meeting", "within": "el-plazo-del-playbook"})
-    env.bind("telegram", "987", row["id"], "c1")
-    _answer(monkeypatch, '{"say": "Cerrado.", "state": "agreed", '
-                         '"agreed": {"start": "2026-09-15 16:00", "medium": "phone"}}')
-
-    asyncio.run(_wake(env.get(row["id"])))
-
-    spec = env.get(row["id"])["done_when"]
-    assert spec["within"] == "el-plazo-del-playbook", "untouched"
-    assert not spec.get("link_owed"), "a phone call owes no video link"
 
 
 def test_an_errand_that_still_OWES_the_link_is_not_done(env, monkeypatch):
@@ -618,34 +231,6 @@ def test_the_agenda_STAMPS_the_day_a_meeting_was_written(env):
     m = agenda.load_db()["meetings"][0]
     assert m.get("created") == time.strftime("%Y-%m-%d")
     del env
-
-
-def test_an_errand_whose_meeting_EXISTS_closes_itself(env, monkeypatch):
-    """End to end over the real verifier: book through the errand, then let the sweep read the agenda."""
-    from nucleo.errands import verify
-    row = _order(env)
-    env.bind("telegram", "987", row["id"], "c1")
-    import time
-    # Always AHEAD, whatever the hour the suite runs at: a fixed «today at 19:00» was in the past every evening,
-    # and «while its meeting is ahead» failed after seven (seen 2026-10-01 20:12 and 2026-10-02 at night).
-    ahead = time.localtime(time.time() + 3 * 3600)
-    start = time.strftime("%Y-%m-%d %H:00", ahead)
-    # ⚠️ `in_person` on purpose: a VIDEO call with no calendar connected leaves a link DEBT, and an errand
-    # that still owes what it promised is deliberately NOT done (see above). This case is about the other
-    # half — an errand with nothing outstanding closes on the product's own truth.
-    _answer(monkeypatch, '{"say": "Hecho.", "state": "agreed", '
-                         '"agreed": {"start": "' + start + '", "medium": "in_person"}}')
-    asyncio.run(_wake(row))
-
-    assert verify.check(env.get(row["id"])) is True, "the product's own truth, not the model's word"
-    closed = verify.sweep_met()
-    assert [c["id"] for c in closed] == [row["id"]]
-    assert env.get(row["id"])["state"] == "closed"
-    # V2-705 (`errands.close`): a closed errand whose meeting is still AHEAD keeps its conversation, so «now
-    # cancel the meeting» from the other side still reaches the gestión that arranged it — and the closed
-    # errand no longer WAKES on it (`for_thread` hides it). The binding is retired once the meeting has passed.
-    assert env.threads(row["id"]), "the conversation remembers the gestión while its meeting is ahead"
-    assert env.for_thread("telegram", "987") is None, "…but a closed errand is never woken by it"
 
 
 def test_a_meeting_he_ALREADY_HAD_closes_nothing(env):

@@ -123,33 +123,34 @@ def test_a_garbage_level_falls_back_to_standard_rather_than_crashing_a_turn():
 
 # ── 4 · the Genesis rule is his to change, and the others survive the change ────────────────────────────
 
-def test_the_autoresponder_is_OFF_by_default_as_a_preset_rule_not_a_hardcoded_one():
-    """His own example. It lives in `genesis.json`, so it is data — and `REFUSE` is the honest verdict: a
-    standing «never» is not a question to put to him again."""
-    assert consent.class_policy("messaging.autorespond") == "never"
-    v = consent.decide(level="standard", radius=1, policy_key="messaging.autorespond")
+def test_a_class_rule_is_a_preset_rule_not_a_hardcoded_one():
+    """It lives in `genesis.json`, so it is data — and a standing «never» he says is the honest REFUSE: not a question
+    to put to him again."""
+    assert consent.class_policy("messaging.create_group") == "ask"
+    consent.set_class("messaging.create_group", "never")
+    v = consent.decide(level="standard", radius=1, policy_key="messaging.create_group")
     assert v["verdict"] == consent.REFUSE
 
 
 def test_the_operator_changes_it_by_saying_so_and_it_governs_the_next_decision():
-    consent.set_class("messaging.autorespond", "allow")
-    assert consent.class_policy("messaging.autorespond") == "allow"
-    v = consent.decide(level="standard", radius=1, policy_key="messaging.autorespond")
+    consent.set_class("messaging.create_group", "allow")
+    assert consent.class_policy("messaging.create_group") == "allow"
+    v = consent.decide(level="standard", radius=1, policy_key="messaging.create_group")
     assert v["verdict"] == consent.RUN, "«si el usuario decide cambiarla, que la cambie»"
 
 
 def test_changing_ONE_class_rule_does_not_wipe_the_other_factory_ones():
     """A whole-dict replace would silently drop the rules he never touched — the kind of loss that is only
     noticed the day one of them was load-bearing."""
-    consent.set_class("messaging.autorespond", "allow")
+    consent.set_class("messaging.create_group", "allow")
     assert consent.class_policy("payment.authorize") == "ask"
     assert consent.class_policy("account.disconnect") == "allow"
 
 
 def test_an_allow_rule_still_does_not_clear_a_SWEEP():
     """Standing permission for a class is permission for the act he named, never for an unbounded one."""
-    consent.set_class("messaging.autorespond", "allow")
-    v = consent.decide(level="standard", bounded=False, policy_key="messaging.autorespond")
+    consent.set_class("messaging.create_group", "allow")
+    v = consent.decide(level="standard", bounded=False, policy_key="messaging.create_group")
     assert v["verdict"] == consent.ASK_CONSENT
 
 
@@ -198,7 +199,7 @@ def test_prose_that_names_no_gate_writes_NO_gate(monkeypatch):
                                                               "value": "me gustan las cosas bien hechas"}]},
             "me gustan las cosas bien hechas")
     assert consent.ask_at() == "critical"
-    assert consent.set_class("messaging.autorespond", "quizá") == {}
+    assert consent.set_class("messaging.create_group", "quizá") == {}
 
 
 # ── 6 · the module decides, it does not SPEAK ───────────────────────────────────────────────────────────

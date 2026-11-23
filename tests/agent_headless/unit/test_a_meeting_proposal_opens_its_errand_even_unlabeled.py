@@ -66,7 +66,6 @@ def test_every_continuing_playbook_is_worded_in_both_languages(lang):
     for kind in pb.WITH_A_PARTY:
         assert kind in playbooks.playbooks(), f"«{kind}» is in the worker's catalogue and not in genesis"
         assert langs.words(f"worker_brief.done_when.{kind}", lang), f"no end state for «{kind}» in {lang}"
-        assert langs.words(f"errands.brief.{kind}", lang), f"no brief for «{kind}» in {lang}"
         for need in playbooks.needs(kind):
             assert langs.words(f"errands.needs.{need}", lang), f"need «{need}» unworded in {lang}"
 

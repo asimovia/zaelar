@@ -42,12 +42,11 @@ FUNCTIONS = {
     'config/settings.py::update': 149,  # +3 2026-11-17 V2-928: the presence settings (face, on/off, camera) are one more validated group
     'memory/writer/__init__.py::insert_memory': 151,
     'nucleo/dispatch/session.py::_run_session': 191,  # +2 2026-11-22 C6 (b5c6263ff): a question lives on its row — `confirm.park` hands its row id to what it remembers
-    'nucleo/errands/wake.py::wake': 154,  # +1 2026-11-19 INI-042 #44 P-1: a watch errand leaves before the model turn
     'nucleo/llm/fast_client.py::FastClient._stream_inner': 267,
     'widgets/navegador/live_lines.py::navegador_lines': 147,   # refactor2710-08b: moved
     'nucleo/memory_agent/ingest_steps.py::file_the_atoms': 127,
     'nucleo/memory_agent/ingest_steps.py::gate_the_utterance': 148,
-    'nucleo/cli/worker_api_exec.py::_exec_allow': 175,   # V2-883 merge: the scheduler's acts left for worker_api_schedule.run; V2-851 trim B: the spawn act went
+    'nucleo/cli/worker_api_exec.py::_exec_allow': 174,   # 2026-11-23: its card act moved to `_card_act`; V2-883 merge: the scheduler's acts left for worker_api_schedule.run; V2-851 trim B: the spawn act went
     'nucleo/workers/providers/claude_map.py::_map': 125,   # V2-851 trim B: re-measured
     'nucleo/workers/providers/claude_start.py::start': 134,   # +4 V2-931 (2.1801): a task marked for Claude itself takes that rung or does not start (`claude_tier.route`); V2-851 trim B: re-measured
     'server/voice_status.py::brain_and_voice': 140,

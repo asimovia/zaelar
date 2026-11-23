@@ -164,49 +164,6 @@ def test_a_send_he_ordered_reads_his_rule_even_when_its_manifest_runs_it_fast():
     assert frontend.action_mode_now("mensajeria", "send_to", {"contact": "Rowan Pike", "text": "hi"}, runner=False) == wa.FAST
 
 
-# ── an errand sends under its mandate, and only there ────────────────────────────────────────────────────
-
-def _errand(may=("message", "schedule"), channels=("telegram",)):
-    return {"id": "e1", "objective": "organise a call with Rowan",
-            "mandate": {"parties": ["c1"], "channels": list(channels), "may": list(may)}}
-
-
-def _deliver(errand):
-    from nucleo.errands import mandate
-    sent, told = [], []
-    ok = mandate.deliver(errand, "telegram", "987", "Six works for me.", "Rowan Pike",
-                         lambda *a: sent.append(a) or True, told.append)
-    return ok, sent, told
-
-
-def test_a_mandate_covered_errand_reply_leaves_without_asking():
-    ok, sent, told = _deliver(_errand())
-    assert ok and len(sent) == 1 and not told
-
-
-@pytest.mark.parametrize("errand", [_errand(may=("schedule",)), _errand(channels=("email",)), {"id": "e1"}])
-def test_a_reply_the_mandate_does_not_cover_is_held_as_a_row_he_can_send(errand):
-    from widgets.mensajeria import data, held
-    ok, sent, told = _deliver(errand)
-    assert not ok and not sent and told, "outside the mandate nothing leaves, and he is told"
-    rows = held.held(data.load_db())
-    assert [(r["to"], r["platform"], r["text"]) for r in rows] == [("Rowan Pike", "telegram", "Six works for me.")]
-    out = data.apply_action("send_draft", {"contact": "Rowan Pike"})       # his «send it», voice, chat or card
-    assert out["ok"] and data.load_db()["pending_send"][0]["chatId"] == "987"
-
-
-def test_inside_the_mandate_his_rule_for_that_channel_still_stops_it():
-    consent.set_class("messaging.send_new@telegram", "ask")
-    ok, sent, told = _deliver(_errand())
-    assert not ok and not sent and told
-    consent.set_class("messaging.send_new@telegram", "never")
-    from widgets.mensajeria import data
-    data.apply_action("send_draft", {"contact": "Rowan Pike"})              # clear the held one
-    ok, sent, told = _deliver(_errand())
-    assert not ok and not sent and "prohíbe" in told[0]
-    assert not data.load_db().get("drafts"), "a forbidden send is not held either"
-
-
 # ── a cluster message: the gate is WIRED, and a yes from any channel resolves the same row ──────────────
 
 class _Mgr:

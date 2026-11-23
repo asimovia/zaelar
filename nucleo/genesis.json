@@ -36,7 +36,6 @@
     "_ask_at": "The lowest level that asks for consent EVEN with a clear order, a resolved target and complete data. `critical` means only money leaving his accounts stops by class; everything else is decided by radius and by whether the engine has what it needs. Operator, 2026-09-16: «si le digo borra una cita de la agenda llamada tal, la borras y punto».",
     "_radius_rail": "Not a knob (V2-806): a call that does not name WHAT it acts on, or that will touch more than one thing, asks regardless of level — V2-707's rail, born from 147 DELETE requests against his real calendar: «vacía la agenda» is not «borra la cita del dentista». This is a rail on the CONSEQUENCE and does not bend for convenience.",
     "classes": {
-      "messaging.autorespond": "never",
       "messaging.send_new": "allow",
       "messaging.create_group": "ask",
       "messaging.leave_group": "ask",
@@ -49,7 +48,7 @@
       "calendar.reschedule_committed": "ask"
     },
     "_classes_web": "V2-805 — a worker's click that commits him on a website (a booking, an order: `widgets/navegador/click_gate.CONSENT_OF`) is `web.commit`, and money moving is `payment.authorize`. Both ship as «ask», which is what the browser's own gate did before it read this file; his rule may change either one alone.",
-    "_classes": "Standing rules per class: never | ask | allow. PRESET, never hardcoded — each one is the operator's to change by speaking, and `consent.set_class()` is what writes it. His own example is the first line: «por defecto no autorrespondemos ningún mensaje de ningún tipo. Eso es una regla de usuario que viene preseteada en el Génesis. Pero si el usuario decide cambiarla, que la cambie.»",
+    "_classes": "Standing rules per class: never | ask | allow. PRESET, never hardcoded — each one is the operator's to change by speaking, and `consent.set_class()` is what writes it. His own words: «Eso es una regla de usuario que viene preseteada en el Génesis. Pero si el usuario decide cambiarla, que la cambie.»",
     "_classes_calendar": "V2-718 — the operator's own criterion, made into DATA instead of a rule in code: «esto que no nos hace ningún daño no necesita permiso; añadir a otra persona, cambiar de hora o hacer otras cosas sí que obviamente necesitan permiso». Sending the invitation for a meeting to the person it was agreed WITH, at an address they gave us themselves, adds nothing and takes nothing back: allow. Putting a THIRD person in the room, or moving an hour somebody else has already blocked, changes what was agreed with them: ask. WHICH of the two a call is belongs to the widget that holds the guest list (widgets/agenda/data.py::consent_scope), and the operator can flip either of these by saying so."
   },
   "library": {
@@ -66,8 +65,7 @@
     "browser_playable_only": true
   },
   "errands": {
-    "_comment": "V2-683/V2-692 — ERRANDS with a third party. `shadow` TRUE = decide and LOG what it would say, send nothing. It shipped TRUE because autonomy that writes to real people in the operator's name is handed over after he has read a few of those rows, not on the strength of a green test suite. He has now read them and asked for the opposite, in his own words: the agent has to carry the errand end to end «sin que tú le digas más que el disparo de salida», and «no necesita confirmacion». So the default is FALSE. The flag stays: an errand still only ever writes to the ONE conversation it was born in, and flipping this back is one edit.",
-    "shadow": false,
+    "_comment": "V2-683/V2-692 — ERRANDS with a third party: the clocks of an errand (its window, its grace, its ceiling). Its reply is a worker task under its mandate.",
     "default_window_h": 4,
     "grace_h": 24,
     "max_days": 7

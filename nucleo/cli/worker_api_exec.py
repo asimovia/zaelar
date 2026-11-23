@@ -188,12 +188,7 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
                 _prov.note(wid, f"worker:{getattr(rec, 'task_id', '')}")
             except Exception:
                 pass
-            from widgets.server_api import brain_action
-            from nucleo import errands as _errands
-            from nucleo.errands import book as _book
-            _uid = str(getattr(rec, "uid", "") or "")
-            with _book.acting_for(_uid if _uid and _errands.get(_uid) else ""):   # the errand is the task's ROW
-                res = await brain_action(wid, act, {**data_payload, **_WRITER.get(wid, {})})
+            res = await _card_act(rec, wid, act, {**data_payload, **_WRITER.get(wid, {})})
             if isinstance(res, dict) and res.get("error"):
                 # V2-707 F1 — a refusal carries its diagnostic half: a message with no way out stops a worker.
                 out = {"ok": False, "error": str(res.get("error"))}
@@ -227,6 +222,17 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
 
 
 from nucleo.cli import worker_api as _m  # noqa: E402 — last, so importing this module first still resolves
+
+
+async def _card_act(rec, wid: str, act: str, payload: dict):
+    """A worker's card act, run as its task: an errand's task names its errand (`book.acting_for`, read off the task's
+    ROW, never a payload field), so the agenda's own acts become the errand's meeting."""
+    from nucleo import errands
+    from nucleo.errands import book
+    from widgets.server_api import brain_action
+    uid = str(getattr(rec, "uid", "") or "")
+    with book.acting_for(uid if uid and errands.get(uid) else ""):
+        return await brain_action(wid, act, payload)
 
 
 def _not_mine(payload: dict, rec) -> dict:

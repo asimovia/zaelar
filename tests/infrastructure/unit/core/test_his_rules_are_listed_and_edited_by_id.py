@@ -40,7 +40,7 @@ def test_the_list_is_the_table_grouped_by_scope_with_its_source(client):
     assert body["ok"] and body["groups"][0]["scope"] == "global", "the broadest scope first"
     by_scope = {g["scope"]: g["rows"] for g in body["groups"]}
     assert [(r["id"], r["source"]) for r in by_scope["messaging/email/send_new"]] == [(mine["id"], "user")]
-    assert any(r["source"] == "default" for r in by_scope["messaging/*/autorespond"])
+    assert any(r["source"] == "default" for r in by_scope["messaging/*/create_group"])
     assert _rows(client)[mine["id"]]["choices"] == ["allow", "ask", "never"], "the closed set the panel offers"
 
 
@@ -54,12 +54,12 @@ def test_an_edit_is_checked_against_its_keys_domain(client):
 
 
 def test_a_default_is_overridden_never_deleted_nor_switched_off(client):
-    dflt = "default:consent@messaging/*/autorespond"
+    dflt = "default:consent@messaging/*/create_group"
     assert client.delete(f"/api/rules/{dflt}").status_code == 400
     assert client.patch(f"/api/rules/{dflt}", json={"active": False}).status_code == 400
-    edited = client.patch(f"/api/rules/{dflt}", json={"value": "ask"}).json()["rule"]
+    edited = client.patch(f"/api/rules/{dflt}", json={"value": "never"}).json()["rule"]
     assert edited["source"] == "user" and edited["id"] != dflt
-    assert _rows(client)[dflt]["value"] == "never", "the factory row stays as shipped"
+    assert _rows(client)[dflt]["value"] == "ask", "the factory row stays as shipped"
 
 
 def test_his_row_is_switched_off_and_deleted_by_id(client):
