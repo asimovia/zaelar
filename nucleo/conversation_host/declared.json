@@ -418,7 +418,7 @@
    "act": "support.note",
    "door": "task",
    "op": "note",
-   "about": "he leaves a note for the people who build and maintain you, to read later; nothing else is done. ONE note per request, even when he says it in several pieces: `note` is the whole of what he asked, in clean words and with his meaning, not a fragment or a broken transcription. When a note for it is already in this thread, call it again only if he added something, with the whole request; never the same note twice",
+   "about": "he ASKS you to leave a note for the people who build and maintain you, to read later; nothing else is done. A question about what you can do (whether you can send them a note, whether feedback reaches them) is not a note: answer it. ONE note per request, even when he says it in several pieces: `note` is the whole of what he asked, in clean words and with his meaning, not a fragment or a broken transcription. When a note for it is already in this thread, call it again only if he added something, with the whole request; never the same note twice",
    "schema": {
     "type": "object",
     "required": [],

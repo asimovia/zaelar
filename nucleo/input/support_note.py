@@ -63,10 +63,10 @@ KEY = "support_note"
 INSTRUCTIONS = ("Is the operator leaving a note for the assistant's support team (the people who build and maintain "
                 "it) — words meant for them to read later — rather than asking the assistant to do something now?")
 CRITERIA = {
-    "note": "he is leaving a note, report or comment for the support team to read later; the assistant is not asked "
-            "to act on it, draft it, send it or answer it",
-    "turn": "he is asking the assistant itself to do, show, find, answer, write or send something now — support may "
-            "be mentioned, but the request is for the assistant",
+    "note": "he asks to leave a note, report or comment for the support team to read later; the assistant is not "
+            "asked to act on it, draft it, send it or answer it",
+    "turn": "he is asking the assistant itself to do, show, find, answer, write or send something now, or ASKING "
+            "whether it can (can you send support a note? is feedback wired?) — support is mentioned, not written to",
 }
 #: What the acknowledgement says: that the note is kept, and nothing else.
 ACK_FACT = ("He just left a note for the support team. It is written down for them; you do nothing else with it. "
