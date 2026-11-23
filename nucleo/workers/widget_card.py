@@ -4,7 +4,8 @@ Measured: the worker's only way to learn a widget's actions was `read_widget`, w
 widget's data (up to 12 KB) — paid in context every time it only needed to know which action takes which field.
 `card(wid)` is the declaration alone: what the widget is for, each action with its description, its declared
 fields, whether it asks first and whether it leaves the machine, and each collection's fields (the shape the
-generic `rows.*` door needs, no rows). The data stays behind `read`.
+generic `rows.*` door needs, no rows). The data stays behind `read`. L7 (2026-11-24): also each action's `hint` and
+`done_when` and the widget's `worker_guide` — how the app ends a task, so a worker never guesses «the list exists».
 """
 from __future__ import annotations
 
@@ -27,10 +28,12 @@ def card(wid: str) -> dict:
         for name, spec in (man.get("actions") or {}).items():
             spec = spec if isinstance(spec, dict) else {}
             acts[name] = {"desc": str(spec.get("desc") or ""), "fields": dict(spec.get("payload") or {}),
+                          **({"hint": str(spec["hint"])} if spec.get("hint") else {}),
+                          **({"done_when": spec["done_when"]} if spec.get("done_when") else {}),
                           **({"asks_first": True} if spec.get("confirm") else {}),
                           **({"leaves": True} if effects.leaves(wid, name) else {})}
         out = {"id": wid, "title": str(man.get("title") or wid), "for": str(man.get("whenToUse") or ""),
-               "actions": acts}
+               "actions": acts, **({"worker_guide": str(man["worker_guide"])} if man.get("worker_guide") else {})}
         if (schema := rows.schema(wid)):
             out["collections"] = schema
         return {"ok": True, "result": out}

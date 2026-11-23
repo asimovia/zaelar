@@ -1301,3 +1301,4 @@ _TOTAL_MAX += 7     # 2026-11-24 (search plan, step 0b): a start the card answer
 _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # same cause
 _TOTAL_MAX += 14    # 2026-11-24 (search plan, step 0b, auditor's correction): a `noop` start owes its field PRESENT, read from the surface's report (`spec._now_present`), never met on the card's stored state
 _PACKAGE_CEILINGS["nucleo/circuit"] += 14  # same cause
+_TOTAL_MAX += 4     # 2026-11-24 (search plan, step 2 · L7): the worker's widget card carries each action's hint and done_when and the widget's worker_guide
