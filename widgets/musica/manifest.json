@@ -198,7 +198,7 @@
       "hint": "ONE song or artist only; a list or playlist of X: search",
       "payload": {
         "query": "opcional: UNA canción o artista (una lista o playlist de X no: eso es search)",
-        "source": "spotify | youtube, solo si la nombra"
+        "source": "el proveedor, spotify o youtube, solo si lo nombra (nunca «playlist» ni otra cosa)"
       },
       "sensitivity": "routine",
       "activation": true,
