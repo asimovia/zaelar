@@ -87,7 +87,11 @@ app, every other app is reviewed against it in the same change, adapted to each.
 3. **Iterate before saying unmet.** `actions.<a>.on_unmet: [{"action": …, "payload": {"k": "{orig_key}" | literal}}]`
    declares what to try next; the circuit runs the steps in order through the card's own funnel when the end state is
    still unmet past its grace (`nucleo/circuit/__init__.py::_next_step`, at most `MAX_STEPS`), then settles unmet.
-   Only deterministic, side-effect-safe steps; never for an act that leaves the machine (consent).
+   Only deterministic, side-effect-safe steps; never for an act that leaves the machine (consent). A step whose
+   payload names a required `{key}` (not `{key?}`) the original call lacks does not run (a resume has no words).
+   An action may answer `noop: true` (it found its result already true: the same song asked while it sounds); the
+   circuit then owes `present` instead of `changed` on the same field, read from what the surface reports
+   (`spec.landed`) — met if it plays, unmet (and `on_unmet` runs) if nothing is reported sounding.
 4. **The source can be named.** An optional payload field (`source`, `channel`, `calendar`, `provider`) honoured for
    that call only — his saved preference is not overwritten by one call or one unavailable moment.
 

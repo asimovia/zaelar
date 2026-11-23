@@ -89,13 +89,33 @@ def test_a_step_without_the_words_it_needs_does_not_run(world):
     assert circuit._next_step(_entry("play", {"query": "  "}), now=1.0) is False and world == []
 
 
-def test_a_start_the_card_answered_as_already_sounding_owes_nothing(monkeypatch):
-    """«The same song, while it sounds»: the card answers `noop`, the end state is already true — met, so its
-    `on_unmet` never starts a second player over the first (measured 2026-11-24 on the local engine, ev 14337→14349)."""
+def _noop_start(monkeypatch, title):
+    """A start the card answered `noop`, read against what the surface REPORTS (`title`)."""
+    from nucleo.circuit import reported as _reported, verify as _verify
     monkeypatch.setattr(_spec, "render", lambda wid, action, payload: {"widget": wid, "field": "here.title", "expect": "changed"})
+    monkeypatch.setattr(_verify, "current_value", lambda clause: title)
+    monkeypatch.setattr(_reported, "unheard", lambda e, now=None: False)
     e = _spec.open_for_action("musica", "play", {"query": "bohemian rhapsody"})
     _spec.landed("musica", "play", {"ok": True, "noop": True}, entry=e)
-    assert _spec.attest(e) is True
+    return e
+
+
+def test_a_start_answered_as_already_sounding_owes_that_it_sounds_now(monkeypatch):
+    """«The same song, while it sounds»: the card answers `noop`, so the start owes that the title is PRESENT now —
+    met by what the surface reports, so `on_unmet` never starts a second player over it (2026-11-24, ev 14337→14349)."""
+    e = _noop_start(monkeypatch, "Bohemian Rhapsody")
+    assert e["done_when"]["expect"] == "present" and _spec.attest(e) is True
+
+
+def test_a_noop_start_with_nothing_reported_sounding_is_not_met(monkeypatch):
+    """The card's `noop` comes from its stored state; with nothing reported sounding (audio blocked, no screen) it is
+    NOT met — the false «already playing» never gets a green verdict, and the declared next step may run."""
+    e = _noop_start(monkeypatch, "")
+    assert "existing" not in e and _spec.attest(e) is False
+
+
+def test_a_start_that_did_something_still_owes_its_change(monkeypatch):
+    monkeypatch.setattr(_spec, "render", lambda wid, action, payload: {"widget": wid, "field": "here.title", "expect": "changed"})
     other = _spec.open_for_action("musica", "play", {"query": "creep"})
     _spec.landed("musica", "play", {"ok": True, "now_playing": "Creep"}, entry=other)
-    assert "existing" not in other, "a start that did something still owes its change"
+    assert other["done_when"]["expect"] == "changed" and "existing" not in other

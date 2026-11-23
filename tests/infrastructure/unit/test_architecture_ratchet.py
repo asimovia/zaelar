@@ -1299,3 +1299,5 @@ _PACKAGE_CEILINGS["nucleo/input"] += 22    # same cause: `support_note._words`, 
 _PACKAGE_CEILINGS["server"] += 5           # same cause: `from_agent` marks the bundle `origin: agent` with its session
 _TOTAL_MAX += 7     # 2026-11-24 (search plan, step 0b): a start the card answers as already sounding owes no change (`spec.landed` reads `noop`), and a declared next step without the «{key}» it needs does not run
 _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # same cause
+_TOTAL_MAX += 14    # 2026-11-24 (search plan, step 0b, auditor's correction): a `noop` start owes its field PRESENT, read from the surface's report (`spec._now_present`), never met on the card's stored state
+_PACKAGE_CEILINGS["nucleo/circuit"] += 14  # same cause
