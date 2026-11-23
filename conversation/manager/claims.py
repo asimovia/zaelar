@@ -249,9 +249,11 @@ def valid(snapshot, now: int) -> dict[str, Evidence]:
 
 
 def his_words(conv, r) -> dict:
-    """His entries — the run's and those of the conversation window — as TEXT evidence, by intervention: the figures
-    he said are his, not invented (the host reads them, `Conversation.figures`). Never our lines: what we said is no
-    evidence for itself."""
+    """What the turn already carries, as TEXT evidence: his entries — the run's and those of the conversation window —
+    by intervention (the figures he said are his, not invented: the host reads them, `Conversation.figures`), and the
+    NOW block, under its title (the time and date every turn shows, read off the same clock and zone; this minute's
+    and the last one's, so a check across the minute stays true). Never our lines: what we said is no evidence for
+    itself."""
     from conversation.composer.compose import CONTENT, INBOX
     from conversation.manager.run import HIS_WORDS
     from conversation.types import Evidence
@@ -263,11 +265,30 @@ def his_words(conv, r) -> dict:
         body = (row.get("env") or {}).get("body") or {}
         if row.get("kind") in CONTENT and body.get("intervention_id"):
             texts.setdefault(body["intervention_id"], str(body.get("text") or ""))
-    out = {}
+    from conversation.composer.blocks import Title
+    now = conv.clock.now_ms()
+    out = {Title.NOW.value: Evidence(Title.NOW.value, Title.NOW.value.lower(), numbers=_now_figures(conv, now))}
     for iv, text in texts.items():                      # an entry with no figure in digits is evidence too: a derived
         numbers, percents = conv.figures(text)          # figure may cite what he asked, its operands read elsewhere
         out[iv] = Evidence(iv, HIS_WORDS, numbers=tuple(numbers), percents=tuple(percents))
     return out
+
+
+def _now_figures(conv, now: int) -> tuple[float, ...]:
+    """The NOW block's figures, for this minute and the last one, with the same instant in its other spoken forms — as
+    a duration is also itself in its other units (`figures.durations`): the 12-hour hour and the hour.minute readings
+    («4:36 PM», «las 4 y 36», «las 16.36» are all 16:36)."""
+    from datetime import datetime, timedelta, timezone
+    from conversation.composer.blocks import now_block
+    from conversation.manager.run import _zone
+    out: list[float] = []
+    for t in (now, now - 60_000):
+        off, name = _zone(conv, t)
+        local = datetime.fromtimestamp(t / 1000, tz=timezone(timedelta(minutes=off)))
+        twelve = local.hour % 12 or 12
+        spoken = (twelve, round(local.hour + local.minute / 100, 2), round(twelve + local.minute / 100, 2))
+        out += [x for x in (*conv.figures(now_block(t, off, name, None, None, ""))[0], *spoken) if x not in out]
+    return tuple(out)
 
 
 def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:

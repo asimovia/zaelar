@@ -1289,3 +1289,4 @@ _PACKAGE_CEILINGS["nucleo/errands"] += 82  # same cause
 _PACKAGE_CEILINGS["nucleo/cli"] += 3        # same cause: the worker bridge names the errand its task is (`book.acting_for`)
 _TOTAL_MAX -= 1024  # 2026-11-23 (operator): the modules the retired roads used go after the restart — errands/wake, errands/party, events/stream_reply, mensajeria/autorespond
 _PACKAGE_CEILINGS["nucleo/cli"] += 6        # 2026-11-23: the card act a worker runs as its task moves out of `_exec_allow` (`_card_act`), so that function shrinks
+_TOTAL_MAX += 22    # 2026-11-23 (operator, v3.177): the time every turn shows (NOW) is evidence of the turn, like his words, in the ways it is said

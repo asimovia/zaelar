@@ -56,7 +56,8 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you, or nothing to say; "
                   "an act held or refused, or information missing: a reply "
                   "saying so or asking for it",
-        "CLAIMS": "one per figure in the text, with its evidence id (a read or his entry); derived: true for a "
+        "CLAIMS": "one per figure in the text, with its evidence id (a read, his entry, or NOW for the time and date "
+                  "it shows); derived: true for a "
                   "figure computed from evidence, citing every id its operands are in, op and operands, "
                   "said with its basis",
         "COMPLETE": "true: the person has finished this thought, whether or not you can answer it yet; false: they "

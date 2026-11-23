@@ -156,3 +156,23 @@ def test_tk3_a_derived_result_is_rounded_to_two_significant_digits_at_least():
     assert not _ok(_c(40, "ev_d", **diff), (ev,))
     small = {"derived": True, "op": "difference", "operands": [12.3, 2.5]}
     assert _ok(_c(9.8, "ev_d", **small), (ev,)) and not _ok(_c(10, "ev_d", **small), (ev,))
+
+
+def test_the_time_every_turn_shows_is_evidence_in_every_way_it_is_said(store):
+    """«¿qué hora es?» was answered «I could not check it» (v3.177): the time is in the NOW block of every turn, and
+    no evidence carried it. NOW is evidence of the turn, like his words, and the same instant said the ways people say
+    it — on a fixed afternoon clock (16:36 in Madrid): 16, 4 («4:36 PM», «las 4 y 36»), 16.36, 4.36, 36 are backed;
+    a figure NOW does not show (99, 5) is still refused."""
+    from datetime import datetime, timezone
+
+    def _said(value):
+        h = _h(store, [])
+        h.conv.clock.wall0 = int(datetime(2026, 11, 23, 15, 36, tzinfo=timezone.utc).timestamp() * 1000)
+        h.conv.clock._zone = (60, "CET")
+        h.model.default = lambda ids: [reply(f"w9 {value}", [_c(value, "NOW")]), Done()]
+        h.typed("w1", 0, cid=f"c_{value}")             # each its own conversation on the one store
+        h.settle(4000)
+        return any(o.text == f"w9 {value}" for o in h.mouth.orders)
+    got = {v: _said(v) for v in (16, 4, 16.36, 4.36, 36)}
+    assert all(got.values()), got
+    assert not _said(99) and not _said(5), "a figure NOW does not show is refused"
