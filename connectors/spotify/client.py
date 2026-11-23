@@ -50,7 +50,8 @@ def _classify(status: int, path: str, body: str) -> str:
     return "http"
 
 
-def _request(method: str, path: str, *, params: dict = None, json_body: dict = None, retry_401: bool = True):
+def _request(method: str, path: str, *, params: dict = None, json_body: dict = None, retry_401: bool = True,
+             facts=None):
     """Raw request. Returns JSON (or {} on 204). Raises SpotifyError on >=400 (with stable code)."""
     url = _API + path
     params = {k: v for k, v in (params or {}).items() if v is not None}
@@ -58,12 +59,13 @@ def _request(method: str, path: str, *, params: dict = None, json_body: dict = N
     try:
         r = _outcome.call("spotify", f"{method} {path}", lambda: httpx.request(method, url, headers=_headers(), params=params,
                                                                                 json=json_body, timeout=15),
-                          refused=lambda r: r.status_code >= 400, measure=lambda r: {"status": r.status_code})
+                          refused=lambda r: r.status_code >= 400,
+                          measure=lambda r: {"status": r.status_code, **(facts(r.json()) if facts and r.content else {})})
     except httpx.HTTPError as e:
         raise SpotifyError(0, "http", str(e)[:120])
     if r.status_code == 401 and retry_401:
         auth.access_token()                  # force refresh and retry once
-        return _request(method, path, params=params, json_body=json_body, retry_401=False)
+        return _request(method, path, params=params, json_body=json_body, retry_401=False, facts=facts)
     if r.status_code >= 400:
         raise SpotifyError(r.status_code, _classify(r.status_code, path, r.text), r.text[:160])
     if r.status_code == 204 or not r.content:
@@ -80,8 +82,10 @@ def search(query: str, types: str = "track", limit: int = 5) -> dict:
 
 
 # ── devices ──────────────────────────────────────────────────────────────────────────────────────────────
-def devices() -> list:
-    return (_request("GET", "/me/player/devices") or {}).get("devices", [])
+def devices() -> list:   # the report lists each device's type and flags, never its name: why a start missed one
+    return (_request("GET", "/me/player/devices", facts=lambda b: {"devices": [str(d.get("type") or "?").lower() + (
+        ":active" if d.get("is_active") else "") + (":restricted" if d.get("is_restricted") else "") + (
+        "" if d.get("id") else ":no_id") for d in b.get("devices") or []]}) or {}).get("devices", [])
 
 
 def transfer(device_id: str, play: bool = True) -> dict:
