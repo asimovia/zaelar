@@ -38,7 +38,7 @@ def test_the_report_goes_out_by_the_forms_door_as_a_suggestion(monkeypatch):
     from server import feedback_api
     sent = _capture(monkeypatch)
     assert feedback_api.from_agent(EXAMPLE, "idea")["ok"] is True
-    assert sent == [{"message": EXAMPLE, "type": "idea"}]
+    assert [(p["message"], p["type"], p["session_evidence"]["marker"]["origin"]) for p in sent] == [(EXAMPLE, "idea", "agent")]
 
 
 def test_an_unknown_kind_is_a_bug_report(monkeypatch):
@@ -51,12 +51,14 @@ def test_an_unknown_kind_is_a_bug_report(monkeypatch):
 def test_the_act_says_sent_only_when_the_door_took_it(monkeypatch):
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.input import support_note
+    monkeypatch.setattr(support_note, "_LAST", {})
     monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
     monkeypatch.setitem(routing._last, "said", "")
     _capture(monkeypatch)
     ok = acts_tasks.run("note", {"note": EXAMPLE, "kind": "idea"})
     assert (ok.status, ok.data) == ("ok", {"sent": True})
     _capture(monkeypatch, status=503)
+    monkeypatch.setattr(support_note, "_LAST", {})
     held = acts_tasks.run("note", {"note": EXAMPLE})
     assert isinstance(held, ToolResult) and held.status == "failed"
     assert held.data["kept"] is True and held.data["sent"] is False
@@ -67,3 +69,20 @@ def test_the_agent_is_told_to_offer_it_and_send_it_on_his_yes():
     act = declared["acts"]["note_for_support"]
     assert "offer it once" in act["about"] and "on his yes" in act["about"]
     assert act["schema"]["properties"]["kind"]["enum"] == ["issue", "idea"]
+
+
+def test_the_same_report_said_again_is_not_sent_twice(monkeypatch):
+    """«Yes, that, note it» after it was sent: the model re-words the same report, and the act sends it once."""
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.input import support_note
+    monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
+    monkeypatch.setattr(support_note, "_LAST", {})
+    monkeypatch.setitem(routing._last, "said", "")
+    sent = _capture(monkeypatch)
+    first = "[ZAELAR-PRUEBA] Al arrancar tarda mucho en decir las primeras palabras: pide un saludo fijo e instantáneo."
+    again = "[ZAELAR-PRUEBA] Sugerencia: al arrancar tarda demasiado en las primeras palabras; un saludo instantáneo fijo."
+    other = "[ZAELAR-PRUEBA] La agenda tarda mucho en abrirse en el móvil."
+    assert acts_tasks.run("note", {"note": first}).data == {"sent": True}
+    assert acts_tasks.run("note", {"note": again}).data == {"sent": True, "already": True}
+    assert acts_tasks.run("note", {"note": other}).data == {"sent": True}
+    assert [p["message"] for p in sent] == [first, other]

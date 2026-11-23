@@ -139,10 +139,15 @@ def from_agent(message: str, kind: str = "issue") -> dict:
     message = str(message or "").strip()
     if not message:
         return {"ok": False, "error": "empty_message"}
+    import datetime as _dt
     body: dict = {"message": message, "type": kind if kind in ("issue", "idea") else "issue"}
-    evidence = _build_evidence(_identity.session_info().get("session_id") or "")
-    if evidence is not None:
-        body["session_evidence"] = evidence
+    sid = _identity.session_info().get("session_id") or ""
+    evidence = _build_evidence(sid)
+    # The MARKER rides inside the bundle, as the thumbs' does: the Master reads `origin` to show the row as the
+    # agent's and links its session — no column or schema change on the far side.
+    marker = {"origin": "agent", "session_id": sid, "at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")}
+    evidence = {**(evidence or {}), "marker": marker}
+    body["session_evidence"] = evidence
     try:
         return asyncio.run(_deliver(body, evidence))
     except Exception as e:  # noqa: BLE001 — a report that cannot leave is said as not sent, never a crash

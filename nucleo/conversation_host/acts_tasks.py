@@ -180,6 +180,8 @@ def _note(args: dict) -> ToolResult:
                                kind=str(args.get("kind") or "issue").strip().lower())
     if not sent:
         return ToolResult("failed", {"reason": "no_note"})
+    if sent.get("already"):
+        return ToolResult("ok", {"sent": True, "already": True})   # the same report, sent before: said as sent once
     return ToolResult("ok" if sent.get("ok") else "failed", {"sent": True} if sent.get("ok") else
                       {"kept": True, "sent": False, "reason": sent.get("error") or "send_failed"})
 

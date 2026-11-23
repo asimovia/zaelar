@@ -97,15 +97,37 @@ def question(ctx) -> dict | None:
     return {"instructions": INSTRUCTIONS, "criteria": dict(CRITERIA)}
 
 
+#: The last report sent, and how long a report that says the same again is that one (2026-11-23: «yes, that, note it»
+#: after «sent» made a second row 5 times in 5 — the model re-words it, so the act compares words, not strings).
+_LAST: dict = {}
+SAME_S = 600
+#: The share of their words two reports must have in common to be the same one.
+SAME_SHARE = 0.35
+
+
+def _words(text: str) -> set:
+    import unicodedata
+    flat = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    return {w for w in re.findall(r"\w{4,}", flat)}
+
+
 def spoken(note: str, said: str = "", kind: str = "issue") -> dict:
     """A report the conversation manager's model wrote with him (its own act, his yes given): recorded as the same
     `feedback` event, with his raw words (`said`) beside it when they differ, and SENT to the feedback list by the
-    form's door (`server.feedback_api.from_agent`), as a bug (`issue`) or a suggestion (`idea`). The door's answer
-    is the receipt: {} when there was no note."""
+    form's door (`server.feedback_api.from_agent`), as a bug (`issue`) or a suggestion (`idea`). A report saying the
+    same as the last one sent, within `SAME_S`, is that one: not sent again. The door's answer is the receipt: {} when
+    there was no note."""
+    import time
     note, said = str(note or "").strip(), str(said or "").strip()
     if not note:
         return {}
+    new, old = _words(note), _LAST.get("words") or set()
+    if old and new and time.time() - _LAST.get("t", 0) < SAME_S and len(new & old) >= SAME_SHARE * len(new | old):
+        return {"ok": True, "already": True}
     _write(note, "📝 support note (voice)", verdict="manager", said=said[:MAX_CHARS] if said != note else "")
     from server import feedback_api
-    return feedback_api.from_agent(note, kind)
+    out = feedback_api.from_agent(note, kind)
+    if out.get("ok"):
+        _LAST.update(words=new, t=time.time())
+    return out
 

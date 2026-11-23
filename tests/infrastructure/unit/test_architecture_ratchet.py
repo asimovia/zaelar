@@ -1294,3 +1294,6 @@ _TOTAL_MAX += 4      # 2026-11-23: Spotify's devices report says each listed dev
 _TOTAL_MAX += 23    # 2026-11-23 (operator): a report the agent writes with him lands in his feedback list — `feedback_api.from_agent`, the form's door, from the note act
 _PACKAGE_CEILINGS["server"] += 18          # same cause: `from_agent`
 _PACKAGE_CEILINGS["nucleo/input"] += 4     # same cause: `support_note.spoken` sends it and returns the door's receipt
+_TOTAL_MAX += 29    # 2026-11-23 (Architect): the same report said again is sent once (`support_note._LAST`, words compared), and the Master sees the row as the agent's (the bundle's marker)
+_PACKAGE_CEILINGS["nucleo/input"] += 22    # same cause: `support_note._words`, the window and the share
+_PACKAGE_CEILINGS["server"] += 5           # same cause: `from_agent` marks the bundle `origin: agent` with its session
