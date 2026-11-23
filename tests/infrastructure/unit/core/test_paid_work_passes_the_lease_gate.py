@@ -148,12 +148,14 @@ def test_the_decision_model_stays_silent_without_a_lease(no_lease, monkeypatch):
     assert jev.enabled() is False
 
 
-def test_the_boot_search_probe_never_pays_in_a_leased_deployment(monkeypatch):
+@pytest.mark.parametrize("leased", [True, False])
+def test_the_boot_search_probe_never_pays(monkeypatch, leased):
     """Task 5 of V2-785: the two searches of the 2026-10-22 account were THIS probe (`search.api.prime_cache`,
-    45 s after boot), one paid request per keyed index, on every machine start."""
+    45 s after boot), one paid request per keyed index, on every machine start. Unleased engines too (2026-11-23:
+    ~1,200 «wikipedia» Tavily searches in a month from dev engines and sandboxes booting)."""
     from search import api, health
     from search.providers import PROVIDERS, keys
-    monkeypatch.setattr(keys, "leased", lambda: True)
+    monkeypatch.setattr(keys, "leased", lambda: leased)
     asked = []
     monkeypatch.setattr(health, "probe_all", lambda names=None, parallel=True: asked.extend(names or []) or [])
     api.prime_cache()

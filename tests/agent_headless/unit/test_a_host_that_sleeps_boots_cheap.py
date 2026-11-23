@@ -104,7 +104,8 @@ def test_the_boot_probe_does_not_start_the_browser_nor_load_youtube_through_it(m
     monkeypatch.setattr(browser, "_ctx", None)
     api.prime_cache()
     assert asked and not in_chromium & set(asked)
-    assert {r["provider"] for r in api.cached_rows() if r["state"] == "unprobed"} == in_chromium
+    assert {r["provider"] for r in api.cached_rows() if r["state"] == "unprobed" and not r["paid"]} == \
+        {n for n in in_chromium if not PROVIDERS[n].paid}
     # …and a browser someone already started is probed as before.
     asked.clear()
     monkeypatch.setattr(browser, "_ctx", object())

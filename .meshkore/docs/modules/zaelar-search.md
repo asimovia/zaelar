@@ -82,7 +82,9 @@ reads it and adds the catch-all row; the metering coverage gate fails otherwise)
   no file (the form the worker's confinement guard accepts). `worker_api` runs `find()` and returns the
   chain dict plus `route`, `candidates` (sheet rows), `pages` and `unshown`; the rows reach the errand's sheet as before.
 - **The status panel** (`/api/status`) carries one line, «Búsqueda · proveedores», from the LAST probe (primed once
-  45 s after boot, refreshed by `/api/search/health`), never probing on a poll.
+  45 s after boot, refreshed by `/api/search/health`), never probing on a poll. Neither the boot probe nor a stale
+  `/api/search/health` read ever asks a PAID index, leased or not: the paid rows say `unprobed` until
+  `?fresh=1` or the CLI asks (every engine start used to cost one call per keyed index).
 
 - `search/route.py` decides the route from what the caller hands in: the verdicts (`find(…, verdicts=)`), a `judge`,
   the model's proposal, a named site. The manager's `web_search` passes the proposal and no judge, so the proposal

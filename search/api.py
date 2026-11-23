@@ -1,6 +1,6 @@
 """search/api.py — the HTTP face of the search service (V2-782 T5.2).
 
-    GET  /api/search/health[?fresh=1]   → {providers:[…], summary:{…}}   (cached 120 s; includes the Chromium)
+    GET  /api/search/health[?fresh=1]   → {providers:[…], summary:{…}}   (cached 120 s; paid indexes only with fresh=1)
     POST /api/search/find   {query, route?, k?, price_max?, price_min?, condition?, countries?, near?}
                                          → SearchResult.to_dict()
     POST /api/search/route  {query, proposal?, verdicts?}  → the Route alone, no network
@@ -32,10 +32,12 @@ def cached_rows() -> list[dict]:
 def prime_cache() -> None:
     """One probe at boot, so the panel has something to say before anyone asks.
 
-    Where spending is bounded by an energy lease, the boot probe asks only the FREE indexes. Every paid probe is
-    a real paid request, and a boot is not something anyone asked for: measured 2026-10-22, a brand-new account
-    nobody had opened was billed for two web searches ~95 s after its machine started — this probe. The paid
-    rows say `unprobed` until someone asks (`/api/search/health?fresh=1` or the CLI).
+    The boot probe asks only the FREE indexes, on every deployment. Every paid probe is a real paid request, and a
+    boot is not something anyone asked for: measured 2026-10-22, a brand-new account nobody had opened was billed
+    for two web searches ~95 s after its machine started — this probe. That fix covered leased machines only; an
+    unleased engine (self-hosted, a dev checkout, every test sandbox) still paid one call per keyed index on each
+    start — measured 2026-11-23: ~1,200 «wikipedia» searches in one month on one Tavily key, nearly all of its
+    plan. The paid rows say `unprobed` until someone asks (`/api/search/health?fresh=1` or the CLI).
 
     Nor does it START the search Chromium (V2-872): the rows that run in it (`google`, `images`, `youtube_browser`
     — the providers switched off by `BROWSER_SEARCH`) are probed only when the browser is already up. Every boot
@@ -47,7 +49,7 @@ def prime_cache() -> None:
     from .providers import PROVIDERS
     from .providers import keys as _keys
     try:
-        paid = {n for n, p in PROVIDERS.items() if p.paid} if _keys.leased() else set()
+        paid = {n for n, p in PROVIDERS.items() if p.paid}
         cold = set() if _browser._ctx is not None else {n for n, p in PROVIDERS.items()
                                                          if p.env_switch[0] == "BROWSER_SEARCH"}
         skip = paid | cold
@@ -86,9 +88,11 @@ def status_item() -> dict:
 async def health(fresh: int = 0):
     from . import health as _health
     now = time.time()
-    if fresh or not _health_cache["rows"] or now - _health_cache["at"] > _HEALTH_TTL_S:
+    if fresh:
         rows = await asyncio.to_thread(_health.probe_all)
         _health_cache.update(at=time.time(), rows=rows)
+    elif not _health_cache["rows"] or now - _health_cache["at"] > _HEALTH_TTL_S:
+        await asyncio.to_thread(prime_cache)          # a stale read refreshes the FREE rows only; paying needs ?fresh=1
     rows = _health_cache["rows"]
     return {"providers": rows, "summary": _health.summary(rows), "cached_s": int(time.time() - _health_cache["at"])}
 

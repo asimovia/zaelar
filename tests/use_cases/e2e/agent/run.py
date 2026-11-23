@@ -1623,7 +1623,8 @@ def search_preflight(*, timeout: float = 90.0) -> str:
     engine's own health door (`/api/search/health`, one minimal real call per provider, names only) before the
     batch separates «the product searched badly» from «nothing could search» — the same distinction INFRA exists
     for, moved earlier so it costs nothing. The line it prints is the same one `python -m search.health` prints."""
-    out = probe_client._get("/api/search/health?fresh=1", timeout=timeout)
+    # No `fresh=1`: that pays one call per keyed index on every batch; any live free index already answers this.
+    out = probe_client._get("/api/search/health", timeout=timeout)
     if not isinstance(out, dict) or out.get("error"):
         return (f"✗ el motor no contesta a /api/search/health ({str((out or {}).get('error') or out)[:160]}).\n"
                 f"   No es un fallo del caso: no se ha medido nada.")
