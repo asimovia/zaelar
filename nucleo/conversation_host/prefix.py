@@ -20,10 +20,11 @@ from conversation.ports import ToolSpec
 #: `read_widget`'s actions — what each run no longer carries in its state (the connectors, what was done, the browser,
 #: every open widget beside the one in front) is read when named; measured 784 with names of 23 letters. 800 → 850 the
 #: same day (F2 step 6): STYLE carries the turn's shape as genesis and his rules set it (`style_line`, ONE source of
-#: the style), measured 810 in Spanish with names of 23 letters. 850 → 900 on 2026-11-23: no_reply is for what is not
+#: the style), measured 810 in Spanish with names of 23 letters. 850 → 920 on 2026-11-23: no_reply is for what is not
 #: his (a voice batch of his closed silent), a widget's act is said done only on its receipt, and his «I hear nothing»
-#: is the act again (a song said playing that never started); measured 890 in Spanish with names of 23 letters
-MAX_TOKENS = 900
+#: or complaint is that act done whole, never a question (a song said playing that never started, then asked about
+#: again); measured 902 in Spanish with names of 23 letters (a shorter wording of the receipt rule measured worse)
+MAX_TOKENS = 920
 
 #: the only lines a prefix carries, in this order
 LINES = tuple(declared()["prefix_lines"])                     # declared data (`declared.json`), in their order
@@ -58,7 +59,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you (noise, someone else); "
                   "one to you, even «forget it», gets at least a word or two; a widget's act is said as playing or "
                   "done only when its receipt or STATE confirms it, else as being put on or not started; his ask again "
-                  "for what did not happen («I hear nothing») is the act again; "
+                  "or complaint about what did not happen («I hear nothing») is that act done whole, never a question; "
                   "an act held or refused, or information missing: a reply "
                   "saying so or asking for it",
         "CLAIMS": "one per figure in the text, with its evidence id (a read, his entry, or NOW for the time and date "

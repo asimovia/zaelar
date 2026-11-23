@@ -26,6 +26,7 @@ def test_the_orders_say_what_no_reply_is_for_and_that_a_held_act_is_a_reply():
     assert "no_reply: an entry not addressed to you (noise, someone else)" in orders
     assert "one to you, even «forget it», gets at least a word or two" in orders     # a voice batch closed silent
     assert "said as playing or done only when its receipt or STATE confirms it" in orders   # a song said playing, unheard
+    assert "complaint about what did not happen («I hear nothing») is that act done whole, never a question" in orders
     assert "an act held or refused, or information missing: a reply saying so or asking for it" in orders
 
 
