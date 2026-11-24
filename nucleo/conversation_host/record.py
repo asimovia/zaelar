@@ -2,14 +2,40 @@
 rows the old turn wrote (`nucleo/turn/pipeline_close.py`), so «what did I tell you yesterday», the day's ledger and
 recall see a switched session's conversation like any other. The memory queue writes it; a repeat after a crash
 carries the same `conv` ref. And his words of that batch go to the memory agent to be filed (C14b), as the old turn's
-gate filed them.
+gate filed them — unless the line asked not to be (the text channel's `ingest: false`, marked by its door before it
+enters, `unfile`): then nothing of the pair that carries it reaches the memory.
 """
 from __future__ import annotations
+
+import threading
+
+_lock = threading.Lock()
+_unfiled: list[str] = []                     # the lines that asked to leave no memory, newest last
+#: how many of those it keeps: a line answered with silence leaves no pair to spend its mark
+UNFILED_KEEP = 64
+_flat = lambda t: " ".join(str(t or "").split())
+
+
+def unfile(text: str) -> None:
+    """This line, about to enter, asks to leave no memory."""
+    if _flat(text):
+        with _lock:
+            _unfiled[:] = (_unfiled + [_flat(text)])[-UNFILED_KEEP:]
+
+
+def _spent(said: str) -> bool:
+    """Does what he said carry a line that asked to leave no memory? Its mark is spent."""
+    with _lock:
+        hit = [t for t in _unfiled if t in _flat(said)]
+        _unfiled[:] = [t for t in _unfiled if t not in hit]
+    return bool(hit)
 
 
 class MemoryRecord:
     def pair(self, account: str, said: str, answered: str, *, ref: str, channel: str = "voice") -> None:
         from memory import api as memory
+        if _spent(said):                        # a line that asked to leave no memory: neither its pair nor its words
+            return
         memory.write(f"Operador: {said[:200]} · zaelar: {answered[:200]}", kind="conv", level="short", importance=0.2,
                      ttl_days=2.0, meta={"source": "conv", "u": said[:400], "a": answered[:400], "conv": ref})
         _ingest(said, channel)
