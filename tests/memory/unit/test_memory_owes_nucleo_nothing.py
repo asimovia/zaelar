@@ -124,6 +124,8 @@ DECLARED_SURFACE = {
     # 2026-11-24 (prompt composer F2): the HIM layer reads who he is through the facade — his tastes (the line
     # `compose_state` already painted) and the facts about him the state reflects, with their labels, from the registry.
     "tastes", "operator_fields",
+    # 2026-11-24 (prompt composer F3): the kinds of a pill about an errand — HIM leaves them to TIMELINE.
+    "ERRAND_KINDS",
     # 2026-10-26 (V2-808): the bounded, paged reads behind the memory viewer, as one submodule.
     "viewer",
     # 2026-10-01 (V2-778 F4-37): the vault's detector over a free text, for the one scrubber of what leaves.

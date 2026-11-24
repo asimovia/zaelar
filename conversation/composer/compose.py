@@ -11,12 +11,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from conversation import envelopes as E
-from conversation.composer import blocks
+from conversation.composer import blocks, timeline
 from conversation.config import Config
 from conversation.ledger.items import SETTLED_FOR_NOW, TRANSITIONS
 from conversation.ports import Block, PromptParts
 
 ITEMS, INBOX, SAYS, IVS = "items", "inbox", "says", "interventions"
+#: a line of ours whose sound is settled: what it was heard is known, and it may fold
+SAID = "ended"
 CONTENT = ("user.utterance", "user.text")
 #: an entry of his that cut our reply and was answered with silence: in the window it is that FACT, never his words —
 #: a «para, para» left there as a standing order silenced the questions after it
@@ -46,6 +48,9 @@ class View:
     voice_endpoint: str | None = None
     memory: tuple[Block, ...] = field(default_factory=tuple)
     him: str = ""                                   # the HIM layer, resolved by the manager from its snapshot
+    folded: tuple[dict, ...] = ()                   # TIMELINE's fold as the manager keeps it, and its point
+    until_ms: int = 0
+    ended: tuple[dict, ...] = ()                    # what ended today, by the host: a task, an act on his data
     lost: tuple[tuple[int, str, str], ...] = ()     # (when, intervention, why): his voices that brought nothing whole
 
 
@@ -53,13 +58,17 @@ class View:
 OPEN_STATES = tuple(sorted({s for by_kind in TRANSITIONS.values() for s in by_kind} - SETTLED_FOR_NOW))
 
 
-def view_from(snapshot, *, prefix: str, now_ms: int, window: int = 12, **kw) -> View:
-    """The conversation window comes from the person's entries and our lines — the inbox and the says — in the order
-    they happened; no table of turns keeps a second copy (the durable pair goes to the host's record). Every read is
-    BOUNDED: the open items by state, and the newest rows of the inbox, the says and the interventions — so a run
-    costs what is in course and the window, never the account's history."""
+#: the interventions a run reads for a voice of his that was lost: the newest
+LOST_ROWS = 48
+
+
+def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, **kw) -> View:
+    """Today's turns come from the person's entries and our lines — the inbox and the says — in the order they
+    happened, each with its time and whether it is final; no table of turns keeps a second copy (the durable pair goes
+    to the host's record). Every read is BOUNDED: the open items by state, and the newest `rows` of the inbox and the
+    says — so a run costs what is in course and today, never the account's history."""
     items = tuple(r for _k, r in snapshot.scan(ITEMS, OPEN_STATES))
-    inbox = [r for _k, r in snapshot.recent(INBOX, 4 * window)]
+    inbox = [r for _k, r in snapshot.recent(INBOX, rows)]
     theirs = [(r["accepted"], 0, {"role": "user", "channel": r["env"]["channel"],
                                   "text": STOPPED_US if r.get("reason") == BARGE else
                                   f"{STOPPED_THEN} «{r['env']['body']['text']}»" if r.get("reason") == STOPPED
@@ -67,10 +76,11 @@ def view_from(snapshot, *, prefix: str, now_ms: int, window: int = 12, **kw) -> 
                                   "heard_chars": None, "ref": r["env"]["body"]["intervention_id"], "at": r["accepted"]})
               for r in inbox if r["kind"] in CONTENT and r["state"] == "accounted"]
     ours = [(r["t_ms"], 1, {"role": "agent", "channel": "+".join(r["channels"]), "text": r["text"],
-                            "heard_chars": r["heard_chars"], "ref": r["say_id"], "at": r["t_ms"]})
-            for _k, r in snapshot.recent(SAYS, 2 * window)]
+                            "heard_chars": r["heard_chars"], "ref": r["say_id"], "at": r["t_ms"],
+                            "final": r.get("state") == SAID})
+            for _k, r in snapshot.recent(SAYS, rows)]
     turns = tuple(t for _at, _o, t in sorted(theirs + ours, key=lambda x: (x[0], x[1])))
-    lost = [(r["updated_ms"], iv, r.get("reason") or "no_words") for iv, r in snapshot.recent(IVS, 4 * window)
+    lost = [(r["updated_ms"], iv, r.get("reason") or "no_words") for iv, r in snapshot.recent(IVS, LOST_ROWS)
             if r.get("phase") == "discarded" and r.get("reason") not in NOT_LOST]
     lost += [(r["env"]["sealed_ms"], r["env"]["body"]["intervention_id"], r["env"]["body"].get("reason") or "incomplete")
              for r in inbox if r["kind"] == "user.utterance" and r["env"]["body"].get("coverage") == "incomplete"]
@@ -89,7 +99,7 @@ def compose(view: View, batch: tuple[E.Envelope, ...], cfg: Config) -> PromptPar
         if lost:
             state.append(blocks.lost_block(view.now_ms, lost))
     return PromptParts(prefix=view.prefix, state="\n\n".join(state),
-                       conversation=blocks.cut_to_heard(list(view.turns), cfg.conversation_turns, view.now_ms,
-                                                        cfg.session_gap_ms, view.tz_offset_min),
+                       conversation=timeline.layer(list(view.folded), view.until_ms, list(view.turns),
+                                                   list(view.ended), view.now_ms, cfg, view.tz_offset_min),
                        input=blocks.input_block(batch, view.tz_offset_min),
                        him=f"{blocks.Title.HIM.value}\n{view.him}" if view.him else "")

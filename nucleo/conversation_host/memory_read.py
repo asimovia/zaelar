@@ -47,8 +47,10 @@ def _him(budget_tokens: int) -> str:
     lines += ["tastes: " + " · ".join(tastes)] if tastes else []
     left, salient = budget_tokens * CHARS_PER_TOKEN - len("\n".join(lines)), []
     for m in memory.salient_long(limit=SALIENT_MAX, max_chars=SALIENT_MAX * SALIENT_CHARS):
+        if str(m.get("kind") or "") in memory.ERRAND_KINDS:     # an errand is no fact about him: TIMELINE has it
+            continue
         text = str(m.get("text") or "").strip().replace("\n", " ")[:SALIENT_CHARS]
-        line = f"{KIND_LABELS.get(str(m.get('kind') or ''), 'known')}: {text}"
+        line = f"known: {text}"
         if text and len(line) + 1 > left:
             break
         if text:
@@ -57,8 +59,6 @@ def _him(budget_tokens: int) -> str:
     return "\n".join(lines + [line for _id, line in sorted(salient)])[:max(0, budget_tokens * CHARS_PER_TOKEN)]
 
 
-#: a salient memory's kind → its label: an errand is not a fact about him
-KIND_LABELS = {"request": "he asked", "result": "delivered"}
 #: the salient things HIM looks at (its budget decides how many it carries), and each one's length
 SALIENT_MAX, SALIENT_CHARS = 30, 140
 
@@ -237,7 +237,41 @@ def _blocks(budget_tokens: int) -> list[Block]:
     return out
 
 
+def _ended(account: str, since_ms: int) -> list[dict]:
+    """What ended since `since_ms`, for TIMELINE: [{at, text, key}]. A task of his, as history — how it ended and what
+    it did (`open_block.did`), never its #n: OPEN numbers it while his words may reopen it. And an act of ours that
+    changed his data (an effect the manager carried out whose action carries `data.write`, `widgets.effects`) — never
+    one that only changed the screen or what plays."""
+    from conversation.composer.compose import ITEMS
+    from memory.api import conv
+    from nucleo import queue
+    from nucleo.conversation_host import open_block
+    from widgets import effects
+    out = [{"at": int(float(r["finished_at"]) * 1000), "text": f"task {r.get('state')} · {open_block.did(r)}",
+            "key": f"task:{r.get('id')}"} for r in queue.recent(since=since_ms / 1000)]
+    for _k, row in conv.Reader(account).recent(ITEMS, ACT_ROWS):
+        d, at = row.get("data") or {}, int(row.get("updated_ms") or 0)
+        args = d.get("args") or {}
+        if (row.get("kind") == "effect" and row.get("state") == "provider_accepted" and at >= since_ms
+                and d.get("tool") == "widget_action"
+                and effects.carries(str(args.get("widget") or ""), str(args.get("action") or ""), effects.DATA_WRITE)):
+            out.append({"at": at, "text": f"done · {d.get('summary') or 'widget_action'}", "key": f"act:{row['id']}"})
+    return sorted(out, key=lambda e: e["at"])
+
+
+#: the manager's newest rows of items an `ended` read looks through for its acts: a bounded read
+ACT_ROWS = 200
+
+
 class MemoryRead:
+    async def ended(self, account: str, *, since_ms: int) -> list[dict] | None:
+        """None when the read failed: TIMELINE keeps what it folded and goes without these lines this time."""
+        try:
+            return await asyncio.to_thread(_ended, account, since_ms)
+        except Exception as e:  # noqa: BLE001 — like a reader of the tail: left out this time, never the run
+            logger.debug(f"memory_read: what ended unreadable ({e!r})")
+            return None
+
     async def him(self, account: str, *, budget_tokens: int) -> str | None:
         """None when the read failed: the run sends what the snapshot kept, and the tail's blocks still go."""
         try:

@@ -253,24 +253,28 @@ def _checkpoint(conv: "Conversation", r: "Running") -> None:
 async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     now = conv.clock.now_ms()
     offset, zone = _zone(conv, now)                 # his local time, never the host's UTC
-    memory, him_read = await _memory(conv, r)
+    memory, him_read, ended = await _memory(conv, r, now - conv.cfg.timeline_hours * 3_600_000)
     r.arrived = tuple(k for b in memory if b.title == ARRIVED for k in str(b.ref or "").split("\n") if k)
     him, rebuilt = snapshot.him(conv.store, conv.lease, conv.account, him_read, now)
     view = view_from(conv.store.view(conv.account), prefix=conv.prefix, now_ms=now, tz_offset_min=offset,
-                     tz_name=zone, window=conv.cfg.conversation_turns,
+                     tz_name=zone, rows=conv.cfg.timeline_rows,
                      voice_endpoint=r.ctx.endpoint, memory=tuple(memory), him=him)
+    batch_ms = min((e.sealed_ms for e in batch.envelopes), default=now)
+    folded, until, folded_why = snapshot.timeline(conv.store, conv.lease, conv.account, view, ended, batch_ms, conv.cfg)
+    view = dataclasses.replace(view, folded=tuple(folded), until_ms=until, ended=tuple(ended or ()))
     prompt = compose(view, batch.envelopes, conv.cfg)
-    r.composed = {"layers_est": snapshot.measure(prompt), "rebuilt": rebuilt, "calls": 0, "prompt_tokens": 0,
-                  "prompt_cache_hit_tokens": 0}
     waiting = hold.note(conv, r)                    # a reply ready before these entries waits for his voice (R3)
     if waiting:
         prompt = dataclasses.replace(prompt, input=f"{prompt.input}\n{waiting}")
     tools = conv.tools.catalog()                    # the whole catalog: ordered at most, never cut (I7)
+    r.composed = {"layers_est": snapshot.measure(prompt, tools), "calls": 0, "prompt_tokens": 0,
+                  "prompt_cache_hit_tokens": 0, "rebuilt": {k: v for k, v in (("HIM", rebuilt),
+                                                                             ("TIMELINE", folded_why)) if v}}
     seen = {x.name: x.content for x in prompt.layers()}     # what the model saw, by its layers, but for the prefix
     state = "\n\n".join(x for x in (seen.get("HIM", ""), seen.get("TAIL", "")) if x)
     _emit(conv, "prompt", r, prompt_chars=len(state) + len(seen["INPUT"]), tools=len(tools),
           prefix_hash=hashlib.sha256(prompt.prefix.encode()).hexdigest()[:12], prefix_chars=len(prompt.prefix),
-          state=state, conversation=[{"role": t.role, "text": t.text} for t in seen.get("CONVERSATION", ())],
+          state=state, conversation=[{"role": t.role, "text": t.text} for t in seen.get("TIMELINE", ())],
           input=seen["INPUT"])
     steps: list = []
     repaired = False
@@ -370,23 +374,23 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
         await _fail(conv, r, "max_steps")
 
 
-async def _memory(conv: "Conversation", r: "Running") -> tuple[list, str | None]:
-    """The tail's blocks and HIM as read now (None: not read — the snapshot is sent)."""
+async def _memory(conv: "Conversation", r: "Running", since_ms: int) -> tuple[list, str | None, list | None]:
+    """The tail's blocks, HIM and what ended today, as read now (None: not read — the snapshot is sent)."""
     if conv.memory is None:
-        return [], None
+        return [], None, None
 
-    async def both():                       # one read failing never takes the other, nor the run
+    async def reads():                      # one read failing never takes the others, nor the run
         return await asyncio.gather(conv.memory.state_blocks(conv.account, budget_tokens=conv.cfg.state_tokens),
                                     conv.memory.him(conv.account, budget_tokens=conv.cfg.him_tokens),
-                                    return_exceptions=True)
+                                    conv.memory.ended(conv.account, since_ms=since_ms), return_exceptions=True)
     try:
-        blocks, him = await guard.call(conv.em, conv.cfg, "memory", both(), conv.cfg.memory_ms, {"run": r.run_id})
-        r.said += [("memory", repr(x)) for x in (blocks, him) if isinstance(x, BaseException)]
-        return ([] if isinstance(blocks, BaseException) else list(blocks)), (
-            None if isinstance(him, BaseException) else him)
+        got = await guard.call(conv.em, conv.cfg, "memory", reads(), conv.cfg.memory_ms, {"run": r.run_id})
+        r.said += [("memory", repr(x)) for x in got if isinstance(x, BaseException)]
+        blocks, him, ended = (None if isinstance(x, BaseException) else x for x in got)
+        return list(blocks or ()), him, ended
     except guard.PortTimeout as late:
         r.said.append(("memory", str(late)))  # the state goes without memory this time; port_slow said why
-        return [], None
+        return [], None, None
 
 
 async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResult:

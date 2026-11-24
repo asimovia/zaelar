@@ -137,6 +137,9 @@ class _Arrived:
     async def him(self, account, *, budget_tokens):
         return ""
 
+    async def ended(self, account, *, since_ms):
+        return []
+
     async def state_blocks(self, account, *, budget_tokens):
         return [Block(ARRIVED, "w_frame\n" + "\n".join(f"«{k}»" for k in self.keys), "\n".join(self.keys))]
 

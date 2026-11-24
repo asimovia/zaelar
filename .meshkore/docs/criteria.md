@@ -1432,6 +1432,12 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  every client builds from); HIM is sent from the manager's snapshot and rewritten only when what memory reads of him
  changed, with its reason; a stable layer says a clock time, never an age; each run says once what its prompt held
  (`conv_run/composed`). — since 2026-11-24 (prompt composer F2) · nodes 13.188.
+- **CRIT-CT14 · Today is one layer that folds by marks**: TIMELINE replaces the window of the last turns — what is
+ folded as one system message, then the turns and, between them, what ended (a task as history, never its #n; an act
+ on his data by its declared `data.write`), each with its clock time; it only grows at its end and folds only for a
+ cause said on `composed` (`fold` past `timeline_high`, `session` after `session_gap_ms`, `reopened`); a task's line
+ never becomes an episode, and a line whose sound is not settled never folds. — since 2026-11-24 (prompt composer
+ F3) · nodes 13.189.
 
 ## Contradicciones (contradictions — this table must stay empty)
 

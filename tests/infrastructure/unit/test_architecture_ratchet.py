@@ -1352,3 +1352,7 @@ _PACKAGE_CEILINGS["conversation"] += 80   # same cause
 _PACKAGE_CEILINGS["memory"] += 10         # same cause: `slots.operator_fields`, `tastes` through the facade
 _TOTAL_MAX += 8     # 2026-11-24 prompt composer F2 review (13.188): a read of HIM that raises takes neither the run nor the tail's blocks (`MemoryRead.him` → None, `_memory` gathers with `return_exceptions`)
 _PACKAGE_CEILINGS["conversation"] += 3    # same cause
+_TOTAL_MAX += 194   # 2026-11-24 prompt composer F3 (13.189), a declared mechanism (docs/modules/zaelar-prompt-composer.md): TIMELINE replaces the window of the last turns — the fold by marks and by session as a pure function of the composer (`composer/timeline.py`, the day ledger's cut over the manager's own turns), its snapshot, and the host's lines of what ended (`MemoryRead.ended`: a task as history, an act on his data by its declared effect)
+_PACKAGE_CEILINGS["conversation"] += 152  # same cause
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 33   # same cause: `memory_read._ended`, `open_block.did`
+_PACKAGE_CEILINGS["memory"] += 1          # same cause: `ERRAND_KINDS` through the facade

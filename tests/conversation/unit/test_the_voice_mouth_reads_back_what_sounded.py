@@ -315,8 +315,9 @@ def test_an_annotated_line_stays_in_what_the_model_reads_and_in_the_record(store
     assert row["heard_chars"] == len(LINE) and row["speaker"] == "context_interrupted"   # the record reads it heard
     ended = [p for k, lab, p in h.tel.events if k == "conv_mouth" and lab == "ended"]
     assert ended and ended[-1]["speaker"] == "context_interrupted"                       # the annotation on the event
-    from conversation.composer.blocks import cut_to_heard
+    from conversation.composer import timeline
     from conversation.composer.compose import view_from
+    from conversation.config import Config
     view = view_from(h.store.view(h.conv.account), prefix="RULES", now_ms=1000)
-    said = [t.text for t in cut_to_heard(list(view.turns), keep=12) if t.role == "agent"]
+    said = [t.text for t in timeline.layer([], 0, list(view.turns), [], 1000, Config(), 0) if t.role == "agent"]
     assert LINE in said, f"what the model reads must still hold the line it said: {said}"

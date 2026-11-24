@@ -57,9 +57,13 @@ def ended(row: dict, now: float) -> str:
     says what failed and with whom (its title) and never its raw reason — a status, a request or JSON read as «that
     cannot be done» (2026-11-21: «/group → 500 bad-request» in OPEN made the model refuse every group for an hour);
     the reason stays on its event."""
-    bits = [f"#{row.get('num')}", str(row.get("owner") or ""),
-            f"ended {row.get('state')} ({_age(row.get('finished_at'), now)})",
-            " ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
+    return " · ".join(b for b in [f"#{row.get('num')}", str(row.get("owner") or ""),
+                                  f"ended {row.get('state')} ({_age(row.get('finished_at'), now)})", did(row)] if b)
+
+
+def did(row: dict) -> str:
+    """What an ended task did: its title and, unless it failed, its result — the part OPEN and TIMELINE share."""
+    bits = [" ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
     if row.get("state") != "failed" and (out := " ".join(str(row.get("outcome") or "").split())):
         bits.append(f"«{out[:160]}»")
     return " · ".join(b for b in bits if b)

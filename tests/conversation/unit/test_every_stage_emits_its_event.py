@@ -93,6 +93,9 @@ def test_m10_every_port_is_measured_the_store_and_the_memory_too(store):
         async def him(self, account, *, budget_tokens):
             return ""
 
+        async def ended(self, account, *, since_ms):
+            return []
+
         async def state_blocks(self, account, *, budget_tokens):
             await asyncio.sleep(0.02)
             return [Block("STATE", "w1")]

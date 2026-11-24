@@ -38,7 +38,7 @@ def test_state_is_facts_with_plain_labels_never_the_old_prompt(memory_facts):
     from nucleo.conversation_host import memory_read
     text = memory_read._him(500)
     assert text.splitlines() == ["location: w_city", "treatment: w_tu", "critical: w_allergy", "tastes: w_taste",
-                                 "he asked: w_errand", "known: le gusta el café solo"]     # salient by id, not rank
+                                 "known: le gusta el café solo"]     # salient by id, not rank; an errand is TIMELINE's
 
 
 def test_widgets_and_tasks_are_facts_by_id(monkeypatch):

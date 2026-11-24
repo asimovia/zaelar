@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from conversation.composer.compose import view_from
+from conversation.composer.compose import LOST_ROWS, view_from
 from conversation.manager import claims as CL
 from memory.api import conv as cs
 from memory.db import Database
@@ -60,7 +60,7 @@ def _rows_a_run_reads(tmp_path, exchanges: int) -> int:
     try:
         _history(db, exchanges)
         v = _Counting(ZaelarStore(db).view("a"))
-        view_from(v, prefix="", now_ms=10 ** 9, window=12)
+        view_from(v, prefix="", now_ms=10 ** 9, rows=48)
         CL.valid(v, 0)
         return v.rows
     finally:
@@ -69,7 +69,7 @@ def _rows_a_run_reads(tmp_path, exchanges: int) -> int:
 
 def test_a_run_reads_the_same_rows_whatever_the_history(tmp_path):
     small, large = _rows_a_run_reads(tmp_path, 300), _rows_a_run_reads(tmp_path, 3000)
-    assert small == large and small <= 4 * 12 + 2 * 12 + 4 * 12 + CL.KEEP     # the window, not the history
+    assert small == large and small <= 2 * 48 + LOST_ROWS + CL.KEEP     # today's bounded rows, not the history
 
 
 def _plan(db: Database, sql: str, args: tuple) -> str:
@@ -108,7 +108,7 @@ def test_the_queries_a_run_sends_go_through_their_indexes(tmp_path):
         db.query = lambda sql, args=(): sent.append((sql, tuple(args))) or real(sql, args)
         r = ZaelarStore(db).view("a")
         r.scan("items", ("open",))
-        view_from(r, prefix="", now_ms=10 ** 9, window=12)
+        view_from(r, prefix="", now_ms=10 ** 9, rows=48)
         db.query = real
         for sql, args in sent:
             plan = _plan(db, sql, args)

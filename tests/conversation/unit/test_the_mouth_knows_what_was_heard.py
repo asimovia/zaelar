@@ -133,7 +133,8 @@ def test_the_conversation_window_is_the_entries_and_the_lines_in_order(store):
     h.typed("w2", 2000)
     h.at(3000).pump()
     window = [(t.role, t.text) for t in h.model.calls[-1].prompt.conversation]
-    assert window[0] == ("user", "w1") and window[1][0] == "agent" and ("user", "w2") not in window   # w2 is INPUT
+    assert window[0] == ("user", "[00:00] w1") and window[1][0] == "agent"        # his words with their clock time
+    assert not any("w2" in text for _role, text in window)                          # w2 is INPUT
 
 
 def test_b2_a_line_nobody_acknowledges_ends_unknown_and_what_comes_next_runs(store):

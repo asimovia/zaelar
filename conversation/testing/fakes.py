@@ -126,6 +126,9 @@ class NoMemory:
     async def him(self, account, *, budget_tokens):
         return ""
 
+    async def ended(self, account, *, since_ms):
+        return []
+
     async def screen(self, account, endpoint):
         return Block("", "")
 

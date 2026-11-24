@@ -96,7 +96,8 @@ NOT_A_WAIT = {
     "mouth_budget_ms": "the mouth's port: slower is an event, not a wait",
     "evidence_ttl_ms": "how long evidence stays valid for a claim, not a wait",
     "voice_lost_window_ms": "how far back a lost voice is told with a text, not a wait",
-    "session_gap_ms": "the silence that marks the turns before it as an earlier session, not a wait",
+    "session_gap_ms": "the silence after which the session before it folds whole in TIMELINE, not a wait",
+    "episode_gap_ms": "the silence that cuts one episode line of TIMELINE from the next, not a wait",
     "lost_voice_ms": "how long a voice cut with no word heard must have lasted to be his, lost and told; not a wait",
     "read_wall_ms": "the reads' time a run may spend before it must answer: a budget, each read keeps its deadline",
     "reclaim_tail_ms": "how far back a wake word takes his set-aside words back: a window, not a wait",
@@ -169,6 +170,9 @@ class _SlowMemory:
 
     async def him(self, account, *, budget_tokens):
         return ""
+
+    async def ended(self, account, *, since_ms):
+        return []
 
     async def state_blocks(self, account, *, budget_tokens):
         await asyncio.sleep(self.pause_s)

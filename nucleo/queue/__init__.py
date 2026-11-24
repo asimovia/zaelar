@@ -257,9 +257,9 @@ def recent_window_s(now: float | None = None) -> float:
         return RECENT_MIN * 60.0
 
 
-def recent(now: float | None = None) -> list[dict]:
-    """The tasks archived inside the recent window, newest first: OPEN lists them, and his words reopen one."""
-    cut = (now := now or time.time()) - recent_window_s(now)
+def recent(now: float | None = None, *, since: float | None = None) -> list[dict]:
+    """The tasks archived in the recent window (or since `since`, s), newest first: OPEN's, and TIMELINE's today."""
+    cut = (now := now or time.time()) - recent_window_s(now) if since is None else since
     rows = [r for r in _store().queue_rows() if r.get("state") in ARCHIVED and float(r.get("finished_at") or 0) >= cut]
     return sorted(rows, key=lambda r: -float(r.get("finished_at") or 0))
 

@@ -40,10 +40,10 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
         "LANGUAGE": f"each reply in the language of the person's entries it answers; when that is not clear, {native} "
                     f"({name})",
         "STYLE": style or "none declared",
-        "INPUT": "the entries to answer now, each on its own whatever CONVERSATION holds, with its id, channel and "
-                 "time; an entry cut off says so; CONVERSATION is what was said before, ours cut to what was heard, an "
-                 "earlier session marked with its time; HIM: the person; STATE: now, what is open, notes maybe in "
-                 "another language than the conversation's",
+        "INPUT": "the entries to answer now, each on its own whatever TIMELINE holds, with its id, channel and "
+                 "time; an entry cut off says so; TIMELINE is today: what is folded, then what was said, ours cut to "
+                 "what was heard, and what ended, with its time; HIM: the person; STATE: now, what is open, notes "
+                 "maybe in another language than the conversation's",
         "READS": reads or "none",
         "ACTS": ("held now, refused: never done, promised or said as done — the reply says so: "
                  + ", ".join(held)) if held

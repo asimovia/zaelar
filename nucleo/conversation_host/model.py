@@ -75,12 +75,14 @@ def _result(res: ToolResult) -> str:
 
 
 def messages(p: PromptParts) -> list[dict]:
-    """The prompt's layers in their order (`PromptParts.layers`): a system message per text layer, the turns as user
-    and assistant messages, his batch as the user's."""
+    """The prompt's layers in their order (`PromptParts.layers`): a system message per text layer, today's turns as
+    user and assistant messages with a line of what ended or was folded as a system one in its place, his batch as the
+    user's."""
+    roles = {"user": "user", "agent": "assistant", "system": "system"}
     out: list[dict] = []
     for layer in p.layers():
         if layer.role == "turns":
-            out += [{"role": "user" if t.role == "user" else "assistant", "content": t.text} for t in layer.content]
+            out += [{"role": roles.get(t.role, "assistant"), "content": t.text} for t in layer.content]
         else:
             out.append({"role": layer.role, "content": layer.content})
     for call, res in p.steps:

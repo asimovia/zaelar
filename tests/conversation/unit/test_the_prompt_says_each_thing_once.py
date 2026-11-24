@@ -81,7 +81,7 @@ def _compose(store, turns, lang, cfg=Config()):
 def test_the_spanish_snapshot(store):
     p = _compose(store, ES_TURNS, "es")
     assert p.state == EXPECTED_ES
-    assert [t.text for t in p.conversation] == ["w0001 w0002", "Te lo miro ah"]
+    assert [t.text for t in p.conversation] == ["[07:59] w0001 w0002", "Te lo miro ah"]     # his, with its time
     assert p.input == ("INPUT\n[iv7 · voice · 08:00:00] «w0701 w0702»\n[iv8 · text · 08:00:00] «w0801»\n"
                        "[iv9 · voice · 08:00:02 · cut off · amends iv7] «w0601»")      # facts, never «closed»
 
@@ -89,7 +89,7 @@ def test_the_spanish_snapshot(store):
 def test_the_english_snapshot_has_the_same_shape(store):
     p = _compose(store, EN_TURNS, "en")
     assert p.state == EXPECTED_ES.replace("lang: es", "lang: en")
-    assert [t.text for t in p.conversation] == ["w0001 w0002", "Let me ch"]
+    assert [t.text for t in p.conversation] == ["[07:59] w0001 w0002", "Let me ch"]
 
 
 def test_every_id_appears_once(store):

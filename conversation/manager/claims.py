@@ -248,6 +248,10 @@ def valid(snapshot, now: int) -> dict[str, Evidence]:
     return {k: Evidence.from_json(r) for k, r in snapshot.recent(TABLE, KEEP) if r.get("expires_ms", 0) > now}
 
 
+#: his newest entries read as his words: the bound the conversation window always read (TIMELINE does not widen it)
+HIS_ROWS = 48
+
+
 def his_words(conv, r) -> dict:
     """What the turn already carries, as TEXT evidence: his entries — the run's and those of the conversation window —
     by intervention (the figures he said are his, not invented: the host reads them, `Conversation.figures`), and the
@@ -261,7 +265,7 @@ def his_words(conv, r) -> dict:
         return {}
     texts = {e.refs.intervention_id: str(getattr(e.body, "text", "") or "") for e in r.ctx.batch.values()
              if e.is_user and e.refs.intervention_id}
-    for _k, row in conv.store.view(conv.account).recent(INBOX, 4 * conv.cfg.conversation_turns):
+    for _k, row in conv.store.view(conv.account).recent(INBOX, HIS_ROWS):
         body = (row.get("env") or {}).get("body") or {}
         if row.get("kind") in CONTENT and body.get("intervention_id"):
             texts.setdefault(body["intervention_id"], str(body.get("text") or ""))

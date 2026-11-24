@@ -35,8 +35,9 @@ class Telemetry(Protocol):
 
 @dataclass(frozen=True)
 class Turn:
-    """One line of the conversation as the model sees it. Ours is cut to what was heard."""
-    role: str            # "user" | "agent"
+    """One line of today as the model sees it. Ours is cut to what was heard; a `system` one is a line of what ended
+    (a task, an act) or of what is folded, in its place by time."""
+    role: str            # "user" | "agent" | "system"
     channel: str
     text: str
     ref: str = ""        # intervention id (theirs) or say id (ours)
@@ -59,17 +60,17 @@ class PromptParts:
     event shows of it) — never the fields one by one."""
     prefix: str                     # stable between turns (cache)
     state: str                      # the TAIL: NOW · OPEN · the host's blocks
-    conversation: tuple[Turn, ...]
+    conversation: tuple[Turn, ...]  # TIMELINE: today, folded behind, literal ahead
     input: str                      # the batch, each entry with its id, channel and state
     steps: tuple = ()               # (ToolCall, result) pairs of this run, fed back to the next model call
     channel: str = ""               # the batch's: "voice" when it holds his voice, else "text" (the host sizes the reply)
     him: str = ""                   # HIM: who he is, as the host's snapshot keeps it (stable until it changes)
 
     def layers(self) -> tuple[Layer, ...]:
-        """From what never changes to what changes every turn: PREFIX · HIM · CONVERSATION · TAIL · INPUT."""
+        """From what never changes to what changes every turn: PREFIX · HIM · TIMELINE · TAIL · INPUT."""
         return tuple(x for x in (
             Layer("PREFIX", "system", True, self.prefix), Layer("HIM", "system", True, self.him),
-            Layer("CONVERSATION", "turns", True, self.conversation), Layer("TAIL", "system", False, self.state),
+            Layer("TIMELINE", "turns", True, self.conversation), Layer("TAIL", "system", False, self.state),
             Layer("INPUT", "user", False, self.input)) if x.content or x.role == "user")
 
 
@@ -220,6 +221,8 @@ class Block:
 class Memory(Protocol):
     async def state_blocks(self, account: str, *, budget_tokens: int) -> list[Block]: ...
     async def him(self, account: str, *, budget_tokens: int) -> str | None: ...   # HIM as read now; None: not read
+    #: what ended since then — a task of his, an act of ours on his data — as [{at, text, key}]; None: not read
+    async def ended(self, account: str, *, since_ms: int) -> list[dict] | None: ...
     async def screen(self, account: str, endpoint: str | None) -> Block: ...
     async def recall(self, account: str, query: str, *, k: int) -> list[Block]: ...
 

@@ -128,11 +128,22 @@ class Config:
     him_tokens: int = 500
     #: OPEN holds at most this many items, newest first; the rest are counted.
     open_budget: int = 8
-    #: the last turns of the conversation, literal.
-    conversation_turns: int = 12
-    #: a silence longer than this ends a session: the turns before it reach the model marked as an earlier session,
-    #: with its clock time — history, never what is being answered now.
+    #: a silence longer than this ends a session: at the next batch the session before it folds whole in TIMELINE —
+    #: history, never what is being answered now.
     session_gap_ms: int = 30 * 60_000
+    # ── TIMELINE: today, folded behind and literal ahead (`composer/timeline.py`) ──
+    #: how far back today reaches, rolling
+    timeline_hours: int = 16
+    #: past this many tokens the oldest literal turns fold, until the layer is under the low mark
+    timeline_high: int = 6000
+    timeline_low: int = 3000
+    #: what is folded keeps at most this share of the low mark; the oldest leaves first
+    folded_share_pct: int = 50
+    #: an episode line covers turns with no silence longer than this, and at most this many of his
+    episode_gap_ms: int = 12 * 60_000
+    episode_max_turns: int = 10
+    #: the most rows of each table (his entries, our lines) a run reads to build today: a bounded read
+    timeline_rows: int = 400
 
     def misordered(self) -> list[str]:
         """The graces only bound each other in this order (§1.6 quater: the model's reading never waits longer than
@@ -141,4 +152,5 @@ class Config:
         refuses a configuration that has any."""
         chain = ("complete_grace_ms", "terminal_grace_ms", "nonterminal_grace_ms", "incomplete_grace_ms",
                  "resume_hold_max_ms")
-        return [f"{a} > {b}" for a, b in zip(chain, chain[1:]) if getattr(self, a) > getattr(self, b)]
+        return [f"{a} > {b}" for a, b in zip(chain, chain[1:]) if getattr(self, a) > getattr(self, b)] + (
+            ["timeline_low > timeline_high"] if self.timeline_low > self.timeline_high else [])

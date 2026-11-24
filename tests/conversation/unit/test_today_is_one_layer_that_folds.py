@@ -1,0 +1,119 @@
+"""Today is one layer of the prompt that only grows at its end, and folds by marks (prompt composer F3, node 13.189).
+
+TIMELINE replaces the window of the last turns (`composer/timeline.py`): what is folded, as ONE system message, then the
+turns since the fold point and, between them, the lines of what ended — a task of his (never its #n: OPEN numbers it
+while his words may reopen it), an act of ours that changed his data — each in its place, with its clock time. It
+folds only for a cause, said on the run's `composed` event: past `timeline_high` the oldest literal turns fold into
+episode lines until it is under `timeline_low` (`fold`); after a silence of `session_gap_ms` the session before
+folds whole (`session`); a task open again leaves the fold (`reopened`). A line of what ended never becomes an episode,
+and a line of ours whose sound is not settled never folds. Case: a group created at 13:51, then hours of other talk,
+then «send this to the group from before» — the group's line is still in the prompt.
+"""
+from __future__ import annotations
+
+import re
+
+from conversation.composer import timeline
+from conversation.config import Config
+from conversation.ports import Done
+from conversation.testing.fakes import NoMemory
+from conversation.testing.scripted_model import reply
+from nucleo.conversation_host.model import messages
+from tests.conversation.unit.convkit import Harness
+
+GROUP = {"at": 50_000, "text": "task done · w_group «w_choco» · «w_created»", "key": "task:t1"}
+
+
+class _Today(NoMemory):
+    def __init__(self, ended=()):
+        self.lines = list(ended)
+
+    async def ended(self, account, *, since_ms):
+        return [e for e in self.lines if e["at"] >= since_ms]
+
+
+def _composed(h) -> list[dict]:
+    return [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "composed"]
+
+
+def test_a_task_that_ended_is_its_own_line_in_its_place_and_the_layer_only_grows(store):
+    h = Harness(store, grace=False)
+    h.conv.memory = _Today([GROUP])
+    h.typed("w1", 1000)
+    h.at(2000).pump()
+    h.typed("w2", 60_000)
+    h.at(61_000).pump()
+    h.typed("w3", 120_000)
+    h.at(121_000).pump()
+    today = [(t.role, t.text) for t in h.model.calls[-1].prompt.conversation]
+    assert [r for r, _t in today] == ["user", "agent", "system", "user", "agent"]       # the task in its place by time
+    assert today[0] == ("user", "[00:00] w1") and today[2] == ("system", "00:00 · task done · w_group «w_choco» · «w_created»")
+    assert not any("#" in t for r, t in today if r == "system")                         # never its number
+    second, third = (messages(c.prompt) for c in h.model.calls[1:])
+    assert third[:len(second) - 2] == second[:len(second) - 2]          # only grows at its end: tail and input move
+    assert [g["rebuilt"] for g in _composed(h)][1:] == [{}, {}]      # after the first run's HIM, nothing rewritten
+
+
+def test_past_the_high_mark_the_oldest_turns_fold_and_the_task_stays_its_own_line(store):
+    h = Harness(store, grace=False, config=Config(timeline_high=100, timeline_low=60, folded_share_pct=90))
+    h.conv.memory = _Today([GROUP])
+    h.model.default = lambda ids: [Done(), reply("w_answer " * 8)]
+    for n in range(6):
+        h.typed(f"w_turn{n} " * 6, 1000 + n * 30_000)
+        h.at(2000 + n * 30_000).pump()
+    folds = [g["rebuilt"].get("TIMELINE") for g in _composed(h)]
+    assert "fold" in folds
+    today = h.model.calls[-1].prompt.conversation
+    fold = today[0].text
+    assert today[0].role == "system" and fold.startswith("TIMELINE · earlier today\n")
+    assert re.search(r"\n\w{3} \d\d:\d\d(–\d\d:\d\d)? · \d turns · he: «w_turn\d", fold)   # an episode line, no model
+    assert "00:00 · task done · w_group «w_choco» · «w_created»" in fold.splitlines()     # its own line, by its time
+    before = messages(h.model.calls[folds.index("fold") - 1].prompt)
+    assert messages(h.model.calls[-1].prompt)[0] == before[0]          # a fold never touches the layers above
+
+
+def test_after_a_long_silence_the_earlier_session_folds_whole():
+    cfg = Config()
+    turns = [{"role": "user", "text": "w1", "at": 1000, "heard_chars": None},
+             {"role": "agent", "text": "w_ok", "at": 2000, "heard_chars": 4, "final": True}]
+    entries, until, why = timeline.plan([], 0, turns, [], now_ms=3_600_000, batch_ms=3_600_000, cfg=cfg,
+                                        tz_offset_min=0)
+    assert why == "session" and until == 2000 and entries[0]["text"].startswith("Thu 00:00 · 1 turns · he: «w1»")
+
+
+def test_a_line_whose_sound_is_not_settled_never_folds_and_a_reopened_task_leaves_the_fold():
+    cfg = Config()
+    turns = [{"role": "user", "text": "w1", "at": 1000, "heard_chars": None},
+             {"role": "agent", "text": "w_ok", "at": 2000, "heard_chars": None, "final": False}]
+    entries, until, why = timeline.plan([], 0, turns, [], now_ms=3_600_000, batch_ms=3_600_000, cfg=cfg,
+                                        tz_offset_min=0)
+    assert until == 1000 and why == "session"                           # his turn folds; ours waits at the end
+    kept = [{"at": 500, "text": "task done · w_group", "key": "task:t1"}]
+    entries, _until, why = timeline.plan(kept, 600, [], [], now_ms=700, batch_ms=700, cfg=cfg, tz_offset_min=0)
+    assert why == "reopened" and entries == []
+
+
+def test_what_ended_is_a_task_as_history_and_only_an_act_on_his_data(monkeypatch):
+    from memory.api import conv
+    from nucleo import queue
+    from nucleo.conversation_host import memory_read
+    from widgets import effects
+    monkeypatch.setattr(queue, "recent", lambda now=None, since=None: [
+        {"id": "t1", "num": 7, "state": "done", "finished_at": 5.0, "title": "w_group", "outcome": "w_created"},
+        {"id": "t2", "num": 8, "state": "failed", "finished_at": 6.0, "title": "w_send", "outcome": "500 bad-request"}])
+
+    class _Rows:
+        def __init__(self, account):
+            pass
+
+        def recent(self, table, n):
+            act = lambda i, a: (i, {"id": i, "kind": "effect", "state": "provider_accepted", "updated_ms": 7000,
+                                    "data": {"tool": "widget_action", "args": {"widget": "agenda", "action": a},
+                                             "summary": f"widget_action · agenda · {a}"}})
+            return [act("e1", "add_event"), act("e2", "show_week")]
+    monkeypatch.setattr(conv, "Reader", _Rows)
+    monkeypatch.setattr(effects, "carries", lambda w, a, e: a == "add_event" and e == effects.DATA_WRITE)
+    got = memory_read._ended("a", 0)
+    assert [g["text"] for g in got] == ["task done · w_group · «w_created»", "task failed · w_send",
+                                        "done · widget_action · agenda · add_event"]
+    assert [g["key"] for g in got] == ["task:t1", "task:t2", "act:e1"] and got[0]["at"] == 5000

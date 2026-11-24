@@ -2,25 +2,22 @@
 
 The provider's cache is a prefix match: what matches the call before from the first byte is served from it. The prompt
 is read in layers, from what never changes to what changes every turn (`PromptParts.layers`): PREFIX · HIM ·
-CONVERSATION · TAIL · INPUT, and every client builds from that one order. HIM — who he is — is kept in the manager's
+TIMELINE · TAIL · INPUT, and every client builds from that one order. HIM — who he is — is kept in the manager's
 store as it was sent (`composer/snapshot.py`) and rewritten only when what memory reads of him changed: `first` with no
 row, `changed` when the read differs, nothing when it is the same; a read that failed — or raised — sends what was
-kept, and never takes the run or the tail's blocks with it. What a stable layer says of time is a clock time: an
-earlier session's turns read the same at any later moment. Each run says what its prompt held, once
-(`conv_run/composed`): tokens per layer, estimated, and what the provider counted.
+kept, and never takes the run or the tail's blocks with it. Each run says what its prompt held, once
+(`conv_run/composed`): tokens per layer and the tools' catalogue, estimated, what the provider counted, and each layer
+rewritten with its reason.
 """
 from __future__ import annotations
 
 import asyncio
 
-from conversation.composer import blocks
 from conversation.ports import Done
 from conversation.testing.fakes import NoMemory
 from conversation.testing.scripted_model import reply
 from nucleo.conversation_host.model import messages
 from tests.conversation.unit.convkit import Harness
-
-HOUR = 3_600_000
 
 
 class _Him(NoMemory):
@@ -49,14 +46,14 @@ def test_two_runs_share_their_stable_layers_and_him_is_rewritten_only_when_it_ch
     assert first[:2] == second[:2] and first[1] == {"role": "system", "content": "HIM\nlocation: w_city"}
     assert first[-1] != second[-1]                                       # the input moved; the stable layers did not
     got = _composed(h)
-    assert [g["rebuilt"] for g in got] == ["first", None]
+    assert [g["rebuilt"] for g in got] == [{"HIM": "first"}, {}]
     assert got[0]["calls"] == 1 and (got[0]["prompt_tokens"], got[0]["prompt_cache_hit_tokens"]) == (100, 90)
-    assert got[0]["layers_est"]["HIM"] == len("HIM\nlocation: w_city") // 4
+    assert got[0]["layers_est"]["HIM"] == len("HIM\nlocation: w_city") // 4 and got[0]["layers_est"]["TOOLS"] > 0
 
     h.conv.memory = _Him("location: w_other")                           # what he said moved: rewritten, once
     h.typed("w3", 120_000)
     h.at(121_000).pump()
-    assert _composed(h)[-1]["rebuilt"] == "changed"
+    assert _composed(h)[-1]["rebuilt"] == {"HIM": "changed"}
     assert messages(h.model.calls[-1].prompt)[1]["content"] == "HIM\nlocation: w_other"
 
 
@@ -69,7 +66,7 @@ def test_a_read_that_failed_sends_what_was_kept(store):
     h.typed("w2", 60_000)
     h.at(61_000).pump()
     assert messages(h.model.calls[-1].prompt)[1]["content"] == "HIM\nlocation: w_city"
-    assert _composed(h)[-1]["rebuilt"] is None
+    assert _composed(h)[-1]["rebuilt"] == {}
 
 
 class _Broken(_Him):
@@ -95,10 +92,3 @@ def test_a_read_of_him_that_raises_takes_neither_the_run_nor_the_tail(store, mon
     from nucleo.conversation_host import memory_read                      # the host's reader: None, never a raise
     monkeypatch.setattr(memory_read, "_him", lambda budget: (_ for _ in ()).throw(RuntimeError("w_locked")))
     assert asyncio.run(memory_read.MemoryRead().him("a", budget_tokens=500)) is None
-
-
-def test_an_earlier_sessions_turns_read_the_same_at_any_later_moment():
-    turns = [{"role": "user", "text": "w1", "at": 1000}, {"role": "user", "text": "w2", "at": 2 * HOUR}]
-    one = blocks.cut_to_heard(turns, 12, 2 * HOUR + 1000, 30 * 60_000, 60)
-    later = blocks.cut_to_heard(turns, 12, 9 * HOUR, 30 * 60_000, 60)
-    assert one[0] == later[0] and one[0].text.startswith("[earlier session · Thu 1970-01-01 01:00] ")

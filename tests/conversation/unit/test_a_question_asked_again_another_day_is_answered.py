@@ -1,9 +1,9 @@
 """A question asked again in another session is answered, and he always hears something (node 13.55, v3.1 B7c).
 
 The tester's live passes: the model closed a question silently as «already answered» because the same question had
-been asked in an EARLIER session of the account — a person asking again on another day would be ignored. The turns
-before the last long silence reach the model marked as an earlier session, with their clock time (never an age: a line once sent never changes); the prefix declares INPUT
-as what is answered now, each entry on its own. And never silence: two rounds of text with no order, or a run that
+been asked in an EARLIER session of the account — a person asking again on another day would be ignored. The session
+before the last long silence reaches the model folded in TIMELINE, one line per episode with its clock time — history,
+never its turns; the prefix declares INPUT as what is answered now, each entry on its own. And never silence: two rounds of text with no order, or a run that
 reads to its cap, end in the language's own «I lost that» line, said once and counted.
 """
 from __future__ import annotations
@@ -31,8 +31,8 @@ def test_the_same_question_in_a_later_session_is_answered_and_the_earlier_one_is
     h.typed("w1", 2 * HOUR)
     h.at(2 * HOUR + 1000).pump()
     assert len(h.mouth.orders) == 2                                        # both answered
-    earlier = _conversation(h)
-    assert earlier and all(t.startswith("[earlier session · ") and " ago] " not in t for t in earlier), earlier
+    earlier = _conversation(h)                         # the earlier session folded whole: one line, never its turns
+    assert len(earlier) == 1 and earlier[0].startswith("TIMELINE · earlier today\n") and "he: «w1»" in earlier[0], earlier
     assert "«w1»" in h.model.calls[-1].prompt.input                        # what is answered now
 
 
@@ -42,7 +42,7 @@ def test_within_one_session_nothing_is_marked(store):
     h.at(2000).pump()
     h.typed("w2", 60_000)
     h.at(61_000).pump()
-    assert _conversation(h) and not any("earlier session" in t for t in _conversation(h))
+    assert _conversation(h) and not any("earlier today" in t for t in _conversation(h))
 
 
 def test_two_rounds_of_text_with_no_order_end_in_the_lost_line_once(store):
@@ -67,7 +67,7 @@ def test_a_run_that_reads_to_its_cap_ends_in_the_lost_line(store):
 def test_the_prefix_declares_input_as_now_and_the_states_language_apart():
     from nucleo.conversation_host import prefix
     lines = dict(x.split(": ", 1) for x in prefix.build([], native="English", name="English").splitlines())
-    assert lines["INPUT"].startswith("the entries to answer now, each on its own whatever CONVERSATION holds")
-    assert "earlier session marked with its time; HIM: the person" in lines["INPUT"]
+    assert lines["INPUT"].startswith("the entries to answer now, each on its own whatever TIMELINE holds")
+    assert "TIMELINE is today: what is folded, then what was said" in lines["INPUT"]
     assert "another language than the conversation's" in lines["INPUT"]               # STATE's notes: not the reply's
     assert lines["LANGUAGE"].endswith("English (English)")

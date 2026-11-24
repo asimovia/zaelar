@@ -3,7 +3,7 @@ title: The prompt composer — awareness, focus, recall and the cache
 category: modules
 updated: 2026-11-24
 owner: ricart
-status: design accepted, built in phases (layers, HIM and its snapshot built)
+status: design accepted, built in phases (layers, HIM, the timeline and their snapshot built)
 ---
 
 # The prompt composer — what the conversation model reads, and in what order
@@ -28,23 +28,30 @@ ordered list of layers, and almost every reader exists already.
 ## Today (built)
 
 `compose` returns `PromptParts`, and `PromptParts.layers()` is the ONE order every client builds from (the model's
-messages in `nucleo/conversation_host/model.py`, the run's `prompt` event): `PREFIX · HIM · CONVERSATION · TAIL ·
-INPUT`, each layer with its role (system text, the turns, the user's batch) and its stable mark.
+messages in `nucleo/conversation_host/model.py`, the run's `prompt` event): `PREFIX · HIM · TIMELINE · TAIL ·
+INPUT`, each layer with its role (system text, today's turns and lines, the user's batch) and its stable mark.
 
 | Layer | What it carries | Where |
 |---|---|---|
 | PREFIX | who is who, the language, how it speaks, the declared catalogue of reads and acts, the widgets' index | `conversation_host/prefix.py` |
-| HIM | the facts about him the state reflects (`memory.operator_fields`: the slots' register, his name being the prefix's PERSON), critical facts, tastes, then the salient things for what is left of `him_tokens` (500), written by id | `memory_read.py` (`MemoryRead.him`) |
-| CONVERSATION | the last `conversation_turns` (12) turns, literal; turns before a silence of `session_gap_ms` marked as an earlier session, with their clock time | `conversation/config.py`, `composer/compose.py`, `composer/blocks.py` |
+| HIM | the facts about him the state reflects (`memory.operator_fields`: the slots' register, his name being the prefix's PERSON), critical facts, tastes, then the salient things for what is left of `him_tokens` (500), written by id, never an errand (`memory.ERRAND_KINDS`) | `memory_read.py` (`MemoryRead.him`) |
+| TIMELINE | today (`timeline_hours`, 16): what is folded as ONE system message, then the turns since the fold point — his with their clock time, ours cut to what was heard — and, between them as system messages, the lines of what ended: a task of his as history (how it ended, title, result; a failed one without its reason; never its #n) and an act of ours whose action carries `data.write` | `composer/timeline.py`, `composer/compose.py`, `memory_read.py` (`MemoryRead.ended`) |
 | TAIL | NOW, OPEN (open tasks, and the ones ended within the hour), ARRIVED, PRESENT, the widget in FRONT, the SCREEN, the next days, a lost voice — sharing `state_tokens` (1600), each block at most a third | `memory_read.py`, `open_block.py`, `composer/blocks.py` |
 | INPUT | his batch, each entry with its id, channel and time | `composer/blocks.py` |
 | Reads | `recall` (pills of his own lane), `read_widget`, `read_state`, `web_search`; `max_reads` 2 per run | `tools_read.py`, `nucleo/genesis.json` |
 
 HIM is kept as it was sent in a row of the manager's store (`composer/snapshot.py`, table `composer`): it is sent
 again byte for byte — after a restart too — and rewritten only when what memory reads of him differs (`first` with no
-row, `changed`); a read that failed sends what was kept. The conversation is still a sliding window: once it is full,
-each new turn pushes out the oldest one, and what leaves it leaves the prompt with no summary (the timeline replaces
-it). The prefix, with the whole catalogue, is by far the largest part of the prompt, so
+row, `changed`); a read that failed sends what was kept. TIMELINE only grows at its end and is kept the same way
+(`composer/timeline`: what is folded and the point it reaches); it is rewritten only for a cause said on the run's
+`composed` event: `fold` (past `timeline_high`, 6000, the oldest literal turns fold into episode lines until it is
+under `timeline_low`, 3000), `session` (after `session_gap_ms` the session before folds whole) or `reopened` (a task
+open again leaves the fold). An episode line is the cut `memory.day_ledger` makes, over the manager's own turns: turns
+with no silence longer than `episode_gap_ms` (12 min) and at most `episode_max_turns` (10) of his, by when it started
+and ended, what he opened with, what was answered first and how it ended. A line of what ended never becomes an
+episode; a line of ours whose sound is not settled never folds; in a rewrite, what is older than the day leaves, and
+the fold keeps at most `folded_share_pct` (50) of the low mark, the oldest first — still reachable by recall. A run
+reads at most `timeline_rows` (400) of the newest entries and lines: a bounded read. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
 most of its tokens are already served from the cache; the layers below are what CONSERVE that as memory and the
 conversation grow.
 
@@ -70,10 +77,12 @@ what is below grows by appending at its end.
 - **DAYS** is one `summary` pill per closed day, dated, written by the Sleep with the same hook and the same verifier
   as its insights. It serves twice: in the prompt for the following days, and afterwards found by meaning like any
   pill. It fills the medium-term layer of memory.
-- **TIMELINE** replaces the window of the last turns and the «ended within the hour» rule. A folded episode is the cut
+- **TIMELINE** replaces the window of the last turns; OPEN still numbers a task ended within the hour (his words may
+  reopen it), and TIMELINE writes it as history, without its number, so no id is said twice. A folded episode is the cut
   `day_ledger` already makes (when, what opened it, what was answered, how it ended); an ended task is its title and
   its result (the `open_block` rule: a failed one without its raw reason). One line looks like
-  `13:51 · task done · <title> · «<result>»`. A widget's direct action that changes data leaves its line too.
+  `13:51 · task done · <title> · «<result>»`. A widget's direct action that changes his data (its declared effect
+  carries `data.write`) leaves its line too; one that only changes the screen or what plays does not.
 - **SITUATION** is a slot of the register: where and with whom he is NOW (a boat, a plane, home with the family).
   The Heart writes it when he says it; it expires after a declared time or when he says otherwise. `location` stays
   where he lives.
@@ -163,7 +172,7 @@ much of the cache are we using?» by looking, not guessing. Like every event, it
 |---|---|---|
 | Composer: layers as one ordered list, clock times in the stable layers, the composer event | `c_composer` | built |
 | HIM · the tail · the snapshot (a row of the manager's store) | `cp_him`, `cp_tail`, `cp_snapshot` | built |
-| Timeline (replaces the last turns; tasks that end inside; folding) | `cp_timeline` | planned |
+| Timeline (replaces the last turns; tasks and acts on his data that end inside; folding) | `cp_timeline` | built |
 | Recall through the three-lane door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | planned |
 | Focus | `cp_focus` | planned |
 | Day summary in the Sleep · DAYS · SITUATION · NEW SINCE | `cp_days` | planned |

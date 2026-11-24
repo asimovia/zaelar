@@ -122,7 +122,7 @@ def test_a_stop_he_ordered_stays_marked_as_answered_never_a_standing_order(store
     h.settle()
     h.utter([(["w_make", "w_group"], 0)])
     h.settle()
-    turns = [t.text for t in h.model.calls[-1].prompt.conversation if t.role == "user"]
+    turns = [t.text.split("] ", 1)[1] for t in h.model.calls[-1].prompt.conversation if t.role == "user"]   # his clock time off
     stopped = [t for t in turns if "w_stop" in t]
     assert stopped and all(t.startswith(STOPPED_THEN) for t in stopped)       # his words, marked answered
 
@@ -138,7 +138,7 @@ def test_an_order_a_stop_answered_keeps_its_words_in_the_window(store):
     h.settle()
     h.utter([(["w_and"], 0)])
     h.settle()
-    turns = [t.text for t in h.model.calls[-1].prompt.conversation if t.role == "user"]
+    turns = [t.text.split("] ", 1)[1] for t in h.model.calls[-1].prompt.conversation if t.role == "user"]   # his clock time off
     assert any("w_make w_group w_trip" in t and t.startswith(STOPPED_THEN) for t in turns), turns
 
 

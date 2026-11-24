@@ -986,7 +986,7 @@
     "nucleo/conversation_host/open_block.py"
    ],
    "emits": [],
-   "_doc": "The prompt, each thing once, as ordered layers every client builds from (`PromptParts.layers`: PREFIX · HIM · CONVERSATION · TAIL · INPUT; docs/modules/zaelar-prompt-composer.md): a byte-stable prefix (who is who, the language, how it speaks, what it may read and do, and WIDGETS — the widgets' index, each widget with every action it offers, from `widgets.brief.index`, cached with the prefix), the state as facts (memory's state, SCREEN — which widgets are open, at full screen, used lately —, the tasks open), the conversation window and the batch. The connectors block opens with «connectors built», each built connector and whether it is connected (`catalogs.built_line`). OPEN names his tasks by their #number, the recently ended ones included (`open_block.py`); ARRIVED carries the lines owed to him by voice, so the answer in course says them and settles them (`owed.py`)."
+   "_doc": "The prompt, each thing once, as ordered layers every client builds from (`PromptParts.layers`: PREFIX · HIM · TIMELINE · TAIL · INPUT; docs/modules/zaelar-prompt-composer.md): a byte-stable prefix (who is who, the language, how it speaks, what it may read and do, and WIDGETS — the widgets' index, each widget with every action it offers, from `widgets.brief.index`, cached with the prefix), the state as facts (memory's state, SCREEN — which widgets are open, at full screen, used lately —, the tasks open), the conversation window and the batch. The connectors block opens with «connectors built», each built connector and whether it is connected (`catalogs.built_line`). OPEN names his tasks by their #number, the recently ended ones included (`open_block.py`); ARRIVED carries the lines owed to him by voice, so the answer in course says them and settles them (`owed.py`)."
   },
   {
    "id": "c_gateway",
@@ -1124,7 +1124,7 @@
     "memory/slots.py"
    ],
    "emits": [],
-   "_doc": "Every fact about him the state reflects (the slots' register: `operator_fields`, his name being the prefix's), his critical facts, his tastes and the salient things for what is left of its budget (`him_tokens`), the salient ones written by id so a rank that moves with use never reorders the layer. Read every run by the Memory port's `him`; sent from the snapshot while it reads the same."
+   "_doc": "Every fact about him the state reflects (the slots' register: `operator_fields`, his name being the prefix's), his critical facts, his tastes and the salient things for what is left of its budget, never an errand (`memory.ERRAND_KINDS`: TIMELINE has it) (`him_tokens`), the salient ones written by id so a rank that moves with use never reorders the layer. Read every run by the Memory port's `him`; sent from the snapshot while it reads the same."
   },
   {
    "id": "cp_tail",
@@ -1140,12 +1140,23 @@
   {
    "id": "cp_snapshot",
    "zone": "conversation",
-   "name": "Snapshot — HIM as it was sent",
+   "name": "Snapshot — HIM and today's fold as they were sent",
    "paths": [
     "conversation/composer/snapshot.py"
    ],
    "emits": [],
-   "_doc": "A row of the manager's store (table `composer`): HIM as it was sent, sent again byte for byte — after a restart too — and rewritten only when the read differs (`first`, `changed`), the reason on the run's `composed` event; a read that failed sends what was kept. Never pruned by state; a sandbox reset wipes it."
+   "_doc": "Rows of the manager's store (table `composer`): HIM as it was sent, and TIMELINE's fold with its point, sent again byte for byte — after a restart too — and rewritten only with a cause (HIM: `first`, `changed`; TIMELINE: `fold`, `session`, `reopened`), the reason on the run's `composed` event; a read that failed sends what was kept. Never pruned by state; a sandbox reset wipes it."
+  },
+  {
+   "id": "cp_timeline",
+   "zone": "conversation",
+   "name": "Layer 3 · Today — the timeline, append-only",
+   "paths": [
+    "conversation/composer/timeline.py",
+    "nucleo/conversation_host/memory_read.py"
+   ],
+   "emits": [],
+   "_doc": "Replaces the window of the last turns: today (`timeline_hours`) as one layer — what is folded, as ONE system message, then the turns since the fold point and, between them, the lines of what ended: a task of his as history (never its #n: OPEN numbers it while his words may reopen it) and an act of ours whose action carries `data.write` (`widgets.effects`), each with its clock time, from the host's `MemoryRead.ended`. Only appends. Folds for a cause said on `composed`: past `timeline_high` the oldest literal turns fold into episode lines (the day ledger's cut over the manager's own turns, no model) until under `timeline_low`; after `session_gap_ms` the session before folds whole; a reopened task leaves the fold. A line of what ended never becomes an episode, a line whose sound is not settled never folds, and the fold keeps at most `folded_share_pct` of the low mark. Kept in the manager's store (`composer/timeline`)."
   }
  ],
  "planned": [
@@ -1161,13 +1172,6 @@
    "name": "Layer 2 · Days — one short summary per closed day",
    "will_live_in": "nucleo/conversation_host/memory_read.py",
    "_doc": "The summary pill the Sleep writes for each closed day, dated, for the last days (a declared threshold). Written once, never touched after; changes once a day; cached."
-  },
-  {
-   "id": "cp_timeline",
-   "zone": "conversation",
-   "name": "Layer 3 · Today — the timeline, append-only",
-   "will_live_in": "conversation/composer/",
-   "_doc": "Replaces the window of the last turns: today in order — earlier episodes folded to one line each (the cut `day_ledger` already makes, no model), then his turns and ours literally and, between them, every task that ends, each with its absolute time. Only appends at the end; folds from behind when it passes its high mark, and when a session ends after a long silence."
   },
   {
    "id": "cp_focus",
@@ -3322,15 +3326,9 @@
      "dir": "a>b"
     },
     {
-     "from": "k_turns",
-     "to": "c_composer",
-     "label": "the last turns, literal",
-     "dir": "a>b"
-    },
-    {
      "from": "c_composer",
      "to": "cp_snapshot",
-     "label": "HIM kept as sent, re-sent byte for byte",
+     "label": "HIM and today's fold kept as sent, re-sent byte for byte",
      "dir": "both"
     },
     {
@@ -3350,15 +3348,13 @@
      "from": "k_turns",
      "to": "cp_timeline",
      "label": "every turn, appended with its time",
-     "dir": "a>b",
-     "status": "decided"
+     "dir": "a>b"
     },
     {
      "from": "k_tasks",
      "to": "cp_timeline",
-     "label": "each task that ends: title and result, with its time",
-     "dir": "a>b",
-     "status": "decided"
+     "label": "each task that ends: how it ended, title and result, with its time — never its number",
+     "dir": "a>b"
     },
     {
      "from": "k_tasks",
@@ -3436,6 +3432,12 @@
      "from": "c_composer",
      "to": "k_events",
      "label": "one composed event per run: tokens per layer (estimated), the provider's prompt and cached tokens, a rewrite and why",
+     "dir": "a>b"
+    },
+    {
+     "from": "k_widgets",
+     "to": "cp_timeline",
+     "label": "an act of ours that changed his data, with its time",
      "dir": "a>b"
     }
    ]
