@@ -75,6 +75,21 @@ def test_a_fact_a_turn_carried_and_the_line_asks_again_is_replayed_once(door):
     assert _words(replayed, "transcript") == ["pon música", "otra"]
 
 
+def test_a_sessions_start_and_close_asked_again_are_replayed_once(door):
+    """A session's start answered after the sender's short timeout was asked again and replayed: the body read it as
+    the room dispatched a second time and closed and reopened it (`replaced`) ~170 ms later."""
+    client, replayed = door
+    started = {"k": "session", "what": "started", "room": "zaelar-a1", "job": "AJ_1", "at": 400.0}
+    closed = {"k": "session", "what": "closed", "room": "zaelar-a1", "job": "AJ_1", "cause": "", "at": 460.0}
+    client.post("/api/voice/child/events", json={"events": [started]})
+    client.post("/api/voice/child/kickoff", json={"room": "zaelar-a1", "events": [{**started, "_retried": True}]})
+    client.post("/api/voice/child/events", json={"events": [closed, {**closed, "_retried": True}]})
+    again = {**started, "job": "AJ_2", "at": 470.0}                  # the room given a new job is a new fact
+    client.post("/api/voice/child/events", json={"events": [again]})
+    assert [(e["what"], e["job"]) for e in replayed if e["k"] == "session"] == [
+        ("started", "AJ_1"), ("closed", "AJ_1"), ("started", "AJ_2")]
+
+
 def test_captions_states_and_unstamped_facts_always_pass(door):
     client, replayed = door
     caption = {"k": "transcript", "final": False, "text": "pon mú", "at": 300.0}

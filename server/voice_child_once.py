@@ -23,10 +23,10 @@ STATS = {"dropped": 0}
 
 
 def _identity(ev):
-    """The identity of a fact that may be asked twice — his final words, an item — or None for every other event."""
-    if not isinstance(ev, dict) or ev.get("at") is None:
-        return None
-    k = ev.get("k")
+    """A fact that may be asked twice — his final words, an item, a session's start or close — or None."""
+    k = ev.get("k") if isinstance(ev, dict) and ev.get("at") is not None else None
+    if k == "session":                          # replayed twice, a start read as the room dispatched again
+        return (k, repr(ev.get("at")), str(ev.get("what") or ""), str(ev.get("room") or ""), str(ev.get("job") or ""))
     if k == "item" or (k == "transcript" and ev.get("final")):
         return (k, repr(ev.get("at")), str(ev.get("role") or ""), str(ev.get("text") or ""))
     return None
