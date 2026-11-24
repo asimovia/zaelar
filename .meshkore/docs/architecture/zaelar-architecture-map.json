@@ -1122,6 +1122,55 @@
    "zone": "services",
    "name": "Geocoding, quotes and weather as providers of the search library",
    "will_live_in": "search/providers/"
+  },
+  {
+   "id": "cp_him",
+   "zone": "conversation",
+   "name": "Layer 1 · Him — who he is, from the slots' register",
+   "will_live_in": "nucleo/conversation_host/memory_read.py",
+   "_doc": "Every identity field the slots' register declares (memory/slots.py: name, where he lives, family, work, project, how he likes to be treated), his critical facts, his tastes (memory/_prompt/reads.py `tastes`) and the salient few. Rebuilt only at night or when NEW SINCE fills; cached."
+  },
+  {
+   "id": "cp_days",
+   "zone": "conversation",
+   "name": "Layer 2 · Days — one short summary per closed day",
+   "will_live_in": "nucleo/conversation_host/memory_read.py",
+   "_doc": "The summary pill the Sleep writes for each closed day, dated, for the last days (a declared threshold). Written once, never touched after; changes once a day; cached."
+  },
+  {
+   "id": "cp_timeline",
+   "zone": "conversation",
+   "name": "Layer 3 · Today — the timeline, append-only",
+   "will_live_in": "conversation/composer/",
+   "_doc": "Replaces the window of the last turns: today in order — earlier episodes folded to one line each (the cut `day_ledger` already makes, no model), then his turns and ours literally and, between them, every task that ends, each with its absolute time. Only appends at the end; folds from behind when it passes its high mark, and when a session ends after a long silence."
+  },
+  {
+   "id": "cp_tail",
+   "zone": "conversation",
+   "name": "Layer 4 · The tail — NOW",
+   "will_live_in": "conversation/composer/",
+   "_doc": "What changes every turn, small and last: the date and the day, SITUATION (where and with whom he is now), the screen and the widget in front, OPEN, ARRIVED, NEW SINCE (facts learned or corrected after layers 1–2 were built: it overrides them) and FOCUS. Relative ages live only here."
+  },
+  {
+   "id": "cp_snapshot",
+   "zone": "conversation",
+   "name": "Snapshot — layers 0–3 as they were sent",
+   "will_live_in": "nucleo/conversation_host/",
+   "_doc": "The stable layers kept byte for byte as sent, so they are re-sent identical, even after a restart; a rebuild replaces them and says why (a fold, a new session, the night, NEW SINCE full, the prefix changed)."
+  },
+  {
+   "id": "cp_focus",
+   "zone": "conversation",
+   "name": "Focus — what memory has on what he just said",
+   "will_live_in": "nucleo/conversation_host/memory_read.py",
+   "_doc": "Before the model, with no model: his words (and the turn before) through the same reading door as recall, a lexical channel and a semantic one with a wait cap, above a relevance floor, current values only, a few dated lines into the tail. Started while he speaks; no block when nothing matches. Keeps no topic: a function of the last thing said."
+  },
+  {
+   "id": "cp_recall",
+   "zone": "conversation",
+   "name": "Recall — the model asks for more",
+   "will_live_in": "nucleo/conversation_host/tools_read.py",
+   "_doc": "The `recall` read through the three-lane door (server/memory_recall.py `_recall_sync`): his memory, his literal dialogue and, if asked, the messages he received — each line with its date and source. Takes WHEN (a window; a changed fact is read as it was then, `memory/api/anchors.py` `as_of`) and WHERE (memory, conversation, tasks, messages). Without a date only today's value is served."
   }
  ],
  "emitters": {
@@ -3109,6 +3158,291 @@
      "to": "v_models",
      "label": "Jev chooses from the catalog",
      "dir": "both"
+    }
+   ]
+  },
+  "composer": {
+   "title": "The prompt composer — what the model reads, and in what order",
+   "_doc": "The composer opened into its layers, from what never changes to what changes every turn: a prefix, him, the days before, today's timeline, the tail (NOW, FOCUS) and his words. Every layer but the tail is kept as sent and only grows at its end, so almost all of the prompt is a cache hit. Awareness is what always travels; FOCUS is what memory has on his last words, put by the engine with no model; RECALL is the model asking for more. Focus and recall read through the same door. Layers still in design are planned pieces, drawn dashed.",
+   "frame": {
+    "id": "composer",
+    "label": "The prompt composer — one ordered list of layers",
+    "zones": [
+     "conversation"
+    ]
+   },
+   "inside": [
+    "c_composer",
+    "cp_him",
+    "cp_days",
+    "cp_timeline",
+    "cp_tail",
+    "cp_snapshot",
+    "cp_focus",
+    "cp_recall"
+   ],
+   "outside": [
+    {
+     "id": "k_prefix",
+     "label": "Layer 0 · Prefix — who is who, the language, how it speaks, the whole catalogue of reads and acts, the widgets' index · byte-stable, cached",
+     "paths": [
+      "nucleo/conversation_host/prefix.py"
+     ],
+     "side": "both",
+     "in_frame": true
+    },
+    {
+     "id": "k_input",
+     "label": "Layer 5 · His words — the batch being answered",
+     "paths": [
+      "conversation/composer/compose.py"
+     ],
+     "side": "both",
+     "in_frame": true
+    },
+    {
+     "id": "k_manager",
+     "label": "The manager — asks for the prompt once per run and sends it to the model",
+     "stands_for": [
+      "c_manager"
+     ],
+     "side": "both"
+    },
+    {
+     "id": "k_model",
+     "label": "Language model — caches the prompt by its prefix",
+     "stands_for": [
+      "models"
+     ],
+     "side": "both"
+    },
+    {
+     "id": "k_turns",
+     "label": "His entries and our lines — the inbox and the says",
+     "stands_for": [
+      "c_inbox",
+      "c_mouth"
+     ],
+     "side": "in"
+    },
+    {
+     "id": "k_tasks",
+     "label": "Tasks — the open ones, and each one that ends",
+     "stands_for": [
+      "tasks"
+     ],
+     "side": "in"
+    },
+    {
+     "id": "k_widgets",
+     "label": "Widgets and the screen — the index, what is open, the widget in front",
+     "stands_for": [
+      "u_canvas"
+     ],
+     "side": "in"
+    },
+    {
+     "id": "k_state",
+     "label": "Memory · state — the slots: identity, critical facts, tastes, the situation",
+     "stands_for": [
+      "m_state"
+     ],
+     "side": "in"
+    },
+    {
+     "id": "k_pills",
+     "label": "Memory · pills — hybrid recall over what he said and what was done",
+     "stands_for": [
+      "m_api",
+      "m_retriever"
+     ],
+     "side": "both"
+    },
+    {
+     "id": "k_dialogue",
+     "label": "His literal dialogue — the conversation rows (today 2 days and trimmed; decided: 90 days, whole, one turn per row, embedded in a lane of its own)",
+     "paths": [
+      "nucleo/conversation_host/record.py"
+     ],
+     "side": "both"
+    },
+    {
+     "id": "k_door",
+     "label": "Memory's reading door — three lanes never fused: his memory, his dialogue, his messages; every line dated, with its source",
+     "paths": [
+      "server/memory_recall.py"
+     ],
+     "side": "both"
+    },
+    {
+     "id": "k_sleep",
+     "label": "Sleep (REM) — at night, one summary per closed day",
+     "stands_for": [
+      "m_sleep"
+     ],
+     "side": "out"
+    },
+    {
+     "id": "k_events",
+     "label": "The event log — read by the local viewer and the operator's console",
+     "paths": [
+      "observability"
+     ],
+     "side": "out"
+    }
+   ],
+   "edges": [
+    {
+     "from": "k_manager",
+     "to": "c_composer",
+     "label": "the view and the batch → the prompt",
+     "dir": "both"
+    },
+    {
+     "from": "k_manager",
+     "to": "k_model",
+     "label": "the prompt, layers in order · orders, tool calls",
+     "dir": "both"
+    },
+    {
+     "from": "k_widgets",
+     "to": "k_prefix",
+     "label": "the widgets' index, every action",
+     "dir": "a>b"
+    },
+    {
+     "from": "k_turns",
+     "to": "c_composer",
+     "label": "the last turns, literal",
+     "dir": "a>b"
+    },
+    {
+     "from": "k_tasks",
+     "to": "c_composer",
+     "label": "open, and ended within the hour",
+     "dir": "a>b"
+    },
+    {
+     "from": "k_state",
+     "to": "c_composer",
+     "label": "treatment, location, critical, the salient few",
+     "dir": "a>b"
+    },
+    {
+     "from": "k_widgets",
+     "to": "c_composer",
+     "label": "the screen, the widget in front",
+     "dir": "a>b"
+    },
+    {
+     "from": "c_composer",
+     "to": "cp_snapshot",
+     "label": "layers 0–3 kept as sent, re-sent byte for byte",
+     "dir": "both",
+     "status": "decided"
+    },
+    {
+     "from": "k_state",
+     "to": "cp_him",
+     "label": "every identity slot, critical facts, tastes",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_sleep",
+     "to": "cp_days",
+     "label": "the day's summary, written once",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_turns",
+     "to": "cp_timeline",
+     "label": "every turn, appended with its time",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_tasks",
+     "to": "cp_timeline",
+     "label": "each task that ends: title and result, with its time",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_tasks",
+     "to": "cp_tail",
+     "label": "OPEN",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_widgets",
+     "to": "cp_tail",
+     "label": "the screen, the widget in front",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_state",
+     "to": "cp_tail",
+     "label": "SITUATION · NEW SINCE",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_manager",
+     "to": "cp_focus",
+     "label": "his words, while he speaks",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "cp_focus",
+     "to": "k_door",
+     "label": "a query, no model · dated lines above a floor",
+     "dir": "both",
+     "status": "decided"
+    },
+    {
+     "from": "cp_focus",
+     "to": "cp_tail",
+     "label": "FOCUS",
+     "dir": "a>b",
+     "status": "decided"
+    },
+    {
+     "from": "k_model",
+     "to": "cp_recall",
+     "label": "recall: what, when, where",
+     "dir": "both",
+     "status": "decided"
+    },
+    {
+     "from": "cp_recall",
+     "to": "k_door",
+     "label": "three lanes · as of a date",
+     "dir": "both",
+     "status": "decided"
+    },
+    {
+     "from": "k_door",
+     "to": "k_pills",
+     "label": "his memory",
+     "dir": "both"
+    },
+    {
+     "from": "k_door",
+     "to": "k_dialogue",
+     "label": "what he said, with who and when",
+     "dir": "both"
+    },
+    {
+     "from": "c_composer",
+     "to": "k_events",
+     "label": "one composer event per turn: tokens per layer, cached tokens, a rebuild and why, what FOCUS and recall brought",
+     "dir": "a>b",
+     "status": "decided"
     }
    ]
   },

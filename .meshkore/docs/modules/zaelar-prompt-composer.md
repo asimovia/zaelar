@@ -1,0 +1,166 @@
+---
+title: The prompt composer — awareness, focus, recall and the cache
+category: modules
+updated: 2026-11-24
+owner: ricart
+status: design accepted, built in phases
+---
+
+# The prompt composer — what the conversation model reads, and in what order
+
+`conversation/composer/` (the pure function) and the host's Memory port (`nucleo/conversation_host/memory_read.py`,
+`prefix.py`, `open_block.py`). Map view: `views.composer` in
+`.meshkore/docs/architecture/zaelar-architecture-map.json` — what is not built yet is a `planned` piece there, drawn
+dashed. Mechanism only.
+
+## In three lines
+
+1. **Awareness** — what always travels, ordered from what never changes to what changes every turn: who he is, the
+   days before, today, the conversation, and now. It only grows at its end, so almost all of it is a cache hit.
+2. **Focus** — what memory has on what he just said. The engine puts it last, with no model, and it changes only when
+   the topic changes.
+3. **Recall** — when something is still missing, the model asks for more (memory, the literal dialogue, tasks, a
+   widget's data); if it is not there, it asks him.
+
+Focus and recall read through the SAME door. There is no new piece: the composer goes from four loose fields to one
+ordered list of layers, and almost every reader exists already.
+
+## Today (built)
+
+Assembly (`nucleo/conversation_host/model.py` `messages`): `[prefix] + conversation + [state] + [input]`.
+
+| Part | What it carries | Where |
+|---|---|---|
+| Prefix | who is who, the language, how it speaks, the declared catalogue of reads and acts, the widgets' index | `conversation_host/prefix.py` |
+| Conversation | the last `conversation_turns` (12) turns, literal; turns before a silence of `session_gap_ms` marked as an earlier session, with their age | `conversation/config.py`, `composer/compose.py`, `composer/blocks.py` |
+| State | treatment, location, critical facts, the salient few; OPEN (open tasks, and the ones ended within the hour); ARRIVED; the screen and the widget in front — sharing `state_tokens` (1600), each block at most a third | `memory_read.py`, `open_block.py` |
+| Reads | `recall` (pills of his own lane), `read_widget`, `read_state`, `web_search`; `max_reads` 2 per run | `tools_read.py`, `nucleo/genesis.json` |
+
+Only the prefix is stable from one call to the next. The conversation is a sliding window: once it is full, each new
+turn pushes out the oldest one and nothing after the prefix matches the previous call any more. What leaves the window
+leaves the prompt, with no summary.
+
+## The layers (decided)
+
+From top to bottom, from the most stable to the most alive. A layer is rewritten only when what it holds changes;
+what is below grows by appending at its end.
+
+| # | Layer | What it carries | When it changes | Cached |
+|---|---|---|---|---|
+| 0 | PREFIX | who is who, the language, the style, the WHOLE catalogue of reads and acts, the widgets' index | a new widget, a rule, the language | yes |
+| 1 | HIM | every identity field the slots' register declares (`memory/slots.py`), critical facts, tastes (`memory/_prompt/reads.py` `tastes`), the salient few | at a rebuild (at night, or when NEW SINCE fills) | yes |
+| 2 | DAYS | one short summary per closed day, for the days before; written by the Sleep, never touched after | once a day | yes |
+| 3 | TIMELINE | today in order: earlier episodes folded to one line each, then the literal turns and, between them, the tasks that end — each with its time | only APPENDS; folds from behind now and then | yes |
+| 4 | TAIL | NOW: the date and the day · SITUATION · the screen and the widget in front · OPEN · ARRIVED · NEW SINCE · FOCUS | every turn | no (small) |
+| 5 | INPUT | his words being answered | every turn | no |
+
+### What each layer holds
+
+- **HIM** reads every identity slot the register already declares, not two of them.
+- **DAYS** is one `summary` pill per closed day, dated, written by the Sleep with the same hook and the same verifier
+  as its insights. It serves twice: in the prompt for the following days, and afterwards found by meaning like any
+  pill. It fills the medium-term layer of memory.
+- **TIMELINE** replaces the window of the last turns and the «ended within the hour» rule. A folded episode is the cut
+  `day_ledger` already makes (when, what opened it, what was answered, how it ended); an ended task is its title and
+  its result (the `open_block` rule: a failed one without its raw reason). One line looks like
+  `13:51 · task done · <title> · «<result>»`. A widget's direct action that changes data leaves its line too.
+- **SITUATION** is a slot of the register: where and with whom he is NOW (a boat, a plane, home with the family).
+  The Heart writes it when he says it; it expires after a declared time or when he says otherwise. `location` stays
+  where he lives.
+- **OPEN** does not change: tasks in course, questions, and the ones ended within the hour (his words reopen them).
+  It is in the tail because it changes every moment.
+- **NEW SINCE** carries facts learned or corrected after HIM or DAYS were built. It comes last, where the model reads
+  it last, and overrides what is above. The next rebuild absorbs it.
+
+## The cache rules (what the composer guarantees)
+
+Providers cache a prompt by PREFIX: what matches byte for byte from the start of the previous call is read at cache
+price. The layers exist to keep that match.
+
+- **Only append at the end.** A new turn, or a task that ends, is written at the end of the timeline. Nothing already
+  sent is retouched.
+- **Stable bytes.** Layers 0–3 are kept as they were sent (a persistent snapshot that survives a restart) and re-sent
+  identical. In them time is absolute («13:51»), never relative; ages («5 min ago») live only in the tail.
+- **New facts and corrections go to the tail** (NEW SINCE), never into a stable layer between rebuilds.
+- **A rebuild is rare and says why.** Each one leaves an event with its cause:
+  1. *fold* — the timeline passes its high mark: the oldest literal turns fold into episode lines down to the low
+     mark (layer 3 only);
+  2. *new session* — after a silence of `session_gap_ms`, the previous session folds whole (by then the provider's
+     cache has usually expired, so it costs nothing). A topic two hours old stays one line, not forty turns;
+  3. *night* — after the Sleep, today moves to DAYS as a summary, the timeline starts empty and HIM is re-read;
+  4. *NEW SINCE full* — HIM is re-read;
+  5. *catalogue, rules or language* — the prefix changes (as today).
+- **The catalogue travels whole.** Choosing tools or widgets per call would break the cache from the first line and
+  cost more than it saves; cached, carrying all of it is almost free. Only the tail varies with the topic.
+- **Folding uses no model.** It is deterministic, and therefore stable. The model-written summary comes at night, for
+  DAYS.
+- A turn the reply in course is answering is never folded.
+
+Providers with explicit cache breakpoints get them at the end of layers 2 and 3: the composer hands the layers over in
+order, each marked stable or live, and each client builds them as its API asks.
+
+### Budgets (declared thresholds, changed without touching code)
+
+Besides the prefix: HIM 500 tokens · DAYS 1000 · timeline high mark 6000 / low mark 3000 · tail 1200 (NOW 900, FOCUS
+and NEW SINCE 300). Today in the timeline: 16 rolling hours. DAYS: the 7 days before. They are ceilings, raised only
+when a measurement asks for it: more context is not free for attention, and a similar but wrong line confuses more
+than filler. That is why the order runs from past to present and what is alive sits next to his words.
+
+## Recall (decided)
+
+- `recall` reads through the three-lane door the workers already use (`server/memory_recall.py` `_recall_sync`): his
+  memory, his literal dialogue and, when asked, the messages he received — lanes never fused, every line with its date
+  and its source.
+- It takes **when** (a window) and **where** (memory, conversation, tasks, messages). *When* filters by date for real;
+  for a fact that changed, it reads the value in force AT that date with the bitemporal reader
+  (`memory/api/anchors.py` `as_of`). Without a date only today's value is served: a superseded value never comes back
+  as current.
+- **The literal dialogue is first-class memory.** The `conv` rows (`conversation_host/record.py`) keep one turn per
+  row, whole, for 90 days (today: 2 days, trimmed, not embedded). They are embedded in a **lane of their own**, like
+  `msg` and `contacts`: found by meaning, never competing with his facts. Each pill the Heart distils keeps the id of
+  the turn it came from, so a recall can return the whole turn.
+- Data that is not personal memory (the agenda, music, files, contacts, catalogues) stays in its widget and is read
+  with `read_widget`; the prefix's widgets' index already says what each one holds. Nothing is copied into memory.
+- The catalogue's line for `recall` says when to use it: something he takes as known and that is not in sight is
+  searched before asking him; if it does not appear, he is asked.
+- Reads per run: `max_reads` from 2 to 3, so «search, read the widget, answer» fits.
+
+## Focus (decided)
+
+- Every turn, before the model, the engine queries the same door with his words (and the turn before, for «and what
+  was it called?») and puts up to a few dated lines in FOCUS. No model on the read path.
+- **Started while he speaks**: in voice the ear has his words before he ends the sentence; the search starts with them
+  and is repeated at the end only if the sentence changed, with a cap of 250 ms at the end of the turn.
+- Two channels in parallel: lexical (tens of milliseconds, `memory/retriever/recall.py`) and semantic with a wait cap;
+  if the embedding is late, the lexical one goes alone.
+- A relevance floor (`nucleo/memory_agent/dossier.py`): when nothing matches, the block does not exist. Current values
+  only; nothing the layers above already carry.
+- **It keeps no topic**: it is a function of the last thing said. Dogs → the dogs come in; a jump to Paris → Paris in,
+  the dogs out; back → back again. It lives in the tail, so changing it never touches the cache.
+- What FOCUS brings counts as a read of the engine: its figures stand as evidence for the answer.
+
+## Measured before generating
+
+Every turn leaves ONE composer event: tokens per layer, tokens served from the cache, whether there was a rebuild and
+why, what FOCUS brought, what `recall` asked for and what came back. It answers «was the fact in the prompt?» and «how
+much of the cache are we using?» by looking, not guessing. Like every event, it is drawn in two places: the local
+viewer and the operator's console.
+
+## Status
+
+| Piece | Map id | Status |
+|---|---|---|
+| Composer (prefix, state, last turns, input) | `c_composer` | built |
+| Layers as one ordered list · HIM · the tail · snapshot · absolute times · the composer event | `cp_him`, `cp_tail`, `cp_snapshot` | planned |
+| Timeline (replaces the last turns; tasks that end inside; folding) | `cp_timeline` | planned |
+| Recall through the three-lane door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | planned |
+| Focus | `cp_focus` | planned |
+| Day summary in the Sleep · DAYS · SITUATION · NEW SINCE | `cp_days` | planned |
+
+Each piece moves from `planned` to `pieces` in the map, with its paths, when it is built.
+
+## Tests
+
+`tests/infrastructure/unit/test_the_architecture_map_matches_the_code.py` keeps the view honest: a planned piece points
+at no code and is never a flow, and every edge to it is drawn `decided`. Each built step adds its own mechanism test
+(for example: two compositions in a row share their stable layers byte for byte; a fold leaves layers 0–2 untouched).

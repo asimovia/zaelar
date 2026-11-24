@@ -798,6 +798,9 @@ survives a crash/restart to remind you that you left it halfway.
 
 ## Reading in the turn — THREE speeds (how requests come in and data goes back)
 
+> The prompt the manager composes from these reads — its layers, the cache rules, FOCUS and RECALL — is
+> `.meshkore/docs/modules/zaelar-prompt-composer.md`.
+
 When a voice/chat line reaches the conversation manager, it composes its prompt once per run: the stable prefix
 (`nucleo/conversation_host/prefix.py`) and the blocks of its Memory port (`nucleo/conversation_host/memory_read.py`).
 The memory enters through **three read paths with three different speeds, aligned with latency** (every read runs in
