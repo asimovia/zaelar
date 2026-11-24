@@ -107,3 +107,31 @@ def test_the_widget_in_front_offers_the_actions_of_the_screen_it_reports(monkeyp
     assert any(a.startswith("load_more") for a in memory_read.widget_facts("mensajeria")["actions"])   # unknown: all
     grouped = memory_read.widget_facts("mensajeria", every_screen=True)["actions"]
     assert "chats_more" in grouped["chats"] and "chats_more" not in grouped["any"]
+
+
+def test_no_work_action_precedes_a_direct_one_anywhere_the_model_reads_actions():
+    """FD-0 (2026-11-25): with `(task)` marks interleaved among direct acts the model read a direct act as work (closed
+    widgets 94→112/160 once separated, measured side by side; none fell). The order is set in ONE place, `_offered_action_names`, so every index line
+    (prefix and worker), every FRONT and every `read_widget` screen inherits it — including a manifest added later that
+    declares its work first."""
+    def first_bad(names):
+        kinds = [brief.WORK in n.split(" (", 1)[0] for n in names]   # a folded «x_{a(task),b(task)}» too
+        return next((names[i] for i in range(1, len(kinds)) if kinds[i - 1] and not kinds[i]), None)
+
+    bad = {}
+    for line in brief.index():
+        if " · actions: " in line:
+            items = [i.strip() for i in re.findall(r"[^,{}]+\{[^}]*\}|[^,]+", line.split(" · actions: ", 1)[1])]
+            if (b := first_bad(items)):
+                bad[line.split(" — ")[0]] = b
+    for m in sorted((ENGINE / "widgets").glob("*/manifest.json")):
+        acts = json.loads(m.read_text(encoding="utf-8")).get("actions")
+        if isinstance(acts, dict):
+            screens = {s for sp in acts.values() for s in brief.screens_of(sp)}
+            for scr in (None, brief.EVERY_SCREEN, *sorted(screens)):
+                for hints in (False, True):
+                    if (b := first_bad(brief._offered_action_names(acts, hints=hints, screen=scr))):
+                        bad[f"{m.parent.name}@{scr}"] = b
+    assert not bad, f"a (task) action precedes a direct one: {bad}"
+    later = {"add": {"payload": {"x": {}}}, "search": {"direct": True}, "load": {"direct": True}}
+    assert brief._offered_action_names(later)[-1].endswith(brief.WORK), "a new manifest that declares work first"

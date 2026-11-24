@@ -98,9 +98,10 @@ def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None
     act's door takes any declared action from any screen.
 
     `hints`: each name with its declared `hint` — what it does in a few words, so a name that reads like a screen act
-    (`reset`, `close`, `clear`) is not lost to closing the widget. Only for a widget named or on screen."""
+    (`reset`, `close`, `clear`) is not lost to closing the widget. Only for a widget named or on screen. Order: direct
+    first, WORK last, each in manifest order (FD-0; closed widgets 94→112/160 side by side, YouTube 120→124, none fell)."""
     from . import actions as wactions
-    names = []
+    names, work = [], []
     for name, spec in acts.items():
         spec = spec if isinstance(spec, dict) else {}
         if spec.get("internal") is True or spec.get("row_verb") is True:
@@ -111,8 +112,8 @@ def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None
         mode = wactions.classify(spec, name)
         mark = WORK if not wactions.direct(spec, name, acts) else "(confirmar)" if mode == wactions.CONFIRM else ""
         hint = str(spec.get("hint") or "").strip()[:HINT_MAX] if hints else ""
-        names.append(f"{name}{mark}" + (f" ({hint})" if hint else ""))
-    return names
+        (work if mark == WORK else names).append(f"{name}{mark}" + (f" ({hint})" if hint else ""))
+    return names + work
 
 
 def offered_by_screen(acts: dict, *, hints: bool = False) -> dict[str, list[str]]:
@@ -148,7 +149,8 @@ def index(mission_chars: int = INDEX_MISSION) -> list[str]:
         acts = (runtime.get(wid) or {}).get("actions")
         names = ([n.replace("(confirmar)", "") for n in _offered_action_names(acts, screen=None)]
                  if isinstance(acts, dict) else [])
-        out.append(f"{wid} — {mission}".rstrip(" —") + (f" · actions: {grouped(names)}" if names else ""))
+        folded = ", ".join(g for g in (grouped([n for n in names if not n.endswith(WORK)]), grouped([n for n in names if n.endswith(WORK)])) if g)
+        out.append(f"{wid} — {mission}".rstrip(" —") + (f" · actions: {folded}" if folded else ""))
     return out
 
 
