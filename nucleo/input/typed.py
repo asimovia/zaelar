@@ -49,11 +49,6 @@ def note_committed(now: float | None = None) -> None:
     _state["committed"] = _now(now)
 
 
-def last_end() -> float:
-    """When his latest utterance ended (the falling edge; 0.0 when none yet)."""
-    return float(_state["end"] or 0.0)
-
-
 def last_onset() -> float:
     """When his latest utterance began (the monotonic clock; 0.0 when he never spoke)."""
     return float(_state["last_onset"] or 0.0)

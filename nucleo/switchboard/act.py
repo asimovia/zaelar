@@ -31,7 +31,7 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
     if p["state"] == _board.WAITING and p.get("ask_id"):
         if kind == OTHER and _absorbed(p, text):     # an errand parked on his yes takes what he adds; its question stands
             return True
-        if kind == YES and (not_his_answer(p) or not _his(p, text)):   # his YES: to a question he heard, said after
+        if kind == YES and (not_his_answer(p, text) or not _his(p, text)):   # his YES: to a question he heard, said after
             return False                                               # it, and read from his words (C13)
         from nucleo.cli import worker_api
         choice = {YES: 0, NO: 1}.get(kind)          # the caller passes yes/no only for a process waiting on a yes
@@ -42,12 +42,13 @@ def deliver(p: dict, text: str, kind: str = OTHER) -> bool:
     return False
 
 
-def not_his_answer(p: dict) -> str:
+def not_his_answer(p: dict, words: str = "") -> str:
     """Why his yes cannot answer this question NOW (the guards a message's yes had, now for every question):
     he has not HEARD it (nothing of ours sounded whole since it was asked), his sentence BEGAN before it was said, or
     ANOTHER line of ours came after it — or "" when it can. Read off the one asker's time and the lines the mouth
-    noted (`circuit/asked_last`) and the ear's onset; a typed line has no onset. Unknown or unreadable: "" (the read
-    of his words still decides)."""
+    noted (`circuit/asked_last`) and the ear's onset; a typed line has no onset — `words` (his line) is known typed
+    when the body's inbox took it as text (`attention.note_typed`, stamped by `conversation_host/turns.listen`).
+    Unknown or unreadable: "" (the read of his words still decides)."""
     try:
         from nucleo.circuit import asked_last
         from nucleo.input import typed
@@ -59,11 +60,9 @@ def not_his_answer(p: dict) -> str:
             return "he has not heard the question"
         if said[2]:
             return "another question of ours came after it"
-        on = 0.0 if attention.was_typed(within_s=10.0) else typed.last_onset()
-        # …an utterance that ALSO ended before the question is not this sentence: a typed line (whose stamp lives in
-        # the voice's own process) must not be judged by the last thing he said aloud (2026-11-24, his engine).
-        before = typed.last_end() >= on and typed.last_end() < said[0]
-        return "his sentence began before the question was said" if on and on < said[0] and not before else ""
+        was_typed = attention.typed_line(words) if str(words or "").strip() else attention.was_typed(within_s=10.0)
+        on = 0.0 if was_typed else typed.last_onset()
+        return "his sentence began before the question was said" if on and on < said[0] else ""
     except Exception as e:  # noqa: BLE001 — unreadable: the read of his words still decides
         logger.debug(f"switchboard.act: whether he heard the question is unread ({e!r})")
         return ""

@@ -203,7 +203,7 @@ def _say(args: dict) -> ToolResult:
     text = routing.said()          # what reaches a row is HIS words; the model only points (`task`, `is`) — C13
     ok = act.deliver(p, text, kind)
     tag = f"#{row['num']}" if row else p.get("key")
-    if not ok and kind == act.YES and (why := act.not_his_answer(p)):    # he has not heard it, or not answered it
+    if not ok and kind == act.YES and (why := act.not_his_answer(p, text)):    # he has not heard it, or not answered it
         __import__("nucleo.circuit.asked_last", fromlist=["x"]).again(str(p.get("ask_id") or ""))  # said again next
         return ToolResult("failed", {"reason": "not_heard", "why": why, "task": tag, "question": p.get("question"),
                                      "do": "the question stays open: say it to him again, or answer what he said"})

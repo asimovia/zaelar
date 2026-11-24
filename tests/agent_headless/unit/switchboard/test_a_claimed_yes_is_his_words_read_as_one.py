@@ -18,6 +18,9 @@ from memory import tasks_store as ts
 from nucleo import queue
 from nucleo.conversation_host import acts_tasks, routing
 from nucleo.switchboard import act, board
+from voice import attention as _attention
+
+_REAL_WAS_TYPED = _attention.was_typed   # the real one: some tests patch it, the typed-line tests read it as it is
 
 QUESTION = {"es": "¿Te creo el grupo «Viaje» con Tony?", "en": "Shall I create the group «Viaje» with Tony?"}
 ORDER = {"es": "crea un grupo de WhatsApp con Tony que se llame Viaje",
@@ -189,7 +192,7 @@ def test_disarmed_the_heard_guards_take_the_yes(monkeypatch):
     p, answered = _waiting("en", monkeypatch)
     asked_last.reset()
     asked_last.note(p["ask_id"])                      # nothing of ours said since it was asked
-    monkeypatch.setattr(act, "not_his_answer", lambda p: "")
+    monkeypatch.setattr(act, "not_his_answer", lambda p, words="": "")
     assert _say(HIS_YES["en"][0], monkeypatch).status == "ok" and answered, "the guard the test exists for"
 
 
@@ -338,30 +341,68 @@ def test_only_a_question_notice_names_an_ask():
     assert mouth.ask_of("task:15:ab12") == "" and mouth.ask_of("still:x") == "" and mouth.ask_of(None) == ""
 
 
-def test_a_question_only_painted_as_its_card_takes_his_typed_yes_even_after_a_refusal(monkeypatch):
-    """2026-11-24, his engine (Tester, 01:43-01:50): a worker's question was put on his screen as its card and never
-    said; his typed «sí» was refused «his sentence began before the question was said» — the last thing he had said
-    ALOUD, minutes before, judged a line he typed (the typed stamp lives in the voice's own process) — and every «sí»
-    after it «he has not heard the question»: the refusal's `again` dropped the card from what tells it. A painted
-    card stays seen, and an utterance that began AND ended before the question is not his answer's sentence.
-    Disarms: the card not counted after `again` → red; the ended utterance judged as this sentence → red."""
+def _card_only(monkeypatch, clock):
+    """A worker's question put on his screen as its card at 100 and never said; he had spoken aloud long before."""
     from nucleo.circuit import asked_last
     from nucleo.input import typed
-    from voice import attention
-    clock = [100.0]
     monkeypatch.setattr(asked_last.time, "monotonic", lambda: clock[0])
     p, answered = _waiting("es", monkeypatch)
     asked_last.reset()
-    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)   # not seen by this process
-    monkeypatch.setitem(typed._state, "last_onset", 40.0)          # he spoke aloud long before…
-    monkeypatch.setitem(typed._state, "end", 44.0)                 # …and that utterance ended long before
+    monkeypatch.setitem(typed._state, "last_onset", 40.0)          # his last utterance ALOUD, long before
+    monkeypatch.setitem(typed._state, "end", 44.0)
     asked_last.note(p["ask_id"])                                   # asked at 100
     asked_last.ours(100.0, 100.0, True, p["ask_id"])              # its card on his screen, never said
+    return p, answered
+
+
+def _typed_by_the_inbox(text: str) -> None:
+    """His line as the BODY's inbox takes it — the one door that knows it was typed (`turns.listen`)."""
+    from nucleo.conversation_host import turns
+    turns.listen("conv_inbox", "accepted", {"kind": "user.text", "text": text, "refs": {"iv": "iv_t1", "env": "e_t1"}})
+
+
+def test_a_typed_yes_to_a_card_never_said_is_taken_even_with_an_old_voice_and_after_a_refusal(monkeypatch):
+    """2026-11-24, his engine (Tester, 01:43-01:50): a worker's question was put on his screen as its card and never
+    said; his TYPED «sí» was refused «his sentence began before the question was said» — judged by the last thing he
+    had said aloud, because the typed stamp lived only in the voice's own process — and every «sí» after it «he has
+    not heard the question»: the refusal's `again` dropped the card from what tells it. The body's inbox now marks a
+    typed line where the guard reads it, and a painted card stays seen. `was_typed` is NOT patched here: the mark comes
+    from the real door. Disarms: `turns.listen` not marking a typed line → red; the card not counted after `again` →
+    red."""
+    from voice import attention
+    clock = [100.0]
+    p, answered = _card_only(monkeypatch, clock)
+    monkeypatch.setattr(attention, "was_typed", _REAL_WAS_TYPED)  # the real one (`_waiting` stubs it), as the
+    monkeypatch.setitem(attention._state, "typed_at", 0.0)        # inbox's mark leaves it
     clock[0] = 160.0
+    _typed_by_the_inbox(HIS_YES["es"][0])
     r = _say(HIS_YES["es"][0], monkeypatch)
     assert r.status == "ok" and len(answered) == 1, f"a typed yes to the card he sees was refused: {r.data}"
-    # A refusal that asked for it to be said again (another question of ours came after) leaves the card seen:
     answered.clear()
-    asked_last.again(p["ask_id"]); clock[0] = 170.0                # noqa: E702
+    from nucleo.circuit import asked_last
+    asked_last.again(p["ask_id"]); clock[0] = 170.0                # noqa: E702 — a refusal asked it said again
+    _typed_by_the_inbox(HIS_YES["es"][1])
     r = _say(HIS_YES["es"][1], monkeypatch)
     assert r.status == "ok" and len(answered) == 1, f"the card stopped counting after `again`: {r.data}"
+
+
+def test_a_spoken_yes_that_began_and_ended_before_the_question_is_refused(monkeypatch):
+    """The consent hole the auditor named (2026-11-24): a «sí» SPOKEN between t=10 and t=11 is not an answer to a
+    question said at t=12 — the guard reads when his voice began, and nothing typed marks it. Disarm: excusing an
+    utterance that ended before the question → red."""
+    from nucleo.circuit import asked_last
+    from nucleo.input import typed
+    from voice import attention
+    clock = [12.0]
+    monkeypatch.setattr(asked_last.time, "monotonic", lambda: clock[0])
+    p, answered = _waiting("es", monkeypatch)
+    monkeypatch.setattr(attention, "was_typed", _REAL_WAS_TYPED)  # the real one: nothing typed marks it
+    monkeypatch.setitem(attention._state, "typed_at", 0.0)
+    asked_last.reset()
+    monkeypatch.setitem(typed._state, "last_onset", 10.0)          # his «sí» aloud, 10 → 11
+    monkeypatch.setitem(typed._state, "end", 11.0)
+    asked_last.note(p["ask_id"])                                   # the question, said at 12
+    asked_last.ours(12.0, 13.0, True, p["ask_id"])
+    clock[0] = 14.0
+    r = _say(HIS_YES["es"][0], monkeypatch)
+    assert r.status == "failed" and answered == [] and "began before" in r.data.get("why", ""), r.data
