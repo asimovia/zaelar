@@ -156,10 +156,21 @@ export function checkMicAlive(why) {
   if (store.micMuted() || !store.started()) return;
   if (micTrackDead()) _lostOrWait(why);
 }
+// A SYNTHETIC track is not a capture: the chat-only fallback after a refused mic (`mic-denial.silentStream`) publishes a
+// Web Audio destination, which no device backs and the system cannot take — its context suspending logged a false «mic
+// lost» (iOS app, 2026-11-24, label «MediaStreamAudioDestinationNode»). It is not watched; retaking the real mic is the
+// session's job.
+const _synthetic = (tr) => !!tr.__silent || /MediaStreamAudioDestinationNode/i.test(String(tr.label || ""));
 export function watchMicTrack(track, { setT = _setT, clearT = _clearT } = {}) {
   if (!track || track === _micTrack) return;
-  _micTrack = track; _waiting = false;
   if (_muteTimer) { clearT(_muteTimer); _muteTimer = null; }
+  _waiting = false;
+  if (_synthetic(track)) {
+    _micTrack = null;
+    for (const c of ["track_ended", "track_muted"]) setCondition("mic", c, false, "synthetic track");
+    return;
+  }
+  _micTrack = track;
   setCondition("mic", "track_ended", false, "new track");
   setCondition("mic", "track_muted", !!track.muted, track.muted ? "born muted by its source" : "new track");
   const label = () => String(track.label || "").slice(0, 80);

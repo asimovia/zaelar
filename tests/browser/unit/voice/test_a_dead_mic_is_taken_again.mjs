@@ -10,7 +10,7 @@
 // tracks and injected timers:
 //   • an ENDED track is lost at once; a track MUTED by its source past the grace is lost; an unmute within the grace
 //     is not; a dead track found on visibility/context checks is lost — unless WE released it (his closed mic, a
-//     stopped session);
+//     stopped session) or it is the chat-only fallback's synthetic track;
 //   • revive() takes the device again and adopts it; it is bounded per window, and his tap (force) always gets a try;
 //   • `no_agent` makes the mic unusable even under his own mute, and has a translated title;
 //   • the sentence that says where to allow a refused mic depends on the surface, and only the iOS app opens settings.
@@ -93,6 +93,17 @@ store.setMicMuted(false); store.setStarted(false);
 health.checkMicAlive("visible");
 assert.deepEqual(lost, [], "a stopped session stopped the track on purpose: not a loss");
 store.setStarted(true);
+// …nor is the chat-only fallback's synthetic track (a Web Audio destination after a refused mic): its context
+// suspending is not a lost capture (iOS app, 2026-11-24)
+const ctxS = new (class extends EventTarget { constructor() { super(); this.state = "running"; }
+  go(st) { this.state = st; this.dispatchEvent(new Event("statechange")); } resume() { return Promise.resolve(); } })();
+const ts = new FakeTrack("MediaStreamAudioDestinationNode");
+health.watchMicTrack(ts, { setT, clearT });
+health.watchAudioContext(ctxS);
+ctxS.go("interrupted"); ts.fire("mute"); advance(health.MUTE_GRACE_MS + 1); ctxS.go("suspended");
+ts.fire("ended"); health.checkMicAlive("visible");
+assert.deepEqual(lost, [], "a synthetic track is never a lost mic");
+assert.equal(store.micHealth().ok, true, "…and paints nothing");
 
 // ══ 4 · revive() takes the device again, bounded; his tap always gets a try ════════════════════════════════
 let now = 0, acquired = 0; const adopted = [];
