@@ -235,7 +235,9 @@ def session_ended() -> None:
 
 async def check_ceiling(app, recycle_fn) -> str:
     """V2-891 — the voice's OWN process over its declared RSS ceiling (`budgets.<deployment>.voice.ceiling_mb`) is
-    recycled, but only BETWEEN sessions: a recycle in the middle of a conversation is the cut it exists to prevent.
+    recycled, but only BETWEEN sessions: a recycle in the middle of a conversation is the cut it exists to prevent. A
+    voice with an owner (`screens.holder`, the lock's beat within its TTL) is a conversation too: a phone between two
+    rooms has no live session for a moment, and is still talking.
     `ok` · `in_session` (over, a session is live: it waits) · `recycled` · `n/a` (embedded: no process of its own)."""
     srv = getattr(getattr(app, "state", None), "lk_server", None)
     rss = getattr(srv, "rss_mb", None)
@@ -247,7 +249,8 @@ async def check_ceiling(app, recycle_fn) -> str:
     if not mb or mb <= ceiling:
         _state.pop("over_said", None)
         return "ok"
-    if getattr(srv, "live", lambda: False)():
+    from voice import screens
+    if getattr(srv, "live", lambda: False)() or screens.holder():
         if not _state.get("over_said"):
             _state["over_said"] = True
             _emit("voice_over_ceiling", f"{mb:.0f} MB > {ceiling:.0f} MB — recycled when this session ends",

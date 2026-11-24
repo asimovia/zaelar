@@ -9,8 +9,10 @@ forever. Now the two breaks that ARE the session's end take it at once:
   (b) the host resumes with a recycle pending → the resume is already that break: the process is recycled
       (`voice_rooms._cure`), not only its room closed.
 
+And a voice with an owner (the lock's beat within its TTL) is a conversation even between two rooms: it waits too (c).
+
 Disarms (seen red): `remote_session._closed` without `voice_recycle.session_ended()` → (a); `after_resume` without
-the `pending()` branch → (b).
+the `pending()` branch → (b); `check_ceiling` without the owner → (c).
 """
 from __future__ import annotations
 
@@ -153,3 +155,20 @@ def test_the_last_room_closing_takes_a_pending_recycle_without_the_heartbeat(cei
         assert not voice_recycle.pending()
     else:
         assert ceiling.recycled == [], "nothing pending: a session's end recycles nothing"
+
+
+def test_a_voice_with_an_owner_is_not_recycled_between_two_rooms(ceiling):
+    """No live session for a moment (a phone between two rooms), but the voice lock still has its owner: a conversation."""
+    from voice import screens
+    screens._reset_for_tests()
+    voice = _Voice(live=False)
+    app = types.SimpleNamespace(state=types.SimpleNamespace(lk_server=voice))
+    try:
+        screens.holder_beat("phone-1")
+        assert asyncio.run(voice_recycle.check_ceiling(app, homeostasis.recycle_voice)) == "in_session"
+        assert ceiling.recycled == [], "the voice was recycled under its owner"
+        screens.holder_released()                         # the owner's beat lapsed (or it let the voice go)
+        assert asyncio.run(voice_recycle.check_ceiling(app, homeostasis.recycle_voice)) == "recycled"
+        assert ceiling.recycled == [app]
+    finally:
+        screens._reset_for_tests()

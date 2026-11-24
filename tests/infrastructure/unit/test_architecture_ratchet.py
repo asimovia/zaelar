@@ -1345,3 +1345,5 @@ _PACKAGE_CEILINGS["conversation"] += 4  # same cause
 _TOTAL_MAX += 20    # 2026-11-24 (13.187): the capture back first, his words after — both processes give his words a grace once it is back (`ear_tap` back_until/_release, the ear's `pause_until`)
 _PACKAGE_CEILINGS["voice"] += 16          # same cause
 _PACKAGE_CEILINGS["conversation"] += 4    # same cause
+_TOTAL_MAX += 2     # 2026-11-24 (3.251): a voice with an owner (`screens.holder`) is not recycled over its ceiling between two rooms
+_PACKAGE_CEILINGS["nucleo/pulse"] += 3    # same cause
