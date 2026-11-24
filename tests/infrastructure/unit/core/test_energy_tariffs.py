@@ -6,17 +6,11 @@ Voxtral ran and no test, log or alarm noticed. Fixing the number alone would lea
 mechanism that produced it completely intact.
 """
 import json
-import re
 from pathlib import Path
 
 import pytest
 
 from nucleo.energy import tariffs as energy_tariffs
-
-# A deployment repo checked out alongside the engine may declare the same provider keys; when it does,
-# its config is read as TEXT (it is JavaScript) rather than kept as a hand copy here. Skipped when absent.
-# parents: [0]=core [1]=unit [2]=infrastructure [3]=tests [4]=engine [5]=the parent folder
-_MACHINE_CONFIG = Path(__file__).resolve().parents[5] / "cloud" / "provisioner" / "src" / "machineConfig.js"
 
 
 @pytest.fixture(autouse=True)
@@ -37,42 +31,10 @@ def _clean(monkeypatch):
     energy_tariffs._reset_for_tests()
 
 
-def _deployed_provider(var: str) -> str | None:
-    """The value BASE_PROVIDER_ENV assigns to `var` in the deployment config, read as text."""
-    if not _MACHINE_CONFIG.exists():
-        return None
-    for line in _MACHINE_CONFIG.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if stripped.startswith(f"{var}:"):
-            # The VALUE is the first quoted literal after the colon. A trailing `// comment` (V2-774 put one
-            # on ZAELAR_TTS) used to be read as part of it, so the ratchet reported a provider that has a
-            # rate as one that does not — red for the wrong reason, which trains people to ignore it.
-            m = re.match(r"""\s*(['"])(.*?)\1""", stripped.split(":", 1)[1])
-            return m.group(2) if m else stripped.split(":", 1)[1].split("//", 1)[0].strip().strip(",")
-    return None
-
-
-@pytest.mark.parametrize("var,family", [("ZAELAR_STT", "stt"), ("ZAELAR_TTS", "tts")])
-def test_every_provider_a_deployment_runs_has_its_own_rate(var, family):
-    """THE RATCHET. Changing the voice provider in a deployment config without giving it a rate breaks
-    here, at the moment of the change — not later, while looking at numbers that do not add up.
-
-    Without this, a new provider falls into the catch-all: it is metered, but at a price that is not its
-    own, and the only symptom is a plausible number."""
-    provider = _deployed_provider(var)
-    if provider is None:
-        pytest.skip(f"{_MACHINE_CONFIG.name} is not available (no deployment repo alongside)")
-    table = {"stt": energy_tariffs.DEFAULT_STT_USD_PER_MIN,
-             "tts": energy_tariffs.DEFAULT_TTS_USD_PER_1K_CHARS}[family]
-    assert provider in table, (
-        f"The deployment runs {var}={provider!r} and energy_tariffs.py has no rate for it. "
-        f"Add it to DEFAULT_{family.upper()}_* — otherwise it is metered at the catch-all rate."
-    )
-
-
 @pytest.mark.parametrize("family", ["stt", "tts"])
 def test_every_voice_the_model_table_can_switch_to_has_its_own_rate(family):
-    """V2-896 — the same ratchet for the STAND-IN. A relay that hears or speaks without its own row is metered at
+    """THE RATCHET (a deployment runs this table — nothing copies it since 2026-11-24 — so titular and STAND-IN are
+    both checked here; V2-896). A relay that hears or speaks without its own row is metered at
     the catch-all (the dearest rate), so an outage of the titular would bill every turn at a price nobody chose."""
     rows = json.loads((Path(__file__).resolve().parents[4] / "config" / "models.default.json").read_text("utf-8"))
     row = rows.get("services", rows)[family]

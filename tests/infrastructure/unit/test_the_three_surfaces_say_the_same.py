@@ -4,9 +4,10 @@ Operator rule (2026-08-30): the configuration lives in one default file, public 
 nowhere else. Every engine module that needs the allocation READS that table, so it cannot diverge by
 construction.
 
-A deployment repo checked out alongside the engine may declare the same keys in its own config files (TOML or
-JS). Those cannot import the table, so the only way to keep them from diverging is to check them — which is
-what this file does. When no such repo is present the checks are SKIPPED; a green result is never invented.
+A deployment repo checked out alongside the engine must NOT copy those keys into its own config files (TOML or
+JS): an environment variable overrides the table (`config/v2.py::get`), so a copy can only ever drift from it
+(operator, 2026-11-24 — the copies were removed). When no such repo is present the check is SKIPPED; a green
+result is never invented.
 """
 import json
 import re
@@ -59,24 +60,15 @@ def _leidos(texto: str) -> dict[str, str]:
 
 
 @pytest.mark.parametrize("fichero", [DEPLOY_TOML, DEPLOY_JS], ids=["deployment-toml", "deployment-js"])
-def test_a_deployment_config_says_the_SAME_as_the_table(fichero):
+def test_a_deployment_config_does_NOT_copy_the_table(fichero):
     if not fichero.exists():
         pytest.skip(f"{fichero.name} is not present (no deployment repo alongside): nothing to check, nothing invented")
-    leidos, esperado = _leidos(fichero.read_text(encoding="utf-8")), _esperado()
-    difiere = {k: (v, esperado[k]) for k, v in leidos.items() if v != esperado[k]}
-    assert not difiere, (
-        f"{fichero.name} se ha separado de la tabla: {difiere} (leído, esperado). No lo edites ahí — la tabla "
-        f"es `config/models.default.json` y esto es una copia suya.")
-
-
-@pytest.mark.parametrize("fichero", [DEPLOY_TOML, DEPLOY_JS], ids=["deployment-toml", "deployment-js"])
-def test_la_superficie_NOMBRA_lo_que_tiene_que_nombrar(fichero):
-    """Sensitivity: if the regex stopped matching, the above would pass with an empty dictionary — the exact
-    form of a test that thinks it is green because it measured nothing."""
-    if not fichero.exists():
-        pytest.skip("no deployment repo alongside")
-    faltan = set(_esperado()) - set(_leidos(fichero.read_text(encoding="utf-8")))
-    assert not faltan, f"{fichero.name} no declara {sorted(faltan)}: la máquina saldría con otro reparto"
+    # Sensitivity: the reader must still see a pair in either form, or an empty result below would mean nothing.
+    assert _leidos("FAST_MODEL = \"x\"\n") == {"FAST_MODEL": "x"} and _leidos("  FAST_MODEL: 'x',") == {"FAST_MODEL": "x"}
+    copias = _leidos(fichero.read_text(encoding="utf-8"))
+    assert not copias, (
+        f"{fichero.name} copies the model table: {sorted(copias)}. The engine reads `config/models.default.json` "
+        f"itself, and an env copy overrides it — remove them there.")
 
 
 # ── the rule governing the table ──────────────────────────────────────────────────────────────────────────
