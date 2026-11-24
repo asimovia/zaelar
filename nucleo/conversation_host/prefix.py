@@ -19,6 +19,8 @@ from conversation.ports import ToolSpec
 MAX_TOKENS = 1030
 
 #: the only lines a prefix carries, in this order
+#: the state field the prefix names him by (PERSON): HIM does not say it again
+PERSON_FIELD = "operator_name"
 LINES = tuple(declared()["prefix_lines"])                     # declared data (`declared.json`), in their order
 
 
@@ -40,8 +42,8 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
         "STYLE": style or "none declared",
         "INPUT": "the entries to answer now, each on its own whatever CONVERSATION holds, with its id, channel and "
                  "time; an entry cut off says so; CONVERSATION is what was said before, ours cut to what was heard, an "
-                 "earlier session marked with its age; STATE is now and what is open, its notes maybe in another "
-                 "language than the conversation's",
+                 "earlier session marked with its time; HIM: the person; STATE: now, what is open, notes maybe in "
+                 "another language than the conversation's",
         "READS": reads or "none",
         "ACTS": ("held now, refused: never done, promised or said as done — the reply says so: "
                  + ", ".join(held)) if held
@@ -97,7 +99,7 @@ def current(catalog: list[ToolSpec]) -> str:
     from memory import api as memory
     from nucleo.self import snapshot
     spec = langs.current_language()
-    person = str((memory.state() or {}).get("operator_name") or "").strip()
+    person = str((memory.state() or {}).get(PERSON_FIELD) or "").strip()
     import genome
     budget = (genome.genesis().get("conversation") or {}).get("reply_budget") or {}
     from widgets import brief

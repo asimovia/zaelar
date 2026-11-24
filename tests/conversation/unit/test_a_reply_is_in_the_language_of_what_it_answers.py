@@ -5,7 +5,7 @@ The English corpus answered in Spanish 72 times (R15 3 → 36), most with no rea
 assistant's own name. The STATE the manager gave the model was the OLD turn's composed block: Spanish headings, Spanish
 instructions to the model, a copy of the conversation in Spanish, and «Te llamas Johnny.» under «who is in front of
 you». Now:
-  · STATE is what the memory knows that is not the conversation, as FACTS with plain labels — the old composer is never
+  · HIM is what the memory knows of him that is not the conversation, as FACTS with plain labels — the old composer is never
     read: no heading, no instruction, no copy of the conversation; the widgets by id; the tasks as facts;
   · the host's fixed lines are said in the language of the words they answer (the engine's own es/en reading of his
     batch), else the operator's, then English.
@@ -25,8 +25,9 @@ def memory_facts(monkeypatch):
     monkeypatch.setattr(memory, "state", lambda: {"treatment": "w_tu", "location": "w_city", "operator_name": "Quinn",
                                                     "mission": "w_mission"})   # the agent's identity: never STATE
     monkeypatch.setattr(memory, "critical_facts", lambda limit=8: ["w_allergy"])
+    monkeypatch.setattr(memory, "tastes", lambda limit=6: ["w_taste"])
     monkeypatch.setattr(memory, "salient_long", lambda limit=8, max_chars=800: [
-        {"text": "le gusta el café solo", "kind": "fact"}, {"text": "w_errand", "kind": "request"}])
+        {"id": 2, "text": "le gusta el café solo", "kind": "fact"}, {"id": 1, "text": "w_errand", "kind": "request"}])
 
     def never(*a, **k):
         raise AssertionError("the old turn's composed block is read")
@@ -35,9 +36,9 @@ def memory_facts(monkeypatch):
 
 def test_state_is_facts_with_plain_labels_never_the_old_prompt(memory_facts):
     from nucleo.conversation_host import memory_read
-    text = memory_read._state()
-    assert text.splitlines() == ["treatment: w_tu", "location: w_city", "critical: w_allergy",
-                                 "known: le gusta el café solo", "he asked: w_errand"]
+    text = memory_read._him(500)
+    assert text.splitlines() == ["location: w_city", "treatment: w_tu", "critical: w_allergy", "tastes: w_taste",
+                                 "he asked: w_errand", "known: le gusta el café solo"]     # salient by id, not rank
 
 
 def test_widgets_and_tasks_are_facts_by_id(monkeypatch):

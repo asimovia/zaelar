@@ -81,6 +81,7 @@ class Running:
     cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)
     covered: bool = False                 # its cover line was said, or its moment passed: once per run
     arrived: tuple = ()                   # the keys of the lines owed that its state showed (ARRIVED): said by its reply
+    composed: dict = field(default_factory=dict)   # its `composed` event: tokens per layer, calls, what was cached
     effect_open: bool = False             # an effect in flight (an act submitted, his words at a door, a publication
                                           # sealed, a stop handed over): the run is never cut while it waits on one
 

@@ -96,6 +96,8 @@
   "prompt_tokens_est",
   "finish_reason",
   "usage",
+  "prompt_tokens",
+  "prompt_cache_hit_tokens",
   "resent"
  ],
  "reads": {

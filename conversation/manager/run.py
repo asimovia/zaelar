@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from conversation.gateway import seal as SEAL
 from conversation import envelopes as E
 from conversation import guard
-from conversation.composer import compose, view_from
+from conversation.composer import compose, snapshot, view_from
 from conversation.composer.blocks import entry_facts
 from conversation.gateway import dispatch
 from conversation.gateway.authority import RunCtx, whole
@@ -38,7 +38,7 @@ from conversation.manager import cover, stop
 from conversation.mouth import Device, choose
 from conversation.telemetry import root
 from conversation.ports import COVER as PORT_COVER
-from conversation.ports import (ARRIVED, RELAY, UNCLAIMED, Command, Done, Failed, PromptParts, StaleEpoch, TextDelta,
+from conversation.ports import (ARRIVED, RELAY, UNCLAIMED, Command, Done, Failed, StaleEpoch, TextDelta,
                                 ToolCall, ToolResult)
 from conversation.composer.compose import BARGE, CONTENT, INBOX
 from conversation.types import EffectClass, EnvelopeKind, Evidence, ItemKind, MgrState
@@ -182,6 +182,8 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
     except Exception as e:  # noqa: BLE001 — every failure of a run ends visibly; the class is recorded by name
         await _fail(conv, r, f"{type(e).__name__}")
     finally:
+        if r.composed:                          # one per run: what the prompt held, by layer, and what was cached
+            _emit(conv, "composed", r, **r.composed)
         if r.parked is None:                    # a reply waiting for its grace keeps the run as the one in course
             conv.current = None
             if conv.state is MgrState.RUNNING:
@@ -251,20 +253,25 @@ def _checkpoint(conv: "Conversation", r: "Running") -> None:
 async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     now = conv.clock.now_ms()
     offset, zone = _zone(conv, now)                 # his local time, never the host's UTC
-    memory = tuple(await _memory(conv, r))
+    memory, him_read = await _memory(conv, r)
     r.arrived = tuple(k for b in memory if b.title == ARRIVED for k in str(b.ref or "").split("\n") if k)
+    him, rebuilt = snapshot.him(conv.store, conv.lease, conv.account, him_read, now)
     view = view_from(conv.store.view(conv.account), prefix=conv.prefix, now_ms=now, tz_offset_min=offset,
                      tz_name=zone, window=conv.cfg.conversation_turns,
-                     voice_endpoint=r.ctx.endpoint, memory=memory)
+                     voice_endpoint=r.ctx.endpoint, memory=tuple(memory), him=him)
     prompt = compose(view, batch.envelopes, conv.cfg)
+    r.composed = {"layers_est": snapshot.measure(prompt), "rebuilt": rebuilt, "calls": 0, "prompt_tokens": 0,
+                  "prompt_cache_hit_tokens": 0}
     waiting = hold.note(conv, r)                    # a reply ready before these entries waits for his voice (R3)
     if waiting:
         prompt = dataclasses.replace(prompt, input=f"{prompt.input}\n{waiting}")
     tools = conv.tools.catalog()                    # the whole catalog: ordered at most, never cut (I7)
-    _emit(conv, "prompt", r, prompt_chars=len(prompt.state) + len(prompt.input), tools=len(tools),
+    seen = {x.name: x.content for x in prompt.layers()}     # what the model saw, by its layers, but for the prefix
+    state = "\n\n".join(x for x in (seen.get("HIM", ""), seen.get("TAIL", "")) if x)
+    _emit(conv, "prompt", r, prompt_chars=len(state) + len(seen["INPUT"]), tools=len(tools),
           prefix_hash=hashlib.sha256(prompt.prefix.encode()).hexdigest()[:12], prefix_chars=len(prompt.prefix),
-          state=prompt.state, conversation=[{"role": t.role, "text": t.text} for t in prompt.conversation],
-          input=prompt.input)               # what the model saw, but for the prefix it shares with every run
+          state=state, conversation=[{"role": t.role, "text": t.text} for t in seen.get("CONVERSATION", ())],
+          input=seen["INPUT"])
     steps: list = []
     repaired = False
     model_id = conv.cfg.model_id
@@ -280,8 +287,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
         elif not r.read_capped and _read_budget(conv, r, steps):     # told once why it is offered no read
             steps.append((ToolCall("reads", "reads_check", {}), ToolResult("refused", data={"reason": READS_DONE})))
         t_step = conv.clock.mono_ms()
-        events = conv.model.stream(PromptParts(prompt.prefix, prompt.state, prompt.conversation, prompt.input,
-                                               tuple(steps), channel), tools, run_id=r.run_id,
+        events = conv.model.stream(dataclasses.replace(prompt, steps=tuple(steps), channel=channel), tools, run_id=r.run_id,
                                    model_id=model_id)      # the whole catalog always (I7): past the budget, refused
         stream = guard.stream(conv.em, conv.cfg, events, refs)
         try:
@@ -332,6 +338,9 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     r.model = (str(usage.get("model") or ""), str(usage.get("provider") or "")) if usage.get(
                         "model") else r.model           # who answered: the titular, or its stand-in after a relay
                     _emit(conv, "model_done", r, usage=ev.usage, model=r.model[0], provider=r.model[1])
+                    r.composed["calls"] += 1                # what the provider counted, summed over the run's calls
+                    for k in ("prompt_tokens", "prompt_cache_hit_tokens"):
+                        r.composed[k] += int(usage.get(k) or 0)
                     dropped = [d.get("name") for d in (ev.usage or {}).get("dropped", ()) if isinstance(d, dict)]
         except guard.PortTimeout:
             if first and model_id != RELAY:        # the deadline passed with nothing from the model: the same step
@@ -361,16 +370,20 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
         await _fail(conv, r, "max_steps")
 
 
-async def _memory(conv: "Conversation", r: "Running") -> list:
+async def _memory(conv: "Conversation", r: "Running") -> tuple[list, str | None]:
+    """The tail's blocks and HIM as read now (None: not read — the snapshot is sent)."""
     if conv.memory is None:
-        return []
+        return [], None
+
+    async def both():
+        return await asyncio.gather(conv.memory.state_blocks(conv.account, budget_tokens=conv.cfg.state_tokens),
+                                    conv.memory.him(conv.account, budget_tokens=conv.cfg.him_tokens))
     try:
-        return await guard.call(conv.em, conv.cfg, "memory",
-                                conv.memory.state_blocks(conv.account, budget_tokens=conv.cfg.state_tokens), conv.cfg.memory_ms,
-                                {"run": r.run_id})
+        blocks, him = await guard.call(conv.em, conv.cfg, "memory", both(), conv.cfg.memory_ms, {"run": r.run_id})
+        return list(blocks), him
     except guard.PortTimeout as late:
         r.said.append(("memory", str(late)))  # the state goes without memory this time; port_slow said why
-        return []
+        return [], None
 
 
 async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResult:

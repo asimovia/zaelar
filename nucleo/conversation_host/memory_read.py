@@ -1,10 +1,11 @@
 """The `Memory` port of a switched session (V2-941, the F1 plan §4.7, v3.1 B4): it reads the state the way the rest of
 the engine reads it, and writes nothing.
 
+  him            who he is (the HIM layer, under its own budget): the facts about him the state reflects, his
+                 critical facts, his tastes and the salient things, as facts with plain labels
   state_blocks   what is OPEN first (his tasks by #number, `open_block`), the next DAYS by date beside NOW,
                  the widget in FRONT (at full screen, in front on a phone, the only one open, else the newest opened)
-                 with its actions, their fields and what it holds, STATE (what the memory knows that is not the
-                 conversation, as facts with plain labels) and the SCREEN (which widgets are open, at full screen,
+                 with its actions, their fields and what it holds, and the SCREEN (which widgets are open, at full screen,
                  used lately) — what each widget IS and DOES is the prefix's index (`widgets.brief.index`), cached,
                  not repeated every run. Everything else is READ when the model names it: another
                  widget by `read_widget`, the rest by `read_state(topic)` over the topics `declared.json` declares
@@ -28,29 +29,38 @@ logger = logging.getLogger("zaelar.conversation_host.memory_read")
 CHARS_PER_TOKEN = 4
 
 
-def _state() -> str:
-    """What the memory knows that is not the conversation, as FACTS with plain labels: how he likes to be treated,
-    where he is, the critical facts, the salient things and the errands (the agent's own identity is the prefix's, never
-    a fact of his). Never the old turn's composed block — its headings, its instructions to the model and its copy of the conversation (the manager has its own
-    CONVERSATION): its «you are called X» under «who is in front of you» made the model call him by the
-    assistant's name, and its words in one language dragged the replies there."""
+def _him(budget_tokens: int) -> str:
+    """Who he is, as FACTS with plain labels, within `budget_tokens`: the facts about him the state reflects (the
+    registry's `operator_fields`; his name is the prefix's PERSON), the critical facts, his tastes, then the salient
+    things for what is left of the budget. The salient ones are chosen by rank and written by id: their rank moves
+    with use, and a line whose order danced would change a layer the cache keeps, with nothing changed. Never the old
+    turn's composed block — its headings, its instructions to the model and its copy of the conversation: its «you
+    are called X» under «who is in front of you» made the model call him by the assistant's name."""
     from memory import api as memory
+    from nucleo.conversation_host.prefix import PERSON_FIELD
     st = memory.state() or {}
-    lines = [f"{label}: {str(st[key]).strip()}" for key, label in FIELDS if str(st.get(key) or "").strip()]
+    lines = [f"{label}: {str(st[f]).strip()}" for f, label in memory.operator_fields()
+             if f != PERSON_FIELD and str(st.get(f) or "").strip()]
     critical = [str(c).strip() for c in memory.critical_facts(limit=6) if str(c).strip()]
-    if critical:
-        lines.append("critical: " + " · ".join(critical))
-    for m in memory.salient_long(limit=5, max_chars=440):
-        text = str(m.get("text") or "").strip().replace("\n", " ")[:140]
+    lines += ["critical: " + " · ".join(critical)] if critical else []
+    tastes = [str(t).strip() for t in memory.tastes(limit=6) if str(t).strip()]
+    lines += ["tastes: " + " · ".join(tastes)] if tastes else []
+    left, salient = budget_tokens * CHARS_PER_TOKEN - len("\n".join(lines)), []
+    for m in memory.salient_long(limit=SALIENT_MAX, max_chars=SALIENT_MAX * SALIENT_CHARS):
+        text = str(m.get("text") or "").strip().replace("\n", " ")[:SALIENT_CHARS]
+        line = f"{KIND_LABELS.get(str(m.get('kind') or ''), 'known')}: {text}"
+        if text and len(line) + 1 > left:
+            break
         if text:
-            lines.append(f"{KIND_LABELS.get(str(m.get('kind') or ''), 'known')}: {text}")
-    return "\n".join(lines)
+            salient.append((int(m.get("id") or 0), line))
+            left -= len(line) + 1
+    return "\n".join(lines + [line for _id, line in sorted(salient)])[:max(0, budget_tokens * CHARS_PER_TOKEN)]
 
 
-#: the memory state's fields this block reads, each with its label
-FIELDS = (("treatment", "treatment"), ("location", "location"))
 #: a salient memory's kind → its label: an errand is not a fact about him
 KIND_LABELS = {"request": "he asked", "result": "delivered"}
+#: the salient things HIM looks at (its budget decides how many it carries), and each one's length
+SALIENT_MAX, SALIENT_CHARS = 30, 140
 
 
 def _open_ids() -> list[str]:
@@ -190,8 +200,7 @@ def _present() -> str:
 #: what every run carries, in this order: what is open first, the dates beside NOW, the widget in front, then the
 #: facts and the index
 READERS = (("DAYS", _days), ("OPEN", _open), ("ARRIVED", _arrived), ("PRESENT", _present),
-           ("FRONT", _front),
-           ("STATE", _state), ("SCREEN", _on_screen))
+           ("FRONT", _front), ("SCREEN", _on_screen))
 #: the readers of the topics `declared.json` declares (`state_topics`): read only when the model asks
 def _network() -> str:
     from nucleo.conversation_host.acts_network import network_facts
@@ -229,6 +238,9 @@ def _blocks(budget_tokens: int) -> list[Block]:
 
 
 class MemoryRead:
+    async def him(self, account: str, *, budget_tokens: int) -> str:
+        return await asyncio.to_thread(_him, budget_tokens)
+
     async def state_blocks(self, account: str, *, budget_tokens: int) -> list[Block]:
         return await asyncio.to_thread(_blocks, budget_tokens)
 

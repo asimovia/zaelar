@@ -1347,3 +1347,6 @@ _PACKAGE_CEILINGS["voice"] += 16          # same cause
 _PACKAGE_CEILINGS["conversation"] += 4    # same cause
 _TOTAL_MAX += 2     # 2026-11-24 (3.251): a voice with an owner (`screens.holder`) is not recycled over its ceiling between two rooms
 _PACKAGE_CEILINGS["nucleo/pulse"] += 3    # same cause
+_TOTAL_MAX += 107   # 2026-11-24 prompt composer F2 (13.188), a declared mechanism (docs/modules/zaelar-prompt-composer.md): the prompt as ordered layers every client builds from (`PromptParts.layers`), the HIM layer under its own budget with its snapshot in the manager's store (`composer/snapshot.py`) and the run's `composed` event
+_PACKAGE_CEILINGS["conversation"] += 80   # same cause
+_PACKAGE_CEILINGS["memory"] += 10         # same cause: `slots.operator_fields`, `tastes` through the facade

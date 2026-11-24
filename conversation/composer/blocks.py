@@ -1,5 +1,6 @@
 """The blocks of the state the model sees, each thing ONCE (§«Cómo ve el modelo el estado»):
 
+  HIM           who he is, as the host's snapshot keeps it
   NOW           the time, the screen, the device with the voice
   OPEN          what is open in the ledger (the person's requests, a reserved effect), newest first, under a budget
   CONVERSATION  the last turns, literal; ours cut to what was heard (unknown is said, never assumed heard)
@@ -21,7 +22,7 @@ from conversation.types import Coverage, EnvelopeKind, ItemKind
 
 
 class Title(Enum):
-    NOW, OPEN, CONVERSATION, INPUT, VOICE_LOST = "NOW", "OPEN", "CONVERSATION", "INPUT", "VOICE LOST"
+    NOW, OPEN, CONVERSATION, INPUT, VOICE_LOST, HIM = "NOW", "OPEN", "CONVERSATION", "INPUT", "VOICE LOST", "HIM"
 
 
 def now_block(now_ms: int, tz_offset_min: int, tz_name: str, screen: str | None, voice_endpoint: str | None,
@@ -83,15 +84,16 @@ def lost_block(now_ms: int, lost: list[tuple[int, str, str]]) -> str:
                                                   for at, iv, why in lost])
 
 
-def _age(ms: int) -> str:
-    m = max(0, ms) // 60_000
-    return f"{m} min" if m < 120 else f"{m // 60} h" if m < 48 * 60 else f"{m // 1440} days"
+def _clock(ms: int, tz_offset_min: int) -> str:
+    """A clock time in his zone, as NOW writes it — never an age, which would change the line on every call."""
+    return datetime.fromtimestamp(ms / 1000, tz=timezone(timedelta(minutes=tz_offset_min))).strftime("%a %Y-%m-%d %H:%M")
 
 
-def cut_to_heard(turns: list[dict], keep: int, now_ms: int | None = None, gap_ms: int = 0) -> tuple[Turn, ...]:
+def cut_to_heard(turns: list[dict], keep: int, now_ms: int | None = None, gap_ms: int = 0,
+                 tz_offset_min: int = 0) -> tuple[Turn, ...]:
     """The last turns, ours cut to what was heard. A turn of an EARLIER session — before the last silence longer than
-    `gap_ms` — says so, with its age: what was asked then is history, never what is being answered now (a question
-    asked again on another day was taken for one already answered)."""
+    `gap_ms` — says so, with its clock time: what was asked then is history, never what is being answered now (a
+    question asked again on another day was taken for one already answered)."""
     turns = turns[-keep:]
     edge = -1
     if now_ms is not None and gap_ms > 0:
@@ -107,7 +109,7 @@ def cut_to_heard(turns: list[dict], keep: int, now_ms: int | None = None, gap_ms
             if not text:
                 continue
         if i <= edge and t.get("at") is not None:
-            text = f"[earlier session · {_age(now_ms - t['at'])} ago] {text}"
+            text = f"[earlier session · {_clock(t['at'], tz_offset_min)}] {text}"
         out.append(Turn(t["role"], t.get("channel", ""), text, t.get("ref", "")))
     return tuple(out)
 

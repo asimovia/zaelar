@@ -1427,6 +1427,11 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
 - **CRIT-CT12 · His new sentence never waits for a slow port**: a run of HIS words superseded or held for his resumed
  voice is cancelled where it waits (the model, a read, the memory) and its batch joins his new words; never while an
  effect is in flight (`effect_open`), never an event's run, never our voice. — since 2026-11-21 (V2-943) · nodes 13.173.
+- **CRIT-CT13 · The prompt's stable layers are sent byte for byte**: the prompt is read in layers, from what never
+ changes to what changes every turn (PREFIX · HIM · CONVERSATION · TAIL · INPUT, `PromptParts.layers`, the one order
+ every client builds from); HIM is sent from the manager's snapshot and rewritten only when what memory reads of him
+ changed, with its reason; a stable layer says a clock time, never an age; each run says once what its prompt held
+ (`conv_run/composed`). — since 2026-11-24 (prompt composer F2) · nodes 13.188.
 
 ## Contradicciones (contradictions — this table must stay empty)
 

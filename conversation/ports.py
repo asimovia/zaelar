@@ -43,13 +43,34 @@ class Turn:
 
 
 @dataclass(frozen=True)
+class Layer:
+    """One layer of the prompt, in the order the model reads it. `stable`: sent byte for byte as the call before, so
+    the provider's cache serves it; `role` is how a client sends it — `system` text, the conversation's `turns`, or
+    `user` text."""
+    name: str
+    role: str
+    stable: bool
+    content: Any
+
+
+@dataclass(frozen=True)
 class PromptParts:
+    """The prompt as named parts; `layers()` is the ONE order every client builds from (the model's messages, what an
+    event shows of it) — never the fields one by one."""
     prefix: str                     # stable between turns (cache)
-    state: str                      # NOW · OPEN · the host's blocks
+    state: str                      # the TAIL: NOW · OPEN · the host's blocks
     conversation: tuple[Turn, ...]
     input: str                      # the batch, each entry with its id, channel and state
     steps: tuple = ()               # (ToolCall, result) pairs of this run, fed back to the next model call
     channel: str = ""               # the batch's: "voice" when it holds his voice, else "text" (the host sizes the reply)
+    him: str = ""                   # HIM: who he is, as the host's snapshot keeps it (stable until it changes)
+
+    def layers(self) -> tuple[Layer, ...]:
+        """From what never changes to what changes every turn: PREFIX · HIM · CONVERSATION · TAIL · INPUT."""
+        return tuple(x for x in (
+            Layer("PREFIX", "system", True, self.prefix), Layer("HIM", "system", True, self.him),
+            Layer("CONVERSATION", "turns", True, self.conversation), Layer("TAIL", "system", False, self.state),
+            Layer("INPUT", "user", False, self.input)) if x.content or x.role == "user")
 
 
 @dataclass(frozen=True)
@@ -198,6 +219,7 @@ class Block:
 
 class Memory(Protocol):
     async def state_blocks(self, account: str, *, budget_tokens: int) -> list[Block]: ...
+    async def him(self, account: str, *, budget_tokens: int) -> str: ...     # who he is: the HIM layer, as read now
     async def screen(self, account: str, endpoint: str | None) -> Block: ...
     async def recall(self, account: str, query: str, *, k: int) -> list[Block]: ...
 

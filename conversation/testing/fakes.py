@@ -123,6 +123,9 @@ class NoMemory:
     async def state_blocks(self, account, *, budget_tokens):
         return []
 
+    async def him(self, account, *, budget_tokens):
+        return ""
+
     async def screen(self, account, endpoint):
         return Block("", "")
 

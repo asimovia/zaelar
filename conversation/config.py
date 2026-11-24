@@ -124,12 +124,14 @@ class Config:
     #: the host's STATE blocks share at most this many tokens (the widgets' catalogue and what is on screen, the
     #: connectors, the tasks…): each block is cut by the host, never the prompt's other parts.
     state_tokens: int = 1600
+    #: the HIM layer (who he is) holds at most this many tokens, apart from the state's
+    him_tokens: int = 500
     #: OPEN holds at most this many items, newest first; the rest are counted.
     open_budget: int = 8
     #: the last turns of the conversation, literal.
     conversation_turns: int = 12
     #: a silence longer than this ends a session: the turns before it reach the model marked as an earlier session,
-    #: with their age — history, never what is being answered now.
+    #: with its clock time — history, never what is being answered now.
     session_gap_ms: int = 30 * 60_000
 
     def misordered(self) -> list[str]:

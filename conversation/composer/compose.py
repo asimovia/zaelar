@@ -1,8 +1,10 @@
 """The composer: a PURE function — (view of the state, batch) → the prompt (§5.4). No store, no clock, no I/O.
 
 `view_from` reads one coherent snapshot of the `Store` into a `View` (the manager calls it once per run); `compose`
-turns the view and the batch into `PromptParts`: a `prefix` that is byte-identical between runs (the cache), the
-state (NOW · OPEN · the host's blocks), the conversation and the input. Every id appears once in state + input.
+turns the view and the batch into `PromptParts`, read in the order of its layers: a `prefix` that is byte-identical
+between runs (the cache), HIM (who he is, as the host's snapshot keeps it), the conversation, the tail (NOW · OPEN ·
+the host's blocks) and the input. Every id appears once in tail + input. Only the tail and the input carry a relative
+age: what a stable layer says of time is a clock time, so a line once sent never changes.
 """
 from __future__ import annotations
 
@@ -43,6 +45,7 @@ class View:
     screen: str | None = None
     voice_endpoint: str | None = None
     memory: tuple[Block, ...] = field(default_factory=tuple)
+    him: str = ""                                   # the HIM layer, resolved by the manager from its snapshot
     lost: tuple[tuple[int, str, str], ...] = ()     # (when, intervention, why): his voices that brought nothing whole
 
 
@@ -87,5 +90,6 @@ def compose(view: View, batch: tuple[E.Envelope, ...], cfg: Config) -> PromptPar
             state.append(blocks.lost_block(view.now_ms, lost))
     return PromptParts(prefix=view.prefix, state="\n\n".join(state),
                        conversation=blocks.cut_to_heard(list(view.turns), cfg.conversation_turns, view.now_ms,
-                                                        cfg.session_gap_ms),
-                       input=blocks.input_block(batch, view.tz_offset_min))
+                                                        cfg.session_gap_ms, view.tz_offset_min),
+                       input=blocks.input_block(batch, view.tz_offset_min),
+                       him=f"{blocks.Title.HIM.value}\n{view.him}" if view.him else "")

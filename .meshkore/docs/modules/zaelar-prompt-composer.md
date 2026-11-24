@@ -3,7 +3,7 @@ title: The prompt composer — awareness, focus, recall and the cache
 category: modules
 updated: 2026-11-24
 owner: ricart
-status: design accepted, built in phases
+status: design accepted, built in phases (layers, HIM and its snapshot built)
 ---
 
 # The prompt composer — what the conversation model reads, and in what order
@@ -27,18 +27,24 @@ ordered list of layers, and almost every reader exists already.
 
 ## Today (built)
 
-Assembly (`nucleo/conversation_host/model.py` `messages`): `[prefix] + conversation + [state] + [input]`.
+`compose` returns `PromptParts`, and `PromptParts.layers()` is the ONE order every client builds from (the model's
+messages in `nucleo/conversation_host/model.py`, the run's `prompt` event): `PREFIX · HIM · CONVERSATION · TAIL ·
+INPUT`, each layer with its role (system text, the turns, the user's batch) and its stable mark.
 
-| Part | What it carries | Where |
+| Layer | What it carries | Where |
 |---|---|---|
-| Prefix | who is who, the language, how it speaks, the declared catalogue of reads and acts, the widgets' index | `conversation_host/prefix.py` |
-| Conversation | the last `conversation_turns` (12) turns, literal; turns before a silence of `session_gap_ms` marked as an earlier session, with their age | `conversation/config.py`, `composer/compose.py`, `composer/blocks.py` |
-| State | treatment, location, critical facts, the salient few; OPEN (open tasks, and the ones ended within the hour); ARRIVED; the screen and the widget in front — sharing `state_tokens` (1600), each block at most a third | `memory_read.py`, `open_block.py` |
+| PREFIX | who is who, the language, how it speaks, the declared catalogue of reads and acts, the widgets' index | `conversation_host/prefix.py` |
+| HIM | the facts about him the state reflects (`memory.operator_fields`: the slots' register, his name being the prefix's PERSON), critical facts, tastes, then the salient things for what is left of `him_tokens` (500), written by id | `memory_read.py` (`MemoryRead.him`) |
+| CONVERSATION | the last `conversation_turns` (12) turns, literal; turns before a silence of `session_gap_ms` marked as an earlier session, with their clock time | `conversation/config.py`, `composer/compose.py`, `composer/blocks.py` |
+| TAIL | NOW, OPEN (open tasks, and the ones ended within the hour), ARRIVED, PRESENT, the widget in FRONT, the SCREEN, the next days, a lost voice — sharing `state_tokens` (1600), each block at most a third | `memory_read.py`, `open_block.py`, `composer/blocks.py` |
+| INPUT | his batch, each entry with its id, channel and time | `composer/blocks.py` |
 | Reads | `recall` (pills of his own lane), `read_widget`, `read_state`, `web_search`; `max_reads` 2 per run | `tools_read.py`, `nucleo/genesis.json` |
 
-Only the prefix is stable from one call to the next. The conversation is a sliding window: once it is full, each new
-turn pushes out the oldest one and nothing after the prefix matches the previous call any more. What leaves the window
-leaves the prompt, with no summary. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
+HIM is kept as it was sent in a row of the manager's store (`composer/snapshot.py`, table `composer`): it is sent
+again byte for byte — after a restart too — and rewritten only when what memory reads of him differs (`first` with no
+row, `changed`); a read that failed sends what was kept. The conversation is still a sliding window: once it is full,
+each new turn pushes out the oldest one, and what leaves it leaves the prompt with no summary (the timeline replaces
+it). The prefix, with the whole catalogue, is by far the largest part of the prompt, so
 most of its tokens are already served from the cache; the layers below are what CONSERVE that as memory and the
 conversation grow.
 
@@ -50,7 +56,7 @@ what is below grows by appending at its end.
 | # | Layer | What it carries | When it changes | Cached |
 |---|---|---|---|---|
 | 0 | PREFIX | who is who, the language, the style, the WHOLE catalogue of reads and acts, the widgets' index | a new widget, a rule, the language | yes |
-| 1 | HIM | every identity field the slots' register declares (`memory/slots.py`), critical facts, tastes (`memory/_prompt/reads.py` `tastes`), the salient few | at a rebuild (at night, or when NEW SINCE fills) | yes |
+| 1 | HIM | the facts about him the state reflects (`memory/slots.py` `operator_fields`: where he lives, treatment, hardware, car, job, goal, project, family), critical facts, tastes, the salient things that fit its budget | when what it holds changes (later: at night, or when NEW SINCE fills) | yes |
 | 2 | DAYS | one short summary per closed day, for the days before; written by the Sleep, never touched after | once a day | yes |
 | 3 | TIMELINE | today in order: earlier episodes folded to one line each, then the literal turns and, between them, the tasks that end — each with its time | only APPENDS; folds from behind now and then | yes |
 | 4 | TAIL | NOW: the date and the day · SITUATION · the screen and the widget in front · OPEN · ARRIVED · NEW SINCE · FOCUS | every turn | no (small) |
@@ -58,7 +64,9 @@ what is below grows by appending at its end.
 
 ### What each layer holds
 
-- **HIM** reads every identity slot the register already declares, not two of them.
+- **HIM** reads the facts about him the slots' register reflects in the state, not two of them. A slot with no state
+  field — his phone, email, postal address, birthday, diet — does not travel in every call: it is not needed to
+  converse, and it is reached by FOCUS or RECALL when asked for. Giving a slot a `state_field` puts it here.
 - **DAYS** is one `summary` pill per closed day, dated, written by the Sleep with the same hook and the same verifier
   as its insights. It serves twice: in the prompt for the following days, and afterwards found by meaning like any
   pill. It fills the medium-term layer of memory.
@@ -143,16 +151,17 @@ than filler. That is why the order runs from past to present and what is alive s
 
 ## Measured before generating
 
-Every turn leaves ONE composer event: tokens per layer, tokens served from the cache, whether there was a rebuild and
-why, what FOCUS brought, what `recall` asked for and what came back. It answers «was the fact in the prompt?» and «how
+Every run leaves ONE composer event, `conv_run/composed`: tokens per layer (estimated from their characters), the
+model calls it made, the provider's `prompt_tokens` and `prompt_cache_hit_tokens` summed over them, and a rewrite of a
+stable layer with its reason (built); once built, what FOCUS brought and what `recall` asked for and what came back. It answers «was the fact in the prompt?» and «how
 much of the cache are we using?» by looking, not guessing. Like every event, it is read in the engine's event viewer.
 
 ## Status
 
 | Piece | Map id | Status |
 |---|---|---|
-| Composer (prefix, state, last turns, input) | `c_composer` | built |
-| Layers as one ordered list · HIM · the tail · snapshot (a row of the manager's store) · absolute times · the composer event | `cp_him`, `cp_tail`, `cp_snapshot` | planned |
+| Composer: layers as one ordered list, clock times in the stable layers, the composer event | `c_composer` | built |
+| HIM · the tail · the snapshot (a row of the manager's store) | `cp_him`, `cp_tail`, `cp_snapshot` | built |
 | Timeline (replaces the last turns; tasks that end inside; folding) | `cp_timeline` | planned |
 | Recall through the three-lane door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | planned |
 | Focus | `cp_focus` | planned |

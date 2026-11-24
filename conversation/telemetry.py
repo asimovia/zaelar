@@ -39,6 +39,7 @@ class RunLabels(_Labels):
     STARTED, INPUT, PROMPT, MODEL_FIRST_TOKEN = "started", "input", "prompt", "model_first_token"
     MODEL_DONE, COMMAND, SUPERSEDED, FENCED = "model_done", "command", "superseded", "fenced"
     CANCELLED, PORT_SLOW, ENDED, HELD = "cancelled", "port_slow", "ended", "held"
+    COMPOSED = "composed"           # once per run: tokens per layer (estimated), the provider's counts, a rebuild
 
 
 class LedgerLabels(_Labels):

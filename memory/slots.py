@@ -178,6 +178,14 @@ def slots_about_the_operator() -> frozenset:
     return frozenset(k for k, sp in SLOTS.items() if sp.identity and sp.about_operator)
 
 
+def operator_fields() -> tuple[tuple[str, str], ...]:
+    """The facts about HIM the state reflects, in the registry's order: (state field, plain label) — the label is the
+    slot's own name (`operator.car` → car, `goal.current` → goal). A slot with no `state_field` is not here on
+    purpose: it is not part of who he is in every conversation, and is found when asked for."""
+    return tuple((sp.state_field, k.split(".")[1] if k.startswith("operator.") else k.split(".")[0])
+                 for k, sp in SLOTS.items() if sp.identity and sp.about_operator and sp.state_field)
+
+
 def garble_guard_slots() -> frozenset:
     """Slots que SÍ protege el gate anti-garble P0b (identidad singular garble-able). Las preferencias que
     evolucionan reformulándose (garble_guard=False) supersedan con normalidad."""

@@ -2,7 +2,7 @@
 
 The tester's live passes: the model closed a question silently as «already answered» because the same question had
 been asked in an EARLIER session of the account — a person asking again on another day would be ignored. The turns
-before the last long silence reach the model marked as an earlier session, with their age; the prefix declares INPUT
+before the last long silence reach the model marked as an earlier session, with their clock time (never an age: a line once sent never changes); the prefix declares INPUT
 as what is answered now, each entry on its own. And never silence: two rounds of text with no order, or a run that
 reads to its cap, end in the language's own «I lost that» line, said once and counted.
 """
@@ -32,7 +32,7 @@ def test_the_same_question_in_a_later_session_is_answered_and_the_earlier_one_is
     h.at(2 * HOUR + 1000).pump()
     assert len(h.mouth.orders) == 2                                        # both answered
     earlier = _conversation(h)
-    assert earlier and all(t.startswith("[earlier session · ") and " ago] " in t for t in earlier), earlier
+    assert earlier and all(t.startswith("[earlier session · ") and " ago] " not in t for t in earlier), earlier
     assert "«w1»" in h.model.calls[-1].prompt.input                        # what is answered now
 
 
@@ -68,6 +68,6 @@ def test_the_prefix_declares_input_as_now_and_the_states_language_apart():
     from nucleo.conversation_host import prefix
     lines = dict(x.split(": ", 1) for x in prefix.build([], native="English", name="English").splitlines())
     assert lines["INPUT"].startswith("the entries to answer now, each on its own whatever CONVERSATION holds")
-    assert "earlier session marked with its age" in lines["INPUT"]
+    assert "earlier session marked with its time; HIM: the person" in lines["INPUT"]
     assert "another language than the conversation's" in lines["INPUT"]               # STATE's notes: not the reply's
     assert lines["LANGUAGE"].endswith("English (English)")

@@ -167,6 +167,9 @@ class _SlowMemory:
     def __init__(self, pause_s: float) -> None:
         self.pause_s = pause_s
 
+    async def him(self, account, *, budget_tokens):
+        return ""
+
     async def state_blocks(self, account, *, budget_tokens):
         await asyncio.sleep(self.pause_s)
         from conversation.ports import Block

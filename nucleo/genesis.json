@@ -11,7 +11,7 @@
                    "conversation.incomplete_grace_ms": [0, 8000], "conversation.collect_ms": [0, 2000],
                    "conversation.max_reads": [1, 8], "conversation.read_wall_ms": [2000, 60000],
                    "conversation.evidence_ttl_ms": [60000, 3600000], "conversation.reclaim_tail_ms": [0, 10000],
-                   "conversation.effect_unknown_ms": [60000, 86400000]}
+                   "conversation.effect_unknown_ms": [60000, 86400000], "conversation.him_tokens": [100, 4000]}
   },
   "persona": {
     "_comment": "The agent's default NAME, per language (operator, 2026-11-17: «nuestro agente se va a llamar Johnny desde el primer momento»). `name` is a catalogue: a language code maps to the name an install in that language is born with, and `*` is what every other language falls back to — so a language gets its own name by adding a row here, never by code. What counts is how the name SOUNDS and how the STT writes it, not its spelling: `heard_as` lists, per name, the spellings a speech recogniser produces for it in English and Spanish, and every one of them is a wake word while that is the name. A name the operator gives the agent replaces this one for good (`state.assistant_name`); `genome/persona.py` is the one reader.",
@@ -119,8 +119,9 @@
     "thresholds": {"complete_grace_ms": 1000, "terminal_grace_ms": 3000, "nonterminal_start_ms": 1500,
                    "nonterminal_grace_ms": 5000, "incomplete_grace_ms": 6000, "collect_ms": 0,
                    "max_reads": 2, "read_wall_ms": 12000, "evidence_ttl_ms": 1800000,
-                   "reclaim_tail_ms": 3000, "effect_unknown_ms": 600000},
+                   "reclaim_tail_ms": 3000, "effect_unknown_ms": 600000, "him_tokens": 500},
     "_thresholds": "Measured on 66 sessions (§1.6 ter: after an end with no sentence mark he goes on 93 % of the time, 86 % within 1.5 s; after one with a mark, 60 %) and on the 624 flows of the A6c bench (§1.6 quater). `collect_ms` (two typed lines closer than this are one batch) is 0: the corpus measured a fixed ~500 ms paid by every typed close, and his real gaps between lines are p10 3.8 s — a burst is handled by a newer line superseding the run.",
+    "_him_tokens": "2026-11-24: the HIM layer of the prompt (who he is: the facts about him the state reflects, the critical ones, his tastes, the salient things) holds at most this many tokens; the salient things fill what is left (docs/modules/zaelar-prompt-composer.md).",
     "_effect_unknown_ms": "2026-11-21: how long an act whose outcome is unknown (a door that never answered, a restart in the middle) stays in OPEN while its door may still say how it ended; past it, it leaves OPEN and he is told once that we do not know whether it went through. Measured: a `contactos.set_auto` cut at 15 s stayed in OPEN for 5 h 30 and the model read it as an unconfirmed message, refusing every send after it.",
     "reply_budget": {"voice": "two short sentences", "text": "a short paragraph"},
     "max_tokens": {"voice": 700, "text": 1400},
