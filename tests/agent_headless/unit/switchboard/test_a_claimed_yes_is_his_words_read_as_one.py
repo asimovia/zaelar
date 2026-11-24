@@ -406,3 +406,26 @@ def test_a_spoken_yes_that_began_and_ended_before_the_question_is_refused(monkey
     clock[0] = 14.0
     r = _say(HIS_YES["es"][0], monkeypatch)
     assert r.status == "failed" and answered == [] and "began before" in r.data.get("why", ""), r.data
+
+
+def test_a_spoken_yes_twenty_seconds_after_he_typed_the_same_words_is_still_spoken(monkeypatch):
+    """The auditor's case (2026-11-24): he TYPED a line, and 20 s later SAID the same words aloud, beginning before the
+    question was said. A typed mark only covers the line he just typed (10 s), never a later sentence of his voice.
+    Disarm: the typed line's window back at its 45 s default → red."""
+    import time as _time
+    from nucleo.circuit import asked_last
+    from nucleo.input import typed
+    clock = [12.0]
+    monkeypatch.setattr(asked_last.time, "monotonic", lambda: clock[0])
+    p, answered = _waiting("es", monkeypatch)
+    monkeypatch.setattr(_attention, "was_typed", _REAL_WAS_TYPED)
+    asked_last.reset()
+    _typed_by_the_inbox(HIS_YES["es"][0])                          # typed…
+    monkeypatch.setitem(_attention._state, "typed_at", _time.time() - 20.0)   # …20 s ago
+    monkeypatch.setitem(typed._state, "last_onset", 10.0)          # now the same words aloud, from 10
+    monkeypatch.setitem(typed._state, "end", 13.5)
+    asked_last.note(p["ask_id"])                                   # the question, said at 12
+    asked_last.ours(12.0, 13.0, True, p["ask_id"])
+    clock[0] = 14.0
+    r = _say(HIS_YES["es"][0], monkeypatch)
+    assert r.status == "failed" and answered == [] and "began before" in r.data.get("why", ""), r.data

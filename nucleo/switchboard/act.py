@@ -60,7 +60,8 @@ def not_his_answer(p: dict, words: str = "") -> str:
             return "he has not heard the question"
         if said[2]:
             return "another question of ours came after it"
-        was_typed = attention.typed_line(words) if str(words or "").strip() else attention.was_typed(within_s=10.0)
+        was_typed = (attention.typed_line(words, within_s=10.0) if str(words or "").strip()
+                     else attention.was_typed(within_s=10.0))
         on = 0.0 if was_typed else typed.last_onset()
         return "his sentence began before the question was said" if on and on < said[0] else ""
     except Exception as e:  # noqa: BLE001 — unreadable: the read of his words still decides
