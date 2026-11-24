@@ -59,7 +59,7 @@ def test_an_action_carries_the_effects_its_widget_declares():
     assert fx.of("musica", "pause") == {fx.DATA_WRITE, fx.OUTPUT_STOP}
     assert fx.of("musica", "volume_up") == {fx.DATA_WRITE}
     assert fx.of("musica", "open_view") == {fx.DATA_READ}        # a lens writes nothing to undo
-    assert fx.of("agenda", "show_day") == {fx.DATA_READ}
+    assert fx.of("agenda", "show_day") == {fx.DATA_READ, fx.PRESENT_MOUNT}   # a view that paints its own card (4d9002a7c)
     assert fx.of("agenda", "add_meeting") == {fx.DATA_WRITE}
 
 
