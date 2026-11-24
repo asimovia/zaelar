@@ -48,3 +48,15 @@ def test_the_input_is_what_the_device_declares_or_unknown():
     bare = SimpleNamespace(remote_participants={"PA_y": SimpleNamespace(attributes={})})
     assert child_session.input_of(bare) == {"mic": "unknown", "rate": "unknown", "route": "unknown"}
     assert child_session.input_of(SimpleNamespace()) == {"mic": "unknown", "rate": "unknown", "route": "unknown"}
+
+
+def test_a_measure_that_fails_never_holds_up_the_end_of_his_turn():
+    sent = []
+    tap = ear_tap.Tap(ear_tap.ENDPOINT, sent.append)
+
+    def boom(_m):
+        raise ValueError("observer down")
+    tap.on_turn = boom
+    tap.on_message(_info("Update", ["hola"]))
+    tap.on_message(_info(ear_feed.END, ["hola"], prob=0.9))
+    assert any(f.get("t") == "eot" and f.get("kind") == "end" for f in sent), "the end of his turn was lost"

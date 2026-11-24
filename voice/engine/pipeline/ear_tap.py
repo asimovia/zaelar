@@ -187,7 +187,10 @@ class Tap:
         self.last_end = float(msg.get("audio_window_end") or 0.0)
         end = msg.get("event") == ear_feed.END
         if end and self.on_turn is not None:
-            self.on_turn(turn_measure(self.heard, msg))
+            try:                                 # a measure never holds up the end of his turn
+                self.on_turn(turn_measure(self.heard, msg))
+            except Exception as e:  # noqa: BLE001
+                logger.debug("ear tap: turn not measured (%r)", e)
         self.heard = () if end else tuple(str(w.get("word") or "") for w in msg.get("words") or ())
         for fact in ear_feed.from_turninfo(msg, stream=self.endpoint, clock=self.clock, turns=self.turns,
                                            terminal=terminal_of(msg) if end else None):

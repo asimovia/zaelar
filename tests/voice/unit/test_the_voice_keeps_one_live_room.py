@@ -114,3 +114,53 @@ def test_an_old_job_closing_late_in_the_same_room_leaves_the_new_one_live(monkey
 
 async def _close(session) -> None:
     session("closed", "AJ_b")
+
+
+class _Link:
+    def __init__(self):
+        self.sent = []
+
+    def send(self, ev):
+        self.sent.append(ev)
+
+
+def test_a_job_replaced_while_starting_is_never_announced_and_its_close_leaves_the_new_one_live(monkeypatch):
+    """B took the voice while A's session was still starting: A's late «started» would make the body take A for the
+    live room, and A's close would then empty the voice with B alive — mute for the whole session."""
+    from nucleo.conversation_host import controls, entry, owed
+    from voice import screens
+    from voice.engine.speech import live_tts
+    a, b, link = _Ctx("zaelar-8", "AJ_a"), _Ctx("zaelar-9", "AJ_b"), _Link()
+    child_session.take(a, SimpleNamespace(), None)
+    child_session.take(b, SimpleNamespace(), None)
+    assert child_session.announce(b, link, {"conv": True}) is True
+    assert child_session.announce(a, link, {"conv": True}) is False, "a replaced job announced its late start"
+    remote_session.reset_for_tests()
+    screens._reset_for_tests()
+    devices = []
+    monkeypatch.setattr(live_tts, "attach", lambda *x, **k: None)
+    monkeypatch.setattr(controls, "retire_if_off", lambda *x, **k: None)
+    monkeypatch.setattr(entry, "device", lambda endpoint, **st: devices.append(st["voice_live"]))
+    remote_session.use_client(_Client())
+    closed_a = {"k": "session", "what": "closed", "room": "zaelar-8", "job": "AJ_a", "cause": "superseded"}
+
+    async def _run():
+        remote_session.handle_batch(link.sent + [closed_a])
+        return owed._voice["live"], remote_session._M["room"]
+    try:
+        live, room = asyncio.run(_run())
+        assert live and devices[-1] is True and room == "zaelar-9", f"B was muted by A's late start: {devices}"
+    finally:
+        owed.set_voice_live(False)
+        remote_session.reset_for_tests()
+        screens._reset_for_tests()
+
+
+def test_a_shutdown_that_fails_never_fails_the_new_session():
+    class _Dying(_Ctx):
+        def shutdown(self, reason="user requested"):
+            raise RuntimeError("job already gone")
+    a, b = _Dying("zaelar-1", "AJ_1"), _Ctx("zaelar-2", "AJ_2")
+    child_session.take(a, SimpleNamespace(), None)
+    child_session.take(b, SimpleNamespace(), None)
+    assert child_session.LIVE["ctx"] is b

@@ -69,10 +69,22 @@ def take(ctx, session, loop) -> None:
     from voice.observer import emit as _emit
     _emit("session", "superseded room shut down", role="system",
           extra={"room": old_ctx.room.name, "by_room": ctx.room.name})
-    if old_loop is not None and old_loop is not loop and not old_loop.is_closed():
-        old_loop.call_soon_threadsafe(old_ctx.shutdown, "superseded")
-    else:
-        old_ctx.shutdown(reason="superseded")
+    try:                                         # the old job may be ending on its own: never the new one's failure
+        if old_loop is not None and old_loop is not loop and not old_loop.is_closed():
+            old_loop.call_soon_threadsafe(old_ctx.shutdown, "superseded")
+        else:
+            old_ctx.shutdown(reason="superseded")
+    except Exception as e:  # noqa: BLE001
+        logger.warning("superseded room not shut down: %r", e)
+
+
+def announce(ctx, link, fact: dict) -> bool:
+    """«session started» — only while `ctx` is still the live job: a job replaced while its session was starting
+    stays unannounced, so its late start never makes the body take it for the live room (and its close empty it)."""
+    if LIVE.get("ctx") is not ctx:
+        return False
+    link.send({"k": "session", "what": "started", "room": ctx.room.name, "job": _job(ctx), **fact})
+    return True
 
 
 def _metric_fields(m) -> dict:
@@ -171,8 +183,9 @@ async def entrypoint(ctx: JobContext) -> None:
     take(ctx, session, asyncio.get_running_loop())
     await session.start(room=ctx.room, agent=agent, **_ag._session_start_opts())
     logger.info("Session started (voice process).")
-    link.send({"k": "session", "what": "started", "room": ctx.room.name, "job": _job(ctx), "session_id": session_id,
-               "stt": SETTINGS.stt_provider, "tts": SETTINGS.tts_provider, **conv})
+    if not announce(ctx, link, {"session_id": session_id, "stt": SETTINGS.stt_provider, "tts": SETTINGS.tts_provider,
+                                **conv}):
+        return                                   # replaced while starting: its shutdown is under way
 
     async def _down(*_a) -> None:
         link.send({"k": "session", "what": "transport_down", "room": ctx.room.name, "job": _job(ctx)})
