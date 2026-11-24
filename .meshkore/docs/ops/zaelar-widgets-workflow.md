@@ -92,6 +92,10 @@ app, every other app is reviewed against it in the same change, adapted to each.
    An action may answer `noop: true` (it found its result already true: the same song asked while it sounds); the
    circuit then owes `present` instead of `changed` on the same field, read from what the surface reports
    (`spec.landed`) — met if it plays, unmet (and `on_unmet` runs) if nothing is reported sounding.
+5. **What the index shows is the manifest's own text and order.** A widget not on screen reaches the manager as one
+   index line (`widgets/brief.index`): its `whenToUse` cut at 70 characters (`INDEX_MISSION`) and its action NAMES in
+   the manifest's order, no hints. So the boundary clause goes at the START of `whenToUse`, whole within 70, and the
+   acts he asks for most (a find, a play) come first in `actions`: an action added at the top moves what is picked.
 4. **The source can be named.** An optional payload field (`source`, `channel`, `calendar`, `provider`) honoured for
    that call only — his saved preference is not overwritten by one call or one unavailable moment.
 
