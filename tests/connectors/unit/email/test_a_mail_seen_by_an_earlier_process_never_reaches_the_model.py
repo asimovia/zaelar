@@ -159,6 +159,10 @@ def test_a_re_delivered_message_resumes_a_waiting_row_once(monkeypatch):
     from nucleo.events import pump
     resumed = []
     monkeypatch.setattr(worker_api_resume, "resume_soon", lambda uid, ans, src="": resumed.append(uid))
+    # the pump obeys the route itself when no conversation manager takes the event (241545138: with one, its events
+    # door obeys); this test is about routing ONCE, so it reads the pump's own obedience
+    from nucleo.conversation_host import events_in
+    monkeypatch.setattr(events_in, "_on", lambda: False)
     ts = ledger.store()
     ts.task_put({"id": "b9-1", "goal": "wait for the invoice", "state": "running", "created_at": int(time.time())})
     ledger.waiting("b9-1", events.waits_for(events.MAIL_IN, "email:sender@example.com"))
