@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
 import time
 
@@ -239,7 +240,7 @@ def _wire_ear(session, tap, interruption: dict) -> None:
     our playback."""
     from . import agent_events as _ae
     tap.on_end = session.clear_user_turn     # never committed: his words went to the manager's ear
-    LIVE["tap"] = tap
+    LIVE["tap"] = session._zaelar_tap = tap
     session._zaelar_manager_ear = True       # closing the mic clears, never commits (`agent_events.set_ear`)
     commit = session.commit_user_turn
 
@@ -321,6 +322,12 @@ def _wire(session, ctx, link, sm, _emit, tts, boot) -> None:
             logger.debug(f"{__name__}: {_swallowed!r}")   # said, never silent (the ratchet)
             return
         link.send({"k": "data", "topic": topic, "data": raw})
+        tap = getattr(session, "_zaelar_tap", None)
+        if topic == "zaelar-tap" and tap is not None:   # the device's capture stopped delivering, or delivers again
+            try:
+                tap.capture(json.loads(bytes(packet.data)).get("capture") == "paused")
+            except Exception as _swallowed:  # noqa: BLE001
+                logger.debug(f"{__name__}: {_swallowed!r}")   # said, never silent (the ratchet)
 
     @session.on("close")
     def _on_close(ev) -> None:

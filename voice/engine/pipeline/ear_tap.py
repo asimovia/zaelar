@@ -41,6 +41,9 @@ SLOW_GAPS, SLOW_WINDOW_MS = 3, 60_000
 ECHO_ONSET_MS = 400
 #: how long a test plays a rise over our line: past `min_barge_ms`, never cut without words
 WORDLESS_BARGE_MS = 700
+#: the device revives its capture (`capture`): the provider's end of the turn in course is held this long at most, and
+#: the ear waits as long — the conversation's `patience_ms["capture"]`, kept equal by a test
+CAPTURE_PAUSE_MS = 6000
 #: the device this process hears for: the holder of the session (`nucleo/conversation_host/voice_session.ENDPOINT`)
 ENDPOINT = "holder"
 #: the epochs of this PROCESS, one per stream of any session: a second session's first stream never reuses the first's
@@ -88,6 +91,31 @@ class Tap:
         self.playing_since: int | None = None
         self.lines: list[str] = []                     # what was SENT to say on this device, our last few lines
         self.heard: tuple[str, ...] = ()               # the words of his turn in course, as the provider has them
+        self.paused_at: int | None = None              # the device said its capture stopped delivering (`capture`)
+        self.held: list[dict] = []                     # the provider's ends held while it revives
+
+    def capture(self, paused: bool, now_ms: int | None = None) -> None:
+        """The device's capture stopped delivering (being revived) or delivers again. Paused, the provider's end of
+        the turn in course is HELD (its words and its mark go on) and its silence is no gap: what he says after the
+        revive joins the same intervention. Back — or past `CAPTURE_PAUSE_MS` — a held end that no word followed goes."""
+        now = _now_ms() if now_ms is None else now_ms
+        if paused and self.paused_at is None:
+            self.paused_at = now
+            self.send({"t": "pause", "stream": self.endpoint, "on": True, "t_ms": now})
+            try:
+                asyncio.get_running_loop().call_later(CAPTURE_PAUSE_MS / 1000, self._expire, now)
+            except RuntimeError:                       # no loop (a test): the next message checks the bound
+                pass
+        elif not paused and self.paused_at is not None:
+            self.paused_at = None
+            self.send({"t": "pause", "stream": self.endpoint, "on": False, "t_ms": now})
+            held, self.held = self.held, []
+            for fact in held:
+                self.send(fact)
+
+    def _expire(self, since: int) -> None:
+        if self.paused_at == since:
+            self.capture(False)
 
     def said(self, text: str) -> None:
         """A line of ours goes out (`/voice/say`): his words are compared with what was SENT, never with an estimate of
@@ -106,6 +134,8 @@ class Tap:
         """His voice is up and the provider has answered nothing for `PROVIDER_STALL_MS`: what the ear is hearing is
         being lost — a gap, once until the provider speaks again (the voice process knows the audio flows; the body
         cannot tell a stalled provider from an idle stream)."""
+        if self.paused_at is not None:
+            return                                     # the capture is being revived: the provider has nothing to say
         if self.seen and not self.stall_said and not self.fallback and now - self.last_msg_ms >= PROVIDER_STALL_MS:
             self.stall_said = True
             logger.warning("ear tap: his voice is up and the provider has gone quiet: a gap")
@@ -192,9 +222,16 @@ class Tap:
             except Exception as e:  # noqa: BLE001
                 logger.debug("ear tap: turn not measured (%r)", e)
         self.heard = () if end else tuple(str(w.get("word") or "") for w in msg.get("words") or ())
+        if self.paused_at is not None and _now_ms() - self.paused_at >= CAPTURE_PAUSE_MS:
+            self.capture(False)                        # the bound passed with no word from the device
+        if self.held and self.heard:
+            self.held = []                             # he went on: the held end was not his end
         for fact in ear_feed.from_turninfo(msg, stream=self.endpoint, clock=self.clock, turns=self.turns,
                                            terminal=terminal_of(msg) if end else None):
-            self.send(fact)
+            if self.paused_at is not None and fact.get("t") == "eot" and fact.get("kind") == "end":
+                self.held.append(fact)                 # only the end: its words and its mark go on
+            else:
+                self.send(fact)
 
     def playback(self, speaking: bool, now_ms: int | None = None) -> None:
         if speaking != self.speaking:

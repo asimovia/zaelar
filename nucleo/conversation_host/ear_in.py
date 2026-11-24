@@ -47,6 +47,8 @@ def signals(ev: dict) -> list:
         return [S.VadEdge(s, str(ev.get("edge") or ""), int(ev.get("t_ms") or 0), bool(ev.get("echo_safe", True)))]
     if t == "playback":
         return [S.PlaybackState(s, bool(ev.get("speaking")), int(ev.get("t_ms") or 0))]
+    if t == "pause":
+        return [S.CapturePause(s, bool(ev.get("on")), int(ev.get("t_ms") or 0))]
     if t == "gap":
         return [S.LinkGap(str(stream), int(ev.get("t_ms") or 0)) for stream in ev.get("streams") or () if stream]
     return []

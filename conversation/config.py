@@ -15,8 +15,9 @@ class Config:
     #: provider's timeout path (1.56–1.71 s after the last word, adapter doc A5), under 2.5 s.
     close_cap_ms: int = 2500
     #: more patience after we asked for something that is said slowly (a number, a date, a spelling) — keyed by the
-    #: hint the turn declared, never by the words said.
-    patience_ms: dict = field(default_factory=lambda: {"number": 1200, "date": 1000, "spelled": 1500})
+    #: hint the turn declared, never by the words said; and while the device revives its capture (`capture`, from the
+    #: instant it said so: the voice process's `CAPTURE_PAUSE_MS`, kept equal by a test).
+    patience_ms: dict = field(default_factory=lambda: {"number": 1200, "date": 1000, "spelled": 1500, "capture": 6000})
     #: no message ARRIVED for this long, his voice fallen: stalled (adapter doc A6). Healthy ~240 ms; on a 20 %-loss line
     #: within it all but once in 70 s — the voice process's `PROVIDER_STALL_MS`, kept equal by a test.
     stall_ms: int = 2000

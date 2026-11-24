@@ -64,6 +64,15 @@ class ContextHint:
 
 
 @dataclass(frozen=True)
+class CapturePause:
+    """The device says its capture stopped delivering and is being revived (`on`), or delivers again: the ear waits
+    for it with the capture's patience, counted from this instant and never longer (a sentence the mic cut is one)."""
+    endpoint: str
+    on: bool
+    t_ms: int
+
+
+@dataclass(frozen=True)
 class TypedSubmit:
     endpoint: str
     client_id: str
@@ -122,5 +131,5 @@ class Onset:
     successor: bool = False     # born at a close with his voice still up: it may be no voice at all
 
 
-Signal = (WordSpan | Watermark | VadEdge | EotHint | PlaybackState | ContextHint | TypedSubmit | LocalPhrase | Discard | LinkGap
+Signal = (WordSpan | Watermark | VadEdge | EotHint | PlaybackState | ContextHint | CapturePause | TypedSubmit | LocalPhrase | Discard | LinkGap
           | Tick)

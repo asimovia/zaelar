@@ -1331,3 +1331,6 @@ _TOTAL_MAX += 16    # 2026-11-24 (3.250, 3.253): a job replaced while its sessio
 _TOTAL_MAX += 7     # 2026-11-24 voice R7 (13.90): the holder's heartbeat hands its speaker verdict to the mouth's voice half (`server/livekit_api.py` +6) and `unverified` is never heard (`conversation/mouth/say.py` +1)
 _PACKAGE_CEILINGS["server"] += 6        # same cause
 _PACKAGE_CEILINGS["conversation"] += 1  # same cause
+_TOTAL_MAX += 70    # 2026-11-24 (13.187): a sentence the mic cuts is one turn — the device's capture pause held in the voice process (`ear_tap.Tap.capture`, only the provider's end) and waited for by the ear (`CapturePause`, the capture's patience on the cap and the stall)
+_PACKAGE_CEILINGS["voice"] += 60          # same cause (+44), and +16 the V1 guards (babe409ce) left unraised
+_PACKAGE_CEILINGS["conversation"] += 24   # same cause

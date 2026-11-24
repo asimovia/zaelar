@@ -464,7 +464,8 @@ const _micDevice = createMicDevice({
 function _reviveMic(why, opts) {
   if (!started || !stream || (stream.__silent && !stream.__transient) || mic.muted()) return Promise.resolve(false);
   const g = _gen, silent = !!stream.__silent;
-  return _micDevice.revive(() => g !== _gen || mic.muted(), opts).then((ok) => {
+  _pauseCapture(true);   // never with his mic closed: the guard above returned first
+  return _micDevice.revive(() => g !== _gen || mic.muted(), opts).finally(() => _pauseCapture(false)).then((ok) => {
     try { api.clientLog(ok ? (silent ? "🎙️ real mic taken" : "🎙️ mic revived") : "🎙️ mic not revived", { text: String(why), state: ok ? "revived" : "revive_failed" }); } catch (_) {}
     if (ok && silent) { _realMic.cancel(); health.micCaptureResult(null); store.setMicBlocked({ show: false, msg: "" }); }
     return ok;
@@ -509,7 +510,9 @@ function _applyMicTransport(want) {
     try { Promise.resolve(room.localParticipant.setMicrophoneEnabled(!off)).catch(() => {}).then(() => mic.readWire()); } catch (_) {}
   }
 }
-const _sendTap = () => _publish("zaelar-tap", { parked: _tapParked || !!_train });   // training pauses the agent too
+let _capturePaused = false;   // R5: his capture is being revived — the ear waits for it (the state every beat re-sends)
+const _sendTap = () => _publish("zaelar-tap", { parked: _tapParked || !!_train, capture: _capturePaused ? "paused" : "ok" });   // training pauses the agent too
+const _pauseCapture = (on) => { if (_capturePaused !== on) { _capturePaused = on; _sendTap(); } };
 // Park/unpark WITHOUT touching the switch, through the same transport; a no-op when unchanged (effect-driven).
 export function setTapParked(parked) {
   const next = !!parked;

@@ -67,6 +67,7 @@ class _Voice:
     reclaimed: str = ""                     # his words the guards had set aside, given back in front of this entry
     replaced: str = ""                      # …or the part of his words the guards keep (the rest was a control)
     successor: bool = False                 # born at a close with the voice still up (it may be no voice at all)
+    paused_ms: int | None = None            # when the device said its capture stopped delivering (`CapturePause`)
 
 
 #: the guards' answer that gives his words back: `(RECLAIM, text)` — what they had set aside goes in front of this entry
@@ -179,6 +180,18 @@ class Ear:
         if sig.speaking:
             self._v(sig.endpoint).agent_spoke = True
 
+    def _on_CapturePause(self, sig: S.CapturePause, out: list) -> None:
+        v = self._v(sig.endpoint)
+        v.paused_ms = sig.t_ms if sig.on else None
+        self._judge(v, self._time(sig.t_ms), out)
+
+    def _patience(self, v: _Voice, t: int) -> int:
+        """What every bound that waits for the provider adds: the hint the turn declared, and the device's capture
+        revive while it lasts (its own patience from the instant it was said, never longer)."""
+        cap = self.cfg.patience_ms.get("capture", 0)
+        paused = cap if v.paused_ms is not None and t - v.paused_ms < cap else 0
+        return self.cfg.patience_ms.get(v.expect or "", 0) + paused
+
     def _on_ContextHint(self, sig: S.ContextHint, out: list) -> None:
         self._v(sig.endpoint).expect = sig.expect
 
@@ -239,7 +252,8 @@ class Ear:
         # a rise clears the fall: with the voice still up the end closes on its coverage (no watermark to wait for),
         # and the next intervention starts here (below)
         caught_up = v.fall_ms is None or (v.watermark_ms or 0) >= v.fall_ms
-        cap = self.cfg.close_cap_ms + self.cfg.patience_ms.get(v.expect or "", 0)
+        wait = self._patience(v, t)
+        cap = self.cfg.close_cap_ms + wait
         # the cap counts from the fall, else the provider's end, else the onset — never from before his last word
         anchor = max(next(x for x in (v.fall_ms, v.eot_end_ms, v.last_word_ms, v.onset_ms) if x is not None), v.last_word_ms or 0)
         if v.eot_end_ms is not None and covered and caught_up:
@@ -258,7 +272,7 @@ class Ear:
             else:
                 self._incomplete(v, t, "no_final", out)
         elif (v.beat_ms is not None and not v.up
-              and t - max(v.beat_ms, v.fall_ms or 0, v.opened_ms) >= self.cfg.stall_ms):
+              and t - max(v.beat_ms, v.fall_ms or 0, v.opened_ms) >= self.cfg.stall_ms + wait):
             # no message ARRIVED since the last, the fall and the opening: the audio time it covers is latency (his
             # lossy line: the watermark 4-13 s behind, every intervention «stalled» 1 s in). No words: nothing to end.
             if self.spans.words(v.iv):
