@@ -98,6 +98,36 @@ def test_a_message_is_a_task_like_any_act_that_leaves(door, act):
     assert [(a["request"], a.get("action"), a.get("payload")) for a in door["started"]] == [("w_his words", act, None)]
 
 
+DIRECT = [(w, a) for w, a, s in _catalogue() if actions.direct(s, a)]
+
+
+def test_start_task_on_a_direct_action_hands_it_back_and_on_work_opens_it(monkeypatch):
+    """The mirror (FD-0 P1, 2026-11-25): asked as a task, an action its manifest declares `direct` is no task — the
+    door starts nothing and gives it back with its fields to call now; WORK still opens its task. Every manifest's
+    every offered action, so one declared later inherits it (measured: searching an email went to a task 17 of 20)."""
+    from nucleo.acts import errand
+    from nucleo.conversation_host import acts_tasks
+    started = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: started.append(context) or "t-1")
+    assert len(DIRECT) >= 100 and WORK
+    bounced = {(w, a): acts_tasks._start({"request": "w_his words", "widget": w, "action": a}) for w, a in DIRECT}
+    assert not started and all(r.status == "ok" and r.data["runs_as"] == "direct" and r.data["call"] == "widget_action"
+                               for r in bounced.values()), "a direct action asked as a task is handed back, never refused"
+    assert "q" in bounced[("mensajeria", "search_archive")].data["fields"]
+    for w, a in WORK:
+        assert acts_tasks._start({"request": "w_his words", "widget": w, "action": a}).status == "ok", (w, a)
+    assert acts_tasks._start({"request": "w_find a plumber and book him"}).status == "ok"
+    assert len(started) == len(WORK) + 1
+
+
+def test_disarmed_a_direct_action_asked_as_a_task_starts_a_worker(monkeypatch):
+    from nucleo.acts import errand
+    from nucleo.conversation_host import acts_tasks
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: "t-1")
+    monkeypatch.setattr(acts_tasks, "direct_instead", lambda args: None)
+    assert acts_tasks._start({"request": "w", "widget": "mensajeria", "action": "search_archive"}).status == "ok"
+
+
 @pytest.fixture
 def row(tmp_path, monkeypatch):
     from memory import db as memdb

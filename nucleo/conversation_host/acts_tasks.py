@@ -43,11 +43,29 @@ def errand_context(args: dict) -> dict:
     return ctx
 
 
+def direct_instead(args: dict) -> ToolResult | None:
+    """C16's mirror (FD-0 P1): a `direct` action asked as a task is none — it comes back with its fields, to call now
+    (`widget_action`), `ok`: never a refused act to apologise for. None = a task (no action, unknown, or WORK)."""
+    from nucleo.conversation_host.acts_widget import _offered
+    from widgets import actions as wactions
+    from widgets import brief
+    from widgets import read as widget_read
+    named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
+    wid = widget_read.resolve(named) if named and action else None
+    offered = _offered(wid.split("::", 1)[0]) if wid else {}
+    if action not in offered or not wactions.direct(offered[action], action, offered):
+        return None
+    return ToolResult("ok", {"runs_as": "direct", "no_task": True, "widget": wid.split("::", 1)[0], "action": action,
+                             "call": "widget_action", "fields": brief._payload_keys({action: offered[action]}, every=True)})
+
+
 def _start(args: dict) -> ToolResult:
     from nucleo.acts import errand
     request = str(args.get("request") or "").strip()
     if not request:
         return ToolResult("failed", {"reason": "no_request"})
+    if (direct := direct_instead(args)) is not None:
+        return direct
     tid = errand.escalate_to_slowbrain(request, context=errand_context(args))
     if not tid:
         return ToolResult("rejected", {"reason": "the errand door did not start it (refused, parked or stopped)"})

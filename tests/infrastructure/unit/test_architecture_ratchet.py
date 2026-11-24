@@ -1311,3 +1311,4 @@ _TOTAL_MAX += 20    # 2026-11-24 (his typed «sí» to a card never said): a pai
 _PACKAGE_CEILINGS["nucleo/circuit"] += 12  # same cause
 _PACKAGE_CEILINGS["nucleo/input"] += 5     # same cause
 _PACKAGE_CEILINGS["nucleo/switchboard"] += 3  # same cause
+_TOTAL_MAX += 18    # 2026-11-25 (FD-0 P1): a `direct` action asked as a task is handed back with its fields, no task opened (`acts_tasks.direct_instead`, C16's mirror)
