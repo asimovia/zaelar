@@ -127,7 +127,11 @@ export function resumeContext() {
 // same tracks: on iOS an interrupted context never came back without a tap, while a NEW one starts running with none
 // (measured in the app, iOS 18.7). Meanwhile the element carries the voice (botOutRouted). One rebuild check per context.
 export const REBUILD_MS = 500;
-let _revivePending = null;
+// R1: entering an interruption revives too, so during a long one (a call) a rebuilt context that is interrupted again
+// would rebuild every half second. At most `REBUILD_MAX` rebuilds per `REBUILD_WINDOW_MS`; past it only the resume is
+// tried, and the element keeps carrying the voice.
+export const REBUILD_MAX = 3, REBUILD_WINDOW_MS = 60000;
+let _revivePending = null, _rebuilds = [];
 export function revive(why = "", { setT = setTimeout } = {}) {
   if (!ac || ac.state === "running" || ac.state === "closed" || !micStr) return false;
   resumeContext();
@@ -138,7 +142,12 @@ export function revive(why = "", { setT = setTimeout } = {}) {
     if (_revivePending !== mine) return;   // a reset or a newer revive took over
     _revivePending = null;
     if (ac !== ctx || ctx.state === "running" || ctx.state === "closed") return;
-    if (outWanted) rebuild(why);   // only where the voice leaves through this context (iOS); elsewhere it is the orb's
+    if (!outWanted) return;   // only where the voice leaves through this context (iOS); elsewhere it is the orb's
+    const t = Date.now();
+    _rebuilds = _rebuilds.filter((at) => t - at < REBUILD_WINDOW_MS);
+    if (_rebuilds.length >= REBUILD_MAX) return;
+    _rebuilds.push(t);
+    rebuild(why);
   }, REBUILD_MS);
   return true;
 }

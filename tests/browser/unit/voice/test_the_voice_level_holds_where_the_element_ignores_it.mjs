@@ -14,7 +14,8 @@
 //     call, Siri) resumes it too, with no tap;
 //   • V2 (2026-11-24, D1a) — routed means the gain AND a RUNNING context: while the context is suspended or
 //     interrupted the element carries the voice (un-muted, system volume) and goes quiet again once it runs; a route
-//     change resumes it; a context still stuck REBUILD_MS later is rebuilt on the same tracks, routed as before.
+//     change resumes it; a context still stuck REBUILD_MS later is rebuilt on the same tracks, routed as before;
+//   • R1 — ENTERING `interrupted` revives it by itself (device-health), and rebuilds are bounded per window.
 //
 // Run: node tests/browser/unit/voice/test_the_voice_level_holds_where_the_element_ignores_it.mjs
 // ============================================================================
@@ -128,6 +129,26 @@ assert.equal(audio.context().state, "running");
 assert.equal(audio.botOutRouted(), true, "the rebuilt context routes the voice as before");
 assert.equal(el.muted, true);
 near(gainOut(), 0.6, "at his level");
+// R1 — ENTERING an interruption with no other event (47 s measured): device-health revives it by itself
+await import("../../../../frontend/app/services/device-health.js?v=1");   // it watches every context audio.js opens
+stuck = false;
+let before = resumed;
+audio.context().go("interrupted");
+assert.ok(resumed > before, "entering `interrupted` alone resumes the context");
+assert.equal(el.muted, true, "…and the voice is back on the gain");
+// still stuck: rebuilt with no event at all — but at most REBUILD_MAX in REBUILD_WINDOW_MS (a long call is no loop)
+stuck = true;
+const built = [];
+for (let i = 0; i < audio.REBUILD_MAX + 1; i++) {
+  const c = audio.context();
+  c.go("interrupted");
+  assert.equal(el.muted, false, "while it lasts the element carries the voice");
+  await new Promise((r) => setTimeout(r, audio.REBUILD_MS + 50));
+  built.push(audio.context() !== c);
+}
+// the first rebuild of this window was the route case above: REBUILD_MAX - 1 more, then none
+assert.deepEqual(built, [true, true, false, false], "rebuilds are bounded per window");
+assert.equal(el.muted, false, "past the bound the element keeps carrying the voice");
 stuck = false; born = "suspended";
 
 // ══ 2 · the route gone: the element is the way out again ═══════════════════════════════════════════════════

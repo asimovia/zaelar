@@ -28,7 +28,8 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 globalThis.document = { documentElement: { lang: "en", setAttribute(){}, style: { setProperty(){} } },
                         querySelectorAll: () => [], querySelector: () => null, addEventListener(){} };
-globalThis.window = { addEventListener(){}, location: { href: "http://localhost/" } };
+const winListeners = {};
+globalThis.window = { addEventListener(t, fn) { (winListeners[t] ||= []).push(fn); }, location: { href: "http://localhost/" } };
 
 const store = await import("../../../../frontend/app/core/store.js?v=2");
 const health = await import("../../../../frontend/app/services/device-health.js?v=1");
@@ -38,7 +39,8 @@ class FakeTrack extends EventTarget {
   fire(type) { if (type === "mute") this.muted = true; if (type === "unmute") this.muted = false; this.dispatchEvent(new Event(type)); }
 }
 class FakeAudio extends EventTarget {
-  constructor() { super(); this.srcObject = null; this.sinkId = ""; this.error = null; }
+  constructor() { super(); this.srcObject = null; this.sinkId = ""; this.error = null; this.paused = false; this.plays = 0; this.refuse = false; }
+  play() { this.plays += 1; if (this.refuse) return Promise.reject(new Error("NotAllowedError")); this.paused = false; return Promise.resolve(); }
   fire(type) { this.dispatchEvent(new Event(type)); }
 }
 const reports = (device, state) => posts.filter(p => p.device === device && p.state === state).length;
@@ -98,10 +100,21 @@ assert.equal(red("mic"), false);
 
 // ══ 3 · SPEAKER: paused element / dead remote track / blocked playback ═════════════════════════════════════
 const el = new FakeAudio();
-health.watchBotElement(el);
+const due = [];
+health.watchBotElement(el, { setT: (fn, ms) => due.push({ fn, ms }) });
 el.srcObject = {};
-el.fire("pause");
+el.paused = true; el.refuse = true; el.fire("pause");
 assert.equal(store.spkHealth().reason, "paused", "a paused bot element mid-session must turn the speaker red");
+// R1 — iOS paused it (the keyboard, the AirPods out of the ear): played again with no tap, and retried while refused
+assert.deepEqual(due.map((d) => d.ms), health.REPLAY_AT_MS, "a pause schedules the replays");
+due.shift().fn();
+assert.equal(el.plays, 1, "played again at once, no tap");
+el.refuse = false; due.shift().fn();
+assert.equal(el.plays, 2, "retried while iOS still holds it");
+await new Promise((r) => setTimeout(r, 0));
+due.shift().fn();
+assert.equal(el.plays, 2, "once playing, the remaining retry does nothing");
+el.paused = false;
 assert.equal(reports("spk", "problem:paused"), 1);
 el.fire("playing");
 assert.equal(red("spk"), false, "playing again clears it");
@@ -136,6 +149,23 @@ store.setAudioBlocked(true);
 assert.equal(store.spkHealth().reason, "blocked", "the SDK's own blocked verdict is the speaker's health");
 store.setAudioBlocked(false);
 assert.equal(red("spk"), false);
+
+// R1 — one tap is ONE recovery: the pointerdowns of one gesture count once
+let recovered = 0;
+health.install({ recover: () => { recovered += 1; }, nav: { mediaDevices: { addEventListener(){}, enumerateDevices: async () => [] } } });
+const tap = () => (winListeners.pointerdown || []).forEach((fn) => fn());
+store.setAudioBlocked(true);
+const realNow = Date.now; let clockNow = realNow();
+Date.now = () => clockNow;
+try {
+  tap(); tap(); tap();
+  assert.equal(recovered, 1, "the pointerdowns of one tap recover once");
+  clockNow += health.RECOVER_GAP_MS + 1; tap();
+  assert.equal(recovered, 2, "a later tap gets its own recovery");
+} finally { Date.now = realNow; }
+store.setAudioBlocked(false);
+tap();
+assert.equal(recovered, 2, "a healthy speaker recovers nothing");
 
 // ══ 4 · SILENT WHILE SPEAKING — the «I can't hear it» signature ════════════════════════════════════════════
 let now = 1_000_000;

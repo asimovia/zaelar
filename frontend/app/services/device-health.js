@@ -144,7 +144,7 @@ function _lostOrWait(why) {
 }
 function _interruptionEnded(why) {
   try { if (_ctx && _ctx.state !== "running" && _ctx.state !== "closed" && _ctx.resume) _ctx.resume().catch(() => {}); } catch (_) {}
-  audio.revive(why);   // still not running in REBUILD_MS → a fresh context (V2, 2026-11-24)
+  wake(why);   // still not running in REBUILD_MS → a fresh context (V2, 2026-11-24)
   if (!_waiting) return false;
   _waiting = false;
   _lost(why);
@@ -217,12 +217,34 @@ export async function watchMicPermission(nav = globalThis.navigator) {
 // ── SPEAKER ───────────────────────────────────────────────────────────────────────────────────────────────
 // The bot's <audio> element. A pause is only a fault while a session is up with a stream attached: `stop()`
 // pauses it deliberately and drops srcObject, and that must not paint anything.
-let _botEl = null;
-export function watchBotElement(el) {
+//
+// R1 (2026-11-24) — A PAUSE IS PLAYED AGAIN, NO TAP. iOS pauses the element on its own (the keyboard opening, the AirPods
+// out of the ear) and it came back only with a tap: 7.3 s of silence measured. So a pause mid-session plays it again at
+// once and twice more (`REPLAY_AT_MS`) if iOS still holds it, and every wake-up event tries it too (`wake`).
+export const REPLAY_AT_MS = [0, 1000, 3000];
+let _botEl = null, _setTimer = _setT;
+const _botLive = (el) => !!(el && store.started() && el.srcObject);
+/** Play the agent's element again if a live session left it paused. Returns whether it tried. */
+export function replayBot(why) {
+  const el = _botEl;
+  if (!_botLive(el) || !el.paused || typeof el.play !== "function") return false;
+  try {
+    Promise.resolve(el.play()).then(() => note("spk", "replay", "ok:" + why + ":" + Date.now()),
+      (e) => note("spk", "replay", "refused:" + why + ":" + Date.now(), String((e && e.name) || e)));
+  } catch (_) {}
+  return true;
+}
+/** Every event that may let sound out again: revive the voice's context and play a paused element. */
+export function wake(why) { audio.revive(why); replayBot(why); }
+export function watchBotElement(el, { setT = _setT } = {}) {
   if (!el || el === _botEl || !el.addEventListener) return;
-  _botEl = el;
-  const live = () => !!(store.started() && el.srcObject);
-  el.addEventListener("pause", () => { if (live()) setCondition("spk", "paused", true, "audio element paused"); });
+  _botEl = el; _setTimer = setT;
+  const live = () => _botLive(el);
+  el.addEventListener("pause", () => {
+    if (!live()) return;
+    setCondition("spk", "paused", true, "audio element paused");
+    for (const ms of REPLAY_AT_MS) _setTimer(() => { if (_botEl === el) replayBot("paused"); }, ms);
+  });
   el.addEventListener("playing", () => {
     setCondition("spk", "paused", false, "playing");
     setCondition("spk", "element_error", false, "playing");
@@ -262,10 +284,14 @@ export function watchAudioContext(ctx) {
     if (_ctx !== ctx) return;
     note("spk", "context", ctx.state);
     setCondition("spk", "context_interrupted", ctx.state === "interrupted", "AudioContext=" + ctx.state);
-    const ended = was === "interrupted" && ctx.state !== "interrupted";
+    const ended = was === "interrupted" && ctx.state !== "interrupted" && ctx.state !== "closed";   // a rebuild closes it
+    const entered = was !== "interrupted" && ctx.state === "interrupted";
     was = ctx.state;
+    // R1 (2026-11-24): ENTERING an interruption revives too — 47 s measured with nothing to wake it (no route change,
+    // no end event). Meanwhile the element carries the voice (audio.botOutRouted is false off `running`).
+    if (entered) wake("context_interrupted");
     if (ended && _interruptionEnded("context_" + ctx.state)) return;
-    if (ctx.state === "running") checkMicAlive("context_running");   // out of an interruption: is the mic still ours?
+    if (ctx.state === "running") { replayBot("context_running"); checkMicAlive("context_running"); }
   };
   apply();
   try { ctx.addEventListener("statechange", apply); } catch (_) {}
@@ -325,22 +351,32 @@ export function install({ recover, level, ctxState, nav = globalThis.navigator }
   _installed = true;
   watchMicPermission(nav);
   // A route change (devicechange) and the page back in front also revive the voice's context (V2, 2026-11-24).
-  try { nav.mediaDevices.addEventListener("devicechange", () => { checkDevices(nav); audio.revive("devicechange"); }); } catch (_) {}
+  try { nav.mediaDevices.addEventListener("devicechange", () => { checkDevices(nav); wake("devicechange"); }); } catch (_) {}
   checkDevices(nav);
   try {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") return;
-      audio.revive("visible"); checkMicAlive("visible");
+      wake("visible"); checkMicAlive("visible");
     });
-    window.addEventListener("pageshow", () => { audio.revive("pageshow"); checkMicAlive("pageshow"); });
+    window.addEventListener("pageshow", () => { wake("pageshow"); checkMicAlive("pageshow"); });
   } catch (_) {}
   if (level && ctxState) setInterval(() => { try { tickSilence({ now: Date.now(), level: level(), ctxState: ctxState() }); } catch (_) {} }, 250);
   // RECOVERY must run inside the gesture's call stack, so it hangs off pointerdown, and only does anything while
-  // the speaker actually has a problem.
+  // the speaker actually has a problem. R1: one tap is ONE recovery — the pointerdowns of one gesture inside
+  // `RECOVER_GAP_MS` count once (measured: one tap, 8 «spk recovery: gesture»).
   if (recover) {
-    try { window.addEventListener("pointerdown", () => { if (!store.spkHealth().ok) recoverNow(recover, "gesture"); }, true); } catch (_) {}
+    let last = -Infinity;
+    try {
+      window.addEventListener("pointerdown", () => {
+        if (store.spkHealth().ok) return;
+        const t = Date.now();
+        if (t - last < RECOVER_GAP_MS) return;
+        last = t; recoverNow(recover, "gesture");
+      }, true);
+    } catch (_) {}
   }
 }
+export const RECOVER_GAP_MS = 1500;
 
 export function recoverNow(recover, why = "gesture") {
   const h = store.spkHealth();

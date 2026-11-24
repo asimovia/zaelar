@@ -64,6 +64,7 @@ JS_TOTAL_MAX += 65   # 2026-11-24 voice V2 (4.573, D1a): the voice always has an
 JS_TOTAL_MAX += 17   # 2026-11-24 voz-a-tope V6.1 (4.621): a tap unlocks sound only on ITS card, never the orb or the page (youtube, musica), and musica's «playing» is its page player's word
 JS_TOTAL_MAX += 11   # 2026-11-24 voice V2 (4.573): the chat-only fallback's synthetic mic track (a Web Audio destination after a refused mic) is not watched as a capture, so its context suspending is no false «mic lost» (`device-health._synthetic`)
 JS_TOTAL_MAX += 109  # 2026-11-24 voz a tope V3 (3.252): a transient refusal at start takes the real mic later into the same room; ONE reconnection policy for both shells (`voice-arrival.js::createReconnect`, `isAgent`), the agent leaving a connected room is an empty room, a revive repairs in place and never restarts a connected room (`mic-device.js` soften/roomUp), the phone's ⏻ effect untracked (session-lk.js +45)
+JS_TOTAL_MAX += 45   # 2026-11-24 voice R1 (4.573): the speaker heals itself — entering `interrupted` revives the context (bounded rebuilds), a paused element is played again with no tap (`device-health.replayBot/wake`), one tap is one recovery
 
 
 def _ours(p: Path) -> bool:
