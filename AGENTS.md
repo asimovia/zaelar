@@ -223,6 +223,18 @@ break the daemon's automation or the project's git contract.
    entry. The roster is still worth reading — it tells you which parts of
    this project have an owner with standing instructions.
 
+10. **The engineering method (§29–§43, v40).** Assurance levels
+    `L0`–`L4` are claimed **per component** and earned **strictly** — every
+    applicable rule passes; never claim a level `meshkore conform` (the
+    daemon's `GET /conformance`) does not report as met. Admission (may this
+    merge, publish, deploy) is a separate question from a level. **Never
+    approve your own change** where independent approval is required — the
+    daemon refuses it with `409 self-approval`. Every critical guard, verdict
+    function, ratchet or gate you add carries a **negative control** (a run
+    that proves it can fail). Minimise telemetry: `secret`-class data is never
+    collected. Private → public happens only through the disclosure path.
+    None of this is mandatory for a project that claims no level beyond `L0`.
+
 ## Where to dig deeper
 
 - `.meshkore/context/` (§3.5) — the project's standing, invariant
@@ -230,6 +242,9 @@ break the daemon's automation or the project's git contract.
   `stack.md`, `architecture.md`, `constraints.md`, plus `decisions/`,
   `glossary.md`, and `criteria/` (the base acceptance criteria your
   work is judged against). Read this before designing anything.
+  `infrastructure.md` (v41) lists every service the project runs or pays
+  for, with its usage, limits, monthly cost and owner. When you add,
+  resize or remove infra, update its row in the same change.
 - `.meshkore/workflows/` (§14) — the cluster's reusable runbooks
   (`INDEX.md` + the W-numbered procedures: bump-standard, deploy,
   publish-repo, daemon-upgrade, daemon-release, verify). Follow the
@@ -512,6 +527,10 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
 
 **Before testing any change, read `tests/README.md`** — the short operational guide shared by every agent and
 human. The deep playbook (how each battery is launched, formats, evaluation): `.meshkore/docs/ops/zaelar-testing.md`.
+
+- **Same map as the hosted deployment.** Every engine under test (local, sandbox, worktree bench) runs the same API
+  and service map as the hosted one: the whole `config/models.default.json`, same order, Claude subscription rung
+  first. A run on another map is not evidence (`tests/README.md` §«Same map as the hosted deployment»).
 
 - **`tests/run_testmap.py` is the TEST MAP**: all testing ordered by DOMAIN → USE CASE → CHANNEL (nodes `N.M`),
   the source of truth for which file covers which case, and it marks LIVE nodes. A test that isn't in the map
