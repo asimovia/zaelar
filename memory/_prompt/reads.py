@@ -340,7 +340,9 @@ def salient_long(limit: int = 8, max_chars: int = 800) -> list[dict]:
         # que llegaban al bloque era una preferencia.
         # `msg` (V2-802 T-03): an inbound message is what someone else wrote, not what zaelar knows of HIM —
         # and rows promoted before promotion stopped taking them are still mid/long on existing installs.
-        "WHERE valid=1 AND level IN ('mid','long') AND kind NOT IN ('profile','pref','msg') "
+        # `concept` (2026-11-24): a node of the concept graph («ocio», «agenda») is how recall is reached, not a fact
+        # about him — measured in the HIM layer as «known: ocio / música / vivienda…», a third of its lines.
+        "WHERE valid=1 AND level IN ('mid','long') AND kind NOT IN ('profile','pref','msg','concept') "
         "AND (slot IS NULL OR slot NOT LIKE '%:%') "
         "AND (json_extract(meta,'$.critical') IS NULL) "        # los CRÍTICOS van en su línea propia (no aquí, sin dup)
         "AND (json_extract(meta,'$.trust') IS NULL OR json_extract(meta,'$.trust') != 'untrusted') "

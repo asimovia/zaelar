@@ -13,7 +13,7 @@
                    "conversation.evidence_ttl_ms": [60000, 3600000], "conversation.reclaim_tail_ms": [0, 10000],
                    "conversation.effect_unknown_ms": [60000, 86400000], "conversation.him_tokens": [100, 4000],
                    "conversation.timeline_hours": [1, 48], "conversation.timeline_high": [1000, 20000],
-                   "conversation.timeline_low": [500, 20000], "conversation.folded_share_pct": [10, 90],
+                   "conversation.timeline_low": [500, 20000], "conversation.folded_share_pct": [10, 90], "conversation.timeline_max_turns": [20, 300],
                    "conversation.episode_gap_ms": [60000, 3600000], "conversation.episode_max_turns": [2, 40]}
   },
   "persona": {
@@ -123,10 +123,10 @@
                    "nonterminal_grace_ms": 5000, "incomplete_grace_ms": 6000, "collect_ms": 0,
                    "max_reads": 2, "read_wall_ms": 12000, "evidence_ttl_ms": 1800000,
                    "reclaim_tail_ms": 3000, "effect_unknown_ms": 600000, "him_tokens": 500,
-                   "timeline_hours": 16, "timeline_high": 6000, "timeline_low": 3000, "folded_share_pct": 50,
+                   "timeline_hours": 16, "timeline_high": 6000, "timeline_low": 3000, "folded_share_pct": 67, "timeline_max_turns": 120,
                    "episode_gap_ms": 720000, "episode_max_turns": 10},
     "_thresholds": "Measured on 66 sessions (§1.6 ter: after an end with no sentence mark he goes on 93 % of the time, 86 % within 1.5 s; after one with a mark, 60 %) and on the 624 flows of the A6c bench (§1.6 quater). `collect_ms` (two typed lines closer than this are one batch) is 0: the corpus measured a fixed ~500 ms paid by every typed close, and his real gaps between lines are p10 3.8 s — a burst is handled by a newer line superseding the run.",
-    "_timeline": "2026-11-24: TIMELINE, the prompt's today (docs/modules/zaelar-prompt-composer.md): how many hours back it reaches; past `timeline_high` tokens its oldest literal turns fold into episode lines until it is under `timeline_low`; what is folded keeps at most `folded_share_pct` of the low mark; an episode covers turns with no silence longer than `episode_gap_ms` and at most `episode_max_turns` of his (the cut memory's day ledger makes).",
+    "_timeline": "2026-11-24: TIMELINE, the prompt's today (docs/modules/zaelar-prompt-composer.md): how many hours back it reaches; past `timeline_high` tokens its oldest literal turns fold into episode lines until it is under `timeline_low`; what is folded keeps at most `folded_share_pct` of the low mark (the oldest episode leaves first); past `timeline_max_turns` literal turns the oldest fold too; an episode covers turns with no silence longer than `episode_gap_ms` and at most `episode_max_turns` of his (the cut memory's day ledger makes).",
     "_him_tokens": "2026-11-24: the HIM layer of the prompt (who he is: the facts about him the state reflects, the critical ones, his tastes, the salient things) holds at most this many tokens; the salient things fill what is left (docs/modules/zaelar-prompt-composer.md).",
     "_effect_unknown_ms": "2026-11-21: how long an act whose outcome is unknown (a door that never answered, a restart in the middle) stays in OPEN while its door may still say how it ended; past it, it leaves OPEN and he is told once that we do not know whether it went through. Measured: a `contactos.set_auto` cut at 15 s stayed in OPEN for 5 h 30 and the model read it as an unconfirmed message, refusing every send after it.",
     "reply_budget": {"voice": "two short sentences", "text": "a short paragraph"},

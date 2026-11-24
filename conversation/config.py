@@ -137,8 +137,10 @@ class Config:
     #: past this many tokens the oldest literal turns fold, until the layer is under the low mark
     timeline_high: int = 6000
     timeline_low: int = 3000
-    #: what is folded keeps at most this share of the low mark; the oldest leaves first
-    folded_share_pct: int = 50
+    #: what is folded keeps at most this share of the low mark; the oldest episode leaves first
+    folded_share_pct: int = 67
+    #: past this many literal turns the oldest fold too (well under `timeline_rows`, so none reaches its edge)
+    timeline_max_turns: int = 120
     #: an episode line covers turns with no silence longer than this, and at most this many of his
     episode_gap_ms: int = 12 * 60_000
     episode_max_turns: int = 10
@@ -153,4 +155,5 @@ class Config:
         chain = ("complete_grace_ms", "terminal_grace_ms", "nonterminal_grace_ms", "incomplete_grace_ms",
                  "resume_hold_max_ms")
         return [f"{a} > {b}" for a, b in zip(chain, chain[1:]) if getattr(self, a) > getattr(self, b)] + (
-            ["timeline_low > timeline_high"] if self.timeline_low > self.timeline_high else [])
+            ["timeline_low > timeline_high"] if self.timeline_low > self.timeline_high else []) + (
+            ["timeline_max_turns > timeline_rows"] if self.timeline_max_turns > self.timeline_rows else [])

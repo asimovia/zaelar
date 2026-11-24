@@ -322,7 +322,8 @@ class Tx(Protocol):
 class Snapshot(Protocol):
     def get(self, table: str, key: str) -> dict | None: ...
     def scan(self, table: str, states: tuple[str, ...] | None = None) -> list[tuple[str, dict]]: ...
-    def recent(self, table: str, n: int) -> list[tuple[str, dict]]: ...   # the newest n, newest first
+    #: the newest n, newest first; with `kinds`, only rows of those kinds written since `since_ms`
+    def recent(self, table: str, n: int, kinds: tuple = (), since_ms: int = 0) -> list[tuple[str, dict]]: ...
 
 
 class Store(Protocol):

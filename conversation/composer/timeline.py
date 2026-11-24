@@ -7,11 +7,15 @@ at its end; a stable layer the provider's cache serves.
 
 `plan` decides, from the kept fold and what the store holds now, whether to fold again and why:
   · `session`   after a silence longer than `session_gap_ms` before the batch, the earlier session folds whole;
-  · `fold`      past `timeline_high` tokens, the oldest literal turns fold until the layer is under `timeline_low`;
-  · `reopened`  a line of the fold whose task is open again leaves it.
+  · `fold`      past `timeline_high` tokens, or `timeline_max_turns` literal turns, the oldest literal turns fold until
+                the layer is under `timeline_low` and half that many turns — nothing reaches the edge of a bounded read
+                without having folded;
+  · `reopened`  a line of the fold whose TASK is open again leaves it (an act accepted is final: never by this way).
 A fold never takes a turn that is not final, never one of the batch being answered (they are not in the store's turns
-yet), and never turns a task's line into an episode: a line of what ended stays its own line. In a rebuild, what is
-older than `timeline_hours` leaves, and the fold keeps at most `folded_share_pct` of `timeline_low` — the oldest goes.
+yet), never runs when what ended could not be read (its lines before the new point would be lost), and never turns a
+task's line into an episode: a line of what ended stays its own line. In a rebuild, what is older than
+`timeline_hours` leaves, and the fold keeps at most `folded_share_pct` of `timeline_low`: the oldest EPISODE lines go
+first; a line of what ended goes only when no episode is left.
 
 An episode line is the cut `memory.day_ledger` makes, over the manager's own turns: a run of turns with no silence
 longer than `episode_gap_ms` and at most `episode_max_turns` of his, by when it started and ended, what he opened with,
@@ -76,17 +80,19 @@ def plan(entries: list[dict], until_ms: int, turns: list[dict], ended: list[dict
     entries, reason = list(entries), None
     if ended is not None:                       # a line of the fold whose task is open again leaves it
         live = {e["key"] for e in ended}
-        kept = [e for e in entries if not e["key"] or e["key"] in live or e["at"] < since]
+        kept = [e for e in entries if not e["key"].startswith("task:") or e["key"] in live or e["at"] < since]
         if len(kept) != len(entries):
             entries, reason = kept, "reopened"
     lit = [t for t in turns if t["at"] > until_ms and t["at"] >= since]
     later = [e for e in (ended or ()) if e["at"] > until_ms]
     take, why = 0, None
     size = _tokens([e["text"] for e in entries + later] + [_said(t) for t in lit])
-    if lit and batch_ms - lit[-1]["at"] > cfg.session_gap_ms:
+    if ended is None:                           # what ended is unknown this run: nothing folds
+        pass
+    elif lit and batch_ms - lit[-1]["at"] > cfg.session_gap_ms:
         take, why = len(lit), "session"
-    elif size > cfg.timeline_high:
-        while take < len(lit) and size > cfg.timeline_low:
+    elif size > cfg.timeline_high or len(lit) > cfg.timeline_max_turns:
+        while take < len(lit) and (size > cfg.timeline_low or len(lit) - take > cfg.timeline_max_turns // 2):
             size -= len(_said(lit[take])) // CHARS_PER_TOKEN
             take += 1
         why = "fold"
@@ -100,7 +106,7 @@ def plan(entries: list[dict], until_ms: int, turns: list[dict], ended: list[dict
     if reason:                                  # a rebuild: what is older than the day leaves, and the fold's share
         entries = [e for e in entries if e["at"] >= since]
         while entries and _tokens(e["text"] for e in entries) > cfg.timeline_low * cfg.folded_share_pct // 100:
-            entries.pop(0)
+            entries.pop(next((i for i, e in enumerate(entries) if not e["key"]), 0))   # an episode first
     return entries, until_ms, reason
 
 

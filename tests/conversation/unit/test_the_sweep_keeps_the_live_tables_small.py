@@ -54,8 +54,8 @@ class _Counting:
                 outer.whole += states is None
                 return got
 
-            def recent(self, table, n):
-                got = v.recent(table, n)
+            def recent(self, table, n, kinds=(), since_ms=0):
+                got = v.recent(table, n, kinds, since_ms)
                 outer.rows += len(got)
                 return got
 

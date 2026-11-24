@@ -253,11 +253,12 @@ def _checkpoint(conv: "Conversation", r: "Running") -> None:
 async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     now = conv.clock.now_ms()
     offset, zone = _zone(conv, now)                 # his local time, never the host's UTC
-    memory, him_read, ended = await _memory(conv, r, now - conv.cfg.timeline_hours * 3_600_000)
+    since = now - conv.cfg.timeline_hours * 3_600_000
+    memory, him_read, ended = await _memory(conv, r, since)
     r.arrived = tuple(k for b in memory if b.title == ARRIVED for k in str(b.ref or "").split("\n") if k)
     him, rebuilt = snapshot.him(conv.store, conv.lease, conv.account, him_read, now)
     view = view_from(conv.store.view(conv.account), prefix=conv.prefix, now_ms=now, tz_offset_min=offset,
-                     tz_name=zone, rows=conv.cfg.timeline_rows,
+                     tz_name=zone, rows=conv.cfg.timeline_rows, since_ms=since,
                      voice_endpoint=r.ctx.endpoint, memory=tuple(memory), him=him)
     batch_ms = min((e.sealed_ms for e in batch.envelopes), default=now)
     folded, until, folded_why = snapshot.timeline(conv.store, conv.lease, conv.account, view, ended, batch_ms, conv.cfg)

@@ -57,8 +57,9 @@ class _Snapshot:
         return [(k, json.loads(json.dumps(v))) for k, v in sorted(self._t.get(table, {}).items())
                 if states is None or v.get("state") in states]
 
-    def recent(self, table, n):
-        rows = list(self._t.get(table, {}).items())[-int(n):] if n > 0 else []      # read in the order written
+    def recent(self, table, n, kinds=(), since_ms=0):
+        rows = [(k, v) for k, v in self._t.get(table, {}).items() if not kinds or v.get("kind") in kinds]
+        rows = rows[-int(n):] if n > 0 else []                                        # read in the order written
         return [(k, json.loads(json.dumps(v))) for k, v in reversed(rows)]
 
 

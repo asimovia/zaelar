@@ -62,13 +62,14 @@ OPEN_STATES = tuple(sorted({s for by_kind in TRANSITIONS.values() for s in by_ki
 LOST_ROWS = 48
 
 
-def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, **kw) -> View:
+def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, since_ms: int = 0, **kw) -> View:
     """Today's turns come from the person's entries and our lines — the inbox and the says — in the order they
     happened, each with its time and whether it is final; no table of turns keeps a second copy (the durable pair goes
-    to the host's record). Every read is BOUNDED: the open items by state, and the newest `rows` of the inbox and the
-    says — so a run costs what is in course and today, never the account's history."""
+    to the host's record). Every read is BOUNDED: the open items by state, and the newest `rows` of his entries (by
+    their kind, since `since_ms`: the world's events in the same inbox never push them out) and of our lines — so a
+    run costs what is in course and today, never the account's history."""
     items = tuple(r for _k, r in snapshot.scan(ITEMS, OPEN_STATES))
-    inbox = [r for _k, r in snapshot.recent(INBOX, rows)]
+    inbox = [r for _k, r in snapshot.recent(INBOX, rows, CONTENT, since_ms)]
     theirs = [(r["accepted"], 0, {"role": "user", "channel": r["env"]["channel"],
                                   "text": STOPPED_US if r.get("reason") == BARGE else
                                   f"{STOPPED_THEN} «{r['env']['body']['text']}»" if r.get("reason") == STOPPED

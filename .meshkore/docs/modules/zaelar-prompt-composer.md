@@ -44,14 +44,18 @@ HIM is kept as it was sent in a row of the manager's store (`composer/snapshot.p
 again byte for byte — after a restart too — and rewritten only when what memory reads of him differs (`first` with no
 row, `changed`); a read that failed sends what was kept. TIMELINE only grows at its end and is kept the same way
 (`composer/timeline`: what is folded and the point it reaches); it is rewritten only for a cause said on the run's
-`composed` event: `fold` (past `timeline_high`, 6000, the oldest literal turns fold into episode lines until it is
-under `timeline_low`, 3000), `session` (after `session_gap_ms` the session before folds whole) or `reopened` (a task
-open again leaves the fold). An episode line is the cut `memory.day_ledger` makes, over the manager's own turns: turns
+`composed` event: `fold` (past `timeline_high`, 6000 tokens, or `timeline_max_turns`, 120 literal turns, the oldest
+literal turns fold into episode lines until it is under `timeline_low`, 3000, and half that many turns), `session`
+(after `session_gap_ms` the session before folds whole) or `reopened` (a TASK open again leaves the fold; an act
+accepted is final and never leaves that way). Nothing folds in a run where what ended could not be read: its lines
+before the new point would be lost. An episode line is the cut `memory.day_ledger` makes, over the manager's own turns: turns
 with no silence longer than `episode_gap_ms` (12 min) and at most `episode_max_turns` (10) of his, by when it started
 and ended, what he opened with, what was answered first and how it ended. A line of what ended never becomes an
 episode; a line of ours whose sound is not settled never folds; in a rewrite, what is older than the day leaves, and
-the fold keeps at most `folded_share_pct` (50) of the low mark, the oldest first — still reachable by recall. A run
-reads at most `timeline_rows` (400) of the newest entries and lines: a bounded read. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
+the fold keeps at most `folded_share_pct` (67) of the low mark: the oldest EPISODE lines go first, a line of what ended
+only when no episode is left — still reachable by recall. A run reads at most `timeline_rows` (400) of his newest
+entries — by their kind, since the day began, so the world's events in the same inbox never push them out — and of our
+newest lines: a bounded read. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
 most of its tokens are already served from the cache; the layers below are what CONSERVE that as memory and the
 conversation grow.
 

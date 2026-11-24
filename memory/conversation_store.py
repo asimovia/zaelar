@@ -106,10 +106,14 @@ def scan(execute, account: str, table: str, states: tuple[str, ...] | None) -> l
     return sorted((k, json.loads(v)) for k, v in rows)
 
 
-def recent(execute, account: str, table: str, n: int) -> list[tuple[str, dict]]:
-    """The newest `n` rows of a table, newest first, through `idx_conv_rows_recent`: a window, never the history."""
-    rows = execute("SELECT key, row FROM conv_rows WHERE account=? AND tbl=? ORDER BY updated_ms DESC, key DESC "
-                   "LIMIT ?", (account, table, int(n)))
+def recent(execute, account: str, table: str, n: int, kinds: tuple = (), since_ms: int = 0) -> list[tuple[str, dict]]:
+    """The newest `n` rows of a table, newest first, through `idx_conv_rows_recent`: a window, never the history. With
+    `kinds`, only rows of those kinds, written since `since_ms` — so a table where other kinds dominate (the world's
+    events in the inbox) cannot push them out of the window."""
+    marks = ",".join("?" * len(kinds))
+    by_kind = f" AND updated_ms >= ? AND json_extract(row, '$.kind') IN ({marks})" if kinds else ""
+    rows = execute(f"SELECT key, row FROM conv_rows WHERE account=? AND tbl=?{by_kind} ORDER BY updated_ms DESC, key "
+                   "DESC LIMIT ?", (account, table, *((int(since_ms), *kinds) if kinds else ()), int(n)))
     return [(k, json.loads(v)) for k, v in rows]
 
 
@@ -130,8 +134,8 @@ class Reader:
     def scan(self, table: str, states: tuple[str, ...] | None = None) -> list[tuple[str, dict]]:
         return scan(self._q, self._a, table, states)
 
-    def recent(self, table: str, n: int) -> list[tuple[str, dict]]:
-        return recent(self._q, self._a, table, n)
+    def recent(self, table: str, n: int, kinds: tuple = (), since_ms: int = 0) -> list[tuple[str, dict]]:
+        return recent(self._q, self._a, table, n, kinds, since_ms)
 
 
 def acquire(account: str, owner: str, db=None) -> int:

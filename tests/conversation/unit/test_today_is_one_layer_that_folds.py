@@ -118,3 +118,35 @@ def test_what_ended_is_a_task_as_history_and_only_an_act_on_his_data(monkeypatch
     assert [g["text"] for g in got] == ["task done · w_group · «w_created»", "task failed · w_send",
                                         "done · widget_action · agenda · add_event"]
     assert [g["key"] for g in got] == ["task:t1", "task:t2", "act:e1"] and got[0]["at"] == 5000
+
+
+def _ep(at: int, n: int = 40) -> dict:
+    return {"at": at, "text": f"Tue 10:{at % 60:02d} · 3 turns · he: «{'w' * n}»", "key": ""}
+
+
+def test_what_leaves_the_fold_first_is_an_episode_never_the_group_of_this_afternoon():
+    cfg = Config(timeline_low=300, folded_share_pct=67)                # room for ~200 tokens of what is folded
+    old_task = {"at": 1000, "text": "task done · w_group «w_choco» · «w_created»", "key": "task:t1"}
+    entries = [old_task] + [_ep(2000 + i) for i in range(40)]
+    turns = [{"role": "user", "text": "w1", "at": 5000, "heard_chars": None}]
+    got, _until, why = timeline.plan(entries, 4000, turns, [old_task], now_ms=10 ** 7, batch_ms=10 ** 7, cfg=cfg,
+                                     tz_offset_min=0)
+    assert why == "session" and got[0] == old_task                   # the oldest line is a task: it stays
+    assert len([e for e in got if not e["key"]]) < 40                  # episodes left to make room
+
+
+def test_an_act_never_leaves_as_reopened_and_nothing_folds_when_what_ended_is_unknown():
+    act = {"at": 500, "text": "done · widget_action · agenda · add_task", "key": "act:e1"}
+    entries, _until, why = timeline.plan([act], 600, [], [], now_ms=700, batch_ms=700, cfg=Config(), tz_offset_min=0)
+    assert why is None and entries == [act]                            # out of the bounded read is no reopening
+    turns = [{"role": "user", "text": "w1", "at": 1000, "heard_chars": None}]
+    entries, until, why = timeline.plan([], 0, turns, None, now_ms=3_600_000, batch_ms=3_600_000, cfg=Config(),
+                                        tz_offset_min=0)
+    assert (entries, until, why) == ([], 0, None)                     # its lines would be lost behind the point
+
+
+def test_past_the_most_literal_turns_the_oldest_fold_before_a_read_could_drop_them():
+    cfg = Config(timeline_max_turns=20)
+    turns = [{"role": "user", "text": f"w{i}", "at": 1000 + i * 1000, "heard_chars": None} for i in range(25)]
+    _entries, until, why = timeline.plan([], 0, turns, [], now_ms=30_000, batch_ms=30_000, cfg=cfg, tz_offset_min=0)
+    assert why == "fold" and len([t for t in turns if t["at"] > until]) <= cfg.timeline_max_turns // 2

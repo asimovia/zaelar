@@ -46,8 +46,8 @@ class _Counting:
         self.rows += len(got)
         return got
 
-    def recent(self, table, n):
-        got = self._v.recent(table, n)
+    def recent(self, table, n, kinds=(), since_ms=0):
+        got = self._v.recent(table, n, kinds, since_ms)
         self.rows += len(got)
         return got
 

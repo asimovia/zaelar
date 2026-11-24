@@ -40,10 +40,12 @@ class _Tables:
         rows = [(k, _thaw(v)) for k, v in sorted(self._table(table).items())]
         return rows if states is None else [(k, r) for k, r in rows if r.get("state") in states]
 
-    def recent(self, table: str, n: int) -> list[tuple[str, dict]]:
-        """The newest `n`, newest first: a table keeps its rows in the order they were last written."""
-        rows = list(self._table(table).items())[-int(n):] if n > 0 else []
-        return [(k, _thaw(v)) for k, v in reversed(rows)]
+    def recent(self, table: str, n: int, kinds: tuple = (), since_ms: int = 0) -> list[tuple[str, dict]]:
+        """The newest `n`, newest first: a table keeps its rows in the order they were last written. With `kinds`,
+        only rows of those kinds (this store keeps no write time: `since_ms` bounds nothing here)."""
+        rows = [(k, _thaw(v)) for k, v in self._table(table).items()]
+        rows = [(k, r) for k, r in rows if not kinds or r.get("kind") in kinds]
+        return list(reversed(rows[-int(n):])) if n > 0 else []
 
 
 class _Tx(_Tables):

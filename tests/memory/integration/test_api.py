@@ -357,3 +357,12 @@ def test_unforget_after_prune_reindexes_the_revived_row(fresh_db):
     memrem.repair_embeddings()
     assert db.query_one("SELECT 1 x FROM vec_memories WHERE memory_id=?", (mid,)) is not None, \
         "the nightly repair restores the vector of a revived row"
+
+
+def test_a_concept_node_is_no_salient_fact_about_him(fresh_db):
+    """A node of the concept graph («ocio», «agenda») is how recall is reached, never a fact about him: the passive
+    salient read leaves it out by its kind (measured in the prompt's HIM layer, 2026-11-24)."""
+    memapi.write_now("w_ocio", kind="concept", level="long", importance=0.99)
+    memapi.write_now("w_tiene un perro que se llama w_rex", kind="fact", level="long", importance=0.9)
+    texts = [r["text"] for r in memapi.salient_long(limit=8)]
+    assert "w_tiene un perro que se llama w_rex" in texts and "w_ocio" not in texts
