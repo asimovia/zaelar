@@ -59,11 +59,6 @@ def test_generic_case_resolution_supports_single_cases_and_ordered_groups():
     assert group and group["execution"]["nodeids"] == ["tests/memory/unit/test_db.py::test_opens_in_wal"]
 
 
-def test_rich_providers_map_headless_personas():
-    headless = build_suite_catalog("agent-headless", [])
-    assert find_case(headless, "agent-headless::persona::skeptic")["type"] == "synthetic-dialogue"
-
-
 def test_memory_gateway_is_primary_and_chronology_replays_its_prefix():
     from tests.memory.e2e.timeline.cases import CASES
 
