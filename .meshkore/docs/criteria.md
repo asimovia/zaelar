@@ -26,12 +26,12 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-V3 · A «yes» is answered with a START, never with a completion.** The outcome is reported when the work
  settles (`op_receipt`), witnessed against the widget's own view; a pool timeout is not an outcome; an op that
  could not start or whose dispatch raised is said as not done, never left behind «Done.». — since 2026-09-30 ·
- nodes 2.17, 3.35, 2.201.
+ nodes 3.35, 2.201.
 - **CRIT-V5 · A claim is not a fact.** A delivery claimed over an empty sheet becomes a follow-up; «still on it»
  is said only about live work on THIS request; a result already spoken is not news on the next turn — nor an
  object our PREVIOUS reply (read from the conversation window, never a global) or a card's own sentence already
  named beside the model's words (V2-834 T08/T12). — since 2026-09-19 ·
- nodes 3.35, 2.86, 2.850.
+ nodes 3.35, 2.86.
 - **CRIT-V6 · The agent's language, always.** Every spoken line is in the agent's language; an internal system
  note never sets the reply language (none rides a turn since the notes mailbox went, V2-851 F5); a stage direction
  the model writes is not read aloud. — since 2026-09-26 ·
@@ -130,8 +130,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  is gone. On ANY turn after a reply of ours
  that ended on a question, the state's closing line says what we asked (`build_flash_system` ← `answer_frame.asked_before`,
  the memory agent's own frame) instead of «the request that follows»: a bare answer reaches the model as an answer,
- and nothing of his line is read. — since 2026-11-12 · nodes 2.1734,
- 3.206.
+ and nothing of his line is read. — since 2026-11-12 · nodes 2.1734.
 - **CRIT-V10 · The microphone is only parked over an ear that has HEARD.** In a wake-word mode the browser's
  recogniser may close the paid tap only after it has returned a result; its `onstart` proves nothing, and
  runs that keep ending empty within seconds give the licence back (`frontend/app/services/wakeword.js`).
@@ -295,7 +294,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  words named the person: it is asked, once, at its exit (CRIT-T2b),. — since 2026-09-29 ·
  The question names the person as he knows her (`directory.shown_as`) and the card carries its row's title
  (`asker.title_of`) — never a raw id, never «a process» (V2-886 D5). —
- nodes 2.106, 2.730, 2.1691 · `nucleo/acts/message.py` (`asked_if_leaving`), `widgets/mensajeria/outbound/`,
+ nodes 2.730, 2.1691 · `nucleo/acts/message.py` (`asked_if_leaving`), `widgets/mensajeria/outbound/`,
  `nucleo/request/consent_ask.py::declared_answer`.
 - **CRIT-C6 · An action does not manufacture permission for its own side effects**; the confirm gate asks
  SOMEONE, and its «yes» returns to the click it stopped. — since 2026-09-18 · nodes 4.21.
@@ -421,7 +420,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  waits is read by its two declared answers: the answer words decide only a reply made of them, and a yes/no word
  inside a longer sentence is neither (a question that waits on a ROW is the switchboard's, CRIT-T3). A
  yes/no word that answered nothing is said: «X is still waiting for your yes or no» (`errand_still_waiting`) — never
- a lost turn. — since 2026-11-10 (V2-873) · nodes 2.1659 · `widgets/confirm.py`.
+ a lost turn. — since 2026-11-10 (V2-873) · nodes 2.1624, 2.1685 · `widgets/confirm.py`.
 - **CRIT-C15 · Every act of a worker that leaves crosses ONE declared exit door.** The bridge acts that leave are
  declared once (`exit_gate.EXITS`: the door each crosses and how its event type is read — the card's own class refined
  by its hook, or a fixed type); the bridge and the retained act his yes runs ask `exit_gate.leave(rec, action, payload)`
@@ -580,7 +579,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  with the inbound as its re-brief and the mandate on the session; what leaves crosses the worker's exit door, which
  reads the mandate (`exit_gate.under_mandate` → `mandate.covers`); a reply it does not cover asks him (CRIT-C10). No
  turn of its own writes to the party. — since 2026-11-23 (was 2026-09-13: a no-tools turn the engine sent from) ·
- `nucleo/errands/watch.py`, `nucleo/errands/mandate.py`.
+ nodes 2.1092 · `nucleo/errands/watch.py`, `nucleo/errands/mandate.py`.
 - **CRIT-E7 · A worker's endpoint comes from its spec or the provider chain**, never from the inherited shell; a
  worker never depends on ONE provider. — since 2026-09-19 · nodes 2.82, 4.27.
 - **CRIT-E8 · A parked errand is still the errand.** The dedup compares against the errands waiting on his
@@ -890,7 +889,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  (reads, then the answer) are bounded by `max_steps`, and what the run's checks refuse (a figure its evidence does not
  back, an empty reply, an order written as words) gets ONE repair round BEFORE anything is published; once a line is
  said nothing re-runs the model over it, and a failed run's line is worded by the host in his language (`Owed.owe`),
- never by the model that failed. — since 2026-11-05 (rewritten 2026-11-21, INI-078 L1) · nodes 3.175.
+ never by the model that failed. — since 2026-11-05 (rewritten 2026-11-21, INI-078 L1) · nodes 13.100, 13.18.
 - **CRIT-T8 · A worker gets its method and the headlines, never the whole catalogue.** The brief is composed in the
  session's language as a stable prefix (the shell's rules, the playbook's nine checkpoints with `done_when`, one
  headline per family of the catalogue) followed by what changes per task, under a measured ceiling; a family's full
@@ -922,7 +921,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  under what his rules GRANT; an answer on an errand's conversation resumes the errand's own task as a worker task under
  its mandate (`watch._fire_wakes` → `worker_api_resume.resume_soon`). No turn of its own writes to the party: what
  leaves crosses the worker's exit door. — since 2026-11-23 (was: a bounded no-tools turn the engine sent from) ·
- `nucleo/events/stream.py`, `nucleo/errands/watch.py`.
+ ⚠ sin test (its tests left with the retired roads, ac140839a) · `nucleo/events/stream.py`, `nucleo/errands/watch.py`.
 
 - **CRIT-T13 · A task lives until its own time, ends archived in place, and is reopened by his words a while.** An
  open task of the queue carries `lives_until` (his order's bound, or its owner's): past it, pending or waiting, the
@@ -967,7 +966,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
 - **CRIT-M4 · What the operator said survives a failing turn**, and a spoken correction reaches the pill it
  corrects. — since 2026-09-03 · ⚠ sin test.
 - **CRIT-M5 · The whole prompt of every turn is on disk**, joined by trace; capture is never switched off. — since
- 2026-09-20 · nodes 2.100.
+ 2026-09-20 · nodes 13.108.
 - **CRIT-M6 · The memory state is written only when it changes.** The live-session projection's change key is
  computed with the clock frozen, so no clock-derived field (`age_s`, `unreported_s`…) can rewrite the state — and
  emit a `memory`/`state` event — on a tick where nothing happened (`dispatch.sync_state`). — since 2026-10-24 ·
