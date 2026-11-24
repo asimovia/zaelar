@@ -332,7 +332,7 @@ const _agentRetry = arrival.boundedRetry(arrival.AGENT_TRIES, 1000);
 let _agentWatch = null;
 function _noAgent(retry) {
   store.setConnState(t("voice.agent_starting"));
-  if (retry.arm(() => start())) return;
+  if (retry.arm(() => { if (!asleep()) start(); })) return;   // a tab asleep by then must not wake the host
   // 2026-11-16 — past the bound the person is TOLD, on the mic itself (red, slashed, a tap asks for a new room),
   // never left to a caption only the desktop draws. The engine counts the unserved rooms on its own side.
   health.setCondition("mic", "no_agent", true, `${retry.tries} rooms without the agent`);

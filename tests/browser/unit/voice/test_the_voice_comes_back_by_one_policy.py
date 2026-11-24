@@ -39,3 +39,94 @@ def test_a_revive_never_restarts_a_connected_room():
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_a_transient_refusal_gets_the_real_mic_in_the_same_room():
     _run("silent")
+
+
+# ── the REAL `session-lk.js` in Chromium, LiveKit replaced by a room the test drives (Advisor's review, 2026-11-24) ────
+# The text checks above cannot see a race. Here the module runs: a dropped room with his intention standing is asked
+# for ONCE after the backoff; an agent leaving a connected room takes the empty-room way out; and a tab that fell
+# asleep while that way out was armed does not wake the host.
+
+FAKE_LIVEKIT = """
+export const RoomEvent = { Disconnected: 'disconnected', ParticipantConnected: 'participantConnected',
+  ParticipantDisconnected: 'participantDisconnected', TrackSubscribed: 'trackSubscribed',
+  ConnectionStateChanged: 'connectionStateChanged', AudioPlaybackStatusChanged: 'audioPlaybackChanged',
+  DataReceived: 'dataReceived', TranscriptionReceived: 'transcriptionReceived' };
+export const ConnectionState = { Connected: 'connected', Disconnected: 'disconnected', Reconnecting: 'reconnecting',
+  Connecting: 'connecting' };
+export class LocalAudioTrack {
+  constructor(t) { this.mediaStreamTrack = t; this.kind = 'audio'; }
+  async mute() {} async unmute() {} async replaceTrack(t) { this.mediaStreamTrack = t; }
+  async getRTCStatsReport() { return new Map(); }
+}
+const AGENT = { identity: 'agent-AJ_1', isAgent: true };
+export class Room {
+  constructor() {
+    this.h = {}; this.state = 'disconnected'; this.remoteParticipants = new Map(); this.canPlaybackAudio = true;
+    const pubs = new Map();
+    this.localParticipant = { identity: 'me', audioTrackPublications: pubs,
+      async publishTrack(t) { pubs.set('mic', { track: t, isMuted: false }); return pubs.get('mic'); },
+      async unpublishTrack() { pubs.clear(); }, async setMicrophoneEnabled() {}, publishData() {} };
+    (window.__rooms ||= []).push(this);
+  }
+  on(ev, fn) { (this.h[ev] ||= []).push(fn); return this; }
+  emit(ev, ...a) { for (const fn of this.h[ev] || []) fn(...a); }
+  async connect() {
+    this.state = 'connected'; this.remoteParticipants.set(AGENT.identity, AGENT);
+    this.emit('connectionStateChanged', 'connected');
+  }
+  async disconnect() { this.state = 'disconnected'; }
+  async startAudio() {}
+  drop() { this.state = 'disconnected'; this.emit('connectionStateChanged', 'disconnected'); this.emit('disconnected'); }
+  agentLeaves() { this.remoteParticipants.delete(AGENT.identity); this.emit('participantDisconnected', AGENT); }
+}
+"""
+
+SESSION = """
+  localStorage.setItem('hb_mic_muted', '0');
+  navigator.mediaDevices.getUserMedia = async () => {
+    const c = new AudioContext(); const d = c.createMediaStreamDestination(); c.createOscillator().connect(d); return d.stream;
+  };
+  window.__session = await import('/frontend/app/services/session-lk.js?v=3');
+  window.__presence = await import('/frontend/app/services/presence.js?v=1');
+  const a = document.createElement('audio'); document.body.append(a); window.__session.attachBotAudio(a);
+  window.__session.start();
+"""
+
+
+def _routes():
+    def lk(r):
+        r.fulfill(status=200, content_type="application/javascript", body=FAKE_LIVEKIT)
+
+    def token(r):
+        r.fulfill(status=200, content_type="application/json", body='{"token": "t", "url": "ws://fake"}')
+    return [("**/frontend/vendor/livekit-client.esm.js", lk), ("**/api/token", token)]
+
+
+def _rooms(pg):
+    return pg.evaluate("() => (window.__rooms || []).length")
+
+
+def _up(pg, n):
+    pg.wait_for_function(f"() => (window.__rooms || []).length === {n} && window.__rooms[{n - 1}].state === 'connected'"
+                         " && window.__session.isActive()", timeout=10000)
+
+
+def test_the_real_session_comes_back_once_and_a_sleeping_tab_does_not_wake_the_host():
+    from tests.browser.unit.mobile.phone_page import open_phone
+    with open_phone(SESSION, routes=_routes()) as pg:
+        _up(pg, 1)
+        # a room that fell while he wants the voice: ONE new room, after the backoff's first step — never at once
+        pg.evaluate("() => window.__rooms[0].drop()")
+        pg.wait_for_timeout(400)
+        assert _rooms(pg) == 1, "a dropped room is not asked for again at once"
+        _up(pg, 2)
+        pg.wait_for_timeout(2500)
+        assert _rooms(pg) == 2, "one drop, one new room"
+        # the agent leaves a room that stays connected: the empty-room way out, a new room
+        pg.evaluate("() => window.__rooms[1].agentLeaves()")
+        _up(pg, 3)
+        # the agent leaves again, and the tab falls asleep before the armed start fires: the host is not woken
+        pg.evaluate("() => { window.__rooms[2].agentLeaves(); window.__presence.sleep('engine'); }")
+        pg.wait_for_timeout(2500)
+        assert _rooms(pg) == 3, "a start armed before the tab slept must not open a room (it would wake the host)"
+        assert not pg._errors, pg._errors

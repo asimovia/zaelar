@@ -61,15 +61,8 @@ await section("reconnect", async () => {
   rec.schedule(); c.tick(8000);
   assert.equal(alerts, 1, "past the window it says so"); assert.equal(starts - before, A.RECONNECT_BACKOFF_MS.length + 1, "and keeps trying");
 
-  // the session wires the policy to HIS INTENTION, never to `started` (the stop that tears a fallen room down clears it)
-  assert.match(LK, /want: \(\) => _want && !_blockedRetry && !asleep\(\),/, "the policy reads _want");
-  assert.match(LK, /room\.on\(RoomEvent\.Disconnected, \(\) => \{ if \(room === _r && started\) autoReconnect\(/);
-  const stop = block(LK, LK.indexOf("export async function stop()"));
-  const down = block(LK, LK.indexOf("async function _down()"));
-  assert.ok(/_want = false;/.test(stop) && !/_want = false/.test(down), "only HIS stop clears the intention; a fallen room's teardown keeps it");
-  const ar = block(LK, LK.indexOf("function autoReconnect("));
-  assert.ok(/_down\(\);/.test(ar) && /_rec\.schedule\(\);/.test(ar) && !/\bstop\(\)/.test(ar), "a drop tears down with _down, then schedules");
-  for (const ev of ['"online"', '"pageshow"', '"visibilitychange"']) assert.ok(LK.includes(`addEventListener(${ev}`), `${ev} brings the voice back`);
+  // the session's own wiring (a drop → one start after the backoff, the agent leaving, a sleeping tab) is driven for
+  // real in Chromium over `session-lk.js` with a fake room: the `.py` beside this file
 
   // the phone shell: a start that fails is not relaunched by the ⏻ effect (it is the policy's, with its backoff)
   const MAIN = read("frontend/mobile/app/main.js");

@@ -1328,3 +1328,6 @@ _PACKAGE_CEILINGS["voice"] += 3          # same cause
 _TOTAL_MAX += 25    # 2026-11-24 (3.253): each turn the ear closes is measured with its input — the provider's end-of-turn confidence, how far the final moved from the interim, and the mic/rate/route the device declares (`ear_tap.turn_measure`, `child_session.input_of`)
 _PACKAGE_CEILINGS["voice"] += 25  # same cause
 _TOTAL_MAX += 16    # 2026-11-24 (3.250, 3.253): a job replaced while its session starts is never announced (`child_session.announce`), a failed shutdown of the replaced room and a failed turn measure never fail the live session nor his end of turn
+_TOTAL_MAX += 7     # 2026-11-24 voice R7 (13.90): the holder's heartbeat hands its speaker verdict to the mouth's voice half (`server/livekit_api.py` +6) and `unverified` is never heard (`conversation/mouth/say.py` +1)
+_PACKAGE_CEILINGS["server"] += 6        # same cause
+_PACKAGE_CEILINGS["conversation"] += 1  # same cause
