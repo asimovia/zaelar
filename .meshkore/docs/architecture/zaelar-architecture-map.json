@@ -8,7 +8,7 @@
   "views": "Top-level map of named diagrams over the same ids: a frame (the big block), the pieces inside it (`inside`), aggregate boxes (`outside`; `in_frame: true` draws one inside the frame as a summarised part of it) and directed edges. An aggregate box names what it summarises: `stands_for` (zones or pieces of this map) and/or `paths` (code that exists). A view adds no piece: every id it names is a piece, an external, a planned item, a zone or one of its own boxes."
  },
  "version": 1,
- "measured": "2026-11-23",
+ "measured": "2026-11-24",
  "blocks": [
   {
    "id": "origins",
@@ -1155,8 +1155,8 @@
    "id": "cp_snapshot",
    "zone": "conversation",
    "name": "Snapshot — layers 0–3 as they were sent",
-   "will_live_in": "nucleo/conversation_host/",
-   "_doc": "The stable layers kept byte for byte as sent, so they are re-sent identical, even after a restart; a rebuild replaces them and says why (a fold, a new session, the night, NEW SINCE full, the prefix changed)."
+   "will_live_in": "nucleo/conversation_host/store.py",
+   "_doc": "A row of the manager's store: the stable layers kept byte for byte as sent, so they are re-sent identical, even after a restart; a rebuild replaces them and says why (a fold, a new session, the night, NEW SINCE full, the prefix changed)."
   },
   {
    "id": "cp_focus",
@@ -3284,7 +3284,7 @@
     },
     {
      "id": "k_events",
-     "label": "The event log — read by the local viewer and the operator's console",
+     "label": "The event log — read by the engine's event viewer",
      "paths": [
       "observability"
      ],
@@ -3410,6 +3410,12 @@
      "label": "FOCUS",
      "dir": "a>b",
      "status": "decided"
+    },
+    {
+     "from": "k_model",
+     "to": "k_pills",
+     "label": "recall: pills of his own lane",
+     "dir": "both"
     },
     {
      "from": "k_model",

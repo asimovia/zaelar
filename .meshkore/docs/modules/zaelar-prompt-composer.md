@@ -38,7 +38,9 @@ Assembly (`nucleo/conversation_host/model.py` `messages`): `[prefix] + conversat
 
 Only the prefix is stable from one call to the next. The conversation is a sliding window: once it is full, each new
 turn pushes out the oldest one and nothing after the prefix matches the previous call any more. What leaves the window
-leaves the prompt, with no summary.
+leaves the prompt, with no summary. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
+most of its tokens are already served from the cache; the layers below are what CONSERVE that as memory and the
+conversation grow.
 
 ## The layers (decided)
 
@@ -85,8 +87,8 @@ price. The layers exist to keep that match.
 - **A rebuild is rare and says why.** Each one leaves an event with its cause:
   1. *fold* — the timeline passes its high mark: the oldest literal turns fold into episode lines down to the low
      mark (layer 3 only);
-  2. *new session* — after a silence of `session_gap_ms`, the previous session folds whole (by then the provider's
-     cache has usually expired, so it costs nothing). A topic two hours old stays one line, not forty turns;
+  2. *new session* — after a silence of `session_gap_ms`, the previous session folds whole; a fold then costs at most one
+     call that misses the cache. A topic two hours old stays one line, not forty turns;
   3. *night* — after the Sleep, today moves to DAYS as a summary, the timeline starts empty and HIM is re-read;
   4. *NEW SINCE full* — HIM is re-read;
   5. *catalogue, rules or language* — the prefix changes (as today).
@@ -108,7 +110,7 @@ than filler. That is why the order runs from past to present and what is alive s
 
 ## Recall (decided)
 
-- `recall` reads through the three-lane door the workers already use (`server/memory_recall.py` `_recall_sync`): his
+- Today `recall` reads the pills of his own lane only (`tools_read.py`). Decided: it reads through the three-lane door the workers already use (`server/memory_recall.py` `_recall_sync`): his
   memory, his literal dialogue and, when asked, the messages he received — lanes never fused, every line with its date
   and its source.
 - It takes **when** (a window) and **where** (memory, conversation, tasks, messages). *When* filters by date for real;
@@ -143,15 +145,14 @@ than filler. That is why the order runs from past to present and what is alive s
 
 Every turn leaves ONE composer event: tokens per layer, tokens served from the cache, whether there was a rebuild and
 why, what FOCUS brought, what `recall` asked for and what came back. It answers «was the fact in the prompt?» and «how
-much of the cache are we using?» by looking, not guessing. Like every event, it is drawn in two places: the local
-viewer and the operator's console.
+much of the cache are we using?» by looking, not guessing. Like every event, it is read in the engine's event viewer.
 
 ## Status
 
 | Piece | Map id | Status |
 |---|---|---|
 | Composer (prefix, state, last turns, input) | `c_composer` | built |
-| Layers as one ordered list · HIM · the tail · snapshot · absolute times · the composer event | `cp_him`, `cp_tail`, `cp_snapshot` | planned |
+| Layers as one ordered list · HIM · the tail · snapshot (a row of the manager's store) · absolute times · the composer event | `cp_him`, `cp_tail`, `cp_snapshot` | planned |
 | Timeline (replaces the last turns; tasks that end inside; folding) | `cp_timeline` | planned |
 | Recall through the three-lane door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | planned |
 | Focus | `cp_focus` | planned |
