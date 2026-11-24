@@ -237,7 +237,7 @@ def _words(text: str) -> set[str]:
 
 
 def conversation(hours: float = 24.0, query: str = "", limit: int = 40, max_chars: int = 6000, *,
-                 skip_newest: int = 0, by: str = "recency") -> list[dict]:
+                 skip_newest: int = 0, by: str = "recency", until: float | None = None) -> list[dict]:
     """The operator's own past conversation, VERBATIM, oldest first: `[{id, ts, at, who, text}]` where `who` is
     'operator' or 'assistant' and `at` is local ISO time.
 
@@ -250,7 +250,8 @@ def conversation(hours: float = 24.0, query: str = "", limit: int = 40, max_char
     reader asked «what did he say EARLIER» is not answered with the thread it is in. `by="relevance"` picks, with a
     `query`, the BEST-matching turns first (FTS5 rank) instead of the newest: measured on 2026-11-09 with the
     model's own query «artist from a TV show…», recency kept twelve turns of the live complaint and trimmed the
-    one turn, three hours old, that held the answer. The output stays chronological either way."""
+    one turn, three hours old, that held the answer. The output stays chronological either way. `until` (epoch
+    seconds) closes the window at its end: a past window is read INSIDE itself, never cut by what was said after it."""
     try:
         h = float(hours)
     except (TypeError, ValueError):
@@ -263,8 +264,8 @@ def conversation(hours: float = 24.0, query: str = "", limit: int = 40, max_char
     skip = live_conv_ids(int(skip_newest or 0))
     qwords = _words(query) if (query or "").strip() else set()
     rows = _db.get_db().query(
-        "SELECT id, text, meta, created FROM memories WHERE kind='conv' AND valid=1 AND created >= ? "
-        "ORDER BY created DESC, id DESC", (since,))
+        "SELECT id, text, meta, created FROM memories WHERE kind='conv' AND valid=1 AND created >= ? AND created <= ? "
+        "ORDER BY created DESC, id DESC", (since, int(until) if until else 2 ** 62))
     if by == "relevance" and match:
         # Most query terms first, the newest among equals; the trim below then keeps the turns that answer.
         rows = sorted(rows, key=lambda r: (-match.get(int(r["id"]), 0), -float(r["created"] or 0), -int(r["id"])))

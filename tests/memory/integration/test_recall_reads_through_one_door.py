@@ -87,3 +87,46 @@ def test_the_host_records_the_turn_whole_for_its_days_and_hands_its_ref_to_what_
     text, k = wrote[0]
     assert text == f"{said}\nw_vale" and k["meta"]["u"] == said and k["ttl_days"] == 90.0 and k["kind"] == "conv"
     assert filed == ["run_7"]
+
+
+def test_a_past_window_is_read_inside_itself_whatever_was_said_after_it():
+    now = memclock.now()
+    for n in range(3):
+        with memclock.travel(now - 30 * 3600 + n * 60):
+            _turn(f"w_old{n}", f"w_oldans{n}", f"o{n}")
+    for n in range(20):
+        with memclock.travel(now - 2 * 3600 + n * 60):
+            _turn(f"w_new{n}", f"w_newans{n}", f"n{n}")
+    got = memapi.recall("", k=2, where="conversation", since_ms=(now - 31 * 3600) * 1000,
+                        until_ms=(now - 29 * 3600) * 1000)
+    assert [x["text"] for x in got["lines"] if x["who"] == "operator"] == ["w_old0", "w_old1", "w_old2"]
+
+
+def test_what_others_wrote_comes_only_when_asked_and_a_task_is_found_past_his_facts():
+    memapi.ingest_message("whatsapp", "w_marta", "w_regalo para el cumple de w_ana", durable=True)
+    for n in range(10):
+        memapi.write_now(f"w_regalo w_ana dato {n}", kind="fact", level="long")
+    memapi.write_now("w_regalo para w_ana: buscar un libro", kind="request", level="long")
+    own = memapi.recall("w_regalo w_ana", where="own")
+    assert not [x for x in own["lines"] if x["lane"] == "message"]
+    asked = memapi.recall("w_regalo w_ana", where="messages")
+    assert asked["lines"] and "from w_marta" in asked["text"]
+    tasks = memapi.recall("w_regalo w_ana", where="tasks")
+    assert [x["kind"] for x in tasks["lines"]] == ["request"]          # filtered before the cut, never after it
+    now = memclock.now()
+    by_window = memapi.recall("", where="tasks", since_ms=(now - 3600) * 1000)
+    assert [x["text"] for x in by_window["lines"]] == ["w_regalo para w_ana: buscar un libro"]
+
+
+def test_the_managers_recall_reads_his_own_by_default_in_his_zone(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from nucleo.conversation_host import clock, tools_read
+    monkeypatch.setattr(clock.SystemClock, "zone", lambda self, ms: (600, "W_TEN"))   # not the process's zone
+    start, end = tools_read._ms("2026-11-24"), tools_read._ms("2026-11-24", end=True)
+    ten = timezone(timedelta(hours=10))
+    assert start == int(datetime(2026, 11, 24, tzinfo=ten).timestamp() * 1000) and end == start + 86_400_000 - 1
+    seen = {}
+    monkeypatch.setattr(memapi, "recall", lambda q, **kw: seen.update(kw) or {"lines": [
+        {"id": 1, "created": "w", "lane": "conversation", "who": "assistant", "text": "w_ours 7"}], "his": "", "ours": ""})
+    got = tools_read._recall({"query": "w_q"})
+    assert seen["where"] == "own" and "ours" not in got.data                  # what others wrote: only when asked

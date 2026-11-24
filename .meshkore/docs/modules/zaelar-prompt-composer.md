@@ -144,12 +144,14 @@ than filler. That is why the order runs from past to present and what is alive s
   route (`/api/memory/recall`) reads, and FOCUS will: his memory, his tasks (the errand kinds and `task`), the literal
   dialogue and the messages he received — lanes never fused, every line with its date, its lane and who said it (or
   its id, to forget or correct it by id).
-- It takes **where** (memory · tasks · conversation · messages · all) and **when** (`since` / `until`, his local
-  time). *When* filters by date for real, but a fact with a slot is never filtered by when it was written: it is read
+- It takes **where** (memory · tasks · conversation · own — those three, the manager's default — · messages · all)
+  and **when** (`since` / `until`, his local time, read in the zone NOW is written in). What others wrote reaches the
+  manager's model only when it names `messages`, each line saying whose; the workers' route keeps `all`. *When* filters by date for real, but a fact with a slot is never filtered by when it was written: it is read
   as it was at `until` with the bitemporal reader (`memory/api/anchors.py` `as_of`), and left out when there was none
   then. Without a window only today's value is served: a superseded value never comes back as current.
-- With a query every lane is searched by the retriever (vector ∥ lexical), the dialogue in its own lane; with no
-  query the conversation is read by its window, in order (`history.conversation`). One way of searching each.
+- With a query every lane is searched by the retriever (vector ∥ lexical), the dialogue in its own lane, a lane's
+  filter running before its cut; with no query the conversation and the tasks are read by their window, inside it and
+  in order (`history.conversation(until=…)`). One way of searching each.
 - **The literal dialogue is first-class memory.** The `conv` rows (`conversation_host/record.py`) keep one turn per
   row — what he said and what he heard of our reply, whole, apart in `meta.u` / `meta.a` — for `dialogue_days` (90).
   They are embedded (over their first 2000 characters) in a **lane of their own** (`retriever.LANE_DIALOGUE`), like

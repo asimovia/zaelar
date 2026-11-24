@@ -111,25 +111,28 @@ def _recall(args: dict) -> ToolResult:
     comes back apart (`ours`), read and never evidence for itself."""
     from memory import api as memory
     from nucleo.conversation_host import config
-    got = memory.recall(str(args.get("query") or ""), where=str(args.get("where") or "all"),
+    got = memory.recall(str(args.get("query") or ""), where=str(args.get("where") or "own"),
                         since_ms=_ms(args.get("since")), until_ms=_ms(args.get("until"), end=True),
                         embed_budget_ms=config.build()[0].recall_embed_ms)
-    lines = [{k: x[k] for k in ("id", "created", "lane", "who", "text") if x.get(k)} for x in got["lines"]]
-    return ToolResult("ok", {"lines": lines, "ours": got["ours"]} if lines else {"lines": [], "found": "nothing"},
+    lines = [{k: x[k] for k in ("id", "created", "lane", "who", "entity", "text") if x.get(k)} for x in got["lines"]]
+    return ToolResult("ok", {"lines": lines} if lines else {"lines": [], "found": "nothing"},
                       _text_evidence("memory", got["his"]) if got["his"] else ())
 
 
 def _ms(when, *, end: bool = False) -> int:
-    """A day or a minute of his local time (YYYY-MM-DD[THH:MM]) → epoch ms; a bare day as the window's end is its
-    last minute. 0 when absent or unreadable: no bound."""
-    from datetime import datetime, timedelta
+    """A day or a minute of HIS local time (YYYY-MM-DD[THH:MM]) → epoch ms, in his zone at that instant — the zone NOW
+    is written in (the `Clock` port's); a bare day as the window's end is its last moment. 0 when absent or
+    unreadable: no bound."""
+    from datetime import datetime, timedelta, timezone
+    from nucleo.conversation_host.clock import SystemClock
     try:
-        t = datetime.fromisoformat(str(when or "").strip())
+        t = datetime.fromisoformat(str(when or "").strip()).replace(tzinfo=None)
     except ValueError:
         return 0
     if end and len(str(when).strip()) == 10:
         t += timedelta(days=1, milliseconds=-1)
-    return int(t.timestamp() * 1000)
+    offset = SystemClock().zone(int(t.replace(tzinfo=timezone.utc).timestamp() * 1000))[0]
+    return int(t.replace(tzinfo=timezone(timedelta(minutes=offset))).timestamp() * 1000)
 
 
 def _about(args: dict) -> ToolResult:

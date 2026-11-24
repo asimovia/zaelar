@@ -324,10 +324,11 @@ def annotate(conv, r, bad, evidence: dict, steps=()) -> None:
     """In shadow (the `claims_block` preference off, operator 2026-11-24) a reply goes out as the model wrote it: each figure that
     matches no evidence is only said — which, why, and its source: `ours` when a reply of ours already said it, else
     `none` — with the figures of the text it declared no claim for (`unclaimed`), said even when they are all there
-    is. What we said is TIMELINE's and what a read of this run gave back as ours (a recall's `ours`)."""
+    is. What we said is TIMELINE's and a read's lines of this run said by us (a recall's `who: assistant`)."""
     from conversation.manager.run import _emit
     said = [(r.known.get("TIMELINE") or {}).get("ours", "")]
-    said += [str(res.data.get("ours") or "") for _call, res in steps if isinstance(getattr(res, "data", None), dict)]
+    said += [str(x.get("text") or "") for _call, res in steps if isinstance(getattr(res, "data", None), dict)
+             for x in res.data.get("lines") or () if isinstance(x, dict) and x.get("who") == "assistant"]
     ours = set(conv.figures("\n".join(said))[0]) if conv.figures else set()
     _emit(conv, "claims_unsourced", r, claims=[why for _c, why in bad], unclaimed=r.unclaimed,
           detail=[detail(c, why, evidence.get(c.evidence_id)) for c, why in bad],

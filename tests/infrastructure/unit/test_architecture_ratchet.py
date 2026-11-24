@@ -1377,3 +1377,7 @@ _PACKAGE_CEILINGS["memory"] += 145        # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 31   # same cause
 _PACKAGE_CEILINGS["conversation"] += 7    # same cause
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 3         # same cause
+_TOTAL_MAX += 26    # 2026-11-25 prompt composer F4 review (13.191): the window in his zone, a past window read inside itself (`conversation(until=…)`), what others wrote only when asked (`where: own`), a lane's filter before its cut and the tasks by window
+_PACKAGE_CEILINGS["memory"] += 22         # same cause
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 3    # same cause
+_PACKAGE_CEILINGS["conversation"] += 1    # same cause

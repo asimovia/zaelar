@@ -131,7 +131,7 @@
     "query"
    ],
    "optional": {
-    "where": "memory (his facts) · tasks (what he asked, what was done) · conversation (what was said, word for word) · messages (what others wrote) · all — all by default",
+    "where": "memory (his facts) · tasks (what he asked, what was done) · conversation (what was said, word for word) · own (those three, the default) · messages (what others wrote to him, each line saying whose — only when he asks about a message)",
     "since": "the window's start, his local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM",
     "until": "the window's end, the same way; a fact that changed is read as it was then"
    },
