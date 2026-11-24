@@ -129,6 +129,12 @@ def session_heartbeat(payload: dict = Body(...)) -> dict:
     # operator's tab, left with mic and speaker on, while the demo driver held the session).
     if owner and isinstance(muted, bool):
         _declare_mic(retook if retook is not None else sid, sid, muted, dev, "heartbeat", (payload or {}).get("aec"))
+    if owner:   # the holder's speaker: a line our voice spoke counts as heard only over a speaker that sounds
+        try:
+            from nucleo.conversation_host import voice_mouth
+            voice_mouth.speaker((payload or {}).get("spk"))
+        except Exception:  # noqa: BLE001 — the lock's answer never depends on the conversation
+            pass
     return {"ok": True} if owner else {"ok": False, "held": True}
 
 

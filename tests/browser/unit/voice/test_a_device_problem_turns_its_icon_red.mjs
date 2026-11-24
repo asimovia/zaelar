@@ -22,8 +22,10 @@ const mem = new Map([["hb_lang", "en"]]);
 globalThis.localStorage = { getItem: k => (mem.has(k) ? mem.get(k) : null),
                             setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
 const posts = [];
+const beats = [];
 globalThis.fetch = async (url, opts = {}) => {
   if (url === "/api/client-log") posts.push(JSON.parse(opts.body));
+  if (url === "/api/session/heartbeat") beats.push(JSON.parse(opts.body));
   return { ok: true, json: async () => ({}), text: async () => "" };
 };
 globalThis.document = { documentElement: { lang: "en", setAttribute(){}, style: { setProperty(){} } },
@@ -33,6 +35,8 @@ globalThis.window = { addEventListener(t, fn) { (winListeners[t] ||= []).push(fn
 
 const store = await import("../../../../frontend/app/core/store.js?v=2");
 const health = await import("../../../../frontend/app/services/device-health.js?v=1");
+const api = await import("../../../../frontend/app/services/api.js?v=2");
+const lastBeat = async () => { await api.sessionHeartbeat("sid", false); return beats[beats.length - 1].spk; };
 
 class FakeTrack extends EventTarget {
   constructor(label) { super(); this.label = label; this.muted = false; this.enabled = true; }
@@ -103,8 +107,13 @@ const el = new FakeAudio();
 const due = [];
 health.watchBotElement(el, { setT: (fn, ms) => due.push({ fn, ms }) });
 el.srcObject = {};
+assert.equal(await lastBeat(), "ok", "the heartbeat tells the engine its speaker sounds");
 el.paused = true; el.refuse = true; el.fire("pause");
 assert.equal(store.spkHealth().reason, "paused", "a paused bot element mid-session must turn the speaker red");
+assert.equal(await lastBeat(), "paused", "…and that it does not (voice R7: a line over it is never «heard»)");
+store.setBotMuted(true);
+assert.equal(await lastBeat(), "muted", "his 🔊 off is not a sounding speaker either");
+store.setBotMuted(false);
 // R1 — iOS paused it (the keyboard, the AirPods out of the ear): played again with no tap, and retried while refused
 assert.deepEqual(due.map((d) => d.ms), health.REPLAY_AT_MS, "a pause schedules the replays");
 due.shift().fn();

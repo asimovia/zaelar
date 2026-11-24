@@ -48,6 +48,10 @@ const _TITLE_KEYS = {
 };
 export const problemTitleKey = (device, reason) => (_TITLE_KEYS[device] || {})[reason] || "orb.device_problem";
 
+/** What the heartbeat tells the engine about this speaker: «ok», «muted» (his 🔊), or the reason it cannot sound. */
+export const speakerVerdict = () => (store.botMuted() ? "muted" : (store.spkHealth().reason || "ok"));
+api.useSpeakerVerdict(speakerVerdict);
+
 // The ONE writer. Reports only real transitions; returns whether anything changed.
 export function setCondition(device, cond, active, detail = "") {
   const all = store.deviceConds() || { mic: {}, spk: {} };
@@ -218,9 +222,8 @@ export async function watchMicPermission(nav = globalThis.navigator) {
 // The bot's <audio> element. A pause is only a fault while a session is up with a stream attached: `stop()`
 // pauses it deliberately and drops srcObject, and that must not paint anything.
 //
-// R1 (2026-11-24) — A PAUSE IS PLAYED AGAIN, NO TAP. iOS pauses the element on its own (the keyboard opening, the AirPods
-// out of the ear) and it came back only with a tap: 7.3 s of silence measured. So a pause mid-session plays it again at
-// once and twice more (`REPLAY_AT_MS`) if iOS still holds it, and every wake-up event tries it too (`wake`).
+// R1 (2026-11-24) — A PAUSE IS PLAYED AGAIN, NO TAP. iOS pauses the element itself (keyboard, AirPods out of the ear;
+// 7.3 s measured until a tap): replayed at once and twice more (`REPLAY_AT_MS`), and on every wake-up (`wake`).
 export const REPLAY_AT_MS = [0, 1000, 3000];
 let _botEl = null, _setTimer = _setT;
 const _botLive = (el) => !!(el && store.started() && el.srcObject);

@@ -62,7 +62,12 @@ export const lkToken = () => fetch("/api/token")
 // local cut rule may stop our voice on a wordless rise only when our own voice cannot come back through the mic.
 const _aec = (aec) => (typeof aec === "boolean" ? { aec } : {});
 export const sessionAcquire = (sid, muted, aec) => postJSON("/api/session/acquire", { sid, dev: DEVICE, ...(typeof muted === "boolean" ? { muted } : {}), ..._aec(aec) }).then(json).catch(() => ({ ok: true }));
-export const sessionHeartbeat = (sid, muted, aec) => postJSON("/api/session/heartbeat", { sid, muted, dev: DEVICE, ..._aec(aec) }).then(json).catch(() => ({ ok: true }));
+// `spk`: this surface's speaker verdict («ok», «muted» or the reason it cannot sound), from services/device-health.js —
+// the engine counts a line its voice spoke as heard only over a speaker that sounds.
+let _spk = () => undefined;
+export const useSpeakerVerdict = (fn) => { _spk = typeof fn === "function" ? fn : () => undefined; };
+const _spkOf = () => { try { const v = _spk(); return typeof v === "string" ? { spk: v } : {}; } catch (_) { return {}; } };
+export const sessionHeartbeat = (sid, muted, aec) => postJSON("/api/session/heartbeat", { sid, muted, dev: DEVICE, ..._aec(aec), ..._spkOf() }).then(json).catch(() => ({ ok: true }));
 // V2-654 — the microphone switch, told to the engine. Only `services/mic.js` may call this: the whole point of
 // that module is that ONE write moves icon, storage, audio track and engine together. Best-effort like the rest
 // of the telemetry here, because the heartbeat re-asserts the same value every ~4s and heals a lost request.

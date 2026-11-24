@@ -241,3 +241,66 @@ def test_a_voice_line_is_shown_and_its_acks_wait_for_the_voice(monkeypatch):
     assert shown == ["w1 w2 w3"] and spoken == ["s_000001"] and acks == []        # on the wall, and said
     asyncio.run(m.say(_order(say_id="s_000002", channels=frozenset({"text"}))))
     assert spoken == ["s_000001"] and [a.source for a in acks if isinstance(a, SayEnded)] == ["shown"]
+
+
+# ── a line counts as heard only over a speaker that sounds (voice R7, 2026-11-24) ────────────────────────────────────
+# Measured: `played` / `agent_estimate` while the phone's audio context was interrupted — the mouth claimed what it did
+# not know. The holder's heartbeat carries its speaker verdict; a line spoken over a bad one ends `unverified`.
+
+@pytest.fixture
+def spk(monkeypatch):
+    from nucleo.conversation_host import voice_mouth
+    monkeypatch.setitem(voice_mouth._SPEAKER, "verdict", None)
+    monkeypatch.setitem(voice_mouth._SPEAKER, "bad_ms", 0)
+    return voice_mouth
+
+
+def _ended(acks):
+    e = acks[-1]
+    return e.outcome, e.heard_chars, e.source
+
+
+def test_over_a_speaker_its_surface_says_is_not_sounding_the_line_is_unverified(live, spk):
+    spk.speaker("ok")
+    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
+    assert _ended(_speak(_order())[1]) == ("played", 8, "agent_estimate")
+    spk.speaker("context_interrupted")
+    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
+    assert _ended(_speak(_order(say_id="s_000002"))[1]) == ("unverified", None, "unverified")
+    spk.speaker("muted")                                                       # his 🔊 off: not heard either
+    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
+    assert _ended(_speak(_order(say_id="s_000003"))[1])[0] == "unverified"
+
+
+class _TurnsBad(_Client):
+    async def say_stream(self, payload):
+        from nucleo.conversation_host import voice_mouth
+        yield {"id": "sp1"}
+        voice_mouth.speaker("paused")                                          # iOS paused it mid-line…
+        voice_mouth.speaker("ok")                                              # …and it came back before the end
+        yield {"done": True, "interrupted": False, "spoken_chars": 8}
+
+
+def test_a_speaker_that_failed_during_the_line_leaves_it_unverified(live, spk):
+    spk.speaker("ok")
+    live(_TurnsBad())
+    assert _ended(_speak(_order())[1])[0] == "unverified"
+
+
+def test_a_surface_that_never_reports_its_speaker_keeps_played(live, spk):
+    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
+    assert _ended(_speak(_order())[1]) == ("played", 8, "agent_estimate")
+
+
+def test_the_holders_heartbeat_carries_its_speaker_and_an_unverified_line_is_never_heard(spk):
+    from server import livekit_api as la
+    la.session_release("tab-r7")
+    la.session_heartbeat({"sid": "tab-r7", "dev": "mobile:r7", "spk": "paused"})
+    assert spk._SPEAKER["verdict"] == "paused" and not spk.sounded_since(0)
+    la.session_heartbeat({"sid": "tab-r7", "dev": "mobile:r7"})                # an older client: unreported
+    assert spk._SPEAKER["verdict"] is None
+    la.session_release("tab-r7")
+    from conversation.mouth.say import Speaker
+    row = {"say_id": "s1", "text": "w1 w2", "state": "playing", "heard_chars": None, "heard_source": "unknown"}
+    Speaker._apply(row, SayEnded("s1", "unverified", 5, 9, "holder", "unverified"))
+    assert row["heard_chars"] is None and row["outcome"] == "unverified"       # never in what the model reads as said

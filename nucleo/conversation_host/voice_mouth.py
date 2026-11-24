@@ -7,6 +7,12 @@ acks reach the conversation in its own thread (`entry.ack`): its first line is `
 `SayEnded` — `cut` when it was interrupted, `played` when not, with `spoken_chars` as what was heard
 (`agent_estimate`); an error, a lost connection or no `done` is `unknown`, never «heard». A stop is the same door with
 `cut` and no text. With no voice session of the manager there is no voice half: the line is shown, as before.
+
+The voice process knows what it SPOKE, not what the speaker let out. The holder's surface says that in its heartbeat
+(`speaker`: «ok» or the reason it cannot sound — paused, interrupted, blocked…), and a line that ended while that
+verdict was bad, or turned bad during the line, ends `unverified` instead of `played`: never «heard», so nobody can
+claim it sounded over a broken speaker. A surface that never reports its speaker leaves `played` as before. The
+verdict's grain is the heartbeat's (~4 s).
 """
 from __future__ import annotations
 
@@ -18,6 +24,23 @@ from conversation.mouth import SayEnded, SayStarted
 
 def _now() -> int:
     return int(time.time() * 1000)
+
+
+_SPEAKER: dict = {"verdict": None, "bad_ms": 0}
+
+
+def speaker(verdict) -> None:
+    """The voice holder's speaker, from its heartbeat: «ok», a reason it cannot sound, or None (not reported)."""
+    v = str(verdict)[:40] if isinstance(verdict, str) and verdict else None
+    _SPEAKER["verdict"] = v
+    if v is not None and v != "ok":
+        _SPEAKER["bad_ms"] = _now()
+
+
+def sounded_since(start_ms: int) -> bool:
+    """Could a line that began at `start_ms` have sounded? Unreported: yes, as before; else ok now and all along."""
+    v = _SPEAKER["verdict"]
+    return v is None or (v == "ok" and _SPEAKER["bad_ms"] < start_ms)
 
 
 def _live():
@@ -48,7 +71,7 @@ def speak(order, ack) -> bool:
 
     async def play() -> None:
         payload["env"] = cl.env_diff()         # on the body's loop, the one that keeps what was sent
-        started = False
+        started, t0 = False, _now()
         try:
             async for line in cl.say_stream(payload):
                 if not started and "id" in line and not line.get("done"):
@@ -60,8 +83,12 @@ def speak(order, ack) -> bool:
                     n = int(line.get("spoken_chars") or 0)
                     from conversation.mouth.say import heard_words
                     sounded.append(heard_words(order.text, n))
-                    ack(SayEnded(order.say_id, "cut" if line.get("interrupted") else "played",
-                                 n, _now(), order.endpoint, "agent_estimate"))
+                    if line.get("interrupted"):
+                        ack(SayEnded(order.say_id, "cut", n, _now(), order.endpoint, "agent_estimate"))
+                    elif sounded_since(t0):
+                        ack(SayEnded(order.say_id, "played", n, _now(), order.endpoint, "agent_estimate"))
+                    else:                       # spoken over a speaker its surface says was not sounding
+                        ack(SayEnded(order.say_id, "unverified", None, _now(), order.endpoint, "unverified"))
                     return
         except Exception as e:  # noqa: BLE001 — a line whose end was never heard is «unknown», said, never «heard»
             from voice import observer

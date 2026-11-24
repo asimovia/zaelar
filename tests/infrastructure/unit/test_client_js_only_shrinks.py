@@ -68,6 +68,7 @@ JS_TOTAL_MAX += 45   # 2026-11-24 voice R1 (4.573): the speaker heals itself —
 JS_TOTAL_MAX += 9    # 2026-11-24 voice R1 (4.573): an empty output list is re-asked after the route settles before it is `no_output` (iOS lists none mid AirPods switch)
 JS_TOTAL_MAX += 58   # 2026-11-24 voz a tope R3/R6 (4.622): the phone dock teaches «Stick to my voice» instead of reading «on» over nothing (`voice-lock.pressVoiceLock`, the sentence to read over the dock in DockBar.js); a sampled «interim painted» with its lag from the engine's stamp (`wall-bridge.interimTimer`)
 JS_TOTAL_MAX += 42   # 2026-11-24 R11.1 (3.254): the device declares which mic, rate and route it hears through (`mic-device.inputAttributes`/`inputRoute`, session-lk.js `_declareInput`) so each turn says its input
+JS_TOTAL_MAX += 8    # 2026-11-24 voice R7 (13.90): the heartbeat carries this surface's speaker verdict (`api.useSpeakerVerdict`, `device-health.speakerVerdict`) so a line spoken over a broken speaker is never «heard»
 
 
 def _ours(p: Path) -> bool:
