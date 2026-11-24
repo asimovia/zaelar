@@ -72,7 +72,6 @@ ALLOWLIST = {
     ("widgets/mensajeria/manifest.json", "actions.send_to.payload.files"): "files he attached in Zaelar's app",
     ("widgets/mensajeria/manifest.json", "usage"): "«PROPAGA a la app real» = the channel's own app",
     # Python — the operator's words, OS apps, third-party apps and code identifiers.
-    ("widgets/brief.py", "navegador/apps del sistema"): "the operating system's own apps",
 }
 
 
