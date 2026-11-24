@@ -9,10 +9,11 @@ acks reach the conversation in its own thread (`entry.ack`): its first line is `
 `cut` and no text. With no voice session of the manager there is no voice half: the line is shown, as before.
 
 The voice process knows what it SPOKE, not what the speaker let out. The holder's surface says that in its heartbeat
-(`speaker`: «ok» or the reason it cannot sound — paused, interrupted, blocked…), and a line that ended while that
-verdict was bad, or turned bad during the line, ends `unverified` instead of `played`: never «heard», so nobody can
-claim it sounded over a broken speaker. A surface that never reports its speaker leaves `played` as before. The
-verdict's grain is the heartbeat's (~4 s).
+(`speaker`: «ok», «muted» or the reason it cannot sound — paused, interrupted, blocked…). A line spoken while that
+verdict was not «ok», or turned bad during it, keeps its outcome and what it spoke — the agent never forgets what it
+said, and on iOS the element may well have carried it — and carries the verdict as an ANNOTATION (`speaker`) on its
+end, for the record and the observability. Withholding «it sounded» is the channel's (`speaker_open`), not this.
+The verdict's grain is the heartbeat's (~4 s).
 """
 from __future__ import annotations
 
@@ -37,10 +38,13 @@ def speaker(verdict) -> None:
         _SPEAKER["bad_ms"] = _now()
 
 
-def sounded_since(start_ms: int) -> bool:
-    """Could a line that began at `start_ms` have sounded? Unreported: yes, as before; else ok now and all along."""
+def speaker_note(start_ms: int) -> str | None:
+    """The annotation for a line that began at `start_ms`: None when unreported or «ok» all along; else the verdict
+    now, or «bad_during» when it was bad during the line and is «ok» again."""
     v = _SPEAKER["verdict"]
-    return v is None or (v == "ok" and _SPEAKER["bad_ms"] < start_ms)
+    if v is None or (v == "ok" and _SPEAKER["bad_ms"] < start_ms):
+        return None
+    return v if v != "ok" else "bad_during"
 
 
 def _live():
@@ -83,12 +87,8 @@ def speak(order, ack) -> bool:
                     n = int(line.get("spoken_chars") or 0)
                     from conversation.mouth.say import heard_words
                     sounded.append(heard_words(order.text, n))
-                    if line.get("interrupted"):
-                        ack(SayEnded(order.say_id, "cut", n, _now(), order.endpoint, "agent_estimate"))
-                    elif sounded_since(t0):
-                        ack(SayEnded(order.say_id, "played", n, _now(), order.endpoint, "agent_estimate"))
-                    else:                       # spoken over a speaker its surface says was not sounding
-                        ack(SayEnded(order.say_id, "unverified", None, _now(), order.endpoint, "unverified"))
+                    ack(SayEnded(order.say_id, "cut" if line.get("interrupted") else "played",
+                                 n, _now(), order.endpoint, "agent_estimate", speaker_note(t0)))
                     return
         except Exception as e:  # noqa: BLE001 — a line whose end was never heard is «unknown», said, never «heard»
             from voice import observer

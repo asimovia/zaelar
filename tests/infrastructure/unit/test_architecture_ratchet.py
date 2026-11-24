@@ -1340,3 +1340,5 @@ _TOTAL_MAX += 5     # 2026-11-24 (13.105): his time zone is written only by his 
 _PACKAGE_CEILINGS["config"] += 4  # same cause
 _PACKAGE_CEILINGS["server"] += 1  # same cause (`/events` takes `client`/`auto`)
 _TOTAL_MAX += 27    # 2026-11-24 7afba644c (13.90), recorded after it landed: the rest of its growth, the mouth's voice half reads the speaker verdict and ends a line over a silent speaker unverified (`nucleo/conversation_host/voice_mouth.py` +27)
+_TOTAL_MAX += 4     # 2026-11-24 voice R7 fix (13.90): the speaker's verdict is an annotation on a line's end (`SayEnded.speaker`, kept on the row and the event), never a reason to forget what was said
+_PACKAGE_CEILINGS["conversation"] += 4  # same cause

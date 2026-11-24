@@ -243,9 +243,10 @@ def test_a_voice_line_is_shown_and_its_acks_wait_for_the_voice(monkeypatch):
     assert spoken == ["s_000001"] and [a.source for a in acks if isinstance(a, SayEnded)] == ["shown"]
 
 
-# ── a line counts as heard only over a speaker that sounds (voice R7, 2026-11-24) ────────────────────────────────────
-# Measured: `played` / `agent_estimate` while the phone's audio context was interrupted — the mouth claimed what it did
-# not know. The holder's heartbeat carries its speaker verdict; a line spoken over a bad one ends `unverified`.
+# ── the speaker's verdict is an ANNOTATION on a line's end (voice R7, 2026-11-24) ─────────────────────────────────────
+# The holder's heartbeat carries its speaker verdict. A line spoken over a verdict that is not «ok» keeps `played` and
+# what it spoke — the agent never forgets what it said (the composer and the record read `heard_chars`) — and carries
+# the verdict as `speaker` on its end. Withholding «it sounded» is the channel's (`speaker_open`), later.
 
 @pytest.fixture
 def spk(monkeypatch):
@@ -255,21 +256,23 @@ def spk(monkeypatch):
     return voice_mouth
 
 
-def _ended(acks):
+def _end(acks):
     e = acks[-1]
-    return e.outcome, e.heard_chars, e.source
+    return e.outcome, e.heard_chars, e.source, e.speaker
 
 
-def test_over_a_speaker_its_surface_says_is_not_sounding_the_line_is_unverified(live, spk):
+def _done(n=8):
+    return _Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": n}])
+
+
+def test_a_line_over_a_speaker_that_is_not_ok_keeps_what_it_spoke_and_is_annotated(live, spk):
     spk.speaker("ok")
-    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
-    assert _ended(_speak(_order())[1]) == ("played", 8, "agent_estimate")
-    spk.speaker("context_interrupted")
-    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
-    assert _ended(_speak(_order(say_id="s_000002"))[1]) == ("unverified", None, "unverified")
-    spk.speaker("muted")                                                       # his 🔊 off: not heard either
-    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
-    assert _ended(_speak(_order(say_id="s_000003"))[1])[0] == "unverified"
+    live(_done())
+    assert _end(_speak(_order())[1]) == ("played", 8, "agent_estimate", None)
+    for verdict in ("context_interrupted", "muted"):
+        spk.speaker(verdict)
+        live(_done())
+        assert _end(_speak(_order(say_id="s_" + verdict))[1]) == ("played", 8, "agent_estimate", verdict)
 
 
 class _TurnsBad(_Client):
@@ -281,26 +284,39 @@ class _TurnsBad(_Client):
         yield {"done": True, "interrupted": False, "spoken_chars": 8}
 
 
-def test_a_speaker_that_failed_during_the_line_leaves_it_unverified(live, spk):
+def test_a_speaker_that_failed_during_the_line_is_annotated(live, spk):
     spk.speaker("ok")
     live(_TurnsBad())
-    assert _ended(_speak(_order())[1])[0] == "unverified"
+    assert _end(_speak(_order())[1]) == ("played", 8, "agent_estimate", "bad_during")
 
 
-def test_a_surface_that_never_reports_its_speaker_keeps_played(live, spk):
-    live(_Client([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}]))
-    assert _ended(_speak(_order())[1]) == ("played", 8, "agent_estimate")
+def test_a_surface_that_never_reports_its_speaker_adds_nothing(live, spk):
+    live(_done())
+    assert _end(_speak(_order())[1]) == ("played", 8, "agent_estimate", None)
 
 
-def test_the_holders_heartbeat_carries_its_speaker_and_an_unverified_line_is_never_heard(spk):
+def test_the_holders_heartbeat_carries_its_speaker(spk):
     from server import livekit_api as la
     la.session_release("tab-r7")
     la.session_heartbeat({"sid": "tab-r7", "dev": "mobile:r7", "spk": "paused"})
-    assert spk._SPEAKER["verdict"] == "paused" and not spk.sounded_since(0)
+    assert spk._SPEAKER["verdict"] == "paused" and spk.speaker_note(0) == "paused"
     la.session_heartbeat({"sid": "tab-r7", "dev": "mobile:r7"})                # an older client: unreported
-    assert spk._SPEAKER["verdict"] is None
+    assert spk._SPEAKER["verdict"] is None and spk.speaker_note(0) is None
     la.session_release("tab-r7")
-    from conversation.mouth.say import Speaker
-    row = {"say_id": "s1", "text": "w1 w2", "state": "playing", "heard_chars": None, "heard_source": "unknown"}
-    Speaker._apply(row, SayEnded("s1", "unverified", 5, 9, "holder", "unverified"))
-    assert row["heard_chars"] is None and row["outcome"] == "unverified"       # never in what the model reads as said
+
+
+def test_an_annotated_line_stays_in_what_the_model_reads_and_in_the_record(store):
+    from tests.conversation.unit.convkit import Harness
+    from tests.conversation.unit.test_a_wordless_barge_in_gives_the_line_back import LINE, _speaking
+    h = Harness(store, grace=False)
+    sid = _speaking(h)
+    h.conv.ack(SayEnded(sid, "played", len(LINE), 900, "d1", "agent_estimate", "context_interrupted"))
+    row = h.store.view(h.conv.account).get("says", sid)
+    assert row["heard_chars"] == len(LINE) and row["speaker"] == "context_interrupted"   # the record reads it heard
+    ended = [p for k, lab, p in h.tel.events if k == "conv_mouth" and lab == "ended"]
+    assert ended and ended[-1]["speaker"] == "context_interrupted"                       # the annotation on the event
+    from conversation.composer.blocks import cut_to_heard
+    from conversation.composer.compose import view_from
+    view = view_from(h.store.view(h.conv.account), prefix="RULES", now_ms=1000)
+    said = [t.text for t in cut_to_heard(list(view.turns), keep=12) if t.role == "agent"]
+    assert LINE in said, f"what the model reads must still hold the line it said: {said}"

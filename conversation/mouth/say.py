@@ -2,9 +2,9 @@
 
 `say` records the order (a `says` row: the line, its trace, heard: unknown) and hands it to the `Mouth` port, which
 has two verbs, say and stop. The acks come back as signals: `SayStarted`, and `SayEnded` (played · cut · cleared ·
-unverified · unknown) with how much was heard and where that comes from: `agent_estimate` (the voice process's count of
-what it spoke), `shown` (a text line painted on a screen the person is looking at), or `unknown`. `unverified` is a
-line spoken over a speaker its surface said was not sounding: like `unknown`, never heard. Nothing is ever assumed
+unknown) with how much was heard and where that comes from: `agent_estimate` (the voice process's count of what it
+spoke), `shown` (a text line painted on a screen the person is looking at), or `unknown`. A `speaker` on the end is an
+annotation only — the surface said its speaker was not «ok» over the line — and changes nothing that is read. Nothing is ever assumed
 heard: a line with no count is not in the conversation the model reads (never pronounced). A cut keeps what was heard,
 trimmed back to the last whole word that sounded (one number for every reader); cutting our voice never touches the record of an action.
 
@@ -35,11 +35,12 @@ class SayStarted:
 @dataclass(frozen=True)
 class SayEnded:
     say_id: str
-    outcome: str               # played · cut · cleared · unverified · unknown
+    outcome: str               # played · cut · cleared · unknown
     heard_chars: int | None
     t_ms: int
     endpoint: str | None = None
     source: str = "agent_estimate"   # where `heard_chars` comes from: agent_estimate · shown · unknown
+    speaker: str | None = None       # annotation: the surface's speaker verdict when it was not «ok» over the line
 
 
 def heard_words(text: str, heard_chars: int) -> str:
@@ -110,12 +111,15 @@ class Speaker:
             row["state"] = "playing"
             return "started", {}
         row["state"], row["outcome"], row["ended_ms"] = "ended", sig.outcome, sig.t_ms
-        known = sig.heard_chars is not None and not {"unknown", "unverified"} & {sig.outcome, sig.source}
+        known = sig.heard_chars is not None and "unknown" not in (sig.outcome, sig.source)
         if known:
             row["heard_chars"] = len(heard_words(row["text"], sig.heard_chars))
             row["heard_source"] = sig.source
         label = "cut" if sig.outcome in ("cut", "cleared") else "ended"
-        return label, {"outcome": sig.outcome, "heard_chars": row["heard_chars"], "source": row["heard_source"]}
+        extra = {"outcome": sig.outcome, "heard_chars": row["heard_chars"], "source": row["heard_source"]}
+        if sig.speaker:
+            row["speaker"] = extra["speaker"] = sig.speaker
+        return label, extra
 
     def live_line(self) -> dict | None:
         """The newest line in course, if any."""
