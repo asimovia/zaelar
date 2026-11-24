@@ -815,6 +815,8 @@
  "orb.voice_lock_off": "Stick to my voice: off — any voice gets through. Tap to listen only to yours",
  "orb.voice_lock_on": "Stick to my voice: on — other voices are ignored. Tap to turn it off",
  "orb.voice_lock_unenrolled": "Stick to my voice: on, but I have not learned your voice yet — nothing is filtered. Train it in Settings › Voice › Voice recognition",
+ "orb.voice_lock_learn": "Stick to my voice: I don't know your voice yet — tap and read four sentences so I learn it. Until then I listen to everyone",
+ "orb.voice_lock_training": "Learning your voice — read the sentence below. Tap to cancel",
  "orb.voice_lock_calib_alone": "Stick to my voice: calibrating — only you, talk as usual. Every voice is taken as yours while this page is open",
  "orb.voice_lock_calib_tv": "Stick to my voice: calibrating — TV only. Every voice is ignored while this page is open, yours too",
  "orb.voice_lock_calib_both": "Stick to my voice: calibrating — you and the TV. Nothing is filtered while this page is open",

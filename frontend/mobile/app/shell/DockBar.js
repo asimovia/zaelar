@@ -26,7 +26,8 @@ import * as consent from "./ai-consent.js?v=1";   // V2-870: in the app the voic
 import { appsOpen, setAppsOpen } from "./AppsPane.js?v=2";
 import { APPS_ICON, CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../../../app/lib/icons.js?v=2";
 import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../../../app/presence/look-state.js?v=1";
-import { voiceLock, lockWaits, toggleVoiceLock, lockTitleKey } from "../../../app/services/voice-lock.js?v=1";
+import { voiceLock, lockWaits, pressVoiceLock, lockTitleKey, voiceEnrolled, voiceTraining } from "../../../app/services/voice-lock.js?v=1";
+import { createSignal } from "../../../app/core/reactive.js?v=2";
 import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
 import { VolumeSlider } from "../../../app/components/VolumeSlider.js?v=1";
 import * as wake from "./wake.js?v=1";
@@ -56,6 +57,24 @@ const cls = (on) => "zm-ic" + (on ? " on" : " off");
 // V2-792 §9 — switching the agent on/off and the centre tap live in ONE door both shells use
 // (`app/services/power.js`). This file used to start the voice session BEFORE the server had the switch on, so the
 // server refused it and the phone sat «off» over a running agent (2026-10-25 22:40:17).
+
+// What the voice training says over the dock (voz a tope R3): «one moment» until the listener is ready, then the
+// sentence to read with its step; after it, the outcome for a few seconds.
+const [_lockDone, _setLockDone] = createSignal("");
+let _lockDoneT = 0;
+function lockNote() {
+  const tr = voiceTraining();
+  if (!tr) return _lockDone();
+  if (!tr.need) return t("config.voiceid.wait");
+  const i = Math.min((tr.count || 0) + 1, tr.need);
+  return `${t("config.voiceid.say_now")} (${i}/${tr.need}): «${t("config.voiceid.phrase_" + (((i - 1) % 4) + 1))}»`;
+}
+function sayLockResult(r) {
+  const key = r === "learned" ? "config.voiceid.done" : r === "train_no_session" || r === "train_timeout"
+    ? "config.voiceid.train_fail_" + r.slice(6) : String(r).startsWith("train_") && r !== "train_stopped" ? "config.voiceid.train_fail_other" : "";
+  _setLockDone(key ? t(key) : "");
+  clearTimeout(_lockDoneT); _lockDoneT = setTimeout(() => _setLockDone(""), 5000);
+}
 
 export function DockBar() {
   const micOn = () => mic.iconOpen(!!(session.tapParked && session.tapParked()));   // the 🎤 mirrors the wire (2026-11-18)
@@ -103,11 +122,15 @@ export function DockBar() {
       }, raw(CHAT), ProcessCount({ as: "span" })),
 
       // «STICK TO MY VOICE» (V2-651 F1): only the voice enrolled on this device reaches the brain. On with nothing
-      // enrolled filters nothing — grey (`wait`), and the long press says so.
+      // enrolled filters nothing, so it is grey (`wait`) and says «learn your voice»; the tap TEACHES it (voz a tope
+      // R3): the mic opens if closed, and the line over the dock gives each sentence to read (`lockNote`).
       h("button", {
         class: () => (lockWaits() ? "zm-ic wait" : cls(voiceLock())), "data-ctl": "lock",
-        "aria-label": () => t(lockTitleKey()),
-        onClick: () => toggleVoiceLock("dock"),
+        "aria-label": () => t(lockTitleKey({ teaches: true })),
+        onClick: () => consent.gate(() => {
+          if (!voiceEnrolled() && !voiceTraining() && store.micMuted() && session.openMicHere) session.openMicHere("voice-train");
+          return pressVoiceLock("dock").then(sayLockResult);
+        }),
       }, raw(VOICE_LOCK_ICON)),
 
       // THE WAKE WORD (2026-11-16). ON (blue) = he says the name once and keeps talking; OFF (grey) = always listening.
@@ -183,8 +206,9 @@ export function DockBar() {
       }, () => raw(micOn() ? MIC_ON : MIC_OFF)),
       // What the red mic means, in one line over the dock: the desktop draws `micBlocked` under its orb, the phone
       // drew it nowhere — «the agent is not available» and «allow the microphone in Settings» never reached the person.
-      h("div", { class: () => "zm-micnote" + (store.micBlocked().show ? " show" : ""), role: "status" },
-        () => store.micBlocked().msg),
+      // The same line carries the voice training's sentence and its outcome (voz a tope R3).
+      h("div", { class: () => "zm-micnote" + (store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
+        () => (store.micBlocked().show ? store.micBlocked().msg : lockNote())),
       // His voice's level on this phone (V2-930), one line over the dock while a voice order moves it; the hand's
       // slider is the row under «Speaks out loud» in Settings. The same door (services/volume.js) for both.
       VolumeSlider("zm-volnote"),

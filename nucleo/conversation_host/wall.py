@@ -25,6 +25,7 @@ that showed words is kept final and unheard.
 from __future__ import annotations
 
 import threading
+import time
 
 CID_MAX = 48
 CID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-")
@@ -64,7 +65,9 @@ def _say(writer: str, op: dict, *, live: bool = False) -> None:
     if op.get("op") == "append":
         with _lock:
             _last_line[0] = (str(op.get("role") or ""), str(op.get("text") or ""))
-    observer.emit("wall", op["op"], extra={"writer": writer, "op": op, **({"live": True} if live else {})})
+    # his words carry the instant the body had them (ms): the screen times how late it paints them (voz a tope R6)
+    at = {"at": int(time.time() * 1000)} if writer.startswith("ear:") else {}
+    observer.emit("wall", op["op"], extra={"writer": writer, "op": op, **at, **({"live": True} if live else {})})
 
 
 def _own(text: str, before: str) -> str:

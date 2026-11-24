@@ -91,18 +91,21 @@ def test_the_phone_dock_is_four_a_side_and_fits_375():
         tab.evaluate("() => window.__look.setLookCamera(true, 'badge')")   # another door (Settings, the badge) moves it
         tab.wait_for_timeout(50)
         assert tab.evaluate(_BTN, ".zm-dock [data-ctl='cam']")["label"] == ES["orb.camera_on"]
-        # «Stick to my voice»: ON by default (2026-11-21), saying «nothing filtered» until a voice is enrolled
+        # «Stick to my voice»: ON by default (2026-11-21), saying «learn your voice» until one is enrolled; the tap
+        # teaches it (voz a tope R3) — with no session here the training cannot start, and the switch stays on
         lock = lambda: tab.evaluate(_BTN, ".zm-dock [data-ctl='lock']")   # noqa: E731
-        assert lock()["label"] == ES["orb.voice_lock_unenrolled"] and "wait" in lock()["cls"], lock()
+        assert lock()["label"] == ES["orb.voice_lock_learn"] and "wait" in lock()["cls"], lock()
+        tab.click(".zm-dock [data-ctl='lock']")
+        tab.wait_for_timeout(50)
+        assert tab.evaluate("() => window.__lock.voiceLock()") is True
+        assert lock()["label"] == ES["orb.voice_lock_learn"] and "wait" in lock()["cls"], lock()
+        tab.evaluate("() => window.__lock.saveProfile({kind: 'campplus-voxceleb-int8', vec: [0.1, 0.2]})")
+        tab.wait_for_timeout(50)
+        assert lock()["label"] == ES["orb.voice_lock_on"] and " on" in lock()["cls"], lock()
         tab.click(".zm-dock [data-ctl='lock']")
         tab.wait_for_timeout(50)
         assert tab.evaluate("() => [window.__lock.voiceLock(), localStorage.getItem('hb_voice_lock')]") == [False, "0"]
         assert lock()["label"] == ES["orb.voice_lock_off"] and " off" in lock()["cls"], lock()
-        tab.click(".zm-dock [data-ctl='lock']")
-        tab.wait_for_timeout(50)
-        tab.evaluate("() => window.__lock.saveProfile({pitch: {m: 120, s: 10}, centroid: {m: 900, s: 80}, rms: {m: .1}})")
-        tab.wait_for_timeout(50)
-        assert lock()["label"] == ES["orb.voice_lock_on"] and " on" in lock()["cls"], lock()
         assert not tab._errors, tab._errors
 
 
@@ -153,7 +156,7 @@ def test_every_new_label_is_in_both_bundles():
     for rel in ("frontend/app/components/Orb.js", "frontend/mobile/app/shell/DockBar.js",
                 "frontend/app/services/voice-lock.js"):
         keys |= set(re.findall(r'"(orb\.(?:camera|voice_lock)_[a-z]+)"', (ROOT / rel).read_text(encoding="utf-8")))
-    assert len(keys) == 6, keys
+    assert len(keys) == 8, keys   # +2 voz a tope R3: «learn your voice», «learning your voice»
     for lang in ("es", "en"):
         missing = sorted(k for k in keys if not PACK[lang].get(k))
         assert not missing, (lang, missing)

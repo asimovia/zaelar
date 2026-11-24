@@ -160,8 +160,23 @@ export function setVoiceLock(v, by = "ui") {
   return next;
 }
 export const toggleVoiceLock = (by = "ui") => setVoiceLock(!on(), by);
+/** The phone dock's tap (voz a tope R3). Measured: on with no voice learned, a whole session filtered nothing
+ *  (`no_enrollment`, no verdicts) while the button read «on». So on without a voice TEACHES it — the same training the
+ *  Settings wizard runs, kept at once (his tap was the ask, and the dock shows each sentence to read) — and a tap
+ *  during it stops it. Resolves what it did: "off" · "on" · "learned" · "cancel" · "train_<why>". */
+export async function pressVoiceLock(by = "ui") {
+  if (training()) { cancelTraining(); return "cancel"; }
+  if (on() && enrolled()) { setVoiceLock(false, by); return "off"; }
+  setVoiceLock(true, by);
+  if (enrolled()) return "on";
+  const r = await train();
+  if (!r.ok) return "train_" + r.why;
+  keepTrained();
+  return "learned";
+}
 
 /** The tooltip's key: what the switch does NOW — off · on and filtering · on but nothing to filter against yet. */
 const CALIB_KEY = { alone: "orb.voice_lock_calib_alone", tv: "orb.voice_lock_calib_tv", both: "orb.voice_lock_calib_both" };
-export const lockTitleKey = () => (!on() ? "orb.voice_lock_off" : calibLabel() ? CALIB_KEY[calibLabel()]
-  : enrolled() ? "orb.voice_lock_on" : "orb.voice_lock_unenrolled");
+export const lockTitleKey = ({ teaches = false } = {}) => (teaches && training() ? "orb.voice_lock_training"
+  : !on() ? "orb.voice_lock_off" : calibLabel() ? CALIB_KEY[calibLabel()]
+  : enrolled() ? "orb.voice_lock_on" : teaches ? "orb.voice_lock_learn" : "orb.voice_lock_unenrolled");

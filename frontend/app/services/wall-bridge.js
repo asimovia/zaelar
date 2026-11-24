@@ -16,6 +16,23 @@ import { clientLog } from "./api.js?v=2";
 const refused = (r, c) => clientLog("🧱 chat wall refused an action", { text: `${r.reason} · ${r.owner} · ${r.id || ""}`, state: JSON.stringify(c) });
 
 export const STALE_MS = 60000;
+// HOW LATE HIS WORDS REACH THE SCREEN (voz a tope R6 — measure before fixing). The engine stamps his line with the
+// instant the body had the words (`at`, its clock); at most one update every `INTERIM_EVERY_MS` is timed to the next
+// frame after it is applied and logged: arrival (the network) and paint (this page). Two machines' clocks: a bound.
+export const INTERIM_EVERY_MS = 3000;
+const _frame = (fn) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(fn) : setTimeout(fn, 0));
+const painted = (m) => clientLog("✏️ interim painted", { text: `${m.lag_ms} ms after the engine had it`, ...m, sampled: true });
+/** `time(d)` for each wall event: his line's update, sampled, timed from the engine's `at` to the next frame. */
+export function interimTimer({ now = () => Date.now(), frame = _frame, measure = painted, every = INTERIM_EVERY_MS } = {}) {
+  let timedAt = -Infinity;
+  return (d) => {
+    const got = now();
+    if (!d || !d.at || !String(d.writer).startsWith("ear:") || got - timedAt < every) return false;
+    timedAt = got;
+    frame(() => { const at = now(); measure({ lag_ms: at - d.at, arrive_ms: got - d.at, paint_ms: at - got, op: d.op && d.op.op }); });
+    return true;
+  };
+}
 const EARLY_MAX = 200;
 let current = null;
 const early = [];                       // the engine's actions that arrived before a wall was mounted
@@ -27,13 +44,14 @@ export const lineId = (prefix) => `${prefix}_${Date.now().toString(36)}${(++seq)
 
 export function createWallBridge({ mount, device, labels = {}, renderers = {}, storage = null, send = () => {},
                                    cap = 200, input = true, format = null, classes = null, now = () => Date.now(),
-                                   report = refused }) {
+                                   report = refused, frame = _frame, measure = painted }) {
   const wall = createChatWall({ mount, labels, renderers, storage, cap, input, format, classes,
                                 keyboard: `keyboard:${device}` });
   const writers = new Map();
   const writer = (owner) => writers.get(owner) || writers.set(owner, wall.writer(owner)).get(owner);
   const open = new Map();               // a line of his still open (ear:*) → [its writer, its last news]
   let saying = null;                    // our line its voice is saying: { id, text, heard } — it grows as it sounds
+  const time = interimTimer({ now, frame, measure });   // R6
   function apply(owner, op) {
     if (op.op === "replace" && op.role && !wall.lines().some((l) => l.id === op.id)) op = { ...op, op: "append" };
     const r = writer(String(owner)).apply(op);
@@ -57,6 +75,7 @@ export function createWallBridge({ mount, device, labels = {}, renderers = {}, s
     route(d) {
       if (!d || d.kind !== "wall" || !d.writer || !d.op) return false;
       apply(d.writer, d.op);
+      time(d);
       return true;
     },
     submit: (text, extra) => wall.submit(text, extra),

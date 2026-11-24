@@ -66,6 +66,7 @@ JS_TOTAL_MAX += 11   # 2026-11-24 voice V2 (4.573): the chat-only fallback's syn
 JS_TOTAL_MAX += 109  # 2026-11-24 voz a tope V3 (3.252): a transient refusal at start takes the real mic later into the same room; ONE reconnection policy for both shells (`voice-arrival.js::createReconnect`, `isAgent`), the agent leaving a connected room is an empty room, a revive repairs in place and never restarts a connected room (`mic-device.js` soften/roomUp), the phone's ⏻ effect untracked (session-lk.js +45)
 JS_TOTAL_MAX += 45   # 2026-11-24 voice R1 (4.573): the speaker heals itself — entering `interrupted` revives the context (bounded rebuilds), a paused element is played again with no tap (`device-health.replayBot/wake`), one tap is one recovery
 JS_TOTAL_MAX += 9    # 2026-11-24 voice R1 (4.573): an empty output list is re-asked after the route settles before it is `no_output` (iOS lists none mid AirPods switch)
+JS_TOTAL_MAX += 58   # 2026-11-24 voz a tope R3/R6 (4.622): the phone dock teaches «Stick to my voice» instead of reading «on» over nothing (`voice-lock.pressVoiceLock`, the sentence to read over the dock in DockBar.js); a sampled «interim painted» with its lag from the engine's stamp (`wall-bridge.interimTimer`)
 
 
 def _ours(p: Path) -> bool:

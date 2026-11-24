@@ -815,6 +815,8 @@
  "orb.voice_lock_off": "Solo mi voz: desactivado — pasa cualquier voz. Toca para escuchar solo la tuya",
  "orb.voice_lock_on": "Solo mi voz: activado — ignoro las demás voces. Toca para desactivarlo",
  "orb.voice_lock_unenrolled": "Solo mi voz: activado, pero aún no he aprendido tu voz — no filtro nada. Entrénala en Ajustes › Voz › Reconocimiento de voz",
+ "orb.voice_lock_learn": "Solo mi voz: aún no conozco tu voz — toca y lee cuatro frases para que la aprenda. Hasta entonces escucho a todos",
+ "orb.voice_lock_training": "Aprendiendo tu voz — lee la frase de abajo. Toca para cancelar",
  "orb.voice_lock_calib_alone": "Solo mi voz: calibrando — solo tú, habla como siempre. Mientras esta página siga abierta, toda voz cuenta como tuya",
  "orb.voice_lock_calib_tv": "Solo mi voz: calibrando — solo la tele. Mientras esta página siga abierta, ignoro todas las voces, también la tuya",
  "orb.voice_lock_calib_both": "Solo mi voz: calibrando — tú y la tele. Mientras esta página siga abierta, no filtro nada",
