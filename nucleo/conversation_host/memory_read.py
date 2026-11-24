@@ -241,7 +241,8 @@ def _ended(account: str, since_ms: int) -> list[dict]:
     """What ended since `since_ms`, for TIMELINE: [{at, text, key}]. A task of his, as history — how it ended and what
     it did (`open_block.did`), never its #n: OPEN numbers it while his words may reopen it. And an act of ours that
     changed his data (an effect the manager carried out whose action carries `data.write`, `widgets.effects`) — never
-    one that only changed the screen or what plays."""
+    one that changed what plays (an `output.*` effect: a pause writes the player's state, it is no data of his), nor
+    one on the screen (not a `widget_action`)."""
     from conversation.composer.compose import ITEMS
     from memory.api import conv
     from nucleo import queue
@@ -252,15 +253,18 @@ def _ended(account: str, since_ms: int) -> list[dict]:
     for _k, row in conv.Reader(account).recent(ITEMS, ACT_ROWS):
         d, at = row.get("data") or {}, int(row.get("updated_ms") or 0)
         args = d.get("args") or {}
+        fx = effects.of(str(args.get("widget") or ""), str(args.get("action") or "")) if d.get("tool") == "widget_action" \
+            else frozenset()
         if (row.get("kind") == "effect" and row.get("state") == "provider_accepted" and at >= since_ms
-                and d.get("tool") == "widget_action"
-                and effects.carries(str(args.get("widget") or ""), str(args.get("action") or ""), effects.DATA_WRITE)):
+                and effects.DATA_WRITE in fx and not fx & PLAYS):
             out.append({"at": at, "text": f"done · {d.get('summary') or 'widget_action'}", "key": f"act:{row['id']}"})
     return sorted(out, key=lambda e: e["at"])
 
 
 #: the manager's newest rows of items an `ended` read looks through for its acts: a bounded read
 ACT_ROWS = 200
+#: the effects of an action on what plays: never a line of his day
+PLAYS = frozenset({"output.start", "output.stop"})
 
 
 class MemoryRead:

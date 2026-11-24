@@ -110,9 +110,10 @@ def test_what_ended_is_a_task_as_history_and_only_an_act_on_his_data(monkeypatch
             act = lambda i, a: (i, {"id": i, "kind": "effect", "state": "provider_accepted", "updated_ms": 7000,
                                     "data": {"tool": "widget_action", "args": {"widget": "agenda", "action": a},
                                              "summary": f"widget_action · agenda · {a}"}})
-            return [act("e1", "add_event"), act("e2", "show_week")]
+            return [act("e1", "add_event"), act("e2", "show_week"), act("e3", "pause")]
     monkeypatch.setattr(conv, "Reader", _Rows)
-    monkeypatch.setattr(effects, "carries", lambda w, a, e: a == "add_event" and e == effects.DATA_WRITE)
+    monkeypatch.setattr(effects, "of", lambda w, a: {"add_event": {"data.write"}, "show_week": {"data.read"},
+                                                     "pause": {"data.write", "output.stop"}}.get(a, set()))
     got = memory_read._ended("a", 0)
     assert [g["text"] for g in got] == ["task done · w_group · «w_created»", "task failed · w_send",
                                         "done · widget_action · agenda · add_event"]
