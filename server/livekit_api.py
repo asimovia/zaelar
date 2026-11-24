@@ -133,8 +133,8 @@ def session_heartbeat(payload: dict = Body(...)) -> dict:
         try:
             from nucleo.conversation_host import voice_mouth
             voice_mouth.speaker((payload or {}).get("spk"))
-        except Exception:  # noqa: BLE001 — the lock's answer never depends on the conversation
-            pass
+        except Exception as e:  # noqa: BLE001 — the lock's answer never depends on the conversation
+            logger.debug(f"voice lock: the holder's speaker not handed to the mouth: {type(e).__name__}: {e}")
     return {"ok": True} if owner else {"ok": False, "held": True}
 
 

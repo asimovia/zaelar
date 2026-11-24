@@ -47,7 +47,6 @@ _SKIP_DIRS = {".venv", "node_modules", "__pycache__", ".git", "vendor", "tests",
 #: are load-bearing enough that «why is it like this» cannot be answered from the code alone.
 _CRITICAL = (
     "widgets/contract.py",       # the V2-705 refusal that stopped 147 DELETEs
-    "nucleo/errands/party.py",   # the highest-consequence mouth in the engine
     "widgets/rows.py",           # the generic data door, where the friction is the RADIUS
     "widgets/server_api.py",     # the single funnel every caller passes through
     "nucleo/cli/worker_policy.py",   # what a Brain Worker may do

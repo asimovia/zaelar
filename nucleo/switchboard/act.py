@@ -6,7 +6,6 @@ worker's relay (`dispatch.relay_his_words`) and the row's ONE cancel door (`disp
 from __future__ import annotations
 
 from loguru import logger
-
 from nucleo.switchboard import board as _board
 
 YES, NO, OTHER, FRAGMENT, STOP, STOP_ALL = "yes", "no", "other", "fragment", "stop", "stop_all"
@@ -150,7 +149,8 @@ def not_his_yes(uid: str) -> bool:
     try:
         from nucleo.circuit import ledger
         return (ledger.store().artifact_get(uid, EARLY_YES) or {}).get("confirmed") is False
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"switchboard: the early yes of {uid} could not be read, taken as his: {type(e).__name__}: {e}")
         return False
 
 

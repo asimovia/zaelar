@@ -19,6 +19,7 @@ import aiohttp
 from livekit.agents.stt import AvailabilityChangedEvent, FallbackAdapter
 from livekit.plugins.deepgram import STT, stt_v2
 
+from tests.waiting import until
 from voice.engine.pipeline import ear_feed, ear_tap
 
 MSG = {"type": "TurnInfo", "event": ear_feed.UPDATE, "turn_index": 0, "audio_window_start": 0.0,
@@ -176,18 +177,12 @@ def test_a_titular_too_slow_for_too_long_is_given_up_for_the_stand_in(monkeypatc
         adapter.on("stt_availability_changed", lambda ev: seen.append((ev.stt is flux, ev.available)))
         main = adapter.stream()
         pump = asyncio.ensure_future(main.__anext__())
-        for _ in range(50):
-            await asyncio.sleep(0.01)
-            if opened:
-                break
+        await until(lambda: opened, "the main stream opened", timeout_s=2)
         _went_quiet(tap, [10_000, 20_000])                                    # twice in a minute: kept, it is cheap
         await asyncio.sleep(0.3)
         assert seen == [] and opened == ["SpeechStreamv2"]
         _went_quiet(tap, [30_000])                                            # the third: given up
-        for _ in range(300):
-            await asyncio.sleep(0.01)
-            if "SpeechStream" in opened:
-                break
+        await until(lambda: "SpeechStream" in opened, "the stand-in opened as the main stream", timeout_s=5)
         pump.cancel()
         await main.aclose()
         return opened

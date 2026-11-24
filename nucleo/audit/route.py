@@ -87,7 +87,7 @@ def _line(d: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else "")
     ap.add_argument("--session", required=True)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)

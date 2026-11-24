@@ -1383,3 +1383,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3    # same cause
 _PACKAGE_CEILINGS["conversation"] += 1    # same cause
 _TOTAL_MAX += 32    # 2026-11-25 prompt composer F4 close (13.191): a conversation window never comes back empty — a query that matched nothing there returns the window, and a window too big for its turns returns its episodes (`recall._episodes` over `day_ledger(since, until)`, `history.turn_count`)
 _PACKAGE_CEILINGS["memory"] += 32         # same cause
+_TOTAL_MAX += 4     # 2026-11-25 swallowed-failure ratchet: five handlers of 11-24 that exited in silence now say what failed (`settings._valid_zone`, `switchboard.not_his_yes`, the heartbeat's speaker, the ear tap's timer, `voice_lock.calibration_rows`)
+_PACKAGE_CEILINGS["config"] += 1          # same cause
+_PACKAGE_CEILINGS["voice"] += 2           # same cause

@@ -137,7 +137,8 @@ def _valid_zone(name) -> str:
     try:
         from zoneinfo import ZoneInfo
         return name if len(name) <= 64 and _ZONE_RE.match(name) and ZoneInfo(name) else ""
-    except Exception:  # noqa: BLE001 — unknown zone, or no zone data on this machine
+    except Exception as e:  # noqa: BLE001 — unknown zone, or no zone data on this machine
+        logger.debug(f"time zone {name[:64]!r} not readable here: {type(e).__name__}")
         return ""
 
 

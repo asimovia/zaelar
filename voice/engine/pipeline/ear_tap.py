@@ -118,7 +118,7 @@ class Tap:
         try:
             asyncio.get_running_loop().call_later(ms / 1000, fn, arg)
         except RuntimeError:                           # no loop (a test): the next message checks the bound
-            pass
+            logger.debug("ear tap: no running loop for the timer; the next message checks the bound")
 
     def _expire(self, since: int) -> None:
         if self.paused_at == since:

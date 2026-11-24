@@ -19,8 +19,11 @@ language-ID signal. Never marked while the first run is still finding his langua
 """
 from __future__ import annotations
 
+import logging
 import time
 from collections import deque
+
+_log = logging.getLogger("zaelar.voice.voice_lock")
 
 #: How long a verdict may arrive after the turn's transcript: the browser closes a segment on ~300 ms of silence,
 #: which can land just after the STT's final. Paid only while the switch is on and a voice is enrolled.
@@ -173,11 +176,12 @@ def calibration_rows(paths) -> list[dict]:
                     try:
                         ev = json.loads(line)
                     except ValueError:
+                        _log.debug("calibration: a torn line in %s skipped", p)
                         continue
                     if ev.get("kind") == "client" and ev.get("calib") in CALIB_LABELS:
                         rows.append({"calib": ev["calib"], "cos": ev.get("cos"), "t_ms": ev.get("t_ms")})
-        except OSError:
-            continue
+        except OSError as e:
+            _log.warning("calibration: %s not readable: %s", p, e)
     return rows
 
 
