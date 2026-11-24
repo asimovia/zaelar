@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -178,3 +179,30 @@ def read(name: str, code: str):
     flat = gen.get("strings") if isinstance(gen.get("strings"), dict) else {}
     base = preset(name, BASE)
     return rebuild(name, base, flat) if flat else base
+
+
+#: A word as a pack writes it and as speech is transcribed: letters, with an inner apostrophe («we're»).
+WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+_VOCAB: dict[str, frozenset] = {}
+
+
+def vocabulary(code: str) -> frozenset:
+    """Every word a language's files carry — its packs and any other file of its folder (the shortcut grammar's own
+    words) — lowercase, `{placeholders}` and `_` keys left out: what tells a short line of THIS language from
+    another's (`voice.voice_lock.off_language`). Cached; `forget()` after generating."""
+    code = (code or BASE).strip().lower()
+    hit = _VOCAB.get(code)
+    if hit is None:
+        words: set[str] = set()
+        folder = preset_path(code, "x").parent if code in PRESET else generated_dir(code)
+        trees = [read(name, code) for name in NAMES]
+        trees += [read_json(f) for f in sorted(folder.glob("*.json")) if f.stem not in NAMES]
+        for tree in trees:
+            for s in flatten(tree).values():
+                words.update(WORD.findall(re.sub(r"\{[^}]*\}", " ", s).lower()))
+        hit = _VOCAB[code] = frozenset(words)
+    return hit
+
+
+def forget() -> None:
+    _VOCAB.clear()

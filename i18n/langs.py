@@ -74,6 +74,7 @@ def invalidate() -> None:
     """Forget the built generated languages (a pack was just generated or topped up)."""
     _GENERATED.clear()
     _WORDS.clear()
+    _packs.forget()
 
 
 def words(path: str, code: str | None = None, default=None):

@@ -10,6 +10,11 @@ ON BY DEFAULT (2026-11-21) and SAFE BY CONSTRUCTION — never deaf to him by acc
 yet, NO verdict for the turn (failing closed waits for a classifier measured on labelled sessions: today's put some of
 his own orders at a distance of 16), or any segment judged his → it passes. Only a turn whose every verdict says
 «another voice» is dropped. Verdicts are consumed by the decision that reads them; `judged` keeps them for the log.
+
+OFF LANGUAGE (R4, 2026-11-24), whatever the switch says: a turn of at most `SHORT_WORDS` words none of which is in the
+account language's packs and one of which is in another language's (`i18n.packs.vocabulary`) is a TV's, not his — the
+speech provider wrote «month.» from two seconds of an English programme on a Spanish account. Any language: the packs
+decide, and a word no pack knows (a name) lets the turn in. Never while the first run is still finding his language.
 """
 from __future__ import annotations
 
@@ -53,6 +58,27 @@ def decide(*, on: bool, enrolled: bool, labels: list[str]) -> tuple[bool, str]:
     return False, "other_voice"
 
 
+#: A turn this short is judged by its words' language: longer ones carry enough for the provider's own language model.
+SHORT_WORDS = 2
+
+
+def off_language(text: str, code: str | None = None) -> bool:
+    """PURE over the packs: is this short turn another language's and not the account's? `code`: the account's."""
+    from i18n import langs, packs
+    words = packs.WORD.findall(str(text or "").lower())
+    if not words or len(words) > SHORT_WORDS:
+        return False
+    if code is None:
+        if langs.first_run_auto():
+            return False
+        code = langs.current_code()
+    own = packs.vocabulary(code)
+    if any(w in own for w in words):
+        return False
+    others = [c for c in (*packs.PRESET, *packs.generated_codes()) if c != code]
+    return any(w in packs.vocabulary(c) for c in others for w in words)
+
+
 def _labels_since(since: float) -> list[str]:
     _state["judged"] = [{"label": lab, "dist": d} for ts, lab, d in _state["verdicts"] if ts >= since]
     return [v["label"] for v in _state["judged"]]
@@ -62,13 +88,16 @@ def judged() -> list[dict]:                     # the verdicts the last decision
     return list(_state["judged"])
 
 
-def admit_now(onset: float = 0.0, now: float | None = None) -> tuple[bool, str]:
+def admit_now(onset: float = 0.0, now: float | None = None, text: str = "") -> tuple[bool, str]:
     """`admit` with no grace, for a judge that runs AFTER the turn closed (the conversation manager's ear closes past
-    its provider's end of turn, after the browser's segment): never on a loop, never waits."""
+    its provider's end of turn, after the browser's segment): never on a loop, never waits. `text`: the turn's words,
+    for the off-language check."""
     now = time.time() if now is None else now
     since = (onset - _SLACK_S) if onset and onset <= now else (now - _FALLBACK_S)
     keep, why = decide(on=_state["on"], enrolled=_state["enrolled"], labels=_labels_since(since))
     _state["verdicts"].clear()
+    if keep and text and off_language(text):
+        return False, "off_language"
     return keep, why
 
 
