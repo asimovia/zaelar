@@ -292,7 +292,8 @@ export function routeEvent(desktop, d) {
       // the observability panel would keep showing rows from the previous session over one just born blank.
       // `clearDebugBuffer()` (already called by reset) empties the RING, not the DOM.
       try { store.newSession(); } catch (_) {}
-    } else if (d.kind === "ask" || d.kind === "task_state") { asks.route(d);   // V2-851: a task's question opens / its row moves on
+    } else if (d.kind === "ask" || d.kind === "task_state" || d.kind === "ask_resolved") { asks.route(d);   // V2-851: a task's question opens / he answers it / its row moves on
+      if (d.kind === "ask_resolved") store.reconcileTasksSoon();   // his answer moved the row: «waiting» → «running»
     } else if (d.kind === "task" && d.runner !== "send") {   // SlowBrain background task lifecycle (a send's steps: its flow, no chip)
       // A deep-brain task started/finished — surface it as a liquid chip flanking the orb so the operator SEES
       // zaelar is working (widget build/modify, web task, …) and how many at once. Removed when it ends.

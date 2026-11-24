@@ -94,9 +94,15 @@ def trace_of(task_id) -> str:
     return str(_row(task_id).get("trace_id") or "")
 
 
+#: A question that wants WORDS from him declares it (`reply: "text"`): only then does the screen draw a field beside
+#: its buttons. A consent question declares its two answers (`consent_ask.yes_no`) and is answered by them alone.
+REPLY_TEXT = "text"
+
+
 def emit_ask(*, task_id: str, ask_id: str, text: str, session: str = "", options=None, among=None,
-             kind: str = KIND_CLARIFY) -> None:
-    """The `ask` event the screen reads. `options` only when the asker declared them, `among` only for ASK_WHICH."""
+             kind: str = KIND_CLARIFY, reply: str = "") -> None:
+    """The `ask` event the screen reads. `options` only when the asker declared them, `among` only for ASK_WHICH,
+    `reply` only when the question asks for words (`REPLY_TEXT`)."""
     extra = {"task_id": str(task_id or ""), "ask_id": str(ask_id or ""), "text": str(text or ""),
              "session": str(session or ""), "title": title_of(task_id),
              "trace": trace_of(task_id),
@@ -105,6 +111,8 @@ def emit_ask(*, task_id: str, ask_id: str, text: str, session: str = "", options
         extra["options"] = [str(o) for o in options]
     if among:
         extra["among"] = [str(t) for t in among]
+    if reply == REPLY_TEXT:
+        extra["reply"] = REPLY_TEXT
     try:
         from voice import observer
         observer.emit(EV_ASK, "❓ ask", text=str(text or "")[:400], role="system", extra=extra)
@@ -119,7 +127,7 @@ def _on_bus(ev: dict) -> None:
     p = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
     emit_ask(task_id=p.get("task_id") or "", ask_id=p.get("ask_id") or p.get("corr_id") or "",
              text=p.get("question") or "", session=p.get("session") or "", options=p.get("options"),
-             kind=str(p.get("kind") or KIND_CLARIFY))
+             kind=str(p.get("kind") or KIND_CLARIFY), reply=str(p.get("reply") or ""))
 
 
 def _subscribe() -> None:
@@ -164,9 +172,36 @@ def row_waits(uid: str, ask_id: str) -> bool:
     return row is None or (row.get("state") == "waiting" and str(row.get("ask_id") or "") == str(ask_id))
 
 
+def same_question(old: dict | None, new: dict | None) -> bool:
+    """Is `new` the question `old` already asks, still unanswered — the same words over the same act and terms? A
+    worker that calls the same held act twice asks ONCE (2026-11-24, his engine: the second ask voided the first, the
+    one he heard, so his «sí» was refused as an answer to a question «that came after it» and the group was never
+    created)."""
+    old, new = old or {}, new or {}
+    from nucleo.circuit import ask_trace
+    return (bool(old.get("ask_id")) and old.get("state") in (None, "pending")
+            and " ".join(str(old.get("question") or "").split()) == " ".join(str(new.get("question") or "").split())
+            and ask_trace.terms_of(old) == ask_trace.terms_of(new)
+            and str(old.get("action") or "") == str(new.get("action") or ""))
+
+
 def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     """Record the question `entry` ({ask_id, question, retained, options, session, …}) on row `uid`: the artefact
-    keeps it, the row waits for his answer, and the question goes on screen. Returns its `ask_id`."""
+    keeps it, the row waits for his answer, and the question goes on screen. Returns its `ask_id` — the one already
+    open when `entry` asks the same thing again (`same_question`): nothing new is kept, said or drawn."""
+    prev = artefact(uid)
+    if uid and same_question(prev, entry) and row_waits(uid, str(prev.get("ask_id") or "")):
+        try:
+            from voice import observer
+            observer.emit(EV_ASK, "❓ ask repeated — the open one stands", text=str(entry.get("question") or "")[:400],
+                          role="system", extra={"cat": "worker", "task_id": uid, "ask_id": str(prev["ask_id"]),
+                                                "repeat_of": str(entry.get("ask_id") or ""), "repeated": True})
+        except Exception as e:  # noqa: BLE001
+            _note(e)
+        return str(prev["ask_id"])
+    if kind_of(entry) == KIND_CONSENT and not [o for o in (entry.get("options") or []) if str(o or "").strip()]:
+        from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
+        entry["options"] = yes_no()
     ask_id = str(entry.get("ask_id") or "")
     from nucleo.circuit import asked_last   # the row that asked him, by id, for his next turn (K2b R6)
     asked_last.note(ask_id)
@@ -191,7 +226,8 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
         bus.emit_sync("worker.ask", {"id": bus_id or uid, "task_id": uid or bus_id, "ask_id": ask_id,
                                      "corr_id": ask_id, "question": str(entry.get("question") or ""),
                                      "session": str(entry.get("session") or ""), "kind": kind_of(entry),
-                                     **({"options": opts} if opts else {})})
+                                     **({"options": opts} if opts else {}),
+                                     **({"reply": REPLY_TEXT} if entry.get("reply") == REPLY_TEXT else {})})
     except Exception as e:  # noqa: BLE001
         _note(e)
     return ask_id
@@ -203,6 +239,7 @@ def reshow(asks) -> int:
     for a in asks or []:
         art = artefact(a["task_id"])
         emit_ask(task_id=a["task_id"], ask_id=a["ask_id"], text=a.get("question") or art.get("question") or "",
-                 session=str(art.get("session") or ""), options=art.get("options"), kind=kind_of(art))
+                 session=str(art.get("session") or ""), options=art.get("options"), kind=kind_of(art),
+                 reply=str(art.get("reply") or ""))
         n += 1
     return n

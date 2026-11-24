@@ -220,7 +220,7 @@ class LangSpec:
     answer_already_given: str = ""
     #: V2-931 — a send's ONE confirmation, asked by the exit door when the worker has it ready ({who}: his contact).
     send_ready_confirm: str = ""
-    #: V2-931 — the RECORD line of an answered confirmation ({name}: his first name, else `operator_generic`).
+    #: V2-931 — the RECORD line of an answered confirmation, said to him («You confirmed with a yes»; `{name}` may still appear: his first name, else `operator_generic`).
     ask_confirmed: str = ""
     ask_refused: str = ""
     operator_generic: str = ""

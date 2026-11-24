@@ -1,7 +1,8 @@
 """V2-931 · An answered confirmation leaves ONE record line, in the system's own colour — RENDERED, both themes.
 
-«Ricard confirms that the message is sent» is neither his bubble nor the agent's: it wears the question card's surface
-and accent edge (`shared-surfaces.css`, tokens only), so it reads as the end of that card. The engine writes it
+«Has confirmado con un sí» is neither his bubble nor the agent's: it wears the receipt's highlighted surface and accent
+edge (`.tq--done`, the face the task's entry shows in place of the card; `shared-surfaces.css`, tokens only), so it
+reads as the end of that card. The engine writes it
 (`nucleo/conversation_host/wall_notes.record`, writer `record`, a note of kind `record`): its `wall` event, as the engine
 emits it, goes through the production router into the real ChatWall in Chromium; the line's class (`cw-msg record`) and its computed colours are
 read from the DOM, in the dark and in the light theme. The phone's sheet (the same wall, its own classes) must class
@@ -120,10 +121,11 @@ def test_the_record_line_is_neither_bubble_in_either_theme(browser_and_port, lan
         assert rec["bg"] not in ("rgba(0, 0, 0, 0)", "transparent"), f"[{theme}] it has no surface of its own"
         assert rec["ink"] not in (you["ink"],), f"[{theme}] its ink is his bubble's"
         assert rec["edgeW"] == "3px" and rec["edge"] != rec["bg"], f"[{theme}] it lost the question card's accent edge"
-    card = pg.evaluate("""() => { const d = document.createElement('div'); d.className = 'tq'; document.body.append(d);
+    # 2026-11-24: it is the card's RECEIPT — the same face as the receipt on the task's entry (`.tq--done`), highlighted.
+    card = pg.evaluate("""() => { const d = document.createElement('div'); d.className = 'tq tq--done'; document.body.append(d);
         const s = getComputedStyle(d); const r = { bg: s.backgroundColor, edge: s.borderLeftColor }; d.remove(); return r; }""")
     rec = pg.evaluate(COLOURS, "#chatwall .cw-msg.record")
-    assert (rec["bg"], rec["edge"]) == (card["bg"], card["edge"]), "it does not wear the question card's surface and edge"
+    assert (rec["bg"], rec["edge"]) == (card["bg"], card["edge"]), "it does not wear the receipt's surface and edge"
     until_sync(lambda: any(m.get("role") == "note" and m.get("kind") == "record" and m.get("text") == LINE[lang]
                            and m.get("state") == "final" for m in json.loads(pg.evaluate(LOG))["lines"]),
                "the record line is kept with the history")

@@ -281,9 +281,12 @@ body:has(.zv.on.off,.zv.on.pausing,.zv.on.starting) .zv-box{
 /* V2-931 — the RECORD line an answered confirmation leaves in the conversation («Ricard confirms …»): neither bubble.
    It wears the question card's own surface and accent edge, so the answer reads as the end of that card. Both shells
    class a row by its role (`cw-msg record` on the desktop wall, `zm-msg record` in the phone's sheet). Tokens only. */
+/* 2026-11-24 — it is HIS answer, said to him («Has confirmado con un sí» / «Has dicho que no»): drawn highlighted, not
+   muted; the same face as the receipt on the task's entry (`.tq--done`). */
 .cw-msg.record,.zm-msg.record{align-self:center;max-width:92%;padding:var(--sp-2) var(--sp-3);text-align:left;
-  border:1px solid var(--hb-line);border-left:3px solid var(--hb-accent);border-radius:var(--hb-r-m);
-  background:var(--hb-bg-soft);color:var(--hb-muted);font-size:var(--fs-caption);font-style:normal}
+  border:1px solid var(--hb-accent);border-left:3px solid var(--hb-accent);border-radius:var(--hb-r-m);
+  background:color-mix(in srgb,var(--hb-accent) 14%,var(--hb-bg-soft));color:var(--hb-ink);font-size:var(--fs-ui);
+  font-weight:600;font-style:normal}
 .tq{display:flex;flex-direction:column;gap:var(--sp-1);margin-top:var(--sp-2);padding:var(--sp-2) var(--sp-3);
   border:1px solid var(--hb-line);border-left:3px solid var(--hb-accent);border-radius:var(--hb-r-m);
   background:var(--hb-bg-soft);min-width:0;flex:none}
@@ -297,6 +300,8 @@ body:has(.zv.on.off,.zv.on.pausing,.zv.on.starting) .zv-box{
 .tq-form .tq-send{flex:none}
 .tq-sent{font-size:var(--fs-caption);color:var(--hb-muted);overflow-wrap:anywhere}
 .tq-err{font-size:var(--fs-caption);color:var(--hb-risk)}
+.tq--done{border-color:var(--hb-accent);background:color-mix(in srgb,var(--hb-accent) 14%,var(--hb-bg-soft))}
+.tq-receipt{font-size:var(--fs-ui);font-weight:600;color:var(--hb-ink)}
 
 /* ---------- PROCESS COUNT (V2-822) — the live number of running processes, the same on both shells ----------
    components/ProcessCount.js; mounted by the desktop's bar (a button) and the phone's dock (riding ☰). A bare number

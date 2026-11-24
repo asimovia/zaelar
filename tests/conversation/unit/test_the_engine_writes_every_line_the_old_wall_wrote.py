@@ -98,12 +98,11 @@ def test_a_notice_the_last_line_already_says_is_not_said_again(ops, cards):
 
 
 def test_an_answered_question_leaves_one_record_line(ops, monkeypatch):
-    from nucleo import wording
+    from i18n import langs
+    from nucleo import process_view
     from nucleo.circuit import ask_trace
-
-    async def word(fact, **kw):
-        return "w11"
-    monkeypatch.setattr(wording, "word_soon", word)
+    monkeypatch.setattr(langs, "current_language", lambda: type("L", (), {"ask_confirmed": "w11"})())
+    monkeypatch.setattr(process_view, "add_line", lambda uid, line: None)
     monkeypatch.setattr(ask_trace, "_his_name", lambda: "w12")
     line = asyncio.run(ask_trace.resolved("u1", {"ask_id": "a1", "question": "w13"}, ask_trace.YES))
     assert line == "w11"

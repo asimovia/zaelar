@@ -102,6 +102,9 @@ def open_wall(browser_and_port):
         pages.append(pg)
         errors: list[str] = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.add_init_script("""window.__boxes = []; const __f = window.fetch; window.fetch = (u, o) => {
+            if (String(u).includes('/api/ui-event')) { try { window.__boxes.push(JSON.parse(o.body)); } catch (_) {} }
+            return __f(u, o); };""")
         pg.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
         pg.route("**/api/tasks?*", engine.tasks)
         pg.route("**/api/tasks/*/answer", engine.answer)
@@ -298,4 +301,53 @@ def test_every_open_question_is_one_card_at_the_foot_with_its_close(open_wall):
     pg.evaluate("() => window.__route({kind: 'task_state', task_id: 'T9', state: 'done', writer: 'settle'})")
     _until_lines(pg, lambda xs: [x["ask"] for x in xs] == ["Z2"], "the closed question's card to leave")
     assert pg.evaluate(_ORDER) == ['cierra todo', 'Voy.', 'pon música', 'Suena.']
+    assert not pg._errors, pg._errors
+
+
+def _boxes(pg):
+    """What the screen reported drawing (`ui_box`), in order: (op, where, task, ask, outcome)."""
+    return pg.evaluate("() => (window.__boxes || []).filter(b => b.kind === 'ui_box').map(b => [b.op, b.where, b.task, b.ask, b.outcome])")
+
+
+def test_a_yes_no_question_is_two_buttons_and_his_answer_closes_it_into_its_receipt(open_wall):
+    """2026-11-24, his engine: a «¿Te creo el grupo…?» card showed Sí/No AND a field; he said «sí» and the card stayed
+    open, in «waiting», while the task went on. A consent question is its two buttons alone (a field only when the
+    question declares `reply: "text"`); his answer — a button, a typed line or his voice, all told by the engine's
+    `ask_resolved` — closes the card on the wall (the engine writes the receipt line there) and turns it into its
+    receipt on the task's entry while the task goes on; every box drawn is reported once (`ui_box`). Disarms: the
+    field drawn beside declared options; `ask_resolved` not routed (the card stays open); the receipt dropped on
+    `running`; `report` never called."""
+    eng = _Engine([_waiting("T1", "A1", "¿Te creo el grupo?", "Crear grupo", ask_kind="consent",
+                            ask_options=["Sí", "No"]),
+                   _waiting("T2", "B1", "¿Qué le pongo de nombre?", "Otro grupo", ask_options=["Amigos"],
+                            ask_reply="text")])
+    pg = open_wall(eng)
+    xs = _until_lines(pg, lambda xs: len(xs) == 2, "both questions on the wall")
+    by = {x["task"]: x for x in xs}
+    assert by["T1"]["opts"] == ["Sí", "No"]
+    assert pg.evaluate("() => document.querySelectorAll('.tq-wall .tq[data-task=\"T1\"] .tq-input').length") == 0, \
+        "a yes/no question grew a field to type in"
+    assert pg.evaluate("() => document.querySelectorAll('.tq-wall .tq[data-task=\"T2\"] .tq-input').length") == 1, \
+        "a question that declared it wants words lost its field"
+    pg.click('.tq-wall .tq[data-task="T1"] .tq-opt >> text=Sí')
+    _until_posts(pg, eng, 1, "the button's answer")
+    assert eng.posts[0] == ("T1", {"ask_id": "A1", "text": "Sí"})
+    # The engine took it (button, typed line or voice — the same event) and the task runs again.
+    eng.rows = [dict(eng.rows[0], state="running", waiting_for="", ask_id=""), eng.rows[1]]
+    pg.evaluate("""() => { window.__route({kind: 'ask_resolved', task_id: 'T1', ask_id: 'A1', outcome: 'yes'});
+                           window.__route({kind: 'task_state', task_id: 'T1', state: 'running', writer: 'worker'}); }""")
+    _until_lines(pg, lambda xs: [x["task"] for x in xs] == ["T2"], "the answered card to leave the wall")
+    pg.evaluate("() => { const s = window.__store; s.setTaskScope('live'); s.setChatTab('procesos'); s.fetchTaskScope('live'); }")
+    got = until_sync(lambda: pg.evaluate("""() => { const r = document.querySelector('.cw-proc-row .tq--done[data-task="T1"]');
+        return r ? r.innerText : null; }"""), "the receipt on the task's entry", timeout_s=10)
+    assert _ES["chat.askSaidYes"] in got and "¿Te creo el grupo?" not in got
+    assert pg.evaluate("() => document.querySelectorAll('.cw-proc-row .tq--done .tq-opt, .cw-proc-row .tq--done .tq-input').length") == 0
+    pg.evaluate("() => window.__route({kind: 'task_state', task_id: 'T1', state: 'done', writer: 'settle'})")
+    until_sync(lambda: pg.evaluate("() => !document.querySelector('.tq--done[data-task=\"T1\"]')"),
+               "the receipt to leave with the ended task", timeout_s=10)
+    boxes = _boxes(pg)
+    assert ["put", "wall", "T1", "A1", ""] in boxes and ["close", "wall", "T1", "A1", ""] in boxes
+    assert ["receipt", "entry", "T1", "A1", "yes"] in boxes
+    assert boxes.count(["put", "wall", "T1", "A1", ""]) == 1, f"a box was reported more than once: {boxes}"
+    assert all(b[0] in ("put", "change", "receipt", "close") for b in boxes), boxes
     assert not pg._errors, pg._errors

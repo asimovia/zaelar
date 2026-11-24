@@ -62,7 +62,11 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
     except Exception as e:  # noqa: BLE001
         _note(e)
     from nucleo.circuit import asker
-    asker.ask(uid, entry, bus_id=str(rec.task_id))
+    got = asker.ask(uid, entry, bus_id=str(rec.task_id))
+    if got and got != corr:            # the same question again: the open one stands, and its id is the answer's
+        _m._ACTS.pop(corr, None)
+        _m._ACTS.setdefault(got, {**entry, "corr_id": got, "ask_id": got})
+        rec.ask_corr = corr = got
     return corr
 
 

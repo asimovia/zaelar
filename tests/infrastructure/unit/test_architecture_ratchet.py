@@ -1302,3 +1302,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # same cause
 _TOTAL_MAX += 14    # 2026-11-24 (search plan, step 0b, auditor's correction): a `noop` start owes its field PRESENT, read from the surface's report (`spec._now_present`), never met on the card's stored state
 _PACKAGE_CEILINGS["nucleo/circuit"] += 14  # same cause
 _TOTAL_MAX += 4     # 2026-11-24 (search plan, step 2 · L7): the worker's widget card carries each action's hint and done_when and the widget's worker_guide
+_TOTAL_MAX += 136   # 2026-11-24 (his yes to the group, lost): the same question asked again is the open one (`asker.same_question`), a consent question declares its yes/no and a field only when it asks for words (`reply`), a parked session keeps its story on its row and his answer is a line of it (`process_view.keep/add_line`), the screen reports each box it draws (`ui_box`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 28  # same cause: `asker.same_question` + the `reply` it carries, the record line from the pack into the task's story
+_PACKAGE_CEILINGS["nucleo/cli"] += 4       # same cause: the worker's ask takes the open question's id when it asks the same again
+_PACKAGE_CEILINGS["server"] += 5           # same cause: `/api/ui-event` takes the `ui_box` kind and its fields

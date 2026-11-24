@@ -2522,6 +2522,8 @@
  "chat.askDismiss": "Cerrar la pregunta",
  "chat.askSend": "Responder",
  "chat.askSent": "Respondido: {text}",
+ "chat.askSaidYes": "Has confirmado con un sí.",
+ "chat.askSaidNo": "Has dicho que no.",
  "chat.askFailed": "La respuesta no ha llegado al agente. Inténtalo de nuevo.",
  "widgets.contactos.group_family": "Familia",
  "widgets.contactos.group_friends": "Amigos",

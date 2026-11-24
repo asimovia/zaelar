@@ -9,6 +9,7 @@ if TYPE_CHECKING:
 
 from loguru import logger
 
+from nucleo import process_view as _process_view   # module level, like the next: lazily inside an ending it hung
 from nucleo.circuit import breadth as _breadth   # module level: imported lazily inside a worker's ending it hung
 
 
@@ -86,6 +87,8 @@ async def _finish(self) -> None:
         self._bus("worker.died", {"id": rec.task_id, "uid": str(getattr(rec, "uid", "") or "")})
     else:
         await _ending(self, rec)
+    if getattr(rec, "parked", False):          # its task goes on: the story the panel showed stays on its row
+        _process_view.keep(rec)
     await _closing(self, rec)
 
 

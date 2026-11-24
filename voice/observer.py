@@ -105,6 +105,10 @@ _CAT = {
     # aliases, and the operator’s own taps on the UI (`ui`). This record ties the “wrong widget”
     # wrong widget” to the PHRASE that requested it (each event carries the turn text + its trace chip).
     "widget": "widget", "ui": "widget",
+    # `ui_box` (2026-11-24): what the SCREEN drew in a box of its own — a task's question put, changed, closed or turned
+    # into its receipt, on the chat wall or on the task's entry (`server/voice_api.ui_event`). Its own kind so a view
+    # can hide the screen's paints without hiding his taps (`ui`) or the engine's own lines (`wall`).
+    "ui_box": "widget",
     "screens": "widget",            # V2-792: a card moved to another screen of the same agent
     "screen": "widget",             # V2-907: a screen's document moved or it answered a canvas order (`screen/report`)
     # `arbiter` (V2-653): the canvas arbiter's verdict for a widget mutation — allow/veto, the tree

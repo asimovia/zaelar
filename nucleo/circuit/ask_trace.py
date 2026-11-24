@@ -8,8 +8,7 @@ colour — «Ricard confirms that the message is sent» / «…does not confirm 
 
 A question's identity is its act and its terms (`terms_of`); the row keeps one question at a time (`asker.ask`), so a
 new one over the same row replaces the one before, and this module says so (`superseded`) and writes the record line
-(`resolved`). The line is worded by a model from the fact (`nucleo/wording`), never a fixed sentence; the language's
-own line is the last resort.
+(`resolved`). The line is the language pack's own (`ask_confirmed`, `ask_refused`): no model, no wait.
 """
 from __future__ import annotations
 
@@ -22,15 +21,6 @@ from loguru import logger
 EV = "ask_resolved"
 YES, NO, SUPERSEDED = "yes", "no", "superseded"
 
-RECORD = (
-    "You write ONE line for the RECORD of a conversation between a person and his assistant, in {language}. It is not "
-    "speech and it is not addressed to anyone: it states, in the third person, what the person decided. Start with "
-    "his name as given. One short clause, no quotes, no preamble, no full stop needed. Say exactly what the fact "
-    "states: what he confirmed or did not confirm, in a few words taken from the question — never tasks, processes "
-    "or inner workings. The examples show the shape, do not copy them. Reply with the line only."
-)
-FACTS = {YES: "{name} CONFIRMED what he was asked. The question was: «{question}»",
-         NO: "{name} did NOT confirm what he was asked; it is not done. The question was: «{question}»"}
 KEYS = {YES: "ask_confirmed", NO: "ask_refused"}
 
 
@@ -81,23 +71,21 @@ def _his_name() -> str:
 
 
 async def resolved(uid: str, entry: dict | None, said: str) -> str:
-    """He answered a confirmation question with a yes or a no: its ONE record line, worded from the fact, goes to the
-    conversation (the wall paints it in the system's colour and keeps it in its place). Returns the line."""
+    """He answered a confirmation question with a yes or a no: its ONE record line — the language pack's, said to him
+    — goes to the conversation (the wall paints it in the system's colour, in place of the closed card) and to the
+    task's story under its entry. Returns the line."""
     if said not in (YES, NO) or not uid:
         return ""
     try:
         from i18n import langs
-        from nucleo import wording
-        name = _his_name()
-        question = " ".join(str((entry or {}).get("question") or "").split())[:300]
-        plain = str(getattr(langs.current_language(), KEYS[said], "") or "").format(name=name)
-        line = await wording.word_soon(FACTS[said].format(name=name, question=question), examples=(plain,),
-                                       fallback=plain, system=RECORD)
+        line = str(getattr(langs.current_language(), KEYS[said], "") or "").format(name=_his_name()).strip()
         if line:
             _emit("✅ he confirmed" if said == YES else "✖ he did not confirm", line, task_id=uid,
                   ask_id=str((entry or {}).get("ask_id") or ""), outcome=said, terms=terms_of(entry))
             from nucleo.conversation_host import wall_notes
             wall_notes.record(line)                 # its line on the chat wall
+            from nucleo import process_view
+            process_view.add_line(uid, line)        # …and in the task's story, under its entry
         return line
     except Exception as e:  # noqa: BLE001
         logger.debug(f"ask_trace: the record line was not written — {e!r}")

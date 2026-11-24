@@ -77,31 +77,57 @@ def test_the_same_question_told_again_supersedes_nothing(world):
     assert [x for x in world if x["kind"] == ask_trace.EV] == []
 
 
+def test_the_same_question_asked_again_under_a_new_id_is_the_open_one(world):
+    """2026-11-24, his engine: the worker called the same held act twice; the second ask (same words, same terms, a new
+    id) voided the first — the one he heard — so his «sí» was refused («another question of ours came after it») and
+    the group was never created. The same question asked again IS the open one: its id, nothing superseded."""
+    from nucleo.cli import worker_api_answer
+    _row("q7")
+    terms = {"widget_id": "mensajeria", "action": "create_group", "payload": {"title": "R y T"}}
+    _ask("q7", "q7-a", "¿Te creo el grupo?", terms)
+    again = {"ask_id": "q7-b", "corr_id": "q7-b", "uid": "q7", "question": "¿Te creo el grupo?", "action": "widget_data",
+             "retained": {"action": "widget_data", "payload": dict(terms)}, "options": ["Sí", "No"]}
+    assert asker.ask("q7", again) == "q7-a"
+    assert [x for x in world if x["kind"] == ask_trace.EV] == [], "the question he heard was superseded"
+    assert ts.task_get("q7")["ask_id"] == "q7-a" and worker_api_answer.refusal("q7-a") == ""
+    assert [x["ask_id"] for x in world if x["kind"] == asker.EV_ASK and x.get("repeated")] == ["q7-a"]
+
+
+def test_a_consent_question_declares_its_yes_and_no(world):
+    _row("q8")
+    entry = {"ask_id": "q8-a", "corr_id": "q8-a", "uid": "q8", "question": "¿Lo borro?", "action": "widget_data",
+             "retained": {"action": "widget_data", "payload": {"id": 1}}}
+    asker.ask("q8", entry)
+    from nucleo.request.consent_ask import yes_no
+    assert asker.artefact("q8")["options"] == yes_no() and "reply" not in asker.artefact("q8")
+
+
 @pytest.mark.parametrize("lang,name,said,line", [
-    ("es", "Ricard Fabra", "yes", "Ricard lo confirma."), ("es", "", "no", "El operador no lo confirma."),
-    ("en", "Quinn Ferrer", "yes", "Quinn confirms it."), ("en", "", "no", "The operator does not confirm it."),
+    ("es", "Ricard Fabra", "yes", "Has confirmado con un sí."), ("es", "", "no", "Has dicho que no."),
+    ("en", "Quinn Ferrer", "yes", "You confirmed with a yes."), ("en", "", "no", "You said no."),
 ])
-def test_his_answer_leaves_one_record_line_with_his_name(world, monkeypatch, lang, name, said, line):
+def test_his_answer_leaves_one_record_line_said_to_him(world, monkeypatch, lang, name, said, line):
     monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
     from memory import api as memory
     monkeypatch.setattr(memory, "state", lambda: {"operator_name": name})
     entry = {"ask_id": "q3-a", "uid": "q3", "question": "The message for Odile is ready — shall I send it?",
              "retained": {"action": "widget_data", "payload": {}}}
-    assert asyncio.run(ask_trace.resolved("q3", entry, said)) == line      # the suite's wording is offline: the plain line
+    assert asyncio.run(ask_trace.resolved("q3", entry, said)) == line      # the pack's own line, no model
     (ev,) = [e for e in world if e["kind"] == ask_trace.EV]
     assert (ev["text"], ev["outcome"], ev["task_id"], ev["ask_id"]) == (line, said, "q3", "q3-a")
 
 
-def test_the_line_is_worded_from_the_fact_as_a_record_not_as_speech(world, monkeypatch):
-    from memory import api as memory
-    from nucleo import wording
-    seen = []
-    monkeypatch.setattr(memory, "state", lambda: {"operator_name": "Ricard"})
-    monkeypatch.setattr(wording, "_ask", lambda system, user, seat: seen.append((system, user)) or "Ricard confirma que mandemos el mensaje a Odile")
-    entry = {"ask_id": "q4-a", "uid": "q4", "question": "El mensaje para Odile está listo, ¿se lo mando?", "retained": {"action": "x"}}
-    assert asyncio.run(ask_trace.resolved("q4", entry, "yes")) == "Ricard confirma que mandemos el mensaje a Odile"
-    system, user = seen[0]
-    assert "RECORD" in system and "third person" in system and "Ricard CONFIRMED" in user and "¿se lo mando?" in user
+def test_the_line_is_the_packs_and_also_lands_in_the_tasks_story(world, monkeypatch):
+    """2026-11-24, his rule: whichever way he answered, the card closes into «Has confirmado con un sí» / «Has dicho
+    que no» — on the wall AND in the task's activity. No model words it."""
+    from nucleo import process_view, wording
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "es")
+    monkeypatch.setattr(wording, "_ask", lambda *a, **k: pytest.fail("the record line went through a model"))
+    added = []
+    monkeypatch.setattr(process_view, "add_line", lambda uid, line: added.append((uid, line)))
+    entry = {"ask_id": "q4-a", "uid": "q4", "question": "¿Te creo el grupo?", "retained": {"action": "x"}}
+    assert asyncio.run(ask_trace.resolved("q4", entry, "no")) == "Has dicho que no."
+    assert added == [("q4", "Has dicho que no.")]
 
 
 def test_only_a_yes_or_a_no_to_a_consent_question_leaves_a_line(monkeypatch):

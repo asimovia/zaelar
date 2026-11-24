@@ -261,9 +261,13 @@ async def ui_event(payload: dict):
       them, a DOWN agent painted as live, a zombie speaker, or a mic that is not released leave no line at all (the
       log only had the operator INTENTION, `orb:power`, not reality).
 
+    - **`kind="ui_box"`** (2026-11-24): what the screen DREW in a box of its own on the chat wall or on a task's
+      entry — a task's question put, changed, closed, or turned into its receipt once he answered — with `where`,
+      `task`, `ask`, `op`, `outcome` and the box's words. Its own kind so the visor and the Master can hide it.
+
     Best-effort: this can never break the frontend reporting it."""
     kind = str((payload or {}).get("kind") or "ui")
-    if kind not in ("ui", "widget"):
+    if kind not in ("ui", "widget", "ui_box"):
         kind = "ui"
     label = str((payload or {}).get("action") or (payload or {}).get("label") or "")[:60]
     src = str((payload or {}).get("src") or "user")
@@ -273,17 +277,18 @@ async def ui_event(payload: dict):
         extra["id"] = str(wid).split("::", 1)[0].strip().lower()
     # `prev`/`reason`/`cause` make a transition READABLE: which state it came from and why it moved. Without them,
     # `agent:state stalled` does not say whether we came from `live` (it fell) or from `starting` (it never came up).
-    for k in ("where", "state", "detail", "prev", "reason", "cause", "dev"):
+    for k in ("where", "state", "detail", "prev", "reason", "cause", "dev", "task", "ask", "op", "outcome"):
         v = (payload or {}).get(k)
         if v is not None:
             extra[k] = str(v)[:120]
+    text = str((payload or {}).get("text") or "")[:300] if kind == "ui_box" else ""
     if extra["src"] == "frontend":
         # A client STATE transition (the tab went to the foreground, the agent state moved) is not a person doing
         # anything: it must not keep a hosted engine awake nor count as a session's activity (`paced`).
         from observability.identity import paced
         with paced():
-            return JSONResponse(emit(kind, label, extra=extra))
-    return JSONResponse(emit(kind, label, extra=extra))
+            return JSONResponse(emit(kind, label, text=text, extra=extra))
+    return JSONResponse(emit(kind, label, text=text, extra=extra))
 
 
 def open_instances() -> list[str]:

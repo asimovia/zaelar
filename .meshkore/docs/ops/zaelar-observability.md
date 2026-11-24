@@ -516,6 +516,24 @@ client's **transitions** enter through the same channel (`api.uiState(action, {.
 | `audio:out` | `state` ∈ `attached\|released` | The attach is visible (`🔈 TrackSubscribed`); the **release** is logged too, so a zombie speaker leaves a trace |
 | `tab:visibility` | `state` ∈ `hidden\|visible` | `requestAnimationFrame` does NOT run in a background tab, and the visualizer and several guards depend on rAF: it tells «it froze» from «you were in another app» |
 
+### `ui_box` — what the screen DREW in a box of its own (2026-11-24)
+
+A task's question is a box the SCREEN draws twice — at the foot of the chat wall and under the task's entry — from the
+engine's `ask` / `ask_resolved` / `task_state` events. What it actually drew enters the same channel
+(`POST /api/ui-event`, `kind="ui_box"`, `src="frontend"`, paced), once per change and per place
+(`components/TaskAsk.js::report`):
+
+| Label | Fields | When |
+|---|---|---|
+| `ask:put` | `where` ∈ `wall\|entry` · `task` · `ask` · text = the question | a card appeared there |
+| `ask:change` | same | the task's card now asks something else (a new `ask_id`) |
+| `ask:receipt` | same + `outcome` ∈ `yes\|no` · text = the receipt | he answered (a button, a typed line or his voice): on the entry the card became «You confirmed with a yes» / «You said no» |
+| `ask:close` | same | the card left that place (answered, on the wall; the task ended, on the entry) |
+
+The receipt line the engine itself writes into the conversation is a `wall` event (`writer: record`), and the answer
+it records is `ask_resolved`. Its own kind so the viewer and the Master can hide the screen's paints with one chip,
+without hiding his taps (`ui`) or the engine's lines (`wall`). Mirror: the Master's `obsTaxonomy.js`.
+
 ### Device health — `🎤 mic health` / `🔈 spk health` (V2-788)
 
 Rows `kind="client"` (POST `/api/client-log`) written by `frontend/app/services/device-health.js` on every
