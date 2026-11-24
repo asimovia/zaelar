@@ -36,7 +36,7 @@ def test_the_stream_error_closes_it_and_hands_the_decision_over():
     ("services/status.js", "if (!asleep()) refreshStatus();"),
     ("services/daemon.js", "!asleep()"),
     ("update/watch.js", "!asleep()"),
-    ("services/session-lk.js", "if (started && !asleep()) start();"),
+    ("services/session-lk.js", "want: () => _want && !_blockedRetry && !asleep(),"),
     ("services/session-lk.js", "_hb = setInterval(() => { if (asleep()) return;"),
     ("services/debugbus.js", "if (asleep()) setTimeout(retry, 5000); else startDebugBus();"),
 ])

@@ -78,7 +78,9 @@ def test_a_stopped_session_leaves_the_tap_open():
     # A parked tap that outlives its session is an agent that comes back deaf, and the operator would have
     # no way to tell that from a broken microphone.
     s = _src(SESSION)
-    head = s.split("export async function stop() {", 1)[1][:400]
+    # voz a tope V3: his `stop()` clears the intention and runs the teardown, `_down()` — every stop passes there
+    assert "return _down();" in s.split("export async function stop() {", 1)[1][:200]
+    head = s.split("async function _down() {", 1)[1][:400]
     assert "wake.stop()" in head and "setTapParked(false)" in head
 
 

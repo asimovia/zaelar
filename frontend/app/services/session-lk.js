@@ -53,6 +53,9 @@ function micAec() {
   catch (_) { return undefined; }
 }
 let started = false, starting = false;
+// HIS INTENTION to have the voice (voz a tope V3): set by `start()`, cleared only by HIS `stop()`; a room that fell is
+// torn down by `_down()`, which keeps it, so the reconnection policy brings the room back.
+let _want = false;
 
 // SESSION GENERATION. Bumped by every `stop()`, invalidating any `start()` still in flight.
 //
@@ -436,7 +439,16 @@ const _micDevice = createMicDevice({
   current: () => stream,
   probe: async () => { const tr = stream && stream.getAudioTracks()[0]; return tr ? { ended: tr.readyState === "ended", muted: tr.muted, level: tr.enabled ? await sentLevel(room) : null } : null; },
   republish: async () => { await republishMic({ room, track: stream && stream.getAudioTracks()[0], closed: mic.muted() || _tapParked, wrap: (tr) => new LocalAudioTrack(tr) }); mic.readWire(); },
-  restart: async () => { try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {} await stop(); return start(); },
+  restart: async () => { try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {} await _down(); return start(); },
+  // voz a tope V3: the smallest repair first — the context resumed and the live track enabled again, in place
+  soften: async () => {
+    try { audio.resumeContext(); } catch (_) {}
+    const tr = stream && !stream.__silent && stream.getAudioTracks()[0];
+    if (!tr || tr.readyState === "ended" || tr.muted) return false;
+    tr.enabled = !_tapParked;
+    return true;
+  },
+  roomUp: () => !!room && room.state === ConnectionState.Connected,
   log: (what, e) => {
     if (e && what === "reopen_failed") health.micCaptureResult(e);   // a refused retake is the mic's health, not a log
     try { api.clientLog("🎙️ mic " + what, { text: e ? String(e.name || e) : what, state: what }); } catch (_) {}
@@ -445,14 +457,27 @@ const _micDevice = createMicDevice({
 // 2026-11-16 — the SYSTEM lost the capture track (`device-health.onMicLost`): take the device again, while his mic is
 // open and a real capture backs the session. Bounded inside `mic-device.revive`; past the bound the icon stays red
 // and his tap (`recoverMic`) gets one more try.
+// voz a tope V3 (session 910ebe59): a chat-only session born of a TRANSIENT refusal (`__transient`: iOS answers
+// NotReadableError while its audio is interrupted) is a mic not taken YET — revived like a lost one, the real capture
+// replacing the silent track in the same room. A permanent denial keeps the chat-only session until his gesture.
 function _reviveMic(why, opts) {
-  if (!started || !stream || stream.__silent || mic.muted()) return Promise.resolve(false);
-  const g = _gen;
+  if (!started || !stream || (stream.__silent && !stream.__transient) || mic.muted()) return Promise.resolve(false);
+  const g = _gen, silent = !!stream.__silent;
   return _micDevice.revive(() => g !== _gen || mic.muted(), opts).then((ok) => {
-    try { api.clientLog(ok ? "🎙️ mic revived" : "🎙️ mic not revived", { text: String(why), state: ok ? "revived" : "revive_failed" }); } catch (_) {}
+    try { api.clientLog(ok ? (silent ? "🎙️ real mic taken" : "🎙️ mic revived") : "🎙️ mic not revived", { text: String(why), state: ok ? "revived" : "revive_failed" }); } catch (_) {}
+    if (ok && silent) { _realMic.cancel(); health.micCaptureResult(null); store.setMicBlocked({ show: false, msg: "" }); }
     return ok;
   });
 }
+// The real mic over a transient refusal, retried with backoff (and at once on visible, pageshow, a route change).
+const _TRANSIENT_MIC = new Set(["NotReadableError", "AbortError"]);
+const _realMic = arrival.createReconnect({
+  want: () => !!stream && !!stream.__transient && !mic.muted(),
+  start: () => _reviveMic("retry", { force: true }).then((ok) => { if (!ok) _realMic.schedule(); }),
+  backoff: [1500, 3000, 6000, 12000, 30000],
+});
+const _realMicNow = (why) => { if (stream && stream.__transient) { _realMic.now(0); try { api.clientLog("🎙️ real mic asked", { text: why }); } catch (_) {} } };
+try { navigator.mediaDevices.addEventListener("devicechange", () => _realMicNow("devicechange")); } catch (_) {}
 // V2-910 — the red mic's tap (`mic-recover.js`): this engine hands in what it owns.
 export const recoverMic = createMicRecover({
   started: () => started, start: () => start(), stop: () => stop(), revive: (why, o) => _reviveMic(why, o),
@@ -613,6 +638,7 @@ function _abortedStartup(gen, captured) {
 
 export async function start() {
   if (started || starting) return;
+  _want = true;
   // Another tab holds the session and the 3 s retry below is armed: only that timer retries. main.js's
   // `ensureVoice` effect re-runs the moment `starting` drops, so without this line a tab that lost the lock
   // (another window stole it) re-asked ~140 times a second instead of every 3 s (measured 2026-09-27).
@@ -655,6 +681,7 @@ export async function start() {
       console.warn("[zaelar] voice startup refused: the server says the agent is STOPPED (⏻ off)");
       api.uiEvent("voice:refused", { reason: "server_stopped", src: "frontend" });
       store.setPowerOff(true); mic.setMuted(true, "server-stopped"); store.setBotMuted(true);   // V2-654: the door
+      _want = false;
       starting = false; store.setStarting(false); store.setConnState("—");
       if (!_everBooted) _unblockBoot();   // don't leave the UI stuck on the splash: there's nothing to wait for
       return;
@@ -703,8 +730,9 @@ export async function start() {
         // A refused mic (denied, no device, a policy) is no reason to have no session: without one the engine takes
         // no typed line either. The session comes up CHAT-ONLY on a silent track — he types, the agent answers — and
         // the mic says why it is off. With no audio context the refusal stands, and the catch below gates it.
-        if (!micDenial.isRefusal(err)) throw err;
+        if (!micDenial.isRefusal(err) && !_TRANSIENT_MIC.has(err && err.name)) throw err;
         try { captured = micDenial.silentStream(); } catch (_) { throw err; }
+        captured.__transient = _TRANSIENT_MIC.has(err.name);   // the real mic is asked for again (`_realMic`)
         health.micCaptureResult(err);
         store.setMicBlocked({ show: true, msg: err.name === "NotAllowedError" ? t("voice.mic_denied") : t("voice.mic_in_use") });
         try { api.clientLog("🎙️ chat-only session", { text: `mic refused (${err.name}): session without a mic`, state: "chat_only" }); } catch (_) {}
@@ -716,6 +744,7 @@ export async function start() {
     // nobody else will do it: the operator would be left with the browser's red dot lit over a stopped agent.
     if (gen !== _gen) return _abortedStartup(gen, captured);
     stream = captured; streamKey = key; _micDevice.reset();
+    if (captured.__transient) _realMic.schedule();
     if (mic.muted()) captured.getAudioTracks().forEach((tr) => { tr.enabled = false; });   // closed from the first frame
     if (!captured.__silent) health.micCaptureResult(null);
     health.watchMicTrack(captured.getAudioTracks()[0]);
@@ -756,7 +785,7 @@ export async function start() {
     // here), `/api/token` says so with a 409 instead of a JWT. Undo what's ALREADY open (mic + observability
     // session) instead of carrying `token: undefined` forward into a LiveKit room that will never connect.
     if (!ok) {
-      started = false; store.setStarted(false);
+      started = false; store.setStarted(false); _want = false;
       store.setPowerOff(true); mic.setMuted(true, "server-stopped"); store.setBotMuted(true);   // V2-654: the door
       api.obsSessionEnd("engine_stopped");
       try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
@@ -766,6 +795,7 @@ export async function start() {
     }
     if (gen !== _gen) return _abortedStartup(gen, null);   // do not build a room for a session that no longer exists
     room = new Room({ adaptiveStream: false, dynacast: false });
+    const _r = room;
     room.on(RoomEvent.TrackSubscribed, (track) => {
       // INSTRUMENTATION (2026-07-23, "nothing plays" with no apparent server-side cause): the server confirms TTS
       // (TTSMetrics with audio>0) but the operator hears nothing — we need to see EXACTLY where it breaks in the
@@ -823,8 +853,7 @@ export async function start() {
     room.on(RoomEvent.ConnectionStateChanged, (st) => {
       if (st === ConnectionState.Connected) {
         store.setConnState(t("voice.conn_connected"), true); store.hideAlert();
-        _recTries = 0;                                   // link is back → refresca el presupuesto de reintentos
-        if (_recTimer) { clearTimeout(_recTimer); _recTimer = null; }   // cancela cualquier reintento en cola
+        _rec.connected();                                // the link is back: the backoff starts again from its first step
         // RECONCILE the canvas: the server may have restarted while the page was open → its `open_widgets`
         // became empty/stale while the screen kept showing widgets, and NOBODY pushed them again until the
         // next canvas change → the brain "did not know" what the operator had in front of them (or thought they had
@@ -844,7 +873,7 @@ export async function start() {
       else if (st === ConnectionState.Disconnected) { store.setConnState("—"); if (started) store.setBotSpeaking(false); }
       else store.setConnState(String(st));
     });
-    room.on(RoomEvent.Disconnected, () => { if (started) autoReconnect(); });
+    room.on(RoomEvent.Disconnected, () => { if (room === _r && started) autoReconnect("disconnected"); });
     room.on(RoomEvent.ParticipantConnected, (p) => {
       if (!arrival.agentPresent(room)) return;
       if (_agentWatch) { _agentWatch(); _agentWatch = null; }
@@ -852,6 +881,9 @@ export async function start() {
       health.setCondition("mic", "no_agent", false, "agent joined");
       try { api.clientLog("🤖 agent in the room", { text: String((p && p.identity) || ""), state: "agent_joined" }); } catch (_) {}
     });
+    // voz a tope V3 (session 25e4c7d0): the agent leaving a room still `Connected` left the page deaf until the lock
+    // expired. An empty room is an empty room however it got empty: the bounded way out of a room no agent joined.
+    room.on(RoomEvent.ParticipantDisconnected, (p) => _agentLeft(_r, p));
     // Debug-bus contract messages (topic "vl2", voice/engine/pipeline/instrument.py). During the FIRST boot the
     // agent reports ordered milestones — {type:"boot", phase:"memoria"|"reflejo"} as each subsystem comes online —
     // and finally {type:"ready"} = init done (voice live + memory composed + warm), emitted BEFORE zaelar greets.
@@ -899,12 +931,11 @@ export async function start() {
     _startHeartbeat();                 // keep the single-session lock while alive
     starting = false; store.setStarting(false);
     if (_agentWatch) _agentWatch();
-    const _r = room;
     _agentWatch = arrival.watchAgent(room, () => {
       _agentWatch = null;
       if (room !== _r) return;          // a newer room is already up
       try { api.clientLog("🤖 no agent in the room", { text: "a new room is asked for", state: "agent_missing" }); } catch (_) {}
-      stop().then(() => _noAgent(_agentRetry));
+      _down().then(() => _noAgent(_agentRetry));
     });
   } catch (err) {
     starting = false; store.setStarting(false); started = false; store.setStarted(false); store.setConnState("error"); console.error(err);
@@ -917,38 +948,45 @@ export async function start() {
       store.setMicBlocked({ show: true, msg: n === "NotAllowedError" ? t("voice.mic_denied") : t("voice.mic_in_use") });
     }
     if (!_everBooted) _unblockBoot();   // a failed boot must never leave the UI locked — let the user retry
-    try { await stop(); } catch (_) {}
+    try { await _down(); } catch (_) {}
+    // a start that failed on the way (network, token, room) is the policy's to retry; a refused mic waits for his gesture
+    if (!micDenial.isRefusal(err) && n !== "NotReadableError" && n !== "OverconstrainedError") _rec.schedule();
   }
 }
 
-// RESILIENT AUTO-RECONNECT for network changes (fix 2026-07-29). The typical trigger —moving from wifi to hotspot or
-// another location—can take 5-15s to settle (DHCP + wifi association), so 2 quick attempts (the old behavior) ALWAYS
-// failed and fell into "Lost connection". Now we retry with BACKOFF over a wide window (~40s),
-// showing the transient "reconnecting…" state (like Zoom/Meet — never "reload the page"). Signaling runs
-// over loopback (survives the IP change) and the server no longer fixes node-ip (it offers the current IP), so an attempt
-// made AFTER the network settles reconnects on its own. Only when the full window expires do we notify in the top
-// banner (with retry), and we STILL keep trying in the background. We also listen for the browser's `online` event
-// navegador para reconectar YA en cuanto vuelve la red, sin esperar al siguiente tick del backoff.
-let _recTries = 0, _recTimer = null;
-const _REC_BACKOFF = [1000, 2000, 3000, 5000, 8000, 8000, 8000, 8000];   // ~43s de ventana; cubre un cambio de red
-function autoReconnect() {
-  if (!started || _recTimer) return;                    // ya hay un reintento en cola → no solapar
-  const i = Math.min(_recTries, _REC_BACKOFF.length - 1);
-  if (_recTries >= _REC_BACKOFF.length) {               // ventana agotada → avisa (banda superior) pero SIGUE sola
-    store.showAlert(t("voice.alert_lost_network"),
-      () => { _recTries = 0; if (_recTimer) { clearTimeout(_recTimer); _recTimer = null; } stop(); setTimeout(start, 300); });
-  }
-  _recTries++; store.setConnState(t("voice.conn_reconnecting"));
-  stop();
-  _recTimer = setTimeout(() => { _recTimer = null; if (started && !asleep()) start(); }, _REC_BACKOFF[i]);
+// The agent left room `r` while the page is still in it: no agent remains → a new room, bounded (`_noAgent`).
+function _agentLeft(r, p) {
+  if (room !== r || !started || !arrival.isAgent(p) || arrival.agentPresent(r) || asleep()) return;
+  try { api.clientLog("🤖 agent left the room", { text: String((p && p.identity) || ""), state: "agent_left" }); } catch (_) {}
+  _down().then(() => _noAgent(_agentRetry));
 }
-// The network is back (wifi/hotspot switch complete) → if we have a session, reconnect NOW without waiting for backoff.
+
+// RESILIENT AUTO-RECONNECT, one policy for both shells (`voice-arrival.js::createReconnect`, voz a tope V3): a room
+// that reached `Disconnected` while he wants the voice is asked for again with backoff (~40 s, a network switch); while
+// LiveKit is `Reconnecting` it is LiveKit's to heal (it retries at once on `online`). Keyed to `_want`, never `started`.
+const _rec = arrival.createReconnect({
+  want: () => _want && !_blockedRetry && !asleep(),
+  start: () => start(),
+  onExhausted: () => store.showAlert(t("voice.alert_lost_network"), () => { _rec.now(300); }),
+});
+function autoReconnect(why) {
+  if (!_want) return;
+  try { api.clientLog("📶 room dropped", { text: String(why), state: "reconnect", tries: _rec.tries }); } catch (_) {}
+  store.setConnState(t("voice.conn_reconnecting"));
+  _down();
+  _rec.schedule();
+}
+// The network is back, or the page is shown again (bfcache, a `freeze` where LiveKit closed the room): now.
+function _resumeVoice(why) {
+  if (!_want || started || starting || asleep()) return;
+  try { api.clientLog("📶 voice resumes", { text: String(why), state: "resume" }); } catch (_) {}
+  store.setConnState(t("voice.conn_reconnecting"));
+  _rec.now(why === "online" ? 500 : 0);
+}
 try {
-  window.addEventListener("online", () => {
-    if (!started || asleep()) return;
-    _recTries = 0; if (_recTimer) { clearTimeout(_recTimer); _recTimer = null; }
-    store.setConnState(t("voice.conn_reconnecting")); stop(); setTimeout(start, 500);
-  });
+  window.addEventListener("online", () => _resumeVoice("online"));
+  window.addEventListener("pageshow", () => { _resumeVoice("pageshow"); _realMicNow("pageshow"); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { _resumeVoice("visible"); _realMicNow("visible"); } });
 } catch (_) {}
 
 // ── V2-749 · THE CHEAP EAR, AND WHEN THE TAP IS ALLOWED TO CLOSE ───────────────────────────────────────
@@ -1034,7 +1072,14 @@ function _installHealth() {
   });
 }
 
+/** HIS stop (⏻, a hand, the voice taken elsewhere): the intention goes with it, and so does any pending reconnect. */
 export async function stop() {
+  _want = false;
+  _rec.cancel();
+  return _down();
+}
+// The session's teardown. A room that fell, an empty room, a mic swap: the intention stays (see `_want`).
+async function _down() {
   _gen++;   // invalidates any `start()` in flight — see the SESSION GENERATION note above
   // V2-749 — a stopped session never leaves the tap parked. A park that outlives its session is an agent
   // that comes back deaf, and from the outside that looks like a broken microphone, not like a bug.

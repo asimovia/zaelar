@@ -23,15 +23,20 @@ export const REVIVE_WINDOW_MS = 60000;
 // the server got 44 chunks of pure silence. So the old tracks are stopped before the device is asked for again, and a
 // revived capture must show audio leaving within `VERIFY_MS` (`probe()` → {ended, muted, level}; level = the sender's
 // own reading, null where the browser does not say). Not flowing → republished once; still not → the session restarts.
+// 2026-11-24 (voz a tope V3) — THE SMALLEST THING THAT BROKE IS WHAT IS REPAIRED. A revive first tries the track in
+// place (`soften()`: the audio context resumed, a live unmuted track enabled again) and asks the browser for a new
+// capture only when that does not flow; and a capture that still does not flow never restarts the session while the
+// room is connected (`roomUp()`): only a room that dropped or that the agent left opens another one. On iOS a fresh
+// room per interruption was a fresh page of trouble; a connected room with a red mic waits for his tap instead.
 export const VERIFY_MS = 2500;
 export const VERIFY_STEP_MS = 250;
 
 /** `acquire()` → a fresh MediaStream; `adopt(stream)` swaps it into the session; `log(what, err)` is the audit.
  *  `current()` is the stream in use; `probe`/`republish`/`restart` prove and escalate a revive (all optional). */
 export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Date.now(), current = () => null,
-                                  probe = null, republish = null, restart = null,
+                                  probe = null, republish = null, restart = null, soften = null, roomUp = () => false,
                                   wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  let released = false, pending = null, revives = [];
+  let released = false, pending = null, reviving = null, revives = [];
   async function flows() {
     for (let t = 0; ; t += VERIFY_STEP_MS) {
       const p = await probe();
@@ -64,31 +69,43 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
     },
     /** The system lost the track: take the device again (bounded). `force` = his tap, which always gets a try. */
     revive(isStale = () => false, { force = false } = {}) {
-      if (pending) return pending;   // one revive at a time: a second loss while one is being proved is the same loss
+      if (reviving) return reviving;   // one revive at a time: a second loss while one is being proved is the same loss
+      if (pending) return pending;
       const t = now();
       revives = revives.filter((at) => t - at < REVIVE_WINDOW_MS);
       if (!force && revives.length >= REVIVE_MAX) { log("revive_bounded"); return Promise.resolve(false); }
       revives.push(t);
-      const old = current();
-      if (old && !old.__silent) { try { old.getAudioTracks().forEach((tr) => tr.stop()); } catch (_) {} }
-      released = true;
-      log("revive");
-      return this.reacquire(isStale, { prove: true });
+      reviving = (async () => {
+        try {
+          // the track in place first: no new capture (on iOS a new capture interrupts the audio session again)
+          if (soften && !isStale() && await soften() && (!probe || await flows())) { log("revived_in_place"); return true; }
+          const old = current();
+          if (old && !old.__silent) { try { old.getAudioTracks().forEach((tr) => tr.stop()); } catch (_) {} }
+          released = true;
+          log("revive");
+          return await this.reacquire(isStale, { prove: true });
+        } finally { reviving = null; }
+      })();
+      return reviving;
     },
     /** Ask for the device again and adopt it. `isStale()` is read once the browser answered: a session stopped, or
      *  the mic closed again, meanwhile — the fresh stream is closed at once and the device stays released. */
     reacquire(isStale = () => false, { prove = false } = {}) {
       if (!released) return Promise.resolve(false);
       if (pending) return pending;
+      const prev = current();
       pending = (async () => {
         try {
           const fresh = await acquire();
           if (isStale()) { try { fresh.getTracks().forEach((tr) => tr.stop()); } catch (_) {} return false; }
           await adopt(fresh);
           released = false;
+          // a chat-only session's silent stream, replaced by the real capture in the same room: close it now
+          if (prev && prev.__silent) { try { prev.getTracks().forEach((tr) => tr.stop()); } catch (_) {} }
           if (!prove) { log("reacquired"); return true; }
           if (await proved(isStale)) { log("reopened"); return true; }
           if (isStale() || !restart) { log("not_flowing"); return false; }
+          if (roomUp()) { log("not_flowing_room_up"); return false; }   // a connected room is never torn down for its mic
           log("restart");
           await restart();
           return true;

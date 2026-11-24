@@ -73,5 +73,5 @@ def test_the_session_hands_in_what_proves_a_revive():
                 "restart: async"):
         assert key in body, f"the session engine does not hand in `{key}`"
     restart = body[body.index("restart: async"):]
-    assert restart.index("tr.stop()") < restart.index("await stop()"), \
+    assert restart.index("tr.stop()") < restart.index("await _down()"), \
         "a restart stops the dead capture first, or the warm park hands the same muted track back"

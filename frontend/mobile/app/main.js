@@ -3,7 +3,7 @@
 // CSS, the PWA plumbing. Order matters as on the desktop: the deck wrapper before the Deck, the dock before --dock-h.
 
 import { h, mount, $ } from "../../app/core/dom.js?v=2";
-import { createEffect } from "../../app/core/reactive.js?v=2";
+import { createEffect, untrack } from "../../app/core/reactive.js?v=2";
 import * as store from "../../app/core/store.js?v=2";
 import * as firstRun from "../../app/core/first-run.js?v=1";
 import * as session from "../../app/services/session.js?v=3";
@@ -160,9 +160,12 @@ function ensureVoice() {
 }
 // V2-765 — the language picker lifts the gate: the `run` event drops `powerOff`, and this brings the voice up
 // without waiting for another tap; the mic and speaker the boot probe muted come back as with ⏻ ON.
+// UNTRACKED (voz a tope V3, as the desktop since node 3.199): the effect follows ⏻, the veil and the consent only.
+// Reading `started`/`starting` here made every dropped room and every failed start relaunch at once, with no backoff;
+// a fallen room is the session's reconnection policy's to bring back (`session-lk.js`, `_want`).
 createEffect(() => {
   if (store.powerOff() || store.langOnboardOpen() || consent.pending()) return;
-  ensureVoice();
+  untrack(ensureVoice);
 });
 document.addEventListener("hb:language-ready", () => {
   mic.setMuted(false, "language-ready");

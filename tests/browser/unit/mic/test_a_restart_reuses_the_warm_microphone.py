@@ -27,7 +27,8 @@ def test_start_takes_the_warm_stream_before_asking_the_browser():
 
 
 def test_stop_parks_the_stream_and_livekit_does_not_kill_it():
-    stop = _fn("stop")
+    assert "return _down();" in _fn("stop"), "his stop runs the one teardown (voz a tope V3)"
+    stop = _fn("_down")
     assert "_parkMic(stream" in stop, "stop() must park the stream, not stop its tracks"
     assert "room.disconnect(false)" in stop, "LiveKit stops local tracks on disconnect unless told not to"
     assert not re.search(r"stream\.getTracks\(\)\.forEach\(t => t\.stop\(\)\)", stop)

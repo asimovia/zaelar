@@ -85,3 +85,47 @@ export function noSession(state, start, reconnect, log = () => {}, now = () => D
     return act;
   };
 }
+
+/** Is this participant an agent? (the same test `agentPresent` applies to the room) */
+export function isAgent(p) {
+  return !!(p && (p.isAgent || String(p.identity || "").startsWith("agent-")));
+}
+
+// ── ONE RECONNECTION POLICY, BOTH SHELLS (voz a tope V3, 2026-11-24) ────────────────────────────────────────────
+// The person's INTENTION to have the voice (`want`) is not the session's state (`started`): a fallen room drops
+// `started`, never the intention. The old desktop path tied the two — its retry ran only `if (started)`, right after a
+// stop that cleared it, so a dropped room never came back — and the phone shell restarted from an effect that read
+// `started`, so every drop (and every failed start) relaunched at once, with no backoff. One policy now: a room that
+// fell while he wants the voice gets ONE `start()` per step of the backoff; the network coming back, or the page
+// shown again, tries NOW; reaching the room resets the steps. Past the window it says so and keeps trying.
+export const RECONNECT_BACKOFF_MS = [1000, 2000, 3000, 5000, 8000, 8000, 8000, 8000];   // ~43 s, a network switch
+
+export function createReconnect({ want, start, onExhausted = () => {}, backoff = RECONNECT_BACKOFF_MS,
+                                  setT = setTimeout, clearT = clearTimeout }) {
+  let tries = 0, timer = null;
+  const fire = () => { timer = null; if (want()) start(); };
+  const cancel = () => { if (timer) clearT(timer); timer = null; };
+  return {
+    /** The room fell, or a start failed, while he wants the voice: one start after the next step. */
+    schedule() {
+      if (timer || !want()) return false;
+      const ms = backoff[Math.min(tries, backoff.length - 1)];
+      tries += 1;
+      if (tries > backoff.length) onExhausted();
+      timer = setT(fire, ms);
+      return true;
+    },
+    /** The network is back / the page is visible again: try now instead of at the next step. */
+    now(ms = 0) {
+      if (!want()) return false;
+      cancel(); tries = 0;
+      timer = setT(fire, ms);
+      return true;
+    },
+    /** The room is connected: the steps start again from the first. */
+    connected() { tries = 0; cancel(); },
+    cancel,
+    get tries() { return tries; },
+    get pending() { return !!timer; },
+  };
+}

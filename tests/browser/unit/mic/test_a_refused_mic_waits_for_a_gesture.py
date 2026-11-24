@@ -40,7 +40,10 @@ def test_a_refused_capture_falls_back_to_a_silent_stream_instead_of_throwing(pat
     m = re.search(r"try \{[^\n]*getUserMedia\(\{ audio: ad \}\);[^\n]*\}[^\n]*\s*catch \(err\) \{([\s\S]*?)\n    \}", start)
     assert m, f"{path}: the capture is not caught where it is asked"
     fallback = m.group(1)
-    assert "if (!micDenial.isRefusal(err)) throw err;" in fallback, f"{path}: only a refusal falls back"
+    # only a refusal falls back — in session-lk.js also a TRANSIENT one, whose real mic is taken later (voz a tope V3)
+    assert ("if (!micDenial.isRefusal(err)) throw err;" in fallback
+            or "if (!micDenial.isRefusal(err) && !_TRANSIENT_MIC.has(err && err.name)) throw err;" in fallback), \
+        f"{path}: only a refusal falls back"
     assert re.search(r"try \{ (captured|stream) = micDenial\.silentStream\(\); \} catch \(_\) \{ throw err; \}", fallback), (
         f"{path}: a refusal must come up on the silent stream (and stand, gated, when there is none)")
     assert "setMicBlocked" in fallback and "chat-only session" in fallback, f"{path}: the mic says why it is off"
