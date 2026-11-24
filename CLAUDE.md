@@ -513,6 +513,10 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
 **Before testing any change, read `tests/README.md`** — the short operational guide shared by every agent and
 human. The deep playbook (how each battery is launched, formats, evaluation): `.meshkore/docs/ops/zaelar-testing.md`.
 
+- **Same map as the hosted deployment.** Every engine under test (local, sandbox, worktree bench) runs the same API
+  and service map as the hosted one: the whole `config/models.default.json`, same order, Claude subscription rung
+  first. A run on another map is not evidence (`tests/README.md` §«Same map as the hosted deployment»).
+
 - **`tests/run_testmap.py` is the TEST MAP**: all testing ordered by DOMAIN → USE CASE → CHANNEL (nodes `N.M`),
   the source of truth for which file covers which case, and it marks LIVE nodes. A test that isn't in the map
   doesn't exist for «is everything green?». ⛔ Running it **with no arguments** runs the whole map; to read it:

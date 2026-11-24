@@ -94,6 +94,12 @@ somewhere else.
 diff the failures — and before that, check the knob REALLY reaches inside a test (a sweep that does not apply what it
 thinks it applies is the same bug you are looking for).
 
+## Same map as the hosted deployment (before any run)
+
+The engine under test runs the same API and service map as the hosted deployment — the whole table, same order,
+Claude subscription first. Another map is not evidence. Canonical rule: `tests/README.md` §«Same map as the hosted
+deployment».
+
 ## Step 0 — ALIGNMENT tests ↔ system (ALWAYS first, before launching anything)
 
 Before testing, make sure **the cases test the CURRENT version of the system**. Checklist:

@@ -3,6 +3,16 @@
 This is the first document to read before testing a change. It applies equally to Codex, Claude Code, local
 developers, CI and the Test Observatory web UI.
 
+## Same map as the hosted deployment
+
+An engine under test — the operator's local engine, a sandbox, a worktree bench — runs the SAME API and service map
+as the hosted deployment: every seat and every rung of `config/models.default.json`, in the same order, the Claude
+subscription rung first (locally, `CLAUDE_SUBSCRIPTION_OAUTH_TOKEN` in the credential store). A run on a different
+map — a rung missing, another model, a key the hosted engines do not use, the local Claude Code licence standing in
+for a rung — measures an engine nobody runs, and its result is not evidence. The harness seeds the map from the table
+(`tests/use_cases/e2e/agent/run.py::seed_provider_chain`), never from the operator's config. The instrument (the DRIVE
+and the JUDGE of use cases) is not the engine under test and keeps its own models.
+
 ## What counts as evidence that a change works
 
 Synthetic end-to-end conversations are **not** evidence that a change works, and they cannot pass a phase gate:
