@@ -20,7 +20,7 @@
   "connector_families": ["video"],
   "title": "YouTube",
   "description": "Reproductor de YouTube REAL embebido en el canvas: reproduce el vídeo de verdad (no una captura) y se controla por voz — reproducir, pausar, subir/bajar volumen, silenciar y reiniciar.",
-  "whenToUse": "Vídeos: ponerlos con load+query (una canción o artista suelto: Música). BUSCAR vídeos para elegir, su HISTORIAL, los CANALES que sigue, sus LISTAS, sus PREFERENCIAS (calidad, subtítulos), o CONECTAR una cuenta. Una búsqueda pinta resultados numerados en su INICIO, nunca la hoja.",
+  "whenToUse": "Un vídeo nuevo: load+query (play reanuda). Canción o artista: Música. BUSCAR vídeos para elegir, su HISTORIAL, los CANALES que sigue, sus LISTAS, sus PREFERENCIAS (calidad, subtítulos), o CONECTAR una cuenta. Una búsqueda pinta resultados numerados en su INICIO, nunca la hoja.",
   "keywords": [
     "youtube",
     "vídeo",
