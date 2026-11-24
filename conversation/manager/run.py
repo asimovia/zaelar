@@ -250,7 +250,10 @@ def _checkpoint(conv: "Conversation", r: "Running") -> None:
     raise _Stop()
 
 
-async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
+async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
+    """The run's prompt and the catalogue it goes with: memory read, the stable layers kept or rewritten (HIM,
+    TIMELINE's fold), the layers composed, what the engine put there kept as evidence, and the `prompt` event —
+    what the model saw, by its layers, but for the prefix it shares with every run."""
     now = conv.clock.now_ms()
     offset, zone = _zone(conv, now)                 # his local time, never the host's UTC
     since = now - conv.cfg.timeline_hours * 3_600_000
@@ -274,12 +277,17 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     r.composed = {"layers_est": snapshot.measure(prompt, tools), "calls": 0, "prompt_tokens": 0,
                   "prompt_cache_hit_tokens": 0, "rebuilt": {k: v for k, v in (("HIM", rebuilt),
                                                                              ("TIMELINE", folded_why)) if v}}
-    seen = {x.name: x.content for x in prompt.layers()}     # what the model saw, by its layers, but for the prefix
+    seen = {x.name: x.content for x in prompt.layers()}
     state = "\n\n".join(x for x in (seen.get("HIM", ""), seen.get("TAIL", "")) if x)
     _emit(conv, "prompt", r, prompt_chars=len(state) + len(seen["INPUT"]), tools=len(tools),
           prefix_hash=hashlib.sha256(prompt.prefix.encode()).hexdigest()[:12], prefix_chars=len(prompt.prefix),
           state=state, conversation=[{"role": t.role, "text": t.text} for t in seen.get("TIMELINE", ())],
           input=seen["INPUT"])
+    return prompt, tools
+
+
+async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
+    prompt, tools = await _prompt(conv, r, batch)
     steps: list = []
     repaired = False
     model_id = conv.cfg.model_id

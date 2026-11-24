@@ -1370,3 +1370,5 @@ _TOTAL_MAX += 30    # 2026-11-24 prompt composer F3, the operator's decision (13
 _PACKAGE_CEILINGS["conversation"] += 30   # same cause
 _TOTAL_MAX += 31    # 2026-11-24 the operator's decision (13.189): the numbers gate is a shadow by default (`claims_block`, `claims.annotate`: an unsourced figure goes out as written and is said on `claims_unsourced`), the episode line keeps what it quotes of each side apart, each evidence source counted
 _PACKAGE_CEILINGS["conversation"] += 31   # same cause
+_TOTAL_MAX += 8     # 2026-11-25: `run._steps` split by what it does (modularity §8, it was 127 lines past its 120): the prompt it builds is `_prompt` — its header, docstring and the hand-over
+_PACKAGE_CEILINGS["conversation"] += 8    # same cause
