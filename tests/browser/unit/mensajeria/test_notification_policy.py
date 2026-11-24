@@ -149,7 +149,12 @@ def test_an_explicit_reminder_is_never_governed_by_this_policy():
     import re
     root = pathlib.Path(policy.__file__).resolve().parents[2]
     hits = []
+    # The one reader under nucleo/ is the wake for MESSAGE arrivals (`pulse/listeners._prefs`, V2-872 F2, dcc586821):
+    # which channels he wants to hear arrivals on is exactly this policy. A reminder's delivery never passes there.
+    allowed = {root / "nucleo/pulse/listeners.py"}
     for f in (root / "nucleo").rglob("*.py"):
+        if f in allowed:
+            continue
         if re.search(r"mensajeria\s*import\s+policy|mensajeria\.policy", f.read_text(errors="ignore")):
             hits.append(str(f))
     assert not hits, f"the scheduler/delivery side must not consult the messaging policy: {hits}"
