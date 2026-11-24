@@ -65,3 +65,32 @@ def test_a_tap_moves_the_player_in_the_gesture(browser_page):
     assert pg.evaluate(_FACES)["muted"] is False
     calls = [c[0] for c in pg.evaluate("() => window.__calls")]
     assert calls[-2:] == ["play", "unmute"], calls
+
+
+_ECHO = "<script>addEventListener('message', (e) => parent.postMessage('ECHO:' + e.data, '*'))</script>"
+_ORB = """() => { const b = document.createElement('button'); b.id = 'orb'; b.textContent = 'orb';
+    b.style.cssText = 'position:fixed;right:10px;top:10px;width:60px;height:60px'; document.body.appendChild(b); }"""
+
+
+def test_only_a_tap_on_the_card_gives_the_embed_sound(browser_page):
+    """voz-a-tope V6.1: the gesture unlock listened on the whole page — a tap on the orb or the mic gave the embed sound
+    in that gesture, and the embed taking the device's audio cut the voice. Only a tap on the card does it now."""
+    pg = browser_page
+    pg.route("**://www.youtube.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body=_ECHO))
+    try:
+        _mount(pg, {**_DATA, "videoId": _V1, "paused": False, "muted": False})
+        pg.evaluate("""() => { window.__echo = []; addEventListener('message', (e) => {
+            if(typeof e.data === 'string' && e.data.startsWith('ECHO:')) window.__echo.push(e.data.slice(5)); }); }""")
+        pg.evaluate(_ORB)
+        pg.wait_for_timeout(900)                         # the embed's `load` + its 700 ms state push arm the unlock
+        # the engine's fact `audio_blocked` arms it (`Y.armUnlock`, the facts' paint): what a held-silent phone gets
+        pg.evaluate("async () => { const m = await import('/widgets/youtube/js/state.js'); m.Y.armUnlock(); }")
+        pg.evaluate("window.__echo = []")
+        pg.click("#orb")
+        pg.wait_for_timeout(250)
+        assert not [m for m in pg.evaluate("window.__echo") if "unMute" in m], "a tap on the orb gave the embed sound"
+        pg.click(".hb-yt-title")
+        pg.wait_for_timeout(250)
+        assert [m for m in pg.evaluate("window.__echo") if "unMute" in m], "a tap on the card did not give it sound"
+    finally:
+        pg.unroute("**://www.youtube.com/**")

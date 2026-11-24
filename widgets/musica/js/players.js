@@ -37,6 +37,17 @@ function _paintFacts(facts){
 const _P = playerReport({fields: ["playing", "playing_id", "muted", "volume"], forget: ["playing_id", "muted", "volume"],
                          onFacts: _paintFacts, silentMs: 5000, quiet: () => !!_el && halted(_el._hbCtx)});
 const _sound = (a) => ({muted: !!a.muted, volume: Math.round((a.volume || 0) * 100)});
+// INI-042 #53 — whether the page player PLAYS, as it says it (never the order): the bar's play face reads it, and a
+// change redraws the card. A new player has said nothing yet: it does not play.
+export const heard = {playing: false};
+function _report(p){
+  if("playing" in p && heard.playing !== p.playing){
+    heard.playing = p.playing;
+    if(_el && typeof _el._hbRedraw === "function") _el._hbRedraw();
+  }
+  _P.report(p);
+}
+function _replaced(ctx, waits){ heard.playing = false; _P.replaced(ctx, waits); }
 export let _ytRefused = null;                 // per-render reporter: (code) → `player_error`, the player REFUSED the song (V2-873)
 export let _ytClock = {vid: "", t: 0, d: 0, at: 0};
 export function ytStartListening(iframe){
@@ -64,7 +75,7 @@ if (typeof window !== "undefined" && !window.__hbMusicaYtBound){
       if (typeof info.muted === "boolean") p.muted = info.muted;
       if (typeof info.volume === "number") p.volume = Math.max(0, Math.min(100, Math.round(info.volume)));
       if (typeof vid === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(vid)) p.playing_id = vid;
-      if (Object.keys(p).length) _P.report(p);
+      if (Object.keys(p).length) _report(p);
     }
   });
 }
@@ -113,7 +124,7 @@ export function syncLocalPlayer(el, data, ctx){
   const host = el._ytHost;
   const stopped = halted(ctx);
   if(!loc.src){
-    if(el._hbAudio){ host.textContent = ""; el._hbAudio = null; el._hbLocal = null; el._hbLocSeq = null; _P.replaced(ctx, false); }
+    if(el._hbAudio){ host.textContent = ""; el._hbAudio = null; el._hbLocal = null; el._hbLocSeq = null; _replaced(ctx, false); }
     return false;
   }
   if(el._hbLocal === loc.src && el._hbAudio){        // same file -> only apply the new command
@@ -137,11 +148,11 @@ export function syncLocalPlayer(el, data, ctx){
   if(!(loc.paused || stopped)){ const q = a.play(); if(q && q.catch) q.catch(function(){}); }
   a.addEventListener("ended", function(){ try{ ctx.action("ended"); }catch(_){} });
   // V2-884 step 2 — our <audio> says what the embed says (it has no song id): all once it can, then each change
-  _frameNow = null; _P.replaced(ctx);
-  a.addEventListener("loadedmetadata", () => _P.report({playing: !a.paused && !a.ended, ..._sound(a)}));
-  a.addEventListener("playing", () => _P.report({playing: true}));
-  a.addEventListener("pause", () => _P.report({playing: false}));
-  a.addEventListener("volumechange", () => _P.report(_sound(a)));
+  _frameNow = null; _replaced(ctx);
+  a.addEventListener("loadedmetadata", () => _report({playing: !a.paused && !a.ended, ..._sound(a)}));
+  a.addEventListener("playing", () => _report({playing: true}));
+  a.addEventListener("pause", () => _report({playing: false}));
+  a.addEventListener("volumechange", () => _report(_sound(a)));
   host.appendChild(a);
   el._hbAudio = a; el._hbLocal = loc.src; el._hbLocSeq = loc.seq;
   return true;
@@ -160,7 +171,9 @@ export function bindSoundReport(el, data, ctx){
 }
 
 // A TAP is the only thing a phone browser accepts as permission to sound: the player is unmuted and started inside
-// that same gesture. Any tap on the page does it while the block lasts; the row below names it.
+// that same gesture. A tap on THIS card does it while the block lasts (the row below names it) — never one on the
+// orb, the mic or anywhere else on the page: that tap is for the voice, and the embed taking the device's audio in
+// that gesture is what cut it (voz-a-tope V6.1).
 export function unlockSound(el, data){
   const yt = data.yt || {};
   if(!el._hbFrame) return;
@@ -170,10 +183,10 @@ export function unlockSound(el, data){
 export function armSoundUnlock(el, data){
   if(el._hbUnlockGo || typeof document === "undefined") return;
   el._hbUnlockGo = () => { disarmSoundUnlock(el); unlockSound(el, el._hbData || data); };
-  document.addEventListener("pointerdown", el._hbUnlockGo, true);
+  el.addEventListener("pointerdown", el._hbUnlockGo, true);
 }
 export function disarmSoundUnlock(el){
-  if(el._hbUnlockGo) document.removeEventListener("pointerdown", el._hbUnlockGo, true);
+  if(el._hbUnlockGo) el.removeEventListener("pointerdown", el._hbUnlockGo, true);
   el._hbUnlockGo = null;
 }
 export function soundRow(el, data){
@@ -198,7 +211,7 @@ export function syncYtPlayer(el, data, ctx){
   if(syncLocalPlayer(el, data, ctx)) return;
   if(!yt.videoId){                                   // nothing playing through YouTube -> release the frame
     if(el._hbFrame){ host.textContent = ""; el._hbFrame = null; el._hbVid = null; el._hbSeq = null; _frameNow = null;
-                     _P.replaced(ctx, false); }
+                     _replaced(ctx, false); }
     return;
   }
   if(el._hbVid === yt.videoId && el._hbFrame){       // same video -> only apply the new command
@@ -229,7 +242,7 @@ export function syncYtPlayer(el, data, ctx){
   frame.addEventListener("load", () => ytStartListening(frame));
   host.appendChild(frame);
   el._hbFrame = frame; el._hbVid = yt.videoId; el._hbSeq = yt.cmd_seq;
-  _frameNow = frame; _P.replaced(ctx);               // a new song's player: the old one's word does not stand
+  _frameNow = frame; _replaced(ctx);               // a new song's player: the old one's word does not stand
   el._hbSeekN = 0;
   const wake = () => {
     if(halted(ctx)){ ytPost(frame, "pauseVideo"); return; }   // re-read because `wake` runs in timeouts up to 2.6s

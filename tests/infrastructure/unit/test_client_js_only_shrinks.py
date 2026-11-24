@@ -61,6 +61,7 @@ JS_TOTAL_MAX += 25   # 2026-11-23 (operator): the wake ear runs on the device fi
 JS_TOTAL_MAX += 51   # 2026-11-24 9acdc71b5 yes/no confirmations +73 JS (asked once, two buttons, closed into its receipt); shrink back as debt
 JS_TOTAL_MAX += 55   # 2026-11-24 INI-042 #53 (4.621): the video card's faces follow what the PLAYER says (`Y.pstate/pmuted/pvol`, `heard`), a tap moves it in the gesture, and a full-screen button (youtube/js player, controls, mini)
 JS_TOTAL_MAX += 65   # 2026-11-24 voice V2 (4.573, D1a): the voice always has an output — routed = gain AND a running context, else the element; a route change, an interruption's end and the page back revive the context, rebuilt on the same tracks when it stays stuck (`audio.revive/rebuild`); a released mic is not «lost»
+JS_TOTAL_MAX += 17   # 2026-11-24 voz-a-tope V6.1 (4.621): a tap unlocks sound only on ITS card, never the orb or the page (youtube, musica), and musica's «playing» is its page player's word
 
 
 def _ours(p: Path) -> bool:

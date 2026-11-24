@@ -386,8 +386,17 @@ def test_a_paused_song_is_marked_still_never_animated(_page):
     assert cur[0].query_selector(".hb-mus2-trn svg") is not None, "a still marker says which one is current"
 
 
+def _player_plays(pg):
+    """The page player SAYS it plays (INI-042 #53): the faces read its word, never the order."""
+    pg.evaluate("() => window.postMessage(JSON.stringify({event: 'infoDelivery', id: 'hb-musica', "
+                "info: {playerState: 1, muted: false, volume: 70}}), '*')")
+    pg.wait_for_timeout(200)
+
+
 def test_a_sounding_song_animates_in_the_row_and_on_the_bar(_page):
     _mount(_page, _the_list_holding(paused=False))
+    assert _page.query_selector(".hb-mus2-tr.current.playing") is None, "ordered to play: not sounding until it says so"
+    _player_plays(_page)
     assert _page.query_selector(".hb-mus2-tr.current.playing .hb-mus2-eq") is not None
     assert _page.query_selector(".hb-mus2-bar .hb-mus2-areq .hb-mus2-eq") is not None
 

@@ -141,8 +141,16 @@ def test_the_card_draws_no_bar_at_its_foot_and_its_tabs_sit_on_top(phone, view):
     assert labels == ["Inicio", "Buscar", "Tu música", "Sonando"]
 
 
+def _player_plays(pg):
+    """The page player SAYS it plays (INI-042 #53): the faces read its word, never the order."""
+    pg.evaluate("() => window.postMessage(JSON.stringify({event: 'infoDelivery', id: 'hb-musica', "
+                "info: {playerState: 1, muted: false, volume: 70}}), '*')")
+    pg.wait_for_timeout(200)
+
+
 def test_the_mini_player_folds_into_the_tab_row(phone):
     _mount(phone, _data(view={"kind": "library", "id": ""}))
+    _player_plays(phone)
     pp = phone.query_selector(".hb-mus2-ptabs .hb-mus2-ptabpp")
     assert pp is not None, "off the player, a play/pause rides in the tab row"
     assert phone.query_selector(".hb-mus2-psegb:last-child .hb-mus2-eq") is not None, "«Now Playing» says it sounds"
@@ -180,6 +188,7 @@ def test_a_barred_thumbnail_is_cropped_to_its_picture_in_a_square(phone):
 
 def test_the_video_slot_takes_the_videos_ratio_and_a_paused_embed_leaves_the_art(phone):
     _mount(phone, _data(view={"kind": "now", "id": ""}))
+    _player_plays(phone)
     geo = phone.evaluate("""() => { const a = document.querySelector('.hb-mus2-nowart').getBoundingClientRect();
         const v = document.querySelector('.hb-mus2-audio').getBoundingClientRect();
         return {ar: a.width / a.height, vis: document.querySelector('.hb-mus2-audio').classList.contains('vis'),

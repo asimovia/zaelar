@@ -13,7 +13,7 @@ export const Y = {
   // cross-origin player be unmuted without a gesture is only known from the player's own `infoDelivery.muted`.
   soundAsked: 0,   // when an unMute was last posted: a player still muted inside this grace is not yet a verdict
   plNow: null,     // the current player element, for the one-shot gesture unlock
-  unlockArmed: false,
+  unlockArmed: false,   // the card the one-shot unlock listens on (false = none)
   // Module-lived screen state (the module loads once, so it survives re-renders — the messaging pattern):
   // null = normal faces · {view:"shelf"} = the video SOURCES. Connecting one is the ⚙ Conectores section's job.
   screen: null,

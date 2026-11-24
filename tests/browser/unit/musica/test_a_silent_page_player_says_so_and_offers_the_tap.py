@@ -212,9 +212,10 @@ def _mount_echoing(page, data):
     assert page.evaluate("() => window.__echo.length") == 1, "the echoing frame did not load"
 
 
-def _tap_sends(page) -> list:
+def _tap_sends(page, at: str = "#w") -> list:
+    """What a tap on `at` (the card by default) sent the page player."""
     page.evaluate("() => { window.__echo = []; }")
-    page.mouse.click(5, 5)
+    page.locator(at).click(position={"x": 5, "y": 5})
     page.wait_for_timeout(300)
     return page.evaluate("() => window.__echo")
 
@@ -243,4 +244,18 @@ def test_a_tap_gives_sound_never_a_start_the_order_paused(_page):
                         mod.render(document.getElementById('w'), d, window.__ctx); }""", _data(paused=True))
     sent = _tap_sends(_page)
     assert "unMute" in sent and "playVideo" not in sent, sent
+    _page.unroute("**/*youtube-nocookie*/**")
+
+
+def test_only_a_tap_on_the_card_gives_the_page_player_sound(_page):
+    """voz-a-tope V6.1: the unlock listened on the whole page — a tap on the orb or the mic gave the hidden player sound
+    in that gesture, and the embed taking the device's audio cut the voice. Only a tap on the card does it now."""
+    _mount_echoing(_page, _data())
+    _page.evaluate("() => { window.__facts = ['audio_blocked']; }")
+    _player_says(_page, {"muted": True, "playerState": 1})
+    _page.wait_for_timeout(100)
+    _page.evaluate("""() => { const b = document.createElement('button'); b.id = 'orb'; b.textContent = 'orb';
+        b.style.cssText = 'position:fixed;right:10px;top:10px;width:60px;height:60px'; document.body.appendChild(b); }""")
+    assert "unMute" not in _tap_sends(_page, "#orb"), "a tap on the orb gave the page player sound"
+    assert "unMute" in _tap_sends(_page), "a tap on the card did not give it sound"
     _page.unroute("**/*youtube-nocookie*/**")

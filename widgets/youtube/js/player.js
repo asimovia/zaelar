@@ -10,18 +10,21 @@ export const _SOUND_GRACE_MS = 1500;
 export function pageMayPlaySound(){
   try{ const ua = navigator.userActivation; return !ua || !!ua.hasBeenActive; }catch(_){ return true; }
 }
-// Any real gesture on the page unlocks sound: the player is unmuted in that same gesture, once.
-export function armSoundUnlock(vol){
-  if(Y.unlockArmed || typeof document === "undefined") return;
-  Y.unlockArmed = true;
+// A real gesture on THIS card unlocks sound: the player is unmuted in that same gesture, once. Never a tap on the orb,
+// the mic or anywhere else on the page — that tap is for the voice, and the embed taking the device's audio in that
+// gesture is what cut it (voz-a-tope V6.1). `near` is any element of the card (the player); no card, no unlock.
+export function armSoundUnlock(vol, near){
+  const card = near && near.closest ? near.closest(".hb-yt") : null;
+  if(!card || Y.unlockArmed === card) return;   // armed once per card (a new mount arms its own)
+  Y.unlockArmed = card;
   const go = () => {
     Y.unlockArmed = false;
-    document.removeEventListener("pointerdown", go, true);
-    document.removeEventListener("keydown", go, true);
+    card.removeEventListener("pointerdown", go, true);
+    card.removeEventListener("keydown", go, true);
     if(Y.plNow){ post(Y.plNow, "unMute", []); post(Y.plNow, "setVolume", [vol]); }
   };
-  document.addEventListener("pointerdown", go, true);
-  document.addEventListener("keydown", go, true);
+  card.addEventListener("pointerdown", go, true);
+  card.addEventListener("keydown", go, true);
 }
 if(typeof window !== "undefined" && !window.__hbYtWidgetBound){
   window.__hbYtWidgetBound = true;
@@ -116,7 +119,7 @@ export function post(target, func, args){
 // first gesture anywhere on the page gives it sound. True when it is holding the player silent.
 export function holdSilent(iframe, data){
   if(pageMayPlaySound() || !iframe || !iframe.contentWindow) return false;
-  armSoundUnlock(Number(data.volume != null ? data.volume : 70));
+  armSoundUnlock(Number(data.volume != null ? data.volume : 70), iframe);
   return true;
 }
 
@@ -281,6 +284,6 @@ export function bindReporters(data, ctx, id, PL){
   // hand on the player's own control reaches the card through the state door's adoption (1b), never from here.
   // A blocked sound arms the gesture unlock.
   Y.plNow = PL;
-  Y.armUnlock = () => { if(!data.muted && data.videoId && !halted(ctx)) armSoundUnlock(vol0); };   // facts call it too
+  Y.armUnlock = () => { if(!data.muted && data.videoId && !halted(ctx)) armSoundUnlock(vol0, PL); };   // facts call it too
   if(Y.facts.indexOf("audio_blocked") >= 0) Y.armUnlock();
 }

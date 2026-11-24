@@ -1,7 +1,7 @@
 // musica — the TRANSPORT: what is playing, where the song is, the scrubber, the playback bar and its progress and
 // volume rows (refactor2710-12 T-03).
 import { sourceLabel } from "./browse.js";
-import { _ytClock, soundRow, ytPosition, ytPost } from "./players.js";
+import { _ytClock, heard, soundRow, ytPosition, ytPost } from "./players.js";
 import { ICON_HEART, ICON_HEART_FILL, ICON_NEXT, ICON_NOTE, ICON_PAUSE, ICON_PLAY, ICON_PREV, ICON_QUEUE,
   ICON_REPEAT, ICON_REPEAT_ONE, ICON_SHUFFLE, ICON_VOL_OFF, ICON_VOL_UP, _norm, artNode, eqIcon,
   fire, h, svgEl, tt, takenBy } from "./shared.js";
@@ -12,11 +12,12 @@ export function nowPlaying(data){
   const yt = data.yt || {};
   // yt.art/yt.artist (V2-629): the connector already resolves free cover art the instant it knows a videoId,
   // and the server splits an "Artist - Title" upload title for display — both arrive ready on `data.yt`.
-  if(yt.videoId) return {title: yt.title || tt("music_fb", null, "Música"), artist: yt.artist || "", art: yt.art || "", playing: !yt.paused};
+  // INI-042 #53 — «playing» is what the page player SAYS (`heard`, players.js), never the order (`!yt.paused`)
+  if(yt.videoId) return {title: yt.title || tt("music_fb", null, "Música"), artist: yt.artist || "", art: yt.art || "", playing: heard.playing};
   // V2-795 — a file of the agent's own library is the third thing that can be sounding (V2-638), and the bar
   // showed nothing while it played.
   const loc = data.local || {};
-  if(loc.src) return {title: loc.title || tt("music_fb", null, "Música"), artist: loc.artist || "", art: loc.art || "", playing: !loc.paused};
+  if(loc.src) return {title: loc.title || tt("music_fb", null, "Música"), artist: loc.artist || "", art: loc.art || "", playing: heard.playing};
   return null;
 }
 
