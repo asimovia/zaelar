@@ -17,6 +17,7 @@ _NOTED: list = []                       # (ask_id, among) in order, since the la
 _AT: dict = {}                          # ask_id → when it was asked (the ear's clock, monotonic), the last `_KEEP`
 _KEEP = 64
 _OURS: list = []                        # (start, end, whole, ask_id) of each line of ours said or shown, the last `_KEEP`
+_AGAIN: set = set()                     # questions the conversation is to say again (`again`)
 _FROZEN: dict = {"asks": [], "among": []}
 _SEEN: dict = {"reply": None}
 
@@ -40,6 +41,9 @@ def again(ask_id: str) -> None:
     if ask_id:
         with _LOCK:
             _AT[str(ask_id)] = time.monotonic()
+            _AGAIN.add(str(ask_id))
+            while len(_AGAIN) > _KEEP:
+                _AGAIN.pop()
 
 
 def ours(start: float, end: float, whole: bool, ask_id: str = "") -> None:
@@ -51,21 +55,28 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "") -> None:
 
 
 def said_since(ask_id: str) -> tuple | None:
-    """How THIS question reached him since it was asked — `(start, heard, another_question_after)`: when it began to
-    sound (or was shown), whether any telling of it played whole, and whether another ASK of ours came after it. The
-    question is the lines that carry its `ask_id` (its card, its spoken notice — the same question, never «another»);
-    with none, the first line of ours after it (the conversation saying it). `()` when nothing of ours since, None
-    when its time is not known (a restart: the read of his words decides)."""
+    """How THIS question reached him — `(start, heard, another_question_after)` of its latest telling: when it began to
+    sound (or was shown), whether any telling of it played whole, and whether another ASK of ours came after it. Its
+    tellings are the lines that carry its `ask_id` — its card on his screen, its spoken notice — whenever they were
+    shown: a card stays painted, so it stays seen, even after `again` (2026-11-24, his engine: a question shown only as
+    its card and never said refused every typed «sí» as «not heard», and the task stood still). A question to be said
+    again (`again`), or one with no line of its own, is also told by the first line of ours after it (the
+    conversation saying it). `()` when nothing of ours tells it, None when its time is not known (a restart: the read
+    of his words decides)."""
     at = asked_at(ask_id)
     if not at:
         return None
+    key = str(ask_id)
     with _LOCK:
-        after = [x for x in _OURS if x[0] >= at]
-    mine = [x for x in after if x[3] == str(ask_id)] or [x for x in after if not x[3]][:1]
-    if not mine:
+        lines, again_ = list(_OURS), key in _AGAIN
+    tells = [x for x in lines if x[3] == key]
+    if again_ or not tells:
+        tells += [x for x in lines if not x[3] and x[0] >= at][:1]
+    if not tells:
         return ()
-    other = any(x[3] and x[3] != str(ask_id) and x[0] >= mine[0][0] for x in after)
-    return mine[0][0], any(x[2] for x in mine), other
+    last = max(tells, key=lambda x: x[0])
+    other = any(x[3] and x[3] != key and x[0] >= last[0] for x in lines)
+    return last[0], any(x[2] for x in tells), other
 
 
 def asked(ask: dict, waiting=None) -> bool:
@@ -79,5 +90,6 @@ def reset() -> None:   # tests
         _NOTED.clear()
         _AT.clear()
         _OURS.clear()
+        _AGAIN.clear()
         _FROZEN.update(asks=[], among=[])
         _SEEN["reply"] = None

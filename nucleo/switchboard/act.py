@@ -60,7 +60,10 @@ def not_his_answer(p: dict) -> str:
         if said[2]:
             return "another question of ours came after it"
         on = 0.0 if attention.was_typed(within_s=10.0) else typed.last_onset()
-        return "his sentence began before the question was said" if on and on < said[0] else ""
+        # …an utterance that ALSO ended before the question is not this sentence: a typed line (whose stamp lives in
+        # the voice's own process) must not be judged by the last thing he said aloud (2026-11-24, his engine).
+        before = typed.last_end() >= on and typed.last_end() < said[0]
+        return "his sentence began before the question was said" if on and on < said[0] and not before else ""
     except Exception as e:  # noqa: BLE001 — unreadable: the read of his words still decides
         logger.debug(f"switchboard.act: whether he heard the question is unread ({e!r})")
         return ""

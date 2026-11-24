@@ -336,3 +336,32 @@ def test_only_a_question_notice_names_an_ask():
     from nucleo.conversation_host import mouth
     assert mouth.ask_of("ask:q1") == "q1" and mouth.ask_of("owed:ask:q1") == "q1"
     assert mouth.ask_of("task:15:ab12") == "" and mouth.ask_of("still:x") == "" and mouth.ask_of(None) == ""
+
+
+def test_a_question_only_painted_as_its_card_takes_his_typed_yes_even_after_a_refusal(monkeypatch):
+    """2026-11-24, his engine (Tester, 01:43-01:50): a worker's question was put on his screen as its card and never
+    said; his typed «sí» was refused «his sentence began before the question was said» — the last thing he had said
+    ALOUD, minutes before, judged a line he typed (the typed stamp lives in the voice's own process) — and every «sí»
+    after it «he has not heard the question»: the refusal's `again` dropped the card from what tells it. A painted
+    card stays seen, and an utterance that began AND ended before the question is not his answer's sentence.
+    Disarms: the card not counted after `again` → red; the ended utterance judged as this sentence → red."""
+    from nucleo.circuit import asked_last
+    from nucleo.input import typed
+    from voice import attention
+    clock = [100.0]
+    monkeypatch.setattr(asked_last.time, "monotonic", lambda: clock[0])
+    p, answered = _waiting("es", monkeypatch)
+    asked_last.reset()
+    monkeypatch.setattr(attention, "was_typed", lambda within_s=45.0, now=None: False)   # not seen by this process
+    monkeypatch.setitem(typed._state, "last_onset", 40.0)          # he spoke aloud long before…
+    monkeypatch.setitem(typed._state, "end", 44.0)                 # …and that utterance ended long before
+    asked_last.note(p["ask_id"])                                   # asked at 100
+    asked_last.ours(100.0, 100.0, True, p["ask_id"])              # its card on his screen, never said
+    clock[0] = 160.0
+    r = _say(HIS_YES["es"][0], monkeypatch)
+    assert r.status == "ok" and len(answered) == 1, f"a typed yes to the card he sees was refused: {r.data}"
+    # A refusal that asked for it to be said again (another question of ours came after) leaves the card seen:
+    answered.clear()
+    asked_last.again(p["ask_id"]); clock[0] = 170.0                # noqa: E702
+    r = _say(HIS_YES["es"][1], monkeypatch)
+    assert r.status == "ok" and len(answered) == 1, f"the card stopped counting after `again`: {r.data}"

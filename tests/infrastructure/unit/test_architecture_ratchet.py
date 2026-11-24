@@ -1307,3 +1307,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 28  # same cause: `asker.same_question` +
 _PACKAGE_CEILINGS["nucleo/cli"] += 4       # same cause: the worker's ask takes the open question's id when it asks the same again
 _PACKAGE_CEILINGS["server"] += 5           # same cause: `/api/ui-event` takes the `ui_box` kind and its fields
 _TOTAL_MAX += 2     # 2026-11-24 (audit of the yes/no question): every caller of `asker.ask` binds the id it returns (`mesh_jobs.ask`, `dispatch.confirm._ask`)
+_TOTAL_MAX += 20    # 2026-11-24 (his typed «sí» to a card never said): a painted card stays one of the question's tellings after `again` (`asked_last.said_since`), and an utterance that began and ended before the question is not his answer's sentence (`act.not_his_answer`, `typed.last_end`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 12  # same cause
+_PACKAGE_CEILINGS["nucleo/input"] += 5     # same cause
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 3  # same cause
