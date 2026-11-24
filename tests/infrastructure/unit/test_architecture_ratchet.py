@@ -1315,3 +1315,6 @@ _TOTAL_MAX += 18    # 2026-11-25 (FD-0 P1): a `direct` action asked as a task is
 _TOTAL_MAX += 30    # 2026-11-24 INI-042 #53 (4.621): the video card's controls read the player's own events, never the order, and a play act's answer carries the player's word (`youtube/helpers._heard`)
 _TOTAL_MAX += 29    # 2026-11-24 (3.250): the voice process keeps ONE live room — a session starting for another job shuts the live one down on its own loop (`child_session.take`), and the body tells a replaced job in the same room by its job id (`remote_session._of`)
 _PACKAGE_CEILINGS["voice"] += 25  # same cause
+_TOTAL_MAX += 33    # 2026-11-24 (3.251): a recycle over the voice's memory ceiling is taken at the session's end — the body's last room closing checks it at once (`voice_recycle.session_ended`), a resume with it pending recycles through the rooms' cure (`voice_rooms.after_resume`)
+_PACKAGE_CEILINGS["nucleo/pulse"] += 26  # same cause
+_PACKAGE_CEILINGS["voice"] += 3          # same cause

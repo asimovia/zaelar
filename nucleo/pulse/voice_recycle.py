@@ -208,6 +208,31 @@ async def check_dead(app, recycle_fn, now: float | None = None) -> str:
     return "retry"
 
 
+def pending() -> bool:
+    """A recycle over the ceiling is waiting for the session's end (`check_ceiling` said `in_session`)."""
+    return bool(_state.get("over_said"))
+
+
+def session_ended() -> None:
+    """The body closed its last voice room: a recycle that waited for the session's end is checked NOW, on a fresh
+    reading of the voice process — a page that reconnects in seconds leaves no heartbeat between two sessions."""
+    a = app()
+    if not pending() or a is None:
+        return
+
+    async def _run() -> None:
+        try:
+            await a.state.lk_server._read_status()     # fresh, not the poll's last reading
+        except Exception as e:  # noqa: BLE001 — unreadable this instant: the reading it has decides
+            log.debug("voice_recycle: status not read (%r)", e)
+        from nucleo.pulse import homeostasis
+        await check_ceiling(a, homeostasis.recycle_voice)
+    try:
+        asyncio.get_running_loop().create_task(_run(), name="nucleo:voice-ceiling")
+    except RuntimeError as e:                          # no loop (a script): the next heartbeat checks it
+        log.debug("voice_recycle: ceiling not checked now (%r)", e)
+
+
 async def check_ceiling(app, recycle_fn) -> str:
     """V2-891 — the voice's OWN process over its declared RSS ceiling (`budgets.<deployment>.voice.ceiling_mb`) is
     recycled, but only BETWEEN sessions: a recycle in the middle of a conversation is the cut it exists to prevent.

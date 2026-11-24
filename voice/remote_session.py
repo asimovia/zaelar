@@ -416,6 +416,9 @@ def _closed(ev: dict) -> None:
     if current:
         _M.update(session=None, typed=None, speak=None, closer=None, tts=None, id_token=None)
         _M["busy"].update(bot=False, user=False)
+    if current and not _ROOMS:                  # the session ended: a recycle waiting for that runs now
+        from nucleo.pulse import voice_recycle
+        voice_recycle.session_ended()
 
 
 def _metric(ev: dict):

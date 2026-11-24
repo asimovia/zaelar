@@ -129,7 +129,12 @@ def note_resumed(now: float | None = None) -> None:
 
 
 async def after_resume(app, recycle_fn) -> str:
-    """`ok` (no room crossed the freeze) · `closed` · `recycled` (a room that would not close)."""
+    """`ok` (no room crossed the freeze) · `closed` · `recycled` (a room that would not close, or a recycle over the
+    memory ceiling that waited for the session's end: the resume is already that break)."""
+    from nucleo.pulse import voice_recycle
+    if voice_recycle.pending():
+        await _cure(app, recycle_fn, "over its memory ceiling: recycled on the resume")
+        return "recycled"
     v = _voice()
     room = live_room(v)
     if not room:
