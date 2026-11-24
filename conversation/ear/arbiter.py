@@ -67,7 +67,7 @@ class _Voice:
     reclaimed: str = ""                     # his words the guards had set aside, given back in front of this entry
     replaced: str = ""                      # …or the part of his words the guards keep (the rest was a control)
     successor: bool = False                 # born at a close with the voice still up (it may be no voice at all)
-    paused_ms: int | None = None            # when the device said its capture stopped delivering (`CapturePause`)
+    pause_until: int | None = None          # the device's capture revive is waited for until then (`CapturePause`)
 
 
 #: the guards' answer that gives his words back: `(RECLAIM, text)` — what they had set aside goes in front of this entry
@@ -181,15 +181,17 @@ class Ear:
             self._v(sig.endpoint).agent_spoke = True
 
     def _on_CapturePause(self, sig: S.CapturePause, out: list) -> None:
-        v = self._v(sig.endpoint)
-        v.paused_ms = sig.t_ms if sig.on else None
+        v, p = self._v(sig.endpoint), self.cfg.patience_ms
+        if sig.on:
+            v.pause_until = sig.t_ms + p.get("capture", 0)
+        elif v.pause_until is not None:            # back: his words come after the capture does — a short grace more
+            v.pause_until = min(v.pause_until, sig.t_ms + p.get("capture_back", 0))
         self._judge(v, self._time(sig.t_ms), out)
 
     def _patience(self, v: _Voice, t: int) -> int:
         """What every bound that waits for the provider adds: the hint the turn declared, and the device's capture
-        revive while it lasts (its own patience from the instant it was said, never longer)."""
-        cap = self.cfg.patience_ms.get("capture", 0)
-        paused = cap if v.paused_ms is not None and t - v.paused_ms < cap else 0
+        revive while it lasts (from the instant it was said, never longer, and a short grace once it is back)."""
+        paused = self.cfg.patience_ms.get("capture", 0) if v.pause_until is not None and t < v.pause_until else 0
         return self.cfg.patience_ms.get(v.expect or "", 0) + paused
 
     def _on_ContextHint(self, sig: S.ContextHint, out: list) -> None:

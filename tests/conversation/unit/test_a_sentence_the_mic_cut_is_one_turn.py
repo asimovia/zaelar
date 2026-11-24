@@ -10,8 +10,12 @@ half answered on its own, the second ending cut. Now the device says its capture
   · the ear adds the capture's patience to every bound that waits for the provider (the cap AND the stall), counted
     from the instant it was said and never longer: the words after the revive land in the same open intervention.
 
+The real order is the capture back FIRST, then his words: once back, both processes give his words a short grace
+(`capture_back`) before a held end goes. A revive that republishes opens a new stream: the held end waits the same.
+
 Disarms (seen red): the ear without the capture's patience → two turns (fallen voice: stalled; voice up: the cap);
-the tap without the hold → the first end reaches the ear and the halves close apart.
+the ear or the tap without the grace after back → the real order splits; the tap without the hold → the first end
+reaches the ear and the halves close apart (the new-stream variant too).
 """
 from __future__ import annotations
 
@@ -23,23 +27,26 @@ from tests.conversation.unit.earkit import D, INCOMPLETE, feed, span, states, ut
 from voice.engine.pipeline import ear_feed, ear_tap
 
 
-def _halves(ear, *, fell: bool, back: bool = True) -> list:
+def _halves(ear, *, fell: bool, back_first: bool) -> list:
     out = feed(ear, S.VadEdge(D, "rise", 0), span(1, 1, True, words("una", "frase")), S.Watermark(D, 400))
     if fell:
         out += feed(ear, S.VadEdge(D, "fall", 400))              # the VAD fell before the capture went
     out += feed(ear, S.CapturePause(D, True, 500))
-    out += feed(ear, *[S.Tick(t) for t in range(1000, 5001, 250)])   # 4.5 s with no frame: the revive
+    out += feed(ear, *[S.Tick(t) for t in range(1000, 4501, 250)])   # 4 s with no frame: the revive
+    if back_first:                                               # the real order: the capture is back, THEN his words
+        out += feed(ear, S.CapturePause(D, False, 4500), *[S.Tick(t) for t in range(4600, 5001, 100)])
     out += feed(ear, S.VadEdge(D, "rise", 5000), span(2, 1, True, words("que", "sigue", t0=5000)),
                 S.Watermark(D, 5400), S.VadEdge(D, "fall", 5400))
-    if back:
+    if not back_first:
         out += feed(ear, S.CapturePause(D, False, 5450))
     out += feed(ear, S.EotHint(D, "flux", "end", 0.9, 5500, True), S.Watermark(D, 5500), S.Tick(5600))
     return out
 
 
+@pytest.mark.parametrize("back_first", [True, False], ids=["back_then_words", "words_then_back"])
 @pytest.mark.parametrize("fell", [True, False], ids=["vad_fell_before_the_gap", "no_frame_no_fall"])
-def test_the_two_halves_close_as_one_turn(ear, fell):
-    out = _halves(ear, fell=fell)
+def test_the_two_halves_close_as_one_turn(ear, fell, back_first):
+    out = _halves(ear, fell=fell, back_first=back_first)
     assert not [s for s, _iv in states(out) if s == INCOMPLETE], states(out)
     said = [u.body.text for u in utterances(out)]
     assert said == ["una frase que sigue"], f"the sentence the mic cut was split: {said}"
@@ -55,8 +62,18 @@ def test_the_capture_wait_has_its_own_bound(ear):
     assert [u.body.text for u in utterances(feed(ear, S.Tick(bound)))] == ["una frase"]
 
 
+def test_back_with_no_word_after_it_closes_once_its_grace_passed(ear):
+    cfg = Config()
+    feed(ear, S.VadEdge(D, "rise", 0), span(1, 1, True, words("una", "frase")), S.Watermark(D, 400),
+         S.VadEdge(D, "fall", 400), S.CapturePause(D, True, 500), S.CapturePause(D, False, 1000))
+    grace = 1000 + cfg.patience_ms["capture_back"]
+    assert not utterances(feed(ear, *[S.Tick(t) for t in range(1100, grace, 100)]))
+    assert [u.body.text for u in utterances(feed(ear, S.Tick(grace)))] == ["una frase"]
+
+
 def test_the_two_processes_wait_the_same():
     assert Config().patience_ms["capture"] == ear_tap.CAPTURE_PAUSE_MS
+    assert Config().patience_ms["capture_back"] == ear_tap.CAPTURE_BACK_MS
 
 
 def test_the_body_reads_the_devices_pause():
@@ -89,7 +106,37 @@ def test_the_tap_holds_only_the_end_and_lets_it_go_when_no_word_followed():
     assert not [f for f in sent if f.get("t") == "gap"], "the revive's silence is not the provider's stall"
     tap.capture(False)
     assert [f["on"] for f in sent if f.get("t") == "pause"] == [True, False]
-    assert len(_ends(sent)) == 1, "the held end, no word after it, goes when the capture is back"
+    assert not _ends(sent), "back: the held end still waits a moment for his words"
+    tap._release(tap.back_until)                                 # the grace's timer
+    assert len(_ends(sent)) == 1, "no word came in the grace: the held end goes"
+
+
+def test_back_then_his_words_drop_the_held_end():
+    """The real order: the device says its capture is back, THEN his words arrive."""
+    sent = []
+    tap = ear_tap.Tap(ear_tap.ENDPOINT, sent.append)
+    tap.capture(True)
+    tap.on_message(_info(ear_feed.END, ["una", "frase"], turn=1))
+    tap.capture(False)
+    tap.on_message(_info("Update", ["que", "sigue"], turn=2))
+    tap.on_message(_info(ear_feed.END, ["que", "sigue"], turn=2))
+    assert len(_ends(sent)) == 1, "his words after the capture came back belong to the same turn"
+
+
+def test_a_revive_that_opens_a_new_stream_keeps_the_held_end_for_his_words():
+    """The revive republished the capture: the provider starts a new stream, its turns from 0 again."""
+    sent = []
+    tap = ear_tap.Tap(ear_tap.ENDPOINT, sent.append)
+    tap.new_stream()
+    tap.capture(True)
+    tap.on_message(_info(ear_feed.END, ["una", "frase"], turn=4))
+    tap.new_stream()
+    tap.capture(False)
+    tap.on_message({"type": "Connected"})
+    tap.on_message(_info("Update", ["que", "sigue"], turn=0))
+    tap.on_message(_info(ear_feed.END, ["que", "sigue"], turn=0))
+    assert not [f for f in sent if f.get("t") == "gap"], "a stream the revive opened is no hole in his words"
+    assert len(_ends(sent)) == 1
 
 
 def test_a_word_after_the_revive_drops_the_held_end():
