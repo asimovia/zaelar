@@ -28,8 +28,8 @@ def _a_invite(action, payload, db, _extra) -> dict:
         return {"ok": False, "error": str(_res.get("error") or "no pude mandar la invitación"),
                 **{k: _res[k] for k in ("offer", "message") if _res.get(k)}}
     _d.store.save(_d.WIDGET_ID, db)
-    return {**_d.view_data(), "ok": True, "message": _res.get("message", ""),
-            "invited": _res.get("invited") or [], "how": _res.get("how", "")}
+    return _d.answer({"ok": True, "message": _res.get("message", ""),
+            "invited": _res.get("invited") or [], "how": _res.get("how", "")})
 
 
 def _a_rsvp_meeting(action, payload, db, _extra) -> dict:
@@ -80,7 +80,7 @@ def _a_proposal(action, payload, db, _extra) -> dict:
     res = _p.accept(_eid) if action == "accept_proposal" else _p.decline(_eid)
     if not res.get("ok"):
         return {"ok": False, "error": str(res.get("error") or "no pude registrar tu respuesta")}
-    return {**_d.view_data(), "ok": True, "result": res}
+    return _d.answer({"ok": True, "result": res})
 
 
 def _a_show_day(action, payload, db, _extra) -> dict:

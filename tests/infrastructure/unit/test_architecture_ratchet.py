@@ -1358,3 +1358,4 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 33   # same cause: `memory_read
 _PACKAGE_CEILINGS["memory"] += 1          # same cause: `ERRAND_KINDS` through the facade
 _TOTAL_MAX += 3     # 2026-11-24 prompt composer F3 (13.189): an act on what plays (an `output.*` effect, a pause) is no line of his day
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 4   # same cause
+_TOTAL_MAX += 25    # 2026-11-24 (4.624): an agenda act is done only when its write reads back — its own fields lead the answer (`agenda.data.answer`), a task act answers its list as saved (`agenda.tasklists.read_back`)

@@ -176,7 +176,7 @@ def _a_dedupe_meetings(action, payload, db, _extra) -> dict:
     # `cancel_meeting`, and the duplicate KEY is shared with it so the two cannot disagree.
     res, stuck = _d.sweep.dedupe_meetings(db, payload)
     if not res.get("ok"):
-        return {**_d.view_data(), **res}
+        return _d.answer(res)
     db["currentPlan"] = _d.compute_plan(db)
     _d.store.save(_d.WIDGET_ID, db)
     d = _d.view_data()
@@ -199,7 +199,7 @@ def _a_cancel_meeting(action, payload, db, _extra) -> dict:
             _soon = sorted({str(m.get("title") or "") for m in db.get("meetings", []) if m.get("title")})[:4]
             res = {**res, "message": (_d._spoken("widget_selector_missing").replace("{options}", ", ".join(_soon))
                                       if _soon else _d._spoken("widget_selector_missing_bare"))}
-        return {**_d.view_data(), **res}
+        return _d.answer(res)
     _d.writes.note(db, "cancel_meeting", title=str(res.get("title") or ""),   # this cancel's end state
                    asked=str(payload.get("title") or ""))
     db["currentPlan"] = _d.compute_plan(db)
@@ -387,7 +387,7 @@ def _a_restore_meeting(action, payload, db, _extra) -> dict:
     from . import meeting_trash as _mt
     res = _mt.restore(db, payload)
     if not res.get("ok"):
-        return {**_d.view_data(), **res}
+        return _d.answer(res)
     return _d._Continue({"result": res})
 
 

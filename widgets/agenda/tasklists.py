@@ -116,6 +116,25 @@ def _add_list(p: dict, db: dict) -> dict:
 
 # ── writing ────────────────────────────────────────────────────────────────────────────────────────────
 
+#: the acts after which their task is GONE from its list (removed, or dropped out of the numbered rows)
+_GONE = ("delete_task", "drop")
+
+
+def read_back(act: str, res: dict, saved: dict) -> dict:
+    """An act's answer read back from the SAVED store: its list as it now stands (`list_items`, numbered as the screen
+    numbers them), and refused when the store does not show what the act claims — a task added or changed missing
+    from its list, a removed one still in it. «Done» is what the store says, never what the act meant to write."""
+    lid = str(res.get("list") or "")
+    if not lid:
+        return res
+    rows = _task_read.items(saved, lid)
+    tid = str(res.get("task") or "")
+    if tid and (any(r["id"] == tid for r in rows) == (act in _GONE)):
+        return {"ok": False, "error": f"«{act}» did not reach the agenda's store: reading it back, task {tid} is "
+                                      f"{'still' if act in _GONE else 'not'} in its list"}
+    return {**res, "list_items": [{"no": r["no"], "title": r["title"], "status": r["status"]} for r in rows]}
+
+
 def apply(action: str, payload: dict, db: dict) -> dict:
     """Run one task/list action against `db` IN PLACE. Returns `{ok: True, …}` or a refusal the model can
     act on; the caller persists only on success. Never raises."""
@@ -204,7 +223,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
             # rastro de lo que habia»). Nothing here asks him anything; `restore` is what answers a mistake.
             _to_trash(db, "delete_task", [t], str(t.get("title") or ""))
             db["tasks"] = [x for x in db.get("tasks", []) if x.get("id") != t["id"]]
-            return {"ok": True, "task": t["id"], "deleted": str(t.get("title") or ""), "undo": True}
+            return {"ok": True, "task": t["id"], "list": t.get("listId"), "deleted": t.get("title"), "undo": True}
         if act == "done":
             t["status"] = "done"
             t["updatedAt"] = _today()

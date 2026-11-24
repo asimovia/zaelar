@@ -82,6 +82,12 @@ def calendars() -> list[dict]:
     return gcal.calendars()
 
 
+def answer(res: dict) -> dict:
+    """An act's answer: ITS fields first — what it did, which the model reads first and a bounded receipt keeps — then
+    the agenda's view the screen renders from. The view never shadows a field of the act."""
+    return {**res, **{k: v for k, v in view_data().items() if k not in res}}
+
+
 def view_data(q: str = "") -> dict:
     """Everything the render needs: the day horizon (today + upcoming days for tabs), today's plan, the active
     live block, projects, warnings/coaching."""
@@ -233,8 +239,8 @@ def _apply_action(action: str, payload: dict | None = None) -> dict:
     if action in ("add_meeting", "cancel_meeting"):
         from nucleo.errands import book as _errand_book     # an errand's worker: its own meeting, its own record
         if (errand := _errand_book.errand_now()) is not None:
-            return {**view_data(), **_errand_book.meeting_act(
-                action, series.normalize(payload or {}) if action == "add_meeting" else (payload or {}), errand)}
+            return answer(_errand_book.meeting_act(
+                action, series.normalize(payload or {}) if action == "add_meeting" else (payload or {}), errand))
     if action == "move_meeting" and (payload or {}).get("day") and not payload.get("newDate"):
         payload = {**payload, "newDate": payload["day"]}   # in a move, a bare `day` is where it goes
         payload.pop("day")
@@ -265,7 +271,7 @@ def _apply_action(action: str, payload: dict | None = None) -> dict:
             return res
         db["currentPlan"] = compute_plan(db)
         store.save(WIDGET_ID, db)
-        return {**view_data(), **res}
+        return answer(tasklists.read_back(action, res, load_db()))   # done only when the saved store shows it
 
     handler = ACTIONS.get(action) if isinstance(action, str) else None
     if handler is not None:
@@ -277,7 +283,7 @@ def _apply_action(action: str, payload: dict | None = None) -> dict:
     # 'replan' (and any action) just recomputes below
     db["currentPlan"] = compute_plan(db)  # persist the updated plan too, not just the mutation
     store.save(WIDGET_ID, db)   # persist the mutation; the plan is derived fresh in view_data()
-    return {**view_data(), **{k: v for k, v in (_extra or {}).items() if v}}
+    return answer({k: v for k, v in (_extra or {}).items() if v})
 
 
 
