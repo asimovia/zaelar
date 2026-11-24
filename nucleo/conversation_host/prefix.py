@@ -14,8 +14,9 @@ from conversation.ports import ToolSpec
 #: measured with names of 23 letters, never the short ones (the stop review's P-2); it grew with what the prefix must declare
 #: (history in git): the stops among the orders (650), STYLE and the narrower stop rule (750), `read_state` and `read_widget`'s
 #: actions (800), the turn's shape in STYLE (850), and on 2026-11-23 what a reply to him owes — never silent, a widget's act
-#: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979)
-MAX_TOKENS = 990
+#: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979);
+#: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027)
+MAX_TOKENS = 1030
 
 #: the only lines a prefix carries, in this order
 LINES = tuple(declared()["prefix_lines"])                     # declared data (`declared.json`), in their order
@@ -50,6 +51,8 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you (noise, someone else); one to you, even «forget it», "
                   "gets at least a word or two; by voice only what he asked; older news only if asked or needed; "
                   "a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else being put on or not started; "
+                  "an entry to you that makes no sense (a broken transcription): ask what he meant, never repeat your "
+                  "last answer unless asked; "
                   "his ask again or complaint about what did not happen («I hear nothing») is that act done whole, never a question; typed «can you "
                   "hear me?»: you read him, his voice does not reach you; an act held or refused, or a fact "
                   "missing: say so or ask for it; a fault or wish you can't fix: offer note_for_support, sent on his yes",

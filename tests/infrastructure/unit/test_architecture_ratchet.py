@@ -1075,6 +1075,7 @@ _PACKAGE_CEILINGS["nucleo/acts"] += 6   # 2026-11-22 C5 audit: a bulk close take
 _PACKAGE_CEILINGS["config"] += 43   # 2026-11-24 INI-042 #54: his time zone, one source — the screen says it, `settings.note_zone` keeps it and sets it on the process
 _PACKAGE_CEILINGS["server"] += 3    # same: `/events?tz=` hands the screen's zone to it
 _TOTAL_MAX += 47     # same, measured
+_TOTAL_MAX += 3      # 2026-11-24 R2 (voz a tope): an entry that makes no sense is asked about, never answered with our last line again — the prefix rule and its token ceiling
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())
