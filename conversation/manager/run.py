@@ -552,7 +552,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         bad = CL.check(list(cmd.claims), evidence, this_run, conv.cfg.derived_claims_open, tuple(r.refused))
         r.refused += [c.value for c, _why in bad if not c.derived]     # refused here, never laundered as derived
         block = bool(conv.prefs("claims_block", False))   # his rule (genesis `conversation.prefs`): off, a shadow
-        if bad and not block:                       # shadow: said as the model wrote it, the figures only annotated
+        held = [c for c, _why in bad]               # what did not match: never counted as backed, even in shadow
+        if (bad or r.unclaimed) and not block:      # shadow: said as the model wrote it, the figures only annotated
             CL.annotate(conv, r, bad, evidence)
             bad = []
         if not bad and not last_try and block and conv.cfg.derived_claims_repair and any(
@@ -595,7 +596,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
                 close(conv, req, "silent", "silent", r, reason="claims_unverified")
             _emit(conv, "ended", r, outcome="silent", reason="claims_unverified")
             return True
-        CL.count_sources(conv, r, cmd.claims, this_run, his)
+        CL.count_sources(conv, r, [c for c in cmd.claims if c not in held], this_run, his)
         if r.restates:                              # the repair worked: the answer stands without what it could not back
             _emit(conv, "command", r, command="restated", claims=len(cmd.claims), rounds=r.restates)
             r.origin = RESTATED

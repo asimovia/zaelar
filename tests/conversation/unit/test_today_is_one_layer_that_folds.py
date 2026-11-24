@@ -194,6 +194,17 @@ def test_in_shadow_an_unsourced_figure_goes_out_as_written_and_is_annotated(stor
     noted = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "claims_unsourced"]
     assert len(noted) == 1 and noted[0]["sources"] == ["ours", "none"]
     assert not [p for k, lab, p in h.tel.events if p.get("command") == "reply_blocked"]     # nothing was held
+    assert not [p for k, lab, p in h.tel.events if str(p.get("command", "")).startswith("evidence_")]   # none counted
+
+
+def test_in_shadow_figures_it_declared_no_claim_for_are_annotated_too(store):
+    from conversation.ports import UNCLAIMED
+    h = Harness(store, grace=False, shadow=True)
+    h.model.default = lambda ids: [Done(), reply("w_tall 330", **{UNCLAIMED: 1})]
+    h.typed("w0", 1000)
+    h.at(2000).pump()
+    noted = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "claims_unsourced"]
+    assert [o.text for o in h.mouth.orders] == ["w_tall 330"] and len(noted) == 1 and noted[0]["unclaimed"] == 1
 
 
 def test_with_claims_block_on_the_same_figures_hold_the_reply(store):
