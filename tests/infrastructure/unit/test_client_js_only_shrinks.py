@@ -58,6 +58,7 @@ JS_TOTAL_MAX += 159  # 2026-11-22 (operator): Voice recognition is one switch an
 JS_TOTAL_MAX += 7    # 2026-11-22 (operator): the top bar's camera stays when off, struck through, and a tap turns it back on (`presence/LookAtMe.js`)
 JS_TOTAL_MAX += 68   # 2026-11-23 (operator): the voice wizard like a phone's set-up — the learned-voice card, the microphone step, «one moment» until the listener is ready, the live mic halo and step dots (`settings/voice-id.js`, `lib/speaker-id.js` ready(), session-lk.js)
 JS_TOTAL_MAX += 25   # 2026-11-23 (operator): the wake ear runs on the device first — Chrome's `processLocally` with its language pack (installed only on a screen opened with `?wake_local=1`), a silent local ear back to the service, the service as fallback (`wakeword.js::_probeLocal`)
+JS_TOTAL_MAX += 51   # 2026-11-24 9acdc71b5 yes/no confirmations +73 JS (asked once, two buttons, closed into its receipt); shrink back as debt
 
 
 def _ours(p: Path) -> bool:
