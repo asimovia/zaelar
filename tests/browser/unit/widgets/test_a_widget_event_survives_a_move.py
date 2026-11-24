@@ -21,7 +21,6 @@ FROZEN = {
     ('_emit', 'closed_window', 'ventana cerrada (sesión guardada)'),
     ('_emit', 'cmd_error', None),
     ('_emit', 'confirm', None),
-    ('_emit', 'confirm-cancel', None),
     ('_emit', 'crash', None),
     ('_emit', 'disabled', None),
     ('_emit', 'dismiss_overlay', 'cmp-accept'),
