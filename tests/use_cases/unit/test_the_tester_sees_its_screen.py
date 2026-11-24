@@ -99,7 +99,7 @@ def test_the_screen_says_what_each_open_card_shows():
     the card. Each open card now says what it shows — the engine's own reading of it (S1 audit H8)."""
     playing = {"videoId": "x", "title": "Dune: Part Three | Final Trailer", "channel": "Warner", "paused": False}
     got = _seen("youtube", playing)
-    assert "Dune: Part Three | Final Trailer" in got and ": playing," in got, got   # V2-884: the reported state line
+    assert "Dune: Part Three | Final Trailer" in got and ": playing (stop: pause)," in got, got   # V2-884; its stop (cc41262b9)
     assert "!playing" in _seen("youtube", dict(playing, paused=True))
     line = _screen_line(["youtube"], set(), "us", {"youtube": "«Dune: Part Three | Final Trailer», playing"})
     assert line == "open on the screen: youtube («Dune: Part Three | Final Trailer», playing) — nothing is at full screen"
