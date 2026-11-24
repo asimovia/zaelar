@@ -21,7 +21,7 @@ def install(monkeypatch):
     monkeypatch.setattr(snapshot, "name", lambda: "W_Zed")
     monkeypatch.setattr(langs, "words", lambda key, *a, **k: "I'm {name}, what is your name?"
                         if key == "introduction.presentation" else "")
-    monkeypatch.setattr(record, "_ingest", lambda said, channel: None)
+    monkeypatch.setattr(record, "_ingest", lambda said, channel, ref="": None)
     monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
     return store
 

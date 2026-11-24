@@ -79,12 +79,15 @@ _FTS_STOP = frozenset(
 #   · `contacts` — only the directory's entities (`kind='contact'`, V2-854 F3): one pill per person of his address
 #     book. Thousands of them would win every own recall by volume, so they are out of `own` and `all` and are read
 #     only by the caller that asks WHO a description means (`nucleo.memory_agent.contacts.who`).
+#   · `dialogue` — only the literal dialogue (`kind='conv'`, one row per turn, prompt composer F4): found by meaning,
+#     never competing with his facts — out of `own` and `all`, read by the caller that asks what was SAID.
 LANE_OWN = "own"
 LANE_MESSAGES = "messages"
 LANE_ALL = "all"
 LANE_CONTACTS = "contacts"
+LANE_DIALOGUE = "dialogue"
 #: The kinds that are NOT the operator's own memory: each has a lane of its own.
-_LANE_KIND = {LANE_MESSAGES: "msg", LANE_CONTACTS: "contact"}
+_LANE_KIND = {LANE_MESSAGES: "msg", LANE_CONTACTS: "contact", LANE_DIALOGUE: "conv"}
 _VEC_LANE_OVERFETCH = 4     # vec0 KNN cannot take a JOIN (see vec_search_paraphrases): over-fetch, then filter
 
 

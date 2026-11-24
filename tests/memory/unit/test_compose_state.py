@@ -122,11 +122,11 @@ def test_un_HECHO_de_la_persona_NO_baja_a_la_lista_de_encargos(fresh_db):
     bloque, _op, stats = memapi.compose_state()
 
     assert "[Encargos" not in bloque, f"sin un solo encargo no puede aparecer la sección: {bloque}"
-    # `salient_count` is not fixed at 4: the writer creates CONCEPT NODES («viajes») that also enter the
-    # salient profile, and hard-coding the number would measure the scaffolding instead of the contract. The claim is that
-    # none of the four went to errands and that all remain visible.
+    # `salient_count` counts the three that are not a preference (a `pref` has its own line, the tastes); the writer's
+    # CONCEPT NODES («viajes») are no salient fact since 2026-11-24 (prompt composer F3: they are how recall is reached).
+    # The claim is that none of the four went to errands and that all remain visible.
     assert stats["errand_count"] == 0
-    assert stats["salient_count"] >= 4
+    assert stats["salient_count"] >= 3
     for esperado in ("Vive en Madrid", "trato directo", "monitor de 27", "Oporto"):
         assert esperado in bloque
 

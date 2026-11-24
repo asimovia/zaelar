@@ -48,31 +48,34 @@ def set_loop(loop) -> None:
 
 
 @_consequence.door("memory.ingest", neutral={"dry": True})
-async def ingest_utterance(text: str, *, role: str = "operator", channel: str = "voice") -> dict:
+async def ingest_utterance(text: str, *, role: str = "operator", channel: str = "voice", turn: str = "") -> dict:
     """`channel` — how the line arrived: "voice" (STT) or "typed" (chat / paste). It reaches the distiller's input
-    and every row's `meta.source`, so a pasted document is read as one and a typed value is never stamped «voice»."""
-    return await _ingest_routed(text, role=role, channel=channel)
+    and every row's `meta.source`, so a pasted document is read as one and a typed value is never stamped «voice».
+    `turn` — the dialogue row it came from: every pill keeps it (`meta.turn`), so a recall can name its source."""
+    return await _ingest_routed(text, role=role, channel=channel, turn=turn)
 
 
-async def _ingest_routed(text: str, *, role: str, channel: str) -> dict:
+async def _ingest_routed(text: str, *, role: str, channel: str, turn: str = "") -> dict:
     home = _HOME_LOOP
     try:
         here = asyncio.get_running_loop()
     except RuntimeError:
         here = None
     if home is not None and here is not None and home is not here and not home.is_closed():
-        fut = asyncio.run_coroutine_threadsafe(_ingest_home(text, role=role, channel=channel), home)
+        fut = asyncio.run_coroutine_threadsafe(_ingest_home(text, role=role, channel=channel, turn=turn), home)
         return await asyncio.wrap_future(fut)
-    return await _ingest_home(text, role=role, channel=channel)
+    return await _ingest_home(text, role=role, channel=channel, turn=turn)
 
 
-async def _ingest_home(text: str, *, role: str = "operator", channel: str = "voice") -> dict:
+async def _ingest_home(text: str, *, role: str = "operator", channel: str = "voice", turn: str = "") -> dict:
     async with _INGEST_LOCK:
         _tok = _prompt.CHANNEL.set("typed" if channel == "typed" else "voice")   # read by the distiller and the writer
+        _turn = _prompt.TURN.set(str(turn or ""))
         try:
             result = await _ingest_utterance_locked(text, role=role)
         finally:
             _prompt.CHANNEL.reset(_tok)
+            _prompt.TURN.reset(_turn)
         # Ingestion itself already runs off the voice/chat hot path. Publish the completed state into the
         # FlashBrain cache here, so the next utterance sees a correction/move immediately instead of one turn late.
         try:
@@ -179,6 +182,8 @@ async def _write_atom(atom: dict, *, raw: str = "") -> None:
     `state` = sets state + durable `long/pinned` trace with slot; `long`/`short` = memory with its ttl/slot."""
     dest = atom.get("dest")
     meta = {"source": _channel(), "path": "llm", "raw": (raw or "")[:120]}
+    if _prompt.TURN.get():                      # the dialogue turn it was distilled from (F4): a recall names it
+        meta["turn"] = _prompt.TURN.get()
     _patch = _sanitize_state_patch(atom.get("state_patch"))   # slot-name→state_field (no claves stray, V2-050)
     atom = dict(atom, state_patch=_patch)
     if _patch:

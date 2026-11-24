@@ -24,7 +24,7 @@ from .ops import (  # noqa: F401
 from .paraphrases import drop_paraphrases, index_paraphrases  # noqa: F401
 from .policy import (  # noqa: F401
     _CRITICAL_HEALTH_RE, _IMPORTANCE_BY_KIND, _INGESTION_LIMIT_RE, _MOMENTARY_RE, _SEMANTIC_DEDUP_CALIBRATED_BACKENDS,
-    SEMANTIC_DEDUP_MAX_DIST, UNEMBEDDED_KINDS, UNEMBEDDED_SQL, _is_critical_health,
+    SEMANTIC_DEDUP_MAX_DIST, UNEMBEDDED_KINDS, UNEMBEDDED_SQL, VECTOR_CHARS, _is_critical_health,
     _norm, _now, _pack, _semantic_dedup_on, _stamp_critical,
     canon_slot)
 
@@ -145,9 +145,8 @@ def insert_memory(
                         f"WHERE id IN ({ph})", (mid, now, now, *prev_ids))
     _apply_correction_supersedes(db, mid, supersedes, now)
     # The embedding is computed outside the cursor's write lock (it can be slow), then a short vec insert.
-    # The CONVERSATIONAL buffer (`kind='conv'`, every turn, TTL 2d) is NOT embedded: it is read by recency, never
-    # by vector, and embedding it cost a GPU call per turn (the address book's lines neither: `UNEMBEDDED_KINDS`). `consolidator.promote` excludes it so a conv never ends
-    # up durable without a vector.
+    # The literal dialogue (`kind='conv'`, one row per turn) IS embedded since prompt composer F4 — over its first
+    # `VECTOR_CHARS`, found by meaning in its own lane; the address book's lines are not (`UNEMBEDDED_KINDS`).
     # VECTOR-SPACE ENFORCEMENT: never insert a vector from ANOTHER space — a mismatched signature (same dim, zero
     # errors, corrupted recall) or a live degradation to hash. The pill stays WITHOUT a vector and gets
     # `meta.embed_pending` (FTS still finds it; the sleep re-embeds it). ⚠️ The marker's value is the REASON, a
@@ -159,7 +158,7 @@ def insert_memory(
             pending_reason = "sig_mismatch"
             vec = None
         else:
-            vec = embedding if embedding is not None else _emb.embed(text)
+            vec = embedding if embedding is not None else _emb.embed(text[:VECTOR_CHARS] if kind == "conv" else text)
             if embedding is None and getattr(_emb, "last_degraded", False):
                 pending_reason = "degraded"
                 vec = None

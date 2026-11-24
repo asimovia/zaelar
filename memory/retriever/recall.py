@@ -8,7 +8,8 @@ import time
 from .. import db as _db
 from .. import embeddings as _emb
 from .channels import (
-    ALPHA, BETA, DELTA, GAMMA, LANE_ALL, LANE_CONTACTS, LANE_MESSAGES, LANE_OWN, POOL_K, _FTS_TOKEN, _lane_sql, _recency,
+    ALPHA, BETA, DELTA, GAMMA, LANE_ALL, LANE_CONTACTS, LANE_DIALOGUE, LANE_MESSAGES, LANE_OWN, POOL_K, _FTS_TOKEN,
+    _lane_sql, _recency,
     fts_search, rrf, vec_search, vec_search_paraphrases,
 )
 from .graph import graph_expand
@@ -55,14 +56,15 @@ def _embed_budget_s() -> float:
     return _budget_cache["s"]
 
 
-def _embed_query(prompt: str):
-    """`(vector or None, over_budget)`. A local embedder is waited for at most `_embed_budget_s()`."""
+def _embed_query(prompt: str, budget_ms: float | None = None):
+    """`(vector or None, over_budget)`. A local embedder is waited for at most `_embed_budget_s()`; a caller that
+    names its own budget (`budget_ms`) waits that long for ANY embedder — it knows how long its read may take."""
     global _EMBED_POOL
     try:
         local = _emb.active_backend() in _LOCAL_BACKENDS
     except Exception:  # noqa: BLE001
         local = False
-    budget = _embed_budget_s() if local else 0.0
+    budget = budget_ms / 1000.0 if budget_ms else (_embed_budget_s() if local else 0.0)
     if not local or budget <= 0:
         return _emb.embed(prompt), False
     if _EMBED_POOL is None:
@@ -136,6 +138,7 @@ def search(
     rerank: bool = True,
     lexical_only: bool = False,
     lane: str = "own",
+    embed_budget_ms: float | None = None,
 ) -> list[dict]:
     """Hot path: relevant memories ordered by score (each dict carries `score`).
 
@@ -147,15 +150,15 @@ def search(
     `all` returns the own lane (up to `limit`) followed by the message lane (up to `limit`), so an inbound message
     never outranks an own row. Each lane runs its own channels, so `all` costs two lexical/vector passes over one
     embedding of the query."""
-    if lane not in (LANE_OWN, LANE_MESSAGES, LANE_ALL, LANE_CONTACTS):
+    if lane not in (LANE_OWN, LANE_MESSAGES, LANE_ALL, LANE_CONTACTS, LANE_DIALOGUE):
         lane = LANE_OWN
     if lexical_only:
         rerank = False
     t0 = time.perf_counter()
-    qvec, over = (None, False) if lexical_only else _embed_query(prompt)
-    if over:                                # V2-891: the read never waits on a local embedding past its budget
+    qvec, over = (None, False) if lexical_only else _embed_query(prompt, embed_budget_ms)
+    if over:                                # V2-891: the read never waits on an embedding past its budget
         lexical_only, rerank = True, False
-        _note_embed_over_budget(_embed_budget_s() * 1000)
+        _note_embed_over_budget(embed_budget_ms or _embed_budget_s() * 1000)
     ms = {"embed_ms": _ms_since(t0), "lexical_ms": 0.0, "vector_ms": 0.0, "rerank_ms": 0.0}
     lanes = (LANE_OWN, LANE_MESSAGES) if lane == LANE_ALL else (lane,)
     out: list[dict] = []

@@ -36,39 +36,25 @@ def _line(m: dict) -> str:
 
 
 def _recall_sync(q: str, k: int, source: str, kind: str, hours: float) -> dict:
-    # The lanes a recall can be filtered to (V2-802 T-06). Any other `source` value is read as a writer's
-    # `meta.source` («whatsapp», «email», «voice», «worker:…») and narrows every lane to that source.
+    """The workers' recall: the memory's one door (`memory.api.recall`, prompt composer F4), with the work session
+    each conversation line was said in — the observability's, so it is added here and memory imports nothing of it.
+    `source` is a lane (all · memory · messages · conversation) or a writer's `meta.source` («whatsapp», «voice»…)
+    that narrows every lane; `kind` a list of kinds."""
+    import time
     is_lane = source in ("all", "memory", "messages", "conversation")
-    lane = source if is_lane else "all"
-    by_source = "" if is_lane else source
+    where, by_source = (source if is_lane else "all"), ("" if is_lane else source)
+    since = int((time.time() - (hours or _CONVERSATION_HOURS) * 3600) * 1000) if where == "conversation" or hours \
+        else 0
+    got = memapi.recall(q, k=k, where=where, since_ms=since)
     kinds = {x.strip() for x in (kind or "").split(",") if x.strip()}
-    out: list[dict] = []
-    if q and lane in ("all", "memory", "messages"):
-        r_lane = {"all": "all", "memory": "own", "messages": "messages"}[lane]
-        res = memapi.query(q, limit=k, lane=r_lane)
-        # `conv` rows are in the own lane of the retriever, but here they are served by the conversation reader
-        # below, with who said them and when — not as a bare pill.
-        mems = [m for m in (res.get("memories") or []) if m.get("text") and m.get("kind") != "conv"]
-        prov = memapi.provenance([m["id"] for m in mems])
-        for m in mems:
-            p = prov.get(int(m["id"])) or {}
-            out.append({"id": m["id"], "text": m.get("text", ""), "kind": m.get("kind", ""),
-                        "slot": m.get("slot") or "", "level": m.get("level", ""), "created": p.get("created", ""),
-                        "source": p.get("source"), "entity": p.get("entity"), "lane": p.get("lane", "memory")})
-    if lane in ("all", "conversation") and (q or lane == "conversation"):
-        h = hours or _CONVERSATION_HOURS
-        sessions: dict[int, str] = {}                            # one lookup per turn, not per line
-        for c in memapi.conversation(hours=h, query=q, limit=k if lane == "all" else 4 * k):
-            if c["id"] not in sessions:
-                sessions[c["id"]] = _session_at(c["ts"])
-            out.append({"id": c["id"], "text": c["text"], "kind": "conv", "slot": "", "level": "short",
-                        "created": c["at"], "source": "conv", "entity": None, "lane": "conversation",
-                        "who": c["who"], "session": sessions[c["id"]]})
-    if by_source:
-        out = [m for m in out if str(m.get("source") or "") == by_source]
-    if kinds:
-        out = [m for m in out if m.get("kind") in kinds]
-    # Lane order is the ranking contract: his own memory, then what he said, then what others wrote to him.
-    order = {"memory": 0, "conversation": 1, "message": 2}
-    out.sort(key=lambda m: order.get(m.get("lane"), 3))         # stable: each lane keeps its own order
+    out, sessions = [], {}
+    for x in got["lines"]:
+        if (by_source and str(x.get("source") or "") != by_source) or (kinds and x.get("kind") not in kinds):
+            continue
+        row = {"id": x["id"], "text": x["text"], "kind": x["kind"], "slot": x["slot"], "created": x["created"],
+               "source": x["source"], "entity": x["entity"], "lane": x["lane"]}
+        if x["lane"] == "conversation":
+            sessions.setdefault(x["id"], _session_at(x["ts"]))    # one lookup per turn, not per line
+            row.update(who=x["who"], session=sessions[x["id"]])
+        out.append(row)
     return {"memories": out, "text": "\n".join(_line(m) for m in out) or "(sin recuerdos relevantes)"}

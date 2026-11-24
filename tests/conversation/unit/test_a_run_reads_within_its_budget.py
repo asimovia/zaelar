@@ -1,7 +1,7 @@
 """A run reads within its budget, then answers with what it has (node 13.107, V2-941, v3.1 B7l — the flagship case's
 23–36 s: three searches about 9 s apart).
 
-A run reads at most `max_reads` times (genome threshold, 2), and for at most `read_wall_ms` in all (12 s). Past either
+A run reads at most `max_reads` times (genome threshold, 3 since prompt composer F4), and for at most `read_wall_ms` in all (12 s). Past either
 budget every read it asks for is refused with the reason to answer now — what it found, and what is missing — and the
 run is told so once; the catalog itself is never cut (I7). Counted once, by which budget ran out: `reads_capped`,
 `read_time_capped`. A read already in flight is never cut.
@@ -74,7 +74,7 @@ def test_the_budgets_are_the_genomes_thresholds():
     import json
     genesis = json.load(open("nucleo/genesis.json"))
     cfg, problems = config.build(genesis)
-    assert problems == [] and (cfg.max_reads, cfg.read_wall_ms, cfg.evidence_ttl_ms) == (2, 12_000, 30 * 60_000)
+    assert problems == [] and (cfg.max_reads, cfg.read_wall_ms, cfg.evidence_ttl_ms) == (3, 12_000, 30 * 60_000)
     assert cfg.evidence_ttl_ms == cfg.session_gap_ms                                 # evidence lives one session
     from nucleo.conversation_host import guards
     guards.configure(cfg)                                                            # what the boot hands the guards

@@ -16,7 +16,7 @@ def test_a_marked_line_files_neither_the_pair_nor_his_words(monkeypatch):
     from nucleo.conversation_host import record
     wrote, filed = [], []
     monkeypatch.setattr(memory, "write", lambda *a, **k: wrote.append(a))
-    monkeypatch.setattr(record, "_ingest", lambda said, channel: filed.append(said))
+    monkeypatch.setattr(record, "_ingest", lambda said, channel, ref="": filed.append(said))
     monkeypatch.setattr(record, "_presented", lambda answered: None)
     record.unfile("w_notes  of the garden")
     record.MemoryRecord().pair("a", "w_notes of the garden", "w_ok", ref="run1", channel="typed")

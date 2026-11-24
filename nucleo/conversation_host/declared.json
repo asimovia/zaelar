@@ -130,9 +130,17 @@
    "args": [
     "query"
    ],
+   "optional": {
+    "where": "memory (his facts) · tasks (what he asked, what was done) · conversation (what was said, word for word) · messages (what others wrote) · all — all by default",
+    "since": "the window's start, his local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM",
+    "until": "the window's end, the same way; a fact that changed is read as it was then"
+   },
+   "describe": {
+    "query": "what to look for, in his words; something he takes as known and that is not in sight is looked up here before asking him — not found, ask him; empty with where conversation and a window: what was said then, in order"
+   },
    "core": false,
    "reads": true,
-   "about": "his memory: what he told you before"
+   "about": "his memory, what you two said, his tasks"
   },
   "about_self": {
    "args": [

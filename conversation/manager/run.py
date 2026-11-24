@@ -562,7 +562,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         block = bool(conv.prefs("claims_block", False))   # his rule (genesis `conversation.prefs`): off, a shadow
         held = [c for c, _why in bad]               # what did not match: never counted as backed, even in shadow
         if (bad or r.unclaimed) and not block:      # shadow: said as the model wrote it, the figures only annotated
-            CL.annotate(conv, r, bad, evidence)
+            CL.annotate(conv, r, bad, evidence, steps)
             bad = []
         if not bad and not last_try and block and conv.cfg.derived_claims_repair and any(
                 c.derived for c in cmd.claims):

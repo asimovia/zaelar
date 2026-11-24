@@ -36,9 +36,11 @@ class MemoryRecord:
         from memory import api as memory
         if _spent(said):                        # a line that asked to leave no memory: neither its pair nor its words
             return
-        memory.write(f"Operador: {said[:200]} · zaelar: {answered[:200]}", kind="conv", level="short", importance=0.2,
-                     ttl_days=2.0, meta={"source": "conv", "u": said[:400], "a": answered[:400], "conv": ref})
-        _ingest(said, channel)
+        # the literal dialogue (prompt composer F4): the turn whole, one row, `dialogue_days` (genome), with a vector
+        # in its own lane; his words and ours kept apart (`u`, `a`) — only his are evidence for a figure
+        memory.write(f"{said}\n{answered}", kind="conv", level="short", importance=0.2, ttl_days=_dialogue_days(),
+                     meta={"source": "conv", "u": said, "a": answered, "conv": ref})
+        _ingest(said, channel, ref)
         _presented(answered)
 
 
@@ -50,7 +52,13 @@ def _presented(answered: str) -> None:
         presentation.settle(answered, name)
 
 
-def _ingest(said: str, channel: str) -> None:
+def _dialogue_days() -> float:
+    """How long the literal dialogue lives (genesis `conversation.thresholds.dialogue_days`, inside its bounds)."""
+    from nucleo.conversation_host import config
+    return float(config.build()[0].dialogue_days)
+
+
+def _ingest(said: str, channel: str, ref: str = "") -> None:
     """His words of an answered batch to the memory's one writer (`memory_agent.ingest_utterance`), in the background
     on its own loop — what he tells the agent is remembered, as on the old path. A batch closed silent (another voice,
     a word not for us) is never answered, so never filed."""
@@ -65,7 +73,7 @@ def _ingest(said: str, channel: str) -> None:
         __import__("logging").getLogger("zaelar.conversation_host").debug("record: his words not filed off a loop")
         return None
     _PENDING.add(task := loop.create_task(memory_agent.ingest_utterance(       # it routes itself to its home loop
-        said, role="operator", channel="typed" if channel == "typed" else "voice")))
+        said, role="operator", channel="typed" if channel == "typed" else "voice", turn=ref)))
     task.add_done_callback(_PENDING.discard)
 
 

@@ -157,7 +157,7 @@ def repair_embeddings(limit: int | None = None) -> int:
     _clear_stale_pending(db)
     from .. import embeddings as _emb
     rows = db.query(
-        "SELECT m.id, m.text, m.meta FROM memories m LEFT JOIN vec_memories v ON v.memory_id = m.id "
+        "SELECT m.id, m.text, m.meta, m.kind FROM memories m LEFT JOIN vec_memories v ON v.memory_id = m.id "
         f"WHERE m.valid=1 AND m.kind NOT IN {_writer.UNEMBEDDED_SQL} AND v.memory_id IS NULL LIMIT ?",
         (limit,),
     )
@@ -166,7 +166,7 @@ def repair_embeddings(limit: int | None = None) -> int:
     racha = 0
     for r in rows:
         try:
-            vec = _emb.embed(r["text"])
+            vec = _emb.embed(r["text"][:_writer.VECTOR_CHARS] if r["kind"] == "conv" else r["text"])
             if getattr(_emb, "last_degraded", False):
                 # backend fell to hash — better no vector than a vector from another space
                 degradadas += 1

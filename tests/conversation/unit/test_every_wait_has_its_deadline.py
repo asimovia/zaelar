@@ -98,6 +98,7 @@ NOT_A_WAIT = {
     "voice_lost_window_ms": "how far back a lost voice is told with a text, not a wait",
     "session_gap_ms": "the silence after which the session before it folds whole in TIMELINE, not a wait",
     "episode_gap_ms": "the silence that cuts one episode line of TIMELINE from the next, not a wait",
+    "recall_embed_ms": "the host's recall read waits for its query's embedding, then answers lexically: a budget of the read",
     "lost_voice_ms": "how long a voice cut with no word heard must have lasted to be his, lost and told; not a wait",
     "read_wall_ms": "the reads' time a run may spend before it must answer: a budget, each read keeps its deadline",
     "reclaim_tail_ms": "how far back a wake word takes his set-aside words back: a window, not a wait",

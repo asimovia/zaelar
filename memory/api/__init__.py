@@ -47,6 +47,7 @@ from .._prompt import (  # noqa: E402,F401 — the PRESENTATION (what is painted
     compose_state, critical_facts, day_block, day_ledger, recent_short, recent_window, salient_long, seconds_since_last_conv,
     tastes)
 from ..slots import operator_fields  # noqa: E402,F401 — the facts about him the state reflects, with their labels
+from .recall import recall  # noqa: E402,F401 — F4: the ONE door a recall reads through (memory · tasks · dialogue · messages)
 from ..history import LIVE_GAP_MIN, conversation, provenance  # noqa: E402,F401 — V2-802 T-06 / V2-803 T-01; V2-878 §3: the silence that cuts the window
 # ── playbook routes (V2-594, renamed V2-859): `nucleo/routes/` reaches the table only through the facade ──
 from ..routes_store import route_forget, route_hit, route_upsert, routes_for, routes_learned  # noqa: E402,F401
@@ -70,7 +71,7 @@ __all__ = [
     "seconds_since_last_conv",
     # V2-802 T-06 / V2-803 T-01: where a recalled row came from, and the conversation record as a source.
     "provenance", "conversation",
-    "critical_facts", "salient_long", "tastes", "operator_fields", "ERRAND_KINDS", "map", "viewer",
+    "critical_facts", "salient_long", "tastes", "operator_fields", "ERRAND_KINDS", "recall", "map", "viewer",
     "load_episode", "register_episode", "write_episode", "list_episodes", "migrate_inbox",
     "episode_inbox", "adopt_episode",
     "consolidate", "DEFAULT_BUDGET_TOKENS",
@@ -225,7 +226,7 @@ def reinforce_ids_for(mems: list[dict]) -> list[int]:
 
 def query(prompt: str, budget_tokens: int = DEFAULT_BUDGET_TOKENS, limit: int = 12,
           expand: bool = True, reinforce_used: bool = True, lexical_only: bool = False,
-          lane: str = "own") -> dict:
+          lane: str = "own", embed_budget_ms: float | None = None) -> dict:
     """Hot path: composes the minimum context = state (ALWAYS) + relevant memories within the budget.
 
     Returns {'state': dict, 'memories': list[dict], 'ids': list[int], 'reinforce_ids': list[int]}; queues the
@@ -238,7 +239,7 @@ def query(prompt: str, budget_tokens: int = DEFAULT_BUDGET_TOKENS, limit: int = 
 
     st = _state.read()
     mems = _retriever.search(prompt, limit=limit, expand=expand, reinforce=False, lexical_only=lexical_only,
-                             lane=lane)
+                             lane=lane, embed_budget_ms=embed_budget_ms)
     # THE CHOKEPOINT for the background-slot rule: every surface that shows pills to a model gets them from here,
     # so a FUTURE surface inherits it. A list of surfaces was tried and missed one each time it was extended.
     mems = [m for m in mems if not background_slot_off_topic(m.get("slot"), prompt)]

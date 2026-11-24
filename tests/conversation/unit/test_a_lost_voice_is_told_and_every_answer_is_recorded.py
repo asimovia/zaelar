@@ -174,7 +174,7 @@ def test_his_words_of_an_answered_batch_are_filed_with_their_channel(monkeypatch
     from nucleo.conversation_host import record
     seen = []
 
-    async def ingest(text, *, role="operator", channel="voice"):
+    async def ingest(text, *, role="operator", channel="voice", turn=""):
         seen.append((text, role, channel))
     monkeypatch.setattr(memory_agent, "ingest_utterance", ingest)
     monkeypatch.setattr(memapi, "write", lambda *a, **k: None)

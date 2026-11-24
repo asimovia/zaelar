@@ -51,17 +51,19 @@ def test_recent_short_sees_last_conv_turn(fresh_db):
     assert last is not None
 
 
-# ── (b) durable IS embedded (vector) · conv is NOT ──────────────────────────────────────────────────────────
-def test_durable_embedded_and_retrievable_conv_not(fresh_db):
+# ── (b) durable IS embedded (vector) · the dialogue too, in its own lane (prompt composer F4, 2026-11-24) ──────
+def test_durable_and_dialogue_embedded_the_dialogue_in_its_own_lane(fresh_db):
     durable = memapi.write_now("El perro del operador se llama Toby.", level="long", kind="fact")
-    conv = memapi.write_now("Operador: hola · zaelar: hola", level="short", kind="conv")
+    conv = memapi.write_now("el perro se llama Toby\nqué buen nombre", level="short", kind="conv")
 
     assert _vec_has(durable), "un hecho durable DEBE tener embedding (fila en vec_memories)"
-    assert not _vec_has(conv), "un turno conv NO debe embeberse (sin fila en vec_memories) — cambio 2026-07-12"
+    assert _vec_has(conv), "un turno del diálogo se embebe desde F4 (2026-11-24): se encuentra por significado"
 
-    # and the durable item is retrieved by the retriever (vector+FTS channel)
+    # the durable item is retrieved by the retriever (vector+FTS channel); the turn only in its own lane
     res = retriever.search("¿cómo se llama el perro?", limit=10)
     assert any("Toby" in m["text"] for m in res), "el hecho durable debe seguir siendo recuperable"
+    assert not [m for m in res if m["id"] == conv], "el diálogo nunca compite con sus hechos en el carril propio"
+    assert [m["id"] for m in retriever.search("perro Toby", limit=10, lane="dialogue")] == [conv]
 
 
 def test_conv_never_promoted_to_durable(fresh_db):

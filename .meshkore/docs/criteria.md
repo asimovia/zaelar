@@ -1444,6 +1444,11 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  put in TIMELINE and HIM from its own stores (a task's line with its time and result, the spans, his turns' clock
  times) is evidence for a figure of the reply, cited as `TIMELINE` / `HIM`; a reply of ours never is. — since 2026-11-24 (prompt composer
  F3) · nodes 13.189.
+- **CRIT-CT15 · A recall reads through ONE door, by where and when**: `memory.api.recall` (the manager's `recall`
+ and the workers' route) — his memory, his tasks, the literal dialogue, his messages, never fused; the dialogue lives
+ whole for `dialogue_days`, one row per turn, found by meaning in its own lane, each line saying who said it — only
+ his words are evidence; a window filters for real but a fact with a slot is read as it was then (`as_of`), and with
+ no window only today's value comes back. — since 2026-11-24 (prompt composer F4) · nodes 13.191.
 
 ## Contradicciones (contradictions — this table must stay empty)
 

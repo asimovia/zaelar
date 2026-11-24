@@ -38,14 +38,17 @@ def derive(act: str, reads_only: bool) -> EffectClass:
     return EffectClass.READ if reads_only else EffectClass.WRITE
 
 
-def _obj(**props) -> dict:
-    return {"type": "object", "required": list(props), "properties": {k: {"type": "string"} for k in props}}
+def _obj(args, optional: dict | None = None, describe: dict | None = None) -> dict:
+    """A read's schema from its declaration: its required args, its optional ones, each with what it is (declared)."""
+    say = {**(describe or {}), **(optional or {})}
+    props = {k: {"type": "string", **({"description": say[k]} if k in say else {})} for k in [*args, *(optional or {})]}
+    return {"type": "object", "required": list(args), "properties": props}
 
 
 #: name → (schema, core, reads only, what it is for). The purpose is data the model reads (the prefix's READS line and
 #: the tool's own description): what each read reaches, never how to behave.
 SPECS: dict[str, tuple[dict, bool, bool, str]] = {
-    name: (_obj(**{arg: 1 for arg in r["args"]}), r["core"], r["reads"], r["about"])
+    name: (_obj(r["args"], r.get("optional"), r.get("describe")), r["core"], r["reads"], r["about"])
     for name, r in declared()["reads"].items()}      # declared data (`declared.json`), read once
 
 
@@ -103,10 +106,30 @@ def _topic(args: dict) -> ToolResult:
 
 
 def _recall(args: dict) -> ToolResult:
+    """The memory's one door (`memory.api.recall`, prompt composer F4): by `where` and a window. Each line with its
+    date, lane and id (forget or correct by id). Evidence for a figure is his memory and HIS words only; what we said
+    comes back apart (`ours`), read and never evidence for itself."""
     from memory import api as memory
-    got = memory.query(str(args.get("query") or ""), reinforce_used=False)
-    pills = [{"id": m.get("id"), "text": m.get("text")} for m in got.get("memories") or []]
-    return ToolResult("ok", {"memories": pills}, _text_evidence("memory", " · ".join(str(p["text"]) for p in pills)))
+    from nucleo.conversation_host import config
+    got = memory.recall(str(args.get("query") or ""), where=str(args.get("where") or "all"),
+                        since_ms=_ms(args.get("since")), until_ms=_ms(args.get("until"), end=True),
+                        embed_budget_ms=config.build()[0].recall_embed_ms)
+    lines = [{k: x[k] for k in ("id", "created", "lane", "who", "text") if x.get(k)} for x in got["lines"]]
+    return ToolResult("ok", {"lines": lines, "ours": got["ours"]} if lines else {"lines": [], "found": "nothing"},
+                      _text_evidence("memory", got["his"]) if got["his"] else ())
+
+
+def _ms(when, *, end: bool = False) -> int:
+    """A day or a minute of his local time (YYYY-MM-DD[THH:MM]) → epoch ms; a bare day as the window's end is its
+    last minute. 0 when absent or unreadable: no bound."""
+    from datetime import datetime, timedelta
+    try:
+        t = datetime.fromisoformat(str(when or "").strip())
+    except ValueError:
+        return 0
+    if end and len(str(when).strip()) == 10:
+        t += timedelta(days=1, milliseconds=-1)
+    return int(t.timestamp() * 1000)
 
 
 def _about(args: dict) -> ToolResult:

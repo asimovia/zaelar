@@ -146,6 +146,11 @@ class Config:
     episode_max_turns: int = 10
     #: the most rows of each table (his entries, our lines) a run reads to build today: a bounded read
     timeline_rows: int = 400
+    # ── recall (F4): the host's, declared here so the genome bounds them ──
+    #: how long the literal dialogue lives, in days (one row per turn, whole, found by meaning in its own lane)
+    dialogue_days: int = 90
+    #: a `recall` read waits this long for its query's embedding; past it, the lexical channel answers alone
+    recall_embed_ms: int = 1500
 
     def misordered(self) -> list[str]:
         """The graces only bound each other in this order (§1.6 quater: the model's reading never waits longer than

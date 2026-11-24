@@ -27,8 +27,8 @@ from datetime import datetime
 from . import db as _db
 from .clock import now as _clock_now
 
-#: The widest window `conversation()` accepts, in hours. The buffer itself keeps less; this only bounds a caller.
-MAX_HOURS = 24.0 * 30
+#: The widest window `conversation()` accepts, in hours: the literal dialogue lives 90 days (`dialogue_days`).
+MAX_HOURS = 24.0 * 90
 #: Lane names a provenance row is labelled with — the same three a recall can be filtered by.
 LANE_MEMORY = "memory"
 LANE_CONVERSATION = "conversation"
@@ -83,8 +83,29 @@ def provenance(ids) -> dict[int, dict]:
             "id": int(r["id"]), "created": iso(r["created"]), "created_ts": r["created"], "level": r["level"],
             "kind": r["kind"], "slot": r["slot"] or "", "source": m.get("source"), "entity": m.get("entity"),
             "contact_id": m.get("contact_id"),   # V2-854 F3: the contact this row is about, when the writer knew it
+            "turn": m.get("turn") or m.get("conv") or "",   # the dialogue turn it came from (F4), or its own ref
             "lane": lane_of(r["kind"]),
         }
+    return out
+
+
+def turn_sides(ids) -> list[dict]:
+    """The given dialogue rows split by who said what, oldest first: `[{id, ts, at, who, text, turn}]` — `who`
+    'operator' or 'assistant', `turn` the row's ref (what a pill distilled from it keeps as `meta.turn`)."""
+    want = [int(i) for i in (ids or []) if str(i).lstrip("-").isdigit()]
+    if not want:
+        return []
+    ph = ",".join("?" * len(want))
+    rows = _db.get_db().query(f"SELECT id, text, meta, created FROM memories WHERE kind='conv' AND id IN ({ph}) "
+                              "ORDER BY created, id", tuple(want))
+    out: list[dict] = []
+    for r in rows:
+        m = _meta(r["meta"])
+        u, a = (m.get("u") or "").strip(), (m.get("a") or "").strip()
+        if not u and not a:                            # an old row without structured fields: its text as is
+            u = (r["text"] or "").strip()
+        out += [{"id": int(r["id"]), "ts": r["created"], "at": iso(r["created"]), "who": who, "text": t,
+                 "turn": m.get("conv") or ""} for who, t in (("operator", u), ("assistant", a)) if t]
     return out
 
 

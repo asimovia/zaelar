@@ -126,6 +126,8 @@ DECLARED_SURFACE = {
     "tastes", "operator_fields",
     # 2026-11-24 (prompt composer F3): the kinds of a pill about an errand — HIM leaves them to TIMELINE.
     "ERRAND_KINDS",
+    # 2026-11-24 (prompt composer F4): the one door a recall reads through — memory, tasks, the dialogue, messages.
+    "recall",
     # 2026-10-26 (V2-808): the bounded, paged reads behind the memory viewer, as one submodule.
     "viewer",
     # 2026-10-01 (V2-778 F4-37): the vault's detector over a free text, for the one scrubber of what leaves.

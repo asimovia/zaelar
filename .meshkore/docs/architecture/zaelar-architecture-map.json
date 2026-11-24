@@ -1157,6 +1157,17 @@
    ],
    "emits": [],
    "_doc": "Replaces the window of the last turns: today (`timeline_hours`) as one layer — what is folded, as ONE system message, then the turns since the fold point and, between them, the lines of what ended: a task of his as history (never its #n: OPEN numbers it while his words may reopen it) and an act of ours whose action carries `data.write` (`widgets.effects`), each with its clock time, from the host's `MemoryRead.ended`. Only appends. Folds for a cause said on `composed`: past `timeline_high` the oldest literal turns fold into episode lines (the day ledger's cut over the manager's own turns, no model) until under `timeline_low`; after `session_gap_ms` the session before folds whole; a reopened task leaves the fold. A line of what ended never becomes an episode, a line whose sound is not settled never folds, and the fold keeps at most `folded_share_pct` of the low mark. Kept in the manager's store (`composer/timeline`)."
+  },
+  {
+   "id": "cp_recall",
+   "zone": "conversation",
+   "name": "Recall — the model asks for more",
+   "paths": [
+    "nucleo/conversation_host/tools_read.py",
+    "memory/api/recall.py"
+   ],
+   "emits": [],
+   "_doc": "The `recall` read through the memory's ONE door (`memory.api.recall`, the same the workers' route reads): his memory, his tasks (the errand kinds), the literal dialogue and his messages, lanes never fused, by WHERE and WHEN — a window filters for real, a fact with a slot is read as it was then (`as_of`), with no window only today's value. Each line with its date, lane and who said it (or its id, to forget or correct by id); only his words and his memory are evidence for a figure, ours come back apart. Its embedding waits `recall_embed_ms`, then the lexical channel answers alone. Three reads per run (`max_reads`)."
   }
  ],
  "planned": [
@@ -1179,13 +1190,6 @@
    "name": "Focus — what memory has on what he just said",
    "will_live_in": "nucleo/conversation_host/memory_read.py",
    "_doc": "Before the model, with no model: his words (and the turn before) through the same reading door as recall, a lexical channel and a semantic one with a wait cap, above a relevance floor, current values only, a few dated lines into the tail. Started while he speaks; no block when nothing matches. Keeps no topic: a function of the last thing said."
-  },
-  {
-   "id": "cp_recall",
-   "zone": "conversation",
-   "name": "Recall — the model asks for more",
-   "will_live_in": "nucleo/conversation_host/tools_read.py",
-   "_doc": "The `recall` read through the three-lane door (server/memory_recall.py `_recall_sync`): his memory, his literal dialogue and, if asked, the messages he received — each line with its date and source. Takes WHEN (a window; a changed fact is read as it was then, `memory/api/anchors.py` `as_of`) and WHERE (memory, conversation, tasks, messages). Without a date only today's value is served."
   }
  ],
  "emitters": {
@@ -3275,7 +3279,7 @@
     },
     {
      "id": "k_dialogue",
-     "label": "His literal dialogue — the conversation rows (today 2 days and trimmed; decided: 90 days, whole, one turn per row, embedded in a lane of its own)",
+     "label": "His literal dialogue — one row per turn, whole, 90 days, found by meaning in a lane of its own",
      "paths": [
       "nucleo/conversation_host/record.py"
      ],
@@ -3283,8 +3287,9 @@
     },
     {
      "id": "k_door",
-     "label": "Memory's reading door — three lanes never fused: his memory, his dialogue, his messages; every line dated, with its source",
+     "label": "Memory's reading door — memory, tasks, the dialogue, messages, never fused; by where and when; every line dated, with who said it",
      "paths": [
+      "memory/api/recall.py",
       "server/memory_recall.py"
      ],
      "side": "both"
@@ -3398,23 +3403,15 @@
     },
     {
      "from": "k_model",
-     "to": "k_pills",
-     "label": "recall: pills of his own lane",
-     "dir": "both"
-    },
-    {
-     "from": "k_model",
      "to": "cp_recall",
      "label": "recall: what, when, where",
-     "dir": "both",
-     "status": "decided"
+     "dir": "both"
     },
     {
      "from": "cp_recall",
      "to": "k_door",
      "label": "three lanes · as of a date",
-     "dir": "both",
-     "status": "decided"
+     "dir": "both"
     },
     {
      "from": "k_door",
@@ -3425,7 +3422,7 @@
     {
      "from": "k_door",
      "to": "k_dialogue",
-     "label": "what he said, with who and when",
+     "label": "what was said, whole, by meaning, each side with who said it",
      "dir": "both"
     },
     {

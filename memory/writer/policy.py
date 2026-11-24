@@ -24,12 +24,15 @@ from .. import slots as _slots
 # a conflict, not a duplicate) while a true paraphrase («prefers to communicate in English» / «…to interact in
 # English») sits at 0.56. Any cut that merges the paraphrase merges the conflicts first. So the cloud backend stays
 # out of this set on purpose; duplicates of one fact are a same-entity question (V2-858 T559), not a distance one.
-#: Kinds that never get a vector, because nothing reads them by vector: the conversational buffer (read by
-#: recency) and the address book's lines (V2-854 F3: read lexically, by the description's own words — a vector
+#: Kinds that never get a vector, because nothing reads them by vector: the address book's lines (V2-854 F3: read
+#: lexically, by the description's own words — a vector
 #: channel always returns its nearest rows, relevant or not, and there is no distance floor calibrated for every
 #: provider to tell a near person from the least far one). Without this, the first index of a book is one embedding
-#: call per person, paid for nothing.
-UNEMBEDDED_KINDS = ("conv", "contact")
+#: call per person, paid for nothing. The literal dialogue (`conv`) left this set on 2026-11-24 (prompt composer F4):
+#: it is found by meaning in its own lane (`retriever.LANE_DIALOGUE`), its vector over the first `VECTOR_CHARS`.
+UNEMBEDDED_KINDS = ("contact",)
+#: a dialogue turn is embedded over this much of its text: a pasted page is found by how it starts
+VECTOR_CHARS = 2000
 UNEMBEDDED_SQL = "(" + ", ".join(f"'{k}'" for k in UNEMBEDDED_KINDS) + ")"
 
 SEMANTIC_DEDUP_MAX_DIST = float(os.getenv("MEM_DEDUP_MAX_DIST", "0.45"))

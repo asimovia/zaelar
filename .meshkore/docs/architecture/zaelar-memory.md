@@ -391,12 +391,15 @@ not tag, guaranteeing graph coverage by category.
 - **META-VERB stopwords** in FTS (`recuerdas`/`acuerdas`/`dime`/`sabes`…): they are meta ("¿te acuerdas de…?"), NOT
   the data sought. Unfiltered, `recuerdas`→`recuer*` would match EVERY "recuérdame…" in the store and bury the real
   answer.
-- **The CONVERSATIONAL BUFFER (`kind='conv'`) is NOT embedded** (`memory/writer/`): the raw turn↔reply pair
-  (ephemeral, TTL 2d, `level='short'`) is written EVERY turn; it is read ONLY by recency (`recent_short`, direct
-  SQL) and durable recall excludes it → embedding it would be a per-turn cost with no reader, and would put chatter
-  noise at the top of the retriever. The HEART already distils what is memorable into separate pills (those ARE
-  embedded). `consolidator.promote` **excludes `kind='conv'`** so a conv row never ends up durable without a
-  vector. And the cheap pre-LLM discard (`memory_agent._TRIVIA_SKIP_RE`) covers fillers/acknowledgements
+- **The LITERAL DIALOGUE (`kind='conv'`) is first-class memory in a lane of its own** (prompt composer F4,
+  2026-11-24; `docs/modules/zaelar-prompt-composer.md`): one row per answered turn — what he said and what he heard
+  of our reply, WHOLE, kept apart in `meta.u` / `meta.a` — written by the host's record, living `dialogue_days`
+  (genome, 90) at `level='short'`. It IS embedded (over its first `VECTOR_CHARS`) and found by meaning in its own
+  lane (`retriever.LANE_DIALOGUE`), out of `own` and `all`: it never competes with his facts nor brings chatter to
+  the top of them. A pill the HEART distils from a turn keeps that turn's ref (`meta.turn`). `consolidator.promote`
+  still **excludes `kind='conv'`** (it is not durable memory), and the sleep's dedup, paraphrase index and synthesis
+  leave it out; the embedding repair re-embeds it. Its readers bound what they read (`recent_window`,
+  `conversation`: characters; `day_ledger`: cut when painted). And the cheap pre-LLM discard (`memory_agent._TRIVIA_SKIP_RE`) covers fillers/acknowledgements
   ("ah/eh/mmm/ya está/bueno/venga…") → fewer processor runs on trivial turns. Rule: SHORT is for RECENCY, not for
   the index — it spends no vector.
 - **Deterministic `recent_short`** (`ORDER BY updated DESC, id DESC`): `updated` has one-second resolution → writes
@@ -817,7 +820,7 @@ a thread, NEVER as synchronous memory I/O on the event loop).
 |---|---|---|---|
 | **STATE** = *the stack* | What is burned in (how he likes to be treated, location, critical facts, the salient durable profile) **+ the LIVE UI CONTEXT** (what is on screen, the widget in front, the open tasks): what the operator has IN FRONT of them. In every run. | **Every run** — the Memory port's state blocks, read in a thread and bounded by `state_tokens`. Zero query. | `memory_read.state_blocks` · `memory.state()` |
 | **SHORT TERM** = *working set* | What is recent/ephemeral (turns, today's messages). Small → fits whole. | **Direct and cheap** — a direct µs read WITHOUT the retriever. The conversation manager carries the conversation from its own ledger (no copy in its state); the short rows serve the workers' recent-conversation block (`memory.recent_window`) and recall. | `memory.recent_short()` · `memory.recent_window()` |
-| **LONG TERM** = *the archive* | Durable, a lot of information, does not fit. | **Only by QUERY** — retriever vec+FTS→RRF (database, slower), **on demand** (the **`recall` read**, when the model names it) and **off the loop** (`asyncio.to_thread`). | `memory_read.recall` → `memory.query()` → `memory/retriever/` |
+| **LONG TERM** = *the archive* | Durable, a lot of information, does not fit. | **Only by QUERY** — retriever vec+FTS→RRF (database, slower), **on demand** (the **`recall` read**, when the model names it) and **off the loop** (`asyncio.to_thread`). | `tools_read._recall` → `memory.recall()` (the ONE door: memory · tasks · dialogue · messages, by where and when, F4) → `memory.query()` → `memory/retriever/` |
 
 > **Invariant:** STATE is read for free (cache), SHORT is read whole and cheaply (it fits), LONG is read by query (it
 > does not fit). A Brain Worker, by contrast, gets its context from `nucleo/memory_agent.compose_context()` (the

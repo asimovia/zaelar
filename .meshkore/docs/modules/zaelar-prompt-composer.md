@@ -3,7 +3,7 @@ title: The prompt composer — awareness, focus, recall and the cache
 category: modules
 updated: 2026-11-24
 owner: ricart
-status: design accepted, built in phases (layers, HIM, the timeline and their snapshot built)
+status: design accepted, built in phases (layers, HIM, the timeline, their snapshot and recall built)
 ---
 
 # The prompt composer — what the conversation model reads, and in what order
@@ -38,7 +38,7 @@ INPUT`, each layer with its role (system text, today's turns and lines, the user
 | TIMELINE | today (`timeline_hours`, 16): what is folded as ONE system message, then the turns since the fold point — his with their clock time, ours cut to what was heard — and, between them as system messages, the lines of what ended: a task of his as history (how it ended, title, result; a failed one without its reason; never its #n) and an act of ours whose action carries `data.write` | `composer/timeline.py`, `composer/compose.py`, `memory_read.py` (`MemoryRead.ended`) |
 | TAIL | NOW, OPEN (open tasks, and the ones ended within the hour), ARRIVED, PRESENT, the widget in FRONT, the SCREEN, the next days, a lost voice — sharing `state_tokens` (1600), each block at most a third | `memory_read.py`, `open_block.py`, `composer/blocks.py` |
 | INPUT | his batch, each entry with its id, channel and time | `composer/blocks.py` |
-| Reads | `recall` (pills of his own lane), `read_widget`, `read_state`, `web_search`; `max_reads` 2 per run | `tools_read.py`, `nucleo/genesis.json` |
+| Reads | `recall` (the memory's one door, by where and when), `read_widget`, `read_state`, `web_search`; `max_reads` 3 per run | `tools_read.py`, `memory/api/recall.py`, `nucleo/genesis.json` |
 
 HIM is kept as it was sent in a row of the manager's store (`composer/snapshot.py`, table `composer`): it is sent
 again byte for byte — after a restart too — and rewritten only when what memory reads of him differs (`first` with no
@@ -138,24 +138,32 @@ and NEW SINCE 300). Today in the timeline: 16 rolling hours. DAYS: the 7 days be
 when a measurement asks for it: more context is not free for attention, and a similar but wrong line confuses more
 than filler. That is why the order runs from past to present and what is alive sits next to his words.
 
-## Recall (decided)
+## Recall (built)
 
-- Today `recall` reads the pills of his own lane only (`tools_read.py`). Decided: it reads through the three-lane door the workers already use (`server/memory_recall.py` `_recall_sync`): his
-  memory, his literal dialogue and, when asked, the messages he received — lanes never fused, every line with its date
-  and its source.
-- It takes **when** (a window) and **where** (memory, conversation, tasks, messages). *When* filters by date for real;
-  for a fact that changed, it reads the value in force AT that date with the bitemporal reader
-  (`memory/api/anchors.py` `as_of`). Without a date only today's value is served: a superseded value never comes back
-  as current.
+- `recall` reads through the memory's ONE door, `memory.api.recall` (`memory/api/recall.py`) — the same the workers'
+  route (`/api/memory/recall`) reads, and FOCUS will: his memory, his tasks (the errand kinds and `task`), the literal
+  dialogue and the messages he received — lanes never fused, every line with its date, its lane and who said it (or
+  its id, to forget or correct it by id).
+- It takes **where** (memory · tasks · conversation · messages · all) and **when** (`since` / `until`, his local
+  time). *When* filters by date for real, but a fact with a slot is never filtered by when it was written: it is read
+  as it was at `until` with the bitemporal reader (`memory/api/anchors.py` `as_of`), and left out when there was none
+  then. Without a window only today's value is served: a superseded value never comes back as current.
+- With a query every lane is searched by the retriever (vector ∥ lexical), the dialogue in its own lane; with no
+  query the conversation is read by its window, in order (`history.conversation`). One way of searching each.
 - **The literal dialogue is first-class memory.** The `conv` rows (`conversation_host/record.py`) keep one turn per
-  row, whole, for 90 days (today: 2 days, trimmed, not embedded). They are embedded in a **lane of their own**, like
-  `msg` and `contacts`: found by meaning, never competing with his facts. Each pill the Heart distils keeps the id of
-  the turn it came from, so a recall can return the whole turn.
+  row — what he said and what he heard of our reply, whole, apart in `meta.u` / `meta.a` — for `dialogue_days` (90).
+  They are embedded (over their first 2000 characters) in a **lane of their own** (`retriever.LANE_DIALOGUE`), like
+  `msg` and `contacts`: found by meaning, never competing with his facts. Each pill the Heart distils keeps the ref of
+  the turn it came from (`meta.turn`), shown as its provenance; a turn a pill already names is not shown again.
+- Only HIS words and his memory are evidence for a figure; what we said comes back apart (`ours`), read, and a figure
+  from there is annotated `ours`.
+- Bounded: each line cut around what matched, each lane to a budget — a read's result travels outside the cache in
+  every step of the run. Its embedding waits `recall_embed_ms` (1500), then the lexical channel answers alone.
 - Data that is not personal memory (the agenda, music, files, contacts, catalogues) stays in its widget and is read
   with `read_widget`; the prefix's widgets' index already says what each one holds. Nothing is copied into memory.
-- The catalogue's line for `recall` says when to use it: something he takes as known and that is not in sight is
-  searched before asking him; if it does not appear, he is asked.
-- Reads per run: `max_reads` from 2 to 3, so «search, read the widget, answer» fits.
+- The catalogue says when to use it, in its arguments' descriptions (with the tools, cached): something he takes as
+  known and that is not in sight is looked up before asking him; if it does not appear, he is asked.
+- Reads per run: `max_reads` 3, so «search, read the widget, answer» fits.
 
 ## Focus (decided)
 
@@ -185,7 +193,7 @@ much of the cache are we using?» by looking, not guessing. Like every event, it
 | Composer: layers as one ordered list, clock times in the stable layers, the composer event | `c_composer` | built |
 | HIM · the tail · the snapshot (a row of the manager's store) | `cp_him`, `cp_tail`, `cp_snapshot` | built |
 | Timeline (replaces the last turns; tasks and acts on his data that end inside; folding) | `cp_timeline` | built |
-| Recall through the three-lane door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | planned |
+| Recall through the one door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | built |
 | Focus | `cp_focus` | planned |
 | Day summary in the Sleep · DAYS · SITUATION · NEW SINCE | `cp_days` | planned |
 

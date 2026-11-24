@@ -12,6 +12,8 @@ from memory import slots as _memslots
 MAX_INPUT = 2400           # chars of a turn the distiller sees, HEAD + TAIL (V2-802: a paste signs at the end)
 #: How the turn arrived — "voice" (STT) or "typed" (chat / paste). Set by the ingest around the turn it distils.
 CHANNEL: contextvars.ContextVar[str] = contextvars.ContextVar("mem_channel", default="voice")
+#: The dialogue turn being distilled (its ref, prompt composer F4): every pill it leaves keeps it as `meta.turn`.
+TURN: contextvars.ContextVar[str] = contextvars.ContextVar("mem_turn", default="")
 
 _SYSTEM = """Eres el PROCESADOR DE MEMORIA de un asistente personal por voz. Recibes UN turno del operador (lo que
 dijo) y el ESTADO actual que el asistente ya conoce. Tu trabajo: DESTILAR ese turno en 0..N "píldoras" de memoria

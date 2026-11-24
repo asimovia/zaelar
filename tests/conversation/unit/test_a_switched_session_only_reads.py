@@ -57,7 +57,7 @@ def test_recall_leaves_no_reinforcement(monkeypatch):
 
     monkeypatch.setattr(memory, "query", query)
     got = _call(tools_read.ReadTools(), "recall", {"query": "w0"})
-    assert seen.get("reinforce_used") is False and got.data["memories"] == [{"id": 7, "text": "w2"}]
+    assert seen.get("reinforce_used") is False and got.data["lines"][0]["text"] == "w2"     # through the one door
 
 
 def test_a_door_that_fails_is_a_result_and_an_unknown_name_is_rejected():
