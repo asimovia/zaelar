@@ -1306,3 +1306,4 @@ _TOTAL_MAX += 136   # 2026-11-24 (his yes to the group, lost): the same question
 _PACKAGE_CEILINGS["nucleo/circuit"] += 28  # same cause: `asker.same_question` + the `reply` it carries, the record line from the pack into the task's story
 _PACKAGE_CEILINGS["nucleo/cli"] += 4       # same cause: the worker's ask takes the open question's id when it asks the same again
 _PACKAGE_CEILINGS["server"] += 5           # same cause: `/api/ui-event` takes the `ui_box` kind and its fields
+_TOTAL_MAX += 2     # 2026-11-24 (audit of the yes/no question): every caller of `asker.ask` binds the id it returns (`mesh_jobs.ask`, `dispatch.confirm._ask`)

@@ -94,7 +94,7 @@ def _ask(task_id: str, p: dict, uid: str = "", *, row_kind: str = "") -> str:
                  "session": identity.session_id(), "said": True, "retained": {"kind": START, "pending": keep}}
         from nucleo.request.consent_ask import yes_no
         entry["candidates"] = entry["options"] = yes_no()   # the two DECLARED answers the brief picks (`#0` is yes)
-        asker.ask(uid, entry, bus_id=str(task_id))
+        ask_id = asker.ask(uid, entry, bus_id=str(task_id)) or ask_id   # the open one, when it asks the same again
         # The notice that SAID it (`_deliver_confirm`, keyed before the ask existed) is the question's: once it is
         # answered the notice settles instead of being painted on the next screen (V2-877 #2 N2).
         from nucleo.pulse import notice_ask as _notice_ask

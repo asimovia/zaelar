@@ -102,6 +102,23 @@ def test_its_question_is_bound_by_its_ask_id_and_his_option_goes_back_by_index(w
     assert _row(world)["waiting_for"] == "remote_job" and not world["resumed"]
 
 
+def test_the_same_question_asked_again_keeps_the_id_he_answers(world):
+    """2026-11-24 (audit of 9acdc71b5): the same question asked again on a row that still waits IS the open one —
+    `asker.ask` returns the open id. The exchange must wait on THAT id, or his answer to the question on screen is
+    refused as «not the question that exchange waits on». Disarm: `mesh_jobs.ask` keeping its own new id → red."""
+    world["polls"].append(Q_JOB)
+    mesh_jobs.sweep(now=_later())
+    from nucleo.circuit import asker
+    from nucleo.cli import worker_api
+    row = _row(world)["id"]
+    first = asker.artefact(row)["ask_id"]
+    t = mesh_dialog.thread(world["thread"])
+    assert mesh_jobs.ask(t, row) == first, "a repeat of the open question got an id of its own"
+    assert mesh_dialog.thread(world["thread"])["asking"] == first
+    assert asyncio.run(worker_api.answer(first, "Sí, a las 21:30", choice=0))
+    assert world["posts"] and world["posts"][-1][1] == {"answers": [{"id": "q1", "choice": "accept"}]}
+
+
 def test_the_end_is_read_first_kept_whole_and_told_by_the_worker_that_started_it(world):
     world["polls"].append({"status": "FAILED", "final": True, "transcript": "x" * 3000,
                            "result": {"bookingMayExist": True, "questions": Q_JOB["result"]["questions"]}})

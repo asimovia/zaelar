@@ -61,12 +61,17 @@ def ask(t: dict, uid: str, rec=None) -> str:
     opts, remote = [c["label"] for c in q["choices"]], {"thread": t["id"], "question": q["id"]}
     if rec is not None:
         from nucleo.cli.worker_api_asks import _register_ask
-        return _register_ask(rec, q["text"], options=opts, remote=remote, ask_id=ask_id)
-    from nucleo.circuit import asker, ledger
-    session = str((ledger.store().task_get(uid) or {}).get("session_id") or "")
-    asker.ask(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "", "action": "ask_user",
-                    "kind": "clarify", "question": q["text"], "options": opts, "remote": remote, "session": session})
-    return ask_id
+        got = _register_ask(rec, q["text"], options=opts, remote=remote, ask_id=ask_id)
+    else:
+        from nucleo.circuit import asker, ledger
+        session = str((ledger.store().task_get(uid) or {}).get("session_id") or "")
+        got = asker.ask(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "", "action": "ask_user",
+                              "kind": "clarify", "question": q["text"], "options": opts, "remote": remote,
+                              "session": session})
+    if got and got != ask_id:          # the same question asked again IS the open one: his answer names that id
+        t["asking"] = got
+        dialog.save(t)
+    return got or ask_id
 
 
 def ask_for_worker(rec, thread_id: str) -> str:
