@@ -25,7 +25,7 @@ from __future__ import annotations
 from .. import history as _history
 from .._prompt.compose import _ERRAND_KINDS
 
-WHERES = ("own", "all", "memory", "tasks", "conversation", "messages")
+OWN, ALL, MEMORY, TASKS, CONVERSATION, MESSAGES = "own", "all", "memory", "tasks", "conversation", "messages"
 #: a lane's rows are fetched this many times over before its filter, so the filter never runs after the cut
 OVERFETCH = 3
 #: a conversation window read whole holds at most this many turns per `k`; past it, its episodes are read instead
@@ -123,20 +123,20 @@ def _tasks_by_window(k: int, since_ms: int, until_ms: int) -> list[dict]:
 
 def recall(query: str = "", *, k: int = 8, where: str = "all", since_ms: int = 0, until_ms: int = 0,
            embed_budget_ms: float | None = None, line_chars: int = 280, lane_chars: int = 2400) -> dict:
-    where = where if where in WHERES else "all"
-    mine = where in ("own", "all")
+    where = where if where in (OWN, MEMORY, TASKS, CONVERSATION, MESSAGES) else ALL
+    mine = where in (OWN, ALL)
     rows: list[dict] = []
-    if (query or "").strip() and (mine or where in ("memory", "tasks")):
+    if (query or "").strip() and (mine or where in (MEMORY, TASKS)):
         pills = _pills(query, "own", k, since_ms, until_ms, embed_budget_ms)
-        rows += [p for p in pills if where != "tasks" and p["kind"] not in TASK_KINDS][:k]
-        rows += [p for p in pills if where != "memory" and p["kind"] in TASK_KINDS][:k]
-    elif since_ms and where == "tasks":
+        rows += [p for p in pills if where != TASKS and p["kind"] not in TASK_KINDS][:k]
+        rows += [p for p in pills if where != MEMORY and p["kind"] in TASK_KINDS][:k]
+    elif since_ms and where == TASKS:
         rows += _tasks_by_window(k, since_ms, until_ms)
-    if mine or where == "conversation":
+    if mine or where == CONVERSATION:
         shown = {r["turn"] for r in rows if r["turn"]}
         rows += [r for r in _dialogue(query, k, since_ms, until_ms, embed_budget_ms) if not r["turn"] or
                  r["turn"] not in shown]
-    if (query or "").strip() and where in ("all", "messages"):
+    if (query or "").strip() and where in (ALL, MESSAGES):
         rows += _pills(query, "messages", k, since_ms, until_ms, embed_budget_ms)
     used: dict[str, int] = {}
     lines = []
