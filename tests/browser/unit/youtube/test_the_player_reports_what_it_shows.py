@@ -87,12 +87,25 @@ def test_the_brain_reads_the_report_and_the_digest_no_state(player):
     assert yt.apply_action("captions_on", {})["audio_blocked"] is True, "an op answered «blocked» from a stored flag"
     db = yt._load(); db["muted"] = True; store.save("youtube", db)                       # his mute, then…
     _report(11, {"muted": True})
-    assert yt.apply_action("unmute", {})["audio_blocked"] is None, \
+    assert yt.apply_action("unmute", {})["audio_blocked"] == "unconfirmed", \
         "«unmute» answered `audio_blocked: false` while the player had not confirmed it (read as «it sounds»)"
     _report(12, {"muted": True})                                                         # the player acks: still silent
     assert yt.apply_action("captions_off", {})["audio_blocked"] is True
     _report(13, {"muted": False})
     assert yt.apply_action("captions_on", {})["audio_blocked"] is False
+
+
+def test_an_acts_answer_says_what_the_player_says_never_the_order(player):
+    """INI-042 #53 (phone, 2026-11-24): the answer carried the ORDER (`paused: false`, `muted: false`) and «ya está
+    sonando» was said over a player at 0 that never started. The answer carries the player's word, None unconfirmed."""
+    _report(1, {"playing": False, "playing_id": VID, "muted": True, "volume": 80})   # ordered to play: it did not
+    r = yt.apply_action("captions_on", {})
+    assert (r["playing"], r["muted"], r["volume"]) == (False, True, 80), r
+    assert "paused" not in r, "the order is not the player's word"
+    r = yt.apply_action("play", {})
+    assert r["playing"] == "unconfirmed", "an order the player has not acked was answered as its word"
+    _report(2, {"playing": True})
+    assert yt.apply_action("captions_off", {})["playing"] is True
 
 
 def test_no_report_is_stored_as_a_flag(player):

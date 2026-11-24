@@ -1,8 +1,8 @@
 // youtube widget — the control bar and the now-playing lines (title, block notice, metadata).
 // Part of the client split out of widget.js (refactor2710-12 T-03); widget.js stays the entry with render().
-import { ICON_PREV, ICON_NEXT, ICON_PLAY, ICON_PAUSE, ICON_VOL_DOWN, ICON_VOL_UP, ICON_MUTED, svgEl, el,
+import { ICON_PREV, ICON_NEXT, ICON_PLAY, ICON_PAUSE, ICON_VOL_DOWN, ICON_VOL_UP, ICON_MUTED, ICON_FULL, svgEl, el,
   halted, tt } from "./shared.js";
-import { post } from "./player.js";
+import { post, playingNow, mutedNow } from "./player.js";
 import { Y } from "./state.js";
 
 export function buildControls(ctx){
@@ -17,7 +17,7 @@ export function buildControls(ctx){
     return b;
   };
   ctrls.appendChild(icbtn("", ICON_PREV, tt("prev", null, "Anterior"), "previous"));
-  const playBtn = icbtn("main", ICON_PLAY, tt("play", null, "Play"));  // face + action follow data.paused on each render
+  const playBtn = icbtn("main", ICON_PLAY, tt("play", null, "Play"));  // face + action follow the PLAYER on each paint
   ctrls.appendChild(playBtn);
   ctrls.appendChild(icbtn("", ICON_NEXT, tt("next", null, "Siguiente"), "next"));
   // vol−, vol+ and the % are the WIDE card's (2026-11-17): the phone's hands have the device's own volume keys.
@@ -27,9 +27,12 @@ export function buildControls(ctx){
   ctrls.appendChild(muteBtn);
   const vol = el("div", "hb-yt-vol", "");
   ctrls.appendChild(vol);
+  // Full screen, as YouTube's corner button: the frame itself (the embed keeps its own control inside, too).
+  const fsBtn = icbtn("", ICON_FULL, tt("fullscreen", null, "Pantalla completa"));
+  ctrls.appendChild(fsBtn);
   const hint = el("div", "hb-yt-hint", tt("voice_hint", null,
     "Por voz: «pon el vídeo de…», «búscame vídeos de…» (salen en Inicio), «reproduce el tercero», «siguiente», «pausa», «sigue a este canal»."));
-  return {ctrls, hint, playBtn, muteBtn, vol};
+  return {ctrls, hint, playBtn, muteBtn, vol, fsBtn};
 }
 
 export function paintPlayer(E, data, ctx, id, PL){
@@ -61,34 +64,50 @@ export function paintPlayer(E, data, ctx, id, PL){
     E.meta.style.display = bits.length ? "" : "none";
   }
   const vol0 = Number(data.volume != null ? data.volume : 70);
+  // INI-042 #53 — every face says what the PLAYER does (its own events, `Y.pstate`/`Y.pmuted`/`Y.pvol`), never what
+  // was ordered: a phone that held the start back showed «pause», progress 0 and a live speaker over a silent,
+  // still video. A tap acts on the player IN the gesture (a phone starts or sounds an embed only from a real touch)
+  // and tells the store, as YouTube's own buttons do; a stopped agent moves no player (V2-092).
+  const on = playingNow(), muted = mutedNow(data);
+  const act = (n) => { if(ctx && ctx.action) ctx.action(n); };
+  const sound = () => { if(!halted(ctx)){ post(PL, "unMute", []); post(PL, "setVolume", [vol0 > 0 ? vol0 : 70]); } };
   if(E.playBtn){
-    // ONE toggle, like the music bar: face shows what a click will DO (paused -> play triangle).
+    // ONE toggle, like the music bar: face shows what a click will DO (not playing -> play triangle).
     E.playBtn.textContent = "";
-    E.playBtn.appendChild(svgEl(data.paused ? ICON_PLAY : ICON_PAUSE));
-    E.playBtn.title = data.paused ? tt("play", null, "Play") : tt("pause", null, "Pausa");
-    E.playBtn.onclick = () => { if(ctx && ctx.action) ctx.action(data.paused ? "play" : "pause"); };
+    E.playBtn.appendChild(svgEl(on ? ICON_PAUSE : ICON_PLAY));
+    E.playBtn.title = on ? tt("pause", null, "Pausa") : tt("play", null, "Play");
+    E.playBtn.setAttribute("aria-label", E.playBtn.title);
+    E.playBtn.classList.toggle("wait", Y.pstate === "buffering");
+    E.playBtn.onclick = () => {
+      if(on){ post(PL, "pauseVideo", []); act("pause"); return; }
+      if(!halted(ctx)) post(PL, "playVideo", []);
+      act("play");
+    };
   }
   if(E.muteBtn){
+    // The speaker says the SOUND as YouTube's does: crossed while the player is silent, plain while it sounds.
     E.muteBtn.textContent = "";
-    E.muteBtn.appendChild(svgEl(data.muted ? ICON_VOL_UP : ICON_MUTED));
-    E.muteBtn.title = data.muted ? tt("sound", null, "Sonido") : tt("mute", null, "Silencio");
+    E.muteBtn.appendChild(svgEl(muted ? ICON_MUTED : ICON_VOL_UP));
+    E.muteBtn.title = muted ? tt("sound", null, "Sonido") : tt("mute", null, "Silencio");
+    E.muteBtn.setAttribute("aria-label", E.muteBtn.title);
+    E.muteBtn.classList.toggle("off", muted);
     E.muteBtn.onclick = () => {
-      // Direct `post` (does not go through the server: it is the REAL click that unlocks browser audio) is also gated
-      // — otherwise, with the agent stopped, this button would make the video play through the back door.
-      if(data.muted && !halted(ctx)){ post(PL, "unMute", []); post(PL, "setVolume", [vol0]); }
-      if(ctx && ctx.action) ctx.action(data.muted ? "unmute" : "mute");
+      if(muted){ sound(); act("unmute"); } else { post(PL, "mute", []); act("mute"); }
     };
   }
   if(E.unmuteHint){
-    // V2-791 — also while the browser keeps an ORDERED sound silent: the hint follows the engine's fact
-    // `audio_blocked`, derived from what the player reported (V2-884 1a), repainted when a report's answer brings it.
-    Y.paintHint = () => { E.unmuteHint.style.display =
-      (data.muted || (Y.facts.indexOf("audio_blocked") >= 0 && data.videoId)) ? "flex" : "none"; };
+    // V2-791 — the one-tap sound: shown while the player is silent and sound was wanted (the autoplay policy's
+    // silence, a browser that kept an ordered sound silent: `audio_blocked`) — never over his own mute.
+    Y.paintHint = () => { E.unmuteHint.style.display = (data.videoId && !halted(ctx) && !data.muted
+      && (mutedNow(data) || Y.facts.indexOf("audio_blocked") >= 0)) ? "flex" : "none"; };
     Y.paintHint();
-    E.unmuteHint.onclick = () => {
-      if(!halted(ctx)){ post(PL, "unMute", []); post(PL, "setVolume", [vol0]); }
-      if(ctx && ctx.action) ctx.action("unmute");
-    };
+    E.unmuteHint.onclick = () => { sound(); act("unmute"); };
   }
-  if(E.vol) E.vol.textContent = data.muted ? "—" : ((data.volume != null ? data.volume : 70) + "%");
+  if(E.vol) E.vol.textContent = muted ? "—" : ((Y.pvol != null ? Y.pvol : vol0) + "%");
+  if(E.fsBtn){
+    // a phone that cannot put an element in full screen (iPhone) keeps the embed's own button; our <video> has its own
+    const box = PL && PL.parentNode, go = box && (box.requestFullscreen || box.webkitRequestFullscreen);
+    E.fsBtn.style.display = go || (PL && PL.webkitEnterFullscreen) ? "" : "none";
+    E.fsBtn.onclick = () => { try{ if(go) go.call(box); else PL.webkitEnterFullscreen(); }catch(_){} };
+  }
 }

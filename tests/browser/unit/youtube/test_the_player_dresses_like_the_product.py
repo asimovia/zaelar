@@ -202,20 +202,26 @@ def test_title_and_date_share_one_line_title_left_meta_right(_page):
 
 # ── icon controls ────────────────────────────────────────────────────────────────────────────────────────
 
-def test_the_controls_are_icon_buttons_and_the_main_toggle_follows_paused(_page):
+def test_the_controls_are_icon_buttons_and_the_main_toggle_follows_the_player(_page):
     _mount(_page, _VID)
     btns = _page.locator(".hb-yt-ctrls .hb-yt-cbtn")
-    assert btns.count() == 6                      # prev · play/pause · next · vol- · vol+ · mute
-    assert _page.locator(".hb-yt-ctrls .hb-yt-cbtn svg").count() == 6
+    assert btns.count() == 7                      # prev · play/pause · next · vol- · vol+ · mute · full screen
+    assert _page.locator(".hb-yt-ctrls .hb-yt-cbtn svg").count() == 7
     assert _page.locator(".hb-yt-ctrls").inner_text().strip() == "—", \
         "no button carries prose — the only text in the bar is the volume readout (— while muted)"
     _remount(_page, _data(**{**_VID, "muted": False}))
+    assert _page.locator(".hb-yt-ctrls").inner_text().strip() == "—", "the order is not the player's sound (INI-042 #53)"
+    _page.evaluate("() => window.postMessage(JSON.stringify({event: 'infoDelivery', id: 'hb-youtube', info: {muted: false, volume: 70}}), '*')")
+    _page.wait_for_timeout(150)
     assert _page.locator(".hb-yt-ctrls").inner_text().strip() == "70%"
     main = _page.locator(".hb-yt-cbtn.main")
     assert main.get_attribute("title") == "Play"   # paused → the face says what a click will DO
     main.click()
     assert _page.evaluate("window.__calls.pop()") == ["play", {}]
     _remount(_page, _data(**{**_VID, "paused": False}))
+    assert main.get_attribute("title") == "Play", "ordered to play, the player has not said it plays"
+    _page.evaluate("() => window.postMessage(JSON.stringify({event: 'onStateChange', id: 'hb-youtube', info: 1}), '*')")
+    _page.wait_for_timeout(150)
     assert main.get_attribute("title") == "Pausa"
     main.click()
     assert _page.evaluate("window.__calls.pop()") == ["pause", {}]

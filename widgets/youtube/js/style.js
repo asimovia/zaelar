@@ -75,6 +75,7 @@ const CSS_PLAYER = `
                    align-items:center;justify-content:center;padding:0}
   .hb-yt-cbtn.main svg{width:16px;height:16px}
   .hb-yt-cbtn.main:hover{color:#fff;background:#f03;opacity:.88}
+  .hb-yt-cbtn.main.wait{animation:hbytpulse .7s ease-in-out infinite alternate}   /* the player is loading it */
   .hb-yt-btn{border:1px solid var(--hb-line,#eef1f6);background:var(--hb-bg-soft,#fbfdff);
              color:var(--hb-ink,#0d1622);border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;
              cursor:pointer;line-height:1}
@@ -83,7 +84,9 @@ const CSS_PLAYER = `
   .hb-yt-hint{font-size:11.5px;color:var(--hb-muted-2,#9aa7b8);line-height:1.35}
   .hb-yt-unmute{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;
                 align-items:center;gap:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12.5px;
-                font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer}
+                font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;
+                animation:hbytin .2s ease 1s both}   /* a silence the page lifts within a second is never shown */
+  @keyframes hbytin{from{opacity:0}to{opacity:1}}
   .hb-yt-unmute:hover{background:rgba(0,0,0,.75)}
   /* No rule above the list: the bar's hairline already closes the band, and a second one drew a double line. */
   .hb-yt-list{display:flex;flex-direction:column;gap:var(--sp-3,12px)}

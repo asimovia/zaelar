@@ -132,7 +132,8 @@ def test_the_player_is_16_9_with_44_point_controls(phone):
         return {ar: f.width / f.height, small, n: shown.length,
                 home: document.querySelector('[data-tab=inicio]').getBoundingClientRect().top}; }""")
     assert abs(geo["ar"] - 16 / 9) < 0.02, geo
-    assert geo["small"] == 0 and geo["n"] == 4, "prev · play/pause · next · sound: vol−/vol+/% are the wide card's"
+    assert geo["small"] == 0 and geo["n"] == 5, \
+        "prev · play/pause · next · sound · full screen (where the page can): vol−/vol+/% are the wide card's"
     assert 0 <= geo["home"] < 200, "«back to the catalog» — the Home tab — is on screen above the video"
 
 

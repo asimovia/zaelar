@@ -37,11 +37,12 @@ if(typeof window !== "undefined" && !window.__hbYtWidgetBound){
     // last delivered: the end states read this, never the order sent («Hecho» over a video that never changed).
     if(d.event === "infoDelivery" && d.info && d.info.videoData && d.info.videoData.video_id) Y.ytLoaded = String(d.info.videoData.video_id);
     const st = d.event === "onStateChange" ? Number(d.info) : (d.event === "infoDelivery" && d.info && "playerState" in d.info ? Number(d.info.playerState) : NaN);
+    if(_STATES[st]) heard({pstate: _STATES[st]});
     if((st === 1 || st === 2 || st === 0) && Y.ytState) Y.ytState(st === 1, Y.ytLoaded || "");
     // onError codes: 2 bad id · 5 HTML5 error · 100 removed · 101/150 embedding disabled by the owner.
     // Without this, "This video is unavailable" on screen coexisted with a declared state that said
     // playing — and /widgets/producing, the brain and the judge all believed the declared state (V2-401).
-    if(d.event === "onError" && Y.ytError) Y.ytError(d.info);
+    if(d.event === "onError"){ heard({pstate: "error"}); reportState({playing: false}); if(Y.ytError) Y.ytError(d.info); }
     // V2-604 — the definition of the video. The results page does not publish it (measured: only 4K carries
     // a badge at all), so the player is the ONLY honest source, and this is the only moment it exists. Read
     // from the `infoDelivery` the player already sends because we asked to listen; reported ONCE per video,
@@ -63,9 +64,23 @@ if(typeof window !== "undefined" && !window.__hbYtWidgetBound){
       if(typeof d.info.muted === "boolean") p.muted = d.info.muted;
       if(typeof d.info.volume === "number") p.volume = Math.max(0, Math.min(100, Math.round(d.info.volume)));
       reportState(p);
+      heard({pmuted: p.muted, pvol: p.volume});
     }
   });
 }
+// INI-042 #53 — the player's own word on what it does, kept for the controls; the bars repaint only on a change
+// (`infoDelivery` repeats itself several times a second).
+const _STATES = {"-1": "unstarted", "0": "ended", "1": "playing", "2": "paused", "3": "buffering", "5": "cued"};
+export function heard(p){
+  let moved = false;
+  for(const k in p){ if(p[k] !== undefined && Y[k] !== p[k]){ Y[k] = p[k]; moved = true; } }
+  if(moved && Y.paintControls) Y.paintControls();
+}
+// What the controls say now: playing (a buffering start counts, as on YouTube) and muted — the player's word, or
+// what the frame was BUILT with until it speaks (the embed is built muted), never the order.
+export function playingNow(){ return Y.pstate === "playing" || Y.pstate === "buffering"; }
+export function mutedNow(data){ return Y.pmuted != null ? Y.pmuted : !!(data && data.muted); }
+
 export function startListening(iframe){
   try{ iframe.contentWindow.postMessage(JSON.stringify({event:"listening", id:"hb-youtube", channel:"widget"}), "*"); }catch(_){}
 }
@@ -160,6 +175,7 @@ export function applyCmd(iframe, data, ctx){
 // or the «searching» / placeholder face (moved out of render(), refactor2710-12 T-03).
 export function buildFrame(data, ctx, loading, isStream, src, id){
   const frame = el("div", "hb-yt-frame");
+  Y.pstate = ""; Y.pmuted = null; Y.pvol = null;       // a new player has said nothing yet (INI-042 #53)
   let iframe = null;
   let video = null;
   let unmuteHint = null;
@@ -187,10 +203,14 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
     // V2-884 1b — our own <video> says the embed's fields (it has no video id): all once it can (`loadedmetadata`: a
     // stream left paused speaks too, so its ack comes), then each change.
     const sound = () => ({muted: !!video.muted, volume: Math.round((video.volume || 0) * 100)});
+    const said = () => heard({pstate: video.error ? "error" : video.ended ? "ended" : video.paused ? "paused"
+                              : video.readyState < 3 ? "buffering" : "playing", pmuted: !!video.muted,
+                              pvol: Math.round((video.volume || 0) * 100)});
     video.addEventListener("loadedmetadata", () => reportState({playing: !video.paused && !video.ended, ...sound()}));
     video.addEventListener("playing", () => reportState({playing: true}));
     video.addEventListener("pause", () => reportState({playing: false}));
     video.addEventListener("volumechange", () => reportState(sound()));
+    ["loadedmetadata", "playing", "pause", "waiting", "ended", "error", "volumechange"].forEach((ev) => video.addEventListener(ev, said));
     const clock = () => { Y.tcur = video.currentTime || 0; Y.tdur = isFinite(video.duration) ? video.duration : 0; if(Y.onTime) Y.onTime(); };
     ["timeupdate", "durationchange", "seeked"].forEach((ev) => video.addEventListener(ev, clock));
     frame.appendChild(video);
@@ -210,6 +230,7 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
                    + "&origin=" + encodeURIComponent(location.origin)
                    + (ctx && ctx.lang ? "&hl=" + encodeURIComponent(ctx.lang) : "");   // its own labels in his language
     iframe.src = "https://www.youtube.com/embed/" + encodeURIComponent(id) + "?" + params;
+    Y.pmuted = true;                                     // built with `mute=1`: silent until the player says otherwise
     const d0 = data, c0 = ctx;
     iframe.addEventListener("load", function(){
       startListening(iframe);

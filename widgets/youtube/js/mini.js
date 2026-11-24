@@ -11,7 +11,7 @@
 // types a search (the keyboard would float it mid-screen). It is a `data-strip`: the phone shell wraps any other row
 // of buttons, and that wrap is what stacked it into a fifth of the screen.
 import { ICON_PLAY, ICON_PAUSE, ICON_NEXT, ICON_VOL_UP, el, iconBtn, svgEl, halted, tt } from "./shared.js";
-import { post } from "./player.js";
+import { post, playingNow, mutedNow } from "./player.js";
 
 export function buildMini(root, ctx){
   const bar = el("div", "hb-yt-mini");
@@ -51,15 +51,21 @@ export function paintMini(M, data, ctx, PL){
   const face = (b, markup, label) => {
     b.textContent = ""; b.appendChild(svgEl(markup)); b.title = label; b.setAttribute("aria-label", label);
   };
-  face(M.play, data.paused ? ICON_PLAY : ICON_PAUSE, data.paused ? tt("play", null, "Play") : tt("pause", null, "Pausa"));
-  M.play.onclick = (e) => { e.stopPropagation(); if(ctx && ctx.action) ctx.action(data.paused ? "play" : "pause"); };
-  M.bar.classList.toggle("muted", !!data.muted);         // the sound toggle shows only while it plays muted
+  // INI-042 #53 — the player's own word, as on the watch page (controls.js): never what was ordered.
+  const on = playingNow(), muted = mutedNow(data);
+  face(M.play, on ? ICON_PAUSE : ICON_PLAY, on ? tt("pause", null, "Pausa") : tt("play", null, "Play"));
+  M.play.onclick = (e) => {
+    e.stopPropagation();
+    if(on) post(PL, "pauseVideo", []); else if(!halted(ctx)) post(PL, "playVideo", []);
+    if(ctx && ctx.action) ctx.action(on ? "pause" : "play");
+  };
+  M.bar.classList.toggle("muted", muted);               // the sound toggle shows only while it plays muted
   const vol0 = Number(data.volume != null ? data.volume : 70);
   M.mute.onclick = (e) => {
     e.stopPropagation();
-    // the same door as the player's own mute: the REAL click unlocks the browser's audio, gated on a stopped agent
-    if(!data.muted) return;
-    if(!halted(ctx)){ post(PL, "unMute", []); post(PL, "setVolume", [vol0]); }
+    // the same door as the player's own speaker: the REAL touch gives the player sound, gated on a stopped agent
+    if(!mutedNow(data)) return;
+    if(!halted(ctx)){ post(PL, "unMute", []); post(PL, "setVolume", [vol0 > 0 ? vol0 : 70]); }
     if(ctx && ctx.action) ctx.action("unmute");
   };
 }

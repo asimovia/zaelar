@@ -153,6 +153,8 @@ def test_the_mini_player_shows_off_the_player_tab_and_drives_the_video(page):
         return {foot: Math.abs(m.bottom - r.bottom), pos: getComputedStyle(document.querySelector('.hb-yt-mini')).position}; }""")
     assert geo["foot"] <= 1 and geo["pos"] != "fixed", geo
     assert "Madonna - Music" in page.inner_text(".hb-yt-mini .hb-yt-mtitle")
+    page.evaluate("() => window.postMessage(JSON.stringify({event: 'onStateChange', id: 'hb-youtube', info: 1}), '*')")
+    page.wait_for_timeout(150)
     page.click(".hb-yt-mini .hb-yt-mbtn.main")
     page.click(".hb-yt-mini .hb-yt-mbtn[aria-label=Siguiente]")
     assert _calls(page)[:2] == [["pause", {}], ["next", {}]]

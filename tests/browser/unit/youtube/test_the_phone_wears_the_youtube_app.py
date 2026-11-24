@@ -103,6 +103,9 @@ def test_the_mini_player_is_one_slim_row_and_offers_sound_only_while_muted(phone
     assert geo["h"] <= 64 and geo["row"] <= 2 and geo["snd"] and 1 <= geo["line"] <= 3, geo
     _mount(phone, _playing(search_results=[], search_query="", muted=False))
     phone.tap(".hb-yt-tab[data-tab=inicio]")
+    assert phone.is_visible(".hb-yt-mini .snd"), "the embed starts silent: its sound is offered until it says otherwise"
+    phone.evaluate("() => window.postMessage(JSON.stringify({event: 'infoDelivery', id: 'hb-youtube', info: {muted: false, volume: 70}}), '*')")
+    phone.wait_for_timeout(150)
     assert not phone.is_visible(".hb-yt-mini .snd"), "with sound on, the row is play/pause and next"
 
 

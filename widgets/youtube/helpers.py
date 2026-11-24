@@ -251,21 +251,52 @@ def _bump(db: dict, cmd: str) -> dict:
     db["last_cmd"] = cmd
     db["cmd_seq"] = int(db.get("cmd_seq") or 0) + 1
     store.save(WID, db)
+    # 2026-11-24 — the answer says what the PLAYER says (`_heard`), never the order: `paused: false` and `muted: false`
+    # were read as «it plays, it sounds» over a phone player that never started (INI-042 #53).
     return {"ok": True, "cmd": cmd, "videoId": db.get("videoId"), "title": db.get("title"),
             # V2-791 — the channel and the publication date are what lets «is this today's?» be answered
-            "channel": db.get("channel"), "published": db.get("published"),
-            "volume": db.get("volume"), "muted": db.get("muted"), "paused": db.get("paused"),
-            "audio_blocked": _blocked_now()}
+            "channel": db.get("channel"), "published": db.get("published"), **_heard(cmd)}
 
 
-def _blocked_now() -> bool | None:
-    """V2-884 1a: «blocked» is the fact derived from the surface's report, never a stored flag — and None while the
-    player has not confirmed its sound or its playing (no report, or the order just moved it): unconfirmed, never «no»."""
+#: The player's own words an act's answer carries (`_heard`), and the word for one it has not confirmed yet — a word, not
+#: None: the answer reaches the model as a bounded receipt, and an empty value is the first thing such a cut drops.
+HEARD, UNCONFIRMED = ("playing", "muted", "volume"), "unconfirmed"
+
+
+def _ordered(cmd: str) -> set:
+    """The reported fields this act's own end state reads (its `done_when` in the manifest): the act just asked the
+    player for them, so inside the call the player cannot have answered — whatever it said before is no word on THIS
+    order («play» re-sent over a player that never started)."""
+    import json
+    import os
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "manifest.json"), encoding="utf-8") as f:
+            dw = ((json.load(f).get("actions") or {}).get(cmd) or {}).get("done_when")
+    except (OSError, ValueError):
+        return set()
+    out, stack = set(), [dw]
+    while stack:
+        c = stack.pop()
+        if isinstance(c, dict):
+            if str(c.get("field") or "").startswith("report."):
+                out.add(c["field"][len("report."):])
+            stack.extend(v for v in c.values() if isinstance(v, (dict, list)))
+        elif isinstance(c, list):
+            stack.extend(c)
+    return out
+
+
+def _heard(cmd: str = "") -> dict:
+    """What the player REPORTS now (V2-884 1a): `playing`, `muted`, `volume` and the fact `audio_blocked`, each
+    `UNCONFIRMED` while it has not confirmed it — no report, the order just moved it, or this act itself asked for it
+    (`_ordered`): never «no» and never the order. The act's verdict on it is its end state's (`nucleo/circuit`)."""
     from widgets import state_render
     got = state_render.read(WID)["surfaces"]
-    if not got or {"muted", "playing"} & set(got[0]["pending"] + got[0]["unknown"]):
-        return None
-    return "audio_blocked" in got[0]["facts"]
+    s = got[0] if got else {"fields": {}, "pending": [], "unknown": list(HEARD), "facts": []}
+    unsure = set(s["pending"] + s["unknown"]) | _ordered(cmd)
+    out = {k: (s["fields"].get(k) if k not in unsure else UNCONFIRMED) for k in HEARD}
+    out["audio_blocked"] = UNCONFIRMED if not got or {"muted", "playing"} & unsure else "audio_blocked" in s["facts"]
+    return out
 
 
 def _play_pos(db: dict, i: int, cmd: str, *, watch: bool = True) -> dict:

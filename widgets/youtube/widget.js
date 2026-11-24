@@ -70,7 +70,7 @@ function buildCard(root, data, ctx, v){
   const blockMsg = el("div", "hb-yt-blockmsg", "");
   const {frame, iframe, video, unmuteHint} = buildFrame(data, ctx, loading, isStream, src, id);
   const seek = buildSeek(root, ctx);
-  const {ctrls, hint, playBtn, muteBtn, vol} = buildControls(ctx);
+  const {ctrls, hint, playBtn, muteBtn, vol, fsBtn} = buildControls(ctx);
   const {tline, title, meta, follow} = buildInfo();
   stage.append(frame, blockMsg, seek.box, ctrls);
   const chips = buildChips(root, ctx);
@@ -82,7 +82,7 @@ function buildCard(root, data, ctx, v){
   root._hbYt = { id: id, key: pkey, seq: seq, loading: loading };   // "load" is already covered by new src → do not re-post as command
   root._hbYtBuilt = true;
   root._hbYtEls = { iframe: iframe, video: video, title: title, meta: meta, blockMsg: blockMsg, vol: vol,
-                    muteBtn: muteBtn, playBtn: playBtn, unmuteHint: unmuteHint,
+                    muteBtn: muteBtn, playBtn: playBtn, unmuteHint: unmuteHint, fsBtn: fsBtn,
                     listBox: listBox, home: home, blockedLine: blockedLine, dots: dots, conn: conn,
                     subsBox: subsBox, listsBox: listsBox, body: body,
                     sInp: sInp, sClr: sClr, addInp: addInp, newList: newList, nlNote: nlNote, nlSave: nlSave,
@@ -127,8 +127,9 @@ export function render(root, data, ctx){
   const PL = E.video || E.iframe;
   paintNav(root, data);                                 // labels re-read per paint (V2-694), Cola wears its count
   paintAccount(root, E, data, ctx);
-  paintPlayer(E, data, ctx, id, PL);
-  paintMini(E.mini, data, ctx, PL);
+  // INI-042 #53 — the bars repaint when the PLAYER says something new (`heard`, player.js), with this render's data
+  Y.paintControls = () => { paintPlayer(E, data, ctx, id, PL); paintMini(E.mini, data, ctx, PL); };
+  Y.paintControls();
   paintWatch(root, E, data, ctx);
   paintClock(root);
   bindReporters(data, ctx, id, PL);

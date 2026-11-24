@@ -45,7 +45,8 @@ def _isolate(monkeypatch, tmp_path):
 def test_a_video_he_asks_to_watch_wants_sound():
     assert yt.view_data()["muted"] is True, "the seed is the autoplay policy's silence"
     r = yt.apply_action("load", {"videoId": _V1})
-    assert r["muted"] is False and yt.view_data()["muted"] is False
+    assert yt.view_data()["muted"] is False, "the order is in the store"
+    assert r["muted"] == r["playing"] == "unconfirmed", "the answer said the order as the player's word (INI-042 #53)"
 
 
 def test_his_own_mute_survives_the_next_video():
@@ -306,9 +307,12 @@ def test_the_card_the_reporter_and_the_door_together(_page, monkeypatch):
         _page.evaluate("""(vid) => { window.postMessage(JSON.stringify({event: 'onStateChange', id: 'hb-youtube', info: 1}), '*');
                            window.postMessage(JSON.stringify({event: 'infoDelivery', id: 'hb-youtube',
                              info: {muted: true, volume: 70, playerState: 1, videoData: {video_id: vid}}}), '*'); }""", _V1)
-        _page.wait_for_function("() => { const h = document.querySelector('.hb-yt-unmute');"
-                                " return !!h && getComputedStyle(h).display !== 'none'; }", timeout=4000)
-        clause = state_render.clause("youtube")
+        for _ in range(40):                                    # the door has the player's word (the hint shows sooner)
+            clause = state_render.clause("youtube")
+            if "facts: audio_blocked" in clause:
+                break
+            _page.wait_for_timeout(100)
+        assert _page.evaluate("() => getComputedStyle(document.querySelector('.hb-yt-unmute')).display") != "none"
         assert clause.startswith("youtube@computer: playing") and "facts: audio_blocked" in clause, clause
         _page.wait_for_timeout(1800)                           # the ack after the player spoke and settled
         assert any(b.get("ack") and b.get("full") for b in seen), seen

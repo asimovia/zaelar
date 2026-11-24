@@ -28,7 +28,7 @@ A = "desktop:aaa"
 V1, V2, V3 = "dQw4w9WgXcQ", "9bZkp7q19f0", "kJQP7kiw5Fk"
 _MANIFEST = json.load(open(yt.__file__.replace("data.py", "manifest.json"), encoding="utf-8"))
 #: The acts whose end state is the player's (C8 1b) — the order keys they must never read.
-PLAYER_ACTS = ("load", "play_item", "next", "previous", "play", "pause", "mute", "unmute", "volume_up", "volume_down",
+PLAYER_ACTS = ("restart", "load", "play_item", "next", "previous", "play", "pause", "mute", "unmute", "volume_up", "volume_down",
                "set_volume", "play_result", "play_local", "play_torrent")
 ORDER_KEYS = ("videoId", "paused", "muted", "volume", "playing", "playing_id")
 

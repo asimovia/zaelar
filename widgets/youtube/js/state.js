@@ -39,4 +39,8 @@ export const Y = {
   searching: false, prev: "", tcur: 0, tdur: 0, onTime: null, seekDrag: -1,
   // V2-884 — the facts the engine answered (the protocol's own state lives in `/frontend/app/lib/player-report.js`).
   facts: [], paintHint: null, armUnlock: null, handAt: 0,
+  // INI-042 #53 — what the PLAYER says it is doing, from its own events (never what was ordered): the controls' faces
+  // read these. pstate "" = it has not said yet · unstarted · playing · paused · buffering · ended · cued · error;
+  // pmuted/pvol null = not said. `paintControls` repaints the bars when one changes.
+  pstate: "", pmuted: null, pvol: null, paintControls: null,
 };
