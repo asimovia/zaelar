@@ -28,6 +28,8 @@ from .._prompt.compose import _ERRAND_KINDS
 WHERES = ("own", "all", "memory", "tasks", "conversation", "messages")
 #: a lane's rows are fetched this many times over before its filter, so the filter never runs after the cut
 OVERFETCH = 3
+#: a conversation window read whole holds at most this many turns per `k`; past it, its episodes are read instead
+WINDOW_TURNS = 4
 #: the kinds of a task he had: what he asked, what was delivered, the task's own pill
 TASK_KINDS = frozenset(_ERRAND_KINDS) | {"task"}
 
@@ -71,18 +73,40 @@ def _pills(query: str, lane: str, k: int, since_ms: int, until_ms: int, embed_bu
 
 
 def _dialogue(query: str, k: int, since_ms: int, until_ms: int, embed_budget_ms) -> list[dict]:
+    """The dialogue: by meaning with a query; by its window, in order, with none — and a window with dialogue in it
+    never comes back empty: a query that matched nothing there returns the window itself (what we talked about is no
+    query of content). A window too big to read whole returns its EPISODES, one line each (`day_ledger`'s cut)."""
     from ..clock import now as clock_now
     from . import query as _query
+    sides: list[dict] = []
     if (query or "").strip():
         ids = [m["id"] for m in _query(query, limit=k, lane="dialogue", reinforce_used=False,
                                        embed_budget_ms=embed_budget_ms).get("memories") or []]
-        sides = _history.turn_sides(ids)
-    else:                                             # no query: the window, in order
-        hours = (clock_now() * 1000 - since_ms) / 3_600_000 if since_ms else 24.0
-        sides = [dict(s, turn="") for s in _history.conversation(hours=max(hours, 0.1), limit=4 * k,
-                                                                    until=until_ms / 1000 if until_ms else None)]
+        sides = [s for s in _history.turn_sides(ids) if _in_window(s["ts"], since_ms, until_ms)]
+    if not sides and (since_ms or not (query or "").strip()):        # the window itself, in order
+        since_s = since_ms / 1000 if since_ms else clock_now() - 24 * 3600
+        until_s = until_ms / 1000 if until_ms else None
+        if _history.turn_count(since_s, until_s) > WINDOW_TURNS * k:
+            return _episodes(since_s, until_s, k)
+        sides = [dict(s, turn="") for s in _history.conversation(hours=max((clock_now() - since_s) / 3600, 0.1),
+                                                                    limit=WINDOW_TURNS * k, until=until_s)]
     return [{**s, "lane": "conversation", "kind": "conv", "slot": "", "source": "conv", "entity": None}
             for s in sides if _in_window(s["ts"], since_ms, until_ms)]
+
+
+def _episodes(since_s: float, until_s: float | None, k: int) -> list[dict]:
+    """A window too big for its turns: one line per episode — when, with what he opened, what was answered, how it
+    ended (`day_ledger`, no model). Of each, only what HE said is evidence."""
+    from .._prompt import day_ledger
+    out = []
+    for e in day_ledger(since=since_s, until=until_s, skip_newest=0, max_episodes=2 * k):
+        span = _history.iso(e["start"])[11:16] + (f"–{_history.iso(e['end'])[11:16]}" if e["end"] - e["start"] >= 60 else "")
+        quoted = [x for x in (e.get("a"), e.get("last_a") if e.get("last_a") != e.get("a") else "") if x]
+        text = f"{e['turns']} turns · he: «{e['u'][:110]}»" + "".join(f" · we: «{q[:100]}»" for q in quoted)
+        out.append({"id": 0, "ts": e["start"], "who": "episode", "text": f"{span} · {text}", "his": e["u"],
+                    "ours": "\n".join(quoted), "turn": "", "lane": "conversation", "kind": "conv", "slot": "",
+                    "source": "conv", "entity": None})
+    return out
 
 
 def _tasks_by_window(k: int, since_ms: int, until_ms: int) -> list[dict]:
@@ -122,14 +146,14 @@ def recall(query: str = "", *, k: int = 8, where: str = "all", since_ms: int = 0
             continue
         used[r["lane"]] = used.get(r["lane"], 0) + len(text)
         lines.append({**r, "text": text, "created": _history.iso(r["ts"])})
-    his = [x["text"] for x in lines if x["lane"] != "conversation" or x["who"] == "operator"]
-    ours = [x["text"] for x in lines if x["lane"] == "conversation" and x["who"] == "assistant"]
+    his = [x.get("his", x["text"]) for x in lines if x["lane"] != "conversation" or x["who"] in ("operator", "episode")]
+    ours = [x.get("ours", x["text"]) for x in lines if x["lane"] == "conversation" and x["who"] in ("assistant", "episode")]
     return {"lines": lines, "text": "\n".join(_line(x) for x in lines), "his": "\n".join(his), "ours": "\n".join(ours)}
 
 
 def _line(x: dict) -> str:
     """One line a reader can cite: [when · where · who / whose / id] text."""
     where = f"memory/{x['kind'] or '?'}" if x["lane"] == "memory" else x["lane"]
-    who = {"operator": "he said", "assistant": "we said"}.get(x.get("who") or "", f"id {x['id']}")
+    who = {"operator": "he said", "assistant": "we said", "episode": "episode"}.get(x.get("who") or "", f"id {x['id']}")
     who = f"from {x.get('entity') or x.get('source') or '?'} · id {x['id']}" if x["lane"] == "message" else who
     return f"- [{x['created'] or '?'} · {where} · {who}] {x['text']}"

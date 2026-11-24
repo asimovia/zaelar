@@ -130,3 +130,27 @@ def test_the_managers_recall_reads_his_own_by_default_in_his_zone(monkeypatch):
         {"id": 1, "created": "w", "lane": "conversation", "who": "assistant", "text": "w_ours 7"}], "his": "", "ours": ""})
     got = tools_read._recall({"query": "w_q"})
     assert seen["where"] == "own" and "ours" not in got.data                  # what others wrote: only when asked
+
+
+def test_a_window_with_more_turns_than_fit_comes_back_as_its_episodes_in_order_never_empty():
+    now = memclock.now()
+    for e, base in enumerate((30, 26, 22)):                     # three sittings, hours apart, of four turns each
+        for n in range(4):
+            with memclock.travel(now - base * 3600 + n * 60):
+                _turn(f"w_topic{e} turn{n}", f"w_reply{e} {n}", f"e{e}n{n}")
+    got = memapi.recall("", k=2, where="conversation", since_ms=(now - 31 * 3600) * 1000,
+                        until_ms=(now - 20 * 3600) * 1000)
+    assert [x["who"] for x in got["lines"]] == ["episode"] * 3
+    assert [x["his"] for x in got["lines"]] == ["w_topic0 turn0", "w_topic1 turn0", "w_topic2 turn0"]
+    assert "w_reply0" not in got["his"] and "w_reply0 0" in got["ours"]   # of an episode, only his words are evidence
+
+
+def test_a_query_that_matches_nothing_in_its_window_returns_the_window():
+    now = memclock.now()
+    with memclock.travel(now - 26 * 3600):
+        _turn("w_pon las canciones de w_indi", "w_hecho, tu lista de w_indi", "songs")
+    for n in range(6):                                          # what the query does match lies outside the window
+        _turn(f"w_que w_hablamos {n}", f"w_esto {n}", f"today{n}")
+    got = memapi.recall("w_que w_hablamos", k=2, where="conversation", since_ms=(now - 30 * 3600) * 1000,
+                        until_ms=(now - 20 * 3600) * 1000)
+    assert [x["text"] for x in got["lines"]] == ["w_pon las canciones de w_indi", "w_hecho, tu lista de w_indi"]

@@ -1381,3 +1381,5 @@ _TOTAL_MAX += 26    # 2026-11-25 prompt composer F4 review (13.191): the window 
 _PACKAGE_CEILINGS["memory"] += 22         # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3    # same cause
 _PACKAGE_CEILINGS["conversation"] += 1    # same cause
+_TOTAL_MAX += 32    # 2026-11-25 prompt composer F4 close (13.191): a conversation window never comes back empty — a query that matched nothing there returns the window, and a window too big for its turns returns its episodes (`recall._episodes` over `day_ledger(since, until)`, `history.turn_count`)
+_PACKAGE_CEILINGS["memory"] += 32         # same cause

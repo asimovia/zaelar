@@ -121,7 +121,7 @@ EPISODE_MAX_TURNS = 10
 
 
 def day_ledger(hours: float | None = None, *, skip_newest: int = LIVE_WINDOW_TURNS, gap_min: float = EPISODE_GAP_MIN,
-               max_episodes: int = 8) -> list[dict]:
+               max_episodes: int = 8, since: float | None = None, until: float | None = None) -> list[dict]:
     """LO QUE HA PASADO HOY — the day's conversation as a SCHEMA, DIRECT READ (µs, no LLM, no retriever) — V2-865.
 
     The passive block saw the last 5 short rows (≈2 turns); nothing in the prompt said what happened earlier in
@@ -145,11 +145,13 @@ def day_ledger(hours: float | None = None, *, skip_newest: int = LIVE_WINDOW_TUR
     except (TypeError, ValueError) as e:
         import logging as _logging
         _logging.getLogger("zaelar.memory.prompt").debug(f"day_ledger: ZAELAR_DAY_HOURS unreadable, {h} h kept ({e})")
-    since = int(_now() - max(h, 0.0) * 3600)
+    # A window of its own (`since`/`until`, epoch seconds — the recall door's «what did we talk about yesterday»,
+    # prompt composer F4): the same cut over [since, until] instead of the last `hours`.
+    since = int(since) if since is not None else int(_now() - max(h, 0.0) * 3600)
     db = _db.get_db()
     rows = db.query(
-        "SELECT id, created, meta FROM memories WHERE kind='conv' AND valid=1 AND created >= ? "
-        "ORDER BY created ASC, id ASC", (since,))
+        "SELECT id, created, meta FROM memories WHERE kind='conv' AND valid=1 AND created >= ? AND created <= ? "
+        "ORDER BY created ASC, id ASC", (since, int(until) if until is not None else 2 ** 62))
     skip = live_conv_ids(int(skip_newest or 0), gap_min=gap_min)
     episodes: list[dict] = []
     last_ts: float | None = None

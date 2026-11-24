@@ -121,14 +121,13 @@ def _recall(args: dict) -> ToolResult:
 
 def _ms(when, *, end: bool = False) -> int:
     """A day or a minute of HIS local time (YYYY-MM-DD[THH:MM]) → epoch ms, in his zone at that instant — the zone NOW
-    is written in (the `Clock` port's); a bare day as the window's end is its last moment. 0 when absent or
-    unreadable: no bound."""
+    is written in (the `Clock` port's); a bare day as the window's end is its last moment. 0 when absent: no bound.
+    An unreadable one fails the read — the model sees why, never a window silently dropped."""
     from datetime import datetime, timedelta, timezone
     from nucleo.conversation_host.clock import SystemClock
-    try:
-        t = datetime.fromisoformat(str(when or "").strip()).replace(tzinfo=None)
-    except ValueError:
+    if not str(when or "").strip():
         return 0
+    t = datetime.fromisoformat(str(when).strip()).replace(tzinfo=None)
     if end and len(str(when).strip()) == 10:
         t += timedelta(days=1, milliseconds=-1)
     offset = SystemClock().zone(int(t.replace(tzinfo=timezone.utc).timestamp() * 1000))[0]

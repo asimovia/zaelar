@@ -151,7 +151,11 @@ than filler. That is why the order runs from past to present and what is alive s
   then. Without a window only today's value is served: a superseded value never comes back as current.
 - With a query every lane is searched by the retriever (vector ∥ lexical), the dialogue in its own lane, a lane's
   filter running before its cut; with no query the conversation and the tasks are read by their window, inside it and
-  in order (`history.conversation(until=…)`). One way of searching each.
+  in order (`history.conversation(until=…)`). One way of searching each. A conversation window with dialogue in it
+  never comes back empty: a query that matched nothing there returns the window itself, and a window with more turns
+  than fit (4 per `k`) returns its EPISODES, one line each — when, his opening words, what we answered, how it ended
+  (`_prompt/reads.day_ledger(since, until)`, no model); of an episode only his words are evidence. Narrow the window
+  for the detail.
 - **The literal dialogue is first-class memory.** The `conv` rows (`conversation_host/record.py`) keep one turn per
   row — what he said and what he heard of our reply, whole, apart in `meta.u` / `meta.a` — for `dialogue_days` (90).
   They are embedded (over their first 2000 characters) in a **lane of their own** (`retriever.LANE_DIALOGUE`), like

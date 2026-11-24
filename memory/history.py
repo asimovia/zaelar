@@ -89,6 +89,12 @@ def provenance(ids) -> dict[int, dict]:
     return out
 
 
+def turn_count(since: float, until: float | None = None) -> int:
+    """How many dialogue turns a window holds (epoch seconds): whether it fits a read, or only its episodes do."""
+    return int(_db.get_db().query_one("SELECT COUNT(*) c FROM memories WHERE kind='conv' AND valid=1 AND created >= ? "
+                                      "AND created <= ?", (int(since), int(until) if until else 2 ** 62))["c"])
+
+
 def turn_sides(ids) -> list[dict]:
     """The given dialogue rows split by who said what, oldest first: `[{id, ts, at, who, text, turn}]` — `who`
     'operator' or 'assistant', `turn` the row's ref (what a pill distilled from it keeps as `meta.turn`)."""
