@@ -200,12 +200,26 @@ const devs = [{ kind: "audioinput", deviceId: "a" }, { kind: "audiooutput", devi
 const nav = { mediaDevices: { enumerateDevices: async () => devs } };
 await health.checkDevices(nav);
 assert.equal(red("spk"), false);
+// iOS lists no output for a moment while the route switches (AirPods in/out): not red until it settles
+const settle = [];
+const later = { setT: (fn, ms) => settle.push({ fn, ms }) };
 devs.splice(1, 1);
-await health.checkDevices(nav);
-assert.equal(store.spkHealth().reason, "no_output", "every output gone means sound is going nowhere");
+await health.checkDevices(nav, later);
+assert.equal(red("spk"), false, "an empty list mid-switch is transient, not red");
+assert.deepEqual(settle.map((s) => s.ms), [health.NO_OUTPUT_SETTLE_MS], "it is re-asked once the route settles");
+await health.checkDevices(nav, later);
+assert.equal(settle.length, 1, "one re-check at a time");
+devs.push({ kind: "audiooutput", deviceId: "default", label: "AirPods" });
+settle.shift().fn(); await new Promise((r) => setTimeout(r, 0));
+assert.equal(red("spk"), false, "the AirPods arrived: never red");
+devs.splice(1, 1);
+await health.checkDevices(nav, later);
+devs.length = 1;
+settle.shift().fn(); await new Promise((r) => setTimeout(r, 0));
+assert.equal(store.spkHealth().reason, "no_output", "still empty after it settled: sound is going nowhere");
 devs.push({ kind: "audiooutput", deviceId: "default", label: "Headphones" });
-await health.checkDevices(nav);
-assert.equal(red("spk"), false);
+await health.checkDevices(nav, later);
+assert.equal(red("spk"), false, "an output back clears it at once");
 assert.ok(posts.some(p => p.state === "default_output:Headphones"), "a change of default output is reported");
 
 // ══ 7 · A STOPPED SESSION IS NOT A BROKEN DEVICE ═══════════════════════════════════════════════════════════

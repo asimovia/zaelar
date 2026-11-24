@@ -319,8 +319,13 @@ export function tickSilence({ now, level, ctxState }) {
 // zero, or an explicitly chosen sink that left the list, means sound is going nowhere. A change of the
 // default output (headphones connecting, another app's device) is reported — it is the commonest «I can't
 // hear it» that a page cannot otherwise see.
-let _sawOutputs = false;
-export async function checkDevices(nav = globalThis.navigator) {
+//
+// 2026-11-24 — A ZERO LIST IS RE-ASKED FIRST. iOS lists no output for a moment while the route switches (AirPods in or
+// out): the speaker went red with nothing silent. An empty list is only `no_output` if it is still empty
+// `NO_OUTPUT_SETTLE_MS` later, once the route settled; a list with outputs clears it at once.
+export const NO_OUTPUT_SETTLE_MS = 1000;
+let _sawOutputs = false, _noOutPending = false;
+export async function checkDevices(nav = globalThis.navigator, { setT = _setT, settled = false } = {}) {
   try {
     if (!nav || !nav.mediaDevices || !nav.mediaDevices.enumerateDevices) return;
     const list = await nav.mediaDevices.enumerateDevices();
@@ -336,7 +341,11 @@ export async function checkDevices(nav = globalThis.navigator) {
     if (_sawOutputs) {
       const def = outs.find(d => d.deviceId === "default") || outs[0];
       note("spk", "default_output", def ? String(def.label || def.groupId || "?").slice(0, 80) : "none");
-      setCondition("spk", "no_output", outs.length === 0, "no audiooutput listed");
+      if (outs.length || settled) setCondition("spk", "no_output", outs.length === 0, "no audiooutput listed after the route settled");
+      else if (!_noOutPending) {
+        _noOutPending = true;
+        setT(() => { _noOutPending = false; checkDevices(nav, { setT, settled: true }); }, NO_OUTPUT_SETTLE_MS);
+      }
       const sink = _botEl && _botEl.sinkId;
       setCondition("spk", "sink_lost", !!(sink && sink !== "default" && !outs.some(d => d.deviceId === sink)),
                    "sinkId " + String(sink || "").slice(0, 12) + " left the device list");
