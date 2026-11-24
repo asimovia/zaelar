@@ -14,7 +14,7 @@ ENGINE = Path(__file__).resolve().parents[3]
 FROZEN_PAIRS = {
     # T-05 · the search door (from flash/search_routing, search_turn, listing_turn and the voice lane); the old turn's
     # web search, its shadow route and its outward-act gate went with it (INI-078 L1) — the manager's own doors emit theirs
-    ("brain", "🛒 la pasada rápida acabó después del turno"), ("search", "🛒 búsqueda de anuncios"),
+    ("search", "🛒 búsqueda de anuncios"),   # «la pasada rápida» left with search_listing (9740d0f0e)
     ("widget", "show"),
 }
 
