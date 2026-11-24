@@ -24,10 +24,11 @@ def test_the_timer_declares_the_actions_its_data_layer_runs():
     m = json.loads((_ENGINE / "widgets/timer/manifest.json").read_text())
     assert set(m.get("actions") or {}) == {"set", "start", "pause", "reset"}, m.get("actions")
     from widgets.timer import data
+    data.apply_action("reset", {})
+    assert data.apply_action("start", {}).get("error") == "nothing_to_start", "a start with nothing left says so (12ae6333a)"
+    assert data.apply_action("set", {"seconds": 5}).get("ok")
     for a in ("start", "pause", "reset"):
         assert data.apply_action(a, {}).get("ok"), a
-    assert data.apply_action("set", {"seconds": 5}).get("ok")
-    data.apply_action("reset", {})
 
 
 @pytest.fixture(scope="module")
