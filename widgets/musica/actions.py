@@ -386,7 +386,7 @@ def _a_playback(action: str, p: dict) -> dict:
         else:
             _d._save_view()
         out = {"ok": ok, "message": getattr(r, "message", ""), "reason": getattr(r, "reason", ""),
-               "provider": getattr(r, "provider", "")}
+               "provider": getattr(r, "provider", ""), **({"noop": True} if ok and (getattr(r, "extra", None) or {}).get("noop") else {})}
         if (getattr(r, "extra", None) or {}).get("device"):
             out["device"] = r.extra["device"]          # where it sounds — a refusal names the other device
         if (getattr(r, "extra", None) or {}).get("elsewhere_device"):
@@ -394,8 +394,6 @@ def _a_playback(action: str, p: dict) -> dict:
         tr = getattr(r, "track", None)
         if ok and tr is not None and getattr(tr, "title", ""):
             out["now_playing"] = tr.label()          # V2-795: a skip reports WHICH song sounds now
-        if ok and (getattr(r, "extra", None) or {}).get("noop"):
-            out["noop"] = True                       # already sounding: the end state it owes is already true
         return out
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)[:120]}

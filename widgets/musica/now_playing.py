@@ -8,8 +8,7 @@ from . import local_audio as _local   # V2-638: a track that is a FILE in the ag
 _log = logging.getLogger("zaelar.widgets.musica")
 
 
-def _spotify_status() -> dict:
-    """The Spotify connection as the music connector reports it — never past `connectors.music` into a provider (L1)."""
+def _spotify_status() -> dict:   # the Spotify connection as the music connector reports it, never its auth (L1)
     try:
         from connectors import music
         return dict((music.status().get("providers") or {}).get("spotify") or {})
