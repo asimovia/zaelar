@@ -119,3 +119,4 @@ def test_vendored_and_minified_code_is_not_measured():
     sizes = _sizes()
     assert sizes, "the walk found no client file — the roots moved"
     assert not [r for r in sizes if "/vendor/" in r or "/vad/" in r or r.endswith(".min.js")]
+JS_TOTAL_MAX += 5    # 2026-11-24 (13.105): the event stream says whether its screen is his own (`api.js` CLIENT_TAG/AUTOMATED → `sse.js` `&client=`/`&auto=1`)

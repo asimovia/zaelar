@@ -10,7 +10,7 @@ import * as vault from "./vault.js?v=1";
 import { t, applyLang } from "../core/i18n.js?v=1";
 import { setWallpaper } from "./theme.js?v=2";
 import { takeoverOnReset, browserTakeoverArgs } from "../core/first-run.js?v=1";
-import { DEVICE, screensBring, screensPresent, screensLeft } from "./api.js?v=2";
+import { DEVICE, CLIENT_TAG, AUTOMATED, screensBring, screensPresent, screensLeft } from "./api.js?v=2";
 import { placement } from "./event-scope.js?v=1";
 import * as screens from "./screens.js?v=1";
 import * as asks from "../core/asks.js?v=1";
@@ -47,7 +47,8 @@ export function openSSE(desktop, { wake = false } = {}) {
   // V2-792: the stream names this screen, so the server knows a second one is open (`voice/screens.py`), and its zone (INI-042 #54).
   // V2-872: an open that presence.js decided is a person's gesture and says so (`wake=1`): the edge of a hosted
   // deployment starts a stopped engine for a person, never for a stream the browser retries on its own.
-  es = new EventSource("/events?dev=" + encodeURIComponent(DEVICE) + (wake ? "&wake=1" : "") + "&tz=" + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || ""));
+  es = new EventSource("/events?dev=" + encodeURIComponent(DEVICE) + (wake ? "&wake=1" : "") + "&tz=" + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "")
+    + (CLIENT_TAG ? "&client=" + encodeURIComponent(CLIENT_TAG) : "") + (AUTOMATED ? "&auto=1" : ""));   // not his screen: his zone stays
   wirePresence({ open: (o) => openSSE(desktop, o), close: closeSSE, t, beat: screensPresent, dormant: store.setDormant, left: screensLeft, comeBack: () => syncRunState(store) });   // V2-872: no auto-reconnect; presence beat; the veil
   // V2-038: on (re)connect, RECONCILE activity chips against the server's truth (GET /api/tasks reads the RAM
   // registry) → no more orphaned chips after a restart/crash. STATE leads; the UI is its mirror.

@@ -115,3 +115,22 @@ def test_the_screen_says_its_zone_when_it_opens_the_stream():
     from pathlib import Path
     sse = (Path(__file__).resolve().parents[3] / "frontend/app/services/sse.js").read_text(encoding="utf-8")
     assert "resolvedOptions().timeZone" in sse and '"&tz="' in sse
+
+
+# A screen that is not his — a support view or a test harness opening his agent under `?zaelar_client=`, or a browser a
+# program drives — says where IT is, not where he is: his zone is written only by his own screens (V2-939's facts).
+@pytest.mark.parametrize("client,auto", [("support-view", ""), ("", "1"), ("harness", "1")])
+def test_a_screen_that_is_not_his_never_moves_his_zone(utc_host, client, auto):
+    from server.voice_api import events
+    asyncio.run(events(dev="web:his", tz="Europe/Madrid"))                    # his screen, from where he is
+    asyncio.run(events(dev="web:other", tz="Asia/Tokyo", client=client, auto=auto))
+    assert utc_host.user_zone() == "Europe/Madrid" and SystemClock().zone(AT) == (60, "CET")
+    assert utc_host.note_zone("Asia/Tokyo", client=client, automated=auto == "1") is False
+
+
+def test_the_screen_says_whether_it_is_his_when_it_opens_the_stream():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3] / "frontend/app/services"
+    sse, api = ((root / f).read_text(encoding="utf-8") for f in ("sse.js", "api.js"))
+    assert '"&client="' in sse and '"&auto=1"' in sse and "CLIENT_TAG" in sse and "AUTOMATED" in sse
+    assert "export const AUTOMATED = " in api and "navigator.webdriver === true" in api

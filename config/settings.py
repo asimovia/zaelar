@@ -152,8 +152,12 @@ def user_zone() -> str:
     return _valid_zone(_read().get("user_zone"))
 
 
-def note_zone(name) -> bool:
-    """A screen said the zone it lives in: kept and applied when it is new."""
+def note_zone(name, *, client: str = "", automated: bool = False) -> bool:
+    """A screen said the zone it lives in: kept and applied when it is new — only when the screen is his own. One
+    driven by a program (`automated`: `navigator.webdriver`) or opened under a harness tag (`client`: `?zaelar_client=`,
+    how a support view or a test opens his agent) lives elsewhere and never moves his zone (V2-939's facts)."""
+    if client or automated:
+        return False
     zone = _valid_zone(name)
     if not zone or (zone == user_zone() and os.environ.get("TZ") == zone):
         return False

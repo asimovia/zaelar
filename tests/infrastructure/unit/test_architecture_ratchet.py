@@ -1336,3 +1336,6 @@ _PACKAGE_CEILINGS["voice"] += 60          # same cause (+44), and +16 the V1 gua
 _PACKAGE_CEILINGS["conversation"] += 24   # same cause
 _TOTAL_MAX += 61    # 2026-11-24 (4.623): a short turn in another language than the account's is dropped at the voice-lock door (`voice_lock.off_language`), judged by the words the language packs carry (`i18n.packs.vocabulary`)
 _PACKAGE_CEILINGS["voice"] += 31  # same cause
+_TOTAL_MAX += 5     # 2026-11-24 (13.105): his time zone is written only by his own screen — a harness tag or a program-driven browser never moves it (`settings.note_zone(client=, automated=)`)
+_PACKAGE_CEILINGS["config"] += 4  # same cause
+_PACKAGE_CEILINGS["server"] += 1  # same cause (`/events` takes `client`/`auto`)

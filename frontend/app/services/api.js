@@ -103,9 +103,13 @@ const _clientTag = (() => {
     return sessionStorage.getItem("zaelar_client") || "";
   } catch (_) { return ""; }
 })();
+// The same two facts open the event stream (`sse.js`): a screen that carries either is not his own, and never moves
+// his time zone (`settings.note_zone`).
+export const CLIENT_TAG = _clientTag;
+export const AUTOMATED = typeof navigator !== "undefined" && navigator.webdriver === true;
 export const obsSessionStart = (source = "frontend") =>
   postJSON("/api/observability/session/start", {
-    source, dev: DEVICE, automated: typeof navigator !== "undefined" && navigator.webdriver === true, tag: _clientTag,
+    source, dev: DEVICE, automated: AUTOMATED, tag: _clientTag,
   }).then(json).catch(() => ({}));
 export const obsSessionEnd = (reason = "frontend", cause = "") => {
   try {
