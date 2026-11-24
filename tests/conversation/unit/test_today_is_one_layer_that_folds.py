@@ -224,3 +224,17 @@ def test_what_an_episode_quotes_of_our_reply_is_never_evidence():
     folded = timeline.episodes(turns, 720_000, 10, 0)
     got = timeline.evidence(folded, 2000, [], [], 3000, Config(), 0)
     assert "12" not in got["text"] + got["his"] and "12" in got["ours"] and "w_how many" in got["his"]
+
+
+def test_a_figure_from_what_we_answered_in_a_read_episode_is_annotated_ours(monkeypatch):
+    """A recall's episode quotes what we answered then; a figure repeated from it is ours, not one from nowhere."""
+    from types import SimpleNamespace
+    from conversation.manager import claims, run
+    from nucleo.conversation_host import boot
+    seen = {}
+    monkeypatch.setattr(run, "_emit", lambda conv, label, r, **kw: seen.update(kw))
+    conv = SimpleNamespace(figures=boot.readers()["figures"])
+    read = SimpleNamespace(data={"lines": [{"who": "episode", "text": "10:00 · 3 turns · he: «w_hola» · we: «w_son 42»"}]})
+    bad = [(claims.Claim("", "", "", "", 42.0, "memory"), "no_match"), (claims.Claim("", "", "", "", 9.0, "memory"), "no_match")]
+    claims.annotate(conv, SimpleNamespace(known={}, unclaimed=0), bad, {}, steps=[(None, read)])
+    assert seen["sources"] == ["ours", "none"]
