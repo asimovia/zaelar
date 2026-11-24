@@ -1321,3 +1321,5 @@ _PACKAGE_CEILINGS["voice"] += 25  # same cause
 _TOTAL_MAX += 33    # 2026-11-24 (3.251): a recycle over the voice's memory ceiling is taken at the session's end — the body's last room closing checks it at once (`voice_recycle.session_ended`), a resume with it pending recycles through the rooms' cure (`voice_rooms.after_resume`)
 _PACKAGE_CEILINGS["nucleo/pulse"] += 26  # same cause
 _PACKAGE_CEILINGS["voice"] += 3          # same cause
+_TOTAL_MAX += 25    # 2026-11-24 (3.253): each turn the ear closes is measured with its input — the provider's end-of-turn confidence, how far the final moved from the interim, and the mic/rate/route the device declares (`ear_tap.turn_measure`, `child_session.input_of`)
+_PACKAGE_CEILINGS["voice"] += 25  # same cause

@@ -14,6 +14,7 @@ Installed ONLY in a session of the manager (`child_session.py`, `manual`); in ev
 from __future__ import annotations
 
 import asyncio
+import difflib
 import itertools
 import logging
 import time
@@ -50,6 +51,16 @@ def _now_ms() -> int:
     return int(time.time() * 1000)
 
 
+def turn_measure(interim: tuple, msg: dict) -> dict:
+    """One closed turn, measured to compare inputs (a phone's own mic, a headset's narrow band): the provider's
+    end-of-turn confidence, its words, and how far its final moved from the last interim (0 = the same words)."""
+    norm = lambda ws: [str(w).strip(".,;:?!¿¡…").lower() for w in ws if str(w).strip()]   # noqa: E731
+    fin, mid = norm(str(w.get("word") or "") for w in msg.get("words") or ()), norm(interim)
+    prob = msg.get("end_of_turn_confidence")
+    return {"turn": int(msg.get("turn_index") or 0), "prob": prob if isinstance(prob, (int, float)) else None,
+            "words": len(fin), "moved": round(1.0 - difflib.SequenceMatcher(None, mid, fin).ratio(), 3)}
+
+
 def terminal_of(msg: dict) -> bool | None:
     text = str(msg.get("transcript") or " ".join(str(w.get("word") or "") for w in msg.get("words") or ())).rstrip()
     return text.endswith(TERMINAL_MARKS) if text else None
@@ -65,6 +76,7 @@ class Tap:
         self.speaking = False                          # our own voice sounds (playback)
         self.edges = VadEdges(self)
         self.on_end: Callable[[], None] | None = None
+        self.on_turn: Callable[[dict], None] | None = None   # each closed turn's measure (`turn_measure`)
         self.fallback, self.stand_in_turns = False, 0       # the titular fell: the stand-in's finals are the words
         self.titular_up = True
         self.seen, self.last_turn, self.last_end = 0, 0, 0.0
@@ -174,6 +186,8 @@ class Tap:
         self.last_turn = int(msg.get("turn_index") or 0)
         self.last_end = float(msg.get("audio_window_end") or 0.0)
         end = msg.get("event") == ear_feed.END
+        if end and self.on_turn is not None:
+            self.on_turn(turn_measure(self.heard, msg))
         self.heard = () if end else tuple(str(w.get("word") or "") for w in msg.get("words") or ())
         for fact in ear_feed.from_turninfo(msg, stream=self.endpoint, clock=self.clock, turns=self.turns,
                                            terminal=terminal_of(msg) if end else None):

@@ -41,6 +41,16 @@ def alias_of(speech_id: str) -> str:
     return LIVE["aliases"].get(sid, sid)
 
 
+def input_of(room) -> dict:
+    """The input the person's device declares on its participant — which mic, at what rate, through which route
+    (`zaelar.mic`, `zaelar.rate`, `zaelar.route`: built-in · bluetooth · wired) — or `unknown`."""
+    for p in (getattr(room, "remote_participants", None) or {}).values():
+        a = dict(getattr(p, "attributes", None) or {})
+        if any(k.startswith("zaelar.") for k in a):
+            return {k: str(a.get(f"zaelar.{k}") or "unknown")[:60] for k in ("mic", "rate", "route")}
+    return {"mic": "unknown", "rate": "unknown", "route": "unknown"}
+
+
 def _job(ctx) -> str:
     return str(getattr(getattr(ctx, "job", None), "id", "") or "")
 
@@ -122,6 +132,7 @@ async def entrypoint(ctx: JobContext) -> None:
     tap = ear_tap.Tap(ear_tap.ENDPOINT, link.send_ear) if conv["conv"] else None
     if tap is not None:                        # a session of the manager: its ear hears, LiveKit opens no turn
         stt, vad_session = ear_tap.install_stt(stt, tap), ear_tap.tap_vad(vad_session, tap)
+        tap.on_turn = lambda m: _emit("stt", "turn input", role="user", extra={**m, **input_of(ctx.room)})
         ctx.add_shutdown_callback(_untap(stt))
 
     _emit("worker_start", "motor de voz arriba (proceso propio)", role="system",

@@ -1149,6 +1149,7 @@
   "voice/engine/pipeline/reply_wall.py": "f_mouth",
   "voice/engine/pipeline/child_session.py": {
    "vad": "f_ear",
+   "stt": "f_ear",
    "worker_start": "t_dispatch",
    "*": "u_voice"
   },
