@@ -60,6 +60,7 @@ JS_TOTAL_MAX += 68   # 2026-11-23 (operator): the voice wizard like a phone's se
 JS_TOTAL_MAX += 25   # 2026-11-23 (operator): the wake ear runs on the device first — Chrome's `processLocally` with its language pack (installed only on a screen opened with `?wake_local=1`), a silent local ear back to the service, the service as fallback (`wakeword.js::_probeLocal`)
 JS_TOTAL_MAX += 51   # 2026-11-24 9acdc71b5 yes/no confirmations +73 JS (asked once, two buttons, closed into its receipt); shrink back as debt
 JS_TOTAL_MAX += 55   # 2026-11-24 INI-042 #53 (4.621): the video card's faces follow what the PLAYER says (`Y.pstate/pmuted/pvol`, `heard`), a tap moves it in the gesture, and a full-screen button (youtube/js player, controls, mini)
+JS_TOTAL_MAX += 65   # 2026-11-24 voice V2 (4.573, D1a): the voice always has an output — routed = gain AND a running context, else the element; a route change, an interruption's end and the page back revive the context, rebuilt on the same tracks when it stays stuck (`audio.revive/rebuild`); a released mic is not «lost»
 
 
 def _ours(p: Path) -> bool:

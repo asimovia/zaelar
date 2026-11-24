@@ -9,7 +9,8 @@
 // Driven over the REAL modules (`device-health.js`, `mic-device.js`, `mic-denial.js`, `core/store.js`) with fake
 // tracks and injected timers:
 //   • an ENDED track is lost at once; a track MUTED by its source past the grace is lost; an unmute within the grace
-//     is not; a dead track found on visibility/context checks is lost;
+//     is not; a dead track found on visibility/context checks is lost — unless WE released it (his closed mic, a
+//     stopped session);
 //   • revive() takes the device again and adopts it; it is bounded per window, and his tap (force) always gets a try;
 //   • `no_agent` makes the mic unusable even under his own mute, and has a translated title;
 //   • the sentence that says where to allow a refused mic depends on the surface, and only the iOS app opens settings.
@@ -82,6 +83,16 @@ assert.deepEqual(lost, [], "a live track is left alone");
 t3.readyState = "ended";                 // ended while the page was frozen: no event was ever delivered
 health.checkMicAlive("visible");
 assert.deepEqual(lost, ["visible"]);
+// 2026-11-24 — a track WE stopped is not lost: his closed mic releases the device, a stopped session stops it too
+// (measured: three false «mic lost: visible» with his mic closed)
+lost.length = 0;
+store.setMicMuted(true);
+health.checkMicAlive("visible");
+assert.deepEqual(lost, [], "his closed mic stopped the track on purpose: not a loss");
+store.setMicMuted(false); store.setStarted(false);
+health.checkMicAlive("visible");
+assert.deepEqual(lost, [], "a stopped session stopped the track on purpose: not a loss");
+store.setStarted(true);
 
 // ══ 4 · revive() takes the device again, bounded; his tap always gets a try ════════════════════════════════
 let now = 0, acquired = 0; const adopted = [];

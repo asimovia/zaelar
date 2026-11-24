@@ -5,7 +5,9 @@
 // (`hb_bot_volume`): the phone and the desktop each keep their own. Mute stays its own switch (`store.botMuted`, the
 // 🔊): the element plays at 0 while muted and at this level otherwise, so un-muting brings back the level he chose.
 // iOS WebKit (Safari and the app's WKWebView) ignores `HTMLMediaElement.volume`: there the voice leaves through a
-// Web Audio gain instead (services/audio.js — same track, source → gain → speakers) and the element only stays silent.
+// Web Audio gain instead (services/audio.js — same track, source → gain → speakers) and the element only stays silent
+// WHILE that context runs: an interrupted or suspended context hands the voice back to the element, at the system volume
+// (D1a, 2026-11-24), so a context iOS stopped is never silence.
 // Everywhere else the element's own volume is the level, as before: on Chrome a remote voice played through Web Audio
 // is not the reference its echo canceller listens to, so the mic would hear the agent. Only with neither (no Web
 // Audio either) is `settable()` false, and the screen says so instead of claiming a level it could not set. Nothing

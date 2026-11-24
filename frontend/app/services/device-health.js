@@ -25,6 +25,7 @@
 // ============================================================================
 import * as store from "../core/store.js?v=2";
 import * as api from "./api.js?v=2";
+import * as audio from "./audio.js?v=2";
 
 // Speech the engine says is playing, with no energy in the RECEIVED remote audio for this long, is the signature
 // of «I can't hear it» that no element event carries (a live track can deliver pure silence).
@@ -143,12 +144,18 @@ function _lostOrWait(why) {
 }
 function _interruptionEnded(why) {
   try { if (_ctx && _ctx.state !== "running" && _ctx.state !== "closed" && _ctx.resume) _ctx.resume().catch(() => {}); } catch (_) {}
+  audio.revive(why);   // still not running in REBUILD_MS → a fresh context (V2, 2026-11-24)
   if (!_waiting) return false;
   _waiting = false;
   _lost(why);
   return true;
 }
-export function checkMicAlive(why) { if (micTrackDead()) _lostOrWait(why); }
+// 2026-11-24 — a track WE released is not lost: his closed mic stops the capture on purpose (`mic-device.release`), and
+// so does a stopped session. Measured on the local engine: three false «mic lost: visible» with his mic closed.
+export function checkMicAlive(why) {
+  if (store.micMuted() || !store.started()) return;
+  if (micTrackDead()) _lostOrWait(why);
+}
 export function watchMicTrack(track, { setT = _setT, clearT = _clearT } = {}) {
   if (!track || track === _micTrack) return;
   _micTrack = track; _waiting = false;
@@ -235,6 +242,7 @@ export function watchRemoteTrack(mst) {
 // `suspended` is reported, not painted — playback goes through the <audio> element, not this context — but
 // while it is not running the silence detector below refuses to judge (an idle analyser reads zeros).
 let _ctx = null;
+audio.onContext((ctx) => watchAudioContext(ctx));   // a rebuilt context is judged too, not only the session's first
 export function watchAudioContext(ctx) {
   if (!ctx || ctx === _ctx) return;
   _ctx = ctx;
@@ -305,11 +313,15 @@ export function install({ recover, level, ctxState, nav = globalThis.navigator }
   if (_installed) return;
   _installed = true;
   watchMicPermission(nav);
-  try { nav.mediaDevices.addEventListener("devicechange", () => checkDevices(nav)); } catch (_) {}
+  // A route change (devicechange) and the page back in front also revive the voice's context (V2, 2026-11-24).
+  try { nav.mediaDevices.addEventListener("devicechange", () => { checkDevices(nav); audio.revive("devicechange"); }); } catch (_) {}
   checkDevices(nav);
   try {
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkMicAlive("visible"); });
-    window.addEventListener("pageshow", () => checkMicAlive("pageshow"));
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      audio.revive("visible"); checkMicAlive("visible");
+    });
+    window.addEventListener("pageshow", () => { audio.revive("pageshow"); checkMicAlive("pageshow"); });
   } catch (_) {}
   if (level && ctxState) setInterval(() => { try { tickSilence({ now: Date.now(), level: level(), ctxState: ctxState() }); } catch (_) {} }, 250);
   // RECOVERY must run inside the gesture's call stack, so it hangs off pointerdown, and only does anything while

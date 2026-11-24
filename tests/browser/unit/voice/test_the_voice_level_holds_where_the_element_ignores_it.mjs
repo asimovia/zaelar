@@ -11,7 +11,10 @@
 //     even after the vendor un-mutes it, and only ONE route reaches the speakers after a second track;
 //   • the route gone (session stop), the element is the way out again, at his level;
 //   • a context opened before any touch is resumed by the unlock, and inside the app the end of an interruption (a
-//     call, Siri) resumes it too, with no tap.
+//     call, Siri) resumes it too, with no tap;
+//   • V2 (2026-11-24, D1a) — routed means the gain AND a RUNNING context: while the context is suspended or
+//     interrupted the element carries the voice (un-muted, system volume) and goes quiet again once it runs; a route
+//     change resumes it; a context still stuck REBUILD_MS later is rebuilt on the same tracks, routed as before.
 //
 // Run: node tests/browser/unit/voice/test_the_voice_level_holds_where_the_element_ignores_it.mjs
 // ============================================================================
@@ -34,16 +37,17 @@ globalThis.MediaStream = class MediaStream {};
 
 // A recorded Web Audio graph: which nodes reach the destination, and each gain's value.
 const toSpeakers = new Set();
-let resumed = 0;
+let resumed = 0, stuck = false, born = "suspended";
 class Node_ { constructor(ctx) { this.ctx = ctx; this.out = new Set(); }
   connect(n) { this.out.add(n); if (n === this.ctx.destination) toSpeakers.add(this); return n; }
   disconnect() { for (const n of this.out) if (n === this.ctx.destination) toSpeakers.delete(this); this.out.clear(); } }
-class Ctx { constructor() { this.state = "suspended"; this.destination = { kind: "destination" }; }
+class Ctx extends EventTarget { constructor() { super(); this.state = born; this.destination = { kind: "destination" }; }
+  go(st) { this.state = st; this.dispatchEvent(new Event("statechange")); }
   createAnalyser() { return Object.assign(new Node_(this), { fftSize: 0 }); }
   createGain() { return Object.assign(new Node_(this), { gain: { value: 1 } }); }
   createMediaStreamSource() { return new Node_(this); }
-  resume() { resumed++; this.state = "running"; return Promise.resolve(); }
-  close() { this.state = "closed"; } }
+  resume() { resumed++; if (!stuck) this.go("running"); return Promise.resolve(); }
+  close() { this.go("closed"); } }
 // The app's audio bridge (mobile-app/www/in-app.js), recorded: the page subscribes and the test fires its events.
 const fire = {};
 const bridge = { onInterruption: (cb) => { fire.int = cb; return Promise.resolve(() => {}); },
@@ -68,6 +72,10 @@ audio.initMic(new MediaStream());
 const el = { muted: false, volume: 1 };
 volume.bind(el);
 audio.attachBot(new MediaStream(), volume.routesOut());
+assert.equal(audio.context().state, "suspended");
+assert.equal(audio.botOutRouted(), false, "a gain in a context that does not run is not a way out");
+assert.equal(el.muted, false, "context not running → the element carries the voice (system volume)");
+audio.resumeContext();
 assert.equal(audio.botOutRouted(), true);
 assert.equal(el.muted, true, "routed, the element is held muted — the voice must come out once");
 near(gainOut(), 1, "the default level is full");
@@ -88,17 +96,39 @@ assert.equal(el.muted, true, "a vendor un-mute is reverted while routed");
 audio.attachBot(new MediaStream(), volume.routesOut());
 near(gainOut(), 0.6, "the new route starts at his level");
 // the unlock resumes a context opened before any touch
+audio.context().go("suspended"); assert.equal(el.muted, false);
 audio.resumeContext();
-assert.equal(resumed, 1, "the gesture's unlock resumes the context the gain plays in");
+assert.equal(resumed, 2, "the gesture's unlock resumes the context the gain plays in");
+assert.equal(el.muted, true);
 // inside the app: a call took the audio (iOS suspends the context); its end brings the voice back without a tap
 assert.equal(typeof fire.int, "function", "binding the voice subscribes to the app's interruptions");
-audio.context().state = "suspended";
+audio.context().go("interrupted");
+assert.equal(el.muted, false, "an INTERRUPTED context is never silence: the element is audible at once");
 fire.int({ phase: "began", reason: "default" });
-assert.equal(resumed, 1, "an interruption that begins resumes nothing");
+assert.equal(resumed, 2, "an interruption that begins resumes nothing");
 fire.int({ phase: "ended", shouldResume: true });
-assert.equal(resumed, 2, "the end of an interruption resumes the context the voice gain plays in");
-fire.route({ output: "bluetooth", name: "AirPods", reason: "device_added" });   // recorded, never a level change
+assert.equal(resumed, 3, "the end of an interruption resumes the context the voice gain plays in");
+assert.equal(el.muted, true, "running again → the element goes quiet, one voice");
+// a route change (AirPods out) leaves the context interrupted and nobody ends it: the route itself resumes it
+audio.context().go("interrupted");
+fire.route({ output: "bluetooth", name: "AirPods", reason: "device_added" });
+assert.equal(resumed, 4, "a route change resumes the context");
+assert.equal(el.muted, true);
 near(gainOut(), 0.6, "a route change leaves his level alone");
+// iOS refuses: the context stays interrupted → rebuilt on the same tracks REBUILD_MS later, routed as before
+const old = audio.context();
+stuck = true; born = "running";           // measured in the app: a NEW context starts running with no tap
+old.go("interrupted");
+fire.route({ output: "speaker", name: "Speaker", reason: "override" });
+assert.equal(el.muted, false, "while it is stuck the element carries the voice");
+await new Promise((r) => setTimeout(r, audio.REBUILD_MS + 50));
+assert.notEqual(audio.context(), old, "a context still stuck is rebuilt");
+assert.equal(old.state, "closed", "the stuck one is closed, not left hanging");
+assert.equal(audio.context().state, "running");
+assert.equal(audio.botOutRouted(), true, "the rebuilt context routes the voice as before");
+assert.equal(el.muted, true);
+near(gainOut(), 0.6, "at his level");
+stuck = false; born = "suspended";
 
 // ══ 2 · the route gone: the element is the way out again ═══════════════════════════════════════════════════
 audio.reset("session_stop");

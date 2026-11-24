@@ -13,14 +13,19 @@
 // ============================================================================
 import * as api from "./api.js?v=2";
 
-let ac = null, micAn = null, micSrc = null, botAn = null, botStr = null;
+let ac = null, micAn = null, micSrc = null, micStr = null, botAn = null, botStr = null;
 // The agent's voice OUT through a gain (where the page cannot set an element's volume — iOS WebKit): source → gain →
 // speakers. `null` while nothing is routed; then the <audio> element is the only way out and plays as before.
-let outSrc = null, outGain = null, outLevel = 1;
+// `outWanted` remembers the ask, so a rebuilt context routes the same way.
+let outSrc = null, outGain = null, outLevel = 1, outWanted = false;
 let _outHook = null;
-/** Who hears when the gain route appears or goes (services/volume.js re-holds the element: silent iff routed). */
+/** Who hears when the way out changes — the gain route appearing or going, or its context starting or stopping
+ *  (services/volume.js re-holds the element: silent iff the voice really leaves through the gain). */
 export function onBotOutChange(fn) { _outHook = fn; }
 const _outChanged = () => { try { if (_outHook) _outHook(); } catch (_) {} };
+const _ctxListeners = new Set();
+/** Who watches every NEW context (a session start, a rebuild): device-health keeps judging the live one. */
+export function onContext(fn) { _ctxListeners.add(fn); if (ac) { try { fn(ac); } catch (_) {} } return () => _ctxListeners.delete(fn); }
 const _botListeners = new Set();
 // V2-928 — the agent's face listens to the same stream (observe only): it subscribes here instead of re-wiring LiveKit.
 export function onBotStream(fn) { _botListeners.add(fn); if (botStr) fn(botStr); return () => _botListeners.delete(fn); }
@@ -44,10 +49,15 @@ export function initMic(stream) {
   // Chrome caps pages at ~6, so a few reconnections made `new AudioContext()` throw → the mic meter and orb stayed
   // dead for the rest of the tab's lifetime. Close the previous one before opening another.
   if (ac) reset("reinit");
-  ac = new (window.AudioContext || window.webkitAudioContext)();
+  const ctx = ac = new (window.AudioContext || window.webkitAudioContext)();
+  micStr = stream;
   micAn = ac.createAnalyser(); micAn.fftSize = 2048;
   micSrc = ac.createMediaStreamSource(stream); micSrc.connect(micAn);
+  // 2026-11-24 (V2 «the voice always has an output») — the way out depends on this context RUNNING, so every change of
+  // its state re-holds the element (an interrupted context un-mutes it at once).
+  try { ctx.addEventListener("statechange", () => { if (ac === ctx) _outChanged(); }); } catch (_) {}
   api.uiState("mic:analyser", { state: "open", reason: "session_start" });
+  for (const fn of _ctxListeners) { try { fn(ctx); } catch (_) {} }
   return { ac, micAn };
 }
 
@@ -58,7 +68,7 @@ export function initMic(stream) {
 export function rebindMic(stream) {
   if (!ac || !micAn) return initMic(stream);
   try { if (micSrc) micSrc.disconnect(); } catch (_) {}
-  micSrc = null;
+  micSrc = null; micStr = stream;
   try { micSrc = ac.createMediaStreamSource(stream); micSrc.connect(micAn); } catch (_) {}
   return { ac, micAn };
 }
@@ -69,6 +79,7 @@ export function rebindMic(stream) {
 // routes would be the voice twice.
 export function attachBot(stream, routeOut = false) {
   _unrouteOut();
+  outWanted = !!routeOut;
   try {
     const src = ac.createMediaStreamSource(stream);
     botAn = ac.createAnalyser(); botAn.fftSize = 512; src.connect(botAn);
@@ -82,8 +93,11 @@ export function attachBot(stream, routeOut = false) {
   _outChanged();
 }
 
-/** Is the voice leaving through the gain right now? (false ⇒ the element is the way out). */
-export function botOutRouted() { return !!outGain; }
+/** Is the voice leaving through the gain right now? (false ⇒ the element is the way out).
+ *  2026-11-24 (V2, D1a): a gain in a context that does not RUN plays nothing — iOS leaves it `interrupted` after a
+ *  route change, a call or Siri, and it never came back without a tap (measured, iOS 18.7). Routed therefore means the
+ *  gain AND a running context; otherwise the element carries the voice at the system volume until the context runs. */
+export function botOutRouted() { return !!outGain && !!ac && ac.state === "running"; }
 
 /** The gain's level, 0–1. Kept even with nothing routed, so the next route starts at it. */
 export function setBotGain(v) {
@@ -99,10 +113,44 @@ function _unrouteOut() {
   return had;
 }
 
-/** Called inside the gesture that unlocks sound: a context the page opened before any touch may still be suspended. */
+/** Resume a context that is not running: one the page opened before any touch (`suspended`) or one the OS
+ *  interrupted (`interrupted`, Safari/iOS). Called in the unlock gesture and on every event that allows it. */
 export function resumeContext() {
-  try { if (ac && ac.state === "suspended" && ac.resume) return ac.resume().catch(() => {}); } catch (_) {}
+  try {
+    if (ac && (ac.state === "suspended" || ac.state === "interrupted") && ac.resume) return ac.resume().catch(() => {});
+  } catch (_) {}
   return Promise.resolve();
+}
+
+// REVIVE (2026-11-24, V2). Every event that allows it — an interruption ending, the audio ROUTE changing, the page
+// back in front — resumes the context; if it still is not running `REBUILD_MS` later, the context is REBUILT on the
+// same tracks: on iOS an interrupted context never came back without a tap, while a NEW one starts running with none
+// (measured in the app, iOS 18.7). Meanwhile the element carries the voice (botOutRouted). One rebuild check per context.
+export const REBUILD_MS = 500;
+let _revivePending = null;
+export function revive(why = "", { setT = setTimeout } = {}) {
+  if (!ac || ac.state === "running" || ac.state === "closed" || !micStr) return false;
+  resumeContext();
+  if (_revivePending && _revivePending.ctx === ac) return true;   // its rebuild check is already counting
+  const ctx = ac, mine = { ctx };
+  _revivePending = mine;
+  setT(() => {
+    if (_revivePending !== mine) return;   // a reset or a newer revive took over
+    _revivePending = null;
+    if (ac !== ctx || ctx.state === "running" || ctx.state === "closed") return;
+    if (outWanted) rebuild(why);   // only where the voice leaves through this context (iOS); elsewhere it is the orb's
+  }, REBUILD_MS);
+  return true;
+}
+/** A fresh context on the SAME tracks (mic, bot, the same way out): what `start()` does, without a new session. */
+export function rebuild(why = "") {
+  const m = micStr, b = botStr, r = outWanted, was = ac ? ac.state : "none";
+  if (!m) return false;
+  reset("rebuild");
+  try { initMic(m); } catch (_) { return false; }
+  if (b) attachBot(b, r);
+  try { api.clientLog("🔈 audio context rebuilt", { text: `${why} · was ${was} · now ${ac ? ac.state : "none"}`, state: ac ? ac.state : "none" }); } catch (_) {}
+  return true;
 }
 
 // Truly RELEASE: besides forgetting the nodes, CLOSE the AudioContext (releasing the browser's audio graph).
@@ -111,7 +159,8 @@ export function reset(reason = "stop") {
   const had = { mic: !!micAn, bot: !!botAn };
   const old = ac;
   const routed = _unrouteOut();
-  botAn = null; micAn = null; micSrc = null; ac = null; if (had.bot) _tellBot(null);
+  _revivePending = null;
+  botAn = null; micAn = null; micSrc = null; micStr = null; ac = null; if (had.bot) _tellBot(null);
   if (routed) _outChanged();
   try { if (old && old.state !== "closed" && old.close) old.close(); } catch (_) {}
   if (had.bot) api.uiState("audio:out", { state: "released" });
