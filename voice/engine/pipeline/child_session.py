@@ -31,7 +31,7 @@ from ..core.state import State, StateMachine
 
 logger = logging.getLogger("zaelar.voice-process")
 
-#: The live session of this process, for the control routes (`child.py`). One at a time.
+#: The live session of this process, for the control routes (`child.py`). One at a time (`take`).
 LIVE: dict = dict(session=None, ctx=None, loop=None, aliases={}, room="", started=0.0, sessions=0, conv_says=set())
 
 
@@ -39,6 +39,30 @@ def alias_of(speech_id: str) -> str:
     """The body's own name for a speech it asked for (`/voice/say`), else LiveKit's id."""
     sid = str(speech_id or "")
     return LIVE["aliases"].get(sid, sid)
+
+
+def _job(ctx) -> str:
+    return str(getattr(getattr(ctx, "job", None), "id", "") or "")
+
+
+def take(ctx, session, loop) -> None:
+    """ONE live room per voice process: the session starting for `ctx` becomes the live one and the one it replaces is
+    shut down on its own loop (a job is a thread). A page that died cannot close its room; its close reaches the body
+    marked `superseded`, with its job, and touches nothing of the new room (`remote_session._closed`)."""
+    old_ctx, old_loop, old_session = LIVE.get("ctx"), LIVE.get("loop"), LIVE.get("session")
+    LIVE.update(session=session, ctx=ctx, loop=loop, room=ctx.room.name, started=time.time(),
+                sessions=LIVE["sessions"] + 1)
+    if old_ctx is None or old_ctx is ctx:
+        return
+    if old_session is not None:
+        old_session._zaelar_superseded = True
+    from voice.observer import emit as _emit
+    _emit("session", "superseded room shut down", role="system",
+          extra={"room": old_ctx.room.name, "by_room": ctx.room.name})
+    if old_loop is not None and old_loop is not loop and not old_loop.is_closed():
+        old_loop.call_soon_threadsafe(old_ctx.shutdown, "superseded")
+    else:
+        old_ctx.shutdown(reason="superseded")
 
 
 def _metric_fields(m) -> dict:
@@ -133,15 +157,14 @@ async def entrypoint(ctx: JobContext) -> None:
         _lag.watch()                             # THIS loop is the voice's: its lag and the SDK's delays go to the body
     except Exception as e:  # noqa: BLE001
         logger.warning("lag watch not installed (%s)", e)
-    LIVE.update(session=session, ctx=ctx, loop=asyncio.get_running_loop(), room=ctx.room.name,
-                started=time.time(), sessions=LIVE["sessions"] + 1)
+    take(ctx, session, asyncio.get_running_loop())
     await session.start(room=ctx.room, agent=agent, **_ag._session_start_opts())
     logger.info("Session started (voice process).")
-    link.send({"k": "session", "what": "started", "room": ctx.room.name, "session_id": session_id,
+    link.send({"k": "session", "what": "started", "room": ctx.room.name, "job": _job(ctx), "session_id": session_id,
                "stt": SETTINGS.stt_provider, "tts": SETTINGS.tts_provider, **conv})
 
     async def _down(*_a) -> None:
-        link.send({"k": "session", "what": "transport_down", "room": ctx.room.name})
+        link.send({"k": "session", "what": "transport_down", "room": ctx.room.name, "job": _job(ctx)})
     ctx.add_shutdown_callback(_down)
 
     boot.boot("memoria")
@@ -279,8 +302,9 @@ def _wire(session, ctx, link, sm, _emit, tts, boot) -> None:
     def _on_close(ev) -> None:
         err = getattr(ev, "error", None)
         _r = getattr(ev, "reason", None)
-        link.send({"k": "session", "what": "closed", "room": ctx.room.name,
-                   "cause": str(getattr(_r, "value", _r) or "")[:40], "error": str(err)[:300] if err else ""})
+        cause = "superseded" if getattr(session, "_zaelar_superseded", False) else str(getattr(_r, "value", _r) or "")
+        link.send({"k": "session", "what": "closed", "room": ctx.room.name, "job": _job(ctx), "cause": cause[:40],
+                   "error": str(err)[:300] if err else ""})
         if LIVE["session"] is session:
             LIVE.update(session=None, ctx=None, loop=None)
             LIVE["aliases"].clear()
@@ -291,5 +315,4 @@ def _wire(session, ctx, link, sm, _emit, tts, boot) -> None:
             _lt.detach(tts)
         except Exception as _swallowed:  # noqa: BLE001
             logger.debug(f"{__name__}: {_swallowed!r}")   # said, never silent (the ratchet)
-            pass
         boot.close()

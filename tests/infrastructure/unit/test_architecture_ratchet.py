@@ -1313,3 +1313,5 @@ _PACKAGE_CEILINGS["nucleo/input"] += 5     # same cause
 _PACKAGE_CEILINGS["nucleo/switchboard"] += 3  # same cause
 _TOTAL_MAX += 18    # 2026-11-25 (FD-0 P1): a `direct` action asked as a task is handed back with its fields, no task opened (`acts_tasks.direct_instead`, C16's mirror)
 _TOTAL_MAX += 30    # 2026-11-24 INI-042 #53 (4.621): the video card's controls read the player's own events, never the order, and a play act's answer carries the player's word (`youtube/helpers._heard`)
+_TOTAL_MAX += 29    # 2026-11-24 (3.250): the voice process keeps ONE live room — a session starting for another job shuts the live one down on its own loop (`child_session.take`), and the body tells a replaced job in the same room by its job id (`remote_session._of`)
+_PACKAGE_CEILINGS["voice"] += 25  # same cause

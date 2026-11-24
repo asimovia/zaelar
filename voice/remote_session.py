@@ -362,12 +362,18 @@ def _started(ev: dict) -> None:
     except Exception as e:  # noqa: BLE001
         logger.debug(f"remote live_tts not attached: {e!r}")
     _ROOMS[room] = dict(session=_M["session"], typed=_M["typed"], speak=_M["speak"], closer=_M["closer"],
-                        id_token=_M["id_token"], tts=_M["tts"])
+                        id_token=_M["id_token"], tts=_M["tts"], job=str(ev.get("job") or ""))
+
+
+def _of(room: str, ev: dict | None) -> dict | None:
+    """The handles of `room` if this fact is about THEM: a job a newer one replaced in the same room is not."""
+    h, job = _ROOMS.get(room), str((ev or {}).get("job") or "")
+    return None if h is None or (job and h.get("job") and job != h["job"]) else h
 
 
 def _transport_down(ev: dict | None = None) -> None:
     room = str((ev or {}).get("room") or _M["room"])
-    h = _ROOMS.get(room)
+    h = _of(room, ev)
     if h is None:
         return
     tok, h["id_token"] = h.get("id_token"), None
@@ -383,7 +389,7 @@ def _transport_down(ev: dict | None = None) -> None:
 
 def _closed(ev: dict) -> None:
     room = str(ev.get("room") or _M["room"])
-    h = _ROOMS.get(room)
+    h = _of(room, ev)
     if h is None:
         return
     from voice import proactive
