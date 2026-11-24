@@ -82,9 +82,6 @@ _EXENTOS: dict[str, str] = {
         "guarda los DEFAULTS de routing (base_url como texto de config); no invoca a nadie.",
     "voice/engine/core/config.py":
         "perfiles remote/local; el mismo caso, solo declara endpoints.",
-    "voice/llm.py":
-        "cliente del ARNÉS de evaluación (tests/agent_headless/harness) — corre en la máquina del "
-        "desarrollador, nunca dentro de una Machine de inquilino, y su coste no es de ningún usuario.",
     "voice/engine/speech/elevenlabs_voices.py":
         "lee el CATÁLOGO de voces (/v1/voices y /v1/shared-voices). ElevenLabs factura por CARACTER "
         "SINTETIZADO: estos dos endpoints son metadatos y no consumen cuota — lo que sí cuesta es "
