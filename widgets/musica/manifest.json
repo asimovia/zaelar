@@ -140,6 +140,7 @@
     },
     "play_playlist": {
       "direct": true,
+      "hint": "puts on HIS saved list by name («mi lista X»)",
       "desc": "reproduce una lista entera (la 1ª suena ya, el resto a la cola), desde una canción o en aleatorio",
       "payload": {
         "playlist": "nombre de la lista",
@@ -157,7 +158,7 @@
     },
     "create_playlist": {
       "direct": true,
-      "hint": "only when he says create or make a list",
+      "hint": "an EMPTY list only; to build a list of X: add_tracks",
       "desc": "crea una lista de reproducción vacía y la abre",
       "payload": {
         "name": "Disco de los 80"
@@ -188,7 +189,7 @@
       }
     },
     "add_tracks": {
-      "hint": "builds a list: only when he says create or make one",
+      "hint": "only when he says make, create or build a NEW list",
       "desc": "añade VARIAS canciones a una lista POR NOMBRE (la crea si no existe), cada una mapeada a una pista reproducible del proveedor conectado; se llama varias veces para llenarla poco a poco",
       "payload": {
         "playlist": "nombre de la lista (se crea si no existe)",
