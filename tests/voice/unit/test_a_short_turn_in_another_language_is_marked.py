@@ -1,15 +1,16 @@
-"""A short turn in another language than the account's is not his (R4, node 4.622).
+"""A short turn that reads as another language is MARKED, never dropped (R4 in shadow, node 4.623).
 
 Two seconds of an English programme on a Spanish account came out of the speech provider as «month.», the ear let it
-in and the agent answered nothing. The door that drops turns that are not his (`voice.voice_lock.admit_now`, read by
-the ear's guards) also drops a turn of at most `SHORT_WORDS` words none of which is in the account language's packs
-and one of which is in another language's (`i18n.packs.vocabulary`): any language, no word list. Pinned here, for
-every declared language:
-  · his own short lines — the acknowledgements, stop words and set phrases of its own pack — pass;
-  · another language's short lines with no word of his pass for nothing: dropped;
-  · a word no pack knows (a name) and a longer line pass; the first run, still finding his language, drops nothing;
-  · the guard names the discard `off_language`, whatever the «stick to my voice» switch says.
-Disarm seen red: the off-language check removed from `admit_now`.
+in and the agent answered nothing. The ear's guard marks `off_language` on the `conv_ear voice_lock` event it already
+emits for a turn of at most `SHORT_WORDS` words none of which is in the configured language's packs and one of which is
+in another language's (`voice.voice_lock.off_language` over `i18n.packs.vocabulary`) — and the turn goes in: the packs'
+vocabulary is a screen's, not a language model (loanwords, «habla español»), so a discard waits for a measured
+language-ID signal. Pinned here, for every declared language:
+  · his own short lines — the acknowledgements, stop words and set phrases of its own pack — are not marked;
+  · another language's short lines with no word of his are marked;
+  · a word no pack knows (a name) and a longer line are not; the first run marks nothing;
+  · the guard lets the marked turn in and carries the mark on its event, whatever the «stick to my voice» switch says.
+Disarms seen red: the mark left off the event; the mark turned back into a discard.
 """
 from __future__ import annotations
 
@@ -77,13 +78,20 @@ def test_the_first_run_drops_nothing(monkeypatch):
     assert not VL.off_language("month.")
 
 
-def test_the_guard_names_the_discard_whatever_the_switch(monkeypatch):
+def test_the_guard_lets_the_turn_in_and_marks_it_whatever_the_switch(monkeypatch):
+    from voice import observer
+    seen = []
+    monkeypatch.setattr(observer, "emit", lambda kind, label, *a, extra=None, **k: seen.append((kind, label, extra)))
     monkeypatch.setenv("ZAELAR_LANGUAGE", "es")
     monkeypatch.setattr(mic_input, "blocks_turn", lambda text: False)
     monkeypatch.setattr(attention, "evaluate", lambda text, now=None: attention.Verdict(True, "active_window"))
     monkeypatch.setattr(attention, "note_directed", lambda now=None: None)
     guards._lines.clear()
+
+    def mark():
+        return [e["off_language"] for k, lab, e in seen if (k, lab) == ("conv_ear", "voice_lock")][-1]
     for on, enrolled in ((False, False), (True, True)):
         VL.set_state(on, enrolled)
-        assert guards.judge("month.", now=1000.0, rose=999.0) == "off_language"
-        assert guards.judge("Vale.", now=1001.0, rose=1000.5) is None
+        assert guards.judge("month.", now=1000.0, rose=999.0) is None, "a marked turn still goes in (shadow)"
+        assert mark() is True
+        assert guards.judge("Vale.", now=1001.0, rose=1000.5) is None and mark() is False

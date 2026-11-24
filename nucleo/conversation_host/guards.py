@@ -9,7 +9,7 @@ provider's end, the cap, too long, a stall), over its words, in this order:
     of ours ended (his answer may repeat it: «¿A Rowan?» «A Rowan.»);
   · `voice_lock` — «stick to my voice» on (the default), a voice enrolled, and every verdict on this turn's segments
     says another voice (`voice.voice_lock`, no grace); every close records the lock's reason, verdicts and distances;
-    a turn of ≤ 2 words in another language than the account's is `off_language` (the same door, any switch);
+    a turn of ≤ 2 words that reads as another language is MARKED `off_language` on that event and goes in (shadow);
   · `not_addressed` — the attention mode says it was not said to us (`attention.evaluate`, pure; a directed turn keeps
     the conversation's window warm, an ambient one is noted; a cold one let in says why the conversation began,
     `attention_opening.note`, as the old turn's gate does — only the old turn's prompt reads it today, the manager's
@@ -80,10 +80,11 @@ def judge(text: str, now: float | None = None, rose: float | None = None) -> str
     if _echo(text, now if rose is None else rose):
         return "echo"
     from voice import observer, voice_lock
-    keep, lock = voice_lock.admit_now(onset=rose or 0.0, now=now, text=text)
-    observer.emit("conv_ear", "voice_lock", extra={"lock": lock, "keep": keep, "verdicts": voice_lock.judged()})
+    keep, lock = voice_lock.admit_now(onset=rose or 0.0, now=now)
+    observer.emit("conv_ear", "voice_lock", extra={"lock": lock, "keep": keep, "verdicts": voice_lock.judged(),
+                                                   "off_language": voice_lock.off_language(text)})
     if not keep:
-        return lock if lock == "off_language" else "voice_lock"
+        return "voice_lock"
     verdict = attention.evaluate(text, now=now)
     if not verdict.directed:
         attention.note_ambient(text, now=now)

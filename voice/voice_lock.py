@@ -11,10 +11,11 @@ yet, NO verdict for the turn (failing closed waits for a classifier measured on 
 his own orders at a distance of 16), or any segment judged his → it passes. Only a turn whose every verdict says
 «another voice» is dropped. Verdicts are consumed by the decision that reads them; `judged` keeps them for the log.
 
-OFF LANGUAGE (R4, 2026-11-24), whatever the switch says: a turn of at most `SHORT_WORDS` words none of which is in the
-account language's packs and one of which is in another language's (`i18n.packs.vocabulary`) is a TV's, not his — the
-speech provider wrote «month.» from two seconds of an English programme on a Spanish account. Any language: the packs
-decide, and a word no pack knows (a name) lets the turn in. Never while the first run is still finding his language.
+OFF LANGUAGE (R4, 2026-11-24) — a SHADOW mark, never a discard: a turn of at most `SHORT_WORDS` words none of which is
+in the configured language's packs and one of which is in another language's (`i18n.packs.vocabulary`) is marked
+`off_language` on the guard's `conv_ear voice_lock` event, and goes in. The packs' vocabulary is a screen's, not a
+language model: it misreads loanwords and a request to switch language, so dropping on it waits for a measured
+language-ID signal. Never marked while the first run is still finding his language.
 """
 from __future__ import annotations
 
@@ -88,16 +89,13 @@ def judged() -> list[dict]:                     # the verdicts the last decision
     return list(_state["judged"])
 
 
-def admit_now(onset: float = 0.0, now: float | None = None, text: str = "") -> tuple[bool, str]:
+def admit_now(onset: float = 0.0, now: float | None = None) -> tuple[bool, str]:
     """`admit` with no grace, for a judge that runs AFTER the turn closed (the conversation manager's ear closes past
-    its provider's end of turn, after the browser's segment): never on a loop, never waits. `text`: the turn's words,
-    for the off-language check."""
+    its provider's end of turn, after the browser's segment): never on a loop, never waits."""
     now = time.time() if now is None else now
     since = (onset - _SLACK_S) if onset and onset <= now else (now - _FALLBACK_S)
     keep, why = decide(on=_state["on"], enrolled=_state["enrolled"], labels=_labels_since(since))
     _state["verdicts"].clear()
-    if keep and text and off_language(text):
-        return False, "off_language"
     return keep, why
 
 
