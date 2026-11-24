@@ -43,7 +43,7 @@ import * as health from "./device-health.js?v=1";
 import { MIC_MODES as _MIC_MODES, defaultMicMode, captureConstraints } from "./mic-profile.js?v=1";
 import * as micDenial from "./mic-denial.js?v=1";
 import * as arrival from "./voice-arrival.js?v=1";   // V2-873: «ready» only with the agent in the room
-import { createMicDevice } from "./mic-device.js?v=1";   // 2026-11-11: a closed mic hands the device back
+import { createMicDevice, inputAttributes } from "./mic-device.js?v=1";   // 2026-11-11: a closed mic hands the device back
 import { createMicRecover } from "./mic-recover.js?v=1";   // V2-910: the red mic's tap
 
 let room = null, stream = null, videoEl = null, botAudioEl = null;
@@ -434,6 +434,7 @@ const _micDevice = createMicDevice({
     audio.rebindMic(fresh);
     health.watchMicTrack(tr);
     mic.readWire();   // the icon follows the wire: the reopened capture is what makes it open
+    _declareInput();  // R11.1: a new capture may be a new input
   },
   // 2026-11-18 — a revive is PROVED on the wire, republished, or the session restarts (`mic-device.js` VERIFY_MS).
   current: () => stream,
@@ -477,7 +478,23 @@ const _realMic = arrival.createReconnect({
   backoff: [1500, 3000, 6000, 12000, 30000],
 });
 const _realMicNow = (why) => { if (stream && stream.__transient) { _realMic.now(0); try { api.clientLog("🎙️ real mic asked", { text: why }); } catch (_) {} } };
-try { navigator.mediaDevices.addEventListener("devicechange", () => _realMicNow("devicechange")); } catch (_) {}
+try { navigator.mediaDevices.addEventListener("devicechange", () => { _realMicNow("devicechange"); _declareInput(); }); } catch (_) {}
+// R11.1 — this device's input, declared on its participant (`mic-device.inputAttributes`) so the engine can say how each
+// turn was heard: when the mic is published, on a new capture, and on every route change (the phone app's bridge).
+let _nativeRoute = null;
+function _declareInput() {
+  const a = inputAttributes(stream && !stream.__silent && stream.getAudioTracks()[0], _nativeRoute);
+  if (!a || !room || !room.localParticipant || room.state !== ConnectionState.Connected) return false;
+  try { Promise.resolve(room.localParticipant.setAttributes(a)).catch(() => {}); } catch (_) { return false; }
+  return true;
+}
+try {
+  const nb = window.ZaelarNative && window.ZaelarNative.audio;
+  if (nb) {
+    Promise.resolve(nb.route()).then((r) => { if (r) { _nativeRoute = r; _declareInput(); } }).catch(() => {});
+    nb.onRouteChange((r) => { _nativeRoute = r; _declareInput(); });
+  }
+} catch (_) {}
 // V2-910 — the red mic's tap (`mic-recover.js`): this engine hands in what it owns.
 export const recoverMic = createMicRecover({
   started: () => started, start: () => start(), stop: () => stop(), revive: (why, o) => _reviveMic(why, o),
@@ -920,6 +937,7 @@ export async function start() {
     const micTrack = stream.getAudioTracks()[0];
     await publishMic({ track: micTrack, closed: mic.muted() || _tapParked,
                        wrap: (tr) => new LocalAudioTrack(tr), publish: (lt) => room.localParticipant.publishTrack(lt) });
+    _declareInput();   // R11.1: which mic, at what rate, through which route
     // V2-654: registering APPLIES — a track that was just published must be born in the state the icon already
     // shows. This is the reconnect hole: the mute survived in localStorage and on screen, the new publication
     // came up open, and nothing re-asserted it. The probe is what the icon draws: the room's own publication.

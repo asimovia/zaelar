@@ -1,0 +1,43 @@
+// test_the_device_declares_its_input.mjs — R11.1 client half (node 3.254): the device declares which mic, at what rate
+// and through which route on its LiveKit participant, so the engine's «turn input» fact (node 3.253) stops reading
+// `unknown`. Over the REAL `mic-device.js` and the real text of `session-lk.js::_declareInput`.
+// Run: node tests/browser/unit/voice/test_the_device_declares_its_input.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const { inputAttributes, inputRoute } = await import("../../../../frontend/app/services/mic-device.js?v=1");
+const LK = readFileSync(new URL("../../../../frontend/app/services/session-lk.js", import.meta.url), "utf8");
+
+const track = (label, sampleRate) => ({ label, getSettings: () => (sampleRate ? { sampleRate } : {}) });
+// the phone app's bridge says the route: its INPUT first (iOS), else its output (Android)
+assert.deepEqual(inputAttributes(track("iPhone Microphone", 48000), { output: "bluetooth", input: "bluetooth" }),
+  { "zaelar.mic": "iPhone Microphone", "zaelar.rate": "48000", "zaelar.route": "bluetooth" });
+assert.equal(inputRoute({ output: "bluetooth", input: "mic" }), "built-in", "AirPods out, the phone's own mic in: built-in");
+assert.equal(inputRoute({ output: "car" }), "bluetooth");
+assert.equal(inputRoute({ output: "headphones", input: "headphones" }), "wired");
+assert.equal(inputRoute({ output: "speaker" }), "built-in");
+// a browser: only the capture's label can say it
+assert.equal(inputRoute(null, "Default - MacBook Pro Microphone (Built-in)"), "built-in");
+assert.equal(inputRoute(null, "AirPods Pro (Bluetooth)"), "bluetooth");
+assert.equal(inputRoute(null, "USB Audio Device"), "wired");
+// nothing says it → «unknown», sent anyway so a stale route never lingers
+assert.deepEqual(inputAttributes(track("", 0)), { "zaelar.mic": "unknown", "zaelar.rate": "unknown", "zaelar.route": "unknown" });
+assert.equal(inputAttributes(null), null);
+
+// the session's own `_declareInput`: a connected room gets the attributes; no room, no publish
+const src = LK.slice(LK.indexOf("function _declareInput()"), LK.indexOf("\n}\n", LK.indexOf("function _declareInput()")) + 2);
+const sent = [];
+const room = { state: "connected", localParticipant: { setAttributes: (a) => { sent.push(a); return Promise.resolve(); } } };
+const mic = { getAudioTracks: () => [track("AirPods Pro", 16000)] };
+const run = (env) => new Function(...Object.keys(env), `${src}\nreturn _declareInput();`)(...Object.values(env));
+const env = { inputAttributes, stream: mic, _nativeRoute: { output: "bluetooth", input: "bluetooth" }, room,
+              ConnectionState: { Connected: "connected" } };
+assert.equal(run(env), true);
+assert.deepEqual(sent.pop(), { "zaelar.mic": "AirPods Pro", "zaelar.rate": "16000", "zaelar.route": "bluetooth" });
+assert.equal(run({ ...env, room: { ...room, state: "reconnecting" } }), false, "only on a connected room");
+assert.equal(run({ ...env, stream: { __silent: true, getAudioTracks: () => [track("x", 1)] } }), false, "a chat-only session declares no mic");
+assert.equal(sent.length, 0);
+// it is declared at the three moments: the mic published, a new capture adopted, a route change
+assert.ok(/publishTrack\(lt\) \}\);\s*_declareInput\(\);/.test(LK), "after the mic is published");
+assert.ok(/mic\.readWire\(\);[^\n]*\n\s*_declareInput\(\);/.test(LK), "after a new capture is adopted");
+assert.ok(LK.includes("nb.onRouteChange((r) => { _nativeRoute = r; _declareInput(); });"), "on every route change the app reports");
+console.log("ok");

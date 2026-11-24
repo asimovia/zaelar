@@ -120,3 +120,27 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
     },
   };
 }
+
+// R11.1 (voz a tope, 2026-11-24) — THE INPUT A DEVICE DECLARES on its LiveKit participant (`zaelar.mic`, `zaelar.rate`,
+// `zaelar.route`: built-in · bluetooth · wired), so the engine can say through which input each turn was heard. The
+// route comes from the phone app's audio bridge (its `input`, else its `output`); in a browser only the capture's own
+// label can say it. All three are always sent — `unknown` where nothing says it — so a stale route never lingers.
+const ROUTE_OF = { mic: "built-in", speaker: "built-in", earpiece: "built-in", bluetooth: "bluetooth", car: "bluetooth",
+                   headphones: "wired", usb: "wired" };
+export function inputRoute(native, label = "") {
+  const k = native && (native.input && native.input !== "none" ? native.input : native.output);
+  if (ROUTE_OF[k]) return ROUTE_OF[k];
+  const l = String(label || "").toLowerCase();
+  if (/bluetooth|airpods|hands-?free/.test(l)) return "bluetooth";
+  if (/usb|headset|wired/.test(l)) return "wired";
+  if (/built-?in|internal|iphone|ipad/.test(l)) return "built-in";
+  return "unknown";
+}
+/** The participant attributes for capture `track` (null without one). */
+export function inputAttributes(track, native = null) {
+  if (!track) return null;
+  let rate = 0;
+  try { rate = (track.getSettings && track.getSettings().sampleRate) || 0; } catch (_) {}
+  return { "zaelar.mic": String(track.label || "").slice(0, 60) || "unknown", "zaelar.rate": rate ? String(rate) : "unknown",
+           "zaelar.route": inputRoute(native, track.label) };
+}
