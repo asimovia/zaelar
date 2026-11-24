@@ -93,9 +93,12 @@ app, every other app is reviewed against it in the same change, adapted to each.
    circuit then owes `present` instead of `changed` on the same field, read from what the surface reports
    (`spec.landed`) — met if it plays, unmet (and `on_unmet` runs) if nothing is reported sounding.
 5. **What the index shows is the manifest's own text and order.** A widget not on screen reaches the manager as one
-   index line (`widgets/brief.index`): its `whenToUse` cut at 70 characters (`INDEX_MISSION`) and its action NAMES in
-   the manifest's order, no hints. So the boundary clause goes at the START of `whenToUse`, whole within 70, and the
-   acts he asks for most (a find, a play) come first in `actions`: an action added at the top moves what is picked.
+   index line (`widgets/brief.index`): its `whenToUse` cut at 70 characters (`INDEX_MISSION`) and its action NAMES,
+   direct ones first and work last (set by `brief`, not by hand), each group in the manifest's order, no hints. So the
+   boundary clause goes at the START of `whenToUse`, whole within 70, and the acts he asks for most (a find, a play)
+   come first in `actions`. A lead that points to its act («buscar X→search_archive») may help; every `→name` must be
+   an act that exists (test). Measure it with phrases that are NOT the mission's example: an example that is a
+   bench phrase measures the example, not the class (FD-0, 2026-11-25: files and stocks gained only on their example).
 4. **The source can be named.** An optional payload field (`source`, `channel`, `calendar`, `provider`) honoured for
    that call only — his saved preference is not overwritten by one call or one unavailable moment.
 

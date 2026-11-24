@@ -135,3 +135,20 @@ def test_no_work_action_precedes_a_direct_one_anywhere_the_model_reads_actions()
     assert not bad, f"a (task) action precedes a direct one: {bad}"
     later = {"add": {"payload": {"x": {}}}, "search": {"direct": True}, "load": {"direct": True}}
     assert brief._offered_action_names(later)[-1].endswith(brief.WORK), "a new manifest that declares work first"
+
+
+def test_every_act_a_widget_mission_points_to_exists():
+    """FD-0 G3/G5 (2026-11-25): closed, a widget's index line is its mission cut to `INDEX_MISSION` plus the names of
+    its actions; a mission that points the way («…pasados→search_archive», «verla→show_widget(clock)») moved the closed
+    cases on phrases that are not in the manifest («when did X write» 8→20/40, an email 11→19/80, the time 38→40/40,
+    measured side by side; files and a stock did not hold and were left out). A pointer is only
+    worth its words if what it names is real: an action the widget offers, or a host tool when it is called «name(…)»."""
+    from nucleo.conversation_host import acts
+    tools = {t.name for t in acts.HostTools().catalog()}
+    index, bad = _index(), {}
+    for line in brief.index():
+        wid, mission = line.split(" — ", 1)[0], line.split(" — ", 1)[-1].split(" · actions: ", 1)[0]
+        for name, call in re.findall(r"→([a-z_]+)(\()?", mission):
+            if not (name in tools if call else name in index.get(wid, set())):
+                bad.setdefault(wid, []).append(name + (call or ""))
+    assert not bad, f"a mission points to an act that does not exist: {bad}"
