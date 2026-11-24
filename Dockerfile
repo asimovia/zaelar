@@ -7,9 +7,10 @@
 # providers, with their API keys provided via environment variables.
 FROM python:3.12-slim
 
-# System deps: ffmpeg/libsndfile for aiortc (WebRTC) + resampling; build tools for pyrnnoise.
+# System deps: ffmpeg/libsndfile for aiortc (WebRTC) + resampling; build tools for pyrnnoise; tzdata so his time zone
+# (`TZ`, config/settings.note_zone) is readable — without it every zone silently reads as UTC.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg libsndfile1 ca-certificates build-essential \
+    ffmpeg libsndfile1 ca-certificates build-essential tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

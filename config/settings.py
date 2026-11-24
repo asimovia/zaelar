@@ -15,6 +15,8 @@ credentials store / .env fallback).
 """
 import json
 import os
+import re
+import time
 from pathlib import Path
 
 from loguru import logger
@@ -117,8 +119,49 @@ def load_into_env():
         except Exception as e:
             logger.warning(f"settings: no pude restaurar el índice de voz ({e})")
         applied.append("assistant_voice")
+    if _apply_zone(user_zone()):
+        applied.append("user_zone")
     if applied:
         logger.info(f"settings: overrides aplicados desde settings.json → {applied}")
+
+
+# His time zone (INI-042 #54), ONE source: the screen he holds says it opening the stream (`/events?tz=`), it is kept
+# as the account's last known zone and set on the PROCESS (`TZ` + `tzset`), so every local time the engine reads —
+# the manager's clock, `astimezone()`, `localtime`, the calendar, its subprocesses — is his. Unknown → the machine's.
+_ZONE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$")
+
+
+def _valid_zone(name) -> str:
+    """`name` when it is an IANA zone this machine can read, else ""."""
+    name = str(name or "").strip()
+    try:
+        from zoneinfo import ZoneInfo
+        return name if len(name) <= 64 and _ZONE_RE.match(name) and ZoneInfo(name) else ""
+    except Exception:  # noqa: BLE001 — unknown zone, or no zone data on this machine
+        return ""
+
+
+def _apply_zone(name: str) -> bool:
+    if name:
+        os.environ["TZ"] = name
+        getattr(time, "tzset", lambda: None)()          # Windows has none
+    return bool(name)
+
+
+def user_zone() -> str:
+    return _valid_zone(_read().get("user_zone"))
+
+
+def note_zone(name) -> bool:
+    """A screen said the zone it lives in: kept and applied when it is new."""
+    zone = _valid_zone(name)
+    if not zone or (zone == user_zone() and os.environ.get("TZ") == zone):
+        return False
+    try:
+        _write({**_read(), "user_zone": zone})
+    except Exception as e:  # noqa: BLE001 — applied now even if it does not stick
+        logger.warning(f"settings: zone {zone} not persisted ({e})")
+    return _apply_zone(zone)
 
 
 # Labels for the LiveKit engine's STT/TTS providers (engine names → human labels for the ⚙ dropdowns). These are

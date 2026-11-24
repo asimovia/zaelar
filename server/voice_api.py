@@ -79,10 +79,13 @@ async def set_config(payload: dict):
 
 
 @router.get("/events")
-async def events(dev: str = "", wake: str = ""):
+async def events(dev: str = "", wake: str = "", tz: str = ""):
     # V2-792 — the stream says WHICH SCREEN it feeds (`?dev=`, the frontend's `api.js::DEVICE`). It is how the server
     # knows a second screen is open; the events themselves stay the same for every surface (each one filters).
+    # INI-042 #54 — and the zone that screen lives in (`?tz=`, IANA): his time zone, for every local time the engine says.
+    from config import settings as _settings
     from voice import screens as _screens
+    _settings.note_zone(tz)           # never raises: a zone it cannot read changes nothing
     q = subscribe()
 
     async def gen():

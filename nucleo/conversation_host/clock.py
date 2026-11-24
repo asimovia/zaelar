@@ -1,5 +1,6 @@
 """The `Clock` port on the machine's time: wall milliseconds, monotonic milliseconds, a sleep on the loop, and the
-local zone at an instant — the same local time the old turn reads (`time.localtime`), with its name and offset."""
+local zone at an instant — the same local time the old turn reads (`time.localtime`), with its name and offset. The
+process zone IS his zone: `config/settings.note_zone` sets it from the screen he holds (INI-042 #54)."""
 from __future__ import annotations
 
 import asyncio
