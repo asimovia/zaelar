@@ -551,10 +551,11 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         evidence = {**CL.valid(conv.store.view(conv.account), now), **his}
         bad = CL.check(list(cmd.claims), evidence, this_run, conv.cfg.derived_claims_open, tuple(r.refused))
         r.refused += [c.value for c, _why in bad if not c.derived]     # refused here, never laundered as derived
-        if bad and not conv.cfg.claims_block:        # shadow: said as the model wrote it, the figures only annotated
+        block = bool(conv.prefs("claims_block", False))   # his rule (genesis `conversation.prefs`): off, a shadow
+        if bad and not block:                       # shadow: said as the model wrote it, the figures only annotated
             CL.annotate(conv, r, bad, evidence)
             bad = []
-        if not bad and not last_try and conv.cfg.claims_block and conv.cfg.derived_claims_repair and any(
+        if not bad and not last_try and block and conv.cfg.derived_claims_repair and any(
                 c.derived for c in cmd.claims):
             steps.append((ToolCall("claims", "claims_check", {}),       # the switch on: its one round says the basis
                           ToolResult("refused", data={"derived": "say what each derived figure rests on"})))

@@ -80,7 +80,8 @@ A figure of data in a reply is CHECKED against its evidence (D9) — and, since 
 check is a SHADOW by default: the reply goes out as the model wrote it, and each figure that matches no evidence is
 annotated on `conv_run/claims_unsourced` (which, why, and its source: `ours` when a reply of ours said it, else
 `none`, with the text's figures it declared no claim for). The blocking path below — the repair round, the honest
-line, the silent close — runs only with `Config.claims_block` on. Evidence is what a read of this conversation
+line, the silent close — runs only with the `claims_block` preference on (genesis `conversation.prefs`, a factory row
+of the rules table like `reply_voice_to_text`: a value, read at each reply). Evidence is what a read of this conversation
 returned while still valid (one session, `evidence_ttl_ms`, counted `evidence_earlier_run` when it is not this run's),
 his own entries, read as text (counted `evidence_his_words`), and what the engine put in the prompt from its own
 stores — TIMELINE's lines of what ended, its clock times and what he said there (`evidence_timeline`), and HIM

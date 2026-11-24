@@ -19,7 +19,10 @@ class Harness:
         """The product's configuration, graces on. `grace=False` opts out, explicitly: the publication graces of a
         closed thought are zero and the reply goes out as soon as it is ready — for a test whose subject is not when a
         reply may go out."""
-        config = dataclasses.replace(config or Config(), claims_block=not shadow)   # the gate's tests: blocking
+        config = config or Config()
+        if not shadow:                                       # the gate's tests: blocking, whatever else is preferred
+            prefs = (lambda p: lambda key, default: True if key == "claims_block" else p(key, default))(
+                prefs or (lambda _key, default: default))
         if not grace:
             config = dataclasses.replace(config, nonterminal_start_ms=0, nonterminal_grace_ms=0, terminal_grace_ms=0,
                                          complete_grace_ms=0, incomplete_grace_ms=0)

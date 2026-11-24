@@ -110,10 +110,6 @@ class Config:
     #: round to say what they rest on only with the second at True (off: the judge of the text suite measures it).
     derived_claims_open: bool = True
     derived_claims_repair: bool = False
-    #: the numbers gate BLOCKS a reply whose figures match no evidence (repair, the honest line, or silence) only with
-    #: this on; off (the operator's decision, 2026-11-24) it is a shadow: the reply goes out as written and each such
-    #: figure is annotated on `conv_run/claims_unsourced`
-    claims_block: bool = False
     #: U44: a text that follows a voice of his that was lost (discarded, or ended incomplete) within this window
     #: carries the fact in its prompt — how long ago and why.
     voice_lost_window_ms: int = 60_000

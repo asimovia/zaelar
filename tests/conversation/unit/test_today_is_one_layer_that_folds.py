@@ -180,7 +180,9 @@ def test_in_shadow_an_unsourced_figure_goes_out_as_written_and_is_annotated(stor
     """The operator's decision (2026-11-24): the numbers gate no longer holds a reply — off (`claims_block`), each
     figure that matches no evidence is annotated with its source, `ours` when a reply of ours said it, else `none`."""
     from nucleo.conversation_host import boot
-    h = Harness(store, grace=False, shadow=True)
+    from nucleo.conversation_host import config as host
+    assert host.prefs("claims_block", None) is False                   # the declared value, read as the host reads it
+    h = Harness(store, grace=False, shadow=True, prefs=host.prefs)
     h.conv.figures = boot.readers()["figures"]
     rounds = iter([[Done(), reply("w_seven 7.7")],
                    [Done(), reply("w_free", [_claim(7.7, "TIMELINE"), _claim(9.9, "TIMELINE")])]])
@@ -192,7 +194,17 @@ def test_in_shadow_an_unsourced_figure_goes_out_as_written_and_is_annotated(stor
     noted = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "claims_unsourced"]
     assert len(noted) == 1 and noted[0]["sources"] == ["ours", "none"]
     assert not [p for k, lab, p in h.tel.events if p.get("command") == "reply_blocked"]     # nothing was held
-    assert Config().claims_block is False                              # the product's default: the shadow
+
+
+def test_with_claims_block_on_the_same_figures_hold_the_reply(store):
+    from nucleo.conversation_host import boot
+    h = Harness(store, grace=False, shadow=True, prefs=lambda key, default: key == "claims_block" or default)
+    h.conv.figures = boot.readers()["figures"]
+    h.model.default = lambda ids: [Done(), reply("w_free", [_claim(9.9, "TIMELINE")])]
+    h.typed("w0", 1000)
+    h.at(2000).pump()
+    assert "w_free" not in [o.text for o in h.mouth.orders]             # the blocking path, as before the decision
+    assert [p for k, lab, p in h.tel.events if p.get("command") == "reply_blocked"]
 
 
 def test_what_an_episode_quotes_of_our_reply_is_never_evidence():

@@ -117,7 +117,8 @@
   },
   "conversation": {
     "_comment": "V2-941 — the conversation & turn manager's values that are not mechanism (`nucleo/conversation_host/config.py` is the one reader). `prefs` become factory rows of the rules table at scope `voice` (rules/defaults.py): a row of his at the same scope and key wins, and applies to the next reply with no restart. `thresholds` are when a reply to his voice may go out, in ms from the close of his last voice entry: with a sentence mark, with none (and when such a batch may start), and by the model's own reading of the thought; each is a heritable knob declared in `genome.thresholds` with its bounds. They only bound each other in one order — complete ≤ terminal ≤ nonterminal ≤ incomplete ≤ the hold for his voice — and the host refuses a set out of it.",
-    "prefs": {"reply_voice_to_text": true},
+    "prefs": {"reply_voice_to_text": true, "claims_block": false},
+    "_claims_block": "2026-11-24, the operator's decision: the numbers gate does not hold a reply — it goes out as the model wrote it and a figure with no source is annotated (`conv_run/claims_unsourced`). true brings back the blocking path (a repair round, the honest line, a silent close).",
     "_reply_voice_to_text": "A text he types while his voice is live on that device is answered by voice too (the chat column always gets the text).",
     "thresholds": {"complete_grace_ms": 1000, "terminal_grace_ms": 3000, "nonterminal_start_ms": 1500,
                    "nonterminal_grace_ms": 5000, "incomplete_grace_ms": 6000, "collect_ms": 0,

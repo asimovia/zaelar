@@ -76,7 +76,7 @@ class Case:
         self.rng = random.Random(seed)
         self.seed = seed
         self.cfg = cfg or Config(liveness_ms=SPEC["liveness_ms"], model_first_ms=40, model_gap_ms=40, tool_ms=40,
-                                 say_end_ms=8000, claims_block=True)      # its invariants include the gate's: blocking
+                                 say_end_ms=8000)
         self.on_sqlite = sql_store is not None and seed % 10 == 3   # chosen by the seed, not the rng
         self.store = sql_store() if self.on_sqlite else AuditedStore()
         self.clock, self.tel = FakeClock(), ListTelemetry()
@@ -101,7 +101,8 @@ class Case:
     def _manager(self, owner: str) -> Conversation:
         c = Conversation(account=ACCT, owner=owner, model=self.model, tools=self.tools, store=self.store,
                          memory=NoMemory(), clock=self.clock, mouth=self.mouth, telemetry=self.tel, config=self.cfg,
-                         prefix="P3", ids=None, owed=self.owed, words=FixedWords())
+                         prefix="P3", ids=None, owed=self.owed, words=FixedWords(),
+                         prefs=lambda key, default: True if key == "claims_block" else default)   # the gate's: blocking
         self.mouth.ack = self._lossy_ack(c)                                 # acks get lost
         for ep in ("d1", "d2"):
             c.device(ep, voice_live=self.rng.random() < 0.8, speaker_open=self.rng.random() < 0.8)

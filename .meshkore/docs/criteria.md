@@ -1408,7 +1408,7 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  the engine put in TIMELINE and HIM from its stores — never a line of ours; a derived figure cites every evidence its
  operands are in and its result is the operation's, rounded, never read in another scale. By default the check is a
  shadow (operator, 2026-11-24): the reply goes out as written and an unsourced figure is annotated
- (`conv_run/claims_unsourced`, its source `ours` or `none`); it holds the reply only with `claims_block` on. — since
+ (`conv_run/claims_unsourced`, its source `ours` or `none`); it holds the reply only with the `claims_block` preference on (genesis `conversation.prefs`). — since
  2026-11-20, the shadow since 2026-11-24 · nodes 13.42, 13.106, 13.108, 13.189.
 - **CRIT-CT8 · In front of the ear**: the guards judge at every close; our own echo is decided by timing and by its
  words being ours, and never cuts our line; his stop is a control and never a line for the model (the old path's

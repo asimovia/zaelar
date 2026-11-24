@@ -321,7 +321,7 @@ def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:
 
 
 def annotate(conv, r, bad, evidence: dict) -> None:
-    """In shadow (`claims_block` off, operator 2026-11-24) a reply goes out as the model wrote it: each figure that
+    """In shadow (the `claims_block` preference off, operator 2026-11-24) a reply goes out as the model wrote it: each figure that
     matches no evidence is only said — which, why, and its source: `ours` when a reply of ours already said it, else
     `none` — with the figures of the text it declared no claim for (`unclaimed`)."""
     from conversation.manager.run import _emit
