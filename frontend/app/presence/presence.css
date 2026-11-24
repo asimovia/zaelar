@@ -50,20 +50,17 @@
   display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;border:1px solid var(--hb-line);
   background:color-mix(in srgb,var(--hb-bg) 88%,transparent);color:var(--hb-ink);font:inherit;font-size:0.75rem;cursor:pointer;
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.hb-cam i{width:8px;height:8px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 3px color-mix(in srgb,#e5484d 25%,transparent)}
 .hb-cam:hover{background:var(--hb-hover)}
-.hb-cam-ic{display:none}
-/* in the top bar it is one of the bar's icons: a camera, a red dot on its corner, no word */
+.hb-cam-ic{display:flex}
+.hb-cam-ic svg{width:16px;height:16px}
+/* in the top bar it is one of the bar's icons: a camera like the others, no dot, no word (operator 2026-11-24) */
 .hb-cam.in-bar{position:relative;top:auto;left:auto;transform:none;z-index:auto;width:32px;height:32px;padding:0;gap:0;justify-content:center;
   border:1px solid transparent;border-radius:var(--hb-r-s);background:transparent;color:var(--hb-ink);
   -webkit-backdrop-filter:none;backdrop-filter:none}
 .hb-cam.in-bar span{display:none}
-.hb-cam.in-bar .hb-cam-ic{display:flex}
 .hb-cam.in-bar .hb-cam-ic svg{width:18px;height:18px}
-.hb-cam.in-bar i{position:absolute;top:4px;right:3px;width:7px;height:7px;box-shadow:0 0 0 2px var(--hb-bg)}
 .hb-cam.in-bar:hover{background:var(--hb-hover)}
 .hb-cam.in-bar.is-off{color:var(--hb-muted)}
-.hb-cam.is-off i{display:none}
 
 /* A PHONE (or a narrow window) — one column, in the order the hand reads it: the categories as a row that scrolls
    sideways, the faces of the category as a strip of stills, the face itself, and the switch. «Customise» is a STEP:

@@ -3,7 +3,7 @@
 //   the switch is on · the face is on (this exists only while PresenceLayer has a face) · the tab is visible ·
 //   the face is not covered (the phone's card or page in front of it) for more than a moment ·
 //   no black face is up (the engine asleep, the voice held by another screen: Veil.js covers everything, the badge too).
-// While the camera runs a small «● Camera» badge stays on screen above everything; tapping it turns the switch off.
+// While the camera runs a small camera badge stays on screen above everything; tapping it turns the switch off.
 // The AirPods source (iPhone app only) follows the same rules, without a badge: it reads no image.
 // While the camera runs the face also ANSWERS him (T12, humanity/): imported only when the camera starts, it reads his
 // expression on the device and plays the face's gestures back — no image or number is sent anywhere; only the NAMES of
@@ -112,16 +112,16 @@ export function LookAtMe(face, { covered = null, speech = () => ({}) } = {}) {
 
     // the badge. On the desktop it is one of the top bar's switches, right after the ◉ status (operator 2026-11-18:
     // the user's side of that bar), and like every switch there it STAYS when off (operator 2026-11-22: it vanished
-    // when he turned it off): a camera with a red dot while it runs, a struck-through camera when off, and a tap
-    // flips it. Where there is no visible bar (the phone shell) it floats at the top of the screen only while the
-    // camera runs — a privacy notice, not a switch.
+    // when he turned it off): a camera while it runs, a struck-through camera when off, and a tap flips it — no red
+    // dot, which read as «recording» (operator 2026-11-24). Where there is no visible bar (the phone shell) it floats
+    // at the top of the screen only while the camera runs, the camera icon and its word — a notice, not a switch.
     const on = () => lookCamera() || cameraLive();
     const badge = h("button", { type: "button", class: () => "hb-cam" + (on() ? "" : " is-off"),
       title: () => on() ? t("presence.camera_off_title") : t("orb.camera_off"),
       "aria-label": () => on() ? t("presence.camera_off_title") : t("orb.camera_off"),
       "aria-pressed": () => String(on()), onClick: () => setLookCamera(!on(), "badge") },
       h("b", { class: "hb-cam-ic", "aria-hidden": "true" }, () => raw(on() ? CAMERA_ICON : CAMERA_OFF_ICON)),
-      h("i", { "aria-hidden": "true" }), h("span", null, () => t("presence.camera_badge")));
+      h("span", null, () => t("presence.camera_badge")));
     const mountBadge = () => {
       const bar = document.querySelector(".trw:not(.is-pending) .tr");
       if (bar && bar.getClientRects().length) {

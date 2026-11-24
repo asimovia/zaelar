@@ -328,7 +328,7 @@ def test_on_the_desktop_the_camera_badge_sits_in_the_top_bar_right_after_the_sta
           return b && { parent: b.parentElement.className, prev: b.previousElementSibling && b.previousElementSibling.id,
                         inBar: b.classList.contains('in-bar'), icon: !!b.querySelector('.hb-cam-ic svg'),
                         word: getComputedStyle(b.querySelector('span')).display }; }""")
-    # in the bar it is an ICON (a camera with its red dot), never the word (operator 2026-11-18)
+    # in the bar it is an ICON (a camera like the bar's others, no red dot — operator 2026-11-24), never the word
     assert where == {"parent": "tr", "prev": "statusBtn", "inBar": True, "icon": True, "word": "none"}, \
         f"the camera badge is not a camera icon beside the status: {where}"
 
@@ -338,12 +338,12 @@ def test_in_the_top_bar_the_camera_stays_when_off_and_a_tap_turns_it_back_on():
     # bar it stays, struck through, and the same tap turns it on again
     q = """() => { const b = document.querySelector('.hb-cam');
       return b && { inBar: b.classList.contains('in-bar'), off: b.classList.contains('is-off'),
-                    dot: getComputedStyle(b.querySelector('i')).display !== 'none', on: window.__look.lookCamera(),
+                    dot: !!b.querySelector('i'), on: window.__look.lookCamera(),
                     struck: b.querySelector('.hb-cam-ic svg').querySelectorAll('path').length === 2 }; }"""
     with open_phone(FAKE_CAMERA + TOP_BAR + MOUNT, width=1280, height=800) as desk:
         desk.wait_for_timeout(1200)
         live = desk.evaluate(q)
-        assert live == {"inBar": True, "off": False, "dot": True, "on": True, "struck": False}, live
+        assert live == {"inBar": True, "off": False, "dot": False, "on": True, "struck": False}, live   # no red dot: it read as «recording» (2026-11-24)
         desk.click(".hb-cam")
         desk.wait_for_timeout(300)
         off = desk.evaluate(q)
@@ -352,5 +352,5 @@ def test_in_the_top_bar_the_camera_stays_when_off_and_a_tap_turns_it_back_on():
         desk.click(".hb-cam")
         desk.wait_for_timeout(1200)
         again = desk.evaluate(q)
-        assert again["on"] and not again["off"] and again["dot"], f"a second tap did not turn it back on: {again}"
+        assert again["on"] and not again["off"] and not again["dot"], f"a second tap did not turn it back on: {again}"
         assert not desk._errors, desk._errors
