@@ -1076,6 +1076,9 @@ _PACKAGE_CEILINGS["config"] += 43   # 2026-11-24 INI-042 #54: his time zone, one
 _PACKAGE_CEILINGS["server"] += 3    # same: `/events?tz=` hands the screen's zone to it
 _TOTAL_MAX += 47     # same, measured
 _TOTAL_MAX += 3      # 2026-11-24 R2 (voz a tope): an entry that makes no sense is asked about, never answered with our last line again — the prefix rule and its token ceiling
+_TOTAL_MAX += 3      # 2026-11-24 d3bd436b2 (node 4.622): the interim's lag timed on the engine side — measured, it landed over the ceiling
+_PACKAGE_CEILINGS["conversation"] += 21   # 2026-11-24: a failed run and what he is told split out of `conversation/manager/run.py` (`failed.py`, its header and imports): run.py was over 800 lines
+_TOTAL_MAX += 23     # same, measured
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())

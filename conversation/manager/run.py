@@ -32,6 +32,7 @@ from conversation.inbox.mailbox import MONOLOGUE, Batch
 from conversation.inbox import ordering
 from conversation.manager import claims as CL
 from conversation.manager import before_model, commands, events, hold
+from conversation.manager.failed import fail as _fail, lost as _lost, owe as _owe, say_lost as _say_lost  # noqa: E402,F401
 from conversation.manager import record as records
 from conversation.manager import cover, stop
 from conversation.mouth import Device, choose
@@ -187,54 +188,6 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
                 conv.state = MgrState.IDLE
 
 
-async def _fail(conv: "Conversation", r: "Running", reason: str) -> None:
-    """The run failed: its batch is accounted `failed` and its requests close `recovered`, with the line that says so,
-    worded by the host in the person's language, never by the model that just failed. A batch of typed entries is
-    answered with that line in place — the mouth's text half, the request's own answer. Otherwise (his voice, or no
-    line) the person is owed it — a row of the ledger of what is owed (`Owed.owe`), said when the manager is free, or
-    pushed, or shown."""
-    now = conv.clock.now_ms()
-    conv.inbox.account(list(r.batch_ids), "failed", now)            # accounted first: whatever the mouth does next
-    said, screen = False, _barge_cut(conv, r)    # a batch that cut our voice and fails says so on screen only
-    try:                                    # said BEFORE the close: whoever waits on the close finds the line there
-        said = await _say_failed_safely(conv, r, screen_only=screen)
-    finally:                                # …and closed whatever the mouth did, a cancel included
-        closed = [req for req in r.requests if close(conv, req, "recovered", "recovered", r, reason=reason)]
-    if not said:                            # never silence: unsaid, it is owed — on the screen only when it cut us
-        _owe(conv, r, reason, closed, voice=not screen)
-    _emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
-
-
-async def _lost(conv: "Conversation", r: "Running", reason: str) -> None:
-    """A run whose requests the liveness closed: its batch accounted, and the line said in place or owed."""
-    conv.inbox.account(list(r.batch_ids), "failed", conv.clock.now_ms())
-    screen = _barge_cut(conv, r)
-    said = await _say_failed_safely(conv, r, screen_only=screen)
-    if not said:
-        _owe(conv, r, reason, voice=not screen)
-    _emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
-
-
-def _owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice: bool = True) -> None:
-    if conv.owed is not None:
-        for req in (r.requests if requests is None else requests):
-            if voice:
-                conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}")
-            else:                               # a batch that cut our voice: its line never goes back to the voice
-                conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}", voice=False)
-
-
-async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bool = False) -> bool:
-    """`_say_failed`, and a mouth that raises is a line not said: it is owed instead, never an escape from the run."""
-    try:
-        return await _say_failed(conv, r, screen_only)
-    except (StaleEpoch, asyncio.CancelledError):
-        raise
-    except Exception as e:  # noqa: BLE001 — the mouth's failure is counted; the person is owed the line
-        _emit(conv, "command", r, command="mouth_failed", error=type(e).__name__)
-        return False
-
-
 def _line(conv: "Conversation", key: str, r: "Running") -> str:
     """The host's fixed line for `key`, in the language of what it answers (his words in the run's batch)."""
     if conv.words is None:
@@ -245,26 +198,6 @@ def _line(conv: "Conversation", key: str, r: "Running") -> str:
 def _his_text(r: "Running") -> str:
     """His words in the run's batch, as one line."""
     return " ".join(str(getattr(e.body, "text", "") or "") for e in r.ctx.batch.values() if e.is_user).strip()
-
-
-async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = False) -> bool:
-    """The failure line as the answer to a batch of typed entries: sealed and said on the text channel. False when the
-    batch holds his voice, there is no line, or the publication is fenced. `screen_only`: the batch cut our voice (a
-    stop may be what he said): its line goes on the screen, whatever the batch held, and never on the voice."""
-    envs = tuple(r.ctx.batch.values())
-    users = [e for e in envs if e.is_user]
-    line = _line(conv, "mute_lines", r)
-    if not line or not users or (not screen_only and any(e.kind is not EnvelopeKind.USER_TEXT for e in users)):
-        return False
-    if not conv.gw.seal_publication(r.ctx, [e.refs.intervention_id for e in users]):
-        _emit(conv, "fenced", r)
-        return False
-    r.effect_open = True                            # sealed: its line is going out
-    reply = choose(envs, conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint)), text_gets_voice=False)
-    channels = frozenset({"text"}) if screen_only else reply.channels
-    await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=line, channels=channels,
-                           endpoint=r.ctx.endpoint, trace=r.trace, iv=users[0].refs.intervention_id, origin=FAILURE)
-    return True
 
 
 def resumed(conv: "Conversation", r: "Running", iv: str, endpoint: str | None, t_ms: int) -> bool:
@@ -426,20 +359,6 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
             return
     if not await _say_lost(conv, r, batch, steps, "max_steps"):   # reads to the cap: he still hears something
         await _fail(conv, r, "max_steps")
-
-
-async def _say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list, why: str) -> bool:
-    """Never silence: the language's own «I lost that» line (`mute_lines`), counted as `why` — a run that called past its
-    last step (told to say what it did and what is still to do, `STEPS_DONE`) ends here too. False with no line."""
-    line = _line(conv, "mute_lines", r)
-    if not line:
-        return False
-    _emit(conv, "command", r, command=why)
-    r.origin, r.lost = FAILURE, why
-    held = commands.Reply(line, complete=r.reading)    # it waits the grace the model's last reading gave the thought
-    if not _park(conv, r, batch, held, line, _real(steps), conv.clock.now_ms()):
-        await _publish(conv, r, batch, line, _real(steps))
-    return True
 
 
 async def _memory(conv: "Conversation", r: "Running") -> list:
