@@ -267,7 +267,8 @@
     },
     "add_phone": {
       "direct": true,
-      "desc": "añade OTRO teléfono a un contacto sin tocar los que ya tiene («el fijo de la oficina de Telefónica es el 915550000») — `label` dice de cuál es («centralita», «móvil»); con `remove:true` quita ese número",
+      "hint": "a phone on ONE contact; into a chat group: mensajeria",
+      "desc": "añade OTRO teléfono a un contacto sin tocar los que ya tiene («el fijo de la oficina de Telefónica es el 915550000») — `label` dice de cuál es («centralita», «móvil»); con `remove:true` quita ese número. Meter un número en un grupo de WhatsApp o Telegram NO es esto: es mensajeria · add_to_group",
       "payload": {
         "contactId": "string",
         "phone": "el número",
@@ -296,6 +297,7 @@
     },
     "create_group": {
       "direct": true,
+      "hint": "LOCAL directory group; WhatsApp/Telegram ones: mensajeria",
       "desc": "crea un grupo LOCAL de su directorio, para ordenar sus contactos («ponme en un grupo a los padres del colegio»); NO crea nada en WhatsApp ni en Telegram (eso es mensajeria · create_group). Si ya dijo quiénes, con ellos dentro; si no, pregúntale quiénes",
       "payload": {
         "name": "el nombre del grupo tal y como lo dice",
@@ -322,7 +324,8 @@
     },
     "add_to_group": {
       "direct": true,
-      "desc": "mete uno o varios contactos en un grupo (favorites, family, friends, colleagues o uno suyo); con `remove:true` los saca. Un contacto puede estar en varios",
+      "hint": "LOCAL directory group; a WhatsApp/Telegram one: mensajeria",
+      "desc": "mete uno o varios contactos en un grupo LOCAL de su directorio (favorites, family, friends, colleagues o uno suyo); con `remove:true` los saca. Un contacto puede estar en varios. NO toca ningún grupo de WhatsApp ni de Telegram (eso es mensajeria · add_to_group)",
       "payload": {
         "groupId": "el grupo (id o nombre)",
         "contactIds": "los contactos (o `contactId` para uno)",
