@@ -241,11 +241,6 @@ class _NoSM:
         return None
 
 
-class _NoBoot:
-    def close(self) -> None:
-        return None
-
-
 # ── the mirror of the live session ──────────────────────────────────────────────────────────────────────────────
 
 _M: dict = dict(client=None, session=None, brain=None, busy=dict(bot=False, user=False),
@@ -394,13 +389,17 @@ def _closed(ev: dict) -> None:
     from voice import proactive
     from voice.engine.pipeline import agent_events as _ae
     from nucleo.energy import limits as _account_limits
+    from nucleo.conversation_host import voice_session as _conv_voice
     err = str(ev.get("error") or "") or None
+    # A room a newer one replaced takes back only its own handles: the shared voice (the holder, the ear's spans, the
+    # voice's health) is the newer room's (INI-042 #52 — an old room's close muted the live one until its end).
+    current = room == _M["room"]
     _ae._on_close(SimpleNamespace(reason=str(ev.get("cause") or ""), error=err), _account_limits=_account_limits,
                   _close_account_session=h["closer"], _emit=_obs(), _proactive=proactive, _speak=h["speak"],
-                  boot=_NoBoot(), _typed=h["typed"])
+                  boot=SimpleNamespace(close=lambda: None), _typed=h["typed"], current=current)
     h["session"].fire_close(ev)
-    from nucleo.conversation_host import voice_session as _conv_voice
-    _conv_voice.closed(h["session"])
+    if current:
+        _conv_voice.closed(h["session"])
     _transport_down({"room": room})
     try:
         from voice.engine.speech import live_tts
@@ -408,7 +407,7 @@ def _closed(ev: dict) -> None:
     except Exception as _swallowed:  # noqa: BLE001
         logger.debug(f"{__name__}: {_swallowed!r}")   # said, never silent (the ratchet)
     _ROOMS.pop(room, None)
-    if room == _M["room"]:
+    if current:
         _M.update(session=None, typed=None, speak=None, closer=None, tts=None, id_token=None)
         _M["busy"].update(bot=False, user=False)
 
@@ -453,8 +452,6 @@ def handle(ev: dict) -> None:
         from nucleo.pulse import homeostasis
         homeostasis.note_mark(ev.get("at"))
         return
-    if k == "preflight":
-        return                                  # an older voice process's eager end of turn: nothing reads it now
     if k == "proof":                            # a proof counter the voice process counted where it happened
         from nucleo.conversation_host import entry as _conv_entry
         _conv_entry.count(str(ev.get("counter") or ""))

@@ -489,8 +489,10 @@ def bill_voice_room(ctx, session) -> None:
     session.on("close", lambda _ev: identity.voice_disconnected(token))
 
 
-def _on_close(ev, *, _account_limits, _close_account_session, _emit, _proactive, _speak, boot, _typed=None) -> None:
-    _relay_bound.ear_reset()
+def _on_close(ev, *, _account_limits, _close_account_session, _emit, _proactive, _speak, boot, _typed=None,
+              current=True) -> None:
+    if current:                               # a superseded room (`current=False`) leaves the live room's ear alone
+        _relay_bound.ear_reset()
     # V2-837 G7 — WHY the voice session closed and WHICH screen held it: the room's own close reason (a participant
     # leaving, an error, the job shutting down…), else whether it died on an error.
     _cause, _dev = "", ""
@@ -501,13 +503,13 @@ def _on_close(ev, *, _account_limits, _close_account_session, _emit, _proactive,
         _dev = _sc.holder()
     except Exception as e:  # noqa: BLE001
         logger.debug(f"agent_events._on_close: {e!r}")
-        pass
     _emit("session", "session closed", role="system",
           extra={"cause": _cause or ("error" if getattr(ev, "error", None) is not None else "unknown"),
-                 **({"device": _dev, "origin_dev": _dev} if _dev else {})})
-    # Closing ON AN ERROR is a death, not a goodbye → record + alert + recycle (see session_health).
+                 **({"device": _dev, "origin_dev": _dev} if _dev else {}), **({} if current else {"superseded": 1})})
+    # Closing ON AN ERROR is a death, not a goodbye → record + alert + recycle (see session_health). Not a superseded
+    # room's: its death is not the voice's, and a recycle would kill the live room that replaced it.
     err = getattr(ev, "error", None)
-    if err is not None:
+    if err is not None and current:
         from .session_health import on_session_dead
         on_session_dead(err, _emit)
     try:
