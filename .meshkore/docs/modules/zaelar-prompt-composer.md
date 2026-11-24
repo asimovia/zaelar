@@ -55,7 +55,13 @@ episode; a line of ours whose sound is not settled never folds; in a rewrite, wh
 the fold keeps at most `folded_share_pct` (67) of the low mark: the oldest EPISODE lines go first, a line of what ended
 only when no episode is left — still reachable by recall. A run reads at most `timeline_rows` (400) of his newest
 entries — by their kind, since the day began, so the world's events in the same inbox never push them out — and of our
-newest lines: a bounded read. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
+newest lines: a bounded read.
+
+A figure in the reply may rest on what the engine put in these layers from its own stores (operator, 2026-11-24):
+HIM, and TIMELINE's lines of what ended (time, title, result), the span of each episode and the clock time of each of
+his turns — cited as `HIM` / `TIMELINE`, a clock time read in its spoken forms as NOW's (`timeline.evidence`,
+`claims.his_words`). Never what an episode quotes of our replies, nor a line of ours: what we said is no evidence for
+itself. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
 most of its tokens are already served from the cache; the layers below are what CONSERVE that as memory and the
 conversation grow.
 

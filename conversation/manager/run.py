@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from conversation.gateway import seal as SEAL
 from conversation import envelopes as E
 from conversation import guard
-from conversation.composer import compose, snapshot, view_from
+from conversation.composer import compose, snapshot, timeline, view_from
 from conversation.composer.blocks import entry_facts
 from conversation.gateway import dispatch
 from conversation.gateway.authority import RunCtx, whole
@@ -264,6 +264,9 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     folded, until, folded_why = snapshot.timeline(conv.store, conv.lease, conv.account, view, ended, batch_ms, conv.cfg)
     view = dataclasses.replace(view, folded=tuple(folded), until_ms=until, ended=tuple(ended or ()))
     prompt = compose(view, batch.envelopes, conv.cfg)
+    r.known = {"HIM": {"text": prompt.him, "clocks": ()},
+               "TIMELINE": timeline.evidence(list(view.folded), view.until_ms, list(view.turns), list(view.ended),
+                                             now, conv.cfg, offset)}
     waiting = hold.note(conv, r)                    # a reply ready before these entries waits for his voice (R3)
     if waiting:
         prompt = dataclasses.replace(prompt, input=f"{prompt.input}\n{waiting}")

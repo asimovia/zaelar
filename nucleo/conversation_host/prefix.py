@@ -41,9 +41,9 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                     f"({name})",
         "STYLE": style or "none declared",
         "INPUT": "the entries to answer now, each on its own whatever TIMELINE holds, with its id, channel and "
-                 "time; an entry cut off says so; TIMELINE is today: what is folded, then what was said, ours cut to "
-                 "what was heard, and what ended, with its time; HIM: the person; STATE: now, what is open, notes "
-                 "maybe in another language than the conversation's",
+                 "time; an entry cut off says so; TIMELINE: today, folded, then said (ours as heard) and what ended, "
+                 "timed; HIM: the person; STATE: now, what is open; notes maybe in another language than the "
+                 "conversation's",
         "READS": reads or "none",
         "ACTS": ("held now, refused: never done, promised or said as done — the reply says so: "
                  + ", ".join(held)) if held
@@ -58,8 +58,8 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   "his ask again or complaint about what did not happen («I hear nothing») is that act done whole, never a question; typed «can you "
                   "hear me?»: you read him, his voice does not reach you; an act held or refused, or a fact "
                   "missing: say so or ask for it; a fault or wish you can't fix: offer note_for_support, sent on his yes",
-        "CLAIMS": "one per figure in the text, with its evidence id (a read, his entry, or NOW for the time and date "
-                  "it shows); derived: true for a "
+        "CLAIMS": "one per figure in the text, with its evidence id (a read, his entry, NOW for the time and date "
+                  "it shows, HIM or TIMELINE for what they hold); derived: true for a "
                   "figure computed from evidence, citing every id its operands are in, op and operands, "
                   "said with its basis",
         "COMPLETE": "true: the person has finished this thought, whether or not you can answer it yet; false: they "

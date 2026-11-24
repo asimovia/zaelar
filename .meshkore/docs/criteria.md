@@ -1437,7 +1437,9 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  on his data by its declared `data.write`), each with its clock time; it only grows at its end and folds only for a
  cause said on `composed` (`fold` past `timeline_high` or `timeline_max_turns`, `session` after `session_gap_ms`,
  `reopened` — a task only); a task's line never becomes an episode and leaves the fold only after every episode, a
- line whose sound is not settled never folds, and nothing folds when what ended could not be read. — since 2026-11-24 (prompt composer
+ line whose sound is not settled never folds, and nothing folds when what ended could not be read. What the engine
+ put in TIMELINE and HIM from its own stores (a task's line with its time and result, the spans, his turns' clock
+ times) is evidence for a figure of the reply, cited as `TIMELINE` / `HIM`; a reply of ours never is. — since 2026-11-24 (prompt composer
  F3) · nodes 13.189.
 
 ## Contradicciones (contradictions — this table must stay empty)

@@ -150,3 +150,27 @@ def test_past_the_most_literal_turns_the_oldest_fold_before_a_read_could_drop_th
     turns = [{"role": "user", "text": f"w{i}", "at": 1000 + i * 1000, "heard_chars": None} for i in range(25)]
     _entries, until, why = timeline.plan([], 0, turns, [], now_ms=30_000, batch_ms=30_000, cfg=cfg, tz_offset_min=0)
     assert why == "fold" and len([t for t in turns if t["at"] > until]) <= cfg.timeline_max_turns // 2
+
+
+def _claim(value, ev_id):
+    return {"entity": "", "period": "", "metric": "", "direction": "", "value": value, "evidence_id": ev_id}
+
+
+def test_what_the_engine_put_in_the_prompt_is_evidence_and_our_reply_is_not(store):
+    """The operator's decision (2026-11-24): a figure may rest on what the engine put in the prompt from its own stores
+    — TIMELINE's line of a task with its time and result, HIM — never on a reply of ours."""
+    from nucleo.conversation_host import boot
+    h = Harness(store, grace=False)
+    h.conv.figures = boot.readers()["figures"]                         # as the host reads them
+    h.conv.memory = _Today([{"at": 13 * 3_600_000 + 51 * 60_000, "text": "task done · w_search · «w_rating 4.6»",
+                             "key": "task:t2"}])
+    rounds = iter([[Done(), reply("w_seven 7.7")],
+                   [Done(), reply("w_rated", [_claim(4.6, "TIMELINE"), _claim(13.51, "TIMELINE")])],
+                   [Done(), reply("w_said", [_claim(7.7, "TIMELINE")])], [Done(), reply("w_said", [_claim(7.7, "TIMELINE")])]])
+    h.model.default = lambda ids: next(rounds)
+    for n, t in enumerate((1000, 60_000, 120_000)):
+        h.typed(f"w{n}", t)
+        h.at(t + 1000).pump()
+    said = [o.text for o in h.mouth.orders]
+    assert said[1] == "w_rated"                                        # its result and its time back the figures
+    assert "w_said" not in said                                        # a figure only our reply said: refused

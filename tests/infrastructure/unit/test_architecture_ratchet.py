@@ -1366,3 +1366,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1   # same cause
 _TOTAL_MAX += 29    # 2026-11-24 (13.190): the text channel's `ingest: false` honoured with the manager — its door marks the line before it enters (`record.unfile`) and the host's record files nothing of the pair that carries it
 _PACKAGE_CEILINGS["nucleo/cli"] += 3      # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 26   # same cause
+_TOTAL_MAX += 30    # 2026-11-24 prompt composer F3, the operator's decision (13.189): what the engine put in TIMELINE and HIM from its own stores is evidence for a figure (`timeline.evidence`, `claims.his_words`, a clock time in its spoken forms as NOW's), never a reply of ours
+_PACKAGE_CEILINGS["conversation"] += 30   # same cause

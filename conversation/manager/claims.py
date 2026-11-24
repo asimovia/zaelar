@@ -254,10 +254,11 @@ HIS_ROWS = 48
 
 def his_words(conv, r) -> dict:
     """What the turn already carries, as TEXT evidence: his entries — the run's and those of the conversation window —
-    by intervention (the figures he said are his, not invented: the host reads them, `Conversation.figures`), and the
+    by intervention (the figures he said are his, not invented: the host reads them, `Conversation.figures`), the
     NOW block, under its title (the time and date every turn shows, read off the same clock and zone; this minute's
-    and the last one's, so a check across the minute stays true). Never our lines: what we said is no evidence for
-    itself."""
+    and the last one's, so a check across the minute stays true), and what the engine put in the prompt from its own
+    stores, under its layer's title (HIM; TIMELINE's lines of what ended, its spans and his turns' clock times — a
+    clock time with its spoken forms, as NOW's). Never our lines: what we said is no evidence for itself."""
     from conversation.composer.compose import CONTENT, INBOX
     from conversation.manager.run import HIS_WORDS
     from conversation.types import Evidence
@@ -272,6 +273,11 @@ def his_words(conv, r) -> dict:
     from conversation.composer.blocks import Title
     now = conv.clock.now_ms()
     out = {Title.NOW.value: Evidence(Title.NOW.value, Title.NOW.value.lower(), numbers=_now_figures(conv, now))}
+    for title, known in (r.known or {}).items():        # the operator's decision 2026-11-24: the engine's own data
+        numbers, percents = conv.figures(known["text"])
+        spoken = [x for h, m in known["clocks"] for x in _spoken(h, m)]
+        out[title] = Evidence(title, title.lower(), numbers=tuple(dict.fromkeys([*numbers, *spoken])),
+                              percents=tuple(percents))
     for iv, text in texts.items():                      # an entry with no figure in digits is evidence too: a derived
         numbers, percents = conv.figures(text)          # figure may cite what he asked, its operands read elsewhere
         out[iv] = Evidence(iv, HIS_WORDS, numbers=tuple(numbers), percents=tuple(percents))
@@ -289,10 +295,15 @@ def _now_figures(conv, now: int) -> tuple[float, ...]:
     for t in (now, now - 60_000):
         off, name = _zone(conv, t)
         local = datetime.fromtimestamp(t / 1000, tz=timezone(timedelta(minutes=off)))
-        twelve = local.hour % 12 or 12
-        spoken = (twelve, round(local.hour + local.minute / 100, 2), round(twelve + local.minute / 100, 2))
+        spoken = _spoken(local.hour, local.minute)
         out += [x for x in (*conv.figures(now_block(t, off, name, None, None, ""))[0], *spoken) if x not in out]
     return tuple(out)
+
+
+def _spoken(hour: int, minute: int) -> tuple[float, ...]:
+    """A clock time in its spoken forms: the 12-hour hour and the hour.minute readings."""
+    twelve = hour % 12 or 12
+    return (float(hour), float(minute), float(twelve), round(hour + minute / 100, 2), round(twelve + minute / 100, 2))
 
 
 def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:

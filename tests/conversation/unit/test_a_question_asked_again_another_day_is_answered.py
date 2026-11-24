@@ -68,6 +68,6 @@ def test_the_prefix_declares_input_as_now_and_the_states_language_apart():
     from nucleo.conversation_host import prefix
     lines = dict(x.split(": ", 1) for x in prefix.build([], native="English", name="English").splitlines())
     assert lines["INPUT"].startswith("the entries to answer now, each on its own whatever TIMELINE holds")
-    assert "TIMELINE is today: what is folded, then what was said" in lines["INPUT"]
+    assert "TIMELINE: today, folded, then said (ours as heard) and what ended" in lines["INPUT"]
     assert "another language than the conversation's" in lines["INPUT"]               # STATE's notes: not the reply's
     assert lines["LANGUAGE"].endswith("English (English)")

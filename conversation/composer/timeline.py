@@ -69,7 +69,7 @@ def episodes(turns: list[dict], gap_ms: int, max_turns: int, tz_offset_min: int)
         line = f"{span} · {len(his)} turns · he: «{his[0][:110]}»" + (f" → answered: «{ours[0][:120]}»" if ours else "")
         if len(his) > 1 and ours and ours[-1] != ours[0]:
             line += f" · ended: «{ours[-1][:80]}»"
-        out.append({"at": start, "text": line, "key": ""})
+        out.append({"at": start, "end": end, "text": line, "key": ""})
     return out
 
 
@@ -124,6 +124,21 @@ def layer(entries: list[dict], until_ms: int, turns: list[dict], ended: list[dic
             text = f"[{_clock(x['at'], tz_offset_min)}] {text}" if x["role"] == "user" else text
             out.append(Turn(x["role"], x.get("channel", ""), text, x.get("ref", "")))
     return tuple(out)
+
+
+def evidence(entries: list[dict], until_ms: int, turns: list[dict], ended: list[dict], now_ms: int, cfg,
+             tz_offset_min: int) -> dict:
+    """What the engine itself put in TIMELINE from its own stores, that a figure may rest on: {text, clocks} — the text
+    of every line of what ended (title and result) and the clock time, as (hour, minute), of every line, episode and
+    turn of his. Never what an episode quotes of our replies, nor our lines: what we said is no evidence for itself."""
+    since = now_ms - cfg.timeline_hours * 3_600_000
+    tz = timezone(timedelta(minutes=tz_offset_min))
+    lines = [e for e in entries if e["key"]] + [e for e in ended if e["at"] > until_ms]
+    ats = [e["at"] for e in entries] + [e["at"] for e in lines if e not in entries]
+    ats += [e["end"] for e in entries if e.get("end")]
+    ats += [t["at"] for t in turns if t["role"] == "user" and t["at"] > until_ms and t["at"] >= since]
+    clocks = sorted({(d.hour, d.minute) for d in (datetime.fromtimestamp(a / 1000, tz=tz) for a in ats)})
+    return {"text": "\n".join(e["text"] for e in lines), "clocks": clocks}
 
 
 def _line(e: dict, tz_offset_min: int) -> str:
