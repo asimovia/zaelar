@@ -257,8 +257,9 @@ def his_words(conv, r) -> dict:
     by intervention (the figures he said are his, not invented: the host reads them, `Conversation.figures`), the
     NOW block, under its title (the time and date every turn shows, read off the same clock and zone; this minute's
     and the last one's, so a check across the minute stays true), and what the engine put in the prompt from its own
-    stores, under its layer's title (HIM; TIMELINE's lines of what ended, its spans and his turns' clock times — a
-    clock time with its spoken forms, as NOW's). Never our lines: what we said is no evidence for itself."""
+    stores, under its layer's title (HIM; TIMELINE's lines of what ended, the clock times of its lines and his turns — a
+    clock time with its spoken forms, as NOW's — and what he said there, every turn of his and what an episode quotes
+    of him). Never our lines, nor what an episode quotes of our replies: what we said is no evidence for itself."""
     from conversation.composer.compose import CONTENT, INBOX
     from conversation.manager.run import HIS_WORDS
     from conversation.types import Evidence
@@ -274,7 +275,7 @@ def his_words(conv, r) -> dict:
     now = conv.clock.now_ms()
     out = {Title.NOW.value: Evidence(Title.NOW.value, Title.NOW.value.lower(), numbers=_now_figures(conv, now))}
     for title, known in (r.known or {}).items():        # the operator's decision 2026-11-24: the engine's own data
-        numbers, percents = conv.figures(known["text"])
+        numbers, percents = conv.figures("\n".join((known["text"], known.get("his", ""))))
         spoken = [x for h, m in known["clocks"] for x in _spoken(h, m)]
         out[title] = Evidence(title, title.lower(), numbers=tuple(dict.fromkeys([*numbers, *spoken])),
                               percents=tuple(percents))
@@ -307,12 +308,24 @@ def _spoken(hour: int, minute: int) -> tuple[float, ...]:
 
 
 def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:
-    """A published reply's claims that rest on his words, or on a read of an earlier run still valid: counted."""
+    """A published reply's claims by what they rest on — his words, TIMELINE, HIM, a read of an earlier run still
+    valid: counted, each source its own command."""
     from conversation.manager.run import _emit
     cited = [i for c in claims for i in (c.cites or (c.evidence_id,))]
-    words = sum(1 for e in cited if e in his)
-    earlier = sum(1 for e in cited if e not in his and e not in this_run)
-    if words:
-        _emit(conv, "command", r, command="evidence_his_words", claims=words)
-    if earlier:
-        _emit(conv, "command", r, command="evidence_earlier_run", claims=earlier)
+    counts = {"evidence_timeline": sum(e == "TIMELINE" for e in cited), "evidence_him": sum(e == "HIM" for e in cited),
+              "evidence_his_words": sum(1 for e in cited if e in his and e not in ("TIMELINE", "HIM")),
+              "evidence_earlier_run": sum(1 for e in cited if e not in his and e not in this_run)}
+    for command, n in counts.items():
+        if n:
+            _emit(conv, "command", r, command=command, claims=n)
+
+
+def annotate(conv, r, bad, evidence: dict) -> None:
+    """In shadow (`claims_block` off, operator 2026-11-24) a reply goes out as the model wrote it: each figure that
+    matches no evidence is only said — which, why, and its source: `ours` when a reply of ours already said it, else
+    `none` — with the figures of the text it declared no claim for (`unclaimed`)."""
+    from conversation.manager.run import _emit
+    ours = set(conv.figures((r.known.get("TIMELINE") or {}).get("ours", ""))[0]) if conv.figures else set()
+    _emit(conv, "claims_unsourced", r, claims=[why for _c, why in bad], unclaimed=r.unclaimed,
+          detail=[detail(c, why, evidence.get(c.evidence_id)) for c, why in bad],
+          sources=["ours" if c.value in ours else "none" for c, _why in bad])

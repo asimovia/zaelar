@@ -58,10 +58,12 @@ entries — by their kind, since the day began, so the world's events in the sam
 newest lines: a bounded read.
 
 A figure in the reply may rest on what the engine put in these layers from its own stores (operator, 2026-11-24):
-HIM, and TIMELINE's lines of what ended (time, title, result), the span of each episode and the clock time of each of
-his turns — cited as `HIM` / `TIMELINE`, a clock time read in its spoken forms as NOW's (`timeline.evidence`,
-`claims.his_words`). Never what an episode quotes of our replies, nor a line of ours: what we said is no evidence for
-itself. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
+HIM, and TIMELINE's lines of what ended (time, title, result), the clock time of each line, episode and turn of his,
+and what he said there — every turn of his and what an episode quotes of him, kept apart as the episode line is built
+— cited as `HIM` / `TIMELINE`, a clock time read in its spoken forms as NOW's (`timeline.evidence`,
+`claims.his_words`), each counted (`evidence_timeline`, `evidence_him`). Never what an episode quotes of our replies,
+nor a line of ours: what we said is no evidence for itself. The check is a shadow by default: a figure with no source
+goes out as written and is annotated (`conv_run/claims_unsourced`), see `zaelar-conversation.md`. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
 most of its tokens are already served from the cache; the layers below are what CONSERVE that as memory and the
 conversation grow.
 

@@ -83,6 +83,7 @@ class Running:
     arrived: tuple = ()                   # the keys of the lines owed that its state showed (ARRIVED): said by its reply
     composed: dict = field(default_factory=dict)   # its `composed` event: tokens per layer, calls, what was cached
     known: dict = field(default_factory=dict)      # what the engine put in the prompt from its stores: {HIM, TIMELINE}
+    unclaimed: int = 0                    # figures in its last order's text with no claim declared
     effect_open: bool = False             # an effect in flight (an act submitted, his words at a door, a publication
                                           # sealed, a stop handed over): the run is never cut while it waits on one
 

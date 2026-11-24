@@ -76,9 +76,15 @@ asked again another day is answered again, never taken for one already answered.
 or a run that reads to its cap, end in the language's own «I lost that» line — never in silence. Its `model_done` says
 which model and provider answered, after a relay too.
 
-A figure of data in a reply is published only against its evidence (D9). Evidence is what a read of this conversation
-returned while still valid (one session, `evidence_ttl_ms`, counted `evidence_earlier_run` when it is not this run's)
-and his own entries, read as text (counted `evidence_his_words`) — never a line of ours. Against STRUCTURED evidence the
+A figure of data in a reply is CHECKED against its evidence (D9) — and, since 2026-11-24 (the operator's decision), the
+check is a SHADOW by default: the reply goes out as the model wrote it, and each figure that matches no evidence is
+annotated on `conv_run/claims_unsourced` (which, why, and its source: `ours` when a reply of ours said it, else
+`none`, with the text's figures it declared no claim for). The blocking path below — the repair round, the honest
+line, the silent close — runs only with `Config.claims_block` on. Evidence is what a read of this conversation
+returned while still valid (one session, `evidence_ttl_ms`, counted `evidence_earlier_run` when it is not this run's),
+his own entries, read as text (counted `evidence_his_words`), and what the engine put in the prompt from its own
+stores — TIMELINE's lines of what ended, its clock times and what he said there (`evidence_timeline`), and HIM
+(`evidence_him`) — never a line of ours, nor what an episode quotes of our replies. Against STRUCTURED evidence the
 whole claim matches; against a TEXT evidence its value is among the figures of that text, which the host's adapter
 reads by walking characters, both ways numbers are written, and a duration in every unit it names («1 h 20 min» is
 also 80 minutes; the unit names are the language packs' `duration_units`). A figure is matched as a person says it:

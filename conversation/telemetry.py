@@ -40,6 +40,7 @@ class RunLabels(_Labels):
     MODEL_DONE, COMMAND, SUPERSEDED, FENCED = "model_done", "command", "superseded", "fenced"
     CANCELLED, PORT_SLOW, ENDED, HELD = "cancelled", "port_slow", "ended", "held"
     COMPOSED = "composed"           # once per run: tokens per layer (estimated), the provider's counts, a rebuild
+    CLAIMS_UNSOURCED = "claims_unsourced"   # a reply's figures that match no evidence, in shadow: published, said here
 
 
 class LedgerLabels(_Labels):

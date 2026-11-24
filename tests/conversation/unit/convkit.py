@@ -15,11 +15,11 @@ ACCT = "acct-test"
 
 class Harness:
     def __init__(self, store, *, script: dict | None = None, config: Config | None = None, prefix: str = "RULES",
-                 tasks=None, grace: bool = True, prefs=None) -> None:
+                 tasks=None, grace: bool = True, prefs=None, shadow: bool = False) -> None:
         """The product's configuration, graces on. `grace=False` opts out, explicitly: the publication graces of a
         closed thought are zero and the reply goes out as soon as it is ready — for a test whose subject is not when a
         reply may go out."""
-        config = config or Config()
+        config = dataclasses.replace(config or Config(), claims_block=not shadow)   # the gate's tests: blocking
         if not grace:
             config = dataclasses.replace(config, nonterminal_start_ms=0, nonterminal_grace_ms=0, terminal_grace_ms=0,
                                          complete_grace_ms=0, incomplete_grace_ms=0)

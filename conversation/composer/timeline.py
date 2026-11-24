@@ -48,7 +48,8 @@ def _said(t: dict) -> str:
 
 
 def episodes(turns: list[dict], gap_ms: int, max_turns: int, tz_offset_min: int) -> list[dict]:
-    """The turns folded into episode lines: [{at, text, key}], oldest first; an episode with no words of his is none."""
+    """The turns folded into episode lines: [{at, end, text, key, his, ours}], oldest first — `his` and `ours` are what
+    the line quotes of each side, kept apart as it is built; an episode with no words of his is none."""
     groups: list[list[dict]] = []
     for t in turns:
         g = groups[-1] if groups else None
@@ -66,10 +67,12 @@ def episodes(turns: list[dict], gap_ms: int, max_turns: int, tz_offset_min: int)
         start, end = g[0]["at"], g[-1]["at"]
         span = _clock(start, tz_offset_min, "%a %H:%M") + (
             f"–{_clock(end, tz_offset_min)}" if end - start >= 60_000 else "")
-        line = f"{span} · {len(his)} turns · he: «{his[0][:110]}»" + (f" → answered: «{ours[0][:120]}»" if ours else "")
+        quoted = [ours[0][:120]] if ours else []
+        line = f"{span} · {len(his)} turns · he: «{his[0][:110]}»" + (f" → answered: «{quoted[0]}»" if ours else "")
         if len(his) > 1 and ours and ours[-1] != ours[0]:
-            line += f" · ended: «{ours[-1][:80]}»"
-        out.append({"at": start, "end": end, "text": line, "key": ""})
+            quoted.append(ours[-1][:80])
+            line += f" · ended: «{quoted[-1]}»"
+        out.append({"at": start, "end": end, "text": line, "key": "", "his": his[0][:110], "ours": quoted})
     return out
 
 
@@ -128,17 +131,21 @@ def layer(entries: list[dict], until_ms: int, turns: list[dict], ended: list[dic
 
 def evidence(entries: list[dict], until_ms: int, turns: list[dict], ended: list[dict], now_ms: int, cfg,
              tz_offset_min: int) -> dict:
-    """What the engine itself put in TIMELINE from its own stores, that a figure may rest on: {text, clocks} — the text
-    of every line of what ended (title and result) and the clock time, as (hour, minute), of every line, episode and
-    turn of his. Never what an episode quotes of our replies, nor our lines: what we said is no evidence for itself."""
+    """TIMELINE's figures by who put them there: {text, clocks, his, ours}. `text` and `clocks` are the engine's own —
+    every line of what ended (title and result) and the clock time, as (hour, minute), of every line, episode and turn
+    of his; `his` is what he said there (his turns, what an episode quotes of him); `ours` is what we said (our turns,
+    what an episode quotes of our replies) — said already, never evidence for itself."""
     since = now_ms - cfg.timeline_hours * 3_600_000
     tz = timezone(timedelta(minutes=tz_offset_min))
     lines = [e for e in entries if e["key"]] + [e for e in ended if e["at"] > until_ms]
+    live = [t for t in turns if t["at"] > until_ms and t["at"] >= since]
     ats = [e["at"] for e in entries] + [e["at"] for e in lines if e not in entries]
-    ats += [e["end"] for e in entries if e.get("end")]
-    ats += [t["at"] for t in turns if t["role"] == "user" and t["at"] > until_ms and t["at"] >= since]
+    ats += [e["end"] for e in entries if e.get("end")] + [t["at"] for t in live if t["role"] == "user"]
     clocks = sorted({(d.hour, d.minute) for d in (datetime.fromtimestamp(a / 1000, tz=tz) for a in ats)})
-    return {"text": "\n".join(e["text"] for e in lines), "clocks": clocks}
+    his = [e.get("his", "") for e in entries] + [_said(t) for t in live if t["role"] == "user"]
+    ours = [q for e in entries for q in e.get("ours", ())] + [_said(t) for t in live if t["role"] == "agent"]
+    return {"text": "\n".join(e["text"] for e in lines), "clocks": clocks, "his": "\n".join(his),
+            "ours": "\n".join(ours)}
 
 
 def _line(e: dict, tz_offset_min: int) -> str:

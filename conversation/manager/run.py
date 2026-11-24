@@ -325,6 +325,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                           later=getattr(order, "later", None), not_his=getattr(order, "not_his", None),
                           derived=sum(c.derived for c in getattr(order, "claims", ())),
                           unclaimed=ev.args.get(UNCLAIMED))
+                    r.unclaimed = int(ev.args.get(UNCLAIMED) or 0)
                     if isinstance(order, commands.Stop):
                         called = True
                         if await stop.take(conv, r, order, steps) and order.scope in commands.ABANDONS:
@@ -550,7 +551,11 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         evidence = {**CL.valid(conv.store.view(conv.account), now), **his}
         bad = CL.check(list(cmd.claims), evidence, this_run, conv.cfg.derived_claims_open, tuple(r.refused))
         r.refused += [c.value for c, _why in bad if not c.derived]     # refused here, never laundered as derived
-        if not bad and not last_try and conv.cfg.derived_claims_repair and any(c.derived for c in cmd.claims):
+        if bad and not conv.cfg.claims_block:        # shadow: said as the model wrote it, the figures only annotated
+            CL.annotate(conv, r, bad, evidence)
+            bad = []
+        if not bad and not last_try and conv.cfg.claims_block and conv.cfg.derived_claims_repair and any(
+                c.derived for c in cmd.claims):
             steps.append((ToolCall("claims", "claims_check", {}),       # the switch on: its one round says the basis
                           ToolResult("refused", data={"derived": "say what each derived figure rests on"})))
             return False

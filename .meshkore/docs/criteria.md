@@ -1404,9 +1404,12 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
 - **CRIT-CT6 · Never silence**: every request of his is answered, told the language's «I lost that» in place, or owed
  it; a step with no order is asked for it once, a run never ends with his request open, and half a thought whose
  rest never came gets «go on, I'm listening» once. — since 2026-11-20 · nodes 13.88, 13.103, 13.110.
-- **CRIT-CT7 · A figure rests on evidence still valid**: a read of this conversation or his own words, never a line
- of ours; a derived figure cites every evidence its operands are in and its result is the operation's, rounded,
- never read in another scale. — since 2026-11-20 · nodes 13.42, 13.106, 13.108.
+- **CRIT-CT7 · A figure is checked against evidence still valid**: a read of this conversation, his own words, or what
+ the engine put in TIMELINE and HIM from its stores — never a line of ours; a derived figure cites every evidence its
+ operands are in and its result is the operation's, rounded, never read in another scale. By default the check is a
+ shadow (operator, 2026-11-24): the reply goes out as written and an unsourced figure is annotated
+ (`conv_run/claims_unsourced`, its source `ours` or `none`); it holds the reply only with `claims_block` on. — since
+ 2026-11-20, the shadow since 2026-11-24 · nodes 13.42, 13.106, 13.108, 13.189.
 - **CRIT-CT8 · In front of the ear**: the guards judge at every close; our own echo is decided by timing and by its
  words being ours, and never cuts our line; his stop is a control and never a line for the model (the old path's
  voice cut by a typed line went with the unplug, 2026-11-21). — since 2026-11-20 · nodes 13.91.

@@ -1368,3 +1368,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 3      # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 26   # same cause
 _TOTAL_MAX += 30    # 2026-11-24 prompt composer F3, the operator's decision (13.189): what the engine put in TIMELINE and HIM from its own stores is evidence for a figure (`timeline.evidence`, `claims.his_words`, a clock time in its spoken forms as NOW's), never a reply of ours
 _PACKAGE_CEILINGS["conversation"] += 30   # same cause
+_TOTAL_MAX += 31    # 2026-11-24 the operator's decision (13.189): the numbers gate is a shadow by default (`claims_block`, `claims.annotate`: an unsourced figure goes out as written and is said on `claims_unsourced`), the episode line keeps what it quotes of each side apart, each evidence source counted
+_PACKAGE_CEILINGS["conversation"] += 31   # same cause

@@ -174,3 +174,30 @@ def test_what_the_engine_put_in_the_prompt_is_evidence_and_our_reply_is_not(stor
     said = [o.text for o in h.mouth.orders]
     assert said[1] == "w_rated"                                        # its result and its time back the figures
     assert "w_said" not in said                                        # a figure only our reply said: refused
+
+
+def test_in_shadow_an_unsourced_figure_goes_out_as_written_and_is_annotated(store):
+    """The operator's decision (2026-11-24): the numbers gate no longer holds a reply — off (`claims_block`), each
+    figure that matches no evidence is annotated with its source, `ours` when a reply of ours said it, else `none`."""
+    from nucleo.conversation_host import boot
+    h = Harness(store, grace=False, shadow=True)
+    h.conv.figures = boot.readers()["figures"]
+    rounds = iter([[Done(), reply("w_seven 7.7")],
+                   [Done(), reply("w_free", [_claim(7.7, "TIMELINE"), _claim(9.9, "TIMELINE")])]])
+    h.model.default = lambda ids: next(rounds)
+    for n, t in enumerate((1000, 60_000)):
+        h.typed(f"w{n}", t)
+        h.at(t + 1000).pump()
+    assert [o.text for o in h.mouth.orders][-1] == "w_free"            # published as the model wrote it
+    noted = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "claims_unsourced"]
+    assert len(noted) == 1 and noted[0]["sources"] == ["ours", "none"]
+    assert not [p for k, lab, p in h.tel.events if p.get("command") == "reply_blocked"]     # nothing was held
+    assert Config().claims_block is False                              # the product's default: the shadow
+
+
+def test_what_an_episode_quotes_of_our_reply_is_never_evidence():
+    turns = [{"role": "user", "text": "w_how many", "at": 1000, "heard_chars": None},
+             {"role": "agent", "text": "w_twelve 12", "at": 2000, "heard_chars": 11, "final": True}]
+    folded = timeline.episodes(turns, 720_000, 10, 0)
+    got = timeline.evidence(folded, 2000, [], [], 3000, Config(), 0)
+    assert "12" not in got["text"] + got["his"] and "12" in got["ours"] and "w_how many" in got["his"]

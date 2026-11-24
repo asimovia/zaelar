@@ -76,7 +76,7 @@ class Case:
         self.rng = random.Random(seed)
         self.seed = seed
         self.cfg = cfg or Config(liveness_ms=SPEC["liveness_ms"], model_first_ms=40, model_gap_ms=40, tool_ms=40,
-                                 say_end_ms=8000)
+                                 say_end_ms=8000, claims_block=True)      # its invariants include the gate's: blocking
         self.on_sqlite = sql_store is not None and seed % 10 == 3   # chosen by the seed, not the rng
         self.store = sql_store() if self.on_sqlite else AuditedStore()
         self.clock, self.tel = FakeClock(), ListTelemetry()
