@@ -89,7 +89,8 @@ price. The layers exist to keep that match.
 
 - **Only append at the end.** A new turn, or a task that ends, is written at the end of the timeline. Nothing already
   sent is retouched.
-- **Stable bytes.** Layers 0–3 are kept as they were sent (a persistent snapshot that survives a restart) and re-sent
+- **Stable bytes.** Layers 0–3 are kept as they were sent (a persistent snapshot that survives a restart; built for HIM,
+  the timeline joins it) and re-sent
   identical. In them time is absolute («13:51»), never relative; ages («5 min ago») live only in the tail.
 - **New facts and corrections go to the tail** (NEW SINCE), never into a stable layer between rebuilds.
 - **A rebuild is rare and says why.** Each one leaves an event with its cause:

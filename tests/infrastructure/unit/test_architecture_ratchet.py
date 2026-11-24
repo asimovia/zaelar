@@ -1350,3 +1350,5 @@ _PACKAGE_CEILINGS["nucleo/pulse"] += 3    # same cause
 _TOTAL_MAX += 107   # 2026-11-24 prompt composer F2 (13.188), a declared mechanism (docs/modules/zaelar-prompt-composer.md): the prompt as ordered layers every client builds from (`PromptParts.layers`), the HIM layer under its own budget with its snapshot in the manager's store (`composer/snapshot.py`) and the run's `composed` event
 _PACKAGE_CEILINGS["conversation"] += 80   # same cause
 _PACKAGE_CEILINGS["memory"] += 10         # same cause: `slots.operator_fields`, `tastes` through the facade
+_TOTAL_MAX += 8     # 2026-11-24 prompt composer F2 review (13.188): a read of HIM that raises takes neither the run nor the tail's blocks (`MemoryRead.him` → None, `_memory` gathers with `return_exceptions`)
+_PACKAGE_CEILINGS["conversation"] += 3    # same cause

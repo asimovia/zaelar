@@ -375,12 +375,15 @@ async def _memory(conv: "Conversation", r: "Running") -> tuple[list, str | None]
     if conv.memory is None:
         return [], None
 
-    async def both():
+    async def both():                       # one read failing never takes the other, nor the run
         return await asyncio.gather(conv.memory.state_blocks(conv.account, budget_tokens=conv.cfg.state_tokens),
-                                    conv.memory.him(conv.account, budget_tokens=conv.cfg.him_tokens))
+                                    conv.memory.him(conv.account, budget_tokens=conv.cfg.him_tokens),
+                                    return_exceptions=True)
     try:
         blocks, him = await guard.call(conv.em, conv.cfg, "memory", both(), conv.cfg.memory_ms, {"run": r.run_id})
-        return list(blocks), him
+        r.said += [("memory", repr(x)) for x in (blocks, him) if isinstance(x, BaseException)]
+        return ([] if isinstance(blocks, BaseException) else list(blocks)), (
+            None if isinstance(him, BaseException) else him)
     except guard.PortTimeout as late:
         r.said.append(("memory", str(late)))  # the state goes without memory this time; port_slow said why
         return [], None

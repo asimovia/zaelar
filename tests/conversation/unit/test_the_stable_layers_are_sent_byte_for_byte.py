@@ -4,11 +4,14 @@ The provider's cache is a prefix match: what matches the call before from the fi
 is read in layers, from what never changes to what changes every turn (`PromptParts.layers`): PREFIX · HIM ·
 CONVERSATION · TAIL · INPUT, and every client builds from that one order. HIM — who he is — is kept in the manager's
 store as it was sent (`composer/snapshot.py`) and rewritten only when what memory reads of him changed: `first` with no
-row, `changed` when the read differs, nothing when it is the same; a read that failed sends what was kept. What a
-stable layer says of time is a clock time: an earlier session's turns read the same at any later moment. Each run
-says what its prompt held, once (`conv_run/composed`): tokens per layer, estimated, and what the provider counted.
+row, `changed` when the read differs, nothing when it is the same; a read that failed — or raised — sends what was
+kept, and never takes the run or the tail's blocks with it. What a stable layer says of time is a clock time: an
+earlier session's turns read the same at any later moment. Each run says what its prompt held, once
+(`conv_run/composed`): tokens per layer, estimated, and what the provider counted.
 """
 from __future__ import annotations
+
+import asyncio
 
 from conversation.composer import blocks
 from conversation.ports import Done
@@ -67,6 +70,31 @@ def test_a_read_that_failed_sends_what_was_kept(store):
     h.at(61_000).pump()
     assert messages(h.model.calls[-1].prompt)[1]["content"] == "HIM\nlocation: w_city"
     assert _composed(h)[-1]["rebuilt"] is None
+
+
+class _Broken(_Him):
+    async def state_blocks(self, account, *, budget_tokens):
+        from conversation.ports import Block
+        return [Block("w_tail", "w_block")]
+
+    async def him(self, account, *, budget_tokens):
+        raise RuntimeError("w_locked")
+
+
+def test_a_read_of_him_that_raises_takes_neither_the_run_nor_the_tail(store, monkeypatch):
+    h = Harness(store, grace=False)
+    h.conv.memory = _Him("location: w_city")
+    h.typed("w1", 1000)
+    h.at(2000).pump()
+    h.conv.memory = _Broken(None)
+    h.typed("w2", 60_000)
+    h.at(61_000).pump()
+    assert [o.text for o in h.mouth.orders][-1].startswith("ok ")        # answered, never «I lost that»
+    sent = messages(h.model.calls[-1].prompt)
+    assert sent[1]["content"] == "HIM\nlocation: w_city" and any("w_block" in m["content"] for m in sent)
+    from nucleo.conversation_host import memory_read                      # the host's reader: None, never a raise
+    monkeypatch.setattr(memory_read, "_him", lambda budget: (_ for _ in ()).throw(RuntimeError("w_locked")))
+    assert asyncio.run(memory_read.MemoryRead().him("a", budget_tokens=500)) is None
 
 
 def test_an_earlier_sessions_turns_read_the_same_at_any_later_moment():

@@ -238,8 +238,13 @@ def _blocks(budget_tokens: int) -> list[Block]:
 
 
 class MemoryRead:
-    async def him(self, account: str, *, budget_tokens: int) -> str:
-        return await asyncio.to_thread(_him, budget_tokens)
+    async def him(self, account: str, *, budget_tokens: int) -> str | None:
+        """None when the read failed: the run sends what the snapshot kept, and the tail's blocks still go."""
+        try:
+            return await asyncio.to_thread(_him, budget_tokens)
+        except Exception as e:  # noqa: BLE001 — like a reader of the tail: it is left out this time, never the run
+            logger.debug(f"memory_read: HIM unreadable ({e!r})")
+            return None
 
     async def state_blocks(self, account: str, *, budget_tokens: int) -> list[Block]:
         return await asyncio.to_thread(_blocks, budget_tokens)

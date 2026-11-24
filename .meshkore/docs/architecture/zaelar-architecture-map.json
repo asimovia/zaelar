@@ -1140,7 +1140,7 @@
   {
    "id": "cp_snapshot",
    "zone": "conversation",
-   "name": "Snapshot — layers 0–3 as they were sent",
+   "name": "Snapshot — HIM as it was sent",
    "paths": [
     "conversation/composer/snapshot.py"
    ],
@@ -3330,7 +3330,7 @@
     {
      "from": "c_composer",
      "to": "cp_snapshot",
-     "label": "layers 0–3 kept as sent, re-sent byte for byte",
+     "label": "HIM kept as sent, re-sent byte for byte",
      "dir": "both"
     },
     {
