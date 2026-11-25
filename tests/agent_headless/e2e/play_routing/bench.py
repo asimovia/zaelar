@@ -60,9 +60,11 @@ class Timeline:
 
 
 def classes(routes: list[dict]) -> str:
-    """The classes a turn's batches got, as one label: «C», «B», «C+B»; «A» when no batch touched a task."""
-    seen = sorted({str(r.get("class") or "A") for r in routes} - {"A"}, key="CBD".index)
-    return "+".join(seen) or "A"
+    """The classes of a turn's ACTS, as one label: «C», «B», «C+B»; «A» when none touched a task. Read act by act
+    through the declared table (`route.class_of`): one batch that hands words to a task AND opens another is both."""
+    from nucleo.conversation_host import route
+    seen = {route.class_of([a]) for r in routes for a in r.get("acts") or [] if str(a.get("status")) == "ok"} - {"A"}
+    return "+".join(sorted(seen, key="CBD".index)) or "A"
 
 
 def _tasks(eng) -> set:
