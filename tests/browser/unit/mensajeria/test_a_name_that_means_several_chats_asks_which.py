@@ -53,6 +53,8 @@ def test_a_name_that_means_several_asks_which_and_opens_nothing(md, said, means)
     assert vetoed.get("ok") is False and {c.split(" (")[0] for c in vetoed["candidates"]} == means
     peek = md.answer_action("peek", {"name": said})          # reading a chat by name asks the same
     assert peek.get("ok") is False and {c.split(" (")[0] for c in peek["candidates"]} == means
+    for refusal in (out, vetoed, peek):                      # each is a question to him: it holds the answer's acts
+        assert refusal.get("asks") == "which", refusal
 
 
 def test_a_name_that_is_no_chat_opens_nothing(md):

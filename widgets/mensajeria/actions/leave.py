@@ -122,8 +122,9 @@ def resolve(db: dict, payload: dict) -> tuple[list[dict], dict | None]:
             continue
         candidates[s] = [f"{h['name']} ({h['platform']})" for h in hits[:6]]
         problems.append(f"«{s}»: " + (f"hay varios — {', '.join(candidates[s])}" if hits else "no está en tu lista de grupos"))
-    if problems:
-        return [], {"ok": False, "error": "no salgo de ningún grupo hasta saber cuáles son: " + " | ".join(problems),
+    if problems:       # a question to him (which ones?): it holds the answer's other acts
+        from widgets.contract import ASKS_WHICH
+        return [], {"ok": False, **ASKS_WHICH, "error": "no salgo de ningún grupo hasta saber cuáles son: " + " | ".join(problems),
                     "missing": "groups", "candidates": candidates}
     return found, None
 

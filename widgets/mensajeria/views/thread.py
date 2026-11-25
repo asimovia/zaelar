@@ -164,9 +164,8 @@ def _peek_answer(payload: dict) -> dict:
     elif name:
         named = _one_named(_chats_named(db, name))
         if len(named) > 1:      # several chats answer to that name: he is asked which, none is read for him
-            return {"ok": False, "candidates": [f"{c.get('name')} ({c.get('platform')})" for c in named[:6]],
-                    "error": "hay varios chats con ese nombre — pregúntale cuál y vuelve a llamar a peek con el "
-                             "nombre entero"}
+            from ..actions.open import several
+            return several({"several": [f"{c.get('name')} ({c.get('platform')})" for c in named[:6]]}, "peek")
         hit = named[0] if named else None
     elif db.get("active_chat"):
         hit = dict(db["active_chat"])

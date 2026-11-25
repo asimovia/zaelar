@@ -133,6 +133,7 @@ def test_a_missing_or_ambiguous_name_refuses_before_anything_is_queued_or_asked(
     assert no and no["missing"] == "groups" and why in no["error"]
     if why == "varios":
         assert any("Book club archive" in c for c in no["candidates"]["Book"])
+        assert no.get("asks") == "which", "a question to him holds the answer's other acts"
 
 
 TWINS = ["120363700000001@g.us", "120363700000002@g.us", "120363700000003@g.us"]

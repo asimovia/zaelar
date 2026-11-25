@@ -136,7 +136,7 @@
     },
     "read": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
-      "desc": "Con un chat ABIERTO: marca como leído el mensaje N de ese chat (propaga a su app real — quita el no-leído en WhatsApp/Telegram/correo)",
+      "desc": "ESCRIBE en su app real: con un chat ABIERTO, marca como leído el mensaje N de ese chat (quita el no-leído en WhatsApp/Telegram/correo) — solo cuando él pide marcarlo. NO sirve para leer un mensaje: eso es peek, que no marca nada",
       "payload": {
         "n": "int (número del mensaje en el chat abierto)"
       },
@@ -155,7 +155,7 @@
     },
     "readchat": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
-      "desc": "Marca TODO el chat N como leído (en su app real) sin necesidad de abrirlo",
+      "desc": "ESCRIBE en su app real: marca TODO el chat N como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído el chat 3»). NO sirve para leer lo que dice un chat ni para ver si hay algo nuevo: eso es peek o show_view, que no marcan nada",
       "payload": {
         "n": "int (número del chat en la lista)"
       },
@@ -172,7 +172,7 @@
     },
     "clear": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
-      "desc": "Marca como leído TODO lo visible (todos los chats) y vacía la bandeja",
+      "desc": "ESCRIBE en su app real: marca como leído TODO lo visible (todos los chats) y vacía la bandeja — solo cuando él lo pide («márcalo todo como leído»)",
       "payload": {},
       "safe": true
     },

@@ -75,12 +75,12 @@ _NOT_FOUND = "no encuentro ese chat — vuelve a llamar a open con el `n` de la 
 _SEVERAL_MAX = 6
 
 
-def several(match: dict) -> dict:
-    """The answer when a name means several chats: which ones, for him to choose (never one chosen for him)."""
+def several(match: dict, act: str = "open") -> dict:
+    """A name that means several chats, to open one or read one (`act`): a question to him, never one chosen for him."""
     from widgets.contract import ASKS_WHICH
     return {"ok": False, **ASKS_WHICH, "candidates": match["several"],
             "error": "hay varios chats con ese nombre: " + "; ".join(match["several"])
-                     + " — pregúntale cuál y vuelve a llamar a open con el nombre entero o con `platform`"}
+                     + f" — pregúntale cuál y vuelve a llamar a {act} con el nombre entero o con `platform`"}
 
 
 def resolve_ref(db: dict, n, name, platform: str = ""):
