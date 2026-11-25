@@ -34,6 +34,20 @@ def test_open_shows_each_task_by_its_number_and_its_question_word_for_word():
     assert lines[2] == f"#{n3} · worker · pending · tidy the agenda · 1st in line"
 
 
+def test_a_running_task_is_listed_with_what_its_worker_last_reported(monkeypatch):
+    """The model said «I'm still looking for it» three seconds after the task had found it and put it on: OPEN read
+    «step 0/4» off the row, which the pulse's beat writes, while the worker's session already said 3/4 and what it had
+    done. A running task is listed from its live session: its step, its phase and its own last line of progress."""
+    from nucleo import dispatch
+    tid, n = _task("the closing report", "running")
+    queue.wrote(tid, "progress", phase="searching", progress={"done": 0, "total": 4})
+    assert f"#{n} · worker · running · the closing report · step 0/4 · searching" == open_block.text().split("\n")[0]
+    monkeypatch.setattr(dispatch, "active_sessions", lambda now=None: [
+        {"uid": tid, "done": 3, "total": 4, "phase": "playing it", "note": "Found the report  and put it on the player"}])
+    assert open_block.text().split("\n")[0] == (f"#{n} · worker · running · the closing report · step 3/4 · playing it"
+                                                " · it last reported: «Found the report and put it on the player»")
+
+
 def test_fifty_pending_are_twelve_lines_and_the_rest_counted():
     for i in range(50):
         queue.add("worker", f"w{i}")

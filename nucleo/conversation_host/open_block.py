@@ -1,7 +1,8 @@
 """The OPEN block: what is open for him, each thing by its short NUMBER (INI-078 segregation S3).
 
 One view of the ONE queue (`queue.view()`), the same his screen paints: each task of the queue by its `#n`, its owner,
-its state and what it DOES (its title, never the sentence that commissioned it); a task waiting for him with the
+its state and what it DOES (its title, never the sentence that commissioned it); a running one with what its worker
+last reported, read from its live session; a task waiting for him with the
 question it asked him, word for word, how long ago, and its declared answers. At most `MAX_LINES` lines, the rest
 counted. A question open on something that is not a task of the queue (an act waiting for his yes) is listed by its
 key. Then the tasks that ENDED a moment ago (`queue.recent`, INI-078 #5), by their `#n` with how they ended: his words
@@ -34,16 +35,30 @@ def _answers(row: dict) -> str:
         return ""
 
 
-def line(row: dict, now: float, place: int = 0) -> str:
-    """One task of the queue as the model reads it."""
+def _live() -> dict:
+    """Each running task's live session by its row (`dispatch.active_sessions`): the row's progress is written on the
+    pulse's beat, so it is seconds behind what its worker last reported — «step 0/4» over a step 3 already done."""
+    try:
+        from nucleo import dispatch
+        return {str(s["uid"]): s for s in dispatch.active_sessions() if s.get("uid")}
+    except Exception as e:  # noqa: BLE001 — the row's own progress still lists
+        __import__("loguru").logger.debug(f"open_block: the live sessions unread ({e!r})")
+        return {}
+
+
+def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str:
+    """One task of the queue as the model reads it; a running one with what its worker last reported (`live`, its
+    session now) — its step, its phase and its own last line of progress."""
     bits = [f"#{row.get('num')}", str(row.get("owner") or ""), str(row.get("state") or ""),
             " ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
-    prog = row.get("progress") or {}
+    prog = {**(row.get("progress") or {}), **{k: v for k, v in (live or {}).items() if k in ("done", "total", "note")}}
     if row.get("state") == "running":
         if prog.get("total"):
             bits.append(f"step {min(int(prog.get('done') or 0), int(prog['total']))}/{prog['total']}")
-        if row.get("phase"):
-            bits.append(str(row["phase"])[:100])
+        if (phase := (live or {}).get("phase") or row.get("phase")):
+            bits.append(str(phase)[:100])
+        if (note := " ".join(str(prog.get("note") or "").split())):
+            bits.append(f"it last reported: «{note[:160]}»")
     elif row.get("state") == "waiting" and row.get("ask"):
         asked = f"ASKED ({_age(row.get('waiting_since'), now)}): «{str(row['ask'])[:240]}»"
         bits.append(asked + (f" · answers: {a}" if (a := _answers(row)) else ""))
@@ -95,10 +110,10 @@ def text(now: float | None = None) -> str:
     """The block, or "" when nothing is open."""
     from nucleo import queue
     now = time.time() if now is None else now
-    view = queue.view()
+    view, live = queue.view(), _live()
     lines, pending_left = [], 0
     for lane in queue.OWNERS:
-        lines += [line(r, now) for r in view[lane]["running"] + view[lane]["waiting"]]
+        lines += [line(r, now, live=live.get(str(r.get("id") or ""))) for r in view[lane]["running"] + view[lane]["waiting"]]
     for lane in queue.OWNERS:
         for i, r in enumerate(view[lane]["pending"], 1):
             if len(lines) < MAX_LINES:

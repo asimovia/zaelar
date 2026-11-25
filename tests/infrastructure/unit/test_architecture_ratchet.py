@@ -1469,3 +1469,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3   # same cause
 _PACKAGE_CEILINGS["widgets"] += 9         # same cause
 _TOTAL_MAX += 9     # 2026-11-25 mensajeria (4.251): a kind of the chat list is named by the words its manifest declares for it — `show_view {kind}` carries each value with its aliases and the card resolves them through `widgets.enums` (`chatlist._declared_kind`); «chats» for the whole list was refused over vocabulary
 _PACKAGE_CEILINGS["widgets"] += 9         # same cause
+_TOTAL_MAX += 15    # 2026-11-25 OPEN (13.167): a running task is listed from its live session — its step, its phase and its worker's own last line of progress (`open_block._live`); the row's progress is written on the pulse's beat, and the model said «still looking» over a step already done
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 15   # same cause
