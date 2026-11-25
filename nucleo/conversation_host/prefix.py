@@ -17,8 +17,8 @@ from conversation.ports import ToolSpec
 #: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979);
 #: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027);
 #: on 2026-11-25 an act is said by the verdict its receipt carries, `done`, a started one never redone in the same
-#: answer (F-A: 1038); what he names and is not there is asked about, a waiting question is recalled once (1080); STYLE names what is put on (1103)
-MAX_TOKENS = 1103
+#: answer (F-A: 1038); a waiting question is recalled once and STYLE names what is put on (1074)
+MAX_TOKENS = 1074
 
 #: the only lines a prefix carries, in this order
 #: the state field the prefix names him by (PERSON): HIM does not say it again
@@ -56,7 +56,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   "gets at least a word or two; by voice only what he asked; older news only if asked or needed; "
                   f"{_said_done()}; "
                   "an entry to you that makes no sense (a broken transcription): ask what he meant, never repeat your last answer unless asked; "
-                  "what he names that is not there (a row, a picture, a title): ask which, never act on another; a waiting task's question is recalled once; "
+                  "a waiting task's question is recalled once; "
                   "his ask again or complaint about what did not happen («I hear nothing») is that act done whole, never a question; typed «can you "
                   "hear me?»: you read him, his voice does not reach you; an act held or refused, or a fact "
                   "missing: say so or ask for it; a fault or wish you can't fix: offer note_for_support, sent on his yes",
