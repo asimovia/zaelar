@@ -1454,3 +1454,5 @@ _TOTAL_MAX += 36    # 2026-11-25 widget protocol, the format before Group 2 (4.6
 _PACKAGE_CEILINGS["widgets"] += 36        # same cause
 _TOTAL_MAX += 26    # 2026-11-25 mensajeria (4.628): `readchat` and `hide`, writes in his real app by number, say which chat before the owner runs them and after, and refuse a row the list he sees does not have (`answers._by_number`, `groups.hide_target`, `open.no_row`)
 _PACKAGE_CEILINGS["widgets"] += 26        # same cause
+_TOTAL_MAX += 5     # 2026-11-25 widget protocol: the format's vocabulary moved out of seven word tables into declared data (`widgets/protocol_schema.json`) — pays the doctrine ratchet (`test_words_never_fix_a_case`) with five lines that read it
+_PACKAGE_CEILINGS["widgets"] += 5         # same cause

@@ -12,24 +12,29 @@ The widget resolves its own targets; this module only says what a declaration ma
 """
 from __future__ import annotations
 
+import json as _json
+from pathlib import Path as _Path
+
 from widgets import state_decl as _decl
 
-#: The closed set of classes. `go` is a target's, `internal` the card's own bookkeeping; the rest are acts.
-CLASSES = ("go", "read", "add", "edit", "remove", "control", "set", "internal")
-ACT_CLASSES = ("read", "add", "edit", "remove", "control", "set")
-#: An act on a collection's items names the collection it acts on.
-ITEM_CLASSES = ("add", "edit", "remove")
-#: A target is a SECTION (closed values), an ITEM (of a collection) or a STEP (a move with no value: more, back).
-KINDS = ("section", "item", "step")
-KEYS = {"collections", "targets", "acts", "internal", "card_only"}
-TARGET_KEYS = {"kind", "values", "his_own", "collection", "named_by", "resolver", "under", "via", "args", "with",
-               "lands_on", "done_when", "done_when_unreadable"}
+
+#: The format's own vocabulary is declared data (`widgets/protocol_schema.json`), read once: the classes (`go` is a
+#: target's, `internal` the card's bookkeeping, the rest are acts; an `add`/`edit`/`remove` names its collection), the
+#: kinds of target (a SECTION of closed values, an ITEM of a collection, a STEP with no value) and the keys each block
+#: may carry.
+_SCHEMA = _json.loads((_Path(__file__).with_name("protocol_schema.json")).read_text(encoding="utf-8"))
+CLASSES = tuple(_SCHEMA["classes"])
+ACT_CLASSES = tuple(_SCHEMA["act_classes"])
+ITEM_CLASSES = tuple(_SCHEMA["item_classes"])
+KINDS = tuple(_SCHEMA["kinds"])
+KEYS = frozenset(_SCHEMA["keys"])
+TARGET_KEYS = frozenset(_SCHEMA["target_keys"])
+ACT_KEYS = frozenset(_SCHEMA["act_keys"])
 #: The generic resolver (`widgets/refs.py`, which scores likenesses) — allowed only as the sweep's debt: a card resolves
 #: its own items (plan §4).
 GENERIC_RESOLVER = "refs"
 #: A target that cannot be confirmed says why in at least this many characters (as `state_decl.STATIC_WHY`).
 UNREADABLE_WHY = 12
-ACT_KEYS = {"class", "collection", "by", "to"}
 
 
 def block(man: dict) -> dict:
@@ -65,7 +70,7 @@ def class_of(man: dict) -> dict[str, set[str]]:
 
 
 #: The reported field that says which screen a card shows: `screen`, or `view` on a card whose screens are its views.
-SCREEN_FIELDS = ("screen", "view")
+SCREEN_FIELDS = tuple(_SCHEMA["screen_fields"])
 
 
 def screen_field(man: dict) -> str:

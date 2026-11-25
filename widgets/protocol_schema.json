@@ -1,0 +1,12 @@
+{
+  "_comment": "The widget protocol's own vocabulary (read by widgets/validator_protocol.py): its classes, the kinds of target, the keys each block may carry and the reported fields that name a card's screen. Names of the format, no word of any language.",
+  "classes": ["go", "read", "add", "edit", "remove", "control", "set", "internal"],
+  "act_classes": ["read", "add", "edit", "remove", "control", "set"],
+  "item_classes": ["add", "edit", "remove"],
+  "kinds": ["section", "item", "step"],
+  "keys": ["collections", "targets", "acts", "internal", "card_only"],
+  "target_keys": ["kind", "values", "his_own", "collection", "named_by", "resolver", "under", "via", "args", "with",
+                  "lands_on", "done_when", "done_when_unreadable"],
+  "act_keys": ["class", "collection", "by", "to"],
+  "screen_fields": ["screen", "view"]
+}
