@@ -113,10 +113,12 @@ def _open(payload: dict) -> dict | None:
     n, name = _d._open_ref(payload)
     if n is None and not name:
         return None
-    from .actions.open import _NOT_FOUND, resolve_ref    # the action's own resolver: never refuse what it opens
+    from .actions.open import _NOT_FOUND, resolve_ref, several   # the action's own resolver: never refuse what it opens
     hit = resolve_ref(_d.load_db(), n, name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
     if hit is None:
         return {"ok": False, "error": _NOT_FOUND}
+    if hit.get("several"):
+        return several(hit)
     return {"result": {"found": hit.get("name"), "platform": hit.get("platform")}}   # what it resolved, never a past: the owner has not run it yet
 
 

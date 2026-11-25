@@ -10,7 +10,7 @@
 # (the permanent archive and the mailbox behind it); every name is re-exported here, so a patch on it governs.
 #
 from .thread import (  # noqa: F401
-    _PEEK_MAX_MSGS, _PEEK_MAX_BODY, _PEEK_BUDGET, _norm_txt, _known_chats, _find_chat_by_name, _thread_view,
+    _PEEK_MAX_MSGS, _PEEK_MAX_BODY, _PEEK_BUDGET, _norm_txt, _known_chats, _find_chat_by_name, _chats_named, _one_named, _thread_view,
     _thread_meta, _peek_answer)
 from .chats import (  # noqa: F401
     _criteria_for, _activity_chats, _activity_answer, _group_chats,

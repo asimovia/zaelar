@@ -22,7 +22,7 @@ from . import names as _names   # V2-819: one resolver names every conversation 
 # The READ side lives in views.py (names, thread/activity views, peek, the open reference,
 # the effective notify policy). One direction only: views.py lazy-imports this module where it needs the store.
 from .views import (_activity_answer, _activity_chats,
-                    _criteria_for, _find_chat_by_name, _group_chats, _notify_policy_view, _open_ref,
+                    _criteria_for, _find_chat_by_name, _chats_named, _one_named, _group_chats, _notify_policy_view, _open_ref,
                     _chat_digest_answer, _peek_answer, _search_archive_answer, _thread_meta,
                     _thread_view)
 from .timing import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names

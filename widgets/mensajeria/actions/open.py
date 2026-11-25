@@ -69,6 +69,15 @@ def _a_show_view(action, payload) -> dict:
 
 
 _NOT_FOUND = "no encuentro ese chat — vuelve a llamar a open con el `n` de la lista o con `name` tal como aparece en ella"
+#: How many of the chats a name may mean are named back when he is asked which.
+_SEVERAL_MAX = 6
+
+
+def several(match: dict) -> dict:
+    """The answer when a name means several chats: which ones, for him to choose (never one chosen for him)."""
+    return {"ok": False, "candidates": match["several"],
+            "error": "hay varios chats con ese nombre: " + "; ".join(match["several"])
+                     + " — pregúntale cuál y vuelve a llamar a open con el nombre entero o con `platform`"}
 
 
 def resolve_ref(db: dict, n, name, platform: str = ""):
@@ -78,7 +87,10 @@ def resolve_ref(db: dict, n, name, platform: str = ""):
     lf = _d.last_found(db)
     if n is not None:      # `n` addresses the LIST on screen and nothing else: never guess a conversation outside it
         return next((c for c in _d._group_chats(_d._visible_items(db)) if c.get("n") == n), None)
-    match = _d._find_chat_by_name(db, name, platform) if name else None
+    named = _d._one_named(_d._chats_named(db, name, platform)) if name else []
+    if len(named) > 1:     # several chats answer to that name: he is asked which, none is picked for him
+        return {"several": [f"{c.get('name')} ({c.get('platform')})" for c in named[:_SEVERAL_MAX]]}
+    match = named[0] if named else None
     if match is None and lf:
         import re as _re
         from ..views.thread import _norm_txt
@@ -123,6 +135,8 @@ def _open(db: dict, n, name, payload: dict) -> dict:
     match = resolve_ref(db, n, name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
     if not match:
         return {"ok": False, "error": _NOT_FOUND, **_d.view_data()} if (n is not None or name) else _d.view_data()
+    if match.get("several"):
+        return {**several(match), **_d.view_data()}
     return _open_chat(db, match["platform"], match["chatId"], known=match)
 
 
