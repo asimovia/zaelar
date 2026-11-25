@@ -120,7 +120,9 @@ def test_a_chat_opened_from_the_list_fetches_its_messages_and_stays_open_meanwhi
     db = data.load_db()
     db["opening"]["at"] = time.time() - 3600
     wstore.save("mensajeria", db)
-    assert data.view_data()["active_chat"] is None, "once the wait is over, an empty thread closes as before"
+    later = data.view_data()
+    assert later["active_chat"] and not later["opening"], (
+        "once the wait is over, a conversation on his list with no messages yet stays open: he leaves it, not the clock")
 
 
 def test_a_read_on_the_phone_zeroes_the_counter():
@@ -162,3 +164,19 @@ def test_the_kind_filter_is_show_view_and_answers_with_the_rows_it_shows():
     for bad in ({"platform": "whatsapp", "kind": "channel"}, {"platform": "email", "kind": "group"}):
         assert data.apply_action("show_view", bad).get("ok") is False
         assert data.answer_action("show_view", bad).get("ok") is False, "the answer and the act read one rule"
+
+
+@pytest.mark.parametrize("named", ["Proyecto Faro", "proyecto faro"])
+def test_a_group_entered_by_name_stays_open_with_no_messages_until_he_leaves_it(named):
+    """«Entra en el grupo» (2026-11-25): a group created today, nothing said in it yet. It opens, and it is still open
+    long after the loading wait — he leaves it (`close`), never the clock. Disarm: the old 45 s auto-close → red."""
+    _page("whatsapp", [_chat("120363@g.us", hours_ago=1, name="Proyecto Faro", kind="group")])
+    r = data.apply_action("open", {"name": named})
+    here = lambda a: bool(a) and (a["platform"], a["chatId"]) == ("whatsapp", "120363@g.us")  # noqa: E731
+    assert r.get("ok") is not False and here(r["active_chat"])
+    db = data.load_db()
+    db["opening"]["at"] = time.time() - 3600
+    wstore.save("mensajeria", db)
+    assert here(data.view_data()["active_chat"]), "an hour later the group he entered is still open"
+    data.apply_action("close", {})
+    assert data.view_data()["active_chat"] is None

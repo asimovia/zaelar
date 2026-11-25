@@ -37,7 +37,7 @@ from .shape import (  # noqa: F401 — re-exported under their names
 # serve history from the server; WhatsApp asks its phone and may honestly come back empty. Outside it: no button.
 _HISTORY_PLATFORMS = ("telegram", "email", "whatsapp")
 _HISTORY_LIMIT = 30
-_OPENING_S = 45                     # a chat opened from the list waits this long for its messages
+_OPENING_S = 45                     # a chat opened from the list shows «loading» this long while its messages come
 # Which platforms can serve a PLATFORM-WIDE pull (V2-624), a transport statement: Telegram enumerates its dialogs,
 # IMAP searches by date; WhatsApp's bridge has no «list recent chats» door, so it is refused with the reason.
 _FETCH_PLATFORMS = ("telegram", "email")
@@ -79,8 +79,13 @@ def view_data(q: str = "") -> dict:
     opening = db.get("opening") or {}
     still_opening = bool(active_key and opening.get("key") == f"{active_key[0]}|{active_key[1]}"
                          and time.time() - float(opening.get("at") or 0) < _OPENING_S)
-    if active and not active_items and not writing_here and not still_opening:
-        # Auto-close only when there is nothing at all — no pending item AND no history: he can still read the rest.
+    # An open conversation stays open until HE leaves it, whatever it holds: a group with no messages yet is still the
+    # group he entered (2026-11-25, «entra en el grupo» — it closed itself after 45 s). Only a conversation that is
+    # nowhere any more (not held, not on its platform's list, nothing pending) closes by itself.
+    known = bool(active_key) and (f"{active_key[0]}|{active_key[1]}" in (db.get("threads") or {})
+                                  or _chatlist.row(db, active_key[0], active_key[1]) is not None)
+    if active and not active_items and not writing_here and not still_opening and not known:
+        # Auto-close only when there is nothing at all — no pending item, no history, no row: nothing to come back to.
         db["active_chat"] = None
         store.save(WIDGET_ID, db)
         active = None

@@ -1446,3 +1446,5 @@ _TOTAL_MAX += 19    # 2026-11-25 widget protocol, agenda's pass (4.625): a card 
 _PACKAGE_CEILINGS["widgets"] += 19        # same cause
 _TOTAL_MAX += 2     # 2026-11-25 widget protocol, contactos' pass (4.625): a target says which payload fields narrow where it goes (`with`: a list's filter)
 _PACKAGE_CEILINGS["widgets"] += 2         # same cause
+_TOTAL_MAX += 5     # 2026-11-25 mensajeria (4.251): an open conversation stays open until he leaves it — only one that is nowhere any more (not held, not listed) closes by itself
+_PACKAGE_CEILINGS["widgets"] += 5         # same cause
