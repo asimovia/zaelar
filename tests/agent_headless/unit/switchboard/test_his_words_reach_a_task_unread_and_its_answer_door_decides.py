@@ -205,6 +205,30 @@ def test_task_say_hands_over_his_words_never_the_models_and_never_a_reading(door
     assert (receipt["done"], receipt["says"]) == ("started", "cover"), "handed over: nothing is done yet, the cover answers"
 
 
+@pytest.mark.parametrize("task, reached", [("all", ["a-1", "a-2"]), ("k1 k2", ["a-1", "a-2"]), (["k2", "k3"], ["a-2", "d3"]),
+                                           ("k1", ["a-1"])])
+def test_yes_to_all_is_the_same_act_with_more_than_one_destination(door, monkeypatch, task, reached):
+    """«Yes to all»: his words reach every task named — or every one waiting on a question (`all`) — each by the one
+    delivery door; a task that only runs is not «all». Disarm: `_say` takes one target → red."""
+    from nucleo import dispatch
+    from nucleo.conversation_host import acts_tasks, routing
+    procs = [{"key": "k1", "dispatch": "", "title": "w1", "state": board.WAITING, "question": "Shall I?", "ask_id": "a-1"},
+             {"key": "k2", "dispatch": "", "title": "w2", "state": board.WAITING, "question": "And this?", "ask_id": "a-2"},
+             {"key": "k3", "dispatch": "d3", "title": "w3", "state": board.RUNNING, "question": "", "ask_id": ""}]
+    got = []
+    monkeypatch.setattr(board, "open_processes", lambda: procs)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: got.append(a) or True)
+    monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: got.append(which) or True)
+    monkeypatch.setitem(routing._last, "said", "yes to all of them")
+    r = acts_tasks._say({"task": task})
+    assert r.status == "ok" and got == reached and r.data["says"] == "cover", (r.data, got)
+    if len(reached) > 1:
+        assert r.data["tasks"] == [p["key"] for p in procs if (p["ask_id"] or p["dispatch"]) in reached]
+    one_missing = acts_tasks._say({"task": "k1 nope"})
+    assert one_missing.status == "ok" and one_missing.data["not_taken"][0]["reason"] == "not_open" \
+        and "says" not in one_missing.data, "what was not taken is the model's to say"
+
+
 def test_words_a_question_did_not_take_come_back_with_the_question(door, monkeypatch):
     ask = _inline()
     p = {"key": "b0-9", "dispatch": "", "title": "delete the widget Trips", "state": board.WAITING,

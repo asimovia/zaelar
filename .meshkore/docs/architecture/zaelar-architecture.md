@@ -799,7 +799,7 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `a2a_grant` | act · network:a2a_grant | share one of his items with a connected friend's agent, or stop (stop: true): calendar (free/busy), agenda.list, activity.history, activity.live | `a2a.grant` |
 | `forget_memory` | act · memory:forget | forget pills of his memory he asks you to forget, by their ids (read them first with recall); undoable | `memory.forget` |
 | `correct_memory` | act · memory:correct | correct one pill of his memory he says is wrong, by its id (read it first with recall), with the right text | `memory.correct` |
-| `task_say` | act · task:say | his words to an open task, by its #number in OPEN, only when they are about what that task DOES; you only hand them over. is: yes or no ONLY for a question you asked for a one-step action of yours (a task reads its own answer) … | `errand.answer` |
+| `task_say` | act · task:say | his words to an open task, by its #number in OPEN — several numbers, or all for every task that waits on a question — only when they are about what that task DOES; you only hand them over. is: yes or no ONLY for a question you asked for a one-step action of yours (a task reads its own answer) … | `errand.answer` |
 | `task_priority` | act · task:priority | he says a pending task is urgent (urgent true: it goes first in its line) or no longer is (urgent false), by its #number in OPEN | `errand.priority` |
 | `task_move` | act · task:move | he reorders his pending tasks: the task #number goes before another #number, or first, or last | `errand.move` |
 

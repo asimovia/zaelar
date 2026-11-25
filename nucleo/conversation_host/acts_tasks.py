@@ -205,13 +205,29 @@ def _note(args: dict) -> ToolResult:
 
 
 def _say(args: dict) -> ToolResult:
-    """His words to what an open task DOES, the task named by its `#n` (or a question's key OPEN lists), handed over
-    as he said them by the one delivery door (R-3). `is` is the model's reading of his answer to a question ITS OWN
-    mouth asked (an inline row); a task a worker drives never takes it. Words the task did not take come back with
-    its open question and its answers, to be asked again."""
+    """His words to what open tasks DO — one by its `#n` (or a question's key OPEN lists), several (`#3 #5`), or `all`
+    (every task waiting on a question): the same act with more than one destination, each handed over as he said them
+    by the one delivery door (R-3). `is` is the model's reading of his answer to a question ITS OWN mouth asked (an
+    inline row); a task a worker drives never takes it. Words a task did not take come back with its open question
+    and its answers, to be asked again."""
+    import re
+    from nucleo.switchboard import board
+    asked = args.get("task")
+    which = [str(w).strip() for w in (asked if isinstance(asked, list) else re.split(r"[\s,;]+", str(asked or ""))) if str(w).strip()]
+    if [w.lower() for w in which] in (["all"], ["*"]):
+        which = [str(p["key"]) for p in board.open_processes() if p.get("question")]
+    got = [_say_one(w, args) for w in which] or [_not_open(str(asked or ""))]
+    if len(got) == 1:
+        return got[0]
+    ok = [g for g in got if g.status == "ok"]
+    out = {"tasks": [g.data.get("task") for g in ok], "delivered": bool(ok),
+           **({"not_taken": [g.data for g in got if g.status != "ok"]} if len(ok) < len(got) else {})}
+    return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
+
+
+def _say_one(which: str, args: dict) -> ToolResult:
     from nucleo.conversation_host import routing
     from nucleo.switchboard import act, board
-    which = str(args.get("task") or "").strip()
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
         return _reopen_it(row, routing.said() or str(args.get("text") or ""))
