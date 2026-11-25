@@ -499,7 +499,7 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   (`start_task`), never by his words (C16).
 - **Two paths only: the manager's ONE declared call, or the worker (§T, T2b, T2e, T3, C16):** who runs a widget action
   is read from its manifest. By default an action is WORK; only one declared `"direct": true` — one call that ends in
-  itself, never an act that leaves (`widgets/actions.direct`) — is the manager's. Work — a message (`reply`, `send_to`,
+  itself, never an act that leaves (`widgets/actions.direct`) — is the manager's. Work — a message, written or sent (`draft`, `reply`, `send_to`,
   `send_draft`, `forward`), a group act, an invitation, a search outside, a download — is named to the manager
   without fields and opened with his words (`widget_action` or `start_task`, never with a payload the manager wrote);
   a task is never started in two places. Its worker DRIVES it from start to end: it finds who and what

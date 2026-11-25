@@ -292,7 +292,7 @@
     "create_group": {
       "direct": true,
       "hint": "LOCAL directory group; WhatsApp/Telegram ones: mensajeria",
-      "desc": "crea un grupo LOCAL de su directorio, para ordenar sus contactos («ponme en un grupo a los padres del colegio»); NO crea nada en WhatsApp ni en Telegram (eso es mensajeria · create_group). Si ya dijo quiénes, con ellos dentro; si no, pregúntale quiénes",
+      "desc": "crea un grupo LOCAL de su directorio, para ordenar sus contactos («ponme en un grupo a los padres del colegio»); NO crea nada en WhatsApp ni en Telegram (eso es mensajeria · create_group). Si ya dijo quiénes, con ellos dentro",
       "payload": {
         "name": "el nombre del grupo tal y como lo dice",
         "contactIds": "opcional: los contactos que van dentro"

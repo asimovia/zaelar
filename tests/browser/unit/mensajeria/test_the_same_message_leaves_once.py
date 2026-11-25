@@ -89,14 +89,18 @@ def test_disarmed_the_queue_takes_it_twice(box, monkeypatch):
 
 
 # ── by voice there is one way to send ──────────────────────────────────────────────────────────────────────────────
-def test_the_manager_is_offered_one_way_to_send_and_a_draft_only_in_front_of_its_box():
-    """Measured 2026-11-25: «tell X…» became `draft` and then `send_draft` — and, corrected, both again: two tasks for
-    one message. A message he dictates is `send_to` (one task); `draft` is offered only where a box is on screen, and
-    the two draft acts say what they are for beside their names."""
-    from widgets import brief, runtime
+def test_the_manager_writes_no_message_and_is_offered_one_way_to_send():
+    """Measured 2026-11-25: «tell X…» became `draft` — the manager wrote the text itself — and then `send_draft`, and,
+    corrected, both again: two tasks for one message. Writing a message for somebody is WORK, a step of the worker
+    that drives the task: no act that writes or sends one is the manager's own, and the two draft acts say what they
+    are for beside their names. Disarmed (`draft` declared direct again), the manager runs it itself."""
+    from widgets import actions, brief, runtime
     acts = runtime.get("mensajeria")["actions"]
+    for name in ("draft", "send_draft", "send_to", "reply", "forward"):
+        assert not actions.direct(acts[name], name, acts), f"{name} is run by the manager"
     cold = brief._offered_action_names(acts, screen=None)
-    assert "draft" not in cold and {"send_to(task)", "send_draft(task)", "reply(task)"} <= set(cold), cold
+    assert {"draft(task)", "send_to(task)", "send_draft(task)", "reply(task)"} <= set(cold), cold
     front = brief._offered_action_names(acts, hints=True, screen="thread")
     hints = {n.split("(")[0].strip(): n for n in front}
     assert "send_to" in hints["draft"] and "send_to" in hints["send_draft"] and "ONE task" in hints["send_to"], front
+    assert actions.direct({**acts["draft"], "direct": True}, "draft", acts)

@@ -235,10 +235,12 @@
         "expect": "added"
       }
     },
-    "draft": {"done_when": {"widget": "mensajeria", "field": "report.screen", "is": "compose"},
-      "direct": true,
+    "draft": {"done_when": {"any": [{"widget": "mensajeria", "field": "report.screen", "is": "compose"},
+                                    {"widget": "mensajeria", "field": "report.screen", "is": "thread"},
+                                    {"widget": "mensajeria", "field": "report.screen", "is": "group"},
+                                    {"widget": "mensajeria", "field": "report.screen", "is": "letter"}]},
       "event": "messaging.draft_write",
-      "on": ["thread", "group", "letter", "compose"], "hint": "ONLY to leave it written, unsent; «tell X…» is send_to", "desc": "Deja ESCRITO un mensaje en el CUADRO del widget SIN enviarlo — solo cuando pide dejarlo escrito o prepararlo para revisarlo: respuesta (n) o mensaje NUEVO a una persona (contact). «Dile / mándale / escríbele a X…» NO es esto: es `send_to` (o `reply`), una sola tarea. Dile «ya está escrito, revísalo y dime si lo mando ya o cuándo».",
+      "hint": "ONLY to leave it written, unsent; «tell X…» is send_to", "desc": "Deja ESCRITO un mensaje en el CUADRO del widget SIN enviarlo — solo cuando pide dejarlo escrito o prepararlo para revisarlo: respuesta (n) o mensaje NUEVO a una persona (contact). «Dile / mándale / escríbele a X…» NO es esto: es `send_to` (o `reply`), una sola tarea. Es un paso de quien conduce la tarea: al acabar le dice que está escrito y sin enviar.",
       "payload": {
         "text": "string (el texto dictado)",
         "n": "opcional: número de un email concreto (si no hay conversación abierta)",
@@ -255,7 +257,7 @@
     },
     "send_draft": {
       "hint": "ONLY a draft already written before; else send_to",
-      "desc": "Envía un borrador que YA estaba escrito y que él ordena enviar — ahora, o MÁS TARDE con at/in_minutes (queda programado y se puede cancelar). Su orden explícita de mandarlo es la confirmación.",
+      "desc": "Envía un borrador que YA estaba escrito y que él ordena enviar — ahora, o MÁS TARDE con at/in_minutes (queda programado y se puede cancelar).",
       "confirm_q": "¿Envío el borrador que hay escrito en el cuadro?",
       "taken_back_by": "discard_draft",
       "payload": {
