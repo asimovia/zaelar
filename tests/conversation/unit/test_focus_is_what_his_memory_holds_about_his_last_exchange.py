@@ -87,7 +87,7 @@ def test_nothing_over_the_floor_is_no_block_and_what_the_prompt_carries_is_not_s
 
 
 def _conv(memory, tentative=None, ms=250):
-    return SimpleNamespace(memory=memory, account="a", focus={}, cfg=Config(focus_ms=ms),
+    return SimpleNamespace(memory=memory, account="a", focus={}, focus_late=None, cfg=Config(focus_ms=ms),
                            clock=SimpleNamespace(mono_ms=lambda: int(time.monotonic() * 1000), now_ms=lambda: 0),
                            ear=SimpleNamespace(tentative=lambda ep: tentative))
 
@@ -118,38 +118,49 @@ def test_while_he_speaks_only_the_lexical_read_runs_and_stands_in_only_for_the_s
     assert conv.memory.asked[0] == ("w_mi perro", True) and len([a for a in conv.memory.asked if a[1]]) == 1
     assert [x["id"] for x in lines] == [1] and meta["early"] and meta["reused"] and conv.focus == {}
     conv, (lines, meta) = asyncio.run(body("w_mi perro se llama w_rufo"))     # other words at the close
-    assert lines == [] and not meta["early"] and meta["late"] and conv.focus == {}
+    assert [x["id"] for x in lines] == [1] and not meta["early"] and not meta["reused"] and conv.focus == {}
+    assert [a for a in conv.memory.asked if a[1]][-1][0] == "w_mi perro se llama w_rufo"   # the close's own read
 
 
-def test_a_slow_read_is_cut_at_its_wait_and_the_turn_goes_without_it(monkeypatch):
-    monkeypatch.setattr(focus, "exchange", lambda conv, now: [])
-    conv = _conv(_Slow([("w_perro", _line(1, "w_tiene un perro", .8))]), ms=250)
-    t0 = time.monotonic()
-
-    async def close():
-        return await focus.take(conv, focus.ask(conv, (_entry("w_perro"),), []))
-    lines, meta = asyncio.run(close())
-    assert time.monotonic() - t0 < 1.0 and lines == [] and meta["late"]
-
-
-class _Takes(_Memory):
-    """A whole read that takes 0.4 s."""
+class _Late(_Memory):
+    """Nothing lexical; the whole read takes 0.3 s."""
     async def recall(self, account, query, *, k, budget_ms=None, lexical_only=False, line_chars=160, score_with=""):
-        await asyncio.sleep(.4)
-        return await super().recall(account, query, k=k, lexical_only=lexical_only)
+        if lexical_only:
+            return []
+        await asyncio.sleep(.3)
+        return await super().recall(account, query, k=k)
 
 
-def test_it_has_the_other_reads_time_for_free_and_adds_at_most_its_own_wait(monkeypatch):
+def test_a_slow_read_never_delays_the_turn_and_comes_in_the_next_one(monkeypatch):
+    monkeypatch.setattr(focus, "exchange", lambda conv, now: [])
+
+    async def two_turns():
+        conv = _conv(_Late([("perro", _line(1, "w_tiene un perro", .8))]), ms=0)
+        asked = focus.ask(conv, (_entry("w_mi perro"),), [])
+        await asyncio.sleep(.01)                                        # the run's other reads, quick
+        t = time.monotonic()
+        first = await focus.take(conv, asked)
+        added = time.monotonic() - t
+        await asyncio.sleep(.35)                                        # he answers; the late read lands meanwhile
+        asked = focus.ask(conv, (_entry("w_y otra cosa", "iv2"),), [])
+        await asyncio.sleep(.01)
+        return first, added, await focus.take(conv, asked)
+    (lines, meta), added, (later, meta2) = asyncio.run(two_turns())
+    assert lines == [] and meta["late"] and added < .02                   # not a millisecond past the other reads
+    assert [x["id"] for x in later] == [1] and meta2["carried"]           # …and it comes in the next turn
+
+
+def test_it_has_the_other_reads_time_for_free_and_adds_nothing_past_them(monkeypatch):
     monkeypatch.setattr(focus, "exchange", lambda conv, now: [])
 
     async def close(others_s):
-        conv = _conv(_Takes([("perro", _line(1, "w_tiene un perro", .8))]), ms=250)
+        conv = _conv(_Late([("perro", _line(1, "w_tiene un perro", .8))]), ms=0)
         asked = focus.ask(conv, (_entry("w_perro"),), [])
         await asyncio.sleep(others_s)                                   # the run's other reads
         t = time.monotonic()
         lines, meta = await focus.take(conv, asked)
         return lines, time.monotonic() - t
-    lines, added = asyncio.run(close(.5))                               # slow reads: FOCUS done, nothing added
-    assert [x["id"] for x in lines] == [1] and added < .05
-    lines, added = asyncio.run(close(0))                                # fast reads: it adds at most `focus_ms`
-    assert lines == [] and added < .35
+    lines, added = asyncio.run(close(.4))                               # slow reads: FOCUS arrived in their time
+    assert [x["id"] for x in lines] == [1] and added < .02
+    lines, added = asyncio.run(close(0))                                # quick reads: nothing waits for it
+    assert lines == [] and added < .02

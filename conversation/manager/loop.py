@@ -105,6 +105,7 @@ class Conversation:
         self.stops = stops                  # the host's hands for a stop the model ordered (`Stops`); None: voice only
         self.waiting: Running | None = None  # the run whose ready reply waits for his voice to close (R3)
         self.focus: dict = {}               # FOCUS read while he speaks, per device: {iv, query, task} (`focus.early`)
+        self.focus_late = None              # …and a whole read that came after its turn: the next turn's (`focus.take`)
         #: the host's reading of an open voice, `(device, onset_ms) -> bool`: True when it judged that voice another
         #: person's — that voice then never holds our line. None: every open voice holds it
         self.foreign_voice = foreign_voice

@@ -185,11 +185,14 @@ where the model reads it last. `conversation/manager/focus.py`.
   (`EotHint(eager)`, the ear's TENTATIVE state, read by `Ear.tentative`) the lexical channel alone is read — it is
   local, and nothing of a voice the guards may still discard goes to the embedding provider. At most one read in
   flight per device (cancelling a task never stops its thread). By text there is no «while he speaks».
-- **At his close** the whole read (vector ∥ lexical) starts beside the run's other reads (`focus.ask`) and is waited
-  for until they are done — that time is free — and then only for what is left of `focus_ms` (250) since it was
-  asked (`focus.take`): it adds at most that, and nothing when the other reads were slower. Past it, the early read
-  stands in when it was over the same query, or the turn goes without the block. A voice discarded, or a close over
-  other words, drops what was read early.
+- **At his close it adds no wait** (the operator's priority, 2026-11-25: a quick voice). The lexical read (in voice it
+  came already from the eager end) and the whole one (vector ∥ lexical) start beside the run's other reads
+  (`focus.ask`), which the turn already pays; when those are done FOCUS takes what it has right then
+  (`focus.take`): the whole read if it arrived, else the lexical one. A whole read that arrives later is not thrown
+  away: it goes into the NEXT turn (one slot per conversation, used once), joined with that turn's own lines within
+  the line cap — the next query holds this exchange, so it is still what is being talked about. `focus_ms` is the
+  most it may add, 0 from the factory: declared in case aim is one day bought with latency. A voice discarded, or a
+  close over other words, drops what was read early.
 - **The floor is on relevance, never on the blended score** (which mixes recency, importance and weight: an important
   recent pill with nothing to do with his words would pass it): the retriever gives each row its `similarity` (cosine
   to the query) and its `lexical` share (the query's terms it holds, by the FTS channel's own term rule), and the door
@@ -202,9 +205,9 @@ where the model reads it last. `conversation/manager/focus.py`.
   nothing of his at most 0.32. The `composed` event always says the highest relevance read and how many lines stayed
   under the floor, block or not: the number is tuned on his account, not fixed from twelve phrases.
 - One embedding per read: the door reads two lanes (his memory, the dialogue), and what a real embedder answered is
-  kept a minute (`embeddings._recent`), so the second lane pays no call. At his close the embedding gets `focus_ms`
-  minus the lanes' share (`focus.LANES_MS`, 60): past it, the lexical channel still answers in time. Measured on his
-  engine before this: every read came late (two embeddings of ~200 ms each against 250).
+  kept a minute (`embeddings._recent`); a lane that asks while the call is in flight waits on that same call, and once
+  it missed its budget the next lane only looks whether it arrived (`retriever._IN_FLIGHT`). Measured on his engine
+  before this: every read came late (two embeddings of ~200 ms each).
 - A read that names its embedding budget is held to it whatever the embedder (`retriever._embed_query`; before, a
   remote embedder was waited for whatever the caller said).
 - **Nothing said twice**: never a row HIM carries (by the id `him()` returns in its block's `ref`), never today's
@@ -212,7 +215,7 @@ where the model reads it last. `conversation/manager/focus.py`.
   six lines of 160 characters. Nothing left: no block at all.
 - What FOCUS brings of HIS counts as evidence for a figure (`evidence_focus`); what we said there is `ours`, read,
   never evidence.
-- The `composed` event says what it did: `focus: {lines, ids, top, under, ms, early, reused, late}`.
+- The `composed` event says what it did: `focus: {lines, ids, top, under, ms, early, reused, late, carried}`.
 - Not built: a small model judging what goes in. It stays an option if the measure says the search alone points wrong.
 
 ## Measured before generating

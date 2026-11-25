@@ -1398,3 +1398,5 @@ _TOTAL_MAX += 15    # 2026-11-25 prompt composer F5, the wait at his close (13.1
 _PACKAGE_CEILINGS["conversation"] += 15   # same cause
 _TOTAL_MAX += 65    # 2026-11-25 F-A «nothing done without checking it» (2.1834): an act's receipt waits for its effect to be read back — `circuit.confirm` and the genesis switch `receipt_waits`, the screens' one alarm (`screen_orders.spoke/heard/wait`, rung by `state.report`)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 31  # same cause
+_TOTAL_MAX += 14    # 2026-11-25 prompt composer F5, no wait at all (13.192, the operator's priority: a quick voice): at his close FOCUS takes what it has when the run's other reads are done — the whole read, else the lexical one — and a whole read that comes later goes into the next turn (`focus.take`, `Conversation.focus_late`); `focus_ms` 0 from the factory
+_PACKAGE_CEILINGS["conversation"] += 14   # same cause

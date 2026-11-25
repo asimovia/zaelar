@@ -76,7 +76,7 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
     "the host's choice of the cover line": (("cover_pick_ms",), U + "test_a_cover_line_is_said_while_a_voice_answer_"
                                             "works::test_a_cover_chosen_late_is_never_said"),
     "FOCUS at his close": (("focus_ms",), U + "test_focus_is_what_his_memory_holds_about_his_last_exchange::"
-                           "test_a_slow_read_is_cut_at_its_wait_and_the_turn_goes_without_it"),
+                           "test_a_slow_read_never_delays_the_turn_and_comes_in_the_next_one"),
     "an act whose outcome is unknown": (("effect_unknown_ms",), U + "test_a_reservation_never_stays_open_for_"
                                          "ever::test_an_unknown_past_its_deadline_leaves_open_and_is_owed_once"),
     "an open voice of an earlier epoch": ((), U + "test_a_crash_at_any_transition_recovers::"

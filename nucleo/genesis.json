@@ -16,7 +16,7 @@
                    "conversation.timeline_low": [500, 20000], "conversation.folded_share_pct": [10, 90], "conversation.timeline_max_turns": [20, 300],
                    "conversation.episode_gap_ms": [60000, 3600000], "conversation.episode_max_turns": [2, 40],
                    "conversation.dialogue_days": [2, 365], "conversation.recall_embed_ms": [100, 10000],
-                   "conversation.focus_ms": [50, 2000], "conversation.focus_floor_pct": [10, 90],
+                   "conversation.focus_ms": [0, 2000], "conversation.focus_floor_pct": [10, 90],
                    "conversation.focus_tokens": [50, 1200]}
   },
   "persona": {
@@ -131,10 +131,10 @@
                    "reclaim_tail_ms": 3000, "effect_unknown_ms": 600000, "him_tokens": 500,
                    "timeline_hours": 16, "timeline_high": 6000, "timeline_low": 3000, "folded_share_pct": 67, "timeline_max_turns": 120,
                    "episode_gap_ms": 720000, "episode_max_turns": 10,
-                   "dialogue_days": 90, "recall_embed_ms": 1500, "focus_ms": 250, "focus_floor_pct": 40,
+                   "dialogue_days": 90, "recall_embed_ms": 1500, "focus_ms": 0, "focus_floor_pct": 40,
                    "focus_tokens": 300},
     "_thresholds": "Measured on 66 sessions (§1.6 ter: after an end with no sentence mark he goes on 93 % of the time, 86 % within 1.5 s; after one with a mark, 60 %) and on the 624 flows of the A6c bench (§1.6 quater). `collect_ms` (two typed lines closer than this are one batch) is 0: the corpus measured a fixed ~500 ms paid by every typed close, and his real gaps between lines are p10 3.8 s — a burst is handled by a newer line superseding the run.",
-    "_focus": "2026-11-25 (prompt composer F5): FOCUS, in the tail, is what his own memory holds about his last exchange, read by the engine through the memory's one door: while he speaks (the provider's eager end) its lexical channel only — nothing leaves the machine before the guards admit the turn — and at his close the whole read, waited `focus_ms`. A line goes in at `focus_floor_pct` of relevance (similarity or lexical share, never recency or importance: measured on his memory, what was his scored 0.53–1.0, what was nothing of his at most 0.32), within `focus_tokens`.",
+    "_focus": "2026-11-25 (prompt composer F5): FOCUS, in the tail, is what his own memory holds about his last exchange, read by the engine through the memory's one door: while he speaks (the provider's eager end) its lexical channel only — nothing leaves the machine before the guards admit the turn — and at his close the whole read beside the run's other reads: when they are done it takes what it has — the whole read if it arrived, else the lexical one — and adds at most `focus_ms` (0: no wait at all, the operator's priority is a quick voice); a whole read that comes later goes into the next turn. A line goes in at `focus_floor_pct` of relevance (similarity or lexical share, never recency or importance: measured on his memory, what was his scored 0.53–1.0, what was nothing of his at most 0.32), within `focus_tokens`.",
     "_recall": "2026-11-24 (prompt composer F4): the literal dialogue lives `dialogue_days` — one row per turn, whole, found by meaning in its own lane; a `recall` read waits `recall_embed_ms` for its query's embedding, then the lexical channel answers alone. `max_reads` 3: room to search, read the widget and answer.",
     "_timeline": "2026-11-24: TIMELINE, the prompt's today (docs/modules/zaelar-prompt-composer.md): how many hours back it reaches; past `timeline_high` tokens its oldest literal turns fold into episode lines until it is under `timeline_low`; what is folded keeps at most `folded_share_pct` of the low mark (the oldest episode leaves first); past `timeline_max_turns` literal turns the oldest fold too; an episode covers turns with no silence longer than `episode_gap_ms` and at most `episode_max_turns` of his (the cut memory's day ledger makes).",
     "_him_tokens": "2026-11-24: the HIM layer of the prompt (who he is: the facts about him the state reflects, the critical ones, his tastes, the salient things) holds at most this many tokens; the salient things fill what is left (docs/modules/zaelar-prompt-composer.md).",

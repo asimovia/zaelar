@@ -152,8 +152,9 @@ class Config:
     #: a `recall` read waits this long for its query's embedding; past it, the lexical channel answers alone
     recall_embed_ms: int = 1500
     # ── FOCUS (F5): what his memory holds about what he just said, read by the engine, in the tail ──
-    #: how long a run waits for it at his close; past it, what was read while he spoke (lexical), or no block
-    focus_ms: int = 250
+    #: the most it may ADD to a run once the run's other reads are done (0: nothing — it takes what it has then, and a
+    #: whole read that comes later goes into the next turn)
+    focus_ms: int = 0
     #: a line goes in only when its relevance to his words (similarity or lexical share, never recency) is this high
     focus_floor_pct: int = 40
     #: and the block holds at most this many tokens, apart from the state's

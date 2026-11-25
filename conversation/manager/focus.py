@@ -6,11 +6,11 @@ through the memory's one door (the `Memory.recall` port), and put last in the ta
     left weighs one turn and goes. No topic is kept: dogs → Paris → dogs brings dogs, then Paris, then dogs.
   · While he speaks: when the provider judges his voice about to end (`EotHint(eager)`, the ear's TENTATIVE) the
     lexical channel alone is read — it is local: nothing leaves the machine before the guards admit the turn — with at
-    most one read in flight per device (cancelling a task never stops its thread). At his close the whole read
-    (vector ∥ lexical) starts beside the run's other reads and is waited for until they are done — that time is free —
-    and then only for what is left of `focus_ms` since it was asked: it adds at most that. Past it, the early read
-    stands in when it was over the same query, or no block. A voice discarded, or a close over other words, drops
-    what was read early.
+    most one read in flight per device (cancelling a task never stops its thread). At his close the lexical read and
+    the whole one (vector ∥ lexical) start beside the run's other reads; when those are done FOCUS takes what it has —
+    the whole read if it arrived, else the lexical one — and adds no wait (`focus_ms`, 0 from the factory). A whole
+    read that arrives later goes into the NEXT turn, joined with its own lines. A voice discarded, or a close over
+    other words, drops what was read early.
   · A line goes in at `focus_floor_pct` of relevance (similarity or lexical share — never recency or importance); never
     one HIM carries (by its id), one of the dialogue TIMELINE holds (written since TIMELINE begins), nor one whose text
     HIM or TIMELINE already says. Within `focus_tokens`. Nothing left: no block.
@@ -36,9 +36,6 @@ QUERY_CHARS = 600
 HEARD_CHARS = 200
 #: the newest rows of each table read to find the last exchange: a bounded read
 EXCHANGE_ROWS = 8
-#: of the wait at his close, what the lanes' own reads keep after the embedding (measured: tens of ms): the embedding
-#: gets the rest, so past it the lexical channel still answers inside `focus_ms`
-LANES_MS = 60
 
 
 def query(turns: list[dict], words: str) -> str:
@@ -82,10 +79,11 @@ def drop(conv: "Conversation", endpoint: str) -> dict | None:
 
 
 def ask(conv: "Conversation", batch: tuple, turns: list[dict]) -> dict:
-    """At his close, as the run starts: the whole read starts BESIDE the run's other reads (`take` waits for it)."""
+    """At his close, as the run starts, beside the run's other reads: the lexical read (milliseconds; in voice it came
+    already from the eager end) and the whole one (`take` takes what has arrived)."""
     words = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in batch if e.is_user).strip()
-    asked = {"task": None, "pre": None, "t0": conv.clock.mono_ms(), "meta": {"early": False, "reused": False,
-                                                                             "late": False}}
+    asked = {"task": None, "lexical": None, "t0": conv.clock.mono_ms(),
+             "meta": {"early": False, "reused": False, "late": False, "carried": False}}
     if conv.memory is None or not words:
         return asked
     q = query(turns, words)
@@ -93,38 +91,52 @@ def ask(conv: "Conversation", batch: tuple, turns: list[dict]) -> dict:
     for endpoint in {e.endpoint for e in batch if e.is_user and e.endpoint}:
         held = conv.focus.pop(endpoint, None)              # sealed: what was read early is used now or never
         if held and held["iv"] in ivs and held["query"] == q:
-            asked["pre"] = held
+            asked["lexical"] = held["task"]
         elif held and not held["task"].done():
             held["task"].cancel()
-    asked["meta"]["early"] = asked["pre"] is not None
-    asked["task"] = asyncio.ensure_future(_whole(conv, q, words))
+    asked["meta"]["early"] = asked["lexical"] is not None
+    asked["lexical"] = asked["lexical"] or asyncio.ensure_future(_read(conv, q, words, lexical_only=True))
+    asked["task"] = asyncio.ensure_future(_read(conv, q, words))
+    for t in (asked["lexical"], asked["task"]):
+        t.add_done_callback(lambda t: t.cancelled() or t.exception())   # taken, carried or dropped: never lost
     return asked
 
 
-async def _whole(conv: "Conversation", q: str, words: str) -> list[dict]:
-    """The whole read: what fails, fails inside its task — `take` says it, the run never sees it."""
-    return await conv.memory.recall(conv.account, q, k=K, budget_ms=max(conv.cfg.focus_ms - LANES_MS, 1),
-                                    line_chars=LINE_CHARS, score_with=words)
+async def _read(conv: "Conversation", q: str, words: str, lexical_only: bool = False) -> list[dict]:
+    """A read: what fails, fails inside its task — `take` says it, the run never sees it."""
+    return await conv.memory.recall(conv.account, q, k=K, budget_ms=conv.cfg.recall_embed_ms, line_chars=LINE_CHARS,
+                                    score_with=words, lexical_only=lexical_only)
+
+
+def _got(task) -> list[dict] | None:
+    return list(task.result()) if task is not None and task.done() and not task.cancelled() and not task.exception() \
+        else None
 
 
 async def take(conv: "Conversation", asked: dict) -> tuple[list[dict], dict]:
-    """When the run's other reads are done: FOCUS has had all their time for free, and is waited only for what is left
-    of `focus_ms` since it was asked — it adds at most that. Past it, the early read stands in when it was over the
-    same query. (lines, what happened — for the `composed` event)."""
-    meta, task, pre = asked["meta"], asked["task"], asked["pre"]
+    """When the run's other reads are done — the time the turn already pays —: what FOCUS has right then, never a wait
+    more than `focus_ms` (0 from the factory: none). The whole read if it arrived, else the lexical one; the whole one
+    arriving late goes to the NEXT turn (one slot per conversation, used once), joined with that turn's own lines."""
+    meta, task = asked["meta"], asked["task"]
+    carried, conv.focus_late = _got(conv.focus_late), None
     if task is None:
         return [], meta
     left = conv.cfg.focus_ms - (conv.clock.mono_ms() - asked["t0"])
-    try:
-        lines = await asyncio.wait_for(task, max(left, 0) / 1000)
-    except asyncio.TimeoutError:
-        done = pre is not None and pre["task"].done() and not pre["task"].cancelled() and not pre["task"].exception()
-        lines = list(pre["task"].result()) if done else []
-        meta.update(reused=done, late=not done)
-    except Exception as e:  # noqa: BLE001 — a read that fails costs the block, never the run
-        lines, meta["failed"] = [], f"{type(e).__name__}"
+    if left > 0:
+        await asyncio.wait({task}, timeout=left / 1000)
+    lines = _got(task)
+    if lines is None:
+        lines = _got(asked["lexical"]) or []
+        meta["reused"] = meta["early"] and bool(lines)
+        if task.done():
+            meta["failed"] = "cancelled" if task.cancelled() else type(task.exception()).__name__
+        else:
+            meta["late"], conv.focus_late = True, task      # its turn is the next one: the exchange is still in it
+    if carried:
+        meta["carried"] = True
+        lines = lines + [x for x in carried if x["id"] not in {y["id"] for y in lines}]
     meta["ms"] = conv.clock.mono_ms() - asked["t0"]
-    return lines, meta
+    return sorted(lines, key=lambda x: -float(x.get("relevance") or 0.0))[:K], meta
 
 
 def _norm(text: str) -> str:
