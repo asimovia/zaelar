@@ -351,6 +351,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     if isinstance(order, commands.Reply):
                         r.ordered = True                 # a reply is an order: a stop after it stops nothing
                     r.judged_not_his = getattr(order, "not_his", False)
+                    if r.handed and r.handed == _real(steps):   # all it did was hand his words on: the cover answers
+                        return await cover.handed(conv, r, batch, steps)
                     if await _command(conv, r, batch, order, steps, last_try=repaired):
                         return
                     repaired, called = True, True        # one repair round, with the reason as a step
@@ -548,10 +550,6 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
     now = conv.clock.now_ms()
-    if r.handed and r.handed == _real(steps):   # all it did was hand his words on: the cover is the answer
-        await cover.handed(conv, r, batch, _real(steps),
-                           next(c.name for c, _res in reversed(steps) if getattr(c, "call_id", "") not in PSEUDO))
-        return True
     if isinstance(cmd, commands.Reply) and not str(cmd.text or "").strip():
         _emit(conv, "command", r, command="empty_reply")        # an answer he would not hear: never published
         if not last_try:

@@ -195,7 +195,7 @@ def test_task_say_hands_over_his_words_never_the_models_and_never_a_reading(door
     monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: taken.append((a, k)) or True)
     p = {"key": "b0-1", "dispatch": "", "title": "Group Trip", "state": board.WAITING, "question": "Shall I?",
          "ask_id": "ask-1", "since": 1}
-    r = _say_to(p, his, monkeypatch, text="Yes", **{"is": "yes"})
+    r = _say_to(p, his, monkeypatch, text="Yes")
     assert r.status == "ok" and r.data["delivered"] is True
     assert taken == [(("ask-1", his), {})], "his words, as he said them, with no pick"
     from nucleo import circuit

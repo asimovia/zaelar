@@ -78,14 +78,15 @@ async def _line(conv: "Conversation", r: "Running", hint: str) -> str:
 HANDED = "handed"
 
 
-async def handed(conv: "Conversation", r: "Running", batch, steps: int, hint: str) -> None:
+async def handed(conv: "Conversation", r: "Running", batch, steps: list) -> None:
     """Every act of this answer only handed his words on (its receipt `says: cover`): the model read nothing of what
     they did, so he hears the cover line alone — already said at the tool's seam, or now as the reply — never the
     model's words about it. Whoever took them tells him the rest."""
     from conversation.manager import run
+    hint = next(c.name for c, _res in reversed(steps) if getattr(c, "call_id", "") not in run.PSEUDO)
     line = "" if r.cover_said else await _line(conv, r, hint)
     _emit(conv, "command", r, command=HANDED, said=bool(line), covered=r.cover_said)
     if line:
-        await run._publish(conv, r, batch, line, steps)
+        await run._publish(conv, r, batch, line, run._real(steps))
     else:
         run._silent(conv, r, HANDED, conv.clock.now_ms())

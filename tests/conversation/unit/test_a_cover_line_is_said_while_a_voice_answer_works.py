@@ -200,7 +200,7 @@ def _handed(store, steps, receipt=HANDED) -> Harness:
 def test_by_voice_the_cover_said_at_the_seam_is_the_whole_answer(store):
     """His «yes» to a task's question: the act only hands his words to that task, which reads them. The model's words
     about it («sent!») are never said: the cover already sounded and the run closes `handed`, one of our own silences.
-    Disarm: drop the `r.handed` branch of `run._command` → the model's line is said → red."""
+    Disarm: drop the `r.handed` branch of `run._steps` → the model's line is said → red."""
     h = _handed(store, [[ToolCall("t1", "task.start", {"task": "#3"})], [reply("w_sent it")]])
     h.utter([(["w1"], 0)])
     h.settle()
