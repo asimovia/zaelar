@@ -4,8 +4,6 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
 
   start      `acts.errand.escalate_to_slowbrain`, the ONE gateway every errand is born through (its refusals, its
              parking, a stopped agent, the capability gate: all the door's)
-  resume     `pending_work.by_ids` (the model chooses among DECLARED pending rows: TASKS lists them) →
-             `request.resume`, each row from itself
   reopen     `task_recall.voice_turn`: a finished errand and its sheet brought back, or a question which
   stop       `dispatch.cancel_soon` through the row's one cancel door, by the id TASKS gives
   unschedule `pulse.scheduler.unschedule`, by its reference — said as it ended, found or not
@@ -78,27 +76,6 @@ def _start(args: dict) -> ToolResult:
     if not tid:
         return ToolResult("rejected", {"reason": "the errand door did not start it (refused, parked or stopped)"})
     return ToolResult("ok", {"task": tid, "started": request[:160]})
-
-
-def _resume(args: dict) -> ToolResult:
-    from nucleo import pending_work
-    from nucleo.request import resume
-    ids = args.get("ids") if isinstance(args.get("ids"), list) else [args.get("ids")] if args.get("ids") else []
-    rows = pending_work.by_ids(ids)
-    if not rows:
-        return ToolResult("failed", {"reason": "no_such_pending_task", "pending": [
-            {"id": r["id"], "title": r.get("title")} for r in pending_work.rows()]})
-    done = resume.resume(rows, operator_text="", apply_widget_data=_apply_widget_data)   # a widget's row by its act
-    return ToolResult("ok" if done else "rejected", {"resumed": done})
-
-
-def _apply_widget_data(widget: str, action: str, payload: dict) -> None:
-    """A widget's pending row resumed through its own declared action, on the engine's loop (its confirm gate)."""
-    import asyncio
-
-    from nucleo.acts import data_ops
-    from nucleo.conversation_host.acts_widget import _on_engine_loop
-    asyncio.run(_on_engine_loop(data_ops.dispatch_and_report(widget, action, payload)))
 
 
 def _reopen(args: dict) -> ToolResult:
@@ -268,7 +245,7 @@ def _reopen_it(row: dict, words: str) -> ToolResult:
                       if tid else {"reason": "the errand door did not reopen it", "task": tag})
 
 
-DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _start, _resume, _reopen, _stop,
+DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _start, _reopen, _stop,
                                              _unschedule, _sign_in, _note)}
 
 

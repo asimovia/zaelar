@@ -31,35 +31,23 @@ def _isolated(tmp_path, monkeypatch):
 
 def _lines() -> str:
     from nucleo import pending_work
+    from nucleo.conversation_host import memory_read
     pending_work.forget_cache()
-    return "\n".join(pending_work.prompt_lines())
+    return memory_read._open()
 
 
-def test_with_every_card_closed_the_prompt_carries_the_draft_and_its_doors():
+def test_with_every_card_closed_open_carries_the_draft_to_whom_and_what():
     data.apply_action("draft", {"contact": "partners@booking.example", "subject": "API access",
                                 "text": "Hola, queremos acceso a vuestra API de reservas. Un saludo, Zaelar"})
     block = _lines()
     assert "partners@booking.example" in block and "API access" in block, "«do you have it?» names who and what"
-    assert "queremos acceso a vuestra API" in block, "the body's excerpt rides with the row"
-    assert "mensajeria: open_draft / draft / send_draft / discard_draft" in block
-    assert '"contact": "partners@booking.example"' in block, "the payload that names THIS draft"
+    assert "held" in block and "send_draft" not in block, "information: it names no act of the manager's"
 
 
-def test_a_whatsapp_draft_in_english_is_state_too_and_the_excerpt_is_bounded():
-    from nucleo import pending_work
+def test_a_whatsapp_draft_in_english_is_state_too_and_its_line_is_bounded():
     data.apply_action("draft", {"contact": "Rowan Pike", "text": "See you at four — " + "long words " * 80})
-    block = _lines()
-    assert "Rowan Pike" in block and "See you at four" in block
-    line = next(l for l in block.splitlines() if "Rowan Pike" in l)
-    excerpt = line.split("«", 1)[1].split("»", 1)[0]
-    assert len(excerpt) <= pending_work.EXCERPT_MAX
-
-
-def test_a_row_cannot_name_an_action_its_card_does_not_declare():
-    from nucleo import pending_work
-    line = pending_work._line({"id": "mensajeria:x", "widget": "mensajeria", "title": "t", "state": "s",
-                               "verbs": ["open_draft", "launch_rockets"], "args": {}})
-    assert "open_draft" in line and "launch_rockets" not in line
+    line = next(l for l in _lines().splitlines() if "Rowan Pike" in l)
+    assert "See you at four" in line and len(line) < 160
 
 
 def test_the_card_digest_no_longer_repeats_the_held_draft():

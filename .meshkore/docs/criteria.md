@@ -687,12 +687,12 @@ below is the first kind, or it names the mechanism that replaced the second.
  asked, a learned route to it included, and silence is not a statement; a timeout names the agent and the seconds; zero
  rows with the agent's hint is `ok` with `agent_hint`, never a failure. — since 2026-10-26 · nodes 2.805 ·
  `nucleo/mesh_agents.py::agent_timeout`, `::_ask_in_turn`, `::_is_live`, `::_mark_empty`.
-- **CRIT-E19 · What is pending is STATE, and the model resumes it by id.** His tasks are the queue's, listed by `#n`
+- **CRIT-E19 · What is pending is STATE, and what a widget holds is only shown.** His tasks are the queue's, listed by `#n`
  in OPEN (`conversation_host/open_block.py`); the rows a widget holds for his word are declared by the widget itself
  (`pending_rows`, such as a draft held for his OK), read by ONE reader (`nucleo/pending_work.py`) and listed beside
- OPEN by id (`conversation_host/memory_read._open`); the model resumes them with `resume_task(ids)` — an id that is
- not a pending row fails and gives the rows back. Each row resumes from itself, through its own declared action and
- confirm gate (`request/resume`). A browser card's title is the errand's name (`navegador.tasks.set_title`). A task
+ OPEN by id (`conversation_host/memory_read._open`) as information: no act of the manager's runs one — acting on
+ it is a task like any other (a held draft is sent by `send_draft`, through its worker's exit door; 2026-11-25: the
+ manager's own resume act ran a held send with no worker). A browser card's title is the errand's name (`navegador.tasks.set_title`). A task
  that WAITS (for his answer, a worker, an echo, a time, an event) is `state=waiting` on its row with what for, since
  when and its question; a restart keeps it waiting, and only its deadline or his answer moves it. — since 2026-10-26
  (rewritten 2026-11-21, INI-078 L1) · nodes 2.807, 2.1014.

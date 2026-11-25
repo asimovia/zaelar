@@ -8,14 +8,13 @@ losing date, time, party size and area — and the worker refused it.
 
 What is pending is not in the words, it is in the STATE. His tasks are the queue's (INI-078: OPEN lists them by
 #number); what this module lists is the rows a widget holds for his word, declared by the widget itself:
-`pending_rows() -> [{id, title, state, resume: {action, payload}}]` in its data module (the mail card's held drafts,
-V2-800). Nothing here knows what a draft is. Each row resumes through its own declared action (and so through its own
-confirm gate, `request/resume`); this module only lists them. Never raises.
+`pending_rows() -> [{id, title, state}]` in its data module (the mail card's held drafts, V2-800). Nothing here knows
+what a draft is, and nothing here acts on a row: OPEN shows it, and acting on it is a task like any other (a held
+draft is sent by `send_draft`, through its worker's exit door). Never raises.
 """
 from __future__ import annotations
 
 import importlib.util
-import json
 import pathlib
 import time
 
@@ -57,7 +56,7 @@ def _widget_rows() -> list[dict]:
             continue
         try:
             for r in hook() or []:
-                if isinstance(r, dict) and r.get("id") and isinstance(r.get("resume"), dict):
+                if isinstance(r, dict) and r.get("id"):
                     out.append({**r, "source": "widget", "widget": wid, "id": f"{wid}:{r['id']}",
                                 "title": str(r.get("title") or "")[:80], "at": float(r.get("at") or 0)})
         except Exception as e:  # noqa: BLE001
@@ -77,33 +76,8 @@ def rows(now: float | None = None) -> list[dict]:
     return out
 
 
-def has_rows() -> bool:
-    """Is anything pending? What offers the `resume_task` tool this turn. Never raises."""
-    try:
-        return bool(rows())
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"pending_work: has_rows unreadable ({e})")
-        return False
-
-
 def forget_cache() -> None:
     _cache.update(at=0.0, rows=[])
-
-
-def by_ids(ids) -> list[dict]:
-    """The pending rows the model named, in its order — an id that is not a pending row is dropped (the model
-    chooses among DECLARED rows; it cannot invent one)."""
-    want = [str(i).strip() for i in (ids or []) if str(i).strip()]
-    have = {r["id"]: r for r in rows()}
-    return [have[i] for i in want if i in have]
-
-
-def prompt_lines() -> list[str]:
-    """The compact block the turn prompt carries ONLY when something is pending: ids and names, nothing else.
-    The model resumes from it with `resume_task(ids)`; each row then resumes from itself."""
-    found = rows()
-    head = ["PENDIENTE O PARADO (ids para resume_task):"] + [_line(r) for r in found] if found else []
-    return head + fact_lines()
 
 
 #: V2-807 T-12 — the hook a widget declares for what it JUST did that the agent must read as a record, whichever
@@ -131,58 +105,3 @@ def fact_lines() -> list[str]:
             continue
         out += [str(x)[:MAX_FACT_CHARS] for x in (got or [])[:MAX_FACT_LINES] if str(x).strip()]
     return out
-
-
-#: A widget row's excerpt rides the prompt every turn while the row exists: a glance, never the whole text.
-EXCERPT_MAX = 160
-
-
-def _line(r: dict) -> str:
-    """One row. A widget row may add what it holds (`excerpt`) and the actions that act on it (`verbs`, with the
-    payload that names it, `args`) — V2-807 T-10: a held draft whose card is closed is still something the agent
-    can show, edit and send, so it names those doors here and not only in the card's digest."""
-    line = f"· {r['id']} — {r.get('title') or '?'} · {r.get('state') or ''}"
-    if str(r.get("excerpt") or "").strip():
-        line += f" · «{' '.join(str(r['excerpt']).split())[:EXCERPT_MAX]}»"
-    verbs = _declared_verbs(str(r.get("widget") or ""), r.get("verbs"))
-    if verbs:
-        args = json.dumps(r.get("args") or {}, ensure_ascii=False)
-        line += f" · {r['widget']}: {' / '.join(verbs)} {args}"
-    return line
-
-
-def _declared_verbs(wid: str, verbs) -> list[str]:
-    """Only actions the widget DECLARES: a row cannot name a door the card does not have."""
-    if not wid or not isinstance(verbs, (list, tuple)):
-        return []
-    try:
-        from widgets import runtime
-        have = (runtime.get(wid) or {}).get("actions") or {}
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"pending_work: no manifest for {wid} ({e})")
-        return []
-    return [str(v) for v in verbs if str(v) in have]
-
-
-def label(row: dict) -> str:
-    """One row as the verdict reads it: what it is called, where it stands, what it delivered."""
-    bits = [str(row.get("title") or "")]
-    if row.get("state"):
-        bits.append(f"state: {row['state']}")
-    if row.get("outcome"):
-        bits.append(f"delivered: {str(row['outcome'])[:120]}")
-    return " · ".join(b for b in bits if b)
-
-
-def errand_brief(row: dict, his_words: str) -> str:
-    """The brief a resumed errand runs with — built from ITS ROW, never from utterances glued together.
-
-    His original words stay verbatim (the fidelity `errand_title` explains), and the row's own state travels with
-    them so the worker continues instead of restarting blind: what it already delivered, and his words now."""
-    head = str(row.get("brief") or row.get("title") or "").strip()
-    state = [f"state: {row.get('state')}"] if row.get("state") else []
-    if row.get("outcome"):
-        state.append(f"already delivered: {str(row['outcome'])[:600]}")
-    return (f"{head}\n\n[Resumed from its own task row ({'; '.join(state)}). His words now: «{his_words.strip()}». "
-            "Continue from what was delivered: if it is waiting for his choice, ask him for it or use the one his "
-            "words name; do not start over.]")

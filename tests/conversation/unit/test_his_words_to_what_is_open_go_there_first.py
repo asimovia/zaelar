@@ -4,7 +4,7 @@ Before any model is called, the batch's words are offered to the host's `Route` 
 decide whose they are — the switchboard over the processes in course and the rows waiting on his answer. One that
 takes them answers with its line: said, the request closed, no model paid. Nobody takes them, the doors fail or are
 late: the model answers, as always. And the task acts reach their own doors: an errand by the one errand gateway, a
-stop by the one cancel door, a resume only among the DECLARED pending rows.
+stop by the one cancel door.
 """
 from __future__ import annotations
 
@@ -52,10 +52,9 @@ def test_words_nobody_takes_or_a_failing_door_go_to_the_model(store, line):
 
 
 def test_the_task_acts_reach_their_one_doors(monkeypatch):
-    from nucleo import dispatch, pending_work
+    from nucleo import dispatch
     from nucleo.acts import errand
     from nucleo.conversation_host import acts_tasks
-    from nucleo.request import resume as resume_turn
     from nucleo.request import stop_row
     seen = {}
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: seen.setdefault("errand", req) and 7)
@@ -63,15 +62,9 @@ def test_the_task_acts_reach_their_one_doors(monkeypatch):
     monkeypatch.setattr(stop_row, "stopped_by_his_turn", lambda tids, words=None: seen.update(ended=tids, why=words))
     from nucleo.conversation_host import routing
     monkeypatch.setitem(routing._last, "said", "w_stop the flat one")             # his words reach the stop's record
-    monkeypatch.setattr(pending_work, "rows", lambda: [{"id": "p1", "title": "w_flat"}])
-    monkeypatch.setattr(pending_work, "by_ids", lambda ids: [r for r in [{"id": "p1"}] if r["id"] in ids])
-    monkeypatch.setattr(resume_turn, "resume", lambda rows, **kw: [r["id"] for r in rows])
     assert acts_tasks.run("start", {"request": "w_find_a_flat"}).data == {"task": 7, "started": "w_find_a_flat"}
     assert acts_tasks.run("stop", {"task": "all"}).data == {"stopped": ["t3"]} and seen["ended"] == ["t3"]
     assert seen["why"] == "w_stop the flat one"
-    assert acts_tasks.run("resume", {"ids": ["p1"]}).data == {"resumed": ["p1"]}
-    other = acts_tasks.run("resume", {"ids": ["w_invented"]})                   # only a DECLARED pending row
-    assert other.status == "failed" and other.data["pending"] == [{"id": "p1", "title": "w_flat"}]
 
 
 def test_a_note_for_support_keeps_his_words_and_sends_the_report(monkeypatch):

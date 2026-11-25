@@ -100,20 +100,15 @@ def test_his_column_is_the_queue_in_opens_order_with_its_numbers():
                                                            open_block.text().split("\n")] == [f"#{x}" for x in nums]
 
 
-def test_a_widgets_held_row_resumes_through_its_own_act(monkeypatch):
+def test_a_widgets_held_row_is_listed_and_no_act_of_the_manager_resumes_it(monkeypatch):
+    """A row a widget holds for his word (a draft written, not sent) is information in OPEN: acting on it is a task
+    like any other. Measured 2026-11-25: the manager's own `resume_task` ran a held `send_draft` with no worker."""
     from nucleo import pending_work
-    from nucleo.acts import data_ops
-    row = {"id": "mail:1", "source": "widget", "widget": "w_mail", "title": "a held draft",
-           "resume": {"action": "send_draft", "payload": {"id": 1}}}
-    monkeypatch.setattr(pending_work, "by_ids", lambda ids: [row])
-    ran = []
-
-    async def dispatch_and_report(widget, action, payload):
-        ran.append((widget, action, payload))
-    monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch_and_report)
-    monkeypatch.setattr("nucleo.conversation_host.acts_widget._on_engine_loop", lambda coro: coro)
-    r = acts_tasks._resume({"ids": ["mail:1"]})
-    assert ran == [("w_mail", "send_draft", {"id": 1})] and r.status == "ok"
+    from nucleo.conversation_host import memory_read
+    from nucleo.conversation_host.declared import declared
+    monkeypatch.setattr(pending_work, "rows", lambda: [{"id": "w_mail:1", "source": "widget", "title": "w_a held draft"}])
+    assert "[w_mail:1] · widget · held · w_a held draft" in memory_read._open()
+    assert "resume" not in acts_tasks.DOORS and "resume_task" not in declared()["acts"]
 
 
 @pytest.fixture(autouse=True)

@@ -84,14 +84,11 @@ def recipients_of(action: str, payload: dict | None = None) -> list[str]:
 
 
 def pending_rows() -> list[dict]:
-    """What this card holds for his word, for `nucleo/pending_work.py` (V2-799, V2-807): each held draft, its excerpt,
-    the actions that show/rewrite/send/drop it by recipient, and how it resumes — its own `send_draft`, through the
-    same confirm gate. This row is the one place a held draft reaches the prompt."""
+    """What this card holds for his word, for `nucleo/pending_work.py` (V2-799, V2-807): each held draft — to whom
+    and what. This row is the one place a held draft reaches the prompt (OPEN); sending it is a task (`send_draft`)."""
     try:
         return [{"id": d["key"], "title": f"{d['platform'] or 'message'} → {d['to']}: {d['subject'] or d['text'][:60]}",
-                 "state": "draft waiting for his OK", "at": d["at"], "excerpt": d["text"],
-                 "verbs": ["open_draft", "draft", "send_draft", "discard_draft"], "args": {"contact": d["to"]},
-                 "resume": {"action": "send_draft", "payload": {"contact": d["to"]}}}
+                 "state": "draft waiting for his OK", "at": d["at"]}
                 for d in _held.held(load_db()) if d["to"]]
     except Exception as e:  # noqa: BLE001
         _held.logger.info(f"pending_rows unreadable ({e})")

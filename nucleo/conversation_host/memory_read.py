@@ -171,11 +171,12 @@ def _days() -> str:
 
 
 def _open() -> str:
-    """What is open for him, each task by its #number (INI-078 S3, `open_block`), and the rows a widget holds."""
+    """What is open for him, each task by its #number (INI-078 S3, `open_block`), and the rows a widget holds for his
+    word (a draft written and not sent): information — sending one is a task like any other (`send_draft`)."""
     from nucleo import pending_work
     from nucleo.conversation_host import open_block
     held = [f"[{p['id']}] · {p.get('source') or 'widget'} · held · {str(p.get('title') or '')[:90]}"
-            for p in pending_work.rows()[:6]]        # what `resume_task` resumes, through the widget's own act
+            for p in pending_work.rows()[:6]]
     return "\n".join(x for x in (open_block.text(), *held) if x)
 
 

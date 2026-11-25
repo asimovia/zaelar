@@ -38,7 +38,7 @@ def _isolated(tmp_path, monkeypatch):
 def _facts() -> str:
     from nucleo import pending_work
     pending_work.forget_cache()
-    return "\n".join(pending_work.prompt_lines())
+    return "\n".join(pending_work.fact_lines())
 
 
 def _left(platform: str, chat: str, name: str, body: str, ago: float = 30):

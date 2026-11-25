@@ -335,26 +335,6 @@
     "surface": "nucleo.surfaces:_QUESTION.criteria"
    }
   },
-  "resume_task": {
-   "act": "errand.resume", "done_when": {"started": "the task resumes: its ending is judged at its close"},
-   "door": "task",
-   "op": "resume",
-   "about": "resume a row a widget holds for his word, by its id in OPEN (a held draft): it goes through that widget's own action",
-   "schema": {
-    "type": "object",
-    "required": [
-     "ids"
-    ],
-    "properties": {
-     "ids": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     }
-    }
-   }
-  },
   "reopen_task": {
    "act": "errand.reopen", "done_when": {"started": "the task reopens: its ending is judged at its close"},
    "door": "task",
@@ -979,7 +959,7 @@
  "route_class": {
   "_comment": "INI-078 segregation S1: what the one decider's acts say about his batch — B a new task, C words to a task already open, D a change to the queue; an act in none of them (or no act) is A, the conversation (`route.class_of`)",
   "B": ["start_task", "build_widget"],
-  "C": ["task_say", "resume_task", "reopen_task"],
+  "C": ["task_say", "reopen_task"],
   "D": ["stop_task", "task_priority", "task_move"]
  },
  "task_acts": [
