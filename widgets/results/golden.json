@@ -4,6 +4,9 @@
     "items": "list",
     "subtitle": "str",
     "tab_words": "str",
-    "title": "str"
+    "title": "str",
+    "sources": "list",
+    "criteria": "dict",
+    "progress": "dict"
   }
 }
