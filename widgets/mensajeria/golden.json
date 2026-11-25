@@ -1,7 +1,10 @@
 {
   "view_data_shape": {
     "count": "int",
+    "email_signature": "list",
     "items": "list",
+    "media_days": "int",
+    "notify_policy": "dict",
     "platforms": "dict",
     "updated": "str"
   }

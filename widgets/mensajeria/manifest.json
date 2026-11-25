@@ -94,10 +94,9 @@
         "output.answer"
       ]
     },
-    "show_view": {
+    "show_view": {"done_when": {"widget": "mensajeria", "field": "report.kind", "is": "{kind}"},
       "direct": true,
       "desc": "FILTRA lo que se ve por CANAL y PERIODO y CONTESTA («¿tengo whatsapps nuevos?», «do I have new WhatsApp messages?», «show me only today's emails»): platform email|whatsapp|telegram + window_h en horas (24 = hoy). 'all' vuelve a la LISTA PRINCIPAL unificada (y cierra el chat abierto). Devuelve los chats que casan en `result.chats` para que respondas con sus nombres. Es obligatoria para eso — mostrar el widget de nuevo NO cambia la vista. `window_h` (HORAS) fija el CRITERIO de esa vista: enseña las CONVERSACIONES con actividad en esa ventana (72 = últimos 3 días; 0 lo quita) — queda fijado por plataforma hasta cambiarlo, y devuelve las que casan en `result.activity`",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "platform": "string ('all' = lista principal | whatsapp | telegram | email)",
         "window_h": "number opcional (horas de la ventana de actividad; 72 = 3 días; 0 = quitar el criterio)",
@@ -125,18 +124,17 @@
       "view": true,
       "worker": false
     },
-    "close": {
+    "close": {"done_when": {"widget": "mensajeria", "field": "report.thread_open", "expect": "absent"},
       "direct": true,
       "desc": "Cierra el chat abierto y VUELVE a la lista de chats",
       "hint": "closes the open chat, back to the list",
       "on": ["thread", "group"],
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "safe": true,
       "view": true,
       "worker": false
     },
-    "read": {
+    "read": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
       "desc": "Con un chat ABIERTO: marca como leído el mensaje N de ese chat (propaga a su app real — quita el no-leído en WhatsApp/Telegram/correo)",
       "payload": {
@@ -144,7 +142,7 @@
       },
       "safe": true
     },
-    "unread": {
+    "unread": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
       "ref": "from",
       "desc": "ESCRIBE en su app real: marca SIN LEER un mensaje ya leído (el N de la lista o el ABIERTO) — «déjalo como no leído», «mark it unread». NO contesta si hay mensajes nuevos ni sin leer: eso es show_view",
@@ -155,7 +153,7 @@
       },
       "safe": true
     },
-    "readchat": {
+    "readchat": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
       "desc": "Marca TODO el chat N como leído (en su app real) sin necesidad de abrirlo",
       "payload": {
@@ -163,7 +161,7 @@
       },
       "safe": true
     },
-    "dismiss": {
+    "dismiss": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
       "direct": true,
       "desc": "Solo OCULTA el mensaje N de ESTA lista; nunca sale ni borra un grupo o un chat de su app — «quítalo de aquí». «Déjalo sin leer» NO es esto: eso es `unread`",
       "how": "«Elimina / borra / sal del grupo X» NO es esto: eso es `leave_group`.",
@@ -172,13 +170,13 @@
       },
       "safe": true
     },
-    "clear": {
+    "clear": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
       "desc": "Marca como leído TODO lo visible (todos los chats) y vacía la bandeja",
       "payload": {},
       "safe": true
     },
-    "archive": {
+    "archive": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
       "desc": "ARCHIVA el correo N en el buzón REAL (sale de Recibidos allí también). Solo email; para WhatsApp/Telegram usa read o dismiss",
       "payload": {
@@ -186,7 +184,7 @@
       },
       "safe": true
     },
-    "trash": {
+    "trash": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
       "direct": true,
       "desc": "BORRA el correo N en el buzón REAL (a la papelera del proveedor). Solo email. Es permanente en la práctica",
       "payload": {
@@ -195,7 +193,7 @@
       "confirm": true,
       "confirm_q": "¿Borro ese correo de tu buzón real? Irá a la papelera del proveedor."
     },
-    "hide": {
+    "hide": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
       "direct": true,
       "desc": "Silencia un canal entero: oculta todos sus mensajes actuales y futuros sin marcarlos como leídos en la app",
       "payload": {
@@ -204,7 +202,7 @@
       "safe": true,
       "worker": false
     },
-    "unhide": {
+    "unhide": {"done_when_unreadable": "the muted channels are a list of the view, and the grammar reads a row's absence only from a declared collection",
       "direct": true,
       "desc": "Reactivar un canal silenciado para que sus mensajes vuelvan a aparecer",
       "payload": {
@@ -237,7 +235,7 @@
         "expect": "added"
       }
     },
-    "draft": {
+    "draft": {"done_when": {"widget": "mensajeria", "field": "report.screen", "is": "compose"},
       "direct": true,
       "event": "messaging.draft_write",
       "desc": "Escribe un mensaje en el CUADRO del widget SIN enviarlo: respuesta (n) o mensaje NUEVO a una persona (contact). Dile «ya está escrito, revísalo y dime si lo mando ya o cuándo».",
@@ -298,7 +296,7 @@
       ],
       "slots": {"recipient": {"key": "contact", "from": "his_words"}, "draft": {"key": "key", "from": "held"}}
     },
-    "cancel_send": {
+    "cancel_send": {"done_when_unreadable": "a scheduled send waits in the card's queue, which no declared collection lists",
       "direct": true,
       "desc": "Cancela un envío PROGRAMADO para más tarde que aún no ha salido — el de la persona que nombre (contact) o, si solo hay uno, ese.",
       "payload": {
@@ -447,7 +445,7 @@
         "expect": "added"
       }
     },
-    "set_notify": {
+    "set_notify": {"done_when": {"widget": "mensajeria", "field": "notify_policy", "expect": "changed"},
       "direct": true,
       "desc": "Configura DOS cosas por canal, que son distintas: qué mensajes te INTERRUMPEN avisándote (notify: never|direct|important|all; por defecto never, nadie interrumpe) y si ese aviso puede hablarse en voz alta (speak). Y aparte, qué mensajes salen en el RESUMEN, la lista unificada sin filtro (highlight: direct|important|all; por defecto direct, solo lo dirigido a ti). No borra ni oculta nada: todos los mensajes siguen entrando y se ven en la sección de su canal.",
       "payload": {
@@ -461,7 +459,7 @@
       "usage": "«Avísame cada vez que llegue un mensaje» → set_notify {platform:'email', notify:'all'}. «De Telegram avísame solo de mensajes directos» → {platform:'telegram', notify:'direct'}. «Que WhatsApp no me interrumpa hablando» → {platform:'whatsapp', speak:false}. «Enséñame también lo importante en la lista principal» → {platform:'email', highlight:'important'}. Para silenciar UN chat concreto usa hide, no esto.",
       "worker": false
     },
-    "load_more": {
+    "load_more": {"done_when_unreadable": "the card reports no count of the rows it shows",
       "direct": true,
       "desc": "Trae MENSAJES ANTERIORES de la conversación abierta desde la app real (Telegram/correo/WhatsApp): «cárgame los anteriores», «tráeme los mensajes de antes», «¿qué me dijo la semana pasada?». No inventa nada: se los pide al conector",
       "payload": {
@@ -471,7 +469,7 @@
       "safe": true,
       "worker": false
     },
-    "chats_more": {
+    "chats_more": {"done_when_unreadable": "the card reports no count of the rows it shows",
       "direct": true,
       "desc": "Enseña MÁS CHATS en la lista de conversaciones de WhatsApp o Telegram: los siguientes, más antiguos. Para «enséñame más chats», «carga más conversaciones»; no son los mensajes de un chat abierto (eso es load_more)",
       "payload": {
@@ -481,7 +479,7 @@
       "safe": true,
       "worker": false
     },
-    "set_media_days": {
+    "set_media_days": {"done_when": {"widget": "mensajeria", "field": "media_days", "is": "{days}"},
       "direct": true,
       "desc": "Cuántos DÍAS se guardan en este dispositivo las fotos, vídeos, audios y adjuntos descargados de la mensajería; los más antiguos se borran de aquí y siguen en el móvil. Para «guarda las fotos un mes», «no borres los vídeos» (0 = siempre)",
       "payload": {
@@ -490,7 +488,7 @@
       "safe": true,
       "worker": false
     },
-    "set_signature": {
+    "set_signature": {"done_when": {"widget": "mensajeria", "field": "email_signature", "expect": "changed"},
       "direct": true,
       "desc": "Fija la firma de EMAIL entera, una línea por elemento (ej. nombre / cargo / contacto). Se añade sola a cada correo que se envíe, nunca por el operador ni por Gmail — no lo prometas dos veces",
       "payload": {
@@ -498,7 +496,7 @@
       },
       "worker": false
     },
-    "set_signature_line": {
+    "set_signature_line": {"done_when": {"widget": "mensajeria", "field": "email_signature", "has": "{text}"},
       "direct": true,
       "desc": "Pone o cambia UNA línea de la firma de email (1ª, 2ª, 3ª…) sin tocar las demás — para cuando la dicta línea a línea: «en la primera pon mi nombre, en la segunda mi cargo»",
       "payload": {
@@ -507,7 +505,7 @@
       },
       "worker": false
     },
-    "clear_signature": {
+    "clear_signature": {"done_when": {"widget": "mensajeria", "field": "email_signature", "expect": "absent"},
       "direct": true,
       "desc": "Borra la firma de email entera",
       "confirm_q": "¿Borro tu firma de correo entera?",
@@ -515,7 +513,7 @@
       "confirm": true,
       "worker": false
     },
-    "fetch_now": {
+    "fetch_now": {"done_when_unreadable": "the connector writes no landing of the fetch yet",
       "direct": true,
       "desc": "PIDE al conector de esa plataforma que traiga YA las conversaciones con actividad reciente («chupa/refresca más mensajes del conector»): telegram y email. WhatsApp NO lo soporta (su transporte solo empuja en tiempo real; de un chat concreto sí hay load_more). Llegan a las conversaciones en unos segundos y se avisa al terminar",
       "payload": {
@@ -543,10 +541,9 @@
       },
       "safe": true
     },
-    "mail_folder": {
+    "mail_folder": {"done_when_unreadable": "the card reports that a mail list is shown, not which folder (the state's filter cell, level 1)",
       "direct": true,
       "desc": "Abre una CARPETA del correo como un cliente de correo: «enséñame los enviados», «abre la papelera», «enséñame promociones».",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "how": "`folder` = inbox | flagged | drafts | sent | archive | all | junk | trash o una carpeta suya; `category` = una categoría de la bandeja SOLO si `result.categories` la trae. Devuelve `result.messages` y los no leídos reales en `result.unread`.",
       "payload": {
         "folder": "string (inbox | drafts | sent | … | nombre de carpeta)",
@@ -556,7 +553,7 @@
       "view": true,
       "worker": false
     },
-    "mail_sort": {
+    "mail_sort": {"done_when_unreadable": "the card's view lists no sorting rules to read the change from",
       "direct": true,
       "desc": "Cambia SUS criterios de las categorías de la bandeja: «los de Amazon que vayan a Principal», «no me enseñes Social», «quita esa regla». Se guarda como regla suya y NO mueve nada en su buzón real.",
       "how": "Las categorías son las que da el proveedor (por defecto, las de Gmail tal cual). «los de Amazon que vayan a Principal» → from + to; «no me enseñes Social» → hide; «vuelve a enseñarme Social» → show; «quita esa regla» → forget.",
@@ -573,7 +570,7 @@
       ],
       "worker": false
     },
-    "mail_more": {
+    "mail_more": {"done_when_unreadable": "the card reports no count of the rows it shows",
       "direct": true,
       "desc": "Carga los siguientes mensajes (más antiguos) de la carpeta de correo abierta",
       "payload": {},
@@ -593,19 +590,17 @@
       "view": true,
       "worker": false
     },
-    "mail_back": {
+    "mail_back": {"done_when": {"widget": "mensajeria", "field": "report.thread_open", "expect": "absent"},
       "direct": true,
       "desc": "Desde un correo o un borrador abierto, VUELVE a la lista de su carpeta («vuelve a la bandeja», «atrás»)",
       "on": ["letter", "compose"],
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "safe": true,
       "view": true,
       "worker": false
     },
-    "open_draft": {
+    "open_draft": {"done_when": {"widget": "mensajeria", "field": "report.screen", "is": "compose"},
       "desc": "Abre un BORRADOR que está a medias ocupando todo el widget: «abre el borrador», «enséñame el correo que tenía pendiente para X». Sin `contact` abre el más reciente.",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "how": "El widget enseña destinatario, asunto, texto y los botones Enviar / Guardar / Descartar.",
       "row_verb": true,
       "payload": {
