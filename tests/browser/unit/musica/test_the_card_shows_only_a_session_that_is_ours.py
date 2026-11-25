@@ -97,7 +97,7 @@ def test_here_is_what_our_player_sounds_never_another_device(world, monkeypatch)
     says = page_player(monkeypatch)
     page = {"source": {"provider": "youtube"}, "yt": {"videoId": "abc", "title": "Creep"}}
     store.save("musica", page)
-    assert md._live_fields(page)["here"]["title"] == "", "V2-873: the song picked is not what sounds — the page player says that"
+    assert md._live_fields(page)["here"] == {}, "V2-873: the song picked is not what sounds — unknown until the page player says"
     says(playing=True, playing_id="abc", muted=False)
     assert md._live_fields(page)["here"] == {"title": "Creep", "source": "youtube"}
     says(muted=True)

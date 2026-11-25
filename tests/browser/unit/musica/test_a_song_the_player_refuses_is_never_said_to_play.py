@@ -46,7 +46,7 @@ def _here():
 
 
 def test_our_pick_refused_is_replaced_by_the_next_his_words_find(store_tmp):
-    assert not _here()["title"], "the pick alone sounds nothing: only the page player's report does"
+    assert _here() == {}, "the pick alone with no screen reporting it is unknown: only the page player's report says"
     r = md.apply_action("player_error", {"code": "150", "videoId": _DEAD})
     yt = md._load_db()["yt"]
     assert r["swapped_to"] == _NEXT and yt["videoId"] == _NEXT and not yt["player_error"]
@@ -92,7 +92,7 @@ def test_what_sounds_here_is_what_the_page_player_says_it_plays(store_tmp, monke
     db = md._load_db()
     db["yt"]["query"] = query
     md._persist(db)
-    assert not _here()["title"], "picked, not reported: nothing sounds"
+    assert _here() == {}, "picked, no screen reports it: unknown, never silent"
     says = page_player(monkeypatch, "desktop:aa11")
     says(playing=True, playing_id="OTHERVID001", muted=False)
     assert not _here()["title"], "a report about another song is not this one sounding"
@@ -112,7 +112,7 @@ def test_a_spotify_device_reads_as_before_and_a_library_file_sounds_when_its_aud
     store.save("musica", {"yt": {}, "local": {"src": "/api/library/a.mp3", "title": "A song", "paused": False, "seq": 1}})
     monkeypatch.setattr(md, "_now_playing", lambda: None)
     live = md._live_fields(md._load_db())
-    assert live["mode"] == "local" and live["here"]["title"] == "", "a file picked is not a file heard"
+    assert live["mode"] == "local" and live["here"] == {}, "a file picked is not a file heard: unknown until reported"
     page_player(monkeypatch, "desktop:aa11")(playing=True, muted=False)
     assert md._live_fields(md._load_db())["here"] == {"title": "A song", "source": "local"}
 

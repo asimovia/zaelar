@@ -114,10 +114,14 @@ def _here(mode: str, loc: dict, yt: dict, now: "dict | None", away: dict) -> dic
     every start declares its title CHANGED (manifest `done_when`), so a start is met only when the asked music sounds
     on our side: another device of the account changing songs never satisfies it (live 2026-11-08: `now_playing`
     changed on a household speaker and the harness called a request met while nothing played here)."""
-    # Nothing sounding is a VALUE ("" title), never a missing key: a missing key reads as «unverifiable», and a failed
-    # start must read unmet. In the page, what sounds is what its player REPORTS (V2-884 C2d: the state door, never
-    # the order): playing and not silent — and, for a song, the song the page player says it plays.
+    # Nothing sounding is a VALUE ("" title) when it is KNOWN: a failed start a screen reports must read unmet. In the
+    # page, what sounds is what its player REPORTS (V2-884 C2d: the state door, never the order): playing and not
+    # silent — and, for a song, the song the page player says it plays. With no screen reporting the page player,
+    # nobody knows: no title at all, read «unverifiable», never «silent» (plan estado-UI S1, circuit C03).
     heard = _page_reports()
+    if not heard and ((mode == "local" and loc.get("src")) or
+                      (mode == "youtube" and yt.get("videoId") and not yt.get("player_error"))):
+        return {}
     if mode == "local" and loc.get("src") and heard.get("playing") is True and heard.get("muted") is not True:
         return {"title": loc.get("title") or loc.get("src", ""), "source": "local"}
     if mode == "youtube" and yt.get("videoId") and not yt.get("player_error") and heard.get("playing") is True \

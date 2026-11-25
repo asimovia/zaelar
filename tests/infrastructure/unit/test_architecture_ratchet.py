@@ -1542,3 +1542,4 @@ _PACKAGE_CEILINGS["conversation"] += 1                # 2026-11-25 (13.171, live
 _TOTAL_MAX += 4      # same, measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 26             # 2026-11-25 (2.1839, circuit C03, operator's yes): a later order of his on the same card, in another turn, relieves an earlier one still owed — its declared next step never runs (`circuit._relieved`, `served_writes.ordered_since`, the step marked `served_writes.STEP`)
 _TOTAL_MAX += 21     # same, measured (+2 in widgets/producers: a stop's suspension is noted as his write)
+_TOTAL_MAX += 4      # 2026-11-25 (plan estado-UI S1, circuit C03): with no screen reporting the page player, what sounds here is unknown, never «silent» (`musica.now_playing._here`)
