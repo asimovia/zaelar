@@ -83,17 +83,20 @@ annotated on `conv_run/claims_unsourced` (which, why, and its source: `ours` whe
 line, the silent close — runs only with the `claims_block` preference on (genesis `conversation.prefs`, a factory row
 of the rules table like `reply_voice_to_text`: a value, read at each reply).
 
-In shadow, two figures are still ACTED on (the operator's decision, 2026-11-25; preference `cut_unsourced_figures`, on
-from the factory): (a) one the model DECLARED as a datum it read (not derived) whose VALUE is in no source at all —
-any read still valid, his words, TIMELINE, HIM, FOCUS, NOW: a stale citation with the value in sight is no invention;
-(b) an IDENTIFIER it did not declare — a run of at least 7 digits written with no decimal or thousands mark, a phone,
-an account, a code (`figures.identifiers`, digits only; spaces or apostrophes between its groups are fine) — that no
-source holds (text evidence keeps its identifiers). One round tells the model which figure has no source and to read
-it or say it will look it up, the reads open (`figures_round`); still none, only the sentence that carries it leaves —
-cut by the marks the ear reads as a sentence's end (`figures.sentences`, through `Words.sentences`) — the language's
-`figure_looked_up` line goes in its place and the rest goes out (`figures_cut`); a reply that was only that sentence is
-the line. Never silence, never the whole reply replaced. A year, a height, a count it did not declare — general
-knowledge — go out untouched, annotated. Evidence is what a read of this conversation
+In shadow, an INVENTED IDENTIFIER is still acted on (the operator's decision, 2026-11-25; preference
+`cut_unsourced_identifiers`, on from the factory): a phone, an account, a code the model did not declare —
+`figures.identifiers`: at least 7 digits in groups joined as a phone is written (a space, a point, a dash, a
+parenthesis), not a number written as one («3.223.000») nor a date — that no source holds (text evidence keeps its
+identifiers; with its prefix or without it, one holding the other is the same: «+34 611…» is his «611…»). One round
+tells the model which figure has no source and to read it, say it will look it up, or declare it derived if it
+computed it, the reads open (`figures_round`); still none, only the sentence that carries it leaves — cut by the
+marks the ear reads as a sentence's end (`figures.sentences`, through `Words.sentences`) — the language's
+`figure_looked_up` line goes in its place and the rest goes out (`figures_cut`, with how many sentences it took); a
+reply that was only that sentence is the line. Never silence, never the whole reply replaced. The same for a figure
+the model DECLARED as a datum read whose value — said as a person says it (`_value_in`) — is in no source is built
+and OFF (`cut_unsourced_declared`): it depends on what the model chooses to declare («what is 17 times 3?» declared
+51 without `derived`), and how many of those are inventions was not measured. A year, a height, a count it did not
+declare — general knowledge — go out untouched, annotated. Evidence is what a read of this conversation
 returned while still valid (one session, `evidence_ttl_ms`, counted `evidence_earlier_run` when it is not this run's),
 his own entries, read as text (counted `evidence_his_words`), and what the engine put in the prompt from its own
 stores — TIMELINE's lines of what ended, its clock times and what he said there (`evidence_timeline`), and HIM

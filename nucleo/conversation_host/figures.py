@@ -62,20 +62,63 @@ def _readings(run: str) -> set[float]:
     return {x for p in pieces.split("|") if p for x in _readings(p)}
 
 
-#: an IDENTIFIER: a run of at least this many digits written with no decimal or thousands mark — a phone, an account,
-#: a code (spaces or apostrophes between its groups are fine). Never general knowledge: a year, a height, a count are
-#: shorter or written as numbers («3.223.000 inhabitants» is not one).
-ID_DIGITS = 7
+#: an IDENTIFIER: at least this many digits in groups joined as a phone is written — a space, a point, a dash, a
+#: parenthesis (`ID_JOINS`, at most `ID_GAP` of them between two groups) — that is not a number written as one
+#: («3.223.000 inhabitants», «1,5»: only points or commas, well formed), a date («2026-11-25», «25.11.2026») nor a
+#: range («1936-1939», «9.00-14.00»: one dash between two numbers — a phone with dashes carries two or more; a lone
+#: «611-000777» is lost, a known limit).
+#: A phone, an account, a code: never general knowledge. A run of its own, apart from `_runs`, which reads numbers.
+ID_DIGITS, ID_JOINS, ID_GAP = 7, " .-()\u00a0", 3
 
 
 def identifiers(text: str) -> tuple[str, ...]:
-    """The identifiers a text carries, each as its digits only: «611 00 01 11» → «611000111»."""
-    out: list[str] = []
-    for run, _neg in _runs(str(text or "")):
-        digits = "".join(c for c in run if c.isdigit())
-        if len(digits) >= ID_DIGITS and not any(c in MARKS for c in run) and digits not in out:
+    """The identifiers a text carries, each as its digits only: «611 00 01 11», «611.00.01.11», «611-000-111»,
+    «(611) 00 01 11» → «611000111»; «+34 611 00 01 11» → «34611000111» (a source holds it when one contains the
+    other, `claims.unsourced`)."""
+    text, out, i = str(text or ""), [], 0
+    while i < len(text):
+        if not text[i].isdigit():
+            i += 1
+            continue
+        groups, j = [], i
+        while True:
+            k = j
+            while k < len(text) and text[k].isdigit():
+                k += 1
+            groups.append(text[j:k])
+            m = k
+            while m < len(text) and text[m] in ID_JOINS and m - k < ID_GAP:
+                m += 1
+            if not (k < m < len(text) and text[m].isdigit()):
+                break
+            j = m
+        run, digits = text[i:k], "".join(groups)
+        if (len(digits) >= ID_DIGITS and not _a_number(run) and not _a_date(groups) and not _a_range(run)
+                and digits not in out):
             out.append(digits)
+        i = k
     return tuple(out)
+
+
+def _a_number(run: str) -> bool:
+    """A run written as a number: its only marks are points or commas, and it reads well formed one way."""
+    marks = {c for c in run if not c.isdigit()}
+    return bool(marks) and marks <= set(MARKS) and any(_read(run, d) is not None for d in MARKS)
+
+
+def _a_range(run: str) -> bool:
+    """One dash between two numbers: each half up to four digits (a year, an hour) or a number written as one."""
+    halves = run.split("-")
+    return len(halves) == 2 and all(
+        (h.strip().isdigit() and len(h.strip()) <= 4) or (_a_number(h.strip())) for h in halves)
+
+
+def _a_date(groups: list[str]) -> bool:
+    """Three groups, a year of four digits at one end, a day and a month of one or two."""
+    if len(groups) != 3:
+        return False
+    sizes = [len(g) for g in groups]
+    return (sizes[0] == 4 and sizes[1] <= 2 and sizes[2] <= 2) or (sizes[2] == 4 and sizes[0] <= 2 and sizes[1] <= 2)
 
 
 def sentences(text: str) -> list[str]:

@@ -307,27 +307,30 @@ def _spoken(hour: int, minute: int) -> tuple[float, ...]:
     return (float(hour), float(minute), float(twelve), round(hour + minute / 100, 2), round(twelve + minute / 100, 2))
 
 
-def unsourced(conv, text: str, claims, evidence: dict) -> list[tuple[str, float | str]]:
-    """The operator's decision (2026-11-25): the figures of a reply it may not say as they are — (a) one the model
-    DECLARED as a datum it read (not derived) whose VALUE is in no source at all (any read still valid, his words,
-    TIMELINE, HIM, FOCUS, NOW: a stale citation with the value in sight is no invention); (b) an IDENTIFIER it did not
-    declare — a long run of digits, a phone, an account, a code (`figures.identifiers`) — that no source holds. A
-    year, a height, a count it did not declare is never one: general knowledge goes out, annotated. [(case, figure)]."""
-    seen = [x for ev in evidence.values() for x in (*ev.numbers, *ev.percents, ev.value) if x is not None]
-    ids = {i for ev in evidence.values() for i in ev.identifiers}
-    out: list[tuple[str, float | str]] = [("a", c.value) for c in claims if not c.derived
-                                          and math.isfinite(c.value) and c.value not in seen]
-    return out + [("b", i) for i in conv.figures(text)[2] if i not in ids and ("b", i) not in out]
+def unsourced(conv, text: str, claims, evidence: dict, *, declared: bool, identifiers: bool) -> list:
+    """The operator's decision (2026-11-25): the figures of a reply it may not say as they are — (a) `declared`: one
+    the model DECLARED as a datum it read (not derived) whose value is in no source at all, said as a person says it
+    (`_value_in`: rounded, in a scale) — any read still valid, his words, TIMELINE, HIM, FOCUS, NOW: a stale citation
+    with the value in sight is no invention; (b) `identifiers`: an IDENTIFIER it did not declare — a phone, an
+    account, a code (`figures.identifiers`) — that no source holds; with its prefix or without it, one holding the
+    other is the same. A year, a height, a count it did not declare is never one. [(case, figure)]."""
+    seen = tuple(x for ev in evidence.values() for x in (*ev.numbers, *ev.percents, ev.value) if x is not None)
+    held = {i for ev in evidence.values() for i in ev.identifiers}
+    out: list[tuple[str, float | str]] = [("a", c.value) for c in claims if declared and not c.derived
+                                          and math.isfinite(c.value) and not _value_in(c.value, seen)]
+    return out + [("b", i) for i in (conv.figures(text)[2] if identifiers else ())
+                  if not any(i in h or h in i for h in held) and ("b", i) not in out]
 
 
-def cut(conv, text: str, missing: list, line: str) -> str:
+def cut(conv, text: str, missing: list, line: str) -> tuple[str, int]:
     """The reply without the sentences that carry a figure it may not say, and the language's line in their place —
     the rest goes out; a reply that was only those sentences is the line."""
     def carries(s: str) -> bool:
         numbers, _percents, ids = conv.figures(s)
         return any(v in numbers if case == "a" else v in ids for case, v in missing)
-    kept = [s for s in conv.words.sentences(text) if not carries(s)]
-    return " ".join([*kept, line]).strip()
+    whole = conv.words.sentences(text)
+    kept = [s for s in whole if not carries(s)]
+    return " ".join([*kept, line]).strip(), len(whole) - len(kept)
 
 
 def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:

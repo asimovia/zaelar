@@ -524,8 +524,9 @@ REPLY, RESTATED, UNVERIFIED, FAILURE, DOOR = "reply", "restated", "unverified_fa
 UNVERIFIED_ALT = "unverified_fact_alt"
 #: the line in place of a sentence whose figure had no source, and what the one round to read it asks
 LOOKED_UP = "figure_looked_up"
-FIGURES_READ = ("these figures have no source: read them (recall, read_widget, web_search, reopen_task) or say you "
-                "will look them up — never say them from memory")
+FIGURES_READ = ("these figures have no source: read them (recall, read_widget, web_search, reopen_task), or say you "
+                "will look them up, or — if you computed one — declare it derived with its operation and operands; "
+                "never say them from memory")
 LISTENING = "listening"                 # half a thought whose rest never came: «go on, I'm listening»
 COVER = PORT_COVER                      # the line said while a voice answer works: no answer, never one to repeat
 
@@ -573,8 +574,10 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         r.refused += [c.value for c, _why in bad if not c.derived]     # refused here, never laundered as derived
         block = bool(conv.prefs("claims_block", False))   # his rule (genesis `conversation.prefs`): off, a shadow
         held = [c for c, _why in bad]               # what did not match: never counted as backed, even in shadow
-        missing = (CL.unsourced(conv, cmd.text, cmd.claims, evidence) if not block and conv.figures and conv.words
-                   and conv.prefs("cut_unsourced_figures", True) else [])
+        missing = (CL.unsourced(conv, cmd.text, cmd.claims, evidence,      # his rules: identifiers on, declared off
+                                declared=bool(conv.prefs("cut_unsourced_declared", False)),
+                                identifiers=bool(conv.prefs("cut_unsourced_identifiers", True)))
+                   if not block and conv.figures and conv.words else [])
         if missing and not r.figures_round and not last_try:        # a figure with no source: one round to read it
             r.figures_round = True
             _emit(conv, "command", r, command="figures_round", figures=[v for _c, v in missing],
@@ -583,9 +586,10 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
                 "unsourced": [v for _c, v in missing], "do": FIGURES_READ})))
             return False
         if missing:                                 # …still none: only its sentence leaves, the rest goes out
+            text, removed = CL.cut(conv, cmd.text, missing, _line(conv, LOOKED_UP, r))
             _emit(conv, "command", r, command="figures_cut", figures=[v for _c, v in missing],
-                  cases=[c for c, _v in missing])
-            cmd = dataclasses.replace(cmd, text=CL.cut(conv, cmd.text, missing, _line(conv, LOOKED_UP, r)))
+                  cases=[c for c, _v in missing], sentences=removed)
+            cmd = dataclasses.replace(cmd, text=text)
         if (bad or r.unclaimed) and not block:      # shadow: said as the model wrote it, the figures only annotated
             CL.annotate(conv, r, bad, evidence, steps)
             bad = []

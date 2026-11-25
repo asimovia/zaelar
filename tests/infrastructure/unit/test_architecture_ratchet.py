@@ -1411,3 +1411,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 15  # same cause, and a card's 
 _TOTAL_MAX += 83    # 2026-11-25 F-A (2.1836): every manager act's receipt carries `done` — a canvas order is the screens' answer to its seq (`canvas.apply_seq`, `circuit.order_done`, a close of all its worst), the panel's order in the same ledger, each act's declared end state read by `acts._with_done`, an unknown ending reconciled by the screens' answer
 _PACKAGE_CEILINGS["nucleo/circuit"] += 19  # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 57  # same cause, and his controls answer their act as `act` (`done` is the verdict)
+_TOTAL_MAX += 50    # 2026-11-25 D11 review (13.193): a range is no identifier («1936-1939»: one dash between two numbers, `figures._a_range`); a phone is read however it is written — its own run of groups joined by a space, a point, a dash, a parenthesis, never a number written as one nor a date (`figures.identifiers`/`_a_number`/`_a_date`); a prefix or not, one holding the other is his; two preferences, identifiers on and declared figures off; a declared one said as a person says it (`_value_in`); the cut says how many sentences it took
+_PACKAGE_CEILINGS["conversation"] += 7    # same cause
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 43  # same cause
