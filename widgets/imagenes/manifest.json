@@ -139,17 +139,19 @@
       "view": true,
       "done_when": {
         "widget": "imagenes",
-        "field": "auto",
+        "field": "report.slideshow",
         "is": "true"
       }
     },
     "slideshow_stop": {
+      "done_when": {"widget": "imagenes", "field": "report.slideshow", "is": "false"},
       "direct": true,
       "desc": "detiene el pase automático (las fotos se quedan donde están)",
       "hint": "stops the slideshow; the images stay",
       "payload": {}
     },
     "clear": {
+      "done_when": {"widget": "imagenes", "field": "items", "expect": "absent"},
       "direct": true,
       "desc": "vacía el visor",
       "hint": "empties the viewer; the widget stays open",
@@ -167,6 +169,7 @@
       }
     },
     "wallpaper_clear": {
+      "done_when": {"desktop": "wallpaper", "expect": "absent"},
       "direct": true,
       "desc": "quita el fondo de escritorio y vuelve al fondo normal"
     }
@@ -204,5 +207,86 @@
       "auto": true
     }
   },
-  "security": "standard"
+  "security": "standard",
+  "protocol": {
+    "collections": {
+      "photos": {
+        "home": "zaelar",
+        "named_by": [
+          "number",
+          "name"
+        ]
+      }
+    },
+    "targets": {
+      "photo": {
+        "kind": "item",
+        "collection": "photos",
+        "resolver": "refs",
+        "via": "select",
+        "args": {
+          "number": "item",
+          "name": "item"
+        },
+        "done_when": {
+          "widget": "imagenes",
+          "field": "report.shown",
+          "expect": "changed"
+        }
+      },
+      "next": {
+        "kind": "step",
+        "via": "next",
+        "done_when": {
+          "widget": "imagenes",
+          "field": "report.shown",
+          "expect": "changed"
+        }
+      },
+      "previous": {
+        "kind": "step",
+        "via": "previous",
+        "done_when": {
+          "widget": "imagenes",
+          "field": "report.shown",
+          "expect": "changed"
+        }
+      }
+    },
+    "acts": {
+      "show": {
+        "class": "read",
+        "by": "from",
+        "to": {
+          "found": "show",
+          "more": "add",
+          "local": "local"
+        }
+      },
+      "slideshow": {
+        "class": "control",
+        "by": "to",
+        "to": {
+          "on": "slideshow",
+          "off": "slideshow_stop"
+        }
+      },
+      "edit_photos": {
+        "class": "edit",
+        "collection": "photos",
+        "by": "as",
+        "to": {
+          "cleared": "clear"
+        }
+      },
+      "set": {
+        "class": "set",
+        "by": "what",
+        "to": {
+          "wallpaper": "wallpaper",
+          "no_wallpaper": "wallpaper_clear"
+        }
+      }
+    }
+  }
 }

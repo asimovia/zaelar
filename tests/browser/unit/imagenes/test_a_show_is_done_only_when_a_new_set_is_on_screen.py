@@ -2,8 +2,9 @@
 
 `show` used to be done when `items` was present — and the OLD set still held satisfied it, so a show that put nothing
 new on screen read as delivered. Each set put on screen bumps `set_seq` (a value in the view, never absent), and
-`show` is done when it changed; `local`, `slideshow` and `select` declare the field their act moves (`add` declares
-none: an add that finds nothing new is not a failure).
+`show` is done when it changed; `local` and `select` declare the field their act moves (`add` declares none: an add
+that finds nothing new is not a failure). `slideshow` is done on what the screen REPORTS (`report.slideshow`, F-B): its
+receipt is tested over every card in `tests/browser/unit/widgets/test_every_action_receipt_says_what_was_read_back.py`.
 """
 from __future__ import annotations
 
@@ -65,8 +66,7 @@ def test_local_is_done_when_the_local_set_is_on_screen():
     assert verify.check(dw) is True
 
 
-@pytest.mark.parametrize("action,payload", [
-    ("slideshow", {}), ("select", {"item": "2"})])
+@pytest.mark.parametrize("action,payload", [("select", {"item": "2"})])
 def test_each_act_is_done_when_its_field_moved(action, payload):
     im.apply_action("show", {"items": _OLD, "query": "nebula"})
     dw = _dw(action)

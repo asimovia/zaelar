@@ -21,7 +21,6 @@ ENGINE = Path(__file__).resolve().parents[4]
 #: Undeclared on 2026-11-14, the debt this guard was born with. Shrinks only (V2-903, «Session 2026-11-14 fixes»).
 _UNDECLARED: dict[str, set[str]] = {
     "fotos": {"label_batch"},
-    "imagenes": {"slideshow_stop", "clear", "wallpaper_clear"},
     "map": {"clear"},
     "timer": {"start", "pause", "reset"},
 }
@@ -74,7 +73,6 @@ def test_the_debt_names_only_actions_that_exist():
 # paths). Measured 2026-11-24 (engine bbd42806d); the debt only shrinks. Internal acts (the card's own bookkeeping,
 # `ended`) are not his.
 _NOT_LIVE: dict[str, set[str]] = {
-    "imagenes": {"slideshow"},
 }
 
 
