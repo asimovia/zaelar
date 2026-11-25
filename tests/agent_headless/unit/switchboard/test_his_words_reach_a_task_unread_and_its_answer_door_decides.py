@@ -115,51 +115,18 @@ def test_after_a_restart_nothing_is_known_and_nothing_is_refused_for_it(door):
     assert asyncio.run(worker_api.answer(ask, "yes")) is True and door.ran == [{"note": "b0-1"}]
 
 
-# ── one question per row: the next one inherits what he has not decided ─────────────────────────────────────────
-def _asks_again(uid: str, question: str = "Shall I send it like this?", **kw) -> str:
-    rec = SimpleNamespace(task_id=uid.split("-")[-1], uid=uid, native_sid="s-" + uid, waiting_on="", ask="",
-                          ask_corr="", parked=False)
-    return worker_api._register_ask(rec, question, **kw)
-
-
-def test_the_workers_next_question_inherits_the_act_he_has_not_decided(door):
-    """«Read it to me» answered the exit question and decided nothing; the worker read it and asked again. His yes to
-    THAT question runs the act the first one held, once — no third question. Disarm: `_register_ask` inherits nothing
-    → his yes answers a question that holds nothing and nothing runs → red."""
+# ── a question holds only the act it was asked for ────────────────────────────────────────────────────────────
+def test_a_question_of_the_workers_own_never_holds_the_send_asked_about_before(door):
+    """A send waits undecided («read it to me first»); the worker then asks something else of its own. His bare yes
+    to THAT runs nothing: it resumes the worker with it. Disarm: the later question takes the act the one before
+    held → his yes about a phone number sends the message → red."""
     first = _held("b0-1")
     assert asyncio.run(worker_api.answer(first, "read it to me first")) is True and door.ran == []
-    again = _asks_again("b0-1")
-    entry = asker.artefact("b0-1")
-    assert entry["ask_id"] == again != first and entry["retained"] == {"action": "widget_data", "payload": {"note": "b0-1"}}
-    assert asker.kind_of(entry) == asker.KIND_CONSENT and len(entry["options"]) == 2, "it asks his yes for the act now"
-    assert asyncio.run(worker_api.answer(again, "yes")) is True and door.ran == [{"note": "b0-1"}]
-    assert _asks_again("b0-1", "Anything else?") and asker.artefact("b0-1")["retained"] == {}, "it ran: nothing is left to inherit"
-
-
-def test_a_longer_yes_to_the_inherited_question_is_the_workers_confirm_of_that_act(door):
-    """«Yes, send it like that» is no declared answer: the worker reads it and confirms (`confirm_send`) the act the
-    question holds — the inherited one — once."""
-    first = _held("b0-1")
-    asyncio.run(worker_api.answer(first, "read it to me first"))
-    again = _asks_again("b0-1")
-    assert asyncio.run(worker_api.answer(again, "yes, send it like that")) is True and door.ran == []
-    rec = SimpleNamespace(task_id="1", uid="b0-1")
-    assert asyncio.run(worker_api_answer.confirm_retained(rec)).get("ok") is True and door.ran == [{"note": "b0-1"}]
-    assert asyncio.run(worker_api_answer.confirm_retained(rec)).get("ok") is False and len(door.ran) == 1
-
-
-@pytest.mark.parametrize("decided", ["no", "confirmed", "choice"])
-def test_what_he_decided_or_another_kind_of_question_inherits_nothing(door, decided):
-    first = _held("b0-1")
-    if decided == "no":
-        assert asyncio.run(worker_api.answer(first, "no")) is True
-    else:
-        assert asyncio.run(worker_api.answer(first, "read it to me first")) is True
-    if decided == "confirmed":
-        asker.keep("b0-1", {**asker.artefact("b0-1"), "confirmed": time.time()})
-    ts.task_patch("b0-1", state="running")
-    _asks_again("b0-1", "Which one?", **({"options": ["Quinn", "Wren"]} if decided == "choice" else {}))
-    assert asker.artefact("b0-1")["retained"] == {} and door.ran == []
+    rec = SimpleNamespace(task_id="1", uid="b0-1", native_sid="s-1", waiting_on="", ask="", ask_corr="", parked=False)
+    again = worker_api._register_ask(rec, "Shall I use the work number?")
+    assert asker.artefact("b0-1")["retained"] == {} and asker.kind_of(asker.artefact("b0-1")) == asker.KIND_CLARIFY
+    assert asyncio.run(worker_api.answer(again, "yes")) is True
+    assert door.ran == [] and door.resumed[-1][1]["answer"] == "yes"
 
 
 # ── a consent question no worker stands behind: only its declared answers decide it ─────────────────────────────

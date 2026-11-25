@@ -857,9 +857,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  process's (`task_say`'s declared purpose). After handing them over the manager only acknowledges: `task_say`'s receipt
  says `started` and `says: cover`, and an answer whose acts only handed his words on is the cover line alone — said at
  the tool's seam, or as the reply when it did not sound — never the model's words about a task it did not read
- (`conversation/manager/cover.handed`, node 13.171). ONE question per row: a question of the worker's own inherits
- the act the row's question before it retained and he never decided, so his yes to it runs that act with no third
- question (`worker_api_asks._held_undecided`). A question the pulse relays by voice is marked `said` on its durable
+ (`conversation/manager/cover.handed`, node 13.171). A question holds only the act it was asked for: a question of
+ the worker's own never holds the send its row's question before it held (he asks to hear it → the worker calls the
+ act again and the exit door reads it to him and asks). A question the pulse relays by voice is marked `said` on its durable
  entry as it is taken, like every mouth that says one: it sounds once, a restart never repeats it and one nobody
  answered never stands in front of a later one (`pulse/workers._next_relay`, node 2.1353). A stop ends a process — or every open one — through the row's ONE cancel door
  (`dispatch.control.cancel_row`, the screen's button: a running worker is told to stop, a queued one never starts, a
