@@ -503,13 +503,14 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   `send_draft`, `forward`), a group act, an invitation, a search outside, a download — is named to the manager
   without fields and opened with his words (`widget_action` or `start_task`, never with a payload the manager wrote);
   a task is never started in two places. Its worker DRIVES it from start to end: it finds who and what
-  (`find_contact` over his contacts), asks ONCE — always — at the exit door through the one asker, takes his answer,
-  acts by the card's own act and ends on the real call's end state — for a message, the connector's RECEIPT
+  (`find_contact` over his contacts), takes his confirmation as a step with an order — his rule for the type, his
+  own words on the task (cited, checked as his by the exit door), else ONE question through the one asker —, acts by
+  the card's own act and ends on the real call's end state — for a message, the connector's RECEIPT
   (`request/send_receipt`, the order's own row). An act already taken out (by its row, or another open or
   done task of his) is never run twice. Nothing routes his words before the model: it reads what is open (the board,
   `nucleo/switchboard`) and his words about a process go to it only by its `task_say(#n)`, as he said them — the
-  manager then only acknowledges, and a yes answers the question it was said to (the last one he was told, inside
-  its deadline), never one that does not exist yet; a stop ends its row through the ONE cancel door. A remark commissions nothing; a
+  manager then only acknowledges, and a bare yes answers the question it was said to (the last one he was told, inside
+  its deadline); a stop ends its row through the ONE cancel door. A remark commissions nothing; a
   SURE order to build or change a card starts with no question, only doubt asks, once (§C, C4).
 - **Nothing he hears is a fixed sentence (§C, C4w):** the engine decides the FACT and `nucleo/wording.py` has a model
   word it — short, different every time, about what he asked for and never about «tasks», «processes» or «flows»; the

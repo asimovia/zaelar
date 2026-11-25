@@ -216,9 +216,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  with no question (`kind.sure_order`); anything else asks ONE question, worded for him (`kind.asked`). The cluster
  dev-worker is exempt. A start gate's question is on its row BEFORE it is said (`confirm.park`): his answer has
  somewhere to go from the instant the gate decides to ask. ONE act, ONE question: a send asks once, at its exit door,
- never also at its start (CRIT-C14) — and there is ALWAYS that one question: a yes answers the question it was said to,
- so nothing he says with the order («…and don't ask me») or while the send is still being prepared releases an act
- whose question does not exist yet (operator, 2026-11-25). A send the engine took to its receipt is never judged unmet nor relaunched by its session's close
+ never also at its start (CRIT-C14). Whether it asks at all: the confirmation is a step the worker drives, in one order: HIS rule for that type and channel (`exit_risk.his_rule`: `allow` runs it, `never` refuses, `ask` asks — a row he wrote, never the factory's); then a sentence of HIS on this task the call cites (`confirmed_by`), which the door lets through only when the engine recorded those whole words as his on that row (the order, what he added, what he answered: `exit_risk.his_own_words`, no model; the sentence is kept on the door's event); else ONE question (operator, 2026-11-25:
+ «send it without asking me» is the worker's to read, bounded by provenance — never a judge of the engine's). A send the engine took to its receipt is never judged unmet nor relaunched by its session's close
  (`send_receipt.owns_the_verdict`, `circuit._close`). The local ear's wake backstop never answers words the paid ear
  already delivered as a turn (`agent_events.heard_by_the_paid_ear`). — since 2026-09-23, narrowed 2026-11-17 and
  2026-11-18 (rewritten 2026-11-21, INI-078 L1; the yes said before its question retired 2026-11-25) · nodes 2.76,
@@ -796,8 +795,8 @@ of its ending. The manager keeps the conversation; the row is what both read.
  and `forward` declare `external.send`, so `classify` makes them ESCALATE — work, named to the manager without fields
  (C16); `widget_action` or `start_task` opens the task with his words. Its worker finds the person by what already
  exists (`find_contact` over `widgets/contactos/who`, `widgets/refs.py`) — several or none is a question naming them,
- never a pick — and composes the text from his words; the send is asked ONCE, at the exit door, through the one asker
- (C13, C14), with the person, the channel and the text that will leave (a draft sent by name reads the draft's:
+ never a pick — and composes the text from his words; the send's confirmation is its step (C4: his rule, his own words
+ on the task, else it is asked ONCE, at the exit door, through the one asker — C13, C14), with the person, the channel and the text that will leave (a draft sent by name reads the draft's:
  the card's `confirm_values`); it leaves through the card's own act, and its row ends on the connector's receipt
  (`request/send_receipt`): an order with its own outbox row is read off THAT row, by the `ref` its answer carries
  however many doors wrapped it, and that row is its end state — the act's declared `done_when` only for an act with
@@ -850,7 +849,8 @@ of its ending. The manager keeps the conversation; the row is what both read.
  DOES, its state and a waiting one's question word for word with its declared answers, a question open on something
  else by its key, and our own last question (`conversation_host/open_block.py` over the board
  `switchboard/board.open_processes`) — and his words about a process's MATTER go to it only by the model's
- `task_say(#n)`, through the one delivery door (`switchboard/act.deliver`), as he said them and unread: a waiting
+ `task_say(#n)` — one task, several, or every one waiting on a question (`all`: «yes to all», the same act with more
+ than one destination) — through the one delivery door (`switchboard/act.deliver`), as he said them and unread: a waiting
  question takes them at its answer door (C13), a parked STEP of a running process (its browser's click gate) takes its
  declared answer and its worker anything else, a start question keeps what it did not take as part of the errand
  (`_absorbed`), and a running worker takes them as his next words; a remark about the assistant itself is no
