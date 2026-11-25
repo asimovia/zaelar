@@ -647,29 +647,6 @@
     }
    }
   },
-  "cluster_send": {
-   "act": "cluster.send", "done_when": {"door": "network", "reads": "the bridge's acceptance of the text"},
-   "door": "network",
-   "op": "send",
-   "about": "write in a cluster he is in (read_state network): to a peer by its exact handle, or to everyone",
-   "schema": {
-    "type": "object",
-    "required": [
-     "text"
-    ],
-    "properties": {
-     "text": {
-      "type": "string"
-     },
-     "to": {
-      "type": "string"
-     },
-     "cluster": {
-      "type": "string"
-     }
-    }
-   }
-  },
   "set_cluster_objective": {
    "act": "cluster.objective", "done_when": {"door": "network", "reads": "the objective row the door re-reads"},
    "door": "network",
@@ -690,27 +667,6 @@
       "type": "string"
      },
      "objective": {
-      "type": "string"
-     }
-    }
-   }
-  },
-  "a2a_send": {
-   "act": "a2a.message", "done_when": {"door": "network", "reads": "the mailbox's acceptance"},
-   "door": "network",
-   "op": "a2a_send",
-   "about": "write to a friend's agent he is connected with (read_state network), by the person's name",
-   "schema": {
-    "type": "object",
-    "required": [
-     "to",
-     "text"
-    ],
-    "properties": {
-     "to": {
-      "type": "string"
-     },
-     "text": {
       "type": "string"
      }
     }
@@ -924,7 +880,7 @@
    "search": ["web_search", "show_images"],
    "recall": ["recall"],
    "long": ["start_task", "build_widget", "reopen_task"],
-   "wait": ["a2a_send", "a2a_connect", "cluster_send", "connect_cluster"],
+   "wait": ["a2a_connect", "connect_cluster"],
    "short": ["task_say"]
   },
   "fields": {

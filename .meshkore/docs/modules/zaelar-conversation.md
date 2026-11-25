@@ -145,9 +145,9 @@ itself is changed by its own doors (`acts_self.py`): its name, how it listens, t
 STYLE, whose one source is the language pack's `speech_style` and the turn's shape as genesis and his rows set it,
 reads as it stands. A widget's life — built or changed (an errand of kind code, asked at the dispatch door), deleted or
 restored (his yes on its row), a name it opens by — and pictures shown go through theirs (`acts_life.py`). His network
-too (`acts_network.py`): a cluster joined after his yes on the Clusters tab's row, a message to a cluster by the bridge's
-tag door (said as sent only when it left), a collaboration's goal, his friends' agents by name — a message into a
-cluster or to a friend's agent is a leaving type (`cluster.send`, `a2a.message`) and stays held at the gateway unless its lane is let go; what the network holds
+too (`acts_network.py`): a cluster joined after his yes on the Clusters tab's row, a collaboration's goal, his friends' agents by name
+(connect, share) — a message into a cluster or to a friend's agent is a leaving type (`cluster.send`, `a2a.message`):
+the manager carries no tool for it and its type is held at the gateway; what the network holds
 is the `network` topic of `read_state`. A listings hunt is a worker's task, whose first resource is the search
 service's listing route. The first-run presentation (once per install,
 language data, `nucleo/self/presentation.py`) rides every run as a PRESENT block while it is owed, and the batch whose

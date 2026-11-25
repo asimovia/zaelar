@@ -19,8 +19,8 @@ _DENY_TOOLS = {"authenticate_web", "login_done", "confirm_widget_delete", "set_s
 # cannot become out of date with respect to what `classify_act` actually accepts.
 #: `push_channel` was here until V2-851 F2: CONFIRM in the policy and no executor, so his yes ran nothing («acción ALLOW
 #: no ejecutable»), and no product prompt or bridge ever named a channel to push to. A worker's message leaves through
-#: `widget_data` on a messaging card, which crosses the message door (`nucleo/workers/exit_gate.py`); the cluster is
-#: Flash's `cluster_send`. Deleted rather than built: a second door for the same act is the parallel rail F0 measured.
+#: `widget_data` on a messaging card, which crosses the message door (`nucleo/workers/exit_gate.py`); and no act of his
+#: writes into a cluster. Deleted rather than built: a second door for the same act is the parallel rail F0 measured.
 _KNOWN_ACTS = ("ask_user", "decide", "use_tool", "read_widget", "show_widget", "close_widget", "widget_data",
                "schedule", "schedules", "unschedule", "not_mine", "mesh_serve", "rules", "propose_rule",
                "file_put", "files", "verify", "state", "card")

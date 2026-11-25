@@ -2,13 +2,13 @@
 
   connect    a cluster joined only after his yes, asked on the Clusters tab's ROW through the one asker
              (`consent_ask.ask_consent`, kind `cluster`); his yes runs `send_gate.confirmed_tag` → `cluster.connect`
-  send       a message to a cluster he is in: `meshkore.dispatch_tag("cluster.send")` — the outbound guard, his consent
-             rule for the channel (`send_gate`: it may hold it for his yes on the same tab, or refuse it) and the agreed
-             cadence are the bridge's; what comes back is whether it left
   objective  the goal of a collaboration with one peer, written on its capsule (`capsule.patch`): declarative, an empty
              one clears it
-  a2a        his friends' agents (V2-866): write, ask to connect, share or stop sharing an item — by NAME against his
-             accepted relationships (`a2a_run`), a message crossing `consent.decide_act` with the contact as subject
+  a2a        his friends' agents (V2-866): ask to connect, share or stop sharing an item — by NAME against his
+             accepted relationships (`a2a_run`)
+
+Writing into a cluster or to a friend's agent LEAVES the machine: no act of the manager's does it (2026-11-25: the two
+tools were offered and the gateway refused them every time). It is a task's, and no worker act carries it yet.
 
 What the network holds now (clusters and who is in them, his A2A contacts, what he shares, their latest messages) is no
 act: it is the `network` topic of `read_state`, read when named (`network_facts`).
@@ -28,12 +28,6 @@ def _line(key: str, **kw) -> str:
 def _clusters() -> list[dict]:
     from connectors import meshkore
     return list(meshkore.get_manager().clusters() or ())
-
-
-def _asked_on_the_tab() -> bool:
-    from nucleo.request import consent_ask
-    from widgets import confirm
-    return consent_ask.open_for_widget(confirm.NATIVE_CLUSTERS) is not None
 
 
 def _connect(args: dict) -> ToolResult:
@@ -59,29 +53,6 @@ def _connect(args: dict) -> ToolResult:
     return ToolResult("ok", {"asked": question, "waits_for": "his yes", "cluster": name})
 
 
-async def _send(args: dict) -> ToolResult:
-    from connectors import meshkore
-    text = str(args.get("text") or "").strip()
-    if not text:
-        return ToolResult("failed", {"reason": "no_text"})
-    name = str(args.get("cluster") or "").strip()
-    if not name:
-        live = [c["name"] for c in _clusters() if c.get("connected")]
-        if len(live) != 1:
-            return ToolResult("failed", {"reason": "which cluster" if live else "no cluster connected",
-                                         "connected": live})
-        name = live[0]
-    to = str(args.get("to") or "").strip()
-    data = {"text": text, **({"to": to} if to else {})}
-    sent = await meshkore.dispatch_tag("cluster.send", {"name": name, "data": data})
-    if sent:
-        return ToolResult("ok", {"sent_to": name, "peer": to or "everyone", "text": sent})
-    if _asked_on_the_tab():
-        return ToolResult("ok", {"asked": "his yes on the Clusters tab before it leaves", "cluster": name})
-    return ToolResult("failed", {"reason": "not sent: his rule refused it, the outbound guard blocked it, or the "
-                                           "cluster is not wired", "cluster": name})
-
-
 def _objective(args: dict) -> ToolResult:
     cluster, peer = str(args.get("cluster") or "").strip(), str(args.get("peer") or "").strip()
     if not cluster or not peer:
@@ -93,9 +64,6 @@ def _objective(args: dict) -> ToolResult:
 
 
 # ── A2A: his friends' agents ──────────────────────────────────────────────────────────────────────────────────────
-SEND_CLASS = "messaging.send_new@a2a"
-
-
 def _n(s: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFKD", str(s or "").lower())
                    if not unicodedata.combining(ch)).strip()
@@ -112,21 +80,6 @@ def peer(agent, who: str):
     return pre[0] if len(pre) == 1 else None
 
 
-def send_verdict(rel) -> str | None:
-    """A message to a friend's agent crosses the ONE consent door (`consent.decide_act`), the contact as the subject so
-    his rule for that person outranks the channel's. His spoken order is the mandate (`his_yes`); his standing «never»
-    refuses and his «ask» holds it unsent. None = it may leave. Unreadable → held (fail closed)."""
-    from nucleo import consent
-    try:
-        cls, _, channel = SEND_CLASS.partition("@")
-        v = consent.decide_act(cls, channel=channel, his_yes=True, subject=str(rel.contact_id or ""))
-    except Exception:  # noqa: BLE001
-        return "held"
-    if not consent.asks(v):
-        return None
-    return "refused" if v.get("verdict") == consent.REFUSE else "held"
-
-
 def _a2a_read(agent, who: str, what: str) -> dict:
     r = peer(agent, who) if who else None
     if what == "sharing":
@@ -139,7 +92,8 @@ def _a2a_read(agent, who: str, what: str) -> dict:
 
 
 def a2a_run(name: str, args: dict) -> dict:
-    """One A2A act (`a2a_send` · `a2a_connect` · `a2a_grant`, and the old turn's `a2a_read`) → `{ok, ...}`."""
+    """One A2A act (`a2a_connect` · `a2a_grant`, and the read `a2a_read`) → `{ok, ...}`. Writing to a friend's agent is
+    no act of the manager's: a message that leaves is a task's, and no worker act carries it yet."""
     import a2a
     agent = a2a.runtime()
     if agent is None:
@@ -160,10 +114,7 @@ def a2a_run(name: str, args: dict) -> dict:
             r = peer(agent, who)
             if r is None:
                 return {"ok": False, "error": "not_connected", "to": who}
-            if name == "a2a_send":
-                held = send_verdict(r)
-                out = {"ok": False, "error": held} if held else {"ok": bool(agent.send(r.did, str(args.get("text") or "")))}
-            elif args.get("stop"):
+            if args.get("stop"):
                 out = {"ok": True, "revoked": agent.revoke(r.did, str(args.get("item") or ""))}
             else:
                 ttl = int(float(args.get("hours") or 0) * 3600)
@@ -209,14 +160,12 @@ def network_facts() -> str:
     return "\n".join(lines)
 
 
-DOORS = {"connect": _connect, "objective": _objective, **{n: _a2a(n) for n in ("a2a_send", "a2a_connect", "a2a_grant")}}
+DOORS = {"connect": _connect, "objective": _objective, **{n: _a2a(n) for n in ("a2a_connect", "a2a_grant")}}
 
 
 async def run(op: str, args: dict) -> ToolResult:
     import asyncio
     args = args if isinstance(args, dict) else {}
-    if op == "send":
-        return await _send(args)
     door = DOORS.get(op)
     if door is None:
         return ToolResult("rejected", {"reason": "unknown_door", "op": op})

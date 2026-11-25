@@ -790,9 +790,7 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `widget_alias` | act · life:alias | a name a widget opens by, added or removed (never a person's nickname) | `widget.alias` |
 | `show_images` | act · life:images | pictures of something, found and shown on his screen; say its line | `images.show` |
 | `connect_cluster` | act · network:connect | join a MeshKore cluster he names, by its exact id (and token when private): asks his yes first; code: true only if HE grants it code | `cluster.connect` |
-| `cluster_send` | act · network:send | write in a cluster he is in (read_state network): to a peer by its exact handle, or to everyone | `cluster.send` |
 | `set_cluster_objective` | act · network:objective | the goal of his collaboration with one peer of a cluster, as he says it; empty clears it | `cluster.objective` |
-| `a2a_send` | act · network:a2a_send | write to a friend's agent he is connected with (read_state network), by the person's name | `a2a.message` |
 | `a2a_connect` | act · network:a2a_connect | ask to connect with a contact's agent, by the person's name: the other side accepts | `a2a.connect` |
 | `a2a_grant` | act · network:a2a_grant | share one of his items with a connected friend's agent, or stop (stop: true): calendar (free/busy), agenda.list, activity.history, activity.live | `a2a.grant` |
 | `forget_memory` | act · memory:forget | forget pills of his memory he asks you to forget, by their ids (read them first with recall); undoable | `memory.forget` |

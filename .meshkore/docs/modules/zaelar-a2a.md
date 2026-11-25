@@ -47,7 +47,7 @@ adapter over the rules table and points `Grants.policy` at the consent gate.
 | runtime holder | `a2a.set_runtime` / `runtime()` / `accepted()` | the running agent, reached by the turn and widgets without importing `server/` |
 | consent cards | `server/a2a_cards.py` | `asker` keeps `request`/`propose` as durable cards; `POST /api/a2a/cards/{id} {yes}` answers; a message → one chat line |
 | Network read | `GET /api/a2a/network` | relationships + grants, pending cards, recent rows (`events.recent`), declared items |
-| manager acts | `nucleo/conversation_host/acts_network.py` (declared in `declared.json`) | `a2a_send · a2a_connect · a2a_grant` |
+| manager acts | `nucleo/conversation_host/acts_network.py` (declared in `declared.json`) | `a2a_connect · a2a_grant` (writing to a friend's agent is no act of the manager's: it leaves, so it is a task's, and no worker act carries it yet) |
 | widget items | manifest `shareable: [{id, kind, schema, verbs, projections}]` | readers keyed `<widget>:<projection>` in `server/a2a_wiring.READERS`; no reader → not served |
 | contacts | `widgets/contactos/a2a_actions.py` | `contact.saved` bus topic → `Jobs.contact_event`; `a2a` block on a contact; internal actions `a2a_request · a2a_accept · a2a_decline · a2a_grant · a2a_revoke` |
 | consent classes | `nucleo/events/vocabulary.py` | `a2a.see · subscribe · append · edit · copy` |

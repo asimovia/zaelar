@@ -184,7 +184,6 @@ _TARGETS = (
     ("cluster_objective", "his words change the cluster's shared OBJECTIVE"),
     ("none", "his words are for none of these: a new order, a question, small talk"),
 )
-_ARM_TARGET = (("cluster_send", "cluster_peer"), ("set_cluster_objective", "cluster_objective"))
 
 
 CLASS_KEY = "errand_class"

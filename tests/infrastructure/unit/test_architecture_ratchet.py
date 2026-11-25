@@ -1558,3 +1558,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # same: `acts_tasks._resume
 _PACKAGE_CEILINGS["nucleo/request"] -= 43            # same: `request/resume.py` deleted
 _PACKAGE_CEILINGS["widgets"] -= 3                    # same: the messaging card's held row names no act
 _TOTAL_MAX -= 148    # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] -= 51  # 2026-11-25: writing into a cluster or to a friend's agent is no tool of the manager's (`acts_network._send`, the message branch of `a2a_run` and its verdict deleted): it leaves, so it is a task's
+_PACKAGE_CEILINGS["nucleo/acts"] -= 94               # same (`errand._ARM_TARGET`), lowered to what landed
+_TOTAL_MAX -= 52     # same, measured

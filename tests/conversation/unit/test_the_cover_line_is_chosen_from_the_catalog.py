@@ -45,7 +45,7 @@ def test_jevs_choice_is_said_when_it_fits_the_tool(monkeypatch):
     monkeypatch.setattr(cover, "_choose", lambda text, code: (wait, "wait"))
     assert cover.cover_line("pregúntale a w_name", "") == wait            # the call that asked: not counted as said
     assert wait not in langs.recent_lines()
-    assert cover.cover_line("pregúntale a w_name", "a2a_send") == wait    # found asked, fits: said, and counted
+    assert cover.cover_line("pregúntale a w_name", "a2a_connect") == wait    # found asked, fits: said, and counted
     assert wait in langs.recent_lines()
 
 
@@ -63,7 +63,7 @@ def test_words_handed_to_a_task_are_never_covered_by_a_line_that_says_it_is_doin
     assert cover.cover_line("w_x", "task_say") in _pool("short")
 
 
-@pytest.mark.parametrize("tool,cls", [("web_search", "search"), ("start_task", "long"), ("a2a_send", "wait"),
+@pytest.mark.parametrize("tool,cls", [("web_search", "search"), ("start_task", "long"), ("a2a_connect", "wait"),
                                       ("read_widget", "look"), ("recall", "recall"), ("close_widget", "act"),
                                       ("task_say", "short"), ("", "short")])
 def test_without_jev_the_tools_class_picks(monkeypatch, tool, cls):
