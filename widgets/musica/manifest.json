@@ -204,6 +204,7 @@
       }
     },
     "favorite_current": {
+      "done_when": {"widget": "musica", "field": "fav_current", "expect": "present"},
       "direct": true,
       "desc": "guarda la canción que suena ahora en una lista (por defecto «Favoritos»; acepta un nombre de lista y la crea si no existe)",
       "payload": {
@@ -211,6 +212,7 @@
       }
     },
     "remove_from_playlist": {
+      "done_when_unreadable": "a playlist's tracks are kept, but nothing in the end-state grammar says one left it",
       "direct": true,
       "desc": "quita una canción de una lista (por título o número de fila)",
       "payload": {
@@ -219,6 +221,7 @@
       }
     },
     "rename_playlist": {
+      "done_when": {"widget": "musica", "collection": "playlists", "where": {"title~": "{name}"}, "expect": "present"},
       "direct": true,
       "desc": "cambia el nombre de una de sus listas",
       "payload": {
@@ -227,6 +230,7 @@
       }
     },
     "delete_playlist": {
+      "done_when": {"widget": "musica", "collection": "playlists", "where": {"title~": "{playlist}"}, "expect": "absent"},
       "direct": true,
       "desc": "borra una lista entera (todas sus canciones)",
       "confirm": true,
@@ -236,6 +240,7 @@
       "confirm_q": "¿Borro la lista «{item}» con todas sus canciones? No se puede deshacer."
     },
     "move_track": {
+      "done_when_unreadable": "a playlist's order is kept, but nothing in the end-state grammar reads a track's place in it",
       "direct": true,
       "desc": "cambia de sitio una canción dentro de una lista",
       "payload": {
@@ -313,12 +318,14 @@
       }
     },
     "release": {
+      "done_when": {"widget": "musica", "field": "here.title", "expect": "absent"},
       "direct": true,
       "desc": "deja Spotify en el otro dispositivo; el widget queda en blanco",
       "payload": {},
       "sensitivity": "routine"
     },
     "next": {
+      "done_when": {"widget": "musica", "field": "here.title", "expect": "changed"},
       "direct": true,
       "desc": "salta a la siguiente canción de la cola",
       "payload": {},
@@ -327,6 +334,7 @@
       "repeatable": true
     },
     "seek": {
+      "done_when_unreadable": "the player reports no position: nothing reads where in the song it is",
       "direct": true,
       "desc": "mueve el punto de reproducción de la canción que suena: a un momento concreto (to, en segundos) o hacia delante/atrás (by, en segundos, negativo para retroceder)",
       "payload": {
@@ -337,24 +345,28 @@
       "repeatable": true
     },
     "previous": {
+      "done_when": {"widget": "musica", "field": "here.title", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la canción anterior",
       "payload": {},
       "repeatable": true
     },
     "volume_up": {
+      "done_when": {"any": [{"widget": "musica", "field": "report.volume", "expect": "changed"}, {"widget": "musica", "field": "now_playing.volume", "expect": "changed"}]},
       "direct": true,
       "desc": "sube el volumen",
       "payload": {},
       "repeatable": true
     },
     "volume_down": {
+      "done_when": {"any": [{"widget": "musica", "field": "report.volume", "expect": "changed"}, {"widget": "musica", "field": "now_playing.volume", "expect": "changed"}]},
       "direct": true,
       "desc": "baja el volumen",
       "payload": {},
       "repeatable": true
     },
     "set_volume": {
+      "done_when": {"any": [{"widget": "musica", "field": "report.volume", "is": "{level}"}, {"widget": "musica", "field": "now_playing.volume", "is": "{level}"}]},
       "direct": true,
       "desc": "fija el volumen a un nivel concreto (0-100), o silencia / devuelve el sonido",
       "payload": {
@@ -364,6 +376,7 @@
       "types": {"mute": "bool"}
     },
     "queue": {
+      "done_when": {"widget": "musica", "field": "queue.items", "expect": "changed"},
       "direct": true,
       "desc": "añade una canción al final de la cola de reproducción",
       "payload": {
@@ -371,6 +384,7 @@
       }
     },
     "queue_remove": {
+      "done_when": {"any": [{"widget": "musica", "field": "queue.items", "expect": "changed"}, {"widget": "musica", "field": "queue.items", "expect": "absent"}]},
       "direct": true,
       "desc": "quita una canción de la cola de reproducción",
       "payload": {
@@ -378,6 +392,7 @@
       }
     },
     "queue_move": {
+      "done_when": {"widget": "musica", "field": "queue.items", "expect": "changed"},
       "direct": true,
       "desc": "cambia de sitio una canción de la cola (to=1: que suene la siguiente)",
       "payload": {
@@ -386,12 +401,15 @@
       }
     },
     "queue_clear": {
+      "done_when": {"widget": "musica", "field": "queue.items", "expect": "absent"},
       "direct": true,
       "desc": "vacía la cola: no suena nada más después de la canción actual",
       "confirm": false,
       "payload": {}
     },
     "shuffle": {
+      "_done_when": "In the free player the mode IS Zaelar's own state, read by our own code to pick the next track (local data, not an order to a third party); in Spotify mode it is Spotify's reading. If the free player ever hands it to YouTube's, this end state becomes unreadable.",
+      "done_when": {"widget": "musica", "field": "modes.shuffle", "is": "{on}"},
       "direct": true,
       "desc": "activa o quita el modo aleatorio de la reproducción",
       "payload": {
@@ -401,6 +419,8 @@
       "sensitivity": "routine"
     },
     "repeat": {
+      "_done_when": "In the free player the mode IS Zaelar's own state, read by our own code to pick the next track (local data, not an order to a third party); in Spotify mode it is Spotify's reading. If the free player ever hands it to YouTube's, this end state becomes unreadable.",
+      "done_when": {"widget": "musica", "field": "modes.repeat", "is": "{mode}"},
       "direct": true,
       "desc": "modo repetir: no repetir, repetir la canción o repetir la cola/lista",
       "payload": {
@@ -409,6 +429,7 @@
       "sensitivity": "routine"
     },
     "refresh": {
+      "done_when_unreadable": "a refresh re-reads the provider: its answer is that reading, and nothing else moves",
       "direct": true,
       "desc": "refresca el widget con el estado real de reproducción",
       "payload": {}
@@ -504,5 +525,198 @@
         "list"
       ]
     }
+  },
+  "protocol": {
+    "collections": {
+      "playlists": {
+        "home": "zaelar",
+        "named_by": [
+          "name",
+          "number",
+          "id"
+        ]
+      },
+      "tracks": {
+        "home": "zaelar",
+        "named_by": [
+          "number",
+          "name"
+        ]
+      },
+      "queue": {
+        "home": "musica",
+        "named_by": [
+          "number",
+          "name"
+        ]
+      },
+      "results": {
+        "home": "zaelar",
+        "named_by": [
+          "number"
+        ]
+      }
+    },
+    "targets": {
+      "view": {
+        "kind": "section",
+        "values": [
+          "now",
+          "library",
+          "queue",
+          "playlist",
+          "collection",
+          "search",
+          "artist",
+          "album"
+        ],
+        "via": "open_view",
+        "args": {
+          "value": "kind"
+        },
+        "with": [
+          "id",
+          "name"
+        ],
+        "done_when": {
+          "widget": "musica",
+          "field": "report.screen",
+          "is": "{kind}"
+        }
+      },
+      "back": {
+        "kind": "step",
+        "via": "back",
+        "done_when": {
+          "widget": "musica",
+          "field": "report.screen",
+          "expect": "changed"
+        }
+      }
+    },
+    "acts": {
+      "search": {
+        "class": "read",
+        "to": "search"
+      },
+      "refresh": {
+        "class": "read",
+        "to": "refresh"
+      },
+      "play": {
+        "class": "control",
+        "by": "from",
+        "to": {
+          "query": "play",
+          "result": "play_result",
+          "album": "play_album",
+          "playlist": "play_playlist",
+          "file": "play_local"
+        }
+      },
+      "pause": {
+        "class": "control",
+        "to": "pause"
+      },
+      "resume": {
+        "class": "control",
+        "to": "resume"
+      },
+      "next": {
+        "class": "control",
+        "to": "next"
+      },
+      "previous": {
+        "class": "control",
+        "to": "previous"
+      },
+      "seek": {
+        "class": "control",
+        "to": "seek"
+      },
+      "volume": {
+        "class": "control",
+        "by": "to",
+        "to": {
+          "level": "set_volume",
+          "up": "volume_up",
+          "down": "volume_down"
+        }
+      },
+      "mode": {
+        "class": "control",
+        "by": "set",
+        "to": {
+          "shuffle": "shuffle",
+          "repeat": "repeat"
+        }
+      },
+      "device": {
+        "class": "control",
+        "by": "to",
+        "to": {
+          "take": "take_over",
+          "release": "release"
+        }
+      },
+      "add_to_queue": {
+        "class": "add",
+        "collection": "queue",
+        "to": "queue"
+      },
+      "edit_queue": {
+        "class": "edit",
+        "collection": "queue",
+        "by": "change",
+        "to": {
+          "move": "queue_move",
+          "remove": "queue_remove",
+          "clear": "queue_clear"
+        }
+      },
+      "add_playlist": {
+        "class": "add",
+        "collection": "playlists",
+        "to": "create_playlist"
+      },
+      "edit_playlist": {
+        "class": "edit",
+        "collection": "playlists",
+        "by": "change",
+        "to": {
+          "rename": "rename_playlist",
+          "move_track": "move_track"
+        }
+      },
+      "remove_playlist": {
+        "class": "remove",
+        "collection": "playlists",
+        "to": "delete_playlist"
+      },
+      "add_track": {
+        "class": "add",
+        "collection": "tracks",
+        "by": "from",
+        "to": {
+          "query": "add_to_playlist",
+          "tracks": "add_tracks",
+          "current": "favorite_current"
+        }
+      },
+      "remove_track": {
+        "class": "remove",
+        "collection": "tracks",
+        "to": "remove_from_playlist"
+      }
+    },
+    "internal": [
+      "ended",
+      "enrich_art",
+      "played",
+      "player_error"
+    ],
+    "card_only": [
+      "connect"
+    ]
   }
 }

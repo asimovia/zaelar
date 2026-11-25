@@ -23,7 +23,6 @@ _UNDECLARED: dict[str, set[str]] = {
     "fotos": {"label_batch"},
     "imagenes": {"slideshow_stop", "clear", "wallpaper_clear"},
     "map": {"clear"},
-    "musica": {"favorite_current", "remove_from_playlist", "rename_playlist", "delete_playlist", "move_track", "release", "next", "seek", "previous", "volume_up", "volume_down", "set_volume", "queue", "queue_remove", "queue_move", "queue_clear", "shuffle", "repeat", "refresh"},
     "navegador": {"close", "scroll", "click", "type", "press", "automate"},
     "results": {"present", "append", "sources", "rejected", "progress", "criteria", "auth_done"},
     "timer": {"start", "pause", "reset"},
@@ -78,7 +77,6 @@ def test_the_debt_names_only_actions_that_exist():
 # `ended`) are not his.
 _NOT_LIVE: dict[str, set[str]] = {
     "imagenes": {"slideshow"},
-    "musica": {"next", "previous"},
 }
 
 

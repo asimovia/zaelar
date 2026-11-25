@@ -27,7 +27,7 @@ ENGINE = Path(__file__).resolve().parents[4]
 
 #: Cards whose pass has not been made yet (2026-11-25). Shrinks only.
 _NO_PASS = {"activity", "clock", "fotos", "imagenes", "map",
-            "markets", "musica", "navegador", "results", "search", "timer"}
+            "markets", "navegador", "results", "search", "timer"}
 
 #: How many actions each card offers the model today (`brief.offered_by_screen`, every screen). Only goes DOWN: the
 #: protocol's levels replace verbs by targets and variants, never add one beside them.
