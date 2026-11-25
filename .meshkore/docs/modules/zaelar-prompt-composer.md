@@ -171,7 +171,13 @@ than filler. That is why the order runs from past to present and what is alive s
   known and that is not in sight is looked up before asking him; if it does not appear, he is asked.
 - Reads per run: `max_reads` 3, so «search, read the widget, answer» fits.
 
-## Focus (built)
+## Focus (built, OFF by default)
+
+**It travels off** (2026-11-25, the release of that night): the `focus` preference (genesis `conversation.prefs`, read
+at each turn by `conv.prefs`) is `false` from the factory — off, FOCUS reads nothing, early or at the close, adds no
+block, the prompt is the one without it and `composed` carries no `focus`. Its early read runs on the ear's path at
+every eager end, so whatever fails in it is said in a debug line and never reaches `Conversation.hear`, on or off.
+What it brought to the door stays in use by `recall`: relevance apart from the score, one embedding per read.
 
 FOCUS is what his own memory holds about his last exchange, read by the engine with no model through the memory's one
 door (the manager's `Memory.recall` port → `memory.api.recall`, where `own`, today's values) and put LAST in the tail,
@@ -234,7 +240,7 @@ much of the cache are we using?» by looking, not guessing. Like every event, it
 | HIM · the tail · the snapshot (a row of the manager's store) | `cp_him`, `cp_tail`, `cp_snapshot` | built |
 | Timeline (replaces the last turns; tasks and acts on his data that end inside; folding) | `cp_timeline` | built |
 | Recall through the one door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | built |
-| Focus · the last exchange · lexical while he speaks · the relevance floor | `cp_focus` | built |
+| Focus · the last exchange · lexical while he speaks · the relevance floor — off by the `focus` preference | `cp_focus` | built, off |
 | Day summary in the Sleep · DAYS · SITUATION · NEW SINCE | `cp_days` | planned |
 
 Each piece moves from `planned` to `pieces` in the map, with its paths, when it is built.

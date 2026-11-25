@@ -1400,3 +1400,5 @@ _TOTAL_MAX += 65    # 2026-11-25 F-A «nothing done without checking it» (2.183
 _PACKAGE_CEILINGS["nucleo/circuit"] += 31  # same cause
 _TOTAL_MAX += 14    # 2026-11-25 prompt composer F5, no wait at all (13.192, the operator's priority: a quick voice): at his close FOCUS takes what it has when the run's other reads are done — the whole read, else the lexical one — and a whole read that comes later goes into the next turn (`focus.take`, `Conversation.focus_late`); `focus_ms` 0 from the factory
 _PACKAGE_CEILINGS["conversation"] += 14   # same cause
+_TOTAL_MAX += 22    # 2026-11-25 FOCUS travels off (13.192): the `focus` preference, false from the factory, read by `focus.early`/`ask` (`focus.on`) — off, nothing is read and the prompt is the one without it; the early read is wrapped so nothing it does reaches `Conversation.hear`
+_PACKAGE_CEILINGS["conversation"] += 22   # same cause

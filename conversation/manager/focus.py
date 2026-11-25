@@ -19,6 +19,7 @@ through the memory's one door (the `Memory.recall` port), and put last in the ta
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import TYPE_CHECKING
 
 from conversation.composer import view_from
@@ -53,9 +54,26 @@ def exchange(conv: "Conversation", now: int) -> list[dict]:
                           since_ms=since).turns)
 
 
+_LOG = logging.getLogger("zaelar.conversation.focus")
+
+
+def on(conv: "Conversation") -> bool:
+    """FOCUS runs only with the `focus` preference on (genesis `conversation.prefs`, off from the factory): off, it reads
+    nothing — early or at the close — and the prompt is the one without it."""
+    return bool(conv.memory is not None and conv.prefs("focus", False))
+
+
 def early(conv: "Conversation", endpoint: str) -> None:
-    """His voice judged about to end: its words so far start the lexical read, one in flight per device."""
-    got = conv.ear.tentative(endpoint) if conv.memory is not None else None
+    """His voice judged about to end: its words so far start the lexical read, one in flight per device. It runs on the
+    ear's path at every eager end: whatever fails in it is said and stays here — it never reaches `hear`."""
+    try:
+        _early(conv, endpoint)
+    except Exception as e:  # noqa: BLE001 — FOCUS never takes the ear down
+        _LOG.debug("focus: no early read on %s (%s: %s)", endpoint, type(e).__name__, e)
+
+
+def _early(conv: "Conversation", endpoint: str) -> None:
+    got = conv.ear.tentative(endpoint) if on(conv) else None
     held = conv.focus.get(endpoint)
     try:
         loop = asyncio.get_running_loop()
@@ -78,9 +96,11 @@ def drop(conv: "Conversation", endpoint: str) -> dict | None:
     return held
 
 
-def ask(conv: "Conversation", batch: tuple, turns: list[dict]) -> dict:
+def ask(conv: "Conversation", batch: tuple, turns: list[dict]) -> dict | None:
     """At his close, as the run starts, beside the run's other reads: the lexical read (milliseconds; in voice it came
     already from the eager end) and the whole one (`take` takes what has arrived)."""
+    if not on(conv):
+        return None                                         # off: nothing read, no block, nothing said of it
     words = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in batch if e.is_user).strip()
     asked = {"task": None, "lexical": None, "t0": conv.clock.mono_ms(),
              "meta": {"early": False, "reused": False, "late": False, "carried": False}}
@@ -113,10 +133,12 @@ def _got(task) -> list[dict] | None:
         else None
 
 
-async def take(conv: "Conversation", asked: dict) -> tuple[list[dict], dict]:
+async def take(conv: "Conversation", asked: dict | None) -> tuple[list[dict], dict | None]:
     """When the run's other reads are done — the time the turn already pays —: what FOCUS has right then, never a wait
     more than `focus_ms` (0 from the factory: none). The whole read if it arrived, else the lexical one; the whole one
     arriving late goes to the NEXT turn (one slot per conversation, used once), joined with that turn's own lines."""
+    if asked is None:
+        return [], None
     meta, task = asked["meta"], asked["task"]
     carried, conv.focus_late = _got(conv.focus_late), None
     if task is None:

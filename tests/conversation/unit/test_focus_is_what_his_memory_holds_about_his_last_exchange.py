@@ -44,13 +44,20 @@ def _focus_of(h) -> list[str]:
     return tail[1].splitlines() if len(tail) > 1 else []
 
 
+def _on(h):
+    """FOCUS travels off from the factory (`focus`): these tests turn it on."""
+    was = h.conv.prefs
+    h.conv.prefs = lambda key, default: True if key == "focus" else was(key, default)
+    return h
+
+
 def _run(h, said, t):
     h.typed(said, t)
     h.at(t + 1000).pump()
 
 
 def test_it_keeps_no_topic_what_he_left_weighs_one_turn_and_goes(store):
-    h = Harness(store, grace=False)
+    h = _on(Harness(store, grace=False))
     h.conv.memory = _Memory([("w_perros", _line(1, "w_tiene dos perros", .8)),
                              ("w_paris", _line(2, "w_estuvo en paris en mayo", .7))])
     h.model.default = lambda ids: [Done(), reply("w_ok")]
@@ -67,7 +74,7 @@ def test_it_keeps_no_topic_what_he_left_weighs_one_turn_and_goes(store):
 
 
 def test_nothing_over_the_floor_is_no_block_and_what_the_prompt_carries_is_not_said_twice(store):
-    h = Harness(store, grace=False)
+    h = _on(Harness(store, grace=False))
     today = time.time()
     h.conv.memory = _Memory([("w_q", _line(1, "w_loosely related", .2)),
                              ("w_q", _line(7, "w_pill HIM carries", .9)),
@@ -88,6 +95,7 @@ def test_nothing_over_the_floor_is_no_block_and_what_the_prompt_carries_is_not_s
 
 def _conv(memory, tentative=None, ms=250):
     return SimpleNamespace(memory=memory, account="a", focus={}, focus_late=None, cfg=Config(focus_ms=ms),
+                           prefs=lambda key, default: True if key == "focus" else default,
                            clock=SimpleNamespace(mono_ms=lambda: int(time.monotonic() * 1000), now_ms=lambda: 0),
                            ear=SimpleNamespace(tentative=lambda ep: tentative))
 
@@ -164,3 +172,26 @@ def test_it_has_the_other_reads_time_for_free_and_adds_nothing_past_them(monkeyp
     assert [x["id"] for x in lines] == [1] and added < .02
     lines, added = asyncio.run(close(0))                                # quick reads: nothing waits for it
     assert lines == [] and added < .02
+
+
+def test_off_from_the_factory_it_reads_nothing_and_leaves_no_trace(store):
+    h = Harness(store, grace=False)
+    h.conv.memory = _Memory([("w_perros", _line(1, "w_tiene dos perros", .8))])
+    h.model.default = lambda ids: [Done(), reply("w_ok")]
+    _run(h, "w_perros", 1000)
+    composed = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "composed"][-1]
+    assert h.conv.memory.asked == [] and _focus_of(h) == [] and "focus" not in composed
+    focus.early(h.conv, "d1")
+    assert h.conv.focus == {}
+
+
+def test_whatever_fails_in_the_early_read_never_reaches_the_ear(store):
+    h = _on(Harness(store, grace=False))
+    h.conv.memory = _Memory([])
+
+    def broken(endpoint):
+        raise RuntimeError("w_broken")
+    h.conv.ear.tentative = broken
+    h.model.default = lambda ids: [Done(), reply("w_ok")]
+    h.utter([(["w1"], 400), (["w2"], 0)])                               # an eager end between the two parts
+    assert [lab for lab, _ in h.closes()] == ["answered"]

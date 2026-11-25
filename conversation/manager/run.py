@@ -284,7 +284,7 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
     r.composed = {"layers_est": snapshot.measure(prompt, tools), "calls": 0, "prompt_tokens": 0,
                   "prompt_cache_hit_tokens": 0, "rebuilt": {k: v for k, v in (("HIM", rebuilt),
                                                                              ("TIMELINE", folded_why)) if v},
-                  "focus": {**focus_meta, **did, "lines": len(did["ids"])}}
+                  **({"focus": {**focus_meta, **did, "lines": len(did["ids"])}} if focus_meta is not None else {})}
     seen = {x.name: x.content for x in prompt.layers()}
     state = "\n\n".join(x for x in (seen.get("HIM", ""), seen.get("TAIL", "")) if x)
     _emit(conv, "prompt", r, prompt_chars=len(state) + len(seen["INPUT"]), tools=len(tools),
