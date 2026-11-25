@@ -15,6 +15,8 @@ from __future__ import annotations
 import json as _json
 from pathlib import Path as _Path
 
+from loguru import logger
+
 from widgets import state_decl as _decl
 
 
@@ -123,7 +125,8 @@ def resolver_of(wid: str, target: dict):
     try:
         importlib.import_module(f"widgets.{wid}.data")      # the card's entry first: its modules import through it
         return getattr(importlib.import_module(f"widgets.{wid}." + mod.replace("/", ".")), fn, None)
-    except ImportError:
+    except ImportError as e:
+        logger.debug(f"protocol: {wid}'s resolver «{r}» does not import ({e!r})")
         return None
 
 

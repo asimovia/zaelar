@@ -5,6 +5,8 @@ Every module-level name of `data` is read through it (`_d.<name>`), so a patch o
 """
 from __future__ import annotations
 
+from loguru import logger
+
 from .. import chatlist as _cl
 from .. import data as _d
 from .. import groups as _gr
@@ -109,6 +111,7 @@ def row_at(db: dict, n):
         try:
             i = int(n)
         except (TypeError, ValueError):
+            logger.debug(f"mensajeria: «{n!r}» names no row of the list he sees: it is not a number")
             return None
         rows = _cl.shown(db, platform, str(view.get("kind") or "all"))
         return {**rows[i - 1], "platform": platform} if 0 < i <= len(rows) else None

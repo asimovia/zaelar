@@ -1456,3 +1456,5 @@ _TOTAL_MAX += 26    # 2026-11-25 mensajeria (4.628): `readchat` and `hide`, writ
 _PACKAGE_CEILINGS["widgets"] += 26        # same cause
 _TOTAL_MAX += 5     # 2026-11-25 widget protocol: the format's vocabulary moved out of seven word tables into declared data (`widgets/protocol_schema.json`) — pays the doctrine ratchet (`test_words_never_fix_a_case`) with five lines that read it
 _PACKAGE_CEILINGS["widgets"] += 5         # same cause
+_TOTAL_MAX += 6     # 2026-11-25 swallowed-failure ratchet: the list's row that is not a number and a protocol resolver that does not import now say what failed (`mensajeria/actions/open.row_at`, `validator_protocol.resolver_of`)
+_PACKAGE_CEILINGS["widgets"] += 6         # same cause
