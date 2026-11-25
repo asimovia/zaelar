@@ -78,3 +78,20 @@ def test_with_the_main_list_on_screen_the_number_is_the_main_lists():
     data.apply_action("show_view", {"platform": "all"})
     data.apply_action("open", {"n": 2})
     assert data.load_db()["active_chat"]["platform"] == "email"
+
+
+@pytest.mark.parametrize("action", ["readchat", "hide"])
+def test_a_write_by_number_names_the_chat_it_reaches_and_refuses_a_row_that_is_not_there(action):
+    """Both write in his real app: they say WHICH chat — before the owner runs them, and when they ran — and a number
+    past the list he sees is refused, with nothing written."""
+    data.apply_action("show_view", {"platform": "whatsapp", "kind": "group"})
+    said = data.answer_action(action, {"n": 2})
+    assert said["ok"] and said["result"]["chat"] == "Cena del jueves" and said["result"]["will"] == action
+    done = data.apply_action(action, {"n": 2})
+    assert done["ok"] and done["result"]["chat"] == "Cena del jueves"
+    before = data.load_db()
+    for got in (data.answer_action(action, {"n": 9}), data.apply_action(action, {"n": 9})):
+        assert got["ok"] is False and "9" in got["error"]
+    after = data.load_db()
+    assert after.get("pending_read") == before.get("pending_read")
+    assert after.get("muted_channels") == before.get("muted_channels")

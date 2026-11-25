@@ -258,20 +258,25 @@ def _a_chats_more(action, payload) -> dict:
 
 # Mark an entire chat read without opening it (voice: [[msg.readchat:N]], N = the CHAT `n`).
 def _a_readchat(action, payload) -> dict:
-    n = payload.get("n")
-    if n is not None:
-        db = _d.load_db()
-        match = row_at(db, n)
-        if match:
-            key = (match["platform"], str(match["chatId"]))
-            pending = db.get("pending_read", [])
-            keep = []
-            for it in db.get("items", []):
-                if (it.get("platform"), str(it.get("chatId"))) == key:
-                    pending.append(_d._key(it))
-                else:
-                    keep.append(it)
-            db["items"] = keep
-            db["pending_read"] = pending
-            _d.store.save(_d.WIDGET_ID, db)
-    return _d.view_data()
+    db = _d.load_db()
+    match = row_at(db, payload.get("n")) if payload.get("n") is not None else None
+    if not match:          # a write in his real app: never on a row that is not there
+        return {"ok": False, "error": no_row(payload.get("n")), **_d.view_data()}
+    key = (match["platform"], str(match["chatId"]))
+    pending = db.get("pending_read", [])
+    keep = []
+    for it in db.get("items", []):
+        if (it.get("platform"), str(it.get("chatId"))) == key:
+            pending.append(_d._key(it))
+        else:
+            keep.append(it)
+    db["items"] = keep
+    db["pending_read"] = pending
+    _d.store.save(_d.WIDGET_ID, db)
+    return {"ok": True, "result": {"will": "readchat", "chat": match.get("name") or "", "platform": key[0]},
+            **_d.view_data()}
+
+
+def no_row(n) -> str:
+    """The refusal of an act by number on a row the list he sees does not have."""
+    return f"no hay ninguna fila {n} en la lista que se ve — vuelve a llamar con el `n` de una fila que esté en ella"

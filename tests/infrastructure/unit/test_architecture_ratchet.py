@@ -1452,3 +1452,5 @@ _TOTAL_MAX += 33    # 2026-11-25 mensajeria (4.628): a number names the row of t
 _PACKAGE_CEILINGS["widgets"] += 33        # same cause
 _TOTAL_MAX += 36    # 2026-11-25 widget protocol, the format before Group 2 (4.625): an item target names the card's own function that resolves it (`resolver`, the generic scorer only as debt), several handlers in one target only on disjoint screens, no special `tabs` key
 _PACKAGE_CEILINGS["widgets"] += 36        # same cause
+_TOTAL_MAX += 26    # 2026-11-25 mensajeria (4.628): `readchat` and `hide`, writes in his real app by number, say which chat before the owner runs them and after, and refuse a row the list he sees does not have (`answers._by_number`, `groups.hide_target`, `open.no_row`)
+_PACKAGE_CEILINGS["widgets"] += 26        # same cause

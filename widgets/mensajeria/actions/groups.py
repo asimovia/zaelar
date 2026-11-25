@@ -215,32 +215,34 @@ def _a_clear_signature(action, payload) -> dict:
 # Mute channel: N addresses the same way as read/dismiss depending on context. With an open chat it is a
 # message `n` from `items`; with the chat list it is a chat `n` from `_group_chats`. Same duality already
 # documented in brief.py for read/dismiss/hide.
+def hide_target(db: dict, n) -> tuple | None:
+    """`(platform, chatId, name)` of the channel `hide {n}` names: with a chat open, its message `n`; else the row `n` of
+    the list he sees (`row_at`). None when there is no such row."""
+    if n is None:
+        return None
+    if db.get("active_chat") is not None:
+        it = next((it for it in _d._renumber(db.get("items", [])) if it.get("n") == n), None)
+        return (it.get("platform"), it.get("chatId"), it.get("group") or it.get("from") or "") if it else None
+    from .open import row_at
+    match = row_at(db, n)
+    return (match["platform"], match["chatId"], match.get("name") or "") if match else None
+
+
 def _a_hide(action, payload) -> dict:
-    n = payload.get("n")
-    if n is not None:
-        db = _d.load_db()
-        platform = chat_id = group = None
-        if db.get("active_chat") is not None:
-            for it in _d._renumber(db.get("items", [])):
-                if it.get("n") == n:
-                    platform, chat_id = it.get("platform"), it.get("chatId")
-                    group = it.get("group") or it.get("from") or ""
-                    break
-        else:
-            from .open import row_at
-            match = row_at(db, n)
-            if match:
-                platform, chat_id, group = match["platform"], match["chatId"], match["name"]
-        if platform and chat_id is not None:
-            key = (platform, str(chat_id))
-            muted = db.get("muted_channels", [])
-            if not any((m.get("platform"), str(m.get("chatId"))) == key for m in muted):
-                muted.append({"platform": platform, "chatId": chat_id, "group": group})
-                db["muted_channels"] = muted
-            db["items"] = [it for it in db.get("items", [])
-                           if (it.get("platform"), str(it.get("chatId"))) != key]
-            _d.store.save(_d.WIDGET_ID, db)
-    return _d.view_data()
+    db = _d.load_db()
+    target = hide_target(db, payload.get("n"))
+    if not target or not target[0] or target[1] is None:
+        from .open import no_row
+        return {"ok": False, "error": no_row(payload.get("n")), **_d.view_data()}
+    platform, chat_id, group = target
+    key = (platform, str(chat_id))
+    muted = db.get("muted_channels", [])
+    if not any((m.get("platform"), str(m.get("chatId"))) == key for m in muted):
+        muted.append({"platform": platform, "chatId": chat_id, "group": group})
+        db["muted_channels"] = muted
+    db["items"] = [it for it in db.get("items", []) if (it.get("platform"), str(it.get("chatId"))) != key]
+    _d.store.save(_d.WIDGET_ID, db)
+    return {"ok": True, "result": {"will": "hide", "chat": group, "platform": platform}, **_d.view_data()}
 
 
 # Per-connector NOTIFICATION POLICY (V2-532): which messages surface proactively (never|direct|important|all) and

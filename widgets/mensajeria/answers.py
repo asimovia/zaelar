@@ -27,7 +27,26 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
         return _load_more(payload)
     if action in ("archive", "trash"):
         return _archive_or_trash(action, payload)
+    if action in ("readchat", "hide"):
+        return _by_number(action, payload)
     return None
+
+
+def _by_number(action: str, payload: dict) -> dict:
+    """A write in his real app by number (`readchat`, `hide`): WHICH chat it will reach, by the act's own reader, or the
+    refusal of a row the list he sees does not have — said before the owner runs it, never a past."""
+    from .actions.groups import hide_target
+    from .actions.open import no_row, row_at
+    db = _d.load_db()
+    n = payload.get("n")
+    if action == "readchat":
+        m = row_at(db, n) if n is not None else None
+        hit = (m["platform"], m["chatId"], m.get("name") or "") if m else None
+    else:
+        hit = hide_target(db, n)
+    if not hit:
+        return {"ok": False, "error": no_row(n)}
+    return {"ok": True, "result": {"will": action, "chat": hit[2], "platform": hit[0]}}
 
 
 def _send_or_forward(action: str, payload: dict) -> dict | None:
