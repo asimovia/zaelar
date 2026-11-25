@@ -216,3 +216,19 @@ def test_a_door_that_named_its_act_done_gives_the_word_to_the_verdict(screen, mo
     got = _call("agent_controls", {"act": "mute"}).data
     assert got["done"] == "started" and got["act"] == "mute"
 
+
+
+def test_an_act_not_met_carries_no_line_of_its_own_and_says_why(screen, monkeypatch):
+    """«sube el volumen» on a screen whose volume never moved: the receipt said `done: unmet` beside the act's own line
+    «Subo el volumen…», and the model said the line. Now the line goes with anything but `met`, and the screen's `why`
+    comes instead."""
+    from voice import observer
+    monkeypatch.setattr(observer, "emit", lambda *a, **k: None)
+    t = screen("refused")
+    got = _call("agent_controls", {"act": "volume_up"}).data
+    t.join()
+    assert got["done"] == "unmet" and got["why"] == "refused" and "say" not in got and "says" not in got, got
+    t = screen("done")
+    got = _call("agent_controls", {"act": "mute"}).data
+    t.join()
+    assert got["done"] == "met" and got.get("say"), "a met act keeps its own line"

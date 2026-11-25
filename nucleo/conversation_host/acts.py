@@ -302,6 +302,17 @@ def _with_done(name: str, got: ToolResult) -> ToolResult:
     return replace(got, data={**got.data, "done": done})
 
 
+def _unsaid(got: ToolResult) -> ToolResult:
+    """An act whose effect was not read back met carries no line of its own: its door's `say` speaks for a done act, and
+    beside `done: unmet` the model copied it («I'm turning the volume up» over a volume that never moved). The receipt
+    keeps the verdict and its `why`; the model words what happened."""
+    from dataclasses import replace
+    data = getattr(got, "data", None)
+    if not isinstance(data, dict) or data.get("done") in (None, "met") or not ({"say", "says"} & set(data)):
+        return got
+    return replace(got, data={k: v for k, v in data.items() if k not in ("say", "says")})
+
+
 class HostTools:
     """The switched session's `Tools`: the reads (`tools_read.ReadTools`) and the local acts, ONE catalogue."""
 
@@ -336,7 +347,7 @@ class HostTools:
             with trace.scope(tid):
                 got = await self._call(name, args, effect_id=effect_id, idempotency_key=idempotency_key,
                                        deadline_mono_ms=deadline_mono_ms)
-        got = _with_done(name, got)
+        got = _unsaid(_with_done(name, got))
         route.acted(name, args if isinstance(args, dict) else {}, getattr(got, "status", ""),   # S1: what it did
                     getattr(got, "data", None))
         return got

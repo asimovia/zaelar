@@ -1435,3 +1435,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6  # same cause
 _TOTAL_MAX += 10    # 2026-11-25 F-A (13.148): only a verdict of the host's vocabulary reaches the receipt event's `done` — handed to the gateway as data (`Config.verdicts`, set by the host from `circuit.verdict`)
 _PACKAGE_CEILINGS["conversation"] += 8    # same cause, its two readers (the event, the repeat)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2  # same cause
+_TOTAL_MAX += 11    # 2026-11-25 F-A (2.1836): an act not read back met carries no line of its own — its door's `say` goes, the screen's `why` (refused) comes (`acts._unsaid`, `circuit.order_done`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 5  # same cause

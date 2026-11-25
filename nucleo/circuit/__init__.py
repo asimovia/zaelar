@@ -114,7 +114,7 @@ def order_done(seqs, wait_s: float | None = None) -> dict:
     for bad, name in (("refused", _verdict.UNMET), ("unconfirmed", _verdict.STARTED), ("pending", _verdict.STARTED),
                       ("unknown", _verdict.UNVERIFIABLE)):
         if bad in got:
-            return {"done": name.name}
+            return {"done": name.name, **({"why": bad} if bad == "refused" else {})}   # what he can be told
     return {"done": _verdict.MET.name, **({"why": whys[0]} if whys else {})}
 
 
