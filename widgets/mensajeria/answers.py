@@ -11,7 +11,10 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
     without touching the store (the mutation still goes through the owner). Must never call store.save."""
     payload = payload or {}
     if action in ("send_to", "forward"):
-        return _send_or_forward(action, payload)
+        return _named(payload, _send_or_forward(action, payload))
+    if action in ("reply", "send_draft"):
+        from .actions.send import would_refuse      # a reply with nothing to answer, a draft that is not there
+        return _named(payload, would_refuse(action, payload))
     if action == "show_view":
         return _show_view(payload)
     if action == "fetch_now":
@@ -33,6 +36,16 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
     if action in ("read", "dismiss"):
         return _message_by_number(payload)
     return None
+
+
+def _named(payload: dict, ans: dict | None) -> dict | None:
+    """The answer of an accepted order to a person, carrying the order's `ref` (the caller's own, else minted now) so
+    whoever asked can follow THAT order to its receipt — the owner queues it under the same name
+    (`server_api._route_backed`); a refusal as is."""
+    if isinstance(ans, dict) and ans.get("ok") is False:
+        return ans
+    ans = ans or {"ok": True, "result": {}}
+    return {**ans, "result": {**(ans.get("result") or {}), "ref": str(payload.get("ref") or "") or _d._outbound.new_ref()}}
 
 
 def _message_by_number(payload: dict) -> dict | None:

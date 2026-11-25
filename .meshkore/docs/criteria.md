@@ -799,7 +799,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  on the task, else it is asked ONCE, at the exit door, through the one asker — C13, C14), with the person, the channel and the text that will leave (a draft sent by name reads the draft's:
  the card's `confirm_values`); it leaves through the card's own act, and its row ends on the connector's receipt
  (`request/send_receipt`): an order with its own outbox row is read off THAT row, by the `ref` its answer carries
- however many doors wrapped it, and that row is its end state — the act's declared `done_when` only for an act with
+ however many doors wrapped it — the order is named when it is ACCEPTED (the card's read-only answer mints the `ref`
+ and the backed route queues it to the owner under that name: `mensajeria/answers._named`,
+ `widgets/server_api._route_backed`) —, and that row is its end state — the act's declared `done_when` only for an act with
  none (2026-11-25: a name he spelled his way kept a sent message unconfirmed). The worker drives it from start to end
  (operator, 2026-11-25): it asks, takes his answer and runs the act; the conversation only hands his words over. A
  message the worker reaches mid-errand is the same act through the same door. — since 2026-11-22 (rewritten; the V2-938 owner `nucleo/send` deleted) · nodes 13.185 ·

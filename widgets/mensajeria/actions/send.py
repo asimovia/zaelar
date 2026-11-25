@@ -19,7 +19,7 @@ def _a_reply(action, payload) -> dict:
         db = _d.load_db()
         target = reply_target(db, n)
         if target is not None:
-            _d._outbound.enqueue_reply(db, target, text)
+            _d._outbound.enqueue_reply(db, target, text, ref=str(payload.get("ref") or ""))
             _d.store.save(_d.WIDGET_ID, db)
             return _d.view_data()
         # A reply with nothing to answer is a send that did not happen and must SAY so: what leaves the machine is
@@ -34,7 +34,7 @@ def _a_reply(action, payload) -> dict:
         # it was already inside, and a reply dictated there was lost.
         target = _d._outbound.resolve_reply_target(db)
         if target is not None:
-            _d._outbound.enqueue_reply(db, target, text)
+            _d._outbound.enqueue_reply(db, target, text, ref=str(payload.get("ref") or ""))
             _d.store.save(_d.WIDGET_ID, db)
             return _d.view_data()
     return {"ok": False, "error": _NO_TARGET_FOR_THE_MODEL, "message": _no_reply_target(db), "say": _no_reply_say(db)}
@@ -286,7 +286,7 @@ def _a_send_to(action, payload) -> dict:
     order = _d._outbound.enqueue(db, t, payload.get("text"), subject=str(payload.get("subject") or ""),
                               objective=str(payload.get("objective") or ""), attachments=atts,
                               playbook=str(payload.get("playbook") or ""),
-                              not_before=send_at)
+                              not_before=send_at, ref=str(payload.get("ref") or ""))
     if seen:
         db["active_chat"] = {"platform": t.get("platform"), "chatId": t.get("chatId")}
         db["composing"] = {"ref": order.get("ref"), "platform": t.get("platform"), "chatId": t.get("chatId"),
@@ -314,4 +314,5 @@ def _a_forward(action, payload) -> dict:
     channel = str(payload.get("channel") or payload.get("platform") or "").strip().lower()
     return _d.apply_action("send_to", {"contact": payload.get("contact") or payload.get("to"),
                                     **({"channel": channel} if channel else {}),
-                                    "text": text, "subject": subj, "attach_from": src})
+                                    "text": text, "subject": subj, "attach_from": src,
+                                    **({"ref": payload["ref"]} if payload.get("ref") else {})})

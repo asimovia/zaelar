@@ -235,3 +235,43 @@ def test_his_no_takes_back_the_draft_the_refused_send_would_have_sent_once(world
     asker.keep("z-8", {"ask_id": "q-8", "retained": {"action": "widget_data", "payload": {
         "widget_id": "mensajeria", "action": "send_to", "payload": {"contact": "Wren Abara", "text": "hello"}}}})
     assert send_errand.withdraw("z-8") is False, "an act that declares nothing to take back takes nothing back"
+
+
+# ── the order's own name travels the REAL route: accepted → queued to the owner → its outbox row ────────────────
+@pytest.mark.parametrize("action, call", [("send_to", {"contact": "Odile Varga", "text": "good night", "channel": "whatsapp"}),
+                                          ("send_draft", {"contact": "Odile Varga"})])
+def test_the_ref_the_caller_is_given_is_the_ref_of_the_order_the_owner_queues(world, monkeypatch, action, call):
+    """Measured live (2026-11-25): by the backed route the answer is computed read-only and the mutation is queued to
+    the card's owner, which named the order afterwards — the caller's answer carried no `ref`, the receipt fell back to
+    the clause by his name for her, and a sent message was told «not confirmed yet». The order is named when it is
+    accepted; the owner queues it under that name. Disarm: the route queues the payload as it came → the owner mints
+    another `ref` → red."""
+    import asyncio
+    from nucleo.circuit import verify
+    from widgets import server_api, supervisor
+    from widgets.contactos import data as cd
+    from widgets.mensajeria import data as md
+    cd.apply_action("add_contact", {"name": "Odile Varga", "phone": "611 204 377"})
+    if action == "send_draft":
+        assert md.apply_action("draft", {**call, "text": "good night", "channel": "whatsapp"})["ok"]
+    queued = []
+    monkeypatch.setattr(supervisor, "is_backed", lambda wid: wid == "mensajeria")
+    monkeypatch.setattr(supervisor, "enqueue", lambda wid, act, payload: queued.append((act, dict(payload))) or True)
+    from connectors import exit as lanes
+    call = lanes.by(lanes.WORKER, dict(call))                             # stamped by the exit door, as a worker's act is
+    result = asyncio.run(server_api.brain_action("mensajeria", action, dict(call)))
+    assert result.get("ok") and result.get("queued"), result
+    ref = send_receipt._ref_of({"ok": True, "result": {"widget": "mensajeria", "action": action, "data": result}})
+    assert ref and queued and queued[0][1].get("ref") == ref, (ref, queued)
+    owner = md.apply_action(*queued[0])                                  # the owner drains its mailbox
+    assert not (isinstance(owner, dict) and owner.get("ok") is False), owner
+    rows = [r for r in (md.load_db().get("outbox") or []) if r.get("ref") == ref]
+    assert len(rows) == 1, (ref, md.load_db().get("outbox"))
+    monkeypatch.setattr(verify, "card_view", lambda wid: md.view_data())
+    assert send_receipt.receipt("mensajeria", ref, None) == ("", ""), "queued: no receipt yet"
+    from widgets.mensajeria import sent
+    db = md.load_db()
+    assert sent.outbox_settle(db, ref, True)
+    md.store.save(md.WIDGET_ID, db)
+    his_way = send_receipt.end_state("mensajeria", action, {"contact": "Odille Vargas"})     # his spelling of her
+    assert send_receipt.receipt("mensajeria", ref, his_way) == ("sent", ""), "its own row says it, whatever the name"
