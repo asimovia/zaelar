@@ -709,5 +709,60 @@
     }
   },
   "security": "standard",
-  "uploads": true
+  "uploads": true,
+  "protocol": {
+    "collections": {
+      "chats": {"home": "mensajeria", "named_by": ["name", "number", "id"]},
+      "groups": {"home": "mensajeria", "named_by": ["name", "number", "id"]},
+      "messages": {"home": "mensajeria", "named_by": ["number", "id", "sender"]},
+      "mail": {"home": "mensajeria", "named_by": ["number", "sender"]},
+      "drafts": {"home": "zaelar", "named_by": ["recipient", "id"]}
+    },
+    "targets": {
+      "tab": {"kind": "section", "values": ["all", "whatsapp", "telegram", "email"], "via": "show_view", "args": {"value": "platform"},
+              "lands_on": ["list", "chats", "mail"],
+              "done_when_unreadable": "the card does not report which channel it filters by: only its screen, which three of the four values share"},
+      "list": {"kind": "section", "values": ["all", "unread", "person", "group", "channel"], "via": "show_view", "args": {"value": "kind"},
+               "lands_on": ["chats"],
+               "done_when": {"widget": "mensajeria", "field": "report.kind", "is": "{kind}"}},
+      "chat": {"kind": "item", "collection": "chats", "via": "open", "args": {"name": "name", "number": "n", "id": "chatId"},
+               "done_when": {"all": [{"widget": "mensajeria", "field": "report.screen", "is": "thread"},
+                                     {"widget": "mensajeria", "field": "report.thread_open", "has": "{name?}"}]}},
+      "group": {"kind": "item", "collection": "groups", "via": "open", "args": {"name": "name", "number": "n", "id": "chatId"},
+                "tabs": {"values": ["chat", "members", "files"], "arg": "tab"},
+                "done_when": {"all": [{"widget": "mensajeria", "field": "report.screen", "is": "group"},
+                                      {"widget": "mensajeria", "field": "report.thread_open", "has": "{name?}"}]}},
+      "folder": {"kind": "section", "values": ["inbox", "flagged", "drafts", "sent", "archive", "all", "junk", "trash"], "his_own": true,
+                 "via": "mail_folder", "args": {"value": "folder"}, "under": "tab", "lands_on": ["mail"],
+                 "done_when_unreadable": "the card reports that a mail list is shown, not which folder"},
+      "mail": {"kind": "item", "collection": "mail", "under": "folder", "via": "open", "args": {"number": "n", "sender": "name"},
+               "done_when": {"all": [{"widget": "mensajeria", "field": "report.screen", "is": "letter"},
+                                     {"widget": "mensajeria", "field": "report.thread_open", "has": "{name?}"}]}},
+      "draft": {"kind": "item", "collection": "drafts", "via": "open_draft", "args": {"recipient": "contact", "id": "key"},
+                "done_when": {"widget": "mensajeria", "field": "report.screen", "is": "compose"}},
+      "back": {"kind": "step", "via": ["close", "mail_back"], "lands_on": ["list", "chats", "mail"],
+               "done_when": {"widget": "mensajeria", "field": "report.thread_open", "expect": "absent"}},
+      "more": {"kind": "step", "via": ["chats_more", "mail_more", "load_more"],
+               "done_when_unreadable": "the card reports no count of the rows it shows"}
+    },
+    "acts": {
+      "search": {"class": "read", "by": "in", "to": {"archive": "search_archive", "chat": "peek", "digest": "chat_digest"}},
+      "refresh": {"class": "read", "to": "fetch_now"},
+      "edit_message": {"class": "edit", "collection": "messages", "by": "as",
+                       "to": {"read": "read", "unread": "unread", "archived": "archive", "dismissed": "dismiss", "cancelled": "cancel_send"}},
+      "edit_chat": {"class": "edit", "collection": "chats", "by": "as",
+                    "to": {"read": "readchat", "all_read": "clear", "hidden": "hide", "unhidden": "unhide"}},
+      "remove_message": {"class": "remove", "collection": "mail", "to": "trash"},
+      "add_message": {"class": "add", "collection": "messages", "by": "as",
+                      "to": {"new": "send_to", "reply": "reply", "forward": "forward", "draft": "draft", "from_draft": "send_draft"}},
+      "add_group": {"class": "add", "collection": "groups", "to": "create_group"},
+      "edit_group": {"class": "edit", "collection": "groups", "by": "change", "to": {"add": "add_to_group", "remove": "remove_from_group"}},
+      "remove_group": {"class": "remove", "collection": "groups", "to": "leave_group"},
+      "set": {"class": "set", "by": "what",
+              "to": {"notify": "set_notify", "media_days": "set_media_days", "signature": "set_signature",
+                     "signature_line": "set_signature_line", "no_signature": "clear_signature", "mail_sort": "mail_sort"}}
+    },
+    "internal": ["save_draft", "discard_draft", "compose", "mail_open"],
+    "card_only": ["connect", "settings"]
+  }
 }

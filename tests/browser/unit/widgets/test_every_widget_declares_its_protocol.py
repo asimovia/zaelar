@@ -1,0 +1,148 @@
+"""Every widget declares its protocol: where one can GO inside it, what it KEEPS, and what can be DONE — each handler of
+today covered by exactly one class of a closed set (`widgets/validator_protocol.py`).
+
+Desktop, 2026-11-25 («entra en el grupo»): the model had 42 verbs on the messages card, nine of them navigation with
+their own names and fields, and while it tried them it ran `readchat` — a write in his real WhatsApp — twice. A widget
+says in its own words where one can go and how each item is named, and every handler has ONE class; the class is
+derived from that coverage, never written twice.
+
+The sweep goes widget by widget: a card with no `protocol` block yet is listed in `_NO_PASS`, which only SHRINKS (a
+listed card that now declares one fails until it leaves the list; nothing new may join it). The checks are of the
+declaration each card makes — not that every card has the same targets.
+
+Disarms: drop a handler from the coverage → «covered by no target»; a target with a `via` that leaves → red; take a
+`report.screen` value out of `card_only` → «reached by nothing».
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from widgets import actions as wactions, brief, effects, state_decl
+from widgets import validator_protocol as vp
+
+ENGINE = Path(__file__).resolve().parents[4]
+
+#: Cards whose pass has not been made yet (2026-11-25). Shrinks only.
+_NO_PASS = {"activity", "agenda", "archivos", "clock", "contactos", "documento", "fotos", "imagenes", "map",
+            "markets", "musica", "navegador", "results", "search", "timer", "youtube"}
+
+#: How many actions each card offers the model today (`brief.offered_by_screen`, every screen). Only goes DOWN: the
+#: protocol's levels replace verbs by targets and variants, never add one beside them.
+_OFFERED = {"activity": 2, "agenda": 34, "archivos": 22, "clock": 0, "contactos": 24, "documento": 5, "fotos": 6,
+            "imagenes": 11, "map": 4, "markets": 3, "mensajeria": 37, "musica": 33, "navegador": 13, "results": 14,
+            "search": 0, "timer": 4, "youtube": 52}
+
+
+def _manifests():
+    for p in sorted((ENGINE / "widgets").glob("*/manifest.json")):
+        if not p.parent.name.startswith(("_", ".")):
+            yield p.parent.name, json.loads(p.read_text(encoding="utf-8"))
+
+
+_ALL = list(_manifests())
+_DECLARED = [(w, m) for w, m in _ALL if "protocol" in m]
+_IDS = [w for w, _m in _ALL]
+
+
+@pytest.mark.parametrize("wid,man", _ALL, ids=_IDS)
+def test_a_card_declares_its_protocol_or_is_owed(wid, man):
+    declares = "protocol" in man
+    if wid in _NO_PASS:
+        assert not declares, f"{wid} declares its protocol now — take it off `_NO_PASS`"
+    else:
+        assert declares, f"{wid} declares no `protocol`: its targets, collections and acts (validator_protocol.py)"
+        assert vp.problem(man) is None, vp.problem(man)
+
+
+def test_the_debt_names_only_cards_that_exist():
+    assert not (gone := sorted(_NO_PASS - set(_IDS))), f"no such card any more — take it off `_NO_PASS`: {gone}"
+
+
+@pytest.mark.parametrize("wid,man", _ALL, ids=_IDS)
+def test_what_a_card_offers_only_goes_down(wid, man):
+    acts = man.get("actions") if isinstance(man.get("actions"), dict) else {}
+    offered = len({n for names in brief.offered_by_screen(acts).values() for n in names}) if acts else 0
+    assert wid in _OFFERED, f"{wid} is a new card: give it its row in `_OFFERED`"
+    assert offered <= _OFFERED[wid], f"{wid} offers {offered} actions, {_OFFERED[wid]} before — the sweep only shrinks"
+    assert offered == _OFFERED[wid], f"{wid} offers {offered} now: lower its row in `_OFFERED` to keep the ratchet"
+
+
+def _with_class(cls: str):
+    return [(w, h, m) for w, m in _DECLARED for h, cs in vp.class_of(m).items() if cs == {cls}]
+
+
+_GO = _with_class("go")
+
+
+@pytest.mark.parametrize("wid,handler,man", _GO, ids=[f"{w}:{h}" for w, h, _m in _GO])
+def test_going_somewhere_never_leaves_and_never_asks(wid, handler, man):
+    spec = man["actions"][handler]
+    assert not effects.spec_leaves(spec), f"{wid}:{handler} is a target's handler and reaches the world outside"
+    assert wactions.classify(spec, handler) == wactions.FAST, f"{wid}:{handler} takes the card somewhere and asks first"
+
+
+_INTERNAL = _with_class("internal")
+
+
+@pytest.mark.parametrize("wid,handler,man", _INTERNAL, ids=[f"{w}:{h}" for w, h, _m in _INTERNAL])
+def test_the_cards_own_bookkeeping_is_never_offered(wid, handler, man):
+    offered = {n.split("(")[0] for names in brief.offered_by_screen(man["actions"]).values() for n in names}
+    assert handler not in offered, f"{wid}:{handler} is `internal` and the model is offered it"
+
+
+@pytest.mark.parametrize("wid,man", _DECLARED, ids=[w for w, _m in _DECLARED])
+def test_every_screen_the_card_reports_is_reached_or_only_from_the_card(wid, man):
+    kind, values = state_decl.type_of((state_decl.report_fields(man.get("state")) or {}).get("screen"))
+    if kind != "enum":
+        return
+    reached = vp.screens_reached(man) | set(vp.block(man).get("card_only") or [])
+    assert not (lost := sorted(set(values) - reached)), (
+        f"{wid}: the screens {lost} are reached by no target — declare the target, or list them in `card_only`")
+
+
+# ── the format itself, on a card nobody shipped ──────────────────────────────────────────────────────────────────
+
+
+def _sample() -> dict:
+    """A generated-style card: two handlers to go, one to edit, one internal."""
+    return {"id": "notes", "connector_families": [],
+            "state": {"order": {"view": "view"}, "report": {"screen": {"type": "enum:list|note", "follows": "view"}}},
+            "actions": {"show": {"direct": True, "view": True}, "open": {"direct": True, "view": True},
+                        "star": {"direct": True}, "sync": {"internal": True}},
+            "protocol": {
+                "collections": {"notes": {"home": "zaelar", "named_by": ["name", "number"]}},
+                "targets": {
+                    "list": {"kind": "section", "values": ["all", "starred"], "via": "show", "args": {"value": "filter"},
+                             "lands_on": ["list"],
+                             "done_when": {"widget": "notes", "field": "report.screen", "is": "list"}},
+                    "note": {"kind": "item", "collection": "notes", "via": "open",
+                             "args": {"name": "title", "number": "n"},
+                             "done_when": {"widget": "notes", "field": "report.screen", "is": "note"}}},
+                "acts": {"edit_note": {"class": "edit", "collection": "notes", "by": "as", "to": {"starred": "star"}}},
+                "internal": ["sync"]}}
+
+
+def test_a_card_nobody_shipped_declares_by_the_same_format():
+    man = _sample()
+    assert vp.problem(man) is None
+    assert vp.class_of(man) == {"show": {"go"}, "open": {"go"}, "star": {"edit"}, "sync": {"internal"}}
+
+
+@pytest.mark.parametrize("break_it,said", [
+    (lambda p: p["internal"].clear(), "covered by no target"),
+    (lambda p: p["internal"].append("star"), "more than one class"),
+    (lambda p: p["acts"]["edit_note"].update({"class": "delete"}), "class is one of"),
+    (lambda p: p["acts"]["edit_note"].pop("collection"), "names the declared `collection`"),
+    (lambda p: p["targets"]["note"].update({"via": "zoom"}), "is not one of the card's actions"),
+    (lambda p: p["targets"]["note"].update({"args": {"id": "noteId"}}), "args keys are"),
+    (lambda p: p["targets"]["note"].pop("done_when"), "one of the two"),
+    (lambda p: p["targets"]["list"].pop("values"), "closed `values`"),
+    (lambda p: p["collections"]["notes"].update({"home": "dropbox"}), "home is `zaelar`"),
+], ids=["uncovered", "twice", "class", "collection", "via", "args", "unconfirmed", "values", "home"])
+def test_a_broken_declaration_is_refused_with_its_reason(break_it, said):
+    man = _sample()
+    break_it(man["protocol"])
+    assert said in str(vp.problem(man) or ""), vp.problem(man)

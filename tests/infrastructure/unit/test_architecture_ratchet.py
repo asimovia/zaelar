@@ -1437,3 +1437,5 @@ _PACKAGE_CEILINGS["conversation"] += 8    # same cause, its two readers (the eve
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2  # same cause
 _TOTAL_MAX += 11    # 2026-11-25 F-A (2.1836): an act not read back met carries no line of its own — its door's `say` goes, the screen's `why` (refused) comes (`acts._unsaid`, `circuit.order_done`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 5  # same cause
+_TOTAL_MAX += 205   # 2026-11-25 widget protocol, pilot commit 1 (4.625, 4.626), a declared new mechanism (plan «widgets-protocolo-y-estado» §6): the ONE format every card declares its targets, collections and acts in (`widgets/validator_protocol.py`, each handler's class derived from its coverage), and the worker's manifest copy without the block (`worker_api_exec._without_protocol`) so level 0 reads as before
+_PACKAGE_CEILINGS["nucleo/cli"] += 6       # same cause
