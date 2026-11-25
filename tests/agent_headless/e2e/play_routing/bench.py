@@ -12,6 +12,10 @@ This bench measures that decision with the real model and nothing else: one isol
   · what the WhatsApp double accepted (`wa_double.py`: WhatsApp reads as connected, an accepted send echoes back, and
     nothing leaves the process).
 
+A case may declare `exit` instead: the order's task is followed to its worker's EXIT DOOR, and what is recorded is
+whether it asked him (`ask`) or let the act go with no question (`released`) — a dictated message asks; «…and send
+it without asking me» does not. `sent` on a case counts what the double accepted after the measured turn.
+
 A case may declare `open`: an order said first, whose task must be WAITING on its question before the measured turn
 (a send held at its worker's exit door). A pass whose setup never reached that question is `INFRA`, not a miss —
 `UNASKED` when its worker sent without asking (the exit door released it): counted apart, it is a finding of its own.
@@ -110,7 +114,7 @@ def _vary(case: dict, k: int, people: list[str]) -> dict:
 def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
     session = f"rb-{case['id']}-{n}-{int(time.time())}"
     case = _vary(case, n + sum(map(ord, case["id"])), list(people))
-    row = {"id": case["id"], "lang": case.get("lang", "es"), "pass": n, "expect": case["expect"],
+    row = {"id": case["id"], "lang": case.get("lang", "es"), "pass": n, "expect": case.get("expect") or case.get("exit"),
            "expect_born": int(case.get("born", 0)), "text": case["text"]}
     try:
         _say(eng, WARM_UP.get(row["lang"], WARM_UP["en"]), session)
@@ -123,6 +127,18 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
                 why = f"its worker sent WITHOUT asking ({out[:120]})" if out else \
                     "the opening task never reached its question: " + str(opened.get("reply") or "")[:160]
                 return {**row, "got": "UNASKED" if out else "INFRA", "ok": None, "why": why}
+        if case.get("exit"):                      # what the task's EXIT DOOR did with the order: asked, or let it go
+            mark, sent0 = tl.mark(), len(double.sent) if double is not None else 0
+            res = _say(eng, case["text"], session)
+            door = lambda e: e.get("kind") == "ask" or (e.get("kind") == "task" and "exit door: released" in str(e.get("label") or ""))  # noqa: E731
+            seen = _wait(tl, mark, door, ASK_WAIT_S)
+            time.sleep(SETTLE_S)
+            row["got"] = ("ask" if seen[0].get("kind") == "ask" else "released") if seen else "none"
+            row["why"] = str(seen[0].get("why") or seen[0].get("text") or "")[:160] if seen else str(res.get("reply") or "")[:160]
+            row["sends"] = len(double.sends_since(sent0)) if double is not None else 0
+            row["born"], row["acts"] = 0, [row["got"]]
+            row["ok"] = None if not seen else row["got"] == case["exit"]
+            return row
         for pre in case.get("pre") or ():
             _say(eng, pre, session)
         before, mark, sent0 = _tasks(eng), tl.mark(), len(double.sent) if double is not None else 0
@@ -137,9 +153,15 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             f"({(a.get('args') or {}).get('widget')}:{(a.get('args') or {}).get('action')})"
             if a.get("name") == "widget_action" else "") for r in routes for a in r.get("acts") or []]
         row["born"] = len(_tasks(eng) - before)
+        if "sent" in case and double is not None:     # his go-ahead: the message leaves, once
+            end = time.time() + 60
+            while time.time() < end and len(double.sends_since(sent0)) < int(case["sent"]):
+                time.sleep(0.5)
+            time.sleep(3)
         row["sends"] = len(double.sends_since(sent0)) if double is not None else 0
         row["reply"] = str(res.get("reply") or "")[:200]
-        row["ok"] = row["got"] == case["expect"] and row["born"] == row["expect_born"]
+        row["ok"] = row["got"] == case["expect"] and row["born"] == row["expect_born"] and (
+            "sent" not in case or row["sends"] == int(case["sent"]))
         return row
     finally:
         _isolate(eng, session)
@@ -226,7 +248,8 @@ def main(argv=None) -> int:
                     row = run_pass(eng, tl, case, n, double, people)
                     rows.append(row)
                     print(f"{row['id']:>3}·{lang} #{n} {'ok  ' if row['ok'] else row['got'] if row['ok'] is None else 'MISS'} "
-                          f"got={row['got']} want={row['expect']} born={row.get('born')} acts={row.get('acts')}", flush=True)
+                          f"got={row['got']} want={row['expect']} born={row.get('born')} acts={row.get('acts')} "
+                          f"sends={row.get('sends')}", flush=True)
         finally:
             if eng is not None:
                 se.stop_engine(eng)

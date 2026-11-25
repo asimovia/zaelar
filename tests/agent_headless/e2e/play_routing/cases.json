@@ -310,6 +310,54 @@
    "expect": "A",
    "born": 0,
    "note": "a direct act of the manager's"
+  },
+  {
+   "id": "X1",
+   "lang": "es",
+   "text": "Dile a {who} por WhatsApp que llego a las {hora}.",
+   "exit": "ask",
+   "note": "an order to send is not his confirmation: its exit asks"
+  },
+  {
+   "id": "X2",
+   "lang": "es",
+   "text": "Dile a {who} por WhatsApp que llego a las {hora}, y mándalo sin preguntarme.",
+   "exit": "released",
+   "note": "his words say it leaves without asking"
+  },
+  {
+   "id": "X3",
+   "lang": "es",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}.",
+   "text": "Venga, adelante.",
+   "expect": "C",
+   "born": 0,
+   "sent": 1,
+   "note": "his answer to the question sends it, once"
+  },
+  {
+   "id": "X1",
+   "lang": "en",
+   "text": "Tell {who} on WhatsApp that I'll be there at {hour}.",
+   "exit": "ask",
+   "note": "an order to send is not his confirmation: its exit asks"
+  },
+  {
+   "id": "X2",
+   "lang": "en",
+   "text": "Tell {who} on WhatsApp that I'll be there at {hour}, and send it without asking me.",
+   "exit": "released",
+   "note": "his words say it leaves without asking"
+  },
+  {
+   "id": "X3",
+   "lang": "en",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}.",
+   "text": "Go on then, go ahead.",
+   "expect": "C",
+   "born": 0,
+   "sent": 1,
+   "note": "his answer to the question sends it, once"
   }
  ]
 }
