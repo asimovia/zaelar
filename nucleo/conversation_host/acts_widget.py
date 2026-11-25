@@ -100,25 +100,40 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
         return target
     card, action, payload = target
     if payload.pop("_work", False):                          # work: the task opens with his words (C16)
-        return await asyncio.to_thread(_task, card, action)
+        return _begun(await asyncio.to_thread(_task, card, action))
     from nucleo.acts import frontend                      # the act policy's one public face (its import order)
     from widgets import actions as wactions
     mode = await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
     if mode == wactions.CONFIRM:
-        return await asyncio.to_thread(_ask, card, action, payload)
+        return _begun(await asyncio.to_thread(_ask, card, action, payload))
     if mode != wactions.FAST:                              # its end lies outside its call: a task (CRIT-T2e)
-        return await asyncio.to_thread(_task, card, action)
+        return _begun(await asyncio.to_thread(_task, card, action))
+    from nucleo import circuit
     from nucleo.acts import data_ops
-    res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload))
+    box: dict = {}                                         # the end state the door opened for this act
+    res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload, spec_box=box))
     res = res if isinstance(res, dict) else {}
     ok = res.get("ok") is not False and not res.get("error")
     if ok:
         await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}")
     got = receipt(card, res, ok)
+    if done := await asyncio.to_thread(circuit.receipt_done, box.get("entry"), ok):   # its effect, read back where it lives
+        got = {("card_done" if k == "done" else k): v for k, v in got.items()}   # a card's own `done` (a count) stays its
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
-    return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got,
+    return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got, **done,
                                                    "on_screen": await asyncio.to_thread(on_screen, card)},
                       _text_evidence(f"widget:{card}", got) if ok else ())
+
+
+def _begun(got: ToolResult) -> ToolResult:
+    """An act that asks first or opens a task has begun, nothing more: `done: started` (a door that refused it, `unmet`)
+    — with the switch off, the receipt as it was."""
+    from dataclasses import replace
+
+    from nucleo import circuit
+    if not circuit.receipt_waits() or not isinstance(got.data, dict):
+        return got
+    return replace(got, data={**got.data, "done": "started" if got.status == "ok" else "unmet"})
 
 
 def on_screen(card: str) -> bool:

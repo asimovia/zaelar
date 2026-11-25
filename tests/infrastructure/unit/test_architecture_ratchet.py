@@ -1405,3 +1405,6 @@ _PACKAGE_CEILINGS["conversation"] += 22   # same cause
 _TOTAL_MAX += 87    # 2026-11-25 the operator's decision on invented figures (13.193): with the numbers gate in shadow, a declared figure whose value is in no source and an undeclared identifier no source holds get one round to be read, then only their sentence leaves (`claims.unsourced`/`cut`, the round in `run._command`); the host reads identifiers and sentences (`figures.identifiers`/`sentences`, `Words.sentences`) and text evidence keeps its identifiers
 _PACKAGE_CEILINGS["conversation"] += 50   # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 37  # same cause
+_TOTAL_MAX += 33    # 2026-11-25 F-A (2.1835): every widget action's receipt carries `done` — `circuit.receipt_done` over the end state the data-op door opened (`dispatch_and_report(spec_box=)`), `acts_widget._begun` for an act that asks first or opens a task
+_PACKAGE_CEILINGS["nucleo/circuit"] += 14  # same cause, and an ending the door already wrote is the receipt (`confirm`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 15  # same cause, and a card's own `done` count kept as `card_done`

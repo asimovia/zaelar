@@ -30,7 +30,7 @@ _UNDECLARED: dict[str, set[str]] = {
     "navegador": {"close", "scroll", "click", "type", "press", "automate"},
     "results": {"present", "append", "sources", "rejected", "progress", "criteria", "auth_done"},
     "timer": {"start", "pause", "reset"},
-    "youtube": {"add", "ended", "remove", "move", "sort_list", "filter_list", "clear_list", "sync_platforms", "block_channel", "unblock_channel", "name_list", "captions_on", "captions_off", "restart", "clear_history", "follow_channel", "unfollow_channel", "channel_videos", "open_channel", "channel_tab", "close_channel", "refresh_channel", "channel_more", "channel_playlist", "sync_channels", "save_list", "open_list", "delete_list", "set_preference", "clear_preference", "add_results", "queue_search", "clear_search"}
+    "youtube": {"add", "ended", "remove", "move", "sort_list", "filter_list", "clear_list", "sync_platforms", "block_channel", "unblock_channel", "name_list", "captions_on", "captions_off", "clear_history", "follow_channel", "unfollow_channel", "channel_videos", "open_channel", "channel_tab", "close_channel", "refresh_channel", "channel_more", "channel_playlist", "sync_channels", "save_list", "open_list", "delete_list", "set_preference", "clear_preference", "add_results", "queue_search", "clear_search"}
 }
 
 
@@ -74,7 +74,7 @@ def test_the_debt_names_only_actions_that_exist():
 _NOT_LIVE: dict[str, set[str]] = {
     "imagenes": {"slideshow"},
     "musica": {"next", "previous"},
-    "youtube": {"restart", "queue_search", "ended"},   # `ended`: the player's own report, not declared `internal`
+    "youtube": {"queue_search", "ended"},   # `ended`: the player's own report, not declared `internal`
 }
 
 

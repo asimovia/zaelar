@@ -63,7 +63,7 @@ def test_what_an_act_answered_backs_a_figure_as_a_read_does(monkeypatch):
     from widgets import actions as wactions
     monkeypatch.setattr(acts_widget, "_widget_target", lambda a: ("w_mensajeria", "show_view", {}))
     monkeypatch.setattr(frontend, "action_mode_now", lambda *a: wactions.FAST)
-    async def answer(*a):
+    async def answer(*a, **k):
         return {"ok": True, "result": {"count": 4, "chats": [{"name": "w_group a", "count": 1}]}}
     monkeypatch.setattr(data_ops, "dispatch_and_report", answer)
     monkeypatch.setattr(acts_widget, "_on_engine_loop", lambda coro: coro)

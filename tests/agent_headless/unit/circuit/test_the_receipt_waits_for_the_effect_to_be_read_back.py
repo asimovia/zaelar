@@ -104,3 +104,35 @@ def test_disarmed_a_door_that_does_not_wait_misses_the_report(world, monkeypatch
     threading.Timer(0.3, _say, args=(2, OPEN)).start()
     assert circuit.confirm(e, wait_s=3.0) == "started", "without the wait the receipt is the call's, not the effect's"
     time.sleep(0.4)
+
+
+def test_a_contrary_report_inside_the_wait_is_started_never_unmet(world):
+    """C2: a surface still loading reports the other chat; unmet is the pulse's, past its grace — never the receipt's."""
+    _say(1, "")
+    e = _act()
+    threading.Timer(0.1, _say, args=(2, "Ines Okafor (telegram)")).start()
+    assert circuit.confirm(e, wait_s=0.5) == "started"
+    assert e["status"] == "started", "not settled: the pulse decides"
+
+
+@pytest.mark.parametrize("ending", ["unverifiable", "unmet", "met"])
+def test_an_ending_the_door_already_wrote_is_the_receipt_at_once(world, ending):
+    """One receipt, one verdict: what the data-op door settled (a pause on what was already paused: unverifiable)."""
+    _say(1, "")
+    e = _act()
+    circuit.settle(e, verdict=ending)
+    t0 = time.time()
+    assert circuit.confirm(e, wait_s=3.0) == ending
+    assert time.time() - t0 < 0.5, "no wait over an ending already written"
+
+
+def test_an_act_that_declares_its_end_unreadable_ends_unverifiable_never_it_is_done(monkeypatch):
+    """`done_when_unreadable` with no `done_when` is not «It is done.» (`undeclared`): the row agrees with its receipt."""
+    from nucleo.acts import data_ops
+    from widgets import effects
+    man = {"actions": {"w_nudge": {"done_when_unreadable": "the far app keeps no trace of a nudge"}}}
+    monkeypatch.setattr(effects, "_manifest", lambda wid: man)
+    said = []
+    monkeypatch.setattr(circuit, "settle", lambda *a, **k: said.append(k))
+    data_ops._write_ending("r1", "w_card", "w_nudge", {"ok": True}, None, None, False)
+    assert said and said[0]["verdict"] == "unverifiable" and said[0]["outcome"] == "the far app keeps no trace of a nudge"

@@ -70,6 +70,8 @@ def confirm(entry: dict | None, wait_s: float | None = None) -> str:
     from widgets import screen_orders, state_render
     if not entry:
         return _verdict.UNVERIFIABLE.name
+    if (ended := _verdict.of(entry.get("status"))) is not None and ended.ending:   # the door already wrote its ending
+        return _verdict.UNVERIFIABLE.name if ended is _verdict.UNDECLARED else ended.name   # one receipt, one verdict
     deadline = time.time() + (state_render.PENDING_S if wait_s is None else max(0.0, float(wait_s)))
     while True:
         mark = screen_orders.heard()
@@ -83,6 +85,18 @@ def confirm(entry: dict | None, wait_s: float | None = None) -> str:
         left = deadline - time.time()
         if left <= 0 or not screen_orders.wait(mark, left):
             return _verdict.STARTED.name
+
+
+def receipt_done(entry: dict | None, ok: bool, wait_s: float | None = None) -> dict:
+    """What an act's receipt says of its effect: `{"done": …}` (+ `missing` when unmet), read back by `confirm`; a door
+    that refused it is `unmet`. {} with the switch off: the receipt as it was."""
+    if not receipt_waits():
+        return {}
+    if not ok:
+        from nucleo.circuit import verify as _verify
+        missing = _verify.missing((entry or {}).get("done_when")) if entry else []
+        return {"done": _verdict.UNMET.name, **({"missing": missing} if missing else {})}
+    return {"done": confirm(entry, wait_s)}
 
 
 # ── the pulse ──────────────────────────────────────────────────────────────────────────────────────────────

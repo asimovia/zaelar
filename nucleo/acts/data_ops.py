@@ -134,10 +134,11 @@ async def _say_it_did_not_run(wid: str, action_name: str, exc: BaseException, *,
 
 
 async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal=None, receipt: bool = False,
-                              text: str = "", row: str = ""):
+                              text: str = "", row: str = "", spec_box: dict | None = None):
     """Dispatch a widget data-op AND announce it if it failed (V2-603). Never raises. `seal` (V2-707 F0) gets
     whether the op HAPPENED, so a refused mutation is never remembered as executed by the anti-drag guard. `row` —
-    the waiting row this op resumes (V2-851: an answered question re-runs its act on its own row)."""
+    the waiting row this op resumes (V2-851: an answered question re-runs its act on its own row). `spec_box` — a
+    door that reads the act's effect back (`circuit.confirm`) gets the end state opened for it under `entry`."""
     import widgets
     from nucleo.request import inline_ask as _ia
     handed = row         # a row the CALLER resumes: no turn of his is left to say its failure
@@ -176,6 +177,8 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     _hold = _ending.hold(wid, action_name, _row) if _row else ""   # V2-851 F2e — does this op end the request?
     if _hold and _spec_entry is not None:
         _spec_entry["row"] = ""                  # its ending is not the pulse's to write on the request's row
+    if spec_box is not None:
+        spec_box["entry"] = _spec_entry
     async def _run(w, a, p):
         return await widgets.dispatch_tag("widget.data", {"id": w, "data": {"action": a, "payload": p or {}}})
     _t0 = time.monotonic()
@@ -244,11 +247,12 @@ def _write_ending(_row: str, wid: str, action_name: str, res, _spec_entry, _atte
                         outcome=str(res.get("message") or res.get("error") or "")[:200])
     elif _spec_entry is None:
         # V2-847 — `undeclared` is «It is done.», and for an act that LEAVES the machine nothing has said so:
-        # with no end state to check it is `unverifiable` (said as done-but-unconfirmed), never success.
+        # with no end state to check it is `unverifiable` (said as done-but-unconfirmed), never success; nor for one
+        # that declares why its end state cannot be read (`done_when_unreadable`): the row agrees with its receipt.
         from widgets import effects as _fx
-        _leaves = _fx.leaves(wid, action_name)
-        _circuit.settle(row=_row, verdict="unverifiable" if _leaves else "undeclared",
-                        outcome=_fx.unattestable(wid, action_name) if _leaves else "")
+        _why = _fx.unattestable(wid, action_name)
+        _circuit.settle(row=_row, verdict="unverifiable" if _fx.leaves(wid, action_name) or _why else "undeclared",
+                        outcome=_why)
     elif _attested is None and _spec_entry.get("awaiting"):
         return                          # V2-884 A6: the app has not confirmed it yet — the circuit's pulse settles it
     elif _attested is not False:

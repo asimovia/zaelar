@@ -77,7 +77,7 @@ def _images(args: dict, src: str = "") -> ToolResult:
     if not req["query"]:
         return ToolResult("failed", {"reason": "no_query"})
     parte, line = asyncio.run(image_turn.voice_turn(req, silent=True))
-    ok = bool((parte or {}).get("ok", True))
+    ok = (parte or {}).get("ok") is True             # a part that does not say ok is no success
     return ToolResult("ok" if ok else "failed", {"say": line or "", "query": req["query"]})
 
 
