@@ -12,7 +12,7 @@ from .send import (  # noqa: F401
     _a_reply, _NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target, _a_draft, _draft_new, _a_cancel_send,
     _a_send_draft, _a_send_to, _a_forward, would_refuse, confirm_values)
 from .fetch import (  # noqa: F401
-    _a_fetch_now, _a_search_archive, _a_peek, _a_unread, _a_archive)
+    _a_fetch_now, _a_search_archive, _a_peek, _a_unread, _a_archive, _a_unsend)
 from .groups import (  # noqa: F401
     _GROUP_PLATFORMS, _a_create_group, _a_group_members, _a_set_media_days, _a_set_signature, _a_set_signature_line,
     _a_clear_signature, _a_hide, _a_set_notify, _a_unhide)

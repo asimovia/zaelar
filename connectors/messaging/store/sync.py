@@ -179,5 +179,19 @@ def drop_chats(platform: str, chat_ids) -> dict:
     return _svc.save(db)
 
 
+def drop_message(platform: str, chat_id, message_id) -> dict:
+    """ONE message is gone from its chat (deleted for everyone, `unsend`): it leaves the conversation held here and
+    the pending items; the chat stays."""
+    db, mid = _svc.load(), str(message_id or "")
+    th = (db.get("threads") or {}).get(f"{platform}|{chat_id}")
+    if isinstance(th, dict) and mid:
+        th["msgs"] = [m for m in th.get("msgs") or [] if str((m or {}).get("id") or "") != mid]
+    db["items"] = [it for it in db.get("items", []) if not (
+        mid and it.get("platform") == platform and str(it.get("chatId")) == str(chat_id)
+        and str(it.get("messageId") or "") == mid)]
+    db["updated"] = _svc._now()
+    return _svc.save(db)
+
+
 # Read back through the facade (V2-778 F1): tests patch `load`/`save`/`_to_archive` there.
 from connectors.messaging import store as _svc  # noqa: E402

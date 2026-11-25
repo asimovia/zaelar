@@ -164,7 +164,7 @@
     "dismiss": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
       "direct": true,
       "desc": "Solo OCULTA el mensaje N de ESTA lista; nunca sale ni borra un grupo o un chat de su app — «quítalo de aquí». «Déjalo sin leer» NO es esto: eso es `unread`",
-      "how": "«Elimina / borra / sal del grupo X» NO es esto: eso es `leave_group`.",
+      "how": "«Elimina / borra / sal del grupo X» NO es esto: eso es `leave_group`. «Borra el mensaje que le mandaste a X» tampoco: eso es `unsend`.",
       "payload": {
         "n": "int"
       },
@@ -186,7 +186,7 @@
     },
     "trash": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
-      "desc": "BORRA el correo N en el buzón REAL (a la papelera del proveedor). Solo email. Es permanente en la práctica",
+      "desc": "BORRA el correo N en el buzón REAL (a la papelera del proveedor). Solo email. Es permanente en la práctica Un mensaje que mandamos NOSOTROS por WhatsApp se borra con `unsend`.",
       "payload": {
         "n": "int (número del correo en la lista)"
       },
@@ -416,6 +416,19 @@
         "external.send"
       ],
       "done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"said": "{groups}", "kind": "group_leave", "state": "sent"}, "expect": "added"}
+    },
+    "unsend": {
+      "hint": "DELETES for everyone a message WE sent; not dismiss",
+      "desc": "BORRA para todos un mensaje que mandamos NOSOTROS (el «Eliminar para todos» de la app): el ÚLTIMO nuestro en el chat de `contact`, o el último que lleve ese `text`. Solo mensajes nuestros que su conector conoce por su id, y solo en WhatsApp, que lo admite un tiempo después del envío; pasado ese plazo responde con el motivo. «Borra el mensaje que le mandaste a X» es esto — no `dismiss` (solo lo oculta de esta lista) ni `trash` (un correo del buzón).",
+      "confirm_q": "¿Borro para todos «{text}» del chat de {who}? No se puede deshacer.",
+      "payload": {
+        "contact": "string (de quién es el chat, tal como lo dijo; sin esto, el chat abierto)",
+        "text": "opcional: palabras del mensaje que hay que borrar; sin esto, el último que mandamos en ese chat",
+        "channel": "opcional: whatsapp"
+      },
+      "effects": ["external.send"],
+      "consent_class": "messaging.unsend",
+      "done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"name|contactId|chatId~": "{contact}", "kind": "unsend", "state": "sent"}, "expect": "added"}
     },
     "forward": {
       "always_leaves": true,
@@ -763,6 +776,7 @@
       "edit_chat": {"class": "edit", "collection": "chats", "by": "as",
                     "to": {"read": "readchat", "all_read": "clear", "hidden": "hide", "unhidden": "unhide"}},
       "remove_message": {"class": "remove", "collection": "mail", "to": "trash"},
+      "remove_sent": {"class": "remove", "collection": "messages", "to": "unsend"},
       "add_message": {"class": "add", "collection": "messages", "by": "as",
                       "to": {"new": "send_to", "reply": "reply", "forward": "forward", "draft": "draft", "from_draft": "send_draft"}},
       "add_group": {"class": "add", "collection": "groups", "to": "create_group"},

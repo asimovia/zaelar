@@ -162,6 +162,9 @@ def would_refuse(action: str, payload: dict) -> dict | None:
         return members_refusal(p)
     if action == "send_draft" and not _card_send_of(p):
         return draft_named(_d.load_db(), p)[4]
+    if action == "unsend":                 # the message of ours it names is found before he is asked
+        from .fetch import unsent
+        return unsent(_d.load_db(), p)[1]
     if action == "send_to":                # who and how, read as the send will read them: a channel that is down, or
         t = _sent_to(p)                    # several people his word names, is said BEFORE he is asked anything
         if not t.get("ok"):
@@ -193,6 +196,10 @@ def confirm_values(action: str, payload: dict) -> dict:
         t = draft.get("target") or {}
         return {} if refused else {"who": str(t.get("name") or t.get("to") or ""), "text": text,
                                    "channel": _d._outbound.label(str(t.get("platform") or ""))}
+    if action == "unsend":                 # the message it found: its words and the chat it is in
+        from .fetch import unsent
+        m = unsent(_d.load_db(), dict(payload or {}))[0] or {}
+        return {"who": m.get("name", ""), "text": " ".join(str(m.get("body") or "").split())[:160]} if m else {}
     return {}
 
 

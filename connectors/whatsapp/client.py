@@ -85,6 +85,12 @@ async def leave_group(chat_id: str) -> dict:
     return await _request("POST", "/group/leave", body={"chatId": chat_id}, timeout=60.0)
 
 
+async def delete_message(chat_id: str, message_id: str) -> dict:
+    """Delete one of OUR sent messages for everyone (`/delete`, a revoke of its key): {success, deleted}. WhatsApp
+    takes it only for a while after the send; past it the bridge answers with WhatsApp's own refusal."""
+    return await _request("POST", "/delete", body={"chatId": chat_id, "messageId": message_id}, timeout=45.0)
+
+
 async def get_contacts(since: float | None = None) -> dict:
     """The address book the bridge has accumulated (V2-714). A SNAPSHOT, not a drain: WhatsApp cannot be
     asked for everything, so the same rows come back every pass and the import is idempotent by design.

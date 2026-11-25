@@ -31,7 +31,7 @@ _NO_PASS = {"clock", "search"}
 #: How many actions each card offers the model today (`brief.offered_by_screen`, every screen). Only goes DOWN: the
 #: protocol's levels replace verbs by targets and variants, never add one beside them.
 _OFFERED = {"activity": 2, "agenda": 34, "archivos": 22, "clock": 0, "contactos": 24, "documento": 5, "fotos": 6,
-            "imagenes": 11, "map": 4, "markets": 3, "mensajeria": 37, "musica": 33, "navegador": 13, "results": 14,
+            "imagenes": 11, "map": 4, "markets": 3, "mensajeria": 38, "musica": 33, "navegador": 13, "results": 14,
             "search": 0, "timer": 4, "youtube": 47}
 
 

@@ -30,11 +30,13 @@ def publish_group_leave(order: dict) -> None:
         _log.warning(f"group leave order not published: {type(e).__name__}")
 
 
-def publish_chats_gone(platform: str, chat_ids, ref: str = "") -> None:
-    """A connector telling the card these chats are GONE from his account (he left them, the chat was removed)."""
+def publish_chats_gone(platform: str, chat_ids, ref: str = "", message_id: str = "") -> None:
+    """A connector telling the card these chats are GONE from his account (he left them, the chat was removed) — or,
+    with `message_id`, that ONE message of that chat is (deleted for everyone): the chat stays."""
     try:
         bus.emit_sync(TOPIC_CHATS_GONE, {"platform": platform, "ref": str(ref or ""),
-                                         "chatIds": [str(c) for c in chat_ids or []]})
+                                         "chatIds": [str(c) for c in chat_ids or []],
+                                         **({"messageId": str(message_id)} if message_id else {})})
     except Exception as e:  # noqa: BLE001
         _log.warning(f"chats gone not published: {type(e).__name__}")
 

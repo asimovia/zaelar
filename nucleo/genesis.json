@@ -45,6 +45,7 @@
       "messaging.send_new": "allow",
       "messaging.create_group": "ask",
       "messaging.leave_group": "ask",
+      "messaging.unsend": "ask",
       "messaging.group_members": "ask",
       "account.disconnect": "allow",
       "payment.authorize": "ask",

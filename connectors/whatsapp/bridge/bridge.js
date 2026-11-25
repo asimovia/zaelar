@@ -9,6 +9,7 @@
  *   GET  /messages       - Long-poll for new incoming messages
  *   POST /send           - Send a message { chatId, message, replyTo? }
  *   POST /edit           - Edit a sent message { chatId, messageId, message }
+ *   POST /delete         - Delete one of OUR sent messages for everyone { chatId, messageId }
  *   POST /send-media     - Send media natively { chatId, filePath, mediaType?, caption?, fileName? }
  *   POST /typing         - Send typing indicator { chatId }
  *   GET  /chat/:id       - Get chat info
@@ -1209,6 +1210,26 @@ app.post('/edit', async (req, res) => {
     }
 
     res.json({ success: true, messageIds });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ZAELAR-PATCH (unsend): delete one of OUR messages for everyone, as the phone's «Delete for everyone» does — a
+// revoke of the message's own key. WhatsApp accepts it only for a while after the send; its refusal is the answer.
+app.post('/delete', async (req, res) => {
+  if (!sock || connectionState !== 'connected') {
+    return res.status(503).json({ error: 'Not connected to WhatsApp' });
+  }
+
+  const { chatId, messageId } = req.body || {};
+  if (!chatId || !messageId) {
+    return res.status(400).json({ error: 'chatId and messageId are required' });
+  }
+
+  try {
+    await sendWithTimeout(chatId, { delete: { remoteJid: chatId, fromMe: true, id: messageId } });
+    res.json({ success: true, deleted: messageId });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

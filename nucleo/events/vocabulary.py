@@ -86,6 +86,8 @@ TYPES: tuple[EventType, ...] = (
               grant="message", level="sensitive", effect="external.send"),
     EventType("messaging.leave_group", OUT, "he leaves a messaging group and it is removed from his chats",
               grant="message", level="sensitive", effect="external.send"),
+    EventType("messaging.unsend", OUT, "a message he sent is deleted for everyone in its chat",
+              grant="message", level="sensitive", effect="external.send"),
     # ── on his screen: a message being written, shown in its card ──
     EventType("messaging.draft_write", LOCAL, "a message being written, shown in its card before it leaves"),
     EventType("messaging.draft_discard", LOCAL, "a message being written is dropped from its card"),

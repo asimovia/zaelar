@@ -12,7 +12,7 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
     payload = payload or {}
     if action in ("send_to", "forward"):
         return _named(payload, _send_or_forward(action, payload))
-    if action in ("reply", "send_draft", "create_group", "add_to_group", "remove_from_group", "leave_group"):
+    if action in ("reply", "send_draft", "create_group", "add_to_group", "remove_from_group", "leave_group", "unsend"):
         from .actions.send import would_refuse      # a reply with nothing to answer, a draft or a group not there
         return _named(payload, would_refuse(action, payload))
     if action == "show_view":

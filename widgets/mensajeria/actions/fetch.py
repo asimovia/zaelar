@@ -1,5 +1,5 @@
 """Messaging actions that ask the CONNECTOR or read without changing the screen: fetch_now,
-search_archive, peek, unread and archive/trash in the real mailbox.
+search_archive, peek, unread, archive/trash in the real mailbox and unsend (a message of ours, deleted for everyone).
 
 Every module-level name of `data` is read through it (`_d.<name>`), so a patch on `data` still governs every call.
 """
@@ -97,3 +97,62 @@ def _no_message(n) -> str:
     """The refusal of a write by number on a message the list does not have (`actions/open.no_row`)."""
     from widgets.mensajeria.actions.open import no_row
     return no_row(n) if n is not None else "no encuentro ese mensaje: ¿cuál quiere?"
+
+
+#: Where a message that was already sent can be deleted for everyone. Any other channel is a declared refusal.
+_UNSEND_PLATFORMS = ("whatsapp",)
+
+
+def unsent(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
+    """`(the message of OURS an `unsend` call names, None)` or `(None, refusal)`: in the chat of `contact` (the open
+    chat with none), the LAST one we sent — or the last one carrying `text` — that its connector knows by a real id
+    (never the `sent:<ts>` of a send whose id did not come back). The ONE reading for the act, its dry check and its
+    question."""
+    p = dict(payload or {})
+    if str(p.get("contact") or "").strip():
+        t = _d._outbound.resolve_target({**p, "text": "-"})
+        if not t.get("ok"):
+            return None, t
+    else:
+        a = db.get("active_chat") or {}
+        t = {"platform": str(a.get("platform") or ""), "chatId": str(a.get("chatId") or ""), "name": ""}
+        if not t["chatId"]:
+            return None, {"ok": False, "error": "unsend needs `contact`: whose chat the message is in",
+                          "needs": ["contact"], "slot": "contact", "say": "widgets.mensajeria.refusal_who_to"}
+    plat = str(t.get("platform") or "")
+    if plat not in _UNSEND_PLATFORMS:
+        return None, {"ok": False, "error": "unsupported", "message": _say(
+            "unsend_unsupported", "{channel} does not let me delete a message that was already sent.",
+            channel=_d._outbound.label(plat))}
+    digits = "".join(ch for ch in str(t.get("to") or "") if ch.isdigit())
+    chat, th = next(((cid, th) for k, th in (db.get("threads") or {}).items() for p_, _s, cid in [str(k).partition("|")]
+                     if p_ == plat and isinstance(th, dict) and (cid in (t.get("chatId"), t.get("to")) or (
+                         digits and cid.split("@")[0] == digits))), ("", {}))
+    want = " ".join(str(p.get("text") or "").casefold().split())
+    ours = [m for m in reversed(th.get("msgs") or []) if isinstance(m, dict) and m.get("dir") == "out"
+            and str(m.get("id") or "") and not str(m["id"]).startswith("sent:")
+            and (not want or want in " ".join(str(m.get("body") or "").casefold().split()))]
+    if not ours:
+        return None, {"ok": False, "error": "no_message", "message": _say(
+            "unsend_none", "I find no message of ours in that chat that I can delete.")}
+    return {"platform": plat, "chatId": chat, "name": str(t.get("name") or th.get("name") or chat),
+            "messageId": str(ours[0]["id"]), "body": str(ours[0].get("body") or "")}, None
+
+
+def _a_unsend(action, payload) -> dict:
+    """Delete for everyone a message WE sent: the order goes to its connector (`msg.trash`), and its outbox row is
+    its receipt — sent when the connector says it is gone, failed with the platform's own reason."""
+    db = _d.load_db()
+    m, no = unsent(db, payload)
+    if no:
+        return no
+    ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
+    lane = _d._outbound.lane.passes("unsend", "", {"ref": ref, "platform": m["platform"]})   # held → nothing is queued
+    from .. import sent as _sent
+    _sent.outbox_open(db, ref, m, m["body"], kind="unsend")
+    db.setdefault("pending_trash", []).append({"platform": m["platform"], "chatId": m["chatId"],
+                                               "messageId": m["messageId"], "ref": ref, "lane": lane,
+                                               "kind": "unsend"})
+    _d.store.save(_d.WIDGET_ID, db)
+    return {"ok": True, "result": {"to": m["name"], "channel": m["platform"], "ref": ref, "text": m["body"]},
+            **_d.view_data()}

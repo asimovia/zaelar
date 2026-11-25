@@ -394,6 +394,19 @@ below is the first kind, or it names the mechanism that replaced the second.
  so. An end state reads a call that names several plain values (`spec._fill`: told as one, as the row keeps them).
  — since 2026-11-18 (V2-935) · nodes 2.1814, 2.1815, 4.590 · `widgets/mensajeria/actions/leave.py`,
  `connectors/messaging/group_leave.py`, `connectors/whatsapp/service/leave.py`, `nucleo/workers/exit_risk.py`.
+- **CRIT-C22 · A message WE sent is taken back by ONE declared act: found by the card, asked once, verified by its receipt.**
+ `mensajeria:unsend` (event type `messaging.unsend`, sensitive; genesis `ask`) deletes for everyone a message that
+ left from here — it cannot be undone, and it leaves, so it is a TASK (CRIT-T2e). The call names the chat (`contact`;
+ the open one with none) and the card finds the message (`actions/fetch.unsent`): the LAST one we sent there, or the
+ last one carrying his `text`, known to its connector by a real id — never a message of hers, never one whose id did
+ not come back. `would_refuse` says a missing message or an unsupported channel before any question; the exit door
+ asks ONE question with the words and the chat it found (`confirm_values`). The order goes to its connector on
+ `msg.trash` with its own outbox row (`kind: unsend`): WhatsApp revokes the message's key through the bridge
+ (`/delete`) and answers `connector.chats_gone` naming the MESSAGE — it leaves the conversation, the chat stays, the
+ row settles `sent` —, or `msg.send_failed` with WhatsApp's own reason (it allows it only for a while after the
+ send). Any other channel is a declared refusal that names it. `dismiss` only hides a row and `trash` deletes a mail.
+ — since 2026-11-25 · nodes 5.79 · `widgets/mensajeria/actions/fetch.py`, `connectors/whatsapp/service/leave.py`,
+ `connectors/messaging/group_leave.py`, `widgets/mensajeria/owner/apply.py`.
 - **CRIT-C16 · A task is opened only by the model's call, never by his words — and never started in two places.** The
  model decides once, at the first step: conversation, ONE declared action that ends inside its own call (FAST or
  CONFIRM), or `start_task` with his words. A task starts when it calls `start_task` (or `plan_task`), one call per thing
@@ -820,7 +833,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  ended done and met — a failed or unverifiable one blocks nothing; named by its #n, and this task ends saying where)
  — is never run again: awaited, or done once its `done_when` holds; another act with the same clause,
  or a message before, is not it, a
- message he repeats is a new one, unreadable means no prior check. The end its exit door writes with the REAL call
+ message he repeats is a new one — save that the card's queue, the last step every send shares, never takes the
+ same words or files to the same chat twice inside its own window (`outbound.queue._same`, `prefs.same_send_s`: the
+ second order answers with the first one's ref; what he types himself is his to repeat) —, unreadable means no prior check. The end its exit door writes with the REAL call
  (`send_receipt.record_end_state`) is the row's and wins (`spec.held_by_its_act`): neither the end inferred at birth nor
  the worker's declared goal replaces it; with its question open, his words reach that task by `task_say(#n)`, never a
  second task; only an act that leaves rides as `first_act`. Every

@@ -52,7 +52,8 @@ class _Apply:
             if ev.get("ref"):
                 _f._settle(ev.get("ref"), False, reason)
             # The contact's other connected channels, OFFERED — never a resend through one of them on his behalf.
-            _f._offer_after_failure(ev)
+            if ev.get("kind") != "unsend":      # a message that could not be taken back offers no other channel
+                _f._offer_after_failure(ev)
 
     def _apply_external_reads(self) -> None:
         for ev in self._drain(self._read_sub):
@@ -115,6 +116,11 @@ class _Apply:
             ev = ev if isinstance(ev, dict) else {}
             platform, ids = str(ev.get("platform") or ""), [str(c) for c in ev.get("chatIds") or []]
             if not platform or not ids:
+                continue
+            if ev.get("messageId"):      # ONE message of ours deleted for everyone (`unsend`): the chat stays
+                msgstore.drop_message(platform, ids[0], ev["messageId"])
+                if ev.get("ref"):
+                    _f._settle(ev["ref"], True)
                 continue
             msgstore.drop_chats(platform, ids)
             logger.info(f"mensajeria: {len(ids)} {platform} chat(s) gone from his account ({ev.get('ref')})")

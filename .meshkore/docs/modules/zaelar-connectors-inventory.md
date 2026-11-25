@@ -89,6 +89,14 @@ Telegram calls Telethon's `delete_dialog`. Both answer through `group_leave.leav
 which settles `sent` when nothing is left to wait on), the ones that did not as one `msg.send_failed` naming them
 (the row settles `failed`). `dismiss` only hides a row here and never leaves anything.
 
+**Taking back a message we sent is one declared act, `mensajeria:unsend`** (event type `messaging.unsend`, level
+`sensitive`). The card finds the message (`actions/fetch.unsent`: the last one we sent in the chat he names, or the
+one carrying his words, by its connector's real id), opens ONE outbox row (`kind: unsend`) and queues the order in
+`pending_trash`; the owner flushes it to `msg.trash`. WhatsApp posts it to the bridge's `/delete` (a revoke of the
+message's key) and answers `connector.chats_gone` with the `messageId` (the owner drops that message from the
+conversation and settles the row `sent`) or `msg.send_failed` with the bridge's reason (the row settles `failed`).
+Telegram and email do not serve it: the card refuses, naming the channel.
+
 ## Catalogue states
 
 Besides `built`, a manifest can be `planned` (a connector the catalogue offers for the wishlist) or
