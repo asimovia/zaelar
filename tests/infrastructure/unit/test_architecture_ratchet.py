@@ -1561,3 +1561,6 @@ _TOTAL_MAX -= 148    # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 51  # 2026-11-25: writing into a cluster or to a friend's agent is no tool of the manager's (`acts_network._send`, the message branch of `a2a_run` and its verdict deleted): it leaves, so it is a task's
 _PACKAGE_CEILINGS["nucleo/acts"] -= 94               # same (`errand._ARM_TARGET`), lowered to what landed
 _TOTAL_MAX -= 52     # same, measured
+_PACKAGE_CEILINGS["nucleo/workers"] += 17   # 2026-11-25 (2.612): ONE source of the worker door's question — an act in his name on somebody he never named is a rule of the exit door itself (`exit_gate._for_him`), read once, and his yes to it is not asked again when the retained act crosses the door to run
+_PACKAGE_CEILINGS["nucleo/cli"] -= 3        # same: `worker_api.worker_act` reads the door's question and nothing beside it
+_TOTAL_MAX += 14     # same, measured

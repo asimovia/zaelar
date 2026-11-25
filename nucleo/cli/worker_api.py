@@ -131,8 +131,7 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         missing_datum.clear(rec)                   # asked HIM, and the ask is on the row: the hold is answered
         return {"ok": True, "status": "pending", "corr_id": corr}
 
-    from nucleo import on_his_behalf as _behalf      # an act in his name he never asked for is a question
-    _released, _q_exit = False, ""
+    _released, _q_exit, _why = False, "", ""
     # An act that LEAVES crosses THE exit door (V2-851 F2, V2-857 phase 5: `exit_gate.leave`, the acts that leave
     # declared there) EVERY time — before any question, so checkpoint 1, the act's own refusal and his recipient hold
     # whichever question follows (V2-852); the retained act his yes runs crosses it again (`worker_api_answer.answer`).
@@ -140,21 +139,19 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     if (_ex := exit_gate.leave(rec, action, payload or {})) is not None:
         if _ex.refused:
             return {"ok": False, "error": _ex.refused}
-        payload, _q_exit, _released = _ex.payload, _ex.question, _ex.released
+        payload, _q_exit, _released, _why = _ex.payload, _ex.question, _ex.released, _ex.why
         if _released and pol == CONFIRM:
             pol = ALLOW                                 # his order over the row he saw is the yes (CRIT-C9)
-    _q_behalf = "" if _released or pol != ALLOW else _behalf.worker_question(rec, action, payload)
-    if _q_exit:                               # worded for his ear, never a fixed sentence (V2-933)
+    if _q_exit and _why != exit_gate.BEHALF:  # worded for his ear, never a fixed sentence (V2-933)
         from nucleo import wording
         from nucleo.request import send_receipt
         _fact = wording.ready(send_receipt.family_of({"action": action, "payload": payload}))
         _plain = _q_exit
         _q_exit = await wording.word_soon(_fact.format(plain=_q_exit), examples=(_q_exit,), fallback=_q_exit)
         _q_exit = _plain if not wording.keeps_quoted(_plain, _q_exit) else _q_exit   # a message's text is read as is
-    _q_behalf = _q_exit or _q_behalf          # a send's one confirmation is the exit door's (V2-931)
-    if pol == CONFIRM or _q_behalf:
+    if pol == CONFIRM or _q_exit:             # ONE question: the exit door's, else the act's declared confirmation
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
-        q = _q_behalf or _confirm_question(action, payload)
+        q = _q_exit or _confirm_question(action, payload)
         from nucleo.request import consent_ask       # its two answers DECLARED, as every yes/no question's (C13): OPEN
         corr = _register_ask(rec, q, action=action, retained={"action": action, "payload": payload},   # lists them
                              options=consent_ask.yes_no())

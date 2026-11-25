@@ -156,7 +156,7 @@ def gate(rec, payload: dict) -> Exit:
     from nucleo import on_his_behalf as _ob
     wid, act, inner = _ob._resolve(payload or {})
     if not wid or not act or not leaves(wid, act):
-        return Exit(payload)
+        return _for_him(rec, payload, payload)       # it stays here: asked only when it reaches somebody he never named
     cited = str((inner or {}).get(CONFIRMED_BY) or "").strip()      # the sentence of his the worker read as his yes
     if CONFIRMED_BY in (inner or {}):                               # the door's own field: the card never sees it
         inner = {k: v for k, v in inner.items() if k != CONFIRMED_BY}
@@ -188,7 +188,7 @@ def gate(rec, payload: dict) -> Exit:
             return Exit(payload, refused=f"this act has no declared way out ({held}): nothing was sent and nothing "
                                          "will be. Tell him so in one line and end.")
     go = {**out, "payload": door.by(lane, out["payload"])}   # the act PASSES: its lane stamped by code, never asked
-    if mandated:
+    if mandated:                # whom a mandate reaches is ITS reading of «he named them» (`mandate.reaches`, above)
         return Exit(go)
     cls = klass(wid, act, inner)
     if his_rule(cls) == "never":
@@ -207,6 +207,23 @@ def gate(rec, payload: dict) -> Exit:
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
     return Exit(out, question=ready_question(wid, act, inner, cls), on_yes=go)
+
+
+#: why an exit asks when no rule of the act's type does: it reaches, in his name, somebody he never named
+BEHALF = "in his name, to somebody he did not name"
+
+
+def _for_him(rec, payload: dict, go: dict) -> Exit:
+    """An act the door itself does not ask about (one that stays on the machine) still asks when it acts in his name
+    on somebody he never named (`on_his_behalf.worker_question`: the ONE reading of «did he name them»). One rule
+    among the door's, evaluated once — never a second question beside the door's own."""
+    from nucleo import on_his_behalf as _ob
+    from nucleo.circuit import asker
+    e = asker.artefact(str(getattr(rec, "uid", "") or ""))      # his yes to this very act already answered it
+    if e.get("state") == "answered" and not e.get("declined") and (e.get("retained") or {}).get("payload") == payload:
+        return Exit(go)
+    q = _ob.worker_question(rec, "widget_data", payload)
+    return Exit(payload, question=q, on_yes=go, why=BEHALF) if q else Exit(go)
 
 
 def mesh(rec, payload: dict) -> Exit:

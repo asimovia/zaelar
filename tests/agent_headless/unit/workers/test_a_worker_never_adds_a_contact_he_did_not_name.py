@@ -58,3 +58,40 @@ def test_one_he_named_is_saved_without_a_question():
 
 def test_editing_a_contact_he_has_is_not_this_gate():
     assert _q("update_contact", {"contactId": "c1", "notes": "viene a las 5"}) == ""
+
+
+# ── one door, one question (2026-11-25) ────────────────────────────────────────────────────────────────────────────
+# The rule above was evaluated beside the exit door, after it: it wrote «an act in his name he did not ask for» over a
+# call the door had already asked about. It is one of the door's own rules now, read once.
+
+def _door(payload, monkeypatch, artefact=None):
+    from nucleo.circuit import asker
+    from nucleo.workers import exit_gate
+    monkeypatch.setattr(asker, "artefact", lambda uid: dict(artefact or {}))
+    rec = _Rec()
+    rec.uid = "w_row"
+    return exit_gate.gate(rec, payload), exit_gate
+
+
+def test_the_exit_door_itself_asks_for_a_stranger_and_not_for_one_he_named(monkeypatch):
+    call = {"widget_id": "contactos", "action": "add_contact", "payload": {"name": "Fontaurgencias 24h", "phone": "610"}}
+    ex, gate = _door(call, monkeypatch)
+    assert ex.question and ex.why == gate.BEHALF and ex.on_yes == call and not ex.released
+    his_words.note("guárdame a Fontaurgencias 24h en contactos")
+    assert not _door(call, monkeypatch)[0].question
+
+
+def test_his_yes_to_that_question_is_not_asked_again_when_the_act_crosses_the_door_to_run(monkeypatch):
+    call = {"widget_id": "contactos", "action": "add_contact", "payload": {"name": "Fontaurgencias 24h", "phone": "610"}}
+    answered = {"state": "answered", "retained": {"action": "widget_data", "payload": call}}
+    assert not _door(call, monkeypatch, answered)[0].question
+    assert _door(call, monkeypatch, {**answered, "declined": True})[0].question, "his no is not a yes"
+
+
+def test_the_workers_act_door_has_one_source_of_question():
+    """Disarm: put the rule back beside the door in `worker_api.worker_act` → it is read twice → red."""
+    import inspect
+    from nucleo.cli import worker_api
+    from nucleo.workers import exit_gate
+    assert "worker_question" not in inspect.getsource(worker_api)
+    assert inspect.getsource(exit_gate).count("worker_question(") == 1

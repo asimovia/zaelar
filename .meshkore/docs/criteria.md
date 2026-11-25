@@ -650,7 +650,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  the conversation open on a visible card, makes the send ask. «He named this recipient» has ONE reading
  (`acts.message.is_his`): the whole name in his words, or a word of his that the directory gives to that person
  alone. A feed (status, broadcast, channel) is never a conversation, at the ingest door and in an older store.
- — since 2026-11-04 · nodes 2.1009 · `widgets/mensajeria/consent_hooks.py`, `nucleo/on_his_behalf.py`,
+ A worker's act has ONE source of question, its exit door (`exit_gate.leave`): the rule «in his name, to somebody he
+ did not name» is one of the door's own (`exit_gate._for_him`, for an act that stays on the machine; whom a mandate
+ reaches is the mandate's reading, `mandate.reaches`), read once — 2026-11-25: read beside the door, after it, it
+ wrote «an act he did not ask for» over a call the door had already asked about.
+ — since 2026-11-04 · nodes 2.1009, 2.612 · `widgets/mensajeria/consent_hooks.py`, `nucleo/on_his_behalf.py`,
  `nucleo/acts/message.py`, `connectors/messaging/ingest.py`.
 - **CRIT-E9e · A recipient he never said goes back to his word, and the card asks.** A call whose `contact` his words
  never name (the model's «Odila Varn» for his «odile») carries his word instead (`acts.message.his_recipient`, on
