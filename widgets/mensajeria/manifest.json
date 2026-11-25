@@ -421,7 +421,7 @@
     },
     "unsend": {
       "hint": "DELETES for everyone a message WE sent; not dismiss",
-      "desc": "BORRA para todos un mensaje que mandamos NOSOTROS (el «Eliminar para todos» de la app): el ÚLTIMO nuestro en el chat de `contact`, o el último que lleve ese `text`. Solo mensajes nuestros que su conector conoce por su id, y solo en WhatsApp, que lo admite un tiempo después del envío; pasado ese plazo responde con el motivo. «Borra el mensaje que le mandaste a X» es esto — no `dismiss` (solo lo oculta de esta lista) ni `trash` (un correo del buzón).",
+      "desc": "BORRA para todos un mensaje que mandamos NOSOTROS (el «Eliminar para todos» de WhatsApp): el ÚLTIMO nuestro en el chat de `contact`, o el último que lleve ese `text`. Solo mensajes nuestros que su conector conoce por su id, y solo en WhatsApp, que lo admite un tiempo después del envío; pasado ese plazo responde con el motivo. «Borra el mensaje que le mandaste a X» es esto — no `dismiss` (solo lo oculta de esta lista) ni `trash` (un correo del buzón).",
       "confirm_q": "¿Borro para todos «{text}» del chat de {who}? No se puede deshacer.",
       "payload": {
         "contact": "string (de quién es el chat, tal como lo dijo; sin esto, el chat abierto)",
