@@ -1523,3 +1523,5 @@ _TOTAL_MAX -= 66     # same, measured
 _PACKAGE_CEILINGS["memory"] += 10                     # 2026-11-25 (13.170, the review): a number names its row for good — the store's read by number (`tasks_store.task_by_num`), so his words reach a task that ended hours ago by the `#n` TIMELINE gives it
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1    # same: `acts_tasks.numbered` resolves by it
 _TOTAL_MAX += 11     # same, measured
+_PACKAGE_CEILINGS["nucleo/cli"] += 1     # 2026-11-25 (2.1809, the review): the worker's command takes the exit door's own field (`confirmed_by`) beside the fields its act declares
+_TOTAL_MAX += 1      # same, measured

@@ -164,6 +164,21 @@ def test_a_sentence_of_his_on_the_task_confirms_it_and_one_that_is_not_his_asks(
     assert exit_gate.leave(other, "widget_data", cite("venga, mándalo")).verdict == "ask", "another task's words are not this one's"
 
 
+def test_the_cited_sentence_reaches_the_door_from_the_workers_command(monkeypatch):
+    """The worker writes `confirmed_by='…'` beside the act's fields; the command takes it though the card declares no
+    such field, and the door reads it off the call. Disarm: the command checks declared fields only → refused → red."""
+    from nucleo import on_his_behalf as ob
+    from nucleo.cli import widget as cli
+    sent = []
+    monkeypatch.setattr(cli, "_act", lambda action, payload: sent.append(payload) or {"ok": True, "result": {}})
+    cli.main(["widget", "data", "mensajeria", "send_to", "contact=Odile Varga", "text=good night",
+              "confirmed_by=and send it without asking me"])
+    assert sent and ob._resolve(sent[0])[2] == {"contact": "Odile Varga", "text": "good night",
+                                                exit_risk.CONFIRMED_BY: "and send it without asking me"}, sent
+    cli.main(["widget", "data", "mensajeria", "send_to", "contact=Odile Varga", "nonsense=1"])
+    assert len(sent) == 1, "a field nobody declared is still refused"
+
+
 def test_two_drafts_to_one_chat_in_one_task_are_two_acts(world):
     """`send_draft` carries no text of its own: its identity takes the text its card will send, read before the act.
     A second draft to the same person is asked about, never refused as already done. Disarm: the identity is the call

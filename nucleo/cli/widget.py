@@ -169,7 +169,8 @@ def _declared_payload(wid: str, action: str) -> dict:
 def _field_args(wid: str, action: str, args: list[str]):
     """`field=value` arguments over the action's declared fields → its payload (`widget_fields.payload`)."""
     from nucleo.cli.widget_fields import payload
-    got, why = payload(_declared_payload(wid, action).get("payload") or {}, args)
+    from nucleo.workers.exit_risk import CONFIRMED_BY      # the exit door's own field rides any call that leaves
+    got, why = payload({**(_declared_payload(wid, action).get("payload") or {}), CONFIRMED_BY: "his sentence"}, args)
     if why:
         print(why)
         return None
