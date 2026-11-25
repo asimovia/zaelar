@@ -79,3 +79,20 @@ def test_a_message_question_names_the_channel_it_leaves_by_and_a_down_one_is_sai
     monkeypatch.setattr(send, "_sent_to", lambda p: {"ok": False, "error": "channel_down", "message": "w_telegram is down"})
     got = contract.would_refuse("mensajeria", "send_to", {"contact": "Tony", "text": "w_late", "platform": "telegram"})
     assert got and got["error"] == "channel_down" and got["message"] == "w_telegram is down"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_draft_sent_by_name_is_asked_with_the_text_it_will_send(tmp_path, monkeypatch, lang):
+    """`send_draft` carries no text of its own: the card says which draft the call names — to whom, by which channel
+    and its text — so the one question reads what will leave, never the generic sentence about an act in his name.
+    Disarm: the card gives no values for `send_draft` → the generic question → red."""
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    from widgets import store
+    from widgets.contactos import data as cd
+    from widgets.mensajeria import data as md
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(store, "_last_hash", {})
+    cd.apply_action("add_contact", {"name": "Quinn Ferrer Soler", "phone": "600 000 003"})
+    assert md.apply_action("draft", {"contact": "Quinn Ferrer Soler", "text": "w_on my way", "channel": "whatsapp"})["ok"]
+    q = exit_gate.ready_question("mensajeria", "send_draft", {"contact": "Quinn Ferrer Soler"})
+    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn Ferrer Soler (WhatsApp)", text="w_on my way"), q

@@ -4,11 +4,10 @@ Measured on his engine (2026-11-17, 23:07): the send was queued at :52, a worker
 queued, not confirmed yet», the connector's receipt landed at :56, and the doubtful line was spoken at :57 — after the
 card already showed it sent. A final line said before the receipt can only be a guess.
 
-So the engine itself follows the order it just queued (`follow`): it reads the connector's own receipt — the card's
-declared end state for «sent», the order's outbox row for «failed» and its reason — and says the line from it:
-«Message sent.», or «could not be sent: why». With no receipt inside `RECEIPT_S` it says ONCE that it is not confirmed
-yet, keeps looking, and tells him when it lands. The task's row ends with the verdict the line says. No session is
-resumed for any of it.
+So the engine itself follows the order it just queued (`follow`): it reads the connector's own receipt — the order's
+own outbox row, by its `ref`; the card's declared end state for an act with none — and says the line from it: «Message
+sent.», or «could not be sent: why». With no receipt inside `RECEIPT_S` it says ONCE that it is not confirmed yet, keeps
+looking, and tells him when it lands. The task's row ends with that verdict; no session is resumed for any of it.
 """
 from __future__ import annotations
 
@@ -24,9 +23,8 @@ def _note(e: Exception) -> None:
 
 #: How long the final line waits for the connector's own receipt before it says, once, that it is not confirmed yet.
 RECEIPT_S = 30.0
-#: How long a late receipt is still followed (and told when it lands).
-LATE_S = 600.0
-POLL_S = 1.0
+#: How long a late receipt is still followed (and told when it lands), and how often the card is looked at.
+LATE_S, POLL_S = 600.0, 1.0
 #: With the card's store unchanged, the receipt is still re-read this often (an end state may read more than its store).
 REREAD_S = 30.0
 _following: set = set()
@@ -111,33 +109,35 @@ def end_state(wid: str, action: str, payload: dict | None):
 
 
 def _ref_of(result) -> str:
-    """The order's own reference in the card's answer (its outbox row is keyed by it), or ""."""
-    r = result if isinstance(result, dict) else {}
-    inner = r.get("result") if isinstance(r.get("result"), dict) else {}
-    for d in (r, inner, inner.get("data"), inner.get("result")):
-        if isinstance(d, dict) and d.get("ref"):
-            return str(d["ref"])
+    """The order's reference in the card's answer, whatever doors wrapped it (`result`, `data`; never a view row)."""
+    todo = [result]
+    while todo:
+        d = todo.pop(0)
+        if isinstance(d, dict):
+            if d.get("ref"):
+                return str(d["ref"])
+            todo += [d.get("result"), d.get("data")]
     return ""
+
+
+def _own_row(wid: str, ref: str) -> dict | None:
+    """The order's own outbox row on its card, by its `ref`; None when the order has none."""
+    from nucleo.circuit import verify
+    rows = (verify.card_view(wid) or {}).get("outbox") or [] if ref else []
+    return next((r for r in rows if isinstance(r, dict) and str(r.get("ref") or "") == ref), None)
 
 
 def receipt(wid: str, ref: str, done_when) -> tuple[str, str]:
     """What the connector has said about this order: `("sent", "")`, `("failed", why)` or `("", "")` (nothing yet).
-    Sent is the card's own declared end state; failed is the order's outbox row saying so."""
+    An order with its own outbox row (`ref`) is read off THAT row alone; only an act with none is read off the card's
+    declared end state."""
     from nucleo.circuit import verify
     try:
+        if (row := _own_row(wid, ref)) is not None:
+            state = str(row.get("state") or "")
+            return (state, str(row.get("reason") or "") if state == "failed" else "") if state in ("sent", "failed") else ("", "")
         if done_when and verify.check(done_when) is True:
             return "sent", ""
-    except Exception as e:  # noqa: BLE001
-        _note(e)
-    try:
-        view = verify.card_view(wid) or {}
-        for row in view.get("outbox") or []:
-            if isinstance(row, dict) and ref and str(row.get("ref") or "") == ref:
-                state = str(row.get("state") or "")
-                if state == "sent":
-                    return "sent", ""
-                if state == "failed":
-                    return "failed", str(row.get("reason") or "")
     except Exception as e:  # noqa: BLE001
         _note(e)
     return "", ""
@@ -282,7 +282,9 @@ def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said
         return
     try:
         from nucleo.circuit import spec
-        dw = done_when or spec.render(wid, action, payload)
+        ref = _ref_of(result)       # an order with its own row ends as THAT row sent: never a clause painted with his
+        dw = ({"widget": wid, "collection": "outbox", "where": {"ref": ref, "state": "sent"}}   # words for the person
+              if _own_row(wid, ref) else done_when or spec.render(wid, action, payload))
         if not dw:
             return
         e = spec.open(dw, text=said, source="send", widget=wid, action=action, task_id=uid)
@@ -290,7 +292,7 @@ def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said
             from nucleo.workers.exit_risk import act_identity
             e["act"] = act_identity(wid, action, payload)    # THIS act — another one may share its clause
             e["call"] = {k: v for k, v in dict(payload or {}).items() if not str(k).startswith("_")}   # after a
-            e["ref"] = _ref_of(result)                                      # restart: followed again with both
+            e["ref"] = ref                                                  # restart: followed again with both
             spec.withdraw(e)
             spec.persist(uid, e)
     except Exception as e:  # noqa: BLE001

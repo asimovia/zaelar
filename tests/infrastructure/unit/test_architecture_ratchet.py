@@ -1489,3 +1489,7 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # same cause: `task_say`'s 
 _TOTAL_MAX += 32     # same, measured
 _PACKAGE_CEILINGS["nucleo/cli"] += 14    # 2026-11-25 (2.1826, same order): ONE question per row — a question of the worker's own inherits the act the row's question before it retained and he never decided (`worker_api_asks._held_undecided`), so his yes to it runs that act with no third question
 _TOTAL_MAX += 14     # same, measured
+_PACKAGE_CEILINGS["nucleo/request"] += 2    # 2026-11-25 (2.1803, same order): an order with its own outbox row is read off THAT row alone — its `ref` found however many doors wrapped the card's answer, its end state the row itself (`send_receipt._own_row`); the clause by name only for an act with none
+_PACKAGE_CEILINGS["nucleo/workers"] += 1    # same: the exit question of a call with no text of its own reads the text its card says it will send
+_PACKAGE_CEILINGS["widgets"] += 5           # same: the messaging card says which draft a `send_draft` names — to whom, how, its text (`confirm_values`)
+_TOTAL_MAX += 8      # same, measured

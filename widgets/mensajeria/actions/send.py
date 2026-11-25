@@ -187,6 +187,11 @@ def confirm_values(action: str, payload: dict) -> dict:
         t = _sent_to(dict(payload or {}))
         return {"who": str(t.get("name") or ""), "channel": _d._outbound.label(str(t.get("platform") or ""))} \
             if t.get("ok") else {}
+    if action == "send_draft" and not _card_send_of(dict(payload or {})):   # the draft it names: to whom, how, its text
+        _key, draft, text, _files, refused = draft_named(_d.load_db(), dict(payload or {}))
+        t = draft.get("target") or {}
+        return {} if refused else {"who": str(t.get("name") or t.get("to") or ""), "text": text,
+                                   "channel": _d._outbound.label(str(t.get("platform") or ""))}
     return {}
 
 

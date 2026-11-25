@@ -91,7 +91,8 @@ def _card_values(wid: str, act: str, inner: dict | None) -> dict:
 def ready_question(wid: str, act: str, inner: dict, cls: str = "") -> str:
     """The door's ONE question, in his language. A message READS its text: «To <her>: «<text>». Shall I send it?»,
     naming his contact by the WHOLE name he keeps her under (never a raw id, never a first name two people share) and the
-    channel it leaves by, as the card resolves them (`confirm_values`); with several people, all.
+    channel it leaves by, as the card resolves them (`confirm_values`); with several people, all. A call that carries
+    no text of its own (a draft sent by name) reads the text the card says it will send.
     An act whose declared type is not a message asks its OWN declared question — never the message's sentence."""
     from nucleo import on_his_behalf as _ob
     if family(wid, act, inner) != "send" and (q := own_question(wid, act, inner)):
@@ -102,7 +103,7 @@ def ready_question(wid: str, act: str, inner: dict, cls: str = "") -> str:
     try:
         from i18n import langs as _lg
         tpl = str(getattr(_lg.current_language(), "send_ready_confirm", "") or "")
-        text = " ".join(str((inner or {}).get("text") or "").split())
+        text = " ".join(str((inner or {}).get("text") or card.get("text") or "").split())
         if tpl and who and text:
             return tpl.format(who=who, text=text)
     except Exception as e:  # noqa: BLE001

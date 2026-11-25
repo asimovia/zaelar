@@ -617,6 +617,41 @@ def test_after_a_restart_the_receipt_is_followed_with_the_acts_own_call_and_ref(
     assert (wid, act, call, result) == ("mensajeria", "create_group", GROUP, {"ref": "w_ref-1"}), seen[0]
 
 
+def test_an_order_with_its_own_row_is_read_off_that_row_alone(outbox, monkeypatch):
+    """The order's `ref` is found however many doors wrapped the card's answer — never a row of its view — and with
+    it the receipt is THAT row: another message to the same person that lands meanwhile is not this order sent, and a
+    name he spells his way never keeps a sent order unconfirmed. The row's end state is the same row (what `verify`,
+    the close and a restart read). Disarm: `receipt` reads the declared clause first → the other message reads as this
+    order sent → red."""
+    from memory import tasks_store as ts  # noqa: F401
+    from nucleo.circuit import spec, verify
+    from nucleo.request import send_receipt
+    monkeypatch.setattr(verify, "card_view", lambda wid: {"outbox": outbox._sent.outbox_view(outbox.db)})
+    answer = {"ok": True, "result": {"widget": "mensajeria", "action": "send_to", "data": {
+        "ok": True, "result": {"ref": "w_ref-2"}, "outbox": [{"ref": "w_ref-1"}]}}}
+    assert send_receipt._ref_of(answer) == "w_ref-2"
+    assert send_receipt._ref_of({"ok": True, "outbox": [{"ref": "w_ref-1"}]}) == "", "a row of the view is not the order"
+    his_way = {"contact": "w_anna", "text": "w_hello"}                       # he spells her name his way
+    dw = send_receipt.end_state("mensajeria", "send_to", HELLO)              # the clause by her name, before the act
+    outbox._sent.outbox_queue(outbox.db, "w_ref-2", "whatsapp", "346@s.whatsapp.net", "", "w_hello", name="w_ana")
+    outbox.landed("w_ref-1", "w_other", "w_ana")                             # ANOTHER message to her lands meanwhile
+    assert verify.check(dw) is True, "the clause by name is met by the other row"
+    assert send_receipt.receipt("mensajeria", "w_ref-2", dw) == ("", ""), "its own row is still queued"
+    tid = _followed_row()
+    send_receipt.record_end_state(tid, "mensajeria", "send_to", his_way, result=answer,
+                                  done_when=send_receipt.end_state("mensajeria", "send_to", his_way))
+    assert spec.of_task(tid)["done_when"] == {"widget": "mensajeria", "collection": "outbox",
+                                              "where": {"ref": "w_ref-2", "state": "sent"}}
+    assert outbox._sent.outbox_settle(outbox.db, "w_ref-2", True)
+    assert send_receipt.receipt("mensajeria", "w_ref-2", send_receipt.end_state("mensajeria", "send_to", his_way)) \
+        == ("sent", ""), "sent by its row, whatever his spelling of her"
+    assert verify.check(spec.of_task(tid)["done_when"]) is True
+    outbox._sent.outbox_queue(outbox.db, "w_ref-3", "whatsapp", "346@s.whatsapp.net", "", "w_again", name="w_ana")
+    assert outbox._sent.outbox_settle(outbox.db, "w_ref-3", False, "w_no route")
+    assert send_receipt.receipt("mensajeria", "w_ref-3", dw) == ("failed", "w_no route")
+    assert send_receipt.receipt("mensajeria", "", dw) == ("sent", ""), "an act with no row of its own: its declared end state"
+
+
 def test_an_act_released_with_no_question_follows_its_receipt_like_a_yes(outbox, monkeypatch):
     """The auditor: an act his order released (his yes came with it: `run_followed`) left its row RUNNING with no follow
     phase — another task was not blocked while its receipt was awaited, and a restart did not follow it again. It writes
