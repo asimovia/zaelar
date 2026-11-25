@@ -800,8 +800,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  the card's `confirm_values`); it leaves through the card's own act, and its row ends on the connector's receipt
  (`request/send_receipt`): an order with its own outbox row is read off THAT row, by the `ref` its answer carries
  however many doors wrapped it — the order is named when it is ACCEPTED (the card's read-only answer mints the `ref`
- and the backed route queues it to the owner under that name: `mensajeria/answers._named`,
- `widgets/server_api._route_backed`) —, and that row is its end state — the act's declared `done_when` only for an act with
+ and the backed route queues it to the owner under that name, in its own field `order_ref` — never the payload's
+ `ref`, which is the card's composer's Send; group acts too: `mensajeria/answers._named`,
+ `widgets/server_api._route_backed`, `contract.ORDER_REF`) —, and that row is its end state — the act's declared `done_when` only for an act with
  none (2026-11-25: a name he spelled his way kept a sent message unconfirmed). The worker drives it from start to end
  (operator, 2026-11-25): it asks, takes his answer and runs the act; the conversation only hands his words over. A
  message the worker reaches mid-errand is the same act through the same door. — since 2026-11-22 (rewritten; the V2-938 owner `nucleo/send` deleted) · nodes 13.185 ·

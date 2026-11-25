@@ -61,6 +61,10 @@ SELECTOR_MISSING = "selector_missing"
 #: a refusal that is a QUESTION to him — what he named is not there, or is several, or he named none: no act of
 #: this answer runs after it, only reads, until his next words (`conversation.gateway.outbox.ASKS`)
 ASKS_WHICH = {"asks": "which"}
+#: The field a backed widget's owner receives when its read-only answer NAMED the order it accepted (`result.ref`,
+#: `server_api._route_backed`): the reference its ack gave the caller. The route's own field — never the payload's
+#: `ref`, which a card may read as something of its own (the messaging composer's Send).
+ORDER_REF = "order_ref"
 #: The guard could not judge the call (V2-710 T0.3). Distinct from `selector_missing` on purpose: that one
 #: says «name which one», this one says «I could not check, so I did not do it» — a different thing for the
 #: caller to act on, and a different thing for the operator to hear.

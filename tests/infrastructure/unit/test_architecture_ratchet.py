@@ -1534,3 +1534,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 7     # 2026-11-25 (live pass): what the work
 _TOTAL_MAX += 7      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 18       # 2026-11-25 (2.1809, live pass): an order to a person is named when it is ACCEPTED — the messaging card's read-only answer carries its `ref` (`answers._named`, for send_to · forward · reply · send_draft) and the backed route queues it to the owner under that name (`server_api._route_backed`), so the `ref` the caller follows is the outbox row's own
 _TOTAL_MAX += 18     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 13       # 2026-11-25 (2.1809, the review): the name of an accepted order reaches its owner in the route's OWN field (`contract.ORDER_REF`, read by `outbound.ref_for`) — never the payload's `ref`, which the messaging card reads as its composer's Send — and the group acts are named the same way
+_TOTAL_MAX += 13     # same, measured

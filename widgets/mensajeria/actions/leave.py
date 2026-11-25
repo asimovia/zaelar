@@ -146,7 +146,7 @@ def _a_leave_group(action, payload) -> dict:
     found, no = resolve(db, dict(payload or {}))
     if no:
         return no
-    ref = _d._outbound.new_ref()
+    ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     lane = _d._outbound.lane.passes("group_leave", "", {"ref": ref})   # held → nothing is queued
     names = [r["name"] for r in found]
     plats = sorted({r["platform"] for r in found})

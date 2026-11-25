@@ -93,7 +93,7 @@ def _a_create_group(action, payload) -> dict:
         return {"ok": False, "error": "no creo el grupo hasta tener a todos: " + " | ".join(problems)}
     db = _d.load_db()
     files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
-    order = {"platform": platform, "ref": _d._outbound.new_ref(), "name": name, "members": resolved,
+    order = {"platform": platform, "ref": _d._outbound.ref_for(payload) or _d._outbound.new_ref(), "name": name, "members": resolved,
              "text": str(payload.get("text") or "").strip(), "attachments": files}
     order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
     from .. import sent as _sent    # the order's receipt: its outbox row, settled by the connector (V2-919 M3)
@@ -143,7 +143,7 @@ def _a_group_members(action, payload) -> dict:
     if no:
         return no
     db = _d.load_db()
-    order = {"platform": group["platform"], "ref": _d._outbound.new_ref(), "op": str(action).split("_", 1)[0],    # add_to_group → add
+    order = {"platform": group["platform"], "ref": _d._outbound.ref_for(payload) or _d._outbound.new_ref(), "op": str(action).split("_", 1)[0],    # add_to_group → add
              "chatId": group["chatId"], "name": group["name"], "members": resolved}
     order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
     from .. import sent as _sent

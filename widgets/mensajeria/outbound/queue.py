@@ -41,6 +41,13 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
         db["items"] = [it for it in db.get("items", []) if it is not target]
 
 
+def ref_for(payload: dict | None) -> str:
+    """The name of the order this call queues: the composer's own (`ref`), else the one its accepted answer gave the
+    caller (`contract.ORDER_REF`); "" when neither — `enqueue` then names it itself."""
+    from widgets.contract import ORDER_REF
+    return str((payload or {}).get("ref") or (payload or {}).get(ORDER_REF) or "")
+
+
 def new_ref() -> str:
     """The id that ties an order to its echo (`connector.msg_out`) and, through it, to an errand. Not a counter: a
     restart would repeat one, and the binding must never land on somebody else's conversation (V2-259)."""

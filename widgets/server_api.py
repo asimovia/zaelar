@@ -292,7 +292,7 @@ def _answer_backed(wid: str, action: str, payload: dict):
     was enqueued anyway and its teach-the-retry-shape error reached nobody. A widget may define
     `data.answer_action(action, payload) -> dict | None`: it must NEVER write (the owner stays the only
     writer); `{"ok": False, ...}` vetoes the enqueue, any other dict is merged into the queued ack — and a
-    `result.ref` in it names the order: the owner receives it as the payload's `ref`. None/no hook/any failure → the
+    `result.ref` in it names the order: the owner receives it as the payload's `order_ref` (`contract.ORDER_REF`). None/no hook/any failure → the
     old behavior, byte for byte."""
     try:
         mod = importlib.import_module(f"widgets.{_safe(wid)}.data")
@@ -318,8 +318,9 @@ def _route_backed(wid: str, action: str, payload: dict):
             if ans is not None and ans.get("ok") is False:
                 return ans                          # invalid: teach the shape, mutate nothing
             named = (ans.get("result") or {}).get("ref") if isinstance((ans or {}).get("result"), dict) else ""
-            if named and not (payload or {}).get("ref"):     # the answer NAMED the order: the owner queues it under
-                payload = {**(payload or {}), "ref": named}  # that name, so the ack's `ref` is the order's own
+            if named:                                # the answer NAMED the order: the owner queues it under that
+                from .contract import ORDER_REF      # name, so the ack's `ref` is the order's own — in the route's
+                payload = {**(payload or {}), ORDER_REF: named}      # own field, added only as it is queued
             if supervisor.enqueue(wid, action, payload or {}):
                 out = {"ok": True, "queued": True, "id": wid}
                 if isinstance(ans, dict):

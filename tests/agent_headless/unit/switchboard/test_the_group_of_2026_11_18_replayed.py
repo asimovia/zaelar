@@ -239,13 +239,15 @@ def test_his_no_takes_back_the_draft_the_refused_send_would_have_sent_once(world
 
 # ── the order's own name travels the REAL route: accepted → queued to the owner → its outbox row ────────────────
 @pytest.mark.parametrize("action, call", [("send_to", {"contact": "Odile Varga", "text": "good night", "channel": "whatsapp"}),
-                                          ("send_draft", {"contact": "Odile Varga"})])
+                                          ("send_draft", {"contact": "Odile Varga"}),
+                                          ("create_group", {"platform": "whatsapp", "name": "Trip", "members": ["Odile Varga"]})])
 def test_the_ref_the_caller_is_given_is_the_ref_of_the_order_the_owner_queues(world, monkeypatch, action, call):
     """Measured live (2026-11-25): by the backed route the answer is computed read-only and the mutation is queued to
     the card's owner, which named the order afterwards — the caller's answer carried no `ref`, the receipt fell back to
     the clause by his name for her, and a sent message was told «not confirmed yet». The order is named when it is
-    accepted; the owner queues it under that name. Disarm: the route queues the payload as it came → the owner mints
-    another `ref` → red."""
+    accepted; the owner queues it under that name, which travels in the route's OWN field: a `ref` in the payload is
+    the card's composer's Send, and a worker's send is never read as that. Disarm: the route queues the payload as it
+    came → the owner mints another `ref` → red."""
     import asyncio
     from nucleo.circuit import verify
     from widgets import server_api, supervisor
@@ -262,7 +264,11 @@ def test_the_ref_the_caller_is_given_is_the_ref_of_the_order_the_owner_queues(wo
     result = asyncio.run(server_api.brain_action("mensajeria", action, dict(call)))
     assert result.get("ok") and result.get("queued"), result
     ref = send_receipt._ref_of({"ok": True, "result": {"widget": "mensajeria", "action": action, "data": result}})
-    assert ref and queued and queued[0][1].get("ref") == ref, (ref, queued)
+    from widgets.contract import ORDER_REF
+    from widgets.mensajeria import card_send
+    assert ref and queued and queued[0][1].get(ORDER_REF) == ref and "ref" not in queued[0][1], (ref, queued)
+    assert not card_send.is_card_send(queued[0][1]), "a worker's send is never the card's own Send"
+    assert ORDER_REF not in call, "the name is added only as the order is queued: never part of the act's identity"
     owner = md.apply_action(*queued[0])                                  # the owner drains its mailbox
     assert not (isinstance(owner, dict) and owner.get("ok") is False), owner
     rows = [r for r in (md.load_db().get("outbox") or []) if r.get("ref") == ref]
@@ -273,5 +279,5 @@ def test_the_ref_the_caller_is_given_is_the_ref_of_the_order_the_owner_queues(wo
     db = md.load_db()
     assert sent.outbox_settle(db, ref, True)
     md.store.save(md.WIDGET_ID, db)
-    his_way = send_receipt.end_state("mensajeria", action, {"contact": "Odille Vargas"})     # his spelling of her
+    his_way = send_receipt.end_state("mensajeria", action, {"contact": "Odille Vargas", "name": "Tripp"})   # his spelling
     assert send_receipt.receipt("mensajeria", ref, his_way) == ("sent", ""), "its own row says it, whatever the name"

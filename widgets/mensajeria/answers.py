@@ -12,8 +12,8 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
     payload = payload or {}
     if action in ("send_to", "forward"):
         return _named(payload, _send_or_forward(action, payload))
-    if action in ("reply", "send_draft"):
-        from .actions.send import would_refuse      # a reply with nothing to answer, a draft that is not there
+    if action in ("reply", "send_draft", "create_group", "add_to_group", "remove_from_group", "leave_group"):
+        from .actions.send import would_refuse      # a reply with nothing to answer, a draft or a group not there
         return _named(payload, would_refuse(action, payload))
     if action == "show_view":
         return _show_view(payload)
@@ -39,9 +39,9 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
 
 
 def _named(payload: dict, ans: dict | None) -> dict | None:
-    """The answer of an accepted order to a person, carrying the order's `ref` (the caller's own, else minted now) so
-    whoever asked can follow THAT order to its receipt — the owner queues it under the same name
-    (`server_api._route_backed`); a refusal as is."""
+    """The answer of an accepted order (a message, a group act), carrying the order's `ref` (the composer's own, else
+    minted now: nothing is written) so whoever asked can follow THAT order to its receipt — the owner queues it under
+    the same name (`server_api._route_backed`, `outbound.ref_for`); a refusal as is."""
     if isinstance(ans, dict) and ans.get("ok") is False:
         return ans
     ans = ans or {"ok": True, "result": {}}

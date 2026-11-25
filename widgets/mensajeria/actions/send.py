@@ -5,6 +5,7 @@ Every module-level name of `data` is read through it (`_d.<name>`), so a patch o
 from __future__ import annotations
 
 from .. import data as _d
+from widgets.contract import ORDER_REF
 from ..words import say as _say
 
 
@@ -19,7 +20,7 @@ def _a_reply(action, payload) -> dict:
         db = _d.load_db()
         target = reply_target(db, n)
         if target is not None:
-            _d._outbound.enqueue_reply(db, target, text, ref=str(payload.get("ref") or ""))
+            _d._outbound.enqueue_reply(db, target, text, ref=_d._outbound.ref_for(payload))
             _d.store.save(_d.WIDGET_ID, db)
             return _d.view_data()
         # A reply with nothing to answer is a send that did not happen and must SAY so: what leaves the machine is
@@ -34,7 +35,7 @@ def _a_reply(action, payload) -> dict:
         # it was already inside, and a reply dictated there was lost.
         target = _d._outbound.resolve_reply_target(db)
         if target is not None:
-            _d._outbound.enqueue_reply(db, target, text, ref=str(payload.get("ref") or ""))
+            _d._outbound.enqueue_reply(db, target, text, ref=_d._outbound.ref_for(payload))
             _d.store.save(_d.WIDGET_ID, db)
             return _d.view_data()
     return {"ok": False, "error": _NO_TARGET_FOR_THE_MODEL, "message": _no_reply_target(db), "say": _no_reply_say(db)}
@@ -221,7 +222,7 @@ def _a_send_draft(action, payload) -> dict:
     stored = draft.get("target") or {}
     # Re-resolve against the LIVE item so a stale identity is not blindly replied to; the stored platform/chatId
     # are the fallback, enough to send with no pending item left.
-    ref = str(payload.get("ref") or "")
+    ref = _d._outbound.ref_for(payload)
     try:
         if stored.get("new"):
             order = _d._outbound.enqueue(db, stored, text, subject=str(stored.get("subject") or ""), ref=ref,
@@ -286,7 +287,7 @@ def _a_send_to(action, payload) -> dict:
     order = _d._outbound.enqueue(db, t, payload.get("text"), subject=str(payload.get("subject") or ""),
                               objective=str(payload.get("objective") or ""), attachments=atts,
                               playbook=str(payload.get("playbook") or ""),
-                              not_before=send_at, ref=str(payload.get("ref") or ""))
+                              not_before=send_at, ref=_d._outbound.ref_for(payload))
     if seen:
         db["active_chat"] = {"platform": t.get("platform"), "chatId": t.get("chatId")}
         db["composing"] = {"ref": order.get("ref"), "platform": t.get("platform"), "chatId": t.get("chatId"),
@@ -315,4 +316,4 @@ def _a_forward(action, payload) -> dict:
     return _d.apply_action("send_to", {"contact": payload.get("contact") or payload.get("to"),
                                     **({"channel": channel} if channel else {}),
                                     "text": text, "subject": subj, "attach_from": src,
-                                    **({"ref": payload["ref"]} if payload.get("ref") else {})})
+                                    **{k: v for k, v in payload.items() if k == ORDER_REF}})
