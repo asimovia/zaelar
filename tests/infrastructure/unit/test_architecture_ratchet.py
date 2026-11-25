@@ -1510,3 +1510,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 1         # same: `confirm_send` asks that sa
 _TOTAL_MAX += 73     # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 16   # 2026-11-25 (2.1826, the operator's clarification): «yes to all» — `task_say` takes several tasks, or every one waiting on a question (`all`): the same act with more than one destination (`acts_tasks._say` over `_say_one`)
 _TOTAL_MAX += 16     # same, measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 7     # 2026-11-25 (13.170, same order): a task that ended comes back as what it was — its row read like a resumption (`worker_api_resume.context_for`: its playbook), his words kept on the row, and the call its question held and he never decided in what the worker reads (`reopen.on_words`)
+_TOTAL_MAX += 7      # same, measured

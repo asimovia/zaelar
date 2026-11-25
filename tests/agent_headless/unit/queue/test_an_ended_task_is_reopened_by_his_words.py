@@ -77,3 +77,31 @@ def test_a_message_that_went_is_not_brought_back_and_an_old_task_has_no_number()
     ts._db_mod.get_db().execute("UPDATE tasks SET finished_at=? WHERE id=?",
                                 (int(time.time() - queue.recent_window_s() - 60), tid))
     assert acts_tasks._say({"task": f"#{old}"}).data["reason"] == "not_open"
+
+
+def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_words(monkeypatch):
+    """A message waited for his yes past its deadline and was closed. «I confirm it», routed to it by its #n, brings
+    the SAME task back as the send it was (its playbook, read off the row like a resumption), with the call its
+    question held in what the worker reads and his sentence on the row — where the exit door will find the words the
+    worker cites. Disarm: `on_words` keeps neither → red."""
+    from nucleo.acts import errand
+    from nucleo.circuit import asker
+    from nucleo.conversation_host import routing
+    from nucleo.workers import exit_risk, task_record
+    tid = queue.add("worker", "w_message for Quinn", goal="w_tell Quinn I am on my way")
+    queue.signal(tid, "start", by="pulse")
+    assert queue.wrote(tid, "progress", playbook="message")
+    call = {"widget_id": "mensajeria", "action": "send_to", "payload": {"contact": "Quinn Ferrer", "text": "w_on my way"}}
+    asker.ask(tid, {"ask_id": "q-exp", "question": "w_shall I send it?", "retained": {"action": "widget_data", "payload": call}})
+    circuit.settle(row=tid, state="cancelled", outcome="closed: no answer in 10 minutes")
+    n = ts.task_get(tid)["num"]
+    seen = {}
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: seen.update(
+        request=request, context=dict(context or {})) or 9)
+    monkeypatch.setitem(routing._last, "said", "ok, I confirm it, send it")
+    r = acts_tasks._say({"task": f"#{n}"})
+    assert r.status == "ok" and r.data["reopened"] is True
+    assert seen["context"]["playbook"] == "message" and seen["context"]["task_uid"] == tid
+    assert "Quinn Ferrer" in seen["request"] and "w_on my way" in seen["request"] and "send_to" in seen["request"]
+    assert [x["text"] for x in ts.artifact_get(tid, task_record.SAID_SLOT)] == ["ok, I confirm it, send it"]
+    assert exit_risk.his_own_words(tid, "I confirm it"), "the sentence the worker will cite is his, on this row"

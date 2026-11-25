@@ -238,8 +238,8 @@ def _blocks(budget_tokens: int) -> list[Block]:
 
 
 def _ended(account: str, since_ms: int) -> list[dict]:
-    """What ended since `since_ms`, for TIMELINE: [{at, text, key}]. A task of his, as history — how it ended and what
-    it did (`open_block.did`), never its #n: OPEN numbers it while his words may reopen it. And an act of ours that
+    """What ended since `since_ms`, for TIMELINE: [{at, text, key}]. A task of his, as history — its #n (the number
+    names its row for good: his words about it are routed by it), how it ended and what it did (`open_block.did`). And an act of ours that
     changed his data (an effect the manager carried out whose action carries `data.write`, `widgets.effects`) — never
     one that changed what plays (an `output.*` effect: a pause writes the player's state, it is no data of his), nor
     one on the screen (not a `widget_action`)."""
@@ -248,7 +248,7 @@ def _ended(account: str, since_ms: int) -> list[dict]:
     from nucleo import queue
     from nucleo.conversation_host import open_block
     from widgets import effects
-    out = [{"at": int(float(r["finished_at"]) * 1000), "text": f"task {r.get('state')} · {open_block.did(r)}",
+    out = [{"at": int(float(r["finished_at"]) * 1000), "text": f"task #{r.get('num')} {r.get('state')} · {open_block.did(r)}",
             "key": f"task:{r.get('id')}"} for r in queue.recent(since=since_ms / 1000)]
     for _k, row in conv.Reader(account).recent(ITEMS, ACT_ROWS):
         d, at = row.get("data") or {}, int(row.get("updated_ms") or 0)

@@ -130,11 +130,12 @@ def _relaunch(row: dict, note: str, src: str, lines: list[str], *, sheet: str = 
     task of the queue archived a moment ago is reopened by the ledger's continuation door. The new task id, or 0."""
     uid = str(row["id"])
     from nucleo.acts import errand as _esc
+    from nucleo.cli.worker_api_resume import context_for     # the row read as a resumption reads it: one reader
+    ctx = {k: v for k, v in context_for(row, {}, src).items() if k != "resume"}   # …a new session, not that one
     tid = _esc.escalate_to_slowbrain(
         str(row.get("goal") or row.get("title") or "") + note,
-        context={"src": src, "kind": str(row.get("kind") or "research"), "trace": str(row.get("trace_id") or ""),
-                 "sheet": str(row.get("sheet") or sheet or ""), "surface": str(row.get("surface") or ""),
-                 "task_uid": uid, **({"resume": {"brief_task": uid}} if brief else {})})
+        context={**ctx, "kind": str(row.get("kind") or "research"), "trace": str(row.get("trace_id") or ""),
+                 "sheet": str(row.get("sheet") or sheet or ""), **({"resume": {"brief_task": uid}} if brief else {})})
     if tid:
         _PENDING[uid] = time.time()
     _event("🔁 reopen: the finished task is reopened" if tid else "🧾 reopen: the relaunch was refused", uid, lines,
@@ -154,8 +155,14 @@ def on_words(row: dict, words: str) -> int:
                 fb.append(said)
             brief["ts"] = time.time()
             _brief.save(str(row["id"]), brief)
+        from nucleo.cli.worker_api_asks import _held_undecided
+        from nucleo.workers import task_record
+        task_record.said(str(row["id"]), said)      # his words to a task are on its row, whichever state it was in
+        held = _held_undecided(str(row["id"]))      # what its question held and he never decided: that very call
         note = ("\n\n[HARNESS] He came back to this task, which had ended, and says: «" + said + "». Do what he asks "
-                "on what it already has — its sheet, its rows, its sources: what is done stays done.")
+                "on what it already has — its sheet, its rows, its sources: what is done stays done."
+                + (" The act it was about to do, held for his confirmation and never decided — that call, as it was: "
+                   + __import__("json").dumps(held.get("payload") or {}, ensure_ascii=False)[:1200] if held else ""))
         return _relaunch(row, note, "words_reopen", [said], brief=brief is not None)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reopen: his words not handed to the finished task: {type(e).__name__}: {e}")
