@@ -69,9 +69,17 @@ def surface(monkeypatch, tmp_path):
 
 
 def _payload(wid: str, action: str) -> dict:
-    """A sample for every placeholder the end state names: the payload the act would carry."""
-    tpl = json.dumps(spec.template_of(wid, action) or {})
-    return {k: SAMPLE for k in re.findall(r"\{(\w+)\??\}", tpl)}
+    """A sample for every placeholder the end state names: the payload the act would carry — for a placeholder a clause
+    compares with an ENUM the card reports, one of its values (a screen can only report those)."""
+    tpl = spec.template_of(wid, action) or {}
+    out = {k: SAMPLE for k in re.findall(r"\{(\w+)\??\}", json.dumps(tpl))}
+    fields = state_decl.report_fields(state_decl.of(wid))
+    for c in verify._clauses(tpl)[1]:
+        m = re.fullmatch(r"\{(\w+)\??\}", str(c.get("is") or ""))
+        kind, arg = state_decl.type_of(fields.get(reported.field_of(c) or ""))
+        if m and kind == "enum":
+            out[m.group(1)] = arg[-1]
+    return out
 
 
 def _clauses(e) -> list:
@@ -89,6 +97,8 @@ def _value(spec_, c: dict | None, *, before: bool):
     """A value of the field's declared type: what the clause asks for (`before=False`), or one that differs from it."""
     kind, arg = state_decl.type_of(spec_)
     want = None if c is None else c.get("is", c.get("has"))
+    if c is not None and str(c.get("expect") or "").lower() == "absent" and kind == "text":
+        return SAMPLE if before else ""           # «nothing open»: before the act something is
     if kind == "bool":
         v = str(want).lower() != "false" if want is not None else True
         return (not v) if before else v
