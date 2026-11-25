@@ -16,6 +16,10 @@ from i18n.langspec import (  # noqa: E402,F401 — V2-778 F1: moved, imported ba
     LangSpec)
 from i18n import packs as _packs
 
+#: The characters that end a sentence, in any script — punctuation, not words of a language. One list for its two
+#: readers: the voice's ear (a transcript the provider closed a turn with) and the reader of a tool's text.
+SENTENCE_END = tuple(".?!…。？！")
+
 # The TECHNICAL half of a language: what no translator produces. Kokoro voices are language-specific and only
 # verified-native ones are listed, so a voice can never be sent through the wrong-language pipeline.
 _TECH: dict[str, dict] = {

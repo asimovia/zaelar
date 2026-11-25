@@ -20,12 +20,11 @@ import logging
 import time
 from typing import Callable
 
+from i18n.langs import SENTENCE_END as TERMINAL_MARKS   # the provider's punctuation of a sentence end
 from voice.engine.pipeline import ear_feed
 
 logger = logging.getLogger("zaelar.voice.ear_tap")
 
-#: the provider's punctuation of a sentence end
-TERMINAL_MARKS = tuple(".?!…。？！")                        # the characters that end a sentence, in any script
 VAD_QUIET_MS = 200
 #: the stand-in's turns are numbered apart from the provider's own (`turn_index`), never mistaken for one of them
 STAND_IN_TURNS = 1_000_000

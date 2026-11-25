@@ -9,7 +9,7 @@ A figure written in words is not a figure here.
 """
 from __future__ import annotations
 
-from voice.engine.pipeline.ear_tap import TERMINAL_MARKS
+from i18n.langs import SENTENCE_END as TERMINAL_MARKS
 
 GROUP = "\u0020\u00a0\u202f'\u2019"   # characters that only group thousands: a space, two no-break spaces, two quotes
 MARKS = ".,"
@@ -122,7 +122,7 @@ def _a_date(groups: list[str]) -> bool:
 
 
 def sentences(text: str) -> list[str]:
-    """A text in its sentences, by the marks the ear reads as a sentence's end (`ear_tap.TERMINAL_MARKS`): a mark ends
+    """A text in its sentences, by the marks the ear reads as a sentence's end (`i18n.langs.SENTENCE_END`): a mark ends
     one only before a space or the end, so «3.5» or «1.889» never cut one."""
     out, start, text = [], 0, str(text or "")
     for i, c in enumerate(text):
