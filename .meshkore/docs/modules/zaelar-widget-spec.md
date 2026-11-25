@@ -1,5 +1,7 @@
 # Widgets — the specification, and how one is created or changed
 
+> **Feeds awareness.** A widget's state is its own and reads the same whatever its visibility; what the card reports confirms it. How a declared `state` reaches each model, with a screen or without one: [`zaelar-prompt-composer.md` § The screen, the widgets and the world in the tail](zaelar-prompt-composer.md#the-screen-the-widgets-and-the-world-in-the-tail-ui-state).
+
 The one-page map of what a widget IS and where each rule lives. It does not repeat the rules: the long contract is
 `widgets/AGENTS.md` (the house style and the hard rules, read by every agent that writes a widget) and the code
 agent's own copy is `widgets/generator.py::_CONTRACT`. When a rule changes, those two change together

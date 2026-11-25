@@ -1,5 +1,7 @@
 # Fotos — Google Photos Picker connector + virtualized gallery widget
 
+> **Feeds awareness.** How the gallery's state reads with the card minimized or in a hidden tab (a known gap) and what the picker syncs: [`zaelar-prompt-composer.md` § The screen, the widgets and the world in the tail](zaelar-prompt-composer.md#the-screen-the-widgets-and-the-world-in-the-tail-ui-state).
+
 ## Anatomy
 
 ```

@@ -1,7 +1,7 @@
 ---
 title: The prompt composer — awareness, focus, recall and the cache
 category: modules
-updated: 2026-11-24
+updated: 2026-11-26
 owner: ricart
 status: design accepted, built in phases (layers, HIM, the timeline, their snapshot and recall built)
 ---
@@ -66,6 +66,93 @@ nor a line of ours: what we said is no evidence for itself. The check is a shado
 goes out as written and is annotated (`conv_run/claims_unsourced`), see `zaelar-conversation.md`. The prefix, with the whole catalogue, is by far the largest part of the prompt, so
 most of its tokens are already served from the cache; the layers below are what CONSERVE that as memory and the
 conversation grow.
+
+## The screen, the widgets and the world in the tail (UI state)
+
+What the models read of the screen, of each widget and of every connected service, how each of those gets there with
+a screen or without one, and what is not covered yet. Each widget and connector doc links back here: a connector that
+learns of a change made outside Zaelar feeds this section, and a gap here is a gap in what the model knows.
+
+### The rule
+
+A widget's state (what plays, what is loaded, the countdown, the open chat) is the widget's own and is the same
+whether its card is in front, behind, minimized, in a hidden tab, or on no screen at all. **Visibility is one flag per
+widget, never the source of its state.** What a screen reports CONFIRMS or CORRECTS that state (it sounds, the browser
+blocked it). What nobody can confirm is read as unconfirmed, never as «nothing» and never as a failure: an end state
+nobody sees settles `unverifiable` (`no_ack`, `nucleo/circuit/reported.py`), never `unmet`.
+
+### Where each piece comes from
+
+| Piece | Source of truth | Door | Reader |
+|---|---|---|---|
+| The canvas of one screen: apps open (by instance, top layer first), the one in front, full screen, minimized, the native panel over it | the screen's own document, per device | `POST /api/screen/report` → `widgets/screen_doc.write` | `screen_doc.canvas(dev)` — `None` is UNKNOWN, never an empty screen |
+| What a card's face shows (section, open record, playing, phase) | the card, after each paint, with the revision it applied | `POST /widgets/{id}/state` → `widgets/state.report` (declared fields only, `state.report` in the manifest) | `widgets/state_render.read` / `clause` |
+| What was ordered (track loaded, countdown target, chat asked to open) | the widget's store | the widget's own actions (`state.order` names the keys) | `state_decl.order_value`, the widget's `facts(order, known)` |
+| What a widget holds (rows, messages, events) | the widget's store, fed by its connector | the connector's loop or the widget's background tick (`widgets/background.py`) | `refs.prompt_digest`, `read_query`, `items_line` (`widgets/read.py`) |
+| The tab is hidden | the reporter's snapshot on `visibilitychange` (`visible: false`, fields kept) | the state door | `state_render` (`(hidden)`) |
+
+### How each surface keeps reporting when not in view (measured on the client code)
+
+- **Minimized on the desktop**: a CSS class (`display:none`, `frontend/app/widgets/desktop.js`); the card stays
+  mounted, keeps receiving data pushes (`refreshData` has no visibility check) and keeps reporting.
+- **Behind on the phone's deck**: `visibility:hidden`, never unmounted (`frontend/mobile/app/shell/Deck.js`); same.
+- **Hidden tab**: a full snapshot by beacon marked `visible: false`; the fields stay as they were.
+- **No screen**: nothing reports. A screen counts as open while its event stream is open or for `GONE_AFTER_S` (90 s)
+  after it dropped (`voice/screens.py`); a sleeping tab closes its stream after its idle timer.
+
+Card-level exceptions found (each is the card's own code, not the host's):
+
+| Card | Hidden behaviour | Why |
+|---|---|---|
+| `documento` | reports `at` = the LAST heading while minimized | under `display:none` every `offsetTop` is 0 |
+| `fotos` | does not report while minimized or in a hidden tab | its report only fires from a `ResizeObserver`, which does not fire for a 0×0 element |
+| `timer` | the face drifts in a hidden tab (`phase` stays `running` past the end) | it counts ticks, not the clock; the store computes the remainder from the clock and is right |
+| `map` | `zoom` changes on restore with no order | computed from a fallback size while hidden |
+| activity rail | gets no data pushes while shown in the rail | `refreshData` only handles cards |
+
+### What reaches each model today
+
+- **Conversation manager** (the TAIL): `FRONT` = ONE widget with its actions, fields and `holds` (`state_render.clause`
+  + digest); `SCREEN` = the ids open, full screen and recently used. The other open widgets travel as ids only; their
+  state is read on demand (`read_state(screen)`, `read_widget`).
+- **Worker**: `nucleo/workers/state_now.block` — channels, open widget ids, other tasks, clusters; `read_widget`
+  returns the whole manifest, the raw report and the data bounded to 12 KB (`nucleo/cli/worker_api_exec.py`).
+- **What sounds**: `widgets/producers.producing` reads the store (`active_when` over `view_data`); `stops_now` and the
+  model read the report.
+
+**Planned (V2-947, in progress):**
+- The TAIL carries one line per widget that is open or has live work (sounding, a countdown, a chat being written),
+  built from what the widget ordered and confirmed by its report, with ONE visibility flag in its head
+  (`front | visible | behind | min | hidden | no-screen`).
+- An unknown canvas reads `screen unknown`, never `none`.
+- The canvas has one source (`screen_doc.canvas`) and the legacy copies go.
+- The worker reads the state line of the widget its task names; `read_widget` returns the state line, the actions by
+  screen and the fields (the whole manifest only with `full: true`).
+- A stop ends what a screen reports sounding OR what the store still orders to sound.
+
+### Changes made outside Zaelar, by connector
+
+No connector receives a true push into the engine today: each runs its own loop, and a change reaches the model through
+the widget's store → its digest → `FRONT` (only while that card is in front) or a read.
+
+| Connector | External change | How it arrives today | State it updates | Not covered |
+|---|---|---|---|---|
+| Spotify (`connectors/spotify`, `widgets/musica/now_playing.py`) | he pauses, skips or moves device in Spotify | read on demand: `GET /me/player` when the music card's live fields are rebuilt (mount, save, `refresh`, a digest read; a reading ≤ 5 s old is reused) | `now_playing`, `elsewhere`, `here` (rebuilt, never stored) | no poll while the card is on screen, so the face stays on the old track; with the card not in front the model does not know |
+| WhatsApp (`connectors/whatsapp`) | a message arrives | the bridge's socket queues it; drained every 5 s (`WA_POLL_INTERVAL`) | the inbox and its chat | — |
+| WhatsApp | he reads a chat on his phone | `chats.update` when the unread count reaches 0 | the chat's pending items | partial reads |
+| WhatsApp | he sends from his phone | observed outgoing messages join the thread | the thread | — |
+| WhatsApp | he deletes or edits a message, deletes a chat | nothing (`messages.update`, `messages.delete`, `chats.delete` unused; a revoke has no body and is dropped) | — | the deleted or old text stays |
+| Telegram (`connectors/telegram`) | in, out, read up to a message | Telethon updates (`NewMessage`, `MessageRead(inbox)`), drained every 5 s | inbox, thread, pending | deletions and edits (`MessageDeleted`, `MessageEdited` unused) |
+| Email (`connectors/email`, IMAP + XOAUTH2) | new mail | poll every 20 s, `UID SEARCH` minus the UIDs seen; no IDLE | inbox | up to 20 s late |
+| Email | read, archived, deleted, moved in the mail app | on each poll, only for what the card shows: pending inbox items and the first 60 rows of a list opened in the last 15 min; `\Seen`/`\Answered` clear pending items in INBOX only; a viewed page is re-read only when the folder's count changes | pending items, the open list | flags in category and folder lists; lists not viewed for 15 min; a category change that keeps the inbox count (tabs turned off in the provider) |
+| Email | how the tabs are computed | the provider's own categories over IMAP (`X-GM-RAW "category:<key>"`, `connectors/email/categories.py`) plus his routing rules, which never touch his real mailbox | the tab rail and its counts | whether category searches still answer after the provider's tabs are turned off (unverified) |
+| Calendar (`connectors/calendar`) | an event created, moved or deleted outside | the agenda's background tick every 10 s (300 s with no screen) with a `syncToken`; deletions applied | events | a moved event keeps its reminder job at the old time (`service.py` copies `reminder_id`/`remindAt`; to be measured) |
+| Contacts (People API) | created, changed, deleted outside | poll every 60 s with a `syncToken`, deletions applied | the directory | — |
+| Files (Drive) | changed outside | on demand: the listing is stale after 120 s and is fetched on mount or `refresh` | the cached listing | an open card goes stale |
+| Photos | his library | only the items he picks (the picker session) | picked items | the library is not synced (by design of the picker) |
+| YouTube | subscriptions, playlists | on demand only (V2-597) | the account block | stale until asked |
+
+What each provider offers to close a gap is in V2-947's task list; nothing there is built.
 
 ## The layers (decided)
 

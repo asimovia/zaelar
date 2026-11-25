@@ -1,5 +1,7 @@
 # The video widget and the video-account connector
 
+> **Feeds awareness.** What the player reports, how its state reads with the card hidden or with no screen, and the account's on-demand reads: [`zaelar-prompt-composer.md` § The screen, the widgets and the world in the tail](zaelar-prompt-composer.md#the-screen-the-widgets-and-the-world-in-the-tail-ui-state).
+
 **Pieces**: `widgets/youtube/` (the player card) + `connectors/video/` (the video-account family).
 Mechanism only — this repo is public.
 

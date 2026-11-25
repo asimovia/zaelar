@@ -8,6 +8,8 @@ status: current
 
 # `connectors/google/` — one account, six doors
 
+> **Feeds awareness.** How calendar, contacts, files, photos and mail learn of a change made outside Zaelar (poll, sync token, on demand) and what is not covered: [`zaelar-prompt-composer.md` § The screen, the widgets and the world in the tail](zaelar-prompt-composer.md#the-screen-the-widgets-and-the-world-in-the-tail-ui-state).
+
 Several connectors in this engine authenticate against Google — mail, calendar, video, photos, files — and
 each has its own name for the client: `EMAIL_GMAIL_*`, `CALENDAR_GOOGLE_*`, `VIDEO_YOUTUBE_*`,
 `PHOTOS_GOOGLE_PHOTOS_*`, `FILES_GDRIVE_*`. They all need the SAME OAuth client, so configuring it once has to

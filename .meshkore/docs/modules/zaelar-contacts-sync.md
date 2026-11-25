@@ -8,6 +8,8 @@ status: current
 
 # `connectors/contacts/` — one address book, two copies, one rule
 
+> **Feeds awareness.** The People API poll is the contacts row of [`zaelar-prompt-composer.md` § The screen, the widgets and the world in the tail](zaelar-prompt-composer.md#the-screen-the-widgets-and-the-world-in-the-tail-ui-state).
+
 **Related:** `zaelar-widget-header-standard.md` (the bars and the plug button this is reached through) ·
 `zaelar-google-connector.md` (the shared OAuth app) · `widgets/directory.py` (who a name is, and how to
 reach them — the ranking, groups and contacts in memory: `zaelar-architecture.md` §5h-ter).

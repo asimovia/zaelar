@@ -8,6 +8,8 @@ status: current
 
 # The connectors — the list
 
+> **Feeds awareness.** Every connector here is how a change made OUTSIDE Zaelar reaches a widget's state and the model. Its row in [`zaelar-prompt-composer.md` § The screen, the widgets and the world in the tail](zaelar-prompt-composer.md#the-screen-the-widgets-and-the-world-in-the-tail-ui-state) says by which way, which state it updates and what is not covered; update that row when a connector changes how it learns of the world.
+
 This is the **roll call**: every connector the engine knows about, with the family it belongs to, the widget
 it serves and where its truth lives. Per-connector detail lives in the module docs (`zaelar-cloud-files.md`,
 `zaelar-fotos-connector-and-widget.md`, `zaelar-video-widget-and-account-connector.md`,

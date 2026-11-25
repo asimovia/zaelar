@@ -1,5 +1,7 @@
 # Messaging history — how much of an account's past is copied, and how much media stays
 
+> **Feeds awareness.** What WhatsApp, Telegram and the mailbox learn of changes made in his own apps (reads, sends, deletions, folders, categories), and what still desyncs, is the messaging rows of [`zaelar-prompt-composer.md` § The screen, the widgets and the world in the tail](zaelar-prompt-composer.md#the-screen-the-widgets-and-the-world-in-the-tail-ui-state).
+
 `connectors/messaging/history.py` · `config/messaging.default.json` · `connectors/messaging/archive/` ·
 `connectors/telegram/backfill.py` · `widgets/mensajeria/media.py` · `widgets/mensajeria/views/deeper.py`
 
