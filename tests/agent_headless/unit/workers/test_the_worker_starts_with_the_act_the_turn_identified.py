@@ -54,7 +54,7 @@ def test_a_sure_identified_act_is_the_first_step_with_its_declared_fields(lang, 
 
 
 def test_an_undeclared_action_or_none_hands_over_no_act(lang, monkeypatch):
-    monkeypatch.setattr(state_now, "block", lambda own="": "")
+    monkeypatch.setattr(state_now, "block", lambda own="", widget="": "")
     assert first_act.act_block({}, _one("x", "contactos:no_such_action")) == ""
     assert first_act.act_block({}, _one("x")) == ""
     assert first_act.block("", {}, {}) == "", "nothing to hand over is no block at all"

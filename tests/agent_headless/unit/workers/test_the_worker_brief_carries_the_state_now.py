@@ -3,7 +3,8 @@
 Measured: a worker started blind to which channels were connected, which widgets were open, which tasks were in
 flight and which MeshKore clusters it belonged to, and spent model turns rediscovering them. Now the handoff carries
 those four facts as names (each from its owner, an unreadable one left out) and `act state` returns the same
-snapshot. Variants: every fact present, none present, es and en.
+snapshot. Variants: every fact present, none present, es and en. And the card the task's first act names rides with
+its state line, the manager's own (`state_render.clause`, plan estado-UI S3); a task that names none carries none.
 """
 from __future__ import annotations
 
@@ -69,5 +70,14 @@ def test_this_task_is_not_among_his_other_tasks(monkeypatch):
 
 def test_disarmed_a_handoff_without_the_state_names_none_of_it(lang, world, monkeypatch):
     """RED proof: with the state reader disarmed the worker starts blind again."""
-    monkeypatch.setattr(state_now, "block", lambda own="": "")
+    monkeypatch.setattr(state_now, "block", lambda own="", widget="": "")
     assert "vecinos" not in first_act.block("row-1", {}, {})
+
+
+def test_the_card_its_task_names_rides_with_its_state_line(lang, world, monkeypatch):
+    from widgets import state_render
+    monkeypatch.setattr(state_render, "clause", lambda app, dev=None: f"{app}@computer: playing, title=\"Song\"")
+    named = {"first_act": {"widget": "musica", "action": "play"}}
+    assert 'musica@computer: playing, title="Song"' in first_act.block("row-1", named, {}), \
+        "the card the task names came without what it shows"
+    assert "@computer" not in first_act.block("row-1", {}, {}), "a task that names no card carried one's state"

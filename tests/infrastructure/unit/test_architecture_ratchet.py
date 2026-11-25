@@ -1571,3 +1571,5 @@ _PACKAGE_CEILINGS["widgets"] += 19       # 2026-11-25 (plan estado-UI N4, 4.629)
 _TOTAL_MAX += 19     # same, measured
 _PACKAGE_CEILINGS["nucleo/cli"] += 11    # 2026-11-25 (plan estado-UI S2, 4.630): a worker's `read_widget` reads a widget as the manager's does (`memory_read.widget_facts`: state line, digest, actions by screen, fields) — the whole manifest (34 KB) only with `full: true`
 _TOTAL_MAX += 11     # same, measured
+_PACKAGE_CEILINGS["nucleo/workers"] += 12    # 2026-11-25 (plan estado-UI S3, 2.1772): the worker's brief carries the state line of the card its first act names — the manager's own (`state_now._clause` → `state_render.clause`)
+_TOTAL_MAX += 12     # same, measured

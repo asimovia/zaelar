@@ -135,7 +135,8 @@ def required(wid: str, act: str, fields: dict) -> list[str]:
 
 def parts(uid: str, context: dict | None, reading: dict | None, trace: str = "", seen: str = "") -> list[str]:
     """The handoff's blocks in reading order: his words (once — not when the prompt it joins, `seen`, or the recent
-    conversation already carries them), the state now (`state_now`, refreshed by `act state`), the send row's block
+    conversation already carries them), the state now (`state_now`, with the state line of the card its first act
+    names; refreshed by `act state`), the send row's block
     or the identified action's. Empty blocks left out."""
     out = []
     said = his_words(context)
@@ -143,7 +144,7 @@ def parts(uid: str, context: dict | None, reading: dict | None, trace: str = "",
     if said and fold(said) not in fold(seen) and not _already_heard(said) and (head := words("his_words_head")):
         out.append(f"{head}\n«{said}»")
     from nucleo.workers import state_now
-    out.append(state_now.block(uid))
+    out.append(state_now.block(uid, identified(reading, context)[0]))
     from nucleo.request import send_errand          # a send: its method, the model's call as a hint (V2-931)
     if not send_errand.brief_block(context):        # a send's method is already the brief's (`build._build_prompt`)
         out.append(act_block(reading, context, trace))

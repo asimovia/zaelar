@@ -76,6 +76,15 @@ def clusters() -> list[dict]:
         return []
 
 
+def _clause(widget: str) -> str:
+    try:
+        from widgets import state_render
+        return state_render.clause(widget)
+    except Exception as e:  # noqa: BLE001
+        _note(f"the state of {widget}", e)
+        return ""
+
+
 def snapshot(own: str = "") -> dict:
     return {"channels": channels(), "widgets": widgets(), "tasks": tasks(own), "clusters": clusters()}
 
@@ -85,9 +94,9 @@ def _names(items: list[str]) -> str:
     return ", ".join(shown) + (f" +{len(items) - len(shown)}" if len(items) > len(shown) else "")
 
 
-def block(own: str = "") -> str:
-    """The brief's lines (session language): one line per fact that has something to say, cut at `BLOCK_CAP`;
-    '' when none has."""
+def block(own: str = "", widget: str = "") -> str:
+    """The brief's lines (session language): one line per fact that has something to say, and the state line of the
+    widget its task names (`state_render.clause`, the manager's own line), cut at `BLOCK_CAP`; '' when none has."""
     from nucleo.workers.prompts import catalog
     w = lambda k: catalog.words(f"state_now.{k}")   # noqa: E731
     snap = snapshot(own)
@@ -96,6 +105,8 @@ def block(own: str = "") -> str:
         lines.append(w("channels").format(list=", ".join(f"{p} ({s})" for p, s in snap["channels"].items())))
     if snap["widgets"]:
         lines.append(w("widgets").format(list=_names(snap["widgets"])))
+    if widget and (got := _clause(widget)):
+        lines.append(got)
     if snap["tasks"]:
         shown = snap["tasks"][:_TASKS_SHOWN]
         more = len(snap["tasks"]) - len(shown)
