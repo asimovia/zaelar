@@ -1551,3 +1551,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 7   # 2026-11-25 (2.1353): a qu
 _PACKAGE_CEILINGS["nucleo/cli"] += 2                 # same: a cached question whose row no longer waits on it is not one to relay (`pending_asks` → `asker.row_waits`)
 _PACKAGE_CEILINGS["nucleo/pulse"] += 2               # same: the relay delivers its line only if the question is still open once it is worded
 _TOTAL_MAX += 11     # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 4   # 2026-11-25 (13.185): a task is born in ONE place — the widget door answers that a work action is a task and starts nothing (`acts_widget._is_task`), and the task door names a first act only when its worker may run it (`acts_tasks._worker_may`)
+_TOTAL_MAX += 4      # same, measured

@@ -69,13 +69,13 @@ def _act(wid, act, payload):
 
 
 @pytest.mark.parametrize("wid,act", [w for w in WORK if w[0] != "navegador"])
-def test_widget_action_on_work_opens_the_task_with_his_words_and_no_payload(door, wid, act):
-    """Called anyway with fields the model invented, the door opens THE task, never bounces it: his words, the act's
-    name, nothing the manager prepared."""
+def test_widget_action_on_work_starts_nothing_and_names_the_one_door(door, wid, act):
+    """A task is born in ONE place, `start_task`, where the model decides his words are a new task and words the
+    request (measured 2026-11-25: called with a task action, the widget door opened a second task for a message whose
+    task was already open). Called with work, the widget door starts nothing and names that call."""
     got = _act(wid, act, {"name": "w_invented", "members": ["w_nobody"], "groups": ["w_g"], "n": 9})
-    assert got.status == "ok" and got.data["runs_as"] == "task"
-    assert [(a["request"], a.get("payload")) for a in door["started"]] == [("w_his words", None)]
-    assert "w_invented" not in str(door["started"])
+    assert got.status == "failed" and got.data["reason"] == "this_is_a_task" and got.data["call"] == "start_task"
+    assert (got.data["widget"].split("::")[0], got.data["action"]) == (wid, act) and door["started"] == []
 
 
 def test_disarmed_work_reaches_the_task_with_the_models_fields(door, monkeypatch):
@@ -93,9 +93,11 @@ def test_disarmed_work_reaches_the_task_with_the_models_fields(door, monkeypatch
 def test_a_message_is_a_task_like_any_act_that_leaves(door, act):
     """«dile a Tony que llego en 10 minutos»: the message act opens the task with his words and its NAME — the worker
     finds the person, asks once at the exit, sends by the card's act and ends on the connector's receipt."""
+    from nucleo.conversation_host import acts_tasks
     got = _act("mensajeria", act, {"contact": "w_ana", "n": 1, "text": "w_hello"})
-    assert got.data["runs_as"] == "task"
-    assert [(a["request"], a.get("action"), a.get("payload")) for a in door["started"]] == [("w_his words", act, None)]
+    assert got.data["reason"] == "this_is_a_task" and door["started"] == []
+    ctx = acts_tasks.errand_context({"request": "w_tell her I am ten minutes away", "widget": "mensajeria", "action": act})
+    assert ctx["first_act"] == {"widget": "mensajeria", "action": act} and ctx["heard"] == "w_his words"
 
 
 DIRECT = [(w, a) for w, a, s in _catalogue() if actions.direct(s, a)]

@@ -417,8 +417,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  (operator, 2026-11-22: when in doubt, the worker). A manifest that declares `direct` on none of its actions (a
  widget of his written before the key, a fork) is read by the old rule — what does not leave runs at the manager — and
  said in the log, until `python -m widgets.mark_direct --write` marks it; the verbatim shortcut reads the same
- `actions.direct`. Work is named to it without fields, marked `(task)` (`brief._offered_action_names`, the one reader); called anyway, `widget_action` opens the same
- task with his words and no payload. `start_task`'s `widget`/`action` are a NAME hint, never values; its worker
+ `actions.direct`. Work is named to it without fields, marked `(task)` (`brief._offered_action_names`, the one reader); called anyway, `widget_action` starts nothing and
+ names the one door (`this_is_a_task` → `start_task`): a task is born only where the model decides his words are a
+ NEW one and words its request (2026-11-25: the widget door opened a second task for a message whose task was open). `start_task`'s `widget`/`action` are a NAME hint, never values; its worker
  locates, asks once, acts and ends. A run at its step cap opens no task: its last step says what it did and what is still
  to do (CT9). — since 2026-11-22 (rewritten, operator) · nodes 13.161,
  13.185 · `nucleo/conversation_host/acts_tasks.py`, `nucleo/conversation_host/acts_widget.py`, `widgets/brief.py`,
@@ -806,7 +807,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
 - **CRIT-T2b · A message is a widget action its manifest gives to a worker: one circuit, no owner of its own.** Two
  paths only (operator, 2026-11-22): the manager's ONE declared call, or the worker. `reply`, `send_to`, `send_draft`
  and `forward` declare `external.send`, so `classify` makes them ESCALATE — work, named to the manager without fields
- (C16); `widget_action` or `start_task` opens the task with his words. Its worker finds the person by what already
+ (C16); `start_task` alone opens the task, with the request the model words and his words kept as heard. Its worker finds the person by what already
  exists (`find_contact` over `widgets/contactos/who`, `widgets/refs.py`) — several or none is a question naming them,
  never a pick — and composes the text from his words; the send's confirmation is its step (C4: his rule, his own words
  on the task, else it is asked ONCE, at the exit door, through the one asker — C13, C14), with the person, the channel and the text that will leave (a draft sent by name reads the draft's:
@@ -824,8 +825,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
 - **CRIT-T2e · Who runs a widget action is read from its manifest: `external.send` ⇒ a task.** `widgets/actions.classify`
  is the one reader: an action that declares `external.send` (outright or by its event type's effect,
  `effects.spec_leaves`) — and therefore a `done_when` — is `ESCALATE`, and the conversation manager's `widget_action`
- opens it as a task through the one errand door (`acts_tasks._start`, his words and `first_act` = the act's NAME, never
- the call's fields, C16), never runs it nor bounces it back, and the prefix never lists its type among the acts held (`prefix.held_acts`); its Brain Worker resolves the people, asks at its exit door
+ never runs it: it answers that it is a task and the model opens it by `start_task`, through the one errand door
+ (`acts_tasks._start`, the request it words, his words as heard and `first_act` = the act's NAME, never the call's
+ fields, C16), and the prefix never lists its type among the acts held (`prefix.held_acts`); its Brain Worker resolves the people, asks at its exit door
  (C14, by the type's level), acts by the declared action and ends by `verify` over the `done_when` (`settle`). The door asks every lane the act
  leaves by — the worker's and the one its manifest declares (`lane`: an invitation's) — BEFORE any question, and an
  act already taken out — by THIS row (its end state on the row names the act, durable: `exit_risk.taken`) or, for one

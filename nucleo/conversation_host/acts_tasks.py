@@ -37,10 +37,18 @@ def errand_context(args: dict) -> dict:
             ctx[key] = {"choice": str(args[arg]).strip(), "confidence": 1.0}
     if str(args.get("surface") or "").strip():
         ctx["surface"] = str(args["surface"]).strip()
-    if str(args.get("widget") or "").strip() and str(args.get("action") or "").strip():
+    wid, act = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
+    if wid and act and _worker_may(wid, act):
         # the declared action it starts with, by NAME: never its values — the worker composes them from his words (C16)
-        ctx["first_act"] = {"widget": str(args["widget"]).strip(), "action": str(args["action"]).strip()}
+        ctx["first_act"] = {"widget": wid, "action": act}
     return ctx
+
+
+def _worker_may(wid: str, act: str) -> bool:
+    """A task's first act is one its worker may run: a card's act the bridge refuses a worker (the browser's clicks —
+    that work is done by its own tools) is never named to it."""
+    from nucleo.cli import worker_policy as wp
+    return wp.classify_act("widget_data", {"widget_id": wid.split("::", 1)[0], "action": act, "payload": {}}) != wp.DENY
 
 
 def direct_instead(args: dict) -> ToolResult | None:

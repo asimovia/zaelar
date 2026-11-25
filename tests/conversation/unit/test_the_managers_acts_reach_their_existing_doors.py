@@ -163,8 +163,8 @@ def test_an_act_that_asks_waits_on_its_row_and_one_that_leaves_opens_a_task(widg
     monkeypatch.setattr(acts_tasks, "_start", lambda args: doors.setdefault("tasks", []).append(args)
                         or ToolResult("ok", {"task": 7}))
     task = widget_door({"widget": NEW, "action": "w_send", "payload": {"to": "w_ana"}})
-    assert task.status == "ok" and task.data["task"] == 7 and task.data["runs_as"] == "task" and "ran" not in doors
-    assert [a.get("payload") for a in doors["tasks"]] == [None], "a task carries his words, never the call's fields"
+    assert task.status == "failed" and task.data["reason"] == "this_is_a_task" and task.data["call"] == "start_task"
+    assert "ran" not in doors and "tasks" not in doors, "a task is born by start_task alone"
 
 
 def test_a_group_created_on_a_messaging_platform_opens_a_task(monkeypatch):
@@ -181,9 +181,8 @@ def test_a_group_created_on_a_messaging_platform_opens_a_task(monkeypatch):
     payload = {"platform": "whatsapp", "name": "w_trip", "members": ["w_ana", "w_luis"], "text": "w_hi"}
     got = asyncio.run(acts_widget.widget_act({"widget": "mensajeria", "action": "create_group", "payload": payload},
                                              "x_g"))
-    assert got.status == "ok" and got.data["task"] == 9
-    assert [(a["widget"], a["action"], a.get("payload")) for a in started] == [("mensajeria", "create_group", None)]
-    ctx = acts_tasks.errand_context(started[0])      # its NAME only: the worker finds who and what (C16)
+    assert got.status == "failed" and got.data["reason"] == "this_is_a_task" and started == []
+    ctx = acts_tasks.errand_context({"request": "w_a group", "widget": "mensajeria", "action": "create_group"})   # its NAME only (C16)
     assert ctx["first_act"] == {"widget": "mensajeria", "action": "create_group"}
 
 

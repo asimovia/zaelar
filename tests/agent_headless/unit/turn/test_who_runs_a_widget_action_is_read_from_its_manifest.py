@@ -256,13 +256,9 @@ ESCALATED = [(w, a, s) for w, a, s in CASES if actions.classify(s, a) == actions
 def test_a_tasks_first_act_is_one_its_worker_may_run(monkeypatch, wid, act, spec):
     """An explicit escalation that does not leave (the browser's clicks) opens its task with NO first act — the worker
     does that work by its own tools, and the bridge refuses it the card's act; one that leaves carries it."""
-    from conversation.ports import ToolResult
     from nucleo.cli import worker_policy as wp
-    from nucleo.conversation_host import acts_tasks, acts_widget
-    started = []
-    monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args) or ToolResult("ok", {"task": 1}))
-    acts_widget._task(wid, act)
-    named = started[0].get("action")
+    from nucleo.conversation_host import acts_tasks
+    named = (acts_tasks.errand_context({"request": "w_x", "widget": wid, "action": act}).get("first_act") or {}).get("action")
     assert bool(named) == effects.spec_leaves(spec)
     if named:
         assert wp.classify_act("widget_data", {"widget_id": wid, "action": act, "payload": {}}) != wp.DENY

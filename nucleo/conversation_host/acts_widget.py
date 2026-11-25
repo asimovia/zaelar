@@ -2,9 +2,9 @@
 one of a widget's DECLARED actions, checked against its manifest. WHO runs it is read from that manifest
 (`widgets/actions.direct`, CRIT-T2e): an act it declares `direct` runs here, through the door every tap takes
 (`data_ops.dispatch_and_report`) on the engine's loop — a `confirm` act asks his yes on its row through the one asker
-first; an act its manifest does not declare `direct` (one call that ends in itself) is WORK: a TASK, opened here
-through the one errand door (`acts_tasks._start`) with his words and its name, never its fields (C16) — its worker
-locates, asks at its exit, acts and ends by the real call's end state. An act whose output lives in its card brings
+first; an act its manifest does not declare `direct` (one call that ends in itself) is WORK: a TASK, never begun
+here — the door answers that it is one and the model opens it by `start_task`, the ONE place a task is born (C16) —
+its worker locates, asks at its exit, acts and ends by the real call's end state. An act whose output lives in its card brings
 the card. Music and video are widgets like any other.
 """
 from __future__ import annotations
@@ -74,17 +74,13 @@ def _ask(card: str, action: str, payload: dict) -> ToolResult:
     return ToolResult("ok", {"asked": d["question"], "waits_for": "his yes", "widget": card, "action": action})
 
 
-def _task(card: str, action: str) -> ToolResult:
-    """An act its manifest makes WORK (ESCALATE, C16): the SAME task `start_task` opens, through the one errand
-    door (`acts_tasks._start`) with his words and the act's NAME only — never its fields: the worker locates who and
-    what, asks once at its exit door, acts by the declared action and ends by the real call's end state. A task is
-    never started in two places."""
-    from nucleo.conversation_host import acts_tasks, routing
-    from widgets import effects
-    base = card.split("::", 1)[0]
-    named = {"widget": card, "action": action} if effects.leaves(base, action) else {}   # its name, as a hint
-    got = acts_tasks._start({"request": routing.said() or f"{action} ({base})", **named})
-    return ToolResult(got.status, {**(got.data or {}), "widget": card, "action": action, "runs_as": "task"})
+def _is_task(card: str, action: str) -> ToolResult:
+    """An act its manifest makes WORK (C16) is never begun here: a task opens in ONE place, `start_task`, where the
+    model decides his words are a NEW task (not one already in OPEN) and words the request its row is read by. The
+    answer names that call and the act's NAME — never its fields — and says nothing was started (the mirror of
+    `acts_tasks.direct_instead`). A task is never started in two places."""
+    return ToolResult("failed", {"reason": "this_is_a_task", "started": False, "call": "start_task",
+                                 "widget": card, "action": action})
 
 
 def _mount(card: str, action: str, src: str) -> int | None:
@@ -106,15 +102,15 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if isinstance(target, ToolResult):
         return target
     card, action, payload = target
-    if payload.pop("_work", False):                          # work: the task opens with his words (C16)
-        return _begun(await asyncio.to_thread(_task, card, action))
+    if payload.pop("_work", False):                          # work: a task, opened by `start_task` alone (C16)
+        return _is_task(card, action)
     from nucleo.acts import frontend                      # the act policy's one public face (its import order)
     from widgets import actions as wactions
     mode = await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
     if mode == wactions.CONFIRM:
         return _begun(await asyncio.to_thread(_ask, card, action, payload))
     if mode != wactions.FAST:                              # its end lies outside its call: a task (CRIT-T2e)
-        return _begun(await asyncio.to_thread(_task, card, action))
+        return _is_task(card, action)
     from nucleo.acts import data_ops
     box: dict = {}                                         # the end state the door opened for this act
     res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload, spec_box=box))
