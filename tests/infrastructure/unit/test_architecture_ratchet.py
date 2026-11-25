@@ -1428,3 +1428,6 @@ _TOTAL_MAX += 19    # 2026-11-25 F-A live pass (an unmet shortcut's act and rece
 _PACKAGE_CEILINGS["conversation"] += 19   # same cause
 _TOTAL_MAX += 13    # 2026-11-25 the function ceiling: `run._command` split by what it does — the figures with no source read or cut is `claims.read_or_cut`, beside what it reads (its own signature, docstring and imports), no behaviour changed
 _PACKAGE_CEILINGS["conversation"] += 13   # same cause
+_TOTAL_MAX += 15    # 2026-11-25 F-A (2.1835): an act whose end state is read on the screen brings its closed card and its clock starts when the screen confirms the show (`spec.reads_screen`, `acts_widget._mount`/`_done`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 7   # same cause
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 7  # same cause, and a card refused the screen is unmet at once

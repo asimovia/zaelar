@@ -252,3 +252,63 @@ def test_a_door_mixed_with_other_clauses_is_no_door():
     assert not spec.door_only({"door": "answer", "reads": "r", "widget": "w", "field": "x"})
     assert not spec.door_only({"widget": "w", "field": "x"})
 
+
+# ── an act read on the screen, its card closed: the act brings it, and its clock starts on the show ──────────────
+
+def _closed_card(surface, monkeypatch, *, front_answers: bool, refuses: bool = False):
+    """«Open the group X» with the messages card CLOSED: the card can only report the chat once it is on screen. The
+    test screen answers the show's order and then, mounted, reports the chat — what a real card does."""
+    import asyncio
+    import threading
+    import time
+
+    from nucleo.acts import data_ops, frontend
+    from nucleo.conversation_host import acts_widget
+    from widgets import actions as wactions, state_render
+    monkeypatch.setattr(state_render, "PENDING_S", 1.0)
+    monkeypatch.setattr(acts_widget, "_widget_target", lambda a: ("mensajeria", "open", {"name": SAMPLE}))
+    monkeypatch.setattr(frontend, "action_mode_now", lambda *a: wactions.FAST)
+
+    async def door(wid, action, payload, *, spec_box=None, **_k):
+        spec_box["entry"] = spec.open_for_action(wid, action, payload)
+        return {"ok": True, "result": {"found": SAMPLE}, "queued": True}
+    monkeypatch.setattr(data_ops, "dispatch_and_report", door)
+    monkeypatch.setattr(acts_widget, "_on_engine_loop", lambda coro: coro)
+    monkeypatch.setattr(acts_widget, "on_screen", lambda card: False)
+    shows = []
+    monkeypatch.setattr(acts_widget, "_order", lambda op, wid, src, **k: shows.append(op) or screen_orders.issue(op, wid, [DEV]))
+
+    def card():
+        for _ in range(200):
+            if (p := screen_orders.pending(DEV)):
+                screen_orders.ack(DEV, [{"seq": p[-1]["seq"], "ok": not refuses, "why": "refused" if refuses else "done"}])
+                if refuses:
+                    return
+                time.sleep(0.05)
+                surface("mensajeria", {"thread_open": f"{SAMPLE} ({SAMPLE})"})
+                return
+            time.sleep(0.01)
+    t = threading.Thread(target=card) if front_answers else None
+    t and t.start()
+    got = asyncio.run(acts_widget.widget_act({}, "x9"))
+    t and t.join()
+    return got.data, shows
+
+
+def test_an_act_read_on_the_screen_brings_its_closed_card_and_is_met_when_it_reports(surface, monkeypatch):
+    got, shows = _closed_card(surface, monkeypatch, front_answers=True)
+    assert shows == ["show"] and got["done"] == "met", (shows, got)
+
+
+def test_its_closed_card_silent_is_started_never_done(surface, monkeypatch):
+    got, shows = _closed_card(surface, monkeypatch, front_answers=False)
+    assert shows == ["show"] and got["done"] == "started", (shows, got)
+
+
+def test_its_card_refused_the_screen_is_unmet_at_once(surface, monkeypatch):
+    import time
+    t0 = time.time()
+    got, shows = _closed_card(surface, monkeypatch, front_answers=True, refuses=True)
+    assert shows == ["show"] and got["done"] == "unmet" and got["why"] == "not_shown", got
+    assert time.time() - t0 < 1.0, "no second wait over a card that will never appear"
+

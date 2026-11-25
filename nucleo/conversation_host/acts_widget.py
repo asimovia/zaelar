@@ -86,12 +86,18 @@ def _task(card: str, action: str) -> ToolResult:
     return ToolResult(got.status, {**(got.data or {}), "widget": card, "action": action, "runs_as": "task"})
 
 
-def _mount(card: str, action: str, src: str) -> None:
-    """An act whose output lives in its card (its manifest declares the mount, or that it produces) brings the card."""
+def _mount(card: str, action: str, src: str) -> int | None:
+    """An act whose output lives in its card (its manifest declares the mount, or that it produces) brings the card —
+    and so does one whose end state is read on the screen (`report.*`) when its card is not on it: only the card can say
+    it. The show's `seq`, when the act's verdict must wait for it, else None."""
+    from nucleo.circuit import spec
     from widgets import effects, producers
     base = card.split("::", 1)[0]
+    if spec.reads_screen(spec.template_of(base, action)) and not on_screen(card):
+        return _order("show", card, src, action=action)   # the act's clock starts when the screen confirms the show
     if effects.carries(base, action, effects.PRESENT_MOUNT) or producers.starts_production(base, action):
         _order("show", card, src, action=action)    # its answer is read with the act's own end state
+    return None
 
 
 async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
@@ -113,10 +119,9 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload, spec_box=box))
     res = res if isinstance(res, dict) else {}
     ok = res.get("ok") is not False and not res.get("error")
-    if ok:
-        await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}")
+    shown = await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}") if ok else None
     got = receipt(card, res, ok)
-    if done := await asyncio.to_thread(_done, card, action, box.get("entry"), ok):   # its effect, read back where it lives
+    if done := await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown):   # read back where it lives
         got = {("card_done" if k == "done" else k): v for k, v in got.items()}   # a card's own `done` (a count) stays its
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
     return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got, **done,
@@ -124,14 +129,17 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
                       _text_evidence(f"widget:{card}", got) if ok else ())
 
 
-def _done(card: str, action: str, entry, ok: bool) -> dict:
+def _done(card: str, action: str, entry, ok: bool, shown: int | None = None) -> dict:
     """The verdict of a direct act: its end state read back (`circuit.receipt_done`), or — an act whose manifest declares
     its door as the truth (`{"door": …}`: a read whose answer is the product) — the door's own answer: met when it
-    answered, unmet when it refused."""
+    answered, unmet when it refused. A card the act brought (`shown`) is on screen first: its clock starts there, and a
+    card the screen refused to show is unmet at once."""
     from nucleo import circuit
     from nucleo.circuit import spec
     if spec.door_only(spec.template_of(card.split("::", 1)[0], action)) and circuit.receipt_waits():
         return {"done": "met" if ok else "unmet"}
+    if shown and circuit.receipt_waits() and circuit.order_done(shown).get("done") == "unmet":
+        return {"done": "unmet", "why": "not_shown"}            # its card was refused the screen: nothing will report
     return circuit.receipt_done(entry, ok)
 
 

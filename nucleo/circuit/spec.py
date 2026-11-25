@@ -69,6 +69,13 @@ def door_only(tpl) -> bool:
     return isinstance(tpl, dict) and "door" in tpl and set(tpl) <= {"door", "reads"}
 
 
+def reads_screen(tpl) -> bool:
+    """Is this end state read on the SCREEN (a `report.*` field the card's surface reports)? Such an act can only be
+    confirmed with its card on screen."""
+    from nucleo.circuit import reported, verify
+    return any(reported.field_of(c) for c in verify._clauses(tpl)[1]) if tpl else False
+
+
 def _fill(node, payload: dict):
     """Placeholders `{key}` are the payload's values; `{key?}` is dropped (with its key) when absent. A required
     placeholder with no value makes the whole template unrenderable → None (unverifiable, never a guess)."""
