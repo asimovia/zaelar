@@ -255,7 +255,8 @@ def _reopen_it(row: dict, words: str) -> ToolResult:
                                      "outcome": str(row.get("outcome") or "")[:200]})
     from nucleo.circuit import reopen
     tid = reopen.on_words(row, words)
-    return ToolResult("ok" if tid else "failed", {"task": tag, "reopened": bool(tid), "title": row.get("title")}
+    return ToolResult("ok" if tid else "failed", {"task": tag, "reopened": bool(tid), "title": row.get("title"),
+                                                  "says": COVER}     # his words handed over: the cover answers
                       if tid else {"reason": "the errand door did not reopen it", "task": tag})
 
 

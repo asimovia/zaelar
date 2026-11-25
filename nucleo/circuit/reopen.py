@@ -157,12 +157,14 @@ def on_words(row: dict, words: str) -> int:
             _brief.save(str(row["id"]), brief)
         from nucleo.cli.worker_api_asks import _held_undecided
         from nucleo.workers import task_record
+        from nucleo.workers.prompts.catalog import words as _words
         task_record.said(str(row["id"]), said)      # his words to a task are on its row, whichever state it was in
         held = _held_undecided(str(row["id"]))      # what its question held and he never decided: that very call
         note = ("\n\n[HARNESS] He came back to this task, which had ended, and says: «" + said + "». Do what he asks "
                 "on what it already has — its sheet, its rows, its sources: what is done stays done."
                 + (" The act it was about to do, held for his confirmation and never decided — that call, as it was: "
-                   + __import__("json").dumps(held.get("payload") or {}, ensure_ascii=False)[:1200] if held else ""))
+                   + __import__("json").dumps(held.get("payload") or {}, ensure_ascii=False)[:1200] + ". "
+                   + _words("confirm_step") if held else ""))     # the one wording of the confirmation step
         return _relaunch(row, note, "words_reopen", [said], brief=brief is not None)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reopen: his words not handed to the finished task: {type(e).__name__}: {e}")

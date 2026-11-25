@@ -61,7 +61,7 @@ def test_his_words_to_it_bring_the_same_task_back_at_the_head_of_its_lane(monkey
     monkeypatch.setattr(errand, "escalate_to_slowbrain", escalate)
     monkeypatch.setitem(routing._last, "said", "w_not these, cheaper ones")
     r = acts_tasks._say({"task": f"#{n}", "text": "w_model words"})
-    assert r.status == "ok" and r.data == {"task": f"#{n}", "reopened": True, "title": "w_ski boots under 300"}
+    assert r.status == "ok" and r.data == {"task": f"#{n}", "reopened": True, "title": "w_ski boots under 300", "says": "cover"}
     assert seen["context"]["task_uid"] == tid and "w_not these, cheaper ones" in seen["request"], "his own words"
     row = ts.task_get(tid)
     assert (row["state"], row["outcome"], row["finished_at"]) == ("pending", "", None), "the SAME row, reopened"
@@ -109,6 +109,13 @@ def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_word
     monkeypatch.setitem(routing._last, "said", "ok, I confirm it, send it")
     r = acts_tasks._say({"task": f"#{n}"})
     assert r.status == "ok" and r.data["reopened"] is True
+    assert r.data["says"] == "cover", "reopening by his words is handing them over: the manager only acknowledges"
+    from nucleo.request import send_errand
+    step = send_errand.brief_block({"playbook": "message", "send": {"widget": "mensajeria", "action": "send_to"}})
+    from nucleo.workers.prompts.catalog import words
+    formula = words("confirm_step")
+    assert "confirmed_by" in formula and formula in seen["request"] and formula in step, \
+        "the note names the confirmation step, in the one wording the worker's method has"
     assert seen["context"]["playbook"] == "message" and seen["context"]["task_uid"] == tid
     assert "Quinn Ferrer" in seen["request"] and "w_on my way" in seen["request"] and "send_to" in seen["request"]
     assert [x["text"] for x in ts.artifact_get(tid, task_record.SAID_SLOT)] == ["ok, I confirm it, send it"]

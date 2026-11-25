@@ -69,7 +69,7 @@ def _act_steps(wid: str, act: str) -> str:
         return ""
     fields = "; ".join(f"{k} = {v}" for k, v in (spec.get("payload") or {}).items()) or "-"
     for k, v in (("act", f"{wid}:{act}"), ("desc", str(spec.get("desc") or "")), ("fields", fields),
-                 ("widget", wid), ("action", act)):
+                 ("widget", wid), ("action", act), ("confirm", str(words("confirm_step") or ""))):
         tpl = tpl.replace("{" + k + "}", v)
     return tpl
 
