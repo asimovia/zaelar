@@ -108,7 +108,9 @@
     "_comment": "V2-776 L3 — THE CIRCUIT: a request is born with its end state (nucleo/spec.py), the pulse re-verifies it, and a worker's ending is judged against it (nucleo/circuit.py). `retries` = how many times an UNMET end state is relaunched carrying what is missing before the truth is told («hemos probado dos o tres veces, no somos capaces» — the operator, 2026-09-29); `ask_on_give_up` = whether a gave-up ending parks ONE retry on his answer. Overridable per install in <workspace>/config/circuit.json.",
     "retries": 2,
     "ask_on_give_up": false,
-    "_ask_on_give_up": "V2-886 D3 (2026-11-11): off — a gave-up ending is told as it is, never turned into «¿lo intento otra vez?»; he asks again if he wants. A per-install circuit.json can turn it back on."
+    "_ask_on_give_up": "V2-886 D3 (2026-11-11): off — a gave-up ending is told as it is, never turned into «¿lo intento otra vez?»; he asks again if he wants. A per-install circuit.json can turn it back on.",
+    "receipt_waits": true,
+    "_receipt_waits": "An act is done only when its effect is read back where it lives (the screen's report or answer, the connector's row, its own row): the conversation manager's door waits for that reading up to the one ack clock (`state_render.PENDING_S`) and every act's receipt carries the verdict as `done` (met · started · unmet · unverifiable). false = the receipt as it was before (no wait, no `done`): the rollback is this value, per install in circuit.json."
   },
   "tasks": {
     "_comment": "V2-851 — how long a task WAITS for his answer before the pulse closes it (`circuit.settle` → cancelled) and says so in one line («I closed X because you did not answer»), never silently. A global rule with readers (`nucleo/circuit/ledger.answer_wait_s`), not a constant: a row of his own at scope `global`, key `answer_wait_days`, wins over this default (rules/, V2-806).",

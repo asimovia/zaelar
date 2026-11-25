@@ -54,6 +54,12 @@ def retries() -> int:
         return RETRIES_DEFAULT
 
 
+def receipt_waits() -> bool:
+    """Does an act's receipt wait for its effect to be read back, and carry the verdict as `done`? `circuit.receipt_waits`
+    of genesis, per install in circuit.json; anything but an explicit `false` is on."""
+    return settings().get("receipt_waits", True) is not False
+
+
 # ── the pulse ──────────────────────────────────────────────────────────────────────────────────────────────
 
 def tick(now: float | None = None) -> list[dict]:

@@ -117,7 +117,7 @@ def _open(payload: dict) -> dict | None:
     hit = resolve_ref(_d.load_db(), n, name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
     if hit is None:
         return {"ok": False, "error": _NOT_FOUND}
-    return {"result": {"opened": hit.get("name"), "platform": hit.get("platform")}}
+    return {"result": {"found": hit.get("name"), "platform": hit.get("platform")}}   # what it resolved, never a past: the owner has not run it yet
 
 
 def _load_more(payload: dict) -> dict | None:
@@ -153,4 +153,4 @@ def _archive_or_trash(action: str, payload: dict) -> dict | None:
                 "error": ("archivar/borrar en la app real solo está soportado para EMAIL hoy — para "
                           "WhatsApp/Telegram usa read (marcar leído) o dismiss (descartar del widget)")}
     from widgets.chat_names import sender_of
-    return {"result": {"action": action, "from": sender_of(hit), "subject": hit.get("subject", "")}}
+    return {"result": {"will": action, "from": sender_of(hit), "subject": hit.get("subject", "")}}   # queued for the owner: not done yet

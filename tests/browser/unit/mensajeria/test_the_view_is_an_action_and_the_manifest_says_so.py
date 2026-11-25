@@ -142,7 +142,7 @@ def test_open_accepts_a_reference_landed_in_n(msg):
     r2 = msg.apply_action("open", _as_the_canvas_sends_it({"n": "jose vicente"}))
     assert (r2.get("active_chat") or {}).get("chatId") == "111"
     ans = msg.answer_action("open", {"n": "jose vicente"})
-    assert ans["result"]["opened"] == "JOSE VICENTE"
+    assert ans["result"]["found"] == "JOSE VICENTE" and "opened" not in ans["result"]   # resolved, not done
 
 
 def test_open_with_an_unknown_name_teaches_instead_of_guessing(msg):
