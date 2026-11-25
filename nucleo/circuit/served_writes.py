@@ -41,10 +41,11 @@ def landed_since(wid: str, action: str, since: float) -> bool:
     return any(lw == w and la == action and at > since for lw, la, at, _t, _s in _landed)
 
 
-def ordered_since(wid, since: float, turn) -> bool:
-    """Did a later order of his LAND on this card after `since`, in another turn than `turn`? (it relieves that one)"""
+def ordered_since(wid, since: float, turn, actions) -> bool:
+    """Did a later order of his, one of `actions`, LAND on this card after `since`, in another turn than `turn`?"""
     w = str(wid or "").split("::", 1)[0].strip().lower()
-    return bool(w) and any(lw == w and at > since and not step and t != str(turn or "") for lw, _a, at, t, step in _landed)
+    return bool(w) and any(lw == w and la in actions and at > since and not step and t != str(turn or "")
+                           for lw, la, at, t, step in _landed)
 
 
 def reset() -> None:
