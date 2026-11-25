@@ -63,7 +63,7 @@ def test_the_voices_rules_name_his_request_and_never_the_machinery():
 @pytest.mark.parametrize("answer", ["", "   ", None])
 def test_with_no_sentence_back_the_plain_line_is_said(model, answer):
     model.answers = [answer or ""]
-    assert wording.word(wording.FACTS["send_going"], fallback="Vale, lo mando.") == "Vale, lo mando."
+    assert wording.word(wording.FACTS["send_done"], fallback="Mensaje enviado.") == "Mensaje enviado."
 
 
 def test_a_model_that_fails_or_is_late_never_leaves_him_in_silence(monkeypatch):
@@ -73,7 +73,7 @@ def test_a_model_that_fails_or_is_late_never_leaves_him_in_silence(monkeypatch):
 
 
 def test_every_line_of_a_send_has_its_fact():
-    for key in ("send_preparing", "send_going", "send_not_sent", "send_done", "send_failed", "send_unconfirmed"):
+    for key in ("send_done", "send_failed", "send_unconfirmed"):
         assert wording.FACTS.get(key), f"{key} would be said as a fixed sentence"
     assert "{why}" in wording.FACTS["send_failed"] and "NOT" in wording.FACTS["send_failed"]
 

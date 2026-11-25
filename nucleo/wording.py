@@ -55,10 +55,6 @@ ASKS = ("Several things he asked for are under way; about ONE of them he has to 
 #: What the engine knows at each point of a request — the FACT behind each line it says. Keyed by the language's own
 #: line for that moment, which rides as the example and the last resort.
 FACTS = {
-    "send_preparing": "He asked to send a message. You are getting it ready now; nothing has been sent yet.",
-    "send_going": ("He gave his go-ahead. The message is being sent right now — not confirmed yet. He will be told if "
-                   "anything goes wrong."),
-    "send_not_sent": "He said no. The message is NOT sent and nothing has left.",
     "send_done": ("The message has been SENT: the messaging service confirmed it went out. (Sent — say nothing about "
                   "it being received or read.)"),
     "send_failed": "The message could NOT be sent. The reason the messaging service gave: {why}.",
@@ -66,10 +62,6 @@ FACTS = {
                          "be told as soon as it does."),
     # the same moments of an act that leaves and is NOT a message (a group created, an invitation placed): said of
     # WHAT HE ASKED FOR, which rides as `about` — never «the message»
-    "act_preparing": "You are starting on what he asked for now; it is not done yet.",
-    "act_going": ("He gave his go-ahead. What he asked for is being done right now — not confirmed yet. He will be "
-                  "told if anything goes wrong."),
-    "act_not_done": "He said no. What he asked for is NOT done and nothing has left.",
     "act_done": ("What he asked for is DONE (confirmed by the service — do not mention the confirmation). Tell him "
                  "it is done, naming what it was in a few words."),
     "act_failed": "What he asked for could NOT be done. The reason the service gave: {why}.",
@@ -80,10 +72,8 @@ FACTS = {
 
 #: The line of each moment of an act that leaves, by the family its event type declares
 #: (`nucleo/events/vocabulary.says`): a message has its own; any other act is told as what he asked for.
-LINES = {"send": {"preparing": "send_preparing", "going": "send_going", "no": "send_not_sent", "done": "send_done",
-                  "failed": "send_failed", "late": "send_unconfirmed"},
-         "act": {"preparing": "act_preparing", "going": "act_going", "no": "act_not_done", "done": "act_done",
-                 "failed": "act_failed", "late": "act_unconfirmed"}}
+LINES = {"send": {"done": "send_done", "failed": "send_failed", "late": "send_unconfirmed"},
+         "act": {"done": "act_done", "failed": "act_failed", "late": "act_unconfirmed"}}
 
 
 def line(family: str, moment: str) -> str:

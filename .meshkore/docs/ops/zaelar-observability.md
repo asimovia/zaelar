@@ -425,8 +425,8 @@ kept on the session record, but does not duplicate the row. Source:
   - **`task`** with `cat: circuit` — `🧭 brief of another errand ignored` (V2-868, `nucleo/circuit/breadth.py`): the
     judge found a brief stamped for another errand and refused it; `extra = {id, uid, errand}`.
   - **`task`** with `kind_diag: ask_closed` — `🧹 clarification closed with its conversation`
-    (`nucleo/request/clarify_end.py`): `extra = {task_id, ask_id, reason: moved_on|expired, waited_s?}`; moved_on runs
-    under the turn that moved on, expired under the trace of the turn that asked (the pulse runs none). One per close.
+    (`nucleo/request/clarify_end.py`): `extra = {task_id, ask_id, reason: expired, waited_s?}`, under the trace of the
+    turn that asked (the pulse runs none). One per close.
   - A viewer that filters by `kind_diag` must learn these values: one it does not know shows up EMPTY, never as an
     error.
   - **`notice`** / **`notify`** — the out-of-turn mouth (`nucleo/pulse/notices.py`): every line said outside a turn,

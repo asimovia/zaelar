@@ -1,10 +1,8 @@
-"""A clarification ends with its conversation (V2-886 D1, second half): answered, moved on, or expired.
+"""A clarification ends with its conversation (V2-886 D1, second half): answered, or expired.
 
 A clarify (`asker.KIND_CLARIFY` — a fact or a choice the work needs) is dialogue, never a card, and it never outlives
-the conversation that asked it. Answered, its row goes on (`worker_api.answer`). Moved on — his turn surely answers
-none of the waiting questions while a clarify asked him in our last reply, by its
-id (`circuit.asked_last`), never by its words — it closes now. Expired — no answer within `clarify_wait_minutes` (a
-rule, like `answer_wait_days` for the rest) — the pulse closes it. Every close is the row's cancel (a parked worker is
+the conversation that asked it. Answered, its row goes on (`worker_api.answer`). Expired — no answer within
+`clarify_wait_minutes` (a rule, like `answer_wait_days` for the rest) — the pulse closes it. Every close is the row's cancel (a parked worker is
 told) and ONE `ask_closed` event with its reason: nothing is said, and nothing asks it again.
 """
 from __future__ import annotations
@@ -14,7 +12,7 @@ import time
 from nucleo.request import note
 
 EV = "ask_closed"
-MOVED_ON, EXPIRED = "moved_on", "expired"
+EXPIRED = "expired"
 WAIT_KEY, WAIT_MINUTES = "clarify_wait_minutes", 30.0
 
 

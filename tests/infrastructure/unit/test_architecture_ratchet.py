@@ -1525,3 +1525,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1    # same: `acts_tasks.number
 _TOTAL_MAX += 11     # same, measured
 _PACKAGE_CEILINGS["nucleo/cli"] += 1     # 2026-11-25 (2.1809, the review): the worker's command takes the exit door's own field (`confirmed_by`) beside the fields its act declares
 _TOTAL_MAX += 1      # same, measured
+_PACKAGE_CEILINGS["nucleo (top)"] -= 10      # 2026-11-25 (the review, second pass): the moments of a leaving act nobody said went (`preparing`, `going`, `no` of `wording.LINES`, their facts and their lines in both languages), and the close reason of a clarification no door gives (`clarify_end.MOVED_ON`)
+_PACKAGE_CEILINGS["nucleo/request"] -= 2
+_TOTAL_MAX -= 12     # same, measured

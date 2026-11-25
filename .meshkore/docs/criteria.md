@@ -851,8 +851,10 @@ of its ending. The manager keeps the conversation; the row is what both read.
  `switchboard/board.open_processes`) — and his words about a process's MATTER go to it only by the model's
  `task_say(#n)` — one task, several, or every one waiting on a question (`all`: «yes to all», the same act with more
  than one destination) — through the one delivery door (`switchboard/act.deliver`), as he said them and unread: a waiting
- question takes them at its answer door (C13), a parked STEP of a running process (its browser's click gate) takes its
- declared answer and its worker anything else, a start question keeps what it did not take as part of the errand
+ question takes them at its answer door (C13), a parked STEP of a running process (its browser's click gate) is
+ approved or refused by a bare yes or no (its declared answers) or its button — any other sentence goes to its worker
+ as his next words and the step itself lapses unrun after `NAVEGADOR_CONFIRM_TIMEOUT` (300 s): a longer yes does not
+ approve a step today —, a start question keeps what it did not take as part of the errand
  (`_absorbed`), and a running worker takes them as his next words; a remark about the assistant itself is no
  process's (`task_say`'s declared purpose). After handing them over the manager only acknowledges: `task_say`'s receipt
  says `started` and `says: cover`, and an answer whose acts only handed his words on is the cover line alone — said at

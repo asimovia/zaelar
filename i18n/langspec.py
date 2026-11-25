@@ -223,19 +223,13 @@ class LangSpec:
     ask_refused: str = ""
     operator_generic: str = ""
     #: …and the other lines of a send, all the engine's: his yes was taken, the connector's receipt, a refusal.
-    send_going: str = ""
     send_done: str = ""
     send_failed: str = ""          # {why}: the connector's own reason
     send_unconfirmed: str = ""
-    send_not_sent: str = ""
-    send_preparing: str = ""       # the turn's start line for a send it handed over
     #: The same moments of an act that leaves and is NOT a message (a group created): told as what he asked for.
-    act_preparing: str = ""
-    act_going: str = ""
     act_done: str = ""
     act_failed: str = ""           # {why}: the service's own reason
     act_unconfirmed: str = ""
-    act_not_done: str = ""
     #: refactor2710-07 — the model stopped the errand and the brief, unsure, read otherwise: asked, never refused silently.
     #: refactor2710-99 — the stop backstop stopped an errand the model did not: said alone, or after the model's words.
     task_cancelled_by_him: str = ""   # V2-852 T07 — his cancel button on a running process: said once, {title}
