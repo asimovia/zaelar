@@ -8,6 +8,7 @@ at a time, and a chat opened from it fetches its own messages.
 from __future__ import annotations
 
 import time
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -180,6 +181,48 @@ def test_a_word_the_manifest_declares_for_a_kind_is_that_kind(word, kind, shown)
     assert data.answer_action("show_view", {"platform": "whatsapp", "kind": word})["result"]["kind"] == kind
     bad = data.apply_action("show_view", {"platform": "whatsapp", "kind": "favourites"})
     assert bad.get("ok") is False and "all | unread | person | group" in bad["error"]
+
+
+@pytest.fixture
+def tokyo():
+    """His zone is the process's (`config/settings`): the test pins one that is not UTC and gives the machine's back."""
+    import os
+    before = os.environ.get("TZ")
+    os.environ["TZ"] = "Asia/Tokyo"
+    time.tzset()
+    yield timezone(timedelta(hours=9))
+    os.environ.pop("TZ", None) if before is None else os.environ.__setitem__("TZ", before)
+    time.tzset()
+
+
+def test_a_chat_an_order_of_his_created_says_so_with_when(tokyo):
+    """The connector's echo of a create order marks its chat row `created`. The mark outlives the list's later pages;
+    the kind's answer names those chats with when, in HIS zone, and a read of the card lists them whatever words asked.
+    Disarm: `created` out of the row's kept fields → red."""
+    made = time.time() - 20 * 3600
+    _page("whatsapp", [_chat("a", 1, name="Marta"), _chat("g1", 5, name="Viaje", kind="group"),
+                       _chat("g2", 20, name="Proyecto Faro", kind="group", created=made, ref="r1")], complete=True)
+    _page("whatsapp", [_chat("g2", 20, name="Proyecto Faro", kind="group")], complete=True)     # a later page of the list
+    data.view_data()
+    out = data.apply_action("show_view", {"platform": "whatsapp", "kind": "group"})
+    when = datetime.fromtimestamp(made, tz=tokyo).strftime("%Y-%m-%d %H:%M")
+    assert out["result"]["list"] == ["Viaje", "Proyecto Faro"]
+    assert out["result"]["created_for_him"] == [{"name": "Proyecto Faro", "created": when}]
+    lines = chatlist.answer(data.load_db(), [], str.lower)
+    assert len(lines) == 1 and "«Proyecto Faro»" in lines[0] and f"you created it at his request on {when}" in lines[0], lines
+    assert "created_for_him" not in data.apply_action("show_view", {"platform": "whatsapp", "kind": "person"})["result"]
+
+
+def test_only_the_newest_chats_he_had_created_are_named():
+    """Months of groups: an answer names the newest `CREATED_SHOWN`, newest first — never every group of his life."""
+    now = time.time()
+    _page("telegram", [_chat(f"g{i}", 200 + i, name=f"w_group{i}", kind="group", created=now - i * 86400)
+                       for i in range(chatlist.CREATED_SHOWN + 4)], complete=True)
+    newest = [f"w_group{i}" for i in range(chatlist.CREATED_SHOWN)]
+    got = chatlist.of_kind(data.load_db(), "telegram", "group")
+    assert [c["name"] for c in got["created_for_him"]] == newest
+    lines = chatlist.answer(data.load_db(), [], str.lower)
+    assert len(lines) == chatlist.CREATED_SHOWN and all(any(f"«{n}»" in line for line in lines) for n in newest)
 
 
 def test_every_kind_the_list_filters_by_is_declared_once_with_its_words():

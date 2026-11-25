@@ -266,7 +266,7 @@ async def _drain_groups() -> None:
             ingest.publish_send_failed(order, "WhatsApp did not create it")
             continue
         logger.info(f"WhatsApp: grupo creado {gid} con {len(members)} miembro(s)")
-        ingest.publish_chats(PLATFORM, [{"chatId": gid, "name": name, "kind": "group", "ts": time.time(),
+        ingest.publish_chats(PLATFORM, [{"chatId": gid, "name": name, "kind": "group", "ts": time.time(), "created": time.time(),
                                          "preview": "", "ref": str(order.get("ref") or "")}])   # the order's echo
         text, files = str(order.get("text") or "").strip(), order.get("attachments") or []
         if gid and (text or files):

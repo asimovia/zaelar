@@ -59,7 +59,22 @@ def matches(r: dict, kind: str) -> bool:
 def of_kind(db: dict, platform: str, kind: str) -> dict:
     """What the list shows under `kind`: how many rows match, and the first names, for the turn's answer."""
     rows = [r for r in view(db, platform)["rows"] if matches(r, kind)]
-    return {"kind": kind, "list_count": len(rows), "list": [r.get("name") for r in rows[:12]]}
+    made = [{"name": r.get("name"), "created": _when(r["created"])} for r in _made(rows)]
+    return {"kind": kind, "list_count": len(rows), "list": [r.get("name") for r in rows[:12]], **({"created_for_him": made} if made else {})}
+
+
+#: How many of the chats an order of his created an answer names: the newest ones, never every group of his life.
+CREATED_SHOWN = 5
+
+
+def _made(rows: list[dict]) -> list[dict]:
+    """The rows an order of his created, newest creation first, at most `CREATED_SHOWN`."""
+    return sorted((r for r in rows if r.get("created")), key=lambda r: -float(r["created"]))[:CREATED_SHOWN]
+
+
+def _when(ts) -> str:
+    """A creation time as an answer says it, in HIS zone: the process's local time is his (`config/settings`, one source)."""
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(ts or 0)))
 
 
 def _index(db: dict, platform: str) -> dict:
@@ -193,20 +208,24 @@ JUST_NOW_S = 15 * 60
 
 def answer(db: dict, terms: list[str], norm) -> list[str]:
     """The chats of his LIST (what the connector says the account has, not what triage kept) that a question names,
-    plus the ones that appeared in the last JUST_NOW_S — so «is the group there?» is answered from the real list."""
+    plus the ones that appeared in the last JUST_NOW_S — so «is the group there?» is answered from the real list —
+    and the newest ones an order of his created (`CREATED_SHOWN`), with when: «which group did I create yesterday?»
+    names none of them."""
     from nucleo import untrusted as _u          # a chat's name is a stranger's string
     from widgets.chat_names import name_of
     now, out, seen = time.time(), [], {}       # one line per name: twins say how many (2026-11-22, «… 2», «… 3»)
+    lists = {p: _rows(db, p) for p in LIST_PLATFORMS}
+    made = {id(r) for r in _made([r for rows in lists.values() for r in rows])}
     for platform in LIST_PLATFORMS:
-        for r in _rows(db, platform):
+        for r in lists[platform]:
             said = str(r.get("name") or "")
             name = said if r.get("kind") in ("group", "channel") else name_of(platform, r.get("chatId"), said)
             try:
                 fresh = now - float(r.get("ts") or 0) < JUST_NOW_S
             except (TypeError, ValueError):
                 fresh = False
-            if not (fresh or (terms and any(t in norm(name + " " + said) for t in terms))):
-                continue
+            if not (fresh or id(r) in made or (terms and any(t in norm(name + " " + said) for t in terms))):
+                continue                           # the newest chats an order of his made ride every read of the list
             kind = "grupo" if r.get("kind") == "group" else ("canal" if r.get("kind") == "channel" else "chat")
             if (same := (platform, kind, norm(name))) in seen:
                 i, many = seen[same] = (seen[same][0], seen[same][1] + 1)
@@ -214,7 +233,8 @@ def answer(db: dict, terms: list[str], norm) -> list[str]:
                 continue
             n, seen[same] = len(r.get("members") or []), (len(out), 1)
             out.append(f"· {platform} · {kind} «{_u.neutralize(name[:60])}»" + (f" · {n} miembros" if n else "")
-                       + (" · acaba de aparecer en su lista" if fresh else ""))
+                       + (" · acaba de aparecer en su lista" if fresh else "")
+                       + (f" · you created it at his request on {_when(r['created'])}" if r.get("created") else ""))
             if len(out) >= 8:
                 return out
     return out

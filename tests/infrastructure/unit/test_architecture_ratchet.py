@@ -1471,3 +1471,5 @@ _TOTAL_MAX += 9     # 2026-11-25 mensajeria (4.251): a kind of the chat list is 
 _PACKAGE_CEILINGS["widgets"] += 9         # same cause
 _TOTAL_MAX += 15    # 2026-11-25 OPEN (13.167): a running task is listed from its live session — its step, its phase and its worker's own last line of progress (`open_block._live`); the row's progress is written on the pulse's beat, and the model said «still looking» over a step already done
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 15   # same cause
+_TOTAL_MAX += 20    # 2026-11-25 mensajeria (4.251): a chat an order of his created says so — the connector's echo marks its row `created`, the kind's answer and every read of the card name the newest of them with when, in his zone («which group did I create yesterday?» names none)
+_PACKAGE_CEILINGS["widgets"] += 20        # same cause
