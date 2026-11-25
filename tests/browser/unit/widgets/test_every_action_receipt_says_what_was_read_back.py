@@ -232,5 +232,13 @@ def test_only_a_read_may_take_its_door_as_its_truth(wid, action, sp):
     if not (isinstance(sp.get("done_when"), dict) and "door" in sp["done_when"]):
         return
     assert str(sp["done_when"].get("reads") or "").strip(), f"{wid}:{action}: `reads` says what the door answers"
+    assert spec.door_only(sp["done_when"]), f"{wid}:{action}: the door is the truth alone, never beside other clauses"
     bad = sorted(set(effects.of(wid, action)) & set(_FX_TRUTH_IS_THE_SCREEN))
     assert not bad, f"{wid}:{action} declares its door as its truth, but it {bad}: read it where its effect lives"
+
+
+def test_a_door_mixed_with_other_clauses_is_no_door():
+    assert spec.door_only({"door": "answer", "reads": "its answer"})
+    assert not spec.door_only({"door": "answer", "reads": "r", "widget": "w", "field": "x"})
+    assert not spec.door_only({"widget": "w", "field": "x"})
+

@@ -63,6 +63,12 @@ def template_of(wid: str, action: str) -> dict | None:
     return copy.deepcopy(tpl) if isinstance(tpl, (dict, list)) else None
 
 
+def door_only(tpl) -> bool:
+    """Does this end state take the act's own door as its truth (`{"door": …, "reads": …}`, alone): a read whose answer
+    is the product, met when it answered. Mixed with other clauses it is no such thing."""
+    return isinstance(tpl, dict) and "door" in tpl and set(tpl) <= {"door", "reads"}
+
+
 def _fill(node, payload: dict):
     """Placeholders `{key}` are the payload's values; `{key?}` is dropped (with its key) when absent. A required
     placeholder with no value makes the whole template unrenderable → None (unverifiable, never a guess)."""

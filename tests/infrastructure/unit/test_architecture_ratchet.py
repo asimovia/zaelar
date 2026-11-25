@@ -1420,3 +1420,5 @@ _TOTAL_MAX += 10    # 2026-11-25 F-A (2.1836): the panel's and his controls' ord
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1  # same cause
 _TOTAL_MAX += 13    # 2026-11-25 F-A (2.1835): a read whose answer is the product declares its door as its truth on the widget path (`acts_widget._done`, the row's ending `met` in `data_ops`) — only a read may (T2)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 11  # same cause
+_TOTAL_MAX += 5     # 2026-11-25 F-A (2.1835): the door is an end state only ALONE — one predicate (`spec.door_only`) read by the receipt, the row's ending and T2
+_PACKAGE_CEILINGS["nucleo/circuit"] += 6   # same cause

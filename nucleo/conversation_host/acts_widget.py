@@ -130,8 +130,7 @@ def _done(card: str, action: str, entry, ok: bool) -> dict:
     answered, unmet when it refused."""
     from nucleo import circuit
     from nucleo.circuit import spec
-    tpl = spec.template_of(card.split("::", 1)[0], action)
-    if isinstance(tpl, dict) and "door" in tpl and circuit.receipt_waits():
+    if spec.door_only(spec.template_of(card.split("::", 1)[0], action)) and circuit.receipt_waits():
         return {"done": "met" if ok else "unmet"}
     return circuit.receipt_done(entry, ok)
 
