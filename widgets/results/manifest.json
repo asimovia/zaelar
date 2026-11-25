@@ -248,7 +248,7 @@
       }
     },
     "rejected": {
-      "done_when": {"widget": "results", "collection": "rejected", "expect": "added"},
+      "done_when": {"widget": "results", "field": "rejected", "expect": "changed"},
       "desc": "Reporta los candidatos que has MIRADO y DESCARTADO, con su razón. Additivo y deduplicado por url-o-título; sube solo el contador `discarded` del sumario. Un descarte sin `why` no se guarda: una lista de nombres sin motivos no se puede auditar ni discutir. Esto NO los pinta en la lista —la lista es tu selección— pero queda vinculado a la tarea, que es lo que permite contestar «¿y por qué no este?» una semana después.",
       "payload": {
         "rejected": [

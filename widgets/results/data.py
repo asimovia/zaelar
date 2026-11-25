@@ -112,8 +112,7 @@ def view_data(q: str = "") -> dict:
     data["sources"] = _clean_sources(data.get("sources"))
     data["summary"] = _clean_summary(data.get("summary"))
     data["criteria"] = _clean_criteria(data.get("criteria"))
-    if data.get("rejected"):
-        data["rejected"] = _rejected_for_him(data.get("rejected"))
+    data["rejected"] = _rejected_for_him(data.get("rejected")) if data.get("rejected") else []   # always a list: its act reads it back
     if data.get("tab") not in _TABS:
         data.pop("tab", None)                    # without a valid tab, results wins (the widget decides)
     # V2-591: a scroll request EXPIRES (120 s, the voice round-trip with margin): a stale one would move his reading.
