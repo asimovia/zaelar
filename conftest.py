@@ -412,8 +412,8 @@ def _the_landed_writes_ring_is_empty():
 # module that is already imported is reset, so a test that never touches rules pays nothing.
 @_pytest5.fixture(autouse=True)
 def _no_row_asked_him_before_the_test():
-    """V2-893 L4 — which rows asked him since his last turn is process state (`circuit.asked_last`): a test that asked
-    never lends its identity to the next one."""
+    """Which question he was told last is process state (`circuit.asked_last`): a test that asked never lends its
+    identity to the next one."""
     mod = _sys5.modules.get("nucleo.circuit.asked_last")
     if mod is not None:
         mod.reset()

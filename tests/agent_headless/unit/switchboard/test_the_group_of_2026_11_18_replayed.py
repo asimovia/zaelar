@@ -130,5 +130,29 @@ def test_the_real_card_takes_its_draft_back(tmp_path, monkeypatch):
     assert md.apply_action("draft", {"contact": "Odile Varga", "text": "good night", "channel": "whatsapp"})["ok"]
     assert not md.apply_action("draft", {"contact": "Odile Varga", "text": "", "channel": "whatsapp"}).get("ok"), \
         "disarmed: an empty text is not how a draft is taken back"
-    undo = effects._manifest("mensajeria")["actions"]["draft"]["taken_back_by"]
+    undo = effects._manifest("mensajeria")["actions"]["send_draft"]["taken_back_by"]   # on the act his no refuses
     assert md.apply_action(undo, {"contact": "Odile Varga"})["ok"] and not (md.load_db().get("drafts") or {})
+
+
+def test_his_no_takes_back_the_draft_the_refused_send_would_have_sent_once(world, monkeypatch):
+    """The act his question RETAINED names what is taken back (`taken_back_by` on that act, the fields both share):
+    his no to «send the draft to her» discards that draft — and only once, so a second no never reaches another draft
+    of his. Disarm: `withdraw` no longer marks the entry → the second call discards the other draft → red."""
+    from nucleo.circuit import asker
+    from widgets.contactos import data as cd
+    from widgets.mensajeria import data as md
+    cd.apply_action("add_contact", {"name": "Odile Varga", "phone": "611 204 377"})
+    cd.apply_action("add_contact", {"name": "Wren Abara", "phone": "600 000 002"})
+    for who in ("Wren Abara", "Odile Varga"):
+        assert md.apply_action("draft", {"contact": who, "text": "good night", "channel": "whatsapp"})["ok"]
+    world.rec("z-7", "tell Odile good night")
+    held = {"action": "widget_data", "payload": {"widget_id": "mensajeria", "action": "send_draft",
+                                                 "payload": {"contact": "Odile Varga"}}}
+    asker.keep("z-7", {"ask_id": "q-7", "question": "Shall I send it?", "state": "answered", "retained": held})
+    assert send_errand.withdraw("z-7") is True
+    left = [str((d.get("target") or {}).get("name") or "") for d in (md.load_db().get("drafts") or {}).values()]
+    assert left == ["Wren Abara"], left
+    assert send_errand.withdraw("z-7") is False and len(md.load_db().get("drafts") or {}) == 1
+    asker.keep("z-8", {"ask_id": "q-8", "retained": {"action": "widget_data", "payload": {
+        "widget_id": "mensajeria", "action": "send_to", "payload": {"contact": "Wren Abara", "text": "hello"}}}})
+    assert send_errand.withdraw("z-8") is False, "an act that declares nothing to take back takes nothing back"

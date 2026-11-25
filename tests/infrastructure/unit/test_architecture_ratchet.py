@@ -1473,3 +1473,14 @@ _TOTAL_MAX += 15    # 2026-11-25 OPEN (13.167): a running task is listed from it
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 15   # same cause
 _TOTAL_MAX += 20    # 2026-11-25 mensajeria (4.251): a chat an order of his created says so — the connector's echo marks its row `created`, the kind's answer and every read of the card name the newest of them with when, in his zone («which group did I create yesterday?» names none)
 _PACKAGE_CEILINGS["widgets"] += 20        # same cause
+# 2026-11-25 (2.1826, operator's order): his words reach a task unread and its worker drives it — the readers of his yes
+# outside the answer door are gone (the go-ahead judge and its two moments, the early-yes and written-text slots, the
+# «did he hear it» guard, the pick the model made for a task); every ceiling they held goes down
+_PACKAGE_CEILINGS["nucleo/switchboard"] -= 194
+_PACKAGE_CEILINGS["nucleo/circuit"] -= 85
+_PACKAGE_CEILINGS["nucleo/workers"] -= 19
+_PACKAGE_CEILINGS["nucleo/request"] -= 13
+_PACKAGE_CEILINGS["nucleo/conversation_host"] -= 6
+_PACKAGE_CEILINGS["nucleo/pulse"] -= 3
+_PACKAGE_CEILINGS["nucleo/cli"] += 22    # same cause: the answer door's own bounds — a declared answer decides only the last question he was told, inside its row's deadline, and a consent question no worker stands behind stays open (`worker_api_answer.refusal`, `decision`); the relay's durable `said` mark (`worker_api_asks.ask_said`)
+_TOTAL_MAX -= 289    # same, measured

@@ -133,7 +133,7 @@ def test_the_line_is_the_packs_and_also_lands_in_the_tasks_story(world, monkeypa
 def test_only_a_yes_or_a_no_to_a_consent_question_leaves_a_line(monkeypatch):
     left = []
     monkeypatch.setattr(ask_trace, "resolved_soon", lambda uid, entry, said: left.append((uid, said)))
-    decision = lambda q, text, choice, options: {0: "yes", 1: "no"}.get(choice)     # noqa: E731
+    decision = lambda q, text, choice, options, ask_id="": {0: "yes", 1: "no"}.get(choice)     # noqa: E731
 
     async def took(corr_id, text, **kw):
         return True

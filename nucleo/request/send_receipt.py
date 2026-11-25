@@ -67,12 +67,11 @@ def family_of(retained: dict | None) -> str:
 LANDED = "landed_acts"
 
 
-def _terms(uid: str, wid: str, action: str, payload: dict | None) -> str:
-    """The identity of one leaving act of a request: the call and the text the row last wrote for it."""
-    from nucleo.circuit import ask_trace, ledger
-    text = str((ledger.store().artifact_get(uid, "written_text") or {}).get("text") or "") if uid else ""
+def _terms(wid: str, action: str, payload: dict | None) -> str:
+    """The identity of one leaving act of a request: the call as the question retained it, with the text it carries."""
+    from nucleo.circuit import ask_trace
     call = {k: v for k, v in dict(payload or {}).items() if k != "playbook"}     # the door's own mark is not a term
-    return ask_trace.terms_of({"retained": {"widget": wid, "action": action, "payload": call, "text": text}})
+    return ask_trace.terms_of({"retained": {"widget": wid, "action": action, "payload": call}})
 
 
 def landed(uid: str, wid: str, action: str, payload: dict | None) -> bool:
@@ -81,7 +80,7 @@ def landed(uid: str, wid: str, action: str, payload: dict | None) -> bool:
     message already sent kept a «shall I send it?» open for forty minutes, and his next order fell into it)."""
     try:
         from nucleo.circuit import ledger
-        t = _terms(uid, wid, action, payload)
+        t = _terms(wid, action, payload)
         return bool(uid and t) and any(r.get("terms") == t for r in (ledger.store().artifact_get(uid, LANDED) or []))
     except Exception as e:  # noqa: BLE001 — unread: the door decides as before
         _note(e)
@@ -93,7 +92,7 @@ def _mark_landed(uid: str, wid: str, action: str, payload: dict | None) -> None:
         from nucleo.circuit import ledger
         rows = list(ledger.store().artifact_get(uid, LANDED) or [])
         from nucleo.workers.exit_risk import act_identity
-        rows.append({"terms": _terms(uid, wid, action, payload), "act": act_identity(wid, action, payload),
+        rows.append({"terms": _terms(wid, action, payload), "act": act_identity(wid, action, payload),
                      "at": time.time()})
         ledger.store().artifact_put(uid, LANDED, rows[-8:])
     except Exception as e:  # noqa: BLE001

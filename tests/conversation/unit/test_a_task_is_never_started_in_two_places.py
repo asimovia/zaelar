@@ -184,7 +184,7 @@ def test_with_the_question_open_his_words_go_to_that_task_and_none_is_born(row, 
     p = {"key": row, "dispatch": "", "title": "w_group", "state": board.WAITING, "ask_id": "a-1", "question": "w_q?"}
     monkeypatch.setattr(board, "open_processes", lambda: [p])
     delivered, started = [], []
-    monkeypatch.setattr(act, "deliver", lambda pp, text, kind=act.OTHER: delivered.append((pp["key"], text)) or True)
+    monkeypatch.setattr(act, "deliver", lambda pp, text: delivered.append((pp["key"], text)) or True)
     monkeypatch.setattr(acts_tasks, "_start", lambda args: started.append(args))
     for said in ("w_how is the group going?", "w_create the group with w_ana"):
         monkeypatch.setattr(routing, "said", lambda s=said: s)

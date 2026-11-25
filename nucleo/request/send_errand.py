@@ -19,24 +19,25 @@ def _note(e: Exception) -> None:
 
 
 def withdraw(uid: str) -> bool:
-    """His NO (or his stop) to a send: the text this request wrote where he reads it — the draft in her chat box — is
-    taken back, with the act the card DECLARES for it (`taken_back_by` on the act that wrote, called with the fields
-    both share). A refused text left in the box is one tap from being sent, and a later «send it» would find it as a
-    draft he had already seen. Measured live 2026-11-18. True when it ran."""
+    """His NO (or his stop) to a send: what the refused act would have sent from where he reads it — the draft in her
+    chat box — is taken back, with the act the card DECLARES for it (`taken_back_by` on the act his question retained,
+    called with the fields both share), once. A refused text left in the box is one tap from being sent, and a later
+    «send it» would find it as a draft he had already seen. Measured live 2026-11-18. True when it ran."""
     try:
         import importlib
-        from nucleo.circuit import ledger
+        from nucleo import on_his_behalf as _ob
+        from nucleo.circuit import asker
         from widgets import effects
-        slot = ledger.store().artifact_get(uid, "written_text") or {}
-        call = slot.get("call") if isinstance(slot.get("call"), dict) else None
-        wid, wrote = str((call or {}).get("widget") or ""), str((call or {}).get("action") or "")
+        entry = asker.artefact(uid)
+        held = entry.get("retained") or {}
+        wid, act, inner = _ob._resolve(held.get("payload") or {}) if held.get("action") == "widget_data" else ("", "", {})
         acts = effects._manifest(wid).get("actions") or {} if wid else {}
-        undo = str((acts.get(wrote) or {}).get("taken_back_by") or "") if isinstance(acts.get(wrote), dict) else ""
-        if not (uid and undo and isinstance(acts.get(undo), dict)):
+        undo = str((acts.get(act) or {}).get("taken_back_by") or "") if isinstance(acts.get(act), dict) else ""
+        if entry.get("taken_back") or not (uid and undo and isinstance(acts.get(undo), dict)):
             return False
-        pay = {k: v for k, v in dict(call.get("payload") or {}).items() if k in (acts[undo].get("payload") or {})}
+        pay = {k: v for k, v in dict(inner or {}).items() if k in (acts[undo].get("payload") or {})}
         res = importlib.import_module(f"widgets.{wid}.data").apply_action(undo, pay)
-        ledger.store().artifact_put(uid, "written_text", {})
+        asker.keep(uid, {**entry, "taken_back": True})
         from voice.observer import emit
         emit("task", "🧹 he said no — what the request wrote is taken back", text=f"{wid}:{undo}", role="system",
              extra={"id": uid, "ok": bool(isinstance(res, dict) and res.get("ok"))})

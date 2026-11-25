@@ -17,11 +17,11 @@ def test_the_model_answers_the_process_it_names_by_the_one_delivery_door(monkeyp
              {"key": "u2", "dispatch": "", "title": "w_car", "state": "running", "ask_id": ""}]
     delivered = []
     monkeypatch.setattr(board, "open_processes", lambda: procs)
-    monkeypatch.setattr(act, "deliver", lambda p, text, kind: delivered.append((p["key"], text, kind)) or True)
+    monkeypatch.setattr(act, "deliver", lambda p, text: delivered.append((p["key"], text)) or True)
     monkeypatch.setitem(routing._last, "said", "w_yes book it")
-    assert acts_tasks.run("say", {"task": "d7", "is": "yes"}).data["task"] == "u1"
+    assert acts_tasks.run("say", {"task": "d7"}).data["task"] == "u1"
     monkeypatch.setitem(routing._last, "said", "w_cheaper")
     assert acts_tasks.run("say", {"task": "u2", "text": "w_the_model_s_own_word"}).status == "ok"
-    assert delivered == [("u1", "w_yes book it", act.YES), ("u2", "w_cheaper", act.OTHER)]   # his words, never its text
+    assert delivered == [("u1", "w_yes book it"), ("u2", "w_cheaper")]   # his words, never its text, never read
     other = acts_tasks.run("say", {"task": "w_invented"})
     assert other.status == "failed" and other.data["reason"] == "not_open" and len(delivered) == 2

@@ -11,11 +11,11 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
   unschedule `pulse.scheduler.unschedule`, by its reference — said as it ended, found or not
   sign_in    `request.web_login.start` / `finish`: the real browser opened for HIM to sign in, and his «done»
   note       `support_note.spoken`: his report kept on the timeline and sent to the feedback list (the form's door)
-  answer     `switchboard.act.deliver`, the one door his words take to a process: a waiting question's answer (a plain
-             yes or no decides the act it held), a running worker's next words — the process the model named by id
+  say        `switchboard.act.deliver`, the one door his words take to a process, unread: a waiting question's answer
+             door, a running worker's next words — the process the model named by its number
 
-What each returns is the door's own fact: the model says it. His spoken words to a process already open are not an act
-of the model's: they reach that process by the switchboard (`route.py`) before the model is called.
+What each returns is the door's own fact: the model says it. The model only points his words at a task: it never
+reads them for it, and what they decide is that task's answer door and its worker's.
 """
 from __future__ import annotations
 
@@ -205,8 +205,9 @@ def _note(args: dict) -> ToolResult:
 
 
 def _say(args: dict) -> ToolResult:
-    """His words to what an open task DOES, the task named by its `#n` (or a question's key OPEN lists): its question
-    answered, a yes or a no, a fact added or changed — by the one delivery door (R-3: the model decides, no router)."""
+    """His words to what an open task DOES, the task named by its `#n` (or a question's key OPEN lists), handed over
+    as he said them by the one delivery door (R-3: the model points, it never reads them for the task). Words the
+    task did not take come back with its open question, to be asked again."""
     from nucleo.conversation_host import routing
     from nucleo.switchboard import act, board
     which = str(args.get("task") or "").strip()
@@ -217,18 +218,11 @@ def _say(args: dict) -> ToolResult:
     p = next((p for p in board.open_processes() if keys & {p.get("key"), p.get("dispatch"), p.get("ask_id")}), None)
     if p is None:
         return _not_open(which)
-    kind = {"yes": act.YES, "no": act.NO}.get(str(args.get("is") or "").lower(), act.OTHER)
-    text = routing.said()          # what reaches a row is HIS words; the model only points (`task`, `is`) — C13
-    ok = act.deliver(p, text, kind)
-    tag = f"#{row['num']}" if row else p.get("key")
-    if not ok and kind == act.YES and (why := act.not_his_answer(p, text)):    # he has not heard it, or not answered it
-        __import__("nucleo.circuit.asked_last", fromlist=["x"]).again(str(p.get("ask_id") or ""))  # said again next
-        return ToolResult("failed", {"reason": "not_heard", "why": why, "task": tag, "question": p.get("question"),
-                                     "do": "the question stays open: say it to him again, or answer what he said"})
-    if not ok and kind == act.YES and act.not_his_yes(str(p.get("key") or "")):
-        return ToolResult("failed", {"reason": "not_his_yes", "task": tag, "question": p.get("question"),
-                                     "do": "his words are not a yes to it: the question stays open; answer what he said"})
-    return ToolResult("ok" if ok else "failed", {"task": tag, "title": p.get("title"), "delivered": ok})
+    ok = act.deliver(p, routing.said())          # what reaches a row is HIS words; the model only points (`task`)
+    out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
+    return ToolResult("ok", out) if ok else ToolResult("failed", {**out, **(
+        {"question": p["question"], "do": "it is still open: only its own answers decide it — ask him again"}
+        if p.get("question") else {})})
 
 
 def _reopen_it(row: dict, words: str) -> ToolResult:

@@ -82,11 +82,11 @@ def test_his_words_reach_the_task_he_numbered(monkeypatch):
     monkeypatch.setattr(board, "open_processes", lambda: [{"key": tid, "dispatch": "", "title": "a table for four",
                                                            "state": "waiting", "question": "9:00 or 9:30?"}])
     got = []
-    monkeypatch.setattr(act, "deliver", lambda p, text, kind: got.append((p["key"], text, kind)) or True)
-    r = acts_tasks._say({"task": f"#{n}", "text": "9:30", "is": "answer"})
-    assert r.status == "ok" and got == [(tid, "9:30", act.OTHER)]
-    acts_tasks._say({"task": str(n), "text": "yes", "is": "yes"})
-    assert got[-1][2] == act.YES
+    monkeypatch.setattr(act, "deliver", lambda p, text: got.append((p["key"], text)) or True)
+    r = acts_tasks._say({"task": f"#{n}", "text": "half past nine"})
+    assert r.status == "ok" and got == [(tid, "9:30")]
+    acts_tasks._say({"task": str(n), "text": "yes"})
+    assert got[-1] == (tid, "9:30")
 
 
 def test_his_column_is_the_queue_in_opens_order_with_its_numbers():

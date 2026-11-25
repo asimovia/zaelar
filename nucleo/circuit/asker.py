@@ -211,8 +211,6 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()
     ask_id = str(entry.get("ask_id") or "")
-    from nucleo.circuit import asked_last   # the row that asked him, by id, for his next turn (K2b R6)
-    asked_last.note(ask_id)
     entry.setdefault("created", time.time())
     entry.setdefault("state", "pending")
     from nucleo.circuit import ask_trace          # ONE live question per act: the one before is superseded
@@ -226,8 +224,8 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
             _note(e)
     _subscribe()
     opts = [str(o) for o in (entry.get("options") or []) if str(o or "").strip()]
-    import time as _t
-    _now = _t.monotonic()                      # put on his screen now: read there, whole (the yes guards, `asked_last`)
+    from nucleo.circuit import asked_last
+    _now = time.monotonic()                    # put on his screen now: the last question he was told (`asked_last`)
     asked_last.ours(_now, _now, True, ask_id)
     try:
         import bus

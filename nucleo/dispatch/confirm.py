@@ -331,7 +331,8 @@ def _relaunch(p: dict) -> dict:
 def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
     """The durable ask's answer for a parked errand (`inline_ask.rerun`): yes relaunches it on its row, anything else
     ends the row as not confirmed. One act per answer (`inline_ask.take`), whichever reader got the answer first.
-    The brief's pick among the declared answers (`choice`, `#0` yes) decides; his words are read only with no pick."""
+    The screen's pick (`choice`, `#0` yes) or a reply that IS one of the two declared answers decides; any other
+    words leave the errand parked."""
     from nucleo.request import inline_ask
     from nucleo.cli.worker_api_answer import decision
     said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))

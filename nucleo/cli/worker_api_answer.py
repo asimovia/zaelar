@@ -1,26 +1,28 @@
 """nucleo/cli/worker_api_answer.py — his answer to a task's DURABLE question (V2-851 §3/§3a), moved by concern out of
-`worker_api_asks` (which records the question). The answer is recorded on the question's artefact, a retained act runs
-only on his yes (the brief's pick or the row's declared answer, never a word list), the row stops waiting and
-the session that asked is resumed by id (`worker_api_resume`). Every name of the registry is read as `_m.<name>`.
+`worker_api_asks` (which records the question). The answer is recorded on the question's artefact; the act it retained
+runs only on his yes — the screen's pick, or a reply that IS the row's declared answer while that question is the last
+one he was told, inside the row's deadline — never on a reading of his words: anything else resumes the session that
+asked by id (`worker_api_resume`), and its worker reads them. Every name of the registry is read as `_m.<name>`.
 """
 from __future__ import annotations
 
 import time
 
 from nucleo import consequence as _consequence
-from nucleo.cli.worker_api_asks import _artefact, _keep, _note, open_ask, open_asks
+from nucleo.cli.worker_api_asks import _artefact, _keep, _note, _record_for, open_ask, open_asks  # noqa: F401
 
 
-def decision(question: str, text: str, choice: int | None = None, options=None) -> str | None:
-    """THE reader of his answer to a durable yes/no question: 'yes' | 'no' | None (not a decision). The binding verdict's
-    pick of the declared answers wins (`consent_ask.yes_no`: #0 yes, #1 no); then a reply that IS one of the row's two
-    declared answers (`options`, in his language — the screen's buttons send exactly these). Anything else — a longer
-    yes, a «no» inside a line, a question back, a correction — is not a decision here: the brief's pick reads it, and a
-    no is recorded only when it was read as one (V2-878 §4b: no word table, no second model)."""
+def decision(question: str, text: str, choice: int | None = None, options=None, ask_id: str = "") -> str | None:
+    """THE reader of his answer to a durable yes/no question: 'yes' | 'no' | None (not a decision). A pick names its
+    question (`consent_ask.yes_no`: #0 yes, #1 no — the screen's button); else a reply that IS one of the row's two
+    declared answers (`options`, in his language), and for `ask_id` only while it is the LAST question he was told
+    (`asked_last.last`): a bare yes after another question of ours is not this one's. Anything else — a longer yes,
+    a question back, a correction — is no decision here: no word table, no model; whoever asked reads the words."""
     if choice is not None:
         return {0: "yes", 1: "no"}.get(int(choice))
+    from nucleo.circuit import asked_last
     from nucleo.request import consent_ask as _ca
-    return _ca.declared_answer(text, options)
+    return _ca.declared_answer(text, options) if not ask_id or asked_last.last(ask_id) else None
 
 
 def _says_yes(question: str, text: str, options=None) -> bool:
@@ -51,32 +53,9 @@ def says_yes(question: str, text: str, options=None) -> bool:
     return _says_yes(question, text, options)
 
 
-def _record_for(entry: dict):
-    """The live record of the asking session, or a stand-in built from its row (the process ended after asking)."""
-    try:
-        from nucleo import dispatch
-        rec = dispatch.get_record(entry.get("task_id"))
-        if rec is not None:
-            return rec
-    except Exception as e:  # noqa: BLE001
-        _note(e)
-    from types import SimpleNamespace
-    row = {}
-    try:
-        from nucleo.circuit import ledger
-        _ts = ledger.store()
-        row = _ts.task_get(entry.get("uid") or "") or {}
-    except Exception as e:  # noqa: BLE001
-        _note(e)
-    return SimpleNamespace(task_id=str(entry.get("task_id") or ""), uid=str(entry.get("uid") or ""),
-                           trace_id=str(row.get("trace_id") or ""), surface=str(row.get("surface") or ""),
-                           sheet=str(row.get("sheet") or ""), started=float(row.get("started_at") or 0),
-                           depth=0, parent_task_id="", kind=str(row.get("kind") or "generic"), goal=str(row.get("goal") or ""))   # checkpoint 1 is read from the row and its spec
-
-
 #: Why an answer to a question is NOT taken (V2-877 #2) — the one reading the bind door and the answer door share, so
 #: the turn never says «passed on» for an answer the answer door refuses.
-CLOSED, ANSWERED = "closed", "answered"
+CLOSED, ANSWERED, EXPIRED, UNDECIDED = "closed", "answered", "expired", "undecided"
 
 
 def _entry(corr_id: str) -> dict | None:
@@ -95,13 +74,27 @@ def _entry(corr_id: str) -> dict | None:
     return e
 
 
-def refusal(corr_id: str) -> str:
-    """"" when an answer to `corr_id` would be taken; else why not: `closed` (no open question has that id) or
-    `answered` (its question was already answered — a spent id the row still lists)."""
+def refusal(corr_id: str, text: str | None = None, choice: int | None = None) -> str:
+    """"" when an answer to `corr_id` would be taken; else why not: `closed` (no open question has that id), `answered`
+    (a spent id the row still lists), `expired` (past the deadline of the row's wait: what the question held never
+    runs late — the pulse closes the row and says so) or, for this `text`, `undecided`: a consent question no worker
+    stands behind (an inline row) is decided by one of its two declared answers alone (`decision`)."""
     e = _entry(corr_id)
     if e is None:
         return CLOSED
-    return "" if e.get("state") in (None, "pending") else ANSWERED
+    if e.get("state") not in (None, "pending"):
+        return ANSWERED
+    try:
+        from nucleo.circuit import asker, ledger
+        row = ledger.store().task_get(str(e.get("uid") or "")) or {}
+        if row.get("waiting_for") == ledger.USER_ANSWER and row.get("deadline") and time.time() > float(row["deadline"]):
+            return EXPIRED
+        if text is not None and e.get("inline") and asker.kind_of(e) == asker.KIND_CONSENT and decision(
+                str(e.get("question") or ""), text, choice, e.get("options"), corr_id) is None:
+            return UNDECIDED
+    except Exception as ex:  # noqa: BLE001 — unread: the door takes the answer as before
+        _note(ex)
+    return ""
 
 
 async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None) -> bool:
@@ -113,7 +106,7 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     """Resolve question `corr_id` with his `text`: recorded on the artefact, a retained act runs only on his yes, the row stops
     waiting and its session resumes with it; an INLINE row re-runs its act with the answer bound. True if it was open."""
     e = _entry(corr_id)
-    if e is None or refusal(corr_id):
+    if e is None or refusal(corr_id, text, choice):
         return False
     uid = str(e.get("uid") or "")
     e["answer"] = text or ""
@@ -139,7 +132,7 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         _keep(uid, e)                          # recorded as answered; what follows may put the NEXT question there
         e["result"] = await asyncio.to_thread(mesh_jobs.answered, uid, e, text, choice)   # it may call the agent
         return True
-    said = decision(str(e.get("question") or ""), text, choice, e.get("options")) if retained.get("action") else None
+    said = decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if retained.get("action") else None
     if retained.get("action") and said == "no":
         e["declined"] = True
         _declined(uid, retained)               # his no ends the act's goal: never a shortfall the circuit retries
@@ -180,7 +173,7 @@ async def _run_retained(e: dict, rec) -> dict:
     try:
         payload, refused = retained.get("payload") or {}, ""
         from nucleo.workers import exit_gate
-        if rec is not None and (_ex := await exit_gate.cross(rec, str(retained["action"]), payload)) is not None:
+        if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload)) is not None:
             payload = (_ex.on_yes or _ex.payload) if _ex.question else _ex.payload   # the question he answered: its yes
             refused = _ex.refused
         if refused:
@@ -246,7 +239,7 @@ def answer_soon(ask_id: str, text: str, choice: int | None = None) -> bool:
     ROUTED here (`nucleo/switchboard`). True if the question was open AND its answer will be taken — the same reading the
     answer door makes (`refusal`): an answer it would refuse is never reported bound, and a spent question is said
     so (`_refused`), never «passed on» (V2-877 #2)."""
-    why = refusal(ask_id)
+    why = refusal(ask_id, text, choice)
     if why:
         _refused(ask_id, why)
         return False

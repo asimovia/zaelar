@@ -25,11 +25,8 @@ def rec(monkeypatch):
     r = SessionRecord(task_id="7", goal="x")
     monkeypatch.setattr(worker_api, "classify_act", lambda a, p: worker_api.ALLOW)
     monkeypatch.setattr(worker_api, "_register_ask", lambda rec, q, **k: "corr-1")
-
-    async def _no_cross(rec, action, payload):
-        return None
     from nucleo.workers import exit_gate
-    monkeypatch.setattr(exit_gate, "cross", _no_cross)
+    monkeypatch.setattr(exit_gate, "leave", lambda rec, action, payload: None)
     from nucleo import circuit, network_rows_gate, on_his_behalf
     monkeypatch.setattr(on_his_behalf, "worker_question", lambda *a, **k: "")
     monkeypatch.setattr(network_rows_gate, "refused", lambda *a, **k: "")

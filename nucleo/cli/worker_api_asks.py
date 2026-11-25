@@ -134,4 +134,27 @@ def _clear_waiting(task_id: str, corr_id: str) -> None:
         _note(e)
 
 
+def _record_for(entry: dict):
+    """The live record of the asking session, or a stand-in built from its row (the process ended after asking)."""
+    try:
+        from nucleo import dispatch
+        rec = dispatch.get_record(entry.get("task_id"))
+        if rec is not None:
+            return rec
+    except Exception as e:  # noqa: BLE001
+        _note(e)
+    from types import SimpleNamespace
+    row = {}
+    try:
+        from nucleo.circuit import ledger
+        _ts = ledger.store()
+        row = _ts.task_get(entry.get("uid") or "") or {}
+    except Exception as e:  # noqa: BLE001
+        _note(e)
+    return SimpleNamespace(task_id=str(entry.get("task_id") or ""), uid=str(entry.get("uid") or ""),
+                           trace_id=str(row.get("trace_id") or ""), surface=str(row.get("surface") or ""),
+                           sheet=str(row.get("sheet") or ""), started=float(row.get("started_at") or 0),
+                           depth=0, parent_task_id="", kind=str(row.get("kind") or "generic"), goal=str(row.get("goal") or ""))   # checkpoint 1 is read from the row and its spec
+
+
 from nucleo.cli import worker_api as _m  # noqa: E402 — last, so importing this module first still resolves

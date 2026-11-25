@@ -79,13 +79,9 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     if not inline_ask.take(str(entry.get("ask_id") or entry.get("corr_id") or "")):
         return None                              # this answer's act already ran (the model's own call took it)
     if entry.get("consent") == "ask_consent":
-        # his answer is the candidate the brief (or the screen) chose — `#0` yes, `#1` no; only with no choice at
-        # all are his words read by the confirmation recogniser
-        if choice is not None:
-            yes = int(choice) == 0
-        else:
-            from nucleo.cli.worker_api_answer import _says_yes
-            yes = _says_yes(str(entry.get("question") or ""), text, entry.get("options"))
+        # his answer is the candidate the screen chose — `#0` yes, `#1` no — or a reply that IS one of the two
+        from nucleo.cli.worker_api_answer import decision
+        yes = decision(str(entry.get("question") or ""), text, choice, entry.get("options")) == "yes"
         payload = dict(retained.get("payload") or {}) if yes else None
         if payload is None:
             from nucleo import circuit

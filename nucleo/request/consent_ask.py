@@ -15,7 +15,7 @@ from nucleo.request.inline_ask import held
 
 def yes_no() -> list[str]:
     """The two declared answers to a consent question, in the interface's language (`answer_yes`, `answer_no`): the
-    candidates the binding verdict picks among (`<ask_id>#0` is the yes) and the screen's two buttons."""
+    answers the answer door reads (`<ask_id>#0` is the yes) and the screen's two buttons."""
     try:
         from i18n import langs
         spec = langs.current_language()

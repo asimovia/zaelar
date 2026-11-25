@@ -12,7 +12,6 @@ consumed a stranger's text since its last confirmed act, an exit asks unless a m
 """
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
 
 from loguru import logger
@@ -67,20 +66,6 @@ def leave(rec, action: str, payload: dict | None) -> Exit | None:
            "subject": subject, "who": who[:3], "verdict": ex.verdict, "slots": dict(ex.slots),
            "why": (ex.refused or ex.question or ex.why or ("his order over the row" if ex.released else ""))[:160]})
     return ex
-
-
-async def cross(rec, action: str, payload: dict | None) -> "Exit | None":
-    """`leave` for its callers (all on the loop): an act that leaves and asks by itself reads his go-ahead off the loop
-    first (V2-931)."""
-    from nucleo import on_his_behalf as _ob
-    wid, act, _inner = _ob._resolve(payload or {}) if str(action or "") == "widget_data" else ("", "", None)
-    if wid and act and leaves(wid, act) and asks_by_itself(wid, act, _inner):
-        # a go-ahead he gave WITH the order — or in an answer on this row — is read once, off the loop (V2-931)
-        from nucleo.events import vocabulary as _evoc
-        t = _evoc.of(klass(wid, act, _inner))
-        await asyncio.to_thread(__import__("nucleo.switchboard.act", fromlist=["x"]).read_his_go_ahead, rec,
-                                t.what if t else "")
-    return leave(rec, action, payload)
 
 
 def _event_of(spec: "ExitSpec", payload: dict) -> tuple[str, str, list[str], str]:
@@ -206,9 +191,6 @@ def gate(rec, payload: dict) -> Exit:
         except Exception as e:  # noqa: BLE001
             logger.debug(f"exit_gate: his rule for {cls} unread ({e!r})")
         return Exit(go, released=True, why="harmless by its declared type — his order is the yes")
-    from nucleo.switchboard import act as _sb     # a yes he gave while it was being prepared is that yes, once
-    if _sb.took_early_yes(str(getattr(rec, "uid", "") or "")):
-        return Exit(go, released=True)
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
     return Exit(out, question=ready_question(wid, act, inner, cls), on_yes=go)

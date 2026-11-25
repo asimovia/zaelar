@@ -60,7 +60,7 @@ def test_his_words_to_it_bring_the_same_task_back_at_the_head_of_its_lane(monkey
         return 9
     monkeypatch.setattr(errand, "escalate_to_slowbrain", escalate)
     monkeypatch.setitem(routing._last, "said", "w_not these, cheaper ones")
-    r = acts_tasks._say({"task": f"#{n}", "text": "w_model words", "is": "add"})
+    r = acts_tasks._say({"task": f"#{n}", "text": "w_model words"})
     assert r.status == "ok" and r.data == {"task": f"#{n}", "reopened": True, "title": "w_ski boots under 300"}
     assert seen["context"]["task_uid"] == tid and "w_not these, cheaper ones" in seen["request"], "his own words"
     row = ts.task_get(tid)
@@ -71,9 +71,9 @@ def test_his_words_to_it_bring_the_same_task_back_at_the_head_of_its_lane(monkey
 
 def test_a_message_that_went_is_not_brought_back_and_an_old_task_has_no_number():
     _, n = _ended("✉ w_ana · «w_late»", "sent", owner="send")
-    r = acts_tasks._say({"task": f"#{n}", "is": "add"})
+    r = acts_tasks._say({"task": f"#{n}"})
     assert r.status == "failed" and r.data["reason"] == "archived" and r.data["outcome"] == "sent"
     tid, old = _ended("w_flights last month")
     ts._db_mod.get_db().execute("UPDATE tasks SET finished_at=? WHERE id=?",
                                 (int(time.time() - queue.recent_window_s() - 60), tid))
-    assert acts_tasks._say({"task": f"#{old}", "is": "add"}).data["reason"] == "not_open"
+    assert acts_tasks._say({"task": f"#{old}"}).data["reason"] == "not_open"

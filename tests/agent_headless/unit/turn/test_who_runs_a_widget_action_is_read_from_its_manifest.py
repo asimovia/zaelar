@@ -290,14 +290,12 @@ def test_the_act_his_yes_runs_carries_its_lane(door, monkeypatch, wid, act, spec
 
 
 def test_his_yes_runs_the_retained_act_by_its_lane(door, monkeypatch):
-    """Through the real re-crossing of his yes (`worker_api_answer._run_retained` → `exit_gate.cross`): what runs carries
+    """Through the real re-crossing of his yes (`worker_api_answer._run_retained` → `exit_gate.leave`): what runs carries
     the worker's lane. Disarmed (`on_yes` ignored): it runs unstamped, as the card held it in the sandbox."""
     import asyncio
     from connectors import exit as lanes
     from nucleo.cli import worker_api, worker_api_answer
-    from nucleo.switchboard import act as sb
     monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
-    monkeypatch.setattr(sb, "read_his_go_ahead", lambda *a, **k: None, raising=False)
     ran = []
 
     async def _exec(action, payload, rec):
@@ -580,9 +578,7 @@ def test_an_exit_question_declares_its_two_answers_and_OPEN_lists_them(outbox, m
     rec = type("R", (), {"task_id": uid, "uid": uid, "mandate": {}, "heard": [], "reading": None, "trace_id": "",
                           "surface": "", "sheet": "", "playbook_chosen": "errand"})()
 
-    async def _cross(r, a, p):
-        return exit_gate.Exit(p, question="w_shall I create the group?")
-    monkeypatch.setattr(exit_gate, "cross", _cross)
+    monkeypatch.setattr(exit_gate, "leave", lambda r, a, p: exit_gate.Exit(p, question="w_shall I create the group?"))
     monkeypatch.setattr("nucleo.wording.word_soon", lambda fact, **k: asyncio.sleep(0, k.get("fallback")))
     got = asyncio.run(worker_api._one_act(rec, "widget_data", {"widget_id": "mensajeria", "action": "create_group",
                                                                 "payload": GROUP}))
