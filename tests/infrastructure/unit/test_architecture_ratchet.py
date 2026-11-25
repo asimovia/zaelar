@@ -1567,3 +1567,5 @@ _TOTAL_MAX += 14     # same, measured
 _TOTAL_MAX += 1      # 2026-11-25: measured after this branch met the same day's commits on main (their sum is one line over the two ceilings added apart)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 5              # 2026-11-25 (2.1839, the Advisor's two notes): only an order that starts or stops the card's output relieves (its producer's `produce`/`suspend`), and it relieves an unreadable order too
 _TOTAL_MAX += 5      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 19       # 2026-11-25 (plan estado-UI N4, 4.629): what sounds is what a screen REPORTS — `producers.producing` reads the report's stop fields (`state_render.sounding`), and the store only where no screen knows
+_TOTAL_MAX += 19     # same, measured

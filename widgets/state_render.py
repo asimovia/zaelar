@@ -121,6 +121,21 @@ def stops_now(app) -> list[tuple[str, str, str]]:
     return out
 
 
+def sounding(app) -> bool | None:
+    """Does his STOP have something to end on this app — a declared stop field at its `when` on a live screen (`True`),
+    every live screen reporting it away from it (`False`), or nobody knows: no screen reports it, a field is pending, or
+    something else plays it (`surface_acts`) — `None`? What sounds is the report's word wherever it is known; the store
+    only holds what was ordered (`producers.producing` stops both)."""
+    app = decl.base(app)
+    stops = {f: got[1] for f, sp in decl.report_fields(decl.of(app)).items() if (got := decl.stop_of(sp))}
+    if not stops or not _surface_acts(app):
+        return None
+    surfaces = read(app)["surfaces"]
+    if any(f in s["fields"] and s["fields"][f] == when for s in surfaces for f, when in stops.items()):
+        return True
+    return False if surfaces and all(f in s["fields"] for s in surfaces for f in stops) else None
+
+
 def facts_for(app, instance, dev) -> list[str]:
     got = read(app, instance, dev)["surfaces"]
     return got[0]["facts"] if got else []

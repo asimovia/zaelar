@@ -40,8 +40,9 @@ With this, three capabilities come free for ANY present or future widget:
 
 ## Invariants
 
-  - **`active_when` is evaluated against `view_data()`**, which is the widget's truth (not our copy of its state).
-    Dotted paths (`yt.paused`) are supported because a widget may keep playback under a nested block.
+  - **A stop ends what a screen REPORTS sounding** (`state_render.sounding`: the report fields that declare a `stop`)
+    **and what was ORDERED to sound** (`active_when` against `view_data()`), so a start the browser kept silent never
+    sounds later. Dotted paths (`yt.paused`) are supported because a widget may keep playback under a nested block.
   - **Suspending does NOT go through the gate.** It uses the raw path (`server_api.dispatch_raw`): if `suspend` went
     through the same funnel that gates actions, stopping while the agent is stopped would reject itself.
   - **Never raises.** A widget that blows up when queried is considered "not producing" and the fact is logged. Global
@@ -169,7 +170,9 @@ async def _view_data(wid: str) -> dict:
 
 
 async def producing(*, channel: str | None = None) -> list[str]:
-    """Ids of widgets producing right now (optionally only those on one channel).
+    """Ids of widgets to STOP now (optionally only those on one channel): what a live screen REPORTS sounding
+    (`state_render.sounding`) or what its store still orders to sound (`active_when`) — a «play» the browser keeps
+    silent would sound at his first tap or reload. «Does it sound?» for the model is the report alone (its clause).
 
     Query `view_data()` in PARALLEL: during global stop the operator cannot wait for N serial timeouts."""
     specs = all_specs()
@@ -177,9 +180,10 @@ async def producing(*, channel: str | None = None) -> list[str]:
         specs = {k: v for k, v in specs.items() if v["output"] == channel}
     if not specs:
         return []
-    ids = list(specs.keys())
+    from widgets import state_render
+    out = [w for w in specs if state_render.sounding(w) is True]     # a screen reports it sounding (N4)
+    ids = [w for w in specs if w not in out]       # else what was ordered: a «play» a browser keeps silent is paused too
     datas = await asyncio.gather(*[_view_data(w) for w in ids], return_exceptions=True)
-    out = []
     for wid, data in zip(ids, datas):
         if isinstance(data, BaseException):
             logger.warning(f"producers[{wid}]: no pude leer su estado ({data!r}) — lo doy por parado")
