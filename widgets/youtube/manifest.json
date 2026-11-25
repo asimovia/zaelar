@@ -98,6 +98,7 @@
       }
     },
     "add": {
+      "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "añade UNO O VARIOS vídeos a la LISTA (pega el texto con todos los enlaces en 'url', o 'urls' como lista, o un nombre a buscar) — nunca reproduce solo",
       "payload": {
         "url": "URL(s) de youtube.com/youtu.be — puede llevar VARIOS enlaces en el mismo texto (opcional)",
@@ -167,11 +168,14 @@
       }
     },
     "ended": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "direct": true,
       "desc": "(interno, la dispara el propio widget) el vídeo terminó — avanza la lista solo",
       "payload": {}
     },
     "remove": {
+      "done_when": {"any": [{"widget": "youtube", "field": "list", "expect": "changed"}, {"widget": "youtube", "field": "list", "expect": "absent"}]},
       "direct": true,
       "desc": "quita vídeos de la COLA: uno con item (número 1-N o título), o VARIOS con items=\"4,5,6\" («bórrame los tres últimos» → items:\"4,5,6\"). Para vaciarla entera está clear_list",
       "payload": {
@@ -181,6 +185,7 @@
       "ref": "item"
     },
     "move": {
+      "done_when": {"widget": "youtube", "field": "list", "expect": "changed"},
       "direct": true,
       "desc": "cambia el ORDEN de la cola recolocando UN vídeo («pon el de X antes que el de Y», «el tercero antes del segundo», «put X before Y»): item + before/after (el otro vídeo) o to",
       "payload": {
@@ -192,6 +197,7 @@
       "ref": "item"
     },
     "sort_list": {
+      "done_when": {"widget": "youtube", "field": "list", "expect": "changed"},
       "direct": true,
       "desc": "ordena la cola ENTERA por título o por orden de añadido (recolocar un vídeo concreto es move)",
       "payload": {
@@ -199,6 +205,7 @@
       }
     },
     "filter_list": {
+      "done_when_unreadable": "the card does not report its queue filter; the stored filter is the order, not the screen",
       "direct": true,
       "desc": "busca dentro de la lista: muestra solo los vídeos que casen (q vacío quita el filtro)",
       "payload": {
@@ -206,11 +213,14 @@
       }
     },
     "clear_list": {
+      "done_when": {"widget": "youtube", "field": "list", "expect": "absent"},
       "direct": true,
       "desc": "vacía la lista de reproducción (lo que suena sigue sonando)",
       "payload": {}
     },
     "sync_platforms": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "desc": "(interno, la dispara el propio widget) refresca qué plataformas de vídeo hay y cuáles están conectadas",
       "payload": {}
     },
@@ -223,6 +233,7 @@
       "view": true
     },
     "block_channel": {
+      "done_when": {"widget": "youtube", "field": "blocked_channels", "expect": "changed"},
       "direct": true,
       "desc": "bloquea un CANAL («no me enseñes/sugieras más este canal», «block this channel»): fuera de búsquedas, sugerencias y lista (lo que suena sigue); SIN canal = el del vídeo que suena",
       "payload": {
@@ -230,6 +241,7 @@
       }
     },
     "unblock_channel": {
+      "done_when_unreadable": "the blocked channels are bare names: nothing reads that one name has left the list",
       "direct": true,
       "desc": "desbloquea un canal bloqueado («vuelve a enseñarme ese canal», «unblock it»): vuelve a salir en búsquedas y sugerencias",
       "payload": {
@@ -237,6 +249,7 @@
       }
     },
     "name_list": {
+      "done_when": {"widget": "youtube", "field": "list_name", "is": "{name}"},
       "direct": true,
       "desc": "pone nombre a la lista (vacío = quitarlo)",
       "payload": {
@@ -278,11 +291,13 @@
       "done_when": {"widget": "youtube", "field": "report.muted", "is": "false"}
     },
     "captions_on": {
+      "done_when_unreadable": "the player does not report its captions; the stored switch is the order, not the screen",
       "direct": true,
       "desc": "activa los subtítulos del vídeo (la pista por defecto del reproductor)",
       "payload": {}
     },
     "captions_off": {
+      "done_when_unreadable": "the player does not report its captions; the stored switch is the order, not the screen",
       "direct": true,
       "desc": "quita los subtítulos del vídeo",
       "payload": {}
@@ -333,6 +348,7 @@
       "view": true
     },
     "clear_history": {
+      "done_when": {"widget": "youtube", "field": "history", "expect": "absent"},
       "direct": true,
       "desc": "borra el historial de vídeos reproducidos",
       "confirm_q": "¿Borro entero el historial de vídeos que has visto?",
@@ -340,6 +356,7 @@
       "confirm": true
     },
     "follow_channel": {
+      "done_when": {"widget": "youtube", "field": "channels", "expect": "changed"},
       "direct": true,
       "desc": "sigue un canal/autor (referencia NUESTRA, sin tocar ninguna cuenta); SIN canal = el autor del vídeo actual («sigue a este», «guarda el autor»)",
       "payload": {
@@ -347,6 +364,7 @@
       }
     },
     "unfollow_channel": {
+      "done_when": {"any": [{"widget": "youtube", "field": "channels", "expect": "changed"}, {"widget": "youtube", "field": "channels", "expect": "absent"}]},
       "direct": true,
       "desc": "deja de seguir un canal",
       "payload": {
@@ -354,6 +372,7 @@
       }
     },
     "channel_videos": {
+      "done_when": {"widget": "youtube", "field": "list", "expect": "changed"},
       "direct": true,
       "desc": "llena la lista con los vídeos más recientes de un canal (si sigue solo uno, no hace falta nombrarlo)",
       "payload": {
@@ -362,6 +381,7 @@
       }
     },
     "open_channel": {
+      "done_when": {"widget": "youtube", "field": "report.screen", "is": "channel"},
       "direct": true,
       "desc": "ABRE la página de un canal que sigue (sus vídeos, directos, shorts y listas, navegable) y busca sus vídeos nuevos. «ábreme el canal de X», «enséñame lo de X».",
       "how": "No suscribe a nada en YouTube: las suscripciones son NUESTRAS",
@@ -371,6 +391,7 @@
       }
     },
     "channel_tab": {
+      "done_when_unreadable": "the card reports that a channel page is open, not which of its tabs",
       "direct": true,
       "desc": "en la página de canal abierta, cambia de sección: videos (vídeos), streams (directos, en directo), shorts, playlists (listas)",
       "payload": {
@@ -379,6 +400,7 @@
       "on": ["channel"]
     },
     "close_channel": {
+      "done_when": {"widget": "youtube", "field": "report.screen", "expect": "changed"},
       "direct": true,
       "desc": "cierra la página del canal y vuelve a la lista de suscripciones",
       "hint": "closes the channel page, back to the list",
@@ -386,18 +408,23 @@
       "on": ["channel"]
     },
     "refresh_channel": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "direct": true,
       "desc": "(interno, la dispara el propio widget al entrar en un canal) busca los últimos vídeos del canal abierto",
       "payload": {},
       "on": ["channel"]
     },
     "channel_more": {
+      "done_when_unreadable": "the card reports that a channel page is open, not how many of its videos it shows",
       "direct": true,
       "desc": "(interno, la dispara el propio widget) carga la siguiente página de la sección abierta del canal",
       "payload": {},
       "on": ["channel"]
     },
     "channel_playlist": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "direct": true,
       "desc": "(interno, la dispara el propio widget) abre una lista del canal abierto; sin playlist vuelve a sus listas",
       "payload": {
@@ -407,10 +434,13 @@
       "on": ["channel"]
     },
     "sync_channels": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "desc": "(interno, la dispara el propio widget) trae la foto, suscriptores y nº de vídeos de los canales que sigue",
       "payload": {}
     },
     "save_list": {
+      "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
       "direct": true,
       "desc": "guarda la lista actual con un nombre para poder recuperarla después",
       "payload": {
@@ -418,6 +448,7 @@
       }
     },
     "open_list": {
+      "done_when": {"widget": "youtube", "field": "list_name", "has": "{name}"},
       "direct": true,
       "desc": "recupera una lista guardada (sustituye la lista actual; no arranca la reproducción)",
       "payload": {
@@ -425,6 +456,7 @@
       }
     },
     "delete_list": {
+      "done_when": {"any": [{"widget": "youtube", "field": "lists", "expect": "changed"}, {"widget": "youtube", "field": "lists", "expect": "absent"}]},
       "direct": true,
       "desc": "borra una lista guardada",
       "confirm_q": "¿Borro esa lista guardada? Es permanente.",
@@ -434,6 +466,7 @@
       "confirm": true
     },
     "set_preference": {
+      "done_when": {"any": [{"widget": "youtube", "field": "prefs", "expect": "changed"}, {"widget": "youtube", "field": "prefs_notes", "expect": "changed"}]},
       "direct": true,
       "desc": "guarda una PREFERENCIA de vídeo. Se aplican solas: 'min_definition' (calidad mínima en píxeles: 144-2160), 'captions' (subtítulos sí/no), 'volume' (0-100). Cualquier otra se guarda como nota y la respuesta lo dice",
       "payload": {
@@ -442,6 +475,7 @@
       }
     },
     "clear_preference": {
+      "done_when": {"any": [{"widget": "youtube", "field": "prefs", "expect": "changed"}, {"widget": "youtube", "field": "prefs_notes", "expect": "changed"}]},
       "direct": true,
       "desc": "quita una preferencia guardada (o una nota)",
       "payload": {
@@ -520,12 +554,14 @@
       }
     },
     "add_results": {
+      "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "añade resultados de la búsqueda a la COLA sin reproducir: items=\"1,3\" o \"all\" («añade los tres primeros» → items:\"1,2,3\")",
       "payload": {
         "items": "números separados por comas, o \"all\""
       }
     },
     "queue_search": {
+      "done_when": {"all": [{"widget": "youtube", "field": "report.playing_id", "expect": "changed"}, {"widget": "youtube", "field": "report.playing", "is": "true"}]},
       "desc": "pon VARIOS vídeos SEGUIDOS: busca, pone los n primeros en la COLA y arranca el primero («ponme unos cuantos vídeos de X»)",
       "payload": {
         "query": "qué vídeos, en lenguaje natural",
@@ -533,6 +569,7 @@
       }
     },
     "clear_search": {
+      "done_when": {"widget": "youtube", "field": "search_results", "expect": "absent"},
       "direct": true,
       "desc": "BORRA la banda de resultados de búsqueda del inicio (la lista numerada desaparece: «pon el cinco» ya no tiene de dónde). «Vuelve a la lista / a los resultados» NO es esto: eso es show_tab"
     },
@@ -606,5 +643,281 @@
         "list"
       ]
     }
+  },
+  "protocol": {
+    "collections": {
+      "queue": {
+        "home": "zaelar",
+        "named_by": [
+          "number",
+          "name"
+        ]
+      },
+      "results": {
+        "home": "zaelar",
+        "named_by": [
+          "number"
+        ]
+      },
+      "lists": {
+        "home": "zaelar",
+        "named_by": [
+          "name"
+        ]
+      },
+      "history": {
+        "home": "zaelar",
+        "named_by": [
+          "number"
+        ]
+      },
+      "channels": {
+        "home": "zaelar",
+        "named_by": [
+          "name",
+          "number"
+        ]
+      }
+    },
+    "targets": {
+      "tab": {
+        "kind": "section",
+        "values": [
+          "inicio",
+          "player",
+          "cola",
+          "subs",
+          "listas"
+        ],
+        "via": "show_tab",
+        "args": {
+          "value": "tab"
+        },
+        "done_when": {
+          "widget": "youtube",
+          "field": "report.screen",
+          "is": "{tab}"
+        }
+      },
+      "channel": {
+        "kind": "item",
+        "collection": "channels",
+        "named_by": [
+          "name"
+        ],
+        "resolver": "refs",
+        "via": "open_channel",
+        "args": {
+          "name": "channel"
+        },
+        "done_when": {
+          "widget": "youtube",
+          "field": "report.screen",
+          "is": "channel"
+        }
+      },
+      "channel_tab": {
+        "kind": "section",
+        "values": [
+          "videos",
+          "streams",
+          "shorts",
+          "playlists"
+        ],
+        "under": "channel",
+        "via": "channel_tab",
+        "args": {
+          "value": "tab"
+        },
+        "done_when_unreadable": "the card reports that a channel page is open, not which of its tabs"
+      },
+      "history": {
+        "kind": "step",
+        "via": "show_history",
+        "done_when_unreadable": "the history fills the queue, and the card does not report which list fills it"
+      },
+      "list": {
+        "kind": "item",
+        "collection": "lists",
+        "resolver": "refs",
+        "via": "open_list",
+        "args": {
+          "name": "name"
+        },
+        "done_when": {
+          "widget": "youtube",
+          "field": "list_name",
+          "has": "{name}"
+        }
+      },
+      "filter": {
+        "kind": "section",
+        "values": [
+          "all"
+        ],
+        "his_own": true,
+        "under": "tab",
+        "via": "filter_list",
+        "args": {
+          "value": "q"
+        },
+        "done_when_unreadable": "the card does not report its queue filter; the stored filter is the order, not the screen"
+      },
+      "back": {
+        "kind": "step",
+        "via": "close_channel",
+        "done_when": {
+          "widget": "youtube",
+          "field": "report.screen",
+          "expect": "changed"
+        }
+      },
+      "search_cleared": {
+        "kind": "step",
+        "via": "clear_search",
+        "done_when": {
+          "widget": "youtube",
+          "field": "search_results",
+          "expect": "absent"
+        }
+      },
+      "more": {
+        "kind": "step",
+        "under": "channel",
+        "via": "channel_more",
+        "done_when_unreadable": "the card reports that a channel page is open, not how many of its videos it shows"
+      }
+    },
+    "acts": {
+      "search": {
+        "class": "read",
+        "by": "in",
+        "to": {
+          "videos": "search",
+          "channel": "channel_videos",
+          "suggestions": "suggest"
+        }
+      },
+      "play": {
+        "class": "control",
+        "by": "from",
+        "to": {
+          "query": "load",
+          "item": "play_item",
+          "result": "play_result",
+          "file": "play_local",
+          "torrent": "play_torrent",
+          "many": "queue_search"
+        }
+      },
+      "pause": {
+        "class": "control",
+        "to": "pause"
+      },
+      "resume": {
+        "class": "control",
+        "to": "play"
+      },
+      "restart": {
+        "class": "control",
+        "to": "restart"
+      },
+      "stop": {
+        "class": "control",
+        "to": "close"
+      },
+      "next": {
+        "class": "control",
+        "to": "next"
+      },
+      "previous": {
+        "class": "control",
+        "to": "previous"
+      },
+      "volume": {
+        "class": "control",
+        "by": "to",
+        "to": {
+          "level": "set_volume",
+          "up": "volume_up",
+          "down": "volume_down",
+          "mute": "mute",
+          "unmute": "unmute"
+        }
+      },
+      "captions": {
+        "class": "control",
+        "by": "to",
+        "to": {
+          "on": "captions_on",
+          "off": "captions_off"
+        }
+      },
+      "add_video": {
+        "class": "add",
+        "collection": "queue",
+        "by": "from",
+        "to": {
+          "query": "add",
+          "results": "add_results"
+        }
+      },
+      "edit_queue": {
+        "class": "edit",
+        "collection": "queue",
+        "by": "change",
+        "to": {
+          "move": "move",
+          "sort": "sort_list",
+          "remove": "remove",
+          "clear": "clear_list",
+          "name": "name_list"
+        }
+      },
+      "add_list": {
+        "class": "add",
+        "collection": "lists",
+        "to": "save_list"
+      },
+      "remove_list": {
+        "class": "remove",
+        "collection": "lists",
+        "to": "delete_list"
+      },
+      "remove_history": {
+        "class": "remove",
+        "collection": "history",
+        "to": "clear_history"
+      },
+      "edit_channel": {
+        "class": "edit",
+        "collection": "channels",
+        "by": "as",
+        "to": {
+          "followed": "follow_channel",
+          "unfollowed": "unfollow_channel",
+          "blocked": "block_channel",
+          "unblocked": "unblock_channel"
+        }
+      },
+      "set": {
+        "class": "set",
+        "by": "change",
+        "to": {
+          "preference": "set_preference",
+          "cleared": "clear_preference"
+        }
+      }
+    },
+    "internal": [
+      "player_error",
+      "player_quality",
+      "player_adopt",
+      "ended",
+      "sync_platforms",
+      "refresh_channel",
+      "channel_playlist",
+      "sync_channels"
+    ]
   }
 }

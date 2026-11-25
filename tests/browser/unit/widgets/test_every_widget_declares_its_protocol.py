@@ -27,13 +27,13 @@ ENGINE = Path(__file__).resolve().parents[4]
 
 #: Cards whose pass has not been made yet (2026-11-25). Shrinks only.
 _NO_PASS = {"activity", "clock", "fotos", "imagenes", "map",
-            "markets", "musica", "navegador", "results", "search", "timer", "youtube"}
+            "markets", "musica", "navegador", "results", "search", "timer"}
 
 #: How many actions each card offers the model today (`brief.offered_by_screen`, every screen). Only goes DOWN: the
 #: protocol's levels replace verbs by targets and variants, never add one beside them.
 _OFFERED = {"activity": 2, "agenda": 34, "archivos": 22, "clock": 0, "contactos": 24, "documento": 5, "fotos": 6,
             "imagenes": 11, "map": 4, "markets": 3, "mensajeria": 37, "musica": 33, "navegador": 13, "results": 14,
-            "search": 0, "timer": 4, "youtube": 52}
+            "search": 0, "timer": 4, "youtube": 47}
 
 
 def _manifests():
@@ -72,13 +72,13 @@ def test_what_a_card_offers_only_goes_down(wid, man):
 
 #: Targets resolved by the generic scorer (`widgets/refs.py`) instead of the card's own function. Shrinks only.
 _GENERIC_RESOLVER = {("contactos", "contact"), ("contactos", "members"), ("archivos", "folder"),
-                     ("archivos", "file_folder")}
+                     ("archivos", "file_folder"), ("youtube", "channel"), ("youtube", "list")}
 #: Targets the card cannot confirm (`done_when_unreadable`): its report does not carry what they move yet (the state's
 #: level 1 adds those fields). Shrinks only.
 _UNCONFIRMED = {("mensajeria", "folder"), ("mensajeria", "group_tab"), ("mensajeria", "more"), ("mensajeria", "tab"),
                 ("agenda", "back"), ("agenda", "day"), ("agenda", "list"), ("agenda", "meeting"),
                 ("contactos", "list"), ("archivos", "file_folder"), ("archivos", "search_cleared"),
-                ("documento", "section")}
+                ("documento", "section"), ("youtube", "channel_tab"), ("youtube", "filter"), ("youtube", "history"), ("youtube", "more")}
 _TARGETS = [(w, n, t) for w, m in _DECLARED for n, t in (vp.block(m).get("targets") or {}).items()]
 _ITEMS = [(w, n, t) for w, n, t in _TARGETS if t.get("kind") == "item"]
 
