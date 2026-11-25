@@ -257,7 +257,7 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
     now = conv.clock.now_ms()
     offset, zone = _zone(conv, now)                 # his local time, never the host's UTC
     since = now - conv.cfg.timeline_hours * 3_600_000
-    focused = asyncio.ensure_future(focus.read(conv, batch.envelopes, focus.exchange(conv, now)))   # with the reads
+    asked = focus.ask(conv, batch.envelopes, focus.exchange(conv, now))   # FOCUS reads beside the other reads
     memory, him_read, ended = await _memory(conv, r, since)
     r.arrived = tuple(k for b in memory if b.title == ARRIVED for k in str(b.ref or "").split("\n") if k)
     him, rebuilt = snapshot.him(conv.store, conv.lease, conv.account, him_read and him_read.text, now)
@@ -271,7 +271,7 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
     r.known = {"HIM": {"text": prompt.him, "clocks": ()},
                "TIMELINE": timeline.evidence(list(view.folded), view.until_ms, list(view.turns), list(view.ended),
                                              now, conv.cfg, offset)}
-    lines, focus_meta = await focused
+    lines, focus_meta = await focus.take(conv, asked)
     text, evidence, did = focus.block(lines, conv.cfg, set(str((him_read and him_read.ref) or "").split("\n")) - {""},
                                       r.known, since)
     if text:                                        # last in the tail: what the model reads last

@@ -7,8 +7,10 @@ through the memory's one door (the `Memory.recall` port), and put last in the ta
   · While he speaks: when the provider judges his voice about to end (`EotHint(eager)`, the ear's TENTATIVE) the
     lexical channel alone is read — it is local: nothing leaves the machine before the guards admit the turn — with at
     most one read in flight per device (cancelling a task never stops its thread). At his close the whole read
-    (vector ∥ lexical) is waited `focus_ms`; past it, the early read stands in when it was over the same query, or no
-    block. A voice discarded, or a close over other words, drops what was read early.
+    (vector ∥ lexical) starts beside the run's other reads and is waited for until they are done — that time is free —
+    and then only for what is left of `focus_ms` since it was asked: it adds at most that. Past it, the early read
+    stands in when it was over the same query, or no block. A voice discarded, or a close over other words, drops
+    what was read early.
   · A line goes in at `focus_floor_pct` of relevance (similarity or lexical share — never recency or importance); never
     one HIM carries (by its id), one of the dialogue TIMELINE holds (written since TIMELINE begins), nor one whose text
     HIM or TIMELINE already says. Within `focus_tokens`. Nothing left: no block.
@@ -79,36 +81,49 @@ def drop(conv: "Conversation", endpoint: str) -> dict | None:
     return held
 
 
-async def read(conv: "Conversation", batch: tuple, turns: list[dict]) -> tuple[list[dict], dict]:
-    """At his close: the whole read, waited `focus_ms`; the early read stands in past it when it was over the same
-    query. (lines, what happened — for the `composed` event)."""
+def ask(conv: "Conversation", batch: tuple, turns: list[dict]) -> dict:
+    """At his close, as the run starts: the whole read starts BESIDE the run's other reads (`take` waits for it)."""
     words = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in batch if e.is_user).strip()
-    meta = {"early": False, "reused": False, "late": False}
+    asked = {"task": None, "pre": None, "t0": conv.clock.mono_ms(), "meta": {"early": False, "reused": False,
+                                                                             "late": False}}
     if conv.memory is None or not words:
-        return [], meta
+        return asked
     q = query(turns, words)
     ivs = {e.refs.intervention_id for e in batch if e.is_user}
-    pre = None
     for endpoint in {e.endpoint for e in batch if e.is_user and e.endpoint}:
         held = conv.focus.pop(endpoint, None)              # sealed: what was read early is used now or never
         if held and held["iv"] in ivs and held["query"] == q:
-            pre = held
+            asked["pre"] = held
         elif held and not held["task"].done():
             held["task"].cancel()
-    meta["early"] = pre is not None
-    t0 = conv.clock.mono_ms()
+    asked["meta"]["early"] = asked["pre"] is not None
+    asked["task"] = asyncio.ensure_future(_whole(conv, q, words))
+    return asked
+
+
+async def _whole(conv: "Conversation", q: str, words: str) -> list[dict]:
+    """The whole read: what fails, fails inside its task — `take` says it, the run never sees it."""
+    return await conv.memory.recall(conv.account, q, k=K, budget_ms=max(conv.cfg.focus_ms - LANES_MS, 1),
+                                    line_chars=LINE_CHARS, score_with=words)
+
+
+async def take(conv: "Conversation", asked: dict) -> tuple[list[dict], dict]:
+    """When the run's other reads are done: FOCUS has had all their time for free, and is waited only for what is left
+    of `focus_ms` since it was asked — it adds at most that. Past it, the early read stands in when it was over the
+    same query. (lines, what happened — for the `composed` event)."""
+    meta, task, pre = asked["meta"], asked["task"], asked["pre"]
+    if task is None:
+        return [], meta
+    left = conv.cfg.focus_ms - (conv.clock.mono_ms() - asked["t0"])
     try:
-        lines = await asyncio.wait_for(conv.memory.recall(conv.account, q, k=K,
-                                                          budget_ms=max(conv.cfg.focus_ms - LANES_MS, 1),
-                                                          line_chars=LINE_CHARS, score_with=words),
-                                       conv.cfg.focus_ms / 1000)
+        lines = await asyncio.wait_for(task, max(left, 0) / 1000)
     except asyncio.TimeoutError:
         done = pre is not None and pre["task"].done() and not pre["task"].cancelled() and not pre["task"].exception()
         lines = list(pre["task"].result()) if done else []
         meta.update(reused=done, late=not done)
     except Exception as e:  # noqa: BLE001 — a read that fails costs the block, never the run
         lines, meta["failed"] = [], f"{type(e).__name__}"
-    meta["ms"] = conv.clock.mono_ms() - t0
+    meta["ms"] = conv.clock.mono_ms() - asked["t0"]
     return lines, meta
 
 

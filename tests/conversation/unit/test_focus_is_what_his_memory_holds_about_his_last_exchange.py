@@ -113,7 +113,7 @@ def test_while_he_speaks_only_the_lexical_read_runs_and_stands_in_only_for_the_s
         focus.early(conv, "d1")
         focus.early(conv, "d1")                                          # one read in flight per device
         await asyncio.sleep(0)
-        return conv, await focus.read(conv, (_entry(sealed),), [])
+        return conv, await focus.take(conv, focus.ask(conv, (_entry(sealed),), []))
     conv, (lines, meta) = asyncio.run(body("w_mi perro"))
     assert conv.memory.asked[0] == ("w_mi perro", True) and len([a for a in conv.memory.asked if a[1]]) == 1
     assert [x["id"] for x in lines] == [1] and meta["early"] and meta["reused"] and conv.focus == {}
@@ -125,5 +125,31 @@ def test_a_slow_read_is_cut_at_its_wait_and_the_turn_goes_without_it(monkeypatch
     monkeypatch.setattr(focus, "exchange", lambda conv, now: [])
     conv = _conv(_Slow([("w_perro", _line(1, "w_tiene un perro", .8))]), ms=250)
     t0 = time.monotonic()
-    lines, meta = asyncio.run(focus.read(conv, (_entry("w_perro"),), []))
+
+    async def close():
+        return await focus.take(conv, focus.ask(conv, (_entry("w_perro"),), []))
+    lines, meta = asyncio.run(close())
     assert time.monotonic() - t0 < 1.0 and lines == [] and meta["late"]
+
+
+class _Takes(_Memory):
+    """A whole read that takes 0.4 s."""
+    async def recall(self, account, query, *, k, budget_ms=None, lexical_only=False, line_chars=160, score_with=""):
+        await asyncio.sleep(.4)
+        return await super().recall(account, query, k=k, lexical_only=lexical_only)
+
+
+def test_it_has_the_other_reads_time_for_free_and_adds_at_most_its_own_wait(monkeypatch):
+    monkeypatch.setattr(focus, "exchange", lambda conv, now: [])
+
+    async def close(others_s):
+        conv = _conv(_Takes([("perro", _line(1, "w_tiene un perro", .8))]), ms=250)
+        asked = focus.ask(conv, (_entry("w_perro"),), [])
+        await asyncio.sleep(others_s)                                   # the run's other reads
+        t = time.monotonic()
+        lines, meta = await focus.take(conv, asked)
+        return lines, time.monotonic() - t
+    lines, added = asyncio.run(close(.5))                               # slow reads: FOCUS done, nothing added
+    assert [x["id"] for x in lines] == [1] and added < .05
+    lines, added = asyncio.run(close(0))                                # fast reads: it adds at most `focus_ms`
+    assert lines == [] and added < .35

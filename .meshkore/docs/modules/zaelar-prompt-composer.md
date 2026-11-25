@@ -185,9 +185,11 @@ where the model reads it last. `conversation/manager/focus.py`.
   (`EotHint(eager)`, the ear's TENTATIVE state, read by `Ear.tentative`) the lexical channel alone is read — it is
   local, and nothing of a voice the guards may still discard goes to the embedding provider. At most one read in
   flight per device (cancelling a task never stops its thread). By text there is no «while he speaks».
-- **At his close** the whole read (vector ∥ lexical) is waited `focus_ms` (250): past it, the early read stands in
-  when it was over the same query, or the turn goes without the block. A voice discarded, or a close over other
-  words, drops what was read early.
+- **At his close** the whole read (vector ∥ lexical) starts beside the run's other reads (`focus.ask`) and is waited
+  for until they are done — that time is free — and then only for what is left of `focus_ms` (250) since it was
+  asked (`focus.take`): it adds at most that, and nothing when the other reads were slower. Past it, the early read
+  stands in when it was over the same query, or the turn goes without the block. A voice discarded, or a close over
+  other words, drops what was read early.
 - **The floor is on relevance, never on the blended score** (which mixes recency, importance and weight: an important
   recent pill with nothing to do with his words would pass it): the retriever gives each row its `similarity` (cosine
   to the query) and its `lexical` share (the query's terms it holds, by the FTS channel's own term rule), and the door

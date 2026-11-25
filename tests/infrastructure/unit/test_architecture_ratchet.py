@@ -1394,3 +1394,5 @@ _PACKAGE_CEILINGS["memory"] += 17         # same cause
 _PACKAGE_CEILINGS["conversation"] += 4    # same cause
 _TOTAL_MAX += 8     # 2026-11-25 prompt composer F5 on his engine, second pass: an embedding that missed its budget in the door's first lane was asked again by the second, and the read came late; the call in flight is now the one waited for, and once it missed the next lane only looks whether it arrived (`retriever._IN_FLIGHT`)
 _PACKAGE_CEILINGS["memory"] += 8          # same cause
+_TOTAL_MAX += 15    # 2026-11-25 prompt composer F5, the wait at his close (13.192): FOCUS starts beside the run's other reads and is waited for until they are done, then only for what is left of `focus_ms` (`focus.ask`/`take`) — measured on his engine, those reads take 213–389 ms and a cap counted from the start lost half the turns
+_PACKAGE_CEILINGS["conversation"] += 15   # same cause
