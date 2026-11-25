@@ -22,7 +22,7 @@ ENGINE = Path(__file__).resolve().parents[4]
 _UNDECLARED: dict[str, set[str]] = {
     "agenda": {"add_reminder", "dedupe_meetings", "drop_project", "clear_range", "decline_proposal", "set_default_calendar", "restore", "clear_list", "delete_list"},
     "archivos": {"copy_file", "torrent_save", "torrent_remove", "torrent_poll"},
-    "contactos": {"restore_contact", "set_favorite", "set_flag", "link_contact", "set_alias", "hide_contact", "add_phone", "add_email", "rename_group", "delete_group", "add_to_group", "set_agent"},
+    "contactos": {"set_favorite", "set_flag", "set_alias", "hide_contact", "add_phone", "add_email", "add_to_group", "set_agent"},
     "fotos": {"label_batch"},
     "imagenes": {"slideshow_stop", "clear", "wallpaper_clear"},
     "map": {"clear"},
@@ -37,7 +37,7 @@ _UNDECLARED: dict[str, set[str]] = {
 
 #: Declared, but only in part until the state reports what they move (the state's filter cell, level 1 of the widget
 #: protocol): `show_view` is checked when it names a `kind` and not when it names only a channel; `mail_folder` not at all.
-_PARTIAL_UNTIL_F1: dict[str, set[str]] = {"mensajeria": {"show_view", "mail_folder"}}
+_PARTIAL_UNTIL_F1: dict[str, set[str]] = {"mensajeria": {"show_view", "mail_folder"}, "contactos": {"show_view"}}
 
 
 def _actions():

@@ -122,7 +122,7 @@
       "confirm_q": "¿Borro «{item}» del directorio? Lo podrás recuperar.",
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}"}, "expect": "absent"}
     },
-    "restore_contact": {
+    "restore_contact": {"done_when": {"widget": "contactos", "collection": "contacts", "where": {"name~": "{name}"}},
       "direct": true,
       "desc": "DEVUELVE el último contacto borrado («recupéralo», «deshaz eso», «vuelve a ponerme a Iván»), con sus mismos datos",
       "payload": {
@@ -167,7 +167,7 @@
       "types": {"on": "bool"},
       "confirm": false
     },
-    "link_contact": {
+    "link_contact": {"done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}", "parentId": "{parentId}"}},
       "direct": true,
       "desc": "conecta un contacto con otro — la persona que conoces EN un restaurante o empresa cuelga de él; parentId vacío lo desconecta",
       "payload": {
@@ -175,10 +175,9 @@
         "parentId": "string (vacío = desconectar)"
       }
     },
-    "show_view": {
+    "show_view": {"done_when_unreadable": "the card reports the list screen, not the filter it shows (the state's filter cell, level 1)",
       "direct": true,
       "desc": "CAMBIA LO QUE SE VE en el directorio y CONTESTA la consulta («mi restaurante favorito en Barcelona», «los fontaneros de Soria», «mis contactos de Telegram», «las empresas de Madrid»): filtra por tipo, plataforma, grupo, ciudad, favoritos o texto y devuelve los que casan. Es obligatoria para eso — mostrar el widget de nuevo NO filtra, enseña todo",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "group": "grupo/etiqueta («restaurantes», «fontaneros») (opcional)",
         "kind": "person | company | place | group | agent — «enséñame mis empresas» es kind:company, «mis grupos» es kind:group (opcional)",
@@ -194,10 +193,9 @@
       "types": {"favorites": "bool", "hidden": "bool", "unclassified": "bool"},
       "view": true
     },
-    "show_contact": {
+    "show_contact": {"done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"}, {"widget": "contactos", "field": "report.selected", "expect": "present"}]},
       "direct": true,
       "desc": "abre la FICHA de un contacto concreto: sus datos, sus etiquetas y su gente o sitios conectados",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "contactId": "string"
       },
@@ -239,10 +237,9 @@
       },
       "types": {"hidden": "bool"}
     },
-    "show_contact_members": {
+    "show_contact_members": {"done_when": {"widget": "contactos", "field": "report.screen", "is": "contact"},
       "direct": true,
       "desc": "ENSEÑA QUIÉN ESTÁ en un grupo («quién está en el grupo de la familia», «los miembros del cluster commons»). Solo vale para entradas de tipo grupo. Un canal de difusión no puede enumerar a nadie y lo dice en vez de contestar «ninguno»",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "contactId": "string (el grupo)"
       },
@@ -288,10 +285,9 @@
       },
       "types": {"remove": "bool"}
     },
-    "show_sources": {
+    "show_sources": {"done_when": {"widget": "contactos", "field": "report.screen", "is": "sources"},
       "direct": true,
       "desc": "ABRE la pantalla de FUENTES Y SINCRONIZACIÓN del directorio («¿de dónde vienen mis contactos?», «enséñame la sincronización de contactos»): qué fuentes existen, cuáles están enlazadas y el interruptor de sincronización de cada una. Devuelve el estado de todas para que contestes sin inventarte ninguna. CONECTAR una fuente NO es esto: es show_panel(panel='conectores', connector=…)",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
@@ -305,7 +301,7 @@
       },
       "done_when": {"widget": "contactos", "collection": "groups", "where": {"name~": "{name}"}, "expect": "present"}
     },
-    "rename_group": {
+    "rename_group": {"done_when": {"widget": "contactos", "collection": "groups", "where": {"name~": "{name}"}},
       "direct": true,
       "desc": "cambia el nombre de un grupo suyo (los de serie no se renombran)",
       "payload": {
@@ -313,7 +309,7 @@
         "name": "el nombre nuevo"
       }
     },
-    "delete_group": {
+    "delete_group": {"done_when": {"widget": "contactos", "collection": "groups", "where": {"groupId|name": "{groupId}"}, "expect": "absent"},
       "direct": true,
       "desc": "borra un grupo suyo; sus contactos se quedan en el directorio (los de serie no se borran)",
       "payload": {
