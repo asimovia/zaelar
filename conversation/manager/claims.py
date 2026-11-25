@@ -333,6 +333,38 @@ def cut(conv, text: str, missing: list, line: str) -> tuple[str, int]:
     return " ".join([*kept, line]).strip(), len(whole) - len(kept)
 
 
+#: the line in place of a sentence whose figure had no source, and what the one round to read it asks
+LOOKED_UP = "figure_looked_up"
+FIGURES_READ = ("these figures have no source: read them (recall, read_widget, web_search, reopen_task), or say you "
+                "will look them up, or — if you computed one — declare it derived with its operation and operands; "
+                "never say them from memory")
+
+
+def read_or_cut(conv, r, cmd, evidence: dict, steps: list, *, block: bool, last_try: bool):
+    """A reply's figures it may not say as they are (`unsourced`, his rules: identifiers on, declared off): one round
+    to read them — None, the round is in `steps` —, then only the sentence that carries one leaves and the language's
+    line goes in its place (the reply returned with its text cut). With none, the reply as it is."""
+    import dataclasses
+    from conversation.manager.run import _emit, _line
+    from conversation.ports import ToolCall, ToolResult
+    missing = (unsourced(conv, cmd.text, cmd.claims, evidence,
+                         declared=bool(conv.prefs("cut_unsourced_declared", False)),
+                         identifiers=bool(conv.prefs("cut_unsourced_identifiers", True)))
+               if not block and conv.figures and conv.words else [])
+    if not missing:
+        return cmd
+    figures, cases = [v for _c, v in missing], [c for c, _v in missing]
+    if not r.figures_round and not last_try:
+        r.figures_round = True
+        _emit(conv, "command", r, command="figures_round", figures=figures, cases=cases)
+        steps.append((ToolCall("claims", "claims_check", {}), ToolResult("refused", data={
+            "unsourced": figures, "do": FIGURES_READ})))
+        return None
+    text, removed = cut(conv, cmd.text, missing, _line(conv, LOOKED_UP, r))
+    _emit(conv, "command", r, command="figures_cut", figures=figures, cases=cases, sentences=removed)
+    return dataclasses.replace(cmd, text=text)
+
+
 def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:
     """A published reply's claims by what they rest on — his words, TIMELINE, HIM, a read of an earlier run still
     valid: counted, each source its own command."""
