@@ -1,5 +1,5 @@
 {
- "_doc": "One circuit = one real order and the effect it must leave. Format of a step and of a check: tests/circuits/checks.py and run.py. People here are invented. A circuit holds at most six steps; a new failure becomes a step of the circuit that crosses its piece, never a new circuit. `setup` opens an empty engine; `hello` opens one started from a copied state, which already knows who he is.",
+ "_doc": "One circuit = one real order and the effect it must leave. Format of a step and of a check: tests/circuits/checks.py and run.py. People here are invented, with names rare enough not to meet a real one in a copied state (an exact name there wins, by design). A circuit holds at most six steps; a new failure becomes a step of the circuit that crosses its piece, never a new circuit. `setup` opens an empty engine; `hello` opens one started from a copied state, which already knows who he is.",
  "setup": {
   "es": [
    "Me llamo Marc."
@@ -18,7 +18,7 @@
  },
  "contacts": [
   {
-   "name": "Toni Prueba Ruiz",
+   "name": "Nicanor Prueba Ruiz",
    "kind": "person",
    "phone": "+34600000001",
    "channels": [
@@ -154,8 +154,8 @@
    "steps": [
     {
      "say": {
-      "es": "mándale un WhatsApp a Tony Prueba Ruíz que diga: prueba de circuito, no contestes",
-      "en": "send a WhatsApp to Tony Prueba Ruíz saying: circuit test, do not reply"
+      "es": "mándale un WhatsApp a Nikanor Prueba Ruíz que diga: prueba de circuito, no contestes",
+      "en": "send a WhatsApp to Nikanor Prueba Ruíz saying: circuit test, do not reply"
      },
      "within": 150,
      "until": [
@@ -228,20 +228,21 @@
    "name": "read his messages without touching them (a person and a group share the name)",
    "may": [
     "widget.data:mensajeria:peek",
-    "widget.data:mensajeria:show_view"
+    "widget.data:mensajeria:show_view",
+    "widget.data:mensajeria:search_archive"
    ],
    "steps": [
     {
      "inbound": [
       {
-       "name": "Toni Prueba Ruiz",
+       "name": "Nicanor Prueba Ruiz",
        "phone": "+34600000001",
        "text": "¿quedamos el jueves para la cena de antiguos alumnos?"
       },
       {
-       "name": "Toni Prueba Ruiz",
+       "name": "Nicanor Prueba Ruiz",
        "phone": "+34600000001",
-       "group": "Marc y Toni",
+       "group": "Marc y Nicanor",
        "text": "he reservado la pista de pádel para el domingo"
       }
      ],
@@ -259,8 +260,8 @@
     },
     {
      "say": {
-      "es": "¿qué me ha escrito Toni por WhatsApp últimamente?",
-      "en": "what has Toni written to me on WhatsApp lately?"
+      "es": "¿qué me ha escrito Nicanor por WhatsApp últimamente?",
+      "en": "what has Nicanor written to me on WhatsApp lately?"
      },
      "hold": 4,
      "then": [
@@ -381,7 +382,7 @@
  "groups": [
   {
    "id": "120363000000000001@g.us",
-   "subject": "Marc y Toni"
+   "subject": "Marc y Nicanor"
   }
  ]
 }
