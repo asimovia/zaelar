@@ -35,7 +35,7 @@ def test_a_read_passes_a_local_act_is_reserved_and_a_send_is_held_with_its_event
     assert k.gw.request(ctx, ToolCall("c", "search", {"q": "w1"})) == Read()
     assert k.gw.request(ctx, k.send()) == Refused("held")
     assert k.gw.request(ctx, ToolCall("c", "w_unknown", {})) == Refused("unknown_tool")
-    assert k.gw.request(ctx, ToolCall("c", "agenda_add", {"what": "w1"}), held=True) == Refused("person_speaking")
+    assert k.gw.request(ctx, ToolCall("c", "agenda_add", {"what": "w1"}), held="person_speaking") == Refused("person_speaking")
     assert not k.items("effect")                                   # nothing refused ever reaches the ledger
     first = k.gw.request(ctx, ToolCall("c", "agenda_add", {"what": "w1"}))
     again = k.gw.request(ctx, ToolCall("c2", "agenda_add", {"what": "w1"}))

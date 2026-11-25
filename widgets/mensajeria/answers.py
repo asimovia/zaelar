@@ -3,6 +3,7 @@ read through the module (`_d.<name>`) so a patch on `data` still governs it; `da
 from __future__ import annotations
 
 from widgets.mensajeria import data as _d
+from widgets.contract import ASKS_WHICH
 
 
 def answer_action(action: str, payload: dict | None = None) -> dict | None:
@@ -42,7 +43,7 @@ def _message_by_number(payload: dict) -> dict | None:
     items = _d._renumber(_d.load_db().get("items", []))
     if any((n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid) for it in items):
         return None
-    return {"ok": False, "error": _no_message(n)}
+    return {"ok": False, **ASKS_WHICH, "error": _no_message(n)}
 
 
 def _by_number(action: str, payload: dict) -> dict:
@@ -58,7 +59,7 @@ def _by_number(action: str, payload: dict) -> dict:
     else:
         hit = hide_target(db, n)
     if not hit:
-        return {"ok": False, "error": no_row(n)}
+        return {"ok": False, **ASKS_WHICH, "error": no_row(n)}
     return {"ok": True, "result": {"will": action, "chat": hit[2], "platform": hit[0]}}
 
 
@@ -180,7 +181,7 @@ def _archive_or_trash(action: str, payload: dict) -> dict | None:
     hit = next((it for it in items
                 if (n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid)), None)
     if hit is None:
-        return {"ok": False,
+        return {"ok": False, **ASKS_WHICH,
                 "error": _no_message(n)}
     if hit.get("platform") != "email":
         return {"ok": False,

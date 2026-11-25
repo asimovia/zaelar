@@ -46,13 +46,22 @@ class Claimed:
 
 @dataclass(frozen=True)
 class Refused:
-    reason: str      # unknown_tool · undeclared · held · person_speaking · unsealed · no_authority · write_disabled …
+    reason: str      # unknown_tool · undeclared · held · person_speaking · asked_which · unsealed · no_authority · write_disabled …
 
 
 #: what a refusal's reason means for the model's next step, read beside the reason (a bare `unsealed` was repeated to
 #: the run's step cap); the rule that refuses is unchanged
 WHY = {"unsealed": "his newest entry was cut off before he finished it, so nothing is done on it yet: do not repeat "
-                   "this act — wait for him to finish, or ask him to say the end again"}
+                   "this act — wait for him to finish, or ask him to say the end again",
+       "asked_which": "an act this answer made was refused asking him WHICH: nothing more is done until he answers — "
+                      "read if you need to, then ask him; never pick another one yourself"}
+
+#: why a run's acts are held (`Running.actions_held`, None = not held): he is speaking — lifted when his voice ends —,
+#: or an act of this answer was refused asking him which (`ASKS` in its result) — held until his next words, which
+#: are another run.
+PERSON_SPEAKING, ASKED_WHICH = "person_speaking", "asked_which"
+#: the mark a refused act's result carries when what he named is not there or is several: the refusal is a question
+ASKS = ("asks", "which")
 
 
 Decision = Read | Claimed | Refused
@@ -106,10 +115,10 @@ class Gateway:
 
     # ── one tool call ───────────────────────────────────────────────────────────────────────────────────────────
 
-    def request(self, ctx: A.RunCtx, call: ToolCall, *, held: bool = False) -> Decision:
+    def request(self, ctx: A.RunCtx, call: ToolCall, *, held: str | None = None) -> Decision:
         """One tool call of a run: a read passes; a local act is reserved (`Claimed`, or the reservation's refusal);
-        an act that leaves is refused (`held`) — and every act while the person speaks, with that reason. The model's
-        `on` is telemetry, never authority."""
+        an act that leaves is refused (`held`) — and every act while the run's acts are held, with the hold's reason
+        (`PERSON_SPEAKING`, `ASKED_WHICH`). The model's `on` is telemetry, never authority."""
         spec = self.specs().get(call.name)
         hint = call.args.get("on")
         if spec is None:
@@ -122,7 +131,7 @@ class Gateway:
             self._flush()
             return Read()
         elif held:
-            reason = "person_speaking"
+            reason = held
         elif spec.effect_class is EffectClass.WRITE:
             return self.reserve(ctx, call)
         else:

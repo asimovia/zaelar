@@ -235,7 +235,8 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
         mid = payload.get("messageId")
         if not any((n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid) for it in items):
             from .actions.open import no_row      # never on a row that is not there, never another one in its place
-            return {"ok": False, "error": no_row(n) if n is not None else "no encuentro ese mensaje: ¿cuál quiere?",
+            from widgets.contract import ASKS_WHICH
+            return {"ok": False, **ASKS_WHICH, "error": no_row(n) if n is not None else "no encuentro ese mensaje: ¿cuál quiere?",
                     **view_data()}
         keep = []
         for it in items:

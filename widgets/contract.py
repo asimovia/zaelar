@@ -58,6 +58,9 @@ from .refs import _OPTIONAL_RE  # noqa: E402,F401
 
 #: The refusal's machine-readable reason. Stable: tests and the observability line read it.
 SELECTOR_MISSING = "selector_missing"
+#: a refusal that is a QUESTION to him — what he named is not there, or is several, or he named none: no act of
+#: this answer runs after it, only reads, until his next words (`conversation.gateway.outbox.ASKS`)
+ASKS_WHICH = {"asks": "which"}
 #: The guard could not judge the call (V2-710 T0.3). Distinct from `selector_missing` on purpose: that one
 #: says «name which one», this one says «I could not check, so I did not do it» — a different thing for the
 #: caller to act on, and a different thing for the operator to hear.
@@ -385,6 +388,7 @@ def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
         return {
             "ok": False,
             "error": SELECTOR_MISSING,
+            **ASKS_WHICH,
             "field": field,
             "widget": wid,
             "action": act,

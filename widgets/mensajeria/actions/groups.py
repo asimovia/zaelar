@@ -233,7 +233,8 @@ def _a_hide(action, payload) -> dict:
     target = hide_target(db, payload.get("n"))
     if not target or not target[0] or target[1] is None:
         from .open import no_row
-        return {"ok": False, "error": no_row(payload.get("n")), **_d.view_data()}
+        from widgets.contract import ASKS_WHICH
+        return {"ok": False, **ASKS_WHICH, "error": no_row(payload.get("n")), **_d.view_data()}
     platform, chat_id, group = target
     key = (platform, str(chat_id))
     muted = db.get("muted_channels", [])

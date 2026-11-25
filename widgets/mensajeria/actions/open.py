@@ -77,7 +77,8 @@ _SEVERAL_MAX = 6
 
 def several(match: dict) -> dict:
     """The answer when a name means several chats: which ones, for him to choose (never one chosen for him)."""
-    return {"ok": False, "candidates": match["several"],
+    from widgets.contract import ASKS_WHICH
+    return {"ok": False, **ASKS_WHICH, "candidates": match["several"],
             "error": "hay varios chats con ese nombre: " + "; ".join(match["several"])
                      + " — pregúntale cuál y vuelve a llamar a open con el nombre entero o con `platform`"}
 
@@ -264,7 +265,8 @@ def _a_readchat(action, payload) -> dict:
     db = _d.load_db()
     match = row_at(db, payload.get("n")) if payload.get("n") is not None else None
     if not match:          # a write in his real app: never on a row that is not there
-        return {"ok": False, "error": no_row(payload.get("n")), **_d.view_data()}
+        from widgets.contract import ASKS_WHICH
+        return {"ok": False, **ASKS_WHICH, "error": no_row(payload.get("n")), **_d.view_data()}
     key = (match["platform"], str(match["chatId"]))
     pending = db.get("pending_read", [])
     keep = []

@@ -27,7 +27,7 @@ from conversation.composer import compose, snapshot, timeline, view_from
 from conversation.composer.blocks import entry_facts
 from conversation.gateway import dispatch
 from conversation.gateway.authority import RunCtx, whole
-from conversation.gateway.outbox import WHY, Claimed, Read
+from conversation.gateway.outbox import ASKED_WHICH, ASKS, WHY, Claimed, Read
 from conversation.inbox.mailbox import MONOLOGUE, Batch
 from conversation.inbox import ordering
 from conversation.manager import claims as CL
@@ -450,6 +450,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
                             data={**standing, "repeat": claimed.repeat})
     if result.status != "ok":
         r.acts_refused.append(call.name)
+        if isinstance(result.data, dict) and result.data.get(ASKS[0]) == ASKS[1]:
+            r.actions_held = ASKED_WHICH     # a refusal that asks him which: no other act this answer, only reads
     elif isinstance(result.data, dict) and result.data.get("says") == DOOR and met(result.data):   # its door's own
         r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
     return result

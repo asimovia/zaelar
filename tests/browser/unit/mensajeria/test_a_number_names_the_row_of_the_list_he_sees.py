@@ -106,7 +106,8 @@ def test_a_write_by_number_on_a_row_that_is_not_there_names_only_that_row_and_wr
     """2026-11-25, on his engine: «márcame como leído el chat 99» was refused with «vuelve a llamar con el `n` de una fila
     que esté en ella», and the model marked row 22 of his real WhatsApp instead. A write in his apps by a number the
     list he sees does not have is refused naming ONLY that number and asking which — no other row named or invited —
-    before the owner runs it and when it runs, and nothing is written."""
+    before the owner runs it and when it runs, and nothing is written — and the refusal is marked as a question to him
+    (`asks: which`), which holds every other act of that answer (node 13.194)."""
     import re
     data.apply_action("show_view", screen)
     before = {k: data.load_db().get(k) for k in ("items", "pending_read", "pending_archive", "pending_trash",
@@ -115,5 +116,6 @@ def test_a_write_by_number_on_a_row_that_is_not_there_names_only_that_row_and_wr
         assert got and got["ok"] is False, (action, got)
         assert re.findall(r"\d+", got["error"]) == ["99"], f"{action} names another row: {got['error']}"
         assert "vuelve a llamar" not in got["error"], f"{action} invites a retry on another row: {got['error']}"
+        assert got.get("asks") == "which", f"{action}'s refusal is not marked as a question: it holds nothing (13.194)"
     after = {k: data.load_db().get(k) for k in before}
     assert after == before, f"{action} wrote something for a row that is not there"

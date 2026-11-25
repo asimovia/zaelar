@@ -44,7 +44,8 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     if not wactions.direct(offered[action], action, offered):  # work: a task with his words, never its fields
         return card, action, {"_work": True}
     if not (got := refs.resolve_ids(base, action, payload)).ok:   # a name where an id goes: its row's, or he is asked
-        return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one",
+        from widgets.contract import ASKS_WHICH
+        return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one", **ASKS_WHICH,
                                      "candidates": got.candidates})
     return card, action, got.payload
 
@@ -226,6 +227,8 @@ def receipt(card: str, res: dict, ok: bool) -> dict:
     if not ok:
         from nucleo.request import refusal_line
         out["why"] = refusal_line.speakable(card, res) or str(res.get("error") or res.get("message") or "refused")
+        if res.get("asks"):
+            out["asks"] = res["asks"]          # a question to him holds the answer's acts: never cut with the fields
     return out
 
 

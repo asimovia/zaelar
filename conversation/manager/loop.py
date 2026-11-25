@@ -23,7 +23,7 @@ from conversation.ear import signals as S
 from conversation.gateway import dispatch
 from conversation.gateway.authority import RunCtx
 from conversation.gateway import seal as SEAL
-from conversation.gateway.outbox import Gateway
+from conversation.gateway.outbox import PERSON_SPEAKING, Gateway
 from conversation.inbox import Inbox
 from conversation.ledger import Book
 from conversation.ledger.book import BookTx
@@ -48,7 +48,7 @@ class Running:
     batch_seq: int = 0
     claimed: bool = False
     interrupt: str | None = None          # superseded · cancelled · stalled
-    actions_held: bool = False
+    actions_held: str | None = None       # why its acts are held (`outbox.PERSON_SPEAKING` · `ASKED_WHICH`), or not
     entries: tuple = ()                   # (close, device) of the person's entries in the batch
     publish_at: int | None = None         # not before: the grace of its voice entries (the model's reading, or the marks')
     parked: tuple | None = None           # (text, steps, batch, reason): an order waiting for its grace (text None: silent)
@@ -273,8 +273,8 @@ class Conversation:
         for op in policy.decide(o, self.state, claimed=bool(self.current and self.current.claimed)):
             if op is Op.WAIT_BEHIND_VOICE:
                 self.inbox.voice_open(o.intervention_id, o.t_ms, o.endpoint, o.successor)
-            elif op is Op.ACTIONS_WAIT and self.current is not None:
-                self.current.actions_held = True        # an act asked for while they speak is refused with that reason
+            elif op is Op.ACTIONS_WAIT and self.current is not None and not self.current.actions_held:
+                self.current.actions_held = PERSON_SPEAKING   # an act asked for while they speak is refused with that reason
             elif (op is Op.HOLD_FOR_VOICE and self.current is not None
                   and run.resumed(self, self.current, o.intervention_id, o.endpoint, o.t_ms)):
                 self.current.interrupt = "resumed"      # stop it at its next checkpoint; its batch waits for that voice
@@ -301,8 +301,8 @@ class Conversation:
     def _voice_done(self, endpoint: str) -> None:
         if endpoint in self.speaking_on:
             self.speaking_on.discard(endpoint)
-        if self.current is not None and not self.speaking_on:
-            self.current.actions_held = False
+        if self.current is not None and not self.speaking_on and self.current.actions_held == PERSON_SPEAKING:
+            self.current.actions_held = None            # only its own hold: a question to him waits for his words
 
     def _apply(self, env: E.Envelope, ops: tuple[Op, ...]) -> None:
         for op in ops:

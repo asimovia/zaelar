@@ -75,7 +75,8 @@ def _a_archive(action, payload) -> dict:
     hit = next((it for it in items
                 if (n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid)), None)
     if hit is None:
-        return {"ok": False,
+        from widgets.contract import ASKS_WHICH
+        return {"ok": False, **ASKS_WHICH,
                 "error": _no_message(n),
                 **_d.view_data()}
     if hit.get("platform") != "email":
