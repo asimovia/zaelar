@@ -71,7 +71,7 @@ def confirm(entry: dict | None, wait_s: float | None = None) -> str:
     if not entry:
         return _verdict.UNVERIFIABLE.name
     if (ended := _verdict.of(entry.get("status"))) is not None and ended.ending:   # the door already wrote its ending
-        return _verdict.UNVERIFIABLE.name if ended is _verdict.UNDECLARED else ended.name   # one receipt, one verdict
+        return {_verdict.UNDECLARED: _verdict.UNVERIFIABLE, _verdict.CANNOT: _verdict.UNMET}.get(ended, ended).name   # one verdict, of the four
     deadline = time.time() + (state_render.PENDING_S if wait_s is None else max(0.0, float(wait_s)))
     while True:
         mark = screen_orders.heard()

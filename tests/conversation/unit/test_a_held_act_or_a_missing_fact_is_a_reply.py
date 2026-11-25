@@ -25,10 +25,19 @@ def test_the_orders_say_what_no_reply_is_for_and_that_a_held_act_is_a_reply():
     assert orders.startswith("reply(text, claims, complete, later) | no_reply(reason, complete)")
     assert "no_reply: an entry not addressed to you (noise, someone else)" in orders
     assert "one to you, even «forget it», gets at least a word or two" in orders     # a voice batch closed silent
-    assert "said as playing, or on a device, only when its receipt or STATE confirms it" in orders   # a song said playing, unheard
+    assert "an act is said done only on done: met" in orders     # «open the group», said «open» over a queue
+    assert "started: asked, unseen — said so, never redone in this answer" in orders   # nine `open`s in one answer
     assert "complaint about what did not happen («I hear nothing») is that act done whole, never a question" in orders
     assert "an act held or refused, or a fact missing: say so or ask for it" in orders
     assert "a fault or wish you can't fix: offer note_for_support, sent on his yes" in orders   # his feedback reaches the list
+
+
+def test_with_the_switch_off_the_act_line_is_the_one_from_before(monkeypatch):
+    from nucleo import circuit
+    monkeypatch.setattr(circuit, "receipt_waits", lambda: False)
+    orders = _lines()["ORDERS"]
+    assert "said as playing, or on a device, only when its receipt or STATE confirms it" in orders   # a song said playing, unheard
+    assert "only on done: met" not in orders
 
 
 def test_complete_is_whether_the_thought_is_finished_not_whether_it_can_be_answered():

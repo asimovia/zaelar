@@ -15,8 +15,10 @@ from conversation.ports import ToolSpec
 #: (history in git): the stops among the orders (650), STYLE and the narrower stop rule (750), `read_state` and `read_widget`'s
 #: actions (800), the turn's shape in STYLE (850), and on 2026-11-23 what a reply to him owes — never silent, a widget's act
 #: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979);
-#: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027)
-MAX_TOKENS = 1030
+#: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027);
+#: on 2026-11-25 an act is said by the verdict its receipt carries, `done`, a started one never redone in the same
+#: answer (F-A: 1038)
+MAX_TOKENS = 1038
 
 #: the only lines a prefix carries, in this order
 #: the state field the prefix names him by (PERSON): HIM does not say it again
@@ -52,7 +54,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
         "ORDERS": "reply(text, claims, complete, later) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you (noise, someone else); one to you, even «forget it», "
                   "gets at least a word or two; by voice only what he asked; older news only if asked or needed; "
-                  "a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else being put on or not started; "
+                  f"{_said_done()}; "
                   "an entry to you that makes no sense (a broken transcription): ask what he meant, never repeat your "
                   "last answer unless asked; "
                   "his ask again or complaint about what did not happen («I hear nothing») is that act done whole, never a question; typed «can you "
@@ -69,6 +71,17 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
     told = "; ".join(f"{ch}: {v}" for ch, v in sorted((budget or {}).items()))
     lines["LENGTH"] = f"{told}; longer only when asked" if told else "as the answer needs"
     return "\n".join(f"{k}: {lines[k]}" for k in LINES)
+
+
+def _said_done() -> str:
+    """How an act is said: by the verdict its receipt carries (`done`, F-A) — with `circuit.receipt_waits` off, the line
+    from before it."""
+    from nucleo import circuit
+    if not circuit.receipt_waits():
+        return ("a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else "
+                "being put on or not started")
+    return ("an act is said done only on done: met; started: asked, unseen — said so, never redone in this answer; "
+            "unverifiable: done, unchecked; unmet: what is missing")
 
 
 def held_acts(catalog: list[ToolSpec] = ()) -> tuple[str, ...]:

@@ -1414,3 +1414,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 57  # same cause, and his contr
 _TOTAL_MAX += 50    # 2026-11-25 D11 review (13.193): a range is no identifier («1936-1939»: one dash between two numbers, `figures._a_range`); a phone is read however it is written — its own run of groups joined by a space, a point, a dash, a parenthesis, never a number written as one nor a date (`figures.identifiers`/`_a_number`/`_a_date`); a prefix or not, one holding the other is his; two preferences, identifiers on and declared figures off; a declared one said as a person says it (`_value_in`); the cut says how many sentences it took
 _PACKAGE_CEILINGS["conversation"] += 7    # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 43  # same cause
+_TOTAL_MAX += 13    # 2026-11-25 F-A (13.84): the prompt's ORDERS line says an act by the verdict its receipt carries (`done`), behind `circuit.receipt_waits` (`prefix._said_done`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 13  # same cause
