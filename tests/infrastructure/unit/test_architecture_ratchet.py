@@ -1487,3 +1487,5 @@ _TOTAL_MAX -= 289    # same, measured
 _PACKAGE_CEILINGS["conversation"] += 30   # 2026-11-25 (13.186, same order): an answer whose acts only handed his words on is the cover line alone — said at the tool's seam, or as the reply when it did not sound — never the model's words about a task it did not read (`cover.handed`, the receipt's `says: cover`); a receipt whose verdict is `started` is no unstarted promise
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # same cause: `task_say`'s receipt carries the mark and keeps it
 _TOTAL_MAX += 32     # same, measured
+_PACKAGE_CEILINGS["nucleo/cli"] += 14    # 2026-11-25 (2.1826, same order): ONE question per row — a question of the worker's own inherits the act the row's question before it retained and he never decided (`worker_api_asks._held_undecided`), so his yes to it runs that act with no third question
+_TOTAL_MAX += 14     # same, measured

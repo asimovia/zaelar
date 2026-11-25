@@ -41,16 +41,30 @@ from nucleo.circuit.asker import (  # noqa: E402,F401 — one asker for the work
 )
 
 
+def _held_undecided(uid: str) -> dict:
+    """The act the row's last question retained, while he has not decided it: not refused, not confirmed, not run."""
+    prev = _artefact(uid)
+    ran = isinstance(prev.get("result"), dict) and prev["result"].get("ok")
+    held = prev.get("retained") or {}
+    return held if held.get("action") and not (prev.get("inline") or prev.get("declined") or prev.get("confirmed")
+                                               or ran) else {}
+
+
 def _register_ask(rec, question: str, action: str = "ask_user", retained: dict | None = None,
                   options: list | None = None, remote: dict | None = None, ask_id: str = "") -> str:
     """Record a question (ask_user or an act's CONFIRM, §v3·K): the row WAITS, the retained act is an artefact, and
-    `worker.ask` is emitted. The session is marked parked: its process ends and an answer resumes it by id."""
+    `worker.ask` is emitted. The session is marked parked: its process ends and an answer resumes it by id. ONE
+    question per row: a question of the worker's own, with no answers declared, INHERITS the act the row's question
+    before it retained and he never decided — it asks his yes for it now (he answered «read it to me», the worker
+    read it and asked again: his yes to THAT runs the act, once)."""
     _m._prune()
     corr = ask_id or _m._new_corr(rec.task_id, action)
     uid = str(getattr(rec, "uid", "") or "")
     opts = [str(o) for o in (options or []) if str(o or "").strip()]
+    inherited = {} if retained or opts or remote else _held_undecided(uid)
     entry = {"corr_id": corr, "ask_id": corr, "task_id": str(rec.task_id), "uid": uid, "action": action,
-             "question": question, "state": "pending", "answer": "", "result": None, "retained": retained or {},
+             "question": question, "state": "pending", "answer": "", "result": None,
+             "retained": retained or inherited, **({"kind": "consent"} if inherited else {}),
              "options": opts, "session": str(getattr(rec, "native_sid", "") or ""), "created": time.time(),
              **({"remote": remote, "kind": "clarify"} if remote else {})}   # a network agent asks (`mesh_jobs`)
     _m._ACTS[corr] = entry
