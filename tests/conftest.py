@@ -148,6 +148,20 @@ def _jev_never_reaches_the_network_and_starts_closed():
 
 
 @pytest.fixture(autouse=True)
+def _composers_never_reach_the_network(monkeypatch):
+    """A finished errand's spoken line (`spoken_delivery.line`) and its turn into the session's language
+    (`spoken_lang`) are small PAID model calls. Inside the suite they compose nothing, so a delivery is its summary —
+    measured twice (2026-09-29, 2026-11-25): on a machine with a model configured the delivery was rewritten by a real
+    call. Tests of the composers turn them back on and fake the client. `ZAELAR_TEST_LLM_LIVE=1` lets them through."""
+    import os
+    if os.environ.get("ZAELAR_TEST_LLM_LIVE") != "1":
+        from i18n import spoken_lang
+        from nucleo.workers import spoken_delivery
+        monkeypatch.setattr(spoken_delivery, "LIVE", False)
+        monkeypatch.setattr(spoken_lang, "LIVE", False)
+
+
+@pytest.fixture(autouse=True)
 def _a_worded_line_never_reaches_the_network(monkeypatch):
     """`nucleo/wording.py` hands every fact the engine says to a PAID model (V2-933). Inside the suite it answers
     nothing, so each line is its plain fallback — deterministic, offline. The tests of the wording itself give it

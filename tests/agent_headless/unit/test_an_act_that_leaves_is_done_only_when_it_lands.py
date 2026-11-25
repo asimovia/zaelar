@@ -147,11 +147,6 @@ def test_an_act_that_leaves_with_no_end_state_is_unverifiable(monkeypatch):
     assert "calendar provider" in row["outcome"], "the declared reason travels with the row"
 
 
-def test_an_act_that_stays_on_the_machine_with_no_end_state_stays_undeclared(monkeypatch):
-    row = _run_door(monkeypatch, "agenda", "delete_meeting", {"title": "call"})
-    assert row["verdict"] == "undeclared"
-
-
 # ── the pulse: no echo within the grace is unconfirmed, said now ───────────────────────────────────────────────
 
 def test_a_send_with_no_echo_past_the_grace_is_said_unconfirmed_not_failed(monkeypatch):

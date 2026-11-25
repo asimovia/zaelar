@@ -69,8 +69,9 @@ def test_an_op_on_an_instance_is_judged_on_that_instance(seeded):
     assert verify._clauses(dw)[1][0]["widget"] == "results::abc-ls1"
 
 
-def test_an_add_that_found_nothing_new_is_not_declared_a_failure():
+def test_an_add_that_found_nothing_new_is_not_declared_a_failure(seeded):
     """Demo pass 70, I2: the picture lane added the new photos, the model's own `add` then merged nothing new, and
-    «items changed» read unmet — the circuit said «I couldn't pull those up» over photos on screen."""
+    «items changed» read unmet — the circuit said «I couldn't pull those up» over photos on screen. Since D3
+    (2026-11-25) every act declares an end state, so `add` has one: with nothing new merged it must not read unmet."""
     from nucleo.circuit import spec
-    assert spec.template_of("imagenes", "add") is None
+    assert verify.check(spec.render("imagenes", "add", {"items": []})) is not False
