@@ -1,0 +1,80 @@
+"""«Ábreme el grupo 3»: a number names the row of the list he SEES, and nothing else (plan «widgets-protocolo-y-estado»
+§4: the widget resolves its own targets).
+
+With a platform's chat list on screen (WhatsApp groups, Telegram channels), `open {n}` opened the n-th row of the MAIN
+list, a different conversation, and `readchat {n}` marked that other one read in his real app. Now the number counts
+the rows the platform list shows, under its kind filter; with the main list on screen it is the main list's number,
+as before. Invented chats only.
+
+Disarm: `row_at` reads only the main list → the group asked by its number is another chat → red.
+"""
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from connectors.messaging import store as msgstore
+from widgets import store as wstore
+from widgets.mensajeria import data
+
+
+@pytest.fixture(autouse=True)
+def _isolated_store(tmp_path, monkeypatch):
+    from nucleo import consent
+    monkeypatch.setattr(wstore, "DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path / "ws"))
+    consent._reset_for_tests()
+    db = data.load_db()
+    db["platforms"] = {"whatsapp": {"status": "connected"}, "telegram": {"status": "connected"}}
+    now = time.time()
+    db["items"] = [{"n": i + 1, "platform": "email", "chatId": f"m{i}@example.com", "from": f"Correo {i}",
+                    "body": "hola", "ts": now - 60 * i, "messageId": f"e{i}"} for i in range(5)]
+    wstore.save("mensajeria", db)
+    for platform, rows in {
+        "whatsapp": [("Ana Ruiz", "person"), ("Proyecto Faro", "group"), ("Luis Gil", "person"),
+                     ("Cena del jueves", "group"), ("Club de lectura", "group")],
+        "telegram": [("Noticias Tech", "channel"), ("Marta Sol", "person"), ("Avisos del barrio", "channel")],
+    }.items():
+        msgstore.add_chats(platform, {"chats": [{"chatId": f"{platform}-{i}", "name": name, "kind": kind,
+                                                 "ts": now - 3600 * (i + 1), "unread": 0}
+                                                for i, (name, kind) in enumerate(rows)],
+                                      "before": None, "nextBefore": None, "complete": True})
+    yield
+    consent._reset_for_tests()
+
+
+@pytest.mark.parametrize("platform,kind,n,opens", [
+    ("whatsapp", "group", 3, "whatsapp-4"),        # the third GROUP: Club de lectura
+    ("whatsapp", "all", 2, "whatsapp-1"),          # the second row of the whole list: Proyecto Faro
+    ("telegram", "channel", 2, "telegram-2"),      # the second channel: Avisos del barrio
+])
+def test_a_number_on_a_platform_list_opens_that_row(platform, kind, n, opens):
+    data.apply_action("show_view", {"platform": platform, "kind": kind})
+    out = data.apply_action("open", {"n": n})
+    assert out.get("ok") is not False, out.get("error")
+    assert str(data.load_db()["active_chat"]["chatId"]) == opens
+
+
+def test_past_the_end_of_the_list_opens_nothing():
+    data.apply_action("show_view", {"platform": "whatsapp", "kind": "group"})
+    out = data.apply_action("open", {"n": 4})
+    assert out.get("ok") is False and not data.load_db().get("active_chat")
+
+
+def test_marking_a_chat_read_by_number_reaches_the_row_he_sees():
+    data.apply_action("show_view", {"platform": "telegram", "kind": "channel"})
+    db = data.load_db()
+    db["items"].append({"platform": "telegram", "chatId": "telegram-2", "from": "Avisos del barrio", "body": "x",
+                        "ts": time.time(), "messageId": "t1"})
+    wstore.save("mensajeria", db)
+    data.apply_action("readchat", {"n": 2})
+    read = data.load_db().get("pending_read") or []
+    assert [k for k in read if "telegram-2" in str(k)], read
+    assert not [k for k in read if "@example.com" in str(k)], "a row of the main list was marked instead"
+
+
+def test_with_the_main_list_on_screen_the_number_is_the_main_lists():
+    data.apply_action("show_view", {"platform": "all"})
+    data.apply_action("open", {"n": 2})
+    assert data.load_db()["active_chat"]["platform"] == "email"

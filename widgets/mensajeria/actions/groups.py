@@ -227,7 +227,8 @@ def _a_hide(action, payload) -> dict:
                     group = it.get("group") or it.get("from") or ""
                     break
         else:
-            match = next((c for c in _d._group_chats(_d._visible_items(db)) if c.get("n") == n), None)
+            from .open import row_at
+            match = row_at(db, n)
             if match:
                 platform, chat_id, group = match["platform"], match["chatId"], match["name"]
         if platform and chat_id is not None:

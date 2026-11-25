@@ -1448,3 +1448,5 @@ _TOTAL_MAX += 2     # 2026-11-25 widget protocol, contactos' pass (4.625): a tar
 _PACKAGE_CEILINGS["widgets"] += 2         # same cause
 _TOTAL_MAX += 5     # 2026-11-25 mensajeria (4.251): an open conversation stays open until he leaves it — only one that is nowhere any more (not held, not listed) closes by itself
 _PACKAGE_CEILINGS["widgets"] += 5         # same cause
+_TOTAL_MAX += 33    # 2026-11-25 mensajeria (4.628): a number names the row of the list he sees — the platform list's shown rows (`chatlist.shown`, as the card draws them) read by `open`, `readchat` and `hide` through one reader (`actions/open.row_at`)
+_PACKAGE_CEILINGS["widgets"] += 33        # same cause

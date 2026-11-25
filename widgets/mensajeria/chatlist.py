@@ -155,6 +155,23 @@ def more(db: dict, platform: str) -> dict:
     return {"shown": len(v["rows"]), "asked": asked, "complete": v["complete"]}
 
 
+def shown(db: dict, platform: str, kind: str = "all") -> list[dict]:
+    """The chat rows his platform list SHOWS, in its order, as the card draws them (`js/chats.js` `fill`): the list,
+    under his window criterion only what moved in it plus the conversations the thread store saw move, then the kind
+    filter. «The group 23» is the 23rd of these. His typed search is the card's own and not known here."""
+    from .views.chats import _activity_chats, _criteria_for
+    rows = view(db, platform)["rows"]
+    crit = _criteria_for(db, platform)
+    if crit:
+        cutoff = time.time() - float(crit["window_h"]) * 3600
+        ids = {str(r.get("chatId")) for r in rows}
+        moved = [{"chatId": a["chatId"], "name": a["name"], "kind": "group" if a.get("isGroup") else "person",
+                  "ts": a["lastTs"], "unread": a["unread"]}
+                 for a in _activity_chats(db, platform, crit["window_h"]) if str(a["chatId"]) not in ids]
+        rows = sorted([r for r in rows if float(r.get("ts") or 0) >= cutoff] + moved, key=lambda r: -float(r.get("ts") or 0))
+    return [r for r in rows if matches(r, kind or "all")]
+
+
 def row(db: dict, platform: str, chat_id) -> dict | None:
     """The index row of one chat, or None."""
     r = (((db.get("chat_index") or {}).get(platform) or {}).get("rows") or {}).get(str(chat_id))

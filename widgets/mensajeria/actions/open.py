@@ -86,7 +86,7 @@ def resolve_ref(db: dict, n, name, platform: str = ""):
     the last find («open it»)."""
     lf = _d.last_found(db)
     if n is not None:      # `n` addresses the LIST on screen and nothing else: never guess a conversation outside it
-        return next((c for c in _d._group_chats(_d._visible_items(db)) if c.get("n") == n), None)
+        return row_at(db, n)
     named = _d._one_named(_d._chats_named(db, name, platform)) if name else []
     if len(named) > 1:     # several chats answer to that name: he is asked which, none is picked for him
         return {"several": [f"{c.get('name')} ({c.get('platform')})" for c in named[:_SEVERAL_MAX]]}
@@ -98,6 +98,21 @@ def resolve_ref(db: dict, n, name, platform: str = ""):
         if not name or words(name) & words(" ".join(str(lf.get(k) or "") for k in ("name", "chatId", "subject"))):
             match = {"platform": lf["platform"], "chatId": lf["chatId"]}
     return match
+
+
+def row_at(db: dict, n):
+    """The conversation at place `n` of the list he SEES: a platform's chat list (WhatsApp, Telegram — its kind filter
+    and window included) when that is on screen, else the main list's numbering. None past its end."""
+    view = db.get("view") or {}
+    platform = str(view.get("platform") or "")
+    if platform in _cl.KINDS and not db.get("active_chat"):
+        try:
+            i = int(n)
+        except (TypeError, ValueError):
+            return None
+        rows = _cl.shown(db, platform, str(view.get("kind") or "all"))
+        return {**rows[i - 1], "platform": platform} if 0 < i <= len(rows) else None
+    return next((c for c in _d._group_chats(_d._visible_items(db)) if c.get("n") == n), None)
 
 
 # Open/close a chat thread: pure navigation by click or voice (N = the CHAT `n`; see _group_chats), or by NAME
@@ -246,7 +261,7 @@ def _a_readchat(action, payload) -> dict:
     n = payload.get("n")
     if n is not None:
         db = _d.load_db()
-        match = next((c for c in _d._group_chats(_d._visible_items(db)) if c.get("n") == n), None)
+        match = row_at(db, n)
         if match:
             key = (match["platform"], str(match["chatId"]))
             pending = db.get("pending_read", [])
