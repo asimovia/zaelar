@@ -139,6 +139,17 @@ def test_not_this_one_picks_another_by_its_owner_and_it_plays_there(world):
     assert by_number["ok"] and calls["played"][-1]["context_uri"] == "spotify:show:sh1"
 
 
+def test_what_his_search_found_is_what_play_result_picks_from(world):
+    """Circuit C03 (2026-11-25): `search` answered with candidates and kept only the catalogue, so the `play_result` that
+    followed found «no search results on the widget». The card keeps the numbered candidates its answer gave."""
+    calls, _ = world
+    from widgets.musica import browse
+    found = browse.a_search("search", {"query": "Sueñacuentos"})
+    out = browse.a_play_result("play_result", {"item": "irene"})
+    assert found["candidates"] and out["ok"] and out["owner"] == "irene", out
+    assert calls["played"][-1]["context_uri"] == "spotify:playlist:pl2"
+
+
 def test_two_rows_carrying_his_words_are_asked_never_guessed(world):
     from widgets.musica import browse
     browse.after_play("Sueñacuentos", music.control("play", "Sueñacuentos", kind="list"))

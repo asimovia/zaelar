@@ -46,13 +46,13 @@ def a_search(action: str, p: dict) -> dict:
         return held
     got = media.find_media(query, catalogue=_catalogue, video=False)   # the one ranking voice, card and worker share
     res = held or {"query": query, "source": ""}
-    _keep("search", res, {"kind": "search", "id": ""})
+    # What can be PLAYED, best fit first (V2-860 T2.4), kept on the card too: `play_result` picks from it (C03).
+    cands = [media.public(c) for c in got["candidates"][:6]]
+    _keep("search", {**res, "candidates": cands}, {"kind": "search", "id": ""})
     counts = {k: len(res.get(k) or []) for k in ("tracks", "artists", "albums", "playlists", "shows")}
-    out = {"ok": True, "query": query, "source": res.get("source", ""), **counts}
+    out = {"ok": True, "query": query, "source": res.get("source", ""), **counts, "candidates": cands}
     # What the turn can NAME without a second look: the first few songs, the first artist and album.
     out["top"] = [f"{t.get('title')} — {t.get('artist')}".strip(" —") for t in (res.get("tracks") or [])[:3]]
-    # …and what can be PLAYED, best fit first, each with its own handle (`play_album {uri}` for a whole) (V2-860 T2.4).
-    out["candidates"] = [media.public(c) for c in got["candidates"][:6]]
     whole = media.named_whole(query, got["candidates"])
     if whole is not None:
         out["named"] = media.public(whole)
