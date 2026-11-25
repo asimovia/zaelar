@@ -30,7 +30,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[3]
-ASK_WAIT_S, ROUTE_WAIT_S, SETTLE_S = 150.0, 20.0, 6.0
+ASK_WAIT_S, ROUTE_WAIT_S, SETTLE_S = 100.0, 20.0, 6.0
+#: said first in every pass: a session's first turn carries the install's presentation, which is not what is measured
+WARM_UP = {"es": "Hola.", "en": "Hello."}
 
 
 class Timeline:
@@ -108,6 +110,7 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
     row = {"id": case["id"], "lang": case.get("lang", "es"), "pass": n, "expect": case["expect"],
            "expect_born": int(case.get("born", 0)), "text": case["text"]}
     try:
+        _say(eng, WARM_UP.get(row["lang"], WARM_UP["en"]), session)
         if case.get("open"):
             mark = tl.mark()
             opened = _say(eng, case["open"], session)
