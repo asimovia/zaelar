@@ -49,7 +49,7 @@ ENGINE = pathlib.Path(__file__).resolve().parents[3]
 
 #: Measured 2026-09-20, after V2-728 converted the five loops in the two files that had actually hung.
 #: EDIT DOWNWARD ONLY — converting one to `tests/waiting.until` is the celebration.
-MAX_ITERATION_BOUNDED_WAITS = 58
+MAX_ITERATION_BOUNDED_WAITS = 57
 
 #: Does this loop's body SLEEP? A `range()` loop that does not is an ordinary loop, not a wait. `sleep(0)` is a
 #: YIELD to the event loop (let N scheduled callbacks run), not a wait: it never polls a precondition, so it cannot

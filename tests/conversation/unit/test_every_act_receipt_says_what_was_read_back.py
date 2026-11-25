@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import threading
-import time
 
 import pytest
 
@@ -26,6 +25,7 @@ from conversation.ports import ToolResult
 from nucleo import circuit
 from nucleo.circuit import verify
 from nucleo.conversation_host import acts
+from tests.waiting import until_sync
 
 DESK = "desktop:d-t3"
 KINDS = ("canvas", "screen", "manifest", "started", "door", "unreadable")
@@ -141,11 +141,8 @@ def screen(monkeypatch):
 
     def answer(why: str) -> threading.Thread:
         def run():
-            for _ in range(100):
-                if (p := screen_orders.pending(DESK)):
-                    screen_orders.ack(DESK, [{"seq": p[-1]["seq"], "ok": why == "done", "why": why}])
-                    return
-                time.sleep(0.01)
+            p = until_sync(lambda: screen_orders.pending(DESK), "an order sent to the screen", timeout_s=2.0, poll_s=0.01)
+            screen_orders.ack(DESK, [{"seq": p[-1]["seq"], "ok": why == "done", "why": why}])
         t = threading.Thread(target=run)
         t.start()
         return t

@@ -25,6 +25,7 @@ import pytest
 
 from nucleo import circuit
 from nucleo.circuit import reported, spec, verify
+from tests.waiting import until_sync
 from voice import screens
 from widgets import screen_orders, state, state_decl, store
 
@@ -279,15 +280,11 @@ def _closed_card(surface, monkeypatch, *, front_answers: bool, refuses: bool = F
     monkeypatch.setattr(acts_widget, "_order", lambda op, wid, src, **k: shows.append(op) or screen_orders.issue(op, wid, [DEV]))
 
     def card():
-        for _ in range(200):
-            if (p := screen_orders.pending(DEV)):
-                screen_orders.ack(DEV, [{"seq": p[-1]["seq"], "ok": not refuses, "why": "refused" if refuses else "done"}])
-                if refuses:
-                    return
-                time.sleep(0.05)
-                surface("mensajeria", {"thread_open": f"{SAMPLE} ({SAMPLE})"})
-                return
-            time.sleep(0.01)
+        p = until_sync(lambda: screen_orders.pending(DEV), "the show order sent to the screen", timeout_s=4.0, poll_s=0.01)
+        screen_orders.ack(DEV, [{"seq": p[-1]["seq"], "ok": not refuses, "why": "refused" if refuses else "done"}])
+        if not refuses:
+            time.sleep(0.05)
+            surface("mensajeria", {"thread_open": f"{SAMPLE} ({SAMPLE})"})
     t = threading.Thread(target=card) if front_answers else None
     t and t.start()
     got = asyncio.run(acts_widget.widget_act({}, "x9"))
