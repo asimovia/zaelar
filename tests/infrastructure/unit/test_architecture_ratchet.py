@@ -1497,3 +1497,7 @@ _PACKAGE_CEILINGS["nucleo/pulse"] -= 43      # 2026-11-25 (2.1813, same order): 
 _PACKAGE_CEILINGS["nucleo/switchboard"] -= 3
 _PACKAGE_CEILINGS["nucleo (top)"] -= 6
 _TOTAL_MAX -= 52     # same, measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 27    # 2026-11-25 (2.1015, same order): a wait for his answer ends at his rule FOR THE ACT its question holds — the one period reader over that act's path (`waits.answer_wait_s(cls)`), the act's event type kept on the question when it is asked (`asker.event_of`), a wait rewritten keeps its deadline; a messaging act's question waits ten minutes (genesis `tasks.answer_wait_days`, generation 8)
+_PACKAGE_CEILINGS["nucleo/pulse"] += 1       # same: a wait shorter than a day is said in minutes
+_PACKAGE_CEILINGS["rules"] += 1              # same: a `tasks` knob declared per scope is one factory row per scope
+_TOTAL_MAX += 29     # same, measured

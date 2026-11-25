@@ -1,6 +1,6 @@
 {
   "_comment": "GENESIS RULES (V2-633) — the engine's shipped BASE conversational rules. This file is the factory default every install starts from; the operator overrides any of it by just SAYING so (set_style_directive -> style_policy.apply_directive persists the override in <workspace>/config/style.json, applied on the very next turn). Nothing here is per-user data: user overrides never live in this file.",
-  "generation": 7,
+  "generation": 8,
   "_generation": "V2-859 — the genome's GENERATION (was `version`). One integer for the whole genome (this file + i18n/genesis/<lang>/); `genome.identity()` names it with a hash of the canonical content, documentation keys stripped. A release that changes a gene bumps it; on boot a new generation absorbs the learned rows it now ships (`genome/absorb.py`).",
   "genome": {
     "_comment": "V2-859 T564 — what may cross from this agent to another: STRUCTURED genes only (route · nothing_serves · threshold), each with the evidence it needs here. Prose is never learned. `thresholds` is the closed list of knobs a learned value may move, with its bounds; a knob not listed here is never a gene.",
@@ -114,7 +114,8 @@
   },
   "tasks": {
     "_comment": "V2-851 — how long a task WAITS for his answer before the pulse closes it (`circuit.settle` → cancelled) and says so in one line («I closed X because you did not answer»), never silently. A global rule with readers (`nucleo/circuit/ledger.answer_wait_s`), not a constant: a row of his own at scope `global`, key `answer_wait_days`, wins over this default (rules/, V2-806).",
-    "answer_wait_days": 7,
+    "answer_wait_days": {"global": 7, "messaging": 0.006944},
+    "_answer_wait_days": "The same rule by the act the question holds — a scope of the rules table, read over that act's path (its domain, its channel, the act): the question of a messaging act holds words that go stale, so it waits 10 minutes (0.006944 days) and is then closed and said the same way. A row of his at the same scope and key wins.",
     "done_line": "When one of his tasks ends, tell him in ONE short sentence what happened: done, it opens with his language's word for done and a colon («Listo:», «Done:») and says what was done; not done, it never opens with «done» — it says what could not be done and with whom. Never a technical detail (a code, a path, a status, JSON); the detail only if he asks.",
     "recent_window_min": 60,
     "_recent_window_min": "INI-078 #5 — how long a task that ended is still listed in OPEN beside what is open, so his next words («not these, others») bring the SAME task back (`queue.recent`). A rule with readers: his own `global` row wins.",

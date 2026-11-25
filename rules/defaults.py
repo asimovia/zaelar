@@ -2,7 +2,7 @@
 
 Genesis (`nucleo/genesis.json`) is the one source: a `consent` gate per class in `consent.classes`, the global
 `ask_at` level and `intent_act_at`, a `voice` preference per knob of `style`, and a `global` preference per knob of
-`tasks` — and, only for an account with the conversation manager switched on, a `voice` preference per knob of
+`tasks` (a knob declared as `{scope: value}` is one preference per scope it names) — and, only for an account with the conversation manager switched on, a `voice` preference per knob of
 `conversation.prefs` (`conversation_rows`). A user row at the same scope and key runs after its default and wins; a default
 cannot be deleted, only overridden.
 """
@@ -43,8 +43,9 @@ def _build(genesis: dict, at: float) -> list[dict]:
         if not str(k).startswith("_"):
             out.append(_row(_scope.VOICE, "pref", str(k), v, "genesis", at))
     for k, v in (genesis.get("tasks") or {}).items():      # V2-851: how long a task waits for his answer, and the like
-        if not str(k).startswith("_"):
-            out.append(_row(_scope.GLOBAL, "pref", str(k), v, "genesis", at))
+        if not str(k).startswith("_"):                     # a knob refined by scope declares a value per scope
+            for scope, val in (v.items() if isinstance(v, dict) else ((_scope.GLOBAL, v),)):
+                out.append(_row(str(scope), "pref", str(k), val, "genesis", at))
     return out
 
 

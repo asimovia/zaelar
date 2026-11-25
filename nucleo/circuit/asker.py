@@ -51,6 +51,21 @@ def keep(uid: str, entry: dict) -> None:
         _note(e)
 
 
+def event_of(entry) -> str:
+    """The event type of the act a question holds (`messaging.send_new@whatsapp`): read once when it is asked and
+    kept on its entry, for the rules that are read by it (how long it waits). "" when it holds none."""
+    held = (entry or {}).get("retained") or {}
+    try:
+        from nucleo import on_his_behalf as _ob
+        from nucleo.workers import exit_risk
+        wid, act, inner = _ob._resolve(held.get("payload") or {}) if held.get("action") == "widget_data" else (
+            str(held.get("widget") or ""), str(held.get("action") or ""), held.get("payload") or {})
+        return exit_risk.klass(wid, act, inner) if wid and act else ""
+    except Exception as e:  # noqa: BLE001 — unread: the global rules stand
+        _note(e)
+        return ""
+
+
 def said(uid: str, ask_id: str) -> None:
     """Question `ask_id` of row `uid` was SAID to him: the mark every mouth that says a question writes, on its durable
     entry — it sounds once, a restart never repeats it, and one nobody answered never stands in front of a later one."""
@@ -213,13 +228,14 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     ask_id = str(entry.get("ask_id") or "")
     entry.setdefault("created", time.time())
     entry.setdefault("state", "pending")
+    entry.setdefault("event", event_of(entry))
     from nucleo.circuit import ask_trace          # ONE live question per act: the one before is superseded
     ask_trace.superseded(uid, artefact(uid), entry)
     keep(uid, entry)
     if uid:
         try:
             from nucleo.circuit import ledger
-            ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""))
+            ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""), cls=entry["event"])
         except Exception as e:  # noqa: BLE001
             _note(e)
     _subscribe()

@@ -60,7 +60,8 @@ class WorkersPulse:
             clarify_end.expired(now)
             for row in _tasks.expired_waits(now):
                 goal = _errand_title.provisional(row.get("title") or row.get("goal") or self._lang().generic_task, 48)
-                await notices.notify("zaelar", self._say("task_wait_expired", goal=goal, days=f"{row['days']:g}"),
+                key = "task_wait_expired" if row["days"] >= 1 else "task_wait_expired_minutes"
+                await notices.notify("zaelar", self._say(key, goal=goal, days=f"{row['days']:g}", minutes=row["minutes"]),
                                      key=f"task:{row['id']}:expired", kind="info")
             await lives_over(now, lambda goal: self._say("task_life_over", goal=goal), self._lang().generic_task)
         except Exception as e:  # noqa: BLE001 — the pulse never breaks on a sweep; it says it

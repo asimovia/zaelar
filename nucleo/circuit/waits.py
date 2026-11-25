@@ -31,11 +31,12 @@ USER_ANSWER = "user_answer"
 REPLY = "reply"   # a message really went out and the OTHER PARTY has the next word (an errand, INI-042 #26)
 
 def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, now: float | None = None,
-            quiet: bool = False) -> bool:
+            quiet: bool = False, cls: str = "") -> bool:
     """The task WAITS, and the row says so durably (V2-851 §3): `state=waiting`, what for, since when, until when, and
     the question with its id when it waits for his answer — what a restart rehydrates instead of burying. The ask path
-    calls this; the pulse's beat re-writes it for a worker parked on a question. While it waits for the same thing its
-    clock is kept (a beat never restarts it); an ended row is never re-opened. True when the row waits now."""
+    calls this (`cls`: the event type of the act its question holds, which the wait's period is read for); the pulse's
+    beat re-writes it for a worker parked on a question. While it waits for the same thing its clock and its deadline
+    are kept (a beat never restarts them); an ended row is never re-opened. True when the row waits now."""
     uid, wf = str(task_id or "").strip(), str(waiting_for or "").strip()
     if not uid or not wf:
         return False
@@ -46,12 +47,13 @@ def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, 
     same = (row.get("state") == "waiting" and row.get("waiting_for") == wf
             and (not ask_id or str(row.get("ask_id") or "") == ask_id))
     since = int(row.get("waiting_since") or 0) if same and row.get("waiting_since") else int(now)
+    until = int(row["deadline"]) if same and row.get("deadline") else since + round(answer_wait_s(now, cls))
     if row.get("owner"):                 # a task of the queue (INI-078): it steps aside, and the next of its lane starts
         if same:
             return True
-        return _queue_wait(uid, row, wf, since, now, ask_id, ask, quiet)
+        return _queue_wait(uid, row, wf, since, until, ask_id, ask, quiet)
     _store().task_patch(uid, state="waiting", waiting_for=wf, waiting_since=since,
-                   **({"deadline": since + int(answer_wait_s(now))} if wf == USER_ANSWER else {}),
+                   **({"deadline": until} if wf == USER_ANSWER else {}),
                    **({"ask_id": ask_id} if ask_id else {}), **({"ask": ask[:600]} if ask else {}))
     if not quiet:                        # `quiet`: a caller that says the whole move itself (`worker_died`)
         _progress.changed(uid, "waiting", row)
@@ -95,11 +97,11 @@ def follows(task_id: str) -> None:
         queue.signal(uid, "progress", by="owner", **following())
 
 
-def _queue_wait(uid: str, row: dict, wf: str, since: int, now: float, ask_id: str, ask: str, quiet: bool) -> bool:
+def _queue_wait(uid: str, row: dict, wf: str, since: int, until: int, ask_id: str, ask: str, quiet: bool) -> bool:
     from nucleo import queue
     ok = queue.signal(uid, "wait", by="owner", waiting_for=wf, ask_id=ask_id or str(row.get("ask_id") or ""),
                       ask=(ask or str(row.get("ask") or ""))[:600],
-                      deadline=since + int(answer_wait_s(now)) if wf == USER_ANSWER else row.get("deadline"))
+                      deadline=until if wf == USER_ANSWER else row.get("deadline"))
     if ok and not quiet:
         _progress.changed(uid, "waiting", row)
     if ok:
@@ -157,15 +159,18 @@ def worker_resumes_due(now: float | None = None) -> list[dict]:
     return out
 
 
-#: How long a task waits for his answer before the pulse closes it — a RULE (scope `global`, key below) with
-#: readers, not a constant: genesis `tasks` gives the default, a row of his own at the same key wins (V2-851 §11.1).
+#: How long a task waits for his answer before the pulse closes it — a RULE (key below) with readers, not a constant:
+#: genesis `tasks` gives the default and what refines it by the act the question holds (a scope of the rules table: a
+#: message's question goes stale in minutes), and a row of his own at the same scope and key wins (V2-851 §11.1).
 ANSWER_WAIT_KEY, ANSWER_WAIT_DAYS = "answer_wait_days", 7.0
 
 
-def answer_wait_s(now: float | None = None) -> float:
+def answer_wait_s(now: float | None = None, cls: str = "") -> float:
+    """The wait, in seconds, read over the path of the act the question holds (`cls`, its event type: its domain, its
+    channel, the act); with none, the global one."""
     try:
         import rules
-        days = float(rules.value([(0, rules.GLOBAL)], ANSWER_WAIT_KEY, ANSWER_WAIT_DAYS, now=now))
+        days = float(rules.value(rules.path(cls=cls), ANSWER_WAIT_KEY, ANSWER_WAIT_DAYS, now=now))
     except Exception as e:  # noqa: BLE001 — an unreadable rule never ends a wait early: the default stands
         logger.debug(f"ledger: {ANSWER_WAIT_KEY} unreadable ({e}) — {ANSWER_WAIT_DAYS} days")
         days = ANSWER_WAIT_DAYS
@@ -175,14 +180,20 @@ def answer_wait_s(now: float | None = None) -> float:
 def expired_waits(now: float | None = None) -> list[dict]:
     """Close every task that waited for his answer past `waiting_since + answer_wait_s()` — `cancelled`, through
     `settle` — and return the rows it closed, so the pulse says each ONE line (V2-851 §11.1: «7 days, then cancel»,
-    never silently). The period is read NOW: a rule he changes applies to the waits already open."""
+    never silently). The period is read NOW, for the act each question holds: a rule he changes applies to the waits
+    already open."""
+    from nucleo.circuit import asker
     now = time.time() if now is None else now
-    period, out = answer_wait_s(now), []
+    out = []
     for row in _store().tasks_where(states=("waiting",), modes=("now",), visible_only=False, limit=500):
         since = int(row.get("waiting_since") or 0)
-        if row.get("waiting_for") != USER_ANSWER or not since or now < since + period:
+        if row.get("waiting_for") != USER_ANSWER or not since:
             continue
+        period = answer_wait_s(now, str(asker.artefact(row["id"]).get("event") or ""))
+        if now < since + period:
+            continue
+        waited = f"{period / 86400:g} days" if period >= 86400 else f"{round(period / 60)} minutes"
         _settle(row=row["id"], state="cancelled", now=now,
-                outcome=f"closed: no answer in {period / 86400:g} days" + (f" to «{row['ask'][:160]}»" if row.get("ask") else ""))
-        out.append({**row, "days": round(period / 86400.0, 1)})
+                outcome=f"closed: no answer in {waited}" + (f" to «{row['ask'][:160]}»" if row.get("ask") else ""))
+        out.append({**row, "days": round(period / 86400.0, 1), "minutes": round(period / 60.0)})
     return out

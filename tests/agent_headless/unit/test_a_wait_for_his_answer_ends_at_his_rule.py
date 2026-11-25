@@ -59,7 +59,7 @@ def _waiting(uid, days_ago, waiting_for="user_answer", ask="Which Raquel?"):
 # ── the period is a rule ─────────────────────────────────────────────────────────────────────────────────────
 def test_the_period_is_a_global_rule_whose_default_is_seven_days(fresh_db):
     genesis = json.loads((ENGINE / "nucleo/genesis.json").read_text(encoding="utf-8"))
-    assert genesis["tasks"][T.ANSWER_WAIT_KEY] == 7
+    assert genesis["tasks"][T.ANSWER_WAIT_KEY]["global"] == 7
     row = rules.resolve([(0, rules.GLOBAL)])["rules"].get(T.ANSWER_WAIT_KEY)
     assert row and row["source"] == "default" and row["scope"] == "global" and row["value"] == 7
     assert T.answer_wait_s() == 7 * DAY
@@ -71,6 +71,55 @@ def test_his_own_row_wins_and_applies_to_the_waits_already_open(fresh_db, states
     rules.add("global", "pref", T.ANSWER_WAIT_KEY, 2, text="give up on a question after two days")
     assert T.answer_wait_s() == 2 * DAY
     assert [r["id"] for r in T.expired_waits()] == ["ab12cd-1"]
+
+
+# ── the same rule, by the act the question holds ─────────────────────────────────────────────────────────────
+SEND = {"action": "widget_data", "payload": {"widget_id": "mensajeria", "action": "send_to",
+                                             "payload": {"contact": "Quinn Ferrer", "text": "on my way"}}}
+
+
+def _asks(uid, minutes_ago, retained=None):
+    from nucleo.circuit import asker
+    now = int(time.time())
+    ts.task_put({"id": uid, "title": "message for Quinn", "goal": "tell Quinn I am on my way", "state": "running",
+                 "created_at": now - DAY, "started_at": now - DAY})
+    asker.ask(uid, {"ask_id": f"q-{uid}", "question": "Shall I send it?", "retained": retained or {}})
+    row = ts.task_get(uid)                                # asked `minutes_ago`: its clock and its deadline, moved back
+    ts.task_patch(uid, waiting_since=row["waiting_since"] - minutes_ago * 60, deadline=row["deadline"] - minutes_ago * 60)
+
+
+def test_the_question_of_a_messaging_act_waits_ten_minutes(fresh_db, states):
+    """A message held for his yes goes stale: its question waits the period the genome gives its DOMAIN (a scope of
+    the same rule), any other question the global one. Disarm: `answer_wait_s` reads the global rule only → the
+    held message is still open after a day → red."""
+    assert round(T.answer_wait_s(cls="messaging.send_new@whatsapp")) == round(T.answer_wait_s(cls="messaging.create_group")) == 600
+    assert T.answer_wait_s(cls="calendar.invite") == T.answer_wait_s() == 7 * DAY
+    _asks("ab12cd-7", minutes_ago=0, retained=SEND)
+    from nucleo.circuit import asker
+    assert asker.artefact("ab12cd-7")["event"].startswith("messaging.send"), "the act's event type, kept when it is asked"
+    row = ts.task_get("ab12cd-7")
+    assert row["deadline"] - row["waiting_since"] == 600, "the row's deadline: what the answer door and a sleeping engine read"
+    T.waiting("ab12cd-7", "user_answer", ask="Shall I send it?")              # a beat re-writes the wait
+    assert ts.task_get("ab12cd-7")["deadline"] == row["deadline"], "…and never moves its deadline"
+    _asks("ab12cd-8", minutes_ago=11, retained=SEND)
+    _asks("ab12cd-9", minutes_ago=11)                                         # a question that holds no such act
+    closed = T.expired_waits()
+    assert [(r["id"], r["minutes"]) for r in closed] == [("ab12cd-8", 10)]
+    assert ts.task_get("ab12cd-8")["state"] == "cancelled" and "10 minutes" in ts.task_get("ab12cd-8")["outcome"]
+    assert ts.task_get("ab12cd-9")["state"] == "waiting" and ts.task_get("ab12cd-7")["state"] == "waiting"
+
+
+def test_his_own_row_for_that_kind_of_act_wins(fresh_db, states):
+    _asks("ab12cd-10", minutes_ago=11, retained=SEND)
+    rules.add("messaging", "pref", T.ANSWER_WAIT_KEY, 1, text="give me a day to confirm a message")
+    assert T.answer_wait_s(cls="messaging.send_new@whatsapp") == DAY and T.expired_waits() == []
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_short_wait_is_said_in_minutes(lang):
+    from i18n import langs
+    line = str(langs.words("task_wait_expired_minutes", lang) or "")
+    assert "{goal}" in line and "{minutes}" in line and "{days}" not in line
 
 
 # ── the close ────────────────────────────────────────────────────────────────────────────────────────────────

@@ -6203,7 +6203,11 @@ DOMAINS: list[dict] = [
                                   "genesis; a row of his own wins and applies to the waits already open; the pulse closes "
                                   "a `user_answer` wait past `waiting_since + period` through `circuit.settle(cancelled)` "
                                   "(other waits and younger ones untouched, closed once) and says ONE line by the "
-                                  "out-of-turn mouth (`notices.notify`, key `task:<id>:expired`), es and en",
+                                  "out-of-turn mouth (`notices.notify`, key `task:<id>:expired`), es and en; the "
+                                  "same rule is read for the ACT the question holds (its event type, kept when it is "
+                                  "asked): a messaging act's question waits ten minutes (the genome's row at that "
+                                  "domain; his own row there wins), is closed the same way and said in minutes, and "
+                                  "a wait rewritten keeps its deadline",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_wait_for_his_answer_ends_at_his_rule.py"]},
         {"id": "2.1070", "title": "A line out of turn goes through ONE door and names what it belongs to (V2-851 F2): "
                                   "`notices.notify` carries the task's `task_id` or a notice `key` on the line's event, the "
