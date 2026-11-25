@@ -87,12 +87,13 @@ def test_what_has_not_started_is_told_as_his_request_never_as_the_hosts_state():
     """«The computer is very busy» said why the engine held his request, and nothing he could do with it. A request
     held at the gate is told as what happens to IT — not started yet, it starts by itself, he can have it started now —
     in the fact the model words, in each language's own line (the example and the last resort) and in the label its row
-    shows while the host holds it."""
+    shows while the host or its memory holds it."""
     from i18n import langs, runtime
     told = {f"fact {k}": wording.FACTS[k] for k in ("kept_until_start", "starting_anyway", "still_held")}
     told |= {f"{code} {k}": str(langs.words(k, code) or "") for code in ("en", "es")
              for k in ("kept_until_start", "starting_anyway", "still_held")}
-    told |= {f"{code} row": str(runtime.strings(code).get("task.phase.waiting_host") or "") for code in ("en", "es")}
+    told |= {f"{code} row {k}": str(runtime.strings(code).get(f"task.phase.{k}") or "") for code in ("en", "es")
+             for k in ("waiting_host", "waiting_room")}
     assert all(told.values()), [k for k, v in told.items() if not v]
     named = {k: [w for w in HOST if w in v.lower()] for k, v in told.items()}
     assert not any(named.values()), {k: v for k, v in named.items() if v}

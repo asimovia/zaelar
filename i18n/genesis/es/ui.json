@@ -2096,7 +2096,7 @@
  "results.digest.gap": "[NINGUNA fila trae dato (precio, valoración, teléfono) para: {gap}. Dile que eso NO se encontró; no las presentes como que lo cumplen.]",
  "results.digest.part": "pieza",
  "results.digest.more_results": "(+{n} resultados más en la hoja)",
- "task.phase.waiting_room": "esperando memoria libre en esta máquina",
+ "task.phase.waiting_room": "sigue sin empezar — arranca en cuanto pueda",
  "task.phase.waiting_voice": "la voz va primero — el encargo arranca cuando se asiente",
  "task.phase.waiting_host": "sigue sin empezar — arranca en cuanto pueda",
  "task.phase.starting": "arrancando",
