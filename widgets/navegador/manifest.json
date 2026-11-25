@@ -209,6 +209,7 @@
       }
     },
     "close": {
+      "done_when_unreadable": "closing the window leaves the card no page to report; the browser itself says nothing back",
       "direct": true,
       "desc": "cierra la ventana del navegador (la sesión/logins se conservan para la próxima)",
       "hint": "closes the browser window; logins are kept",
@@ -216,6 +217,7 @@
       "safe": true
     },
     "scroll": {
+      "done_when": {"all": [{"widget": "navegador", "field": "rev", "expect": "changed"}, {"widget": "navegador", "field": "failed", "expect": "absent"}]},
       "direct": true,
       "desc": "desplaza la página (dy>0 baja, dy<0 sube)",
       "payload": {
@@ -224,6 +226,7 @@
       "safe": true
     },
     "click": {
+      "done_when": {"all": [{"widget": "navegador", "field": "rev", "expect": "changed"}, {"widget": "navegador", "field": "failed", "expect": "absent"}]},
       "desc": "hace clic en unas coordenadas de la página (navegación dentro de la web)",
       "payload": {
         "x": "number",
@@ -232,6 +235,7 @@
       "escalate": true
     },
     "type": {
+      "done_when": {"all": [{"widget": "navegador", "field": "rev", "expect": "changed"}, {"widget": "navegador", "field": "failed", "expect": "absent"}]},
       "desc": "escribe texto en el elemento enfocado de la página",
       "payload": {
         "text": "string"
@@ -239,6 +243,7 @@
       "escalate": true
     },
     "press": {
+      "done_when": {"all": [{"widget": "navegador", "field": "rev", "expect": "changed"}, {"widget": "navegador", "field": "failed", "expect": "absent"}]},
       "desc": "pulsa una tecla en la página (Enter, Tab…)",
       "payload": {
         "key": "string — p.ej. Enter"
@@ -246,6 +251,7 @@
       "escalate": true
     },
     "automate": {
+      "done_when_unreadable": "a task: its end is judged at its close, by the errand's own end state on the results sheet",
       "desc": "cumple un objetivo navegando la web por sí solo (buscar, filtrar, entrar en resultados). Lo que encuentre va a la hoja `results`; este widget solo enseña por dónde va",
       "payload": {
         "goal": "string — objetivo en lenguaje natural, p.ej. 'en Wallapop, motos de menos de 5000€ del 2020 en adelante'"
@@ -264,5 +270,57 @@
     "amazon"
   ],
   "live_title": true,
-  "security": "standard"
+  "security": "standard",
+  "protocol": {
+    "collections": {},
+    "targets": {},
+    "acts": {
+      "open": {
+        "class": "control",
+        "by": "from",
+        "to": {
+          "url": "open",
+          "query": "search",
+          "video": "youtube"
+        }
+      },
+      "history": {
+        "class": "control",
+        "by": "to",
+        "to": {
+          "back": "back",
+          "forward": "forward",
+          "reload": "reload"
+        }
+      },
+      "scroll": {
+        "class": "control",
+        "to": "scroll"
+      },
+      "close": {
+        "class": "control",
+        "to": "close"
+      },
+      "automate": {
+        "class": "control",
+        "to": "automate"
+      },
+      "signed_in": {
+        "class": "control",
+        "to": "auth_done"
+      },
+      "click": {
+        "class": "control",
+        "to": "click"
+      },
+      "type": {
+        "class": "control",
+        "to": "type"
+      },
+      "press": {
+        "class": "control",
+        "to": "press"
+      }
+    }
+  }
 }

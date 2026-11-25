@@ -23,7 +23,6 @@ _UNDECLARED: dict[str, set[str]] = {
     "fotos": {"label_batch"},
     "imagenes": {"slideshow_stop", "clear", "wallpaper_clear"},
     "map": {"clear"},
-    "navegador": {"close", "scroll", "click", "type", "press", "automate"},
     "results": {"present", "append", "sources", "rejected", "progress", "criteria", "auth_done"},
     "timer": {"start", "pause", "reset"},
 }
