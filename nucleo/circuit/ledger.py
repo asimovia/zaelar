@@ -418,6 +418,8 @@ def closed(rec, *, outcome: str = "") -> None:
     before = _ts.task_get(uid)
     if before is None:
         return
+    if __import__("nucleo.request.send_receipt", fromlist=["x"]).followed(uid):
+        return                             # its send is followed: the connector's receipt ends this row, alone
     state = state_of(rec)
     if state in _ts.LIVE_STATES:           # a relay or a parked worker is not over: its live state, nothing more
         if before.get("owner"):            # a task of the queue: its state is its lane's

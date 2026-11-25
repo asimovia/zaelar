@@ -333,6 +333,24 @@ def test_a_task_whose_act_his_yes_ran_is_ended_by_its_receipt(monkeypatch, verdi
     assert ts.task_get(tid2)["state"] == queue.PENDING
 
 
+def test_a_row_that_follows_its_receipt_is_not_ended_by_its_sessions_end(monkeypatch):
+    """A send released with no question (his words confirmed it): the worker's session ends seconds later, while the
+    connector's receipt is still awaited. The session's end leaves the row to its receipt — it used to close it `done`
+    with no outcome. Disarm: `ledger.closed` settles a followed row → `done` before any receipt → red."""
+    from types import SimpleNamespace
+    from memory import tasks_store as ts
+    from nucleo import circuit, queue
+    from nucleo.circuit import ledger
+    from nucleo.request import send_receipt
+    monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
+    tid = _followed_row()
+    monkeypatch.setattr(send_receipt, "_following", {tid})
+    ledger.closed(SimpleNamespace(uid=tid, status="done", waiting_on="", result_summary="", verdict="skipped"))
+    assert ts.task_get(tid)["state"] == queue.RUNNING, "the receipt has not landed: the row still follows it"
+    circuit.settle(row=tid, verdict="met", outcome="the connector confirmed the send")
+    assert ts.task_get(tid)["state"] == "done" and "confirmed" in ts.task_get(tid)["outcome"]
+
+
 class _Outbox:
     """The messaging card's outbox as the circuit reads it, opened and settled through the card's real `sent` helpers."""
 
