@@ -68,10 +68,11 @@ def test_the_brain_reads_where_it_sounds_and_that_it_is_silent(store_tmp, monkey
     d = md.prompt_digest()
     assert "Dai Dai" in d and "page player" in d and "phone" in d
     assert "volume 70%" not in d and "playing" not in d, "the ORDER is never painted as what the page player does"
-    page_player(monkeypatch)(playing=True, playing_id="VID00000001", muted=True, volume=70, screen="library")
+    page_player(monkeypatch)(playing=True, playing_id="VID00000001", muted=True, volume=70, screen="library",
+                             title="Dai Dai")
     got = widget_read.read("musica")
-    assert ("musica@phone: playing (stop: pause), playing_id=VID00000001, muted, volume=70 · facts: audio_blocked"
-            in got), got
+    assert ('musica@phone: playing (stop: pause), playing_id=VID00000001, muted, volume=70, title="Dai Dai" · facts: '
+            'audio_blocked' in got), got
     man = json.load(open("widgets/musica/manifest.json", encoding="utf-8"))
     assert man["state"]["facts"]["audio_blocked"]["tell"] == "music.audio_blocked"
     assert "player_audio" not in man["actions"], "the store-written report is retired"
@@ -142,6 +143,7 @@ def test_the_page_player_says_what_it_does_through_the_door(_page):
     p = _page.evaluate("() => window.__states")[-1][0]
     assert p == {"playing": True, "muted": False, "volume": 70, "playing_id": "VID00000001"}, p
     assert not [c for c in _page.evaluate("() => window.__calls") if c[0] == "player_audio"], "the old store report"
+    assert _said(_page, "title")[-1] == "Dai Dai", "the card never said the title its bar shows (plan estado-UI S4)"
 
 
 def test_the_blocked_fact_shows_the_tap_and_its_end_hides_it(_page):

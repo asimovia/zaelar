@@ -86,7 +86,7 @@ function drawView(el, data, ctx){
   else if(kind === "now" && L.mode === "mobile") nowView(el, data, ctx);   // the phone's tab: an empty player says so
   else if((kind === "now" || kind === "home") && nowPlaying(data)) nowView(el, data, ctx, {kind});
   else { libraryView(el, data, ctx, {kind: kind === "home" ? "home" : "library"}); kind = "library"; }
-  reportScreen(ctx, kind === "home" ? "now" : kind);
+  reportScreen(ctx, kind === "home" ? "now" : kind, data);
   if(!el._viewHost.querySelector(".hb-mus2-nowart.video") && el._ytHost){
     el._ytHost.classList.remove("vis"); el._ytHost.removeAttribute("style");
   }
@@ -95,10 +95,13 @@ function drawView(el, data, ctx){
   if(el._hbTickers.length) el._hbTick = setInterval(tick, 250);   // a local clock, no network
 }
 
-// V2-884 — the face the card drew (the manifest's `screen` enum), said through the host's one door after each draw.
-function reportScreen(ctx, screen){
+// V2-884 — the face the card drew (the manifest's `screen` enum) and the title its player bar shows ("" = none), said
+// through the host's one door after each draw.
+function reportScreen(ctx, screen, data){
   if(!ctx || typeof ctx.state !== "function") return;
-  try{ Promise.resolve(ctx.state({screen}, {applied: true})).catch(()=>{}); }catch(_){}
+  const np = nowPlaying(data || {}), title = np ? String(((data || {}).now_playing || {}).title
+    || ((data || {}).yt || {}).title || ((data || {}).local || {}).title || "").slice(0, 60) : "";
+  try{ Promise.resolve(ctx.state({screen, title}, {applied: true})).catch(()=>{}); }catch(_){}
 }
 
 export function render(el, data, ctx){

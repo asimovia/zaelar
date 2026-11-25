@@ -123,3 +123,4 @@ JS_TOTAL_MAX += 5    # 2026-11-24 (13.105): the event stream says whether its sc
 JS_TOTAL_MAX += 26   # 2026-11-25 F-A (2.1836, 4.571): the screen answers the panel's and his controls' orders with what it shows after them (`screen-order.surfaceAck`, the read-back in `self-controls.held`)
 JS_TOTAL_MAX += 2    # 2026-11-25 F-A (13.117): the ◷ row says what an act's receipt read back (`done`, `why`), carried on the event since 13.148
 JS_TOTAL_MAX += 3    # 2026-11-25 (plan estado-UI S4, 4.508): the messages card reports the platform tab it shows and the mail folder on it (`widget.js` reportShown)
+JS_TOTAL_MAX += 3    # 2026-11-25 (plan estado-UI S4): the music card reports the title its player bar shows (`widget.js` reportScreen)
