@@ -99,6 +99,25 @@ def receipt_done(entry: dict | None, ok: bool, wait_s: float | None = None) -> d
     return {"done": confirm(entry, wait_s)}
 
 
+def order_done(seqs, wait_s: float | None = None) -> dict:
+    """What a screen order's receipt says (`screen_orders.outcome` of each of its `seqs`, waiting up to the ack clock in
+    all): `met` when the screens did it or had nothing to do (`why`: it was already in front, it was not open), `unmet`
+    when one refused it, `started` when one did not answer in time, `unverifiable` when the ledger holds none of it (seq
+    0 or forgotten). Several orders (a close of all) are worth their worst. {} with the switch off."""
+    if not receipt_waits():
+        return {}
+    from widgets import screen_orders, state_render
+    seqs = [seqs] if isinstance(seqs, int) or seqs is None else list(seqs)
+    deadline = time.time() + (state_render.PENDING_S if wait_s is None else max(0.0, float(wait_s)))
+    got = [screen_orders.outcome(s, max(0.0, deadline - time.time())) if s else "unknown" for s in seqs or [None]]
+    whys = [g.split(":", 1)[1] for g in got if g.startswith("noop:")]
+    for bad, name in (("refused", _verdict.UNMET), ("unconfirmed", _verdict.STARTED), ("pending", _verdict.STARTED),
+                      ("unknown", _verdict.UNVERIFIABLE)):
+        if bad in got:
+            return {"done": name.name}
+    return {"done": _verdict.MET.name, **({"why": whys[0]} if whys else {})}
+
+
 # ── the pulse ──────────────────────────────────────────────────────────────────────────────────────────────
 
 def tick(now: float | None = None) -> list[dict]:

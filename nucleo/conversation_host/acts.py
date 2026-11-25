@@ -116,17 +116,46 @@ def _which(ids: list[str]) -> ToolResult:
     return ToolResult("failed", {"reason": "which_one", "candidates": ids})
 
 
-def _apply(op: str, wid: str, src: str, **extra) -> ToolResult:
+#: the screen orders each reservation sent (`turn:<effect_id>` → seqs): what `HostTools.receipt` reconciles by
+_SENT: dict[str, list[int]] = {}
+_SENT_MAX = 256
+
+
+def _sent(src: str, seq) -> None:
+    if seq:
+        _SENT.setdefault(src, []).append(int(seq))
+        while len(_SENT) > _SENT_MAX:
+            _SENT.pop(next(iter(_SENT)))
+
+
+def _order(op: str, wid: str, src: str, **extra) -> int | None:
+    """One order through the canvas door: its `seq` in the screen ledger, None when the door refused it."""
     from nucleo.acts import canvas
-    if canvas.apply(op, wid, src=src, **extra):
-        return ToolResult("ok", {"op": op, "widget": wid or None})
-    return ToolResult("rejected", {"op": op, "widget": wid or None, "reason": "the canvas door refused it"})
+    seq = canvas.apply_seq(op, wid, src=src, **extra)
+    _sent(src, seq)
+    return seq
+
+
+def _apply(op: str, wid: str, src: str, **extra) -> ToolResult:
+    """One order to the canvas; its receipt is the screens' answer to it (`circuit.order_done`)."""
+    from nucleo import circuit
+    if (seq := _order(op, wid, src, **extra)) is None:
+        return ToolResult("rejected", {"op": op, "widget": wid or None, "reason": "the canvas door refused it",
+                                       **({"done": "unmet"} if circuit.receipt_waits() else {})})
+    return ToolResult("ok", {"op": op, "widget": wid or None, **circuit.order_done(seq)})
 
 
 def _panel(action: str, tab: str, src: str, connector: str = "") -> ToolResult:
+    """The side panel's order, recorded in the screen ledger like the canvas's: no screen answers it yet, so its receipt
+    says it was asked (`started`), never that the panel is open."""
+    from nucleo import circuit
     from voice.observer import emit
-    emit("panel", action, extra={"tab": tab, "src": src, **({"connector": connector} if connector else {})})
-    return ToolResult("ok", {"panel": tab, "action": action, **({"connector": connector} if connector else {})})
+    from widgets import screen_orders
+    seq = screen_orders.issue(f"panel.{action}", tab, ())
+    _sent(src, seq)
+    emit("panel", action, extra={"tab": tab, "src": src, "seq": seq, **({"connector": connector} if connector else {})})
+    return ToolResult("ok", {"panel": tab, "action": action, **({"connector": connector} if connector else {}),
+                             **circuit.order_done(seq, 0)})
 
 
 def _live_work(cards: list[str]) -> list[str]:
@@ -155,9 +184,12 @@ def _live_work(cards: list[str]) -> list[str]:
 def _every(mode: str, open_ids: list[str], src: str) -> ToolResult:
     """`widget: "all"`: every open card one step down (`minimize`), or the one bulk close — its spare, its scope from
     his words, never a card with live work behind it, `ok` only when it closed something, and its OWN receipt."""
+    from nucleo import circuit
     if mode == "minimize":
-        done = [c for c in open_ids if _apply("minimize", c, src).status == "ok"]
-        return ToolResult("ok", {"op": "minimize", "widget": "all", "cards": done}) if done \
+        sent = {c: _order("minimize", c, src) for c in open_ids}
+        done = [c for c, seq in sent.items() if seq is not None]
+        seqs = [sent[c] for c in done]
+        return ToolResult("ok", {"op": "minimize", "widget": "all", "cards": done, **circuit.order_done(seqs)}) if done \
             else ToolResult("failed", {"reason": "nothing_open"})
     busy = {c: w for c in (open_ids or ["navegador"]) if (w := _live_work([c]))}
     if busy and not open_ids:                # an unknown canvas: the bare close-all would take the live card too
@@ -174,8 +206,11 @@ def _every(mode: str, open_ids: list[str], src: str) -> ToolResult:
     if not last or (open_ids and not last.get("closed")):   # the door refused it, or every close was refused
         return ToolResult("failed", {"reason": "nothing_closed", "widget": "all", "kept": list(busy)})
     line = bulk_close.receipt(last["closed"], last.get("kept"), opened=last.get("opened"))
+    for seq in last.get("seqs") or ():
+        _sent(src, seq)
     return ToolResult("ok", {"op": "close", "widget": "all", "closed": last["closed"],
-                             **({"live_work": busy} if busy else {}), **({"say": line, "says": "door"} if line else {})})
+                             **({"live_work": busy} if busy else {}), **({"say": line, "says": "door"} if line else {}),
+                             **circuit.order_done(last.get("seqs") or ())})
 
 
 def _canvas(op: str, args: dict, src: str) -> ToolResult:
@@ -218,7 +253,7 @@ def _canvas(op: str, args: dict, src: str) -> ToolResult:
             return ToolResult("failed", {"reason": "live_work", "widget": card["id"], "tasks": busy})
         return _apply("minimize" if str(args.get("mode") or "") == "minimize" else "close", card["id"], src)
     if card["id"] not in open_ids:
-        _apply("show", card["id"], src)      # full screen over a closed widget opens it first, as the old path did
+        _order("show", card["id"], src)      # full screen over a closed widget opens it first, as the old path did
     return _apply("fullscreen", card["id"], src, on=True)
 
 
@@ -247,6 +282,25 @@ def run(name: str, args: dict, effect_id: str | None) -> ToolResult:
     return _canvas(spec["op"], args, src)
 
 
+def _with_done(name: str, got: ToolResult) -> ToolResult:
+    """Every act's receipt carries `done` (F-A): its door's own reading (the screens' answer, the card's end state), or
+    what the act declares it is judged by (`done_when` in `declared.json`): a door that re-reads what it wrote or takes
+    the provider's acceptance (`door`) → met when it took it; an act that only begins (`started`: it asks, it opens a
+    task) or a screen order no screen answers yet (`screen`) → started; nothing to read (`unreadable`) → unverifiable.
+    A refused act is unmet. Reads carry none; with the switch off, the receipt as it was."""
+    from dataclasses import replace
+
+    from nucleo import circuit
+    data = getattr(got, "data", None)
+    if name not in ACTS or not isinstance(data, dict) or "done" in data or not circuit.receipt_waits():
+        return got
+    if got.status != "ok":                   # refused; a door that raised may have gone or not: nothing to read
+        return replace(got, data={**got.data, "done": "unverifiable" if got.status == "unknown" else "unmet"})
+    by = ACTS[name].get("done_when") or {}
+    done = "met" if "door" in by else "unverifiable" if "unreadable" in by or not by else "started"
+    return replace(got, data={**got.data, "done": done})
+
+
 class HostTools:
     """The switched session's `Tools`: the reads (`tools_read.ReadTools`) and the local acts, ONE catalogue."""
 
@@ -257,14 +311,14 @@ class HostTools:
         return self._reads.catalog() + catalog()
 
     def receipt(self, effect_id: str) -> str | None:
-        """How an act whose outcome is unknown ended, when its own door can tell: a card it brought to the screen is
-        recorded under its reservation (`turn:<effect_id>`, `surface_owner`) — `provider_accepted`. None: the door
-        cannot tell, and the manager's deadline decides (`unresolved`)."""
-        try:
-            from nucleo.acts import surface_owner
-            return "provider_accepted" if surface_owner._LAUNCHED.get(str(effect_id or "")) else None
-        except Exception as e:  # noqa: BLE001 — unreadable: not known, and said
-            return __import__("loguru").logger.debug(f"acts: the receipt of {effect_id} unread ({e!r})")
+        """How an act whose outcome is unknown ended, when its own door can tell: the screens' answer to the orders its
+        reservation sent (`turn:<effect_id>`, the screen ledger) — done or nothing to do: `provider_accepted`; refused:
+        `rejected`. None: no answer, and the manager's deadline decides (`unresolved`)."""
+        from widgets import screen_orders
+        got = [screen_orders.outcome(seq) for seq in _SENT.get(f"turn:{effect_id or ''}", ())]
+        if "refused" in got:
+            return "rejected"
+        return "provider_accepted" if got and all(g == "confirmed" or g.startswith("noop:") for g in got) else None
 
     async def call(self, name: str, args: dict, *, effect_id: str | None, idempotency_key: str | None,
                    deadline_mono_ms: int) -> ToolResult:
@@ -281,6 +335,7 @@ class HostTools:
             with trace.scope(tid):
                 got = await self._call(name, args, effect_id=effect_id, idempotency_key=idempotency_key,
                                        deadline_mono_ms=deadline_mono_ms)
+        got = _with_done(name, got)
         route.acted(name, args if isinstance(args, dict) else {}, getattr(got, "status", ""),   # S1: what it did
                     getattr(got, "data", None))
         return got

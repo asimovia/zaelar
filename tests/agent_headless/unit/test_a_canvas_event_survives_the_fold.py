@@ -35,7 +35,7 @@ def _pairs(sources: dict[str, str]) -> set:
             if not isinstance(n, ast.Call) or not n.args or not isinstance(n.args[0], ast.Constant):
                 continue
             name = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
-            if name == "apply" and rel != "nucleo/acts/canvas.py":
+            if name in ("apply", "apply_seq") and rel != "nucleo/acts/canvas.py":
                 pairs.add(("widget", n.args[0].value))
             elif name in ("emit", "_emit", "_say") and len(n.args) > 1 and isinstance(n.args[1], ast.Constant):
                 pairs.add((n.args[0].value, n.args[1].value))

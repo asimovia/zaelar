@@ -1408,3 +1408,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 37  # same cause
 _TOTAL_MAX += 33    # 2026-11-25 F-A (2.1835): every widget action's receipt carries `done` — `circuit.receipt_done` over the end state the data-op door opened (`dispatch_and_report(spec_box=)`), `acts_widget._begun` for an act that asks first or opens a task
 _PACKAGE_CEILINGS["nucleo/circuit"] += 14  # same cause, and an ending the door already wrote is the receipt (`confirm`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 15  # same cause, and a card's own `done` count kept as `card_done`
+_TOTAL_MAX += 83    # 2026-11-25 F-A (2.1836): every manager act's receipt carries `done` — a canvas order is the screens' answer to its seq (`canvas.apply_seq`, `circuit.order_done`, a close of all its worst), the panel's order in the same ledger, each act's declared end state read by `acts._with_done`, an unknown ending reconciled by the screens' answer
+_PACKAGE_CEILINGS["nucleo/circuit"] += 19  # same cause
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 57  # same cause, and his controls answer their act as `act` (`done` is the verdict)

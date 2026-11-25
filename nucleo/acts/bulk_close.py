@@ -177,21 +177,23 @@ def close_all(emit, *, src: str, text: str = "", said: str = "", extra: dict | N
     spare += [c for c in keep if c in opened and c not in spare]
     panel = _panel_over()      # INI-042 #47: the bare close-all shuts the native surface too (Settings over the canvas)
     if not spare:
-        if canvas.apply("close", "", src=src, text=said, emit=emit, **base):
-            _note(closed=opened + ([panel] if panel else []), kept=[], opened=opened)
+        if (seq := canvas.apply_seq("close", "", src=src, text=said, emit=emit, **base)) is not None:
+            _note(closed=opened + ([panel] if panel else []), kept=[], opened=opened, seqs=[seq])
         return []
-    closed = [cid for cid in opened if cid not in spare and canvas.apply("close", cid, src=src, text=said, emit=emit, **base)]
+    sent = {cid: canvas.apply_seq("close", cid, src=src, text=said, emit=emit, **base) for cid in opened if cid not in spare}
+    closed = [cid for cid, seq in sent.items() if seq is not None]
     emit("brain", "🧷 bulk close: the app in use stays", text=",".join(spare), role="system",
          extra={"cat": "flash", "kept": spare, "src": src})
-    _note(closed=closed, kept=spare + ([panel] if panel else []), opened=opened)
+    _note(closed=closed, kept=spare + ([panel] if panel else []), opened=opened, seqs=[sent[c] for c in closed])
     return spare
 
 
-def _note(*, closed, kept, opened) -> None:
+def _note(*, closed, kept, opened, seqs=()) -> None:
     from nucleo import done_ops        # the bulk close as ONE gesture, newest: what it closed and what it kept (T-02c)
     done_ops.gesture("close", "", closed=",".join(map(str, closed or [])), kept=",".join(map(str, kept or [])))
     _LAST.clear()
-    _LAST.update({"closed": list(closed), "kept": list(kept), "opened": list(opened), "at": time.time()})
+    _LAST.update({"closed": list(closed), "kept": list(kept), "opened": list(opened), "at": time.time(),
+                  "seqs": list(seqs)})   # its orders in the screen ledger: what its receipt reads (`circuit.order_done`)
 
 
 def receipt(closed, kept, *, opened=None, lang=None) -> str:

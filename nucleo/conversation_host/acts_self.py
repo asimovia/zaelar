@@ -77,7 +77,9 @@ def _controls(args: dict) -> ToolResult:
     act, value = args.get("act"), args.get("value")
     if not self_controls.apply(act, emit, src="conversation", value=value):
         return ToolResult("failed", {"reason": "no_such_control", "acts": list(self_controls.ACTS)})
-    return ToolResult("ok", {"done": self_controls.canon(act), "say": self_controls.said(act, value),
+    from nucleo import circuit
+    named = "act" if circuit.receipt_waits() else "done"     # `done` is the receipt's verdict (F-A): the act goes apart
+    return ToolResult("ok", {named: self_controls.canon(act), "say": self_controls.said(act, value),
                              "one_way": self_controls.one_way(act)})
 
 

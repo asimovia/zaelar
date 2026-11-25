@@ -129,7 +129,7 @@ def test_disarm_a_bare_write_is_named():
 
 #: refactor2710-04 T-05: the door, the tree and the turn it reads stay one small thing. 700 → 741 (declared, refactor2710-04b) → 752 (refactor2710-99: show_owed):
 #: the close/show/reopen/size licences moved IN from nucleo/flash (−197 there), and 05b added `canvas_verdict` (114).
-CANVAS_DOOR_MAX = 200   # INI-078 L1: the word licences and the turn they read went — the door judges provenance only (was 758)
+CANVAS_DOOR_MAX = 205   # +5 2026-11-25 F-A (2.1836): the door answers each order's seq (`apply_seq`), what its receipt reads; INI-078 L1: the word licences and the turn they read went — the door judges provenance only (was 758)
 
 
 def _door_lines(folder) -> int:

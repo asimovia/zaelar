@@ -32,7 +32,7 @@ def doors(monkeypatch):
     monkeypatch.setattr(runtime, "identify", lambda q, **kw: {"match": None, "ambiguous": False, "candidates": []})
     monkeypatch.setattr(voice_api, "open_instances", lambda: list(seen["open"]))
     monkeypatch.setattr(canvas_focus, "last_turn_card", lambda ids: "")
-    monkeypatch.setattr(canvas, "apply", lambda op, wid="", *, src, **kw: seen["canvas"].append((op, wid, src, kw)) or True)
+    monkeypatch.setattr(canvas, "apply_seq", lambda op, wid="", *, src, **kw: seen["canvas"].append((op, wid, src, kw)) or 1)
     monkeypatch.setattr(observer, "emit", lambda kind, label, **kw: seen["panel"].append((kind, label, kw["extra"])))
     return seen
 

@@ -34,7 +34,7 @@ def doors(monkeypatch):
     monkeypatch.setattr(runtime, "catalog", lambda: list(manifests.values()))
     monkeypatch.setattr(voice_api, "open_instances", lambda: list(seen["open"]))
     monkeypatch.setattr(canvas_focus, "last_turn_card", lambda ids: "")
-    monkeypatch.setattr(canvas, "apply", lambda op, wid="", *, src, **kw: seen["canvas"].append((op, wid)) or True)
+    monkeypatch.setattr(canvas, "apply_seq", lambda op, wid="", *, src, **kw: seen["canvas"].append((op, wid)) or 1)
     return seen
 
 
@@ -118,7 +118,7 @@ def test_close_all_keeps_the_card_with_live_work_and_says_it_stayed(doors, his_w
 def test_close_all_is_ok_only_when_the_door_closed_and_never_with_an_older_receipt(doors, his_words, monkeypatch):
     from nucleo.acts import bulk_close, canvas
     bulk_close._note(closed=["mapa"], kept=[], opened=["mapa"])        # an older close's record, not taken
-    monkeypatch.setattr(canvas, "apply", lambda op, wid="", *, src, **kw: False)   # the door refuses every close
+    monkeypatch.setattr(canvas, "apply_seq", lambda op, wid="", *, src, **kw: None)   # the door refuses every close
     doors["open"] = ["agenda", "timer"]
     got = _close("all")
     assert got.status == "failed" and got.data["reason"] == "nothing_closed" and "say" not in got.data, got

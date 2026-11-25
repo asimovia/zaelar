@@ -161,7 +161,7 @@
  },
  "acts": {
   "show_widget": {
-   "act": "canvas.show",
+   "act": "canvas.show", "done_when": {"canvas": "{widget}", "expect": "visible"},
    "door": "canvas",
    "op": "show",
    "about": "open one of his widgets on screen (WIDGETS lists them): by its id, or by the name he used",
@@ -178,7 +178,7 @@
    }
   },
   "close_widget": {
-   "act": "canvas.close",
+   "act": "canvas.close", "done_when": {"canvas": "{widget?}", "expect": "closed"},
    "door": "canvas",
    "op": "close",
    "about": "close a widget on screen, or put it away (minimize); no widget: the one in front; widget \"all\": every widget on screen. it only takes it off the screen",
@@ -200,7 +200,7 @@
    }
   },
   "fullscreen_widget": {
-   "act": "canvas.fullscreen",
+   "act": "canvas.fullscreen", "done_when": {"canvas": "{widget?}", "expect": "maximized"},
    "door": "canvas",
    "op": "fullscreen",
    "about": "a widget to full screen (on) or back to its size (off; no widget: the one at full screen)",
@@ -224,7 +224,7 @@
    }
   },
   "arrange_canvas": {
-   "act": "canvas.arrange",
+   "act": "canvas.arrange", "done_when": {"screen": "the screens answer the arrange order (screen_orders)"},
    "door": "canvas",
    "op": "arrange",
    "about": "tidy the widgets on screen",
@@ -235,7 +235,7 @@
    }
   },
   "show_panel": {
-   "act": "panel.open",
+   "act": "panel.open", "done_when": {"screen": "the side panel's order; no screen answers it yet"},
    "door": "panel",
    "op": "open",
    "about": "open or close his side panel, which is no widget, on a tab: chat (the conversation), procesos (the work you do for him, in course and done), crons (repeating), programadas (once, later), clusters (his network), conectores (connect a service, named in connector), apps (the widgets' catalogue; apps-custom: his own)",
@@ -272,7 +272,7 @@
    }
   },
   "widget_action": {
-   "act": "widget.action",
+   "act": "widget.action", "done_when": {"manifest": "the widget's own `done_when` for the action (widgets/*/manifest.json)"},
    "door": "widget",
    "op": "action",
    "about": "do one of a widget's declared actions not marked (task) — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload; one marked (task) is start_task; its receipt says whether the widget is still on_screen (he asked to close it: close_widget too)",
@@ -296,7 +296,7 @@
    }
   },
   "start_task": {
-   "act": "errand.open",
+   "act": "errand.open", "done_when": {"started": "a task opens: its end state is its row's, judged at its ending"},
    "door": "task",
    "op": "start",
    "about": "is what he asks ONE action not marked (task), or a read? then that; anything else is a task, however simple it looks: start it with his words and the worker does all of it (it finds who and what, asks once, acts, ends), never begin it here; it runs apart and you are told when it ends; one call per thing he asks; something already in OPEN is that task's (task_say), not a new one; kind: the work it is (web: done ON a site), class: what it does in the world, surface: what he will look at; widget and action: the NAME of a declared action marked (task) it is, never its values",
@@ -336,7 +336,7 @@
    }
   },
   "resume_task": {
-   "act": "errand.resume",
+   "act": "errand.resume", "done_when": {"started": "the task resumes: its ending is judged at its close"},
    "door": "task",
    "op": "resume",
    "about": "resume a row a widget holds for his word, by its id in OPEN (a held draft): it goes through that widget's own action",
@@ -356,7 +356,7 @@
    }
   },
   "reopen_task": {
-   "act": "errand.reopen",
+   "act": "errand.reopen", "done_when": {"started": "the task reopens: its ending is judged at its close"},
    "door": "task",
    "op": "reopen",
    "about": "bring back a finished task and its result, by what it was about",
@@ -373,7 +373,7 @@
    }
   },
   "stop_task": {
-   "act": "errand.stop",
+   "act": "errand.stop", "done_when": {"door": "task", "reads": "the task row the cancel door re-reads"},
    "door": "task",
    "op": "stop",
    "about": "stop a task by its #number in OPEN — only when he asks to stop THAT task (hiding or closing a sheet is not stopping it) — or all of them (all)",
@@ -390,7 +390,7 @@
    }
   },
   "cancel_scheduled": {
-   "act": "schedule.cancel",
+   "act": "schedule.cancel", "done_when": {"door": "task", "reads": "the schedule row the door re-reads"},
    "door": "task",
    "op": "unschedule",
    "about": "cancel one of his scheduled jobs by what it is",
@@ -407,7 +407,7 @@
    }
   },
   "sign_in": {
-   "act": "web.sign_in",
+   "act": "web.sign_in", "done_when": {"started": "a sign-in task opens: he signs in on the page"},
    "door": "task",
    "op": "sign_in",
    "about": "open the browser on a site for him to sign in himself; done: true when he says he has",
@@ -425,7 +425,7 @@
    }
   },
   "note_for_support": {
-   "act": "support.note",
+   "act": "support.note", "done_when": {"door": "support", "reads": "the provider's acceptance of the note"},
    "door": "task",
    "op": "note",
    "about": "sends a report to the people who build and maintain you (he may call them the team, support, the developers or Zaelar; never a contact): it lands in his feedback list, as a bug (kind issue) or a suggestion (kind idea). When he complains that something failed, or asks for something you cannot do, offer it once: say in one line what you would send and ask whether to send it; call this on his yes, or at once when he himself asks to send it, tell them or note it for them («apunta para el equipo»): that is a report, never a rule or a list. A question about what you can do (whether you can send them a note, whether feedback reaches them) is not a report: answer it. ONE report per request, even when he says it in several pieces: `note` is the whole of it in his own words and meaning (a broken transcription cleaned, never a fragment), plus only facts you read; never a cause, diagnosis or guess of yours; never the same report twice. Say it sent only when the receipt says sent",
@@ -447,7 +447,7 @@
    }
   },
   "rename_yourself": {
-   "act": "self.rename",
+   "act": "self.rename", "done_when": {"door": "self", "reads": "the name the door re-reads"},
    "door": "self",
    "op": "rename",
    "about": "he gives you a new name: from now on you answer to it",
@@ -464,7 +464,7 @@
    }
   },
   "set_attention": {
-   "act": "self.attention",
+   "act": "self.attention", "done_when": {"door": "self", "reads": "the listening mode the door re-reads"},
    "door": "self",
    "op": "attention",
    "about": "how you listen: smart (you judge), wakeword (only when called by name), ptt (only while he holds the button), always",
@@ -487,7 +487,7 @@
    }
   },
   "set_rule": {
-   "act": "self.rule",
+   "act": "self.rule", "done_when": {"door": "self", "reads": "the rule row the door re-reads"},
    "door": "self",
    "op": "rule",
    "about": "a standing rule or preference he dictates (how you speak, what to do with a widget, a channel or a person): kept for good; say its line",
@@ -504,7 +504,7 @@
    }
   },
   "agent_controls": {
-   "act": "self.controls",
+   "act": "self.controls", "done_when": {"screen": "the control the screen applies; no screen answers it yet"},
    "door": "self",
    "op": "controls",
    "about": "your own controls on his screen: mute, unmute, off, voice_male, voice_female, voice_list, voice_settings, language, presence_on, presence_off, presence_settings, camera_on, camera_off, volume_up, volume_down, volume_set (value 0-100), mic_off (CLOSES his microphone: you stop hearing him until he taps it; no control of yours opens or fixes it); say its line. Only on his ORDER to do that («cierra el micro»): when he says the mic fails or has closed («el micro falla», «se ha cerrado el micro»), he is complaining — answer in words, call nothing",
@@ -524,7 +524,7 @@
    }
   },
   "build_widget": {
-   "act": "widget.build",
+   "act": "widget.build", "done_when": {"started": "a build task opens: its ending is judged at its close"},
    "door": "life",
    "op": "build",
    "about": "a widget of his to create, or one of his to change (change: true): its code, not its data; it is built apart",
@@ -544,7 +544,7 @@
    }
   },
   "delete_widget": {
-   "act": "widget.delete",
+   "act": "widget.delete", "done_when": {"started": "it asks his yes first"},
    "door": "life",
    "op": "delete",
    "about": "delete one of his widgets for good (closing is close_widget): asks his yes",
@@ -561,7 +561,7 @@
    }
   },
   "restore_widget": {
-   "act": "widget.restore",
+   "act": "widget.restore", "done_when": {"started": "it asks his yes first"},
    "door": "life",
    "op": "restore",
    "about": "bring a widget of his back to its shipped version, or back from deleted: asks his yes",
@@ -578,7 +578,7 @@
    }
   },
   "widget_alias": {
-   "act": "widget.alias",
+   "act": "widget.alias", "done_when": {"door": "life", "reads": "the alias row the door re-reads"},
    "door": "life",
    "op": "alias",
    "about": "a name a widget opens by, added or removed (never a person's nickname)",
@@ -606,7 +606,7 @@
    }
   },
   "show_images": {
-   "act": "images.show",
+   "act": "images.show", "done_when": {"unreadable": "the viewer does not report the pictures it shows yet"},
    "door": "life",
    "op": "images",
    "about": "pictures of something, found and shown on his screen; say its line",
@@ -629,7 +629,7 @@
    }
   },
   "connect_cluster": {
-   "act": "cluster.connect",
+   "act": "cluster.connect", "done_when": {"started": "it asks his yes first"},
    "door": "network",
    "op": "connect",
    "about": "join a MeshKore cluster he names, by its exact id (and token when private): asks his yes first; code: true only if HE grants it code",
@@ -668,7 +668,7 @@
    }
   },
   "cluster_send": {
-   "act": "cluster.send",
+   "act": "cluster.send", "done_when": {"door": "network", "reads": "the bridge's acceptance of the text"},
    "door": "network",
    "op": "send",
    "about": "write in a cluster he is in (read_state network): to a peer by its exact handle, or to everyone",
@@ -691,7 +691,7 @@
    }
   },
   "set_cluster_objective": {
-   "act": "cluster.objective",
+   "act": "cluster.objective", "done_when": {"door": "network", "reads": "the objective row the door re-reads"},
    "door": "network",
    "op": "objective",
    "about": "the goal of his collaboration with one peer of a cluster, as he says it; empty clears it",
@@ -716,7 +716,7 @@
    }
   },
   "a2a_send": {
-   "act": "a2a.message",
+   "act": "a2a.message", "done_when": {"door": "network", "reads": "the mailbox's acceptance"},
    "door": "network",
    "op": "a2a_send",
    "about": "write to a friend's agent he is connected with (read_state network), by the person's name",
@@ -737,7 +737,7 @@
    }
   },
   "a2a_connect": {
-   "act": "a2a.connect",
+   "act": "a2a.connect", "done_when": {"door": "network", "reads": "the mailbox's acceptance"},
    "door": "network",
    "op": "a2a_connect",
    "about": "ask to connect with a contact's agent, by the person's name: the other side accepts",
@@ -754,7 +754,7 @@
    }
   },
   "a2a_grant": {
-   "act": "a2a.grant",
+   "act": "a2a.grant", "done_when": {"door": "network", "reads": "the grant row the door re-reads"},
    "door": "network",
    "op": "a2a_grant",
    "about": "share one of his items with a connected friend's agent, or stop (stop: true): calendar (free/busy), agenda.list, activity.history, activity.live",
@@ -781,7 +781,7 @@
    }
   },
   "forget_memory": {
-   "act": "memory.forget",
+   "act": "memory.forget", "done_when": {"door": "memory", "reads": "the pill the door re-reads"},
    "door": "memory",
    "op": "forget",
    "about": "forget pills of his memory he asks you to forget, by their ids (read them first with recall); undoable",
@@ -801,7 +801,7 @@
    }
   },
   "correct_memory": {
-   "act": "memory.correct",
+   "act": "memory.correct", "done_when": {"door": "memory", "reads": "the pill the door re-reads"},
    "door": "memory",
    "op": "correct",
    "about": "correct one pill of his memory he says is wrong, by its id (read it first with recall), with the right text",
@@ -822,7 +822,7 @@
    }
   },
   "task_say": {
-   "act": "errand.answer",
+   "act": "errand.answer", "done_when": {"door": "task", "reads": "the task row the door re-reads"},
    "door": "task",
    "op": "say",
    "about": "his words to an open task, by its #number in OPEN — or to one that ENDED a moment ago (OPEN lists it as ended), which brings that same task back with what it kept — only when they are about what that task DOES: they answer its question, authorize or refuse it (is: yes or no), give or change a fact of it (is: answer or add). A remark about you, a question about how it is going, a greeting or something new are NOT for it. In doubt, do not use this: answer him yourself",
@@ -851,7 +851,7 @@
    }
   },
   "task_priority": {
-   "act": "errand.priority",
+   "act": "errand.priority", "done_when": {"door": "task", "reads": "the task row the door re-reads"},
    "door": "task",
    "op": "priority",
    "about": "he says a pending task is urgent (urgent true: it goes first in its line) or no longer is (urgent false), by its #number in OPEN",
@@ -871,7 +871,7 @@
    }
   },
   "task_move": {
-   "act": "errand.move",
+   "act": "errand.move", "done_when": {"door": "task", "reads": "the task row the door re-reads"},
    "door": "task",
    "op": "move",
    "about": "he reorders his pending tasks: the task #number goes before another #number, or first, or last",

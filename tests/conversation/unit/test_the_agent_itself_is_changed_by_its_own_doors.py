@@ -58,6 +58,7 @@ def test_a_control_is_the_buttons_own_act_and_an_unknown_one_names_them(monkeypa
     from voice import observer
     sent = []
     monkeypatch.setattr(observer, "emit", lambda kind, label, **kw: sent.append((kind, label)))
-    assert acts_self.run("controls", {"act": "mute"}).data["done"] == "mute" and sent == [("controls", "mute")]
+    got = acts_self.run("controls", {"act": "mute"}).data   # `done` is the receipt's verdict (F-A): the act is `act`
+    assert got["act"] == "mute" and "done" not in got and sent == [("controls", "mute")]
     other = acts_self.run("controls", {"act": "w_dance"})
     assert other.status == "failed" and other.data["acts"] == list(self_controls.ACTS)

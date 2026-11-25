@@ -14,17 +14,22 @@ JUDGED = ("show", "close")
 
 
 def apply(op: str, wid: str = "", *, src: str, text: str = "", role: str = "", emit=None, **extra) -> bool:
-    """Put `op` on `wid` if the arbiter allows its provenance; True when the canvas was told. `wid=""` closes every
-    card; `emit` the caller's stream (observer)."""
+    """`apply_seq`, True when the canvas was told."""
+    return apply_seq(op, wid, src=src, text=text, role=role, emit=emit, **extra) is not None
+
+
+def apply_seq(op: str, wid: str = "", *, src: str, text: str = "", role: str = "", emit=None, **extra) -> int | None:
+    """Put `op` on `wid` if the arbiter allows its provenance: the order's `seq` in the screen ledger (0 unrecorded), what
+    `circuit.order_done` reads the screens' answer by, or None when the canvas was not told. `wid=""` closes every card."""
     op = (op or "").strip().lower()
     fields = ({"id": wid} if wid else {}) | {"src": src} | extra
     if op in JUDGED:
         v = _arb.decide(op, wid, src, action=str(extra.get("action") or ""))
         _record.emit_verdict(op, wid, src, str(extra.get("action") or ""), v, shadow=False)
         if not v.allow and v.rule != "arbiter-error" and not canvas_src.is_report(src):
-            return False
+            return None
         if op == "show" and __import__("nucleo.circuit", fromlist=["x"]).a_step_not_a_show(src, wid, emit=emit):
-            return False       # refactor2710-15: an errand shows only its deliverable; its steps stay off his screen
+            return None       # refactor2710-15: an errand shows only its deliverable; its steps stay off his screen
     op == "show" and extra.get("action") and __import__("nucleo.done_ops", fromlist=["x"]).note(wid, str(extra["action"]), extra.get("payload") or {})   # a show CARRYING an act is a card act (V2-831 T-19)
     emit = emit or __import__("voice.observer", fromlist=["emit"]).emit
     fields["seq"] = _issue(op, wid, fields)   # V2-907 T5 (shadow): the order waits for its screens' answers
@@ -33,7 +38,7 @@ def apply(op: str, wid: str = "", *, src: str, text: str = "", role: str = "", e
     __import__("nucleo.done_ops", fromlist=["x"]).gesture(op, wid)   # a gesture of his turn is «what we just did» (T-02c)
     __import__("nucleo.acts.surface_owner", fromlist=["x"]).observe(op, wid, src)   # V2-844 F0: whose it would be
     op == "show" and __import__("nucleo.chat_refs", fromlist=["x"]).note_show(src, wid)   # V2-862: an errand's card
-    return True
+    return int(fields["seq"] or 0)
 
 
 def _issue(op: str, wid: str, fields: dict) -> int:

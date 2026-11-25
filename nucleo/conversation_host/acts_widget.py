@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 
 from conversation.ports import ToolResult
-from nucleo.conversation_host.acts import _apply, _not_found, _open
+from nucleo.conversation_host.acts import _not_found, _open, _order
 
 
 def _offered(base: str) -> dict:
@@ -91,7 +91,7 @@ def _mount(card: str, action: str, src: str) -> None:
     from widgets import effects, producers
     base = card.split("::", 1)[0]
     if effects.carries(base, action, effects.PRESENT_MOUNT) or producers.starts_production(base, action):
-        _apply("show", card, src, action=action)
+        _order("show", card, src, action=action)    # its answer is read with the act's own end state
 
 
 async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
