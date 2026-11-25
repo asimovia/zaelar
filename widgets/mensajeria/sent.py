@@ -107,14 +107,26 @@ def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = 
     """The outcome of the send `ref`. Only a QUEUED row moves: a late echo never turns a failure into a success,
     nor a failure reported twice into two — save the connector's own retry of a send that failed on the link
     (`retried`, V2-854 F4): that echo IS the message leaving, so its failed row becomes sent. True when a row changed."""
-    movable = ("queued", "failed") if (retried and ok) else ("queued",)
-    for r in db.get("outbox") or []:
-        if isinstance(r, dict) and r.get("ref") == str(ref or "") and r.get("state") in movable:
+    movable, moved = ("queued", "failed") if (retried and ok) else ("queued",), False
+    for r in db.get("outbox") or []:      # the order's row, and every order that was not queued because it was this one
+        if isinstance(r, dict) and str(ref or "") in (r.get("ref"), r.get("same_as")) and r.get("state") in movable:
             r["state"] = "sent" if ok else "failed"
             r["reason"] = "" if ok else str(reason or "")[:300]
-            r["settled"] = time.time()
-            return True
-    return False
+            r["settled"] = moved = time.time()
+    return bool(moved)
+
+
+def outbox_same(db: dict, ref: str, first: str, target: dict, text: str) -> None:
+    """The order `ref` was NOT queued: `first` carried the same message a moment ago. Its row stands for it and takes
+    that order's outcome — now when it is settled, else with it (`outbox_settle`) — so whoever follows `ref` reads a
+    receipt."""
+    if not ref or not first or ref == first:
+        return
+    outbox_open(db, ref, target, text)
+    one = next((r for r in db.get("outbox") or [] if isinstance(r, dict) and r.get("ref") == first), {})
+    for r in db.get("outbox") or []:
+        if isinstance(r, dict) and r.get("ref") == ref:
+            r.update(same_as=first, state=str(one.get("state") or "sent"), reason=str(one.get("reason") or ""))
 
 
 def outbox_wait(db: dict, ref: str, keys: list[str]) -> None:

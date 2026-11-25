@@ -5816,6 +5816,8 @@ DOMAINS: list[dict] = [
                                   "tests/infrastructure/unit/test_a_message_leaves_by_one_door.py",
                                   "tests/agent_headless/unit/send/test_a_preflight_writes_nothing.py",
                                   "tests/agent_headless/unit/send/test_the_acts_that_always_leave_are_declared.py"]},
+        {"id": "5.78", "title": "The same message to the same chat leaves once (2026-11-25): the queue, the last step every send shares, never queues it twice (`outbound.queue._same`) — the same words (case, spacing and marks aside) or the same files, by whichever act (`send_to`, a draft sent by name, a reply), inside the card's own window (`prefs.same_send_s`): the second order answers with the first one's ref and `already_sent`, and its own ref's row takes that order's outcome; other words, another chat or a later moment are queued, a send that failed is sent again, and what he types himself — the card's box, the draft screen's Send — is his to repeat. Disarmed (the guard off), it is queued twice. By voice a message he dictates is `send_to`, one task: a draft is offered only in front of its box",
+            "ch": UNIT, "paths": ["tests/browser/unit/mensajeria/test_the_same_message_leaves_once.py"]},
         {"id": "5.2", "title": "Mensajería (ingest/reply)", "ch": UNIT, "paths": [
             "tests/connectors/unit/messaging/test_ingest.py", "tests/connectors/unit/messaging/test_reply.py",
             "tests/connectors/unit/messaging/test_memory_dump.py"]},

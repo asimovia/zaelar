@@ -206,7 +206,7 @@ def _card_send_of(payload: dict) -> bool:
     return bool(_card.is_card_send(payload))
 
 
-def _a_send_draft(action, payload) -> dict:
+def _a_send_draft(action, payload, typed: bool = False) -> dict:
     from .. import card_send as _card
     if _card.is_card_send(payload):     # V2-819: the card's own Send — its text, its conversation, answered
         return _card.send(payload)
@@ -226,14 +226,17 @@ def _a_send_draft(action, payload) -> dict:
     try:
         if stored.get("new"):
             order = _d._outbound.enqueue(db, stored, text, subject=str(stored.get("subject") or ""), ref=ref,
-                                         attachments=files, not_before=not_before, scheduled=bool(not_before))
+                                         attachments=files, not_before=not_before, scheduled=bool(not_before),
+                                         typed=typed)      # the draft screen's own button: his to repeat
             _d._drafts.forget(db, draft.get("key") or key)
             _d.store.save(_d.WIDGET_ID, db)
             return {"ok": True, "to": stored.get("name") or stored.get("to"), "text": text, "ref": order.get("ref"),
-                    "attachments": len(files), **({"scheduled_for": not_before} if not_before else {})}
+                    "attachments": len(files), **({"scheduled_for": not_before} if not_before else {}),
+                    **({"already_sent": True} if order.get("already_sent") else {})}
         target = _d._outbound.resolve_reply_target(db, stored.get("n"), stored.get("messageId")) or stored
         cc = _d._drafts.cc_for(draft)
-        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, not_before=not_before, ref=ref)
+        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, not_before=not_before, ref=ref,
+                                   typed=typed)
     except _d._outbound.Held as held:          # held at the exit: nothing left, the draft stays with his text
         return _held(db, ref, stored, text, held.why)
     _d._drafts.forget(db, draft.get("key") or key)
@@ -278,16 +281,17 @@ def _a_send_to(action, payload) -> dict:
                  if p not in atts]
     # A chat message is written on screen before it leaves (`_composing`); an email is a document, not a
     # line typed into a conversation, and goes straight out.
-    if atts and (dup := _d._outbound.same_files_just_sent(db, t, atts)):
-        # The same files to the same person seconds later are one send: reported as done, never queued again.
-        return {"ok": True, "result": {"to": t.get("name"), "channel": t.get("platform"), "ref": dup.get("ref"),
-                                       "attachments": len(atts), "already_sent": True}}
     seen = t.get("platform") != "email" and bool(str(t.get("chatId") or "").strip())
     send_at = _d.time.time() + _d._compose_seconds(payload.get("text")) if seen else 0.0
     order = _d._outbound.enqueue(db, t, payload.get("text"), subject=str(payload.get("subject") or ""),
                               objective=str(payload.get("objective") or ""), attachments=atts,
                               playbook=str(payload.get("playbook") or ""),
                               not_before=send_at, ref=_d._outbound.ref_for(payload))
+    if order.get("already_sent"):
+        # The same message to the same chat a moment ago is one send: reported as done, never queued again.
+        _d.store.save(_d.WIDGET_ID, db)
+        return {"ok": True, "result": {"to": t.get("name"), "channel": t.get("platform"), "ref": order.get("ref"),
+                                       "attachments": len(atts), "already_sent": True}}
     if seen:
         db["active_chat"] = {"platform": t.get("platform"), "chatId": t.get("chatId")}
         db["composing"] = {"ref": order.get("ref"), "platform": t.get("platform"), "chatId": t.get("chatId"),

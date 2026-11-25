@@ -1,0 +1,88 @@
+"""The same message to the same chat leaves once.
+
+Two tasks of his held the same message — one by `send_to`, one by a draft sent by name, their texts apart by a closing
+mark. Both ran on his one answer, and it left twice. The queue, the last step every send shares, never queues the same
+message twice (`outbound.queue._same`): the same words, or the same files, to the same chat inside the card's own
+window (`prefs.same_send_s`). Later, the same words are a new message; what he types himself is his to repeat.
+"""
+from __future__ import annotations
+
+import pytest
+
+TEXT = "See you at five, Quinn."
+SAME = "see you at  five, quinn"          # the same words: case, spacing and the closing mark apart
+TO = {"contact": "Quinn", "channel": "telegram"}
+
+
+@pytest.fixture
+def box(tmp_path, monkeypatch):
+    from widgets import store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(store, "_last_hash", {})
+    from widgets.contactos import data as cd
+    from widgets.mensajeria import data as md
+    cd.apply_action("add_contact", {"name": "Quinn", "email": "quinn@example.com"})
+    cd.apply_action("set_channel", {"contactId": cd.load_db()["contacts"][0]["id"], "platform": "telegram",
+                                    "handle": "@quinn"})
+    return md
+
+
+# ── the queue: the last step never queues it twice ─────────────────────────────────────────────────────────────────
+def test_the_same_message_by_two_acts_is_queued_once_and_the_second_follows_the_first(box):
+    from widgets.contract import ORDER_REF
+    from widgets.mensajeria import sent
+    first = box.apply_action("send_to", {**TO, "text": TEXT})
+    box.apply_action("draft", {**TO, "text": SAME})
+    again = box.apply_action("send_draft", {"contact": "Quinn", ORDER_REF: "w_ref-2"})
+    ref = first["result"]["ref"]
+    assert again["ok"] and again.get("already_sent") and again["ref"] == ref, again
+    db = box.load_db()
+    assert [o["ref"] for o in db["pending_send"]] == [ref] and not db.get("drafts")
+    assert sent.outbox_settle(db, ref, True)                              # the connector's receipt of the first
+    assert {r["ref"]: r["state"] for r in db["outbox"]} == {ref: "sent", "w_ref-2": "sent"}, db["outbox"]
+
+
+def test_other_words_another_chat_or_a_later_moment_are_queued(box):
+    from widgets.mensajeria.outbound import queue
+    box.apply_action("send_to", {**TO, "text": TEXT})
+    assert not box.apply_action("send_to", {**TO, "text": "w_other words"})["result"].get("already_sent")
+    assert not box.apply_action("send_to", {"contact": "Quinn", "channel": "email", "text": TEXT})["result"].get("already_sent")
+    db = box.load_db()
+    db["recent_sent"] = [{**r, "at": r["at"] - queue.same_send_s() - 1} for r in db["recent_sent"]]
+    box.store.save("mensajeria", db)
+    assert not box.apply_action("send_to", {**TO, "text": TEXT})["result"].get("already_sent"), "a new message"
+    assert len(box.load_db()["pending_send"]) == 4
+
+
+def test_a_send_that_failed_is_sent_again_and_what_he_types_is_his_to_repeat(box):
+    from widgets.mensajeria import sent
+    ref = box.apply_action("send_to", {**TO, "text": TEXT})["result"]["ref"]
+    db = box.load_db()
+    assert sent.outbox_settle(db, ref, False, "w_link down")
+    box.store.save("mensajeria", db)
+    assert not box.apply_action("send_to", {**TO, "text": TEXT})["result"].get("already_sent")
+    db = box.load_db()
+    db.setdefault("platforms", {})["telegram"] = {"status": "connected"}
+    box.store.save("mensajeria", db)
+    chat = {"platform": "telegram", "chatId": "@quinn"}
+    for ref in ("w_k1", "w_k2"):                                          # his own hand on the card's box, twice
+        assert box.apply_action("send_draft", {"ref": ref, "text": "ok", "chat": chat})["ok"]
+    assert [o["text"] for o in box.load_db()["pending_reply"]] == ["ok", "ok"]
+
+
+def test_a_new_message_sent_twice_with_the_draft_screens_button_is_queued_twice(box):
+    """The draft screen's «Send» is his own hand too: the same words to the same chat, twice, leave twice."""
+    for _ in range(2):
+        r = box.apply_action("compose", {"to": "Quinn", "channel": "telegram", "text": "ok", "send": True})
+        assert r["ok"] and not r.get("already_sent"), r
+    assert [o["text"] for o in box.load_db()["pending_send"]] == ["ok", "ok"]
+    box.apply_action("draft", {**TO, "text": "ok"})                       # the same words by an order nobody typed
+    assert box.apply_action("send_draft", {"contact": "Quinn"}).get("already_sent")
+
+
+def test_disarmed_the_queue_takes_it_twice(box, monkeypatch):
+    from widgets.mensajeria.outbound import queue
+    monkeypatch.setattr(queue, "just_sent", lambda *a, **k: None)
+    box.apply_action("send_to", {**TO, "text": TEXT})
+    box.apply_action("send_to", {**TO, "text": SAME})
+    assert len(box.load_db()["pending_send"]) == 2

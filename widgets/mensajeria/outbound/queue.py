@@ -1,6 +1,6 @@
 """widgets/mensajeria/outbound/queue.py — putting a send in the store's outbound QUEUE: replies and new messages,
 the files a forward carries (asked of the real mailbox when the card does not hold them), and the guard that keeps
-the same files to the same person from leaving twice. Nothing here touches the network.
+the same message to the same chat from leaving twice. Nothing here touches the network.
 """
 from __future__ import annotations
 
@@ -11,15 +11,19 @@ from .targets import _message_ref
 
 
 def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
-                  attachments: list | None = None, not_before: float = 0.0, ref: str = "", lane: str = "") -> None:
+                  attachments: list | None = None, not_before: float = 0.0, ref: str = "", lane: str = "",
+                  typed: bool = False) -> dict | None:
     """The one place a reply/draft is queued for the connector to send. `messageId` (set on ingestion), never
     `n`, is the "real item" signal: only the synthetic thread identity (`resolve_reply_target`, platform + chatId
-    alone) lacks it, and it has no pending item to remove."""
+    alone) lacks it, and it has no pending item to remove. The order that already carried it, when it is not queued
+    again (`_same`); None when it was queued."""
     from .. import data as _d
     from .. import sent as _sent
     from . import lane as _lane
     ref = str(ref or "") or new_ref()       # every order names itself, so OUR send is attestable (its outbox row)
     lane = _lane.passes("reply", lane, {"ref": ref, "platform": target.get("platform")})   # held → nothing is queued
+    if (dup := _same(db, typed, ref, target, text, attachments)):
+        return dup
     _sent.outbox_open(db, ref, target, text, not_before=not_before)
     db.setdefault("pending_reply", []).append({
         "platform": target.get("platform"), "chatId": target.get("chatId"),
@@ -157,14 +161,17 @@ def forward_without_files(db: dict, payload: dict) -> dict | None:
 
 def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: str = "",
             ref: str = "", attachments: list | None = None, not_before: float = 0.0,
-            scheduled: bool = False, playbook: str = "", lane: str = "") -> dict:
+            scheduled: bool = False, playbook: str = "", lane: str = "", typed: bool = False) -> dict:
     """Put ONE send in the store's outbound queue. The owner flushes it to the bus, exactly as it does with a
     reply — this function never touches the network and never publishes."""
     from . import lane as _lane
     ref = ref or new_ref()
+    lane = _lane.passes("send", lane, {"ref": ref, "platform": target.get("platform")})   # held → not queued
+    if (dup := _same(db, typed, ref, target, text, attachments)):
+        return dup
     order = {
         "ref": ref,
-        "lane": _lane.passes("send", lane, {"ref": ref, "platform": target.get("platform")}),   # held → not queued
+        "lane": lane,
         "platform": target.get("platform"),
         "to": target.get("to") or "",
         "chatId": target.get("chatId") or "",
@@ -181,8 +188,6 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
         order["playbook"] = playbook            # the task's named playbook, stamped by the exit door (V2-859 T562)
     if attachments:
         order["attachments"] = [str(a) for a in attachments]
-        db["recent_files_sent"] = [r for r in db.get("recent_files_sent") or [] if order["at"] - r["at"] <= SAME_FILES_S] \
-            + [{"ref": order["ref"], "to": _send_key(order), "files": _file_key(attachments), "at": order["at"]}]
     if not_before:
         order["not_before"] = float(not_before)   # held in the queue until then — see `take_pending_send`
         if scheduled:
@@ -193,8 +198,14 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
     return order
 
 
-#: How long the same files to the same person count as ONE send.
-SAME_FILES_S = 180.0
+def same_send_s() -> float:
+    """How long the same message to the same chat is ONE send: this card's rule (`prefs.same_send_s` on its manifest,
+    a row of his on top) — the one the exit door reads for a second task of his (`exit_risk.elsewhere`)."""
+    try:
+        import rules
+        return float(rules.value(rules.path(widget="mensajeria"), "same_send_s", 180.0) or 0)
+    except Exception:  # noqa: BLE001 — unread: the declared default
+        return 180.0
 
 
 def _send_key(t: dict) -> str:
@@ -206,8 +217,30 @@ def _file_key(paths) -> list[str]:
     return sorted(os.path.basename(str(p)) for p in paths or [])
 
 
-def same_files_just_sent(db: dict, target: dict, attachments) -> dict | None:
-    """The send that carried these very files to this very person a moment ago, or None."""
-    now, key, files = time.time(), _send_key(target), _file_key(attachments)
-    return next((r for r in db.get("recent_files_sent") or []
-                 if now - float(r.get("at") or 0) <= SAME_FILES_S and r.get("to") == key and r.get("files") == files), None)
+def _words(text) -> str:
+    return " ".join(re.findall(r"\w+", str(text or "").casefold()))
+
+
+def just_sent(db: dict, target: dict, text, attachments=None) -> dict | None:
+    """The order that carried this very message to this very chat a moment ago (`same_send_s`) — the same files, or
+    the same words with no file — or None. An order that failed, or was stopped before it left, carried nothing."""
+    since, key, files, words = time.time() - same_send_s(), _send_key(target), _file_key(attachments), _words(text)
+    lost = {r.get("ref") for r in db.get("outbox") or [] if isinstance(r, dict) and r.get("state") == "failed"}
+    return next((r for r in db.get("recent_sent") or []
+                 if float(r.get("at") or 0) >= since and r.get("to") == key and r.get("files") == files
+                 and (files or (words and r.get("text") == words)) and r.get("ref") not in lost), None)
+
+
+def _same(db: dict, typed: bool, ref: str, target: dict, text, attachments) -> dict | None:
+    """The last step every send shares never queues the same message twice: an order `just_sent` already carried is
+    NOT queued — it answers with that order's `ref` and `already_sent`, and its own ref's row follows that order's
+    outcome. Else it is remembered, and None. What he `typed` in the card's own box is his to repeat: always queued."""
+    from .. import sent as _sent
+    dup = None if typed else just_sent(db, target, text, attachments)
+    if dup:
+        _sent.outbox_same(db, ref, str(dup.get("ref") or ""), target, text)
+        return {"ref": dup.get("ref"), "already_sent": True}
+    now = time.time()
+    db["recent_sent"] = [r for r in db.get("recent_sent") or [] if now - float(r.get("at") or 0) <= same_send_s()][-40:] \
+        + [{"ref": ref, "to": _send_key(target), "files": _file_key(attachments), "text": _words(text), "at": now}]
+    return None

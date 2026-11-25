@@ -148,7 +148,7 @@ def _finish(db: dict, key: str, send: bool, ref: str = "") -> dict:
         _d.store.save(_d.WIDGET_ID, db)
         return {"ok": True, "result": {"key": key, "saved": True}, **_d.view_data()}
     _d.store.save(_d.WIDGET_ID, db)
-    sent = _d._a_send_draft("send_draft", {"key": key, **({"ref": ref} if ref else {})})   # its order: the screen's ref
+    sent = _d._a_send_draft("send_draft", {"key": key, **({"ref": ref} if ref else {})}, typed=True)   # its order: the screen's ref, his own hand
     db = _d.load_db()
     if sent.get("ok"):
         _mbx.back(db)

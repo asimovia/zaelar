@@ -661,6 +661,10 @@
     }
   },
   "entry": "widget.js",
+  "prefs": {
+    "_comment": "How long the same message — the same words, or the same files — to the same chat is ONE send (seconds): a second order inside it is not queued again and answers with the first one's ref, and a second task of his is told it was already sent. Later, the same words are a new message. A rule row of his at widget:mensajeria, key same_send_s, wins.",
+    "same_send_s": 180
+  },
   "name": "Mensajería",
   "aliases": [
     "Mensajería",
