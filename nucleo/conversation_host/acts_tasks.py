@@ -75,7 +75,7 @@ def _start(args: dict) -> ToolResult:
     tid = errand.escalate_to_slowbrain(request, context=errand_context(args))
     if not tid:
         return ToolResult("rejected", {"reason": "the errand door did not start it (refused, parked or stopped)"})
-    return ToolResult("ok", {"task": tid, "started": request[:160]})
+    return ToolResult("ok", {"task": tid, "started": request[:160], "says": COVER})   # handed over: the cover answers
 
 
 def _reopen(args: dict) -> ToolResult:

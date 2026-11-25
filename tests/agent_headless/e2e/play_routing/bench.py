@@ -68,7 +68,8 @@ def _tasks(eng) -> set:
 
 
 def _say(eng, text: str, session: str) -> dict:
-    _, res = eng.post("/api/flash/say", {"text": text, "session": session, "execute": True}, timeout=180)
+    # `ingest: False`: a pass leaves nothing in memory for the next one to recall («you already told her that»)
+    _, res = eng.post("/api/flash/say", {"text": text, "session": session, "execute": True, "ingest": False}, timeout=180)
     return res if isinstance(res, dict) else {"reply": str(res)}
 
 
@@ -92,16 +93,27 @@ def _isolate(eng, session: str) -> None:
     eng.post("/api/flash/reset", {"session": session}, timeout=60)
 
 
-def run_pass(eng, tl: Timeline, case: dict, n: int, double) -> dict:
+def _vary(case: dict, k: int, people: list[str]) -> dict:
+    """The case with its `{who}` and `{hour}` filled for pass `k`: another person and another hour each pass, so no
+    pass reads the one before it as the same order already done."""
+    who = people[k % len(people)] if people else "Alba Prueba"
+    fill = {"who": who, "first": who.split()[0], "hour": ("six", "seven", "eight", "nine")[k % 4],
+            "hora": ("seis", "siete", "ocho", "nueve")[k % 4]}
+    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "text") if case.get(f)}}
+
+
+def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
     session = f"rb-{case['id']}-{n}-{int(time.time())}"
+    case = _vary(case, n + sum(map(ord, case["id"])), list(people))
     row = {"id": case["id"], "lang": case.get("lang", "es"), "pass": n, "expect": case["expect"],
            "expect_born": int(case.get("born", 0)), "text": case["text"]}
     try:
         if case.get("open"):
             mark = tl.mark()
-            _say(eng, case["open"], session)
+            opened = _say(eng, case["open"], session)
             if not _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S):
-                return {**row, "got": "INFRA", "why": "the opening task never reached its question", "ok": None}
+                return {**row, "got": "INFRA", "ok": None,
+                        "why": "the opening task never reached its question: " + str(opened.get("reply") or "")[:160]}
         for pre in case.get("pre") or ():
             _say(eng, pre, session)
         before, mark, sent0 = _tasks(eng), tl.mark(), len(double.sent) if double is not None else 0
@@ -197,10 +209,11 @@ def main(argv=None) -> int:
                 wa_double.assert_isolated(wa_env, ws, double)
             for c in spec.get("seed_contacts") or ():
                 eng.post("/widgets/contactos/action", {"action": "add_contact", "payload": c})
+            people = [str(c.get("name")) for c in spec.get("seed_contacts") or () if c.get("name")]
             tl = Timeline(ws / "logs" / "timeline-latest.jsonl")
             for case in cases:
                 for n in range(1, args.passes + 1):
-                    row = run_pass(eng, tl, case, n, double)
+                    row = run_pass(eng, tl, case, n, double, people)
                     rows.append(row)
                     print(f"{row['id']:>3}·{lang} #{n} {'ok  ' if row['ok'] else 'INFRA' if row['ok'] is None else 'MISS'} "
                           f"got={row['got']} want={row['expect']} born={row.get('born')} acts={row.get('acts')}", flush=True)

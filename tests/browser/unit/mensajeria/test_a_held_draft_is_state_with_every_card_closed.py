@@ -33,7 +33,7 @@ def _lines() -> str:
     from nucleo import pending_work
     from nucleo.conversation_host import memory_read
     pending_work.forget_cache()
-    return memory_read._open()
+    return "\n".join(l for l in memory_read._open().splitlines() if " · held · " in l)   # the rows a widget holds
 
 
 def test_with_every_card_closed_open_carries_the_draft_to_whom_and_what():
@@ -41,7 +41,7 @@ def test_with_every_card_closed_open_carries_the_draft_to_whom_and_what():
                                 "text": "Hola, queremos acceso a vuestra API de reservas. Un saludo, Zaelar"})
     block = _lines()
     assert "partners@booking.example" in block and "API access" in block, "«do you have it?» names who and what"
-    assert "held" in block and "send_draft" not in block, "information: it names no act of the manager's"
+    assert block and "send_draft" not in block, "information: it names no act of the manager's"
 
 
 def test_a_whatsapp_draft_in_english_is_state_too_and_its_line_is_bounded():

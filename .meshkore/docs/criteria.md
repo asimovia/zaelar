@@ -879,7 +879,10 @@ of its ending. The manager keeps the conversation; the row is what both read.
  process's (`task_say`'s declared purpose). After handing them over the manager only acknowledges: `task_say`'s receipt
  says `started` and `says: cover`, and an answer whose acts only handed his words on is the cover line alone — said at
  the tool's seam, or as the reply when it did not sound — never the model's words about a task it did not read
- (`conversation/manager/cover.handed`, node 13.171). A question holds only the act it was asked for: a question of
+ (`conversation/manager/cover.handed`, node 13.171). A task OPENED is handed over the same way (2026-11-25:
+ `start_task`'s receipt says `cover` too): an answer that only opened tasks or passed words on is the catalogue's
+ acknowledgement, never prose about the task («it is going out», «I'll tell you when it leaves») — its worker tells
+ him the rest; with another act or a read in the same answer, the model's reply stands. A question holds only the act it was asked for: a question of
  the worker's own never holds the send its row's question before it held (he asks to hear it → the worker calls the
  act again and the exit door reads it to him and asks). A question the pulse relays by voice is marked `said` on its durable
  entry as it is taken, like every mouth that says one: it sounds once, a restart never repeats it and one nobody

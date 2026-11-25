@@ -62,7 +62,9 @@ def test_the_task_acts_reach_their_one_doors(monkeypatch):
     monkeypatch.setattr(stop_row, "stopped_by_his_turn", lambda tids, words=None: seen.update(ended=tids, why=words))
     from nucleo.conversation_host import routing
     monkeypatch.setitem(routing._last, "said", "w_stop the flat one")             # his words reach the stop's record
-    assert acts_tasks.run("start", {"request": "w_find_a_flat"}).data == {"task": 7, "started": "w_find_a_flat"}
+    # a task opened is handed over: its receipt asks for the acknowledgement alone (`says: cover`), never prose about it
+    assert acts_tasks.run("start", {"request": "w_find_a_flat"}).data == {"task": 7, "started": "w_find_a_flat",
+                                                                           "says": "cover"}
     assert acts_tasks.run("stop", {"task": "all"}).data == {"stopped": ["t3"]} and seen["ended"] == ["t3"]
     assert seen["why"] == "w_stop the flat one"
 

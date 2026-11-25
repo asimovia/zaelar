@@ -159,8 +159,8 @@ def test_a_question_whose_row_no_longer_waits_on_it_is_not_relayed(monkeypatch):
 
 def test_a_question_claimed_for_the_voice_and_answered_before_it_sounds_is_never_said(ledger, monkeypatch):
     from nucleo.conversation_host import owed
-    from nucleo.pulse import notice_ask
-    monkeypatch.setattr(owed, "_voice", {"live": True})
+    from nucleo.pulse import notice_ask, notice_claim
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: True)
     monkeypatch.setattr(owed, "_handed", set())
     _open_asks(monkeypatch, ["w_a-1", "w_a-2"])
     one = asyncio.run(notices.notify("zaelar", "w_shall I send it?", task_id="w_r1", ask_id="w_a-1"))

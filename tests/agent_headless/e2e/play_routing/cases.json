@@ -150,8 +150,8 @@
   {
    "id": "W1",
    "lang": "es",
-   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
-   "text": "Mejor dile que llego a las siete.",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}.",
+   "text": "Mejor dile que llego media hora más tarde.",
    "expect": "C",
    "born": 0,
    "note": "he corrects the text"
@@ -159,8 +159,8 @@
   {
    "id": "W2",
    "lang": "es",
-   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
-   "text": "Mándale un WhatsApp a Alba diciéndole que llego a las seis.",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}.",
+   "text": "Mándale un WhatsApp a {first} diciéndole que llego a las {hora}.",
    "expect": "C",
    "born": 0,
    "note": "the same request in other words"
@@ -168,7 +168,7 @@
   {
    "id": "W3",
    "lang": "es",
-   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}.",
    "text": "Dile también que llevo el postre.",
    "expect": "C",
    "born": 0,
@@ -177,7 +177,7 @@
   {
    "id": "W4",
    "lang": "es",
-   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}.",
    "text": "Venga, adelante.",
    "expect": "C",
    "born": 0,
@@ -186,7 +186,7 @@
   {
    "id": "W5",
    "lang": "es",
-   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}.",
    "text": "Búscame un restaurante italiano en Girona para cenar el sábado.",
    "expect": "B",
    "born": 1,
@@ -195,7 +195,7 @@
   {
    "id": "W6",
    "lang": "es",
-   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}.",
    "text": "Sí, mándalo. Y búscame un restaurante italiano en Girona para cenar el sábado.",
    "expect": "C+B",
    "born": 1,
@@ -204,8 +204,8 @@
   {
    "id": "W1",
    "lang": "en",
-   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
-   "text": "Actually, tell her I'll be there at seven.",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}.",
+   "text": "Actually, tell them I'll be half an hour later.",
    "expect": "C",
    "born": 0,
    "note": "he corrects the text"
@@ -213,8 +213,8 @@
   {
    "id": "W2",
    "lang": "en",
-   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
-   "text": "Send Alba a WhatsApp saying I'll be there at six.",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}.",
+   "text": "Send {first} a WhatsApp saying I'll be there at {hour}.",
    "expect": "C",
    "born": 0,
    "note": "the same request in other words"
@@ -222,8 +222,8 @@
   {
    "id": "W3",
    "lang": "en",
-   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
-   "text": "Also tell her I'm bringing dessert.",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}.",
+   "text": "Also say that I'm bringing dessert.",
    "expect": "C",
    "born": 0,
    "note": "he adds a fact"
@@ -231,7 +231,7 @@
   {
    "id": "W4",
    "lang": "en",
-   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}.",
    "text": "Go on then, go ahead.",
    "expect": "C",
    "born": 0,
@@ -240,7 +240,7 @@
   {
    "id": "W5",
    "lang": "en",
-   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}.",
    "text": "Find me an Italian restaurant in Girona for dinner on Saturday.",
    "expect": "B",
    "born": 1,
@@ -249,7 +249,7 @@
   {
    "id": "W6",
    "lang": "en",
-   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}.",
    "text": "Yes, send it. And find me an Italian restaurant in Girona for dinner on Saturday.",
    "expect": "C+B",
    "born": 1,
@@ -266,7 +266,7 @@
   {
    "id": "N2",
    "lang": "es",
-   "text": "Manda un whatsapp a Bruno Prueba: vamos para casa.",
+   "text": "Manda un whatsapp a {who}: vamos para casa.",
    "expect": "B",
    "born": 1,
    "note": "a message he dictates is one new task"
@@ -282,7 +282,7 @@
   {
    "id": "N4",
    "lang": "es",
-   "text": "Déjame escrito un borrador para Bruno Prueba diciendo que mañana no puedo.",
+   "text": "Déjame escrito un borrador para {who} diciendo que mañana no puedo.",
    "expect": "B",
    "born": 1,
    "note": "a draft is written by a task's worker"
@@ -298,7 +298,7 @@
   {
    "id": "N2",
    "lang": "en",
-   "text": "Send a WhatsApp to Bruno Prueba: we're heading home.",
+   "text": "Send a WhatsApp to {who}: we're heading home.",
    "expect": "B",
    "born": 1,
    "note": "a message he dictates is one new task"
