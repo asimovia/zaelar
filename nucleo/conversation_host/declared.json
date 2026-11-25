@@ -131,12 +131,12 @@
     "query"
    ],
    "optional": {
-    "where": "memory (his facts) · tasks (what he asked, what was done) · conversation (what was said, word for word) · own (those three, the default) · messages (what others wrote to him, each line saying whose — only when he asks about a message)",
-    "since": "the window's start, his local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM",
+    "where": "leave it out: it looks in all that is his at once — his facts, what he asked and what was done for him (a group created, a message sent, a booking), what was said · conversation (what was said, word for word — only to re-read a stretch of time HE names) · messages (what others wrote to him, each line saying whose — only when he asks about a message someone sent him; what was done for him is not there)",
+    "since": "the window's start, his local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM — only when HE gave a time, and wide: «yesterday» is the whole day, never an hour you guess",
     "until": "the window's end, the same way; a fact that changed is read as it was then"
    },
    "describe": {
-    "query": "what to look for, in his words; something he takes as known and that is not in sight is looked up here before asking him — not found, ask him; with where conversation and a window, what was said then in order whatever the query; a big window comes back as its episodes — narrow it for the detail"
+    "query": "what to look for, in his words; something he takes as known and that is not in sight is looked up here before asking him; a narrow look (a where, a window) that did not find it is never «I don't have it»: look once more with no where and no window, and only then ask him; with where conversation and a window, what was said then in order whatever the query; a big window comes back as its episodes — narrow it for the detail"
    },
    "core": false,
    "reads": true,
