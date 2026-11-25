@@ -1442,3 +1442,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 6       # same cause
 _TOTAL_MAX += 52    # 2026-11-25 widget protocol, mensajeria pass step e (4.627): the card resolves a chat's name itself, precisely — a whole name over the chats it is part of, whole words over pieces, several names asked back by name (`views/thread._tiers`, `_chats_named`, `_one_named`, `actions/open.several`)
 _PACKAGE_CEILINGS["widgets"] += 16        # same cause
 _PACKAGE_CEILINGS["widgets"] += 34        # 2026-11-25 widget protocol, pilot commit 1 (4.625): the format's validator (`widgets/validator_protocol.py`) had fit in the package's headroom, which the screens' one alarm (2.1834) then took
+_TOTAL_MAX += 19    # 2026-11-25 widget protocol, agenda's pass (4.625): a card whose screens are its views (`report.view`) names that field as its screen (`validator_protocol.screen_field`), and a section's `{placeholder}` reaches each of its values
+_PACKAGE_CEILINGS["widgets"] += 19        # same cause

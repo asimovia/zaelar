@@ -26,7 +26,7 @@ from widgets import validator_protocol as vp
 ENGINE = Path(__file__).resolve().parents[4]
 
 #: Cards whose pass has not been made yet (2026-11-25). Shrinks only.
-_NO_PASS = {"activity", "agenda", "archivos", "clock", "contactos", "documento", "fotos", "imagenes", "map",
+_NO_PASS = {"activity", "archivos", "clock", "contactos", "documento", "fotos", "imagenes", "map",
             "markets", "musica", "navegador", "results", "search", "timer", "youtube"}
 
 #: How many actions each card offers the model today (`brief.offered_by_screen`, every screen). Only goes DOWN: the
@@ -95,9 +95,10 @@ def test_the_cards_own_bookkeeping_is_never_offered(wid, handler, man):
 
 @pytest.mark.parametrize("wid,man", _DECLARED, ids=[w for w, _m in _DECLARED])
 def test_every_screen_the_card_reports_is_reached_or_only_from_the_card(wid, man):
-    kind, values = state_decl.type_of((state_decl.report_fields(man.get("state")) or {}).get("screen"))
-    if kind != "enum":
+    field = vp.screen_field(man)
+    if not field:
         return
+    _kind, values = state_decl.type_of(state_decl.report_fields(man.get("state"))[field])
     reached = vp.screens_reached(man) | set(vp.block(man).get("card_only") or [])
     assert not (lost := sorted(set(values) - reached)), (
         f"{wid}: the screens {lost} are reached by no target — declare the target, or list them in `card_only`")

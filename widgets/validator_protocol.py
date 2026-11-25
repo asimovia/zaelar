@@ -61,10 +61,21 @@ def class_of(man: dict) -> dict[str, set[str]]:
     return out
 
 
+#: The reported field that says which screen a card shows: `screen`, or `view` on a card whose screens are its views.
+SCREEN_FIELDS = ("screen", "view")
+
+
+def screen_field(man: dict) -> str:
+    """The name of the card's screen field (`SCREEN_FIELDS`), "" when it reports none."""
+    rep = _decl.report_fields((man or {}).get("state"))
+    return next((f for f in SCREEN_FIELDS if _decl.type_of(rep.get(f))[0] == "enum"), "")
+
+
 def screens_reached(man: dict) -> set[str]:
-    """The `report.screen` values some target reaches: those its `done_when` confirms (`{"field": "report.screen",
-    "is": …}`) and those it declares it `lands_on` when the screen alone cannot confirm it."""
+    """The screen values (`screen_field`) some target reaches: those its `done_when` confirms (`{"field":
+    "report.<screen field>", "is": …}`) and those it declares it `lands_on` when the screen alone cannot confirm it."""
     out: set[str] = set()
+    field = screen_field(man)
     for spec in (block(man).get("targets") or {}).values():
         out.update(s for s in ((spec or {}).get("lands_on") or []) if isinstance(s, str))
         stack = [(spec or {}).get("done_when")]
@@ -73,10 +84,18 @@ def screens_reached(man: dict) -> set[str]:
             if isinstance(c, list):
                 stack.extend(c)
             elif isinstance(c, dict):
-                if c.get("field") == "report.screen" and isinstance(c.get("is"), str):
+                if c.get("field") == f"report.{field}" and isinstance(c.get("is"), str) and "{" not in c["is"]:
                     out.add(c["is"])
+                elif c.get("field") == f"report.{field}" and isinstance(c.get("is"), str):
+                    out.update(_values_of(spec))
                 stack.extend(v for v in c.values() if isinstance(v, (dict, list)))
     return out
+
+
+def _values_of(target: dict) -> list[str]:
+    """A section's values, the ones its `{placeholder}` in `done_when` stands for."""
+    v = (target or {}).get("values")
+    return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
 
 
 def _names(v) -> bool:
@@ -119,7 +138,7 @@ def _target_problem(name: str, t: dict, cols: dict, targets: dict, acts: dict) -
     if tabs is not None and not (isinstance(tabs, dict) and _names(tabs.get("values")) and isinstance(tabs.get("arg"), str)):
         return f"protocol.targets.{name}.tabs is {{values: [names], arg: <payload field>}}"
     if "lands_on" in t and not _names(t.get("lands_on")):
-        return f"protocol.targets.{name}.lands_on lists the screens (`report.screen` values) it takes the card to"
+        return f"protocol.targets.{name}.lands_on lists the screens (values of its screen field) it takes the card to"
     dw, why = t.get("done_when"), t.get("done_when_unreadable")
     if ("done_when" in t) == ("done_when_unreadable" in t):
         return (f"protocol.targets.{name}: `done_when` (the reported field that confirms it, the circuit's grammar) "

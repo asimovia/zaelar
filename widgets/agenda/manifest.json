@@ -672,5 +672,52 @@
       ]
     }
   },
-  "security": "standard"
+  "security": "standard",
+  "protocol": {
+    "collections": {
+      "meetings": {"home": "zaelar", "named_by": ["name", "date", "number"]},
+      "tasks": {"home": "zaelar", "named_by": ["name", "number", "id"]},
+      "lists": {"home": "zaelar", "named_by": ["name", "number"]},
+      "projects": {"home": "zaelar", "named_by": ["id"]},
+      "reminders": {"home": "zaelar", "named_by": ["id"]}
+    },
+    "targets": {
+      "view": {"kind": "section", "values": ["day", "week", "month", "list"], "via": "show_day", "args": {"value": "day"},
+               "done_when": {"widget": "agenda", "field": "report.view", "is": "{day}"}},
+      "day": {"kind": "section", "values": ["today", "tomorrow"], "his_own": true, "via": "show_day", "args": {"value": "day"},
+              "lands_on": ["day"],
+              "done_when_unreadable": "a spoken day («el jueves») is resolved by the card, so no template can name the date it reports"},
+      "list": {"kind": "item", "collection": "lists", "via": "show_tasks", "args": {"name": "list", "number": "list"},
+               "lands_on": ["tasks"],
+               "done_when_unreadable": "the card reports the tasks view, not which list it shows"},
+      "meeting": {"kind": "item", "collection": "meetings", "named_by": ["name", "date"], "via": "open_meeting",
+                  "args": {"name": "title", "date": "date"},
+                  "done_when_unreadable": "the card does not report which appointment is open"},
+      "back": {"kind": "step", "via": "close_meeting",
+               "done_when_unreadable": "the card does not report which appointment is open"}
+    },
+    "acts": {
+      "find_free": {"class": "read", "to": "find_free"},
+      "replan": {"class": "read", "to": "replan"},
+      "add_meeting": {"class": "add", "collection": "meetings", "to": "add_meeting"},
+      "edit_meeting": {"class": "edit", "collection": "meetings", "by": "change",
+                       "to": {"when": "move_meeting", "details": "update_meeting", "reminder": "set_reminder", "restored": "restore_meeting"}},
+      "remove_meeting": {"class": "remove", "collection": "meetings", "by": "what",
+                         "to": {"one": "cancel_meeting", "range": "clear_range", "duplicates": "dedupe_meetings"}},
+      "remove_all": {"class": "remove", "collection": "meetings", "to": "clear_all"},
+      "invite": {"class": "add", "collection": "meetings", "to": "invite"},
+      "answer_invitation": {"class": "edit", "collection": "meetings", "by": "as",
+                            "to": {"proposal_accepted": "accept_proposal", "proposal_declined": "decline_proposal", "rsvp": "rsvp_meeting"}},
+      "add_reminder": {"class": "add", "collection": "reminders", "to": "add_reminder"},
+      "add_task": {"class": "add", "collection": "tasks", "to": "add_task"},
+      "edit_task": {"class": "edit", "collection": "tasks", "by": "as",
+                    "to": {"done": "done", "dropped": "drop", "snoozed": "snooze", "not_now": "not_now", "fields": "update_task", "restored": "restore"}},
+      "remove_task": {"class": "remove", "collection": "tasks", "to": "delete_task"},
+      "add_list": {"class": "add", "collection": "lists", "to": "add_list"},
+      "edit_list": {"class": "edit", "collection": "lists", "to": "rename_list"},
+      "remove_list": {"class": "remove", "collection": "lists", "by": "what", "to": {"items": "clear_list", "whole": "delete_list"}},
+      "remove_project": {"class": "remove", "collection": "projects", "to": "drop_project"},
+      "set": {"class": "set", "by": "what", "to": {"default_calendar": "set_default_calendar"}}
+    }
+  }
 }
