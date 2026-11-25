@@ -86,3 +86,17 @@ def test_disarmed_the_queue_takes_it_twice(box, monkeypatch):
     box.apply_action("send_to", {**TO, "text": TEXT})
     box.apply_action("send_to", {**TO, "text": SAME})
     assert len(box.load_db()["pending_send"]) == 2
+
+
+# ── by voice there is one way to send ──────────────────────────────────────────────────────────────────────────────
+def test_the_manager_is_offered_one_way_to_send_and_a_draft_only_in_front_of_its_box():
+    """Measured 2026-11-25: «tell X…» became `draft` and then `send_draft` — and, corrected, both again: two tasks for
+    one message. A message he dictates is `send_to` (one task); `draft` is offered only where a box is on screen, and
+    the two draft acts say what they are for beside their names."""
+    from widgets import brief, runtime
+    acts = runtime.get("mensajeria")["actions"]
+    cold = brief._offered_action_names(acts, screen=None)
+    assert "draft" not in cold and {"send_to(task)", "send_draft(task)", "reply(task)"} <= set(cold), cold
+    front = brief._offered_action_names(acts, hints=True, screen="thread")
+    hints = {n.split("(")[0].strip(): n for n in front}
+    assert "send_to" in hints["draft"] and "send_to" in hints["send_draft"] and "ONE task" in hints["send_to"], front
