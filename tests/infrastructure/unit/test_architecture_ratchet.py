@@ -1564,3 +1564,4 @@ _TOTAL_MAX -= 52     # same, measured
 _PACKAGE_CEILINGS["nucleo/workers"] += 17   # 2026-11-25 (2.612): ONE source of the worker door's question — an act in his name on somebody he never named is a rule of the exit door itself (`exit_gate._for_him`), read once, and his yes to it is not asked again when the retained act crosses the door to run
 _PACKAGE_CEILINGS["nucleo/cli"] -= 3        # same: `worker_api.worker_act` reads the door's question and nothing beside it
 _TOTAL_MAX += 14     # same, measured
+_TOTAL_MAX += 1      # 2026-11-25: measured after this branch met the same day's commits on main (their sum is one line over the two ceilings added apart)

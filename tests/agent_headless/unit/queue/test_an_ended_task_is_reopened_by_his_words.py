@@ -120,3 +120,17 @@ def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_word
     assert "Quinn Ferrer" in seen["request"] and "w_on my way" in seen["request"] and "send_to" in seen["request"]
     assert [x["text"] for x in ts.artifact_get(tid, task_record.SAID_SLOT)] == ["ok, I confirm it, send it"]
     assert exit_risk.his_own_words(tid, "I confirm it"), "the sentence the worker will cite is his, on this row"
+
+
+@pytest.mark.parametrize("code", ["es", "en"])
+def test_the_confirmation_step_says_what_counts_and_that_the_order_does_not(code):
+    """Measured 2026-11-25 with the real model: told «his words in this task — in the order… — if they confirm it», a
+    worker cited the order itself («tell her I am on my way») and the message left with no question. The step names
+    the two things that confirm and says the order is not one of them; with neither, the call carries no
+    `confirmed_by` and the engine asks. The exit door still checks provenance alone."""
+    import json
+    from pathlib import Path
+    step = json.loads((Path("i18n/genesis") / code / "voice.json").read_text(encoding="utf-8"))["worker_brief"]["confirm_step"]
+    assert step.count("confirmed_by") == 2, "when to cite his words, and to call with none otherwise"
+    assert "NO" in step or "NOT" in step, "the order is not his confirmation"
+    assert "in the order" not in step and "en la orden," not in step, "the order is no place to look for his yes"
