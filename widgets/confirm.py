@@ -4,7 +4,7 @@ Reusable seam for any action requiring explicit OK before execution. Before runn
 registered and a "Yes / No" overlay is painted on the canvas card itself. This is host-level, so it works for any
 widget and does not touch its `widget.js`. The operator confirms in two ways, both answering the same row:
   - **card button** -> `POST /widgets/{id}/confirm {ok}` -> `confirm_answer.answer_row`;
-  - **voice** -> the brief's pick over the question's row (`worker_api.answer`).
+  - **voice** -> the model's `task_say` to the question's row (`worker_api.answer`).
 Without a yes, or once the row's own deadline ends it, nothing is executed. Two pending classes exist today:
   - **`delete`**: delete the whole widget (V2-017); execution is handled by `lifecycle.delete_widget`.
   - **`data`**: an irreversible data-op marked `confirm:true` in the manifest (V2-025, sibling of
@@ -15,8 +15,8 @@ V2-878 §4, C6 — the question WAITS ON A ROW, always and only: `request()` wri
 (`nucleo/request/consent_ask`, a `waiting_for=user_answer` row with its `ask_id` and two declared answers), and every
 reader (`pending`) asks the ROWS that wait. There is no
 registry in this process and no clock of its own: the row's `deadline` ends a question (CRIT-T4), a restart loses
-nothing, and a question no row could hold is not asked. Which of several questions a reply answers is the brief's
-binding verdict (`nucleo/switchboard`), never «the most recent».
+nothing, and a question no row could hold is not asked. Which of several questions a reply answers is the
+model's `task_say(#n)` (`nucleo/switchboard`), never «the most recent».
 """
 from __future__ import annotations
 

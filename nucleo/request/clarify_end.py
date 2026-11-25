@@ -2,7 +2,7 @@
 
 A clarify (`asker.KIND_CLARIFY` — a fact or a choice the work needs) is dialogue, never a card, and it never outlives
 the conversation that asked it. Answered, its row goes on (`worker_api.answer`). Moved on — his turn surely answers
-none of the waiting questions (the binding verdict `none` at VETO) while a clarify asked him in our last reply, by its
+none of the waiting questions while a clarify asked him in our last reply, by its
 id (`circuit.asked_last`), never by its words — it closes now. Expired — no answer within `clarify_wait_minutes` (a
 rule, like `answer_wait_days` for the rest) — the pulse closes it. Every close is the row's cancel (a parked worker is
 told) and ONE `ask_closed` event with its reason: nothing is said, and nothing asks it again.

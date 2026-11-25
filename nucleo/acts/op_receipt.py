@@ -31,7 +31,7 @@ Incluso previamente le tenía que avisar al usuario, me pongo a hacerlo ahora mi
 
 So a confirmed irreversible op now runs on three beats instead of one:
 
-    START      the turn says it is GOING to do it (`work_started`), never that it is done.
+    START      the turn says it is GOING to do it, never that it is done.
     SETTLE     when the dispatch resolves, the outcome is read — and a pool timeout falls through to…
     WITNESS    …a re-read of the widget's own `view_data()`, compared against the signature taken before the
                op. The view is what the SCREEN shows and it is derived from the store, so one read answers

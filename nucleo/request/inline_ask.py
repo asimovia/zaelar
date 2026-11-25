@@ -10,7 +10,7 @@ ASK_WHICH) or the facts it lacks (`needs`: ASK_FACT), or says `consent: ask_cons
 is retained on the row's `ask` artefact ({widget, action, payload, slot, candidates}), and the `ask` event puts the
 question on screen. The row is never settled `failed` for it.
 
-The answer (screen route, or the brief's binding verdict on a later turn) resumes THAT row: when it is a plain pick
+The answer (the screen's route, or the model's `task_say` on a later turn) resumes THAT row: when it is a plain pick
 among the door's declared candidates (or a yes to its consent) the retained act re-runs through the same door with the
 answer bound into its slot (`rerun`) — never a new row, never a model run. An answer about an act that LEAVES which
 needs composing goes to a Brain Worker on the same row instead (`nucleo/request/answered_task`, V2-851 F2e). Which
@@ -30,7 +30,7 @@ from voice import trace as _trace
 RECENT_S = 120.0
 _RECENT: dict = {}
 #: The questions an act already TOOK: one answer runs its act once, whoever triggers it (the model re-calling the act,
-#: the binding verdict's re-run, a screen answer). Identity = the `ask_id`; checked and set under one lock, so two
+#: a spoken answer's re-run, a screen answer). Identity = the `ask_id`; checked and set under one lock, so two
 #: triggers racing on the same answer cannot both pass (measured: a model call whose slot arrived under a synonym key
 #: ran on a NEW row, then the verdict re-ran the retained act — two sends to the same person 12 ms apart).
 _TAKEN: dict = {}

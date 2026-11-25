@@ -231,8 +231,7 @@ async def _a_slot(_d, key, rec, answered: bool = False):
             await lanes.my_turn(uid, held=told)
             rec.queued = True                # a task of the queue: its one «done» line is keyed by its row
         else:
-            await _env.wait_for_room(told, key=key, runs=lambda: _runs(rec), answered=answered,
-                                     forced=lambda: _h.forced(rec))
+            await _env.wait_for_room(told, key=key, runs=lambda: _runs(rec), answered=answered)
         rec.held = ""                       # its turn came: it is no longer waiting
     except (asyncio.CancelledError, lanes.Left) as e:   # stopped, or its task left the queue, while it waited:
         _env.released(key)                              # it never ran, so its finally never will

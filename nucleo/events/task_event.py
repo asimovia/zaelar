@@ -51,7 +51,7 @@ def _soon(coro) -> None:
 
 def _ask(task_id: str, question: str) -> str:
     """A question for him on row `task_id`, through THE asker (V2-857 P0-2): it carries its `ask_id`, so the screen
-    and the brief's binding verdict can answer it — a `waiting(user_answer)` written with no question was a wait
+    and the model's `task_say` can answer it — a `waiting(user_answer)` written with no question was a wait
     nothing could end but the 7-day expiry. Said once out of turn below, so the pulse never relays it again."""
     from nucleo.circuit import asker
     from nucleo.runtime_ids import next_seq

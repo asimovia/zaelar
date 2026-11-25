@@ -93,7 +93,7 @@ def _ask(task_id: str, p: dict, uid: str = "", *, row_kind: str = "") -> str:
                  "consent": "ask_consent", "question": str(p.get("question") or ""), "answer": "", "result": None,
                  "session": identity.session_id(), "said": True, "retained": {"kind": START, "pending": keep}}
         from nucleo.request.consent_ask import yes_no
-        entry["candidates"] = entry["options"] = yes_no()   # the two DECLARED answers the brief picks (`#0` is yes)
+        entry["candidates"] = entry["options"] = yes_no()   # the two DECLARED answers of the question (`#0` is yes)
         ask_id = asker.ask(uid, entry, bus_id=str(task_id)) or ask_id   # the open one, when it asks the same again
         # The notice that SAID it (`_deliver_confirm`, keyed before the ask existed) is the question's: once it is
         # answered the notice settles instead of being painted on the next screen (V2-877 #2 N2).
@@ -130,7 +130,7 @@ def remember_code_change(task_id: str, request: str, task: "Task", *, sheet: str
     """Park an errand that would BUILD OR REWRITE one of his cards, and keep the question (V2-757).
 
     Same question on its row as the irreversible gate on purpose — it already solves everything hard here: the yes/no
-    is the brief's pick over the row's two declared answers, `confirm_line()` tells the brain something is stopped so
+    is one of the row's two declared answers (the screen's pick, the manager's for its own question), `confirm_line()` tells the brain something is stopped so
     it cannot narrate progress, and `resolve_confirm` relaunches through the SAME door with `confirmed` set. What
     differs is the SENTENCE and what the brain is told about it: building a card is not a dangerous act, it is an
     expensive and visible one, and calling it «irreversible» to his face would make him answer a different question.
@@ -151,7 +151,7 @@ def remember_offer(request: str, *, context: dict, question: str) -> str:
     it literally: he answered, and expected his answer to decide something.
 
     An offer has no errand row yet: it gets one through the asker (V2-878 §4), so it waits like every parked errand —
-    no wall clock, a restart keeps it, the brief's pick answers it. Only the QUESTION differs: the model's own words,
+    no wall clock, a restart keeps it, one of its declared answers decides it. Only the QUESTION differs: the model's own words,
     not `danger.confirm_question`'s formula — he has to recognise what he answered."""
     return _ask(f"offer:{int(time.time() * 1000)}", {
         "request": request, "kind": str((context or {}).get("kind") or "generic"), "trusted": True,

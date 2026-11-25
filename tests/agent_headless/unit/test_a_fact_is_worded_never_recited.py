@@ -73,8 +73,7 @@ def test_a_model_that_fails_or_is_late_never_leaves_him_in_silence(monkeypatch):
 
 
 def test_every_line_of_a_send_has_its_fact():
-    for key in ("send_preparing", "send_going", "send_not_sent", "send_done", "send_failed", "send_unconfirmed",
-                "stopped_now", "answer_taken", "work_started", "confirm_cancelled"):
+    for key in ("send_preparing", "send_going", "send_not_sent", "send_done", "send_failed", "send_unconfirmed"):
         assert wording.FACTS.get(key), f"{key} would be said as a fixed sentence"
     assert "{why}" in wording.FACTS["send_failed"] and "NOT" in wording.FACTS["send_failed"]
 
@@ -95,24 +94,15 @@ def test_what_has_not_started_is_told_as_his_request_never_as_the_hosts_state():
     assert not any(named.values()), {k: v for k, v in named.items() if v}
 
 
-def test_the_receipts_line_and_the_switchboards_line_are_the_models(model, monkeypatch):
+def test_the_receipts_line_is_the_models(model, monkeypatch):
     from nucleo.pulse import notices
     from nucleo.request import send_receipt
-    from nucleo.switchboard import act
     said = []
 
     async def _notify(title, text, **kw):
         said.append(text)
         return {"id": 1}
     monkeypatch.setattr(notices, "notify", _notify)
-    model.answers = ["No ha salido: el teléfono no tiene conexión.", "Venga, se lo mando ahora mismo."]
+    model.answers = ["No ha salido: el teléfono no tiene conexión."]
     asyncio.run(send_receipt._say("u1", "failed", "send_failed", why="no connection"))
     assert said == ["No ha salido: el teléfono no tiene conexión."] and "no connection" in model.seen[0]["user"]
-    assert act._line("send_going", "dile buenas noches a Quinn") == "Venga, se lo mando ahora mismo."
-
-
-def test_disarm_with_the_model_silent_the_sends_lines_are_the_languages_own(monkeypatch):
-    """The suite's own state: no model → the plain lines, which is what every other test of a send asserts."""
-    from i18n import langs
-    from nucleo.switchboard import act
-    assert act._line("send_going") == str(langs.current_language().send_going)

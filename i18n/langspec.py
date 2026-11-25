@@ -109,8 +109,7 @@ class LangSpec:
     # — the money gate, in Spanish, fired by the STT mishearing «pause» as «pay».
     spend_confirm: str = ("")
     irreversible_confirm: str = ("")
-    confirm_cancelled: str = ""
-    #: V2-857 phase 3 — the two DECLARED answers to a consent question on a row (its candidates: the brief picks one,
+    #: V2-857 phase 3 — the two DECLARED answers to a consent question on a row (its candidates: the manager's `task_say` picks one for a one-step question of its own,
     #: the screen shows them as buttons); never read from his words.
     answer_yes: str = ""
     answer_no: str = ""
@@ -210,7 +209,6 @@ class LangSpec:
     send_not_retried: str = ""
     #: V2-851 §3a — his words were bound to the question a task waits on (the task resumes with them), and a doubt
     #: about WHICH waiting task they answer is asked, naming the tasks ({among}).
-    answer_taken: str = ""
     #: A message to a cluster held for his word ({name}, {to}: « a <peer>» or "", {text}); and a rows expression over
     #: several rows that needs his word ({n}, {collection}, {names}: « (a; b)» or ""). Both were Spanish literals.
     cluster_send_confirm: str = ""
@@ -240,7 +238,6 @@ class LangSpec:
     act_not_done: str = ""
     #: refactor2710-07 — the model stopped the errand and the brief, unsure, read otherwise: asked, never refused silently.
     #: refactor2710-99 — the stop backstop stopped an errand the model did not: said alone, or after the model's words.
-    stopped_now: str = ""
     task_cancelled_by_him: str = ""   # V2-852 T07 — his cancel button on a running process: said once, {title}
     errand_settled_phase: str = ""    # T-29: the process line, {words} = his decision
     errand_stopped_by: str = ""       # V2-852 T05: a stopped row's outcome, {words} = his words that stopped it
@@ -301,12 +298,8 @@ class LangSpec:
     # A restart caught a widget half-built — `widgets/server_api.py`.
     widget_build_resumed: str = ""
     data_ack: str = ""       # short "done" when a widget data-op ran with no spoken content of its own (V2-026)
-    # V2-743 — the three beats of a CONFIRMED irreversible op. `work_started` replaces `data_ack` at the
-    # moment the operator says yes: until today the gate answered «Hecho.» 0.86 s after DISPATCHING the
-    # deletion and 7 s before any outcome existed. His own words for the beat he wanted: «me pongo a hacerlo
-    # ahora mismo y te aviso». The other two are what the receipt says when it settles — and `op_unknown` is
-    # the one that did not exist at all, which is why a pool timeout could only be reported as nothing.
-    work_started: str = ""
+    # V2-743 — what the receipt of a CONFIRMED irreversible op says when it settles; `op_unknown` is the one that
+    # did not exist at all, which is why a pool timeout could only be reported as nothing.
     op_failed: str = ""
     op_unknown: str = ""
     # Demo pass 47: the agenda's digest labelled tomorrow «(mañana, miércoles)» in an English session, and the reply

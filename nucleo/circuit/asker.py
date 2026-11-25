@@ -7,7 +7,7 @@ makes the row WAIT (`ledger.waiting`, `waiting_for=user_answer`, `ask_id`, `ask`
 subscriber below is the observer's `ask` event — the question on screen. The row and its artefact are the truth; a
 restart loses nothing.
 
-Who answers is never decided here: a screen answer carries its `ask_id`, a spoken one is bound by the brief's verdict
+Who answers is never decided here: a screen answer carries its `ask_id`, a spoken one reaches its row by the model's `task_say(#n)`
 (`nucleo/switchboard`), and the answering lives in `nucleo/cli/worker_api_answer`.
 """
 from __future__ import annotations

@@ -1516,3 +1516,7 @@ _PACKAGE_CEILINGS["nucleo/cli"] -= 1     # 2026-11-25 (2.1826, the review): a qu
 _TOTAL_MAX -= 1      # same, measured
 _PACKAGE_CEILINGS["nucleo/cli"] += 1     # 2026-11-25 (2.1809, the review): a leaving act's identity carries the text that will leave, read before the act runs (`send_receipt._terms`) — two drafts to one chat are two acts
 _TOTAL_MAX += 1      # same, measured
+_PACKAGE_CEILINGS["nucleo/switchboard"] -= 53    # 2026-11-25 (the review): what nobody read went — his «start it anyway» for a held worker (`held.start_now`, `forced`, the gate's branch for it), the switchboard's own line (`act._line`) and four facts with no reader, with their lines in both languages
+_PACKAGE_CEILINGS["nucleo/workers"] -= 6
+_PACKAGE_CEILINGS["nucleo (top)"] -= 6
+_TOTAL_MAX -= 66     # same, measured

@@ -41,7 +41,7 @@ GENESIS = ENGINE / "i18n" / "genesis"
 #: The spoken wait family: what the mouth says while work starts, runs, is retried or is acknowledged.
 FILLER_KEYS = ("fillers", "fillers_action", "fillers_social", "fillers_ack", "covers_widget", "covers_search",
                "covers_look", "covers_long", "covers_wait",
-               "covers_recall", "acks", "data_ack", "still_on_it", "work_started",
+               "covers_recall", "acks", "data_ack", "still_on_it",
                "mute_lines", "spark_pending", "instances_which_show", "instances_which_close",
                "navegador.done", "navegador.done_on_sheet", "navegador.partial", "navegador.partial_on_sheet",
                "vault_rule.voice_on", "vault_rule.voice_off")

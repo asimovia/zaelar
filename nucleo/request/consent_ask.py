@@ -44,7 +44,7 @@ def _flat(text) -> str:
 def declared_answer(text: str, options=None) -> str | None:
     """'yes' | 'no' | None — his reply IS one of the question's two DECLARED answers (`options`, default `yes_no()` in
     his language): the whole reply, accents, case and punctuation aside. The one reader of a yes/no that is not the
-    brief's pick (V2-878 §4b) — a declared datum of the row, never a word table; anything longer is the brief's to read."""
+    screen's pick (V2-878 §4b) — a declared datum of the row, never a word table; anything longer is read by whoever drives the act."""
     import re
     opts = [str(o) for o in (options or yes_no())][:2]
     said = " ".join(re.findall(r"\w+", _flat(text)))

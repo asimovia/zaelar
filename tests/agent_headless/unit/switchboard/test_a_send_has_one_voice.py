@@ -56,7 +56,7 @@ def test_the_board_decides_whether_it_is_alone(monkeypatch):
 def test_every_line_of_a_send_exists_in_his_language_and_names_no_machinery(lang):
     spec = langs.spec(lang)
     lines = {k: str(getattr(spec, k)) for k in ("send_ready_confirm", "send_going", "send_done", "send_failed",
-                                                "send_unconfirmed", "send_not_sent", "send_preparing", "answer_taken")}
+                                                "send_unconfirmed", "send_not_sent", "send_preparing")}
     assert all(lines.values()), lines
     for line in lines.values():
         assert not any(w in line.lower() for w in ("proceso", "process", "tarea", "task", "worker", "cola", "queue")), line

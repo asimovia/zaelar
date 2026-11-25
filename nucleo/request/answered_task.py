@@ -8,7 +8,7 @@ with its playbook and what it needs; latency of 15 s or more is accepted, speed 
 So the answer no longer re-runs a model turn. It starts a Brain Worker through the one errand portal
 (`acts/errand.escalate_to_slowbrain`) ON THE SAME ROW (`task_uid`: the row becomes the worker's, no new row), with:
 
-  · the brief — his request, his answer, the candidate the binding verdict chose (`<ask_id>#<n>`), said as one line;
+  · the brief — his request, his answer, the candidate picked, when one was (`<ask_id>#<n>`), said as one line;
   · the playbook `message` (on the row's `playbook` column and in the escalation's context);
   · `done_when` — the world's echo of the leaving act, rendered from the card's own declared templates over the
     person he chose (`spec.render`). With nobody chosen there is nothing exact to render, and the errand's birth

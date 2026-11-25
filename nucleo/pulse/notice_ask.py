@@ -1,7 +1,7 @@
 """nucleo/pulse/notice_ask.py — a scheduled notice that ASKS him something waits on a row (V2-878 §4).
 
 A reminder he set as a question («¿has tomado la pastilla?») used to be delivered and forgotten: its answer reached the
-turn as conversation, it was no open question for the brief's binding verdict, no thread for the flow judge, and a
+turn as conversation, it was no open question the model could hand his words to, no thread for the flow judge, and a
 restart lost it. Now its question goes through the one asker (`nucleo/circuit/asker`): a `waiting_for=user_answer` row
 with its `ask_id`, answered like every durable question, ended by its own `deadline` (CRIT-T4), never by a wall clock.
 """

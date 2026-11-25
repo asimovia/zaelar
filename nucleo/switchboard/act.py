@@ -99,15 +99,3 @@ def _stop_here(procs: list[dict]) -> list[str]:
         except Exception as e:  # noqa: BLE001 — one process that would not stop never keeps the others running
             logger.warning(f"switchboard: could not stop {p['key']} — {e!r}")
     return ended
-
-
-def _line(key: str, about: str = "") -> str:
-    """The line he hears for what his words did, WORDED for him (`nucleo/wording`): the language's own line is the
-    example and the last resort, never the sentence said every time. Blocking — call it off the loop."""
-    from i18n import langs
-    from nucleo import wording
-    lang = langs.current_language()
-    plain = str(getattr(lang, key, "") or getattr(lang, "answer_taken", "") or "")
-    fact = wording.FACTS.get(key, "")
-    return wording.word(fact, examples=(plain,), about=about, fallback=plain) if fact else plain
-
