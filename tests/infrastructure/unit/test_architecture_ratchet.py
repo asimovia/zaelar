@@ -1569,3 +1569,5 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 5              # 2026-11-25 (2.1839, the 
 _TOTAL_MAX += 5      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 19       # 2026-11-25 (plan estado-UI N4, 4.629): what sounds is what a screen REPORTS — `producers.producing` reads the report's stop fields (`state_render.sounding`), and the store only where no screen knows
 _TOTAL_MAX += 19     # same, measured
+_PACKAGE_CEILINGS["nucleo/cli"] += 11    # 2026-11-25 (plan estado-UI S2, 4.630): a worker's `read_widget` reads a widget as the manager's does (`memory_read.widget_facts`: state line, digest, actions by screen, fields) — the whole manifest (34 KB) only with `full: true`
+_TOTAL_MAX += 11     # same, measured

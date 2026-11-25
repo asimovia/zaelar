@@ -7,7 +7,7 @@ actions: after doing something in the real world (cancelling an appointment on a
 change in the local MIRROR (deletes the appointment from the calendar), and verifies it.
 
     python -m nucleo.cli.widget card agenda                      # its CARD: actions + their fields, no data
-    python -m nucleo.cli.widget read agenda                      # READ the widget: manifest + data + ITEMS with their ids
+    python -m nucleo.cli.widget read agenda                      # READ the widget: its state, actions + fields, data + ITEMS with their ids
     python -m nucleo.cli.widget data agenda drop '{"itemId":"m_itv_23jul"}'   # DATA-OP (uses REAL ids from `read`)
     python -m nucleo.cli.widget data contactos create_group name='cena' contactIds='c1,c2'  # FIELDS as args (text)
     python -m nucleo.cli.widget data results present @informe.json           # LARGE PAYLOAD: from a file
@@ -30,7 +30,7 @@ so the external mirror and every guard still apply; the friction is the RADIUS, 
 several come back asking, with the count and the names). The gate for a declared action is the catalog's:
 a FAST action is applied immediately; an
 IRREVERSIBLE (CONFIRM) action asks the operator for approval: the task waits on its row, your turn ENDS there and the
-session is resumed with his answer (V2-851); an UNDECLARED action is DENIED (read it in the `read` manifest). Any response
+session is resumed with his answer (V2-851); an UNDECLARED action is DENIED (`card` lists the declared ones). Any response
 may carry ⟦NEW INSTRUCTIONS⟧ (piggyback, §v3·H).
 """
 from __future__ import annotations

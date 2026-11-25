@@ -45,6 +45,17 @@ def _without_protocol(man: dict) -> dict:
     return {k: v for k, v in man.items() if k != "protocol"} if isinstance(man, dict) else man
 
 
+def _what_it_offers(wid: str, man: dict, *, full: bool) -> dict:
+    """What a worker reads of a widget is what the manager's `read_widget` reads (`memory_read.widget_facts`): its state
+    line and digest (`holds`), every action grouped by the screen it is offered on, with its hint, and their fields.
+    The whole manifest (mensajeria 34 KB, agenda 31 KB) only when it asks for it (`full: true`); its declaration
+    alone is `card`."""
+    from nucleo.conversation_host.memory_read import widget_facts
+    f = widget_facts(wid, every_screen=True)
+    return {"widget": wid, "holds": f["holds"], "actions": f["actions"], "fields": f["fields"],
+            **({"manifest": _without_protocol(man)} if full else {})}
+
+
 def _state_of(wid: str) -> dict:
     """V2-884: what a worker reads of an app's state is what the turn reads — its surface's report."""
     from widgets import state_render
@@ -114,8 +125,8 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
             from widgets import rows as _rows
             _schema = _rows.schema(wid)
             from nucleo.workers import widget_view as _wv
-            return {"ok": True, "result": {"manifest": _without_protocol(man), **_state_of(wid),
-                                           **({"collections": _schema} if _schema else {}),
+            return {"ok": True, "result": {**_what_it_offers(wid, man, full=payload.get("full") is True),
+                                           **_state_of(wid), **({"collections": _schema} if _schema else {}),
                                            **_wv.bounded(wid, _stranger_text(wid, None if data is MISSING else data))}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"read_widget falló: {e}"}
