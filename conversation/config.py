@@ -132,8 +132,8 @@ class Config:
     #: history, never what is being answered now.
     session_gap_ms: int = 30 * 60_000
     # ── TIMELINE: today, folded behind and literal ahead (`composer/timeline.py`) ──
-    #: how far back today reaches, rolling
-    timeline_hours: int = 16
+    #: how far back it reaches, rolling: «yesterday» is always in it; its token marks below bound it, not the clock
+    timeline_hours: int = 48
     #: past this many tokens the oldest literal turns fold, until the layer is under the low mark
     timeline_high: int = 6000
     timeline_low: int = 3000

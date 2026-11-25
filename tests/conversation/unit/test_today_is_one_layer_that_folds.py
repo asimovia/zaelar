@@ -54,6 +54,19 @@ def test_a_task_that_ended_is_its_own_line_in_its_place_and_the_layer_only_grows
     assert [g["rebuilt"] for g in _composed(h)][1:] == [{}, {}]      # after the first run's HIM, nothing rewritten
 
 
+def test_what_was_done_yesterday_is_still_a_line_of_the_layer(store):
+    """A task that ended thirty hours ago is still a line of the layer: it reaches back past yesterday, in the genesis
+    as in the design, and its token marks bound it, not the clock."""
+    from nucleo.conversation_host import config as host_config
+    assert host_config.build()[0].timeline_hours == Config().timeline_hours
+    h = Harness(store, grace=False)
+    h.conv.memory = _Today([GROUP])
+    asked = GROUP["at"] + 30 * 3_600_000
+    h.typed("w_which_group", asked)
+    h.at(asked + 1000).pump()
+    assert any("task done · w_group «w_choco» · «w_created»" in t.text for t in h.model.calls[-1].prompt.conversation)
+
+
 def test_past_the_high_mark_the_oldest_turns_fold_and_the_task_stays_its_own_line(store):
     h = Harness(store, grace=False, config=Config(timeline_high=100, timeline_low=60, folded_share_pct=90))
     h.conv.memory = _Today([GROUP])

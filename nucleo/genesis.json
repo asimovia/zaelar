@@ -132,7 +132,7 @@
                    "nonterminal_grace_ms": 5000, "incomplete_grace_ms": 6000, "collect_ms": 0,
                    "max_reads": 3, "read_wall_ms": 12000, "evidence_ttl_ms": 1800000,
                    "reclaim_tail_ms": 3000, "effect_unknown_ms": 600000, "him_tokens": 500,
-                   "timeline_hours": 16, "timeline_high": 6000, "timeline_low": 3000, "folded_share_pct": 67, "timeline_max_turns": 120,
+                   "timeline_hours": 48, "timeline_high": 6000, "timeline_low": 3000, "folded_share_pct": 67, "timeline_max_turns": 120,
                    "episode_gap_ms": 720000, "episode_max_turns": 10,
                    "dialogue_days": 90, "recall_embed_ms": 1500, "focus_ms": 0, "focus_floor_pct": 40,
                    "focus_tokens": 300},
