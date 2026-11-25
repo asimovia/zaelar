@@ -30,14 +30,23 @@ KINDS = {"whatsapp": ("all", "unread", "person", "group"), "telegram": ("all", "
 def kind_of(platform: str, raw) -> tuple[str | None, str | None]:
     """`(kind, None)` for a kind this platform's list filters by, `(None, None)` when none was asked, else
     `(None, why)` — the one reading of `show_view {kind}`, for its answer and its act."""
-    k = str(raw or "").strip().lower().removesuffix("s")   # «groups» = «group»: no kind ends in s
+    k = str(raw or "").strip().lower()
     if not k:
         return None, None
+    k = _declared_kind(k) or k.removesuffix("s")           # «groups» = «group»: no kind ends in s
     if k in KINDS.get(platform, ()):
         return k, None
     if platform not in KINDS:
         return None, "`kind` filters a chat list: use it with platform 'whatsapp' or 'telegram'"
     return None, f"`kind` for {platform} is one of: {' | '.join(KINDS[platform])}"
+
+
+def _declared_kind(word: str) -> str:
+    """The kind `word` names in the manifest's own `show_view {kind}` text — a value or an alias declared beside it
+    («chats» is the whole list, `all`) — through `widgets.enums`: one declaration, both readers. "" when it names none."""
+    from .. import enums as _enums, runtime as _rt
+    act = ((_rt.get("mensajeria") or {}).get("actions") or {}).get("show_view") or {}
+    return _enums.resolve(str((act.get("payload") or {}).get("kind") or ""), word)
 
 
 def matches(r: dict, kind: str) -> bool:

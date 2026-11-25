@@ -166,6 +166,32 @@ def test_the_kind_filter_is_show_view_and_answers_with_the_rows_it_shows():
         assert data.answer_action("show_view", bad).get("ok") is False, "the answer and the act read one rule"
 
 
+@pytest.mark.parametrize("word,kind,shown", [("chats", "all", ["Marta", "Viaje"]), ("Grupos", "group", ["Viaje"]),
+                                             ("groups", "group", ["Viaje"]), ("no leídos", "unread", ["Viaje"])])
+def test_a_word_the_manifest_declares_for_a_kind_is_that_kind(word, kind, shown):
+    """The model asked for the whole chat list as `kind: "chats"` — the screen's own name — and the order was refused
+    over vocabulary, three times in a row. Each kind carries its aliases in the manifest's `show_view {kind}` text
+    (`widgets.enums`, one declaration for the model and the card): a declared word is its kind, for the act and for the
+    answer; a word nobody declared is still refused, with the kinds it may use. Disarm: `_declared_kind` → "" → red."""
+    _page("whatsapp", [_chat("a", 1, name="Marta"), _chat("g", 2, name="Viaje", kind="group", unread=1)], complete=True)
+    data.view_data()
+    out = data.apply_action("show_view", {"platform": "whatsapp", "kind": word})
+    assert out.get("ok") and out["result"]["kind"] == kind and out["result"]["list"] == shown, out
+    assert data.answer_action("show_view", {"platform": "whatsapp", "kind": word})["result"]["kind"] == kind
+    bad = data.apply_action("show_view", {"platform": "whatsapp", "kind": "favourites"})
+    assert bad.get("ok") is False and "all | unread | person | group" in bad["error"]
+
+
+def test_every_kind_the_list_filters_by_is_declared_once_with_its_words():
+    """The kinds the card filters by, the kinds the manifest's text offers the model and the protocol's `list` target
+    are one set: a kind added to one and not the others is a word the model may write and the card refuses."""
+    from widgets import enums, runtime
+    m = runtime.get("mensajeria")
+    declared = enums.values(m["actions"]["show_view"]["payload"]["kind"])
+    assert set(declared) == {k for kinds in chatlist.KINDS.values() for k in kinds}
+    assert declared == m["protocol"]["targets"]["list"]["values"]
+
+
 @pytest.mark.parametrize("named", ["Proyecto Faro", "proyecto faro"])
 def test_a_group_entered_by_name_stays_open_with_no_messages_until_he_leaves_it(named):
     """«Entra en el grupo» (2026-11-25): a group created today, nothing said in it yet. It opens, and it is still open

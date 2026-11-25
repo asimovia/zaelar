@@ -1467,3 +1467,5 @@ _TOTAL_MAX += 26    # 2026-11-25 (13.194, operator's yes): a refusal that asks h
 _PACKAGE_CEILINGS["conversation"] += 14    # same cause, and the act tried before the model drops its hold with its refusal (`before_model._shortcut`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3   # same cause
 _PACKAGE_CEILINGS["widgets"] += 9         # same cause
+_TOTAL_MAX += 9     # 2026-11-25 mensajeria (4.251): a kind of the chat list is named by the words its manifest declares for it — `show_view {kind}` carries each value with its aliases and the card resolves them through `widgets.enums` (`chatlist._declared_kind`); «chats» for the whole list was refused over vocabulary
+_PACKAGE_CEILINGS["widgets"] += 9         # same cause
