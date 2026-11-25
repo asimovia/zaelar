@@ -1392,3 +1392,5 @@ _PACKAGE_CEILINGS["memory"] += 46         # same cause
 _TOTAL_MAX += 21    # 2026-11-25 prompt composer F5 on his engine: FOCUS came late on every turn — the door read two lanes and each paid its own embedding of the same query; a real backend's answer is now kept a moment (`embeddings._recent`), and FOCUS's embedding leaves the lanes their share of `focus_ms` (`focus.LANES_MS`)
 _PACKAGE_CEILINGS["memory"] += 17         # same cause
 _PACKAGE_CEILINGS["conversation"] += 4    # same cause
+_TOTAL_MAX += 8     # 2026-11-25 prompt composer F5 on his engine, second pass: an embedding that missed its budget in the door's first lane was asked again by the second, and the read came late; the call in flight is now the one waited for, and once it missed the next lane only looks whether it arrived (`retriever._IN_FLIGHT`)
+_PACKAGE_CEILINGS["memory"] += 8          # same cause

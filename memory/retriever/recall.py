@@ -27,6 +27,8 @@ _wrong_space_last = 0.0
 # bounded here.
 _LOCAL_BACKENDS = ("ollama", "fastembed")
 _EMBED_POOL = None
+#: a query's embedding in flight, and whether a read already gave up waiting for it: (query, also) → [future, missed]
+_IN_FLIGHT: dict = {}
 _budget_cache = {"at": 0.0, "s": 0.3}
 
 
@@ -72,10 +74,16 @@ def _embed_query(prompt: str, budget_ms: float | None = None, also: str = ""):
     if _EMBED_POOL is None:
         from concurrent.futures import ThreadPoolExecutor
         _EMBED_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="local-embed")
-    fut = _EMBED_POOL.submit(fn, arg)
-    try:
-        return fut.result(timeout=budget), False
+    key = (prompt, also)
+    held = _IN_FLIGHT.get(key)              # one read through several lanes asks again: the same call, never a second
+    if held is None or (held[0].done() and held[0].exception() is not None):
+        if len(_IN_FLIGHT) > 32:
+            _IN_FLIGHT.clear()
+        held = _IN_FLIGHT[key] = [_EMBED_POOL.submit(fn, arg), False]
+    try:                                    # once it missed a budget, the next lane only looks whether it arrived
+        return held[0].result(timeout=0 if held[1] else budget), False
     except Exception:  # noqa: BLE001 — a timeout, or an embedder that failed: the lexical channel carries the read
+        held[1] = True
         return None, True
 
 
