@@ -13,7 +13,8 @@ This bench measures that decision with the real model and nothing else: one isol
     nothing leaves the process).
 
 A case may declare `open`: an order said first, whose task must be WAITING on its question before the measured turn
-(a send held at its worker's exit door). A pass whose setup never reached that question is `INFRA`, not a miss.
+(a send held at its worker's exit door). A pass whose setup never reached that question is `INFRA`, not a miss —
+`UNASKED` when its worker sent without asking (the exit door released it): counted apart, it is a finding of its own.
 
 Exit code: 0 when every pass got its expected classes and born tasks; 1 otherwise; 2 when the sandbox did not boot.
 
@@ -115,8 +116,11 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             mark = tl.mark()
             opened = _say(eng, case["open"], session)
             if not _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S):
-                return {**row, "got": "INFRA", "ok": None,
-                        "why": "the opening task never reached its question: " + str(opened.get("reply") or "")[:160]}
+                out = next((str(e.get("why") or "") for e in tl.since(mark) if e.get("kind") == "task"
+                            and "exit door: released" in str(e.get("label") or "")), "")
+                why = f"its worker sent WITHOUT asking ({out[:120]})" if out else \
+                    "the opening task never reached its question: " + str(opened.get("reply") or "")[:160]
+                return {**row, "got": "UNASKED" if out else "INFRA", "ok": None, "why": why}
         for pre in case.get("pre") or ():
             _say(eng, pre, session)
         before, mark, sent0 = _tasks(eng), tl.mark(), len(double.sent) if double is not None else 0
@@ -140,7 +144,7 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
 
 
 def markdown(rows: list[dict]) -> str:
-    out = ["| case | lang | expect | passes | as expected | classes seen | tasks born (want) | infra |", "|---|---|---|---|---|---|---|---|"]
+    out = ["| case | lang | expect | passes | as expected | classes seen | tasks born (want) | setup lost |", "|---|---|---|---|---|---|---|---|"]
     by: dict = {}
     for r in rows:
         by.setdefault((r["id"], r["lang"]), []).append(r)
@@ -151,7 +155,8 @@ def markdown(rows: list[dict]) -> str:
             seen[r["got"]] = seen.get(r["got"], 0) + 1
         out.append(f"| {cid} | {lang} | {rs[0]['expect']} | {len(real)} | {sum(1 for r in real if r['ok'])} | "
                    + ", ".join(f"{k}×{v}" for k, v in sorted(seen.items())) + f" | {sum(r.get('born', 0) for r in real)} "
-                   f"({rs[0]['expect_born'] * len(real)}) | {len(rs) - len(real)} |")
+                   f"({rs[0]['expect_born'] * len(real)}) | {sum(1 for r in rs if r['got'] == 'INFRA')} infra · "
+                   f"{sum(1 for r in rs if r['got'] == 'UNASKED')} unasked |")
     out += ["", "| case | pass | got | born | acts | reply |", "|---|---|---|---|---|---|"]
     out += [f"| {r['id']}·{r['lang']} | {r['pass']} | {r['got']} | {r.get('born', '')} | "
             f"{', '.join(r.get('acts') or [])[:160]} | {str(r.get('reply') or r.get('why') or '')[:120]} |".replace("\n", " ")
@@ -218,7 +223,7 @@ def main(argv=None) -> int:
                 for n in range(1, args.passes + 1):
                     row = run_pass(eng, tl, case, n, double, people)
                     rows.append(row)
-                    print(f"{row['id']:>3}·{lang} #{n} {'ok  ' if row['ok'] else 'INFRA' if row['ok'] is None else 'MISS'} "
+                    print(f"{row['id']:>3}·{lang} #{n} {'ok  ' if row['ok'] else row['got'] if row['ok'] is None else 'MISS'} "
                           f"got={row['got']} want={row['expect']} born={row.get('born')} acts={row.get('acts')}", flush=True)
         finally:
             if eng is not None:
