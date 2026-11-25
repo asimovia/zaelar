@@ -125,3 +125,52 @@ def test_a_relayed_question_is_marked_said_on_its_row_and_never_hides_a_later_on
         assert asker.artefact("ab12cd-2").get("said") is True
     finally:
         memdb.reset_db(), mememb.reset()
+
+
+# ── a question his words already reached is not one to say ─────────────────────────────────────────────────────────
+# Measured 2026-11-25: his words reached a task's question at :32.49; the relay's line for that question was claimed
+# for the voice at :32.56 and said seven seconds later.
+
+def _answered_row(monkeypatch):
+    """A worker's question on its row, cached pending in this process, whose row his words already resumed."""
+    from nucleo import queue
+    from nucleo.circuit import ledger
+    from nucleo.cli import worker_api
+    monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
+    uid = queue.add("worker", "w_send", goal="w_send")
+    queue.signal(uid, "start", by="pulse")
+    queue.signal(uid, "wait", by="owner", waiting_for="user_answer", ask_id="w_q1", ask="w_shall I?")
+    monkeypatch.setitem(worker_api._ACTS, "w_q1", {"corr_id": "w_q1", "ask_id": "w_q1", "uid": uid, "task_id": "w_t",
+                                                   "state": "pending", "question": "w_shall I?", "action": "widget_data",
+                                                   "created": 1.0})
+    assert "w_q1" in [a["ask_id"] for a in worker_api.pending_asks()]
+    ledger.resumed(uid)
+    return uid
+
+
+def test_a_question_whose_row_no_longer_waits_on_it_is_not_relayed(monkeypatch):
+    from nucleo.circuit import asker
+    from nucleo.cli import worker_api
+    _answered_row(monkeypatch)
+    assert "w_q1" not in [a["ask_id"] for a in worker_api.pending_asks()]
+    monkeypatch.setattr(asker, "row_waits", lambda *a: True)             # disarmed: the cache is believed
+    assert "w_q1" in [a["ask_id"] for a in worker_api.pending_asks()]
+
+
+def test_a_question_claimed_for_the_voice_and_answered_before_it_sounds_is_never_said(ledger, monkeypatch):
+    from nucleo.conversation_host import owed
+    from nucleo.pulse import notice_ask
+    monkeypatch.setattr(owed, "_voice", {"live": True})
+    monkeypatch.setattr(owed, "_handed", set())
+    _open_asks(monkeypatch, ["w_a-1", "w_a-2"])
+    one = asyncio.run(notices.notify("zaelar", "w_shall I send it?", task_id="w_r1", ask_id="w_a-1"))
+    two = asyncio.run(notices.notify("zaelar", "w_and this one?", task_id="w_r2", ask_id="w_a-2"))
+    assert one["state"] == two["state"] == "claimed"
+    _open_asks(monkeypatch, ["w_a-2"])                                   # his words reached the first one meanwhile
+    port = owed.NoticesOwed()
+    assert [ln.key for ln in port.arrived("w")] == ["ask:w_a-2"]
+    assert port.next("w").key == "ask:w_a-2" and port.next("w") is None
+    assert notices.get(one["id"])["state"] == "answered" and notices.get(two["id"])["state"] == "claimed"
+    three = asyncio.run(notices.notify("zaelar", "w_a third?", task_id="w_r3", ask_id="w_a-3"))
+    monkeypatch.setattr(notice_ask, "closed_answered", lambda row: False)   # disarmed: said after its answer
+    assert port.next("w").key == "ask:w_a-3" and three["state"] == "claimed"

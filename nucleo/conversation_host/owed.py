@@ -26,13 +26,20 @@ def set_voice_live(live: bool) -> None:
     _voice["live"] = bool(live)
 
 
+def _answered(r: dict) -> bool:
+    """A claimed line that is a QUESTION he already answered is closed, never said (`notice_ask.closed_answered`):
+    read just before it would sound — its answer can land between the claim and the manager's free moment."""
+    from nucleo.pulse import notice_ask, notices
+    return notice_ask.closed_answered(notices._row(r))
+
+
 class NoticesOwed:
     def next(self, account: str) -> OwedLine | None:
         from memory.api import notices as store
         with _lock:
             for r in store.claimed():
                 key = r["dedupe_key"]
-                if key not in _handed:
+                if key not in _handed and not _answered(r):
                     _handed.add(key)
                     return OwedLine(key, r.get("body") or "")
         return None
@@ -43,7 +50,7 @@ class NoticesOwed:
         from memory.api import notices as store
         with _lock:
             return [OwedLine(r["dedupe_key"], r.get("body") or "") for r in store.claimed()
-                    if r["dedupe_key"] not in _handed and str(r.get("body") or "").strip()]
+                    if r["dedupe_key"] not in _handed and str(r.get("body") or "").strip() and not _answered(r)]
 
     def settle(self, key: str) -> None:
         from nucleo.pulse import notice_claim

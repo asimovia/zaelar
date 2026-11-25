@@ -1547,3 +1547,7 @@ _PACKAGE_CEILINGS["widgets"] += 49          # 2026-11-25 (5.78): the last step e
 _TOTAL_MAX += 48     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 73          # 2026-11-25 (5.79, operator: a message that left twice could not be taken back): the messaging card's `unsend` — the message of OURS a call names, found by the card (`actions/fetch.unsent`: the last one we sent in that chat, or the one carrying his words, by its connector's real id), queued as an order to its connector with its outbox row as receipt; the gone echo that names a message takes it out of the conversation (`owner/apply`)
 _TOTAL_MAX += 120    # same, measured: +73 here, +45 in `connectors` (the bridge client's `delete_message`, the WhatsApp drain of `msg.trash`, `store.drop_message`, the gone echo's `message_id`), +2 the event type `messaging.unsend`
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 7   # 2026-11-25 (2.1353): a question his words already reached is never said after — a line claimed for the voice is read against its question just before it would sound (`owed._answered` → `notice_ask.closed_answered`)
+_PACKAGE_CEILINGS["nucleo/cli"] += 2                 # same: a cached question whose row no longer waits on it is not one to relay (`pending_asks` → `asker.row_waits`)
+_PACKAGE_CEILINGS["nucleo/pulse"] += 2               # same: the relay delivers its line only if the question is still open once it is worded
+_TOTAL_MAX += 11     # same, measured

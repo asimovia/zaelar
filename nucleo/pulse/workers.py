@@ -191,8 +191,10 @@ class WorkersPulse:
             # session 85eec898 made unmissable. `proactive.notify` now ARMS the window and `note_bot_speech`'s
             # falling edge anchors it at the LAST word, which is what «§v3·D: his immediate response is
             # DIRECTED» meant all along.
-            await self._deliver_keyed("zaelar", await __import__("asyncio").to_thread(relay_line, self._say, a["question"], goal),
-                f"ask:{a['corr_id']}", str(a.get("task_id") or ""), ask_id=str(a.get("ask_id") or a["corr_id"]))
+            line = await __import__("asyncio").to_thread(relay_line, self._say, a["question"], goal)
+            if any(p.get("corr_id") == a["corr_id"] for p in worker_api.pending_asks()):   # still open once worded
+                await self._deliver_keyed("zaelar", line, f"ask:{a['corr_id']}", str(a.get("task_id") or ""),
+                                          ask_id=str(a.get("ask_id") or a["corr_id"]))
         from nucleo.pulse import still_on_it       # (2b) nobody talking while an errand runs: he is told it goes on
         await still_on_it.beat(sessions, now, self._say)
         # (3) beat + report demand + stuck (silence, said). No age-based question and no budget kill (V2-852 R2).

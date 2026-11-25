@@ -115,14 +115,16 @@ def has_pending_ask() -> bool:
 
 
 def pending_asks() -> list[dict]:
-    """Open questions, oldest first, for the voice relay — never a routing (`nucleo/switchboard` routes)."""
+    """Open questions, oldest first, for the voice relay — never a routing (`nucleo/switchboard` routes). The rows
+    are the truth: a cached question whose row no longer waits on it (his words already reached it) is not one to say."""
+    from nucleo.circuit.asker import row_waits
     seen, out = set(), []
     for a in open_asks():
         seen.add(a["ask_id"])
         out.append({"corr_id": a["ask_id"], "ask_id": a["ask_id"], "task_id": a["task_id"], "said": a["said"],
                     "question": a["question"], "action": (_artefact(a["task_id"]).get("action") or "ask_user")})
     for e in sorted(_m._ACTS.values(), key=lambda e: e["created"]):
-        if e["state"] == "pending" and e["corr_id"] not in seen:
+        if e["state"] == "pending" and e["corr_id"] not in seen and (not e.get("uid") or row_waits(e["uid"], e["corr_id"])):
             out.append({"corr_id": e["corr_id"], "ask_id": e["corr_id"], "task_id": e.get("uid") or e["task_id"],
                         "question": e["question"], "action": e["action"], "said": bool(e.get("said"))})
     return out
