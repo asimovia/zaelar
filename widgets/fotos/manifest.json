@@ -93,6 +93,7 @@
       }
     },
     "label_batch": {
+      "done_when_unreadable": "the label goes on the imported batch's rows, which the card's page of photos may not carry",
       "desc": "pone una etiqueta a la última tanda de fotos importada",
       "payload": {
         "label": "el nombre del viaje o la ocasión"
@@ -108,5 +109,65 @@
   ],
   "origin": "builtin",
   "confirm_ui": true,
-  "security": "standard"
+  "security": "standard",
+  "protocol": {
+    "collections": {
+      "photos": {
+        "home": "fotos",
+        "named_by": [
+          "number"
+        ]
+      },
+      "batches": {
+        "home": "zaelar",
+        "named_by": [
+          "number",
+          "name"
+        ]
+      }
+    },
+    "targets": {
+      "filter_cleared": {
+        "kind": "step",
+        "via": "clear_search",
+        "done_when": {
+          "widget": "fotos",
+          "field": "report.filter",
+          "expect": "absent"
+        }
+      },
+      "more": {
+        "kind": "step",
+        "via": "more",
+        "done_when": {
+          "widget": "fotos",
+          "field": "report.shown",
+          "expect": "changed"
+        }
+      }
+    },
+    "acts": {
+      "search": {
+        "class": "read",
+        "to": "search"
+      },
+      "refresh": {
+        "class": "read",
+        "to": "refresh"
+      },
+      "add_photos": {
+        "class": "add",
+        "collection": "photos",
+        "to": "pick"
+      },
+      "edit_batch": {
+        "class": "edit",
+        "collection": "batches",
+        "by": "as",
+        "to": {
+          "labelled": "label_batch"
+        }
+      }
+    }
+  }
 }
