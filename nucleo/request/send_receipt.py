@@ -22,11 +22,11 @@ def _note(e: Exception) -> None:
 
 
 #: How long the final line waits for the connector's own receipt before it says, once, that it is not confirmed yet;
-#: how long a late receipt is still followed (and told when it lands); and how often the card is looked at.
-RECEIPT_S, LATE_S, POLL_S = 30.0, 600.0, 1.0
-REREAD_S = 30.0     # with the card's store unchanged, the receipt is still re-read this often
+#: how long a late receipt is still followed (and told when it lands); how often the card is looked at; and how often
+#: its receipt is re-read with the card's store unchanged.
+RECEIPT_S, LATE_S, POLL_S, REREAD_S = 30.0, 600.0, 1.0, 30.0
 #: The rows whose send the engine took to its receipt (now or earlier): the receipt is their verdict. Bounded.
-_following, _taken = set(), {}
+_following, _taken, _tasks = set(), {}, set()
 
 
 def is_send(retained: dict | None) -> bool:
@@ -120,16 +120,18 @@ def _ref_of(result) -> str:
 
 
 def _own_row(wid: str, ref: str) -> dict | None:
-    """The order's own outbox row on its card, by its `ref`; None when the order has none."""
+    """The order's own outbox row on its card, by its `ref`: None when `ref` names none (no `ref`, or the card DECLARES
+    no outbox keyed by it), {} while the card's owner has not queued it yet — it is its end state from acceptance."""
     from nucleo.circuit import verify
-    rows = (verify.card_view(wid) or {}).get("outbox") or [] if ref else []
-    return next((r for r in rows if isinstance(r, dict) and str(r.get("ref") or "") == ref), None)
+    from widgets import rows
+    if not ref or (rows.declared(str(wid or "").split("::", 1)[0]).get("outbox") or {}).get("id") != "ref":
+        return None
+    return next((r for r in (verify.card_view(wid) or {}).get("outbox") or []
+                 if isinstance(r, dict) and str(r.get("ref") or "") == ref), {})
 
 
 def receipt(wid: str, ref: str, done_when) -> tuple[str, str]:
-    """What the connector has said about this order: `("sent", "")`, `("failed", why)` or `("", "")` (nothing yet).
-    An order with its own outbox row (`ref`) is read off THAT row alone; only an act with none is read off the card's
-    declared end state."""
+    """`("sent", "")`, `("failed", why)` or `("", "")` (nothing yet): off the order's own row, else its declared end state."""
     from nucleo.circuit import verify
     try:
         if (row := _own_row(wid, ref)) is not None:
@@ -242,9 +244,6 @@ def follow_soon(uid: str, wid: str, action: str, payload: dict | None, result, d
         _note(e)
 
 
-_tasks: set = set()
-
-
 async def run_followed(rec, action: str, payload: dict, run) -> dict:
     """A send that runs with NO question — his order over a draft he had seen was the yes: the same end as a confirmed
     one. Its end state is on the row and the engine follows it to the connector's receipt and says the final line."""
@@ -284,7 +283,7 @@ def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said
         from nucleo.circuit import spec
         ref = _ref_of(result)       # an order with its own row ends as THAT row sent: never a clause painted with his
         dw = ({"widget": wid, "collection": "outbox", "where": {"ref": ref, "state": "sent"}}   # words for the person
-              if _own_row(wid, ref) else done_when or spec.render(wid, action, payload))
+              if _own_row(wid, ref) is not None else done_when or spec.render(wid, action, payload))
         if not dw:
             return
         e = spec.open(dw, text=said, source="send", widget=wid, action=action, task_id=uid)

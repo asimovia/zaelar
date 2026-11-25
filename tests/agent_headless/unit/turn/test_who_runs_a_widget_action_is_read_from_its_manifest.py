@@ -670,6 +670,28 @@ def test_an_order_with_its_own_row_is_read_off_that_row_alone(outbox, monkeypatc
     assert send_receipt.receipt("mensajeria", "", dw) == ("sent", ""), "an act with no row of its own: its declared end state"
 
 
+def test_the_end_state_is_the_orders_row_from_the_moment_it_is_accepted(outbox, monkeypatch):
+    """Measured live: the ack names the order (`ref`) while its owner has not queued it yet — no outbox row. The end
+    state kept on the task is that row all the same (the card declares an outbox keyed by `ref`), so the worker's
+    `verify` reads `met` once the row is `sent`; a card that declares no such outbox keeps its declared clause.
+    Disarm: the end state waits for the row to exist → the clause by his name for her is kept → red."""
+    from nucleo.circuit import spec, verify
+    from nucleo.request import send_receipt
+    monkeypatch.setattr(verify, "card_view", lambda wid: {"outbox": outbox._sent.outbox_view(outbox.db)})
+    answer = {"ok": True, "queued": True, "id": "mensajeria", "result": {"to": "w_ana", "ref": "w_ref-9"}}
+    his_way = {"contact": "w_anna", "text": "w_hello"}
+    tid = _followed_row()
+    assert outbox.db["outbox"] == [], "nothing queued yet"
+    send_receipt.record_end_state(tid, "mensajeria", "send_to", his_way, result=answer,
+                                  done_when=send_receipt.end_state("mensajeria", "send_to", his_way))
+    kept = spec.of_task(tid)["done_when"]
+    assert kept == {"widget": "mensajeria", "collection": "outbox", "where": {"ref": "w_ref-9", "state": "sent"}}
+    assert verify.check(kept) is not True and send_receipt.receipt("mensajeria", "w_ref-9", kept) == ("", "")
+    outbox.landed("w_ref-9", "w_hello", "w_ana")                     # the owner queued it and the connector sent it
+    assert verify.check(kept) is True and send_receipt.receipt("mensajeria", "w_ref-9", kept) == ("sent", "")
+    assert send_receipt._own_row("agenda", "w_ref-9") is None, "a card with no outbox keyed by `ref` keeps its clause"
+
+
 def test_an_act_released_with_no_question_follows_its_receipt_like_a_yes(outbox, monkeypatch):
     """The auditor: an act his order released (his yes came with it: `run_followed`) left its row RUNNING with no follow
     phase — another task was not blocked while its receipt was awaited, and a restart did not follow it again. It writes
