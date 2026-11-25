@@ -311,23 +311,18 @@
               "args": {"value": "tab"}, "done_when": {"widget": "archivos", "field": "report.tab", "is": "{tab}"}},
       "provider": {"kind": "section", "values": ["local", "gdrive", "onedrive"], "via": "set_provider", "args": {"value": "provider"},
                    "done_when": {"widget": "archivos", "field": "report.storage", "is": "{provider}"}},
-      "folder": {"kind": "item", "collection": "files", "named_by": ["name", "id"], "via": "open_folder",
+      "folder": {"kind": "item", "collection": "files", "named_by": ["name", "id"], "resolver": "refs", "via": "open_folder",
                  "args": {"name": "folderId", "id": "folderId"},
-                 "done_when_unreadable": "the card reports the folder's shown name, and a folder is asked by its id or a spoken name"},
-      "up": {"kind": "step", "via": ["go_up", "go_home"],
-             "done_when_unreadable": "the card reports the folder's shown name, not the step it took"},
-      "file": {"kind": "item", "collection": "files", "named_by": ["name", "id", "path"], "via": "open_file",
-               "args": {"name": "fileId", "id": "fileId", "path": "fileId"},
-               "done_when": {"widget": "archivos", "field": "report.open", "expect": "present"}},
-      "file_folder": {"kind": "item", "collection": "files", "named_by": ["name", "id", "path"], "via": "reveal_local_file",
+                 "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
+      "up": {"kind": "step", "via": "go_up", "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
+      "home": {"kind": "step", "via": "go_home", "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
+      "file_folder": {"kind": "item", "collection": "files", "named_by": ["name", "id", "path"], "resolver": "refs", "via": "reveal_local_file",
                       "args": {"name": "fileId", "id": "fileId", "path": "fileId"},
                       "done_when_unreadable": "the card reports the folder's shown name, not which file it was opened for"},
       "layout": {"kind": "section", "values": ["list", "grid"], "via": "set_view", "args": {"value": "mode"},
                  "done_when": {"widget": "archivos", "field": "report.layout", "is": "{mode}"}},
       "search_cleared": {"kind": "step", "via": "clear_search",
-                         "done_when_unreadable": "an empty search is the field's rest, which the reader does not tell from unreported"},
-      "download": {"kind": "item", "collection": "downloads", "named_by": ["id"], "via": "torrent_open", "args": {"id": "id"},
-                   "done_when_unreadable": "the card does not report which download is open"}
+                         "done_when_unreadable": "an empty search is the field's rest, which the reader does not tell from unreported"}
     },
     "acts": {
       "search": {"class": "read", "by": "where", "to": {"library": "search_files", "torrents": "torrent_search"}},
@@ -337,7 +332,8 @@
       "remove_file": {"class": "remove", "collection": "files", "to": "delete_file"},
       "add_download": {"class": "add", "collection": "downloads", "to": "torrent_download"},
       "edit_download": {"class": "edit", "collection": "downloads", "by": "change", "to": {"saved": "torrent_save"}},
-      "remove_download": {"class": "remove", "collection": "downloads", "to": "torrent_remove"}
+      "remove_download": {"class": "remove", "collection": "downloads", "to": "torrent_remove"},
+      "open": {"class": "control", "by": "what", "to": {"file": "open_file", "download": "torrent_open"}}
     },
     "internal": ["torrent_poll"]
   }

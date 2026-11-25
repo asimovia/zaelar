@@ -22,8 +22,11 @@ ITEM_CLASSES = ("add", "edit", "remove")
 #: A target is a SECTION (closed values), an ITEM (of a collection) or a STEP (a move with no value: more, back).
 KINDS = ("section", "item", "step")
 KEYS = {"collections", "targets", "acts", "internal", "card_only"}
-TARGET_KEYS = {"kind", "values", "his_own", "collection", "named_by", "under", "via", "args", "with", "tabs", "lands_on",
-               "done_when", "done_when_unreadable"}
+TARGET_KEYS = {"kind", "values", "his_own", "collection", "named_by", "resolver", "under", "via", "args", "with",
+               "lands_on", "done_when", "done_when_unreadable"}
+#: The generic resolver (`widgets/refs.py`, which scores likenesses) — allowed only as the sweep's debt: a card resolves
+#: its own items (plan §4).
+GENERIC_RESOLVER = "refs"
 #: A target that cannot be confirmed says why in at least this many characters (as `state_decl.STATIC_WHY`).
 UNREADABLE_WHY = 12
 ACT_KEYS = {"class", "collection", "by", "to"}
@@ -98,6 +101,32 @@ def _values_of(target: dict) -> list[str]:
     return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
 
 
+def _resolver_ok(r) -> bool:
+    if r == GENERIC_RESOLVER:
+        return True
+    mod, sep, fn = str(r or "").partition(":")
+    return bool(sep) and _decl.is_name(fn) and bool(mod) and all(_decl.is_name(p) for p in mod.split("/"))
+
+
+def resolver_of(wid: str, target: dict):
+    """The card's own function a target's `resolver` names, or None (the generic one, or not found)."""
+    r = str((target or {}).get("resolver") or "")
+    if r == GENERIC_RESOLVER or ":" not in r:
+        return None
+    import importlib
+    mod, _sep, fn = r.partition(":")
+    try:
+        importlib.import_module(f"widgets.{wid}.data")      # the card's entry first: its modules import through it
+        return getattr(importlib.import_module(f"widgets.{wid}." + mod.replace("/", ".")), fn, None)
+    except ImportError:
+        return None
+
+
+def _on(spec) -> list:
+    on = (spec or {}).get("on") if isinstance(spec, dict) else None
+    return [x for x in on if isinstance(x, str)] if isinstance(on, list) else []
+
+
 def _names(v) -> bool:
     return isinstance(v, list) and bool(v) and all(_decl.is_name(x) for x in v)
 
@@ -117,6 +146,11 @@ def _target_problem(name: str, t: dict, cols: dict, targets: dict, acts: dict) -
         named = t.get("named_by", col.get("named_by"))
         if not _names(named) or set(named) - set(col.get("named_by") or []):
             return f"protocol.targets.{name}.named_by narrows its collection's `named_by`"
+    if kind == "item" and not _resolver_ok(t.get("resolver")):
+        return (f"protocol.targets.{name}.resolver names the card's own function that resolves the item "
+                f"(`<module path>:<function>` inside the card), or `{GENERIC_RESOLVER}` while the sweep owes one")
+    if kind != "item" and "resolver" in t:
+        return f"protocol.targets.{name}: only an item is resolved; a {kind} names its values"
     if "his_own" in t and (kind != "section" or not isinstance(t["his_own"], bool)):
         return f"protocol.targets.{name}.his_own (a section that also takes his own names) is true or false"
     if t.get("under") is not None and t.get("under") not in targets:
@@ -136,9 +170,11 @@ def _target_problem(name: str, t: dict, cols: dict, targets: dict, acts: dict) -
         return f"protocol.targets.{name}.args keys are {sorted(allowed)}"
     if "with" in t and not _names(t.get("with")):
         return f"protocol.targets.{name}.with lists the handler's payload fields that narrow where it goes (a filter)"
-    tabs = t.get("tabs")
-    if tabs is not None and not (isinstance(tabs, dict) and _names(tabs.get("values")) and isinstance(tabs.get("arg"), str)):
-        return f"protocol.targets.{name}.tabs is {{values: [names], arg: <payload field>}}"
+    if len(hs) > 1:
+        ons = [set(_on(acts.get(h))) for h in hs]
+        if not all(ons) or any(a & b for i, a in enumerate(ons) for b in ons[i + 1:]):
+            return (f"protocol.targets.{name}.via names several handlers: each declares the screens it is `on`, and "
+                    f"no two share one — else they are two targets")
     if "lands_on" in t and not _names(t.get("lands_on")):
         return f"protocol.targets.{name}.lands_on lists the screens (values of its screen field) it takes the card to"
     dw, why = t.get("done_when"), t.get("done_when_unreadable")

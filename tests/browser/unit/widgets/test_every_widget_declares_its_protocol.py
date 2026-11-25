@@ -11,7 +11,7 @@ listed card that now declares one fails until it leaves the list; nothing new ma
 declaration each card makes — not that every card has the same targets.
 
 Disarms: drop a handler from the coverage → «covered by no target»; a target with a `via` that leaves → red; take a
-`report.screen` value out of `card_only` → «reached by nothing».
+`report.screen` value out of `card_only` → «reached by nothing»; a `resolver` naming no function → red.
 """
 from __future__ import annotations
 
@@ -70,6 +70,41 @@ def test_what_a_card_offers_only_goes_down(wid, man):
     assert offered == _OFFERED[wid], f"{wid} offers {offered} now: lower its row in `_OFFERED` to keep the ratchet"
 
 
+#: Targets resolved by the generic scorer (`widgets/refs.py`) instead of the card's own function. Shrinks only.
+_GENERIC_RESOLVER = {("contactos", "contact"), ("contactos", "members"), ("archivos", "folder"),
+                     ("archivos", "file_folder")}
+#: Targets the card cannot confirm (`done_when_unreadable`): its report does not carry what they move yet (the state's
+#: level 1 adds those fields). Shrinks only.
+_UNCONFIRMED = {("mensajeria", "folder"), ("mensajeria", "group_tab"), ("mensajeria", "more"), ("mensajeria", "tab"),
+                ("agenda", "back"), ("agenda", "day"), ("agenda", "list"), ("agenda", "meeting"),
+                ("contactos", "list"), ("archivos", "file_folder"), ("archivos", "search_cleared"),
+                ("documento", "section")}
+_TARGETS = [(w, n, t) for w, m in _DECLARED for n, t in (vp.block(m).get("targets") or {}).items()]
+_ITEMS = [(w, n, t) for w, n, t in _TARGETS if t.get("kind") == "item"]
+
+
+@pytest.mark.parametrize("wid,name,target", _ITEMS, ids=[f"{w}:{n}" for w, n, _t in _ITEMS])
+def test_a_card_resolves_its_own_items(wid, name, target):
+    if (wid, name) in _GENERIC_RESOLVER:
+        assert target.get("resolver") == vp.GENERIC_RESOLVER, f"{wid}:{name} has its own resolver now — take it off"
+        return
+    assert callable(vp.resolver_of(wid, target)), (
+        f"{wid}:{name}: `resolver` names no function of the card ({target.get('resolver')!r})")
+
+
+@pytest.mark.parametrize("wid,name,target", _TARGETS, ids=[f"{w}:{n}" for w, n, _t in _TARGETS])
+def test_a_target_the_card_cannot_confirm_is_owed(wid, name, target):
+    owed = "done_when_unreadable" in target
+    assert owed == ((wid, name) in _UNCONFIRMED), (
+        f"{wid}:{name} " + ("cannot be confirmed: list it in `_UNCONFIRMED`" if owed else
+                            "is confirmed now — take it off `_UNCONFIRMED`"))
+
+
+def test_the_target_debts_name_only_targets_that_exist():
+    real = {(w, n) for w, n, _t in _TARGETS}
+    assert not (gone := sorted((_GENERIC_RESOLVER | _UNCONFIRMED) - real)), f"no such target any more: {gone}"
+
+
 def _with_class(cls: str):
     return [(w, h, m) for w, m in _DECLARED for h, cs in vp.class_of(m).items() if cs == {cls}]
 
@@ -81,6 +116,7 @@ _GO = _with_class("go")
 def test_going_somewhere_never_leaves_and_never_asks(wid, handler, man):
     spec = man["actions"][handler]
     assert not effects.spec_leaves(spec), f"{wid}:{handler} is a target's handler and reaches the world outside"
+    assert effects.OUTPUT_START not in effects.of(wid, handler), f"{wid}:{handler} goes somewhere and starts sound: `control`"
     assert wactions.classify(spec, handler) == wactions.FAST, f"{wid}:{handler} takes the card somewhere and asks first"
 
 
@@ -125,7 +161,7 @@ def _sample() -> dict:
                     "list": {"kind": "section", "values": ["all", "starred"], "via": "show", "args": {"value": "filter"},
                              "lands_on": ["list"],
                              "done_when": {"widget": "notes", "field": "report.screen", "is": "list"}},
-                    "note": {"kind": "item", "collection": "notes", "via": "open",
+                    "note": {"kind": "item", "collection": "notes", "resolver": "notes/find:by_name", "via": "open",
                              "args": {"name": "title", "number": "n"},
                              "done_when": {"widget": "notes", "field": "report.screen", "is": "note"}}},
                 "acts": {"edit_note": {"class": "edit", "collection": "notes", "by": "as", "to": {"starred": "star"}}},
@@ -148,7 +184,10 @@ def test_a_card_nobody_shipped_declares_by_the_same_format():
     (lambda p: p["targets"]["note"].pop("done_when"), "one of the two"),
     (lambda p: p["targets"]["list"].pop("values"), "closed `values`"),
     (lambda p: p["collections"]["notes"].update({"home": "dropbox"}), "home is `zaelar`"),
-], ids=["uncovered", "twice", "class", "collection", "via", "args", "unconfirmed", "values", "home"])
+    (lambda p: p["targets"]["note"].pop("resolver"), "resolver names the card's own function"),
+    (lambda p: p["targets"]["list"].update({"via": ["show", "open"]}), "no two share one"),
+], ids=["uncovered", "twice", "class", "collection", "via", "args", "unconfirmed", "values", "home", "resolver",
+        "two_handlers"])
 def test_a_broken_declaration_is_refused_with_its_reason(break_it, said):
     man = _sample()
     break_it(man["protocol"])

@@ -403,10 +403,10 @@
                "args": {"value": "kind"}, "with": ["group", "source", "city", "favorites", "flag", "query", "hidden", "groupId", "unclassified"],
                "lands_on": ["list"],
                "done_when_unreadable": "the card reports the list screen, not the filter it shows"},
-      "contact": {"kind": "item", "collection": "contacts", "named_by": ["id"], "via": "show_contact", "args": {"id": "contactId"},
+      "contact": {"kind": "item", "collection": "contacts", "named_by": ["id"], "resolver": "refs", "via": "show_contact", "args": {"id": "contactId"},
                   "done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"},
                                         {"widget": "contactos", "field": "report.selected", "expect": "present"}]}},
-      "members": {"kind": "item", "collection": "contacts", "named_by": ["id"], "via": "show_contact_members", "args": {"id": "contactId"},
+      "members": {"kind": "item", "collection": "contacts", "named_by": ["id"], "resolver": "refs", "via": "show_contact_members", "args": {"id": "contactId"},
                   "done_when": {"widget": "contactos", "field": "report.screen", "is": "contact"}},
       "sources": {"kind": "step", "via": "show_sources",
                   "done_when": {"widget": "contactos", "field": "report.screen", "is": "sources"}}

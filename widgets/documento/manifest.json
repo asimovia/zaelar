@@ -150,7 +150,7 @@
       "library": {"home": "zaelar", "named_by": ["name"]}
     },
     "targets": {
-      "section": {"kind": "item", "collection": "sections", "via": "goto", "args": {"name": "text", "passage": "text"},
+      "section": {"kind": "item", "collection": "sections", "resolver": "actions:_best_block", "via": "goto", "args": {"name": "text", "passage": "text"},
                   "done_when_unreadable": "the card reports the place it shows, and a passage he quotes is not that place's title"}
     },
     "acts": {

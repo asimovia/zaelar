@@ -1450,3 +1450,5 @@ _TOTAL_MAX += 5     # 2026-11-25 mensajeria (4.251): an open conversation stays 
 _PACKAGE_CEILINGS["widgets"] += 5         # same cause
 _TOTAL_MAX += 33    # 2026-11-25 mensajeria (4.628): a number names the row of the list he sees — the platform list's shown rows (`chatlist.shown`, as the card draws them) read by `open`, `readchat` and `hide` through one reader (`actions/open.row_at`)
 _PACKAGE_CEILINGS["widgets"] += 33        # same cause
+_TOTAL_MAX += 36    # 2026-11-25 widget protocol, the format before Group 2 (4.625): an item target names the card's own function that resolves it (`resolver`, the generic scorer only as debt), several handlers in one target only on disjoint screens, no special `tabs` key
+_PACKAGE_CEILINGS["widgets"] += 36        # same cause
