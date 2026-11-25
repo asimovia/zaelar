@@ -1458,3 +1458,5 @@ _TOTAL_MAX += 5     # 2026-11-25 widget protocol: the format's vocabulary moved 
 _PACKAGE_CEILINGS["widgets"] += 5         # same cause
 _TOTAL_MAX += 6     # 2026-11-25 swallowed-failure ratchet: the list's row that is not a number and a protocol resolver that does not import now say what failed (`mensajeria/actions/open.row_at`, `validator_protocol.resolver_of`)
 _PACKAGE_CEILINGS["widgets"] += 6         # same cause
+_TOTAL_MAX += 30    # 2026-11-25 mensajeria (4.628): every write by number in his apps refuses a row the list does not have — naming only that row and asking which, before the owner runs it and when it runs (`open.no_row`, `answers._message_by_number`, `_no_message`; read/dismiss refused instead of a silent no-op)
+_PACKAGE_CEILINGS["widgets"] += 30        # same cause

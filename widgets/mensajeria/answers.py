@@ -29,7 +29,20 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
         return _archive_or_trash(action, payload)
     if action in ("readchat", "hide"):
         return _by_number(action, payload)
+    if action in ("read", "dismiss"):
+        return _message_by_number(payload)
     return None
+
+
+def _message_by_number(payload: dict) -> dict | None:
+    """`read`/`dismiss` of a message by number or id: refused before the owner runs it when the list has no such
+    message (None = it is there, the act answers for itself)."""
+    n, mid = payload.get("n"), payload.get("messageId")
+    n = int(n) if isinstance(n, str) and n.strip().isdigit() else n
+    items = _d._renumber(_d.load_db().get("items", []))
+    if any((n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid) for it in items):
+        return None
+    return {"ok": False, "error": _no_message(n)}
 
 
 def _by_number(action: str, payload: dict) -> dict:
@@ -168,10 +181,16 @@ def _archive_or_trash(action: str, payload: dict) -> dict | None:
                 if (n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid)), None)
     if hit is None:
         return {"ok": False,
-                "error": f"no encuentro ese mensaje — vuelve a llamar a {action} con el `n` de la lista"}
+                "error": _no_message(n)}
     if hit.get("platform") != "email":
         return {"ok": False,
                 "error": ("archivar/borrar en la app real solo está soportado para EMAIL hoy — para "
                           "WhatsApp/Telegram usa read (marcar leído) o dismiss (descartar del widget)")}
     from widgets.chat_names import sender_of
     return {"result": {"will": action, "from": sender_of(hit), "subject": hit.get("subject", "")}}   # queued for the owner: not done yet
+
+
+def _no_message(n) -> str:
+    """The refusal of a write by number on a message the list does not have (`actions/open.no_row`)."""
+    from widgets.mensajeria.actions.open import no_row
+    return no_row(n) if n is not None else "no encuentro ese mensaje: ¿cuál quiere?"

@@ -281,5 +281,6 @@ def _a_readchat(action, payload) -> dict:
 
 
 def no_row(n) -> str:
-    """The refusal of an act by number on a row the list he sees does not have."""
-    return f"no hay ninguna fila {n} en la lista que se ve — vuelve a llamar con el `n` de una fila que esté en ella"
+    """The refusal of an act by number on a row the list he sees does not have: that row, and the question — never
+    another row named or invited (a write in his real app reaches only the row HE named)."""
+    return f"no hay ninguna fila {n} en la lista que se ve: ¿cuál quiere?"
