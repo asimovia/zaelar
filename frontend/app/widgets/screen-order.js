@@ -53,3 +53,12 @@ export function orderAck(host, d) {
   setTimeout(() => done(undefined), 0);
   return done;
 }
+
+/** An order to the screen's own surfaces (the side panel, his controls: `panel/*`, `controls/*`): answered with what the
+ *  screen shows after it ran — `held` resolves true when the panel or the button is as the order asked — never with
+ *  what it was asked. No `seq`, or a host with no screen document: nothing to answer. */
+export function surfaceAck(host, d, held) {
+  const s = host && host._screen, seq = Number(d && d.seq);
+  if (!s || !Number.isInteger(seq) || seq <= 0) return;
+  Promise.resolve(held).catch(() => false).then((ok) => s.rep.ack(seq, ok === true, ok === true ? "done" : "refused"));
+}

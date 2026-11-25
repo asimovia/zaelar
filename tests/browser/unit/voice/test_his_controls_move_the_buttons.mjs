@@ -139,4 +139,21 @@ sc.applyControl({ act: "mute" });
 await sc.applyControl({ act: "off" });           // muted → the off line is not heard here → acts at once
 assert.deepEqual(calls, ["toggle", "power:true:voice"]);
 
+// ══ 5 · ITS ANSWER IS THE BUTTON, READ BACK (F-A): the engine says «muted» only when the 🔊 is ══════════════
+store.setStarted(false); store.setBotMuted(false); store.setPowerOff(false); speakerDoorWorks = true; reset();
+assert.equal(await sc.applyControl({ act: "mute" }), true, "muted: the button shows it");
+speakerDoorWorks = false;
+assert.equal(await sc.applyControl({ act: "unmute" }), false, "a door that failed to unmute answers no");
+speakerDoorWorks = true;
+assert.equal(await sc.applyControl({ act: "volume_set", value: 140 }), volume.settable(), "the level, clamped, read back");
+assert.equal(await sc.applyControl({ act: "nonsense" }), false, "an act the screen does not know is no");
+
+const { surfaceAck } = await import("../../../../frontend/app/widgets/screen-order.js?v=1");
+const acks = [], host = { _screen: { rep: { ack: (seq, ok, why) => acks.push([seq, ok, why]) } } };
+surfaceAck(host, { kind: "controls", seq: 7 }, Promise.resolve(true));
+surfaceAck(host, { kind: "panel", seq: 8 }, false);
+surfaceAck(host, { kind: "panel" }, true);                        // no seq: nothing to answer
+await sleep(20);
+assert.deepEqual(acks, [[7, true, "done"], [8, false, "refused"]]);
+
 console.log("ok — his controls move the buttons");

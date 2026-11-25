@@ -66,7 +66,7 @@ def test_the_language_refusal_is_a_string_in_both_languages_and_invents_no_reset
         ui = json.loads((ENGINE / f"i18n/genesis/{lang}/ui.json").read_text(encoding="utf-8"))
         assert ui["controls.language_locked"] and ui["controls.voices"], lang
     body = (ENGINE / "frontend/app/services/self-controls.js").read_text(encoding="utf-8")
-    seg = body[body.index('act === "language"'):body.index('} else return;')]
+    seg = body[body.index('act === "language"'):body.index('} else return false;')]
     assert "reset" not in seg.lower() and "setLang" not in seg and "applyLang" not in seg
 
 

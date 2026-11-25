@@ -16,7 +16,7 @@ import * as screens from "./screens.js?v=1";
 import * as asks from "../core/asks.js?v=1";
 import { wirePresence, presenceEvent, onStreamOpen, onStreamError, syncRunState } from "./presence.js?v=1";
 import { snapshotAll } from "../widgets/state-reporter.js?v=1";
-import { orderAck, reportAll } from "../widgets/screen-order.js?v=1";
+import { orderAck, reportAll, surfaceAck } from "../widgets/screen-order.js?v=1";
 import { a2aEvent } from "../components/A2AView.js?v=1";
 import { routeWall } from "./wall-bridge.js?v=1";
 
@@ -190,11 +190,12 @@ export function routeEvent(desktop, d) {
       // 2026-08-10: it also CLOSES. `show_panel` only knew how to open, so «close the chat» had nowhere to go
       // and the turn ended with a false «okay, closed» — the operator asked five times in a row and had to close
       // it with the ✕. The chat is NATIVE UI, not a card: [[close]] does not touch it.
-      if (d.label === "close") { store.setChatOpen(false); }
+      if (d.label === "close") { store.setChatOpen(false); surfaceAck(desktop, d, !store.chatOpen()); }
       // The ONE door to connect a service: «conecta mi Drive» opens the ⚙ Conectores section on that
       // connector alone, with its guide — the same place the catalog's «Conectar» button lands.
       else if (d.tab === "conectores" && d.connector) {
         store.setConfigInitialTab("conectores"); store.setConfigConnector(String(d.connector)); store.setConfigOpen(true);
+        surfaceAck(desktop, d, store.configOpen());
       }
       else {
         // V2-728 — the whitelist LIVED HERE and it is why `clusters` was silently dropped at birth (V2-086):
@@ -203,8 +204,10 @@ export function routeEvent(desktop, d) {
         // the router still answers, which land on «Procesos» and the right sub-tab.
         store.setChatTab(d.tab);
         store.setChatOpen(true);
+        surfaceAck(desktop, d, store.chatOpen());   // F-A: the engine says «open» only when the panel IS open
       }
-    } else if (d.kind === "controls") { import("./self-controls.js?v=1").then(m => m.applyControl(d)).catch(() => {});   // his 🔊/⏻ by voice
+    } else if (d.kind === "controls") {   // his 🔊/⏻ by voice, answered with what the buttons show after it (F-A)
+      surfaceAck(desktop, d, import("./self-controls.js?v=1").then(m => m.applyControl(d)));
     } else if (d.kind === "wall") { routeWall(d);                                 // the engine's lines, as actions with ids
     } else if (d.kind === "alert") {                                              // engine fault → the ◉ status monitor
       // No top banner (operator, 2026-09-28): «un turno se atascó» painted a red strip across the desk

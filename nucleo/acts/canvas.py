@@ -41,7 +41,7 @@ def apply_seq(op: str, wid: str = "", *, src: str, text: str = "", role: str = "
     return int(fields["seq"] or 0)
 
 
-def _issue(op: str, wid: str, fields: dict) -> int:
+def _issue(op: str, wid: str, fields: dict, kind: str = "widget") -> int:
     """Record the order in the screen ledger with the screens that must answer it: the asking screen for an op scoped
     to its origin (`voice.screens.scope_of`, the server's copy of `event-scope.js`), else every open screen whose
     document lists the card (every one that lists any, for a close of all). 0 when the ledger cannot take it."""
@@ -49,7 +49,7 @@ def _issue(op: str, wid: str, fields: dict) -> int:
     from voice import screens
     from widgets import screen_doc, screen_orders
     try:
-        if screens.scope_of("widget", op) == "origin":
+        if screens.scope_of(kind, op) == "origin":
             targets = [o] if (o := screens.origin_of(fields)) else []
         elif wid:
             targets = screen_doc.screens_of(wid)

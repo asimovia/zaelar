@@ -146,16 +146,17 @@ def _apply(op: str, wid: str, src: str, **extra) -> ToolResult:
 
 
 def _panel(action: str, tab: str, src: str, connector: str = "") -> ToolResult:
-    """The side panel's order, recorded in the screen ledger like the canvas's: no screen answers it yet, so its receipt
-    says it was asked (`started`), never that the panel is open."""
+    """The side panel's order, recorded in the screen ledger like the canvas's and answered by the screen that asked
+    with what its panel shows after it (`circuit.order_done`)."""
     from nucleo import circuit
+    from nucleo.acts import canvas
     from voice.observer import emit
-    from widgets import screen_orders
-    seq = screen_orders.issue(f"panel.{action}", tab, ())
+    extra = {"tab": tab, "src": src, **({"connector": connector} if connector else {})}
+    extra["seq"] = seq = canvas._issue(action, tab, extra, kind="panel")
     _sent(src, seq)
-    emit("panel", action, extra={"tab": tab, "src": src, "seq": seq, **({"connector": connector} if connector else {})})
+    emit("panel", action, extra=extra)
     return ToolResult("ok", {"panel": tab, "action": action, **({"connector": connector} if connector else {}),
-                             **circuit.order_done(seq, 0)})
+                             **circuit.order_done(seq)})
 
 
 def _live_work(cards: list[str]) -> list[str]:

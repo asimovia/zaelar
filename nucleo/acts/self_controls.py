@@ -76,12 +76,21 @@ def level(value) -> int | None:
 def apply(act, emit, *, src: str, said: str = "", value=None) -> bool:
     """Emit the control for the screen that heard him. True when an act was emitted; False for an unknown act, or a
     `volume_set` without a level (nothing to set: the caller falls through instead of claiming it)."""
+    return apply_seq(act, emit, src=src, said=said, value=value) is not None
+
+
+def apply_seq(act, emit, *, src: str, said: str = "", value=None) -> int | None:
+    """`apply`, answering with the order's `seq` in the screen ledger (the screen answers it with the state its buttons
+    show after it, `circuit.order_done`), None when nothing was emitted."""
+    from nucleo.acts import canvas
     a = canon(act)
     n = level(value) if a == Act.VOLUME_SET.value else None
     if not a or (a == Act.VOLUME_SET.value and n is None):
-        return False
-    emit(KIND, a, text=(said or "")[:160], extra={"act": a, "src": src, "origin": src, **({"value": n} if n is not None else {})})
-    return True
+        return None
+    extra = {"act": a, "src": src, "origin": src, **({"value": n} if n is not None else {})}
+    extra["seq"] = canvas._issue(a, "", extra, kind=KIND)
+    emit(KIND, a, text=(said or "")[:160], extra=extra)
+    return extra["seq"]
 
 
 def one_way(act) -> bool:

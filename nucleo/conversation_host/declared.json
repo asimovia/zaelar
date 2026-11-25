@@ -235,7 +235,7 @@
    }
   },
   "show_panel": {
-   "act": "panel.open", "done_when": {"screen": "the side panel's order; no screen answers it yet"},
+   "act": "panel.open", "done_when": {"screen": "the asking screen answers the panel's order with what its panel shows after it"},
    "door": "panel",
    "op": "open",
    "about": "open or close his side panel, which is no widget, on a tab: chat (the conversation), procesos (the work you do for him, in course and done), crons (repeating), programadas (once, later), clusters (his network), conectores (connect a service, named in connector), apps (the widgets' catalogue; apps-custom: his own)",
@@ -504,7 +504,7 @@
    }
   },
   "agent_controls": {
-   "act": "self.controls", "done_when": {"screen": "the control the screen applies; no screen answers it yet"},
+   "act": "self.controls", "done_when": {"screen": "the asking screen answers the control with what its buttons show after it"},
    "door": "self",
    "op": "controls",
    "about": "your own controls on his screen: mute, unmute, off, voice_male, voice_female, voice_list, voice_settings, language, presence_on, presence_off, presence_settings, camera_on, camera_off, volume_up, volume_down, volume_set (value 0-100), mic_off (CLOSES his microphone: you stop hearing him until he taps it; no control of yours opens or fixes it); say its line. Only on his ORDER to do that («cierra el micro»): when he says the mic fails or has closed («el micro falla», «se ha cerrado el micro»), he is complaining — answer in words, call nothing",

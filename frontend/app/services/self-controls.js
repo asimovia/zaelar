@@ -26,8 +26,9 @@ let _queue = Promise.resolve();
 
 /** Apply one `controls` act. Queued: each runs after the previous one finished, in the order they arrived. */
 export function applyControl(d) {
-  _queue = _queue.then(() => run(d)).catch(() => {});
-  return _queue;
+  const ran = _queue.then(() => run(d));
+  _queue = ran.catch(() => {});
+  return ran.catch(() => false);   // whether the buttons show what it asked, read back after it (F-A)
 }
 
 /** Bring the speaker here when it is muted — the 🔊's own door (Orb.js / DockBar.js). */
@@ -37,7 +38,7 @@ async function speakerOn(session) {
 }
 
 async function run(d) {
-  const act = String((d && (d.act || d.label)) || "");
+  const act = String((d && (d.act || d.label)) || ""), before = volume.level();
   if (act === "off" || act === "mic_off") {
     await afterTheLine();
     if (act === "off") { const p = await doors.power(); if (!store.powerOff()) p.setPower(true, "voice"); }
@@ -68,10 +69,23 @@ async function run(d) {
     import("../presence/state.js?v=1").then(p => { if (!p.openPresencePage()) { store.setConfigInitialTab("presence"); store.setConfigOpen(true); } }).catch(() => {});
   } else if (act === "language") {
     flash("🌐 " + t("controls.language_locked"));      // the system language is fixed once initialised
-  } else return;
+  } else return false;
   // The audit reads the RESULT off the buttons, not the order.
   (await doors.api()).uiEvent("voice:controls", { act, speaker: store.botMuted() ? "muted" : "on", volume: volume.level(),
                                                   mic: store.micMuted() ? "muted" : "open", power: store.powerOff() ? "off" : "on" });
+  return held(act, d, before);
+}
+
+/** Do the buttons show what the act asked? Read off the same state the audit line reads; an act with no button of its
+ *  own (a voice picked, a page opened) is held once it ran. */
+function held(act, d, before) {
+  if (act === "mute") return store.botMuted();
+  if (act === "unmute") return !store.botMuted();
+  if (act === "mic_off") return store.micMuted();
+  if (act === "off") return store.powerOff();
+  if (act === "volume_set") return volume.settable() && volume.level() === Math.max(0, Math.min(100, Math.round(Number(d.value))));
+  if (act === "volume_up" || act === "volume_down") return volume.settable() && volume.level() !== before;
+  return true;
 }
 
 /** A one-way act waits for its line to be HEARD: the agent's speech on this screen starting and then staying quiet for

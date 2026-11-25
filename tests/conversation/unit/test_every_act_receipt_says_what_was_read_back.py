@@ -173,8 +173,32 @@ def test_a_screen_that_refused_it_is_unmet(screen):
     assert got["done"] == "unmet"
 
 
-def test_the_panel_is_asked_never_seen_yet(screen):
-    assert _call("show_panel", {"panel": acts._choices(acts.ACTS["show_panel"], "panel")[0]}).data["done"] == "started"
+def _panel() -> dict:
+    return {"panel": acts._choices(acts.ACTS["show_panel"], "panel")[0]}
+
+
+def test_the_panel_no_screen_answered_is_started(screen):
+    assert _call("show_panel", _panel()).data["done"] == "started"
+
+
+def test_the_panel_the_screen_shows_open_is_met(screen):
+    t = screen("done")
+    got = _call("show_panel", _panel()).data
+    t.join()
+    assert got["done"] == "met", got
+
+
+def test_his_control_the_buttons_show_is_met_and_one_they_do_not_is_unmet(screen, monkeypatch):
+    from voice import observer
+    monkeypatch.setattr(observer, "emit", lambda *a, **k: None)
+    t = screen("done")
+    got = _call("agent_controls", {"act": "mute"}).data
+    t.join()
+    assert got["done"] == "met" and got["act"] == "mute", got
+    t = screen("refused")
+    got = _call("agent_controls", {"act": "unmute"}).data
+    t.join()
+    assert got["done"] == "unmet", got
 
 
 def test_an_unknown_ending_is_reconciled_by_the_screens_answer(screen):
@@ -185,13 +209,10 @@ def test_an_unknown_ending_is_reconciled_by_the_screens_answer(screen):
     assert acts.HostTools().receipt("e-nothing") is None
 
 
-def test_a_door_that_named_its_act_done_gives_the_word_to_the_verdict(monkeypatch):
+def test_a_door_that_named_its_act_done_gives_the_word_to_the_verdict(screen, monkeypatch):
     """`agent_controls` answered `done: <the act>`: the verdict must not be shadowed by it, nor it by the verdict."""
-    from nucleo.conversation_host import acts_self, route
-    monkeypatch.setattr(route, "acted", lambda *a, **k: None)
-    monkeypatch.setattr(acts_self, "run", lambda op, args: acts_self.DOORS[op](args))
-    from nucleo.acts import self_controls
-    monkeypatch.setattr(self_controls, "apply", lambda *a, **k: True)
+    from voice import observer
+    monkeypatch.setattr(observer, "emit", lambda *a, **k: None)
     got = _call("agent_controls", {"act": "mute"}).data
     assert got["done"] == "started" and got["act"] == "mute"
 

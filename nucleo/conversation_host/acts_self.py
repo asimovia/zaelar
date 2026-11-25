@@ -75,12 +75,12 @@ def _controls(args: dict) -> ToolResult:
     from nucleo.acts import self_controls
     from voice.observer import emit
     act, value = args.get("act"), args.get("value")
-    if not self_controls.apply(act, emit, src="conversation", value=value):
+    if (seq := self_controls.apply_seq(act, emit, src="conversation", value=value)) is None:
         return ToolResult("failed", {"reason": "no_such_control", "acts": list(self_controls.ACTS)})
     from nucleo import circuit
     named = "act" if circuit.receipt_waits() else "done"     # `done` is the receipt's verdict (F-A): the act goes apart
     return ToolResult("ok", {named: self_controls.canon(act), "say": self_controls.said(act, value),
-                             "one_way": self_controls.one_way(act)})
+                             "one_way": self_controls.one_way(act), **circuit.order_done(seq)})
 
 
 DOORS = {f.__name__.lstrip("_"): f for f in (_rename, _attention, _rule, _controls)}   # each door by its op

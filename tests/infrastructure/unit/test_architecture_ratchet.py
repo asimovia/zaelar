@@ -1416,3 +1416,5 @@ _PACKAGE_CEILINGS["conversation"] += 7    # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 43  # same cause
 _TOTAL_MAX += 13    # 2026-11-25 F-A (13.84): the prompt's ORDERS line says an act by the verdict its receipt carries (`done`), behind `circuit.receipt_waits` (`prefix._said_done`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 13  # same cause
+_TOTAL_MAX += 10    # 2026-11-25 F-A (2.1836): the panel's and his controls' orders carry a seq the asking screen answers (`canvas._issue` by kind, `self_controls.apply_seq`, `acts_self` reads `circuit.order_done`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1  # same cause
