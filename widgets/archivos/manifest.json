@@ -82,23 +82,17 @@
       },
       "ref": "folderId",
       "view": true,
-      "done_when": {
-        "widget": "archivos",
-        "field": "trail",
-        "has": "{folderId}"
-      }
+      "done_when_unreadable": "the card reports the folder's shown name, and a folder is asked by its id or a spoken name"
     },
-    "go_up": {
+    "go_up": {"done_when_unreadable": "the card reports the folder's shown name, not the step it took",
       "direct": true,
       "desc": "sube a la carpeta de arriba",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
-    "go_home": {
+    "go_home": {"done_when_unreadable": "the card reports the folder's shown name, not the step it took",
       "direct": true,
       "desc": "vuelve a la raíz del proveedor actual",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
@@ -110,23 +104,17 @@
         "provider": "opcional: DÓNDE busca solo esta vez («búscalo en Drive»: local | gdrive | onedrive); su elección no cambia"
       },
       "view": true,
-      "done_when": {
-        "widget": "archivos",
-        "field": "query",
-        "is": "{query}"
-      }
+      "done_when": {"widget": "archivos", "field": "report.search", "expect": "present"}
     },
-    "clear_search": {
+    "clear_search": {"done_when": {"widget": "archivos", "field": "report.search", "expect": "absent"},
       "direct": true,
       "desc": "quita la búsqueda y vuelve a enseñar la carpeta donde estaba",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
-    "open_file": {
+    "open_file": {"done_when": {"widget": "archivos", "field": "report.open", "expect": "present"},
       "direct": true,
       "desc": "abre un archivo: si es local y reproducible, lo abre en su reproductor o lo enseña aquí; si es de la nube, devuelve su ficha y su enlace web",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "fileId": "id del archivo (local: su ruta dentro de la biblioteca; nube: su id o nombre)"
       },
@@ -150,10 +138,9 @@
         }
       }
     },
-    "reveal_local_file": {
+    "reveal_local_file": {"done_when_unreadable": "the card reports the folder's shown name, not which file it was opened for",
       "direct": true,
       "desc": "enseña dónde está un archivo LOCAL en el disco de este ordenador (self-host) en vez de descargar una segunda copia; en la nube no existe",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "fileId": "el archivo cuya carpeta se quiere ver"
       },
@@ -209,11 +196,7 @@
         "mode": "list | grid"
       },
       "view": true,
-      "done_when": {
-        "widget": "archivos",
-        "field": "mode",
-        "is": "{mode}"
-      }
+      "done_when": {"widget": "archivos", "field": "report.layout", "is": "{mode}"}
     },
     "set_provider": {
       "direct": true,
@@ -222,16 +205,11 @@
         "provider": "local | gdrive | onedrive"
       },
       "view": true,
-      "done_when": {
-        "widget": "archivos",
-        "field": "provider",
-        "is": "{provider}"
-      }
+      "done_when": {"widget": "archivos", "field": "report.storage", "is": "{provider}"}
     },
-    "show_section": {
+    "show_section": {"done_when_unreadable": "a spoken section («mis descargas», «el catálogo») is mapped by the card, so no template names the section and tab it reports",
       "direct": true,
       "desc": "CAMBIA de sección o de pestaña SIN tocar nada: «enséñame los torrents», «qué se está descargando», «las semillas», «vuelve a la biblioteca»",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "section": "biblioteca (mis archivos, la biblioteca, las carpetas) | torrents (torrent, descargas, las descargas, semillas, catálogo de torrents)",
         "tab": "catalogo (catálogo, dashboard, resultados, buscador) | descargas (descargando, en curso, bajando) | semillas (seeds, compartiendo, terminadas)"
@@ -256,10 +234,9 @@
       "ref": "item",
       "view": true
     },
-    "torrent_open": {
+    "torrent_open": {"done_when_unreadable": "the card does not report which download is open",
       "direct": true,
       "desc": "REPRODUCE una descarga de torrent: el vídeo va al reproductor, el audio (ya terminado) a la música",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "id": "el id de la descarga"
       },

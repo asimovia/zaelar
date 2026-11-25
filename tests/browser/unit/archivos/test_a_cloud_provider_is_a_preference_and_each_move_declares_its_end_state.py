@@ -2,7 +2,9 @@
 
   · A saved cloud provider (Drive, OneDrive) that is no longer connected — or a connector package that will not load —
     falls back to the local library for that move, with a note in the reply, instead of a dead-stop error.
-  · `search_files` / `open_folder` / `set_provider` / `set_view` declare `done_when` on fields of the view;
+  · `search_files` / `set_provider` / `set_view` declare `done_when` on what the card REPORTS it shows (its
+    `state.report`), never on the field the op itself wrote (the order): the order alone never confirms a move
+    (2026-11-25, «nothing done without checking it»). `open_folder` says why the card cannot confirm it.
     `rename_file` / `delete_file` / `save_document` declare row clauses on the `entries` collection the card declares.
   · A rename with no extension keeps the file's own, so the file stays on its shelf (and in the card's sight).
 """
@@ -119,26 +121,51 @@ def test_a_call_that_names_its_place_is_served_there_and_his_choice_stays(data, 
 def test_every_declared_end_state_reads_a_field_or_a_declared_collection(data):
     m = _manifest()
     view = data.view_data()
+    reported = m["state"]["report"]
     assert "entries" in (m.get("collections") or {}), "row clauses need a declared collection"
-    for action in ("search_files", "open_folder", "set_provider", "set_view",
-                   "rename_file", "delete_file", "save_document"):
+    assert m["actions"]["open_folder"].get("done_when_unreadable"), "a folder asked by id: the card cannot confirm it"
+    for action in ("search_files", "set_provider", "set_view", "rename_file", "delete_file", "save_document"):
         dw = m["actions"][action].get("done_when")
         assert dw and dw["widget"] == "archivos", action
-        if "field" in dw:
+        if str(dw.get("field") or "").startswith("report."):
+            assert dw["field"][len("report."):] in reported, (action, dw["field"])
+        elif "field" in dw:
             assert dw["field"] in view, (action, dw["field"])
         else:
             assert dw["collection"] == "entries", action
 
 
-def test_the_view_moves_are_met_once_the_card_shows_them(data):
+def _shown(monkeypatch, n, **fields):
+    """The card on one screen, saying what it shows (through the state's one door)."""
+    from server import canvas_api
+    from voice import screens
+    from widgets import state
+    screens.attach("desktop:aaa")
+    monkeypatch.setattr(canvas_api, "_BY_DEV", {"desktop:aaa": {"open": ["archivos"]}})
+    fields = {"section": "biblioteca", "folder": "", "open": "", "search": "", "storage": "local", "tab": "none",
+              "layout": "list", **fields}
+    state.report("archivos", {"dev": "desktop:aaa", "mount": "m1", "n": n, "full": True, "patch": fields,
+                              "ack": state.stamp("archivos")})
+
+
+def test_the_view_moves_are_met_by_what_the_card_shows_never_by_the_order(data, monkeypatch):
     from nucleo.circuit import verify
-    for action, payload in (("search_files", {"query": "nada"}), ("open_folder", {"folderId": "video"}),
-                            ("set_view", {"mode": "grid"})):
-        assert verify.check(_dw(action, payload)) is False, f"{action} before it ran"
-        assert data.apply_action(action, payload)["ok"], action
-        assert verify.check(_dw(action, payload)) is True, action
-    assert data.apply_action("set_provider", {"provider": "local"})["ok"]
-    assert verify.check(_dw("set_provider", {"provider": "local"})) is True
+    from voice import screens
+    from widgets import state
+    state._reset_for_tests()
+    screens._reset_for_tests()
+    try:
+        moves = (("search_files", {"query": "nada"}, {"search": "nada"}), ("set_view", {"mode": "grid"}, {"layout": "grid"}),
+                 ("set_provider", {"provider": "local"}, {"storage": "local"}))
+        for action, payload, _shows in moves:
+            assert data.apply_action(action, payload)["ok"], action
+            assert verify.check(_dw(action, payload)) is not True, f"{action}: the order alone confirmed it"
+        for n, (action, payload, shows) in enumerate(moves, start=1):
+            _shown(monkeypatch, n, **shows)
+            assert verify.check(_dw(action, payload)) is True, action
+    finally:
+        state._reset_for_tests()
+        screens._reset_for_tests()
 
 
 def test_saving_renaming_and_deleting_are_read_on_the_rows(data):
