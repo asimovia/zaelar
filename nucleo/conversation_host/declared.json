@@ -822,7 +822,7 @@
    }
   },
   "task_say": {
-   "act": "errand.answer", "done_when": {"door": "task", "reads": "the task row the door re-reads"},
+   "act": "errand.answer", "done_when": {"started": "his words are handed to the task: it reads them and tells him how it ends"},
    "door": "task",
    "op": "say",
    "about": "his words to an open task, by its #number in OPEN — or to one that ENDED a moment ago (OPEN lists it as ended), which brings that same task back with what it kept — only when they are about what that task DOES: they answer its question, authorize or refuse it, give or change a fact of it. You only hand them over: the task reads them, asks him what it needs and tells him how it ended. A remark about you, a question about how it is going, a greeting or something new are NOT for it. In doubt, do not use this: answer him yourself",
@@ -934,10 +934,11 @@
   "empty_reply",
   "order_as_text",
   "routed",
-  "shortcut"
+  "shortcut",
+  "handed"
  ],
  "cover": {
-  "_comment": "The line said while a voice answer works (`cover.cover_line`): the class of each tool the model calls first (a read not named here is a look; an act not named here is an act), and the classes of the catalog a chosen line may come from for each — a short acknowledgement fits every one, and an act that only hands his words on (`task_say`) is named `short`: its line never says it is doing what those words may or may not release. The classes are the pack's: short = fillers, act = fillers_action, the rest covers_<class>.",
+  "_comment": "The line said while a voice answer works (`cover.cover_line`): the class of each tool the model calls first (a read not named here is a look; an act not named here is an act), and the classes of the catalog a chosen line may come from for each — a short acknowledgement fits every one, and an act that only hands his words on (`task_say`) is named `short`: its line never says it is doing what those words may or may not release, and it is the whole answer of a turn that did nothing else (the receipt `says: cover`; a silent close `handed` when it already sounded). The classes are the pack's: short = fillers, act = fillers_action, the rest covers_<class>.",
   "tools": {
    "search": ["web_search", "show_images"],
    "recall": ["recall"],

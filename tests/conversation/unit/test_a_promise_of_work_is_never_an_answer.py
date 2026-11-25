@@ -71,6 +71,15 @@ def test_a_task_this_answer_started_is_no_unstarted_promise(store):
     assert "w8 on it" in said and "w_lost" not in said
 
 
+def test_an_act_whose_receipt_says_started_is_no_unstarted_promise(store):
+    """An act that only begins work lands with the verdict `done: started` and no `started` field (a task resumed, a
+    task reopened): the reply «it is on its way, I will tell you» is no unstarted promise. A receipt whose verdict is
+    anything else still blocks. Disarm: read only the `started` field → red."""
+    said = _after_a_start(store, ToolResult("ok", data={"task": "#3", "resumed": True, "done": "started"}))
+    assert "w8 on it" in said and "w_lost" not in said
+    assert "w8 on it" not in _after_a_start(store, ToolResult("ok", data={"task": "#3", "done": "unverifiable"}))
+
+
 def test_a_start_that_did_not_land_still_blocks_the_promise(store):
     for res in (ToolResult("refused", data={"reason": "w"}), ToolResult("unknown", data={"state": "claimed"})):
         said = _after_a_start(store, res)

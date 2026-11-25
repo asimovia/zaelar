@@ -19,7 +19,7 @@ reads them for it, and what they decide is that task's answer door and its worke
 """
 from __future__ import annotations
 
-from conversation.ports import ToolResult
+from conversation.ports import COVER, ToolResult
 
 
 def errand_context(args: dict) -> dict:
@@ -220,7 +220,7 @@ def _say(args: dict) -> ToolResult:
         return _not_open(which)
     ok = act.deliver(p, routing.said())          # what reaches a row is HIS words; the model only points (`task`)
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
-    return ToolResult("ok", out) if ok else ToolResult("failed", {**out, **(
+    return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", {**out, **(
         {"question": p["question"], "do": "it is still open: only its own answers decide it — ask him again"}
         if p.get("question") else {})})
 

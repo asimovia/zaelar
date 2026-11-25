@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import asyncio
 
-from conversation.ports import ToolResult, ToolSpec
+from conversation.ports import COVER, ToolResult, ToolSpec
 from nucleo.conversation_host import tools_read
 from nucleo.conversation_host.declared import declared
 
@@ -305,10 +305,12 @@ def _with_done(name: str, got: ToolResult) -> ToolResult:
 def _unsaid(got: ToolResult) -> ToolResult:
     """An act whose effect was not read back met carries no line of its own: its door's `say` speaks for a done act, and
     beside `done: unmet` the model copied it («I'm turning the volume up» over a volume that never moved). The receipt
-    keeps the verdict and its `why`; the model words what happened."""
+    keeps the verdict and its `why`; the model words what happened. An act that only handed his words on (`says:
+    cover`) carries no line: the mark stays."""
     from dataclasses import replace
     data = getattr(got, "data", None)
-    if not isinstance(data, dict) or data.get("done") in (None, "met") or not ({"say", "says"} & set(data)):
+    if not isinstance(data, dict) or data.get("done") in (None, "met") or data.get("says") == COVER \
+            or not ({"say", "says"} & set(data)):
         return got
     return replace(got, data={k: v for k, v in data.items() if k not in ("say", "says")})
 

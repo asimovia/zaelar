@@ -19,7 +19,7 @@ import asyncio
 import time
 
 from conversation.mouth import SayEnded, SayStarted
-from conversation.ports import ARRIVED, Block, Done, TextDelta, ToolCall
+from conversation.ports import ARRIVED, Block, Done, TextDelta, ToolCall, ToolResult
 from conversation.types import MgrState
 from conversation.testing.scripted_model import reply
 from tests.conversation.unit.convkit import Harness
@@ -185,3 +185,49 @@ def test_the_end_of_a_cover_is_not_the_end_of_the_answer(store):
     assert h.conv.state is MgrState.SPEAKING            # the cover ended: the answer still is
     h.conv.ack(SayEnded(answer_id, "played", 8, h.clock.now_ms(), "d1"))
     assert h.conv.state is MgrState.IDLE
+
+
+# ── an answer that only handed his words on: the cover is all he hears ─────────────────────────────────────────────
+HANDED = ToolResult("ok", data={"task": "#3", "delivered": True, "done": "started", "says": "cover"})
+
+
+def _handed(store, steps, receipt=HANDED) -> Harness:
+    h = _harness(store, steps)
+    h.tools.answers["task.start"] = receipt
+    return h
+
+
+def test_by_voice_the_cover_said_at_the_seam_is_the_whole_answer(store):
+    """His «yes» to a task's question: the act only hands his words to that task, which reads them. The model's words
+    about it («sent!») are never said: the cover already sounded and the run closes `handed`, one of our own silences.
+    Disarm: drop the `r.handed` branch of `run._command` → the model's line is said → red."""
+    h = _handed(store, [[ToolCall("t1", "task.start", {"task": "#3"})], [reply("w_sent it")]])
+    h.utter([(["w1"], 0)])
+    h.settle()
+    assert _texts(h) == ["w_cover"]
+    ended = [p for k, label, p in h.tel.events if label == "ended"][-1]
+    assert (ended["outcome"], ended["reason"]) == ("no_reply", "handed"), ended
+
+
+def test_typed_the_cover_line_is_the_reply(store):
+    h = _handed(store, [[ToolCall("t1", "task.start", {"task": "#3"})], [reply("w_sent it")]])
+    h.typed("w1", 100, ep="d1")
+    h.settle()
+    assert _texts(h) == ["w_cover"] and ("w1", "task.start") in h.conv.words.asked
+    assert [r["origin"] for r in _says(h) if r["text"] == "w_cover"] != ["cover"], "a reply, not a cover: it closes the turn"
+
+
+def test_with_other_work_in_the_same_answer_the_models_reply_stands(store):
+    h = _handed(store, [[ToolCall("t1", "task.start", {"task": "#3"})], [ToolCall("t2", "search", {"q": "w"})],
+                        [reply("w_answer")]])
+    h.utter([(["w1"], 0)])
+    h.settle()
+    assert _texts(h) == ["w_cover", "w_answer"]
+
+
+def test_words_the_task_did_not_take_are_the_models_to_say(store):
+    h = _handed(store, [[ToolCall("t1", "task.start", {"task": "#3"})], [reply("w_shall I?")]],
+                receipt=ToolResult("failed", data={"task": "#3", "delivered": False, "question": "w_shall I?"}))
+    h.typed("w1", 100, ep="d1")
+    h.settle()
+    assert _texts(h) == ["w_shall I?"]

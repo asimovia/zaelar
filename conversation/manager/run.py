@@ -454,6 +454,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
             r.actions_held = ASKED_WHICH     # a refusal that asks him which: no other act this answer, only reads
     elif isinstance(result.data, dict) and result.data.get("says") == DOOR and met(result.data):   # its door's own
         r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
+    elif isinstance(result.data, dict) and result.data.get("says") == COVER:
+        r.handed += 1                        # it only handed his words on: the cover answers for it (`cover.handed`)
     return result
 
 
@@ -546,6 +548,10 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
     now = conv.clock.now_ms()
+    if r.handed and r.handed == _real(steps):   # all it did was hand his words on: the cover is the answer
+        await cover.handed(conv, r, batch, _real(steps),
+                           next(c.name for c, _res in reversed(steps) if getattr(c, "call_id", "") not in PSEUDO))
+        return True
     if isinstance(cmd, commands.Reply) and not str(cmd.text or "").strip():
         _emit(conv, "command", r, command="empty_reply")        # an answer he would not hear: never published
         if not last_try:
@@ -562,8 +568,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         if not await _say_lost(conv, r, batch, steps, "order_as_text"):
             _silent(conv, r, "order_as_text", now)
         return True
-    if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and "started" in x.data for _, x in steps):
-        _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act that says `started` is)
+    if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and ("started" in x.data or x.data.get("done") == "started") for _, x in steps):
+        _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act whose receipt says `started` is)
         if not last_try:
             steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
             return False

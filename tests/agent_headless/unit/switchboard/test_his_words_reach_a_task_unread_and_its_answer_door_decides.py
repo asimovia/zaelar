@@ -151,6 +151,11 @@ def test_task_say_hands_over_his_words_never_the_models_and_never_a_reading(door
     r = _say_to(p, his, monkeypatch, text="Yes", **{"is": "yes"})
     assert r.status == "ok" and r.data["delivered"] is True
     assert taken == [(("ask-1", his), {})], "his words, as he said them, with no pick"
+    from nucleo import circuit
+    from nucleo.conversation_host import acts
+    monkeypatch.setattr(circuit, "receipt_waits", lambda: True)
+    receipt = acts._unsaid(acts._with_done("task_say", r)).data      # as the manager reads it
+    assert (receipt["done"], receipt["says"]) == ("started", "cover"), "handed over: nothing is done yet, the cover answers"
 
 
 def test_words_a_question_did_not_take_come_back_with_the_question(door, monkeypatch):

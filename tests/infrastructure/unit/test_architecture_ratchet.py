@@ -1484,3 +1484,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 6
 _PACKAGE_CEILINGS["nucleo/pulse"] -= 3
 _PACKAGE_CEILINGS["nucleo/cli"] += 22    # same cause: the answer door's own bounds — a declared answer decides only the last question he was told, inside its row's deadline, and a consent question no worker stands behind stays open (`worker_api_answer.refusal`, `decision`); the relay's durable `said` mark (`worker_api_asks.ask_said`)
 _TOTAL_MAX -= 289    # same, measured
+_PACKAGE_CEILINGS["conversation"] += 30   # 2026-11-25 (13.186, same order): an answer whose acts only handed his words on is the cover line alone — said at the tool's seam, or as the reply when it did not sound — never the model's words about a task it did not read (`cover.handed`, the receipt's `says: cover`); a receipt whose verdict is `started` is no unstarted promise
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # same cause: `task_say`'s receipt carries the mark and keeps it
+_TOTAL_MAX += 32     # same, measured

@@ -50,20 +50,42 @@ async def say(conv: "Conversation", r: "Running", hint: str) -> None:
         return
     if hold.open_on(conv, *hold.devices_of(r)) is not None:
         return
-    try:
-        line = await asyncio.wait_for(asyncio.to_thread(conv.words.cover, _his_text(r), hint),
-                                      conv.cfg.cover_pick_ms / 1000)
-    except Exception as e:  # noqa: BLE001 — late or failed: no cover this time, the answer is what matters
-        _emit(conv, "command", r, command="cover_skipped", reason=type(e).__name__)
-        return
-    line = str(line or "").strip()
+    line = await _line(conv, r, hint)
     if not line or r.interrupt is not None or hold.open_on(conv, *hold.devices_of(r)) is not None:
         return
     _emit(conv, "command", r, command=COVER, hint=hint, chars=len(line))
     try:
         await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=line, channels=frozenset({"voice"}),
                                endpoint=r.ctx.endpoint, trace=r.trace, origin=COVER)
+        r.cover_said = True
     except (StaleEpoch, asyncio.CancelledError):
         raise
     except Exception as e:  # noqa: BLE001 — a mouth that fails on a cover never fails the run
         _emit(conv, "command", r, command="mouth_failed", error=type(e).__name__)
+
+
+async def _line(conv: "Conversation", r: "Running", hint: str) -> str:
+    """The host's cover line for `hint`, waited at most `cover_pick_ms`: "" late, failed or with no host cover."""
+    try:
+        return str(await asyncio.wait_for(asyncio.to_thread(conv.words.cover, _his_text(r), hint),
+                                          conv.cfg.cover_pick_ms / 1000) or "").strip()
+    except Exception as e:  # noqa: BLE001 — late or failed: no cover this time, the answer is what matters
+        _emit(conv, "command", r, command="cover_skipped", reason=type(e).__name__)
+        return ""
+
+
+#: the close of a run whose acts only handed his words on, and its silent reason (one of the host's own silences)
+HANDED = "handed"
+
+
+async def handed(conv: "Conversation", r: "Running", batch, steps: int, hint: str) -> None:
+    """Every act of this answer only handed his words on (its receipt `says: cover`): the model read nothing of what
+    they did, so he hears the cover line alone — already said at the tool's seam, or now as the reply — never the
+    model's words about it. Whoever took them tells him the rest."""
+    from conversation.manager import run
+    line = "" if r.cover_said else await _line(conv, r, hint)
+    _emit(conv, "command", r, command=HANDED, said=bool(line), covered=r.cover_said)
+    if line:
+        await run._publish(conv, r, batch, line, steps)
+    else:
+        run._silent(conv, r, HANDED, conv.clock.now_ms())

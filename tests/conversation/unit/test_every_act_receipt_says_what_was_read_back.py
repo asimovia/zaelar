@@ -59,22 +59,15 @@ def test_what_reaches_the_screen_is_read_on_the_screen(name):
         assert a["door"] == "canvas"
 
 
-#: `task_say` is judged by its door again: a receipt that says `started` beside a line that promises is read as a
-#: promise nothing began (node 13.186), so it waits for that check to read the verdict.
-BY_ITS_DOOR = {"task_say"}
-
-
 def test_an_act_that_starts_or_takes_up_a_task_only_begins():
-    """What a task does ends at ITS close, so every act that opens a task or takes one up again (`route_class` B and C)
-    declares `started`, never its door — but the one in `BY_ITS_DOOR`, named there with its reason."""
+    """What a task does ends at ITS close, so every act that opens a task, takes one up again or hands his words to
+    one (`route_class` B and C) declares `started`, never its door: the promise check reads that verdict (13.186)."""
     from nucleo.conversation_host.declared import declared
     table = declared()["route_class"]
-    assert BY_ITS_DOOR <= {*table["B"], *table["C"]}
-    for name in sorted({*table["B"], *table["C"]} - BY_ITS_DOOR):
+    assert "task_say" in table["C"]
+    for name in sorted({*table["B"], *table["C"]}):
         assert _kind(acts.ACTS[name]["done_when"]) == "started", \
             f"{name} hands work to a task: its receipt says it began, the task's close says it is done"
-    for name in BY_ITS_DOOR:
-        assert _kind(acts.ACTS[name]["done_when"]) == "door", f"{name}: move it out of BY_ITS_DOOR with its change"
 
 
 # ── the receipt, act by act ────────────────────────────────────────────────────────────────────────────────────
