@@ -1514,3 +1514,5 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 7     # 2026-11-25 (13.170, same order): 
 _TOTAL_MAX += 7      # same, measured
 _PACKAGE_CEILINGS["nucleo/cli"] -= 1     # 2026-11-25 (2.1826, the review): a question holds only the act it was asked for — the inheritance went, `_held_undecided` stays as the reader a task that comes back uses
 _TOTAL_MAX -= 1      # same, measured
+_PACKAGE_CEILINGS["nucleo/cli"] += 1     # 2026-11-25 (2.1809, the review): a leaving act's identity carries the text that will leave, read before the act runs (`send_receipt._terms`) — two drafts to one chat are two acts
+_TOTAL_MAX += 1      # same, measured

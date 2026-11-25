@@ -21,15 +21,12 @@ def _note(e: Exception) -> None:
     logger.debug(f"send_receipt: {type(e).__name__}: {e}")
 
 
-#: How long the final line waits for the connector's own receipt before it says, once, that it is not confirmed yet.
-RECEIPT_S = 30.0
-#: How long a late receipt is still followed (and told when it lands), and how often the card is looked at.
-LATE_S, POLL_S = 600.0, 1.0
-#: With the card's store unchanged, the receipt is still re-read this often (an end state may read more than its store).
-REREAD_S = 30.0
-_following: set = set()
+#: How long the final line waits for the connector's own receipt before it says, once, that it is not confirmed yet;
+#: how long a late receipt is still followed (and told when it lands); and how often the card is looked at.
+RECEIPT_S, LATE_S, POLL_S = 30.0, 600.0, 1.0
+REREAD_S = 30.0     # with the card's store unchanged, the receipt is still re-read this often
 #: The rows whose send the engine took to its receipt (now or earlier): the receipt is their verdict. Bounded.
-_taken: dict = {}
+_following, _taken = set(), {}
 
 
 def is_send(retained: dict | None) -> bool:
@@ -66,10 +63,12 @@ LANDED = "landed_acts"
 
 
 def _terms(wid: str, action: str, payload: dict | None) -> str:
-    """The identity of one leaving act of a request: the call as the question retained it, with the text it carries."""
+    """One leaving act's identity, read BEFORE it runs: the call and the text that leaves (its own, or its card's)."""
     from nucleo.circuit import ask_trace
+    from nucleo.workers.exit_risk import _card_values
     call = {k: v for k, v in dict(payload or {}).items() if k != "playbook"}     # the door's own mark is not a term
-    return ask_trace.terms_of({"retained": {"widget": wid, "action": action, "payload": call}})
+    text = str(call.get("text") or _card_values(wid, action, call).get("text") or "")
+    return ask_trace.terms_of({"retained": {"widget": wid, "action": action, "payload": call, "text": text}})
 
 
 def landed(uid: str, wid: str, action: str, payload: dict | None) -> bool:
@@ -85,12 +84,12 @@ def landed(uid: str, wid: str, action: str, payload: dict | None) -> bool:
         return False
 
 
-def _mark_landed(uid: str, wid: str, action: str, payload: dict | None) -> None:
+def _mark_landed(uid: str, wid: str, action: str, payload: dict | None, terms: str = "") -> None:
     try:
         from nucleo.circuit import ledger
         rows = list(ledger.store().artifact_get(uid, LANDED) or [])
         from nucleo.workers.exit_risk import act_identity
-        rows.append({"terms": _terms(wid, action, payload), "act": act_identity(wid, action, payload),
+        rows.append({"terms": terms or _terms(wid, action, payload), "act": act_identity(wid, action, payload),
                      "at": time.time()})
         ledger.store().artifact_put(uid, LANDED, rows[-8:])
     except Exception as e:  # noqa: BLE001
@@ -168,7 +167,7 @@ async def _say(uid: str, stage: str, key: str, **fmt) -> None:
         _note(e)
 
 
-async def follow(uid: str, wid: str, action: str, payload: dict | None, result, done_when, *,
+async def follow(uid: str, wid: str, action: str, payload: dict | None, result, done_when, *, terms: str = "",
                  receipt_s: float | None = None, late_s: float | None = None, poll_s: float | None = None) -> str:
     """The send was queued on his yes: wait for the connector's own receipt and say the ONE final line from it —
     «Message sent.» when it lands, «could not be sent: why» when it fails; past `receipt_s` with neither, say once that
@@ -197,7 +196,7 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
                 seen, read_at = ver, time.monotonic()
                 state, why = receipt(wid, ref, done_when)
             if state == "sent":
-                _mark_landed(uid, wid, action, payload)
+                _mark_landed(uid, wid, action, payload, terms)
                 await _say(uid, "sent", wording.line(fam, "done"))
                 circuit.settle(row=uid, verdict="met", outcome="the connector confirmed the send")
                 return "sent"
@@ -233,10 +232,10 @@ def follow_again(uid: str) -> bool:
     return True
 
 
-def follow_soon(uid: str, wid: str, action: str, payload: dict | None, result, done_when) -> None:
+def follow_soon(uid: str, wid: str, action: str, payload: dict | None, result, done_when, terms: str = "") -> None:
     """Schedule `follow` on the running loop (the answer door never waits for a connector)."""
     try:
-        task = asyncio.get_running_loop().create_task(follow(uid, wid, action, payload, result, done_when))
+        task = asyncio.get_running_loop().create_task(follow(uid, wid, action, payload, result, done_when, terms=terms))
         _tasks.add(task)
         task.add_done_callback(_tasks.discard)
     except RuntimeError as e:
@@ -252,12 +251,13 @@ async def run_followed(rec, action: str, payload: dict, run) -> dict:
     from nucleo import on_his_behalf as _ob
     wid, act, inner = _ob._resolve(payload or {}) if action == "widget_data" else ("", "", {})
     dw = end_state(wid, act, inner) if wid and act else None          # its baseline: BEFORE the act
+    terms = _terms(wid, act, inner) if wid and act else ""
     result = await run()
     if wid and act and isinstance(result, dict) and result.get("ok"):
         uid = str(getattr(rec, "uid", "") or "")
         record_end_state(uid, wid, act, inner, done_when=dw, result=result)
         __import__("nucleo.circuit.waits", fromlist=["x"]).follows(uid)    # its row follows the receipt, as a yes's
-        follow_soon(uid, wid, act, inner, result, dw)
+        follow_soon(uid, wid, act, inner, result, dw, terms)
     return result
 
 

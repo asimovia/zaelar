@@ -164,6 +164,26 @@ def test_a_sentence_of_his_on_the_task_confirms_it_and_one_that_is_not_his_asks(
     assert exit_gate.leave(other, "widget_data", cite("venga, mándalo")).verdict == "ask", "another task's words are not this one's"
 
 
+def test_two_drafts_to_one_chat_in_one_task_are_two_acts(world):
+    """`send_draft` carries no text of its own: its identity takes the text its card will send, read before the act.
+    A second draft to the same person is asked about, never refused as already done. Disarm: the identity is the call
+    alone → the second draft is «ALREADY DONE» → red."""
+    from widgets.contactos import data as cd
+    from widgets.mensajeria import data as md
+    cd.apply_action("add_contact", {"name": "Odile Varga", "phone": "611 204 377"})
+    call = {"contact": "Odile Varga"}
+    assert md.apply_action("draft", {**call, "text": "good night", "channel": "whatsapp"})["ok"]
+    first = send_receipt._terms("mensajeria", "send_draft", call)
+    send_receipt._mark_landed("z-9", "mensajeria", "send_draft", call, first)       # it went: the draft is gone
+    md.apply_action("discard_draft", call)
+    assert md.apply_action("draft", {**call, "text": "see you tomorrow", "channel": "whatsapp"})["ok"]
+    assert send_receipt._terms("mensajeria", "send_draft", call) != first
+    assert not send_receipt.landed("z-9", "mensajeria", "send_draft", call), "another text is another act"
+    md.apply_action("discard_draft", call)
+    assert md.apply_action("draft", {**call, "text": "good night", "channel": "whatsapp"})["ok"]
+    assert send_receipt.landed("z-9", "mensajeria", "send_draft", call), "the very same text again is the act that landed"
+
+
 def test_the_real_card_takes_its_draft_back(tmp_path, monkeypatch):
     from widgets import effects, store
     from widgets.contactos import data as cd

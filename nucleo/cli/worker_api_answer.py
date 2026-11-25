@@ -184,6 +184,7 @@ async def _run_retained(e: dict, rec) -> dict:
             wid, act, inner = _ob._resolve(payload or {}) if str(retained["action"]) == "widget_data" else ("", "", {})
             sends = bool(wid and act) and exit_gate.leaves(wid, act)
             dw = send_receipt.end_state(wid, act, inner) if sends else None     # its baseline: BEFORE the act
+            terms = send_receipt._terms(wid, act, inner) if sends else ""
             with _taint.during(rec, source=str(retained["action"])):
                 result = await _m._exec_allow(retained["action"], payload, rec)
             from nucleo.workers import missing_datum     # his yes ran it: the hold reads it as the bridge does
@@ -191,7 +192,7 @@ async def _run_retained(e: dict, rec) -> dict:
             if sends and isinstance(result, dict) and result.get("ok"):
                 uid = str(e.get("uid") or getattr(rec, "uid", "") or "")
                 send_receipt.record_end_state(uid, wid, act, inner, e.get("answer") or "", done_when=dw, result=result)
-                send_receipt.follow_soon(uid, wid, act, inner, result, dw)
+                send_receipt.follow_soon(uid, wid, act, inner, result, dw, terms)
                 e["followed"] = True               # the engine says the final line: the session is not resumed for it
         from nucleo.workers import task_files      # his yes ran it: its artefact on the task, at the door
         task_files.record(rec, str(retained["action"]), payload, result)
