@@ -9,6 +9,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from conversation import guard
+from conversation.gateway.outbox import ASKED_WHICH
 from conversation.inbox.mailbox import Batch
 
 #: how long the rest of a stream is read after a door's line, to name what it skipped: past it, «unknown»
@@ -79,6 +80,8 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
         r.door_line = ""
         if r.acts_refused and r.acts_refused[-1] == call.name:
             r.acts_refused.pop()                # tried before the model: the model's run starts clean
+        if r.actions_held == ASKED_WHICH:
+            r.actions_held = None               # …and its question with it: the model never read it, so it holds nothing
         run._emit(conv, "command", r, command="shortcut_missed", tool=call.name, status=result.status, act_ms=ms)
         return False
     data = result.data if isinstance(result.data, dict) else {}

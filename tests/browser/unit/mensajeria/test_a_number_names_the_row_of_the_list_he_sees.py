@@ -117,5 +117,9 @@ def test_a_write_by_number_on_a_row_that_is_not_there_names_only_that_row_and_wr
         assert re.findall(r"\d+", got["error"]) == ["99"], f"{action} names another row: {got['error']}"
         assert "vuelve a llamar" not in got["error"], f"{action} invites a retry on another row: {got['error']}"
         assert got.get("asks") == "which", f"{action}'s refusal is not marked as a question: it holds nothing (13.194)"
+    from nucleo.conversation_host.acts_widget import receipt   # the seam to the gateway: the mark survives the cut
+    big = {**{k: v for k, v in got.items() if k != "asks"}, "items": [{"n": i, "text": "w" * 300} for i in range(40)],
+           "asks": got["asks"]}                       # the mark after a view too big to fit: the fields are cut
+    assert receipt("mensajeria", big, False).get("asks") == "which", f"{action}'s mark is cut out of its receipt"
     after = {k: data.load_db().get(k) for k in before}
     assert after == before, f"{action} wrote something for a row that is not there"

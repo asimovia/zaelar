@@ -51,3 +51,31 @@ def test_his_voice_ending_lifts_only_its_own_hold():
         conv = NS(speaking_on={"d1"}, current=NS(actions_held=held))
         Conversation._voice_done(conv, "d1")
         assert conv.current.actions_held == after
+
+
+def test_a_shortcut_refused_asking_which_holds_nothing_the_model_never_read_it(store):
+    """The act tried before the model (`before_model._shortcut`) is dropped with its refusal when it misses: the model
+    never reads that question, so it holds none of the model's acts."""
+    from tests.conversation.unit.test_a_shortcut_is_a_declared_fast_call import _Route
+    h = Harness(store, grace=False)
+    h.conv.route = _Route(ToolCall("s1", "agenda_add", {"n": "w99"}))
+    h.tools.answers["agenda_add"] = ASKS
+    h.model.default = lambda ids: ([ToolCall("c1", "delete_all", {"n": "w3"}), Done()] if len(h.model.calls) == 1
+                                   else [reply("w_done"), Done()])
+    h.typed("w0", 100)
+    h.settle(3000)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add", "delete_all"]
+    assert not [p for _k, lab, p in h.tel.events if lab == "refused" and p.get("reason") == "asked_which"]
+
+
+def test_a_new_voice_never_lifts_a_question_he_was_asked(monkeypatch):
+    """His voice starting holds the acts as «person_speaking» — never over a question he was asked, which stays."""
+    from types import SimpleNamespace as NS
+    from conversation.gateway.outbox import ASKED_WHICH
+    from conversation.manager import loop as L
+    from conversation.types import Op
+    monkeypatch.setattr(L.policy, "decide", lambda *a, **k: (Op.ACTIONS_WAIT,))
+    monkeypatch.setattr(L.hold, "drop_parked", lambda conv: None)
+    conv = NS(speaking_on=set(), state=None, current=NS(actions_held=ASKED_WHICH, claimed=False))
+    L.Conversation._onset(conv, NS(endpoint="d1", intervention_id="iv9", t_ms=0, successor=None))
+    assert conv.current.actions_held == ASKED_WHICH
