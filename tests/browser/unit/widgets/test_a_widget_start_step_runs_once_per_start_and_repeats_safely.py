@@ -20,7 +20,12 @@ def book(tmp_path, monkeypatch):
     from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
-    from widgets.contactos import data
+    from widgets.contactos import data, sources
+    # A start reads every linked book never read here on its OWN thread (`sources.import_in_background`, meshkore
+    # always among them). Here that thread outlived its test and wrote the NEXT test's store (the runner then read 0
+    # people): the start's step is what is under test, so the book read is recorded, never run.
+    asked = []
+    monkeypatch.setattr(sources, "import_in_background", lambda only=(), rows=None: asked.append(only))
     seeded = data.load_db()                  # a store in use: its group rows are already there, so a read writes nothing
     store.save(data.WIDGET_ID, {**seeded, "_v": 4, "next_id": 9, "contacts": [
         {"id": "c1", "kind": "person", "name": "Odile Varga Lund", "source": "google", "phone": MOBILE,
