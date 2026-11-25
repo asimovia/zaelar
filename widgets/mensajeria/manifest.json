@@ -219,7 +219,7 @@
         "n": "int (número del mensaje/chat en la lista)",
         "text": "string (el texto a enviar)"
       },
-      "usage": "Úsala vía la tool reply_message del cerebro, que pide confirmación antes de enviar. Enviar no se deshace.",
+      "usage": "Contesta a algo que YA llegó. Enviar no se deshace: su confirmación es el mismo paso que en `send_to` (su regla, sus palabras en esta tarea con `confirmed_by`, y si no, el motor se lo pregunta una vez).",
       "consent_class": "messaging.send_new",
       "effects": [
         "external.send"
@@ -322,7 +322,7 @@
         "files": "opcional: ficheros que el operador adjuntó en la app (sus nombres); una foto sola también es un mensaje"
       },
       "confirm": false,
-      "usage": "Si no tienes su canal guardado, guárdalo antes con contactos/set_channel. A QUIÉN y por QUÉ CANAL lo resuelve esta acción, no tú: llámala con el nombre y el canal TAL COMO LOS DIJO, aunque conozcas a varios con ese nombre o no sepas si tiene ese canal. Si hay duda, el widget le pregunta cuál (con los candidatos) y la petición ESPERA su respuesta; no le preguntes tú «¿cuál?» antes de llamarla, y nunca escojas tú a uno por parecido. NO se pide confirmación para esto (V2-692): quien la llama está ejecutando una orden que el operador acaba de dar, y su permiso ya viene con la orden — preguntarle otra vez es hacerle dar el mismo permiso dos veces. `reply` SÍ la sigue pidiendo: contestar a algo que llegó no es una orden suya.",
+      "usage": "Si no tienes su canal guardado, guárdalo antes con contactos/set_channel. A QUIÉN y por QUÉ CANAL lo resuelve esta acción, no tú: llámala con el nombre y el canal TAL COMO LOS DIJO, aunque conozcas a varios con ese nombre o no sepas si tiene ese canal. Si hay duda, el widget le pregunta cuál (con los candidatos) y la petición ESPERA su respuesta; no le preguntes tú «¿cuál?» antes de llamarla, y nunca escojas tú a uno por parecido. SU CONFIRMACIÓN es un paso de quien la llama, en este orden: su regla para este tipo de mensaje y canal (la aplica el motor: «los WhatsApp, sin preguntar» sale sin más); después SUS PALABRAS en esta tarea — si lo confirman, lo diga como lo diga, la llamada lleva `confirmed_by` con su frase tal cual; y si nada lo confirma, el motor se lo pregunta UNA vez con el destinatario, el canal y el texto. No le preguntes tú antes de llamarla.",
       "consent_class": "messaging.send_new",
       "effects": [
         "present.mount",
