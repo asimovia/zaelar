@@ -2,10 +2,12 @@
   "id": "mensajeria",
   "screens": "shared",
   "state": {
-    "order": {"chat": "active_chat", "mail": "mailbox.open", "view": "view.n", "kind": "view.kind"},
+    "order": {"chat": "active_chat", "mail": "mailbox.open", "view": "view.n", "kind": "view.kind", "platform": "view.platform", "folder": "mailbox.folder"},
     "report": {"thread_open": {"type": "text:60", "follows": ["chat", "mail"], "rest": ""},
                "screen": {"type": "enum:list|connect|chats|thread|group|mail|letter|compose|settings", "follows": ["view", "chat", "mail"], "rest": "list"},
-               "kind": {"type": "enum:all|unread|person|group|channel", "follows": "kind", "rest": "all"}}
+               "kind": {"type": "enum:all|unread|person|group|channel", "follows": "kind", "rest": "all"},
+               "platform": {"type": "enum:all|whatsapp|telegram|email", "follows": "platform", "rest": "all"},
+               "folder": {"type": "text:40", "follows": ["platform", "folder"], "rest": ""}}
   },
   "claims_text": true,
   "size": {

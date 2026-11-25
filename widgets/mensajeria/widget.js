@@ -34,19 +34,22 @@ export function render(root, data, ctx){
   const where = _captureWhere(root);
   _paint(root, data, ctx);
   _restoreWhere(root, where);
-  reportShown(root, ctx);
+  reportShown(root, data, ctx);
 }
 
 // V2-884 — what the card SHOWS, said through the host's one door after every paint with the revision it applied: the
 // conversation or letter open, as its header reads it (a letter with no subject: its sender), with its channel; the
-// screen `_paint` drew (`S.screen`, the manifest's `screen` enum) and the chat list's kind filter.
-function reportShown(root, ctx){
+// screen `_paint` drew (`S.screen`, the manifest's `screen` enum), the chat list's kind filter, the platform tab it
+// shows (`all` = the main list) and, on the mail tab, the mailbox folder on screen.
+function reportShown(root, data, ctx){
   if(!ctx || typeof ctx.state !== "function") return;
   const th = root.querySelector(".thread"), t = th && (th.querySelector(".thdname, .mltrsubj") || th.querySelector(".menvv"));
   const plat = th ? ((th.className.match(/plat-([a-z0-9_]+)/) || [])[1] || "") : "";
   const thread_open = t ? `${String(t.textContent || "").trim().slice(0, 48)} (${plat})` : "";
   const screen = S.screen || "list", kind = (screen === "chats" && _chatKind[S.platFilter]) || "all";
-  try{ Promise.resolve(ctx.state({thread_open, screen, kind}, {applied: true})).catch(()=>{}); }catch(_){}
+  const platform = S.platFilter || "all";
+  const folder = platform === "email" ? String(((data || {}).mailbox || {}).folder || "INBOX").slice(0, 40) : "";
+  try{ Promise.resolve(ctx.state({thread_open, screen, kind, platform, folder}, {applied: true})).catch(()=>{}); }catch(_){}
 }
 
 function _paint(root, data, ctx){

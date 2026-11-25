@@ -4,7 +4,8 @@ A shared app: the computer can be inside one chat while the phone sits on the in
 order (`active_chat`, the mailbox's open letter) and speak it as the screen. Now the card says `thread_open` — the
 conversation or letter open, as its header reads it, with its channel ("" = none) — after every paint, with the
 revision it applied; opening or closing a chat or a letter (a lens push closes them too) leaves it `?ordered` on every
-screen until each acks it. The rendered card (real `widget.js`, real reporter) feeds the real door. Invented people.
+screen until each acks it. And the platform tab it shows (`all` = the main list) and the mailbox folder on the mail tab
+(plan estado-UI S4). The rendered card (real `widget.js`, real reporter) feeds the real door. Invented people.
 Disarms (named in the test): the card that never reports → `state unreported`; a field that follows only the mailbox
 → opening a chat reads as confirmed; a header the report does not read → the open thread is never said.
 """
@@ -54,7 +55,8 @@ def msg(tmp_path, monkeypatch):
 
 
 def _say(dev, n, full=False, **fields):
-    fields = {"screen": "thread" if fields.get("thread_open") else "list", "kind": "all", **fields}   # what it drew
+    fields = {"screen": "thread" if fields.get("thread_open") else "list", "kind": "all", "platform": "all",
+              "folder": "", **fields}                                                            # what it drew
     return state.report("mensajeria", {"dev": dev, "mount": "m1", "n": n, "full": full or n == 1, "patch": fields,
                                        "ack": state.stamp("mensajeria")})[0]
 
@@ -93,7 +95,7 @@ def test_the_rendered_card_says_which_thread_is_open_through_the_door(msg, card_
     first = {**data.view_data(), "_rev": state.stamp("mensajeria")}
     mount(card_page, "mensajeria", first, a)
     sent = posts(card_page)
-    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == first["_rev"] and sent[0]["patch"] == {"thread_open": "", "screen": "list", "kind": "all"}, sent
+    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == first["_rev"] and sent[0]["patch"] == {"thread_open": "", "screen": "list", "kind": "all", "platform": "all", "folder": ""}, sent
     deliver("mensajeria", sent)
     assert state_render.clause("mensajeria", dev=a).endswith(": at rest")
 
@@ -101,7 +103,7 @@ def test_the_rendered_card_says_which_thread_is_open_through_the_door(msg, card_
     pushed = {**data.view_data(), "_rev": state.stamp("mensajeria")}
     push(card_page, pushed)
     sent = posts(card_page)
-    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and sent[-1]["patch"] == {"thread_open": OPEN, "screen": "thread", "kind": "all"}, sent
+    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and {k: sent[-1]["patch"][k] for k in ("thread_open", "screen", "kind")} == {"thread_open": OPEN, "screen": "thread", "kind": "all"}, sent
     deliver("mensajeria", sent)
     assert state_render.clause("mensajeria", dev=a).endswith(f': thread_open="{OPEN}", screen=thread')
 
@@ -109,6 +111,16 @@ def test_the_rendered_card_says_which_thread_is_open_through_the_door(msg, card_
     push(card_page, {**data.view_data(), "_rev": state.stamp("mensajeria")})
     deliver("mensajeria", posts(card_page))
     assert state_render.clause("mensajeria", dev=a).endswith(": at rest"), state_render.clause("mensajeria", dev=a)
+    db = data.load_db()                                                   # the tab it shows, and the mail folder on it
+    db["platforms"]["email"] = {"status": "connected"}
+    store.save("mensajeria", db)
+    data.apply_action("show_view", {"platform": "email"})
+    assert "platform=?ordered" in state_render.clause("mensajeria", dev=a), "a tab change read as confirmed"
+    push(card_page, {**data.view_data(), "_rev": state.stamp("mensajeria")})
+    sent = posts(card_page)
+    assert sent and (sent[-1]["patch"]["platform"], sent[-1]["patch"]["folder"]) == ("email", "INBOX"), sent
+    deliver("mensajeria", sent)
+    assert "platform=email" in state_render.clause("mensajeria", dev=a), state_render.clause("mensajeria", dev=a)
     after = state_render.clause("mensajeria", dev=a)                       # the dust settles (step-5 audit P1-1)
     settle(card_page, "mensajeria")
     assert state_render.clause("mensajeria", dev=a) == after, "a previous paint spoke after the last one"
