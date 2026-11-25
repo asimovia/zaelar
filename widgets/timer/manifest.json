@@ -62,6 +62,7 @@
       "hint": "starts a new countdown"
     },
     "start": {
+      "done_when": {"widget": "timer", "field": "report.phase", "is": "running"},
       "direct": true,
       "desc": "Resume the paused countdown.",
       "hint": "resumes a paused countdown",
@@ -69,16 +70,40 @@
       "effects": ["present.mount"]
     },
     "pause": {
+      "done_when": {"widget": "timer", "field": "report.phase", "is": "paused"},
       "direct": true,
       "desc": "Pause the running countdown.",
       "hint": "holds the countdown where it is",
       "payload": {}
     },
     "reset": {
+      "done_when": {"widget": "timer", "field": "report.phase", "is": "idle"},
       "direct": true,
       "desc": "Cancel the countdown and clear the widget.",
       "hint": "ends the countdown",
       "payload": {}
+    }
+  },
+  "protocol": {
+    "collections": {},
+    "targets": {},
+    "acts": {
+      "set": {
+        "class": "control",
+        "to": "set"
+      },
+      "pause": {
+        "class": "control",
+        "to": "pause"
+      },
+      "resume": {
+        "class": "control",
+        "to": "start"
+      },
+      "reset": {
+        "class": "control",
+        "to": "reset"
+      }
     }
   }
 }

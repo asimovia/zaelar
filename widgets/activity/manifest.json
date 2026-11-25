@@ -113,5 +113,23 @@
     "running",
     "walking",
     "driving"
-  ]
+  ],
+  "protocol": {
+    "collections": {},
+    "targets": {},
+    "acts": {
+      "start": {
+        "class": "control",
+        "to": "start"
+      },
+      "stop": {
+        "class": "control",
+        "to": "stop"
+      }
+    },
+    "internal": [
+      "claim",
+      "samples"
+    ]
+  }
 }

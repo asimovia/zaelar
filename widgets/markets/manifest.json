@@ -130,5 +130,41 @@
       }
     }
   },
-  "security": "standard"
+  "security": "standard",
+  "protocol": {
+    "collections": {},
+    "targets": {
+      "range": {
+        "kind": "section",
+        "values": [
+          "1d",
+          "5d",
+          "1mo",
+          "3mo",
+          "6mo",
+          "1y",
+          "5y"
+        ],
+        "via": "range",
+        "args": {
+          "value": "range"
+        },
+        "done_when": {
+          "widget": "markets",
+          "field": "report.range",
+          "is": "{range}"
+        }
+      }
+    },
+    "acts": {
+      "show": {
+        "class": "read",
+        "to": "show"
+      },
+      "refresh": {
+        "class": "read",
+        "to": "refresh"
+      }
+    }
+  }
 }

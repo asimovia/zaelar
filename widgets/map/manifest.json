@@ -114,11 +114,58 @@
       }
     },
     "clear": {
+      "done_when": {"widget": "map", "field": "report.places", "is": "0"},
       "direct": true,
       "desc": "empties the map",
       "hint": "empties the map; the widget stays open",
       "payload": {}
     }
   },
-  "security": "standard"
+  "security": "standard",
+  "protocol": {
+    "collections": {
+      "places": {
+        "home": "zaelar",
+        "named_by": [
+          "number",
+          "name"
+        ]
+      }
+    },
+    "targets": {
+      "place": {
+        "kind": "item",
+        "collection": "places",
+        "resolver": "refs",
+        "via": "select",
+        "args": {
+          "number": "item",
+          "name": "item"
+        },
+        "done_when": {
+          "widget": "map",
+          "field": "report.selected",
+          "expect": "changed"
+        }
+      }
+    },
+    "acts": {
+      "show": {
+        "class": "read",
+        "by": "as",
+        "to": {
+          "places": "show",
+          "more": "add"
+        }
+      },
+      "edit_places": {
+        "class": "edit",
+        "collection": "places",
+        "by": "as",
+        "to": {
+          "cleared": "clear"
+        }
+      }
+    }
+  }
 }

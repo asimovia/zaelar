@@ -20,8 +20,6 @@ ENGINE = Path(__file__).resolve().parents[4]
 
 #: Undeclared on 2026-11-14, the debt this guard was born with. Shrinks only (V2-903, «Session 2026-11-14 fixes»).
 _UNDECLARED: dict[str, set[str]] = {
-    "map": {"clear"},
-    "timer": {"start", "pause", "reset"},
 }
 
 
