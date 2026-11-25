@@ -45,6 +45,7 @@ class Double:
         self._contacts = contacts or []
         self._groups = list(groups or [])        # [{id: …@g.us, subject}] — groups he is in
         self.left: list[str] = []                # the groups he left through `/group/leave`
+        self.deleted: list[str] = []             # the messages of ours deleted for everyone through `/delete`
         self._server = ThreadingHTTPServer(("127.0.0.1", self.port), self._handler())
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
@@ -134,6 +135,13 @@ class Double:
                     return self._json({"success": True, "messageId": mid, "messageIds": [mid]})
                 if path == "/mark-read":
                     return self._json({"success": True, "marked": len(body.get("keys") or [])})
+                if path == "/delete":                    # one of OUR messages, deleted for everyone
+                    mid = str(body.get("messageId") or "")
+                    if not any(s["messageId"] == mid for s in double.sent):
+                        return self._json({"error": "no such message of ours"}, 500)
+                    with double._lock:
+                        double.deleted.append(mid)
+                    return self._json({"success": True, "deleted": mid})
                 if path in ("/mark-unread", "/typing", "/edit"):
                     return self._json({"success": True})
                 if path == "/history":

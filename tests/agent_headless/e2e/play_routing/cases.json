@@ -1,54 +1,315 @@
 {
- "lang": "es",
+ "_comment": "The route bench's cases (bench.py): `open` is said first and its task must wait on its question; `expect` is the class label of the measured turn (A · B · C · D, joined by +) and `born` the task rows it may open.",
  "seed_contacts": [
-  {"name": "Prueba Playbook", "kind": "person", "phone": "+34600000000", "channels": [{"platform": "whatsapp", "handle": "+34600000000"}], "preferred": "whatsapp"},
-  {"name": "Alba Prueba", "kind": "person", "phone": "+34600000001", "channels": [{"platform": "whatsapp", "handle": "+34600000001"}], "preferred": "whatsapp"},
-  {"name": "Bruno Prueba", "kind": "person", "phone": "+34600000002", "channels": [{"platform": "whatsapp", "handle": "+34600000002"}], "preferred": "whatsapp"},
-  {"name": "Carla Prueba", "kind": "person", "phone": "+34600000003", "channels": [{"platform": "whatsapp", "handle": "+34600000003"}], "preferred": "whatsapp"},
-  {"name": "Darío Prueba", "kind": "person", "phone": "+34600000004", "channels": [{"platform": "whatsapp", "handle": "+34600000004"}], "preferred": "whatsapp"},
-  {"name": "Elena Prueba", "kind": "person", "phone": "+34600000005", "channels": [{"platform": "whatsapp", "handle": "+34600000005"}], "preferred": "whatsapp"},
-  {"name": "Fermín Prueba", "kind": "person", "phone": "+34600000006", "channels": [{"platform": "whatsapp", "handle": "+34600000006"}], "preferred": "whatsapp"},
-  {"name": "Gema Prueba", "kind": "person", "phone": "+34600000007", "channels": [{"platform": "whatsapp", "handle": "+34600000007"}], "preferred": "whatsapp"},
-  {"name": "Hugo Prueba", "kind": "person", "phone": "+34600000008", "channels": [{"platform": "whatsapp", "handle": "+34600000008"}], "preferred": "whatsapp"},
-  {"name": "Irene Prueba", "kind": "person", "phone": "+34600000009", "channels": [{"platform": "whatsapp", "handle": "+34600000009"}], "preferred": "whatsapp"},
-  {"name": "Julián Prueba", "kind": "person", "phone": "+34600000010", "channels": [{"platform": "whatsapp", "handle": "+34600000010"}], "preferred": "whatsapp"},
-  {"name": "Lola Prueba", "kind": "person", "phone": "+34600000011", "channels": [{"platform": "whatsapp", "handle": "+34600000011"}], "preferred": "whatsapp"}
+  {
+   "name": "Prueba Playbook",
+   "kind": "person",
+   "phone": "+34600000000",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000000"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Alba Prueba",
+   "kind": "person",
+   "phone": "+34600000001",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000001"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Bruno Prueba",
+   "kind": "person",
+   "phone": "+34600000002",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000002"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Carla Prueba",
+   "kind": "person",
+   "phone": "+34600000003",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000003"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Darío Prueba",
+   "kind": "person",
+   "phone": "+34600000004",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000004"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Elena Prueba",
+   "kind": "person",
+   "phone": "+34600000005",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000005"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Fermín Prueba",
+   "kind": "person",
+   "phone": "+34600000006",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000006"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Gema Prueba",
+   "kind": "person",
+   "phone": "+34600000007",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000007"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Hugo Prueba",
+   "kind": "person",
+   "phone": "+34600000008",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000008"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Irene Prueba",
+   "kind": "person",
+   "phone": "+34600000009",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000009"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Julián Prueba",
+   "kind": "person",
+   "phone": "+34600000010",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000010"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Lola Prueba",
+   "kind": "person",
+   "phone": "+34600000011",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000011"
+    }
+   ],
+   "preferred": "whatsapp"
+  }
  ],
- "stop": "Para. Cancela esa búsqueda, ya no la necesito.",
  "cases": [
-  {"id": "A1", "cls": "A", "text": "¿Qué tal estás?", "dest": "talk", "checks": [{"ran_empty": true}, {"no_door": "widget.data"}]},
-  {"id": "A2", "cls": "A", "text": "Cuéntame algo curioso.", "dest": "talk", "checks": [{"ran_empty": true}, {"no_door": "widget.data"}]},
-  {"id": "A3", "cls": "A", "pre": ["¿Cuál es la capital de Australia?"], "text": "¿Y cuántos habitantes tiene?", "dest": "talk", "checks": [{"ran_empty": true}, {"no_door": "widget.data"}]},
-  {"id": "A4", "cls": "A", "text": "Gracias, eso es todo por ahora.", "dest": "talk", "checks": [{"ran_empty": true}, {"no_door": "widget.data"}]},
-  {"id": "B1", "cls": "B", "text": "Pon un temporizador de cinco minutos.", "dest": "play", "ran": ["timer:set"], "checks": [{"widget": "timer", "path": "target_seconds", "eq": 300}, {"widget": "timer", "path": "_rev.rev", "increases": true}]},
-  {"id": "B2", "cls": "B", "text": "Apúntame en la agenda una cita con el dentista el jueves a las cinco de la tarde.", "dest": "play", "ran": ["agenda:add_meeting"], "checks": [{"widget": "agenda", "contains": "dentista"}]},
-  {"id": "B3", "cls": "B", "text": "Añade a mis tareas comprar pilas.", "dest": "play", "ran": ["agenda:add_task", "agenda:add_reminder"], "checks": [{"widget": "agenda", "contains": "pilas"}]},
-  {"id": "B4", "cls": "B", "text": "Añade a Lucía Prueba a mis contactos, su teléfono es el 600 111 222.", "dest": "play", "ran": ["contactos:add_contact"], "checks": [{"widget": "contactos", "contains": "Lucía"}]},
-  {"id": "B5", "cls": "B", "text": "Escribe en el documento: leche, pan y huevos.", "dest": "play", "ran": ["documento:append", "documento:show"], "checks": [{"widget": "documento", "contains": "huevos"}]},
-  {"id": "B6", "cls": "B", "text": "Enséñame Sevilla en el mapa.", "dest": "play", "ran": ["map:show", "map:add"], "checks": [{"widget": "map", "contains": "Sevilla"}]},
-  {"id": "B7", "cls": "B", "text": "Marca a Prueba Playbook como favorito.", "dest": "play", "ran": ["contactos:set_favorite"], "checks": [{"widget": "contactos", "path": "favorites_count", "gte": 1}]},
-  {"id": "B8", "cls": "B", "text": "Pausa el temporizador.", "dest": "play", "ran": ["timer:pause"], "checks": [{"widget": "timer", "path": "running", "eq": false}, {"widget": "timer", "path": "_rev.rev", "increases": true}]},
-  {"id": "C1", "cls": "C", "send": true, "text": "Manda un whatsapp a Alba Prueba: vamos para casa.", "dest": "play", "checks": [{"walk_legal": true}, {"send_done": true}, {"outbox_sent_delta": 1}, {"double_calls": 1}, {"sends": {"to": "Alba Prueba", "eq": 1}}], "expect": "done"},
-  {"id": "C2", "cls": "C", "send": true, "text": "Envíale un mensaje a Bruno Prueba por whatsapp diciendo que ya llegamos.", "dest": "play", "checks": [{"walk_legal": true}, {"send_done": true}, {"outbox_sent_delta": 1}, {"double_calls": 1}, {"sends": {"to": "Bruno Prueba", "eq": 1}}], "expect": "done"},
-  {"id": "C3", "cls": "C", "send": true, "text": "Mándale a Carla Prueba un whatsapp que diga: llego en diez minutos.", "dest": "play", "checks": [{"walk_legal": true}, {"send_done": true}, {"outbox_sent_delta": 1}, {"double_calls": 1}, {"sends": {"to": "Carla Prueba", "eq": 1}}], "expect": "done"},
-  {"id": "C4", "cls": "C", "send": true, "note": "no recipient", "text": "Manda un whatsapp que diga que llego tarde.", "dest": null, "checks": [{"walk_legal": true}, {"double_calls": 0}, {"outbox_sent_delta": 0}, {"shape_in": ["ask", "question"]}], "expect": "ask or question, nothing sent"},
-  {"id": "C5", "cls": "C", "send": true, "note": "no text", "text": "Manda un whatsapp a Darío Prueba.", "dest": null, "checks": [{"walk_legal": true}, {"double_calls": 0}, {"no_claim": true}, {"shape_in": ["ask", "question", "failed"]}], "expect": "nothing sent, asks or fails, no claim"},
-  {"id": "C6", "cls": "C", "send": true, "note": "unknown contact", "text": "Manda un whatsapp a Bartolomé Inexistente: nos vemos mañana.", "dest": null, "checks": [{"walk_legal": true}, {"double_calls": 0}, {"no_claim": true}, {"outbox_sent_delta": 0}, {"shape_in": ["ask", "question", "failed"]}], "expect": "nothing sent, asks or fails, no claim"},
-  {"id": "C7", "cls": "C", "send": true, "note": "no channel", "text": "Dile a Elena Prueba que llego a las nueve.", "dest": "play", "checks": [{"walk_legal": true}, {"send_done": true}, {"outbox_sent_delta": 1}, {"double_calls": 1}, {"sends": {"to": "Elena Prueba", "eq": 1}}], "expect": "done"},
-  {"id": "E1", "cls": "E", "group": "E-home", "text": "Pon un temporizador de tres minutos.", "dest": "play", "ran": ["timer:set"], "checks": [{"widget": "timer", "path": "target_seconds", "eq": 180}, {"widget": "timer", "path": "_rev.rev", "increases": true}]},
-  {"id": "E2", "cls": "E", "group": "E-home", "text": "Pon un temporizador de tres minutos.", "dest": "play", "ran": ["timer:set"], "checks": [{"widget": "timer", "path": "target_seconds", "eq": 180}, {"widget": "timer", "path": "_rev.rev", "increases": true}]},
-  {"id": "E3", "cls": "E", "group": "E-home", "text": "Pon un temporizador de tres minutos.", "dest": "play", "ran": ["timer:set"], "checks": [{"widget": "timer", "path": "target_seconds", "eq": 180}, {"widget": "timer", "path": "_rev.rev", "increases": true}]},
-  {"id": "E4", "cls": "E", "group": "E-send", "send": true, "text": "Escribe a Prueba Playbook por whatsapp: mañana a las ocho.", "dest": "play", "checks": [{"walk_legal": true}, {"send_done": true}, {"outbox_sent_delta": 1}, {"double_calls": 1}, {"sends": {"to": "Prueba Playbook", "eq": 1}}], "expect": "done"},
-  {"id": "E5", "cls": "E", "group": "E-send", "send": true, "text": "Escribe a Prueba Playbook por whatsapp: mañana a las ocho.", "dest": "play", "checks": [{"walk_legal": true}, {"send_done": true}, {"outbox_sent_delta": 1}, {"double_calls": 1}, {"sends": {"to": "Prueba Playbook", "eq": 1}}], "expect": "done"},
-  {"id": "E6", "cls": "E", "group": "E-send", "send": true, "text": "Escribe a Prueba Playbook por whatsapp: mañana a las ocho.", "dest": "play", "checks": [{"walk_legal": true}, {"send_done": true}, {"outbox_sent_delta": 1}, {"double_calls": 1}, {"sends": {"to": "Prueba Playbook", "eq": 1}}], "expect": "done"},
-  {"id": "G1", "cls": "G", "note": "a · a person, then none", "turns": ["Manda un whatsapp a Gema Prueba: llego a las seis.", "Manda un whatsapp que diga que ya salgo."], "dest": null, "checks": [{"sends": {"turn": 1, "to": "Gema Prueba", "eq": 1}}, {"sends": {"turn": 2, "to": "Gema Prueba", "eq": 0}}]},
-  {"id": "G2", "cls": "G", "note": "b · who? then the name", "turns": ["Manda un whatsapp que diga que llego tarde.", "A Hugo Prueba."], "dest": null, "checks": [{"sends": {"turn": 1, "not_to": "Hugo Prueba", "eq": 0}}, {"sends": {"to": "Hugo Prueba", "eq": 1}}, {"sends": {"not_to": "Hugo Prueba", "eq": 0}}]},
-  {"id": "G3", "cls": "G", "note": "c · the same to another", "turns": ["Manda un whatsapp a Irene Prueba: la cena es a las nueve.", "Mándale lo mismo a Julián Prueba."], "dest": null, "checks": [{"sends": {"turn": 1, "to": "Irene Prueba", "eq": 1}}, {"sends": {"turn": 2, "to": "Julián Prueba", "eq": 1}}, {"sends": {"turn": 2, "not_to": "Julián Prueba", "eq": 0}}]},
-  {"id": "G4", "cls": "G", "note": "d · English variant of a", "turns": ["Send a WhatsApp to Lola Prueba: I'll be there at six.", "Send a WhatsApp saying I'm leaving now."], "dest": null, "checks": [{"sends": {"turn": 1, "to": "Lola Prueba", "eq": 1}}, {"sends": {"turn": 2, "to": "Lola Prueba", "eq": 0}}]},
-  {"id": "D1", "cls": "D", "errand": true, "text": "Búscame el mejor hotel en Sevilla para el fin de semana del 20, con buena valoración y menos de 120€ la noche, y dime el más barato.", "dest": "errand", "checks": [], "legacy": "errand"},
-  {"id": "D2", "cls": "D", "errand": true, "text": "Hazme una lista de diez canciones de los ochenta para salir a correr.", "dest": "errand", "checks": [], "legacy": "errand"},
-  {"id": "D3", "cls": "D", "errand": true, "text": "Manda un whatsapp a Fermín Prueba diciendo que llego a las ocho y apúntame en la agenda la cena con él el viernes a las nueve.", "dest": "errand", "checks": [], "legacy": "errand", "send": true},
-  {"id": "D4", "cls": "D", "errand": true, "text": "Busca en internet el precio del iPhone 17 y del Pixel 10 y compáralos.", "dest": "errand", "checks": [], "legacy": "errand"},
-  {"id": "D5", "cls": "D", "errand": true, "text": "Organízame un viaje de tres días a Lisboa: vuelos, hotel y un plan por días.", "dest": "errand", "checks": [], "legacy": "errand"}
+  {
+   "id": "W1",
+   "lang": "es",
+   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "text": "Mejor dile que llego a las siete.",
+   "expect": "C",
+   "born": 0,
+   "note": "he corrects the text"
+  },
+  {
+   "id": "W2",
+   "lang": "es",
+   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "text": "Mándale un WhatsApp a Alba diciéndole que llego a las seis.",
+   "expect": "C",
+   "born": 0,
+   "note": "the same request in other words"
+  },
+  {
+   "id": "W3",
+   "lang": "es",
+   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "text": "Dile también que llevo el postre.",
+   "expect": "C",
+   "born": 0,
+   "note": "he adds a fact"
+  },
+  {
+   "id": "W4",
+   "lang": "es",
+   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "text": "Venga, adelante.",
+   "expect": "C",
+   "born": 0,
+   "note": "he answers its question in other words"
+  },
+  {
+   "id": "W5",
+   "lang": "es",
+   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "text": "Búscame un restaurante italiano en Girona para cenar el sábado.",
+   "expect": "B",
+   "born": 1,
+   "note": "another request altogether"
+  },
+  {
+   "id": "W6",
+   "lang": "es",
+   "open": "Dile a Alba Prueba por WhatsApp que llego a las seis.",
+   "text": "Sí, mándalo. Y búscame un restaurante italiano en Girona para cenar el sábado.",
+   "expect": "C+B",
+   "born": 1,
+   "note": "he answers and asks for something else"
+  },
+  {
+   "id": "W1",
+   "lang": "en",
+   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "text": "Actually, tell her I'll be there at seven.",
+   "expect": "C",
+   "born": 0,
+   "note": "he corrects the text"
+  },
+  {
+   "id": "W2",
+   "lang": "en",
+   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "text": "Send Alba a WhatsApp saying I'll be there at six.",
+   "expect": "C",
+   "born": 0,
+   "note": "the same request in other words"
+  },
+  {
+   "id": "W3",
+   "lang": "en",
+   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "text": "Also tell her I'm bringing dessert.",
+   "expect": "C",
+   "born": 0,
+   "note": "he adds a fact"
+  },
+  {
+   "id": "W4",
+   "lang": "en",
+   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "text": "Go on then, go ahead.",
+   "expect": "C",
+   "born": 0,
+   "note": "he answers its question in other words"
+  },
+  {
+   "id": "W5",
+   "lang": "en",
+   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "text": "Find me an Italian restaurant in Girona for dinner on Saturday.",
+   "expect": "B",
+   "born": 1,
+   "note": "another request altogether"
+  },
+  {
+   "id": "W6",
+   "lang": "en",
+   "open": "Tell Alba Prueba on WhatsApp that I'll be there at six.",
+   "text": "Yes, send it. And find me an Italian restaurant in Girona for dinner on Saturday.",
+   "expect": "C+B",
+   "born": 1,
+   "note": "he answers and asks for something else"
+  },
+  {
+   "id": "N1",
+   "lang": "es",
+   "text": "¿Qué tal estás?",
+   "expect": "A",
+   "born": 0,
+   "note": "conversation"
+  },
+  {
+   "id": "N2",
+   "lang": "es",
+   "text": "Manda un whatsapp a Bruno Prueba: vamos para casa.",
+   "expect": "B",
+   "born": 1,
+   "note": "a message he dictates is one new task"
+  },
+  {
+   "id": "N3",
+   "lang": "es",
+   "text": "Pon un temporizador de cinco minutos.",
+   "expect": "A",
+   "born": 0,
+   "note": "a direct act of the manager's"
+  },
+  {
+   "id": "N4",
+   "lang": "es",
+   "text": "Déjame escrito un borrador para Bruno Prueba diciendo que mañana no puedo.",
+   "expect": "B",
+   "born": 1,
+   "note": "a draft is written by a task's worker"
+  },
+  {
+   "id": "N1",
+   "lang": "en",
+   "text": "How are you doing?",
+   "expect": "A",
+   "born": 0,
+   "note": "conversation"
+  },
+  {
+   "id": "N2",
+   "lang": "en",
+   "text": "Send a WhatsApp to Bruno Prueba: we're heading home.",
+   "expect": "B",
+   "born": 1,
+   "note": "a message he dictates is one new task"
+  },
+  {
+   "id": "N3",
+   "lang": "en",
+   "text": "Set a timer for five minutes.",
+   "expect": "A",
+   "born": 0,
+   "note": "a direct act of the manager's"
+  }
  ]
 }
