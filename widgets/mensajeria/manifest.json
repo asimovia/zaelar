@@ -134,7 +134,7 @@
       "view": true,
       "worker": false
     },
-    "read": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
+    "read": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
       "desc": "ESCRIBE en su app real: con un chat ABIERTO, marca como leído el mensaje N de ese chat (quita el no-leído en WhatsApp/Telegram/correo) — solo cuando él pide marcarlo. NO sirve para leer un mensaje: eso es peek, que no marca nada",
       "payload": {
@@ -142,7 +142,7 @@
       },
       "safe": true
     },
-    "unread": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
+    "unread": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
       "ref": "from",
       "desc": "ESCRIBE en su app real: marca SIN LEER un mensaje ya leído (el N de la lista o el ABIERTO) — «déjalo como no leído», «mark it unread». NO contesta si hay mensajes nuevos ni sin leer: eso es show_view",
@@ -153,7 +153,7 @@
       },
       "safe": true
     },
-    "readchat": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
+    "readchat": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
       "desc": "ESCRIBE en su app real: marca TODO el chat N como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído el chat 3»). NO sirve para leer lo que dice un chat ni para ver si hay algo nuevo: eso es peek o show_view, que no marcan nada",
       "payload": {
@@ -170,13 +170,13 @@
       },
       "safe": true
     },
-    "clear": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
+    "clear": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
-      "desc": "ESCRIBE en su app real: marca como leído TODO lo visible (todos los chats) y vacía la bandeja — solo cuando él lo pide («márcalo todo como leído»)",
+      "desc": "ESCRIBE en su WhatsApp/Telegram/correo real: marca como leído TODO lo visible (todos los chats) y vacía la bandeja — solo cuando él lo pide («márcalo todo como leído»)",
       "payload": {},
       "safe": true
     },
-    "archive": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
+    "archive": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
       "desc": "ARCHIVA el correo N en el buzón REAL (sale de Recibidos allí también). Solo email; para WhatsApp/Telegram usa read o dismiss",
       "payload": {
@@ -184,7 +184,7 @@
       },
       "safe": true
     },
-    "trash": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his app",
+    "trash": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
       "desc": "BORRA el correo N en el buzón REAL (a la papelera del proveedor). Solo email. Es permanente en la práctica",
       "payload": {
