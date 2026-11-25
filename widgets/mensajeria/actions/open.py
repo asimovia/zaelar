@@ -116,50 +116,48 @@ def _a_open(action, payload) -> dict:
 
 
 def _open(db: dict, n, name, payload: dict) -> dict:
-    # V2-624 — a DIRECT identity (platform + chatId), the address an activity-view row carries. Only a
-    # conversation we actually hold: opening an arbitrary identity would paint an empty thread.
+    """ONE door: a reference (`n`, a `name`, «open it») resolves to its identity and opens like a DIRECT one (by name
+    only the pointer used to move, and a list row held nothing of closed back to the list as an empty thread)."""
     if payload.get("platform") and payload.get("chatId") is not None and n is None and not name:
-        from .. import thread as _th
-        key_ = (payload.get("platform"), payload.get("chatId"))
-        if _th.window(db, *key_) or any(
-                (it.get("platform"), str(it.get("chatId"))) == (key_[0], str(key_[1]))
-                for it in db.get("items", [])):
-            db["active_chat"] = {"platform": key_[0], "chatId": key_[1]}
-            # Opening IS reading, locally only: the thread-store flags flip (the activity lens dot reads them);
-            # nothing goes to pending_read — marking read in the real app stays an explicit `read`.
-            _th.mark_read(db, key_[0], key_[1])
-            _d.store.save(_d.WIDGET_ID, db)
-            return _d.view_data()
-        listed = _cl.row(db, *key_)
-        if listed is not None:
-            # A chat from the CHAT LIST that this widget holds nothing of yet: open it and ask the app for its
-            # latest messages. The thread is created with the list's name, so the screen is labelled while
-            # they arrive, and `opening` keeps it from auto-closing as empty in the meantime.
-            th = _th._thread(db, *key_)
-            th["name"] = th.get("name") or listed.get("name") or ""
-            if listed.get("kind") == "group":
-                th["isGroup"] = True
-            db["active_chat"] = {"platform": key_[0], "chatId": key_[1]}
-            db["opening"] = {"key": _th.key(*key_), "at": _d.time.time()}
-            if key_[0] in _d._HISTORY_PLATFORMS:
-                db.setdefault("pending_history", []).append({
-                    "platform": key_[0], "chatId": key_[1], "limit": _d._HISTORY_LIMIT,
-                    "beforeTs": float(listed.get("ts") or 0) + 1, "beforeId": listed.get("lastId") or "",
-                    "beforeFromMe": bool(listed.get("fromMe")), "includeAnchor": True,
-                })
-            _d.store.save(_d.WIDGET_ID, db)
-            return _d.view_data()
-        return {"ok": False, "error": "no tengo esa conversación guardada", **_d.view_data()}
+        return _open_chat(db, payload.get("platform"), payload.get("chatId"))
     match = resolve_ref(db, n, name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
-    if match is None and (n is not None or name):
-        return {"ok": False, "error": _NOT_FOUND, **_d.view_data()}
-    if match:
-        db["active_chat"] = {"platform": match["platform"], "chatId": match["chatId"]}
-        _d.await_found(db, match["platform"], match["chatId"])   # the found mail not held yet: asked back, kept open
-        # Same as the identity branch above: opening is reading, locally only.
-        from .. import thread as _th
-        _th.mark_read(db, match["platform"], match["chatId"])
+    if not match:
+        return {"ok": False, "error": _NOT_FOUND, **_d.view_data()} if (n is not None or name) else _d.view_data()
+    return _open_chat(db, match["platform"], match["chatId"], known=match)
+
+
+def _open_chat(db: dict, platform, chat_id, known: dict | None = None) -> dict:
+    """Open one conversation by identity; a bare one (no `known` row) must be held or listed, never arbitrary."""
+    from .. import thread as _th
+    key_, at = (platform, chat_id), (platform, str(chat_id))
+    db["active_chat"] = {"platform": platform, "chatId": chat_id}
+    if _th.window(db, *key_) or any((i.get("platform"), str(i.get("chatId"))) == at for i in db.get("items", [])):
+        # Opening IS reading, locally only (the lens dot reads it); marking read in the real app stays `read`.
+        _th.mark_read(db, *key_)
+        _d.await_found(db, *key_)   # the found mail not held yet: asked back, kept open
         _d.store.save(_d.WIDGET_ID, db)
+        return _d.view_data()
+    if _d.await_found(db, *key_):   # the last archive find, asked back and kept open while it arrives
+        _d.store.save(_d.WIDGET_ID, db)
+        return _d.view_data()
+    listed = _cl.row(db, *key_) or known
+    if listed is None:
+        db["active_chat"] = None
+        return {"ok": False, "error": "no tengo esa conversación guardada", **_d.view_data()}
+    # Held nothing of yet: the thread is born with the list's name, its latest messages are asked, and `opening`
+    # keeps it from auto-closing as empty meanwhile.
+    th = _th._thread(db, *key_)
+    th["name"] = th.get("name") or listed.get("name") or ""
+    if listed.get("kind") == "group" or listed.get("isGroup"):
+        th["isGroup"] = True
+    db["opening"] = {"key": _th.key(*key_), "at": _d.time.time()}
+    if platform in _d._HISTORY_PLATFORMS:
+        db.setdefault("pending_history", []).append({
+            "platform": platform, "chatId": chat_id, "limit": _d._HISTORY_LIMIT,
+            "beforeTs": float(listed.get("ts") or 0) + 1, "beforeId": listed.get("lastId") or "",
+            "beforeFromMe": bool(listed.get("fromMe")), "includeAnchor": True,
+        })
+    _d.store.save(_d.WIDGET_ID, db)
     return _d.view_data()
 
 

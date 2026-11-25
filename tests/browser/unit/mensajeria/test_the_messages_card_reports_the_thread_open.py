@@ -146,3 +146,33 @@ def test_a_letter_with_no_subject_is_named_by_its_sender(msg, card_page):
     mount(card_page, "mensajeria", {**data.view_data(), "_rev": state.stamp("mensajeria")}, a)
     sent = posts(card_page)
     assert sent and IRENE in sent[-1]["patch"].get("thread_open", ""), f"an open letter read as nothing open: {sent}"
+
+
+def test_a_listed_group_with_nothing_stored_opens_by_name(msg, card_page):
+    """Any row of the chat list opens by NAME the way it opens by identity (2026-11-25: a group created that day, on
+    the list and with no stored message, was «opened» by name — only the pointer moved, the empty thread closed back
+    to the list, and the screen never said it was open). The name resolves to the identity and both go through one
+    door: the thread is created with the list's name, kept open while its messages are asked, and the rendered card
+    reports it. Disarm: the old by-name branch (pointer only) → the card reports nothing open."""
+    data, on = msg
+    a, b = PAIRS[0]
+    on(a, b)
+    group, gid = "Proyecto Barco Lento", "120363000000000001@g.us"
+    db = data.load_db()
+    db["chat_index"] = {"whatsapp": {"complete": True, "rows": {gid: {
+        "chatId": gid, "name": group, "kind": "group", "ts": time.time() - 60, "lastId": "G1"}}}}
+    store.save("mensajeria", db)
+    mount(card_page, "mensajeria", {**data.view_data(), "_rev": state.stamp("mensajeria")}, a)
+    deliver("mensajeria", posts(card_page))
+
+    r = data.apply_action("open", {"name": "barco lento"})
+    assert r.get("ok") is not False, r
+    assert (r["active_chat"] or {}).get("chatId") == gid, r.get("active_chat")
+    ask = data.load_db()["pending_history"][-1]
+    assert ask["chatId"] == gid and ask["beforeId"] == "G1" and ask["includeAnchor"], ask
+    push(card_page, {**data.view_data(), "_rev": state.stamp("mensajeria")})
+    sent = posts(card_page)
+    assert sent and sent[-1]["patch"].get("thread_open") == f"{group} (whatsapp)", sent
+    deliver("mensajeria", sent)
+    assert f'thread_open="{group} (whatsapp)"' in state_render.clause("mensajeria", dev=a), \
+        state_render.clause("mensajeria", dev=a)
