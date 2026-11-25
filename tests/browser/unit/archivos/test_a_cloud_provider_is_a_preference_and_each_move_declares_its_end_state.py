@@ -4,7 +4,7 @@
     falls back to the local library for that move, with a note in the reply, instead of a dead-stop error.
   · `search_files` / `set_provider` / `set_view` declare `done_when` on what the card REPORTS it shows (its
     `state.report`), never on the field the op itself wrote (the order): the order alone never confirms a move
-    (2026-11-25, «nothing done without checking it»). `open_folder` says why the card cannot confirm it.
+    (2026-11-25, «nothing done without checking it»). `open_folder` ends when the folder the card shows has moved.
     `rename_file` / `delete_file` / `save_document` declare row clauses on the `entries` collection the card declares.
   · A rename with no extension keeps the file's own, so the file stays on its shelf (and in the card's sight).
 """
@@ -123,8 +123,7 @@ def test_every_declared_end_state_reads_a_field_or_a_declared_collection(data):
     view = data.view_data()
     reported = m["state"]["report"]
     assert "entries" in (m.get("collections") or {}), "row clauses need a declared collection"
-    assert m["actions"]["open_folder"].get("done_when_unreadable"), "a folder asked by id: the card cannot confirm it"
-    for action in ("search_files", "set_provider", "set_view", "rename_file", "delete_file", "save_document"):
+    for action in ("search_files", "open_folder", "set_provider", "set_view", "rename_file", "delete_file", "save_document"):
         dw = m["actions"][action].get("done_when")
         assert dw and dw["widget"] == "archivos", action
         if str(dw.get("field") or "").startswith("report."):

@@ -147,7 +147,7 @@
     "a2a_decline": {"desc": "internal: the contact card's Decline button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string"}, "internal": true},
     "a2a_grant": {"desc": "internal: the contact card's Share button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "item": "string", "verbs": "list", "ttl_s": "int"}, "internal": true},
     "a2a_revoke": {"desc": "internal: the contact card's Stop sharing button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "item": "string"}, "internal": true},
-    "set_favorite": {
+    "set_favorite": {"done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}", "favorite": "{favorite}"}},
       "direct": true,
       "desc": "marca o desmarca un contacto como favorito («mi restaurante favorito»)",
       "payload": {
@@ -156,7 +156,7 @@
       },
       "types": {"favorite": "bool"}
     },
-    "set_flag": {
+    "set_flag": {"done_when_unreadable": "one act adds or removes (its `remove` or `on` field), and one end state cannot read both",
       "direct": true,
       "desc": "pone o quita una MARCA de un contacto: favorite, closed (un sitio que cerró), blocked, vip («Casa Lucio ha cerrado», «bloquea a Juan», «quítale el cerrado»)",
       "payload": {
@@ -201,7 +201,7 @@
       },
       "view": true
     },
-    "set_alias": {
+    "set_alias": {"done_when_unreadable": "one act adds or removes (its `remove` or `on` field), and one end state cannot read both",
       "direct": true,
       "desc": "guarda cómo NOMBRA él a una persona: una palabra suya («Raquel» para su mujer, «mi tontita», «mamá») o quién es para él («es mi madre») — desde entonces es ella, sin preguntar",
       "how": "alias = la palabra tal y como la dice él; relation = uno de `relations`. remove:true quita la palabra («no, esa no»); relation vacío quita la relación. Una palabra es de UNA persona: si la tenía otra, se mueve",
@@ -210,25 +210,23 @@
       "worker": false,
       "effects": ["data.write"]
     },
-    "merge_contacts": {
+    "merge_contacts": {"done_when_unreadable": "which of the two rows holds the person after the merge is the card's choice, so no clause names it beforehand",
       "direct": true,
       "desc": "DOS filas del directorio son LA MISMA persona («Odile Varga y Odi son la misma», «es la misma persona»): las une en una, con los teléfonos, correos, canales y nombres de las dos",
       "how": "contactId = una de las dos; with = la otra (su id, o su nombre si nombra a UNA sola). Nunca por parecido de nombre: solo cuando él dice que son la misma — por teléfono o correo compartido se unen solas. El nombre que no queda a la vista sigue encontrándola",
       "payload": {"contactId": "string", "with": "string: el id o el nombre de la otra fila"},
-      "instant": "the op answers the row the store holds once the two are folded",
       "worker": false,
       "effects": ["data.write"]
     },
-    "split_contact": {
+    "split_contact": {"done_when_unreadable": "the row it brings back gets its id from the card, so no clause names it beforehand",
       "direct": true,
       "desc": "DESHACE una unión de dos filas («no, no son la misma persona», «sepáralas»): la fila unida vuelve como estaba y no se vuelven a juntar solas",
       "how": "contactId = la persona; name = el nombre de la fila que hay que separar, si se unieron varias",
       "payload": {"contactId": "string", "name": "opcional: el nombre de la fila a separar"},
-      "instant": "the op answers the row it restored, read from the store it just wrote",
       "worker": false,
       "effects": ["data.write"]
     },
-    "hide_contact": {
+    "hide_contact": {"done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}", "hidden": "{hidden}"}},
       "direct": true,
       "desc": "OCULTA un contacto o un grupo del directorio sin borrarlo («quita a este de la lista», «no quiero ver este grupo»), o lo devuelve con hidden:false. Sigue mapeado a su plataforma, así que la siguiente importación NO lo vuelve a traer. Prefiérela a remove_contact para algo que vino de una plataforma: borrarlo solo lo quita de aquí y la siguiente pasada lo trae otra vez",
       "payload": {
@@ -262,7 +260,7 @@
       },
       "types": {"out": "bool"}
     },
-    "add_phone": {
+    "add_phone": {"done_when_unreadable": "one act adds or removes (its `remove` or `on` field), and one end state cannot read both",
       "direct": true,
       "hint": "a phone on ONE contact; into a chat group: mensajeria",
       "desc": "añade OTRO teléfono a un contacto sin tocar los que ya tiene («el fijo de la oficina de Telefónica es el 915550000») — `label` dice de cuál es («centralita», «móvil»); con `remove:true` quita ese número. Meter un número en un grupo de WhatsApp o Telegram NO es esto: es mensajeria · add_to_group",
@@ -274,7 +272,7 @@
       },
       "types": {"remove": "bool"}
     },
-    "add_email": {
+    "add_email": {"done_when_unreadable": "one act adds or removes (its `remove` or `on` field), and one end state cannot read both",
       "direct": true,
       "desc": "añade OTRO correo a un contacto sin tocar los que ya tiene; con `remove:true` lo quita",
       "payload": {
@@ -318,7 +316,7 @@
       "confirm": true,
       "confirm_q": "¿Borro el grupo «{item}»? Sus contactos se quedan en el directorio."
     },
-    "add_to_group": {
+    "add_to_group": {"done_when_unreadable": "one act adds or removes (its `remove` or `on` field), and one end state cannot read both",
       "direct": true,
       "hint": "LOCAL directory group; a WhatsApp/Telegram one: mensajeria",
       "desc": "mete uno o varios contactos en un grupo LOCAL de su directorio (favorites, family, friends, colleagues o uno suyo); con `remove:true` los saca. Un contacto puede estar en varios. NO toca ningún grupo de WhatsApp ni de Telegram (eso es mensajeria · add_to_group)",
@@ -329,7 +327,7 @@
       },
       "types": {"remove": "bool"}
     },
-    "set_agent": {
+    "set_agent": {"done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}", "agents~": "{agent_id}"}},
       "direct": true,
       "desc": "vincula a una persona o empresa el AGENTE por el que se la alcanza (su id y su cluster); con `remove:true` lo desvincula",
       "payload": {

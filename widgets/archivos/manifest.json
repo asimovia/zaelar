@@ -61,16 +61,14 @@
   },
   "usage": "El gestor de archivos: por defecto navega TU BIBLIOTECA (video/audio/documents/images/downloads); con `set_provider` cambia a un servicio conectado en la nube. Para NAVEGAR usa open_folder (con folderId — un id de carpeta de la nube, o `video`/`audio`/`documents`/`images`/`downloads` para una carpeta local), go_up y go_home. Para CONTESTAR «¿tengo un contrato de Axa?» o «¿tengo descargada esa peli?» usa search_files: filtra la vista Y devuelve los que casan en `result.matches`. open_file ABRE el archivo: si es un vídeo o un audio local reproducible lo manda al reproductor correspondiente y lo enseña; si es una imagen o un documento local reproducible lo enseña dentro de este mismo widget; si es un fichero de la nube devuelve su `web_url` y decides tú qué hacer con él. Para GUARDAR un texto como fichero («guárdalo en mis archivos») usa save_document {name, text}: escribe el fichero en la biblioteca y abre la carpeta donde quedó — un texto largo que no cabe en un turno lo guarda el worker por esa misma acción, o con `save_to_library` desde la hoja `documento` si ya está en pantalla. rename_file/copy_file/delete_file SOLO funcionan en la biblioteca local (un servicio en la nube los rechaza con el motivo). Conectar Google Drive u OneDrive NO es de este widget: show_panel(panel='conectores', connector='gdrive'|'onedrive'); la biblioteca local funciona siempre, sin conectar nada. SECCIÓN TORRENTS (V2-764): torrent_search {query} busca en la red MeshKore y deja el CATÁLOGO en pantalla (NO descarga nada) — devuelve los primeros en `result.matches`, numerados; torrent_download {item} descarga uno del catálogo por número o título («la segunda», «la de 1080p») o {magnet} un enlace concreto; torrent_open {id} reproduce una descarga (vídeo → reproductor, audio terminado → música); torrent_save {id} la pasa a la biblioteca; torrent_remove {id} la cancela y borra el fichero. show_section cambia de sección (biblioteca | torrents) y de pestaña dentro de torrents (catalogo | descargas | semillas).",
   "actions": {
-    "sync_providers": {
+    "sync_providers": {"done_when": {"widget": "archivos", "field": "providers_stale", "is": "false"},
       "desc": "refresca qué servicios de archivos en la nube están registrados/conectados, para la fila de iconos",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
-    "refresh": {
+    "refresh": {"done_when": {"widget": "archivos", "field": "updated", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a leer lo que hay en la carpeta actual (o repite la búsqueda si hay una)",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
@@ -82,15 +80,15 @@
       },
       "ref": "folderId",
       "view": true,
-      "done_when_unreadable": "the card reports the folder's shown name, and a folder is asked by its id or a spoken name"
+      "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}
     },
-    "go_up": {"done_when_unreadable": "the card reports the folder's shown name, not the step it took",
+    "go_up": {"done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"},
       "direct": true,
       "desc": "sube a la carpeta de arriba",
       "payload": {},
       "view": true
     },
-    "go_home": {"done_when_unreadable": "the card reports the folder's shown name, not the step it took",
+    "go_home": {"done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la raíz del proveedor actual",
       "payload": {},
@@ -112,7 +110,7 @@
       "payload": {},
       "view": true
     },
-    "open_file": {"done_when": {"widget": "archivos", "field": "report.open", "expect": "present"},
+    "open_file": {"done_when": {"widget": "archivos", "field": "report.open", "expect": "changed"},
       "direct": true,
       "desc": "abre un archivo: si es local y reproducible, lo abre en su reproductor o lo enseña aquí; si es de la nube, devuelve su ficha y su enlace web",
       "payload": {
@@ -163,7 +161,7 @@
         }
       }
     },
-    "copy_file": {
+    "copy_file": {"done_when_unreadable": "the copy's name is the card's to choose, so no clause names it beforehand",
       "direct": true,
       "desc": "duplica un archivo de la biblioteca LOCAL, al lado del original",
       "payload": {
@@ -207,7 +205,7 @@
       "view": true,
       "done_when": {"widget": "archivos", "field": "report.storage", "is": "{provider}"}
     },
-    "show_section": {"done_when_unreadable": "a spoken section («mis descargas», «el catálogo») is mapped by the card, so no template names the section and tab it reports",
+    "show_section": {"done_when": {"any": [{"widget": "archivos", "field": "report.section", "expect": "changed"}, {"widget": "archivos", "field": "report.tab", "expect": "changed"}]},
       "direct": true,
       "desc": "CAMBIA de sección o de pestaña SIN tocar nada: «enséñame los torrents», «qué se está descargando», «las semillas», «vuelve a la biblioteca»",
       "payload": {
@@ -216,17 +214,15 @@
       },
       "view": true
     },
-    "torrent_search": {
+    "torrent_search": {"done_when": {"door": "answer", "reads": "its answer is the product: what it found or summed up, read nowhere else"},
       "desc": "BUSCA TORRENTS en la red y enseña el CATÁLOGO sin descargar: «búscame torrents de X», «tráeme un magnet de X», «pelis de esas que se descargan»",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "query": "qué buscar: título de la peli, serie, disco, programa…"
       },
       "view": true
     },
-    "torrent_download": {
+    "torrent_download": {"done_when_unreadable": "the download's id is the torrent service's, known only once it starts",
       "desc": "DESCARGA uno del catálogo de torrents por número o título («bájate la segunda», «la de 1080p») o un enlace magnet concreto",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "item": "número o parte del título del catálogo",
         "magnet": "opcional: un enlace magnet:?… concreto en vez de uno del catálogo"
@@ -243,7 +239,7 @@
       "ref": "id",
       "view": true
     },
-    "torrent_save": {
+    "torrent_save": {"done_when_unreadable": "the torrent service files it; the card shows its live rows, and the grammar reads a row's change only from a declared collection",
       "direct": true,
       "desc": "GUARDA una descarga de torrent TERMINADA en la biblioteca (para un formato no reproducible, o para quedársela)",
       "payload": {
@@ -251,7 +247,7 @@
       },
       "ref": "id"
     },
-    "torrent_remove": {
+    "torrent_remove": {"done_when_unreadable": "the torrent service drops it; the card shows its live rows, and the grammar reads a row's absence only from a declared collection",
       "direct": true,
       "desc": "CANCELA una descarga de torrent y BORRA el fichero — irreversible",
       "confirm_q": "¿Cancelo la descarga de «{item}» y borro el fichero? No se puede deshacer.",
@@ -261,7 +257,7 @@
       "ref": "id",
       "confirm": true
     },
-    "torrent_poll": {
+    "torrent_poll": {"done_when_unreadable": "the card's own poll of the torrent service: what it reads is shown, nothing is written",
       "direct": true,
       "desc": "refresca el progreso de las descargas de torrent",
       "payload": {}

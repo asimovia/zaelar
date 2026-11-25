@@ -72,10 +72,9 @@
     "resumen"
   ],
   "actions": {
-    "search_archive": {
+    "search_archive": {"done_when": {"door": "answer", "reads": "its answer is the product: what it found or summed up, read nowhere else"},
       "direct": true,
       "desc": "BUSCA en el ARCHIVO PERMANENTE de comunicaciones (todas las plataformas, entradas Y salidas — no caduca nunca) y DEVUELVE las coincidencias con su fecha para que TÚ contestes («¿cuándo me escribió el colegio?»; «¿le llegué a contestar?» → check_reply:true, que dice si hubo respuesta nuestra y cuándo). Una pregunta sobre mensajes PASADOS se contesta con esto, nunca de memoria",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "q": "string opcional (texto a buscar)",
         "sender": "string opcional (remitente, subcadena)",
@@ -522,10 +521,9 @@
       },
       "safe": true
     },
-    "peek": {
+    "peek": {"done_when": {"door": "answer", "reads": "its answer is the product: what it found or summed up, read nowhere else"},
       "direct": true,
       "desc": "LEE una conversación entera (hasta 40 mensajes guardados) y te la DEVUELVE para que TÚ la resumas, la analices o extraigas lo relevante («resume el grupo del viaje», «la esencia de esos correos») — sin abrir nada en pantalla y sin tocar la memoria. Si necesita más pasado: open + load_more primero",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "name": "string opcional (el chat/grupo tal como aparece; sin él usa la conversación abierta)",
         "limit": "int opcional (máx 40)"
@@ -533,7 +531,7 @@
       "view": true,
       "safe": true
     },
-    "chat_digest": {
+    "chat_digest": {"done_when": {"door": "answer", "reads": "its answer is the product: what it found or summed up, read nowhere else"}, "view": true,
       "direct": true,
       "desc": "ESTADO destilado por chat desde el archivo: acciones ABIERTAS, plazos y resumen («¿tengo que hacer algo de este grupo?», «¿tengo algo pendiente de mis grupos?»). Con chat devuelve su digest; sin chat, los chats con acciones abiertas",
       "payload": {
@@ -624,7 +622,7 @@
       },
       "safe": true
     },
-    "discard_draft": {
+    "discard_draft": {"done_when_unreadable": "a draft is a key of the card's drafts, which the grammar reads only as a whole",
       "event": "messaging.draft_discard",
       "desc": "DESCARTA un borrador: se borra y no se envía nada («tira ese borrador», botón «Descartar»).",
       "row_verb": true,

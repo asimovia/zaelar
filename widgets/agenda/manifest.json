@@ -125,10 +125,9 @@
         ]
       }
     },
-    "find_free": {
+    "find_free": {"done_when": {"door": "answer", "reads": "its answer is the product: what it found or summed up, read nowhere else"},
       "direct": true,
       "desc": "FINDS FREE TIME on a day or across days («find me a free 45 minutes tomorrow afternoon», «five free days in her vacation», «¿cuándo puedo verle?»): returns it and books NOTHING",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "date": "«mañana», a weekday or YYYY-MM-DD",
         "duration_min": "minutes needed",
@@ -174,7 +173,7 @@
         ]
       }
     },
-    "add_reminder": {
+    "add_reminder": {"done_when_unreadable": "the notice lives in the engine's scheduler, which no clause of the card reads",
       "direct": true,
       "desc": "un AVISO suelto, sin cita («recuérdame el miércoles renovar el seguro», «avísame en una hora»): el instante lo das tú en `notice_at`; si es para una CITA, va en `remind` de add_meeting",
       "payload": {
@@ -183,7 +182,7 @@
         "commitment_at": "YYYY-MM-DD HH:MM — cuándo ocurre lo que se recuerda, si lo dijo (opcional): el aviso nunca cae después"
       }
     },
-    "dedupe_meetings": {
+    "dedupe_meetings": {"done_when_unreadable": "which copy of each appointment stays is the card's choice, so no clause names it beforehand",
       "direct": true,
       "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias. Con title/date solo toca esas; sin nada, colapsa todos los duplicados del calendario",
       "ref": "title",
@@ -291,7 +290,7 @@
         "taskId": "string"
       }
     },
-    "drop_project": {
+    "drop_project": {"done_when": {"widget": "agenda", "collection": "projects", "where": {"id": "{projectId}", "status": "frozen"}},
       "direct": true,
       "desc": "congela un proyecto entero y descarta sus tareas pendientes",
       "payload": {
@@ -308,7 +307,7 @@
       "confirm": true,
       "confirm_q": "¿Vacío la agenda entera? Es permanente."
     },
-    "clear_range": {
+    "clear_range": {"done_when_unreadable": "the stretch keeps what he names in `keep`, and one clause cannot read «all gone but those»",
       "direct": true,
       "desc": "Borra las citas de UN TRAMO de fechas, conservando las que él nombre. Es la acción de «limpia esta semana», «quita todo lo de estos días» y, sobre todo, de cualquier orden con «menos» o «excepto». `from`/`to` admiten fechas habladas (hoy, mañana, el lunes); `keep` es lo que NO se toca, como nombre suelto o como {title, date, time}",
       "payload": {
@@ -330,11 +329,10 @@
       "view": true,
       "by_row": "open_meeting"
     },
-    "replan": {
+    "replan": {"done_when": {"widget": "agenda", "field": "plan", "expect": "changed"},
       "direct": true,
       "desc": "RECALCULA el plan del día con lo que hay ahora en la agenda y las tareas («replanifícame el día», «rehaz el plan»). No mueve ni borra ninguna cita",
       "hint": "recomputes today's plan; moves nothing",
-      "instant": "a recompute: the op's answer is the plan it computed, and no row changes",
       "payload": {},
       "safe": true
     },
@@ -478,7 +476,7 @@
         "errand_id": "string (opcional; sin él, la única propuesta pendiente)"
       }
     },
-    "decline_proposal": {
+    "decline_proposal": {"done_when_unreadable": "the answer travels back to whoever proposed it; no echo of it reaches this widget",
       "direct": true,
       "desc": "RECHAZA una cita propuesta que estaba esperando el visto bueno del operador. No se crea nada en el calendario y se cierra la gestión",
       "payload": {
@@ -500,7 +498,7 @@
       ],
       "done_when_unreadable": "the answer travels to the calendar provider; this widget does not read the organiser's copy"
     },
-    "set_default_calendar": {
+    "set_default_calendar": {"done_when_unreadable": "the default calendar is kept with the card's connection, which its view does not show",
       "direct": true,
       "desc": "elige en qué calendario de Google se crean las citas nuevas cuando el operador tiene varios",
       "payload": {
@@ -533,7 +531,7 @@
       },
       "confirm": false
     },
-    "restore": {
+    "restore": {"done_when": {"any": [{"widget": "agenda", "collection": "tasks", "where": {"title~": "{what}"}}, {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{what}"}}]},
       "direct": true,
       "desc": "DEVUELVE lo último que se borró de las tareas («restáuralo», «deshaz eso», «vuelve a ponerme la lista de la compra»). Sin argumentos deshace el último borrado; con `what` el más reciente que se llame así. Devuelve la fila tal cual estaba, con su mismo número",
       "payload": {
@@ -561,7 +559,7 @@
         "newName": "el nombre nuevo"
       }
     },
-    "clear_list": {
+    "clear_list": {"done_when_unreadable": "the list is named by its name or number, which only the card maps to its rows",
       "direct": true,
       "positional": true,
       "desc": "VACÍA una lista de tareas: se lleva todos sus ítems y la lista se queda. «Vacía la compra», «bórralo todo de la lista 2». Nunca sin decir CUÁL",
@@ -572,7 +570,7 @@
       "confirm": true,
       "confirm_q": "¿Vacío la lista «{item}»? Se van todos sus ítems."
     },
-    "delete_list": {
+    "delete_list": {"done_when_unreadable": "the list is named by its name or number, which only the card maps to its rows",
       "direct": true,
       "positional": true,
       "desc": "BORRA una lista de tareas ENTERA, con sus ítems. La lista «General» no se borra: se vacía",
