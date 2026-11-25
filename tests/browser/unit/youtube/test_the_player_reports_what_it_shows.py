@@ -43,7 +43,8 @@ def player(monkeypatch, tmp_path):
     db.update(videoId=VID, title="Never Gonna", channel="Rick", paused=False, muted=False)
     store.save("youtube", db)
     state.note_save("youtube", db)
-    monkeypatch.setattr(late_report, "_last_agent_order", {})
+    for _seam in ("_last_agent_order", "_order_row", "_settling", "_falsified"):   # every map the seam writes is given back
+        monkeypatch.setattr(late_report, _seam, {})
     yield
     state._reset_for_tests()
     screens._reset_for_tests()

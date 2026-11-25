@@ -30,7 +30,8 @@ def _isolate(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=6: io.BytesIO(
         json.dumps({"title": "Vídeo", "author_name": "Canal"}).encode()))
-    monkeypatch.setattr(late_report, "_last_agent_order", {})
+    for _seam in ("_last_agent_order", "_order_row", "_settling", "_falsified"):   # every map the seam writes is given back
+        monkeypatch.setattr(late_report, _seam, {})
     from i18n import langs
     monkeypatch.setattr(langs, "current_code", lambda: "es")   # the measured session spoke Spanish
 
