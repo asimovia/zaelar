@@ -1418,3 +1418,5 @@ _TOTAL_MAX += 13    # 2026-11-25 F-A (13.84): the prompt's ORDERS line says an a
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 13  # same cause
 _TOTAL_MAX += 10    # 2026-11-25 F-A (2.1836): the panel's and his controls' orders carry a seq the asking screen answers (`canvas._issue` by kind, `self_controls.apply_seq`, `acts_self` reads `circuit.order_done`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1  # same cause
+_TOTAL_MAX += 13    # 2026-11-25 F-A (2.1835): a read whose answer is the product declares its door as its truth on the widget path (`acts_widget._done`, the row's ending `met` in `data_ops`) — only a read may (T2)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 11  # same cause

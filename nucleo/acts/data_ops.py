@@ -249,10 +249,12 @@ def _write_ending(_row: str, wid: str, action_name: str, res, _spec_entry, _atte
         # V2-847 — `undeclared` is «It is done.», and for an act that LEAVES the machine nothing has said so:
         # with no end state to check it is `unverifiable` (said as done-but-unconfirmed), never success; nor for one
         # that declares why its end state cannot be read (`done_when_unreadable`): the row agrees with its receipt.
+        from nucleo.circuit import spec as _spec
         from widgets import effects as _fx
         _why = _fx.unattestable(wid, action_name)
-        _circuit.settle(row=_row, verdict="unverifiable" if _fx.leaves(wid, action_name) or _why else "undeclared",
-                        outcome=_why)
+        _door = "door" in (_spec.template_of(wid, action_name) or {})   # a read whose answer is the product: it answered
+        _circuit.settle(row=_row, verdict="met" if _door else "unverifiable" if _fx.leaves(wid, action_name) or _why
+                        else "undeclared", outcome=_why)
     elif _attested is None and _spec_entry.get("awaiting"):
         return                          # V2-884 A6: the app has not confirmed it yet — the circuit's pulse settles it
     elif _attested is not False:

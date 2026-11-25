@@ -108,7 +108,6 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
         return _begun(await asyncio.to_thread(_ask, card, action, payload))
     if mode != wactions.FAST:                              # its end lies outside its call: a task (CRIT-T2e)
         return _begun(await asyncio.to_thread(_task, card, action))
-    from nucleo import circuit
     from nucleo.acts import data_ops
     box: dict = {}                                         # the end state the door opened for this act
     res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload, spec_box=box))
@@ -117,12 +116,24 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if ok:
         await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}")
     got = receipt(card, res, ok)
-    if done := await asyncio.to_thread(circuit.receipt_done, box.get("entry"), ok):   # its effect, read back where it lives
+    if done := await asyncio.to_thread(_done, card, action, box.get("entry"), ok):   # its effect, read back where it lives
         got = {("card_done" if k == "done" else k): v for k, v in got.items()}   # a card's own `done` (a count) stays its
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
     return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got, **done,
                                                    "on_screen": await asyncio.to_thread(on_screen, card)},
                       _text_evidence(f"widget:{card}", got) if ok else ())
+
+
+def _done(card: str, action: str, entry, ok: bool) -> dict:
+    """The verdict of a direct act: its end state read back (`circuit.receipt_done`), or — an act whose manifest declares
+    its door as the truth (`{"door": …}`: a read whose answer is the product) — the door's own answer: met when it
+    answered, unmet when it refused."""
+    from nucleo import circuit
+    from nucleo.circuit import spec
+    tpl = spec.template_of(card.split("::", 1)[0], action)
+    if isinstance(tpl, dict) and "door" in tpl and circuit.receipt_waits():
+        return {"done": "met" if ok else "unmet"}
+    return circuit.receipt_done(entry, ok)
 
 
 def _begun(got: ToolResult) -> ToolResult:

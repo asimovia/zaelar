@@ -212,3 +212,25 @@ def test_with_the_switch_off_the_receipt_is_what_it_was(surface, monkeypatch):
 def test_a_cards_own_done_keeps_its_word_beside_the_verdict(surface, monkeypatch):
     got = _door(monkeypatch, answer={"ok": True, "done": 3}).data      # a card whose answer counts what it did
     assert got["done"] == "started" and got["card_done"] == 3
+
+
+# ── a read whose answer IS the product declares its door as the truth (`{"door": …}`, C4 on the widget path) ──────
+
+def test_a_read_declaring_its_door_is_met_when_it_answered_and_unmet_when_refused(surface, monkeypatch):
+    monkeypatch.setattr(spec, "template_of", lambda wid, action: {"door": "answer", "reads": "its answer is the product"})
+    assert _door(monkeypatch).data["done"] == "met"
+    assert _door(monkeypatch, ok=False).data["done"] == "unmet"
+
+
+_FX_TRUTH_IS_THE_SCREEN = ("present.mount", "output.start", "output.stop", "data.write", "external.send")
+
+
+@pytest.mark.parametrize("wid,action,sp", _ALL, ids=_IDS)
+def test_only_a_read_may_take_its_door_as_its_truth(wid, action, sp):
+    """T2: what is shown, sounds, is written or leaves is never judged by the door's own word."""
+    from widgets import effects
+    if not (isinstance(sp.get("done_when"), dict) and "door" in sp["done_when"]):
+        return
+    assert str(sp["done_when"].get("reads") or "").strip(), f"{wid}:{action}: `reads` says what the door answers"
+    bad = sorted(set(effects.of(wid, action)) & set(_FX_TRUTH_IS_THE_SCREEN))
+    assert not bad, f"{wid}:{action} declares its door as its truth, but it {bad}: read it where its effect lives"

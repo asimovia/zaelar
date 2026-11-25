@@ -136,3 +136,20 @@ def test_an_act_that_declares_its_end_unreadable_ends_unverifiable_never_it_is_d
     monkeypatch.setattr(circuit, "settle", lambda *a, **k: said.append(k))
     data_ops._write_ending("r1", "w_card", "w_nudge", {"ok": True}, None, None, False)
     assert said and said[0]["verdict"] == "unverifiable" and said[0]["outcome"] == "the far app keeps no trace of a nudge"
+
+
+def test_an_ending_outside_the_four_is_said_in_them(world):
+    _say(1, "")
+    e = _act()
+    circuit.settle(e, verdict="cannot")
+    assert circuit.confirm(e, wait_s=3.0) == "unmet"
+
+
+def test_a_read_whose_answer_is_the_product_ends_met(monkeypatch):
+    from nucleo.acts import data_ops
+    from nucleo.circuit import spec as _spec
+    monkeypatch.setattr(_spec, "template_of", lambda wid, action: {"door": "answer", "reads": "its answer"})
+    said = []
+    monkeypatch.setattr(circuit, "settle", lambda *a, **k: said.append(k))
+    data_ops._write_ending("r1", "w_card", "w_look", {"ok": True}, None, None, False)
+    assert said and said[0]["verdict"] == "met"
