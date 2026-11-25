@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 from loguru import logger
 
 from nucleo.workers.exit_risk import (  # noqa: F401 — the door's readers
-    _done_already, _lanes_of, _taken_out, asks_by_itself, family, klass, own_question, ready_question)
+    CONFIRMED_BY, _done_already, _lanes_of, _taken_out, asks_by_itself, family, his_own_words, his_rule, klass,
+    own_question, ready_question)
 
 
 @dataclass(frozen=True)
@@ -141,7 +142,10 @@ def taint_question(rec, kind: str, action: str, target: str, channel: str = "") 
 def gate(rec, payload: dict) -> Exit:
     """The exit door for one `widget_data` call of a worker (V2-931). A call that does not leave passes untouched.
 
-    Whether he is asked is read off the RISK the act's event type declares, never off its name: a type declared
+    Whether he is asked follows ONE order (the worker's confirmation step): HIS rule for the type and channel
+    (`allow` runs it, `never` refuses, `ask` asks); a sentence of his the call cites (`confirmed_by`) that the engine
+    recorded as his on this row — checked with no model, kept on the door's event; else the RISK the act's event type
+    declares, never its name: a type declared
     harmless (a group created with people he named) runs on his order, said once; a message — his words reaching a
     person — and any act of no declared type needs his confirmation: ONE question, the act's own («the message is ready
     — shall I send it to <person>?»), unless an errand's mandate covers the channel. Nothing re-derives where the
@@ -153,6 +157,10 @@ def gate(rec, payload: dict) -> Exit:
     wid, act, inner = _ob._resolve(payload or {})
     if not wid or not act or not leaves(wid, act):
         return Exit(payload)
+    cited = str((inner or {}).get(CONFIRMED_BY) or "").strip()      # the sentence of his the worker read as his yes
+    if CONFIRMED_BY in (inner or {}):                               # the door's own field: the card never sees it
+        inner = {k: v for k, v in inner.items() if k != CONFIRMED_BY}
+        payload = {**payload, "payload": inner}
     from widgets import contract as _contract     # an act that would refuse this call is said so before any question
     if (no := _contract.would_refuse(wid, act, inner)):
         why = str(no.get("message") or no.get("error") or "refused")
@@ -183,14 +191,19 @@ def gate(rec, payload: dict) -> Exit:
     if mandated:
         return Exit(go)
     cls = klass(wid, act, inner)
-    if not asks_by_itself(wid, act, inner):      # harmless by its declared type: his order is the yes, said once
+    if his_rule(cls) == "never":
+        return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
+    if cited and his_own_words(str(getattr(rec, "uid", "") or ""), cited):   # his words on this row confirm it
+        return Exit(go, released=True, why=f"his own words on this task: «{cited[:120]}»")
+    if not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
         try:
             from nucleo import consent
             if consent.class_policy(cls) == "never":
                 return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
         except Exception as e:  # noqa: BLE001
             logger.debug(f"exit_gate: his rule for {cls} unread ({e!r})")
-        return Exit(go, released=True, why="harmless by its declared type — his order is the yes")
+        return Exit(go, released=True, why="his rule allows it" if his_rule(cls) else
+                    "harmless by its declared type — his order is the yes")
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
     return Exit(out, question=ready_question(wid, act, inner, cls), on_yes=go)

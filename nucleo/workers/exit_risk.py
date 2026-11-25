@@ -38,13 +38,54 @@ def family(wid: str, act: str, inner: dict | None = None) -> str:
     return _evoc.says(declared or klass(wid, act, inner))
 
 
+def his_rule(cls: str) -> str:
+    """HIS standing rule for this type and channel — a row he wrote, never the factory's: `allow` · `ask` · `never`,
+    "" when he wrote none (the declared risk decides)."""
+    try:
+        import rules
+        from nucleo import consent
+        row = rules.deciding_rule(consent._anchors(cls)) if cls else None
+        v = str((row or {}).get("value") or "").strip().lower()
+        return v if row and row.get("source") != "default" and v in ("allow", "ask", "never") else ""
+    except Exception as e:  # noqa: BLE001 — his rules unread: the declared type stands
+        logger.debug(f"exit_risk: his rule for {cls} unread ({e!r})")
+        return ""
+
+
+#: The field of a leaving call that carries the sentence of HIS the worker read as his confirmation.
+CONFIRMED_BY = "confirmed_by"
+
+
+def his_own_words(uid: str, phrase: str) -> bool:
+    """Is `phrase` something HE said on this row — whole words in a row, accents and case aside — among what the engine
+    recorded as his: the sentence that commissioned it, what he added while it ran, what he answered? The one reader
+    of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance."""
+    try:
+        import re
+        from nucleo import matching
+        from nucleo.circuit import ask_trace, ledger
+        from nucleo.workers import task_record
+        st, flat = ledger.store(), lambda t: " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
+        said = flat(phrase)
+        row = (st.task_get(uid) or {}) if uid and said else {}
+        his = [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")] + [
+            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
+        ] if row else []
+        return any(f" {said} " in f" {flat(h)} " for h in his)
+    except Exception as e:  # noqa: BLE001 — unread: not his, he is asked
+        logger.debug(f"exit_risk: his words on {uid} unread ({e!r})")
+        return False
+
+
 def asks_by_itself(wid: str, act: str, inner: dict | None) -> bool:
-    """Does this leaving act ask him before it runs, by the RISK its event type declares
-    (`nucleo/events/vocabulary.asks_by_itself`)? A type declared harmless — reversible, carrying nothing he did not
-    say: a group created with people he named — runs on his order; anything else, and any act of no declared type,
-    asks once. His standing rule «ask» for that type still asks."""
+    """Does this leaving act ask him before it runs? HIS rule for the type and channel comes first (`his_rule`:
+    `allow` runs it, `ask` asks); with none, the RISK its event type declares (`nucleo/events/vocabulary`): a type
+    declared harmless — reversible, carrying nothing he did not say: a group created with people he named — runs on
+    his order; anything else, and any act of no declared type, asks once."""
     from nucleo.events import vocabulary as _evoc
     cls = klass(wid, act, inner)
+    if (mine := his_rule(cls)):
+        return mine != "allow"
     if not cls or _evoc.asks_by_itself(cls):
         return True
     try:

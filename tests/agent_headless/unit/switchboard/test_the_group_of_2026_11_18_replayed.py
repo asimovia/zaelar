@@ -120,6 +120,50 @@ def test_a_request_whose_act_already_landed_never_asks_about_it_again(world):
         "another request is asked: only the request that sent it is done with it"
 
 
+# ── the confirmation is a step with an order: his rule, his words on the task, else one question ───────────────
+SEND = {"widget_id": "mensajeria", "action": "send_to", "payload": {"contact": "Odile Varga", "text": "good night"}}
+
+
+@pytest.mark.parametrize("rule, verdict", [("allow", "released"), ("never", "refused"), ("ask", "ask"), ("", "ask")])
+def test_his_rule_for_the_type_decides_before_the_declared_risk(world, rule, verdict):
+    """«WhatsApps, without asking»: a rule HE wrote for the type lets it leave with no question (`never` refuses it);
+    the factory's own `allow` for a message is not his and still asks. Disarm: `asks_by_itself` reads the declared
+    risk first → his `allow` still asks → red."""
+    import rules
+    rules._reset_for_tests()
+    if rule:
+        rules.add(rules.class_scope("messaging.send_new"), "gate", "consent", rule, text="his rule for messages")
+    try:
+        ex = exit_gate.leave(world.rec("z-3", "tell Odile good night"), "widget_data", SEND)
+        assert ex.verdict == verdict, (ex.verdict, ex.question, ex.refused)
+    finally:
+        rules._reset_for_tests()
+
+
+def test_a_sentence_of_his_on_the_task_confirms_it_and_one_that_is_not_his_asks(world):
+    """«…and send it without asking me»: the worker cites the sentence it read as his yes; the door lets the act go
+    only when the engine recorded those words as HIS on this row (the order he gave, what he added, what he answered)
+    — no model — and keeps the sentence on its event. Disarm: the door trusts any cited sentence → red."""
+    from nucleo.circuit import ask_trace
+    from nucleo.workers import task_record
+    rec = world.rec("z-4", "tell Odile good night")
+    ts.task_patch("z-4", progress={"card": {"heard": "Tell Odile good night, and send it without asking me."}})
+    cite = lambda words: {**SEND, "payload": {**SEND["payload"], "confirmed_by": words}}   # noqa: E731
+    ex = exit_gate.leave(rec, "widget_data", cite("SEND IT without asking me"))
+    assert ex.verdict == "released" and "send it without asking me" in ex.why.lower(), (ex.verdict, ex.why)
+    assert "confirmed_by" not in ex.payload["payload"], "the door's own field never reaches the card"
+    made_up = exit_gate.leave(rec, "widget_data", cite("yes, go ahead and send it"))
+    assert made_up.verdict == "ask" and "confirmed_by" not in made_up.payload["payload"]
+    assert exit_gate.leave(rec, "widget_data", cite("it without")).verdict == "released", "whole words of his, in a row"
+    assert exit_gate.leave(rec, "widget_data", cite("end it")).verdict == "ask", "never a piece of a word"
+    task_record.said("z-4", "ok, let it go now")
+    ask_trace.keep_answer({"uid": "z-4"}, "venga, mándalo")
+    assert exit_gate.leave(rec, "widget_data", cite("let it go now")).verdict == "released"
+    assert exit_gate.leave(rec, "widget_data", cite("Venga, mandalo")).verdict == "released"
+    other = world.rec("z-5", "tell Odile good night")
+    assert exit_gate.leave(other, "widget_data", cite("venga, mándalo")).verdict == "ask", "another task's words are not this one's"
+
+
 def test_the_real_card_takes_its_draft_back(tmp_path, monkeypatch):
     from widgets import effects, store
     from widgets.contactos import data as cd

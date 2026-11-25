@@ -100,11 +100,29 @@ async def answered(answer, entry: dict | None, decision, corr_id: str, text: str
     said = decision(str(e0.get("question") or ""), text, kw.get("choice"), e0.get("options"), corr_id) \
         if e0 and asker.kind_of(e0) == asker.KIND_CONSENT else None
     took = await answer(corr_id, text, **kw)
+    if took:
+        keep_answer(e0, text)
     if took and said in (YES, NO):
         resolved_soon(str(e0.get("uid") or ""), e0, said)
     if took and said == NO:              # what the request wrote where he reads it does not outlive his no
         __import__("nucleo.request.send_errand", fromlist=["x"]).withdraw(str(e0.get("uid") or ""))
     return took
+
+
+#: The row slot of what he ANSWERED to the row's questions, in order: his own words about the request.
+ANSWERS = "his_answers"
+
+
+def keep_answer(entry: dict | None, text: str) -> None:
+    """His answer stays on the row: words of his the exit door can find when a worker cites them. Never raises."""
+    try:
+        uid, said = str((entry or {}).get("uid") or ""), " ".join(str(text or "").split())
+        if uid and said:
+            from nucleo.circuit import ledger
+            rows = list(ledger.store().artifact_get(uid, ANSWERS) or [])
+            ledger.store().artifact_put(uid, ANSWERS, (rows + [{"text": said[:400]}])[-12:])
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"ask_trace: his answer not kept on the row — {e!r}")
 
 
 def resolved_soon(uid: str, entry: dict | None, said: str) -> None:

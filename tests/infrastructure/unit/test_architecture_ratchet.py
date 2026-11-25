@@ -1504,3 +1504,7 @@ _TOTAL_MAX += 29     # same, measured
 _PACKAGE_CEILINGS["nucleo/switchboard"] += 8         # 2026-11-25 (2.1826, the operator's clarification): whoever drives the act reads the answer to its question — the manager's `is: yes|no` counts only on an inline row (its own one-step question), delivered as that declared answer; on a worker's row it is ignored (`act.deliver`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 4   # same cause: `_say` hands the pick on and gives a question that stayed open back with its two answers
 _TOTAL_MAX += 11     # same, measured
+_PACKAGE_CEILINGS["nucleo/workers"] += 54    # 2026-11-25 (2.1809, the operator's clarification): the confirmation is a step with an order — HIS rule for the type and channel first (`exit_risk.his_rule`: allow runs it, never refuses), then a sentence of his the call cites, checked with no model against what the engine recorded as his on that row (`exit_risk.his_own_words`, `confirmed_by`), else one question
+_PACKAGE_CEILINGS["nucleo/circuit"] += 18    # same cause: his answers stay on the row (`ask_trace.keep_answer`), one of the three places his words are read from
+_PACKAGE_CEILINGS["nucleo/cli"] += 1         # same: `confirm_send` asks that same reader
+_TOTAL_MAX += 73     # same, measured
