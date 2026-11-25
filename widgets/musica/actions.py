@@ -44,15 +44,9 @@ def _a_create_playlist(action: str, p: dict) -> dict:
     db["playlists"].append({"id": pid, "name": name, "art": "", "tracks": []})
     db["view"] = {"kind": "playlist", "id": pid}          # screen adapts to the new playlist
     _d._persist(db)
-    out = {"ok": True, "playlist": pid, "name": name, "empty": True}
-    # Teach through the seam (measured 2026-08-27: «save WHAT IS PLAYING in a list called Curro» ended as an
-    # EMPTY list — the model picks create_playlist by lexical match and stops). The model reads this
-    # result and the channel runs several data-ops per turn, so the hint lets it finish the job; with
-    # nothing playing, an empty list is the whole request and no hint is added.
-    if _d._current_track(db):
-        out["hint"] = ("la lista está VACÍA y ahora mismo suena algo: si el operador quería guardarlo, "
-                       "llama a add_to_playlist {playlist: '" + name + "'} sin canción y se añade la que suena")
-    return out
+    # An empty list is the whole request: keeping what plays in a list is add_to_playlist's (its desc says so), and a
+    # hint here made «create a list» also save the song playing, a task nobody asked for (circuit C03, 2026-11-25).
+    return {"ok": True, "playlist": pid, "name": name, "empty": True}
 
 
 def _a_add_to_playlist(action: str, p: dict) -> dict:
