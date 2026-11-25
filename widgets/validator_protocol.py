@@ -22,7 +22,7 @@ ITEM_CLASSES = ("add", "edit", "remove")
 #: A target is a SECTION (closed values), an ITEM (of a collection) or a STEP (a move with no value: more, back).
 KINDS = ("section", "item", "step")
 KEYS = {"collections", "targets", "acts", "internal", "card_only"}
-TARGET_KEYS = {"kind", "values", "his_own", "collection", "named_by", "under", "via", "args", "tabs", "lands_on",
+TARGET_KEYS = {"kind", "values", "his_own", "collection", "named_by", "under", "via", "args", "with", "tabs", "lands_on",
                "done_when", "done_when_unreadable"}
 #: A target that cannot be confirmed says why in at least this many characters (as `state_decl.STATIC_WHY`).
 UNREADABLE_WHY = 12
@@ -134,6 +134,8 @@ def _target_problem(name: str, t: dict, cols: dict, targets: dict, acts: dict) -
     allowed = {"value"} if kind == "section" else set(t.get("named_by") or cols.get(t.get("collection"), {}).get("named_by") or [])
     if kind != "step" and set(args) - allowed:
         return f"protocol.targets.{name}.args keys are {sorted(allowed)}"
+    if "with" in t and not _names(t.get("with")):
+        return f"protocol.targets.{name}.with lists the handler's payload fields that narrow where it goes (a filter)"
     tabs = t.get("tabs")
     if tabs is not None and not (isinstance(tabs, dict) and _names(tabs.get("values")) and isinstance(tabs.get("arg"), str)):
         return f"protocol.targets.{name}.tabs is {{values: [names], arg: <payload field>}}"

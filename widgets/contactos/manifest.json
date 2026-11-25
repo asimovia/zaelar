@@ -392,5 +392,38 @@
       }
     }
   },
-  "security": "standard"
+  "security": "standard",
+  "protocol": {
+    "collections": {
+      "contacts": {"home": "zaelar", "named_by": ["id", "name"]},
+      "groups": {"home": "zaelar", "named_by": ["id", "name"]}
+    },
+    "targets": {
+      "list": {"kind": "section", "values": ["person", "company", "place", "group", "agent"], "via": "show_view",
+               "args": {"value": "kind"}, "with": ["group", "source", "city", "favorites", "flag", "query", "hidden", "groupId", "unclassified"],
+               "lands_on": ["list"],
+               "done_when_unreadable": "the card reports the list screen, not the filter it shows"},
+      "contact": {"kind": "item", "collection": "contacts", "named_by": ["id"], "via": "show_contact", "args": {"id": "contactId"},
+                  "done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"},
+                                        {"widget": "contactos", "field": "report.selected", "expect": "present"}]}},
+      "members": {"kind": "item", "collection": "contacts", "named_by": ["id"], "via": "show_contact_members", "args": {"id": "contactId"},
+                  "done_when": {"widget": "contactos", "field": "report.screen", "is": "contact"}},
+      "sources": {"kind": "step", "via": "show_sources",
+                  "done_when": {"widget": "contactos", "field": "report.screen", "is": "sources"}}
+    },
+    "acts": {
+      "add_contact": {"class": "add", "collection": "contacts", "to": "add_contact"},
+      "edit_contact": {"class": "edit", "collection": "contacts", "by": "change",
+                       "to": {"fields": "update_contact", "channel": "set_channel", "favorite": "set_favorite", "flag": "set_flag",
+                              "alias": "set_alias", "phone": "add_phone", "email": "add_email", "agent": "set_agent",
+                              "hidden": "hide_contact", "link": "link_contact", "restored": "restore_contact",
+                              "merged": "merge_contacts", "split": "split_contact"}},
+      "remove_contact": {"class": "remove", "collection": "contacts", "to": "remove_contact"},
+      "add_group": {"class": "add", "collection": "groups", "to": "create_group"},
+      "edit_group": {"class": "edit", "collection": "groups", "by": "change", "to": {"renamed": "rename_group", "members": "add_to_group"}},
+      "remove_group": {"class": "remove", "collection": "groups", "to": "delete_group"},
+      "set": {"class": "set", "by": "what", "to": {"sync": "sync_contacts"}}
+    },
+    "internal": ["a2a_request", "a2a_accept", "a2a_decline", "a2a_grant", "a2a_revoke", "import_google", "message_group"]
+  }
 }

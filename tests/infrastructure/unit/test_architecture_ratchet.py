@@ -1444,3 +1444,5 @@ _PACKAGE_CEILINGS["widgets"] += 16        # same cause
 _PACKAGE_CEILINGS["widgets"] += 34        # 2026-11-25 widget protocol, pilot commit 1 (4.625): the format's validator (`widgets/validator_protocol.py`) had fit in the package's headroom, which the screens' one alarm (2.1834) then took
 _TOTAL_MAX += 19    # 2026-11-25 widget protocol, agenda's pass (4.625): a card whose screens are its views (`report.view`) names that field as its screen (`validator_protocol.screen_field`), and a section's `{placeholder}` reaches each of its values
 _PACKAGE_CEILINGS["widgets"] += 19        # same cause
+_TOTAL_MAX += 2     # 2026-11-25 widget protocol, contactos' pass (4.625): a target says which payload fields narrow where it goes (`with`: a list's filter)
+_PACKAGE_CEILINGS["widgets"] += 2         # same cause

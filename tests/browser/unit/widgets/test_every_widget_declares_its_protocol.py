@@ -26,7 +26,7 @@ from widgets import validator_protocol as vp
 ENGINE = Path(__file__).resolve().parents[4]
 
 #: Cards whose pass has not been made yet (2026-11-25). Shrinks only.
-_NO_PASS = {"activity", "archivos", "clock", "contactos", "documento", "fotos", "imagenes", "map",
+_NO_PASS = {"activity", "archivos", "clock", "documento", "fotos", "imagenes", "map",
             "markets", "musica", "navegador", "results", "search", "timer", "youtube"}
 
 #: How many actions each card offers the model today (`brief.offered_by_screen`, every screen). Only goes DOWN: the
