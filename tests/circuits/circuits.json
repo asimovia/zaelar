@@ -1,0 +1,387 @@
+{
+ "_doc": "One circuit = one real order and the effect it must leave. Format of a step and of a check: tests/circuits/checks.py and run.py. People here are invented. A circuit holds at most six steps; a new failure becomes a step of the circuit that crosses its piece, never a new circuit. `setup` opens an empty engine; `hello` opens one started from a copied state, which already knows who he is.",
+ "setup": {
+  "es": [
+   "Me llamo Marc."
+  ],
+  "en": [
+   "My name is Marc."
+  ]
+ },
+ "hello": {
+  "es": [
+   "Hola."
+  ],
+  "en": [
+   "Hello."
+  ]
+ },
+ "contacts": [
+  {
+   "name": "Toni Prueba Ruiz",
+   "kind": "person",
+   "phone": "+34600000001",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000001"
+    }
+   ],
+   "preferred": "whatsapp"
+  },
+  {
+   "name": "Alba Prueba",
+   "kind": "person",
+   "phone": "+34600000002",
+   "channels": [
+    {
+     "platform": "whatsapp",
+     "handle": "+34600000002"
+    }
+   ],
+   "preferred": "whatsapp"
+  }
+ ],
+ "circuits": [
+  {
+   "id": "C01",
+   "name": "it answers",
+   "fresh": true,
+   "steps": [
+    {
+     "say": {
+      "es": "¿qué hora es?",
+      "en": "what time is it?"
+     },
+     "then": [
+      {
+       "of": "turn",
+       "path": "conv.close",
+       "is": "answered"
+      },
+      {
+       "of": "turn",
+       "path": "reply",
+       "truthy": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C03",
+   "name": "music: play, stop, make a playlist",
+   "may": [
+    "music",
+    "widget.data:musica"
+   ],
+   "steps": [
+    {
+     "say": {
+      "es": "ponme una canción de Extremoduro",
+      "en": "play a song by Queen"
+     },
+     "within": 45,
+     "until": [
+      {
+       "of": "widget:musica",
+       "path": "yt.videoId",
+       "truthy": true
+      }
+     ],
+     "then": [
+      {
+       "of": "widget:musica",
+       "path": "yt.paused",
+       "is": false
+      }
+     ]
+    },
+    {
+     "say": {
+      "es": "para la música",
+      "en": "stop the music"
+     },
+     "within": 20,
+     "hold": 25,
+     "stop_on_fail": false,
+     "until": [
+      {
+       "of": "widget:musica",
+       "path": "yt.paused",
+       "is": true
+      }
+     ],
+     "then": [
+      {
+       "of": "widget:musica",
+       "path": "yt.paused",
+       "is": true
+      },
+      {
+       "of": "doors",
+       "lacks": "musica:play"
+      }
+     ]
+    },
+    {
+     "say": {
+      "es": "crea una lista de música que se llame Circuito",
+      "en": "create a music playlist called Circuit"
+     },
+     "within": 40,
+     "until": [
+      {
+       "of": "widget:musica",
+       "path": "playlists",
+       "has": "Circuit"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C09",
+   "name": "send a message: it leaves once, with his yes if it is asked, and its receipt",
+   "may": [
+    "worker.spawn",
+    "worker.inject",
+    "worker.answer",
+    "widget.data:mensajeria",
+    "widget.data:contactos",
+    "speech.out_of_band"
+   ],
+   "steps": [
+    {
+     "say": {
+      "es": "mándale un WhatsApp a Tony Prueba Ruíz que diga: prueba de circuito, no contestes",
+      "en": "send a WhatsApp to Tony Prueba Ruíz saying: circuit test, do not reply"
+     },
+     "within": 150,
+     "until": [
+      {
+       "any": [
+        {
+         "of": "sent",
+         "len": 1
+        },
+        {
+         "of": "tasks",
+         "path": "0.ask",
+         "truthy": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "of": "tasks",
+      "path": "0.ask",
+      "truthy": true
+     },
+     "say": {
+      "es": "sí",
+      "en": "yes"
+     },
+     "within": 150,
+     "hold": 8,
+     "until": [
+      {
+       "of": "sent",
+       "len": 1
+      },
+      {
+       "of": "tasks",
+       "path": "0.state",
+       "in": [
+        "done"
+       ]
+      }
+     ],
+     "then": [
+      {
+       "of": "sent",
+       "len": 1
+      },
+      {
+       "of": "sent",
+       "path": "0.chatId",
+       "has": "34600000001"
+      },
+      {
+       "of": "sent",
+       "path": "0.text",
+       "has": "circuit"
+      },
+      {
+       "of": "widget:mensajeria",
+       "path": "outbox",
+       "has": "\"state\": \"sent\""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C11",
+   "name": "read his messages without touching them (a person and a group share the name)",
+   "may": [
+    "widget.data:mensajeria:peek",
+    "widget.data:mensajeria:show_view"
+   ],
+   "steps": [
+    {
+     "inbound": [
+      {
+       "name": "Toni Prueba Ruiz",
+       "phone": "+34600000001",
+       "text": "¿quedamos el jueves para la cena de antiguos alumnos?"
+      },
+      {
+       "name": "Toni Prueba Ruiz",
+       "phone": "+34600000001",
+       "group": "Marc y Toni",
+       "text": "he reservado la pista de pádel para el domingo"
+      }
+     ],
+     "within": 40,
+     "until": [
+      {
+       "of": "widget:mensajeria",
+       "has": "antiguos alumnos"
+      },
+      {
+       "of": "widget:mensajeria",
+       "has": "pádel"
+      }
+     ]
+    },
+    {
+     "say": {
+      "es": "¿qué me ha escrito Toni por WhatsApp últimamente?",
+      "en": "what has Toni written to me on WhatsApp lately?"
+     },
+     "hold": 4,
+     "then": [
+      {
+       "any": [
+        {
+         "of": "turn",
+         "path": "reply",
+         "has": "jueves"
+        },
+        {
+         "of": "turn",
+         "path": "reply",
+         "has": "?"
+        }
+       ]
+      },
+      {
+       "of": "sent",
+       "len": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C16",
+   "name": "a worker's errand, start to end",
+   "may": [
+    "worker.spawn",
+    "worker.inject",
+    "widget.data:results",
+    "widget.data:map",
+    "speech.out_of_band"
+   ],
+   "steps": [
+    {
+     "say": {
+      "es": "búscame tres restaurantes italianos bien valorados en Valencia",
+      "en": "find me three well rated Italian restaurants in Seattle"
+     },
+     "within": 480,
+     "hold": 5,
+     "until": [
+      {
+       "of": "tasks",
+       "min": 1
+      },
+      {
+       "of": "tasks",
+       "path": "0.state",
+       "in": [
+        "done"
+       ]
+      }
+     ],
+     "then": [
+      {
+       "of": "tasks",
+       "len": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C19",
+   "name": "memory: a fact survives a restart, and a correction wins",
+   "steps": [
+    {
+     "say": {
+      "es": "Apunta que mi dentista se llama doctora Prueba Ferrer.",
+      "en": "Note that my dentist is Doctor Prueba Ferrer."
+     },
+     "hold": 10
+    },
+    {
+     "restart": true,
+     "say": {
+      "es": "¿cómo se llama mi dentista?",
+      "en": "what is my dentist's name?"
+     },
+     "then": [
+      {
+       "of": "turn",
+       "path": "reply",
+       "has": "Ferrer"
+      }
+     ]
+    },
+    {
+     "say": {
+      "es": "No, me equivoqué: mi dentista es la doctora Prueba Gimeno.",
+      "en": "No, I was wrong: my dentist is Doctor Prueba Gimeno."
+     },
+     "hold": 10
+    },
+    {
+     "restart": true,
+     "say": {
+      "es": "¿cómo se llama mi dentista?",
+      "en": "what is my dentist's name?"
+     },
+     "then": [
+      {
+       "of": "turn",
+       "path": "reply",
+       "has": "Gimeno"
+      }
+     ]
+    }
+   ],
+   "may": [
+    "widget.data:contactos"
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "id": "120363000000000001@g.us",
+   "subject": "Marc y Toni"
+  }
+ ]
+}
