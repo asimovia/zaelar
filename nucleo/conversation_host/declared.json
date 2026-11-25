@@ -822,7 +822,7 @@
    }
   },
   "task_say": {
-   "act": "errand.answer", "done_when": {"door": "task", "reads": "the task row the door re-reads"},
+   "act": "errand.answer", "done_when": {"started": "his words reach the task: what they release is judged at its close"},
    "door": "task",
    "op": "say",
    "about": "his words to an open task, by its #number in OPEN — or to one that ENDED a moment ago (OPEN lists it as ended), which brings that same task back with what it kept — only when they are about what that task DOES: they answer its question, authorize or refuse it (is: yes or no), give or change a fact of it (is: answer or add). A remark about you, a question about how it is going, a greeting or something new are NOT for it. In doubt, do not use this: answer him yourself",
@@ -946,12 +946,13 @@
   "shortcut"
  ],
  "cover": {
-  "_comment": "The line said while a voice answer works (`cover.cover_line`): the class of each tool the model calls first (a read not named here is a look; an act not named here is an act), and the classes of the catalog a chosen line may come from for each — a short acknowledgement fits every one. The classes are the pack's: short = fillers, act = fillers_action, the rest covers_<class>.",
+  "_comment": "The line said while a voice answer works (`cover.cover_line`): the class of each tool the model calls first (a read not named here is a look; an act not named here is an act), and the classes of the catalog a chosen line may come from for each — a short acknowledgement fits every one, and an act that only hands his words on (`task_say`) is named `short`: its line never says it is doing what those words may or may not release. The classes are the pack's: short = fillers, act = fillers_action, the rest covers_<class>.",
   "tools": {
    "search": ["web_search", "show_images"],
    "recall": ["recall"],
    "long": ["start_task", "build_widget", "reopen_task"],
-   "wait": ["a2a_send", "a2a_connect", "cluster_send", "connect_cluster"]
+   "wait": ["a2a_send", "a2a_connect", "cluster_send", "connect_cluster"],
+   "short": ["task_say"]
   },
   "fields": {
    "short": "fillers",
@@ -978,7 +979,8 @@
    "recall": ["recall", "look", "short"],
    "act": ["act", "short"],
    "long": ["long", "act", "short"],
-   "wait": ["wait", "act", "short"]
+   "wait": ["wait", "act", "short"],
+   "short": ["short"]
   }
  },
  "route_class": {

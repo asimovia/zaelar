@@ -6,7 +6,8 @@ every act declares what it is judged by (`done_when`) and its receipt carries th
   · a canvas order is the screens' answer to its `seq` (`circuit.order_done`): answered → `met`, nothing to do →
     `met` with its `why`, refused → `unmet`, no answer in time → `started`;
   · a screen order no screen answers yet (the panel, his controls) → `started`, never `met`;
-  · a door that re-reads what it wrote, or takes the provider's acceptance → `met`; an act that only begins → `started`;
+  · a door that re-reads what it wrote, or takes the provider's acceptance → `met`; an act that only begins → `started`
+    — every act that opens a task or hands his words to one, whatever its door re-read;
     nothing to read → `unverifiable`; any refused act → `unmet`;
   · with `circuit.receipt_waits` off, the receipt is exactly what it was.
 Where an act may claim its door as its truth is bounded (T2): never for what is shown, sounds or is written in his apps.
@@ -56,6 +57,17 @@ def test_what_reaches_the_screen_is_read_on_the_screen(name):
         assert kind in ("canvas", "screen", "unreadable"), f"{name} reaches his screen: its door's word is no truth"
     if kind == "canvas":
         assert a["door"] == "canvas"
+
+
+def test_an_act_that_starts_or_speaks_to_a_task_only_begins():
+    """His yes handed to a send's question came back `done: met` (the door had re-read the row it delivered to) and the
+    model said «sent» — three seconds before the worker's send was refused. What a task does with his words ends at ITS
+    close, so every act that opens a task or speaks to one (`route_class` B and C) declares `started`, never its door."""
+    from nucleo.conversation_host.declared import declared
+    table = declared()["route_class"]
+    for name in (*table["B"], *table["C"]):
+        assert _kind(acts.ACTS[name]["done_when"]) == "started", \
+            f"{name} hands work to a task: its receipt says it began, the task's close says it is done"
 
 
 # ── the receipt, act by act ────────────────────────────────────────────────────────────────────────────────────

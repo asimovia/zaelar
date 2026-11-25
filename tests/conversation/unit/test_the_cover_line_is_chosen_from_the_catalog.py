@@ -55,9 +55,17 @@ def test_a_choice_that_does_not_fit_the_tool_gives_way_to_the_tools_class(monkey
     assert cover.cover_line("w_x", "web_search") in _pool("search")
 
 
+def test_words_handed_to_a_task_are_never_covered_by_a_line_that_says_it_is_doing_it(monkeypatch):
+    """«Vale, lo hago…» sounded over a `task_say` whose yes was then refused as not his: the act only hands his words
+    on, so even a sure choice of an «I'm doing it» line gives way to a bare acknowledgement."""
+    monkeypatch.setattr(cover, "_choose", lambda text, code: (_pool("act")[-1], "act"))
+    cover.cover_line("w_x", "")
+    assert cover.cover_line("w_x", "task_say") in _pool("short")
+
+
 @pytest.mark.parametrize("tool,cls", [("web_search", "search"), ("start_task", "long"), ("a2a_send", "wait"),
                                       ("read_widget", "look"), ("recall", "recall"), ("close_widget", "act"),
-                                      ("", "short")])
+                                      ("task_say", "short"), ("", "short")])
 def test_without_jev_the_tools_class_picks(monkeypatch, tool, cls):
     monkeypatch.setattr(cover, "_choose", lambda text, code: None)
     assert cover.cover_line("w_x", tool) in _pool(cls)
