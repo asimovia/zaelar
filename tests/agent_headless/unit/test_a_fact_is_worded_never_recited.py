@@ -79,6 +79,25 @@ def test_every_line_of_a_send_has_its_fact():
     assert "{why}" in wording.FACTS["send_failed"] and "NOT" in wording.FACTS["send_failed"]
 
 
+#: what a line about HIS request never names: the host it runs on
+HOST = ("computer", "machine", "busy", "memory", "ordenador", "máquina", "justo", "memoria")
+
+
+def test_what_has_not_started_is_told_as_his_request_never_as_the_hosts_state():
+    """«The computer is very busy» said why the engine held his request, and nothing he could do with it. A request
+    held at the gate is told as what happens to IT — not started yet, it starts by itself, he can have it started now —
+    in the fact the model words and in each language's own line (the example and the last resort)."""
+    from i18n import langs
+    told = {f"fact {k}": wording.FACTS[k] for k in ("kept_until_start", "starting_anyway", "still_held")}
+    told |= {f"{code} {k}": str(langs.words(k, code) or "") for code in ("en", "es")
+             for k in ("kept_until_start", "starting_anyway", "still_held")}
+    assert all(told.values()), [k for k, v in told.items() if not v]
+    named = {k: [w for w in HOST if w in v.lower()] for k, v in told.items()}
+    assert not any(named.values()), {k: v for k, v in named.items() if v}
+    for k in ("kept_until_start", "still_held"):
+        assert "NOT started" in wording.FACTS[k] and "start it right now" in wording.FACTS[k]
+
+
 def test_the_receipts_line_and_the_switchboards_line_are_the_models(model, monkeypatch):
     from nucleo.pulse import notices
     from nucleo.request import send_receipt
