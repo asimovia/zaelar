@@ -1389,3 +1389,6 @@ _PACKAGE_CEILINGS["voice"] += 2           # same cause
 _TOTAL_MAX += 218   # 2026-11-25 prompt composer F5 (13.192): FOCUS — what his memory holds about his last exchange, read by the engine through the memory's one door and put last in the tail (`conversation/manager/focus.py`: the query, the lexical read while he speaks, the read waited `focus_ms` at his close, the floor and what is not said twice); the ear's `tentative`; the retriever's relevance apart from its score (`similarity`, `lexical_share` over the FTS channel's own terms), scored against his words now while the last exchange searches (`score_with`, one embedding call, `channels.vectors_of`), and a named embedding budget held with any embedder
 _PACKAGE_CEILINGS["conversation"] += 171  # same cause
 _PACKAGE_CEILINGS["memory"] += 46         # same cause
+_TOTAL_MAX += 21    # 2026-11-25 prompt composer F5 on his engine: FOCUS came late on every turn — the door read two lanes and each paid its own embedding of the same query; a real backend's answer is now kept a moment (`embeddings._recent`), and FOCUS's embedding leaves the lanes their share of `focus_ms` (`focus.LANES_MS`)
+_PACKAGE_CEILINGS["memory"] += 17         # same cause
+_PACKAGE_CEILINGS["conversation"] += 4    # same cause

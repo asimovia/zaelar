@@ -124,6 +124,7 @@ def reset():
     global _backend, _fastembed_model, _active_dim, _resolved_at, _forced, _ollama_busy, _ollama_timeout
     _backend, _fastembed_model, _active_dim, _resolved_at, _forced = None, None, None, 0.0, False
     _ollama_busy = _ollama_timeout = False
+    _recent.clear()
 
 
 def _active_model_name() -> str:
@@ -139,6 +140,12 @@ def _active_model_name() -> str:
     return ""
 
 
+#: what a real backend answered is kept this long: a read through several lanes (the reading door's memory and its
+#: dialogue) asks for the same query's embedding once per lane, and pays ONE call. A degraded answer is never kept.
+RECENT_S, RECENT_MAX = 60.0, 256
+_recent: dict = {}
+
+
 def embed_batch(texts: list[str]) -> list[list[float]]:
     """Embeddings of a list of texts, always `dim()`-wide and L2-normalised. A live failure of the real backend
     degrades to hashing ONLY as the return value, flagged in `last_degraded` — never for the persistent index."""
@@ -147,6 +154,11 @@ def embed_batch(texts: list[str]) -> list[list[float]]:
         return []
     _resolve_backend()
     d = dim()
+    keys, now = [(_backend, _active_model_name(), d, t) for t in texts], time.monotonic()
+    kept = [_recent.get(k) for k in keys]
+    if _backend != "hash" and all(v and now - v[0] < RECENT_S for v in kept):
+        last_degraded = False
+        return [v[1] for v in kept]
     out: list[list[float]] | None = None
     if _backend == "cloud":
         out = _cloud_embed(texts)
@@ -159,7 +171,12 @@ def embed_batch(texts: list[str]) -> list[list[float]]:
     _report_live_outcome(degraded=last_degraded)
     if out is None:
         out = [_hash_embed(t, d) for t in texts]
-    return [_l2_normalize(_fit_dim(v, d)) for v in out]
+    vecs = [_l2_normalize(_fit_dim(v, d)) for v in out]
+    if not last_degraded and _backend != "hash":
+        if len(_recent) > RECENT_MAX:
+            _recent.clear()
+        _recent.update({k: (now, v) for k, v in zip(keys, vecs)})
+    return vecs
 
 
 def _report_live_outcome(*, degraded: bool) -> None:

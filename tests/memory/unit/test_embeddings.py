@@ -201,3 +201,15 @@ def test_ante_la_DUDA_se_defiende(monkeypatch):
                         lambda: (_ for _ in ()).throw(OSError("disco ilegible")))
     emb.reset()
     assert emb.active_backend() == "ollama"
+
+
+def test_a_query_read_through_several_lanes_pays_one_call(monkeypatch):
+    """The reading door embeds the same query once per lane: what a real backend answered is kept a moment."""
+    calls = []
+    monkeypatch.setattr(emb, "_resolve_backend", lambda: None)
+    monkeypatch.setattr(emb, "_backend", "cloud")
+    monkeypatch.setattr(emb, "dim", lambda: 4)
+    monkeypatch.setattr(emb, "_cloud_embed", lambda texts: calls.append(list(texts)) or [[1.0, 0, 0, 0] for _ in texts])
+    assert emb.embed("w_perro") == emb.embed("w_perro") and calls == [["w_perro"]]
+    emb.embed_batch(["w_perro", "w_gato"])
+    assert calls[-1] == ["w_perro", "w_gato"]                           # a text it has not seen: the whole batch asks

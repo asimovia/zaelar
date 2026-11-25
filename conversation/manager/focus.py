@@ -34,6 +34,9 @@ QUERY_CHARS = 600
 HEARD_CHARS = 200
 #: the newest rows of each table read to find the last exchange: a bounded read
 EXCHANGE_ROWS = 8
+#: of the wait at his close, what the lanes' own reads keep after the embedding (measured: tens of ms): the embedding
+#: gets the rest, so past it the lexical channel still answers inside `focus_ms`
+LANES_MS = 60
 
 
 def query(turns: list[dict], words: str) -> str:
@@ -95,7 +98,8 @@ async def read(conv: "Conversation", batch: tuple, turns: list[dict]) -> tuple[l
     meta["early"] = pre is not None
     t0 = conv.clock.mono_ms()
     try:
-        lines = await asyncio.wait_for(conv.memory.recall(conv.account, q, k=K, budget_ms=conv.cfg.focus_ms,
+        lines = await asyncio.wait_for(conv.memory.recall(conv.account, q, k=K,
+                                                          budget_ms=max(conv.cfg.focus_ms - LANES_MS, 1),
                                                           line_chars=LINE_CHARS, score_with=words),
                                        conv.cfg.focus_ms / 1000)
     except asyncio.TimeoutError:

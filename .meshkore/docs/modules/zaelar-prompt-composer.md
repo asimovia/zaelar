@@ -199,6 +199,10 @@ where the model reads it last. `conversation/manager/focus.py`.
   12 phrases, each after an exchange on its topic and after an unrelated one): what was his scored 0.53–1.0, what was
   nothing of his at most 0.32. The `composed` event always says the highest relevance read and how many lines stayed
   under the floor, block or not: the number is tuned on his account, not fixed from twelve phrases.
+- One embedding per read: the door reads two lanes (his memory, the dialogue), and what a real embedder answered is
+  kept a minute (`embeddings._recent`), so the second lane pays no call. At his close the embedding gets `focus_ms`
+  minus the lanes' share (`focus.LANES_MS`, 60): past it, the lexical channel still answers in time. Measured on his
+  engine before this: every read came late (two embeddings of ~200 ms each against 250).
 - A read that names its embedding budget is held to it whatever the embedder (`retriever._embed_query`; before, a
   remote embedder was waited for whatever the caller said).
 - **Nothing said twice**: never a row HIM carries (by the id `him()` returns in its block's `ref`), never today's
