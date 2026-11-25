@@ -1536,3 +1536,7 @@ _PACKAGE_CEILINGS["widgets"] += 18       # 2026-11-25 (2.1809, live pass): an or
 _TOTAL_MAX += 18     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 13       # 2026-11-25 (2.1809, the review): the name of an accepted order reaches its owner in the route's OWN field (`contract.ORDER_REF`, read by `outbound.ref_for`) — never the payload's `ref`, which the messaging card reads as its composer's Send — and the group acts are named the same way
 _TOTAL_MAX += 13     # same, measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 2              # 2026-11-25 (13.170, live pass): a task that comes back is told the confirmation step in the one wording its method has (`worker_brief.confirm_step`), and reopening by his words is acknowledged like any hand-over (`says: cover`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1    # same cause
+_PACKAGE_CEILINGS["conversation"] += 1                # 2026-11-25 (13.171, live pass): an answer that only handed his words on always has its acknowledgement — a choice that came late is asked again (`cover.handed`)
+_TOTAL_MAX += 4      # same, measured

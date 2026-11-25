@@ -231,3 +231,23 @@ def test_words_the_task_did_not_take_are_the_models_to_say(store):
     h.typed("w1", 100, ep="d1")
     h.settle()
     assert _texts(h) == ["w_shall I?"]
+
+
+def test_a_handed_typed_turn_always_has_its_acknowledgement(store):
+    """The choice of the line came late (the host's first answer waits for its chooser): a turn that only handed his
+    words on is never left with no reply — the line is asked again and the host's second answer, its picker's, is
+    said. Disarm: `cover.handed` asks once → an empty reply → red."""
+    words = _Words()
+    h = _handed(store, [[ToolCall("t1", "task.start", {"task": "#3"})], [reply("w_sent it")]])
+    h.conv.words = words
+    calls = []
+
+    def cover(near, hint=""):
+        calls.append(hint)
+        if len(calls) == 1:
+            time.sleep(h.conv.cfg.cover_pick_ms / 1000 + 0.2)     # the first choice: past its bound
+        return "w_cover"
+    words.cover = cover
+    h.typed("w1", 100, ep="d1")
+    h.settle()
+    assert _texts(h) == ["w_cover"] and len(calls) == 2, (_texts(h), calls)

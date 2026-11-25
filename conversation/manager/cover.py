@@ -84,7 +84,9 @@ async def handed(conv: "Conversation", r: "Running", batch, steps: list) -> None
     model's words about it. Whoever took them tells him the rest."""
     from conversation.manager import run
     hint = next(c.name for c, _res in reversed(steps) if getattr(c, "call_id", "") not in run.PSEUDO)
-    line = "" if r.cover_said else await _line(conv, r, hint)
+    # an answer that only handed his words on always has its acknowledgement: a choice that came late is asked again,
+    line = "" if r.cover_said else (await _line(conv, r, hint) or await _line(conv, r, hint))   # and the host's
+    # second answer is its picker's (no model: `Words.cover` never waits twice for one question)
     _emit(conv, "command", r, command=HANDED, said=bool(line), covered=r.cover_said)
     if line:
         await run._publish(conv, r, batch, line, run._real(steps))
