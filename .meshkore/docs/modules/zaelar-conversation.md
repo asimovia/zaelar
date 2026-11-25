@@ -135,8 +135,8 @@ id, reopen a finished one, stop one by the one cancel door, cancel a scheduled j
 in. Before the model is called, his words pass the host's `Route` (`routing.py`), which keeps the batch and decides nothing:
 only a verbatim shortcut acts there, as the declared call the model would make; an open process gets his words only by
 the model's `task_say(#n)`. A message is a worker's task like any act that leaves (`widget_action` or `start_task`,
-named without fields and opened with his words): nothing leaves before his yes at the exit door, read for the question
-he heard by its `ask_id`. What leaves goes by a declared lane (`connectors/exit.LANES`: his hand on a card, a task's
+named without fields and opened with his words): nothing leaves before his yes to the exit door's one question, and
+that yes is decided at the question's answer door alone — the model hands his words over and acknowledges, no more. What leaves goes by a declared lane (`connectors/exit.LANES`: his hand on a card, a task's
 worker's act, an errand's mandate, a calendar invitation); an order by no declared lane is held. His words of every answered batch are filed by the
 memory agent (`record.py`, typed or voice as they came; a batch closed silent is never filed), and a note he leaves for
 support is an act of its own (`note_for_support`): his words kept on the timeline, nothing else done. The agent
@@ -193,7 +193,9 @@ class of the tool the model called (`declared.json` → `cover`), else the pack'
 voice, once per request, only where there is work: before the first tool of a step with no word of the answer before
 it — a late first token alone is no work; a choice later than `cover_pick_ms`, or a typed question, says nothing.
 Its `says` row has `origin: cover`: it answers nothing, so it is never the line his next words or his yes are read
-against, and its end is not the answer's. The lines owed by voice that nobody took yet are in the state as ARRIVED
+against, and its end is not the answer's. One answer IS the cover alone: when every act of a run only handed his
+words on (its receipt `says: cover` — `task_say`), the model's reply is not said — the cover that sounded at the
+seam stands, or the same line goes out as the reply when it did not sound (`cover.handed`, a silent close `handed`). The lines owed by voice that nobody took yet are in the state as ARRIVED
 (`Owed.arrived`, their keys in the block's ref): the model's answer published with them in view settles them (`Owed.settle`);
 a free moment still says them as they are.
 

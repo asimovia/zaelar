@@ -1003,10 +1003,11 @@ unconfirmed is never done. `widgets/background.py` runs a widget's declared cycl
 - `nucleo/circuit/asker.py` — THE asker: a worker's question, a door's consent ASK, a card's irreversible act waiting
   for his yes (`request/consent_ask.ask_consent`, V2-857) and the manager's own question about a door's act make the
   row wait with an `ask_id` and one `ask` event; a spoken answer reaches its row by the model's `task_say` over the
-  board of open processes (`nucleo/switchboard/`), `POST /api/tasks/{id}/answer` a screen one (criteria §4b).
+  board of open processes (`nucleo/switchboard/`), unread, `POST /api/tasks/{id}/answer` a screen one (criteria §4b);
+  `nucleo/cli/worker_api_answer.py` is the answer door that decides what the question held.
   `nucleo/request/clarify_end.py` — a clarification ends with its conversation (moved on / expired), one `ask_closed`.
   `nucleo/request/send_errand.py` — the worker's method for ONE act that leaves (a message, a group act, an
-  invitation): who each person is, the declared fields, one yes at the exit door. `nucleo/request/send_receipt.py` — the final line of a send is the connector's receipt.
+  invitation): who each person is, the declared fields, one yes at the exit door. `nucleo/request/send_receipt.py` — the final line of a send is the connector's receipt, read off the order's own outbox row.
 - `nucleo/request/inline_answer.py` — the one `rerun` door every bound answer crosses (split from `inline_ask.py`,
   which keeps the ask and `claim`).
 - `nucleo/workers/prompts/playbook.py` + `catalog.py` — the worker's method (nine checkpoints), the playbook catalogue

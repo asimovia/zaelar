@@ -516,10 +516,16 @@ through `nucleo/circuit/asker.py`: the row waits for `user_answer` with an `ask_
 the processes panel, with a way to answer. A screen answer carries its `ask_id` (`POST /api/tasks/{id}/answer`). His
 spoken words are never routed before the model: the switchboard's board (`nucleo/switchboard/board.open_processes`:
 every live worker session and every row waiting on his answer) is the model's numbered OPEN block, and his words reach
-process N only by the model's `task_say(#n)` (`switchboard/act.deliver`, as he said them). The worker's process ENDS after asking; the answer resumes THAT session by
+process N only by the model's `task_say(#n)` (`switchboard/act.deliver`, as he said them and unread). The model only
+points and acknowledges: what a question held is decided at its answer door alone (`nucleo/cli/worker_api_answer.py`:
+the screen's pick, or a reply that IS one of its two declared answers while it is the last question he was told and
+its row is inside its deadline); any other words resume the worker that asked, which reads them. A question of the
+worker's own inherits the act its row's question retained and he never decided, and a question the pulse relays by
+voice is marked `said` on its durable entry. The worker's process ENDS after asking; the answer resumes THAT session by
 id in its stored cwd, re-briefed from the row (`nucleo/cli/worker_api_resume.py`). An answer about an act that leaves
 and needs composing hands the row to one Brain Worker with the `message` playbook (`nucleo/request/answered_task.py`).
-A `user_answer` wait ends at his rule (`answer_wait_days`, default 7) through `settle(cancelled)` with one line. A
+A `user_answer` wait ends at his rule (`answer_wait_days`, default 7; ten minutes for the question of a messaging act,
+read over the path of the act it holds) through `settle(cancelled)` with one line. A
 CLARIFICATION (a fact or a choice the work needs) is dialogue, never a card, and ends with its conversation
 (`nucleo/request/clarify_end.py`): unanswered past `clarify_wait_minutes` (default 30) the pulse
 closes it — one `ask_closed` event, nothing said, never asked again.
@@ -605,11 +611,11 @@ row and the two answers DECLARED as candidates (`answer_yes` · `answer_no` of t
 (`consent_ask.declared_answer`), the screen shows them as the question's buttons
 (`TaskAsk`), the card's own button (`POST /widgets/{id}/confirm` → `widgets/confirm_answer.py`) answers that same question, and the yes re-runs
 the act through its own door once (`inline_ask.rerun`, `take`). Nothing waits in this process's memory and no word
-list reads the yes before the brief. Since V2-878 §4 every gate question waits on a row (a card's delete or restore,
+list or model reads the yes. Since V2-878 §4 every gate question waits on a row (a card's delete or restore,
 a cluster connect or held send, a parked offer, a scheduled notice that asks): `widgets/confirm.py` and
-`dispatch/confirm.py` keep only an index of those rows, several waiting are told apart by the brief's pick (never
-the most recent), and without a pick only a reply that IS one of the row's declared answers decides
-(`consent_ask.declared_answer`) — the yes/no word tables and the hot-path judge are gone.
+`dispatch/confirm.py` keep only an index of those rows, the model points his words at one by its number (never the
+most recent), and only the screen's pick or a reply that IS one of the row's declared answers decides
+(`consent_ask.declared_answer`) — the yes/no word tables, the hot-path judge and every reader of his yes are gone.
 
 **Acts outside a widget's data-op use the same door** — `consent.decide_act(class, channel=…, his_yes=…)`, which
 builds the key (`<class>@<channel>`) and calls `decide`. His rules are rows of the rules table read by a cascade
@@ -793,7 +799,7 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `a2a_grant` | act · network:a2a_grant | share one of his items with a connected friend's agent, or stop (stop: true): calendar (free/busy), agenda.list, activity.history, activity.live | `a2a.grant` |
 | `forget_memory` | act · memory:forget | forget pills of his memory he asks you to forget, by their ids (read them first with recall); undoable | `memory.forget` |
 | `correct_memory` | act · memory:correct | correct one pill of his memory he says is wrong, by its id (read it first with recall), with the right text | `memory.correct` |
-| `task_say` | act · task:say | his words to an open task, by its #number in OPEN, only when they are about what that task DOES: they answer its question, authorize or refuse it (is: yes or no), give or change a fact of it (is: answer or add). A remark about … | `errand.answer` |
+| `task_say` | act · task:say | his words to an open task, by its #number in OPEN, only when they are about what that task DOES: they answer its question, authorize or refuse it, give or change a fact of it. You only hand them over: the task reads them, asks him what it needs and tells him how it ended. A remark about … | `errand.answer` |
 | `task_priority` | act · task:priority | he says a pending task is urgent (urgent true: it goes first in its line) or no longer is (urgent false), by its #number in OPEN | `errand.priority` |
 | `task_move` | act · task:move | he reorders his pending tasks: the task #number goes before another #number, or first, or last | `errand.move` |
 

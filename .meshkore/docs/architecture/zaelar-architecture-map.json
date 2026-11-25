@@ -373,10 +373,8 @@
    "paths": [
     "nucleo/switchboard"
    ],
-   "emits": [
-    "thread"
-   ],
-   "_doc": "The board of what is open (`nucleo/switchboard/board`): the running processes and the rows waiting on him, numbered for OPEN. It decides nothing before the model: his words reach a process only by the model's `task_say(#n)`, and a stop ends its row through the one cancel door. A yes the model claims for an open question is taken only when `act.read_his_go_ahead` reads his answer as his yes (in doubt false; else `not_his_yes`, a `go_ahead` event); a no is the model's pick."
+   "emits": [],
+   "_doc": "The board of what is open (`nucleo/switchboard/board`): the running processes and the rows waiting on him, numbered for OPEN. It decides nothing before the model and reads nothing of his words: they reach a process only by the model's `task_say(#n)`, handed over as he said them (`act.deliver`) — a waiting question's answer door, a parked step's declared answer, a running worker's next words — and a stop ends its row through the one cancel door."
   },
   {
    "id": "f_jev",
@@ -4151,7 +4149,7 @@
   },
   "send": {
    "title": "A message — from your order to its receipt",
-   "_doc": "A message is a widget action its manifest gives to a worker (CRIT-T2b): one circuit, no owner of its own. The manager names the task and opens it with his words; its worker finds the person among his contacts (several is a question naming them), composes the text from his words, crosses the exit door — the act's own refusal first, then ONE question through the one asker — sends by the card's own act on his yes (read from his words, begun after it was asked) or his Send on the box, and the connector's own receipt ends its row. A group act is the same task, door, exit and receipt.",
+   "_doc": "A message is a widget action its manifest gives to a worker (CRIT-T2b): one circuit, no owner of its own. The manager names the task and opens it with his words; its worker finds the person among his contacts (several is a question naming them), composes the text from his words, crosses the exit door — the act's own refusal first, then ALWAYS one question through the one asker, with the person, the channel and the text that will leave — and sends by the card's own act on his yes or his Send on the box: the yes is the screen's pick or a reply that is the question's declared answer (the last one he was told, inside its deadline); any other words go back to the worker, which reads them and confirms. The worker drives it from start to end; the conversation only hands his words over and acknowledges. The connector's own receipt — the order's own outbox row, by its `ref` — ends its row. A group act is the same task, door, exit and receipt.",
    "frame": {
     "id": "send",
     "label": "A message — a worker's task",
@@ -4202,7 +4200,7 @@
     },
     {
      "id": "s_confirm",
-     "label": "5 · ONE question — at the exit door, through the one asker",
+     "label": "5 · ALWAYS one question — at the exit door, with who, how and the text that leaves",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -4212,7 +4210,7 @@
     },
     {
      "id": "s_yes",
-     "label": "6 · His yes — read from his words, begun after it was asked; or his Send on the box",
+     "label": "6 · His yes — the question's own answer at its door; other words go to the worker; or his Send on the box",
      "stands_for": [],
      "side": "both",
      "paths": [
@@ -4222,7 +4220,7 @@
     },
     {
      "id": "s_receipt",
-     "label": "7 · The receipt — the connector's own answer ends the row; a failure names who",
+     "label": "7 · The receipt — the order's own row, by its ref, ends the row; a failure names who",
      "stands_for": [],
      "side": "both",
      "paths": [

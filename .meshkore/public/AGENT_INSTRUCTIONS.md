@@ -487,8 +487,9 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   manifest's effect are readings of ONE declared event type (`nucleo/events/vocabulary.py`) — a new act declares
   itself there, never in a second table; a class the code names and the table lacks is nobody's event. His
   exception for ONE person is a `subject:<id>` row of the cascade (C12), read by every door that resolves her. An
-  irreversible act of a card waits for his yes on its ROW through the one asker, its two answers declared and
-  picked by the model's `task_say` (C13) — never a word list. An errand's class is the model's `start_task(class)`, only a
+  irreversible act of a card waits for his yes on its ROW through the one asker, its two answers declared: the
+  model only hands his words to that row (`task_say`) and the answer door alone decides (C13) — the screen's pick or
+  a reply that IS a declared answer; never a word list, never a reading of his yes. An errand's class is the model's `start_task(class)`, only a
   critical one asks at birth, and a send is asked once, at its exit (C14). A task is opened only by the model's call
   (`start_task`), never by his words (C16).
 - **Two paths only: the manager's ONE declared call, or the worker (§T, T2b, T2e, T3, C16):** who runs a widget action
@@ -496,12 +497,14 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   itself, never an act that leaves (`widgets/actions.direct`) — is the manager's. Work — a message (`reply`, `send_to`,
   `send_draft`, `forward`), a group act, an invitation, a search outside, a download — is named to the manager
   without fields and opened with his words (`widget_action` or `start_task`, never with a payload the manager wrote);
-  a task is never started in two places. Its worker finds who and what (`find_contact` over his contacts), asks ONCE at
-  the exit door through the one asker, acts by the card's own act and ends on the real call's end state — for a
-  message, the connector's RECEIPT (`request/send_receipt`). An act already taken out (by its row, or another open or
+  a task is never started in two places. Its worker DRIVES it from start to end: it finds who and what
+  (`find_contact` over his contacts), asks ONCE — always — at the exit door through the one asker, takes his answer,
+  acts by the card's own act and ends on the real call's end state — for a message, the connector's RECEIPT
+  (`request/send_receipt`, the order's own row). An act already taken out (by its row, or another open or
   done task of his) is never run twice. Nothing routes his words before the model: it reads what is open (the board,
-  `nucleo/switchboard`) and his words about a process go to it only by its `task_say(#n)`; a yes begun before its
-  question was asked answers nothing; a stop ends its row through the ONE cancel door. A remark commissions nothing; a
+  `nucleo/switchboard`) and his words about a process go to it only by its `task_say(#n)`, as he said them — the
+  manager then only acknowledges, and a yes answers the question it was said to (the last one he was told, inside
+  its deadline), never one that does not exist yet; a stop ends its row through the ONE cancel door. A remark commissions nothing; a
   SURE order to build or change a card starts with no question, only doubt asks, once (§C, C4).
 - **Nothing he hears is a fixed sentence (§C, C4w):** the engine decides the FACT and `nucleo/wording.py` has a model
   word it — short, different every time, about what he asked for and never about «tasks», «processes» or «flows»; the

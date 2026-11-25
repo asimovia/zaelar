@@ -216,15 +216,13 @@ below is the first kind, or it names the mechanism that replaced the second.
  with no question (`kind.sure_order`); anything else asks ONE question, worded for him (`kind.asked`). The cluster
  dev-worker is exempt. A start gate's question is on its row BEFORE it is said (`confirm.park`): his answer has
  somewhere to go from the instant the gate decides to ask. ONE act, ONE question: a send asks once, at its exit door,
- never also at its start (CRIT-C14). A yes he gives BEFORE the question exists — the send is still being prepared — or
- a go-ahead he gives WITH the order («send her a message, and I already confirm you can send it») is read once at the
- exit door from his own words on the row, by a model (`switchboard/act.read_his_go_ahead`, off the loop; an order to
- send is not a go-ahead; unread or unsure, he is asked), kept in one slot (`EARLY_YES`), taken once (`took_early_yes`)
- and valid only for a text made of his own words (`_his_own`: what the worker wrote is in what he said), never for one
- the agent composed. A send the engine took to its receipt is never judged unmet nor relaunched by its session's close
+ never also at its start (CRIT-C14) — and there is ALWAYS that one question: a yes answers the question it was said to,
+ so nothing he says with the order («…and don't ask me») or while the send is still being prepared releases an act
+ whose question does not exist yet (operator, 2026-11-25). A send the engine took to its receipt is never judged unmet nor relaunched by its session's close
  (`send_receipt.owns_the_verdict`, `circuit._close`). The local ear's wake backstop never answers words the paid ear
  already delivered as a turn (`agent_events.heard_by_the_paid_ear`). — since 2026-09-23, narrowed 2026-11-17 and
- 2026-11-18 (rewritten 2026-11-21, INI-078 L1) · nodes 2.76, 2.1170.
+ 2026-11-18 (rewritten 2026-11-21, INI-078 L1; the yes said before its question retired 2026-11-25) · nodes 2.76,
+ 2.1170, 2.1826.
 - **CRIT-C4q · ONE live confirmation question per act, and one line when he answers it — any act that asks.** A
  question's identity is its act and its terms (`ask_trace.terms_of`); the row keeps one question at a time, so a new
  one over it SUPERSEDES the one before (`asker.ask` → `ask_trace.superseded`): said on the timeline, its card
@@ -253,9 +251,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  (`notices.notify(ephemeral=True)`: not pushed, not owed, state `dropped`). The genesis style knob
  `still_working_lines` is a `voice` row of the rules table: a rule of his («no need to tell me you are still on it»)
  turns it off, and removing the rule turns it on again. An errand that has NOT started (held at the gate) is never
- told as «still on it»: after 20 s of hold he hears that it has not begun, why, and that he can have it started
- anyway, then again at intervals that double up to ten minutes (`held_due`); and the turn's own facts say «NO HA
- EMPEZADO», never «stuck», so a turn cannot promise to relaunch what it cannot start. — since 2026-11-18 (V2-935) · nodes 2.1813 ·
+ told as «still on it» and nothing is spoken for it (operator, 2026-11-25): its row on his screen says it waits; and
+ the turn's own facts say «NO HA EMPEZADO», never «stuck», so a turn cannot promise to relaunch what it cannot start. — since 2026-11-18 (V2-935) · nodes 2.1813 ·
  `nucleo/pulse/still_on_it.py`, `nucleo/style_policy.py::still_working_lines`.
 - **CRIT-C4c · Every appointment he writes carries its notice**: a timed one ~2 h before, an all-day one at 09:00 that
  day; an asked `remind` wins; items synced from Google stay silent. — since 2026-10-10 · nodes 2.250.
@@ -353,26 +350,25 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-C13 · An irreversible act of a card waits for his yes ON ITS ROW.** A `confirm:true` data-op (or the one
  rule's ASK_CONSENT) is a durable question of the request's inline row through the one asker
  (`consent_ask.ask_consent`): its two answers are DECLARED candidates in the language (`answer_yes`/`answer_no`), the
- model points at one with `task_say(is: yes|no)` through the one delivery door (`switchboard/act.deliver` →
- `worker_api.answer_soon`). **The model points with `task_say`; his YES is read from his words by the exit door's
- reader, `read_his_go_ahead`; a NO is the model's pick:** what reaches the row is his batch, never the model's `text`,
- and `deliver` takes a claimed yes to an open question (or a parked step) only when that reader reads his answer to
- THAT question as his yes (`GO_AHEAD`, in doubt false; unread or late → the question stays, `not_his_yes`; the
- verdict on the row's `EARLY_YES` slot and a `go_ahead` event, node 2.1826 — measured 2026-11-22: «¿Qué tal va lo
- del grupo?» created a group). Before that read, a yes answers a question only when he HEARD it — a telling of THAT
- ask (its card on his screen, its spoken notice: lines carry the `ask_id` they voice; with none, the conversation's
- first line after it) was whole — his sentence began after it began, and no other ASK of ours came after it
- (`act.not_his_answer` over `circuit/asked_last`; unknown after a restart: the read decides; a refused yes notes the
- ask again; `not_heard` with why; typed: no onset; the guards a message's yes had, for every question, 2026-11-22). The card's button answers the same
+ screen's two buttons. **The model only points his words at the row (`task_say(#n)`); it never reads them for it,
+ and nothing else does** (operator, 2026-11-25: no pick by the model, no reader of his yes): what reaches the row is his
+ batch as he said it, never the model's `text`, through the one delivery door (`switchboard/act.deliver` →
+ `worker_api.answer_soon`), and the ANSWER DOOR alone decides what the question held (`worker_api_answer.decision`,
+ `refusal`): the screen's pick, or a reply that IS one of the two declared answers — while that question is the LAST
+ one he was told (`circuit/asked_last.last`: its card or its spoken notice carries its `ask_id`; nothing known after a
+ restart refuses nothing) and inside the deadline of its row's wait (`expired`: what a question held never runs late).
+ Any other words decide nothing: they resume the worker that asked, which reads them (and may confirm the act with
+ `confirm_send`); on a consent question no worker stands behind (an inline row) they leave it open and come back to
+ the model with the question (`undecided`). The card's button answers the same
  `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
- send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); his words
- are read only when an answer arrives with no pick (`worker_api_answer.says_yes`), and a question no row could hold is
- not asked (C6: `widgets/confirm.py` keeps no registry). Every question card carries a ✕: closing it is his
+ send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); a question no row
+ could hold is not asked (C6: `widgets/confirm.py` keeps no registry). Every question card carries a ✕: closing it is his
  no — the row ends through his cancel door, once, never re-asked (V2-886 D7, `POST
  /api/tasks/<row>/asks/<ask_id>/dismiss`); a card sits under the turn that opened its row (the row's trace), never
- pinned at the foot of the chat (D6, node 4.359). — since 2026-11-06 (rewritten 2026-11-21, INI-078 L1) · nodes
- 2.1613, 2.1616, 2.1624, 2.1692, 2.1826 · `nucleo/request/consent_ask.py`, `nucleo/request/inline_ask.py`,
+ pinned at the foot of the chat (D6, node 4.359). — since 2026-11-06 (rewritten 2026-11-21, INI-078 L1; the model's
+ pick and the reading of his yes retired 2026-11-25) · nodes 2.1613, 2.1616, 2.1624, 2.1692, 2.1826 ·
+ `nucleo/request/consent_ask.py`, `nucleo/request/inline_ask.py`, `nucleo/cli/worker_api_answer.py`,
  `widgets/confirm_answer.py`.
 - **CRIT-C14 · Consent is decided at the EXIT, never at an errand's birth from its words.** An errand's class is the
  model's own argument (`start_task(class)`, carried at full confidence by `acts_tasks.errand_context`; read by
@@ -799,9 +795,13 @@ of its ending. The manager keeps the conversation; the row is what both read.
  (C16); `widget_action` or `start_task` opens the task with his words. Its worker finds the person by what already
  exists (`find_contact` over `widgets/contactos/who`, `widgets/refs.py`) — several or none is a question naming them,
  never a pick — and composes the text from his words; the send is asked ONCE, at the exit door, through the one asker
- (C13, C14); it leaves through the card's own act, and its row ends on the connector's receipt
- (`request/send_receipt`, the act's `done_when`). A message the worker reaches mid-errand is the same act through the
- same door. — since 2026-11-22 (rewritten; the V2-938 owner `nucleo/send` deleted) · nodes 13.185 ·
+ (C13, C14), with the person, the channel and the text that will leave (a draft sent by name reads the draft's:
+ the card's `confirm_values`); it leaves through the card's own act, and its row ends on the connector's receipt
+ (`request/send_receipt`): an order with its own outbox row is read off THAT row, by the `ref` its answer carries
+ however many doors wrapped it, and that row is its end state — the act's declared `done_when` only for an act with
+ none (2026-11-25: a name he spelled his way kept a sent message unconfirmed). The worker drives it from start to end
+ (operator, 2026-11-25): it asks, takes his answer and runs the act; the conversation only hands his words over. A
+ message the worker reaches mid-errand is the same act through the same door. — since 2026-11-22 (rewritten; the V2-938 owner `nucleo/send` deleted) · nodes 13.185 ·
  `widgets/actions.py`, `nucleo/conversation_host/acts_widget.py`, `nucleo/cli/worker_api.py`,
  `nucleo/request/send_receipt.py`.
 - **CRIT-T2e · Who runs a widget action is read from its manifest: `external.send` ⇒ a task.** `widgets/actions.classify`
@@ -848,23 +848,33 @@ of its ending. The manager keeps the conversation; the row is what both read.
  DOES, its state and a waiting one's question word for word with its declared answers, a question open on something
  else by its key, and our own last question (`conversation_host/open_block.py` over the board
  `switchboard/board.open_processes`) — and his words about a process's MATTER go to it only by the model's
- `task_say(#n)`, through the one delivery door (`switchboard/act.deliver`): a waiting question takes them as its
- answer (a plain yes or no decides its retained act at once, as the button does), a parked STEP of a running process
- (its browser's click gate) takes his yes or no, a start question takes a detail as part of the errand (`_absorbed`),
- and a running worker takes them as his next words; a remark about the assistant itself is no process's (`task_say`'s
- declared purpose). A stop ends a process — or every open one — through the row's ONE cancel door
+ `task_say(#n)`, through the one delivery door (`switchboard/act.deliver`), as he said them and unread: a waiting
+ question takes them at its answer door (C13), a parked STEP of a running process (its browser's click gate) takes its
+ declared answer and its worker anything else, a start question keeps what it did not take as part of the errand
+ (`_absorbed`), and a running worker takes them as his next words; a remark about the assistant itself is no
+ process's (`task_say`'s declared purpose). After handing them over the manager only acknowledges: `task_say`'s receipt
+ says `started` and `says: cover`, and an answer whose acts only handed his words on is the cover line alone — said at
+ the tool's seam, or as the reply when it did not sound — never the model's words about a task it did not read
+ (`conversation/manager/cover.handed`, node 13.171). ONE question per row: a question of the worker's own inherits
+ the act the row's question before it retained and he never decided, so his yes to it runs that act with no third
+ question (`worker_api_asks._held_undecided`). A question the pulse relays by voice is marked `said` on its durable
+ entry as it is taken, like every mouth that says one: it sounds once, a restart never repeats it and one nobody
+ answered never stands in front of a later one (`pulse/workers._next_relay`, node 2.1353). A stop ends a process — or every open one — through the row's ONE cancel door
  (`dispatch.control.cancel_row`, the screen's button: a running worker is told to stop, a queued one never starts, a
  waiting question is closed), by the model's `stop_task(#n | all)` or its stop of everything
  (`conversation_host/stops.py`), never as words relayed to the worker. A process whose worker has NOT started — the
  admission gate holds it — is listed as `HELD` (`switchboard/held.py`). Every batch the model decides leaves one
  `route` event with what it saw and what it chose (`conversation_host/route.py`). One answer runs its retained act
  once. The worker's process ends after asking and the answer resumes THAT session (CRIT-T1). — since 2026-11-05, the
- switchboard since 2026-11-17 (V2-931) (rewritten 2026-11-21, INI-078 L1) · nodes 2.1030, 2.1110, 4.359 ·
- `nucleo/switchboard/board.py`, `nucleo/conversation_host/acts_tasks.py`.
+ switchboard since 2026-11-17 (V2-931) (rewritten 2026-11-21, INI-078 L1, and 2026-11-25) · nodes 2.1030, 2.1110,
+ 2.1353, 2.1826, 4.359, 13.171 · `nucleo/switchboard/board.py`, `nucleo/conversation_host/acts_tasks.py`.
 - **CRIT-T4 · A wait for his answer ends at his rule, said once.** A `user_answer` wait is closed by the pulse at
- `waiting_since` plus his period — a `rules` row, scope `global`, key `answer_wait_days`, default 7 from genesis —
- through `circuit.settle(cancelled)`, with ONE line by the out-of-turn mouth; a rule he changes applies to the waits
- already open. Until then the question stays on screen (shown again after a restart) and the turn's prompt
+ `waiting_since` plus his period — a `rules` row, key `answer_wait_days`, default 7 from genesis at scope `global`,
+ read over the path of the ACT the question holds (its event type, kept on the question when it is asked): the
+ question of a messaging act waits ten minutes (the genome's row at that domain; a row of his there wins) —
+ through `circuit.settle(cancelled)`, with ONE line by the out-of-turn mouth (in minutes for a wait shorter than a
+ day); a rule he changes applies to the waits already open, and an answer that arrives past the row's deadline runs
+ nothing (C13). Until then the question stays on screen (shown again after a restart) and the turn's prompt
  reads it from the row, with since when. The row is the ONLY place a question lives: no gate keeps a registry or a
  clock of its own — the task gate and the card gate read and write what it asks on the row (C6, 2026-11-22). — since
  2026-11-05 · nodes 2.1015 · 2.1830 · `nucleo/circuit/waits.py::expired_waits` (re-exported by the ledger),
