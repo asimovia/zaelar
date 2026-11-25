@@ -87,9 +87,15 @@ async def submit(gw: Gateway, tools: Tools, effect_id: str, deadline_mono_ms: in
         b.move(effect_id, to, data={"receipt": result.receipt})
         gw._note("unknown" if to == "submission_unknown" else "receipt", None, effect=effect_id, state=to,
                  req=row["data"].get("req"), run=row["data"].get("run"), status=result.status,
-                 result=_shown(result.data))
+                 result=_shown(result.data), **_verdict(result.data))
     gw._decide(settle)
     return result
+
+
+def _verdict(data) -> dict:
+    """What the act's effect was read back as (`done`, and `why` when the screen had nothing to do), on the receipt
+    event itself: the result beside it is cut, the verdict never."""
+    return {k: data[k] for k in ("done", "why") if isinstance(data, dict) and isinstance(data.get(k), str)}
 
 
 def _settle_unknown(gw: Gateway, effect_id: str, why: str) -> None:

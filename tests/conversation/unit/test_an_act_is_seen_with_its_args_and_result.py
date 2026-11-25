@@ -68,3 +68,17 @@ def test_an_events_run_gives_its_acts_its_own_trace(monkeypatch):
     finally:
         turns.listen("conv_run", "ended", {"refs": {"run": "run_ev1"}})
     assert turns.current() == ""
+
+
+def test_the_receipt_event_carries_the_verdict_whole_however_long_its_result(store):
+    """F-A: `done` (and `why`) ride the receipt event itself — the result beside it is cut at its bound, the verdict
+    never: the ◷ and the Master read it there."""
+    h = Harness(store, grace=False)
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"rows": ["w_row " * 40] * 20, "done": "met",
+                                                           "why": "already_front"})
+    h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": "w_dentist"}), Done()]
+                                   if len(h.model.calls) == 1 else [reply("w9"), Done()])
+    h.typed("w1", 0)
+    h.settle(3000)
+    got = next(p for k, lab, p in h.tel.events if k == "conv_effect" and lab == "receipt")
+    assert got["done"] == "met" and got["why"] == "already_front"

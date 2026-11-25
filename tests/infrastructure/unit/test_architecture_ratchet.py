@@ -1422,3 +1422,5 @@ _TOTAL_MAX += 13    # 2026-11-25 F-A (2.1835): a read whose answer is the produc
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 11  # same cause
 _TOTAL_MAX += 5     # 2026-11-25 F-A (2.1835): the door is an end state only ALONE — one predicate (`spec.door_only`) read by the receipt, the row's ending and T2
 _PACKAGE_CEILINGS["nucleo/circuit"] += 6   # same cause
+_TOTAL_MAX += 6     # 2026-11-25 F-A (13.148): the receipt event carries the act's verdict (`done`, `why`) whole beside its cut result — the ◷ and the Master read it (`gateway.dispatch._verdict`)
+_PACKAGE_CEILINGS["conversation"] += 6    # same cause
