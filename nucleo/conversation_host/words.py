@@ -28,6 +28,11 @@ class PackWords:
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
         return next((got for got in (_of(p, key) for p in packs) if got), "")
 
+    def sentences(self, text: str) -> list[str]:
+        """A reply in its sentences, by the marks the ear reads as a sentence's end (`figures.sentences`)."""
+        from nucleo.conversation_host.figures import sentences
+        return sentences(text)
+
     def cover(self, near: str, hint: str = "") -> str:
         """The line said while a voice answer works (`cover.cover_line`): his words, and the tool called first."""
         from nucleo.conversation_host.cover import cover_line

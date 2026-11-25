@@ -58,6 +58,7 @@ class Running:
     refused: list = field(default_factory=list)   # values of claims this run refused: they cannot return as derived
     restates: int = 0                     # repair rounds that asked for the answer again without the refused figures
     restated_again: bool = False          # the extra round taken because the honest line was our last line
+    figures_round: bool = False           # the one round a figure with no source was given to be read
     origin: str = "reply"                 # where the line it publishes comes from (`says.origin`)
     reading: bool | None = None           # the model's last reading of his thought (`complete`), for any line it parks
     acts_refused: list = field(default_factory=list)   # acts the gateway refused in this run, by name

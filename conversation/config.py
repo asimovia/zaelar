@@ -61,7 +61,7 @@ class Config:
     #: `incomplete_grace_ms` if something seems missing. The mark still decides when the run starts. Thresholds.
     complete_grace_ms: int = 1000
     incomplete_grace_ms: int = 6000
-    #: a barge-in that ended with no word (no voice, a noise) resumes the line it cut, once, from the last sentence
+    #: a barge-in that ended with no word (no voice, a noise) resumes the line it cut, once, from the last word
     #: heard — if it ends within this of the cut and no entry with words came in between.
     resume_cut_within_ms: int = 4000
     # ── the inbox ──

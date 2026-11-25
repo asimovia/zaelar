@@ -117,17 +117,20 @@ class Evidence:
     numbers: tuple[float, ...] = ()
     #: …and those of them the text wrote as a percent (a `%` beside the figure)
     percents: tuple[float, ...] = ()
+    #: …and its identifiers (a phone, an account, a code), each as its digits only
+    identifiers: tuple[str, ...] = ()
 
     def to_json(self) -> dict:
         return {**{k: getattr(self, k) for k in ("id", "source", "entity", "period", "metric", "direction", "value")},
-                "numbers": list(self.numbers), "percents": list(self.percents)}
+                "numbers": list(self.numbers), "percents": list(self.percents), "identifiers": list(self.identifiers)}
 
     @classmethod
     def from_json(cls, d: dict) -> "Evidence":
         return cls(**{k: d.get(k, "" if k != "value" else None) for k in
                       ("id", "source", "entity", "period", "metric", "direction", "value")},
                    numbers=tuple(float(n) for n in d.get("numbers") or ()),
-                   percents=tuple(float(n) for n in d.get("percents") or ()))
+                   percents=tuple(float(n) for n in d.get("percents") or ()),
+                   identifiers=tuple(str(n) for n in d.get("identifiers") or ()))
 
 
 class Ids:

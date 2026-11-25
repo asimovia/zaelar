@@ -199,6 +199,8 @@ class Words(Protocol):
     #: the line said while a voice answer works: `near` his words, `hint` the tool the model called first ("" none).
     #: The host chooses it (its catalog, its chooser); "" for none. It may block: the manager calls it in a thread.
     def cover(self, near: str, hint: str = "") -> str: ...
+    #: a reply in its sentences (the host's marks of a sentence's end): a sentence can be taken out alone
+    def sentences(self, text: str) -> list[str]: ...
 
 
 class Record(Protocol):

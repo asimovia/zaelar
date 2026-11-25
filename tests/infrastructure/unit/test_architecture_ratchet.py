@@ -1402,3 +1402,6 @@ _TOTAL_MAX += 14    # 2026-11-25 prompt composer F5, no wait at all (13.192, the
 _PACKAGE_CEILINGS["conversation"] += 14   # same cause
 _TOTAL_MAX += 22    # 2026-11-25 FOCUS travels off (13.192): the `focus` preference, false from the factory, read by `focus.early`/`ask` (`focus.on`) — off, nothing is read and the prompt is the one without it; the early read is wrapped so nothing it does reaches `Conversation.hear`
 _PACKAGE_CEILINGS["conversation"] += 22   # same cause
+_TOTAL_MAX += 87    # 2026-11-25 the operator's decision on invented figures (13.193): with the numbers gate in shadow, a declared figure whose value is in no source and an undeclared identifier no source holds get one round to be read, then only their sentence leaves (`claims.unsourced`/`cut`, the round in `run._command`); the host reads identifiers and sentences (`figures.identifiers`/`sentences`, `Words.sentences`) and text evidence keeps its identifiers
+_PACKAGE_CEILINGS["conversation"] += 50   # same cause
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 37  # same cause

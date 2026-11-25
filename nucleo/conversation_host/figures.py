@@ -9,6 +9,8 @@ A figure written in words is not a figure here.
 """
 from __future__ import annotations
 
+from voice.engine.pipeline.ear_tap import TERMINAL_MARKS
+
 GROUP = "\u0020\u00a0\u202f'\u2019"   # characters that only group thousands: a space, two no-break spaces, two quotes
 MARKS = ".,"
 MINUS = ("-", "−")
@@ -58,6 +60,34 @@ def _readings(run: str) -> set[float]:
     for g in GROUP:
         pieces = pieces.replace(g, "|")
     return {x for p in pieces.split("|") if p for x in _readings(p)}
+
+
+#: an IDENTIFIER: a run of at least this many digits written with no decimal or thousands mark — a phone, an account,
+#: a code (spaces or apostrophes between its groups are fine). Never general knowledge: a year, a height, a count are
+#: shorter or written as numbers («3.223.000 inhabitants» is not one).
+ID_DIGITS = 7
+
+
+def identifiers(text: str) -> tuple[str, ...]:
+    """The identifiers a text carries, each as its digits only: «611 00 01 11» → «611000111»."""
+    out: list[str] = []
+    for run, _neg in _runs(str(text or "")):
+        digits = "".join(c for c in run if c.isdigit())
+        if len(digits) >= ID_DIGITS and not any(c in MARKS for c in run) and digits not in out:
+            out.append(digits)
+    return tuple(out)
+
+
+def sentences(text: str) -> list[str]:
+    """A text in its sentences, by the marks the ear reads as a sentence's end (`ear_tap.TERMINAL_MARKS`): a mark ends
+    one only before a space or the end, so «3.5» or «1.889» never cut one."""
+    out, start, text = [], 0, str(text or "")
+    for i, c in enumerate(text):
+        if c in TERMINAL_MARKS and (i + 1 == len(text) or text[i + 1].isspace()):
+            out.append(text[start:i + 1].strip())
+            start = i + 1
+    rest = text[start:].strip()
+    return [s for s in out + ([rest] if rest else []) if s]
 
 
 def figures(text: str) -> tuple[float, ...]:

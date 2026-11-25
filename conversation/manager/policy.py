@@ -12,7 +12,7 @@ the run stops and its batch waits for that voice (HOLD_FOR_VOICE) — device and
 words. A line owed waits in its own ledger while the manager is not free: those cells are empty on purpose
 (`IN_ITS_LEDGER`); so does an EVENT of the world (R-2): free, it runs on its own; otherwise it waits in the inbox, never
 joining nor replacing a batch of his. A voice that cut our line and ended with no word (a breath, a noise) resumes that line once, from
-the last sentence heard (`RESUME_LINE`) — only when free; with a run in course it changes nothing.
+the last word heard (`RESUME_LINE`) — only when free; with a run in course it changes nothing.
 """
 from __future__ import annotations
 

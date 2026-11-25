@@ -28,6 +28,9 @@ class LangSpec:
     #: The second honest wording, said instead of `unverified_fact` when that was our last answer — never «say it
     #: again» for a clear question whose figures could not be backed (the conversation manager, V2-941).
     unverified_fact_alt: str = ""
+    #: What replaces a sentence whose figure had no source after one round to read it (D11): the figure was not said,
+    #: and it will be looked up. The rest of the reply goes out.
+    figure_looked_up: str = ""
     #: The names this language gives a duration's units — (hours, minutes, seconds), each a tuple, symbols included —
     #: so a figure read from a text in this language knows «1 h 20 min» is 80 minutes (the conversation manager's
     #: figures, `nucleo/conversation_host/figures.py`). Data, read for every language: a source is not in his.

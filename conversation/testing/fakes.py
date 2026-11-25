@@ -183,7 +183,11 @@ class FakeOwed:
 class FixedWords:
     """The host's fixed lines, as tokens: a test sees which one was said, never a language's words."""
     LINES = (("mute_lines", "w_lost"), ("unverified_fact", "w_unverified"), ("listening", "w_listening"),
-             ("covers_long", "w_long"))
+             ("covers_long", "w_long"), ("figure_looked_up", "w_looked_up"))
 
     def line(self, key: str, near: str = "") -> str:
         return next((text for k, text in self.LINES if k == key), "")
+
+    def sentences(self, text: str) -> list[str]:
+        """A test's sentences end with a full stop and a space."""
+        return [s.strip() + ("." if not s.strip().endswith(".") else "") for s in text.split(". ") if s.strip()]

@@ -16,7 +16,8 @@ def readers() -> dict:
     from nucleo.conversation_host import figures
     from nucleo.conversation_host.words import PackWords
     from nucleo.conversation_host import guards
-    return {"words": PackWords(), "figures": lambda text: (figures.figures(text), figures.percents(text)),
+    return {"words": PackWords(), "figures": lambda text: (figures.figures(text), figures.percents(text),
+                                                          figures.identifiers(text)),
             "ear_guard": guards.for_ear, "foreign_voice": guards.foreign_voice}
 
 
