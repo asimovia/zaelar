@@ -1431,3 +1431,7 @@ _PACKAGE_CEILINGS["conversation"] += 13   # same cause
 _TOTAL_MAX += 15    # 2026-11-25 F-A (2.1835): an act whose end state is read on the screen brings its closed card and its clock starts when the screen confirms the show (`spec.reads_screen`, `acts_widget._mount`/`_done`)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 7   # same cause
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 7  # same cause, and a card refused the screen is unmet at once
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 6  # same cause
+_TOTAL_MAX += 10    # 2026-11-25 F-A (13.148): only a verdict of the host's vocabulary reaches the receipt event's `done` — handed to the gateway as data (`Config.verdicts`, set by the host from `circuit.verdict`)
+_PACKAGE_CEILINGS["conversation"] += 8    # same cause, its two readers (the event, the repeat)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 2  # same cause

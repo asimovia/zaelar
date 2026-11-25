@@ -84,18 +84,22 @@ async def submit(gw: Gateway, tools: Tools, effect_id: str, deadline_mono_ms: in
     to = _settled(result.status)
 
     def settle(b):
-        b.move(effect_id, to, data={"receipt": result.receipt, **_verdict(result.data)})   # a repeat reads it back
+        b.move(effect_id, to, data={"receipt": result.receipt,     # a repeat reads its verdict back
+                                    **_verdict(result.data, gw.cfg.verdicts)})
         gw._note("unknown" if to == "submission_unknown" else "receipt", None, effect=effect_id, state=to,
                  req=row["data"].get("req"), run=row["data"].get("run"), status=result.status,
-                 result=_shown(result.data), **_verdict(result.data))
+                 result=_shown(result.data), **_verdict(result.data, gw.cfg.verdicts))
     gw._decide(settle)
     return result
 
 
-def _verdict(data) -> dict:
+def _verdict(data, verdicts) -> dict:
     """What the act's effect was read back as (`done`, and `why` when the screen had nothing to do), on the receipt
-    event itself: the result beside it is cut, the verdict never."""
-    return {k: data[k] for k in ("done", "why") if isinstance(data, dict) and isinstance(data.get(k), str)}
+    event itself: the result beside it is cut, the verdict never. Only a value of the host's vocabulary
+    (`Config.verdicts`) is a verdict — a door's own `done: <act>` from before them is not."""
+    if not isinstance(data, dict) or data.get("done") not in verdicts:
+        return {}
+    return {"done": data["done"], **({"why": data["why"]} if isinstance(data.get("why"), str) else {})}
 
 
 def _settle_unknown(gw: Gateway, effect_id: str, why: str) -> None:

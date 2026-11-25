@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 
+from conversation.config import Config
 from conversation.ports import Done, ToolCall, ToolResult
 from conversation.testing.scripted_model import reply
 from tests.conversation.unit.convkit import Harness
@@ -70,10 +71,13 @@ def test_an_events_run_gives_its_acts_its_own_trace(monkeypatch):
     assert turns.current() == ""
 
 
+FOUR = ("met", "started", "unmet", "unverifiable")
+
+
 def test_the_receipt_event_carries_the_verdict_whole_however_long_its_result(store):
     """F-A: `done` (and `why`) ride the receipt event itself — the result beside it is cut at its bound, the verdict
     never: the ◷ and the Master read it there."""
-    h = Harness(store, grace=False)
+    h = Harness(store, grace=False, config=Config(verdicts=FOUR))
     h.tools.answers["agenda_add"] = ToolResult("ok", data={"rows": ["w_row " * 40] * 20, "done": "met",
                                                            "why": "already_front"})
     h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": "w_dentist"}), Done()]
@@ -82,3 +86,22 @@ def test_the_receipt_event_carries_the_verdict_whole_however_long_its_result(sto
     h.settle(3000)
     got = next(p for k, lab, p in h.tel.events if k == "conv_effect" and lab == "receipt")
     assert got["done"] == "met" and got["why"] == "already_front"
+
+
+def test_a_done_that_is_no_verdict_never_reaches_the_event(store):
+    """With the switch off a control answers `done: <its act>`: on the event that would read as a verdict. It stays in
+    the result, never on the event's own `done`."""
+    h = Harness(store, grace=False, config=Config(verdicts=FOUR))
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "mute", "why": "w"})
+    h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": "w_dentist"}), Done()]
+                                   if len(h.model.calls) == 1 else [reply("w9"), Done()])
+    h.typed("w1", 0)
+    h.settle(3000)
+    got = next(p for k, lab, p in h.tel.events if k == "conv_effect" and lab == "receipt")
+    assert "done" not in got and "why" not in got
+
+
+def test_the_host_hands_over_the_four_verdicts():
+    from nucleo.conversation_host import config as host_config
+    assert set(host_config.build()[0].verdicts) == set(FOUR)
+

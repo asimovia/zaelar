@@ -159,6 +159,10 @@ class Config:
     focus_floor_pct: int = 40
     #: and the block holds at most this many tokens, apart from the state's
     focus_tokens: int = 300
+    # ── the gateway ──
+    #: the values the host's acts say their effect was read back as (`done` on a receipt, F-A): the host's vocabulary,
+    #: handed over as data; a receipt's `done` outside it is no verdict and never reaches the receipt event. None: none.
+    verdicts: tuple = ()
 
     def misordered(self) -> list[str]:
         """The graces only bound each other in this order (§1.6 quater: the model's reading never waits longer than

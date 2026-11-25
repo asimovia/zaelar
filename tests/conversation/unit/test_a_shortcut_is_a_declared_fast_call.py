@@ -156,7 +156,8 @@ def test_the_models_repeat_of_an_unmet_shortcut_reads_its_verdict_and_sends_noth
     gateway row — never resent — whose answer carries what the effect was read back as."""
     from tests.conversation.unit.convkit import Harness
     from conversation.testing.scripted_model import reply
-    h = Harness(store, grace=False)
+    from conversation.config import Config          # the host hands its verdicts over (`Config.verdicts`, F-A)
+    h = Harness(store, grace=False, config=Config(verdicts=("met", "started", "unmet", "unverifiable")))
     h.conv.route = _Route(ToolCall("s1", "task.start", {"w": "w1"}))
     h.tools.answers["task.start"] = ToolResult("ok", {"say": "w5", "done": "unmet", "why": "w_not_read_back"})
     h.model.default = lambda ids: ([ToolCall("c1", "task.start", {"w": "w1"}), Done()] if len(h.model.calls) == 1
