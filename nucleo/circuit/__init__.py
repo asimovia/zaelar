@@ -60,6 +60,31 @@ def receipt_waits() -> bool:
     return settings().get("receipt_waits", True) is not False
 
 
+def confirm(entry: dict | None, wait_s: float | None = None) -> str:
+    """An act's end state read back where it lives, waiting for it up to the one ack clock (`state_render.PENDING_S`):
+    the verdict its receipt carries as `done`. `met` — read met (and settled here, so the pulse never says it again);
+    `unverifiable` — nothing to read (no end state, or unreadable with no report awaited); `started` — asked and not
+    seen yet when the clock ran out, a contrary reading included: `unmet` past the grace is the pulse's to decide, a
+    premature «not done» is another untruth. Sleeps on the screens' one alarm (`screen_orders.wait`), never polls."""
+    from nucleo.circuit import spec as _spec
+    from widgets import screen_orders, state_render
+    if not entry:
+        return _verdict.UNVERIFIABLE.name
+    deadline = time.time() + (state_render.PENDING_S if wait_s is None else max(0.0, float(wait_s)))
+    while True:
+        mark = screen_orders.heard()
+        out = _spec.attest(entry)
+        if out is True:
+            if _spec._is_started(entry):
+                settle(entry, verdict="met")
+            return _verdict.MET.name
+        if out is None and not entry.get("awaiting"):
+            return _verdict.UNVERIFIABLE.name
+        left = deadline - time.time()
+        if left <= 0 or not screen_orders.wait(mark, left):
+            return _verdict.STARTED.name
+
+
 # ── the pulse ──────────────────────────────────────────────────────────────────────────────────────────────
 
 def tick(now: float | None = None) -> list[dict]:

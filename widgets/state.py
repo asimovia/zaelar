@@ -210,6 +210,8 @@ def report(app, body: dict) -> tuple[int, dict]:
         _SNAP[key] = {"mount": mount, "n": n, "at": time.time(), "fields": keep, "settle": settled,
                       "visible": seen is not False if seen is not None else (cur or {}).get("visible", True)}
     _event(app, dev, moved)
+    from widgets import screen_orders
+    screen_orders.spoke()                     # a door waiting for this app's reading reads again (`circuit.confirm`)
     facts = state_render.facts_for(app, instance, dev)
     with _LOCK:
         was, _HELD[key] = _HELD.get(key, []), list(facts)

@@ -1396,3 +1396,5 @@ _TOTAL_MAX += 8     # 2026-11-25 prompt composer F5 on his engine, second pass: 
 _PACKAGE_CEILINGS["memory"] += 8          # same cause
 _TOTAL_MAX += 15    # 2026-11-25 prompt composer F5, the wait at his close (13.192): FOCUS starts beside the run's other reads and is waited for until they are done, then only for what is left of `focus_ms` (`focus.ask`/`take`) — measured on his engine, those reads take 213–389 ms and a cap counted from the start lost half the turns
 _PACKAGE_CEILINGS["conversation"] += 15   # same cause
+_TOTAL_MAX += 65    # 2026-11-25 F-A «nothing done without checking it» (2.1834): an act's receipt waits for its effect to be read back — `circuit.confirm` and the genesis switch `receipt_waits`, the screens' one alarm (`screen_orders.spoke/heard/wait`, rung by `state.report`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 31  # same cause
