@@ -20,7 +20,7 @@ ENGINE = Path(__file__).resolve().parents[4]
 
 #: Undeclared on 2026-11-14, the debt this guard was born with. Shrinks only (V2-903, «Session 2026-11-14 fixes»).
 _UNDECLARED: dict[str, set[str]] = {
-    "agenda": {"add_reminder", "dedupe_meetings", "restore_meeting", "done", "drop", "snooze", "not_now", "drop_project", "clear_all", "clear_range", "decline_proposal", "set_default_calendar", "update_task", "delete_task", "restore", "add_list", "rename_list", "clear_list", "delete_list"},
+    "agenda": {"add_reminder", "dedupe_meetings", "drop_project", "clear_range", "decline_proposal", "set_default_calendar", "restore", "clear_list", "delete_list"},
     "archivos": {"copy_file", "torrent_save", "torrent_remove", "torrent_poll"},
     "contactos": {"restore_contact", "set_favorite", "set_flag", "link_contact", "set_alias", "hide_contact", "add_phone", "add_email", "rename_group", "delete_group", "add_to_group", "set_agent"},
     "fotos": {"label_batch"},

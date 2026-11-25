@@ -231,7 +231,7 @@
         ]
       }
     },
-    "restore_meeting": {
+    "restore_meeting": {"done_when": {"widget": "agenda", "collection": "meetings", "where": {"title~": "{title}"}},
       "direct": true,
       "desc": "DEVUELVE la última cita cancelada («restáurala», «deshaz eso», «vuelve a ponerme la del dentista»): la cita tal cual estaba, el día de una serie que se quitó, o la serie que se terminó antes. Sin argumentos deshace la última cancelación",
       "payload": {
@@ -239,10 +239,9 @@
       },
       "confirm": false
     },
-    "open_meeting": {
+    "open_meeting": {"done_when_unreadable": "the card does not report which appointment is open",
       "direct": true,
       "desc": "ABRE LA FICHA de una cita en pantalla, en su día («ábreme la cita del dentista», «enséñame el piano del martes», «qué pone en la reunión de mañana»). Solo muestra: no cambia nada",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "ref": "title",
       "view": true,
       "payload": {
@@ -251,15 +250,14 @@
         "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)"
       }
     },
-    "close_meeting": {
+    "close_meeting": {"done_when_unreadable": "the card does not report which appointment is open",
       "direct": true,
       "desc": "CIERRA LA FICHA de la cita abierta y deja la agenda donde estaba («cierra la ficha», «vale, quítala de la pantalla»). No borra nada ni cierra la agenda",
       "hint": "closes the open appointment's card, not the agenda",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "view": true,
       "payload": {}
     },
-    "done": {
+    "done": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "status": "done"}},
       "direct": true,
       "positional": true,
       "desc": "marca una tarea como HECHA. Identifícala por su número en la lista («la 2 de la compra»), por su nombre, o por taskId si lo tienes",
@@ -269,7 +267,7 @@
         "list": "en qué lista está (opcional)"
       }
     },
-    "drop": {
+    "drop": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "status": "dropped"}},
       "direct": true,
       "positional": true,
       "desc": "descarta una tarea del plan sin borrarla ni marcarla hecha (queda fuera de la vista). Para QUITARLA de la lista de verdad es delete_task",
@@ -277,7 +275,7 @@
         "taskId": "string"
       }
     },
-    "snooze": {
+    "snooze": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "snoozedUntil!": ""}},
       "direct": true,
       "positional": true,
       "desc": "aplaza una tarea a otro momento",
@@ -285,7 +283,7 @@
         "taskId": "string"
       }
     },
-    "not_now": {
+    "not_now": {"done_when_unreadable": "it only adds to a count the card keeps for coaching, which no clause compares with what it was",
       "direct": true,
       "positional": true,
       "desc": "el operador la evita ahora (señal de coaching, no la quita)",
@@ -303,7 +301,7 @@
       "confirm_q": "¿Congelo el proyecto «{item}» entero y descarto sus tareas pendientes?",
       "fans_out": true
     },
-    "clear_all": {
+    "clear_all": {"done_when": {"widget": "agenda", "collection": "meetings", "count": 0},
       "direct": true,
       "desc": "VACÍA la agenda ENTERA y para siempre: todas las tareas, todos los proyectos y TODAS las citas, de cualquier fecha. Solo cuando pida dejarla vacía «del todo»/«por completo»/«hoy y siempre». Para limpiar UN TRAMO (esta semana, estos días), y sobre todo si dice «menos…» o «excepto…», usa clear_range: clear_all no sabe conservar nada",
       "payload": {},
@@ -321,11 +319,10 @@
       "confirm": true,
       "confirm_q": "¿Borro las citas de ese tramo? Es permanente."
     },
-    "show_day": {
+    "show_day": {"done_when_unreadable": "a spoken day or view («el jueves», «la semana que viene») is resolved by the card, so no template names the view and day it reports",
       "effects": ["present.mount"],
       "direct": true,
       "desc": "CAMBIA EL DÍA O LA VISTA que se está viendo en la agenda («muéstrame mañana», «el jueves», «la semana», «el mes», «la lista»). No modifica ningún dato: solo mueve lo que se ve. Es obligatoria para eso — mostrar el widget de nuevo lo abre siempre por HOY",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "day": "«hoy», «mañana», «pasado mañana», un día de la semana, YYYY-MM-DD, o «semana»/«mes»/«lista» para esas vistas (también valen las claves view/mode/vista)",
         "anchor": "opcional, con semana/mes: un día de la semana o del mes que quiere ver («la semana que viene» → un día de ella); sin él, la de hoy"
@@ -510,7 +507,7 @@
         "calendarId": "string — el id del calendario elegido"
       }
     },
-    "update_task": {
+    "update_task": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"title~": "{newTitle}"}},
       "direct": true,
       "positional": true,
       "desc": "CAMBIA una tarea que ya existe: renombrarla (newTitle), ponerle o quitarle día/hora, moverla a otra lista (newList) o volver a dejarla pendiente. Identifícala por su NÚMERO en la lista o por su nombre",
@@ -525,7 +522,7 @@
         "status": "hecha | pendiente"
       }
     },
-    "delete_task": {
+    "delete_task": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}"}, "expect": "absent"},
       "direct": true,
       "positional": true,
       "desc": "BORRA una tarea de su lista («quita el pan de la compra», «borra el ítem 2»). Se hace SIN preguntar y al momento; queda en la papelera, así que un error se arregla con restore. No es marcarla hecha: para eso está done",
@@ -544,7 +541,7 @@
       },
       "confirm": false
     },
-    "add_list": {
+    "add_list": {"done_when": {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{name}"}, "expect": "added"},
       "direct": true,
       "desc": "CREA una lista de tareas nueva («hazme una lista de la compra», «una lista para el viaje»), CON lo que va dentro si lo dice («una lista de la compra: leche, huevos y pan» → `items`).",
       "how": "Queda numerada y con su propio identificador; si ya existe una con ese nombre, devuelve esa y le añade lo que falte",
@@ -554,7 +551,7 @@
       },
       "confirm": false
     },
-    "rename_list": {
+    "rename_list": {"done_when": {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{newName}"}},
       "direct": true,
       "positional": true,
       "desc": "cambia el NOMBRE de una lista de tareas",
@@ -586,12 +583,11 @@
       "confirm": true,
       "confirm_q": "¿Borro la lista «{item}» entera, con todo lo que tiene dentro?"
     },
-    "show_tasks": {
+    "show_tasks": {"done_when": {"widget": "agenda", "field": "report.view", "is": "tasks"},
       "effects": ["present.mount"],
       "direct": true,
       "positional": true,
       "desc": "ABRE la sección de TAREAS del widget, y en la lista que él nombre («ábreme las tareas», «enséñame la lista de la compra», «la lista 3»). No cambia ningún dato: solo mueve lo que se ve. Es obligatoria para eso — mostrar el widget lo abre siempre por la AGENDA",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "list": "número o nombre de la lista; sin él, la sección de tareas con la que estuviera"
       },
