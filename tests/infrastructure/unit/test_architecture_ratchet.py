@@ -1460,3 +1460,6 @@ _TOTAL_MAX += 6     # 2026-11-25 swallowed-failure ratchet: the list's row that 
 _PACKAGE_CEILINGS["widgets"] += 6         # same cause
 _TOTAL_MAX += 30    # 2026-11-25 mensajeria (4.628): every write by number in his apps refuses a row the list does not have — naming only that row and asking which, before the owner runs it and when it runs (`open.no_row`, `answers._message_by_number`, `_no_message`; read/dismiss refused instead of a silent no-op)
 _PACKAGE_CEILINGS["widgets"] += 30        # same cause
+_TOTAL_MAX += 28    # 2026-11-25 D3 (2.1834, the end-state guard): no offered act may end «It is done.» unchecked — the build gate refuses an action with no end state (`validator_actions._validate_end_states`, the generator's contract line), `undeclared` is left to a worker's task whose product is words
+_PACKAGE_CEILINGS["widgets"] += 27        # same cause
+_PACKAGE_CEILINGS["nucleo/circuit"] += 2  # same cause

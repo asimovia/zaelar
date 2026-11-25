@@ -128,10 +128,10 @@
       }
     },
     "auth_done": {
+      "done_when_unreadable": "his confirmation: the waiting errand resumes on its own row, whose end state the circuit checks",
       "direct": true,
       "desc": "Confirma que él YA inició sesión en la ventana real del navegador cuando un encargo lo esperaba («ya he entrado», «ya está, sigue»): el encargo que esperaba se reanuda solo. Sin `task_id`, el que espera",
       "hint": "he signed in: the waiting errand resumes",
-      "instant": "his confirmation: the waiting errand resumes on its own row, whose end state the circuit checks",
       "payload": {"task_id": "opcional: el encargo que esperaba su sesión"},
       "safe": true
     },

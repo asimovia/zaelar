@@ -38,6 +38,8 @@ class Verdict:
     Verdict("met", True, True, 0, "done",
             "It is done, and you checked the result yourself.",
             "✅ veredicto: cumplido y comprobado"),
+    # D3 (2026-11-25): only a worker's TASK with no `done_when` (its product is words: a report, a plan) ends here; an act
+    # never does — every offered action declares its end state (`widgets/validator_actions._validate_end_states`).
     Verdict("undeclared", True, True, 1, "done", "It is done.",
             "🤷 veredicto: sin condición declarada — no se afirma nada"),
     Verdict("unverifiable", True, True, 2, "done",

@@ -1,13 +1,13 @@
-"""Every action a card declares says how its «done» is checked: a `done_when` (its end state, judged by the circuit), a
-`done_when_unreadable` with the reason nothing can be read back (said as not checked, never as done), or an explicit
-`instant` with its reason (the op's own answer IS the end state: a view, the card's bookkeeping).
+"""Every action a card offers says where its «done» is read: a `done_when` (its end state, read where the effect lives) or
+a `done_when_unreadable` with the reason nothing can be read back (said as not checked, never as done). `instant` no
+longer counts (D3, 2026-11-25): an act's answer is never its own proof; the card's bookkeeping (`internal`) is exempt.
 
 Desktop, 2026-11-14: `mensajeria:open` declared nothing, the circuit logged «sin condición declarada» and the turn said
-«Hecho.» anyway. «Done» stands only on a checked end state, so an action with neither is refused here — for EVERY card,
-every action, every manifest. The actions found undeclared on 2026-11-14 are listed in `_UNDECLARED`: the list only
-SHRINKS (a listed action that now declares one fails until it leaves the list), and nothing new may join it.
+«Hecho.» anyway. The debt this guard was born with (`_UNDECLARED`) reached zero on 2026-11-25 and left with D3: an
+offered action with no end state is refused here AND at the build gate (`widgets/validator_actions._validate_end_states`),
+so a generated widget never ships one.
 
-Disarm: drop the `instant` of any view in a manifest → that action is undeclared and not listed → red.
+Disarm: the gate's rule returning nothing → the generated card without end states passes → red.
 """
 from __future__ import annotations
 
@@ -17,10 +17,6 @@ from pathlib import Path
 import pytest
 
 ENGINE = Path(__file__).resolve().parents[4]
-
-#: Undeclared on 2026-11-14, the debt this guard was born with. Shrinks only (V2-903, «Session 2026-11-14 fixes»).
-_UNDECLARED: dict[str, set[str]] = {
-}
 
 
 #: Declared, but only in part until the state reports what they move (the state's filter cell, level 1 of the widget
@@ -42,26 +38,32 @@ _ALL = list(_actions())
 
 @pytest.mark.parametrize("wid,action,spec", _ALL, ids=[f"{w}:{a}" for w, a, _s in _ALL])
 def test_every_action_says_how_its_done_is_checked(wid, action, spec):
-    instant = spec.get("instant")
-    if "instant" in spec:
-        assert isinstance(instant, str) and instant.strip(), f"{wid}:{action} — `instant` needs its reason, as a sentence"
+    if spec.get("internal") is True:
+        return                                         # the card's own bookkeeping: never offered, never told as done
     why = spec.get("done_when_unreadable")
     if "done_when_unreadable" in spec:
         assert isinstance(why, str) and why.strip(), f"{wid}:{action} — `done_when_unreadable` needs its reason"
-    declared = "done_when" in spec or "instant" in spec or "done_when_unreadable" in spec
-    listed = action in _UNDECLARED.get(wid, set())
-    if declared:
-        assert not listed, f"{wid}:{action} now declares how its done is checked — take it off `_UNDECLARED`"
-    else:
-        assert listed, (f"{wid}:{action} says «done» with nothing to check it: declare `done_when` (its end state) or "
-                        f"`instant: \"<why the op's answer is the end state>\"`")
+    assert "done_when" in spec or "done_when_unreadable" in spec, (
+        f"{wid}:{action} says «done» with nothing to check it: declare `done_when` (its end state, where the effect "
+        f"lives) or `done_when_unreadable` (why it cannot be read) — `instant` no longer counts")
 
 
 def test_the_debt_names_only_actions_that_exist():
     real = {(w, a) for w, a, _s in _ALL}
     assert not (stale := sorted((w, a) for w, acts in _PARTIAL_UNTIL_F1.items() for a in acts if (w, a) not in real)), stale
-    gone = sorted((w, a) for w, acts in _UNDECLARED.items() for a in acts if (w, a) not in real)
-    assert not gone, f"listed actions no manifest declares any more — take them off: {gone}"
+
+
+def test_the_build_gate_refuses_a_card_with_an_action_that_reads_nothing():
+    """A generated card is refused with its reason, never shipped to fail later (D3)."""
+    from widgets import validator_actions as va
+    ok = {"actions": {"show": {"done_when": {"widget": "w", "field": "x", "expect": "changed"}},
+                      "sync": {"internal": True},
+                      "far": {"done_when_unreadable": "the far side keeps no trace of it"}}}
+    assert va._validate_end_states(ok) is None
+    bare = {"actions": {"show": {"instant": "a view: its answer is that screen"}}}
+    assert "declare no end state" in str(va._validate_end_states(bare))
+    short = {"actions": {"far": {"done_when_unreadable": "no"}}}
+    assert va._validate_end_states(short)
 
 
 # L5 (search plan, 2026-11-24): what puts something on ends when it plays or shows. An act that starts output (the

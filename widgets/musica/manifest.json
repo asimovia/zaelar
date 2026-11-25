@@ -71,11 +71,11 @@
   "worker_guide": "PARA MONTAR UNA LISTA NUEVA (solo cuando él dice «crea» o «hazme una lista»; «ponme una lista de X» NO es montar: es search y play_result de una lista que ya existe). Tres pasos: (1) busca las canciones con search{query}, una búsqueda por tema o artista; (2) añádelas con add_tracks{playlist, tracks:[{title, artist}]}, hasta 25 por llamada y varias llamadas si hacen falta, el artista SIEMPRE en su campo; (3) ponla con play_playlist{playlist}. No has terminado hasta que SUENA: el estado final de la tarea es el done_when de play_playlist (here.title cambia a una canción de la lista), no que la lista exista.",
   "actions": {
     "search": {
+      "done_when": {"widget": "musica", "field": "report.screen", "is": "search"},
       "direct": true,
       "effects": ["present.mount"],
       "hint": "finds songs or playlists to choose; plays none",
       "desc": "busca en el catálogo canciones, artistas, álbumes, listas y podcasts, enseña los resultados y devuelve candidates con su uri",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "query": "lo que busca"
       },
@@ -250,9 +250,9 @@
       }
     },
     "open_view": {
+      "done_when": {"widget": "musica", "field": "report.screen", "is": "{kind}"},
       "direct": true,
       "desc": "cambia la cara del widget: la canción que suena (now), la biblioteca (library), la cola (queue), una lista (playlist), «Tu música» con sus pestañas (collection), un artista o un álbum del catálogo (artist/album) o las fuentes (connect)",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "kind": "now|library|queue|playlist|collection|artist|album|search|connect|home",
         "id": "id de la lista (playlist), del artista/álbum si se conoce, o la pestaña de collection: playlists | favorites | top | recent",
@@ -261,9 +261,9 @@
       "view": true
     },
     "back": {
+      "done_when": {"widget": "musica", "field": "report.screen", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la vista Home",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },

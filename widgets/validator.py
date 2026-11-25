@@ -199,6 +199,8 @@ def _validate(wid: str, *, stamp_origin: bool = False) -> tuple[bool, str]:
     from . import validator_protocol                     # the protocol: targets, collections, acts — or none yet
     if (pr_bad := validator_protocol.problem(man)):
         return False, pr_bad
+    if (es_bad := _validator_actions._validate_end_states(man)):   # D3: no offered act without an end state
+        return False, es_bad
     init_p = os.path.join(d, "__init__.py")
     if not os.path.isfile(init_p):
         open(init_p, "w").close()

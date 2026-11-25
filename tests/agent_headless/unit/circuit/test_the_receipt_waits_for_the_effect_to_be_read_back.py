@@ -153,3 +153,17 @@ def test_a_read_whose_answer_is_the_product_ends_met(monkeypatch):
     monkeypatch.setattr(circuit, "settle", lambda *a, **k: said.append(k))
     data_ops._write_ending("r1", "w_card", "w_look", {"ok": True}, None, None, False)
     assert said and said[0]["verdict"] == "met"
+
+
+def test_an_act_with_no_end_state_read_is_never_it_is_done(monkeypatch):
+    """D3: with no end state to read (none declared, or one its payload cannot render) an act ends `unverifiable` with
+    its reason — never `undeclared`, «It is done.», which is a worker's task whose product is words."""
+    from nucleo.acts import data_ops
+    from nucleo.circuit import spec as _spec
+    from widgets import effects
+    monkeypatch.setattr(_spec, "template_of", lambda wid, action: None)
+    monkeypatch.setattr(effects, "_manifest", lambda wid: {"actions": {"w_tap": {}}})
+    said = []
+    monkeypatch.setattr(circuit, "settle", lambda *a, **k: said.append(k))
+    data_ops._write_ending("r1", "w_card", "w_tap", {"ok": True}, None, None, False)
+    assert said and said[0]["verdict"] == "unverifiable" and said[0]["outcome"], said

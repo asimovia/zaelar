@@ -41,9 +41,9 @@
   "usage": "Galería de las fotos ya IMPORTADAS de Google Photos, buscable por fecha y por etiqueta de viaje — NO reconoce el contenido de una foto (no distingue una playa de una montaña). `connect` abre el selector de Google en una pestaña nueva para elegir fotos (requiere haber dado permiso una vez en Configuración → Conectores); `more` pide la siguiente página; `search` filtra por fecha («el año pasado», «en junio») y por la etiqueta puesta a la última tanda, y DEVUELVE lo que encaja en `result.matches`; `label_batch` pone un nombre a la tanda importada más reciente («esto es de Marruecos»).",
   "actions": {
     "refresh": {
+      "done_when": {"door": "answer", "reads": "the photos the provider gives back now"},
       "direct": true,
       "desc": "vuelve a leer la galería (o comprueba si el selector de Google ya ha terminado)",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },

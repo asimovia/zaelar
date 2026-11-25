@@ -251,3 +251,27 @@ def _validate_confirm_questions(man: dict) -> str | None:
                 f"SENTENCE he hears ('¿Borro «{{item}}»? Es permanente.'); 'desc' is written for the model and "
                 f"reading it aloud is what V2-665 fixed")
     return None
+
+
+#: A `done_when_unreadable` says why in at least this many characters.
+UNREADABLE_WHY = 12
+
+
+def _validate_end_states(man: dict) -> str | None:
+    """Every action the model can be offered says where its «done» is read: a `done_when` (its end state, read where the
+    effect lives) or a `done_when_unreadable` with its reason. With nothing to read, a receipt could only say «It is
+    done.» unchecked (D3, 2026-11-25): refused here, before the widget ships. `internal` actions (the card's own
+    bookkeeping, never offered) are exempt; `instant` no longer counts."""
+    bare = []
+    for name, spec in (man.get("actions") or {}).items():
+        if not isinstance(spec, dict) or spec.get("internal") is True:
+            continue
+        why = spec.get("done_when_unreadable")
+        if not (isinstance(spec.get("done_when"), (dict, list)) and spec.get("done_when")) and not (
+                isinstance(why, str) and len(why.strip()) >= UNREADABLE_WHY):
+            bare.append(str(name))
+    if bare:
+        return (f"action(s) {sorted(bare)[:8]} declare no end state: give each a `done_when` (where its effect is read "
+                f"back — the card's report, its rows or fields) or `done_when_unreadable` with why it cannot be read")
+    return None
+

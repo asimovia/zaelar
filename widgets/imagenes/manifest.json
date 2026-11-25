@@ -74,9 +74,9 @@
       }
     },
     "add": {
+      "done_when": {"widget": "imagenes", "collection": "items", "expect": "added"},
       "direct": true,
       "desc": "añade más fotos a las que ya están, sin perderlas",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {
         "items": "lista de {url, thumb, title, site, page, w, h}"
       },
@@ -97,16 +97,16 @@
       }
     },
     "next": {
+      "done_when": {"widget": "imagenes", "field": "report.shown", "expect": "changed"},
       "direct": true,
       "desc": "pasa a la foto siguiente",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
     "previous": {
+      "done_when": {"widget": "imagenes", "field": "report.shown", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la foto anterior",
-      "instant": "a view: the op only moves what the card shows, and its answer is that screen",
       "payload": {},
       "view": true
     },
