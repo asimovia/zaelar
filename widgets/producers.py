@@ -207,6 +207,8 @@ async def suspend(wid: str, sp: dict | None = None, *, reason: str = "") -> bool
     if isinstance(res, dict) and (res.get("error") or res.get("ok") is False):
         logger.warning(f"producers[{wid}]: la suspensión ({sp['suspend']}) no se aplicó: {res}")
         return False
+    from nucleo.circuit import served_writes   # a write of his on the card: it relieves an order still owed there
+    served_writes.note(wid, sp["suspend"], "", {"ok": True})
     return True
 
 

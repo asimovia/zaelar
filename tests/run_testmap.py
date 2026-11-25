@@ -4062,6 +4062,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/browser/unit/agenda/test_an_order_in_the_plural_cancels_every_match.py']},
         {"id": "2.913", "title": "A channel he does not follow still OPENS: `open_channel` resolves the name on the public channel search and opens its page without storing a follow; an unresolvable name is not_found (live 2026-10-28 T30–T35: «No sigo ese canal» four turns in a row)",
             "ch": UNIT, "paths": ['tests/browser/unit/youtube/test_a_channel_he_does_not_follow_still_opens.py']},
+        {"id": "2.1839", "title": "A later order of his on the same card, in another turn (a stop's suspension included), relieves an earlier order still owed: its declared next step never runs and nothing is said; another op of the same request or the circuit's own step relieves nothing (circuit C03, «para la música» put the song back)",
+            "ch": UNIT, "paths": ['tests/agent_headless/unit/test_a_later_order_relieves_the_earlier_one.py']},
         {"id": "2.910", "title": "A refused op that a later write of the same app action made good is not corrected out loud: the circuit asks whether one landed after it before saying «I couldn't» (refactor2710-99, use case remember-and-remind-deadline__us)",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/test_a_refusal_made_good_later_is_not_corrected.py']},
         {"id": "2.894", "title": "A module faked in sys.modules is also what its package hands out (`from pkg import mod`), and both come back — the root conftest's monkeypatch, so a fake never depends on whether an earlier test imported the real one (refactor2710-99)",

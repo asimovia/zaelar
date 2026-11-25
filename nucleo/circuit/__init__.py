@@ -149,6 +149,10 @@ def tick(now: float | None = None) -> list[dict]:
             elif out is False and not e.get("task_id") and now - float(e.get("born") or now) >= INLINE_GRACE_S:
                 if _fx.leaves(str(e.get("widget") or ""), str(e.get("action") or "")):
                     _settle_unconfirmed_send(e, now)
+                elif _relieved(e):                 # its request row ends `cancelled`, in silence
+                    _spec.withdraw(e)
+                    if e.get("row"):
+                        settle(row=str(e["row"]), state="cancelled", outcome="relevada por una orden posterior", now=now)
                 elif _next_step(e, now):
                     continue                  # the app's declared next step runs; the same end state stays owed
                 else:
@@ -332,6 +336,13 @@ def _made_good_later(e: dict) -> bool:
         return False
 
 
+def _relieved(e: dict) -> bool:
+    """A later order of his, in another turn, landed on the card (a stop's suspension included): he moved on, so it is
+    neither retried nor corrected (C03: the declared next step of `play` put the song back after «Parado»)."""
+    from nucleo.circuit import served_writes
+    return served_writes.ordered_since(e.get("widget"), float(e.get("asked") or e.get("born") or 0), e.get("trace"))
+
+
 #: How many declared next steps one end state may run before it is settled unmet and said.
 MAX_STEPS = 3
 
@@ -372,13 +383,18 @@ def _next_step(e: dict, now: float) -> bool:
         if any(k[-1:] != "?" and not str((e.get("payload") or {}).get(k) or "").strip() for k in need):
             return False                   # a step without a «{key}» it needs (a resume with no words) is not a retry
         payload = _render_step(step.get("payload") or {}, e.get("payload") or {})
+        e.setdefault("asked", e.get("born") or now)   # when HE asked: a later order of his relieves it from then
         e["step"], e["born"], e["tries"] = i + 1, now, int(e.get("tries") or 0) + 1
         import asyncio
+        from nucleo.circuit import served_writes
         from widgets import server_api
+        mark = served_writes.STEP.set(True)  # the step's write is this order's retry, never a later order of his
         try:
             asyncio.get_running_loop().create_task(server_api.brain_action(wid, nxt, payload))
         except RuntimeError:               # no running loop (a test, a thread): run it here
             asyncio.run(server_api.brain_action(wid, nxt, payload))
+        finally:
+            served_writes.STEP.reset(mark)
         from nucleo.circuit import spec as _spec
         _spec._emit("🔁 spec: sin cumplir → el siguiente paso que declara la app", e,
                     step=f"{wid}:{nxt}", tries=e["tries"])
