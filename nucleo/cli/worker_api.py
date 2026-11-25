@@ -208,7 +208,7 @@ from nucleo.cli.worker_api_exec import (  # noqa: E402,F401 — moved by concern
 )
 from nucleo.cli.worker_api_asks import (  # noqa: E402,F401 — moved by concern (refactor2710-10b)
     purge_task, _prune, _register_ask, has_pending_ask, pending_asks, open_asks, emit_ask,
-    _clear_waiting,
+    _clear_waiting, ask_said,
 )
 from nucleo.cli.worker_api_answer import (  # noqa: E402,F401 — V2-851: the answer, moved by concern
     answer, answer_task, answer_soon, _says_yes,

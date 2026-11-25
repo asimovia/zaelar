@@ -77,11 +77,16 @@ class WorkersPulse:
             _emit("task.remote_jobs_failed", {"error": repr(e)[:160]})
 
     def _next_relay(self, worker_api, now: float):
-        """The oldest open question nobody has SAID yet — an inline door's was said by the turn's own mouth (V2-851)
-        and is never relayed again; after a restart every open question goes back on SCREEN once, never by voice."""
+        """The oldest open question nobody has SAID yet, marked said on its durable entry as it is taken — an inline
+        door's was said by the turn's own mouth (V2-851); one the pulse relays is marked here, so each sounds once, a
+        restart never repeats it and none stands in front of a later one. After a restart every open question goes
+        back on SCREEN once, never by voice."""
         self._reshow_after_boot(worker_api, now)
         try:
-            return next((p for p in worker_api.pending_asks() if not p.get("said")), None)
+            a = next((p for p in worker_api.pending_asks() if not p.get("said")), None)
+            if a:
+                worker_api.ask_said(a)
+            return a
         except Exception as e:  # noqa: BLE001 — nothing to relay this beat; said
             _emit("task.relay_unreadable", {"error": repr(e)[:160]})
             return None
@@ -167,10 +172,9 @@ class WorkersPulse:
         self._stuck_informed &= live_ids
         self._last_beat = {k: v for k, v in self._last_beat.items() if k in live_ids}
         self._report_asked = {k: v for k, v in self._report_asked.items() if k in live_ids}
-        # (2) relay the ACTIVE (oldest) ask ONCE, with attribution + open the attention window (§v3·D/N).
+        # (2) relay the oldest question not said yet, ONCE (its durable `said` mark), with attribution (§v3·D/N).
         a = self._next_relay(worker_api, now)
-        if a and a["corr_id"] not in self._ask_relayed:
-            self._ask_relayed.add(a["corr_id"])
+        if a:
             goal = ""
             for s in sessions:
                 if s["id"] == a["task_id"]:
@@ -188,12 +192,6 @@ class WorkersPulse:
             # DIRECTED» meant all along.
             await self._deliver_keyed("zaelar", await __import__("asyncio").to_thread(relay_line, self._say, a["question"], goal),
                 f"ask:{a['corr_id']}", str(a.get("task_id") or ""), ask_id=str(a.get("ask_id") or a["corr_id"]))
-        # purge resolved corr_ids from the relayed set (to avoid growth)
-        try:
-            pend = {p["corr_id"] for p in worker_api.pending_asks()}
-            self._ask_relayed &= pend
-        except Exception:
-            pass
         from nucleo.pulse import still_on_it       # (2b) nobody talking while an errand runs: he is told it goes on
         await still_on_it.beat(sessions, now, self._say)
         # (3) beat + report demand + stuck (silence, said). No age-based question and no budget kill (V2-852 R2).

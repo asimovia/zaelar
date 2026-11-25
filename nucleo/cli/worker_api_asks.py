@@ -37,7 +37,7 @@ def _prune() -> None:
 
 # The durable half — artefact, the row's wait, the question on screen — is THE asker's, shared with the inline path.
 from nucleo.circuit.asker import (  # noqa: E402,F401 — one asker for the worker and the inline door
-    _note, artefact as _artefact, emit_ask, keep as _keep,
+    _note, artefact as _artefact, emit_ask, keep as _keep, said as _said,
 )
 
 
@@ -111,8 +111,15 @@ def pending_asks() -> list[dict]:
     for e in sorted(_m._ACTS.values(), key=lambda e: e["created"]):
         if e["state"] == "pending" and e["corr_id"] not in seen:
             out.append({"corr_id": e["corr_id"], "ask_id": e["corr_id"], "task_id": e.get("uid") or e["task_id"],
-                        "question": e["question"], "action": e["action"]})
+                        "question": e["question"], "action": e["action"], "said": bool(e.get("said"))})
     return out
+
+
+def ask_said(ask: dict) -> None:
+    """The relay said this open question: the mark goes on its durable entry (`asker.said`) and on the live cache."""
+    corr = str(ask.get("ask_id") or ask.get("corr_id") or "")
+    _said(str(ask.get("task_id") or ""), corr)
+    _m._ACTS.get(corr, {})["said"] = True
 
 
 def _clear_waiting(task_id: str, corr_id: str) -> None:

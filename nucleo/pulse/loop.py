@@ -45,7 +45,6 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
         self._last_consolidate = 0.0
         self._ticks = 0
         # V2-038 · Brain Worker supervisor (§v2·D §8): relay questions, detect stuck workers/timeouts.
-        self._ask_relayed: set[str] = set()       # corr_id of asks already relayed by voice (once)
         self._stuck_informed: set[str] = set()    # tids already notified of being stuck
         self._report_asked: dict[str, float] = {}  # V2-776 D2 — when each tid was last told to report
         # V2-227 scope B2: when each task last beat. The operator asked for «something every few seconds

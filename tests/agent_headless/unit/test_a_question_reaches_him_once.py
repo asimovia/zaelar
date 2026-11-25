@@ -90,3 +90,38 @@ def test_the_pulse_relays_a_question_with_its_ask_identity(monkeypatch):
     asyncio.run(lp._supervise_workers(time.time()))
     assert seen and seen[0].get("ask_id") == "q9", seen
     assert notices.identity("any wording", key="ask:q9", ask_id="q9") == "ask:q9"
+
+
+def test_a_relayed_question_is_marked_said_on_its_row_and_never_hides_a_later_one(tmp_path, monkeypatch):
+    """Two rows wait for his answer: the older one was said and never answered, the newer one was not said. The pulse
+    relays the NEWER one, writes `said` on its durable entry, and a pulse born after a restart relays nothing.
+    Disarm: `_next_relay` no longer marks the entry → the restarted pulse says it again → red."""
+    import time
+    from memory import db as memdb, embeddings as mememb, tasks_store as ts
+    from nucleo import dispatch
+    from nucleo.circuit import asker
+    from nucleo.pulse import loop as _loop
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    monkeypatch.setenv("ZAELAR_EMBED_BACKEND", "hash")
+    mememb.reset(), memdb.reset_db(), memdb.get_db()
+    try:
+        now = int(time.time())
+        for uid, ask_id, question, was_said in (("ab12cd-1", "q-old", "Shall I create the group?", True),
+                                                 ("ab12cd-2", "q-new", "Shall I send «On my way» to Quinn?", False)):
+            ts.task_put({"id": uid, "goal": question, "state": "running", "created_at": now - 600, "started_at": now - 600})
+            asker.ask(uid, {"ask_id": ask_id, "question": question, **({"said": True} if was_said else {})})
+        seen = []
+
+        async def deliver(title, text, **kw):
+            seen.append(kw.get("ask_id"))
+        monkeypatch.setattr(dispatch, "active_sessions", lambda: [])
+        monkeypatch.setattr(dispatch, "sync_state", lambda: None)
+        for _ in range(2):                                   # the second pulse is the one born after a restart
+            lp = _loop.OrchestratorLoop(deliver=deliver)
+            lp._last_reconcile, lp._reshown = time.time(), True
+            asyncio.run(lp._supervise_workers(time.time()))
+            asyncio.run(lp._supervise_workers(time.time()))
+        assert seen == ["q-new"], seen
+        assert asker.artefact("ab12cd-2").get("said") is True
+    finally:
+        memdb.reset_db(), mememb.reset()
