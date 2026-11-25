@@ -1493,3 +1493,7 @@ _PACKAGE_CEILINGS["nucleo/request"] += 2    # 2026-11-25 (2.1803, same order): a
 _PACKAGE_CEILINGS["nucleo/workers"] += 1    # same: the exit question of a call with no text of its own reads the text its card says it will send
 _PACKAGE_CEILINGS["widgets"] += 5           # same: the messaging card says which draft a `send_draft` names — to whom, how, its text (`confirm_values`)
 _TOTAL_MAX += 8      # same, measured
+_PACKAGE_CEILINGS["nucleo/pulse"] -= 43      # 2026-11-25 (2.1813, same order): nothing is spoken for an errand that has not started — the pulse's «not started yet» line, its doubling clock and its three facts went; its row says it waits
+_PACKAGE_CEILINGS["nucleo/switchboard"] -= 3
+_PACKAGE_CEILINGS["nucleo (top)"] -= 6
+_TOTAL_MAX -= 52     # same, measured

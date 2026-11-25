@@ -61,6 +61,8 @@ def test_only_an_errand_being_worked_on_counts(world):
     paused = {**RUNS, "id": "5", "paused": True}
     assert [s["id"] for s in still_on_it.running([RUNS, waits, queued, paused])] == ["2"]
     assert _beat([waits, queued, paused]) is False and world["said"] == [], "nothing runs: nothing to say"
+    held = {**RUNS, "id": "6", "held": "waiting_host", "held_s": 1200}     # not started: its row says so, no voice
+    assert still_on_it.running([held]) == [] and _beat([held]) is False and world["said"] == []
 
 
 def test_after_the_first_silence_he_hears_one_short_line_about_what_he_asked_for(world):

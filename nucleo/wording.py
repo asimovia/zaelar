@@ -80,12 +80,6 @@ FACTS = {
     "answer_taken": ("He just added or answered something about what he asked for. You heard it and you are on it. "
                      "Tell him only that — two to five plain words, an acknowledgement with no praise and no "
                      "«perfect»; say nothing of what he said."),
-    "kept_until_start": ("What he asked for has NOT started yet; it starts by itself as soon as it can. What he just "
-                         "said is kept for it. He can tell you to start it right now, or to drop it. Tell him exactly "
-                         "that, briefly."),
-    "starting_anyway": "He told you to start it without waiting. You are starting what he asked for right now.",
-    "still_held": ("What he asked for has still NOT started; it starts by itself as soon as it can. He can tell you to "
-                   "start it right now, or to drop it. Tell him exactly that, briefly — no apology."),
     "stopped_now": "He asked to stop. What he had asked for has been stopped now; it is no longer being worked on.",
 }
 

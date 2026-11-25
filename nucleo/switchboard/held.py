@@ -5,12 +5,11 @@ minutes («the voice goes first», `workers/envelope`). The board listed it as r
 to it and each got «got it, I'm on it»; asked why it took so long, the assistant said it would relaunch it and
 relaunched nothing; and nothing ever told him it had not begun.
 
-The gate's hold is right — a worker started on a starved host is what starves the voice — but it has to be SAID, and
+The gate's hold is right — a worker started on a starved host is what starves the voice — but it has to be SEEN, and
 it is his to overrule:
 
-  · the board lists such a process as `HELD` («NOT STARTED yet»), so the decision reads its true state;
-  · words of his that it takes are kept for when it starts, and the line he hears says exactly that — not started,
-    kept, and that he can have it started anyway (`line_key`);
+  · the board lists such a process as `HELD` («NOT STARTED yet»), so the decision reads its true state, and its row
+    on his screen says it waits; nothing is spoken for it;
   · «start it anyway» is the decision's `go`: the record is marked and the gate lets it in at its next look, held then
     only by the memory floor (`start_now`). A `go` for a process that already runs is just his words to it.
 """
@@ -22,8 +21,6 @@ from nucleo.switchboard import board as _board
 
 #: What the decision calls his order to start, now, a process that has not started.
 GO = "go"
-#: The lines of a held process (`nucleo/wording.FACTS`, and the language's own line as example and last resort).
-KEPT, STARTING = "kept_until_start", "starting_anyway"
 
 
 def mark(rec, why: str) -> None:
