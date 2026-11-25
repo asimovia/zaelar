@@ -139,6 +139,44 @@ def test_an_act_that_is_not_ok_goes_to_the_model(store, answer):
     assert "shortcut_missed" in cmds and "shortcut" not in cmds
 
 
+@pytest.mark.parametrize("done", ["unmet", "started", "unverifiable"])
+def test_an_act_whose_effect_is_not_read_back_never_speaks_its_line_the_model_does(store, done):
+    """«sube el volumen» with `done: unmet` said «Subo el volumen de mi voz.» (the F-A live pass, 2026-11-25)."""
+    h = _harness(store, ToolCall("s1", "task.start", {}), ToolResult("ok", {"say": "w5", "done": done}))
+    assert h.model.calls and not any("w5" in str(getattr(o, "text", "")) for o in h.mouth.orders)
+    cmds = [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
+    assert "shortcut_unmet" in cmds and "shortcut" not in cmds
+    from conversation.store.memory import MemoryStore
+    h = _harness(MemoryStore(), ToolCall("s1", "task.start", {}), ToolResult("ok", {"say": "w6", "done": "met"}))
+    assert not h.model.calls and any("w6" in str(getattr(o, "text", "")) for o in h.mouth.orders)
+
+
+def test_the_models_repeat_of_an_unmet_shortcut_reads_its_verdict_and_sends_nothing_again(store):
+    """«sube el volumen» with `done: unmet`: the model is the one to tell, and its call of that same act is the same
+    gateway row — never resent — whose answer carries what the effect was read back as."""
+    from tests.conversation.unit.convkit import Harness
+    from conversation.testing.scripted_model import reply
+    h = Harness(store, grace=False)
+    h.conv.route = _Route(ToolCall("s1", "task.start", {"w": "w1"}))
+    h.tools.answers["task.start"] = ToolResult("ok", {"say": "w5", "done": "unmet", "why": "w_not_read_back"})
+    h.model.default = lambda ids: ([ToolCall("c1", "task.start", {"w": "w1"}), Done()] if len(h.model.calls) == 1
+                                   else [reply("w_said by the model"), Done()])
+    h.typed("w0", 100)
+    h.settle(3000)
+    assert len(h.tools.calls) == 1                                        # sent once, by the shortcut
+    seen = [res.data for call in h.model.calls for c, res in call.prompt.steps if c.name == "task.start"]
+    assert seen and seen[-1]["done"] == "unmet" and seen[-1]["why"] == "w_not_read_back" and seen[-1]["repeat"]
+    assert [o.text for o in h.mouth.orders] == ["w_said by the model"]
+
+
+def test_the_model_answers_an_unmet_shortcut_with_its_receipt_in_front_without_asking_for_it(store):
+    """The model need not call the act again to know it ran and was not read back: the first request carries it."""
+    h = _harness(store, ToolCall("s1", "task.start", {"w": "w1"}), ToolResult("ok", {"say": "w5", "done": "unmet"}))
+    first = h.model.calls[0].prompt.steps
+    assert [(c.name, res.data.get("done")) for c, res in first] == [("task.start", "unmet")]
+    assert len(h.tools.calls) == 1 and not any("w5" in str(getattr(o, "text", "")) for o in h.mouth.orders)
+
+
 def test_a_miss_goes_to_the_model(store):
     h = _harness(store, None)
     assert h.conv.route.asked == ["w0"] and h.model.calls and not h.tools.calls

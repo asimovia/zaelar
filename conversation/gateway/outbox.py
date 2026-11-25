@@ -191,9 +191,14 @@ class Gateway:
         self._note("claimed", ctx, tool=tool, effect=row["id"], mandate=mandate, repeat=not new, args=_shown(args))
         return Claimed(row["id"], repeat=not new)
 
-    def state_of(self, effect_id: str) -> str | None:
-        """Where a reserved effect stands now (a repeat of its operation is told this, never sent again)."""
-        return self._decide(lambda b: (b.get(effect_id) or {}).get("state"))
+    def standing(self, effect_id: str) -> dict:
+        """Where a reserved effect stands now — its state, and what its effect was read back as (`done`, `why`) when
+        it settled: a repeat of its operation is told this, never sent again."""
+        def fn(b):
+            row = b.get(effect_id) or {}
+            data = row.get("data") or {}
+            return {"state": row.get("state"), **{k: data[k] for k in ("done", "why") if isinstance(data.get(k), str)}}
+        return self._decide(fn)
 
     def disable_writes(self, reason: str) -> None:
         """Cut every write of the account (a leaving call reached dispatch without a valid reservation,

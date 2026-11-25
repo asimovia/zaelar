@@ -1424,3 +1424,5 @@ _TOTAL_MAX += 5     # 2026-11-25 F-A (2.1835): the door is an end state only ALO
 _PACKAGE_CEILINGS["nucleo/circuit"] += 6   # same cause
 _TOTAL_MAX += 6     # 2026-11-25 F-A (13.148): the receipt event carries the act's verdict (`done`, `why`) whole beside its cut result — the ◷ and the Master read it (`gateway.dispatch._verdict`)
 _PACKAGE_CEILINGS["conversation"] += 6    # same cause
+_TOTAL_MAX += 19    # 2026-11-25 F-A live pass (an unmet shortcut's act and receipt are the model's first step, `Running.inherited`): an act's own line is spoken as is only when its receipt reads its effect back (`done: met`, `run.met`) — the shortcut before the model and the door's own line fall to the model otherwise; the effect's row keeps its verdict when it settles and a repeat is told it (`Gateway.standing`)
+_PACKAGE_CEILINGS["conversation"] += 19   # same cause

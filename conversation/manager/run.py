@@ -296,7 +296,7 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
 
 async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     prompt, tools = await _prompt(conv, r, batch)
-    steps: list = []
+    steps: list = list(r.inherited)                 # an act run before it (a shortcut's): its receipt, never redone
     repaired = False
     model_id = conv.cfg.model_id
     channel = "voice" if any(e.kind is EnvelopeKind.USER_UTTERANCE for e in batch.envelopes) else "text"
@@ -445,14 +445,20 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
         result = await dispatch.submit(conv.gw, conv.tools, claimed.effect_id, deadline)
     r.stages["acts_ms"] = r.stages.get("acts_ms", 0) + conv.clock.mono_ms() - t_tool     # never the reads' budget
     if result is None:
-        state = conv.gw.state_of(claimed.effect_id)
-        result = ToolResult("ok" if state == "provider_accepted" else "refused",
-                            data={"state": state, "repeat": claimed.repeat})
+        standing = conv.gw.standing(claimed.effect_id)        # a repeat: where it stands, with its verdict
+        result = ToolResult("ok" if standing["state"] == "provider_accepted" else "refused",
+                            data={**standing, "repeat": claimed.repeat})
     if result.status != "ok":
         r.acts_refused.append(call.name)
-    elif isinstance(result.data, dict) and result.data.get("says") == DOOR:   # its door's own dialogue: never reworded
-        r.door_line = str(result.data.get("say") or "").strip()
+    elif isinstance(result.data, dict) and result.data.get("says") == DOOR and met(result.data):   # its door's own
+        r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
     return result
+
+
+def met(data: dict) -> bool:
+    """May an act's own line be spoken as is? Only when its receipt says the effect was read back (`done: met`), or
+    says nothing of it: an act whose effect is `unmet`, only `started` or `unverifiable` is the model's to tell."""
+    return "done" not in data or data.get("done") == "met"
 
 
 #: a refused figure's repair: the answer again without what it cannot back — the honest line only if that fails too

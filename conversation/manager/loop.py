@@ -79,6 +79,7 @@ class Running:
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
+    inherited: list = field(default_factory=list)   # (call, result) run before the model — a shortcut's act: it reads it
     cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)
     covered: bool = False                 # its cover line was said, or its moment passed: once per run
     arrived: tuple = ()                   # the keys of the lines owed that its state showed (ARRIVED): said by its reply

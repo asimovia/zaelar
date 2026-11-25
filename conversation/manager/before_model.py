@@ -56,8 +56,10 @@ SHORTCUT = "shortcut"
 
 async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text: str) -> bool:
     """His words as the declared act they are verbatim (`Route.shortcut`), run as a model's call would be: reserved
-    on his entries, at its door. `ok`: the act's own line (`say`) or nothing, and the run ends with origin `shortcut`;
-    anything else, the model — a gateway row left `unknown` is the same operation, so a model's repeat is that row."""
+    on his entries, at its door. `ok` with its effect met (`run.met`): the act's own line (`say`) or nothing, and the run
+    ends with origin `shortcut`. `ok` with its effect not read back: the model answers with the act and its receipt as
+    a step already taken. Anything else: the model — a gateway row left `unknown` is the same operation, so a model's
+    repeat is that row."""
     find = getattr(door, "shortcut", None)
     if find is None:
         return False
@@ -80,6 +82,11 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
         run._emit(conv, "command", r, command="shortcut_missed", tool=call.name, status=result.status, act_ms=ms)
         return False
     data = result.data if isinstance(result.data, dict) else {}
+    if not run.met(data):                       # its effect not read back: the model reads the receipt and says it
+        r.door_line = ""
+        r.inherited.append((call, result))      # …as a step it already took: the act is not asked for again
+        run._emit(conv, "command", r, command="shortcut_unmet", tool=call.name, done=data.get("done"), act_ms=ms)
+        return False
     line = r.door_line or str(data.get("say") or "").strip()
     r.origin = SHORTCUT
     run._emit(conv, "command", r, command=SHORTCUT, tool=call.name, said=bool(line), act_ms=ms)

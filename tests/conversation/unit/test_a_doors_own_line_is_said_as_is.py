@@ -83,3 +83,13 @@ def test_the_look_after_a_doors_line_is_short_whatever_the_streams_deadline(stor
     assert time.monotonic() - t0 < 2 and [o.text for o in h.mouth.orders] == [LINE]
     skipped = [p for k, _lab, p in h.tel.events if isinstance(p, dict) and p.get("command") == "door_skipped"]
     assert skipped and skipped[0]["tools"] == ["unknown"]
+
+
+def test_a_doors_line_whose_effect_is_not_read_back_is_the_models_to_tell(store):
+    h = Harness(store, grace=False)
+    h.tools.answers["task.start"] = ToolResult("ok", data={"say": LINE, "says": "door", "done": "unmet"})
+    h.model.default = lambda ids: ([ToolCall("c1", "task.start", {}), Done()] if len(h.model.calls) == 1
+                                   else [reply("w_said by the model"), Done()])
+    h.typed("w0", 100)
+    h.settle(3000)
+    assert [o.text for o in h.mouth.orders] == ["w_said by the model"]
