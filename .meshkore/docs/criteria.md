@@ -878,8 +878,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  day); a rule he changes applies to the waits already open, and an answer that arrives past the row's deadline runs
  nothing (C13). A question that expired can still be confirmed: his words to that task by its `#n` bring the SAME task
  back (`reopen.on_words`) as what it was — its row read like a resumption, the call its question held in what the
- worker reads, his sentence on the row — and the worker sends on those words (C4); TIMELINE lists an ended task with
- its `#n`. Until then the question stays on screen (shown again after a restart) and the turn's prompt
+ worker reads, his sentence on the row — and the worker sends on those words (C4). A number names its row for good:
+ OPEN lists what ended in the last window, TIMELINE every ended task with its `#n`, and `task_say #n` resolves it
+ whenever it ended (`tasks_store.task_by_num`). Until then the question stays on screen (shown again after a restart) and the turn's prompt
  reads it from the row, with since when. The row is the ONLY place a question lives: no gate keeps a registry or a
  clock of its own — the task gate and the card gate read and write what it asks on the row (C6, 2026-11-22). — since
  2026-11-05 · nodes 2.1015 · 2.1830 · `nucleo/circuit/waits.py::expired_waits` (re-exported by the ledger),

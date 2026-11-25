@@ -107,12 +107,13 @@ def _reopen(args: dict) -> ToolResult:
 
 
 def numbered(which) -> dict | None:
-    """The task of the queue a `#n` names (also `n`, or its row id) — open, or archived a moment ago (`queue.recent`,
-    INI-078 #5); None when OPEN does not list it (S3: never a guess)."""
-    from nucleo import queue
+    """The task of the queue a `#n` names (also `n`, or its row id): a number names its row for good — open, or ended
+    whenever (OPEN lists the ones that ended a moment ago, TIMELINE the rest); None when no task has it (S3: never a
+    guess)."""
+    from nucleo.circuit import ledger
     w = str(which or "").strip().lstrip("#")
-    rows = [r for lane in queue.view().values() for st in lane.values() for r in st] + queue.recent()
-    return next((r for r in rows if w and (str(r.get("num")) == w or str(r.get("id")) == w)), None)
+    row = (ledger.store().task_by_num(w) or ledger.store().task_get(w)) if w else None
+    return row if row and row.get("owner") else None
 
 
 def _not_open(which) -> ToolResult:

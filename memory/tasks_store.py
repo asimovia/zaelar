@@ -376,6 +376,16 @@ def thread_unbind(task_id: str = "") -> None:
 
 
 # ── read ─────────────────────────────────────────────────────────────────────────────────────────────────
+def task_by_num(num) -> dict | None:
+    """The task of the queue whose number is `num` — a number names its row for good, open or ended."""
+    try:
+        rows = _db_mod.get_db().query("SELECT * FROM tasks WHERE num=?", (int(num),)) if str(num).isdigit() else []
+        return _row(rows[0]) if rows else None
+    except Exception as e:  # noqa: BLE001 — unreadable: no such task, said
+        logger.debug(f"tasks_store: task #{num} unread ({e!r})")
+        return None
+
+
 def task_get(task_id: str) -> dict | None:
     try:
         rows = _db_mod.get_db().query("SELECT * FROM tasks WHERE id=?", (str(task_id),))

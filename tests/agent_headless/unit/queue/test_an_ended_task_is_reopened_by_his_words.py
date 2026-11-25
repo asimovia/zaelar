@@ -69,14 +69,22 @@ def test_his_words_to_it_bring_the_same_task_back_at_the_head_of_its_lane(monkey
     assert queue.recent() == []
 
 
-def test_a_message_that_went_is_not_brought_back_and_an_old_task_has_no_number():
+def test_a_message_that_went_is_not_brought_back_and_a_number_names_its_row_for_good(monkeypatch):
+    """OPEN lists what ended in the last window; the NUMBER names the row whenever it ended (TIMELINE gives it): two
+    hours later his words to it still bring the same task back. Disarm: `numbered` reads only what OPEN lists → an
+    older row is `not_open` → red."""
+    from nucleo.acts import errand
     _, n = _ended("✉ w_ana · «w_late»", "sent", owner="send")
     r = acts_tasks._say({"task": f"#{n}"})
     assert r.status == "failed" and r.data["reason"] == "archived" and r.data["outcome"] == "sent"
     tid, old = _ended("w_flights last month")
-    ts._db_mod.get_db().execute("UPDATE tasks SET finished_at=? WHERE id=?",
-                                (int(time.time() - queue.recent_window_s() - 60), tid))
-    assert acts_tasks._say({"task": f"#{old}"}).data["reason"] == "not_open"
+    ts._db_mod.get_db().execute("UPDATE tasks SET finished_at=? WHERE id=?", (int(time.time() - 2 * 3600), tid))
+    assert queue.recent() and tid not in [r["id"] for r in queue.recent()], "OPEN no longer lists it"
+    seen = {}
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: seen.update(ctx=context) or 9)
+    again = acts_tasks._say({"task": f"#{old}"})
+    assert again.status == "ok" and again.data["reopened"] is True and seen["ctx"]["task_uid"] == tid
+    assert acts_tasks._say({"task": "#99999"}).data["reason"] == "not_open", "a number no task has is no task"
 
 
 def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_words(monkeypatch):
