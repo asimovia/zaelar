@@ -1159,6 +1159,17 @@
    "_doc": "Replaces the window of the last turns: today (`timeline_hours`) as one layer — what is folded, as ONE system message, then the turns since the fold point and, between them, the lines of what ended: a task of his as history (never its #n: OPEN numbers it while his words may reopen it) and an act of ours whose action carries `data.write` (`widgets.effects`), each with its clock time, from the host's `MemoryRead.ended`. Only appends. Folds for a cause said on `composed`: past `timeline_high` the oldest literal turns fold into episode lines (the day ledger's cut over the manager's own turns, no model) until under `timeline_low`; after `session_gap_ms` the session before folds whole; a reopened task leaves the fold. A line of what ended never becomes an episode, a line whose sound is not settled never folds, and the fold keeps at most `folded_share_pct` of the low mark. Kept in the manager's store (`composer/timeline`)."
   },
   {
+   "id": "cp_focus",
+   "zone": "conversation",
+   "name": "Focus — what memory has on what he just said",
+   "paths": [
+    "conversation/manager/focus.py",
+    "nucleo/conversation_host/memory_read.py"
+   ],
+   "emits": [],
+   "_doc": "Before the model, with no model: his last exchange (his entry before, what he heard of our line, his words now) through the memory's one door (`Memory.recall` → `memory.api.recall`, where own, today's values), put last in the tail. While he speaks (the provider's eager end, the ear's TENTATIVE) only the lexical channel runs — nothing leaves the machine before the guards admit the turn — one read per device; at his close the whole read is waited `focus_ms`, the early read standing in only for the same words. A line goes in at `focus_floor_pct` of relevance (similarity or lexical share, never recency or importance); nothing HIM carries (by id) or TIMELINE holds is said twice; within `focus_tokens`. No block when nothing passes. Keeps no topic. What it brings of his is evidence. Said on `composed` (`focus`)."
+  },
+  {
    "id": "cp_recall",
    "zone": "conversation",
    "name": "Recall — the model asks for more",
@@ -1183,13 +1194,6 @@
    "name": "Layer 2 · Days — one short summary per closed day",
    "will_live_in": "nucleo/conversation_host/memory_read.py",
    "_doc": "The summary pill the Sleep writes for each closed day, dated, for the last days (a declared threshold). Written once, never touched after; changes once a day; cached."
-  },
-  {
-   "id": "cp_focus",
-   "zone": "conversation",
-   "name": "Focus — what memory has on what he just said",
-   "will_live_in": "nucleo/conversation_host/memory_read.py",
-   "_doc": "Before the model, with no model: his words (and the turn before) through the same reading door as recall, a lexical channel and a semantic one with a wait cap, above a relevance floor, current values only, a few dated lines into the tail. Started while he speaks; no block when nothing matches. Keeps no topic: a function of the last thing said."
   }
  ],
  "emitters": {
@@ -3384,22 +3388,19 @@
      "from": "k_manager",
      "to": "cp_focus",
      "label": "his words, while he speaks",
-     "dir": "a>b",
-     "status": "decided"
+     "dir": "a>b"
     },
     {
      "from": "cp_focus",
      "to": "k_door",
      "label": "a query, no model · dated lines above a floor",
-     "dir": "both",
-     "status": "decided"
+     "dir": "both"
     },
     {
      "from": "cp_focus",
      "to": "cp_tail",
      "label": "FOCUS",
-     "dir": "a>b",
-     "status": "decided"
+     "dir": "a>b"
     },
     {
      "from": "k_model",

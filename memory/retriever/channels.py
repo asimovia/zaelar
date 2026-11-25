@@ -32,15 +32,35 @@ def _fts_query(prompt: str) -> str:
     query's exact token misses the stored one. Content tokens (≥5) are cut to 6 chars + `*` («aprend*» matches
     aprende/aprendiendo/aprender). It only widens the FTS channel; RRF + the vector channel keep precision.
     Stopwords and very short tokens are dropped (a `de*` would match everything)."""
-    terms: list[str] = []
-    for t in _FTS_TOKEN.findall(prompt.lower()):
-        if t in _FTS_STOP:
-            continue
-        if len(t) >= 5:
-            terms.append(f"{t[:6]}*")        # prefix stem (6 chars) → covers Spanish inflection
-        elif len(t) >= 3:
-            terms.append(f'"{t}"')           # short content token (numbers, acronyms) → exact
-    return " OR ".join(terms)
+    return " OR ".join(f"{t}*" if stem else f'"{t}"' for t, stem in _terms(prompt))
+
+
+def _terms(prompt: str) -> list[tuple[str, bool]]:
+    """The query's content terms, by the ONE rule the lexical channel matches with: (6-char stem, True) for a token of
+    5 or more, (token, False) for one of 3–4; stopwords and shorter tokens out."""
+    return [(t[:6], True) if len(t) >= 5 else (t, False) for t in _FTS_TOKEN.findall(prompt.lower())
+            if t not in _FTS_STOP and len(t) >= 3]
+
+
+def vectors_of(ids) -> dict[int, list[float]]:
+    """The stored vectors of these rows, by id (a row with none is left out): to score them against another text."""
+    db, out = _db.get_db(), {}
+    if not db.vec_available:
+        return out
+    for i in ids:
+        row = db.query_one("SELECT embedding FROM vec_memories WHERE memory_id = ?", (int(i),))
+        if row and row["embedding"]:
+            out[int(i)] = list(struct.unpack(f"{len(row['embedding']) // 4}f", row["embedding"]))
+    return out
+
+
+def lexical_share(prompt: str, text: str) -> float:
+    """How much of the query a row holds, by the lexical channel's own terms: the share of them it matches (0–1)."""
+    terms = _terms(prompt)
+    if not terms:
+        return 0.0
+    words = _FTS_TOKEN.findall(str(text or "").lower())
+    return sum(any(w.startswith(t) if stem else w == t for w in words) for t, stem in terms) / len(terms)
 
 
 # ES/EN stopwords (function words + META recall verbs, not content), kept out of FTS.

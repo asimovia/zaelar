@@ -75,6 +75,8 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                                    "::test_a_line_we_stopped_or_a_breath_too_late_is_not_resumed"),
     "the host's choice of the cover line": (("cover_pick_ms",), U + "test_a_cover_line_is_said_while_a_voice_answer_"
                                             "works::test_a_cover_chosen_late_is_never_said"),
+    "FOCUS at his close": (("focus_ms",), U + "test_focus_is_what_his_memory_holds_about_his_last_exchange::"
+                           "test_a_slow_read_is_cut_at_its_wait_and_the_turn_goes_without_it"),
     "an act whose outcome is unknown": (("effect_unknown_ms",), U + "test_a_reservation_never_stays_open_for_"
                                          "ever::test_an_unknown_past_its_deadline_leaves_open_and_is_owed_once"),
     "an open voice of an earlier epoch": ((), U + "test_a_crash_at_any_transition_recovers::"
@@ -170,7 +172,8 @@ class _SlowMemory:
         self.pause_s = pause_s
 
     async def him(self, account, *, budget_tokens):
-        return ""
+        from conversation.ports import Block
+        return Block("HIM", "")
 
     async def ended(self, account, *, since_ms):
         return []

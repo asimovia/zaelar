@@ -21,7 +21,7 @@ from conversation.types import Coverage, EnvelopeKind, ItemKind
 
 
 class Title(Enum):
-    NOW, OPEN, INPUT, VOICE_LOST, HIM = "NOW", "OPEN", "INPUT", "VOICE LOST", "HIM"
+    NOW, OPEN, INPUT, VOICE_LOST, HIM, FOCUS = "NOW", "OPEN", "INPUT", "VOICE LOST", "HIM", "FOCUS"
 
 
 def now_block(now_ms: int, tz_offset_min: int, tz_name: str, screen: str | None, voice_endpoint: str | None,

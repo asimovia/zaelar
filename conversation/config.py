@@ -151,6 +151,13 @@ class Config:
     dialogue_days: int = 90
     #: a `recall` read waits this long for its query's embedding; past it, the lexical channel answers alone
     recall_embed_ms: int = 1500
+    # ── FOCUS (F5): what his memory holds about what he just said, read by the engine, in the tail ──
+    #: how long a run waits for it at his close; past it, what was read while he spoke (lexical), or no block
+    focus_ms: int = 250
+    #: a line goes in only when its relevance to his words (similarity or lexical share, never recency) is this high
+    focus_floor_pct: int = 40
+    #: and the block holds at most this many tokens, apart from the state's
+    focus_tokens: int = 300
 
     def misordered(self) -> list[str]:
         """The graces only bound each other in this order (§1.6 quater: the model's reading never waits longer than

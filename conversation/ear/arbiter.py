@@ -99,6 +99,14 @@ class Ear:
         handler(sig, out)
         return out
 
+    def tentative(self, endpoint: str) -> tuple[str, str] | None:
+        """What a voice the provider judges about to end has said so far — (intervention, its words) — or None when
+        that voice is not TENTATIVE: read while he speaks (FOCUS), never delivered to anyone."""
+        v = self._voices.get(endpoint)
+        if v is None or v.state is not IvState.TENTATIVE or not v.iv:
+            return None
+        return v.iv, " ".join(w[0] for w in self.spans.words(v.iv))
+
     def _v(self, endpoint: str) -> _Voice:
         return self._voices.setdefault(endpoint, _Voice(endpoint))
 

@@ -141,7 +141,7 @@ than filler. That is why the order runs from past to present and what is alive s
 ## Recall (built)
 
 - `recall` reads through the memory's ONE door, `memory.api.recall` (`memory/api/recall.py`) — the same the workers'
-  route (`/api/memory/recall`) reads, and FOCUS will: his memory, his tasks (the errand kinds and `task`), the literal
+  route (`/api/memory/recall`) reads, and FOCUS: his memory, his tasks (the errand kinds and `task`), the literal
   dialogue and the messages he received — lanes never fused, every line with its date, its lane and who said it (or
   its id, to forget or correct it by id).
 - It takes **where** (memory · tasks · conversation · own — those three, the manager's default — · messages · all)
@@ -171,25 +171,50 @@ than filler. That is why the order runs from past to present and what is alive s
   known and that is not in sight is looked up before asking him; if it does not appear, he is asked.
 - Reads per run: `max_reads` 3, so «search, read the widget, answer» fits.
 
-## Focus (decided)
+## Focus (built)
 
-- Every turn, before the model, the engine queries the same door with his words (and the turn before, for «and what
-  was it called?») and puts up to a few dated lines in FOCUS. No model on the read path.
-- **Started while he speaks**: in voice the ear has his words before he ends the sentence; the search starts with them
-  and is repeated at the end only if the sentence changed, with a cap of 250 ms at the end of the turn.
-- Two channels in parallel: lexical (tens of milliseconds, `memory/retriever/recall.py`) and semantic with a wait cap;
-  if the embedding is late, the lexical one goes alone.
-- A relevance floor (`nucleo/memory_agent/dossier.py`): when nothing matches, the block does not exist. Current values
-  only; nothing the layers above already carry.
-- **It keeps no topic**: it is a function of the last thing said. Dogs → the dogs come in; a jump to Paris → Paris in,
-  the dogs out; back → back again. It lives in the tail, so changing it never touches the cache.
-- What FOCUS brings counts as a read of the engine: its figures stand as evidence for the answer.
+FOCUS is what his own memory holds about his last exchange, read by the engine with no model through the memory's one
+door (the manager's `Memory.recall` port → `memory.api.recall`, where `own`, today's values) and put LAST in the tail,
+where the model reads it last. `conversation/manager/focus.py`.
+
+- **The query is always the last exchange**: his entry before, what he heard of our last line (at most 200 characters)
+  and his words now — the whole batch's — cut from the end to 600 characters. No rule reads his sentence to decide
+  what goes in. It keeps no topic: what he left weighs one turn and goes (dogs → Paris → cars → dogs: Paris still in
+  at «cars», the dogs back at «dogs» and Paris gone). It lives in the tail, so changing it never touches the cache.
+- **Started while he speaks, without leaving the machine**: when the provider judges his voice about to end
+  (`EotHint(eager)`, the ear's TENTATIVE state, read by `Ear.tentative`) the lexical channel alone is read — it is
+  local, and nothing of a voice the guards may still discard goes to the embedding provider. At most one read in
+  flight per device (cancelling a task never stops its thread). By text there is no «while he speaks».
+- **At his close** the whole read (vector ∥ lexical) is waited `focus_ms` (250): past it, the early read stands in
+  when it was over the same query, or the turn goes without the block. A voice discarded, or a close over other
+  words, drops what was read early.
+- **The floor is on relevance, never on the blended score** (which mixes recency, importance and weight: an important
+  recent pill with nothing to do with his words would pass it): the retriever gives each row its `similarity` (cosine
+  to the query) and its `lexical` share (the query's terms it holds, by the FTS channel's own term rule), and the door
+  gives each line `relevance`, the higher of the two. **The wide query finds, his words now score** (`score_with`):
+  the last exchange searches, but relevance is measured against what he just said — measured with the real shape,
+  scoring against the whole exchange closed the gap (after an unrelated exchange, his music fell to 0.37 while
+  nothing of his reached 0.33). Both vectors come from ONE embedding call; the rows' stored vectors are read back to
+  score them. A line goes in at `focus_floor_pct` (40). Measured on his memory (2026-11-25, `text-embedding-3-small`,
+  12 phrases, each after an exchange on its topic and after an unrelated one): what was his scored 0.53–1.0, what was
+  nothing of his at most 0.32. The `composed` event always says the highest relevance read and how many lines stayed
+  under the floor, block or not: the number is tuned on his account, not fixed from twelve phrases.
+- A read that names its embedding budget is held to it whatever the embedder (`retriever._embed_query`; before, a
+  remote embedder was waited for whatever the caller said).
+- **Nothing said twice**: never a row HIM carries (by the id `him()` returns in its block's `ref`), never today's
+  dialogue (TIMELINE holds it), never a line whose text HIM or TIMELINE already says. At most `focus_tokens` (300),
+  six lines of 160 characters. Nothing left: no block at all.
+- What FOCUS brings of HIS counts as evidence for a figure (`evidence_focus`); what we said there is `ours`, read,
+  never evidence.
+- The `composed` event says what it did: `focus: {lines, ids, top, under, ms, early, reused, late}`.
+- Not built: a small model judging what goes in. It stays an option if the measure says the search alone points wrong.
 
 ## Measured before generating
 
 Every run leaves ONE composer event, `conv_run/composed`: tokens per layer (estimated from their characters), the
 model calls it made, the provider's `prompt_tokens` and `prompt_cache_hit_tokens` summed over them, and a rewrite of a
-stable layer with its reason (built); once built, what FOCUS brought and what `recall` asked for and what came back. It answers «was the fact in the prompt?» and «how
+stable layer with its reason, and what FOCUS brought (`focus`); what `recall` asked for and what came back is its
+read's own events. It answers «was the fact in the prompt?» and «how
 much of the cache are we using?» by looking, not guessing. Like every event, it is read in the engine's event viewer.
 
 ## Status
@@ -200,7 +225,7 @@ much of the cache are we using?» by looking, not guessing. Like every event, it
 | HIM · the tail · the snapshot (a row of the manager's store) | `cp_him`, `cp_tail`, `cp_snapshot` | built |
 | Timeline (replaces the last turns; tasks and acts on his data that end inside; folding) | `cp_timeline` | built |
 | Recall through the one door · when/where · `as_of` · 3 reads · the dialogue lane, 90 days | `cp_recall` | built |
-| Focus | `cp_focus` | planned |
+| Focus · the last exchange · lexical while he speaks · the relevance floor | `cp_focus` | built |
 | Day summary in the Sleep · DAYS · SITUATION · NEW SINCE | `cp_days` | planned |
 
 Each piece moves from `planned` to `pieces` in the map, with its paths, when it is built.

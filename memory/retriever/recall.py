@@ -10,7 +10,7 @@ from .. import embeddings as _emb
 from .channels import (
     ALPHA, BETA, DELTA, GAMMA, LANE_ALL, LANE_CONTACTS, LANE_DIALOGUE, LANE_MESSAGES, LANE_OWN, POOL_K, _FTS_TOKEN,
     _lane_sql, _recency,
-    fts_search, rrf, vec_search, vec_search_paraphrases,
+    fts_search, lexical_share, vectors_of, rrf, vec_search, vec_search_paraphrases,
 )
 from .graph import graph_expand
 
@@ -56,21 +56,23 @@ def _embed_budget_s() -> float:
     return _budget_cache["s"]
 
 
-def _embed_query(prompt: str, budget_ms: float | None = None):
-    """`(vector or None, over_budget)`. A local embedder is waited for at most `_embed_budget_s()`; a caller that
-    names its own budget (`budget_ms`) waits that long for ANY embedder — it knows how long its read may take."""
+def _embed_query(prompt: str, budget_ms: float | None = None, also: str = ""):
+    """`(vector or None, over_budget)` — with `also`, `([vector, its vector] or None, over_budget)` in ONE call. A local
+    embedder is waited for at most `_embed_budget_s()`; a caller that names its own budget (`budget_ms`) waits that long
+    for ANY embedder — it knows how long its read may take."""
     global _EMBED_POOL
+    fn, arg = (_emb.embed_batch, [prompt, also]) if also else (_emb.embed, prompt)   # bound now, never when it runs
     try:
         local = _emb.active_backend() in _LOCAL_BACKENDS
     except Exception:  # noqa: BLE001
         local = False
     budget = budget_ms / 1000.0 if budget_ms else (_embed_budget_s() if local else 0.0)
-    if not local or budget <= 0:
-        return _emb.embed(prompt), False
+    if budget <= 0:                          # a remote embedder with no budget named: waited for, as it always was
+        return fn(arg), False
     if _EMBED_POOL is None:
         from concurrent.futures import ThreadPoolExecutor
         _EMBED_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="local-embed")
-    fut = _EMBED_POOL.submit(_emb.embed, prompt)
+    fut = _EMBED_POOL.submit(fn, arg)
     try:
         return fut.result(timeout=budget), False
     except Exception:  # noqa: BLE001 — a timeout, or an embedder that failed: the lexical channel carries the read
@@ -139,6 +141,7 @@ def search(
     lexical_only: bool = False,
     lane: str = "own",
     embed_budget_ms: float | None = None,
+    score_with: str = "",
 ) -> list[dict]:
     """Hot path: relevant memories ordered by score (each dict carries `score`).
 
@@ -149,13 +152,17 @@ def search(
     `lane` (V2-802 T-03, see `LANE_*`): `own` (the default — the operator-fact recall) / `messages` search one pool;
     `all` returns the own lane (up to `limit`) followed by the message lane (up to `limit`), so an inbound message
     never outranks an own row. Each lane runs its own channels, so `all` costs two lexical/vector passes over one
-    embedding of the query."""
+    embedding of the query.
+
+    `score_with` (prompt composer F5): what each row's `similarity` and `lexical` share are measured against, when it is
+    not the query itself — a wide query finds, a narrow text scores (embedded with it in the same call)."""
     if lane not in (LANE_OWN, LANE_MESSAGES, LANE_ALL, LANE_CONTACTS, LANE_DIALOGUE):
         lane = LANE_OWN
     if lexical_only:
         rerank = False
     t0 = time.perf_counter()
-    qvec, over = (None, False) if lexical_only else _embed_query(prompt, embed_budget_ms)
+    qvec, over = (None, False) if lexical_only else _embed_query(prompt, embed_budget_ms, score_with)
+    qvec, svec = (qvec[0], qvec[1]) if score_with and qvec else (qvec, None)
     if over:                                # V2-891: the read never waits on an embedding past its budget
         lexical_only, rerank = True, False
         _note_embed_over_budget(embed_budget_ms or _embed_budget_s() * 1000)
@@ -164,7 +171,7 @@ def search(
     out: list[dict] = []
     for ln in lanes:
         out += _search_lane(prompt, qvec, ln, k=k, limit=limit, expand=expand, rerank=rerank,
-                            lexical_only=lexical_only, ms=ms)
+                            lexical_only=lexical_only, ms=ms, score=(score_with, svec))
     _observe_timing(ms, total_ms=_ms_since(t0), lane=lane, lexical_only=lexical_only, hits=len(out))
     if reinforce and out:
         try:
@@ -191,7 +198,7 @@ def _observe_timing(ms: dict, **extra) -> None:
 
 
 def _search_lane(prompt: str, qvec, lane: str, *, k: int, limit: int, expand: bool, rerank: bool,
-                 lexical_only: bool, ms: dict) -> list[dict]:
+                 lexical_only: bool, ms: dict, score: tuple = ("", None)) -> list[dict]:
     """One lane of `search()`: channels → RRF → score → rerank → graph, all restricted to `lane`."""
     db = _db.get_db()
     from ..clock import now as _clock_now
@@ -242,10 +249,18 @@ def _search_lane(prompt: str, qvec, lane: str, *, k: int, limit: int, expand: bo
         ids,
     )
     results: list[dict] = []
+    stored = vectors_of([r["id"] for r in rows]) if score[1] else {}
     for row in rows:
         m = dict(row)
         rel = fused.get(m["id"], 0.0) / max_rrf
         rec = _recency(m["last_access"], now)
+        # what the row has to do with the query, apart from how recent or important it is: its cosine to it
+        # (normalised vectors: 1 − d²/2) and the share of the query's terms it holds — the floor of a read is here
+        m["similarity"] = round(max((1 - d * d / 2 for i, d in (*vec, *para) if i == m["id"]), default=0.0), 3)
+        if score[0]:                               # scored against another text: its cosine to the stored vector
+            v = stored.get(m["id"])
+            m["similarity"] = round(sum(a * b for a, b in zip(score[1], v)), 3) if v and score[1] else 0.0
+        m["lexical"] = round(lexical_share(score[0] or prompt, m["text"]), 3)
         m["score"] = (
             ALPHA * rel + BETA * rec + GAMMA * float(m["importance"]) + DELTA * float(m["weight"])
         )

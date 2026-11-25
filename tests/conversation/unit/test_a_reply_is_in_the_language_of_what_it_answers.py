@@ -36,7 +36,7 @@ def memory_facts(monkeypatch):
 
 def test_state_is_facts_with_plain_labels_never_the_old_prompt(memory_facts):
     from nucleo.conversation_host import memory_read
-    text = memory_read._him(500)
+    text = memory_read._him(500).text
     assert text.splitlines() == ["location: w_city", "treatment: w_tu", "critical: w_allergy", "tastes: w_taste",
                                  "known: le gusta el café solo"]     # salient by id, not rank; an errand is TIMELINE's
 

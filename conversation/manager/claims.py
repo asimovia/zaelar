@@ -313,7 +313,8 @@ def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:
     from conversation.manager.run import _emit
     cited = [i for c in claims for i in (c.cites or (c.evidence_id,))]
     counts = {"evidence_timeline": sum(e == "TIMELINE" for e in cited), "evidence_him": sum(e == "HIM" for e in cited),
-              "evidence_his_words": sum(1 for e in cited if e in his and e not in ("TIMELINE", "HIM")),
+              "evidence_focus": sum(e == "FOCUS" for e in cited),
+              "evidence_his_words": sum(1 for e in cited if e in his and e not in ("TIMELINE", "HIM", "FOCUS")),
               "evidence_earlier_run": sum(1 for e in cited if e not in his and e not in this_run)}
     for command, n in counts.items():
         if n:
@@ -324,9 +325,10 @@ def annotate(conv, r, bad, evidence: dict, steps=()) -> None:
     """In shadow (the `claims_block` preference off, operator 2026-11-24) a reply goes out as the model wrote it: each figure that
     matches no evidence is only said — which, why, and its source: `ours` when a reply of ours already said it, else
     `none` — with the figures of the text it declared no claim for (`unclaimed`), said even when they are all there
-    is. What we said is TIMELINE's and a read's lines of this run said by us (a recall's `who: assistant` or `episode` — his words in one are evidence already)."""
+    is. What we said is what TIMELINE and FOCUS quote of us and a read's lines of this run said by us (a recall's
+    `who: assistant` or `episode` — his words in one are evidence already)."""
     from conversation.manager.run import _emit
-    said = [(r.known.get("TIMELINE") or {}).get("ours", "")]
+    said = [known.get("ours", "") for known in (r.known or {}).values()]       # TIMELINE's, FOCUS's
     said += [str(x.get("text") or "") for _call, res in steps if isinstance(getattr(res, "data", None), dict)
              for x in res.data.get("lines") or () if isinstance(x, dict) and x.get("who") in ("assistant", "episode")]
     ours = set(conv.figures("\n".join(said))[0]) if conv.figures else set()

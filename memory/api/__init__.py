@@ -226,7 +226,7 @@ def reinforce_ids_for(mems: list[dict]) -> list[int]:
 
 def query(prompt: str, budget_tokens: int = DEFAULT_BUDGET_TOKENS, limit: int = 12,
           expand: bool = True, reinforce_used: bool = True, lexical_only: bool = False,
-          lane: str = "own", embed_budget_ms: float | None = None) -> dict:
+          lane: str = "own", embed_budget_ms: float | None = None, score_with: str = "") -> dict:
     """Hot path: composes the minimum context = state (ALWAYS) + relevant memories within the budget.
 
     Returns {'state': dict, 'memories': list[dict], 'ids': list[int], 'reinforce_ids': list[int]}; queues the
@@ -239,7 +239,7 @@ def query(prompt: str, budget_tokens: int = DEFAULT_BUDGET_TOKENS, limit: int = 
 
     st = _state.read()
     mems = _retriever.search(prompt, limit=limit, expand=expand, reinforce=False, lexical_only=lexical_only,
-                             lane=lane, embed_budget_ms=embed_budget_ms)
+                             lane=lane, embed_budget_ms=embed_budget_ms, score_with=score_with)
     # THE CHOKEPOINT for the background-slot rule: every surface that shows pills to a model gets them from here,
     # so a FUTURE surface inherits it. A list of surfaces was tried and missed one each time it was extended.
     mems = [m for m in mems if not background_slot_off_topic(m.get("slot"), prompt)]

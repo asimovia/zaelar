@@ -1386,3 +1386,6 @@ _PACKAGE_CEILINGS["memory"] += 32         # same cause
 _TOTAL_MAX += 4     # 2026-11-25 swallowed-failure ratchet: five handlers of 11-24 that exited in silence now say what failed (`settings._valid_zone`, `switchboard.not_his_yes`, the heartbeat's speaker, the ear tap's timer, `voice_lock.calibration_rows`)
 _PACKAGE_CEILINGS["config"] += 1          # same cause
 _PACKAGE_CEILINGS["voice"] += 2           # same cause
+_TOTAL_MAX += 218   # 2026-11-25 prompt composer F5 (13.192): FOCUS — what his memory holds about his last exchange, read by the engine through the memory's one door and put last in the tail (`conversation/manager/focus.py`: the query, the lexical read while he speaks, the read waited `focus_ms` at his close, the floor and what is not said twice); the ear's `tentative`; the retriever's relevance apart from its score (`similarity`, `lexical_share` over the FTS channel's own terms), scored against his words now while the last exchange searches (`score_with`, one embedding call, `channels.vectors_of`), and a named embedding budget held with any embedder
+_PACKAGE_CEILINGS["conversation"] += 171  # same cause
+_PACKAGE_CEILINGS["memory"] += 46         # same cause

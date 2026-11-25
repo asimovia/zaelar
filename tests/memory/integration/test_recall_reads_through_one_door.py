@@ -44,6 +44,10 @@ def test_the_dialogue_is_its_own_lane_said_by_who_and_only_his_words_are_evidenc
     got = memapi.recall("w_telefono w_luis", where="conversation", since_ms=(now - 6 * DAY) * 1000,
                         until_ms=(now - 4 * DAY) * 1000)
     assert [x["who"] for x in got["lines"]] == ["operator", "assistant"]
+    assert got["lines"][0]["relevance"] == .5                       # one of its two terms: never recency nor weight
+    narrow = memapi.recall("w_telefono w_luis", where="conversation", since_ms=(now - 6 * DAY) * 1000,
+                           until_ms=(now - 4 * DAY) * 1000, score_with="w_luis")
+    assert narrow["lines"][0]["relevance"] == 1.0                    # a wide query finds, a narrow text scores
     assert "600123456" in got["his"] and "699000111" not in got["his"] and "699000111" in got["ours"]
     assert not memapi.recall("w_telefono w_luis", where="conversation", since_ms=(now - DAY) * 1000)["lines"]
     assert not [x for x in memapi.recall("w_telefono w_luis", where="memory")["lines"] if x["lane"] == "conversation"]

@@ -391,6 +391,14 @@ not tag, guaranteeing graph coverage by category.
 - **META-VERB stopwords** in FTS (`recuerdas`/`acuerdas`/`dime`/`sabes`…): they are meta ("¿te acuerdas de…?"), NOT
   the data sought. Unfiltered, `recuerdas`→`recuer*` would match EVERY "recuérdame…" in the store and bury the real
   answer.
+- **Relevance is apart from the score** (prompt composer F5, 2026-11-25): the blended `score` mixes similarity,
+  recency, importance and weight, so a recent important row with nothing to do with the query ranks high. Each result
+  also carries `similarity` (its cosine to the query: normalised vectors, 1 − d²/2, the best of its own vector and its
+  paraphrases) and `lexical` (the share of the query's terms it holds, by the FTS channel's own term rule,
+  `channels._terms`); the reading door gives each line `relevance`, the higher of the two. A caller may score against
+  a text other than the query (`score_with`: a wide query finds, a narrow text scores — both embedded in one call, the
+  rows' stored vectors read back). A floor that decides whether a line goes in at all (FOCUS) sits on relevance,
+  never on the score. A read that names its embedding budget is held to it with any embedder, remote too.
 - **The LITERAL DIALOGUE (`kind='conv'`) is first-class memory in a lane of its own** (prompt composer F4,
   2026-11-24; `docs/modules/zaelar-prompt-composer.md`): one row per answered turn — what he said and what he heard
   of our reply, WHOLE, kept apart in `meta.u` / `meta.a` — written by the host's record, living `dialogue_days`

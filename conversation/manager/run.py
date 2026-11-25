@@ -34,7 +34,7 @@ from conversation.manager import claims as CL
 from conversation.manager import before_model, commands, events, hold
 from conversation.manager.failed import fail as _fail, lost as _lost, owe as _owe, say_lost as _say_lost  # noqa: E402,F401
 from conversation.manager import record as records
-from conversation.manager import cover, stop
+from conversation.manager import cover, focus, stop
 from conversation.mouth import Device, choose
 from conversation.telemetry import root
 from conversation.ports import COVER as PORT_COVER
@@ -257,9 +257,10 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
     now = conv.clock.now_ms()
     offset, zone = _zone(conv, now)                 # his local time, never the host's UTC
     since = now - conv.cfg.timeline_hours * 3_600_000
+    focused = asyncio.ensure_future(focus.read(conv, batch.envelopes, focus.exchange(conv, now)))   # with the reads
     memory, him_read, ended = await _memory(conv, r, since)
     r.arrived = tuple(k for b in memory if b.title == ARRIVED for k in str(b.ref or "").split("\n") if k)
-    him, rebuilt = snapshot.him(conv.store, conv.lease, conv.account, him_read, now)
+    him, rebuilt = snapshot.him(conv.store, conv.lease, conv.account, him_read and him_read.text, now)
     view = view_from(conv.store.view(conv.account), prefix=conv.prefix, now_ms=now, tz_offset_min=offset,
                      tz_name=zone, rows=conv.cfg.timeline_rows, since_ms=since,
                      voice_endpoint=r.ctx.endpoint, memory=tuple(memory), him=him)
@@ -270,13 +271,20 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
     r.known = {"HIM": {"text": prompt.him, "clocks": ()},
                "TIMELINE": timeline.evidence(list(view.folded), view.until_ms, list(view.turns), list(view.ended),
                                              now, conv.cfg, offset)}
+    lines, focus_meta = await focused
+    text, evidence, did = focus.block(lines, conv.cfg, set(str((him_read and him_read.ref) or "").split("\n")) - {""},
+                                      r.known, since)
+    if text:                                        # last in the tail: what the model reads last
+        prompt = dataclasses.replace(prompt, state=f"{prompt.state}\n\n{text}")
+        r.known["FOCUS"] = evidence
     waiting = hold.note(conv, r)                    # a reply ready before these entries waits for his voice (R3)
     if waiting:
         prompt = dataclasses.replace(prompt, input=f"{prompt.input}\n{waiting}")
     tools = conv.tools.catalog()                    # the whole catalog: ordered at most, never cut (I7)
     r.composed = {"layers_est": snapshot.measure(prompt, tools), "calls": 0, "prompt_tokens": 0,
                   "prompt_cache_hit_tokens": 0, "rebuilt": {k: v for k, v in (("HIM", rebuilt),
-                                                                             ("TIMELINE", folded_why)) if v}}
+                                                                             ("TIMELINE", folded_why)) if v},
+                  "focus": {**focus_meta, **did, "lines": len(did["ids"])}}
     seen = {x.name: x.content for x in prompt.layers()}
     state = "\n\n".join(x for x in (seen.get("HIM", ""), seen.get("TAIL", "")) if x)
     _emit(conv, "prompt", r, prompt_chars=len(state) + len(seen["INPUT"]), tools=len(tools),

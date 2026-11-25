@@ -50,17 +50,24 @@ def _in_window(ts, since_ms: int, until_ms: int) -> bool:
     return (not since_ms or t >= since_ms) and (not until_ms or t <= until_ms)
 
 
-def _pills(query: str, lane: str, k: int, since_ms: int, until_ms: int, embed_budget_ms) -> list[dict]:
+def _relevance(m: dict) -> float:
+    """What a row has to do with the query, never how recent or important it is: its similarity or its lexical share,
+    the higher (`retriever`); the floor of a read sits on this, not on the blended `score`."""
+    return max(float(m.get("similarity") or 0.0), float(m.get("lexical") or 0.0))
+
+
+def _pills(query: str, lane: str, k: int, since_ms: int, until_ms: int, embed_budget_ms, how: dict) -> list:
     from . import as_of, provenance, query as _query
     got = [m for m in (_query(query, limit=k * OVERFETCH, lane=lane, reinforce_used=False,
-                              embed_budget_ms=embed_budget_ms).get("memories") or []) if m.get("text")]
+                              embed_budget_ms=embed_budget_ms, **how).get("memories") or []) if m.get("text")]
     prov = provenance([m["id"] for m in got])
     out = []
     for m in got:
         p = prov.get(int(m["id"])) or {}
         row = {"id": int(m["id"]), "text": m["text"], "kind": p.get("kind") or m.get("kind") or "",
                "slot": p.get("slot") or "", "ts": p.get("created_ts"), "source": p.get("source"),
-               "entity": p.get("entity"), "lane": p.get("lane") or "memory", "turn": p.get("turn") or "", "who": ""}
+               "entity": p.get("entity"), "lane": p.get("lane") or "memory", "turn": p.get("turn") or "", "who": "",
+               "relevance": _relevance(m)}
         if row["slot"] and until_ms:                  # a fact that changed: as it was then, or nothing
             then = as_of(row["slot"], int(until_ms // 1000))
             if not then:
@@ -72,7 +79,7 @@ def _pills(query: str, lane: str, k: int, since_ms: int, until_ms: int, embed_bu
     return out
 
 
-def _dialogue(query: str, k: int, since_ms: int, until_ms: int, embed_budget_ms) -> list[dict]:
+def _dialogue(query: str, k: int, since_ms: int, until_ms: int, embed_budget_ms, how: dict) -> list[dict]:
     """The dialogue: by meaning with a query; by its window, in order, with none — and a window with dialogue in it
     never comes back empty: a query that matched nothing there returns the window itself (what we talked about is no
     query of content). A window too big to read whole returns its EPISODES, one line each (`day_ledger`'s cut)."""
@@ -80,9 +87,10 @@ def _dialogue(query: str, k: int, since_ms: int, until_ms: int, embed_budget_ms)
     from . import query as _query
     sides: list[dict] = []
     if (query or "").strip():
-        ids = [m["id"] for m in _query(query, limit=k, lane="dialogue", reinforce_used=False,
-                                       embed_budget_ms=embed_budget_ms).get("memories") or []]
-        sides = [s for s in _history.turn_sides(ids) if _in_window(s["ts"], since_ms, until_ms)]
+        got = {m["id"]: _relevance(m) for m in _query(query, limit=k, lane="dialogue", reinforce_used=False,
+                                                       embed_budget_ms=embed_budget_ms, **how).get("memories") or []}
+        sides = [dict(s, relevance=got.get(s["id"], 0.0)) for s in _history.turn_sides(list(got))
+                 if _in_window(s["ts"], since_ms, until_ms)]
     if not sides and (since_ms or not (query or "").strip()):        # the window itself, in order
         since_s = since_ms / 1000 if since_ms else clock_now() - 24 * 3600
         until_s = until_ms / 1000 if until_ms else None
@@ -122,22 +130,24 @@ def _tasks_by_window(k: int, since_ms: int, until_ms: int) -> list[dict]:
 
 
 def recall(query: str = "", *, k: int = 8, where: str = "all", since_ms: int = 0, until_ms: int = 0,
-           embed_budget_ms: float | None = None, line_chars: int = 280, lane_chars: int = 2400) -> dict:
+           embed_budget_ms: float | None = None, line_chars: int = 280, lane_chars: int = 2400,
+           lexical_only: bool = False, score_with: str = "") -> dict:
     where = where if where in (OWN, MEMORY, TASKS, CONVERSATION, MESSAGES) else ALL
+    how = {"lexical_only": lexical_only, "score_with": score_with}      # a narrow text scores what a wide query found
     mine = where in (OWN, ALL)
     rows: list[dict] = []
     if (query or "").strip() and (mine or where in (MEMORY, TASKS)):
-        pills = _pills(query, "own", k, since_ms, until_ms, embed_budget_ms)
+        pills = _pills(query, "own", k, since_ms, until_ms, embed_budget_ms, how)
         rows += [p for p in pills if where != TASKS and p["kind"] not in TASK_KINDS][:k]
         rows += [p for p in pills if where != MEMORY and p["kind"] in TASK_KINDS][:k]
     elif since_ms and where == TASKS:
         rows += _tasks_by_window(k, since_ms, until_ms)
     if mine or where == CONVERSATION:
         shown = {r["turn"] for r in rows if r["turn"]}
-        rows += [r for r in _dialogue(query, k, since_ms, until_ms, embed_budget_ms) if not r["turn"] or
+        rows += [r for r in _dialogue(query, k, since_ms, until_ms, embed_budget_ms, how) if not r["turn"] or
                  r["turn"] not in shown]
     if (query or "").strip() and where in (ALL, MESSAGES):
-        rows += _pills(query, "messages", k, since_ms, until_ms, embed_budget_ms)
+        rows += _pills(query, "messages", k, since_ms, until_ms, embed_budget_ms, how)
     used: dict[str, int] = {}
     lines = []
     for r in rows:
@@ -146,9 +156,10 @@ def recall(query: str = "", *, k: int = 8, where: str = "all", since_ms: int = 0
             continue
         used[r["lane"]] = used.get(r["lane"], 0) + len(text)
         lines.append({**r, "text": text, "created": _history.iso(r["ts"])})
+        lines[-1]["line"] = _line(lines[-1])
     his = [x.get("his", x["text"]) for x in lines if x["lane"] != "conversation" or x["who"] in ("operator", "episode")]
     ours = [x.get("ours", x["text"]) for x in lines if x["lane"] == "conversation" and x["who"] in ("assistant", "episode")]
-    return {"lines": lines, "text": "\n".join(_line(x) for x in lines), "his": "\n".join(his), "ours": "\n".join(ours)}
+    return {"lines": lines, "text": "\n".join(x["line"] for x in lines), "his": "\n".join(his), "ours": "\n".join(ours)}
 
 
 def _line(x: dict) -> str:

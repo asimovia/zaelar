@@ -29,12 +29,11 @@ logger = logging.getLogger("zaelar.conversation_host.memory_read")
 CHARS_PER_TOKEN = 4
 
 
-def _him(budget_tokens: int) -> str:
+def _him(budget_tokens: int) -> Block:
     """Who he is, as FACTS with plain labels, within `budget_tokens`: the facts about him the state reflects (the
     registry's `operator_fields`; his name is the prefix's PERSON), the critical facts, his tastes, then the salient
-    things for what is left of the budget. The salient ones are chosen by rank and written by id: their rank moves
-    with use, and a line whose order danced would change a layer the cache keeps, with nothing changed. Never the old
-    turn's composed block — its headings, its instructions to the model and its copy of the conversation: its «you
+    things for what is left, chosen by rank and written by id (a line whose order danced would change a cached layer
+    with nothing changed); `ref` is their ids, which FOCUS never repeats. Never the old turn's composed block: its «you
     are called X» under «who is in front of you» made the model call him by the assistant's name."""
     from memory import api as memory
     from nucleo.conversation_host.prefix import PERSON_FIELD
@@ -56,7 +55,8 @@ def _him(budget_tokens: int) -> str:
         if text:
             salient.append((int(m.get("id") or 0), line))
             left -= len(line) + 1
-    return "\n".join(lines + [line for _id, line in sorted(salient)])[:max(0, budget_tokens * CHARS_PER_TOKEN)]
+    text = "\n".join(lines + [line for _id, line in sorted(salient)])[:max(0, budget_tokens * CHARS_PER_TOKEN)]
+    return Block("HIM", text, "\n".join(str(i) for i, _line in sorted(salient)))
 
 
 #: the salient things HIM looks at (its budget decides how many it carries), and each one's length
@@ -276,7 +276,7 @@ class MemoryRead:
             logger.debug(f"memory_read: what ended unreadable ({e!r})")
             return None
 
-    async def him(self, account: str, *, budget_tokens: int) -> str | None:
+    async def him(self, account: str, *, budget_tokens: int) -> Block | None:
         """None when the read failed: the run sends what the snapshot kept, and the tail's blocks still go."""
         try:
             return await asyncio.to_thread(_him, budget_tokens)
@@ -291,7 +291,8 @@ class MemoryRead:
         from nucleo import surfaces
         return Block("SCREEN", await asyncio.to_thread(surfaces.screen_line))
 
-    async def recall(self, account: str, query: str, *, k: int) -> list[Block]:
+    async def recall(self, account: str, query: str, *, k: int, budget_ms: int | None = None, **how) -> list[dict]:
+        """His own memory about `query` through the memory's one door (`own`, today's values): its lines."""
         from memory import api as memory
-        got = await asyncio.to_thread(memory.query, query, limit=k, reinforce_used=False)
-        return [Block("RECALL", str(m.get("text") or ""), str(m.get("id") or "")) for m in got.get("memories") or []]
+        got = await asyncio.to_thread(memory.recall, query, k=k, where="own", embed_budget_ms=budget_ms, **how)
+        return list(got.get("lines") or ())

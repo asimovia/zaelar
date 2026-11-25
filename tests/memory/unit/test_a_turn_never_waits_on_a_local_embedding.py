@@ -82,3 +82,11 @@ def test_a_remote_embedder_is_not_bounded_here(fresh_db, monkeypatch):
     monkeypatch.setattr(recall._emb, "embed", lambda t: (calls.append(t), time.sleep(0.4), real(t))[-1])
     recall.search("dentista", limit=3)
     assert calls == ["dentista"], "the remote embedder is the turn's own recall budget's to bound"
+
+
+def test_a_remote_embedder_is_waited_the_budget_its_caller_names(fresh_db, monkeypatch):
+    """A caller that knows how long its read may take (FOCUS at his close, `recall`) names it: ANY embedder is cut."""
+    _slow_local(monkeypatch, backend="cloud")
+    t0 = time.perf_counter()
+    hits = recall.search("dentista Ramírez", limit=5, embed_budget_ms=250)
+    assert (time.perf_counter() - t0) * 1000 < 600 and any("Ramírez" in h["text"] for h in hits)

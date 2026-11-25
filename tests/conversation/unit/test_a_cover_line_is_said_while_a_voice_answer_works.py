@@ -135,7 +135,8 @@ class _Arrived:
         self.keys = keys
 
     async def him(self, account, *, budget_tokens):
-        return ""
+        from conversation.ports import Block
+        return Block("HIM", "")
 
     async def ended(self, account, *, since_ms):
         return []
@@ -146,7 +147,7 @@ class _Arrived:
     async def screen(self, account, endpoint):
         return Block("", "")
 
-    async def recall(self, account, query, *, k):
+    async def recall(self, account, query, *, k, budget_ms=None, lexical_only=False, line_chars=160, score_with=""):
         return []
 
 

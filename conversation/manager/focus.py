@@ -1,0 +1,137 @@
+"""FOCUS (prompt composer F5): what his own memory holds about his last exchange, read by the engine — no model —
+through the memory's one door (the `Memory.recall` port), and put last in the tail, where the model reads it last.
+
+  · The query is ALWAYS the last exchange: his entry before, what he heard of our last line, and his words now (the
+    whole batch's), cut from the end to `QUERY_CHARS`. Nothing reads his sentence to decide what goes in; a topic he
+    left weighs one turn and goes. No topic is kept: dogs → Paris → dogs brings dogs, then Paris, then dogs.
+  · While he speaks: when the provider judges his voice about to end (`EotHint(eager)`, the ear's TENTATIVE) the
+    lexical channel alone is read — it is local: nothing leaves the machine before the guards admit the turn — with at
+    most one read in flight per device (cancelling a task never stops its thread). At his close the whole read
+    (vector ∥ lexical) is waited `focus_ms`; past it, the early read stands in when it was over the same query, or no
+    block. A voice discarded, or a close over other words, drops what was read early.
+  · A line goes in at `focus_floor_pct` of relevance (similarity or lexical share — never recency or importance); never
+    one HIM carries (by its id), one of the dialogue TIMELINE holds (written since TIMELINE begins), nor one whose text
+    HIM or TIMELINE already says. Within `focus_tokens`. Nothing left: no block.
+  · What it brings of HIS (his memory, his words) is evidence like HIM's; what we said is read, never evidence.
+"""
+from __future__ import annotations
+
+import asyncio
+from typing import TYPE_CHECKING
+
+from conversation.composer import view_from
+from conversation.composer.blocks import Title
+from conversation.composer.timeline import _said
+
+if TYPE_CHECKING:
+    from conversation.manager.loop import Conversation
+
+#: the lines a read asks for, and each line's length
+K, LINE_CHARS = 6, 160
+#: the query: at most this many characters, counted from its end (his words now are its end)
+QUERY_CHARS = 600
+#: …of which what he heard of our last line, at most
+HEARD_CHARS = 200
+#: the newest rows of each table read to find the last exchange: a bounded read
+EXCHANGE_ROWS = 8
+
+
+def query(turns: list[dict], words: str) -> str:
+    """The last exchange and his words now, as one query cut from its end."""
+    his = next((t for t in reversed(turns) if t["role"] == "user"), None)
+    ours = next((t for t in reversed(turns) if t["role"] == "agent"), None)
+    parts = [his["text"] if his else "", _said(ours)[:HEARD_CHARS] if ours else "", words]
+    return " ".join(" ".join(str(p).split()) for p in parts if p)[-QUERY_CHARS:]
+
+
+def exchange(conv: "Conversation", now: int) -> list[dict]:
+    """Today's newest turns, a bounded read: where the last exchange is."""
+    since = now - conv.cfg.timeline_hours * 3_600_000
+    return list(view_from(conv.store.view(conv.account), prefix="", now_ms=now, rows=EXCHANGE_ROWS,
+                          since_ms=since).turns)
+
+
+def early(conv: "Conversation", endpoint: str) -> None:
+    """His voice judged about to end: its words so far start the lexical read, one in flight per device."""
+    got = conv.ear.tentative(endpoint) if conv.memory is not None else None
+    held = conv.focus.get(endpoint)
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:                     # fed with no loop (a replay, by hand): FOCUS reads at the close alone
+        loop = None
+    if loop is None or not got or not got[1].strip() or (held and not held["task"].done()):
+        return
+    q = query(exchange(conv, conv.clock.now_ms()), got[1])
+    task = loop.create_task(conv.memory.recall(conv.account, q, k=K, lexical_only=True, line_chars=LINE_CHARS,
+                                               score_with=got[1]))
+    task.add_done_callback(lambda t: t.cancelled() or t.exception())       # read at the close, or dropped: never lost
+    conv.focus[endpoint] = {"iv": got[0], "query": q, "task": task}
+
+
+def drop(conv: "Conversation", endpoint: str) -> dict | None:
+    """What was read early on that device leaves; a read still in flight is cancelled."""
+    held = conv.focus.pop(endpoint, None)
+    if held and not held["task"].done():
+        held["task"].cancel()
+    return held
+
+
+async def read(conv: "Conversation", batch: tuple, turns: list[dict]) -> tuple[list[dict], dict]:
+    """At his close: the whole read, waited `focus_ms`; the early read stands in past it when it was over the same
+    query. (lines, what happened — for the `composed` event)."""
+    words = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in batch if e.is_user).strip()
+    meta = {"early": False, "reused": False, "late": False}
+    if conv.memory is None or not words:
+        return [], meta
+    q = query(turns, words)
+    ivs = {e.refs.intervention_id for e in batch if e.is_user}
+    pre = None
+    for endpoint in {e.endpoint for e in batch if e.is_user and e.endpoint}:
+        held = conv.focus.pop(endpoint, None)              # sealed: what was read early is used now or never
+        if held and held["iv"] in ivs and held["query"] == q:
+            pre = held
+        elif held and not held["task"].done():
+            held["task"].cancel()
+    meta["early"] = pre is not None
+    t0 = conv.clock.mono_ms()
+    try:
+        lines = await asyncio.wait_for(conv.memory.recall(conv.account, q, k=K, budget_ms=conv.cfg.focus_ms,
+                                                          line_chars=LINE_CHARS, score_with=words),
+                                       conv.cfg.focus_ms / 1000)
+    except asyncio.TimeoutError:
+        done = pre is not None and pre["task"].done() and not pre["task"].cancelled() and not pre["task"].exception()
+        lines = list(pre["task"].result()) if done else []
+        meta.update(reused=done, late=not done)
+    except Exception as e:  # noqa: BLE001 — a read that fails costs the block, never the run
+        lines, meta["failed"] = [], f"{type(e).__name__}"
+    meta["ms"] = conv.clock.mono_ms() - t0
+    return lines, meta
+
+
+def _norm(text: str) -> str:
+    return " ".join(str(text or "").replace("…", " ").lower().split())
+
+
+def block(lines: list[dict], cfg, him_ids: set[str], known: dict, since_ms: int) -> tuple[str, dict | None, dict]:
+    """The FOCUS block, its evidence ({text: his, clocks, ours}) and what it did — the ids it carries, the highest
+    relevance read and how many lines stayed under the floor, said even with no block — or ("", None, what it did)."""
+    said = _norm("\n".join(v.get(k, "") for v in known.values() for k in ("text", "his", "ours")))
+    keep, left = [], cfg.focus_tokens * 4
+    rel = [float(x.get("relevance") or 0.0) for x in lines]
+    did = {"top": round(max(rel, default=0.0), 3), "under": sum(r < cfg.focus_floor_pct / 100 for r in rel)}
+    for x in lines:
+        if float(x.get("relevance") or 0.0) < cfg.focus_floor_pct / 100 or str(x.get("id")) in him_ids:
+            continue
+        if x["lane"] == "conversation" and float(x.get("ts") or 0) * 1000 >= since_ms:
+            continue                                            # TIMELINE holds today's dialogue
+        if _norm(x["text"]) in said or len(x["line"]) + 1 > left:
+            continue
+        keep.append(x)
+        left -= len(x["line"]) + 1
+    did["ids"] = [x["id"] for x in keep]
+    if not keep:
+        return "", None, did
+    his = [x.get("his", x["text"]) for x in keep if x["lane"] != "conversation" or x["who"] in ("operator", "episode")]
+    ours = [x.get("ours", x["text"]) for x in keep if x["lane"] == "conversation" and x["who"] in ("assistant", "episode")]
+    text = f"{Title.FOCUS.value}\n" + "\n".join(x["line"] for x in keep)
+    return text, {"text": "\n".join(his), "clocks": (), "ours": "\n".join(ours)}, did

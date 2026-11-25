@@ -25,7 +25,8 @@ class _Him(NoMemory):
         self.text = text
 
     async def him(self, account, *, budget_tokens):
-        return self.text
+        from conversation.ports import Block
+        return Block("HIM", self.text)
 
 
 def _composed(h) -> list[dict]:

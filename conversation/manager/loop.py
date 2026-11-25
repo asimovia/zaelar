@@ -28,7 +28,7 @@ from conversation.inbox import Inbox
 from conversation.ledger import Book
 from conversation.ledger.book import BookTx
 from conversation import guard
-from conversation.manager import hold, policy, run
+from conversation.manager import focus, hold, policy, run
 from conversation.manager import record as records
 from conversation.mouth import Device, SayEnded, SayStarted, Speaker
 from conversation.ports import (Clock, Events, Memory, Model, Mouth, Owed, Prefs, Record, Route, StaleEpoch, Stops, Store, Tasks,
@@ -104,6 +104,7 @@ class Conversation:
         self.model, self.tools, self.memory, self.clock, self.owed, self.tasks = model, tools, memory, clock, owed, tasks
         self.stops = stops                  # the host's hands for a stop the model ordered (`Stops`); None: voice only
         self.waiting: Running | None = None  # the run whose ready reply waits for his voice to close (R3)
+        self.focus: dict = {}               # FOCUS read while he speaks, per device: {iv, query, task} (`focus.early`)
         #: the host's reading of an open voice, `(device, onset_ms) -> bool`: True when it judged that voice another
         #: person's — that voice then never holds our line. None: every open voice holds it
         self.foreign_voice = foreign_voice
@@ -180,6 +181,8 @@ class Conversation:
                 self.give(out)
         if isinstance(sig, S.WordSpan) and sig.words:  # after the ear placed them: in the voice they belong to
             self._first_word(sig.stream)
+        if isinstance(sig, S.EotHint) and sig.kind == "eager":
+            focus.early(self, sig.stream)               # his voice about to end: FOCUS starts reading, lexically
 
     def _first_word(self, endpoint: str) -> None:
         """The first word of an open voice is written down once: a restart tells a lost sentence from no voice."""
@@ -194,6 +197,7 @@ class Conversation:
             SEAL.note(tx, d.intervention_id, "discarded", d.t_ms, d.reason)
         self.inbox.voice_done(d.intervention_id, self.clock.now_ms())
         self._voice_done(d.endpoint)
+        focus.drop(self, d.endpoint)                    # what was read early for it: not his
         hold.not_his(self, d.endpoint)                  # a reply waiting for his voice: this was not his
         if d.reason != "stop" and Op.RESUME_LINE in policy.decide(d, self.state):   # a barge-in with no word: our
                                                                                      # line goes on — never his stop
