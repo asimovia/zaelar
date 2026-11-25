@@ -1501,3 +1501,6 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 27    # 2026-11-25 (2.1015, same order): 
 _PACKAGE_CEILINGS["nucleo/pulse"] += 1       # same: a wait shorter than a day is said in minutes
 _PACKAGE_CEILINGS["rules"] += 1              # same: a `tasks` knob declared per scope is one factory row per scope
 _TOTAL_MAX += 29     # same, measured
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 8         # 2026-11-25 (2.1826, the operator's clarification): whoever drives the act reads the answer to its question — the manager's `is: yes|no` counts only on an inline row (its own one-step question), delivered as that declared answer; on a worker's row it is ignored (`act.deliver`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 4   # same cause: `_say` hands the pick on and gives a question that stayed open back with its two answers
+_TOTAL_MAX += 11     # same, measured

@@ -17,7 +17,7 @@ def test_the_model_answers_the_process_it_names_by_the_one_delivery_door(monkeyp
              {"key": "u2", "dispatch": "", "title": "w_car", "state": "running", "ask_id": ""}]
     delivered = []
     monkeypatch.setattr(board, "open_processes", lambda: procs)
-    monkeypatch.setattr(act, "deliver", lambda p, text: delivered.append((p["key"], text)) or True)
+    monkeypatch.setattr(act, "deliver", lambda p, text, pick="": delivered.append((p["key"], text)) or True)
     monkeypatch.setitem(routing._last, "said", "w_yes book it")
     assert acts_tasks.run("say", {"task": "d7"}).data["task"] == "u1"
     monkeypatch.setitem(routing._last, "said", "w_cheaper")

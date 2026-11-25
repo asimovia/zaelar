@@ -213,6 +213,34 @@ def test_words_a_question_did_not_take_come_back_with_the_question(door, monkeyp
     assert r.status == "failed" and r.data["delivered"] is False and r.data["question"] == p["question"]
 
 
+# ── whoever drives the act reads the answer to its question ─────────────────────────────────────────────────────
+def test_the_managers_pick_is_ignored_on_a_row_a_worker_drives(door, monkeypatch):
+    """A worker's row + `is: yes` + a sentence that is no declared answer: nothing it held runs, the worker is resumed
+    with his words. Disarm: `deliver` takes the pick on any row → the held act runs on the model's reading → red."""
+    ask = _held("b0-1")
+    p = {"key": "b0-1", "dispatch": "", "title": "Group Trip", "state": board.WAITING, "question": "Shall I?",
+         "ask_id": ask, "since": 1}
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, c=None: asyncio.run(worker_api.answer(a, t, choice=c)))
+    r = _say_to(p, "how is the group thing going?", monkeypatch, **{"is": "yes"})
+    assert r.status == "ok" and door.ran == [], "a task reads its own answer"
+    assert door.resumed and door.resumed[0][1]["answer"] == "how is the group thing going?"
+
+
+def test_the_managers_pick_decides_its_own_one_step_question_under_the_same_bounds(door, monkeypatch):
+    ask = _inline()
+    p = {"key": "b0-9", "dispatch": "", "title": "delete the widget Trips", "state": board.WAITING,
+         "question": "Shall I delete the widget Trips?", "ask_id": ask, "since": 1}
+    taken = []
+    real = worker_api_answer.refusal
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: taken.append(t) or not real(a, t, c))
+    assert _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"}).status == "ok"
+    assert taken == ["Yes"], "delivered as the question's declared answer"
+    _held("b0-2", "Shall I send «On my way» to Wren?")               # another question of ours came after it
+    r = _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"})
+    assert r.status == "failed" and r.data["question"] == p["question"] and r.data["answers"] == ["Yes", "No"]
+
+
 def test_a_parked_errand_keeps_words_its_start_question_did_not_take(door, monkeypatch):
     from nucleo.dispatch import confirm
     kept = []

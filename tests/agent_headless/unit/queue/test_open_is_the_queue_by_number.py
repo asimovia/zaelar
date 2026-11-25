@@ -82,7 +82,7 @@ def test_his_words_reach_the_task_he_numbered(monkeypatch):
     monkeypatch.setattr(board, "open_processes", lambda: [{"key": tid, "dispatch": "", "title": "a table for four",
                                                            "state": "waiting", "question": "9:00 or 9:30?"}])
     got = []
-    monkeypatch.setattr(act, "deliver", lambda p, text: got.append((p["key"], text)) or True)
+    monkeypatch.setattr(act, "deliver", lambda p, text, pick="": got.append((p["key"], text)) or True)
     r = acts_tasks._say({"task": f"#{n}", "text": "half past nine"})
     assert r.status == "ok" and got == [(tid, "9:30")]
     acts_tasks._say({"task": str(n), "text": "yes"})

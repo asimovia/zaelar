@@ -13,11 +13,14 @@ from nucleo.switchboard import board as _board
 STOP_S = 2.0
 
 
-def deliver(p: dict, text: str) -> bool:
+def deliver(p: dict, text: str, pick: str = "") -> bool:
     """Hand `text` to process `p` as he said it, unread: its open question takes it at the answer door
     (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held, and
     anything else resumes its worker with his words), a step parked on his OK takes its declared answer the same way,
-    and a running worker takes it as his next words. Nothing here reads what he meant."""
+    and a running worker takes it as his next words. Whoever drives the act reads the answer to its question: `pick`
+    (the manager's `yes`/`no`) counts only on an INLINE row — a one-step act of the manager's, whose question its own
+    mouth asked — where it is delivered as that declared answer, under the door's same bounds; on a row a worker
+    drives it is ignored."""
     if str(p.get("ask_id") or "").startswith(_board.STEP):      # a parked step: its declared answer goes to THAT step
         from nucleo.request.consent_ask import declared_answer
         if declared_answer(text):
@@ -27,7 +30,12 @@ def deliver(p: dict, text: str) -> bool:
         from nucleo import dispatch as _d      # anything else is for the process that runs it
         return bool(p.get("dispatch")) and bool(_d.relay_his_words(p["dispatch"], text))
     if p["state"] == _board.WAITING and p.get("ask_id"):
+        from nucleo.circuit import asker
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
+        entry = asker.artefact(str(p.get("key") or ""))
+        if pick in ("yes", "no") and entry.get("inline"):
+            from nucleo.request.consent_ask import yes_no
+            text = str(((entry.get("options") or yes_no()) + yes_no())[pick == "no"])
         return bool(worker_api.answer_soon(p["ask_id"], text)) or _absorbed(p, text)
     if p.get("dispatch"):
         from nucleo import dispatch as _d

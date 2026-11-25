@@ -350,16 +350,18 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-C13 · An irreversible act of a card waits for his yes ON ITS ROW.** A `confirm:true` data-op (or the one
  rule's ASK_CONSENT) is a durable question of the request's inline row through the one asker
  (`consent_ask.ask_consent`): its two answers are DECLARED candidates in the language (`answer_yes`/`answer_no`), the
- screen's two buttons. **The model only points his words at the row (`task_say(#n)`); it never reads them for it,
- and nothing else does** (operator, 2026-11-25: no pick by the model, no reader of his yes): what reaches the row is his
- batch as he said it, never the model's `text`, through the one delivery door (`switchboard/act.deliver` →
+ screen's two buttons. **Whoever drives the act reads the answer to its question** (operator, 2026-11-25). An
+ inline row is a one-step act of the manager's and its question was asked by the manager's own mouth: the manager
+ drives it, so its `task_say(is: yes|no)` decides — delivered as that declared answer, under the door's bounds below.
+ A row a worker drives is the worker's: there `is` is ignored and no reader of his yes exists. What reaches the row is
+ his batch as he said it, never the model's `text`, through the one delivery door (`switchboard/act.deliver` →
  `worker_api.answer_soon`), and the ANSWER DOOR alone decides what the question held (`worker_api_answer.decision`,
  `refusal`): the screen's pick, or a reply that IS one of the two declared answers — while that question is the LAST
  one he was told (`circuit/asked_last.last`: its card or its spoken notice carries its `ask_id`; nothing known after a
  restart refuses nothing) and inside the deadline of its row's wait (`expired`: what a question held never runs late).
  Any other words decide nothing: they resume the worker that asked, which reads them (and may confirm the act with
- `confirm_send`); on a consent question no worker stands behind (an inline row) they leave it open and come back to
- the model with the question (`undecided`). The card's button answers the same
+ `confirm_send`); on an inline row, with no pick, they leave it open and come back to the model with the question and
+ its two answers, to be said again (`undecided`). The card's button answers the same
  `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
  send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); a question no row

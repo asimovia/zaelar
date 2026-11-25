@@ -206,8 +206,9 @@ def _note(args: dict) -> ToolResult:
 
 def _say(args: dict) -> ToolResult:
     """His words to what an open task DOES, the task named by its `#n` (or a question's key OPEN lists), handed over
-    as he said them by the one delivery door (R-3: the model points, it never reads them for the task). Words the
-    task did not take come back with its open question, to be asked again."""
+    as he said them by the one delivery door (R-3). `is` is the model's reading of his answer to a question ITS OWN
+    mouth asked (an inline row); a task a worker drives never takes it. Words the task did not take come back with
+    its open question and its answers, to be asked again."""
     from nucleo.conversation_host import routing
     from nucleo.switchboard import act, board
     which = str(args.get("task") or "").strip()
@@ -218,11 +219,14 @@ def _say(args: dict) -> ToolResult:
     p = next((p for p in board.open_processes() if keys & {p.get("key"), p.get("dispatch"), p.get("ask_id")}), None)
     if p is None:
         return _not_open(which)
-    ok = act.deliver(p, routing.said())          # what reaches a row is HIS words; the model only points (`task`)
+    ok = act.deliver(p, routing.said(), str(args.get("is") or "").lower())   # HIS words; `is` only on an inline row
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
-    return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", {**out, **(
-        {"question": p["question"], "do": "it is still open: only its own answers decide it — ask him again"}
-        if p.get("question") else {})})
+    if ok or not p.get("question"):
+        return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
+    from nucleo.circuit import asker
+    return ToolResult("failed", {**out, "question": p["question"],
+                                 "answers": list(asker.artefact(str(p.get("key") or "")).get("options") or []),
+                                 "do": "it is still open: say the question to him again"})
 
 
 def _reopen_it(row: dict, words: str) -> ToolResult:

@@ -374,7 +374,7 @@
     "nucleo/switchboard"
    ],
    "emits": [],
-   "_doc": "The board of what is open (`nucleo/switchboard/board`): the running processes and the rows waiting on him, numbered for OPEN. It decides nothing before the model and reads nothing of his words: they reach a process only by the model's `task_say(#n)`, handed over as he said them (`act.deliver`) — a waiting question's answer door, a parked step's declared answer, a running worker's next words — and a stop ends its row through the one cancel door."
+   "_doc": "The board of what is open (`nucleo/switchboard/board`): the running processes and the rows waiting on him, numbered for OPEN. It decides nothing before the model and reads nothing of his words: they reach a process only by the model's `task_say(#n)`, handed over as he said them (`act.deliver`; the model's `is: yes|no` counts only on an inline row, the manager's own one-step question) — a waiting question's answer door, a parked step's declared answer, a running worker's next words — and a stop ends its row through the one cancel door."
   },
   {
    "id": "f_jev",

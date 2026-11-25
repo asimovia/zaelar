@@ -491,9 +491,10 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   manifest's effect are readings of ONE declared event type (`nucleo/events/vocabulary.py`) — a new act declares
   itself there, never in a second table; a class the code names and the table lacks is nobody's event. His
   exception for ONE person is a `subject:<id>` row of the cascade (C12), read by every door that resolves her. An
-  irreversible act of a card waits for his yes on its ROW through the one asker, its two answers declared: the
-  model only hands his words to that row (`task_say`) and the answer door alone decides (C13) — the screen's pick or
-  a reply that IS a declared answer; never a word list, never a reading of his yes. An errand's class is the model's `start_task(class)`, only a
+  irreversible act of a card waits for his yes on its ROW through the one asker, its two answers declared. Whoever
+  drives the act reads the answer to its question (C13): the manager's `task_say(is: yes|no)` decides only its own
+  one-step (inline) question; a worker's row takes his words unread and its answer door decides — the screen's pick
+  or a reply that IS a declared answer, else the worker reads them; never a word list. An errand's class is the model's `start_task(class)`, only a
   critical one asks at birth, and a send is asked once, at its exit (C14). A task is opened only by the model's call
   (`start_task`), never by his words (C16).
 - **Two paths only: the manager's ONE declared call, or the worker (§T, T2b, T2e, T3, C16):** who runs a widget action
