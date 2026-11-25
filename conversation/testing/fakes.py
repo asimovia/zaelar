@@ -130,9 +130,6 @@ class NoMemory:
     async def ended(self, account, *, since_ms):
         return []
 
-    async def screen(self, account, endpoint):
-        return Block("", "")
-
     async def recall(self, account, query, *, k, budget_ms=None, lexical_only=False, line_chars=160, score_with=""):
         return []
 

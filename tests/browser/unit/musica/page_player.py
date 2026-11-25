@@ -3,13 +3,14 @@ through the card's one state door (`widgets/state.py`, V2-884 step 2) — the wa
 the same thing the brain and the end states read. Not a test module: the tests of this folder share it."""
 from __future__ import annotations
 
+from tests.on_screen import show
+
 DEV = "mobile:aa11"
 
 
 def page_player(monkeypatch, dev: str = DEV):
     """Open the music card on `dev` and return `says(**fields)`: one report of its page player, acking the revision
     the card has now (what a card says once it applied what it was told). `full=True` replaces every field."""
-    from server import canvas_api
     from voice import screens
     from widgets import state
     for name in ("_SNAP", "_CHANGED", "_COPY", "_EVENTS", "_GONE", "_HELD"):     # given back when the test ends
@@ -19,7 +20,7 @@ def page_player(monkeypatch, dev: str = DEV):
     monkeypatch.setitem(screens._holder, "dev", "")
     monkeypatch.setitem(screens._last, "dev", "")
     screens.attach(dev)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {dev: {"open": ["musica"]}})
+    show({dev: ["musica"]})
     screens.note_playing("musica", dev)
     n = [0]
 

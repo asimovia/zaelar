@@ -15,6 +15,7 @@ import pytest
 from nucleo import picture_errand, surfaces
 from nucleo.workers import findings
 from widgets.imagenes import data as img
+from tests.on_screen import show
 
 ROWS = [
     {"title": "Amalfi front", "url": "https://www.ferrari.com/en-EN/auto/ferrari-amalfi",
@@ -30,7 +31,7 @@ REC = types.SimpleNamespace(surface=surfaces.IMAGES, task_id="2", title="Ferrari
 def no_sheet(monkeypatch):
     pushed = []
     monkeypatch.setattr("widgets.results.intake.push", lambda rows, **k: pushed.append(rows) or len(rows))
-    monkeypatch.setattr("memory.api.state", lambda: {"open_widgets": ["imagenes"]})
+    show("desktop:t", ["imagenes"])
     return pushed
 
 

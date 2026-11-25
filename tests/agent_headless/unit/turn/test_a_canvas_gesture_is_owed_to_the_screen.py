@@ -27,11 +27,10 @@ _ROOT = Path(__file__).resolve().parents[4]
 
 @pytest.fixture
 def screen(monkeypatch):
-    shown = {"open_widgets": ["youtube"], "minimized_widgets": [], "maximized_widget": ""}
-    from memory import api as memapi
-    monkeypatch.setattr(memapi, "state", lambda: dict(shown))
-    import server.voice_api as va
-    monkeypatch.setattr(va, "open_instances", lambda: list(shown["open_widgets"]))
+    shown = {"open": ["youtube"], "minimized": [], "full": ""}
+    from widgets import screen_doc
+    monkeypatch.setattr(screen_doc, "canvas", lambda dev=None: screen_doc.Canvas(
+        "desktop:t", "windows", tuple(shown["open"]), "", shown["full"], tuple(shown["minimized"]), ""))
     monkeypatch.setattr("nucleo.turn.brief.names_elsewhere", lambda *a, **k: False)
     spec.reset()
     yield shown

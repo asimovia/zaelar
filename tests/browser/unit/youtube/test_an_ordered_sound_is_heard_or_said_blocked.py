@@ -27,6 +27,7 @@ import pytest
 
 from widgets import store
 from widgets.youtube import data as yt
+from tests.on_screen import show
 
 _V1, _V2 = "dQw4w9WgXcQ", "9bZkp7q19f0"
 
@@ -282,7 +283,7 @@ def test_the_card_the_reporter_and_the_door_together(_page, monkeypatch):
     state._reset_for_tests()
     screens._reset_for_tests()
     screens.attach("desktop:aaa")
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {"desktop:aaa": {"open": ["youtube"]}})
+    show({"desktop:aaa": ["youtube"]})
     screens.note_playing("youtube", "desktop:aaa")
     yt.apply_action("load", {"videoId": _V1})
     seen = []
@@ -335,7 +336,7 @@ def test_the_clients_own_sequence_adopts_his_hand_and_never_a_rebuilt_players_mu
     state._reset_for_tests()
     screens._reset_for_tests()
     screens.attach("desktop:aaa")
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {"desktop:aaa": {"open": ["youtube"]}})
+    show({"desktop:aaa": ["youtube"]})
     screens.note_playing("youtube", "desktop:aaa")
     yt.apply_action("load", {"videoId": _V1})
 

@@ -144,9 +144,6 @@ class _Arrived:
     async def state_blocks(self, account, *, budget_tokens):
         return [Block(ARRIVED, "w_frame\n" + "\n".join(f"«{k}»" for k in self.keys), "\n".join(self.keys))]
 
-    async def screen(self, account, endpoint):
-        return Block("", "")
-
     async def recall(self, account, query, *, k, budget_ms=None, lexical_only=False, line_chars=160, score_with=""):
         return []
 

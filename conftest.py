@@ -458,14 +458,16 @@ def _no_app_state_block_is_remembered_across_tests():
 
 @_pytest5.fixture(autouse=True)
 def _no_canvas_report_outlives_its_test():
-    """The canvas's last report of open cards with their full ids (`canvas_state._last_inst`, read by
-    `voice_api.open_instances`) is PROCESS state: a test that drove the real canvas door left its cards «on screen», and a
-    later fast close of a card that report did not list declined («known not on screen») — red only in a folder run."""
+    """What each screen shows (`widgets/screen_doc`, the one reader `canvas`) and each screen's last legacy report
+    (`canvas_api._BY_DEV`) are PROCESS state: a test that drove a real screen door left its cards «on screen», and a
+    later fast close of a card that screen did not list declined («known not on screen») — red only in a folder run."""
     def _clear():
-        mod = _sys5.modules.get("server.canvas_api")
-        fn = getattr(mod, "canvas_state", None) if mod is not None else None
-        if fn is not None and hasattr(fn, "_last_inst"):
-            fn._last_inst = []
+        doc = _sys5.modules.get("widgets.screen_doc")
+        if doc is not None:
+            doc._reset_for_tests()
+        api = _sys5.modules.get("server.canvas_api")
+        if api is not None and isinstance(getattr(api, "_BY_DEV", None), dict):
+            api._BY_DEV.clear()
     _clear()
     yield
     _clear()

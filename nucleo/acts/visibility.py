@@ -12,7 +12,7 @@ screen twice and the player woke up. His words afterwards:
 > tener ningún problema con eso.»
 
 The flag he describes already exists and is authoritative: the canvas reports what is open on every change
-(`/api/canvas/state` → `memory.state()["open_widgets"]`). What was missing is this: **who is allowed to move
+(the screen's document, `widgets/screen_doc.canvas`). What was missing is this: **who is allowed to move
 it**. The voice lane opened the music card on EVERY successful music action, because the connector's result
 says `surface: "widget"` — and `pause`, `volume_up`, `seek` and `queue` all say it too. That field answers
 «where does the sound come from» (a hidden iframe in the card, versus a Spotify device), which is a fact
@@ -40,15 +40,11 @@ from __future__ import annotations
 
 
 def open_ids() -> frozenset:
-    """The ids the canvas reports as OPEN right now. The frontend is authoritative and re-reports on every
-    change; an unreadable state answers «nothing known open», which only ever costs an extra `show`."""
-    try:
-        from memory import api as _memapi
-        st = _memapi.state() or {}
-        return frozenset(str(w).split("::", 1)[0].strip().lower()
-                         for w in (st.get("open_widgets") or []) if str(w).strip())
-    except Exception:  # noqa: BLE001
-        return frozenset()
+    """The ids the screen of the turn shows OPEN right now (`screen_doc.canvas`). An unknown screen answers «nothing
+    known open», which only ever costs an extra `show`."""
+    from widgets import screen_doc
+    c = screen_doc.canvas()
+    return frozenset(c.bases()) if c else frozenset()
 
 
 def is_open(widget_id: str, *, known=None) -> bool:
@@ -152,9 +148,7 @@ def _say(emit, label: str, extra: dict) -> None:
 def is_minimized(widget_id: str) -> bool:
     """Open on the canvas but put away in the rail — not in front of him. A show brings it back (desktop.js)."""
     wid = str(widget_id or "").split("::", 1)[0].strip().lower()
-    try:
-        from memory import api as _memapi
-        return bool(wid) and wid in {str(w).strip().lower() for w in ((_memapi.state() or {}).get("minimized_widgets") or [])}
-    except Exception:  # noqa: BLE001
-        return False
+    from widgets import screen_doc
+    c = screen_doc.canvas()
+    return bool(wid and c) and wid in c.bases(c.minimized)
 

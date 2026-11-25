@@ -5,18 +5,19 @@ whole deck (`{open, dev, by}`), never which one was in front, and said nothing w
 brain answered «it», «this one» or «pause» from guesses: the app the previous turn touched, or the DESKTOP's last
 geometry (`canvas_layout`, one per install), and its screen line listed every app as «on screen».
 
-Now the deck reports `front` («» on its home) on every report and on every page change. The server stores it as
-`maximized_widget` and the rest as `minimized_widgets`, the facts their readers already use. The screen line and the brief's focus name the front app first. A desktop
-turn reads exactly what it read before. Each case runs the two screens: a desktop and a phone.
+Now the deck reports `front` («» on its home) on every report and on every page change, and its screen document
+(`screen_doc.canvas`, the one reader of every screen since plan estado-UI N2) says it: the phone's front app is the one
+at full screen, the rest are out of view; a desktop turn reads its own desk. Each case runs the two screens.
 
 Disarms: drop the server's `front` branch or the brief's front focus → red.
 """
 from __future__ import annotations
 
-import asyncio
 import pathlib
 
 import pytest
+
+from tests.on_screen import show
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 PHONE, DESK = "mobile:p-ava", "desktop:d-ava"
@@ -32,13 +33,6 @@ def on(monkeypatch):
     return _on
 
 
-def _report(payload: dict) -> dict:
-    from memory import api as memory
-    from server import canvas_api
-    asyncio.run(canvas_api.canvas_state(payload))
-    return memory.state()
-
-
 # ── 1 · the deck reports its front app, and reports again when he pages ─────────────────────────────────────────
 def test_the_deck_reports_the_front_app_and_every_page_change():
     deck = (ROOT / "frontend/mobile/app/shell/Deck.js").read_text()
@@ -52,29 +46,25 @@ def test_the_deck_reports_the_front_app_and_every_page_change():
     ("musica", "musica", ["agenda", "youtube"]),          # an app in front, two behind
     ("", "", ["agenda", "musica", "youtube"]),            # his phone's home: nothing in front
 ])
-def test_the_server_stores_the_phones_front_app(on, front, want_max, want_min):
+def test_the_phones_document_says_its_front_app(on, front, want_max, want_min):
+    from nucleo import canvas_focus, truth
+    from nucleo.acts import show_target
     on(PHONE)
-    st = _report({"open": ["agenda", "musica", "youtube"], "front": front, "dev": PHONE})
-    assert st.get("maximized_widget") == want_max
-    assert sorted(st.get("minimized_widgets") or []) == want_min
+    show(PHONE, ["agenda", "musica", "youtube"], layout="deck", front=front)
+    assert canvas_focus.phone_front() == want_max and show_target.at_full_screen() == want_max
+    assert [w for w in ("agenda", "musica", "youtube") if truth.canvas_state(w) == "minimized"] == want_min
 
 
-def test_a_desktop_report_is_read_as_before(on):
+def test_a_desktop_turn_reads_its_own_desk(on):
+    from nucleo import canvas_focus, truth
+    from nucleo.acts import show_target
     on(DESK)
-    st = _report({"open": ["agenda", "musica"], "dev": DESK,
-                  "layout": [{"id": "agenda", "max": "1"}, {"id": "musica", "min": "1"}]})
-    assert st.get("maximized_widget") == "agenda" and st.get("minimized_widgets") == ["musica"]
-
-
-def test_a_turn_that_moves_to_the_phone_adopts_its_front_app(on):
-    """The phone reported while the desktop held the turn (stored, not adopted); his next turn starts on the phone."""
-    from memory import api as memory
-    from server import canvas_api
-    on(DESK)
-    asyncio.run(canvas_api.canvas_state({"open": ["agenda", "youtube"], "front": "youtube", "dev": PHONE}))
-    canvas_api._adopt(PHONE)
-    st = memory.state()
-    assert st.get("maximized_widget") == "youtube" and st.get("minimized_widgets") == ["agenda"]
+    show(DESK, ["agenda", "musica"], minimized=["musica"], full="agenda")
+    show(PHONE, ["musica", "youtube"], layout="deck", front="youtube")     # the phone, meanwhile: not this turn's
+    assert canvas_focus.phone_front() is None and show_target.at_full_screen() == "agenda"
+    assert truth.canvas_state("musica") == "minimized" and truth.canvas_state("youtube") == "closed"
+    on(PHONE)                                                               # his next turn starts on the phone
+    assert canvas_focus.phone_front() == "youtube" and truth.canvas_state("agenda") == "closed"
 
 
 # ── audit of e1ca0d99b: what the front app must NOT leak into, and the clients that send none ─────────────────────
@@ -87,14 +77,3 @@ def test_the_front_app_never_rides_the_cached_memory_block_nor_the_dossier():
     lines = sit + dossier._state_lines(st)
     assert not any("Maximized" in ln or "Front reported" in ln for ln in lines), lines
     assert any("gravel bike" in ln for ln in sit), "the custom scalars of his state are still rendered"
-
-
-def test_a_phone_report_during_a_desktop_turn_never_touches_the_state(on):
-    """P3: the phone reports while the desktop holds the turn — stored for the phone, the brain's screen untouched."""
-    from memory import api as memory
-    on(DESK)
-    _report({"open": ["agenda"], "dev": DESK, "layout": [{"id": "agenda", "max": "1"}]})
-    st = _report({"open": ["musica", "youtube"], "front": "youtube", "dev": PHONE})
-    assert st.get("open_widgets") == ["agenda"] and st.get("maximized_widget") == "agenda"
-    assert not st.get("front_reported")
-    assert memory.state().get("minimized_widgets") == []

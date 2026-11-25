@@ -151,7 +151,7 @@ def test_the_desktop_geometry_never_reaches_the_prompt(fresh_db):
     asyncio.run(canvas_state({"open": ["results"],
                               "layout": [{"id": "results", "left": "120px", "top": "80px", "z": "22"}]}))
     st = memapi.state()
-    assert st["open_widgets"] == ["results"]                     # this YES (the brain needs it)
+    assert not st.get("open_widgets"), "what is open is the screen's own document, never the memory state"
     assert "120px" not in json.dumps(st, ensure_ascii=False, default=str)     # the geometry, NO
 
 

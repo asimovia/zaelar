@@ -28,6 +28,7 @@ from nucleo.circuit import reported, spec, verify
 from tests.waiting import until_sync
 from voice import screens
 from widgets import screen_orders, state, state_decl, store
+from tests.on_screen import show
 
 ENGINE = Path(__file__).resolve().parents[4]
 DEV = "desktop:t3"
@@ -56,7 +57,7 @@ def surface(monkeypatch, tmp_path):
     for reset in (state._reset_for_tests, screens._reset_for_tests, screen_orders._reset_for_tests, spec.reset):
         reset()
     screens.attach(DEV)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {DEV: {"open": sorted({w for w, _a, _s in _ALL})}})
+    show({DEV: sorted({w for w, _a, _s in _ALL})})
     n = {"n": 0}
 
     def say(wid: str, patch: dict) -> None:

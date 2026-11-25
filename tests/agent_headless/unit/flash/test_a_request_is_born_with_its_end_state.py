@@ -18,6 +18,7 @@ import pytest
 
 from nucleo import truth
 from nucleo.circuit import spec, verify
+from tests.on_screen import show
 
 
 @pytest.fixture(autouse=True)
@@ -61,8 +62,7 @@ def test_an_action_without_a_template_has_no_spec():
 # ── the readers ────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_a_docked_card_is_not_visible(monkeypatch):
-    from memory import api as _memapi
-    monkeypatch.setattr(_memapi, "state", lambda: {"open_widgets": ["results", "agenda"], "minimized_widgets": ["results"]})
+    show("desktop:t", ["results", "agenda"], minimized=["results"])
     assert truth.canvas_state("results") == "minimized"
     assert verify.check({"canvas": "results", "expect": "visible"}) is False
     assert verify.check({"canvas": "agenda", "expect": "visible"}) is True

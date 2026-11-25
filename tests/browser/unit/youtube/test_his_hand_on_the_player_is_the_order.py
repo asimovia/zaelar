@@ -18,6 +18,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, store
 from widgets.youtube import data as yt
+from tests.on_screen import show
 
 A = "desktop:aaa"
 V1, V2 = "dQw4w9WgXcQ", "9bZkp7q19f0"
@@ -32,7 +33,7 @@ def player(monkeypatch, tmp_path):
     state._reset_for_tests()
     screens._reset_for_tests()
     screens.attach(A)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": ["youtube"]}})
+    show({A: ["youtube"]})
     screens.note_playing("youtube", A)
     db = yt._load()
     db.update(videoId=V1, title="Never Gonna", channel="Rick", paused=False, muted=False, mute_kept=False, volume=70)

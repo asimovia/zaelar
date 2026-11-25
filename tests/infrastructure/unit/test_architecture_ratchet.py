@@ -1573,3 +1573,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 11    # 2026-11-25 (plan estado-UI S2, 4.630)
 _TOTAL_MAX += 11     # same, measured
 _PACKAGE_CEILINGS["nucleo/workers"] += 12    # 2026-11-25 (plan estado-UI S3, 2.1772): the worker's brief carries the state line of the card its first act names — the manager's own (`state_now._clause` → `state_render.clause`)
 _TOTAL_MAX += 12     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 51       # 2026-11-26 (plan estado-UI N2): ONE reader of what a screen shows — `screen_doc.canvas` (its document: open by layer, front, full screen, out of view, panel), `elsewhere`, the only open screen when no turn names one, and a close on the document drops the app's report; every reader of the canvas reads it and the legacy copies (`memory.state` open_widgets/max/min/front_reported, `_last_inst`, `_adopt`) are gone
+_TOTAL_MAX -= 63     # same, measured: the copies and their readers weigh more than the reader that replaces them

@@ -8,7 +8,8 @@ joined at render time by `(app, instance, dev)`.
   · THE WRITER (`write`) — called by the screen's report door alone (a structural test keeps it so). `n` only goes
     forward within a mount; a new mount's report replaces the old mount, which never speaks again; the server assigns
     `v` (it moves when the stored content differs). A malformed document is refused whole, never stored half.
-  · THE READER (`read`, `open_ids`, `front`, `vis`, `screens_of`) — validity is judged when READING: a document counts
+  · THE READER (`canvas` — what every reader of the canvas reads, plan estado-UI N2 —, `read`, `open_ids`, `front`,
+    `vis`, `screens_of`, `elsewhere`) — validity is judged when READING: a document counts
     only while its screen is open (`voice.screens.is_open`). No document is UNKNOWN (`None`), never an empty screen:
     every caller must tell «nothing is open» from «I don't know». A host still bringing its saved apps back (a reload's
     restore) reports `{layout, unknown: true}`: its new mount is registered and its screen reads UNKNOWN until the
@@ -143,6 +144,8 @@ def write(dev, mount, n, doc, *, by: str = "") -> tuple[bool, str]:
         _DOCS[dev] = Doc(dev=dev, mount=mount, n=n, v=v, at=now, closed=tuple(closed), **facts)
     if not same:
         logger.debug(f"screen_doc: {dev} v{v} front={facts['front'] or '-'} open={len(facts['open'])}")
+    for cid in ([] if facts["unknown"] else sorted(before - after)):   # an app closed here: its report stops speaking
+        __import__("widgets.state", fromlist=["x"]).forget(cid, dev, instance=cid)
     return True, ""
 
 
@@ -168,12 +171,67 @@ def read(dev=None) -> Doc | None:
     """The document of screen `dev` (`None` → the screen of the turn, else the voice holder). `None` = UNKNOWN: never
     reported, or the screen is no longer open — never read it as an empty screen."""
     from voice import screens
-    d = screens.clean(dev) if dev else (screens.current() or screens.holder())
+    d = screens.clean(dev) if dev else (screens.current() or screens.holder() or _only())
     if not d:
         return None
     with _LOCK:
         doc = _DOCS.get(d)
     return _valid(doc)
+
+
+def _only() -> str:
+    """The one screen that has a document, when there is exactly one (no turn named a screen and nobody holds the
+    voice): «which screen» has one answer. Two or more → "" (unknown)."""
+    with _LOCK:
+        docs = list(_DOCS.values())
+    valid = [d.dev for d in docs if _valid(d) is not None]
+    return valid[0] if len(valid) == 1 else ""
+
+
+@dataclass(frozen=True)
+class Canvas:
+    """One screen as every reader reads it (plan estado-UI N2): its apps by instance id, top layer first; the one in
+    front ("" = the home or the bare desk); the one at full screen (a deck's front, a desk's maximised or browser
+    full-screen card); the ones out of view (a desk's rail, a deck's cards behind its front); the panel over it."""
+    dev: str
+    layout: str
+    open: tuple
+    front: str
+    full: str
+    minimized: tuple
+    panel: str
+
+    def bases(self, ids=None) -> list[str]:
+        """Base ids (`results::t7` → `results`), in order, once each."""
+        out: list[str] = []
+        for i in self.open if ids is None else ids:
+            if (b := _base(i)) and b not in out:
+                out.append(b)
+        return out
+
+
+def canvas(dev=None) -> Canvas | None:
+    """THE reader of what a screen shows (`None` → the screen of the turn): `None` = UNKNOWN (never reported, closed,
+    or restoring) — never an empty screen. Every reader of the canvas reads this; nothing else holds a copy."""
+    d = read(dev)
+    if d is None:
+        return None
+    ids = tuple(r["id"] for r in d.open)
+    if d.layout == "deck":
+        full, out = d.front, tuple(i for i in ids if i != d.front)
+    else:
+        full = next((r["id"] for r in d.open if r.get("max") or r.get("fs")), "")
+        out = tuple(r["id"] for r in d.open if r["vis"] == "min")
+    return Canvas(d.dev, d.layout, ids, d.front, full, out, panel_over(d.dev))
+
+
+def elsewhere(dev) -> list[dict]:
+    """`[{id, dev}]`: the apps every OTHER open screen shows (a restore names what plays on one screen at a time)."""
+    from voice import screens
+    me = screens.clean(dev)
+    with _LOCK:
+        docs = list(_DOCS.values())
+    return [{"id": r["id"], "dev": v.dev} for d in docs if d.dev != me and (v := _valid(d)) for r in v.open]
 
 
 def open_ids(dev=None) -> list[str] | None:

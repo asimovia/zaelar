@@ -11,12 +11,12 @@ seam L2 uses for `mensajeria.sent`, `documento.sections`, `youtube.search_result
 import asyncio
 
 import pytest
+from tests.on_screen import show
 
 
 @pytest.fixture
 def docked(monkeypatch):
-    from memory import api as _memapi
-    monkeypatch.setattr(_memapi, "state", lambda: {"open_widgets": ["results", "agenda"], "minimized_widgets": ["results"]})
+    show("desktop:t", ["results", "agenda"], minimized=["results"])
 
 
 def test_the_harness_does_not_count_a_docked_card_as_open(docked):

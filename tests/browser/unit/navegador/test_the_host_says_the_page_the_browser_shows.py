@@ -22,6 +22,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
+from tests.on_screen import show
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -41,7 +42,7 @@ def nav(tmp_path, monkeypatch):
     def on(a, b, ids=("navegador",)):
         for d in (a, b):
             screens.attach(d)
-        monkeypatch.setattr(canvas_api, "_BY_DEV", {a: {"open": list(ids)}, b: {"open": list(ids)}})
+        show({a: list(ids), b: list(ids)})
     yield data, on
     state._reset_for_tests()
     screens._reset_for_tests()

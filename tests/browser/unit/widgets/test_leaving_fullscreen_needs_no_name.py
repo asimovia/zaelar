@@ -25,21 +25,12 @@ so. A verb whose object the system can see and the model cannot is a verb the mo
 import re
 from pathlib import Path
 
-import pytest
+from tests.on_screen import show
 
-from memory import api as memory
 from nucleo.acts import show_target
 from widgets import brief
 
 FRONTEND = Path(__file__).resolve().parents[4] / "frontend"
-
-
-@pytest.fixture
-def canvas(monkeypatch):
-    """A canvas state we control: `state()` is the seam both channels and the prompt already read."""
-    st = {"open_widgets": ["youtube", "agenda"], "recent_widgets": [], "maximized_widget": ""}
-    monkeypatch.setattr(memory, "state", lambda: dict(st))
-    return st
 
 
 # ── the target resolves without a name ────────────────────────────────────────────────────────────────────
@@ -61,33 +52,13 @@ def test_the_canvas_reports_which_card_is_maximized():
     assert re.search(r"max\s*:\s*\(?\s*r\b[^?]*\?", layout), "el canvas no informa de cuál está a pantalla completa"
 
 
-def test_the_server_stores_the_maximized_card_from_the_canvas_report(monkeypatch):
-    from server import voice_api
-    written = {}
-    monkeypatch.setattr(memory, "set_state", lambda d: written.update(d))
-    monkeypatch.setattr(memory, "state", lambda: {"open_widgets": []})
-    monkeypatch.setattr(memory, "note_widgets_used", lambda *a, **k: None)
-    monkeypatch.setattr(memory, "kv_set", lambda *a, **k: None)
-    import asyncio
-    asyncio.get_event_loop_policy().new_event_loop().run_until_complete(voice_api.canvas_state({
-        "open": ["youtube", "agenda"],
-        "layout": [{"id": "agenda", "max": 0}, {"id": "youtube::t2", "max": 1}],
-    }))
-    assert written.get("maximized_widget") == "youtube", "la instancia se normaliza a su id base, como el resto"
-    assert written.get("open_widgets") == ["youtube", "agenda"]
-
-
-def test_nothing_maximized_is_reported_as_nothing(monkeypatch):
-    from server import voice_api
-    written = {}
-    monkeypatch.setattr(memory, "set_state", lambda d: written.update(d))
-    monkeypatch.setattr(memory, "state", lambda: {"open_widgets": []})
-    monkeypatch.setattr(memory, "note_widgets_used", lambda *a, **k: None)
-    monkeypatch.setattr(memory, "kv_set", lambda *a, **k: None)
-    import asyncio
-    asyncio.get_event_loop_policy().new_event_loop().run_until_complete(voice_api.canvas_state({
-        "open": ["youtube"], "layout": [{"id": "youtube", "max": 0}]}))
-    assert written.get("maximized_widget") == ""
+def test_the_card_at_full_screen_is_read_from_the_screens_document():
+    """What is at full screen is the screen's own document (`screen_doc.canvas`, plan estado-UI N2): an instance card
+    answers with its base id, like the rest; nothing maximised is nothing."""
+    show("desktop:t", ["agenda", "youtube::t2"], full="youtube::t2")
+    assert show_target.at_full_screen() == "youtube", "la instancia se normaliza a su id base, como el resto"
+    show("desktop:t", ["youtube"])
+    assert show_target.at_full_screen() == ""
 
 
 # ── one decision, one door ────────────────────────────────────────────────────────────────────────────────

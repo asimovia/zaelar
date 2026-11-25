@@ -7,8 +7,8 @@ measures it after every counted legacy report (once the host's own document has 
 every turn, and emits `screen/drift {dev, at, what, legacy, doc}` — family `widget`. Nothing reads it to decide.
 
 V2-907 A5 (audit): measured only while the screen is the screen of the turn and only against ITS OWN legacy report
-(`_BY_DEV[dev]`; the memory state is compared too, and a row only it disagrees on is `cause: legacy_store`); the
-browser's own full screen is no legacy fact; a drift is said once per change of the screen's rows.
+(`_BY_DEV[dev]`, `cause: legacy_report`) — the memory state holds no canvas since every reader reads the document
+(plan estado-UI N2); the browser's own full screen is no legacy fact; a drift is said once per change of the rows.
 
 Disarms: the comparison compares the document with itself; the screen-of-the-turn guard dropped; the dedup dropped.
 """
@@ -127,8 +127,7 @@ def test_every_turn_start_measures_the_drift_and_says_it_once_per_change(screen)
 def test_a_turn_on_another_screen_is_not_this_screens_drift(screen, monkeypatch):
     sd, legacy, events, api = screen
     from voice import screens
-    legacy.update(open_widgets=["musica"], maximized_widget="", minimized_widgets=[], front_reported=False)
-    api._BY_DEV[DESK] = {"open": [], "layout": []}
+    api._BY_DEV[DESK] = {"open": ["musica"], "layout": []}              # its legacy report disagrees with its document
     _write(sd, DESK, "windows")
     monkeypatch.setattr(screens, "current", lambda: PHONE)               # the turn landed on the phone in the grace
     assert api.drift_check(DESK, "report") == 0 and not events
@@ -137,16 +136,14 @@ def test_a_turn_on_another_screen_is_not_this_screens_drift(screen, monkeypatch)
     assert api.drift_check(DESK, "turn") == 0 and not events
 
 
-def test_the_cause_says_which_legacy_answer_disagrees(screen, monkeypatch):
+def test_only_the_screens_own_legacy_report_is_compared(screen, monkeypatch):
     sd, legacy, events, api = screen
     from voice import screens
     monkeypatch.setattr(screens, "current", lambda: DESK)
     _write(sd, DESK, "windows", ("agenda", "front", False))
     api._BY_DEV[DESK] = {"open": ["agenda"], "layout": []}               # its own legacy report agrees
     legacy.update(open_widgets=["musica"], maximized_widget="", minimized_widgets=[], front_reported=False)
-    assert api.drift_check(DESK, "turn") == 1
-    row = events[-1][2]["extra"]
-    assert row["what"] == "open" and row["cause"] == "legacy_store" and row["legacy"] == ["musica"], row
+    assert api.drift_check(DESK, "turn") == 0 and not events, "a stale memory state was compared as a canvas"
 
 
 def test_the_browsers_full_screen_is_no_legacy_fact(screen):

@@ -15,6 +15,7 @@ import pytest
 
 from voice import screens
 from widgets import producers, state, store
+from tests.on_screen import show
 
 PLAYER = {"id": "player0", "screens": "single", "actions": {},
           "runtime": {"output": "audio", "produce": ["play"], "suspend": "pause",
@@ -42,7 +43,7 @@ def player(monkeypatch):
     screens._reset_for_tests()
     import widgets.state_api  # noqa: F401 — registers the move listener
     screens.attach(DEV)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {DEV: {"open": ["player0"]}})
+    show({DEV: ["player0"]})
     screens.note_playing("player0", DEV)
     yield ordered
     state._reset_for_tests()

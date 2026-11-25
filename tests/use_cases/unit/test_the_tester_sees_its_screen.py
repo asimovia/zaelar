@@ -14,6 +14,7 @@ import pytest
 
 from tests.use_cases.e2e.agent import driver as D
 from tests.use_cases.e2e.agent.run import _screen_line
+from tests.on_screen import show
 
 
 def _driver(locale="es"):
@@ -66,14 +67,12 @@ def _a_fresh_screen(monkeypatch):
 def _as_the_player_reports(card: str, db: dict) -> None:
     """V2-884 1a: whether a video plays and at what volume is what the PLAYER reports through the one state door, never
     a store field — so the screen under test reports what it shows, as a mounted player does."""
-    from server import canvas_api
     from voice import screens
     from widgets import state
     state._reset_for_tests()                 # a new screen each time: nothing reported before stays
     if card != "youtube" or not db.get("videoId"):
         return
-    screens.attach("desktop:tester")
-    canvas_api._BY_DEV["desktop:tester"] = {"open": [card]}
+    show("desktop:tester", [card])
     patch = {"playing": not db.get("paused", True), "playing_id": db["videoId"], "title": db.get("title")}
     patch.update({k: db[k] for k in ("muted", "volume") if k in db})
     code, got = state.report(card, {"dev": "desktop:tester", "mount": "m1", "n": 1, "full": True, "patch": patch,

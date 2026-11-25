@@ -21,6 +21,7 @@ from voice import screens
 from widgets import late_report, state, state_decl, state_render, store
 from widgets.youtube import data as yt
 from widgets.youtube import sound
+from tests.on_screen import show
 
 A, B = "desktop:aaa", "desktop:bbb"
 VID = "dQw4w9WgXcQ"
@@ -37,7 +38,7 @@ def player(monkeypatch, tmp_path):
     import widgets.state_api  # noqa: F401 — the move listener
     for d in (A, B):
         screens.attach(d)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": ["youtube"]}, B: {"open": ["youtube"]}})
+    show({A: ["youtube"], B: ["youtube"]})
     screens.note_playing("youtube", A)
     db = yt._load()
     db.update(videoId=VID, title="Never Gonna", channel="Rick", paused=False, muted=False)

@@ -103,16 +103,10 @@ def note(kind: str, label: str, role: str = "", extra: dict | None = None) -> No
 
 
 def phone_front() -> str | None:
-    """V2-903: None off a phone; on the phone this turn runs on, the app IN FRONT («» on its home) — a deck shows one."""
-    try:
-        from memory import api as memapi
-        from voice import screens
-        st = memapi.state() or {}      # a phone whose deck sends no `front` (an old tab mid-deploy) is read as before
-        if screens.surface(screens.current()) != "phone" or not st.get("front_reported"):
-            return None
-        return str(st.get("maximized_widget") or "").strip().lower()
-    except Exception as e:  # noqa: BLE001 — unknown: the desktop's reading, as before
-        return __import__("loguru").logger.debug(f"canvas_focus: the turn's screen is unread: {e!r}")
+    """V2-903: None off a phone (or unknown); on the deck of the screen of the turn, the app IN FRONT («» on its home)."""
+    from widgets import screen_doc
+    c = screen_doc.canvas()
+    return (c.bases([c.front]) or [""])[0] if c and c.layout == "deck" else None
 
 
 def last_turn_card(open_ids: list[str]) -> str:

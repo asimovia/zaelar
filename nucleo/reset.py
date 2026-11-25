@@ -225,7 +225,7 @@ def reset_all() -> dict:
     # on every prompt, so it started the new test believing it was still in the old one.
     try:
         from memory import api as memory
-        memory.set_state({"open_widgets": [], "recent_widgets": [], "rails": []})
+        memory.set_state({"recent_widgets": [], "rails": []})
         memory.kv_del("canvas_layout")     # the layout saved on the server also back to zero (rehydration)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reset_all: limpiar el estado de UI falló: {e}")

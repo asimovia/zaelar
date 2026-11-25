@@ -18,6 +18,7 @@ from nucleo.circuit import reported, spec, verdict
 from voice import screens
 from widgets import state, state_render, store
 from widgets.youtube import data as yt
+from tests.on_screen import show
 
 A = "desktop:aaa"
 V1 = "dQw4w9WgXcQ"
@@ -48,7 +49,7 @@ def world(monkeypatch, tmp_path):
 
 def _screen(monkeypatch, w):
     screens.attach(A)
-    monkeypatch.setattr(w.canvas, "_BY_DEV", {A: {"open": ["youtube"]}})
+    show({A: ["youtube"]})
     screens.note_playing("youtube", A)
 
 

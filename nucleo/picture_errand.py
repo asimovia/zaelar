@@ -106,8 +106,8 @@ def deliver(rec, query: str, res: dict) -> bool:
 def _open_if_closed(rec) -> None:
     """The viewer comes up beside his work when it is not on screen (a worker's show opens in the background)."""
     try:
-        from memory import api as memory
-        if VIEWER in ((memory.state() or {}).get("open_widgets") or []):
+        from nucleo import surfaces
+        if VIEWER in surfaces.open_widget_ids():
             return
         from nucleo.acts import canvas
         canvas.apply("show", VIEWER, src=f"worker:{getattr(rec, 'task_id', '')}")

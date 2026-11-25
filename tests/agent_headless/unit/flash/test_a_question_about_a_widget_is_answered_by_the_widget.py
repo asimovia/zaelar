@@ -20,6 +20,7 @@ import pytest
 # ── the door exists, is never trimmed, and routes ─────────────────────────────────────────────────────────
 
 from widgets import read as widget_read
+from tests.on_screen import show
 # ── resolution: names only, never «the card that is open» ────────────────────────────────────────────────
 def test_resolve_keeps_an_instance_of_a_catalog_widget():
     """Demo sandbox 2026-11-05, S1: «so how did the monitors go, show me» read `results::d88d50-1` — the errand's
@@ -41,8 +42,7 @@ def test_resolve_takes_the_exact_id_or_the_name_the_sentence_carries():
 def test_resolve_names_nothing_when_nothing_is_named(monkeypatch):
     """The Hacienda sentence names no widget by alias — resolution is honest about it, and never falls back to
     whatever card is open (V2-666's rule, applied to reading)."""
-    from memory import api as _memapi
-    monkeypatch.setattr(_memapi, "state", lambda: {"open_widgets": ["youtube"], "recent_widgets": []})
+    show("desktop:t", ["youtube"])
     assert widget_read.resolve("", "¿a qué hora tengo la cita con Hacienda?") is None
     assert widget_read.resolve("hacienda", "¿a qué hora tengo la cita con Hacienda?") is None
 

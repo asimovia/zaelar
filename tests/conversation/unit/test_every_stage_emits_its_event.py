@@ -101,9 +101,6 @@ def test_m10_every_port_is_measured_the_store_and_the_memory_too(store):
             await asyncio.sleep(0.02)
             return [Block("STATE", "w1")]
 
-        async def screen(self, account, endpoint):
-            return Block("", "")
-
         async def recall(self, account, query, *, k, budget_ms=None, lexical_only=False, line_chars=160, score_with=""):
             return []
 

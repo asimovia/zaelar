@@ -16,6 +16,7 @@ from nucleo import circuit
 from nucleo.circuit import reported, spec
 from voice import screens
 from widgets import state, store
+from tests.on_screen import show
 
 A = "desktop:aaa"
 NAME = "Odile Varga"
@@ -35,7 +36,7 @@ def world(monkeypatch, tmp_path):
     db["active_chat"] = {"platform": "whatsapp", "chatId": "odile"}   # the order already holds it: no key will move
     store.save("mensajeria", db)
     screens.attach(A)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": ["mensajeria"]}})
+    show({A: ["mensajeria"]})
     emitted = []
     real = spec._emit
     monkeypatch.setattr(spec, "_emit", lambda label, e, **k: emitted.append(label) or real(label, e, **k))

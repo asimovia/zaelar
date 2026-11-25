@@ -36,7 +36,9 @@ def screen(monkeypatch):
     from memory import api as _memapi
     box = {"open": list(THREE)}
     monkeypatch.setattr(_va, "open_instances", lambda: list(box["open"]))
-    monkeypatch.setattr(_memapi, "state", lambda *a, **k: {"open_widgets": list(box["open"])})
+    from widgets import screen_doc
+    monkeypatch.setattr(screen_doc, "canvas", lambda dev=None: screen_doc.Canvas(
+        "desktop:t", "windows", tuple(box["open"]), "", "", (), ""))
     monkeypatch.setattr(_memapi, "kv_get", lambda k, *a, **kw: None)
     from nucleo import canvas_focus
     monkeypatch.setattr(canvas_focus, "last_turn_card", lambda ids: "")

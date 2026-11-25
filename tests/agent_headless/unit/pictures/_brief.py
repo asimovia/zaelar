@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+from tests.on_screen import show
 
 
 def brief(**verdicts):
@@ -13,7 +14,6 @@ def brief(**verdicts):
 
 def viewer_on_screen(monkeypatch, *, items: bool = True):
     """The photo viewer open on the canvas, with (or without) the earlier search's pictures in it."""
-    from memory import api as memory
     from widgets.imagenes import data as img
-    monkeypatch.setattr(memory, "state", lambda: {"open_widgets": ["imagenes"]})
+    show("desktop:t", ["imagenes"])
     monkeypatch.setattr(img, "view_data", lambda q="": {"items": [{"url": "https://x.example/a.jpg"}] if items else []})

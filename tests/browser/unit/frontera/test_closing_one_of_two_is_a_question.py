@@ -132,13 +132,12 @@ def test_colliding_titles_get_disambiguated_instead_of_repeated():
 # ── 3) the rule lives ONCE ─────────────────────────────────────────────────────────────────────────────────────
 
 def test_the_raw_instances_are_readable_because_the_state_normalizes_them_away():
-    """`memory.state()['open_widgets']` stores the BASES, which is correct for what it does: the brain's state
-    speaks about pieces. But this question is about CARDS, and normalization erases exactly that data there —
-    the same collapse noted by V2-047 F9 and never closed out."""
+    """The pieces are base ids, but this question is about CARDS: the screen's document keeps each card's full id
+    (`screen_doc.canvas`, read by `voice_api.open_instances`) — the collapse V2-047 F9 noted cannot happen there."""
     from server import voice_api
-    voice_api.canvas_state._last_inst = None
+    from tests.on_screen import show
     assert voice_api.open_instances() == [], "sin informe del canvas es «no lo sé», no una ambigüedad inventada"
-    voice_api.canvas_state._last_inst = ["results::t1", "results::t2", "agenda"]
+    show("desktop:t", ["results::t1", "results::t2", "agenda"])
     assert instances.instances_of("results", voice_api.open_instances()) == ["results::t1", "results::t2"]
 
 

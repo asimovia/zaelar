@@ -16,6 +16,7 @@ import pytest
 
 from voice import screens
 from widgets import state, state_render, store
+from tests.on_screen import show
 
 A, B = "desktop:aaa", "mobile:bbb"
 LONG = "Apartamento luminoso con terraza y vistas al parque del Retiro"[:60]
@@ -35,7 +36,7 @@ def two(tmp_path, monkeypatch):
     for d in (A, B):
         screens.attach(d)
     open_ids = ["results::s1", "results::s2", "results::s3", "mensajeria"]
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": open_ids}, B: {"open": open_ids}})
+    show({A: open_ids, B: open_ids})
     store.save("mensajeria", {"active_chat": None})
     token = screens.ORIGIN.set(A)                                           # this turn is spoken from A
     yield

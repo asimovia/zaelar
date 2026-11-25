@@ -35,15 +35,15 @@ def fresh_db(tmp_path, monkeypatch):
 # ── 1. STATE schema ────────────────────────────────────────────────────────────────────────────────
 def test_state_exposes_ui_context_fields(fresh_db):
     st = memapi.state()
-    assert st["open_widgets"] == [] and st["activity"] == []      # present by default
+    assert st["activity"] == [] and "open_widgets" not in st      # what is open is the screen's own document (N2)
 
 
 def test_set_state_ui_context_no_clobber(fresh_db):
     memapi.set_state({"operator_name": "Ricart"})
-    memapi.set_state({"open_widgets": ["mensajeria", "agenda"]})   # shallow patch: does not overwrite the name
+    memapi.set_state({"activity": ["mensajeria", "agenda"]})       # shallow patch: does not overwrite the name
     st = memapi.state()
     assert st["operator_name"] == "Ricart"
-    assert st["open_widgets"] == ["mensajeria", "agenda"]
+    assert st["activity"] == ["mensajeria", "agenda"]
 
 
 # ── 2. canvas → STATE report (endpoint) ────────────────────────────────────────────────────────────
@@ -53,10 +53,10 @@ def test_canvas_state_endpoint_normalizes_and_writes(fresh_db):
     bus.add_sink(sink)
     try:
         from server.voice_api import canvas_state
-        # browser instance IDs (navegador::t3) → base; duplicates collapsed; order preserved
+        # browser instance IDs (navegador::t3) → base; duplicates collapsed: what opened enters the widgets used lately
         out = asyncio.run(canvas_state({"open": ["mensajeria", "navegador::t3", "navegador::t7", "mensajeria"]}))
         assert out.status_code == 200
-        assert memapi.state()["open_widgets"] == ["mensajeria", "navegador"]
+        assert {"mensajeria", "navegador"} <= set(memapi.state()["recent_widgets"])
         assert "memory.updated" in seen                            # the map/prompt are updated live
     finally:
         bus.remove_sink(sink)
@@ -68,7 +68,7 @@ def test_compose_block_carries_activity_and_never_the_screen(fresh_db):
     said «empty» over open cards in 48 of 552 measured turns. Activity still travels there."""
     from memory import state_cache as memory_cache
     memory_cache.reset()
-    memapi.set_state({"open_widgets": ["mensajeria"], "activity": ["Modificando el widget «agenda»…"]})
+    memapi.set_state({"activity": ["Modificando el widget «agenda»…"]})
     block, _op = memory_cache._compose()
     assert "Tareas en marcha" in block and "agenda" in block
     assert "mensajeria" not in block and "VACÍA" not in block

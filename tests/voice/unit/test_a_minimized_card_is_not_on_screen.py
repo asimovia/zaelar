@@ -5,14 +5,12 @@ nothing visible). The canvas report carries which cards are minimized; the one d
 import pytest
 
 from nucleo.acts import visibility as cv
+from tests.on_screen import show
 
 
 @pytest.fixture
-def state(monkeypatch):
-    from memory import api
-    st = {"open_widgets": ["results"], "minimized_widgets": ["results"]}
-    monkeypatch.setattr(api, "state", lambda: st)
-    return st
+def state():
+    show("desktop:t", ["results"], minimized=["results"])
 
 
 def test_a_show_goes_through_for_a_minimized_card(state, monkeypatch):
@@ -22,6 +20,6 @@ def test_a_show_goes_through_for_a_minimized_card(state, monkeypatch):
 
 
 def test_an_open_visible_card_is_still_not_raised_again(state):
-    state["minimized_widgets"] = []
+    show("desktop:t", ["results"])
     ev = []
     assert cv.present("results", src="turn:e_1", reason="turn-order", emit=lambda k, l, extra=None: ev.append(l)) is False

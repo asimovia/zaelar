@@ -15,6 +15,7 @@ import json
 import pathlib
 
 import pytest
+from tests.on_screen import show
 
 _ENGINE = pathlib.Path(__file__).resolve().parents[4]
 
@@ -140,7 +141,7 @@ def _shown(monkeypatch, n, **fields):
     from voice import screens
     from widgets import state
     screens.attach("desktop:aaa")
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {"desktop:aaa": {"open": ["archivos"]}})
+    show({"desktop:aaa": ["archivos"]})
     fields = {"section": "biblioteca", "folder": "", "open": "", "search": "", "storage": "local", "tab": "none",
               "layout": "list", **fields}
     state.report("archivos", {"dev": "desktop:aaa", "mount": "m1", "n": n, "full": True, "patch": fields,

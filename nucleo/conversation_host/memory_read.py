@@ -12,7 +12,6 @@ the engine reads it, and writes nothing.
                  (`state_topics`). No copy of the conversation. The lines owed by voice that nobody took yet are
                  ARRIVED (`Owed.arrived`, keys in its `ref`): an answer published with them in view carries them and
                  the manager settles them; in a free moment it still says them itself, as they are
-  screen         what is on screen now
   recall         his memory for a query, with no reinforcement
 
 Every read runs in a thread: a slow store delays this run's state, never the loop. A reader that fails leaves its
@@ -287,10 +286,6 @@ class MemoryRead:
 
     async def state_blocks(self, account: str, *, budget_tokens: int) -> list[Block]:
         return await asyncio.to_thread(_blocks, budget_tokens)
-
-    async def screen(self, account: str, endpoint: str | None) -> Block:
-        from nucleo import surfaces
-        return Block("SCREEN", await asyncio.to_thread(surfaces.screen_line))
 
     async def recall(self, account: str, query: str, *, k: int, budget_ms: int | None = None, **how) -> list[dict]:
         """His own memory about `query` through the memory's one door (`own`, today's values): its lines."""

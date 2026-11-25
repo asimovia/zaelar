@@ -2,9 +2,9 @@
 
 `read(app)` says, per live screen, what each declared field is NOW: its reported value, `?ordered` (an order moved
 the key it follows and no report has acked that revision yet, for `PENDING_S`), or `?` (unknown: never reported, or
-pending past `PENDING_S`). A screen counts only while it is open (`voice.screens.is_open`) and its last canvas report
-lists the app — read at READ time, never when storing, so a report that came before its canvas counts once the canvas
-lands and a dead screen stops counting. A one-screen app is read where it lives. `clause(app)` renders it with neutral
+pending past `PENDING_S`). A screen counts only while it is open (`voice.screens.is_open`) and its document
+(`screen_doc.canvas`) lists the app — read at READ time, never when storing, so a report that came before its document
+counts once the document lands and a dead screen stops counting. A one-screen app is read where it lives. `clause(app)` renders it with neutral
 identifiers (the legend, `LEGEND`, sits in the cached part of the prompt):
 
     youtube@computer: playing, playing_id=abc, title="…", volume=80 · facts: audio_blocked
@@ -32,16 +32,9 @@ OTHER_MIN = 56
 
 
 def _open_on(app: str, dev: str) -> bool:
-    from voice import screens
-    if not screens.is_open(dev):
-        return False
-    try:
-        from server import canvas_api
-        listed = canvas_api.open_on(dev)
-    except Exception as e:  # noqa: BLE001 — no canvas to ask: the screen does not speak for the app
-        logger.debug(f"state_render: canvas unreadable ({e!r})")
-        return False
-    return any(decl.base(w) == app for w in listed)
+    from widgets import screen_doc
+    c = screen_doc.canvas(dev)                 # an open screen whose document lists the app (unknown: it does not)
+    return bool(c) and app in c.bases()
 
 
 def _field(spec, held, moved: dict, now: float) -> tuple[str, object]:

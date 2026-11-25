@@ -17,6 +17,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
+from tests.on_screen import show
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -37,7 +38,7 @@ def ct(tmp_path, monkeypatch):
     def on(a, b):
         for dev in (a, b):
             screens.attach(dev)
-        monkeypatch.setattr(canvas_api, "_BY_DEV", {a: {"open": ["contactos"]}, b: {"open": ["contactos"]}})
+        show({a: ["contactos"], b: ["contactos"]})
     yield d, on
     state._reset_for_tests()
     screens._reset_for_tests()

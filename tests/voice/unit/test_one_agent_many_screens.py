@@ -168,23 +168,22 @@ def test_the_voice_changing_hands_is_announced_with_the_new_holders_tab(monkeypa
 
 
 def test_the_brain_sees_the_canvas_of_the_screen_the_turn_came_from():
-    from memory import api as memory
-    from server import canvas_api
+    from nucleo import surfaces
+    from tests.on_screen import show
     _two_open(holder=DESK)
     screens.stamp({"kind": "transcript", "role": "user", "text": "hola"})        # a desktop turn
-    asyncio.run(canvas_api.canvas_state({"open": ["youtube"], "dev": DESK}))
-    r = asyncio.run(canvas_api.canvas_state({"open": ["documento"], "dev": PHONE}))
-    assert b"ignored" in r.body
-    assert memory.state().get("open_widgets") == ["youtube"]
-    # the operator types on the phone: the phone's canvas becomes the brain's, with no new report
+    show({DESK: ["youtube"], PHONE: ["documento"]})
+    assert surfaces.open_widget_ids() == {"youtube"}
+    # the operator types on the phone: the phone's canvas is the brain's, with no new report
     screens.stamp({"kind": "transcript", "role": "user", "text": "ciérralo", "dev": PHONE})
-    assert memory.state().get("open_widgets") == ["documento"]
+    assert surfaces.open_widget_ids() == {"documento"}
 
 
 def test_a_restored_screen_learns_what_the_other_one_has_open():
     from server import canvas_api
     _two_open(holder=DESK)
     screens.stamp({"kind": "transcript", "role": "user", "text": "hola"})
-    asyncio.run(canvas_api.canvas_state({"open": ["youtube"], "dev": DESK}))
+    from tests.on_screen import show
+    show(DESK, ["youtube"])
     assert {"id": "youtube", "dev": DESK} in canvas_api._open_elsewhere(PHONE)
     assert canvas_api._open_elsewhere(DESK) == [] or all(x["dev"] != DESK for x in canvas_api._open_elsewhere(DESK))

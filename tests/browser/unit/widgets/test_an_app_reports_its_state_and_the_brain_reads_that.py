@@ -22,6 +22,7 @@ import pytest
 
 from voice import screens
 from widgets import state, state_decl, state_render, store
+from tests.on_screen import show
 
 PROBE = {"id": "probe", "screens": "single", "actions": {},
          "state": {"order": {"video": "videoId", "paused": "paused", "muted": "muted"},
@@ -60,7 +61,7 @@ def probe(monkeypatch):
     import widgets.state_api  # noqa: F401 — registers the move listener
     for d in (A, B):
         screens.attach(d)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": ["probe", *SHARED]}, B: {"open": ["probe", *SHARED]}})
+    show({A: ["probe", *SHARED], B: ["probe", *SHARED]})
     screens.note_playing("probe", A)
     store.save("probe", {"videoId": "v1", "paused": False, "muted": False})
     state.note_save("probe", {"videoId": "v1", "paused": False, "muted": False})   # the store's hash may skip it
@@ -138,30 +139,32 @@ def test_the_first_order_after_a_restart_is_pending_too(probe):
 
 
 def test_a_screen_counts_only_while_it_is_open_and_its_canvas_lists_the_app(probe, monkeypatch):
-    from server import canvas_api
+    from widgets import screen_doc
+    screen_doc._reset_for_tests()                                  # the report lands before the screen's document
     _snap(**FULL)
-    assert state_render.clause("probe").startswith("probe@computer: playing")
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": []}})
+    assert state_render.clause("probe") == "probe: state unreported", "an app no document lists spoke"
+    show({A: ["probe"]})
+    assert state_render.clause("probe").startswith("probe@computer: playing"), "validity was decided when storing"
+    show({A: []})
     assert state_render.clause("probe") == "probe: state unreported", "a closed app kept speaking"
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": ["probe"]}})
-    assert state_render.clause("probe").startswith("probe@computer"), "validity was decided when storing"
+    show({A: ["probe"]})
+    _snap(mount="m2", **FULL)
     screens.detach(A)
     monkeypatch.setattr(screens, "GONE_AFTER_S", -1.0)
     assert state_render.clause("probe") == "probe: state unreported", "a dead screen kept speaking"
 
 
 def test_a_close_or_a_move_drops_the_old_report(probe, monkeypatch):
-    from server import canvas_api
     _snap(**FULL)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": ["probe"]}})
-    canvas_api._counts({"dev": A, "open": []})
-    canvas_api._counts({"dev": A, "open": ["probe"]})
+    show({A: ["probe"]})
+    show({A: []})                                                  # the screen's document closes it, then reopens it
+    show({A: ["probe"]})
     assert state_render.clause("probe") == "probe: state unreported", "a reopened app spoke with its old report"
     _snap(mount="m2", **FULL)
     state._HELD[("probe", "probe", A)] = ["audio_blocked"]
-    canvas_api._counts({"dev": A, "open": []})
+    show({A: []})
     assert ("probe", "probe", A) not in state._HELD, "a closed app kept its held facts: reopened, its tell never rearms"
-    canvas_api._counts({"dev": A, "open": ["probe"]})
+    show({A: ["probe"]})
     _snap(mount="m3", **FULL)
     screens.note_playing("probe", B)
     assert state.snapshots("probe") == [], "the old screen's report survived the move"

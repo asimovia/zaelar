@@ -84,22 +84,19 @@ def widget_field(wid: str, path: str):
 
 
 def canvas_state(wid: str) -> str | None:
-    """closed · visible · minimized · maximized, from the canvas report. `open_widgets` INCLUDES minimized cards
-    (demo pass 59, S1: a docked sheet counted as open), so «visible» is open minus minimized."""
+    """closed · visible · minimized · maximized, from the screen of the turn (`screen_doc.canvas`); None = unknown.
+    Its open apps INCLUDE minimized ones (demo pass 59, S1: a docked sheet counted as open), so «visible» is open minus
+    minimized."""
     base = _base(wid)
-    if not base:
+    from widgets import screen_doc
+    c = screen_doc.canvas()
+    if not base or c is None:
         return None
-    try:
-        from memory import api as _memapi
-        st = _memapi.state() or {}
-    except Exception:  # noqa: BLE001
-        return None
-    opened = {_base(w) for w in (st.get("open_widgets") or [])}
-    if base not in opened:
+    if base not in c.bases():
         return "closed"
-    if base in {_base(w) for w in (st.get("minimized_widgets") or [])}:
+    if base in c.bases(c.minimized):
         return "minimized"
-    if base == _base(st.get("maximized_widget") or ""):
+    if base == _base(c.full):
         return "maximized"
     return "visible"
 

@@ -52,15 +52,11 @@ _DEFAULT: dict = {
     "recent": [],             # tareas/mensajes recientes (lista corta)
     "topics": [],             # temas hablados recientemente
     # ── CONTEXTO DE UI VIVO (la parte más volátil del ESTADO) ────────────────────────────────────────────
-    # "lo que el operador tiene DELANTE ahora mismo": qué widgets están abiertos en el canvas y qué está
-    # haciendo el SlowBrain. Viaja SIEMPRE en el prompt (memory_cache) para que el cerebro resuelva "modifica
-    # el widget de X" sin preguntar (si está abierto/es único). Lo escribe el frontend (autoritativo del canvas,
-    # POST /api/canvas/state) y el dispatcher (tareas en marcha); visible en el mapa de la memoria.
-    "open_widgets": [],       # ids de widgets ABIERTOS ahora en la pantalla del operador
+    # What is OPEN on his screen is not memory: each screen's own report says it (`/api/screen/report`).
     # MRU de widgets USADOS hace poco (V2-078): la SEGUNDA capa de acotación de "¿a qué widget se refiere?" — los
     # abiertos mandan (están DELANTE), luego los usados hace poco, y solo si no casa ahí se recurre al catálogo
     # completo (salvo nombre inequívoco). Se estampa cuando un widget PASA a abierto (server/voice_api.py::canvas_state,
-    # único choke point del canvas) y PERSISTE tras cerrarse — por eso es distinto de open_widgets. Lista corta MRU
+    # único choke point del canvas) y PERSISTE tras cerrarse — por eso es distinto de lo abierto. Lista corta MRU
     # (dedup, la más reciente primero, cap ~6). Idea del operador: con 100 widgets pero 3 recién usados, casi seguro
     # se refiere a esos → menos ambigüedad sin hardcodear frases por widget.
     "recent_widgets": [],     # ids de widgets usados hace poco (MRU, dedup, cap ~6), aunque ya no estén abiertos

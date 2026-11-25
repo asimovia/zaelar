@@ -59,13 +59,11 @@ def _catalog_ids() -> list[str]:
 
 
 def _open_widget_ids() -> list:
-    """Widgets abiertos ahora en el canvas (contexto de UI del ESTADO) — para desempatar a favor de lo que el
-    operador tiene DELANTE. Lectura directa del estado (µs); fail-open a [] si la memoria no está disponible."""
-    try:
-        from memory import api as memory
-        return list(memory.state().get("open_widgets") or [])
-    except Exception:
-        return []
+    """The widgets open now on the screen of the turn (`screen_doc.canvas`), to break a tie in favour of what he has
+    in FRONT of him; [] when unknown."""
+    from widgets import screen_doc
+    c = screen_doc.canvas()
+    return c.bases() if c else []
 
 
 def _identify_widget(request: str) -> dict:

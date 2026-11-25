@@ -21,6 +21,7 @@ from nucleo import circuit
 from nucleo.circuit import spec
 from voice import screens
 from widgets import screen_orders, state, store
+from tests.on_screen import show
 
 A = "desktop:aaa"
 NAME = "Odile Varga"
@@ -40,7 +41,7 @@ def world(monkeypatch, tmp_path):
     db["platforms"] = {"whatsapp": {"status": "connected"}}
     store.save("mensajeria", db)
     screens.attach(A)
-    monkeypatch.setattr(canvas_api, "_BY_DEV", {A: {"open": ["mensajeria"]}})
+    show({A: ["mensajeria"]})
     yield
     spec.reset()
     state._reset_for_tests()

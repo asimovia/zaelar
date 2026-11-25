@@ -5,8 +5,10 @@ The door stores the document (`widgets/screen_doc.write`), hands the answers it 
 refused report (`n` back, a replaced mount, a malformed document) is refused whole, its answers too. No other product
 code calls `screen_doc.write`: a structural scan over every product file keeps it so — by the AST (a call, or a
 reference that could be called later, to `write` or the store `_DOCS`/`_GONE` through any name the module was bound
-to) AND by the text (V2-907 A6: a file that names `screen_doc` together with `write` or `_DOCS` is named, so
-`__import__`, `importlib` and a `getattr` alias cannot slip past the AST).
+to) AND by the text (V2-907 A6: a file that names `screen_doc` together with `.write`, a `"write"` string or `_DOCS`
+is named, so `__import__`, `importlib` and a `getattr` alias cannot slip past the AST). The word «write» in prose is
+not a reference: since every reader of the canvas reads `screen_doc.canvas` (plan estado-UI N2) the readers name the
+module too, and the root `conftest.py` (test infrastructure) resets it between tests.
 
 Disarm: a second writer in a temporary product module, in each bypass form → the scan names it → red.
 """
@@ -92,7 +94,7 @@ def test_a_refused_report_is_refused_whole(door):
 
 #: The store's writer and its private state: no product module but the door may name them beside `screen_doc`.
 _STORE = ("write", "_DOCS", "_GONE")
-_TEXT = re.compile(r"\b(?:write|_DOCS|_GONE)\b")
+_TEXT = re.compile(r"\.write\b|[\"']write[\"']|\b(?:_DOCS|_GONE)\b")   # a reference to the writer, not the word
 
 
 def _writers() -> list[str]:
@@ -102,7 +104,8 @@ def _writers() -> list[str]:
                          text=True).stdout.split()
     found = []
     for rel in out:
-        if rel.startswith("tests/") or "/tests/" in rel or rel == "widgets/screen_doc.py" or not (ROOT / rel).exists():
+        if rel.startswith("tests/") or "/tests/" in rel or rel in ("widgets/screen_doc.py", "conftest.py") \
+                or not (ROOT / rel).exists():
             continue
         src = (ROOT / rel).read_text(encoding="utf-8", errors="replace")
         if "screen_doc" not in src:

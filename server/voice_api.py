@@ -296,18 +296,12 @@ async def ui_event(payload: dict):
 
 
 def open_instances() -> list[str]:
-    """The OPEN cards with their FULL id (`results::t7`), exactly as reported by the canvas.
-
-    V2-259 F3 — `memory.state()["open_widgets"]` stores the NORMALIZED set (base ids), which is correct for
-    its purpose: the brain's state talks about PIECES. But “close the results” with two sheets open is a
-    question about CARDS, and normalization erases exactly the data needed there — the same collapse that
-    V2-047 F9 documented and that had only been instrumented until now.
-
-    This is PROCESS state, not persisted, and that is fine: the canvas is authoritative and reports on every change,
-    so this is the freshest information available on the server side. After a restart it remains empty until the
-    first report, and an empty list means “I don't know” — the caller then falls back to the usual behavior instead
-    of inventing an ambiguity.
-    """
-    return list(getattr(canvas_state, "_last_inst", None) or [])
+    """The OPEN cards of the screen of the turn with their FULL id (`results::t7`), top layer first
+    (`screen_doc.canvas`): «close the results» with two sheets open is a question about CARDS (V2-259 F3). Process
+    state: after a restart it is empty until the screen's first report, and an empty list means «I don't know» — the
+    caller falls back to the usual behaviour instead of inventing an ambiguity."""
+    from widgets import screen_doc
+    c = screen_doc.canvas()
+    return list(c.open) if c else []
 
 from server import voice_status as _vstatus  # noqa: E402 — V2-778 F1, reads this module back

@@ -23,48 +23,33 @@ router = APIRouter()
 
 @router.post("/api/canvas/state")
 async def canvas_state(payload: dict):
-    """The frontend (authoritative for the canvas) reports which widgets the operator has OPEN → stored in memory
-    STATE (`open_widgets`), which ALWAYS travels in the prompt (memory_cache) and appears in the map. This lets the
-    brain know "what the operator has in front of them" and resolve "modify the X widget" without asking.
-    Best-effort, fire-and-forget from `desktop._persist()`. Normalizes instance ids (navegador::t3 → navegador)."""
+    """The frontend's LEGACY canvas report: what it is kept for is the geometry (the desktop's restore), the audit of
+    what he opened or closed by hand, and the widgets used lately. What a screen SHOWS is read from its own document
+    (`/api/screen/report` → `widgets/screen_doc.canvas`, plan estado-UI N2), never from here. Best-effort,
+    fire-and-forget from `desktop._persist()`. Normalizes instance ids (navegador::t3 → navegador)."""
     # THE SCREEN THE CONVERSATION IS ABOUT. Two tabs (or a phone and a desktop) report different canvases, and the
     # server used to take the last word: in the demo pass of 2026-09-28 the operator's watching tab, which had no
     # chart, «closed» Markets 268 ms into «ok close that», the verdict no longer saw the chart and the agenda was
     # closed instead. V2-792 — the screen that counts is the one the CURRENT TURN came from (`voice/screens.py`),
     # which with one screen is that screen and with a phone typing while the desktop holds the voice is the phone.
-    # Every report is kept per screen, so the moment a turn starts on another screen its canvas becomes the
-    # brain's (`_adopt`), with no report needed.
+    # What each screen SHOWS is its own document (`screen_doc.canvas`), read for the screen of the turn; this legacy
+    # report is kept per screen only to audit what his hand changed on it.
+    from voice import screens as _screens
+    before = {w.split("::", 1)[0].strip().lower() for w in open_on(_screens.clean((payload or {}).get("dev")))}
     if not _counts(payload or {}):
         return JSONResponse({"ok": True, "ignored": "not the screen of the current turn"})
     raw = payload.get("open") or []
     seen: list[str] = []
-    inst: list[str] = []                        # V2-047 F9: full INSTANCE ids, as-is (navegador::t1)
     for wid in raw:
-        w = str(wid or "").strip()
-        if w and w not in inst:
-            inst.append(w)
-        base = w.split("::", 1)[0].strip().lower()
+        base = str(wid or "").strip().split("::", 1)[0].strip().lower()
         if base and base not in seen:
             seen.append(base)
-    # V2-047 F9 (23:15 session, "two browsers, one blank"): the NORMALIZED set collapses navegador::t1 and
-    # navegador::t2 into one "navegador" → it was impossible afterwards to know whether there were really TWO
-    # cards. Record raw instances in a `ui` event (cheap, only when the canvas changes) for diagnostics.
-    try:
-        from voice.observer import emit as _emit_inst
-        _prev_inst = getattr(canvas_state, "_last_inst", None)
-        canvas_state._last_inst = inst          # V2-259 F3: ALWAYS, not only when it changes — see open_instances()
-        if inst != _prev_inst:
-            _emit_inst("ui", "canvas (instancias)", role="user",
-                       extra={"instances": inst, "n": len(inst), "cat": "main"})
-    except Exception:
-        pass
     # V2-039 — AUDIT of the OPERATOR's canvas orders: the frontend is authoritative and reports the OPEN set on each
     # change; comparing it with the previous set tells us what the user opened/closed (manually, by dragging, or via
     # the close button), and we record it on the timeline with "user" provenance — these used to be SILENT actions.
     try:
         from memory import api as memory
-        prev = set((memory.state() or {}).get("open_widgets") or [])
-        now = set(seen)
+        prev, now = before, set(seen)           # this screen's previous legacy report: what his hand changed since
         from voice.observer import emit
         # V2-044: a MANUAL operator action on the canvas is also a stimulus → it gets its trace (origin="ui").
         # Fresh HTTP context per request — the ctxvar remains scoped by itself. Only when there is a real diff.
@@ -84,32 +69,6 @@ async def canvas_state(payload: dict):
             _door.apply("show", wid, src=canvas_src.of(by.get(wid)), emit=emit)
         for wid in (prev - now):
             _door.apply("close", wid, src=canvas_src.of(by.get(wid)), emit=emit)
-        # V2-609 — WHICH card is at full screen, if any. It is not geometry (the brain does not care about
-        # coordinates, which is why `layout` goes to sys_kv): it is «what the operator has in front of them»,
-        # the same class of fact `open_widgets` exists for. Without it «sal de pantalla completa» named no
-        # target, `fullscreen_widget` required one, and the turn answered «Hecho.» having done nothing
-        # (measured live 2026-09-07 18:54:27). Normalized like the rest, so an instance card answers too.
-        _maxw = ""
-        try:
-            for it in ((payload or {}).get("layout") or [])[:40]:
-                if isinstance(it, dict) and it.get("max"):
-                    _maxw = str(it.get("id") or "").split("::", 1)[0].strip().lower()
-                    break
-        except Exception:  # noqa: BLE001
-            _maxw = ""
-        # …and which ones are MINIMIZED: open on the canvas, not on the screen (full27 S1: «show me» over the
-        # minimized sheet was suppressed as «already open», and «here they are» spoke over nothing visible).
-        _minw: list = []
-        try:
-            for it in ((payload or {}).get("layout") or [])[:40]:
-                if isinstance(it, dict) and it.get("min"):
-                    _m = str(it.get("id") or "").split("::", 1)[0].strip().lower()
-                    if _m and _m not in _minw:
-                        _minw.append(_m)
-        except Exception:  # noqa: BLE001
-            _minw = []
-        _maxw, _minw = _front_of(payload, seen) if (_fr := "front" in (payload or {})) else (_maxw, _minw)   # a deck
-        memory.set_state({"open_widgets": seen, "maximized_widget": _maxw, "minimized_widgets": _minw, "front_reported": _fr})
         # V2-078: widgets that BECOME open enter the `recent_widgets` MRU (2nd scoping layer open>recent>catalog).
         # It persists after closing → "the one I used a moment ago" still has priority. Single hook: every show
         # (from the operator OR the brain via [[show]]) re-reports the canvas here.
@@ -164,16 +123,14 @@ def _counts(payload: dict) -> bool:
     from voice import screens as _screens
     dev = _screens.clean(payload.get("dev"))
     if dev:
-        gone = set(open_on(dev)) - set(payload.get("open") or [])
         _BY_DEV[dev] = {"open": list(payload.get("open") or [])[:60], "layout": payload.get("layout"),
                         **({"front": payload.get("front")} if "front" in payload else {})}
-        for cid in gone:                     # V2-884: an app closed on this screen — its report stops speaking for it
-            __import__("widgets.state", fromlist=["x"]).forget(cid, dev, instance=str(cid))
         act = _screens.current()
         if counted := (not act or act == dev):   # V2-907 T10: does the screen's own document agree, once it landed?
             _drift_later(dev)
         return counted
     # A report with no `dev` is a tab older than V2-792: the voice holder's sid decides, as it did before.
+    _BY_DEV[""] = {"open": list(payload.get("open") or [])[:60]}     # what its hand changes is audited against this
     try:
         from server import livekit_api as _lk
         _sid = str(payload.get("sid") or "")
@@ -184,14 +141,12 @@ def _counts(payload: dict) -> bool:
     return True
 
 
-def _legacy_of(rep: dict) -> tuple[dict, list]:
-    """`(answers, instances)`: the legacy canvas answers one screen's last legacy report gives (`open_widgets`,
-    `maximized_widget`, `minimized_widgets`, `front_reported` — what `_adopt` puts in the memory state) and its
-    full instance ids."""
-    inst = [str(w) for w in rep.get("open") or [] if str(w or "").strip()]
+def _legacy_of(rep: dict) -> dict:
+    """The canvas answers one screen's last LEGACY report gives (`open_widgets`, `maximized_widget`,
+    `minimized_widgets`, `front_reported`), in `screen_doc.drift`'s terms — a shadow measure, read by no decision."""
     seen = []
-    for w in inst:
-        b = w.split("::", 1)[0].strip().lower()
+    for w in rep.get("open") or []:
+        b = str(w or "").split("::", 1)[0].strip().lower()
         if b and b not in seen:
             seen.append(b)
     layout = rep.get("layout") if isinstance(rep.get("layout"), list) else []
@@ -200,22 +155,7 @@ def _legacy_of(rep: dict) -> tuple[dict, list]:
     minw = [str(it.get("id") or "").split("::", 1)[0].lower() for it in layout if isinstance(it, dict) and it.get("min")]
     if "front" in rep:
         maxw, minw = _front_of(rep, seen)
-    return {"open_widgets": seen, "maximized_widget": maxw, "minimized_widgets": minw,
-            "front_reported": "front" in rep}, inst
-
-
-def _adopt(dev: str) -> None:
-    """A turn started on `dev`: its last reported canvas becomes the brain's, silently (no show/close audit — the
-    operator did not open or close anything, he only spoke to another screen)."""
-    rep = _BY_DEV.get(dev)
-    if not rep:
-        return
-    try:
-        answers, canvas_state._last_inst = _legacy_of(rep)
-        from memory import api as memory
-        memory.set_state(answers)
-    except Exception as e:  # noqa: BLE001 — the brain keeps the previous canvas rather than none
-        logger.debug(f"canvas: could not adopt the canvas of {dev}: {e!r}")
+    return {"open_widgets": seen, "maximized_widget": maxw, "minimized_widgets": minw, "front_reported": "front" in rep}
 
 
 #: How long after a counted legacy report its screen's own document may still be on the way (both are debounced
@@ -229,21 +169,16 @@ def drift_check(dev: str, at: str) -> int:
     """V2-907 T10 (shadow) — compare the legacy canvas answers with screen `dev`'s document and emit
     `screen/drift {dev, at, what, legacy, doc, cause}` for each fact that differs (`widgets/screen_doc.drift`). `at` =
     when: `report` (a counted legacy report) or `turn` (a turn started there). Measured only while `dev` is the screen
-    of the turn (else the global answers are another screen's) and only for a screen that sent a legacy report.
-    `cause` says which legacy answer disagrees: `legacy_report` — the screen's own last legacy report (`_BY_DEV`, the
-    two host readers disagree); `legacy_store` — that report agrees but the memory state the brain reads does not.
-    Said once per change of the screen's set of rows. Returns how many rows it emitted. Nothing reads it to decide."""
-    from memory import api as memory
+    of the turn and only for a screen that sent a legacy report. `cause: legacy_report` — the screen's own last legacy
+    report (`_BY_DEV`) disagrees with its document: the two host readers disagree. Said once per change of the screen's
+    set of rows. Returns how many rows it emitted. Nothing reads it to decide: it says when the legacy report can go."""
     from voice import screens as _screens
     from widgets import screen_doc
     rep = _BY_DEV.get(dev)
     if _screens.current() != dev or not rep:
         return 0
     try:
-        rows = [{**r, "cause": "legacy_report"} for r in screen_doc.drift(dev, _legacy_of(rep)[0])]
-        said = {r["what"] for r in rows}
-        rows += [{**r, "cause": "legacy_store"} for r in screen_doc.drift(dev, memory.state() or {})
-                 if r["what"] not in said]
+        rows = [{**r, "cause": "legacy_report"} for r in screen_doc.drift(dev, _legacy_of(rep))]
     except Exception as e:  # noqa: BLE001 — a measure that cannot read says so and never breaks the report or the turn
         logger.debug(f"canvas: drift of {dev} not measured: {e!r}")
         return -1
@@ -268,13 +203,12 @@ def _drift_on_turn(dev: str) -> None:
     threading.Thread(target=drift_check, args=(dev, "turn"), daemon=True, name="screen-drift").start()
 
 
-def _install_adopt() -> None:
+def _install_drift() -> None:
     from voice import screens as _screens
-    _screens.on_active_change(_adopt)
     _screens.on_turn(_drift_on_turn)
 
 
-_install_adopt()
+_install_drift()
 
 
 def _sheet_ids_on_disk() -> list:
@@ -385,17 +319,10 @@ async def canvas_arrange():
 
 
 def _open_elsewhere(dev: str) -> list:
-    """V2-792 — the cards OTHER open screens have open, `[{id, dev}]`. A screen being restored skips the ones that
-    play on one screen at a time (the host knows which: manifest `"screens": "single"`) and shows a chip instead."""
-    from voice import screens as _screens
-    me = _screens.clean(dev)
-    out: list = []
-    for d, rep in list(_BY_DEV.items()):
-        if d == me or not _screens.is_open(d):
-            continue
-        for cid in rep.get("open") or []:
-            out.append({"id": str(cid), "dev": d})
-    return out
+    """V2-792 — the cards OTHER open screens show, `[{id, dev}]` (their documents). A screen being restored skips the
+    ones that play on one screen at a time (the host knows which: manifest `"screens": "single"`) and shows a chip."""
+    from widgets import screen_doc
+    return screen_doc.elsewhere(dev)
 
 
 @router.get("/api/canvas/layout")

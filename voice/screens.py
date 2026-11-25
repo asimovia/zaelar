@@ -337,14 +337,7 @@ def open_screens() -> list[dict]:
     return out
 
 
-_listeners: list = []
 _turn_listeners: list = []
-
-
-def on_active_change(fn) -> None:
-    """`fn(dev)` runs when a turn starts on a different screen than the last one (the canvas adopts that screen's)."""
-    if fn not in _listeners:
-        _listeners.append(fn)
 
 
 def on_turn(fn) -> None:
@@ -361,14 +354,13 @@ def begin_turn(dev, trace: str = "") -> None:
     if not d:
         return
     with _mx:
-        moved = _last["dev"] != d
         _last["dev"] = d
         if trace:
             _traces[str(trace)] = d
             _traces.move_to_end(str(trace))
             while len(_traces) > _CAP:
                 _traces.popitem(last=False)
-    for fn in list(_listeners) * moved + list(_turn_listeners):
+    for fn in list(_turn_listeners):
         try:
             fn(d)
         except Exception as e:  # noqa: BLE001 — a listener never stops the turn from starting
