@@ -224,7 +224,7 @@ def main(argv: list[str]) -> int:
     # Its sibling `cli.nav` answers `--help` with exit 0 because it uses argparse, and it is the bridge that gets used.
     # This is fixed without migrating to argparse—that would change the contract of verbs that already work—but by
     # recognizing the question and returning SUCCESS: asking how to use something is not making a mistake.
-    if cmd in _AYUDA:
+    if cmd in _AYUDA or (len(argv) > 2 and argv[2] in _AYUDA):     # `read --help` asks too: never a widget's name
         print(__doc__)
         return 0
     if cmd == "card":
@@ -288,5 +288,12 @@ def main(argv: list[str]) -> int:
     return 2
 
 
+def _quiet() -> None:
+    """What this command prints is what the worker READS: the engine modules it loads log nothing into it."""
+    from loguru import logger
+    logger.remove()
+
+
 if __name__ == "__main__":
+    _quiet()
     raise SystemExit(main(sys.argv))

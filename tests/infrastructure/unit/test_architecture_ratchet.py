@@ -1530,3 +1530,5 @@ _PACKAGE_CEILINGS["nucleo/request"] -= 2
 _TOTAL_MAX -= 12     # same, measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2     # 2026-11-25 (5.77, live pass): a row whose send is followed is ended by its receipt alone — the session's own end leaves it (`ledger.closed`)
 _TOTAL_MAX += 2      # same, measured
+_PACKAGE_CEILINGS["nucleo/cli"] += 7     # 2026-11-25 (live pass): what the worker's command prints is what the worker reads — the engine modules it loads log nothing into it (`widget._quiet`), and a verb asked for help prints the usage
+_TOTAL_MAX += 7      # same, measured

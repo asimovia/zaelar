@@ -3582,7 +3582,7 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/mensajeria/test_a_reply_with_nothing_to_answer_says_nothing_was_sent.py"]},
         {"id": "2.732", "title": "A messaging channel he names while nothing is linked reaches the prompt with its state and the way to link it — an idle turn pays nothing for it",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_an_unlinked_channel_he_names_is_in_the_prompt.py"]},
-        {"id": "2.736", "title": "Rows a worker writes as a JSON array reach the action's one declared list field through widget_cli; anywhere else an array is still refused",
+        {"id": "2.736", "title": "Rows a worker writes as a JSON array reach the action's one declared list field through widget_cli; anywhere else an array is still refused; a verb asked for help (`read --help`) prints the usage, and the command logs no engine notice into what the worker reads",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_rows_written_as_a_list_reach_the_one_list_field.py"]},
         {"id": "2.738", "title": "A status with no milestone says the facts that moved (its plan step, or how long it has run), never one fixed «under way, nothing new yet» turn after turn",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_a_status_with_no_milestone_says_what_moved.py"]},
