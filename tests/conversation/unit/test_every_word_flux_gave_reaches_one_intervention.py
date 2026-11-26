@@ -37,8 +37,13 @@ def _shifted(msg: dict, turn0: int, s0: float) -> dict:
             "words": [{**w, "start": w["start"] - s0, "end": w["end"] - s0} for w in msg.get("words") or []]}
 
 
-def _through_the_voice_path(store, name: str, restart: bool) -> tuple[list, list]:
+def _through_the_voice_path(store, name: str, restart: bool, monkeypatch) -> tuple[list, list]:
+    """Each message ARRIVES when its audio ends, on the replay's clock: audio is never heard after it arrived (the
+    stream clock moves its origin back for a message that would map past its own arrival, #347), so a replay whose
+    origin is ahead of the wall clock the tap reads collapsed every word onto one instant."""
     ear_in._reset_for_tests()
+    arrival = [T0]
+    monkeypatch.setattr(ear_tap, "_now_ms", lambda: arrival[0])
     h = Harness(store, grace=False)
     h.model.default = lambda ids: [reply("w_ok"), Done()]
     h.at(T0)
@@ -51,6 +56,7 @@ def _through_the_voice_path(store, name: str, restart: bool) -> tuple[list, list
         msg = json.loads(line)["msg"]
         if msg.get("type") != "TurnInfo":
             continue
+        arrival[0] = T0 + int(round(float(msg.get("audio_window_end") or 0) * 1000))
         if restart and msg["event"] == "StartOfTurn" and msg["turn_index"] > turn0:
             turn0, s0 = msg["turn_index"], float(msg.get("audio_window_start") or 0)
             tap.new_stream()
@@ -79,8 +85,8 @@ def clean():
 
 @pytest.mark.parametrize("restart", [False, True], ids=["one-stream", "a-new-stream-per-turn"])
 @pytest.mark.parametrize("name", RECORDINGS)
-def test_every_final_word_reaches_one_intervention_whole(store, name, restart):
-    finals, heard = _through_the_voice_path(store, name, restart)
+def test_every_final_word_reaches_one_intervention_whole(store, name, restart, monkeypatch):
+    finals, heard = _through_the_voice_path(store, name, restart, monkeypatch)
     assert finals and heard == finals, (len(finals), len(heard))
 
 

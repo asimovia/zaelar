@@ -17,8 +17,8 @@ from conversation.ports import ToolSpec
 #: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979);
 #: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027);
 #: on 2026-11-25 an act is said by its receipt's `done`, a started one never redone (F-A: 1038); a waiting question
-#: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1065)
-MAX_TOKENS = 1065
+#: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1070, with a 23-letter name)
+MAX_TOKENS = 1070
 
 #: the only lines a prefix carries, in this order
 #: the state field the prefix names him by (PERSON): HIM does not say it again

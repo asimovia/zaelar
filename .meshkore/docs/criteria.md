@@ -1469,8 +1469,8 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
 - **CRIT-CT9 · A run reads and acts within its budget**: past `max_reads` or `read_wall_ms` every read is refused with
  the reason to answer with what it has; on the run's last step (`max_steps`) every call is refused the same way
  (`STEPS_DONE`: say what you did and what is still to do), so a run that spends its steps ends with the model's answer
- of what it did and what remains; one that still calls past it ends in the language's own line (`mute_lines`) and
- opens no task (operator, 2026-11-22); the catalogue is never cut. A run that ends with nothing to say after an act
+ of what it did and what remains; one that still calls past it ends in the language's own line (`mute_lines`) when
+ nothing landed, else in the line of what landed (below), and opens no task (operator, 2026-11-22); the catalogue is never cut. A run that ends with nothing to say after an act
  WENT OUT never says «say it again»: the host words what landed from declared data only (`Words.acted`: the card, a
  `remove`-class action said removed, only `met` said done, «it can be undone» only when every confirmed receipt carries
  `undo`); `mute_lines` is for a run where nothing landed.

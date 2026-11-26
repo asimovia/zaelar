@@ -225,7 +225,8 @@ class Tap:
         if msg.get("type") != "TurnInfo":
             return
         self.seen += 1
-        self.last_msg_ms, self.stall_said = _now_ms(), False
+        now = _now_ms()                          # ONE arrival per message: its audio is mapped against it
+        self.last_msg_ms, self.stall_said = now, False
         self.last_turn = int(msg.get("turn_index") or 0)
         self.last_end = float(msg.get("audio_window_end") or 0.0)
         end = msg.get("event") == ear_feed.END
@@ -235,13 +236,13 @@ class Tap:
             except Exception as e:  # noqa: BLE001
                 logger.debug("ear tap: turn not measured (%r)", e)
         self.heard = () if end else tuple(str(w.get("word") or "") for w in msg.get("words") or ())
-        if self.paused_at is not None and _now_ms() - self.paused_at >= CAPTURE_PAUSE_MS:
+        if self.paused_at is not None and now - self.paused_at >= CAPTURE_PAUSE_MS:
             self._expire(self.paused_at)               # the bound passed with no word from the device
-        elif self.back_until is not None and _now_ms() >= self.back_until:
+        elif self.back_until is not None and now >= self.back_until:
             self._release(self.back_until)             # back, and no word of his came in time
         if self.held and self.heard:
             self.held, self.back_until = [], None      # he went on: the held end was not his end
-        for fact in ear_feed.from_turninfo(msg, stream=self.endpoint, clock=self.clock, turns=self.turns,
+        for fact in ear_feed.from_turninfo(msg, stream=self.endpoint, clock=self.clock, turns=self.turns, now_ms=now,
                                            terminal=terminal_of(msg) if end else None):
             if self.paused_at is not None and fact.get("t") == "eot" and fact.get("kind") == "end":
                 self.held.append(fact)                 # only the end: its words and its mark go on
