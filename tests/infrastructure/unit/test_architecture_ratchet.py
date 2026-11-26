@@ -1637,3 +1637,5 @@ _PACKAGE_CEILINGS["connectors"] += 6     # same: the push says which rows landed
 _TOTAL_MAX += 8      # same, measured
 _PACKAGE_CEILINGS["connectors"] += 64    # 2026-11-26 (V2-950 L4, 2.950): one mail poll is one IMAP login shared by its steps (`mailbox.begin_poll`/`end_poll`, the lent connection `_Lent`; `service._poll_once`)
 _TOTAL_MAX += 64     # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 8    # 2026-11-27 (V2-950 follow-up, 13.200): an act that only asked his yes is said as its question when the run lost its answer (`PackWords.acted`)
+_TOTAL_MAX += 8      # same, measured
