@@ -5593,9 +5593,11 @@ DOMAINS: list[dict] = [
             "paths": ["tests/browser/unit/mobile/test_the_shell_fits_the_hand.py"]},
         {"id": "4.470", "title": "Music on the phone at 393x852 (V2-876 P-20…P-23): one bar at the foot (the shell's dock) — the "
                                  "four destinations are segmented tabs on top with the mini-player folded in; artwork never "
-                                 "letterboxed (YouTube's barred thumbnail cropped, the video slot 16:9, a paused embed leaves "
-                                 "the art); no «Unknown artist»; middle-truncated title; the queue a page; Search never opens "
-                                 "on the playing query; 44 pt targets; the desktop geometry pinned unchanged",
+                                 "letterboxed (YouTube's barred thumbnail cropped, the slot square with the playing embed cropped "
+                                 "to it, a paused embed leaves the art); the player fills the card — cover on top, transport "
+                                 "on its foot — and the mini-player rests on the card's bottom edge; no «Unknown artist»; "
+                                 "middle-truncated title; the queue a page; Search never opens on the playing query; 44 pt "
+                                 "targets; the desktop geometry pinned unchanged",
             "ch": UNIT, "paths": ["tests/browser/unit/musica/test_the_phone_card_fits_the_hand.py",
                                  "tests/browser/unit/musica/test_a_picked_song_is_its_title_and_its_artist.py"]},
         {"id": "4.471", "title": "YouTube on the phone at 393x852 (V2-876 P-24, V2-877 #6): one row of 44 pt chips that "

@@ -6,9 +6,9 @@ export const CSS_LAYOUT = `
   /* ── the frame: a body row (sidebar + main [+ queue panel]) over the foot (the desktop bar; nothing on the phone) ── */
   .hb-mus2-body{flex:1 1 auto;min-height:0;display:flex;min-width:0}
   .hb-mus2-main{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column}
-  /* inside the phone shell the shell's own card already pads its content: the player uses the full width, and keeps
-     the shell's bottom padding so the page pips never sit on top of the navigation */
-  .zm-scroll > .hb-mus2-root.inshell{padding-left:0;padding-right:0;padding-top:0}
+  /* the player uses the whole card: the shell's page pips sit in their own strip UNDER the card, so its bottom padding
+     would only leave a dead band under the mini-player and the transport */
+  .zm-scroll > .hb-mus2-root.inshell{padding:0}
 
   /* ── SIDEBAR (desktop) ── */
   .hb-mus2-side{flex:0 0 200px;display:flex;flex-direction:column;gap:2px;padding:10px 8px;min-height:0;overflow:auto;
@@ -162,15 +162,14 @@ export const CSS_LAYOUT = `
   }
   .hb-mus2-tr.lifted{background:var(--mus-hover);box-shadow:var(--mus-shadow)}
 
-  /* ── THE EXPANDED PLAYER (phone, portrait): one column sized by the height that is there ── */
-  .hb-mus2-scroll.player{padding:8px 16px 10px}
-  .hb-mus2-now.m{max-width:480px;gap:0;justify-content:safe center}
-  .hb-mus2-now.m .hb-mus2-nowart{height:auto;max-width:none;flex:0 0 auto;
-                                 width:clamp(96px, calc(100cqh - 296px), min(82cqw, 420px))}
-  .hb-mus2-now.m .hb-mus2-nowinfo{flex-direction:row;align-items:center;gap:8px;margin-top:clamp(10px,3cqh,22px);text-align:left}
+  /* ── THE EXPANDED PLAYER (phone, portrait), as music apps lay it out: the art on top in a STAGE that takes the height
+     the rest leaves, then the song, its row, the scrubber and the transport LAST, on the card's foot ── */
+  .hb-mus2-scroll.player{padding:8px 16px 12px}
+  .hb-mus2-now.m{max-width:480px;gap:0;justify-content:flex-start}
+  .hb-mus2-nowstage{flex:1 1 auto;min-height:96px;width:100%;container-type:size;display:grid;place-items:center}
+  .hb-mus2-now.m .hb-mus2-nowart{height:auto;max-width:none;flex:0 0 auto;width:min(100cqw, 100cqh)}
+  .hb-mus2-now.m .hb-mus2-nowinfo{flex-direction:row;align-items:center;gap:8px;margin-top:14px;text-align:left}
   .hb-mus2-now.m .hb-mus2-nowwords{flex:1 1 auto;align-items:flex-start}
-  .hb-mus2-now.m .hb-mus2-nowart.w169{aspect-ratio:16/9;width:min(100%, 520px, calc((100cqh - 296px) * 16 / 9))}
-  .hb-mus2-nowart.w169 img.lb{transform:none}
   .hb-mus2-now.m .hb-mus2-nowt{margin-top:0;font-size:20px;display:flex;max-width:100%;white-space:nowrap}
   .hb-mus2-now.m .hb-mus2-nowth{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .hb-mus2-now.m .hb-mus2-nowtt{flex:none;white-space:pre}
@@ -181,30 +180,30 @@ export const CSS_LAYOUT = `
   .hb-mus2-now.m .hb-mus2-rail{height:28px}
   .hb-mus2-now.m .hb-mus2-knob{opacity:1}
   .hb-mus2-barc.big .mode{display:flex}
-  .hb-mus2-barc.big{justify-content:space-between;width:100%;max-width:360px;margin-top:4px}
+  .hb-mus2-barc.big{justify-content:space-between;width:100%;max-width:420px;margin-top:2px;flex:0 0 auto}
   .hb-mus2-barc.big .hb-mus2-cbtn{width:48px;height:48px;align-items:center;justify-content:center;padding:0}
   .hb-mus2-barc.big .hb-mus2-cbtn svg{width:26px;height:26px}
   .hb-mus2-barc.big .hb-mus2-cbtn.mode svg{width:22px;height:22px}
   .hb-mus2-barc.big .hb-mus2-cbtn.main{width:68px;height:68px;margin:0}
   .hb-mus2-barc.big .hb-mus2-cbtn.main svg{width:28px;height:28px}
-  .hb-mus2-nowxw{width:100%;max-width:360px;margin-top:6px}
+  .hb-mus2-nowxw{width:100%;margin-top:4px;flex:0 0 auto}
   .hb-mus2-nowx{display:flex;align-items:center;gap:8px;min-height:44px}
-  .hb-mus2-nowxb{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--hb-line,#e3e8f0);
-                 border-radius:999px;background:var(--mus-card);color:var(--hb-ink,#0d1622);font-size:13px;font-weight:700;cursor:pointer}
+  .hb-mus2-nowxb{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 8px 0 0;border:0;background:none;
+                 color:var(--hb-muted,#5b6b82);font-size:13px;font-weight:700;cursor:pointer}
   .hb-mus2-nowxb svg{width:17px;height:17px}
   .hb-mus2-nowsrc{flex:1 1 auto;text-align:center;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
                   color:var(--hb-muted-2,#9aa7b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-mus2-volpop{display:flex;align-items:center;gap:8px;padding:2px 0}
   .hb-mus2-volpop[hidden]{display:none}
   .hb-mus2-volpop .hb-mus2-vol{flex:1 1 auto;width:auto;height:28px}
-  /* a SHORT phone: the art shrinks first (the clamp above), then the secondary row folds into one line */
+  /* a SHORT phone: the art shrinks first (its stage gives), then the gaps and the play button */
   @container (height < 430px){ .hb-mus2-now.m .hb-mus2-nowinfo{margin-top:8px}
                                .hb-mus2-barc.big .hb-mus2-cbtn.main{width:58px;height:58px} }
 
   /* ── PHONE ON ITS SIDE: art on the left, everything else on the right, play always in reach ── */
   .hb-mus2-now.m.land{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto auto;
                       column-gap:20px;align-content:safe center;max-width:none;height:100%}
-  .hb-mus2-now.m.land .hb-mus2-nowart{grid-row:1 / span 4;align-self:center;width:clamp(96px, calc(100cqh - 16px), 40cqw)}
+  .hb-mus2-now.m.land .hb-mus2-nowstage{grid-row:1 / span 4;align-self:center;flex:none;min-height:0;aspect-ratio:1/1;width:clamp(96px, calc(100cqh - 16px), 40cqw)}
   .hb-mus2-now.m.land .hb-mus2-nowinfo{margin-top:0}
   .hb-mus2-now.m.land .hb-mus2-barc.big{max-width:none;margin-top:0}
   .hb-mus2-now.m.land .hb-mus2-barc.big .hb-mus2-cbtn.main{width:56px;height:56px}
@@ -213,6 +212,7 @@ export const CSS_LAYOUT = `
   .hb-mus2-nowart.video{background:#000}
   .hb-mus2-audio.vis{opacity:1;z-index:4;border-radius:14px;overflow:hidden;pointer-events:none;width:auto;height:auto}
   .hb-mus2-audio.vis .hb-mus2-frame{width:100%;height:100%}
+  .hb-mus2-audio.vis.crop .hb-mus2-frame{width:177.78%;max-width:none;margin-left:-38.89%}   /* the phone's square: its middle */
   /* the baked-in bars of a 4:3 YouTube thumbnail are zoomed out of a square frame (shared.js artImg) */
   .hb-mus2-art img.lb,.hb-mus2-nowart img.lb{transform:scale(1.34)}
 

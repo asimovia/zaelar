@@ -171,3 +171,20 @@ def test_the_cards_own_your_music_page_is_a_face_that_stays():
     r = md.apply_action("open_view", {"kind": "collection", "id": "favorites"})
     assert r["ok"] and r["view"] == {"kind": "collection", "id": "favorites"}
     assert md.view_data()["view"] == {"kind": "collection", "id": "favorites"}
+
+
+def test_a_songs_split_artist_never_outlives_it():
+    """The card's display copy of `yt` (an artist split off «Artist - Title») is not what gets stored: written back, the
+    split artist stayed in the block and the next song, whose upload title names no artist, showed the old one."""
+    import widgets.store as store
+    store.save("musica", {"yt": {"videoId": "VID00000001", "title": "Some Singer - First Song", "cmd_seq": 1}})
+    assert md.view_data()["yt"]["artist"] == "Some Singer"
+    md._persist(md._load_db())                                   # any action's save
+    assert store.load("musica", {})["yt"]["title"] == "Some Singer - First Song", "the stored title is the raw one"
+    db = md._load_db()
+    db["yt"].update({"videoId": "VID00000002", "title": "Second Song", "cmd_seq": 2})   # what the connector writes
+    md._persist(db)
+    vd = md.view_data()["yt"]
+    assert vd["title"] == "Second Song" and vd["artist"] == "", vd
+    store.save("musica", {"yt": {"videoId": "VID00000003", "title": "Third Song", "artist": "Leftover", "cmd_seq": 3}})
+    assert md.view_data()["yt"]["artist"] == "", "an artist left in an old store belongs to an older song"

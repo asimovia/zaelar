@@ -33,11 +33,11 @@ export function nowView(el, data, ctx, opts){
   else fallback();
   // YouTube asks for its player to be SEEN while it plays: on this face the (persistent, never reloaded) embed is laid
   // over the art slot by the tick below; anywhere else it stays the hidden one — the limitation the notes record.
-  // Phone (V2-876 rule 3): the slot takes the video's 16:9, and a paused embed hands it back to the cover.
+  // Phone: the slot stays SQUARE; the playing embed fills it cropped to its middle (no bars), paused it leaves the cover.
   const video = !!((data.yt || {}).videoId && !(data.local || {}).src && data.mode !== "spotify");
   if(video) art.classList.add("video");
-  if(video && phone) art.classList.add("w169");
-  box.appendChild(art);
+  const stage = phone ? h("div", "hb-mus2-nowstage") : box;   // phone: a stage that takes the height the rest leaves
+  stage.appendChild(art); if(phone) box.appendChild(stage);
   const info = h("div", "hb-mus2-nowinfo");
   const words = h("div", "hb-mus2-nowwords");
   words.appendChild(midTitle(np.title || tt("music_fb", null, "Música")));
@@ -65,11 +65,10 @@ export function nowView(el, data, ctx, opts){
   // The scrubber has a SLOT of its own, usually empty until the player sends its first clock frame. On the phone
   // the slot keeps its height either way, so the controls under it do not jump when the clock lands.
   const slot = h("div", "hb-mus2-seekslot");
+  // Phone order, as music apps lay it out: art · song · queue/source/volume · scrubber · transport LAST, at the foot.
+  if(phone) box.appendChild(phoneExtras(el, data, ctx));
   box.appendChild(slot);
-  if(phone){
-    box.appendChild(transport(data, ctx, np, "big").ctrls);
-    box.appendChild(phoneExtras(el, data, ctx));
-  }
+  if(phone) box.appendChild(transport(data, ctx, np, "big").ctrls);
   s.scroll.appendChild(box);
   if(L.mode === "wide" && opts.kind !== "queue") s.body.appendChild(queuePanel(data, ctx));
   s.done();
@@ -103,7 +102,8 @@ function midTitle(text){
 export function placeVideo(el, slot, hide){
   const host = el._ytHost;
   if(!host || !el._hbFrame) return;
-  if(hide || !slot.isConnected){ host.classList.remove("vis"); host.removeAttribute("style"); return; }
+  if(hide || !slot.isConnected){ host.classList.remove("vis", "crop"); host.removeAttribute("style"); return; }
+  host.classList.toggle("crop", !!slot.closest(".hb-mus2-now.m"));   // the phone's square slot: cover-crop the 16:9
   const r = slot.getBoundingClientRect(), rr = el.getBoundingClientRect();
   // YouTube's own floor for an embedded player is 200x200: below it the embed stays the hidden one and the cover
   // shows instead — a smaller visible player would be neither the cover nor a compliant player.
