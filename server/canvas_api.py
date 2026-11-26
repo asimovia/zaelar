@@ -16,7 +16,11 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from loguru import logger
 from nucleo.acts import canvas as _door
+from voice import screens as _screens
 from voice.observer import emit
+# At import, never inside the drift measure: that one runs on its own `screen-drift` thread at every turn, and a first
+# import made there raced the main thread, which then met a half-initialised `widgets.screen_doc`.
+from widgets import screen_doc
 
 router = APIRouter()
 
@@ -34,7 +38,6 @@ async def canvas_state(payload: dict):
     # which with one screen is that screen and with a phone typing while the desktop holds the voice is the phone.
     # What each screen SHOWS is its own document (`screen_doc.canvas`), read for the screen of the turn; this legacy
     # report is kept per screen only to audit what his hand changed on it.
-    from voice import screens as _screens
     before = {w.split("::", 1)[0].strip().lower() for w in open_on(_screens.clean((payload or {}).get("dev")))}
     if not _counts(payload or {}):
         return JSONResponse({"ok": True, "ignored": "not the screen of the current turn"})
@@ -120,7 +123,6 @@ def open_on(dev) -> list:
 
 def _counts(payload: dict) -> bool:
     """Does this report speak for the screen the conversation is about? It is stored either way."""
-    from voice import screens as _screens
     dev = _screens.clean(payload.get("dev"))
     if dev:
         _BY_DEV[dev] = {"open": list(payload.get("open") or [])[:60], "layout": payload.get("layout"),
@@ -172,8 +174,6 @@ def drift_check(dev: str, at: str) -> int:
     of the turn and only for a screen that sent a legacy report. `cause: legacy_report` — the screen's own last legacy
     report (`_BY_DEV`) disagrees with its document: the two host readers disagree. Said once per change of the screen's
     set of rows. Returns how many rows it emitted. Nothing reads it to decide: it says when the legacy report can go."""
-    from voice import screens as _screens
-    from widgets import screen_doc
     rep = _BY_DEV.get(dev)
     if _screens.current() != dev or not rep:
         return 0
@@ -204,7 +204,6 @@ def _drift_on_turn(dev: str) -> None:
 
 
 def _install_drift() -> None:
-    from voice import screens as _screens
     _screens.on_turn(_drift_on_turn)
 
 
@@ -280,7 +279,7 @@ async def screen_report(payload: dict):
     (`widgets/screen_orders.ack`). A refused report is refused whole, its answers too. `screen/report` is emitted only
     when the document moved or an order was answered. Shadow: nothing reads the document for a decision yet."""
     from voice import screens
-    from widgets import screen_doc, screen_orders
+    from widgets import screen_orders
     p = payload if isinstance(payload, dict) else {}
     dev = screens.clean(p.get("dev"))
     was = screen_doc.version(dev)
