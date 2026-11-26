@@ -177,7 +177,7 @@
         ]
       }
     },
-    "add_reminder": {"done_when": {"widget": "agenda", "collection": "reminders", "where": {"title~": "{commitment?}", "date": "{date}", "startTime": "{startTime}"}},
+    "add_reminder": {"done_when_unreadable": "the notice lives in the engine's scheduler, which no clause of the card reads",
       "hint": "a notice with no appointment: what + when",
       "direct": true,
       "desc": "un AVISO suelto, sin cita («recuérdame el miércoles renovar el seguro», «avísame en una hora»): el instante lo das tú en `notice_at`; si es para una CITA, va en `remind` de add_meeting",
@@ -701,15 +701,6 @@
       "label": "title",
       "from": "view",
       "key": "meetings",
-      "ops": [
-        "list"
-      ]
-    },
-    "reminders": {
-      "id": "id",
-      "label": "title",
-      "from": "view",
-      "key": "systemTasks",
       "ops": [
         "list"
       ]

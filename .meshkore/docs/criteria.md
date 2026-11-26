@@ -261,11 +261,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  shown on the next screen) when nothing could take it — the same `dedupe_key` never twice. A DEFAULT appointment
  notice that Google Calendar alarms itself is `covered` (read at fire time); an asked one is always ours. ⏻ silences
  the voice, never the push. Two appointments with the same words at the same instant share ONE scheduled notice
- (`agenda.reminders._schedule_reminder` answers with the pending twin), kept while any row still carries it. A LOOSE
- notice (`add_reminder`) is a row of the agenda's `reminders` (read from `systemTasks`): named by what it recalls, its
- answer is its row and its `done_when` reads it back; the same words at the same instant answer the pending job,
- `already`; a notice AT the moment of the thing is valid, only after it is refused. — since 2026-10-25, twins
- 2026-11-12, loose rows 2026-11-26 · nodes 2.800, 2.801, 2.802, 4.271, 3.205, 4.646 · `nucleo/pulse/notices.py`,
+ (`agenda.reminders._schedule_reminder` answers with the pending twin), kept while any row still carries it. A notice
+ AT the moment of the thing it announces is valid; only one after it is refused. — since 2026-10-25, twins
+ 2026-11-12, the bound 2026-11-26 · nodes 2.800, 2.801, 2.802, 4.271, 3.205, 4.646 · `nucleo/pulse/notices.py`,
  `nucleo/pulse/webpush.py`, `nucleo/pulse/wake.py`, `widgets/agenda/notice.py`.
 - **CRIT-C4e · A named weekday that is today is TODAY** while the hour he said is still ahead (or he said none);
  otherwise the next one. One rule, `widgets/agenda/when.coming_offset`, read by the widget's date resolver with the

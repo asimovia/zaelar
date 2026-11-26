@@ -67,13 +67,14 @@ def test_an_appointment_said_with_when_lands_on_its_day_and_hour(ag):
     {"title": "water the plants", "date": DAY, "time": "08:00"},
     {"text": "water the plants", "when": f"{DAY} 08:00"},
 ])
-def test_a_reminder_in_the_card_s_shape_lands_at_the_first_call(ag, payload):
+def test_a_reminder_in_the_card_s_shape_lands_at_the_first_call(ag, payload, _scheduler_never_touches_the_live_journal):
     from widgets import contract
     spec = contract._spec("agenda", "add_reminder")
     assert contract.unfilled("agenda", "add_reminder", spec, payload) is None, "its fields are declared: filled"
     res = ag.apply_action("add_reminder", payload)
-    assert res.get("ok") is not False and (res["title"], res["date"], res["startTime"]) == (
-        "water the plants", DAY, "08:00"), res
+    assert res.get("ok") is not False and res.get("display") == f"{DAY} 08:00", res
+    [job] = _scheduler_never_touches_the_live_journal.values()
+    assert job["schedule"] == f"{DAY} 08:00" and "water the plants" in job["prompt"], job
 
 
 def test_every_agenda_action_says_what_it_does_in_a_few_words():

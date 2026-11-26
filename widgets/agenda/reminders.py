@@ -165,9 +165,8 @@ def move_with(m: dict, old: dict, db: dict | None = None) -> None:
             m["remindAsked"] = True
 
 
-def _twin(name: str, stamp: str, origin: str = "agenda") -> str:
-    """The id of a PENDING notice of this `origin` that already says these words at this instant, "" when none does:
-    an appointment's own notice (`agenda`) or a loose one (`cron`, `notice._a_add_reminder`).
+def _twin(name: str, stamp: str) -> str:
+    """The id of a PENDING agenda notice that already says these words at this instant, "" when none does.
 
     E0 (measured 2026-11-12): one boot scheduled 723 notices for 154 distinct (title, instant) pairs — a calendar
     holding the same appointment many times over got one alarm per row, and the alarm said the same words at the
@@ -176,7 +175,7 @@ def _twin(name: str, stamp: str, origin: str = "agenda") -> str:
         from nucleo.pulse import scheduler as _sched
         for e in _sched.pending_carrying("origin"):
             d = e.get("detail") or {}
-            if (d.get("origin") == origin and str(d.get("name") or "") == name
+            if (d.get("origin") == "agenda" and str(d.get("name") or "") == name
                     and str((d.get("schedule") or {}).get("display") or "") == stamp):
                 return str(e.get("id") or "")
     except Exception:  # noqa: BLE001 — unreadable: a second alarm is better than a lost one
