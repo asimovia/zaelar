@@ -105,7 +105,7 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     if (_held := missing_datum.held(rec, action)):
         return {"ok": False, "denied": True, "error": _held}
 
-    if action == "state":           # the brief's state block, fresh: channels, open widgets, tasks, clusters
+    if action == "state":           # the brief's state block, fresh, and his screens as the manager reads them
         from nucleo.workers import state_now
         return {"ok": True, "result": state_now.snapshot(str(getattr(rec, "uid", "") or ""))}
     if action == "card":            # a widget's declared actions and fields, without its data

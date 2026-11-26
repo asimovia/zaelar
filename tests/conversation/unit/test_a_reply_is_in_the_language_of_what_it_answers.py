@@ -44,13 +44,13 @@ def test_state_is_facts_with_plain_labels_never_the_old_prompt(memory_facts):
 def test_widgets_and_tasks_are_facts_by_id(monkeypatch):
     from nucleo.conversation_host import memory_read
     from nucleo import surfaces
-    monkeypatch.setattr(surfaces, "open_widget_ids", lambda: ["agenda"])
+    from tests.on_screen import show
     monkeypatch.setattr(surfaces, "recent_widget_ids", lambda: ["agenda", "weather"])
-    from nucleo.acts import show_target
     from widgets import runtime
     monkeypatch.setattr(runtime, "catalog", lambda: [{"id": "agenda", "whenToUse": "w_days"}, {"id": "weather"}])
-    monkeypatch.setattr(show_target, "at_full_screen", lambda: "agenda")
-    assert memory_read._on_screen() == "on screen: agenda\nat full screen: agenda\nused lately: weather"
+    show("desktop:t", ["agenda"], full="agenda")
+    assert memory_read._on_screen().splitlines()[0] == "screen@computer (this turn): open agenda · front agenda · full screen agenda"
+    assert memory_read._on_screen().splitlines()[-1] == "used lately: weather"
     from widgets import brief                      # what each widget is: the prefix's index, by id
     assert [line.split(" — ")[0] for line in brief.index()] == ["agenda", "weather"]
     from nucleo import queue                       # INI-078 S3: OPEN, his tasks by #number with plain labels

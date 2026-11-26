@@ -9,7 +9,7 @@ moves the face — the day/lens push (`show_day`, `find_free`, opening an appoin
 
 Run on two screen pairs: a computer and a phone, and two computers. The rendered card (the real `widget.js`, the real
 reporter) feeds the real door. Disarms (each named in the test): a field following only its first order key → the
-tasks push reads as confirmed; the card that never reports → `state unreported`; an `applied` that re-sends the full
+tasks push reads as confirmed; the card that never reports → a line nothing confirms; an `applied` that re-sends the full
 snapshot on every repaint → the repaint is a full snapshot.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, click, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -71,7 +71,7 @@ def test_the_agenda_declares_its_state_and_it_is_shared():
 def test_two_screens_two_views_each_its_own_clause_and_a_worker_reads_both(agenda, a, b):
     _ag, on = agenda
     on(a, b)
-    assert state_render.clause("agenda") == "agenda: state unreported"
+    assert unconfirmed(state_render.clause("agenda"))
     assert _say(a, 1, view="week", date_shown="2026-11-09") == 200
     assert _say(b, 1, view="day", date_shown="2026-11-12") == 200
     assert state_render.clause("agenda", dev=a).endswith(": view=week, date_shown=\"2026-11-09\"")
@@ -157,7 +157,7 @@ def test_two_computers_mark_the_one_he_speaks_from_and_a_list_never_adopts(agend
         line = state_render.clause("agenda")
     finally:
         screens.ORIGIN.reset(token)
-    assert line.startswith("agenda@computer(here): view=day") and line.count("(here)") == 1, line
+    assert line.startswith("agenda@computer(front, here): view=day") and line.count("here)") == 1, line
     on(*PAIRS[0])
     assert "(here)" not in state_render.clause("agenda"), "a computer and a phone were marked"
     bad = {"state": {"order": {"a": "a", "b": "b"}, "report": {"x": {"type": "bool", "follows": ["a", "b"],

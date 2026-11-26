@@ -71,7 +71,7 @@ def test_the_brain_reads_where_it_sounds_and_that_it_is_silent(store_tmp, monkey
     page_player(monkeypatch)(playing=True, playing_id="VID00000001", muted=True, volume=70, screen="library",
                              title="Dai Dai")
     got = widget_read.read("musica")
-    assert ('musica@phone: playing (stop: pause), playing_id=VID00000001, muted, volume=70, title="Dai Dai" · facts: '
+    assert ('musica@phone(front): playing (stop: pause), playing_id=VID00000001, muted, volume=70, title="Dai Dai" · facts: '
             'audio_blocked' in got), got
     man = json.load(open("widgets/musica/manifest.json", encoding="utf-8"))
     assert man["state"]["facts"]["audio_blocked"]["tell"] == "music.audio_blocked"

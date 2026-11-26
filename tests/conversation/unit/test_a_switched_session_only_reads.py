@@ -111,7 +111,7 @@ def test_read_widget_reads_the_widget_its_name_or_alias_declares(monkeypatch):
     monkeypatch.setattr(runtime, "identify_named", lambda q, **kw: "w_cal" if q == "w_alias" else None)
     monkeypatch.setattr(runtime, "catalog", lambda: [{"id": "w_cal"}])
     monkeypatch.setattr(widget_read, "lookup", lambda wid, q: f"{wid} answers {q}")
-    monkeypatch.setattr(widget_read, "read", lambda wid: "w_holds")
+    monkeypatch.setattr(widget_read, "read", lambda wid, **k: "w_holds")
     monkeypatch.setattr(runtime, "get", lambda wid: {"id": wid, "actions": {"w_add": {"direct": True, "payload": {"w_when": "x"}},
                                                                 "w_more": {"direct": True, "on": ["w_list"]}}}
                         if wid == "w_cal" else None)

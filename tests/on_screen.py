@@ -44,3 +44,9 @@ def show(dev, ids=(), *, layout: str = "windows", front: str | None = None, mini
     rows, top = _rows(ids, layout, front, list(minimized), full)
     ok, why = screen_doc.write(dev, "test", next(_N), {"layout": layout, "front": top, "open": rows, "panel": panel})
     assert ok, f"the test's screen document was refused: {why}"
+
+
+def unconfirmed(line: str) -> bool:
+    """A state line no screen confirms (plan estado-UI N1): at rest, or what was ordered, marked — never «unreported»."""
+    body = line.split(" · facts:")[0]
+    return "unreported" not in line and (body.endswith(": at rest") or body.endswith("(ordered)"))

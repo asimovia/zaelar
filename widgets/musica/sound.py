@@ -19,9 +19,12 @@ from . import data as _d
 
 def facts(order: dict, report: dict) -> dict:
     """The derived facts the manifest declares, from what was ORDERED and what the page player REPORTS (V2-884 C1). A
-    refused song is not a blocked browser (`refused`), and a field not yet confirmed is absent — never a value."""
+    refused song is not a blocked browser (`refused`), and a field not yet confirmed is absent — never a value. And the
+    report field several orders move (`playing`) as its ORDER sets it, for the state line with no screen to confirm it."""
     wanted = bool(order.get("video")) and not order.get("paused") and not order.get("muted") and not order.get("refused")
-    return {"audio_blocked": wanted and (report.get("muted") is True or report.get("playing") is False)}
+    plays = (bool(order.get("video")) and not order.get("paused") and not order.get("refused")) or \
+        (bool(order.get("file")) and not order.get("file_paused"))       # what was ORDERED to sound (plan estado-UI N1)
+    return {"audio_blocked": wanted and (report.get("muted") is True or report.get("playing") is False), "playing": plays}
 
 
 #: The IFrame API's fatal codes (101/150 the owner refuses embedding, 100 removed, 2/5 broken) — the video card's set.

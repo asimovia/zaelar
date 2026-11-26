@@ -4,16 +4,20 @@
 the key it follows and no report has acked that revision yet, for `PENDING_S`), or `?` (unknown: never reported, or
 pending past `PENDING_S`). A screen counts only while it is open (`voice.screens.is_open`) and its document
 (`screen_doc.canvas`) lists the app — read at READ time, never when storing, so a report that came before its document
-counts once the document lands and a dead screen stops counting. A one-screen app is read where it lives. `clause(app)` renders it with neutral
-identifiers (the legend, `LEGEND`, sits in the cached part of the prompt):
+counts once the document lands and a dead screen stops counting. A one-screen app is read where it lives.
+`clause(app)` renders it with neutral identifiers, and `screen()` is the state of his screens and widgets every model reads (plan estado-UI N1):
 
-    youtube@computer: playing, playing_id=abc, title="…", volume=80 · facts: audio_blocked
-    youtube@phone(hidden): at rest
-    youtube: state unreported
+    screen@computer (this turn): open youtube, timer · front youtube · out of view timer · panel config over it
+    youtube@computer(front): playing (stop: pause), playing_id=abc, title="…", volume=80 · facts: audio_blocked
+    timer@computer(min): phase=running (stop: pause), label="pasta" (ordered)
+    musica(no-screen): playing (stop: pause), title="…" (ordered)
 
-`at rest` only with a valid report; no valid report is `state unreported` — the brain can tell «not sounding» from «I
-don't know», and no order is rendered as a state. Bounded: one line per app ≤ `CLAUSE_MAX` (at most `MAX_SURFACES`
-screens, this turn's first; fields cut before facts).
+The state is the WIDGET's and a screen confirms it: what a screen reports is said as it is, a field an order moved and
+no screen has acked yet is `?ordered`, and what no screen confirms is what was ORDERED (`ordered`: the order a field
+follows, or what the app derives from several), marked `(ordered)` once. The head says how it is seen: front ·
+visible · behind · min · hidden (its tab asleep) · no-screen. Never «unreported»: with no screen nothing vanishes and
+nothing reads unmet. Bounded: one line per app ≤ `CLAUSE_MAX` (at most `MAX_SURFACES` screens, this turn's first;
+fields cut before facts), the whole state ≤ `SCREEN_MAX`, in whole lines.
 """
 from __future__ import annotations
 
@@ -49,26 +53,64 @@ def _field(spec, held, moved: dict, now: float) -> tuple[str, object]:
     return "known", value
 
 
-def _facts(app: str, inst: str, st: dict, known: dict) -> list[str]:
-    """The declared facts that hold, derived by the app from the ORDER and the KNOWN report only (a field unknown or
-    pending is absent, never a value: the app's `facts` decides with what it has)."""
-    names = decl.facts_declared(st)
-    if not names:
-        return []
+def _derived(app: str, inst: str, st: dict, known: dict) -> dict:
+    """What the app derives from what was ORDERED (its store) and the KNOWN report, by its `facts(order, known)`: its
+    declared facts and — generalised (plan estado-UI N1) — the value of a report field several orders move. {} when it
+    derives nothing (no function, no store: never one it would have to create)."""
     try:
         import importlib
         from widgets import store
         fn = getattr(importlib.import_module(f"widgets.{app}.data"), "facts", None)
         disk = state.disk_id(inst)
-        if not callable(fn) or not store.has_state(disk):          # never a store it would have to create
-            return []
-        data = store.load(disk, {})
-        order = {n: decl.order_value(data, p) for n, p in (st.get("order") or {}).items()}
-        got = fn(order, dict(known)) or {}
-        return [n for n in names if got.get(n) is True]
-    except Exception as e:  # noqa: BLE001 — a fact it cannot derive is not said
-        logger.debug(f"state_render: facts of {app} unreadable ({e!r})")
-        return []
+        if not callable(fn) or not store.has_state(disk):
+            return {}
+        return dict(fn(_order(st, store.load(disk, {})), dict(known)) or {})
+    except Exception as e:  # noqa: BLE001 — what it cannot derive is not said
+        logger.debug(f"state_render: {app} derives nothing ({e!r})")
+        return {}
+
+
+def _order(st: dict, data: dict) -> dict:
+    return {n: decl.order_value(data, p) for n, p in (st.get("order") or {}).items()}
+
+
+def _facts(app: str, inst: str, st: dict, known: dict) -> list[str]:
+    """The declared facts that hold, derived by the app from the ORDER and the KNOWN report only (a field unknown or
+    pending is absent, never a value: the app's `facts` decides with what it has)."""
+    names = decl.facts_declared(st)
+    got = _derived(app, inst, st, known) if names else {}
+    return [n for n in names if got.get(n) is True]
+
+
+def ordered(app, instance=None, known=None) -> dict:
+    """`{field: value}` the app's ORDER gives each declared report field (plan estado-UI N1: the state is the widget's,
+    a screen confirms it): a field one order moves takes that order's value (`!` inverts a bool), one several move
+    takes what the app derives (`facts`); only a value of the field's type — a counter never fits — and nothing else."""
+    app = decl.base(app)
+    st = decl.of(app)
+    spec, inst = decl.report_fields(st), str(instance or app)
+    try:
+        from widgets import store
+        disk = state.disk_id(inst)
+        if not spec or not store.has_state(disk):
+            return {}
+        order = _order(st, store.load(disk, {}))
+    except Exception as e:  # noqa: BLE001 — an unreadable store orders nothing
+        logger.debug(f"state_render: the order of {inst} unreadable ({e!r})")
+        return {}
+    derived, out = None, {}
+    for f, sp in spec.items():
+        keys = decl.follows_all(sp)
+        if len(keys) == 1:
+            v = order.get(keys[0].lstrip("!"))
+            v = (not v if isinstance(v, bool) else None) if keys[0].startswith("!") else v
+        else:
+            derived = _derived(app, inst, st, known or {}) if derived is None else derived
+            v = derived.get(f)
+        ok, v = decl.coerce(sp, v)
+        if ok:
+            out[f] = v
+    return out
 
 
 def read(app, instance=None, dev=None) -> dict:
@@ -100,17 +142,19 @@ def read(app, instance=None, dev=None) -> dict:
 
 
 def stops_now(app) -> list[tuple[str, str, str]]:
-    """What his STOP ends on this app NOW: `(instance, act, "field=value")` for every live screen whose KNOWN reported
-    field is in the `when` its declaration names (`state.report.<field>.stop = {act, when}`). The one reader of that
-    declaration: FRONT names it, the host's stop runs it, a close does not hide it."""
-    st = decl.of(decl.base(app))
-    spec = decl.report_fields(st)
+    """What his STOP ends on this app NOW: `(instance, act, "field=value")` for every surface of its state line
+    (`_surfaces`) whose field that declares a stop (`state.report.<field>.stop = {act, when}`) is at its `when` — as a
+    screen reports it, else as it was ORDERED (a countdown in a hidden tab, or with no screen, is still running). The
+    one reader of that declaration: FRONT names it, the host's stop runs it, a close does not hide it, and it is the
+    live work that keeps an app's line in SCREEN."""
+    app = decl.base(app)
+    stops = {f: got for f, sp in decl.report_fields(decl.of(app)).items() if (got := decl.stop_of(sp))}
     out = []
-    for s in read(app)["surfaces"]:
-        for f, sp in spec.items():
-            got = decl.stop_of(sp)
-            if got and f in s["fields"] and s["fields"][f] == got[1]:
-                out.append((s["instance"], got[0], f"{f}={s['fields'][f]}"))
+    for s in _surfaces(app) if stops else []:
+        for f, (act, when) in stops.items():
+            v = s["fields"][f] if f in s["fields"] else s["ordered"].get(f)
+            if v is not None and v == when:
+                out.append((s["instance"], act, f"{f}={v}"))
     return out
 
 
@@ -139,36 +183,44 @@ def _quote(v) -> str:
 
 
 def _bits(spec: dict, s: dict) -> list[list]:
-    """`[name, rendered, text]` per field away from rest — `text` is the raw value of a text field (it can be shortened),
-    None for anything else."""
+    """`[name, rendered, text, ordered]` per field away from rest — `text` is the raw value of a text field (it can be
+    shortened), None for anything else; `ordered` when no screen confirms it and its value is what was ORDERED. A field
+    nobody confirms and nothing orders is absent: an unknown says nothing, and costs nothing."""
     bits = []
     for f, sp in spec.items():
-        kind = decl.type_of(sp)[0]
+        kind, mine = decl.type_of(sp)[0], f in s["fields"]
         if f in s["pending"]:
-            bits.append([f, f"{f}=?ordered", None])
-        elif f in s["unknown"]:
-            bits.append([f, f"{f}=?", None])
-        elif isinstance(sp, dict) and "rest" in sp and s["fields"][f] == sp["rest"]:
+            bits.append([f, f"{f}=?ordered", None, False])
             continue
-        elif kind == "bool":
-            bits.append([f, f if s["fields"][f] else f"!{f}", None])
+        if not mine and f not in s["ordered"]:
+            continue                                # nobody confirms it and nothing orders it: it says nothing
+        v = s["fields"][f] if mine else s["ordered"][f]
+        if isinstance(sp, dict) and "rest" in sp and v == sp["rest"]:
+            continue
+        if kind == "bool":
+            bits.append([f, f if v else f"!{f}", None, not mine])
         else:
-            v = s["fields"][f]
-            bits.append([f, f"{f}={_quote(v) if kind == 'text' else v}", decl.clean(v) if kind == "text" else None])
+            bits.append([f, f"{f}={_quote(v) if kind == 'text' else v}", decl.clean(v) if kind == "text" else None,
+                         not mine])
         stop = decl.stop_of(sp)
-        if stop and f in s["fields"] and s["fields"][f] == stop[1] and bits and bits[-1][0] == f:
+        if stop and v == stop[1]:
             bits[-1][1] += f" (stop: {stop[0]})"          # what his «stop» ends here: its declared act
     return bits
+
+
+def _body(bits: list[list], cut: bool) -> str:
+    said, ordered = [b[1] for b in bits if not b[3]], [b[1] for b in bits if b[3]]
+    return ", ".join(said + ([", ".join(ordered) + " (ordered)"] if ordered else []) + ["…"] * cut) or "at rest"
 
 
 def _fit(head: str, bits: list[list], facts: list[str], room: int) -> str:
     """One surface in `room` characters: the longest text value shortened first (never below `TEXT_MIN`, marked «…»
     inside its quotes) — it is the field that says WHICH record, letter or page — then fields cut from the end, then
-    facts, then the head itself."""
+    facts, then the head itself. What was ordered comes after what a screen says, marked once."""
     cut = False
     while True:
         tail = f" · facts: {', '.join(facts)}" if facts else ""
-        line = f"{head}: {', '.join([b[1] for b in bits] + ['…'] * cut) or 'at rest'}{tail}"
+        line = f"{head}: {_body(bits, cut)}{tail}"
         if len(line) <= room:
             return line
         long = max((b for b in bits if b[2] and len(b[2]) > TEXT_MIN), key=lambda b: len(b[2]), default=None)
@@ -181,6 +233,30 @@ def _fit(head: str, bits: list[list], facts: list[str], room: int) -> str:
             facts = facts[:-1]
         else:
             return line[:max(0, room - 1)] + "…"
+
+
+def _surfaces(app: str, dev=None) -> list[dict]:
+    """Every surface of the app's state line (plan estado-UI N1): each screen that reports it (`read`), each open screen
+    whose document lists it with no report yet, and — when no screen shows it — ONE surface with no screen. Each says
+    how it is seen (`vis`: front · visible · behind · min · hidden · no-screen) and what was ORDERED for the fields no
+    screen confirms (`ordered`)."""
+    from voice import screens
+    from widgets import screen_doc
+    spec, lives = decl.report_fields(decl.of(app)), screens.playing_on(app)    # a one-screen app: where it lives
+    out = [{**s, "reported": True} for s in read(app, dev=dev)["surfaces"]]
+    seen = {(s["dev"], s["instance"]) for s in out}
+    bare = {"visible": True, "fields": {}, "pending": [], "unknown": list(spec), "facts": [], "at": 0.0,
+            "away": True, "reported": False}
+    out += [{**bare, "dev": r["dev"], "instance": r["id"]} for r in screen_doc.elsewhere("")
+            if decl.base(r["id"]) == app and (r["dev"], r["id"]) not in seen and (not dev or r["dev"] == dev)
+            and (not lives or r["dev"] == lives)]
+    if not out and not dev:
+        out.append({**bare, "dev": "", "instance": app})
+    for s in out:
+        s["ordered"] = ordered(app, s["instance"], s["fields"]) if s["unknown"] else {}
+        s["vis"] = ("no-screen" if not s["dev"] else "hidden" if not s["visible"]
+                    else screen_doc.vis(s["instance"], s["dev"]) or "visible")
+    return [s for s in out if s["reported"] or s["ordered"]] or out[:1]   # a bare surface only when it is the line
 
 
 def _surface_acts(app: str) -> bool:
@@ -197,31 +273,33 @@ def _surface_acts(app: str) -> bool:
 
 
 def clause(app, dev=None) -> str:
-    """The app's one state line for the prompt, "" when it declares no state. ≤ `CLAUSE_MAX` whatever it holds."""
+    """The app's one state line for the prompt, "" when it declares no state. ≤ `CLAUSE_MAX` whatever it holds. Never
+    «unreported»: what no screen confirms is what was ordered, marked so, and the head says how it is seen."""
     from voice import screens
     app = decl.base(app)
-    r = read(app, dev=dev)
-    if not r["declared"] or not _surface_acts(app):
+    if not decl.report_fields(decl.of(app)) or not _surface_acts(app):
         return ""
-    if not r["surfaces"]:
-        return f"{app}: state unreported"
-    spec, groups = decl.report_fields(decl.of(app)), []
-    for s in r["surfaces"]:                  # screens that report the same values are ONE clause (`app@phone+computer`)
-        key = (s["instance"], s["visible"], tuple(sorted(s["fields"].items())), tuple(s["pending"]), tuple(s["unknown"]),
-               tuple(s["facts"]))
+    spec, groups, surfaces = decl.report_fields(decl.of(app)), [], _surfaces(app, dev)
+    if not surfaces:
+        return ""
+    for s in surfaces:                       # screens that say the same are ONE clause (`app@phone+computer(front)`)
+        key = (s["instance"], s["vis"], tuple(sorted(s["fields"].items())), tuple(s["pending"]), tuple(s["unknown"]),
+               tuple(s["facts"]), tuple(sorted(s["ordered"].items())), s["reported"])
         next((g for g in groups if g[0] == key), None) or groups.append((key, []))
         next(g for g in groups if g[0] == key)[1].append(s)
     shown = [g[1] for g in groups[:MAX_SURFACES]]
     more = len(groups) - len(shown)
     extra = f"; +{more} more" if more else ""
     left, parts = CLAUSE_MAX - len(extra) - 2 * (len(shown) - 1), []
-    words = [screens.surface(s["dev"]) or s["dev"] for s in r["surfaces"]]
-    word = lambda s: (screens.surface(s["dev"]) or s["dev"]) + (          # noqa: E731 — two «computer»s: his is marked
-        "(here)" if words.count(screens.surface(s["dev"]) or s["dev"]) > 1 and s["dev"] == screens.current() else "")
+    word = lambda s: screens.surface(s["dev"]) or s["dev"]                 # noqa: E731
+    devs = {s["dev"]: word(s) for s in surfaces if s["dev"]}
+    here = lambda ms: any(list(devs.values()).count(word(m)) > 1 and m["dev"] == screens.current()   # noqa: E731 — two
+                          for m in ms)
     for i, members in enumerate(shown):      # the first (this turn's screen) takes what it needs, the rest share
-        s = members[0]
+        s = members[0]                       # «computer»s: his is marked
         inst = s["instance"] if s["instance"] != app else app
-        head = f"{inst}@{'+'.join(word(m) for m in members)}" + ("" if s["visible"] else "(hidden)")
+        vis = s["vis"] + (", here" if here(members) else "")
+        head = f"{inst}({vis})" if not s["dev"] else f"{inst}@{'+'.join(word(m) for m in members)}({vis})"
         others = len(shown) - 1 - i
         room = left - others * OTHER_MIN if i == 0 else (left // (others + 1))
         parts.append(_fit(head, _bits(spec, s), list(s["facts"]), room))
@@ -229,3 +307,49 @@ def clause(app, dev=None) -> str:
     return "; ".join(parts) + extra
 
 
+#: SCREEN's whole budget: within the third of the state's budget a block may take (`memory_read._blocks`)
+SCREEN_MAX = 1100
+#: how many apps a screen's line names
+OPEN_SHOWN = 12
+
+
+def _canvas_line(c, here: bool) -> str:
+    """One screen in a line: what it has open (top layer first), the one in front (a phone on its home: `home`), the
+    one at full screen and the ones out of view on a desk, and the native panel over it."""
+    from voice import screens
+    bits = [f"open {', '.join(c.open[:OPEN_SHOWN]) or 'nothing'}" + (" …" if len(c.open) > OPEN_SHOWN else "")]
+    bits += [f"front {c.front}"] if c.front else ["home"] if c.layout == "deck" else []
+    if c.layout != "deck":
+        bits += ([f"full screen {c.full}"] if c.full else []) + ([f"out of view {', '.join(c.minimized)}"]
+                                                                if c.minimized else [])
+    bits += [f"panel {c.panel} over it"] if c.panel else []
+    return f"screen@{screens.surface(c.dev) or c.dev}{' (this turn)' if here else ''}: " + " · ".join(bits)
+
+
+def screen(max_chars: int = SCREEN_MAX) -> str:
+    """THE state of his screens and widgets, as every model reads it (plan estado-UI N1): a line per open screen (this
+    turn's first; unknown is said, never an empty screen), then one state line per app open on any screen — this
+    turn's in layer order, its front first — and per app with live work (`stops_now`: a countdown, a sound ordered),
+    seen or not. Whole lines within `max_chars`; what does not fit is counted (`+N more`)."""
+    from widgets import runtime, screen_doc
+    turn = screen_doc.canvas()
+    others = [c for d in screen_doc.devs() if (c := screen_doc.canvas(d)) and not (turn and c.dev == turn.dev)]
+    lines = [_canvas_line(turn, True) if turn else "screen (this turn): ? — it has not said what it shows"]
+    apps = [*(turn.bases() if turn else [])]
+    for c in others:
+        lines.append(_canvas_line(c, False))
+        apps += [b for b in c.bases() if b not in apps]
+    apps += [a for w in runtime.catalog() if (a := str(w.get("id") or "")) and a not in apps and stops_now(a)]
+    lines += [x for a in apps if (x := clause(a))]
+    if turn and (top := turn.bases([turn.full or turn.front])) and len(lines) > len(others) + 1:
+        first = next((k for k, x in enumerate(lines) if x.startswith((f"{top[0]}@", f"{top[0]}("))), None)
+        if first is not None:                # the app in front rides right after its screen, before the others
+            lines.insert(1, lines.pop(first))
+    out, used = [], 0
+    for k, x in enumerate(lines):
+        more = len(lines) - k - 1
+        if used + len(x) + 1 + (len(f"+{more} more") + 1 if more else 0) > max_chars:
+            return "\n".join(out + [f"+{len(lines) - k} more"])
+        out.append(x)
+        used += len(x) + 1
+    return "\n".join(out)

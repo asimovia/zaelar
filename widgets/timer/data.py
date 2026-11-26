@@ -54,6 +54,17 @@ def _compute_remaining(db: dict) -> int:
     return max(0, db["target_seconds"] - int(elapsed))
 
 
+def facts(order: dict, report: dict) -> dict:
+    """What its ORDER says the timer is doing, by the clock (plan estado-UI V1): the phase a screen would report, so the
+    state line holds it with no screen — a countdown in a hidden tab is still running, and past its end is finished."""
+    target = int(order.get("target") or 0)
+    if not target:
+        return {"phase": "idle"}
+    left = target - int(time.time() - float(order.get("started") or time.time())) if order.get("running") \
+        else int(order.get("left") or 0)
+    return {"phase": "finished" if left <= 0 else "running" if order.get("running") else "paused"}
+
+
 def view_data(q: str = "") -> dict:
     """Return current timer state."""
     try:

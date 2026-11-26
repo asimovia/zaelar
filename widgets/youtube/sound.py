@@ -51,7 +51,9 @@ def player_adopt(action, p, db) -> dict:
 
 
 def facts(order: dict, report: dict) -> dict:
-    """The derived facts the manifest declares, from what was ORDERED and what the surface REPORTS (V2-884 C1)."""
+    """The derived facts the manifest declares, from what was ORDERED and what the surface REPORTS (V2-884 C1); and the
+    report field several orders move (`playing`) as its ORDER sets it, for the line with no screen (plan estado-UI N1)."""
     playing, muted = report.get("playing") is True, report.get("muted")
     return {"audio_blocked": playing and muted is True and order.get("muted") is False,
-            "sound_on": playing and muted is False}
+            "sound_on": playing and muted is False,
+            "playing": bool(order.get("video") or order.get("stream")) and not order.get("paused")}

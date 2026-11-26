@@ -5,7 +5,8 @@ which other tasks are in flight, which MeshKore clusters it belongs to — and s
 (or worse, assumed a channel that was down). The dossier leaves the screen out on purpose (it is memory, not state),
 so this is the state's own reader: four facts, names only, each read from its owner and isolated (an unreadable one
 is left out, never guessed). `block()` rides in the brief; `python -m nucleo.cli.bridge act state` returns the same
-snapshot fresh, so nothing in the brief has to be long.
+snapshot fresh, with his screens and widgets as the manager reads them (`screen`), so nothing in the brief has to be
+long.
 """
 from __future__ import annotations
 
@@ -85,8 +86,19 @@ def _clause(widget: str) -> str:
         return ""
 
 
-def snapshot(own: str = "") -> dict:
-    return {"channels": channels(), "widgets": widgets(), "tasks": tasks(own), "clusters": clusters()}
+def screen() -> str:
+    """His screens and widgets as the manager reads them (`state_render.screen`, plan estado-UI N1): `act state` only."""
+    try:
+        from widgets import state_render
+        return state_render.screen()
+    except Exception as e:  # noqa: BLE001
+        _note("screen", e)
+        return ""
+
+
+def snapshot(own: str = "", *, with_screen: bool = True) -> dict:
+    return {"channels": channels(), "widgets": widgets(), "tasks": tasks(own), "clusters": clusters(),
+            **({"screen": screen()} if with_screen else {})}
 
 
 def _names(items: list[str]) -> str:
@@ -99,7 +111,7 @@ def block(own: str = "", widget: str = "") -> str:
     widget its task names (`state_render.clause`, the manager's own line), cut at `BLOCK_CAP`; '' when none has."""
     from nucleo.workers.prompts import catalog
     w = lambda k: catalog.words(f"state_now.{k}")   # noqa: E731
-    snap = snapshot(own)
+    snap = snapshot(own, with_screen=False)
     lines = []
     if snap["channels"]:
         lines.append(w("channels").format(list=", ".join(f"{p} ({s})" for p, s in snap["channels"].items())))

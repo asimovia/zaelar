@@ -5,7 +5,7 @@ The countdown runs IN the card (and a page restored from localStorage can resume
 already rung. The card says `phase` (idle · running · paused · finished) and `label` after every paint; an order that
 moves it (`set`, `pause`, `start`, `reset`) is `?ordered` on each screen until that screen acks it. Two screen pairs;
 the rendered card through the real reporter into the real door. Disarms (named in the test): the card that never
-reports → `state unreported`; the phase following only `running` → a new `set` while running reads as confirmed.
+reports → a line nothing confirms; the phase following only `running` → a new `set` while running reads as confirmed.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -55,7 +55,7 @@ def test_the_timer_declares_its_state_and_it_is_shared():
 def test_two_screens_each_its_phase_and_an_order_waits_for_each_ack(timer, a, b):
     data, on = timer
     on(a, b)
-    assert state_render.clause("timer") == "timer: state unreported"
+    assert unconfirmed(state_render.clause("timer"))
     assert _say(a, 1, phase="running", label="pasta") == 200 and _say(b, 1, phase="finished", label="pasta") == 200
     assert state_render.clause("timer", dev=a).endswith(': phase=running (stop: pause), label="pasta"')
     assert state_render.clause("timer", dev=b).endswith(': phase=finished, label="pasta"')

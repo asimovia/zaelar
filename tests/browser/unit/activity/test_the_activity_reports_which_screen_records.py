@@ -6,7 +6,7 @@ this screen, never a bare claim: a claim whose sensors failed reads nothing), `e
 `none`. «Is my phone recording?» is a screen's answer. The card repaints when its session starts or fails. A `start`/
 `stop` is `?ordered` on each screen until it acks. The rendered card runs the REAL path: his tap → `start` → the claim
 through the app's own `apply_action` → the stand-in device's session. Disarms (named in the test): the card that never
-reports → `state unreported`; `here` on a claim with no session → a failed sensor reads as recording; `elsewhere`
+reports → a line nothing confirms; `here` on a claim with no session → a failed sensor reads as recording; `elsewhere`
 lost → the other screen's recording reads as nobody; no repaint when the session starts → the line keeps «none».
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, mount, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -57,7 +57,7 @@ def test_the_activity_declares_its_state_and_it_is_shared():
 def test_two_screens_one_records_and_a_start_waits_for_each_ack(act, a, b):
     data, on = act
     on(a, b)
-    assert state_render.clause("activity") == "activity: state unreported"
+    assert unconfirmed(state_render.clause("activity"))
     for d in (a, b):
         assert _say(d, 1, phase="idle", kind="none", recorder="none") == 200
     assert data.apply_action("start", {"kind": "cycling"})["ok"]

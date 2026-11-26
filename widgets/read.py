@@ -105,21 +105,22 @@ def can_answer(wid: str) -> bool:
         return False
 
 
-def read(wid: str) -> str:
+def read(wid: str, *, with_state: bool = True) -> str:
     """What the widget holds, as text the model can reason over. The seams the widgets already publish for the
     prompt, in order of richness: `prompt_digest` (the interior — agenda, contactos, archivos, results, youtube,
     fotos, documento), a `coach_context()` when `data.py` exposes one, `items_line` (labels). Bounded. Empty
     string when the widget publishes nothing readable — the caller then says so instead of inventing.
 
     This is the SUMMARY half. What the question itself resolves to comes from `lookup()`, which runs first and
-    is placed above this block so a truncation eats context, never the answer."""
+    is placed above this block so a truncation eats context, never the answer. `with_state=False` leaves its state
+    line out: FRONT reads the digest here and the line in SCREEN, never twice."""
     wid = (wid or "").strip()
     if not wid:
         return ""
     parts: list[str] = []
     try:
         from widgets import refs, state_render
-        if (st := state_render.clause(wid)):
+        if with_state and (st := state_render.clause(wid)):
             parts.append(f"app state (reported): {st}")       # V2-884: the one reader the turn uses too
         digest = str(refs.prompt_digest(wid) or "").strip()
         if digest:

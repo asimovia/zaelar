@@ -5,7 +5,7 @@ know — it holds only the last `goto` (and a `goto` whose text the page does no
 `title` ("" = blank) and `at` (the marked passage after a `goto`, else the last heading above the top when he scrolls)
 after every paint and on his scroll; a `show` or a `goto` is `?ordered` on each screen until it acks. Two screen
 pairs; the rendered card through the real reporter into the real door. Disarms (named in the test): the card that
-never reports → `state unreported`; no report on his scroll → the line keeps the passage he left; `at` following only
+never reports → a line nothing confirms; no report on his scroll → the line keeps the passage he left; `at` following only
 the document → a `goto` reads as confirmed.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -58,7 +58,7 @@ def test_the_document_declares_its_state_and_it_is_shared():
 def test_two_screens_each_its_passage_and_a_goto_waits_for_each_ack(doc, a, b):
     data, on = doc
     on(a, b)
-    assert state_render.clause("documento") == "documento: state unreported"
+    assert unconfirmed(state_render.clause("documento"))
     assert _say(a, 1, title="Receta de prueba", at="Masa madre") == 200 and _say(b, 1, title="Receta de prueba", at="") == 200
     assert state_render.clause("documento", dev=a).endswith(': title="Receta de prueba", at="Masa madre"')
     assert state_render.clause("documento", dev=b).endswith(': title="Receta de prueba"')

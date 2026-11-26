@@ -314,7 +314,7 @@ def test_the_card_the_reporter_and_the_door_together(_page, monkeypatch):
                 break
             _page.wait_for_timeout(100)
         assert _page.evaluate("() => getComputedStyle(document.querySelector('.hb-yt-unmute')).display") != "none"
-        assert clause.startswith("youtube@computer: playing") and "facts: audio_blocked" in clause, clause
+        assert clause.startswith("youtube@computer(front): playing") and "facts: audio_blocked" in clause, clause
         _page.wait_for_timeout(1800)                           # the ack after the player spoke and settled
         assert any(b.get("ack") and b.get("full") for b in seen), seen
         assert state_render.read("youtube")["surfaces"][0]["pending"] == [], "an applied revision stayed pending"

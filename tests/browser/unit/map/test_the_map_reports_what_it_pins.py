@@ -5,7 +5,7 @@ store (`places`, `selected`) and could not tell a picked pin from one he had zoo
 `places` (how many pinned), `selected` (the picked one by name, "" = none) and `zoom` (his hand on +/−) after every
 paint; `show`/`select` are `?ordered` on each screen until that screen acks them. Two screen pairs; the rendered card
 through the real reporter into the real door. Invented places. Disarms (named in the test): the card that never
-reports → `state unreported`; `selected` following only `selected` → a new set of places reads as the old pick;
+reports → a line nothing confirms; `selected` following only `selected` → a new set of places reads as the old pick;
 the zoom not said on his hand → the line keeps the old zoom.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, click, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -58,7 +58,7 @@ def test_the_map_declares_its_state_and_it_is_shared():
 def test_two_screens_each_its_pick_and_zoom_and_a_pick_waits_for_each_ack(mapa, a, b):
     data, on = mapa
     on(a, b)
-    assert state_render.clause("map") == "map: state unreported"
+    assert unconfirmed(state_render.clause("map"))
     assert _say(a, 1, places=2, selected="", zoom=12) == 200 and _say(b, 1, places=2, selected="", zoom=16) == 200
     assert state_render.clause("map", dev=a).endswith(": places=2, zoom=12")
     assert state_render.clause("map", dev=b).endswith(": places=2, zoom=16")

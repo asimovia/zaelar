@@ -1,7 +1,7 @@
 """The blocks of the state the model sees, each thing ONCE (§«Cómo ve el modelo el estado»):
 
   HIM           who he is, as the host's snapshot keeps it
-  NOW           the time, the screen, the device with the voice
+  NOW           the time and the device with the voice
   OPEN          what is open in the ledger (the person's requests, a reserved effect), newest first, under a budget
   TIMELINE      today: what is folded, then the turns and what ended (`composer/timeline.py`)
   INPUT         the batch, each entry with its id, channel and state
@@ -24,14 +24,12 @@ class Title(Enum):
     NOW, OPEN, INPUT, VOICE_LOST, HIM, FOCUS = "NOW", "OPEN", "INPUT", "VOICE LOST", "HIM", "FOCUS"
 
 
-def now_block(now_ms: int, tz_offset_min: int, tz_name: str, screen: str | None, voice_endpoint: str | None,
+def now_block(now_ms: int, tz_offset_min: int, tz_name: str, voice_endpoint: str | None,
               lang: str) -> str:
     """His local time, with its zone named and its offset: a time with no zone is read as whatever the model guesses."""
     t = datetime.fromtimestamp(now_ms / 1000, tz=timezone(timedelta(minutes=tz_offset_min)))
     sign, off = ("+" if tz_offset_min >= 0 else "-"), abs(tz_offset_min)
     parts = [f"{t.strftime('%a %Y-%m-%d %H:%M')} {tz_name or 'UTC'} (UTC{sign}{off // 60:02d}:{off % 60:02d})"]
-    if screen:
-        parts.append(f"screen: {screen}")
     if voice_endpoint:
         parts.append(f"voice: {voice_endpoint}")
     if lang:

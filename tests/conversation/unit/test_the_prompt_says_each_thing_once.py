@@ -74,7 +74,7 @@ HOST = (Block("TASKS", "[t5] running · w0201"),)          # the host's own rows
 
 def _compose(store, turns, lang, cfg=Config()):
     snap = _state(store, turns)
-    view = view_from(snap, prefix=PREFIX, now_ms=T0, lang=lang, screen="agenda", voice_endpoint="d1", memory=HOST)
+    view = view_from(snap, prefix=PREFIX, now_ms=T0, lang=lang, voice_endpoint="d1", memory=HOST)
     return compose(view, _batch("w0701 w0702", "w0801"), cfg)
 
 

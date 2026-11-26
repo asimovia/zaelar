@@ -6,7 +6,7 @@ conversation or letter open, as its header reads it, with its channel ("" = none
 revision it applied; opening or closing a chat or a letter (a lens push closes them too) leaves it `?ordered` on every
 screen until each acks it. And the platform tab it shows (`all` = the main list) and the mailbox folder on the mail tab
 (plan estado-UI S4). The rendered card (real `widget.js`, real reporter) feeds the real door. Invented people.
-Disarms (named in the test): the card that never reports → `state unreported`; a field that follows only the mailbox
+Disarms (named in the test): the card that never reports → a line nothing confirms; a field that follows only the mailbox
 → opening a chat reads as confirmed; a header the report does not read → the open thread is never said.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -72,7 +72,7 @@ def test_mensajeria_declares_its_state_and_it_is_shared():
 def test_two_screens_each_says_which_thread_is_open(msg, a, b):
     data, on = msg
     on(a, b)
-    assert state_render.clause("mensajeria") == "mensajeria: state unreported"
+    assert unconfirmed(state_render.clause("mensajeria"))
     assert _say(a, 1, thread_open=OPEN) == 200 and _say(b, 1, thread_open="") == 200
     assert state_render.clause("mensajeria", dev=a).endswith(f': thread_open="{OPEN}", screen=thread')
     assert state_render.clause("mensajeria", dev=b).endswith(": at rest")

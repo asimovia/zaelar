@@ -17,7 +17,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -58,7 +58,7 @@ def test_the_files_card_declares_its_state_and_it_is_shared():
 def test_two_screens_each_its_folder_and_a_move_waits_for_each_ack(files, a, b):
     data, on = files
     on(a, b)
-    assert state_render.clause("archivos") == "archivos: state unreported"
+    assert unconfirmed(state_render.clause("archivos"))
     assert _say(a, 1, section="biblioteca", folder="Lisboa 2024", open="plano.pdf", search="", storage="local") == 200
     assert _say(b, 1, section="torrents", folder="", open="", search="", storage="local") == 200
     assert state_render.clause("archivos", dev=a).endswith(': folder="Lisboa 2024", open="plano.pdf"')

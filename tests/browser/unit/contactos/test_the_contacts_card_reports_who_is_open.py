@@ -4,7 +4,7 @@ A shared app: the computer can hold one person's card open while the phone reads
 the last push (`view.sel`) and speak it as what was on screen. Now the card says `selected` (the name it shows, "" =
 none) after every paint, with the revision it applied; an order that moves the view (`show_contact`, a filter) leaves
 it `?ordered` on every screen until each acks it. The rendered card (the real `widget.js`, the real reporter) feeds the
-real door. Invented people. Disarms (named in the test): the card that never reports → `state unreported`; a field
+real door. Invented people. Disarms (named in the test): the card that never reports → a line nothing confirms; a field
 that follows no order → an order reads as confirmed.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -64,7 +64,7 @@ def test_contactos_declares_its_state_and_it_is_shared():
 def test_two_screens_each_says_whose_card_is_open(ct, a, b):
     d, on = ct
     on(a, b)
-    assert state_render.clause("contactos") == "contactos: state unreported"
+    assert unconfirmed(state_render.clause("contactos"))
     assert _say(a, 1, selected=LUCIA) == 200 and _say(b, 1, selected="") == 200
     assert state_render.clause("contactos", dev=a).endswith(f': selected="{LUCIA}", screen=contact')
     assert state_render.clause("contactos", dev=b).endswith(": at rest"), "no card open must read as rest"

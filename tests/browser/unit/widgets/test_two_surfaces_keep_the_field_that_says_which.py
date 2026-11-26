@@ -1,7 +1,7 @@
 """Two screens, or three sheets, and the state line still says WHICH record is open (V2-884 C5, audit P1-1 of step 3).
 
 Measured by the audit: a sheet open on the computer and on the phone, or three sheets on one screen, and the line read
-`results::x@computer: tab=results, …` — the 160 characters were split equally, `_fit` dropped whole fields, so the one
+`results::x@computer(front): tab=results, …` — the 160 characters were split equally, `_fit` dropped whole fields, so the one
 field that names the record (`selected`, a 60-character title) was the first thing to go, and the sheet cut by
 `MAX_SURFACES` was the most recent. Now a text value is SHORTENED inside its quotes before any field is dropped, the turn's
 screen takes what it needs first and the other shares what is left, a field at its declared rest costs nothing
@@ -78,7 +78,7 @@ def test_two_screens_that_show_the_same_are_one_clause(two):
     for d in (A, B):
         assert _say("results", d, "results::s1", tab="results", selected=LONG) == 200
     line = state_render.clause("results")
-    assert line.startswith("results::s1@computer+phone: ") and line.count("; ") == 0 and LONG[:30] in line, line
+    assert line.startswith("results::s1@computer+phone(front): ") and line.count("; ") == 0 and LONG[:30] in line, line
 
 
 def test_of_three_sheets_the_one_with_a_record_open_is_shown(two):

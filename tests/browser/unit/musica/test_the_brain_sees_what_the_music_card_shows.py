@@ -72,7 +72,7 @@ def test_a_card_showing_a_song_with_no_lists_is_not_empty(card, monkeypatch):
     assert "volume 50%" not in block, "V2-884: the page player's volume is what it REPORTS, never the order"
     page_player(monkeypatch)(playing=True, playing_id="VID00000001", muted=False, volume=50)
     block = widget_read.read("musica")
-    assert "volume=50" in block and "musica@phone: playing" in block, block
+    assert "volume=50" in block and "musica@phone(front): playing" in block, block
 
 
 def test_a_card_with_nothing_on_it_is_still_said_empty(card):
@@ -106,7 +106,7 @@ def _state_lines(block: str) -> list:
 
 
 def test_with_spotify_playing_the_page_says_nothing_beside_it(card, monkeypatch):
-    """V2-884 audit P1: Spotify sounding on his device and the state block said `musica@computer: !playing` — or
+    """V2-884 audit P1: Spotify sounding on his device and the state block said `musica@computer(front): !playing` — or
     `musica: state unreported` — beside «NOW … · Spotify · playing». The page player's report is the card's state only
     while the page plays (`surface_acts`); a provider's device is the provider's line."""
     from widgets import read as widget_read

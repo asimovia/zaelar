@@ -7,7 +7,7 @@ the card's own reporter when it hands the data over (`seen(rev, _host)`, in the 
 phone's Deck — the harness calls the same `mountState`/`refreshed`), `ctx.state` from the card can neither write nor
 forget them, and the door refuses one the body does not name as the host's. A task tab (`navegador::<task>`) lives in the task
 registry, not in the store: the door asks the app (`instance_exists`) and still refuses a made-up one. Two screens,
-two pages, one clause each. Disarms (each named in the test): the host not saying `_host` → `state unreported`; the
+two pages, one clause each. Disarms (each named in the test): the host not saying `_host` → a line nothing confirms; the
 card able to write or forget a host field → the card's word reaches the brain; the door not checking `host` → a POST
 writes them; `refreshed` not handing `_host` → the new page is never said; no instance hook → a task tab is refused;
 `by` unchecked → a declaration with `by: "app"` passes.
@@ -22,7 +22,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -92,7 +92,7 @@ def test_two_screens_two_pages_and_a_task_tab_is_the_apps_own(nav, a, b, monkeyp
     tid = tasks.create("find a table for two", "Mesa para dos")
     inst = f"navegador::{tid}"
     on(a, b, ids=("navegador", inst))
-    assert state_render.clause("navegador") == "navegador: state unreported"
+    assert unconfirmed(state_render.clause("navegador"))
     assert _say(a, 1, host="example-tables.test", title="Casa Lumbre — reservas") == 200
     assert _say(b, 1, host="", title="") == 200
     assert state_render.clause("navegador", dev=a).endswith(': host="example-tables.test", title="Casa Lumbre — reservas"')

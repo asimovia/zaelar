@@ -4,9 +4,9 @@ the engine reads it, and writes nothing.
   him            who he is (the HIM layer, under its own budget): the facts about him the state reflects, his
                  critical facts, his tastes and the salient things, as facts with plain labels
   state_blocks   what is OPEN first (his tasks by #number, `open_block`), the next DAYS by date beside NOW,
-                 the widget in FRONT (at full screen, in front on a phone, the only one open, else the newest opened)
-                 with its actions, their fields and what it holds, and the SCREEN (which widgets are open, at full screen,
-                 used lately) — what each widget IS and DOES is the prefix's index (`widgets.brief.index`), cached,
+                 the widget REALLY in FRONT (its screen's document) with its actions, their fields and its digest,
+                 and the SCREEN (`state_render.screen`: each open screen, a state line per widget open or with live
+                 work, seen or not, used lately) — what each widget IS and DOES is the prefix's index (`widgets.brief.index`), cached,
                  not repeated every run. Everything else is READ when the model names it: another
                  widget by `read_widget`, the rest by `read_state(topic)` over the topics `declared.json` declares
                  (`state_topics`). No copy of the conversation. The lines owed by voice that nobody took yet are
@@ -68,26 +68,23 @@ def _open_ids() -> list[str]:
 
 
 def _on_screen() -> str:
-    """Which widgets are on screen, which one is at full screen, and which were used lately — what changes run to run.
-    What each widget is and every action it offers is the prefix's index (`widgets.brief.index`)."""
-    from nucleo.acts import show_target
+    """THE state of his screens and widgets (`state_render.screen`, plan estado-UI N1): a line per open screen, a state
+    line per widget open or with live work, seen or not; then the widgets used lately. The same text is the `screen`
+    topic, the worker's `act state` and, widget by widget, what `read_widget` reads. What each widget is and every
+    action it offers is the prefix's index (`widgets.brief.index`)."""
     from nucleo import surfaces
-    open_ids, recent = _open_ids(), list(surfaces.recent_widget_ids() or ())
-    out = [f"on screen: {', '.join(open_ids)}"] if open_ids else ["on screen: none"]
-    if full := show_target.at_full_screen():
-        out.append(f"at full screen: {full}")
-    rest = [w for w in recent if w not in open_ids]
-    return "\n".join(out + ([f"used lately: {', '.join(rest)}"] if rest else []))
+    from widgets import state_render
+    text, open_ids = state_render.screen(), _open_ids()
+    rest = [w for w in surfaces.recent_widget_ids() or () if w not in open_ids]
+    return "\n".join([text] + ([f"used lately: {', '.join(rest)}"] if rest else []))
 
 
 def front_card() -> str:
-    """The card in front of him: the one at full screen, the one in front on a phone, the only one open, else the
-    newest opened (the canvas reports its cards in the order they opened). "" with nothing open."""
-    from nucleo import canvas_focus
-    from nucleo.acts import show_target
-    from server.voice_api import open_instances
-    open_ids = [str(i) for i in open_instances() if str(i)] or _open_ids()
-    return show_target.at_full_screen() or canvas_focus.phone_front() or (open_ids[-1] if open_ids else "")
+    """The card REALLY in front of him on the screen of the turn (its document, `screen_doc.canvas`): the one at full
+    screen, else the one on top, or a phone's app in front. "" with nothing in front or the screen unknown."""
+    from widgets import screen_doc
+    c = screen_doc.canvas()
+    return (c.full or c.front) if c else ""
 
 
 def reported_screen(wid: str) -> str:
@@ -117,8 +114,8 @@ def widget_facts(wid: str, *, every_screen: bool = False) -> dict:
         actions = brief.offered_by_screen(acts, hints=True)
     else:
         actions = brief._offered_action_names(acts, hints=True, screen=reported_screen(wid))
-    return {"actions": actions,
-            "fields": brief._payload_keys(acts, every=True) if acts else "", "holds": widget_read.read(wid)}
+    return {"actions": actions, "fields": brief._payload_keys(acts, every=True) if acts else "",
+            "holds": widget_read.read(wid, with_state=every_screen)}   # FRONT: its line is SCREEN's
 
 
 def _front() -> str:
@@ -132,12 +129,8 @@ def _front() -> str:
 
 
 def _screen() -> str:
-    """Every widget open now, with its actions and what it holds (a topic: read when the model asks for it)."""
-    out = []
-    for wid in _open_ids():
-        f = widget_facts(wid)
-        out.append(f"[{wid}] actions: {', '.join(f['actions']) or 'none'}" + (f"\n{f['holds']}" if f["holds"] else ""))
-    return "\n".join(out)
+    """The `screen` topic: the same state SCREEN carries (`_on_screen`), read again now."""
+    return _on_screen()
 
 
 def _connectors() -> str:
@@ -231,6 +224,8 @@ def _blocks(budget_tokens: int) -> list[Block]:
             continue
         if text and left > 0:
             kept = text[:min(cap, left)]                # a key travels only with its line whole in what is kept
+            if len(kept) < len(text) and "\n" in kept:  # cut at a line, never inside one
+                kept = kept[:kept.rfind("\n")]
             out.append(Block(title, kept, "\n".join(k for k, line in keyed.items() if line in kept)))
             left -= len(out[-1].text)
             __import__("nucleo.conversation_host.route", fromlist=["x"]).saw(title, out[-1].text)   # S1: as read

@@ -120,8 +120,8 @@ def test_a_loaded_player_shows_its_volume():
     d = {"videoId": "x", "title": "Dune", "channel": "Warner", "paused": False, "volume": 30, "muted": False}
     assert "volume=30" in _seen("youtube", d)
     assert ", muted," in _seen("youtube", dict(d, muted=True))
-    assert "volume=" not in _seen("youtube", {"videoId": "", "volume": 70, "search_query": "q",
-                                               "search_results": [{"title": "a"}]})
+    assert "!playing" in _seen("youtube", {"videoId": "", "volume": 70, "search_query": "q",   # nothing loaded: says so
+                                            "search_results": [{"title": "a"}]})
 
 
 def test_a_written_document_shows_its_text():

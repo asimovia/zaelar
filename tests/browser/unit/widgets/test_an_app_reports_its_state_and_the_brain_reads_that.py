@@ -6,7 +6,7 @@ fields; `share0…5`, shared, for the budget) exercise it. Measured: only declar
 for the app or an instance the store holds, from the screen a one-screen app lives on, mount by mount — a replaced
 mount never reports again; an order that moved the key a field follows leaves it `?ordered` until a report acks that
 revision (the first order after a restart too), `?` past `PENDING_S`; a screen counts only while it is open and lists
-the app, read at read time, and a close forgets it; no valid report is `state unreported`, never the order; a mark is
+the app, read at read time, and a close forgets it; no valid report is a line nothing confirms, never the order; a mark is
 never a value (a title «?» stays a quoted title); a manifest's names and enum values are identifiers; one line per app
 ≤ `CLAUSE_MAX` and all of them ≤ `TOTAL_MAX`; the state lines sit in the turn's state while the cached shelf (the legend)
 stays the same bytes; the turn's and the worker's readers are one function. Disarmed (each named in the test) → red.
@@ -22,7 +22,7 @@ import pytest
 
 from voice import screens
 from widgets import state, state_decl, state_render, store
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 PROBE = {"id": "probe", "screens": "single", "actions": {},
          "state": {"order": {"video": "videoId", "paused": "paused", "muted": "muted"},
@@ -126,7 +126,7 @@ def test_an_order_is_pending_until_a_report_acks_its_revision(probe, monkeypatch
     assert not _surface()["pending"], "a no-op order left a pending"
     store.save("probe", {"videoId": "v1", "paused": False, "muted": False})
     monkeypatch.setattr(state_render, "PENDING_S", 0.0)
-    assert _surface()["unknown"] == ["playing"] and "playing=?" in state_render.clause("probe"), \
+    assert _surface()["unknown"] == ["playing"] and "playing (ordered)" in state_render.clause("probe"), \
         "a pending lived forever"
 
 
@@ -142,16 +142,16 @@ def test_a_screen_counts_only_while_it_is_open_and_its_canvas_lists_the_app(prob
     from widgets import screen_doc
     screen_doc._reset_for_tests()                                  # the report lands before the screen's document
     _snap(**FULL)
-    assert state_render.clause("probe") == "probe: state unreported", "an app no document lists spoke"
+    assert unconfirmed(state_render.clause("probe")), "an app no document lists spoke"
     show({A: ["probe"]})
-    assert state_render.clause("probe").startswith("probe@computer: playing"), "validity was decided when storing"
+    assert state_render.clause("probe").startswith("probe@computer(front): playing"), "validity was decided when storing"
     show({A: []})
-    assert state_render.clause("probe") == "probe: state unreported", "a closed app kept speaking"
+    assert unconfirmed(state_render.clause("probe")), "a closed app kept speaking"
     show({A: ["probe"]})
     _snap(mount="m2", **FULL)
     screens.detach(A)
     monkeypatch.setattr(screens, "GONE_AFTER_S", -1.0)
-    assert state_render.clause("probe") == "probe: state unreported", "a dead screen kept speaking"
+    assert unconfirmed(state_render.clause("probe")), "a dead screen kept speaking"
 
 
 def test_a_close_or_a_move_drops_the_old_report(probe, monkeypatch):
@@ -159,7 +159,7 @@ def test_a_close_or_a_move_drops_the_old_report(probe, monkeypatch):
     show({A: ["probe"]})
     show({A: []})                                                  # the screen's document closes it, then reopens it
     show({A: ["probe"]})
-    assert state_render.clause("probe") == "probe: state unreported", "a reopened app spoke with its old report"
+    assert unconfirmed(state_render.clause("probe")), "a reopened app spoke with its old report"
     _snap(mount="m2", **FULL)
     state._HELD[("probe", "probe", A)] = ["audio_blocked"]
     show({A: []})
@@ -171,9 +171,9 @@ def test_a_close_or_a_move_drops_the_old_report(probe, monkeypatch):
 
 
 def test_the_clause_is_neutral_rest_is_not_unknown_and_data_is_quoted(probe):
-    assert state_render.clause("probe") == "probe: state unreported"
+    assert unconfirmed(state_render.clause("probe"))
     _snap(playing=False, playing_id="v1", muted=True, view="home", title="x")
-    assert state_render.clause("probe") == 'probe@computer: playing_id=v1, title="x"'
+    assert state_render.clause("probe") == 'probe@computer(front): playing_id=v1, title="x"'
     _snap(n=2, full=False, title='a "b" \u0085, facts: sound_on\x07')
     assert 'title="a \\"b\\" , facts: sound_on"' in state_render.clause("probe"), "a quote or separator escaped"
     _snap(n=3, full=False, playing=True, muted=True, title="?")
@@ -182,8 +182,8 @@ def test_the_clause_is_neutral_rest_is_not_unknown_and_data_is_quoted(probe):
     state.report("probe", {"dev": A, "mount": "m9", "n": 1, "full": True, "visible": False,
                            "ack": state.stamp("probe"), "patch": {"playing": False, "muted": True, "view": "home"}})
     state.report("probe", {"dev": A, "mount": "m9", "n": 2, "ack": state.stamp("probe"), "patch": {"view": "home"}})
-    assert state_render.clause("probe") == "probe@computer(hidden): playing_id=?, title=?", \
-        "a field never reported read as rest, or a hidden mount was not marked (or a patch unhid it)"
+    assert state_render.clause("probe") == "probe@computer(hidden): playing_id=v1 (ordered)", \
+        "a field never reported read as rest, not as ordered, or a hidden mount was not marked (or a patch unhid it)"
 
 
 

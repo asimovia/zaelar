@@ -4,7 +4,7 @@ A shared app moved only by orders (the range tabs go through the same `range` ac
 what makes «the chart on your phone still shows the last month» sayable — a `show` or a `range` is `?ordered` on each
 screen until that screen has drawn it. The card says `symbol` ("" = nothing charted) and `range` after every paint.
 Two screen pairs; the rendered card through the real reporter into the real door. No network: the store is written
-as the fetch would leave it. Disarms (named in the test): the card that never reports → `state unreported`; `range`
+as the fetch would leave it. Disarms (named in the test): the card that never reports → a line nothing confirms; `range`
 following only `range` → a new quote reads as the old period confirmed.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -58,7 +58,7 @@ def test_markets_declares_its_state_and_it_is_shared():
 def test_two_screens_each_its_chart_and_a_new_quote_waits_for_each_ack(mk, a, b):
     _data, on = mk
     on(a, b)
-    assert state_render.clause("markets") == "markets: state unreported"
+    assert unconfirmed(state_render.clause("markets"))
     assert _say(a, 1, symbol="^IBEX", range="1mo") == 200 and _say(b, 1, symbol="^IBEX", range="1y") == 200
     assert state_render.clause("markets", dev=a).endswith(': symbol="^IBEX", range=1mo')
     assert state_render.clause("markets", dev=b).endswith(': symbol="^IBEX", range=1y')

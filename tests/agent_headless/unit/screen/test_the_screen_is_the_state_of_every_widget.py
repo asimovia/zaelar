@@ -1,0 +1,74 @@
+"""SCREEN is the state of his screens and of every widget, seen or not (plan estado-UI N1, V1, V2).
+
+Measured: the manager's «widget in front» was not the one in front (three fronts in six runs), the panel over the
+canvas reached nobody, of the other open widgets only the id travelled, and with no screen a widget read «state
+unreported» — music still sounding, a countdown still running, gone from the state. The operator's rule: the state is
+the WIDGET's and a screen confirms it. Now `state_render.screen()` is ONE text — SCREEN in the manager's tail, the
+`screen` topic and the worker's `act state`: a line per open screen (front, full screen, out of view, panel), then a
+line per widget open or with live work, its head saying how it is seen (one flag), what a screen reports said as it is
+and what no screen confirms said as ORDERED, marked; FRONT is the widget really in front, its line left to SCREEN.
+Disarmed (the line no screen confirms is «unreported» again; FRONT the newest opened) → red.
+"""
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from tests.on_screen import show
+
+DEV = "desktop:n1-ava"
+
+
+@pytest.fixture
+def stores(tmp_path, monkeypatch):
+    from widgets import state, store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    state._reset_for_tests()
+    store.save("musica", {"yt": {"videoId": "vid00000001", "title": "Canción X", "paused": False},
+                          "source": {"provider": "youtube"}})
+    store.save("timer", {"running": True, "target_seconds": 600, "started_at": time.time() - 30, "label": "pasta"})
+    yield
+    state._reset_for_tests()
+
+
+def _report(app, **fields):
+    from widgets import state
+    code, got = state.report(app, {"dev": DEV, "mount": "m1", "n": 1, "full": True, "visible": True,
+                                   "patch": fields, "ack": state.stamp(app)})
+    assert code == 200, got
+
+
+def test_with_no_screen_what_runs_is_said_as_ordered_never_unreported(stores):
+    from widgets import state_render
+    text = state_render.screen()
+    assert text.splitlines()[0].startswith("screen (this turn): ?"), text
+    assert 'musica(no-screen): playing (stop: pause), playing_id=vid00000001, title="Canción X" (ordered)' in text, text
+    assert 'timer(no-screen): phase=running (stop: pause), label="pasta" (ordered)' in text, text
+    assert "unreported" not in text
+    assert ("timer", "pause", "phase=running") in state_render.stops_now("timer"), "a hidden countdown is not stopped"
+
+
+def test_on_a_screen_the_canvas_the_front_and_every_widget_are_said(stores, monkeypatch):
+    from nucleo.conversation_host import memory_read
+    from nucleo.workers import state_now
+    from voice import screens
+    from widgets import state_render
+    monkeypatch.setattr(screens, "current", lambda: DEV)
+    show(DEV, ["mensajeria", "musica", "timer"], minimized=["timer"], panel="config")
+    _report("musica", playing=True, playing_id="vid00000001", muted=False, volume=80, screen="now", title="Canción X")
+    lines = state_render.screen().splitlines()
+    assert lines[0] == ("screen@computer (this turn): open mensajeria, musica, timer · front mensajeria · "
+                        "out of view timer · panel config over it"), lines
+    assert lines[1].startswith("mensajeria@computer(front)"), "the widget in front does not come right after its screen"
+    assert any(x.startswith("musica@computer(visible): playing (stop: pause)") and "(ordered)" not in x for x in lines)
+    assert any(x.startswith("timer@computer(min): phase=running") and x.endswith("(ordered)") for x in lines), lines
+    assert memory_read.front_card() == "mensajeria", "FRONT is not the widget really in front"
+    assert "app state (reported)" not in memory_read._front(), "FRONT repeats the line SCREEN carries"
+    assert memory_read.topic("screen").startswith(lines[0]) and state_now.snapshot()["screen"].startswith(lines[0])
+
+
+def test_the_state_fits_in_whole_lines(stores, monkeypatch):
+    from widgets import state_render
+    text = state_render.screen(max_chars=120)
+    assert len(text) <= 120 and text.splitlines()[-1].startswith("+") and text.endswith("more"), text

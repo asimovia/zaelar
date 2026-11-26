@@ -7,7 +7,7 @@ record's title, "" = the list) after every paint, with the revision it applied. 
 data route stamps the instance, never the base sheet. An order (`detail`, `tab`, `list`, `layout`) leaves the fields
 `?ordered` until the screen acks it. The rendered card (real `widget.js`, real reporter) feeds the real door.
 Disarms (named in the test): the route stamping the base sheet → the instance's ack never matches; the card that never
-reports → `state unreported`; the digest lines back → the order painted as the screen.
+reports → a line nothing confirms; the digest lines back → the order painted as the screen.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import pytest
 from voice import screens
 from widgets import state, state_decl, state_render, store
 from tests.browser.unit.widgets.state_card import card_page, click, deliver, mount, posts, push, settle  # noqa: F401
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 PAIRS = [("desktop:aaa", "mobile:bbb"), ("desktop:aaa", "desktop:bbb")]
@@ -82,7 +82,7 @@ def test_results_declares_its_state_and_the_digest_no_longer_paints_the_order(sh
 def test_two_screens_each_its_tab_and_record_and_an_order_waits_for_each_ack(sheet, a, b):
     r, on = sheet
     on(a, b)
-    assert state_render.clause("results") == "results: state unreported"
+    assert unconfirmed(state_render.clause("results"))
     assert _say(a, 1, tab="results", selected=ROWS[0]["title"]) == 200
     assert _say(b, 1, tab="sources", selected="") == 200
     assert state_render.clause("results", dev=a).endswith(f': selected="{ROWS[0]["title"]}"')
@@ -147,7 +147,7 @@ def test_a_record_whose_row_is_gone_is_reported_as_the_list_it_paints(sheet, car
 
 
 def test_the_digest_names_each_sheet_by_the_id_its_state_line_says(sheet):
-    """Step-3 audit P2-3: with two sheets the state line says `results::s1@computer: tab=sources` and the digest headed
+    """Step-3 audit P2-3: with two sheets the state line says `results::s1@computer(front): tab=sources` and the digest headed
     each block `── HOJA «title» ──` — the brain could not join them. The block header carries the same id."""
     r, on = sheet
     on(*PAIRS[0])

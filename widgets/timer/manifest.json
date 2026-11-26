@@ -2,7 +2,7 @@
   "id": "timer",
   "screens": "shared",
   "state": {
-    "order": {"running": "running", "target": "target_seconds", "label": "label"},
+    "order": {"running": "running", "target": "target_seconds", "label": "label", "started": "started_at", "left": "remaining"},
     "report": {
       "phase": {"type": "enum:idle|running|paused|finished", "follows": ["running", "target"], "rest": "idle", "stop": {"act": "pause", "when": "running"}},
       "label": {"type": "text:40", "follows": "label", "rest": ""}

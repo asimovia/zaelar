@@ -182,9 +182,7 @@ def read(dev=None) -> Doc | None:
 def _only() -> str:
     """The one screen that has a document, when there is exactly one (no turn named a screen and nobody holds the
     voice): «which screen» has one answer. Two or more → "" (unknown)."""
-    with _LOCK:
-        docs = list(_DOCS.values())
-    valid = [d.dev for d in docs if _valid(d) is not None]
+    valid = devs()
     return valid[0] if len(valid) == 1 else ""
 
 
@@ -223,6 +221,13 @@ def canvas(dev=None) -> Canvas | None:
         full = next((r["id"] for r in d.open if r.get("max") or r.get("fs")), "")
         out = tuple(r["id"] for r in d.open if r["vis"] == "min")
     return Canvas(d.dev, d.layout, ids, d.front, full, out, panel_over(d.dev))
+
+
+def devs() -> list[str]:
+    """Every screen whose document counts now (open, known)."""
+    with _LOCK:
+        docs = list(_DOCS.values())
+    return [d.dev for d in docs if _valid(d) is not None]
 
 
 def elsewhere(dev) -> list[dict]:

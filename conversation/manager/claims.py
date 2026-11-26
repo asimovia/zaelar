@@ -297,7 +297,7 @@ def _now_figures(conv, now: int) -> tuple[float, ...]:
         off, name = _zone(conv, t)
         local = datetime.fromtimestamp(t / 1000, tz=timezone(timedelta(minutes=off)))
         spoken = _spoken(local.hour, local.minute)
-        out += [x for x in (*conv.figures(now_block(t, off, name, None, None, ""))[0], *spoken) if x not in out]
+        out += [x for x in (*conv.figures(now_block(t, off, name, None, ""))[0], *spoken) if x not in out]
     return tuple(out)
 
 

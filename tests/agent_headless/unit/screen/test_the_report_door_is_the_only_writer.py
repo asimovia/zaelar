@@ -5,7 +5,7 @@ The door stores the document (`widgets/screen_doc.write`), hands the answers it 
 refused report (`n` back, a replaced mount, a malformed document) is refused whole, its answers too. No other product
 code calls `screen_doc.write`: a structural scan over every product file keeps it so — by the AST (a call, or a
 reference that could be called later, to `write` or the store `_DOCS`/`_GONE` through any name the module was bound
-to) AND by the text (V2-907 A6: a file that names `screen_doc` together with `.write`, a `"write"` string or `_DOCS`
+to) AND by the text (V2-907 A6: a file that names `screen_doc` together with a `.write(` call, `screen_doc.write`, a `"write"` string or `_DOCS`
 is named, so `__import__`, `importlib` and a `getattr` alias cannot slip past the AST). The word «write» in prose is
 not a reference: since every reader of the canvas reads `screen_doc.canvas` (plan estado-UI N2) the readers name the
 module too, and the root `conftest.py` (test infrastructure) resets it between tests.
@@ -94,7 +94,7 @@ def test_a_refused_report_is_refused_whole(door):
 
 #: The store's writer and its private state: no product module but the door may name them beside `screen_doc`.
 _STORE = ("write", "_DOCS", "_GONE")
-_TEXT = re.compile(r"\.write\b|[\"']write[\"']|\b(?:_DOCS|_GONE)\b")   # a reference to the writer, not the word
+_TEXT = re.compile(r"\.write\s*\(|screen_doc\.write\b|[\"']write[\"']|\b(?:_DOCS|_GONE)\b")   # the writer, not the word
 
 
 def _writers() -> list[str]:

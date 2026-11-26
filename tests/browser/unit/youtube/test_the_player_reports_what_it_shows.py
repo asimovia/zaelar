@@ -21,7 +21,7 @@ from voice import screens
 from widgets import late_report, state, state_decl, state_render, store
 from widgets.youtube import data as yt
 from widgets.youtube import sound
-from tests.on_screen import show
+from tests.on_screen import show, unconfirmed
 
 A, B = "desktop:aaa", "desktop:bbb"
 VID = "dQw4w9WgXcQ"
@@ -68,20 +68,21 @@ async def _route(n, patch, **k):
 
 def test_youtube_declares_its_state_and_derives_its_facts(player):
     assert state_decl.problem(json.load(open(yt.__file__.replace("data.py", "manifest.json")))) is None
-    assert sound.facts({"muted": False}, {"playing": True, "muted": True}) == {"audio_blocked": True, "sound_on": False}
+    assert sound.facts({"muted": False}, {"playing": True, "muted": True}) == {"audio_blocked": True, "sound_on": False,
+                                                                              "playing": False}
     assert sound.facts({"muted": True}, {"playing": True, "muted": True})["audio_blocked"] is False, \
         "his own mute read as blocked"
     assert sound.facts({"muted": False}, {"playing": True})["audio_blocked"] is False, "an unknown sound read as blocked"
 
 
 def test_the_brain_reads_the_report_and_the_digest_no_state(player):
-    assert state_render.clause("youtube") == "youtube: state unreported"
+    assert unconfirmed(state_render.clause("youtube"))
     _report(1, {"playing": True, "playing_id": VID, "muted": True, "volume": 80, "screen": "player",
                 "title": "Never Gonna"})
-    assert state_render.clause("youtube") == ('youtube@computer: playing (stop: pause), playing_id=dQw4w9WgXcQ, muted, volume=80, '
+    assert state_render.clause("youtube") == ('youtube@computer(front): playing (stop: pause), playing_id=dQw4w9WgXcQ, muted, volume=80, '
                                               'screen=player, title="Never Gonna" · facts: audio_blocked')
     _report(9, {"playing": False})
-    assert state_render.clause("youtube").startswith("youtube@computer: !playing,"), "a paused player read by omission"
+    assert state_render.clause("youtube").startswith("youtube@computer(front): !playing,"), "a paused player read by omission"
     _report(10, {"playing": True})
     digest = yt.prompt_digest()
     assert "EN EL REPRODUCTOR: «Never Gonna»" in digest
@@ -149,6 +150,6 @@ def test_two_desktops_and_two_tabs_report_where_the_player_lives(player):
     assert _report(1, {"playing": False}, mount="tab2", full=True)[0] == 200, "a second tab's full snapshot"
     assert _report(5, {"playing": True}, mount="m1")[0] == 409, "the replaced tab took the player back"
     screens.note_playing("youtube", B)
-    assert state.snapshots("youtube") == [] and state_render.clause("youtube") == "youtube: state unreported"
+    assert state.snapshots("youtube") == [] and unconfirmed(state_render.clause("youtube"))
     assert _report(1, {"playing": True}, dev=B)[0] == 200
-    assert state_render.clause("youtube").startswith("youtube@computer: playing")
+    assert state_render.clause("youtube").startswith("youtube@computer(front): playing")
