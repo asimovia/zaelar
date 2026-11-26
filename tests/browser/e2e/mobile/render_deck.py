@@ -156,21 +156,29 @@ def run(url):
 
         check("no page errors", not errors, " | ".join(errors[:4]))
 
-        deck = pg.evaluate("""() => {
-          const dock = document.querySelector('.zm-dock').getBoundingClientRect();
-          const pips = [...document.querySelectorAll('.zm-pip')].map(e => {
+        # THE PIPS LIVE ON THE HOME (operator 2026-11-26): with an app in front the row is not shown and the app
+        # reaches the dock; the top bar says where you are. They are measured on the home, then gamma comes back.
+        pips_on_card = pg.evaluate("() => getComputedStyle(document.querySelector('.zm-pips')).display")
+        check("with an app in front the pips row is not shown", pips_on_card == "none", pips_on_card)
+        pg.evaluate("() => window.__zaelarDeck.home()")
+        pg.wait_for_timeout(300)
+        home_pips = pg.evaluate("""() => [...document.querySelectorAll('.zm-pip')].map(e => {
             const r = e.getBoundingClientRect();
             return { cls: e.className, tag: e.tagName, y: r.y, h: r.height, w: r.width,
-                     bottom: r.y + r.height, label: e.getAttribute('aria-label') };
-          });
+                     bottom: r.y + r.height, label: e.getAttribute('aria-label') }; })""")
+        pg.evaluate("() => document.querySelectorAll('.zm-pip')[3].click()")
+        pg.wait_for_timeout(400)
+        deck = pg.evaluate("""() => {
+          const dock = document.querySelector('.zm-dock').getBoundingClientRect();
           const live = document.querySelector('.zm-card.live');
           const count = live && live.querySelector('.zm-count');
           const cr = count && count.getBoundingClientRect();
-          return { open: window.__zaelarDeck.list(), dockTop: dock.y, pips,
+          return { open: window.__zaelarDeck.list(), dockTop: dock.y,
                    liveId: live && live.dataset.wid, liveText: live && live.textContent,
                    count: count && { text: count.textContent, tag: count.tagName, inButton: !!count.closest('button'),
                                      visible: !!count.offsetParent, h: cr.height } };
         }""")
+        deck["pips"] = home_pips
         check("three cards open, the last one in front",
               deck["open"] == ["alpha", "beta", "gamma"] and deck["liveId"] == "gamma", json.dumps(deck["open"]))
         check("the fake widget really mounted (its module was imported and rendered)",
@@ -184,8 +192,8 @@ def run(url):
               f"dockTop={deck['dockTop']}, pips={[round(x['bottom'], 1) for x in deck['pips']]}")
         check(f"each pip's hit box is at least {MIN_TAP}px",
               all(min(x["w"], x["h"]) >= MIN_TAP for x in deck["pips"]), json.dumps(deck["pips"]))
-        check("the current card's pip is lit, the home's is not",
-              "on" in deck["pips"][3]["cls"].split() and "on" not in deck["pips"][0]["cls"].split(),
+        check("on the home, the home's pip is lit and no card's is",
+              "on" in deck["pips"][0]["cls"].split() and not any("on" in x["cls"].split() for x in deck["pips"][1:]),
               json.dumps([x["cls"] for x in deck["pips"]]))
         check("the producing card's pip carries the badge (from active_when, index 1 = beta → pip 2)",
               "prod" in deck["pips"][2]["cls"] and "prod" not in deck["pips"][1]["cls"]
@@ -211,7 +219,9 @@ def run(url):
         check("on the last card › is disabled and ‹ is not",
               bar[3]["disabled"] and not bar[1]["disabled"], json.dumps(bar))
 
-        # a tap on a pip JUMPS to its card
+        # a tap on a pip (on the home) JUMPS to its card
+        pg.evaluate("() => window.__zaelarDeck.home()")
+        pg.wait_for_timeout(300)
         pg.evaluate("() => document.querySelectorAll('.zm-pip')[1].click()")
         pg.wait_for_timeout(400)
         check("tapping the first card's pip brings the first card to front",

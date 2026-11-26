@@ -643,11 +643,10 @@ html.zm-consent-pending .zm-orb-btn, html.zm-consent-pending .zm-pwr, html.zm-co
 .zm-settings .zm-procs-t { padding: 16px 16px 6px; }
 
 /* ---------- THE PAGE SWITCHER (V2-876 P-15/P-17, shell/pips.js) ----------
-   Its own band between the card and the dock, so the pips are never painted inside a card's frame and read the same
-   over every app's background; cards and the home end above it while it shows. More than five apps: a «k/n» counter. */
-.zm-deck.has-pips .zm-card, .zm-deck.has-pips .zm-home { bottom: calc(var(--dock-h) + var(--zm-safe-b) + 30px); }
-.zm-deck .zm-pips { bottom: calc(var(--dock-h) + var(--zm-safe-b)); height: 30px; align-items: center;
-  background: var(--hb-bg-a); border-top: 1px solid var(--hb-line-subtle); }
+   On the HOME only, floating over the empty ground just above the dock: no band, no rule, no height taken. Every card
+   and the home reach the dock (operator 2026-11-26: a row between the app and the dock made every app look unfinished).
+   More than five apps: a counter of the open apps. */
+.zm-deck .zm-pips { bottom: calc(var(--dock-h) + var(--zm-safe-b)); height: 30px; align-items: center; }
 .zm-deck:not(.has-pips) .zm-pips { display: none; }   /* no app open: no row to show, no empty band over the home */
 .zm-pipn { margin-left: 6px; font: 600 12px/1 var(--sans); color: var(--hb-muted); font-variant-numeric: tabular-nums; }
 
