@@ -32,7 +32,8 @@ def _count(raw) -> int:
 def _a_queue_search(action, p, db) -> dict:
     from . import actions as _a
     n = _count(p.get("n"))
-    found = _a._a_search("search", {"query": p.get("query") or p.get("q") or "", "n": n}, db)
+    found = _a._a_search("search", {"query": p.get("query") or p.get("q") or "", "n": n,
+                                         "order": p.get("order") or ""}, db)
     if not found.get("ok"):
         return found
     band = db.get("search_results") or []

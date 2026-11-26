@@ -55,7 +55,7 @@ def _a_load(action, p, db) -> dict:
         # spinner immediately; the final load turns it off.
         db["loading"], db["loading_query"] = True, q
         _d.store.save(_d.WID, db)
-        r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db))
+        r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db), latest=_d._wants_latest(p))
         vid = r["videoId"]
         latest = r["latest"]
         if vid and not title:
@@ -128,7 +128,7 @@ def _a_add(action, p, db) -> dict:
             return _a_add_results(action, {"items": str(band + 1)}, db)   # a row he can SEE is not a new search
         db["adding"] = q                            # visible state while the network search runs
         _d.store.save(_d.WID, db)
-        r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db))
+        r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db), latest=_d._wants_latest(p))
         db["adding"] = ""
         vid = r["videoId"]
         if vid and not title:
@@ -214,7 +214,7 @@ def _a_search(action, p, db) -> dict:
     blocked = db.get("blocked_channels") or []
     bids = _d._blocked_ids(db)
     # Fetch a few extra when a filter exists, so blocking a channel does not shrink every search.
-    hits = _d._search_many(q, n + (4 if blocked else 0) + (4 if bids else 0))
+    hits = _d._search_many(q, n + (4 if blocked else 0) + (4 if bids else 0), latest=_d._wants_latest(p))
     hits, n_blocked = _d._drop_blocked(hits, blocked)
     hits = [h for h in hits if h["videoId"] not in bids]      # V2-634: the refused never come back
     hits = _ec.keep_playable(db, hits)[:n]          # V2-877 #6: nor is one offered that the player would refuse

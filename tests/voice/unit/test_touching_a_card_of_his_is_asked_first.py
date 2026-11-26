@@ -179,7 +179,7 @@ def yt(tmp_path, monkeypatch):
 
 
 def _seed_band(yt, monkeypatch, query="ronaldinho"):
-    monkeypatch.setattr(yt, "_search_many", lambda q, n=5: [
+    monkeypatch.setattr(yt, "_search_many", lambda q, n=5, **_k: [
         {"videoId": f"v{i}", "title": f"{q} {i}", "channel": "c", "published": ""} for i in range(1, 7)])
     return yt.apply_action("search", {"query": query})
 

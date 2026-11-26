@@ -226,7 +226,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
             n = 6
         db["adding"] = ch                                # visible state while the network search runs
         store.save(WID, db)
-        hits = data._search_many(ch + " últimos vídeos", n + 8)
+        hits = data._search_many(ch + " últimos vídeos", n + 8, latest=True)
         db["adding"] = ""
         want = _norm(ch)
         mine = [h for h in hits if want and (want in _norm(h.get("channel")) or _norm(h.get("channel")) in want)]

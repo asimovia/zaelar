@@ -1626,3 +1626,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 49   # same: the host words wha
 _TOTAL_MAX += 75     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 15       # 2026-11-26 (V2-950 F1, 4.645): a sweep asks by what it removes — the video card counts a saved list's videos and the list itself (`youtube/library.radius`), and the agenda's `delete_list` counts the list beside its rows
 _TOTAL_MAX += 15     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (V2-950 L1): the video card's «latest» is the call's declared `order` field (`data._wants_latest`), read by load/add/search/queue_search
+_TOTAL_MAX += 2      # same, measured
