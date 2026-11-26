@@ -66,7 +66,8 @@ def test_the_agenda_counts_the_rows_of_the_list_it_would_empty():
     from widgets.agenda import data as ag
     _lists(3)
     assert ag.radius("clear_list", {"list": "general"}) == 3
-    assert ag.radius("delete_list", {"list": "Shopping"}) == 1
+    assert ag.radius("delete_list", {"list": "Shopping"}) == 2, "the list goes too: its one row and itself"
+    assert ag.radius("delete_list", {"list": "general"}) == 3, "General is only emptied: its rows, not itself"
     assert ag.radius("clear_list", {"list": ""}) is None, "no list named: nothing to count, the handler refuses"
     assert ag.radius("clear_list", {"list": "Nowhere"}) is None
 

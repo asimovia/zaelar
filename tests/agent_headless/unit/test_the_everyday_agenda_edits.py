@@ -21,7 +21,7 @@ import datetime as dt
 
 import pytest
 
-from widgets.agenda import data as agenda, gcal, reminders
+from widgets.agenda import data as agenda, gcal, mirror, reminders
 
 TODAY = dt.date.today()
 
@@ -38,7 +38,8 @@ UNTIL = TUE + dt.timedelta(weeks=20)
 def _isolated(monkeypatch):
     patched: list[dict] = []
     monkeypatch.setattr(gcal, "svc", lambda: None)
-    monkeypatch.setattr(gcal, "_patch_series", lambda m: patched.append(dict(m)))
+    # the series' Google mirror lives in `mirror.py`, where `patch_google` reads it (`gcal` only re-exports it)
+    monkeypatch.setattr(mirror, "_patch_series", lambda m: patched.append(dict(m)))
     notices: list[tuple] = []
 
     def _sched(title, date, start, at="", before_minutes=120):

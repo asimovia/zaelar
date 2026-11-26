@@ -108,6 +108,11 @@ def _load() -> dict:
     return _prefs.overlay(db, library._ENFORCEABLE)   # his preferences are rows of the rules table (V2-806)
 
 
+def radius(action: str, payload: dict | None = None) -> int | None:
+    """What THIS call removes, for the consent rule — the seam `nucleo/acts` looks for; the count is `library.radius`."""
+    return library.radius(str(action or ""), dict(payload or {}), _load())
+
+
 def view_data(q: str = "") -> dict:
     try:
         db = _load()

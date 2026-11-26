@@ -94,11 +94,20 @@ _END_ALIASES = ("end", "endHour", "end_hour", "endAt", "horaFin", "hora_fin", "e
 _DAYS_ALIASES = ("dayOfWeek", "day_of_week", "weekday", "byday", "dia_semana", "diaSemana")
 
 
-def normalize(payload: dict) -> dict:
+def normalize(payload: dict, *, instant: bool = False) -> dict:
     """A copy of `payload` with the model's natural field names mapped onto the agenda's own — only where the
     canonical key is absent, so an explicit field always wins. `start`/`end` go to the HOUR when they look like
-    one and to the DAY when they look like a date (`end` as a date is the END of a series)."""
+    one and to the DAY when they look like a date (`end` as a date is the END of a series). `instant` (a writer
+    that declares `when`): `when` is the whole moment — its day, and its hour when it carries one — so every writer
+    of the card takes «what» and «when» in one shape (V2-950 F2)."""
     p = dict(payload or {})
+    w = p.get("when") if instant else None
+    if isinstance(w, str) and w.strip() and not any(p.get(k) for k in ("date", "time", "startTime")):
+        day, _sp, hour = w.strip().replace("T", " ", 1).partition(" ")
+        p.pop("when")
+        p["date"], hour = (day, hour[:5]) if _HHMM.match(hour[:5]) else (w.strip(), "")
+        if hour:
+            p["startTime"] = hour
 
     def _take(keys):
         for k in keys:
