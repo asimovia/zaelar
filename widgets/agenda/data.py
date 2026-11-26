@@ -235,6 +235,12 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
             writes.ASKED.reset(tok)
 
 
+def _declares(action: str, field: str) -> bool:
+    """Does this action's manifest payload declare `field`? Read from the card's own declaration, never a list here."""
+    from widgets import contract
+    return field in (contract._declared(WIDGET_ID, action) or {})
+
+
 def _apply_action(action: str, payload: dict | None = None) -> dict:
     if action in ("add_meeting", "cancel_meeting"):
         from nucleo.errands import book as _errand_book     # an errand's worker: its own meeting, its own record
@@ -244,9 +250,10 @@ def _apply_action(action: str, payload: dict | None = None) -> dict:
     if action == "move_meeting" and (payload or {}).get("day") and not payload.get("newDate"):
         payload = {**payload, "newDate": payload["day"]}   # in a move, a bare `day` is where it goes
         payload.pop("day")
-    # A move is a write too: the model names its fields the way it names a meeting's ({date, start, end}).
-    payload = series.normalize(payload) if action in ("add_meeting", "update_meeting", "move_meeting") \
-        else (payload or {})
+    # A move is a write too: the model names its fields the way it names a meeting's ({date, start, end}); so does
+    # every writer of a row, and one that declares `when` reads it as the whole instant (`series.normalize`).
+    payload = series.normalize(payload, instant=_declares(action, "when")) if action in (
+        "add_meeting", "update_meeting", "move_meeting", "add_task", "add_reminder") else (payload or {})
     if action in ("move_meeting", "update_meeting", "cancel_meeting", "open_meeting"):
         payload = edit.day_out_of_title(payload)       # «Piano del martes 2026-10-13» names that day (V2-781)
     if action == "add_task" and payload.get("date") and any(payload.get(k) not in (None, "", False, True)

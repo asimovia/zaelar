@@ -164,14 +164,16 @@ def in_the_cards_shape(payload: dict, now: _dt.datetime | None = None) -> dict:
     slots `add_meeting` and `add_task` declare — and the door refused it for a missing `notice_at`. A day and an
     hour ARE the instant; a title IS what to tell him. Slots only: a payload with neither day nor hour still asks,
     and so does one whose day or hour is not one (`instant_of`)."""
-    from .when import common_shape
-    p = common_shape(payload)                        # the card's one shape for «what» and «when»
+    p = dict(payload) if isinstance(payload, dict) else {}
     if not (p.get("notice_at") or p.get("before")):
-        at = instant_of(str(p.get("date") or "").strip(), str(p.get("time") or "").strip(), now)
+        at = instant_of(str(p.get("date") or p.get("day") or "").strip(),
+                        str(p.get("time") or p.get("startTime") or p.get("at") or "").strip(), now)
         if at:
             p["notice_at"] = at
-    if not str(p.get("commitment") or p.get("prompt") or "").strip() and str(p.get("title") or "").strip():
-        p["commitment"] = str(p["title"]).strip()
+    if not str(p.get("commitment") or p.get("prompt") or "").strip():
+        what = str(p.get("title") or p.get("text") or p.get("what") or "").strip()
+        if what:
+            p["commitment"] = what
     return p
 
 

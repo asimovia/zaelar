@@ -11,7 +11,6 @@ from . import data as _d
 from . import title_when as _tw
 from . import twins as _twins
 from . import mirror as _mirror
-from .when import common_shape as _common_shape
 
 
 def _a_drop_project(action, payload, db, _extra) -> dict:
@@ -26,7 +25,6 @@ def _a_drop_project(action, payload, db, _extra) -> dict:
 
 
 def _a_add_meeting(action, payload, db, _extra) -> dict:
-    payload = _common_shape(payload)                  # the card's one shape for «what» and «when»
     # V2-473 — the write does not INVENT. Measured in `dentist-appointment-into-agenda` round 1
     # (2026-08-29): an empty payload wrote «Cita, today, 17:00» — every field a default wearing the
     # face of success — and the reply said «Hecho.». A write with none of the real fields is an error
