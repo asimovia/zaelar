@@ -1598,3 +1598,6 @@ _PACKAGE_CEILINGS["conversation"] += 10   # 2026-11-26 (13.196): what he asked t
 _TOTAL_MAX += 17     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 6        # 2026-11-26 (2.269): «next» right after a video picked from what was found goes to the row found after it (`_a_next`)
 _TOTAL_MAX += 6      # same, measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 19   # 2026-11-26 (2.1835): a declared new mechanism — an act over a state that was already so says `already` in its receipt (`circuit.already_so`, read before the act): asked to pause what is paused, the answer is that it was
+_PACKAGE_CEILINGS["widgets"] += 15       # 2026-11-26 (2.137): a read of the messaging card waits a bounded time for the real mailbox (`views/archive._fill_within`); the ask goes on behind it and indexes for the next read
+_TOTAL_MAX += 36     # same, measured

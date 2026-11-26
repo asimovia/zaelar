@@ -113,6 +113,8 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
         return _is_task(card, action)
     from nucleo.acts import data_ops
     box: dict = {}                                         # the end state the door opened for this act
+    from nucleo import circuit
+    was = await asyncio.to_thread(circuit.already_so, card, action, payload)   # read before the act changes it
     res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload, spec_box=box))
     res = res if isinstance(res, dict) else {}
     ok = res.get("ok") is not False and not res.get("error")
@@ -126,6 +128,7 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     heard = ok and done.get("done") != "unmet" and producers.starts_production(card.split("::", 1)[0], action)
     return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got, **done,
                                                    **({"says": SOUND} if heard else {}),   # he hears it: nothing to say
+                                                   **({"already": True} if ok and was else {}),   # it was so before
                                                    "on_screen": await asyncio.to_thread(on_screen, card)},
                       _text_evidence(f"widget:{card}", got) if ok else ())
 
