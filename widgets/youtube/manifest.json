@@ -117,7 +117,7 @@
       "worker": false,
       "direct": true,
       "effects": ["present.mount"],
-      "hint": "lists candidates to choose, plays none; to put one on: load; several to watch: queue_search",
+      "hint": "lists to choose, plays none; one: load; a few: queue_search",
       "desc": "BUSCAR vídeos para elegir: pinta hasta n resultados NUMERADOS en el INICIO del widget (reemplaza la búsqueda anterior; NUNCA toca la cola ni el reproductor). Desde ahí play_result reproduce uno. Si pide PONER varios no es esto: es queue_search.",
       "payload": {
         "query": "qué buscar, en lenguaje natural",
