@@ -70,14 +70,14 @@ def _push(s, m: dict, cal: str) -> tuple[dict | None, str]:
         from . import recur
         res = s.create_event({**m, "rrule": recur.to_rrule(m["repeat"])}, cal)
         if not res.get("ok"):
-            return None, f"refused: {str(res.get('error') or '')[:160]}"
+            return None, reason_of(res)
         m["googleSeriesId"] = res["meeting"].get("googleId") or ""
         m["googleCalendarId"] = res["meeting"].get("googleCalendarId") or cal
         m["googleReminders"] = res["meeting"].get("googleReminders") or ""
         return m, ""
     res = s.create_event(m, cal)
     if not res.get("ok"):
-        return None, f"refused: {str(res.get('error') or '')[:160]}"
+        return None, reason_of(res)
     enriched = res["meeting"]
     # V2-722 — `created` TRAVELS WITH THE ROW, like the reminder does: it is the only thing that tells a row this
     # engine just wrote from one that has been in his calendar for weeks, and Google's answer does not carry it.
@@ -112,14 +112,13 @@ def repush(s, db: dict, limit: int = 5) -> bool:
             else:
                 settle(m)
             continue
-        answered = True
         try:
-            pushed, _why = _push(s, dict(m), m.get("googleCalendarId") or cal)
+            pushed, why = _push(s, dict(m), m.get("googleCalendarId") or cal)
         except Exception as e:  # noqa: BLE001 — it stays pending for the next try
             logger.debug(f"agenda: re-push of {m.get('title')!r} failed: {e!r}")
-            pushed, answered = None, False
+            pushed, why = None, "error"
         if pushed is None:
-            hold(m, answered=answered)
+            hold(m, answered=why.startswith("refused"))    # a wait that doubles only when Google answered no
             continue
         pushed.pop("mirrorPending", None)
         settle(pushed)
@@ -146,7 +145,7 @@ def commit_meeting(db: dict, m: dict, status: dict | None = None, calendar_id: s
 
     `calendar_id` is the calendar he named for THIS write (`calendar_named`); empty → his default calendar.
     `status`, when given, is FILLED with whether the Google mirror happened: `{"mirrored": bool, "reason": str}`,
-    reason one of `not_connected` · `refused: <what Google said>` · `error: <exception>`. Keeping the local write is
+    reason one of `not_connected` · `refused: <what Google said>` · `error: <no answer, or an exception>`. Keeping the local write is
     right; keeping it SILENTLY is not — the caller turns a refusal into an offer to reconnect (principle: a provider
     is a preference, and what needs his choice is an offer in the reply, never a dead stop or a quiet divergence).
     """
@@ -383,4 +382,5 @@ def _migrate_on_connect(s, ag, store) -> None:
 
 # An edit's mirror and the wait owed after a refusal live beside the other mirror readings; reached here by every
 # caller (`gcal.patch_google`, `gcal.hold`).
-from .mirror import RETRY_CEIL_S, RETRY_FLOOR_S, RETRY_NO_ANSWER_S, _patch_series, _settled, due, hold, patch_google, settle  # noqa: E402,F401
+from .mirror import (  # noqa: E402,F401
+    RETRY_CEIL_S, RETRY_FLOOR_S, RETRY_NO_ANSWER_S, _patch_series, _settled, due, hold, patch_google, reason_of, settle)

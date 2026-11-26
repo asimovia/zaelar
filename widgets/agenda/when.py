@@ -176,3 +176,38 @@ def by_current_time(rows: list[dict], payload: dict) -> list[dict]:
     except Exception:  # noqa: BLE001 — an unreadable hour narrows nothing
         return rows
     return [m for m in rows if str(m.get("startTime") or "")[:5] == str(want or "")[:5]]
+
+
+#: Where the card's writers read WHAT a row is: the card's own `title`, then the names its other writes give it (a
+#: task's `task`/`item`, a notice's `commitment`) and the plain ones a model reaches for (`text`, `what`).
+WHAT_KEYS = ("title", "task", "item", "text", "what", "commitment")
+#: …and WHEN: the day, the hour, or `when` — the whole instant in one value (`YYYY-MM-DD HH:MM`, ISO 8601).
+DAY_KEYS = ("date", "day")
+HOUR_KEYS = ("time", "startTime", "at")
+
+
+def common_shape(payload: dict | None) -> dict:
+    """ONE shape for «what» and «when» across the card's writers (`add_task`, `add_meeting`, `add_reminder`): the call
+    with `title`, `date`, `time` and `startTime` filled from whichever of the card's names for them it carries. A
+    whole instant in `when` is its day and its hour; any other `when` is a day for the resolvers to read. A key that
+    arrived filled is never overwritten. Measured: «what» and «when» had a different name in each writer, and the
+    model, generalising from the one it knew, was refused by the next."""
+    p = dict(payload) if isinstance(payload, dict) else {}
+
+    def first(keys):
+        return next((str(p[k]).strip() for k in keys if isinstance(p.get(k), (str, int, float)) and str(p[k]).strip()), "")
+    if (what := first(WHAT_KEYS)) and not first(("title",)):
+        p["title"] = what
+    w = first(("when",))
+    if w and not first(DAY_KEYS + HOUR_KEYS):
+        m = re.match(r"^\s*(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}:\d{2}))?", w)
+        p["date"], hour = (m.group(1), m.group(2) or "") if m else (w, "")
+        if hour:
+            p["time"] = hour
+    day, hour = first(DAY_KEYS), first(HOUR_KEYS)
+    if day and not first(("date",)):
+        p["date"] = day
+    for k in ("time", "startTime"):
+        if hour and not first((k,)):
+            p[k] = hour
+    return p

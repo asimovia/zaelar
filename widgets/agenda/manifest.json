@@ -82,10 +82,12 @@
   "usage": "Añade citas con add_meeting (title+date+startTime[+endTime]; opcionales attendees/location/category/notes/allDay; cada cita crea su aviso ~2h antes; una de día entero, a las 9:00 ese día) y TAREAS sin hora con add_task. Una cita que SE REPITE es UNA sola: add_meeting con repeat:'weekly'|'daily'|'monthly', days:'martes' y until:'AAAA-MM-DD'. Con una cita: open_meeting(title[,date]) ABRE SU FICHA en pantalla y close_meeting la cierra (no cierra la agenda). update_meeting cambia título (newTitle), descripción (notes), lugar, quién viene, estado o su repetición. move_meeting cambia día (newDate), hora (newTime) o fin (endTime o duration) — en una que se repite, CON date = SOLO ese día («el piano del martes que viene pásalo al miércoles» → date del martes + newDate), sin date = toda la serie. cancel_meeting la borra; en una que se repite: date = anula SOLO ese día, from = la termina desde ese día («a partir de noviembre»), whole:true = borra la serie entera — y si el título nombra VARIAS citas sueltas, whole:true las borra todas («quítalas todas», «kill all entries like this»). set_reminder mueve el aviso de una cita, y SIN title + con date pone avisos a todas las citas de ese día. Estado de tareas: done/snooze/not_now/drop (taskId). Para VACIARLA ENTERA y para siempre usa clear_all (confirma; nunca tires elementos de uno en uno). Para limpiar UN TRAMO usa clear_range con from y to (fechas habladas valen: «hoy», «mañana», «el lunes») — «esta semana» es from=lunes to=domingo. Si dice «menos X» o «excepto X», eso va en keep, que admite un nombre suelto («el kickoff») o {title, date, time} cuando nombre una hora («lo de mañana a las 15h» → {date:«mañana», time:«15:00»}). clear_all NO sabe conservar nada: cualquier orden con una excepción es clear_range. Para CAMBIAR LA VISTA («la agenda de hoy/mañana», «enséñame el jueves», «vista semanal», «vista de mes», «la lista de lo que viene») usa show_day con day=hoy|mañana|<día>|semana|mes|lista — es la ÚNICA forma de mover lo que se ve; reabrir el widget siempre abre por hoy. Los detalles de cada cita (hora, aviso, quién viene, si está confirmada, notas) los tienes en su digest cuando la agenda está abierta, así que contéstalos sin preguntar. Para ENLAZAR con Google Calendar usa connect: deja el widget en el paso de conectar y tú le dices que pulse el botón — el permiso lo da él en la ventana de Google, tú no puedes. ▸ TAREAS (la otra sección de este widget, la personal del operador — NO los procesos del agente): add_task(title[, list, date, time]) apunta una; sin `list` va a «General». Las listas se crean con add_list(name) y se nombran por NÚMERO o por nombre indistintamente: «la lista 2», «la compra». Dentro de una lista, cada ítem tiene su NÚMERO tal como lo ve en pantalla, así que «el ítem 2 de la compra» es task='2' + list='la compra' — el digest de este widget te da esos números, úsalos. done/delete_task/update_task(newTitle|date|time|newList|status) operan sobre un ítem; clear_list VACÍA una lista (confirma) y delete_list se la lleva entera (confirma); rename_list la renombra. Para ABRIR la sección de tareas o una lista concreta usa show_tasks(list) — es la única forma, reabrir el widget abre por la agenda.",
   "actions": {
     "add_meeting": {
+      "hint": "puts an appointment on a day and hour",
       "direct": true,
       "desc": "añade una cita/reunión al día, SOLO cuando él pide apuntarla/reservarla. «Búscame un hueco / encuéntrame 45 minutos libres / ¿cuándo puedo verle?» es una PREGUNTA, no una cita.",
       "how": "Se contesta con la hora libre y NO se apunta nada hasta que él diga «resérvalo / apúntalo» — crea SOLA su aviso por defecto (~2h antes), no hace falta pedirlo; si pide el aviso OTRO día o a otra hora («avísame el miércoles», «el día antes») va en `remind` de ESTA misma cita, nunca en otra cita llamada «Aviso»; acepta también quién viene, dónde, categoría y notas. Si SE REPITE («todos los jueves», «cada semana hasta junio», «los martes y jueves») es UNA sola cita con `repeat` + `days` + `until`: nunca la apuntes suelta ni metas la repetición en category o notes. Si DURA VARIOS DÍAS (unas vacaciones, un viaje, «del 20 de diciembre al 4 de enero») es UNA sola cita `allDay` con `date` = primer día y `until` = último día, sin `repeat`",
       "payload": {
+        "when": "YYYY-MM-DD HH:MM — the whole instant, instead of date + time (optional)",
         "title": "string",
         "date": "YYYY-MM-DD (hoy si se omite)",
         "startTime": "HH:MM",
@@ -126,6 +128,7 @@
       }
     },
     "find_free": {"done_when": {"door": "answer", "reads": "its answer is the product: what it found or summed up, read nowhere else"},
+      "hint": "finds free time; changes nothing",
       "direct": true,
       "desc": "FINDS FREE TIME on a day or across days («find me a free 45 minutes tomorrow afternoon», «five free days in her vacation», «¿cuándo puedo verle?»): returns it and books NOTHING",
       "payload": {
@@ -143,6 +146,7 @@
       ]
     },
     "set_reminder": {
+      "hint": "moves an appointment's notice",
       "direct": true,
       "desc": "mueve el AVISO de una cita («avísame a mediodía»); SIN title y CON date pone avisos a TODAS las citas de ese día («avisos para todas las citas del jueves»)",
       "ref": "title",
@@ -173,16 +177,23 @@
         ]
       }
     },
-    "add_reminder": {"done_when_unreadable": "the notice lives in the engine's scheduler, which no clause of the card reads",
+    "add_reminder": {"done_when": {"widget": "agenda", "collection": "reminders", "where": {"title~": "{commitment?}", "date": "{date}", "startTime": "{startTime}"}},
+      "hint": "a notice with no appointment: what + when",
       "direct": true,
       "desc": "un AVISO suelto, sin cita («recuérdame el miércoles renovar el seguro», «avísame en una hora»): el instante lo das tú en `notice_at`; si es para una CITA, va en `remind` de add_meeting",
       "payload": {
-        "notice_at": "YYYY-MM-DD HH:MM — cuándo suena el aviso (instante absoluto, OBLIGATORIO)",
+        "title": "string — what to remind him of, in his words (the same as commitment)",
+        "date": "the day it rings, as add_task takes it (with time, instead of notice_at)",
+        "time": "HH:MM — the hour it rings (with date)",
+        "when": "YYYY-MM-DD HH:MM — the whole instant, instead of date + time (optional)",
+        "notice_at": "YYYY-MM-DD HH:MM — when the notice rings (or date + time, or when)",
         "commitment": "string — qué hay que recordarle, con sus palabras (opcional)",
         "commitment_at": "YYYY-MM-DD HH:MM — cuándo ocurre lo que se recuerda, si lo dijo (opcional): el aviso nunca cae después"
       }
     },
     "dedupe_meetings": {"done_when_unreadable": "which copy of each appointment stays is the card's choice, so no clause names it beforehand",
+      "hint": "keeps one of each repeated appointment",
+      "fans_out": true,
       "direct": true,
       "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias. Con title/date solo toca esas; sin nada, colapsa todos los duplicados del calendario",
       "ref": "title",
@@ -194,6 +205,7 @@
       "confirm_q": "¿Dejo una de cada cita repetida y borro las copias?"
     },
     "cancel_meeting": {
+      "hint": "cancels an appointment (one day of a series)",
       "direct": true,
       "desc": "cancela/elimina una cita. Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»);",
       "how": "`whole: true` = todo lo que el título nombra: la serie, o TODAS las citas sueltas que casen cuando lo pide en plural («quítalas todas», «all entries like this»); sin nada y con varias distintas, pregunta. Se lleva sus copias idénticas (para dejar UNA de varias duplicadas: dedupe_meetings)",
@@ -231,6 +243,7 @@
       }
     },
     "restore_meeting": {"done_when": {"widget": "agenda", "collection": "meetings", "where": {"title~": "{title}"}},
+      "hint": "brings back the last cancelled appointment",
       "direct": true,
       "desc": "DEVUELVE la última cita cancelada («restáurala», «deshaz eso», «vuelve a ponerme la del dentista»): la cita tal cual estaba, el día de una serie que se quitó, o la serie que se terminó antes. Sin argumentos deshace la última cancelación",
       "payload": {
@@ -239,6 +252,7 @@
       "confirm": false
     },
     "open_meeting": {"done_when_unreadable": "the card does not report which appointment is open",
+      "hint": "opens one appointment's card; changes nothing",
       "direct": true,
       "desc": "ABRE LA FICHA de una cita en pantalla, en su día («ábreme la cita del dentista», «enséñame el piano del martes», «qué pone en la reunión de mañana»). Solo muestra: no cambia nada",
       "ref": "title",
@@ -257,6 +271,7 @@
       "payload": {}
     },
     "done": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "status": "done"}},
+      "hint": "marks a task done",
       "direct": true,
       "positional": true,
       "desc": "marca una tarea como HECHA. Identifícala por su número en la lista («la 2 de la compra»), por su nombre, o por taskId si lo tienes",
@@ -267,6 +282,7 @@
       }
     },
     "drop": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "status": "dropped"}},
+      "hint": "takes a task out of the plan; keeps it",
       "direct": true,
       "positional": true,
       "desc": "descarta una tarea del plan sin borrarla ni marcarla hecha (queda fuera de la vista). Para QUITARLA de la lista de verdad es delete_task",
@@ -275,6 +291,7 @@
       }
     },
     "snooze": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "snoozedUntil!": ""}},
+      "hint": "puts a task off to later",
       "direct": true,
       "positional": true,
       "desc": "aplaza una tarea a otro momento",
@@ -283,6 +300,7 @@
       }
     },
     "not_now": {"done_when_unreadable": "it only adds to a count the card keeps for coaching, which no clause compares with what it was",
+      "hint": "he avoids this task now; keeps it",
       "direct": true,
       "positional": true,
       "desc": "el operador la evita ahora (señal de coaching, no la quita)",
@@ -291,6 +309,7 @@
       }
     },
     "drop_project": {"done_when": {"widget": "agenda", "collection": "projects", "where": {"id": "{projectId}", "status": "frozen"}},
+      "hint": "freezes a project and drops its tasks",
       "direct": true,
       "desc": "congela un proyecto entero y descarta sus tareas pendientes",
       "payload": {
@@ -301,6 +320,7 @@
       "fans_out": true
     },
     "clear_all": {"done_when": {"widget": "agenda", "collection": "meetings", "count": 0},
+      "hint": "DELETES the whole agenda: tasks and appointments",
       "direct": true,
       "desc": "VACÍA la agenda ENTERA y para siempre: todas las tareas, todos los proyectos y TODAS las citas, de cualquier fecha. Solo cuando pida dejarla vacía «del todo»/«por completo»/«hoy y siempre». Para limpiar UN TRAMO (esta semana, estos días), y sobre todo si dice «menos…» o «excepto…», usa clear_range: clear_all no sabe conservar nada",
       "payload": {},
@@ -308,6 +328,7 @@
       "confirm_q": "¿Vacío la agenda entera? Es permanente."
     },
     "clear_range": {"done_when_unreadable": "the stretch keeps what he names in `keep`, and one clause cannot read «all gone but those»",
+      "hint": "DELETES the appointments of a range of days",
       "direct": true,
       "desc": "Borra las citas de UN TRAMO de fechas, conservando las que él nombre. Es la acción de «limpia esta semana», «quita todo lo de estos días» y, sobre todo, de cualquier orden con «menos» o «excepto». `from`/`to` admiten fechas habladas (hoy, mañana, el lunes); `keep` es lo que NO se toca, como nombre suelto o como {title, date, time}",
       "payload": {
@@ -319,6 +340,7 @@
       "confirm_q": "¿Borro las citas de ese tramo? Es permanente."
     },
     "show_day": {"done_when_unreadable": "a spoken day or view («el jueves», «la semana que viene») is resolved by the card, so no template names the view and day it reports",
+      "hint": "shows a day or a view; changes nothing",
       "effects": ["present.mount"],
       "direct": true,
       "desc": "CAMBIA EL DÍA O LA VISTA que se está viendo en la agenda («muéstrame mañana», «el jueves», «la semana», «el mes», «la lista»). No modifica ningún dato: solo mueve lo que se ve. Es obligatoria para eso — mostrar el widget de nuevo lo abre siempre por HOY",
@@ -337,10 +359,12 @@
       "safe": true
     },
     "add_task": {
+      "hint": "writes a task of his in a list",
       "direct": true,
       "positional": true,
       "desc": "apunta una TAREA del operador (no una cita, no un proceso tuyo): algo que él tiene que hacer. Sin `list` va a la lista «General»; con `list` (número o nombre) va a esa. `date`/`time` solo si los dice — una tarea sin hora es normal y no se planifica sola. Una tarea NO se repite: si algo va «todos los jueves de 15:30 a 16:15» es una CITA que se repite (add_meeting con repeat), aunque él la llame tarea",
       "payload": {
+        "when": "YYYY-MM-DD HH:MM — the whole instant, instead of date + time (optional)",
         "title": "string — lo que hay que hacer, tal como lo dijo",
         "list": "número o nombre de la lista («2», «la compra»); sin él, General",
         "date": "«mañana», un día de la semana o YYYY-MM-DD (opcional)",
@@ -371,6 +395,7 @@
       }
     },
     "move_meeting": {
+      "hint": "moves an appointment's day, hour or length",
       "direct": true,
       "desc": "CAMBIA EL DÍA, LA HORA O LA DURACIÓN de una cita («pásame el dentista al jueves», «la reunión a las 10», «que dure hasta las cinco») — el aviso se mueve con ella.",
       "how": "Si se REPITE: con `date` mueve SOLO ese día; sin `date`, la serie entera",
@@ -408,6 +433,7 @@
       }
     },
     "update_meeting": {
+      "hint": "changes an appointment's details, not its time",
       "direct": true,
       "desc": "cambia los DETALLES de una cita que ya existe: si la otra parte la ha confirmado («el dentista ya me lo ha confirmado» → status=confirmed), quién viene, dónde, categoría, notas o su título. NO mueve la fecha ni la hora — para eso está move_meeting. También cambia su REPETICIÓN: `repeat`/`days`/`until` para ponerla o cambiarla, solo `until` para alargarla o acortarla, `repeat: none` para que deje de repetirse",
       "ref": "title",
@@ -450,6 +476,7 @@
       }
     },
     "invite": {
+      "hint": "emails an appointment's invitation",
       "lane": "invite",
       "desc": "MANDA LA INVITACIÓN de una reunión a alguien por correo — «¿me puedes mandar el enlace por mail?», «mándale la invitación a Ivan», «invita a marta@empresa.com». Si la cita está en el calendario, la invitación la manda el propio calendario y le llega como una invitación que puede ACEPTAR desde el suyo (Gmail, Apple o el que use); si no, se le manda por correo con el fichero .ics adjunto. `who` admite una dirección tal cual, el nombre de un contacto, o varios",
       "payload": {
@@ -468,6 +495,7 @@
       "done_when_unreadable": "the calendar provider sends the invitation; no echo of it reaches this widget"
     },
     "accept_proposal": {
+      "hint": "accepts an appointment someone proposed",
       "consent_class": "calendar.invite_agreed",
       "effects": ["external.send"],
       "done_when_unreadable": "the confirmation travels back to whoever proposed it (their agent or their channel); no echo of it reaches this widget",
@@ -477,6 +505,7 @@
       }
     },
     "decline_proposal": {"done_when_unreadable": "the answer travels back to whoever proposed it; no echo of it reaches this widget",
+      "hint": "declines an appointment someone proposed",
       "direct": true,
       "desc": "RECHAZA una cita propuesta que estaba esperando el visto bueno del operador. No se crea nada en el calendario y se cierra la gestión",
       "payload": {
@@ -484,6 +513,7 @@
       }
     },
     "rsvp_meeting": {
+      "hint": "answers an invitation he received",
       "lane": "invite",
       "desc": "RESPONDE a una invitación que te ha enviado otra persona («acepta la reunión con Laura», «di que no voy»). Viaja a Google Calendar y el organizador lo ve. NO es lo mismo que update_meeting con status, que es una nota tuya sobre si la OTRA parte confirmó. Solo vale para citas venidas de Google en las que figuras como invitado",
       "ref": "title",
@@ -499,6 +529,7 @@
       "done_when_unreadable": "the answer travels to the calendar provider; this widget does not read the organiser's copy"
     },
     "set_default_calendar": {"done_when_unreadable": "the default calendar is kept with the card's connection, which its view does not show",
+      "hint": "picks the Google calendar new rows go to",
       "direct": true,
       "desc": "elige en qué calendario de Google se crean las citas nuevas cuando el operador tiene varios",
       "payload": {
@@ -506,6 +537,7 @@
       }
     },
     "update_task": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"title~": "{newTitle}"}},
+      "hint": "changes an existing task",
       "direct": true,
       "positional": true,
       "desc": "CAMBIA una tarea que ya existe: renombrarla (newTitle), ponerle o quitarle día/hora, moverla a otra lista (newList) o volver a dejarla pendiente. Identifícala por su NÚMERO en la lista o por su nombre",
@@ -521,6 +553,7 @@
       }
     },
     "delete_task": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}"}, "expect": "absent"},
+      "hint": "deletes one task (it can be restored)",
       "direct": true,
       "positional": true,
       "desc": "BORRA una tarea de su lista («quita el pan de la compra», «borra el ítem 2»). Se hace SIN preguntar y al momento; queda en la papelera, así que un error se arregla con restore. No es marcarla hecha: para eso está done",
@@ -532,6 +565,7 @@
       "confirm": false
     },
     "restore": {"done_when": {"any": [{"widget": "agenda", "collection": "tasks", "where": {"title~": "{what}"}}, {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{what}"}}]},
+      "hint": "brings back the last deleted tasks",
       "direct": true,
       "desc": "DEVUELVE lo último que se borró de las tareas («restáuralo», «deshaz eso», «vuelve a ponerme la lista de la compra»). Sin argumentos deshace el último borrado; con `what` el más reciente que se llame así. Devuelve la fila tal cual estaba, con su mismo número",
       "payload": {
@@ -540,6 +574,7 @@
       "confirm": false
     },
     "add_list": {"done_when": {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{name}"}, "expect": "added"},
+      "hint": "creates a task list",
       "direct": true,
       "desc": "CREA una lista de tareas nueva («hazme una lista de la compra», «una lista para el viaje»), CON lo que va dentro si lo dice («una lista de la compra: leche, huevos y pan» → `items`).",
       "how": "Queda numerada y con su propio identificador; si ya existe una con ese nombre, devuelve esa y le añade lo que falte",
@@ -550,6 +585,7 @@
       "confirm": false
     },
     "rename_list": {"done_when": {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{newName}"}},
+      "hint": "renames a task list",
       "direct": true,
       "positional": true,
       "desc": "cambia el NOMBRE de una lista de tareas",
@@ -560,6 +596,8 @@
       }
     },
     "clear_list": {"done_when_unreadable": "the list is named by its name or number, which only the card maps to its rows",
+      "hint": "DELETES every task in a list; the list stays",
+      "fans_out": true,
       "direct": true,
       "positional": true,
       "desc": "VACÍA una lista de tareas: se lleva todos sus ítems y la lista se queda. «Vacía la compra», «bórralo todo de la lista 2». Nunca sin decir CUÁL",
@@ -571,6 +609,8 @@
       "confirm_q": "¿Vacío la lista «{item}»? Se van todos sus ítems."
     },
     "delete_list": {"done_when_unreadable": "the list is named by its name or number, which only the card maps to its rows",
+      "hint": "DELETES a task list with its tasks",
+      "fans_out": true,
       "direct": true,
       "positional": true,
       "desc": "BORRA una lista de tareas ENTERA, con sus ítems. La lista «General» no se borra: se vacía",
@@ -582,6 +622,7 @@
       "confirm_q": "¿Borro la lista «{item}» entera, con todo lo que tiene dentro?"
     },
     "show_tasks": {"done_when": {"widget": "agenda", "field": "report.view", "is": "tasks"},
+      "hint": "opens the tasks section; changes nothing",
       "effects": ["present.mount"],
       "direct": true,
       "positional": true,
@@ -660,6 +701,15 @@
       "label": "title",
       "from": "view",
       "key": "meetings",
+      "ops": [
+        "list"
+      ]
+    },
+    "reminders": {
+      "id": "id",
+      "label": "title",
+      "from": "view",
+      "key": "systemTasks",
       "ops": [
         "list"
       ]

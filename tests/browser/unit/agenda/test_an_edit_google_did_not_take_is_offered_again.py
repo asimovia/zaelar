@@ -30,7 +30,7 @@ class _Cal:
     def patch_event(self, meeting, changes):
         self.patches.append(changes.get("startTime"))
         if self.refuse:
-            return {"ok": False, "error": "503 backendError"}
+            return {"ok": False, "status": 503, "error": "503 backendError"}
         return {"ok": True, "meeting": {**changes, "source": "google"}}
 
 
@@ -318,3 +318,28 @@ def test_an_edit_google_did_not_take_is_said_in_the_answer(gcal, monkeypatch, ac
     cal.refuse = False
     _store_rows([_row()])
     assert "mirror" not in ag.apply_action(action, payload), "taken: nothing to say"
+
+
+def test_a_row_whose_answer_carries_no_status_was_never_answered(gcal, monkeypatch):
+    """The connector answers a network failure as `{ok: False}` with no `status`: that is no answer from Google, so the
+    row is tried again after the short fixed wait and its doubling does not grow — only an HTTP status is a refusal."""
+    cal = _Cal(refuse=False)
+    cal.patch_event = lambda m, c: {"ok": False, "error": "could not reach Google Calendar: network unreachable"}
+    monkeypatch.setattr(gcal, "svc", lambda: cal)
+    db = {"meetings": [{**_row(), "patchPending": True}], "google": {}}
+    gcal.repush(cal, db)
+    row = db["meetings"][0]
+    assert row["retryAt"] - gcal.clock["t"] == gcal.RETRY_NO_ANSWER_S and "retryGap" not in row, row
+
+    class _Creates(_Cal):
+        def __init__(self, answer):
+            super().__init__()
+            self.answer = answer
+
+        def create_event(self, m, c):
+            return dict(self.answer)
+    for answer, doubles in (({"ok": False, "error": "network unreachable"}, False),
+                            ({"ok": False, "status": 403, "error": "forbidden"}, True)):
+        db = {"meetings": [{"title": "Yoga", "date": AHEAD, "startTime": "08:00", "mirrorPending": True}], "google": {}}
+        gcal.repush(_Creates(answer), db)
+        assert ("retryGap" in db["meetings"][0]) is doubles, (answer, db["meetings"][0])

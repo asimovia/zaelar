@@ -233,6 +233,7 @@
       }
     },
     "delete_playlist": {
+      "fans_out": true,
       "done_when": {"widget": "musica", "collection": "playlists", "where": {"title~": "{playlist}"}, "expect": "absent"},
       "direct": true,
       "desc": "borra una lista entera (todas sus canciones)",

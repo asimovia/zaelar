@@ -23,4 +23,10 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     for k in ("date", "newDate") + (("from",) if action == "cancel_meeting" else ()):   # there `from` is a DAY
         if isinstance(p.get(k), str) and p[k].strip():
             p[k] = _resolve_date(p[k], at=at)
+    if action == "add_reminder":                  # the row it owes: what it recalls, on the day and hour it rings
+        from . import notice
+        n = notice.in_the_cards_shape(dict(payload or {}))
+        if (b := notice.bound(n))["verdict"] == "met":
+            p.update(commitment=str(n.get("commitment") or n.get("prompt") or "").strip()[:120],
+                     date=b["at"][:10], startTime=b["at"][11:16])
     return action, p

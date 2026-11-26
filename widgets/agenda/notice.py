@@ -70,13 +70,13 @@ def bound(payload: dict, now: _dt.datetime | None = None) -> dict:
         at = thing + _dt.timedelta(seconds=off)
     if at is None:
         return {"verdict": "asked", "at": "", "why": "no moment to ring at"}
-    if thing is not None and at >= thing:
+    if thing is not None and at > thing:                # AT the moment of the thing is a notice, after is not
         return {"verdict": "asked", "at": "", "why": "it would ring after the thing it announces"}
     if at <= now:
         if at.date() != now.date():
             return {"verdict": "cannot", "at": "", "why": "that day is already gone"}
         at = now + _dt.timedelta(seconds=SOON_S)
-        if thing is not None and at >= thing:
+        if thing is not None and at > thing:
             return {"verdict": "cannot", "at": "", "why": "the thing is about to happen"}
     return {"verdict": "met", "at": at.strftime("%Y-%m-%d %H:%M"), "why": ""}
 
@@ -164,27 +164,40 @@ def in_the_cards_shape(payload: dict, now: _dt.datetime | None = None) -> dict:
     slots `add_meeting` and `add_task` declare — and the door refused it for a missing `notice_at`. A day and an
     hour ARE the instant; a title IS what to tell him. Slots only: a payload with neither day nor hour still asks,
     and so does one whose day or hour is not one (`instant_of`)."""
-    p = dict(payload) if isinstance(payload, dict) else {}
+    from .when import common_shape
+    p = common_shape(payload)                        # the card's one shape for «what» and «when»
     if not (p.get("notice_at") or p.get("before")):
-        at = instant_of(str(p.get("date") or p.get("day") or "").strip(),
-                        str(p.get("time") or p.get("startTime") or p.get("at") or "").strip(), now)
+        at = instant_of(str(p.get("date") or "").strip(), str(p.get("time") or "").strip(), now)
         if at:
             p["notice_at"] = at
-    if not str(p.get("commitment") or p.get("prompt") or "").strip():
-        what = str(p.get("title") or p.get("text") or p.get("what") or "").strip()
-        if what:
-            p["commitment"] = what
+    if not str(p.get("commitment") or p.get("prompt") or "").strip() and str(p.get("title") or "").strip():
+        p["commitment"] = str(p["title"]).strip()
     return p
 
 
 def _a_add_reminder(action, payload, db, _extra) -> dict:
     """The agenda's `add_reminder`: a notice with no appointment, its moment in `notice_at` (or `before` +
-    `commitment_at`, or the card's own `date` + `time`). No moment → `asked`, never guessed from words."""
+    `commitment_at`, or the card's own `date` + `time`). No moment → `asked`, never guessed from words.
+
+    The notice is a ROW of the card's `reminders` (read from the scheduler, `systemTasks`): it is named by what it
+    recalls, so the row says that and not the instruction the job carries, and the answer is the row — `title`, `date`,
+    `startTime`, `id` — which its `done_when` reads back. The same words at the same instant are one notice: the
+    second ask answers the job that is there, `already: true` (the appointment notice's twin rule, `reminders._twin`)."""
     p = in_the_cards_shape(payload)
     if not (p.get("notice_at") or p.get("before")):
         return {"ok": False, "verdict": "asked", "say": "widgets.agenda.notice_when",     # the question is the card's
                 "error": "no moment to ring at: give notice_at (or a date and a time that are a day and an hour)"}
     from nucleo.pulse import scheduler as _sched
-    r, verdict = schedule(_sched.create, {**p, "prompt": p.get("commitment") or p.get("prompt") or ""})
-    return {"ok": bool(r.get("ok")), "verdict": verdict, "display": r.get("display") or "",
-            **({} if r.get("ok") else {"error": r.get("error") or "not scheduled"})}
+    from .reminders import _twin
+    what = str(p.get("commitment") or p.get("prompt") or "").strip()[:120]
+
+    def _once(prompt, when, name="", repeat=""):
+        if (jid := _twin(name, when, origin="cron")):
+            return {"ok": True, "id": jid, "display": when, "already": True}
+        return _sched.create(prompt, when, name=name, repeat=repeat)
+    r, verdict = schedule(_once, {**p, "prompt": what, "name": what})
+    if not r.get("ok"):
+        return {"ok": False, "verdict": verdict, "error": r.get("error") or "not scheduled"}
+    at = str(r.get("display") or "")
+    return {"ok": True, "verdict": verdict, "display": at, "id": r.get("id"), "title": what,
+            "date": at[:10], "startTime": at[11:16], **({"already": True} if r.get("already") else {})}

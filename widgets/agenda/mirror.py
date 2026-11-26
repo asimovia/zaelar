@@ -115,10 +115,16 @@ def patch_google(m: dict, status: dict | None = None) -> bool:
         if r.get("status") in _GONE:
             m.pop("patchPending", None)              # nothing left there to patch: the pull brings the deletion
             return False
-        return _settled(m, _failed(st, f"refused: {str(r.get('error') or '')[:160]}"))
+        return _settled(m, _failed(st, reason_of(r)))
     for k, v in r["meeting"].items():
         m[k] = v
     return _settled(m, True)
+
+
+def reason_of(res: dict) -> str:
+    """Why Google does not have a write, from the connector's answer: `refused: …` when Google ANSWERED (an HTTP
+    status), `error: …` when it never did (no network). Only a refusal lengthens the wait (`hold(answered=)`)."""
+    return f"{'refused' if (res or {}).get('status') else 'error'}: {str((res or {}).get('error') or '')[:160]}"
 
 
 def _failed(st: dict, reason: str) -> bool:
