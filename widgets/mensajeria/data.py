@@ -270,3 +270,20 @@ def __getattr__(name: str):
 # `nucleo/acts/act_policy.py`, `nucleo/pending_work.py` and `widgets/text_home.py` look for them on `data.py`.
 from .consent_hooks import (  # noqa: E402,F401
     held_row, consent_scope, pending_rows, claim_text, recent_facts, recipients_of, needs_of)
+
+
+def facts(order: dict, report: dict, store: dict) -> dict:
+    """What the card shows as its ORDER and its store say it (plan estado-UI N1), for the state line with no screen
+    to confirm it: the conversation open (its name, as the header reads it, with its channel), the face, the platform
+    tab and the mailbox folder on the mail tab. A letter open is said by its face only: its subject is the mailbox's."""
+    plat, chat = str(order.get("platform") or ""), order.get("chat") if isinstance(order.get("chat"), dict) else {}
+    out = {"platform": plat or "all", "folder": str(order.get("folder") or "INBOX")[:40] if plat == "email" else ""}
+    if chat.get("chatId"):
+        th = ((store or {}).get("threads") or {}).get(f"{chat.get('platform')}|{chat.get('chatId')}") or {}
+        out["thread_open"] = f"{str(th.get('name') or chat['chatId']).strip()[:48]} ({chat.get('platform')})"
+        out["screen"] = "group" if th.get("isGroup") else "thread"
+    elif order.get("mail"):
+        out["screen"] = "letter"
+    else:
+        out.update(thread_open="", screen="mail" if plat == "email" else "chats" if plat else "list")
+    return out
