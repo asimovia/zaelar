@@ -143,6 +143,7 @@ def add_chats(platform: str, ev: dict) -> dict:
     if one:
         db["updated"] = _svc._now()
         return _svc.save(db)
+    _follow_unread(db, platform, ev.get("chats") or [])
     if len(rows) > CHAT_INDEX_MAX:
         keep = sorted(rows.values(), key=lambda r: -float(r.get("ts") or 0))[:CHAT_INDEX_MAX]
         idx["rows"] = {r["chatId"]: r for r in keep}
@@ -157,6 +158,29 @@ def add_chats(platform: str, ev: dict) -> dict:
     idx.pop("asked_at", None)
     db["updated"] = _svc._now()
     return _svc.save(db)
+
+
+def _follow_unread(db: dict, platform: str, chats: list) -> int:
+    """The inbox follows the platform's unread counter. A chat row says how many of its messages are still unread
+    up to its last message (`unread`, absolute: the trailing N); pending items of that chat up to that moment beyond
+    the newest N were read on another device or answered there, so they leave. Items newer than the row are kept
+    (they arrived after the platform's snapshot), and an unknown counter (None) touches nothing. This is the
+    read-elsewhere signal a live read receipt carries, recovered from state when the receipt itself was missed."""
+    gone = 0
+    for c in chats:
+        n, cid = c.get("unread"), str(c.get("chatId") or "")
+        if not cid or not isinstance(n, int) or isinstance(n, bool) or n < 0:
+            continue
+        upto = float(c.get("ts") or 0)
+        mine = [it for it in db.get("items", []) if it.get("platform") == platform and str(it.get("chatId")) == cid
+                and float(it.get("ts") or 0) <= upto]
+        if len(mine) <= n:
+            continue
+        keep = {id(it) for it in sorted(mine, key=lambda it: -float(it.get("ts") or 0))[:n]}
+        drop = {id(it) for it in mine if id(it) not in keep}
+        db["items"] = [it for it in db.get("items", []) if id(it) not in drop]
+        gone += len(drop)
+    return gone
 
 
 def drop_chats(platform: str, chat_ids) -> dict:

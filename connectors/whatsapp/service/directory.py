@@ -166,13 +166,19 @@ async def chat_people(known: set, pages: int = CHAT_PAGES) -> list[dict]:
     return out
 
 
+def _count(v) -> int | None:
+    """The chat's unread counter as the bridge holds it, or None when the bridge was never told one — an unknown
+    counter is not «nothing unread», and the inbox reconciles pending messages against a known one."""
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
 def _chat_row(c: dict) -> dict | None:
     """A chat-book row in the platform-agnostic shape of `ingest.publish_chats`."""
     cid = str(c.get("id") or "").strip()
     if not cid:
         return None
     return {"chatId": cid, "name": str(c.get("name") or cid.split("@")[0]),
-            "kind": "group" if c.get("isGroup") else "person", "unread": int(c.get("unread") or 0),
+            "kind": "group" if c.get("isGroup") else "person", "unread": _count(c.get("unread")),
             "ts": float(c.get("ts") or 0), "preview": str(c.get("preview") or ""),
             "mediaType": str(c.get("mediaType") or ""), "fromMe": bool(c.get("fromMe")),
             "archived": bool(c.get("archived")), "pinned": bool(c.get("pinned")), "muted": bool(c.get("muted")),

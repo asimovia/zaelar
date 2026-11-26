@@ -5158,6 +5158,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/mensajeria/test_a_platform_opens_on_its_chat_list.py",
                                   "tests/connectors/unit/messaging/test_a_connector_pages_its_chat_list.py",
                                   "tests/browser/unit/mensajeria/test_a_group_is_one_model_on_every_platform.py"]},
+        {"id": "4.634", "title": "The messaging card follows the platforms: reading it (or asking about messages) asks every connected platform's first page, bounded (disarmed: no refresh → red); the inbox's conversations are ordered by their last message, not by urgency (disarmed: no sort → red); a platform's unread counter retires pending messages read elsewhere, and an unknown counter touches nothing (disarmed: no reconcile, or unknown read as 0 → red)",
+            "ch": UNIT, "paths": ["tests/browser/unit/mensajeria/test_the_chat_list_follows_the_platform.py"]},
         {"id": "4.253", "title": "WhatsApp's past arrives once, at pairing — the phone is never walked — and the linked device is Zaelar",
             "ch": UNIT, "paths": ["tests/connectors/unit/whatsapp/test_the_phone_is_never_walked_and_the_device_is_zaelar.py"]},
         {"id": "4.254", "title": "Downloaded media leaves the device after the operator's window (14 days by default); the message keeps saying what was there",

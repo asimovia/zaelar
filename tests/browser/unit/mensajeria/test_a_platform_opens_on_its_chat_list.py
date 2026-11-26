@@ -41,8 +41,9 @@ def _chat(cid, hours_ago, **kw):
             "ts": time.time() - hours_ago * 3600, "unread": kw.pop("unread", 0), **kw}
 
 
-def _asks():
-    return data.load_db().get("pending_chats") or []
+def _asks(platform="telegram"):
+    """Reading the card asks every connected platform (`chatlist.refresh`); these cases follow one platform."""
+    return [o for o in data.load_db().get("pending_chats") or [] if o.get("platform") == platform]
 
 
 def test_entering_a_platform_asks_its_first_page_once():

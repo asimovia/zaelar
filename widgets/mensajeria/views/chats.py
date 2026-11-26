@@ -88,8 +88,12 @@ def _group_chats(items: list) -> list:
         # A chat belongs in the summary as soon as ONE of its messages does — the alternative silently buries a
         # message addressed to him under a chat whose other traffic is noise (V2-607).
         g["highlight"] = g["highlight"] or bool(it.get("highlight"))
-        g["last"] = it   # most recent by appearance order; the store has no timestamp
+        if float(it.get("ts") or 0) >= float(g["last"].get("ts") or 0):
+            g["last"] = it   # the chat's newest pending message (legacy rows without `ts` keep appearance order)
     rank_to_urg = {0: "alta", 1: "media", 2: "baja"}
+    # Newest activity first, as the platform's own list: a chat that moved today is never under one from last month
+    # because the older one was ranked more urgent. Stable, so rows without a time keep their appearance order.
+    order.sort(key=lambda k: -float(by_key[k]["last"].get("ts") or 0))
     chats = []
     for i, key in enumerate(order, 1):
         g = by_key[key]

@@ -19,7 +19,7 @@ LIST_PLATFORMS = ("whatsapp", "telegram")
 RECENT_H = 72
 PAGE = 20
 MIN_SHOWN = 10
-REFRESH_S = 300          # entering a platform again refreshes the first page at most this often
+REFRESH_S = 60           # showing the card (or a platform) refreshes each first page at most this often
 ASK_TIMEOUT_S = 45       # an unanswered ask stops counting as «loading» after this
 
 
@@ -111,6 +111,20 @@ def ask(db: dict, platform: str, *, older: bool = False) -> bool:
     db.setdefault("pending_chats", []).append({"platform": platform, "before": before, "limit": PAGE})
     idx["asked_at"] = time.time()
     return True
+
+
+def refresh(db: dict) -> bool:
+    """The card is being read (shown, or asked about): every connected platform's first page is asked again, so
+    the list follows the platform — newest chats, last message, unread counters — instead of the snapshot taken the
+    last time he entered that platform. Bounded by `ask` (REFRESH_S, one ask in flight); the screen never waits for
+    it: what is stored is drawn now and the answer updates it in place. A platform not connected is not asked —
+    nothing would drain the order. Returns whether anything was queued."""
+    plats = db.get("platforms") or {}
+    asked = False
+    for p in LIST_PLATFORMS:
+        if (plats.get(p) or {}).get("status") == "connected":
+            asked = ask(db, p) or asked
+    return asked
 
 
 def _rows(db: dict, platform: str) -> list[dict]:

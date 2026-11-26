@@ -1603,3 +1603,6 @@ _PACKAGE_CEILINGS["widgets"] += 15       # 2026-11-26 (2.137): a read of the mes
 _TOTAL_MAX += 36     # same, measured
 _PACKAGE_CEILINGS["conversation"] += 14   # 2026-11-26 (13.195): a declared new mechanism, measuring first — a voice with no word that the provider heard whole is said (`heard_empty`, `empty_margin_ms`); the discard there is behind `empty_discard`, off until measured
 _TOTAL_MAX += 15     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 33       # 2026-11-26 (4.634): the messaging card follows the platforms — reading it or asking about messages asks each connected platform's chat list again (`chatlist.refresh`), and the inbox is ordered by last activity (`views/chats._group_chats`)
+_PACKAGE_CEILINGS["connectors"] += 30    # same (4.634): a platform's absolute unread counter retires pending messages read elsewhere (`store/sync._follow_unread`); an unknown WhatsApp counter stays unknown (`directory._count`)
+_TOTAL_MAX += 63     # same, measured
