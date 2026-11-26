@@ -114,15 +114,16 @@ _ask = _model       # the seam: the suite keeps every line offline by replacing 
 
 def word(fact: str, *, examples: tuple = (), about: str = "", fallback: str = "", seat: str = SEAT,
          system: str = "") -> str:
-    """`fact` worded for his ear, in his language. `examples`: lines that show the tone; `about`: what he asked for, in
-    his words, so the line can name it. With no answer in time → `fallback`. Blocking: call it off the loop
+    """`fact` worded for his ear, in his language — the language of his words (`about`) when they tell, else the
+    account's. `examples`: lines that show the tone; `about`: what he asked for, in his words, so the line can name it. With no answer in time → `fallback`. Blocking: call it off the loop
     (`word_soon`) or from a worker thread."""
     fact = " ".join(str(fact or "").split())
     if not fact:
         return fallback
     try:
-        from i18n import langs
-        language = str(getattr(langs.current_language(), "name", "") or "his language")
+        from i18n import langs, spoken_lang
+        heard = spoken_lang.language_of(about) if about else ""    # the turn's language: his words, when they tell
+        language = str(getattr(langs.spec(heard) if heard else langs.current_language(), "name", "") or "his language")
         user = f"FACT: {fact}"
         if about:
             user += f"\nWHAT HE ASKED FOR, in his words: «{str(about)[:200]}»"
