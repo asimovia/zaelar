@@ -1641,3 +1641,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 8    # 2026-11-27 (V2-950 follo
 _TOTAL_MAX += 8      # same, measured
 _PACKAGE_CEILINGS["nucleo/llm"] += 4    # 2026-11-27 (V2-950 follow-up, 2.959): one model call resolves its route once — `_client_ready` returns it, `_client_for` takes it
 _TOTAL_MAX += 4      # same, measured
+_PACKAGE_CEILINGS["observability"] += 4    # 2026-11-27 (V2-950 follow-up, 2.950): the session heartbeat starts in a blank context, never the one of whoever emitted first
+_TOTAL_MAX += 4      # same, measured

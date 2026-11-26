@@ -3671,7 +3671,7 @@ DOMAINS: list[dict] = [
         {"id": "2.147", "title": "The messaging usage names the unread toggle with the other read-state actions",
             "ch": UNIT,
             "paths": ["tests/browser/unit/mensajeria/test_the_usage_names_the_unread_toggle.py"]},
-        {"id": "2.950", "title": "One mail poll is ONE IMAP login shared by its steps (V2-950 L4): a step outside a poll keeps its own, a connection that broke mid-step is replaced for the next one, and the service loop opens one session per poll (disarmed: `_imap` ignoring the session, or the loop not opening one → red)",
+        {"id": "2.950", "title": "One mail poll is ONE IMAP login shared by its steps (V2-950 L4): a step outside a poll keeps its own, a connection that broke mid-step is replaced for the next one, and the service loop opens one session per poll (disarmed: `_imap` ignoring the session, or the loop not opening one → red); no task a step starts carries the poll's session past it (the session heartbeat starts in a blank context)",
             "ch": UNIT,
             "paths": ["tests/connectors/unit/email/test_a_poll_logs_in_once.py"]},
         {"id": "2.144", "title": "An on-demand mail order wakes the email connector instead of waiting out its poll",

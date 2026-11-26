@@ -459,6 +459,7 @@ def _start_heartbeat(info: dict) -> None:
     _stop_heartbeat()
     try:
         import asyncio
+        import contextvars
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
@@ -470,9 +471,12 @@ def _start_heartbeat(info: dict) -> None:
             loop = _loop
             if loop is None:
                 return
-            loop.call_soon_threadsafe(lambda: _heartbeat.update({"task": loop.create_task(_heartbeat_loop(info))}))
+            loop.call_soon_threadsafe(lambda: _heartbeat.update({"task": loop.create_task(_heartbeat_loop(info),
+                                                                                           context=contextvars.Context())}))
             return
-        _heartbeat["task"] = loop.create_task(_heartbeat_loop(info))
+        # A blank context: the session's heartbeat lives as long as the session, so it never carries the context of
+        # whoever emitted first (a mail poll's lent IMAP session, a turn's trace).
+        _heartbeat["task"] = loop.create_task(_heartbeat_loop(info), context=contextvars.Context())
     except Exception:  # noqa: BLE001
         pass          # no loop at all (startup, a test) — no heartbeat to launch, and none needed
 
