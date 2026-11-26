@@ -313,3 +313,17 @@ def roll_notices(wait_s: float = 2.0) -> bool:
 def on_calendar_connected() -> None:
     """Called by `connectors/calendar/server_api.py` right after OAuth consent completes (body in `gcal.py`)."""
     gcal.on_calendar_connected()
+
+
+def facts(order: dict, report: dict, store: dict) -> dict:
+    """The face its ORDER last pushed (plan estado-UI N1), for the state line with no screen: a day, a lens of the
+    calendar, or his task lists — as the card lands it (`widget.js`, the pushed view). Nothing pushed says nothing."""
+    v, t = (store or {}).get("view") or {}, (store or {}).get("tasksView") or {}
+    if float(t.get("at") or 0) > float(v.get("at") or 0):
+        return {"view": "tasks", "date_shown": ""}
+    want, anchor = str(v.get("sel") or ""), str(v.get("anchor") or "")
+    if len(want) == 10 and want[4] == "-":
+        return {"view": "day", "date_shown": want}
+    if want == "month":
+        return {"view": "month", **({"date_shown": anchor[:7]} if len(anchor) == 10 else {})}
+    return {"view": want} if want in ("week", "list") else {}
