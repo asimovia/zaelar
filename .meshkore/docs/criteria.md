@@ -204,6 +204,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  `no_change`; a moved row's line says where it was. A sure `corrects_last` onto ANOTHER row of the card's last act
  runs the card's own undo first (`undo_of`), once. — since 2026-11-12 · nodes 2.1725 · `widgets/agenda/edit.py`,
  `widgets/agenda/sweep.py`, `widgets/ref_day.py`.
+- **CRIT-C3d · An edit that finds no appointment asks which.** Move, update, cancel and remind over a selector that matches no row refuse with the «ask him which» mark (`widgets.contract.ASKS_WHICH`) and that day's appointments (else the next ones) as `candidates` (`edit.not_found`): no other act of that answer runs, never a retry with a looser selector onto another row. — since 2026-11-27 (V2-950 T3) · nodes 4.662 · `widgets/agenda/edit.py`, `widgets/agenda/actions.py`, `widgets/agenda/notice_actions.py`.
 - **CRIT-C3c · A correction onto the other row is ONE unit, whatever the model emitted.** The card's last act being
  corrected is recorded at the door and one door question asks which kind of correction it is (`correction_kind`:
  another item · a different change · undo only, asked only on that turn); once the turn's acts landed the card's END

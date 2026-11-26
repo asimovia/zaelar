@@ -219,6 +219,20 @@ def missing(db: dict, payload: dict) -> str:
     return "no encuentro esa cita en la agenda — dime el título tal como está apuntada (y la fecha si hay varias)"
 
 
+def not_found(db: dict, payload: dict) -> dict:
+    """The refusal when no row matches an edit (move, update, cancel, remind): a QUESTION to him (`ASKS_WHICH`), so
+    no other act of this answer runs until his next words, with that day's appointments to name one by — else the
+    next ones. Without the mark the model retried with a looser selector until another row fit, and moved the
+    dentist instead of Thursday's meeting (V2-950 T3)."""
+    from widgets.contract import ASKS_WHICH
+    raw = str(payload.get("date") or "").strip()
+    day = _resolve_date(raw) if raw else ""
+    rows = sorted(db.get("meetings", []), key=lambda m: (str(m.get("date") or ""), str(m.get("startTime") or "")))
+    rows = [m for m in rows if (str(m.get("date") or "") == day if day else str(m.get("date") or "") >= _today())]
+    return {"ok": False, "error": missing(db, payload), **ASKS_WHICH,
+            "candidates": [f"«{m.get('title')}» {m.get('date', '')} {m.get('startTime', '')}".strip() for m in rows][:8]}
+
+
 def _day_of(m: dict, payload: dict) -> str:
     """The day the operator means: the one he said, else the series' next day, else the row's own."""
     raw = str(payload.get("date") or "").strip()

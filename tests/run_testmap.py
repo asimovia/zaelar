@@ -5728,6 +5728,12 @@ DOMAINS: list[dict] = [
                                   "call on a readable end state is `slots_unfilled` in his language (es, en); one that "
                                   "declares `fills` is refused before it runs",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_view_that_cannot_see_an_effect_cannot_deny_it.py"]},
+        # V2-950 T3: an agenda edit that matches no row is a question (`asks: which`) with that day's rows. Disarm: the
+        # mark removed from `edit.not_found` and the cancel branch → red.
+        {"id": "4.662", "title": "An agenda edit that finds no appointment asks which: move, update, cancel and remind "
+                                  "refuse with `asks: which` and that day's rows, in es and en, and a second act of "
+                                  "that answer is held",
+            "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_an_edit_that_finds_nothing_asks_which.py"]},
         {"id": "4.513", "title": "The timer's phase is what each screen's countdown shows (V2-884 C8 step 5): the card says `phase` (idle · running · paused · finished) and `label` after every paint — finished the second its own count reaches zero, while the store still says running; `set`/`pause`/`start`/`reset` are `?ordered` on each screen until it acks (the phase follows both `running` and the target); two screen pairs; disarmed → red",
             "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_reports_its_phase.py"]},
         {"id": "4.474", "title": "The empty act is a class (V2-879): `imagenes.add {images}` (declared `items`) answered "
