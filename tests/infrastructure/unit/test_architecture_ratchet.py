@@ -1596,3 +1596,5 @@ _TOTAL_MAX += 4      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (4.470): the phone's mini-player at the card's foot while something sounds (`controls.miniBar`), and a found row picked by its number, uri, name or owner
 _PACKAGE_CEILINGS["conversation"] += 10   # 2026-11-26 (13.196): what he asked to hear is not talked over — an act's receipt says `sound` and the reply of that run is written, never spoken; a waiting reply never goes out between a batch leaving the inbox and its run
 _TOTAL_MAX += 17     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 6        # 2026-11-26 (2.269): «next» right after a video picked from what was found goes to the row found after it (`_a_next`)
+_TOTAL_MAX += 6      # same, measured
