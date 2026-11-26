@@ -275,14 +275,14 @@ def _a_play_result(action, p, db) -> dict:
 
 
 def _a_add_results(action, p, db) -> dict:
-    # V2-632 — «añade los tres primeros a la cola» / «añádelos todos». Payload: items="1,2,3" | [1,2,3] |
-    # "all" (or a single n). The queue gets rows in the same shape `add` writes, so play_item/next/remove
-    # keep working on them untouched.
+    # V2-632 — «add the first three» / «add them all». Payload: items="1,2,3" | [1,2,3] | "all" (or a single n).
+    # The queue gets rows in the same shape `add` writes, so play_item/next/remove keep working on them.
     res = db.get("search_results") or []
     if not res:
         return {"ok": False, "error": "no_results", "message": say("youtube", "say_no_results_now", "There are no search results right now.")}
     raw = p.get("items", p.get("item", p.get("n", "")))
-    idxs = _rr.indices(res, raw)        # numbers, «all», or the rows he named (2026-10-14, `result_refs`)
+    # numbers, «all», the rows he named (`result_refs`), or a count: «add five of them» = the first five listed
+    idxs = _rr.indices(res, raw) or list(range(1, min(len(res), int(c)) + 1) if (c := str(p.get("count") or "")).isdigit() else [])
     if not idxs:
         return {"ok": False, "error": "no_items", "count": len(res),
                 "message": say("youtube", "say_which_to_add", "Tell me which ones to add (numbers, or «all»).")}

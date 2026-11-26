@@ -99,8 +99,9 @@
     },
     "add": {
       "direct": true,
+      "hint": "«add to the queue X» by name or link; what plays stays",
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
-      "desc": "añade UNO O VARIOS vídeos a la LISTA (pega el texto con todos los enlaces en 'url', o 'urls' como lista, o un nombre a buscar) — nunca reproduce solo",
+      "desc": "AÑADE A LA COLA un vídeo por su nombre («añade a la cola un vídeo de X», «pon después X» → query) o uno o varios enlaces (el texto con todos en 'url', o 'urls' como lista) — nunca reproduce solo",
       "payload": {
         "url": "URL(s) de youtube.com/youtu.be — puede llevar VARIOS enlaces en el mismo texto (opcional)",
         "query": "nombre del vídeo a buscar (opcional)",
@@ -555,6 +556,8 @@
       }
     },
     "add_results": {
+      "direct": true,
+      "hint": "queues rows ALREADY listed: items \"1,3\" | \"all\" | count",
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "añade resultados de la búsqueda a la COLA sin reproducir: items=\"1,3\" o \"all\" («añade los tres primeros» → items:\"1,2,3\")",
       "payload": {
@@ -562,8 +565,10 @@
       }
     },
     "queue_search": {
+      "direct": true,
+      "hint": "«put on a few of X»: starts the first now, the rest follow",
       "done_when": {"all": [{"widget": "youtube", "field": "report.playing_id", "expect": "changed"}, {"widget": "youtube", "field": "report.playing", "is": "true"}]},
-      "desc": "pon VARIOS vídeos SEGUIDOS: busca, pone los n primeros en la COLA y arranca el primero («ponme unos cuantos vídeos de X»)",
+      "desc": "CAMBIA lo que suena por VARIOS vídeos SEGUIDOS de un tema: busca, ARRANCA el primero y deja los demás detrás («ponme unos cuantos vídeos de X»). «Añade a la cola…» y «pon después…» NO son esto: son add, que no toca lo que suena",
       "payload": {
         "query": "qué vídeos, en lenguaje natural",
         "n": "cuántos a la cola (2-10, def 5) (opcional)"
