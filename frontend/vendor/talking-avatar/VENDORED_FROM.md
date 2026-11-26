@@ -9,4 +9,6 @@
   - the renderer is injected (the engine draws its own non-human faces, upstream's 3D human head is not used);
   - `observeStream()` only LISTENS to a stream the page already plays — it never plays audio itself;
   - `unlock()` resumes the audio context from a user gesture.
+  - `options.context` lends it the page's own AudioContext (it then never opens or closes one), and `capturing()` says
+    whether audio of the observed stream is reaching the model.
 - Used by `frontend/app/presence/` (V2-928).

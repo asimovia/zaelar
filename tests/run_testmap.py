@@ -5437,6 +5437,12 @@ DOMAINS: list[dict] = [
                                  "head, once per caption segment; «no te preocupes», «si quieres», «nobody» are neither. "
                                  "Disarm: the old speech bob",
             "ch": UNIT, "paths": ["tests/browser/unit/presence/test_the_face_nods_to_say_yes.py"]},
+        {"id": "4.635", "title": "The face moves its lips on the phone too (V2-928): the lip sync listens on the SESSION's audio "
+                                 "graph (services/audio.js, resumed in the taps that start and wake the voice) and never opens "
+                                 "or closes a context of its own — mobile WebKit left that one suspended and the mouth still; "
+                                 "with no level to read while the agent speaks, the mouth moves from the «speaking» state. "
+                                 "Disarm: the lent context ignored → a private one is opened",
+            "ch": UNIT, "paths": ["tests/browser/unit/presence/test_the_face_speaks_on_the_phone.py"]},
         {"id": "4.566", "title": "The agent's face (V2-928): every face of the catalogue draws at rest, speaking and thinking; "
                                  "Porcelain is the default; every label of Settings ▸ Presence is in both bundles; the rig "
                                  "is never a statue (idle actions, speech accents). Disarm: life.js off → a statue",

@@ -15,7 +15,7 @@
 import { h } from "../core/dom.js?v=2";
 import { createEffect, createSignal } from "../core/reactive.js?v=2";
 import * as store from "../core/store.js?v=2";
-import { onBotStream } from "../services/audio.js?v=2";
+import { onBotStream, context as audioContext } from "../services/audio.js?v=2";
 import { presenceOn, presenceFace, presenceCustom, syncPresence, DEFAULT_FACE } from "./state.js?v=1";
 import { faceById } from "./catalog-api.js?v=1";
 import { createFace } from "./face.js?v=1";
@@ -45,7 +45,9 @@ export function PresenceLayer({ covered = null } = {}) {
     const live = presenceOn();
     document.body.classList.toggle("hb-presence-on", live);
     if (live && !face) {
-      face = createFace(host, { lipSync: true, entry: currentEntry(), className: "hb-presence-cv" });
+      // The lip sync listens on the SESSION's audio graph (audio.js: opened and resumed inside the tap that starts the
+      // voice, revived and rebuilt with it) — never a context of its own, which mobile WebKit leaves suspended.
+      face = createFace(host, { lipSync: true, context: audioContext, entry: currentEntry(), className: "hb-presence-cv" });
       unsub = onBotStream((s) => (s ? face.observe(s) : face.detach()));
       const unlock = () => face && face.unlock();
       document.addEventListener("pointerdown", unlock, { once: true });

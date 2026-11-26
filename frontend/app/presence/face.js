@@ -47,6 +47,9 @@ export function drawTongue(ctx, G, color) {
   ctx.restore();
 }
 
+/** A speaking mouth with no level to read: two slow beats, the jaw between a third and most of the way open. */
+export const babble = (t) => ({ aa: 0.2 + 0.55 * Math.abs(Math.sin(t * 9.4)) * (0.65 + 0.35 * Math.sin(t * 2.3)) });
+
 export function createFace(host, opts = {}) {
   const rig = createRig();
   let look = lookOf(opts.entry), mood = "listening", hearing = false, speakingHint = false, alpha = 1, scale = opts.scale || 0.3;
@@ -71,7 +74,11 @@ export function createFace(host, opts = {}) {
       const dt = Math.min(now - last, 50); last = now;
       const f = getFrame();
       if (lookSource) { try { rig.setLook(lookSource(now)); } catch (_) {} }   // «look at me» pulls on this frame
-      const r = rig.update(dt, { ...f, mode: f.mode === "speaking" || speakingHint && !avatar ? "speaking" : f.mode, hearing });
+      // The engine says the agent is speaking but no level can be read (no stream, or a graph that hears silence): the
+      // mouth still moves, from the «speaking» state alone — never frozen while the agent talks.
+      const blind = speakingHint && !(avatar && avatar.capturing());
+      const r = rig.update(dt, blind ? { ...f, visemes: babble(now / 1000), mode: "speaking", hearing }
+        : { ...f, mode: f.mode === "speaking" ? "speaking" : f.mode, hearing });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       if (W > 4 && H > 4 && alpha > 0.01) {
@@ -95,7 +102,7 @@ export function createFace(host, opts = {}) {
     // Loaded only for the live face: the model (≈1 MB) is fetched once and cached by the browser.
     const ready = import("../../vendor/talking-avatar/TalkingAvatar.js").then(({ TalkingAvatar }) => {
       if (disposed) return;
-      avatar = new TalkingAvatar({ container: host, createRenderer, onError: (e) => console.warn("[presence]", e && e.message ? e.message : e) });
+      avatar = new TalkingAvatar({ container: host, createRenderer, context: opts.context, onError: (e) => console.warn("[presence]", e && e.message ? e.message : e) });
       view = avatar.view;
       if (pendingStream) avatar.observeStream(pendingStream).catch(() => {});
     });
