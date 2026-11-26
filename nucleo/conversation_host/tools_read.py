@@ -68,7 +68,8 @@ def _text_evidence(source: str, data) -> tuple[Evidence, ...]:
 def _search(args: dict, find: Callable) -> ToolResult:
     res = find(str(args.get("query") or ""), proposal="web_search", judge=None)
     rows = res.source_rows()
-    data = {"answer": res.answer, "candidates": res.rows()[:8], "sources": rows[:8], "route": res.route}
+    data = {"answer": res.answer, "answered": bool(res.answer), "candidates": res.rows()[:8], "sources": rows[:8],
+            "route": res.route}
     ev = _text_evidence("search:" + ",".join(str(r.get("url") or r.get("name") or "") for r in rows[:4]),
                         {"answer": res.answer, "candidates": data["candidates"]})
     if res.failure:

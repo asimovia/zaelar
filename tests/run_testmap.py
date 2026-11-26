@@ -723,6 +723,11 @@ DOMAINS: list[dict] = [
                                 "cobrar dos veces",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/test_the_same_search_twice_is_not_two_searches.py"]},
+        # V2-950 A1: a fact search whose rung brought pages and no answer spends ONE more call on the next rung, and
+        # the receipt says `answered`. Disarm: the rows-only rung closing the chain again → red.
+        {"id": "4.661", "title": "A fact search with pages and no answer asks one more rung; the receipt says answered",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/test_a_search_without_an_answer_asks_one_more_rung.py"]},
         # 2026-08-28 — contadas las anomalías de las 44 filas del marcador: `payload JSON inválido` sale **18
         # veces**, más del DOBLE que la siguiente firma, y el mensaje era literalmente eso: ni qué tenía de
         # inválido ni qué se leyó. El worker reintenta lo mismo tres y cuatro veces. Y la causa más probable
