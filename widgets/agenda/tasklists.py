@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 import time
 
-from .when import _strip_accents, _resolve_date, _resolve_time, _today
+from .when import _strip_accents, _resolve_date, _resolve_time, _today, common_shape as _when_shape
 from widgets.agenda import task_read as _task_read  # split out (refactor2710-99)
 
 
@@ -187,7 +187,8 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         return {"ok": True, "list": lst["id"], "listNo": lst["no"]}
 
     if act == "add_task":
-        title = str(p.get("title") or p.get("task") or p.get("item") or "").strip()
+        p = _when_shape(p)                                  # the card's one shape for «what» and «when»
+        title = str(p.get("title") or "").strip()
         if not title:
             return {"ok": False,
                     "error": "no me ha llegado la tarea — vuelve a llamar a add_task con `title` (y `list` "

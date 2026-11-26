@@ -308,6 +308,7 @@
       }
     },
     "delete_group": {"done_when": {"widget": "contactos", "collection": "groups", "where": {"groupId|name": "{groupId}"}, "expect": "absent"},
+      "fans_out": true,
       "direct": true,
       "desc": "borra un grupo suyo; sus contactos se quedan en el directorio (los de serie no se borran)",
       "payload": {

@@ -130,6 +130,13 @@ def radius(action: str, payload: dict, db: dict) -> int | None:
             return len([m for m in in_window(db, payload) if not kept(m, keep_list(payload))])
         if action == "clear_all":
             return len(db.get("meetings", []) or []) + len(db.get("tasks", []) or [])
+        if action in ("clear_list", "delete_list"):        # a named LIST is a container: its rows are what goes
+            raw = payload.get("list") or payload.get("name") or payload.get("listId")
+            if not str(raw or "").strip():
+                return None                                 # no list named: the handler refuses it, nothing to count
+            from . import task_read
+            lst, _why = task_read.pick_list(db, raw)
+            return len([t for t in db.get("tasks", []) if str(t.get("listId") or "") == lst["id"]]) if lst else None
     except Exception:  # noqa: BLE001 — an uncountable radius is not a smaller one
         return None
     return None

@@ -458,6 +458,7 @@
       }
     },
     "delete_list": {
+      "fans_out": true,
       "done_when": {"any": [{"widget": "youtube", "field": "lists", "expect": "changed"}, {"widget": "youtube", "field": "lists", "expect": "absent"}]},
       "direct": true,
       "desc": "borra una lista guardada",

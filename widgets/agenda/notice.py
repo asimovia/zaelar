@@ -70,13 +70,13 @@ def bound(payload: dict, now: _dt.datetime | None = None) -> dict:
         at = thing + _dt.timedelta(seconds=off)
     if at is None:
         return {"verdict": "asked", "at": "", "why": "no moment to ring at"}
-    if thing is not None and at >= thing:
+    if thing is not None and at > thing:                # AT the moment of the thing is a notice, after is not
         return {"verdict": "asked", "at": "", "why": "it would ring after the thing it announces"}
     if at <= now:
         if at.date() != now.date():
             return {"verdict": "cannot", "at": "", "why": "that day is already gone"}
         at = now + _dt.timedelta(seconds=SOON_S)
-        if thing is not None and at >= thing:
+        if thing is not None and at > thing:
             return {"verdict": "cannot", "at": "", "why": "the thing is about to happen"}
     return {"verdict": "met", "at": at.strftime("%Y-%m-%d %H:%M"), "why": ""}
 
@@ -164,16 +164,14 @@ def in_the_cards_shape(payload: dict, now: _dt.datetime | None = None) -> dict:
     slots `add_meeting` and `add_task` declare — and the door refused it for a missing `notice_at`. A day and an
     hour ARE the instant; a title IS what to tell him. Slots only: a payload with neither day nor hour still asks,
     and so does one whose day or hour is not one (`instant_of`)."""
-    p = dict(payload) if isinstance(payload, dict) else {}
+    from .when import common_shape
+    p = common_shape(payload)                        # the card's one shape for «what» and «when»
     if not (p.get("notice_at") or p.get("before")):
-        at = instant_of(str(p.get("date") or p.get("day") or "").strip(),
-                        str(p.get("time") or p.get("startTime") or p.get("at") or "").strip(), now)
+        at = instant_of(str(p.get("date") or "").strip(), str(p.get("time") or "").strip(), now)
         if at:
             p["notice_at"] = at
-    if not str(p.get("commitment") or p.get("prompt") or "").strip():
-        what = str(p.get("title") or p.get("text") or p.get("what") or "").strip()
-        if what:
-            p["commitment"] = what
+    if not str(p.get("commitment") or p.get("prompt") or "").strip() and str(p.get("title") or "").strip():
+        p["commitment"] = str(p["title"]).strip()
     return p
 
 
