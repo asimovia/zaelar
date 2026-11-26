@@ -27,6 +27,8 @@ def test_a_sound_claim_follows_the_cards_returned_state():
     assert "di solo lo que devuelve el widget" in usage, "the usage no longer ties a sound claim to the card's answer"
     assert "`muted`" in usage and "`audio_blocked`" in usage and "`unconfirmed`" in usage
     assert "LLAMA a 'unmute'" in usage, "the usage no longer says that hearing it takes a CALL"
+    # a blocked sound is the card's state (`audio_blocked`), not an errand for him: the usage never sends him to tap
+    assert "toque" not in usage and "dile al operador que lo toque" not in usage and "tap" not in usage.lower(), "the usage asks him to tap"
     # kept short: every char of a card's usage rides every turn it is open (`test_the_turn_prompt_has_a_ceiling`)
 
 
