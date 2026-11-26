@@ -340,5 +340,11 @@ def _a_next(action, p, db) -> dict:
     lst = db.get("list") or []
     nxt = int(db.get("pos", -1)) + 1
     if not lst or nxt >= len(lst):
+        # nothing queued after it: a video he picked from what was found has the rows found after it to go to
+        res, cur = db.get("search_results") or [], str(db.get("videoId") or "")
+        at = next((n for n, it in enumerate(res) if cur and str(it.get("videoId") or "") == cur), None)
+        if at is not None and at + 1 < len(res):
+            _d._swap_to(db, res[at + 1])
+            return {**_d._bump(db, "load"), "position": at + 2}
         return {"ok": False, "error": "end_of_list", "message": say("youtube", "say_list_ended", "There are no more videos in the list.")}
     return _d._play_pos(db, nxt, "next")
