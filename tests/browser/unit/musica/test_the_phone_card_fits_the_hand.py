@@ -291,3 +291,55 @@ def test_the_desktop_layout_is_unchanged(_browser, size):
         return [s, [r.left, r.top, r.width, r.height].map(Math.round)]; }))""", list(_DESK_SNAPSHOT[size]))
     page.context.close()
     assert got == _DESK_SNAPSHOT[size]
+
+
+# ── the card never pans sideways, and Search raises no keyboard (a phone session, 2026-11-26) ────────────────
+
+_LONG = "Grandes Exitos Remasterizados Edicion Especial De Aniversario Con Canciones Ineditas"
+
+
+def _found():
+    """A search that came back full: songs, more artists than fit in a row, albums with names longer than a card."""
+    return _data(yt={}, queue={"items": [], "editable": True, "source": "youtube"}, view={"kind": "search", "id": ""},
+                 browse={"search": {"query": "w1", "tracks": [_t(f"{_LONG} {i}", "Artist", _ART) for i in range(6)],
+                                    "artists": [{"id": f"a{i}", "name": f"Artist Number {i}", "art": _ART,
+                                                 "source": "youtube"} for i in range(8)],
+                                    "albums": [{"id": f"al{i}", "name": f"{_LONG} {i}", "artist": _LONG.replace(" ", "\u00a0"), "year": "2001",
+                                                "art": _ART, "source": "youtube"} for i in range(6)]}})
+
+
+_PAN = """() => {
+  const sc = document.querySelector('.hb-mus2-scroll');
+  const out = [...sc.querySelectorAll('*')].filter(e => !e.closest('.hb-mus2-faces, .hb-mus2-shelf, .hb-mus2-filters'))
+    .filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.className);
+  sc.scrollLeft = 500;                       // a focus or a scrollIntoView does this; a finger cannot undo it
+  const frame = ['.hb-mus2-root', '.hb-mus2', '.hb-mus2-body', '.hb-mus2-main'].map(s => {
+    const e = document.querySelector(s); e.scrollLeft = 500; return e.scrollLeft; });
+  return {wide: sc.scrollWidth - sc.clientWidth, out: out.slice(0, 5), panned: sc.scrollLeft, frame};
+}"""
+
+
+@pytest.mark.parametrize("kind", ["search", "album"])
+def test_nothing_in_the_card_pans_sideways(phone, kind):
+    data = _found()
+    if kind == "album":
+        data["view"] = {"kind": "album", "id": "al0"}
+        data["browse"]["album"] = {"album": {"id": "al0", "name": _LONG, "artist": _LONG, "year": "2001", "art": _ART},
+                                   "tracks": [_t(f"{_LONG} {i}", _LONG, _ART) for i in range(9)]}
+    _mount(phone, data)
+    geo = phone.evaluate(_PAN)
+    assert geo["wide"] <= 0 and geo["out"] == [], f"{kind}: the content is wider than the card: {geo}"
+    assert geo["panned"] == 0 and geo["frame"] == [0, 0, 0, 0], f"{kind}: the card took a sideways scroll: {geo}"
+
+
+def test_opening_search_on_the_phone_raises_no_keyboard_and_a_desktop_card_is_ready_to_type(phone, _browser):
+    """A focused field raises the phone's keyboard: Search opened by its tab — or by the agent while he speaks — does
+    not take the focus there. A desktop card, where focus costs nothing, opens ready to type."""
+    _mount(phone, _data(yt={}, view={"kind": "search", "id": ""}, browse={}))
+    assert phone.evaluate("() => document.activeElement.className") != "hb-mus2-sinp"
+    desk = _open(_browser, phone=False)
+    try:
+        _mount(desk, _data(yt={}, view={"kind": "search", "id": ""}, browse={}), desk=(900, 700))
+        assert desk.evaluate("() => document.activeElement.className") == "hb-mus2-sinp"
+    finally:
+        desk.context.close()

@@ -220,4 +220,16 @@ export const CSS_LAYOUT = `
                  background:var(--hb-line,#e3e8f0)}
   .hb-mus2-qtitle{flex:1 1 auto;font-size:17px;font-weight:800;padding-top:6px}
   .hb-mus2-qscroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px}
+
+  /* ── NOTHING PANS SIDEWAYS: the card is as wide as its box, on every layout. The frame cannot be scrolled at all —
+     clip, not hidden: a hidden box still takes a scroll offset from a focus or a scrollIntoView and then stays
+     shifted with no way back — and the middle scrolls on ONE axis. A row that is wider than the card (the artists,
+     a shelf, the filters) is its own sideways scroller; a column child never grows to its content's width. ── */
+  .hb-mus2-root,.hb-mus2-viewhost,.hb-mus2,.hb-mus2-body,.hb-mus2-main{overflow:clip}
+  .hb-mus2-scroll,.hb-mus2-qscroll{overflow-x:hidden;overscroll-behavior-x:none}
+  .hb-mus2-scroll:not(.mid):not(.player) > *,.hb-mus2-qscroll > *,.hb-mus2-sec > *{min-width:0;max-width:100%}
+  /* a card of a grid or a shelf is as wide as its track: a long name is cut with an ellipsis, it never widens it */
+  .hb-mus2-pl,.hb-mus2-face{min-width:0}
+  .hb-mus2-pl > *{max-width:100%}
+  .hb-mus2-plsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   `;
