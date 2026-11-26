@@ -29,8 +29,8 @@
 //
 // THE DECK HAS A HOME (V2-815, operator 2026-10-26). Page -1 is the HOME: a grid of the open apps as tiles, the
 // place to see how many are open and jump to one, and the resting state of the shell when nothing is open. Every
-// card has a top bar — ⌂ home · ‹ · the app's name and k/n · › · × — and the pips above the dock count the home
-// plus every card, the current one lit. The same shape every phone app with sub-apps uses: a page control, a
+// card has a top bar — ⌂ home · ‹ · the app's name and k/n · › · × — and, on the home, the pips above the dock count
+// the home plus every card, the current one lit. The same shape every phone app with sub-apps uses: a page control, a
 // launcher, and a bar that says where you are.
 //
 // PAGING IS ONE FINGER, anywhere on the screen, and still two or three. One finger pages when the swipe is clearly
@@ -52,7 +52,7 @@ const _screens = () => import("../../../app/services/screens.js?v=1");
 const _device = () => import("../../../app/services/api.js?v=2").then((m) => m.DEVICE).catch(() => "");
 const _sensors = () => import("../../../app/services/device.js?v=1");   // V2-870 P2: ctx.device — the screen's sensors
 import { createEffect } from "../../../app/core/reactive.js?v=2";
-import { paintPips, wirePipDrag } from "./pips.js?v=1";
+import { paintPips } from "./pips.js?v=2";
 import { deckScreen } from "./deck-screen.js?v=1";
 import { frontDoor } from "../../../app/widgets/card-front.js?v=1";
 
@@ -128,7 +128,7 @@ function injectStyles() {
      Targeted STRUCTURALLY (.zm-scroll > *) and not by .zm-body, because a widget.js does el.className="..." on
      the root it is handed and WIPES our class. A rule keyed to .zm-body therefore stops applying for exactly the
      widgets that style themselves, which is most of them: verified live, querySelector('.zm-body') found nothing
-     once the clock had rendered, so this padding was already dead. The bottom padding clears the pips. */
+     once the clock had rendered, so this padding was already dead. The bottom padding is breathing room above the dock. */
   .zm-scroll > *{padding:12px 12px 40px;margin-block:0;min-height:100%;box-sizing:border-box}
   .zm-load{margin:auto;width:64px;height:64px;border-radius:50%;
     background:conic-gradient(from 0deg,var(--hb-accent),var(--hb-accent2),rgba(61,111,224,0) 78%);
@@ -453,7 +453,7 @@ export class Deck {
     this.stage.appendChild(home);
     this._home = home;
     const pips = document.createElement("div"); pips.className = "zm-pips";
-    this.stage.appendChild(pips); this._pips = pips; wirePipDrag(this, pips);
+    this.stage.appendChild(pips); this._pips = pips;
     this._paint();
   }
 

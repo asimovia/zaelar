@@ -5569,7 +5569,7 @@ DOMAINS: list[dict] = [
         # badge following runtime.active_when, and restore() at V2-351 parity with the desktop (server
         # fallback, fossil sweep, live errands, dead navegador instances filtered).
         {"id": "4.87", "title": "Deck MÓVIL RENDERIZADO (V2-815): the HOME with one tile per open app, the top bar "
-                                "⌂ ‹ name › ×, pips (home + apps) visible above the dock, ONE-finger paging anywhere "
+                                "⌂ ‹ name › ×, pips (home + apps) on the home above the dock, ONE-finger paging anywhere "
                                 "but not over a sideways scroller (edge always pages), two/three fingers, the app "
                                 "ending at the dock's edge, the producing badge and restore V2-351",
             "ch": UNIT, "live": True,
@@ -5584,8 +5584,8 @@ DOMAINS: list[dict] = [
                                  "off; every label the shell asks t() for exists in every pack", "ch": UNIT,
             "paths": ["tests/browser/unit/mobile/test_the_phone_chat_is_a_conversation.py"]},
         {"id": "4.462", "title": "Phone: the shell fits the hand (V2-876 P-10..P-19) — a swipe moves one page and a vertical "
-                                 "scroll never pages; the pips are the switcher by tap and by drag, collapse beyond five "
-                                 "with a k/n counter and are their own band outside every app; the orb stays inside the "
+                                 "scroll never pages; the pips are the switcher by tap on the HOME only, collapse beyond five "
+                                 "with a counter, and the app in front reaches the dock with nothing between them; the orb stays inside the "
                                  "screen and the mic button is the one mic indicator; Home greets, lists the next three "
                                  "appointments and what plays, the hint below; the chat composer is 44pt, 16px answers, the "
                                  "newest line in sight over the keyboard; the dock is 44pt targets 8pt apart and a long "
