@@ -220,19 +220,21 @@ export function render(el, data, ctx){
     let last = "";
     el._hbMapRO = new ResizeObserver(() => {
       const k = `${view.clientWidth}x${view.clientHeight}`;
-      if(k !== last){ last = k; relayout(); reportShown(ctx, places, selected, cam().z); }   // a resize can refit the zoom
+      if(k !== last){ last = k; relayout(); reportShown(ctx, places, selected, view.clientWidth ? cam().z : null); }
     });
     el._hbMapRO.observe(view);
   }
   relayout();
-  reportShown(ctx, places, selected, cam().z);
+  reportShown(ctx, places, selected, view.clientWidth ? cam().z : null);   // a resize can refit the zoom
 }
 
 // V2-884 — what the map SHOWS, said through the host's one door after every paint with the revision it applied: how
 // many places are pinned, the one picked (by name, "" = none) and how close it looks (his hand on +/−).
+// A map with no size (minimised, hidden) fits its camera to a size it guessed: its zoom is unknown then (`null`, plan
+// estado-UI V6), never a zoom nobody asked for.
 function reportShown(ctx, places, selected, z){
   if(!ctx || typeof ctx.state !== "function") return;
-  const pick = places[selected - 1], zoom = Math.max(1, Math.min(18, Math.round(Number(z) || 1)));
+  const pick = places[selected - 1], zoom = z === null ? {} : {zoom: Math.max(1, Math.min(18, Math.round(Number(z) || 1)))};
   try{ Promise.resolve(ctx.state({places: Math.min(places.length, 99), selected: pick ? String(pick.name || "").slice(0, 40) : "",
-    zoom}, {applied: true})).catch(()=>{}); }catch(_){}
+    ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
 }

@@ -236,16 +236,17 @@ export function render(el, data, ctx) {
 
   renderDisplay();
 
-  // Tick
+  // Tick — counted from the hour it ends, never by ticks: a hidden tab's timers are throttled and the face fell behind,
+  // still «running» past its end (plan estado-UI V5). The store computes it the same way, by the clock.
   if (state.running && state.remaining > 0) {
-    // Haptic tick: every second until completion
+    const endAt = Date.now() + state.remaining * 1000;
     el._timerTick = setInterval(() => {
       if (!state.running || state.remaining <= 0) {
         clearInterval(el._timerTick);
         el._timerTick = null;
         return;
       }
-      state.remaining = Math.max(0, state.remaining - 1);
+      state.remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
       if (state.remaining <= 0) {
         state.finished = true;
         state.running = false;

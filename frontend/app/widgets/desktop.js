@@ -1008,7 +1008,7 @@ export class Desktop {
       const rep = mountState(this._actHold = this._actHold || {}, id, id, data);   // V2-884: same door as a card
       const ctx={ state:(patch, o)=>rep.report(patch, o), action:async(name,payload)=>{ try{return await fetch(`/widgets/${id}/action`,{method:"POST",
           headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload:{...(payload||{}),q}})}).then(r=>r.json());}catch(_){return null;} },
-        close:()=>{ clearTimeout(this._actTimer); rail.innerHTML=""; this._actId=null; },
+        close:()=>this.close(id),                            // the one close: it ends the rail's reporter too
         t:tr, device:_sensors, get lang(){ return store.lang(); },             // V2-613: same contract as on a normal card
         // The rest of a normal card's members: a member this host forgot was a TypeError inside the card on tap.
         // The rail has no scroller of its own and no window to watch a login from, so those are honest no-ops.
@@ -1023,7 +1023,7 @@ export class Desktop {
       mod.render(mount, data, ctx);
       this._actTimer=setTimeout(()=>{                     // transient: let it linger, then fade and clear the rail
         item.style.transition="opacity .6s"; item.style.opacity="0";
-        setTimeout(()=>{ if(this._actId===id){ rail.innerHTML=""; this._actId=null; } },600);
+        setTimeout(()=>{ if(this._actId===id) this.close(id); },600);   // faded: its reporter ends with it (V7)
       }, 15000);
     }catch(e){ console.error("activity widget failed", id, e); if(this._actId===id){rail.innerHTML="";this._actId=null;} }
   }

@@ -244,6 +244,9 @@ function gallery(d, act, say, root) {
   const ro = root._ftsRO = new ResizeObserver(() => recompute());
   ro.observe(wrap);
   recompute();
+  // Said once it is mounted, whatever its size: a gallery minimised or in a hidden tab never resizes, and it said
+  // nothing (plan estado-UI V4). Its paint reads the data it just applied.
+  queueMicrotask(() => { if (!said) paint(); });
   return wrap;
 }
 

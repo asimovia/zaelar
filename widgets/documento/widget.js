@@ -311,8 +311,10 @@ function reportShown(root, d, ctx){
     const head = above.pop() || all.find(h => scroll && h.offsetTop < scroll.scrollTop + scroll.clientHeight);
     const at = mark && applied ? mark : head;          // the paint scrolls to the mark it drew; then his scroll speaks
     const title = root.querySelector(".hbd-blank, .hbd-making") ? "" : String(d.title || "").trim().slice(0, 60);
-    try{ Promise.resolve(ctx.state({title, at: at ? String(at.textContent || "").trim().slice(0, 40) : ""},
-      {of: d, ...(applied ? {applied: true} : {})})).catch(()=>{}); }catch(_){}
+    // no layout (minimised, hidden): no passage at the top — it forgets it (V3), never says a heading nobody sees
+    const laid = root.offsetParent !== null;
+    try{ Promise.resolve(ctx.state({title, ...(laid ? {at: at ? String(at.textContent || "").trim().slice(0, 40) : ""} : {})},
+      {of: d, ...(laid ? {} : {forget: ["at"]}), ...(applied ? {applied: true} : {})})).catch(()=>{}); }catch(_){}
   };
   say(true);
   const scroll = root.querySelector(".hbd-scroll");

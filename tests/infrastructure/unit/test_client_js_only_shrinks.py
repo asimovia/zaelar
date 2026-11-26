@@ -124,3 +124,4 @@ JS_TOTAL_MAX += 26   # 2026-11-25 F-A (2.1836, 4.571): the screen answers the pa
 JS_TOTAL_MAX += 2    # 2026-11-25 F-A (13.117): the ◷ row says what an act's receipt read back (`done`, `why`), carried on the event since 13.148
 JS_TOTAL_MAX += 3    # 2026-11-25 (plan estado-UI S4, 4.508): the messages card reports the platform tab it shows and the mail folder on it (`widget.js` reportShown)
 JS_TOTAL_MAX += 3    # 2026-11-25 (plan estado-UI S4): the music card reports the title its player bar shows (`widget.js` reportScreen)
+JS_TOTAL_MAX += 8    # 2026-11-26 (plan estado-UI V3–V7, 4.633): a hidden card says only what it knows — the sheet forgets its passage, the gallery reports once mounted, the timer counts by the clock, the map forgets its zoom, the rail closes through the one close
