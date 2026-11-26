@@ -102,8 +102,9 @@ def view_data(q: str = "") -> dict:
 
 def _persist(db: dict) -> None:
     """Save the compound state, preserving yt + playlists + counts and reflecting connection; triggers SSE re-render."""
+    # `yt` AS STORED, never the card's display copy: written back, one song's split artist outlived it on the next
     try:
-        store.save(WID, _compose(db))
+        store.save(WID, {**_compose(db), "yt": db.get("yt") or {}})
     except Exception as _e:
         _log.debug("_persist: degraded, carrying on without it: %s", _e)
         pass

@@ -209,21 +209,58 @@ def test_a_barred_thumbnail_is_cropped_to_its_picture_in_a_square(phone):
     assert imgs and all(i["lb"] and i["top"] and i["bottom"] for i in imgs), imgs
 
 
-def test_the_video_slot_takes_the_videos_ratio_and_a_paused_embed_leaves_the_art(phone):
+def test_the_video_slot_is_the_square_cover_and_a_paused_embed_leaves_the_art(phone):
+    """The operator, 2026-11-26: a square cover inside a wide black box is not a music app. The slot is square on the
+    phone; the playing embed lies exactly over it and its 16:9 frame is as tall as the square, centred, so what shows
+    is the middle square (the cover of a music upload) — no bars on any side."""
     _mount(phone, _data(view={"kind": "now", "id": ""}))
     _player_plays(phone)
     geo = phone.evaluate("""() => { const a = document.querySelector('.hb-mus2-nowart').getBoundingClientRect();
-        const v = document.querySelector('.hb-mus2-audio').getBoundingClientRect();
-        return {ar: a.width / a.height, vis: document.querySelector('.hb-mus2-audio').classList.contains('vis'),
-                same: Math.abs(a.width - v.width) < 1 && Math.abs(a.height - v.height) < 1}; }""")
-    assert abs(geo["ar"] - 16 / 9) < 0.02, f"a 16:9 picture in a {geo['ar']:.2f} frame is letterboxed"
-    assert geo["vis"] and geo["same"], "the playing embed fills the slot exactly — no bars"
+        const host = document.querySelector('.hb-mus2-audio'), v = host.getBoundingClientRect();
+        const f = host.querySelector('.hb-mus2-frame').getBoundingClientRect();
+        return {ar: a.width / a.height, vis: host.classList.contains('vis'),
+                same: Math.abs(a.width - v.width) < 1 && Math.abs(a.height - v.height) < 1,
+                fr: f.width / f.height, centred: Math.abs((f.left + f.right) / 2 - (a.left + a.right) / 2) < 1.5}; }""")
+    assert abs(geo["ar"] - 1) < 0.02, f"the cover slot is square, not {geo['ar']:.2f}"
+    assert geo["vis"] and geo["same"], "the playing embed lies exactly over the slot"
+    assert abs(geo["fr"] - 16 / 9) < 0.03 and geo["centred"], f"the 16:9 player covers the square, centred: {geo}"
     d = _data(view={"kind": "now", "id": ""})
     d["yt"] = {**d["yt"], "paused": True}
     _mount(phone, d)
     assert not phone.evaluate("() => document.querySelector('.hb-mus2-audio').classList.contains('vis')"), \
         "paused, the embed's own pause glyph and logo must not paint over the art"
     assert phone.query_selector(".hb-mus2-nowart img") is not None
+
+
+# ── the player FILLS the card: art on top, transport on the foot, no dead band under anything (2026-11-26) ──────
+
+_FOOT = """() => { const q = s => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); };
+  const root = q('.hb-mus2-root'), tabs = q('.hb-mus2-ptabs'), art = q('.hb-mus2-nowart'), ctrl = q('.hb-mus2-barc.big'),
+        info = q('.hb-mus2-nowinfo'), extra = q('.hb-mus2-nowxw'), seek = q('.hb-mus2-seekslot'), mini = q('.hb-mus2-mini');
+  const r = o => o && [Math.round(o.top), Math.round(o.bottom), Math.round(o.width), Math.round(o.height)];
+  return {root: r(root), tabs: r(tabs), art: r(art), ctrl: r(ctrl), info: r(info), extra: r(extra), seek: r(seek),
+          mini: r(mini), vw: innerWidth}; }"""
+
+
+@pytest.mark.parametrize("paused", [False, True])
+def test_the_player_fills_the_card_with_the_transport_on_its_foot(phone, paused):
+    d = _data(view={"kind": "now", "id": ""})
+    d["yt"] = {**d["yt"], "paused": paused}
+    _mount(phone, d)
+    g = phone.evaluate(_FOOT)
+    root_bottom = g["root"][1]
+    assert root_bottom - g["ctrl"][1] <= 16, f"the transport rests on the card's foot, not in its middle: {g}"
+    assert g["art"][0] - g["tabs"][1] <= 48, f"the cover starts right under the tabs: {g}"
+    assert abs(g["art"][2] - g["art"][3]) <= 1 and g["art"][2] >= g["vw"] - 40, f"a square as wide as the card: {g}"
+    order = [g["art"], g["info"], g["extra"], g["seek"], g["ctrl"]]
+    assert all(a[1] <= b[0] + 1 for a, b in zip(order, order[1:])), f"art · song · row · scrubber · transport: {g}"
+
+
+@pytest.mark.parametrize("view", ["search", "library"])
+def test_the_mini_player_rests_on_the_cards_bottom_edge(phone, view):
+    _mount(phone, _data(view={"kind": view, "id": ""}))
+    g = phone.evaluate(_FOOT)
+    assert g["mini"] and abs(g["mini"][1] - g["root"][1]) <= 1, f"no band under the mini-player: {g}"
 
 
 def test_an_unknown_artist_prints_nothing_and_a_long_title_keeps_its_end(phone):

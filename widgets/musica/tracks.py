@@ -57,8 +57,7 @@ def _yt_display(yt: dict) -> dict:
     title = _clean_yt_title(yt.get("title"))
     artist, stripped = _split_artist_title(title)
     out["title"] = stripped if artist else title
-    if artist:
-        out["artist"] = artist
+    out["artist"] = artist           # read off THIS title only: an `artist` left in the block belongs to an older song
     return out
 
 
