@@ -132,3 +132,29 @@ def test_the_tick_sweeps_a_notice_no_row_carries(agenda, _scheduler_never_touche
     agenda.tick(_Ctx())
     assert sorted(j["name"] for j in jobs.values()) == ["aviso: Dentista", "plantas"], \
         "the orphan notice goes; the carried one and a standing cron stay"
+
+
+def test_an_event_moved_in_google_moves_its_notice(agenda, _scheduler_never_touches_the_live_journal, monkeypatch):
+    """X8 (plan estado-UI §12): an event he moves in Google Calendar kept the notice at its OLD hour — the sync carried
+    the row's notice over whatever its day or hour became. Moved, the old notice goes and the new one lands at the
+    same lead: the default two hours, or the lead of the notice he asked for."""
+    jobs = _scheduler_never_touches_the_live_journal
+    g = _Google()
+    monkeypatch.setattr(ag_gcal, "svc", lambda: g)
+    off = _dt.datetime.now().astimezone().strftime("%z")
+    off = off[:3] + ":" + off[3:]
+
+    def put(gid, title, start, upd):
+        g.events[gid] = {"id": gid, "summary": title, "updated": upd, "start": {"dateTime": f"{DAY}T{start}:00{off}"},
+                         "end": {"dateTime": f"{DAY}T23:00:00{off}"}}
+    put("e1", "Taller", "10:00", "u1")
+    put("e2", "Dentista", "15:00", "u1")
+    agenda.tick(_Ctx())
+    assert _notices(jobs) == [f"{DAY} 08:00", f"{DAY} 13:00"]
+    agenda.apply_action("add_meeting", {"title": "Dentista", "date": DAY, "startTime": "15:00", "remind": "12:00"})
+    assert _notices(jobs) == [f"{DAY} 08:00", f"{DAY} 12:00"]
+    put("e1", "Taller", "17:00", "u2")                       # he moves both in Google
+    put("e2", "Dentista", "18:00", "u2")
+    agenda.tick(_Ctx())
+    assert _notices(jobs) == [f"{DAY} 15:00", f"{DAY} 15:00"], "a moved event's notice stayed at its old hour"
+    assert _row("Dentista").get("remindAsked") is True, "the notice he asked for became the default one"

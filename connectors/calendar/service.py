@@ -149,6 +149,7 @@ def merge(db: dict, pulled: dict) -> dict:
     changed = False
     new_ids: list[str] = []
     removed_ids: list[str] = []
+    moved: list[dict] = []                   # a row whose day or hour changed outside: its notice, as it was
     g["calendars"] = pulled.get("calendars") or []
     if not g.get("defaultCalendarId"):
         primary = next((c["id"] for c in g["calendars"] if c.get("primary")), "")
@@ -174,10 +175,13 @@ def merge(db: dict, pulled: dict) -> dict:
             elif prev.get("googleUpdated") != m.get("googleUpdated"):
                 changed = True
             if prev is not None:
-                # keep OUR bookkeeping (a local reminder scheduled against this row) across the refresh.
-                for k in ("reminder_id", "remindAt", "remindAsked"):
-                    if k in prev:
-                        m[k] = prev[k]
+                # keep OUR bookkeeping (a local reminder scheduled against this row) across the refresh — unless
+                # the event moved: then the notice is the old hour's, handed back to move with it (X8)
+                keep = {k: prev[k] for k in ("reminder_id", "remindAt", "remindAsked") if k in prev}
+                if (prev.get("date"), prev.get("startTime")) == (m.get("date"), m.get("startTime")):
+                    m.update(keep)
+                elif keep:
+                    moved.append({"googleId": gid, "date": prev.get("date"), "startTime": prev.get("startTime"), **keep})
             by_gid[gid] = m
         for gid in res.get("deleted") or []:
             if by_gid.pop(gid, None) is not None:
@@ -190,7 +194,7 @@ def merge(db: dict, pulled: dict) -> dict:
     kept.extend(by_gid.values())
     db["meetings"] = kept
     g["lastSync"] = time.time()
-    return {"ok": True, "changed": changed, "new_ids": new_ids, "removed_ids": removed_ids}
+    return {"ok": True, "changed": changed, "new_ids": new_ids, "removed_ids": removed_ids, "moved": moved}
 
 
 def create_event(meeting: dict, calendar_id: str = "", provider_id: str = _DEFAULT_PROVIDER) -> dict:

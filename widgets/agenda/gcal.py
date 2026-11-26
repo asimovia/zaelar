@@ -324,10 +324,13 @@ def tick(ctx) -> None:
             return
         if repush(s, db):                                  # what Google refused before, offered again (V2-880)
             res["changed"] = True
+        by_gid = {m.get("googleId"): m for m in db.get("meetings", []) if m.get("source") == "google"}
+        for old in res.get("moved") or []:                 # moved in Google: its notice moves with it (X8)
+            if (m := by_gid.get(old["googleId"])) is not None:
+                ag.reminders.move_with(m, old, db)
         if res.get("new_ids"):
             # A freshly-synced Google event gets Zaelar's own SPOKEN reminder, same ~2h-before policy as a
             # locally-dictated appointment — Google's own notification is a different, silent channel.
-            by_gid = {m.get("googleId"): m for m in db.get("meetings", []) if m.get("source") == "google"}
             for gid in res["new_ids"]:
                 m = by_gid.get(gid)
                 if m and not m.get("allDay") and not m.get("reminder_id"):

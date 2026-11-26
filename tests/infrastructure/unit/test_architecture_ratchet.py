@@ -1582,3 +1582,6 @@ _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (plan estado-UI N1, the re
 _TOTAL_MAX += 2      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 70       # 2026-11-26 (plan estado-UI N1, the review's point 2): what is loaded is read with no screen — `facts(order, report, store)` for mensajeria, imagenes, documento and agenda, youtube's title an order, and a store parsed once per version of its file (`state_render._stored`)
 _TOTAL_MAX += 70     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 29       # 2026-11-26 (plan estado-UI X8): an event moved in Google moves its notice — `reminders.move_with` (the old one cancelled, the new one at the same lead) and the sync hands it the moved rows
+_PACKAGE_CEILINGS["connectors"] += 4     # same: `calendar.service.merge` hands back the notice of a row whose day or hour changed instead of carrying it over
+_TOTAL_MAX += 27     # same, measured (with the worker's read of a widget carrying its state line once)

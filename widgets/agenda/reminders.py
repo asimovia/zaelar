@@ -139,6 +139,32 @@ def ring_as_asked(m: dict, raw, resolve_date) -> str:
     return ""
 
 
+def move_with(m: dict, old: dict, db: dict | None = None) -> None:
+    """The row moved outside (its day or hour changed in Google): its notice moves with it (plan estado-UI X8) — the
+    old one cancelled, the new one at the same lead: the one he asked for keeps its lead and stays his, else the
+    default. `old` is the notice as the row carried it before (`reminder_id`, `remindAt`, `remindAsked`, its day and
+    hour). A notice left at the old hour rings over an appointment that is not there."""
+    import time as _t
+    _cancel_reminder(old, db)
+    for k in ("reminder_id", "remindAt", "remindAsked"):
+        m.pop(k, None)
+    at = ""
+    if old.get("remindAsked") and old.get("remindAt") and old.get("startTime") and m.get("startTime"):
+        try:
+            instant = lambda d, h: _t.mktime(_t.strptime(f"{str(d)[:10]} {h}", "%Y-%m-%d %H:%M"))  # noqa: E731
+            lead = instant(old["date"], old["startTime"]) - instant(*str(old["remindAt"]).split(" ")[:2])
+            at = _t.strftime("%Y-%m-%d %H:%M", _t.localtime(instant(m["date"], m["startTime"]) - lead))
+        except (ValueError, TypeError):
+            at = ""                                # an unreadable asked notice gets the default one
+    if m.get("allDay") and not at:
+        return
+    jid, disp = _schedule_reminder(m.get("title", "Cita"), str(m.get("date") or ""), str(m.get("startTime") or ""), at=at)
+    if jid:
+        m["reminder_id"], m["remindAt"] = jid, disp
+        if at:
+            m["remindAsked"] = True
+
+
 def _twin(name: str, stamp: str) -> str:
     """The id of a PENDING agenda notice that already says these words at this instant, "" when none does.
 
