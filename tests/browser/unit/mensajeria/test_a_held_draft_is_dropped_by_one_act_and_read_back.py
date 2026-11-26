@@ -19,7 +19,7 @@ from widgets.mensajeria import data, held
 def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(wstore, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(wstore, "_last_hash", {})
-    people = {"Rowan Pike": {"ok": True, "platform": "whatsapp", "chatId": "34600111222@c.us", "name": "Rowan Pike"},
+    people = {"Rowan Pike": {"ok": True, "platform": "whatsapp", "chatId": "chat-rowan-invented", "name": "Rowan Pike"},
               "Quinn Abara": {"ok": True, "platform": "whatsapp", "chatId": "100000000000473@lid", "name": "Quinn Abara"},
               "quinn@example.com": {"ok": True, "platform": "email", "to": "quinn@example.com", "name": "quinn@example.com"}}
     monkeypatch.setattr(data._outbound, "resolve_target", lambda payload=None: dict(people[payload["contact"]]))
@@ -51,7 +51,7 @@ def test_the_manager_is_offered_one_act_to_drop_a_held_draft():
     assert "discard_draft" in str(offered["cancel_send"].get("hint") or "")[:60], "cancel_send points away from drafts"
 
 
-@pytest.mark.parametrize("named", ["Rowan", "34600111222@c.us"])
+@pytest.mark.parametrize("named", ["Rowan", "chat-rowan-invented"])
 def test_a_named_draft_is_dropped_and_its_end_state_reads_met(named):
     _two_held()
     assert data.answer_action("discard_draft", {"contact": named}).get("ok") is not False, "not vetoed before the queue"
