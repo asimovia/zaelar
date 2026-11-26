@@ -689,6 +689,22 @@
       "ops": [
         "list"
       ]
+    },
+    "channels": {
+      "id": "name",
+      "label": "name",
+      "from": "view",
+      "ops": [
+        "list"
+      ]
+    },
+    "lists": {
+      "id": "name",
+      "label": "name",
+      "from": "view",
+      "ops": [
+        "list"
+      ]
     }
   },
   "protocol": {

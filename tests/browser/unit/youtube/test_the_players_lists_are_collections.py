@@ -34,3 +34,16 @@ def test_a_spec_can_name_the_row_and_the_scalar(yt):
     from nucleo.circuit import verify
     assert verify.check({"widget": "youtube", "collection": "search_results", "where": {"title~": "cbs news"}}) is True
     assert verify.check({"widget": "youtube", "field": "search_query", "has": "starship"}) is True
+
+
+def test_the_followed_channels_and_the_saved_lists_are_readable(yt):
+    """A worker asked for `channels` and `lists` and got `unknown_collection`: both are what the card holds of HIS
+    library (V2-604), read from its view like the band and the queue, by name."""
+    from widgets import rows, store
+    db = yt._load()
+    db["channels"] = [{"name": "Everyday Astronaut", "added_at": 1}, {"name": "Kurzgesagt", "added_at": 2}]
+    db["lists"] = [{"name": "la de la tarde", "items": [{"videoId": "a1"}], "saved_at": 3}]
+    store.save(yt.WID, db)
+    assert rows.ops_for("youtube", "channels") == ("list",) and rows.ops_for("youtube", "lists") == ("list",)
+    assert [r["name"] for r in rows.select("youtube", "channels", {"name~": "kurz"})] == ["Kurzgesagt"]
+    assert [r["name"] for r in rows.select("youtube", "lists", {})] == ["la de la tarde"]
