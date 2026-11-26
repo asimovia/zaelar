@@ -276,10 +276,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         return _apply_pref(action, p, db)
 
     if action == "save_list":
-        lst = db.get("list") or []
-        if not lst:
-            return {"ok": False, "error": "empty_list",
-                    "message": say("youtube", "say_list_empty_nothing_to_save", "The list is empty; there's nothing to save.")}
+        lst = db.get("list") or []         # empty is a list too: «create a list X» with nothing queued creates it
         name = str(p.get("name") or p.get("title") or p.get("item") or db.get("list_name") or "").strip()[:80]
         if not name:
             return {"ok": False, "error": "no_name", "message": say("youtube", "say_which_name", "Tell me what name to save it under.")}

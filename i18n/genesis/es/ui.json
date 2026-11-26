@@ -2744,7 +2744,6 @@
  "widgets.youtube.say_not_following": "No sigo ese canal.",
  "widgets.youtube.say_no_recent": "No encontré vídeos recientes de ese canal.",
  "widgets.youtube.say_no_history": "Todavía no he reproducido ningún vídeo, así que no hay historial.",
- "widgets.youtube.say_list_empty_nothing_to_save": "La lista está vacía, no hay nada que guardar.",
  "widgets.youtube.say_which_name": "Dime con qué nombre la guardo.",
  "widgets.youtube.say_no_list_named": "No tengo ninguna lista guardada con ese nombre.",
  "widgets.youtube.say_not_in_history": "No encuentro nada así en el historial.",

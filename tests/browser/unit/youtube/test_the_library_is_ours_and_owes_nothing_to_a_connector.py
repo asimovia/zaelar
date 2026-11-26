@@ -296,10 +296,18 @@ def test_saving_over_a_name_replaces_it_instead_of_growing_two_with_the_same_nam
     assert yt.apply_action("open_list", {"name": "tarde"})["count"] == 2
 
 
-def test_saving_and_opening_nothing_say_what_is_missing(sandbox):
-    assert yt.apply_action("save_list", {"name": "tarde"})["error"] == "empty_list"
+def test_opening_a_list_never_saved_says_what_is_missing(sandbox):
     r = yt.apply_action("open_list", {"name": "tarde"})
     assert r["error"] == "no_list" and "Todavía no has guardado" in r["message"]
+
+
+@pytest.mark.parametrize("name", ["la de la tarde", "afternoon picks"])
+def test_creating_a_list_with_nothing_queued_creates_it_empty(sandbox, name):
+    """«Crea una lista X» with an empty queue was refused (`empty_list`) and the model said «created and empty» over a
+    `name_list` that saved nothing (V2-950 T2b): an empty list is a list — it is saved by its name, and opens empty."""
+    r = yt.apply_action("save_list", {"name": name})
+    assert r["ok"] is True and r["count"] == 0 and r["lists"] == [name]
+    assert yt.apply_action("open_list", {"name": name}) == {"ok": True, "name": name, "count": 0, "titles": []}
 
 
 # ── the brain can SEE all of it ───────────────────────────────────────────────────────────────────────────

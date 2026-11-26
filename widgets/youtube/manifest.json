@@ -270,6 +270,7 @@
       "done_when": {"widget": "youtube", "field": "list_name", "is": "{name}"},
       "direct": true,
       "desc": "pone nombre a la lista (vacío = quitarlo)",
+      "hint": "labels the queue, saves nothing (to keep it: save_list)",
       "payload": {
         "name": "cómo llamarla, p. ej. «la de la tarde» (vacío = quitar el nombre)"
       }
@@ -478,6 +479,7 @@
       "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
       "direct": true,
       "desc": "guarda la lista actual con un nombre para poder recuperarla después",
+      "hint": "creates a saved list by name, empty if nothing is queued",
       "payload": {
         "name": "cómo llamarla, p. ej. «la de la tarde»"
       }
