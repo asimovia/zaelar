@@ -204,7 +204,6 @@
     "set_alias": {"done_when_unreadable": "one act adds or removes (its `remove` or `on` field), and one end state cannot read both",
       "direct": true,
       "desc": "guarda cómo NOMBRA él a una persona: una palabra suya («Raquel» para su mujer, «mi tontita», «mamá») o quién es para él («es mi madre») — desde entonces es ella, sin preguntar",
-      "how": "alias = la palabra tal y como la dice él; relation = uno de `relations`. remove:true quita la palabra («no, esa no»); relation vacío quita la relación. Una palabra es de UNA persona: si la tenía otra, se mueve",
       "payload": {"contactId": "string", "alias": "opcional: la palabra tal y como la dice él", "relation": "opcional: uno de relations (mother, father, partner…)", "remove": "true/false (false si se omite)"},
       "types": {"remove": "bool"},
       "worker": false,
@@ -213,7 +212,6 @@
     "merge_contacts": {"done_when_unreadable": "which of the two rows holds the person after the merge is the card's choice, so no clause names it beforehand",
       "direct": true,
       "desc": "DOS filas del directorio son LA MISMA persona («Odile Varga y Odi son la misma», «es la misma persona»): las une en una, con los teléfonos, correos, canales y nombres de las dos",
-      "how": "contactId = una de las dos; with = la otra (su id, o su nombre si nombra a UNA sola). Nunca por parecido de nombre: solo cuando él dice que son la misma — por teléfono o correo compartido se unen solas. El nombre que no queda a la vista sigue encontrándola",
       "payload": {"contactId": "string", "with": "string: el id o el nombre de la otra fila"},
       "worker": false,
       "effects": ["data.write"]
@@ -221,7 +219,6 @@
     "split_contact": {"done_when_unreadable": "the row it brings back gets its id from the card, so no clause names it beforehand",
       "direct": true,
       "desc": "DESHACE una unión de dos filas («no, no son la misma persona», «sepáralas»): la fila unida vuelve como estaba y no se vuelven a juntar solas",
-      "how": "contactId = la persona; name = el nombre de la fila que hay que separar, si se unieron varias",
       "payload": {"contactId": "string", "name": "opcional: el nombre de la fila a separar"},
       "worker": false,
       "effects": ["data.write"]

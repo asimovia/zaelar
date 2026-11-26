@@ -1645,3 +1645,5 @@ _PACKAGE_CEILINGS["observability"] += 4    # 2026-11-27 (V2-950 follow-up, 2.950
 _TOTAL_MAX += 4      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 10       # 2026-11-27 (V2-950 T3, 4.662): an agenda edit that finds no row asks which, with that day's rows (`agenda/edit.not_found`)
 _TOTAL_MAX += 11     # same, measured
+_PACKAGE_CEILINGS["widgets"] -= 6        # 2026-11-27 (V2-950 cleanup): `brief._payload_keys` lost its `every=False` branch and the `how` gate, no product caller
+_TOTAL_MAX -= 6      # same, measured

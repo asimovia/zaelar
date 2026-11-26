@@ -7781,7 +7781,7 @@ DOMAINS: list[dict] = [
                                   "the cascade on every present/append/recheck, names the rule in Rejected («your rule: …») and "
                                   "never reads a ruled-out name as a subject; a rule from an earlier session reaches a new search "
                                   "that starts clean, and the sheet on screen meets it when written; an app ON SCREEN shows the "
-                                  "turn the payload keys of its actions that declare a field contract (`how`), so the composing model sees `criteria.excluded` "
+                                  "turn the payload keys of its direct actions, so the composing model sees `criteria.excluded` "
                                   "(«evita Flexicar» ES cars, «never show me Airbnb» EN flats; search-buy-used-car ES)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_card_on_screen_shows_its_payload_fields.py"]},
         {"id": "12.836", "title": "A link to another page is another item: two ads with one title and price are two cars (the "

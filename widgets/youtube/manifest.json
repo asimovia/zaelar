@@ -417,7 +417,6 @@
       "done_when": {"widget": "youtube", "field": "report.screen", "is": "channel"},
       "direct": true,
       "desc": "ABRE la página de un canal (sus vídeos, directos, shorts y listas, navegable) y busca sus vídeos nuevos. «ábreme el canal de X», «enséñame lo de X»; sin nombre es el canal del vídeo del reproductor («abre este canal», «el canal de este vídeo»).",
-      "how": "No suscribe a nada en YouTube: las suscripciones son NUESTRAS",
       "payload": {
         "channel": "nombre del canal (opcional: sin él, el del vídeo que suena)",
         "tab": "videos | streams | shorts | playlists (opcional)"

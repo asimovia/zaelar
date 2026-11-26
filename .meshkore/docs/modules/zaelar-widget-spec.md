@@ -29,7 +29,7 @@ A folder in `widgets/_user/` SHADOWS the built-in with the same id. Before diagn
 | `id`, `version`, `title`, `name`, `description`, `entry` | identity; `name` is also translated as `widgets.<id>.name` | `widgets/AGENTS.md` §Translation |
 | `screens` | `shared` (data, any number of screens) or `single` (takes sound/picture, moves between screens) — REQUIRED | `widgets/screen_policy.py` |
 | `state` | what the FACE shows (`order` · `report` · `facts`), or `{"static": why}` — REQUIRED | `widgets/state.py`, `state_decl.py` |
-| `actions` | the data API the voice drives: `desc` (≤ 200 chars) + `how` + `payload`, and the flags `ref`, `confirm`, `repeatable`, `view`, `instant`, `internal`, `done_when`, `activation` | `widgets/actions.py`, `widgets/AGENTS.md` |
+| `actions` | the data API the voice drives: `desc` (≤ 200 chars) + `hint` + `payload`, and the flags `ref`, `confirm`, `repeatable`, `view`, `instant`, `internal`, `done_when`, `activation` | `widgets/actions.py`, `widgets/AGENTS.md` |
 | `usage`, `whenToUse`, `keywords`, `aliases` | the voice's vocabulary: which card an order goes to | `widgets/brief.py`, `widgets/aliases.py` |
 | `fill` | a card only a search fills | `nucleo/acts/fill.py` |
 | `runtime` | a widget that PRODUCES (audio/video/recording): `output`, `produce`, `suspend`, `resume`, `active_when` | `widgets/producers.py` |

@@ -98,7 +98,6 @@ def test_the_card_declares_the_field_and_says_it_is_never_a_second_entry():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text(encoding="utf-8"))["actions"]
     assert "remind" in acts["add_meeting"]["payload"]
     assert "YYYY-MM-DD" in acts["set_reminder"]["payload"]["at"]
-    assert "remind" in acts["add_meeting"]["how"]
 
 
 def test_a_dated_task_that_asks_for_a_notice_is_an_item_that_rings(fake_sched):
