@@ -14,6 +14,7 @@ This is the **roll call**: every connector the engine knows about, with the fami
 it serves and where its truth lives. Per-connector detail lives in the module docs (`zaelar-cloud-files.md`,
 `zaelar-fotos-connector-and-widget.md`, `zaelar-video-widget-and-account-connector.md`,
 `zaelar-google-connector.md`); the connector *workflow* lives in ops. This page says what the shelf HOLDS.
+How fast each one learns of an outside change, and how fast our writes reach the platform: [`zaelar-connectors-sync.md`](zaelar-connectors-sync.md).
 
 Connectors are the operator's own accounts. Beyond them, Zaelar orchestrates EXTERNAL services — the agents of
 the MeshKore network, external MCP servers and third-party APIs — which give it access to bookings and

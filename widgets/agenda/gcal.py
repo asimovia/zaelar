@@ -87,15 +87,19 @@ def _push(s, m: dict, cal: str) -> tuple[dict | None, str]:
 def repush(s, db: dict, limit: int = 5) -> bool:
     """V2-880 — a row Google refused while connected stays LOCAL, marked `mirrorPending`, and the connect-time
     migration never runs again: it diverged for good. Each sync pass offers the FUTURE ones to Google again, a few
-    at a time; a past one is history and stays local. True when a row went up."""
+    at a time; a past one is history and stays local. An EDIT Google did not take (`patchPending`, `patch_google`)
+    is offered again the same way. True when a row went up."""
     today, rows, moved = _time.strftime("%Y-%m-%d"), db.get("meetings", []), False
     cal = (db.get("google") or {}).get("defaultCalendarId") or ""
     for i, m in enumerate(rows):
         if limit <= 0:
             break
-        if not m.get("mirrorPending") or str(m.get("date") or "") < today:
+        if not (m.get("mirrorPending") or m.get("patchPending")) or str(m.get("date") or "") < today:
             continue
         limit -= 1
+        if m.get("patchPending"):
+            moved = patch_google(m) or moved             # the row is patched in place; it stays pending on a refusal
+            continue
         try:
             pushed, _why = _push(s, dict(m), m.get("googleCalendarId") or cal)
         except Exception as e:  # noqa: BLE001 — it stays pending for the next pass
@@ -150,43 +154,6 @@ def commit_meeting(db: dict, m: dict, status: dict | None = None, calendar_id: s
         m["mirrorPending"] = True   # connected, and Google did not take it: the sync pass pushes it again (V2-880)
     db.setdefault("meetings", []).append(m)
     return m
-
-
-def patch_google(m: dict) -> None:
-    """Best-effort mirror of a LOCAL edit onto the Google event this meeting already came from or was already
-    pushed to (`m['source'] == 'google'`). Mutates `m` in place with whatever Google echoes back; a failure
-    leaves the local edit standing — the operator's change is never lost, it just risks a divergence the next
-    sync cannot yet self-heal (named, not solved, in this build)."""
-    if m.get("googleSeriesId") and m.get("source") != "google":
-        _patch_series(m)
-        return
-    if m.get("source") != "google":
-        return
-    s = svc()
-    if s is None:
-        return
-    try:
-        r = s.patch_event(m, m)
-        if r.get("ok"):
-            for k, v in r["meeting"].items():
-                m[k] = v
-    except Exception:  # noqa: BLE001
-        pass
-
-
-def _patch_series(m: dict) -> None:
-    """V2-770 — mirror an edit of OUR series onto its one Google master: the rule, the days it skips (EXDATE),
-    title, hours, details. The echo is NOT folded back — Google answers with the master's first instance,
-    and our row is the series. Best-effort like every mirror here; the local edit stands either way."""
-    s = svc()
-    if s is None or not isinstance(m.get("repeat"), dict):
-        return
-    from . import recur
-    try:
-        s.patch_event({**m, "googleId": m["googleSeriesId"]},
-                      {**m, "rrule": recur.to_rrule(m["repeat"]), "exdates": list(m["repeat"].get("skip") or [])})
-    except Exception:  # noqa: BLE001
-        pass
 
 
 def rsvp_google(m: dict, answer: str) -> tuple[bool, str]:
@@ -393,3 +360,7 @@ def _migrate_on_connect(s, ag, store) -> None:
     db["meetings"] = kept
     db["currentPlan"] = ag.compute_plan(db)
     store.save(ag.WIDGET_ID, db)
+
+
+# An edit's mirror lives beside the other mirror readings; reached here by every caller (`gcal.patch_google`).
+from .mirror import _patch_series, _settled, patch_google  # noqa: E402,F401

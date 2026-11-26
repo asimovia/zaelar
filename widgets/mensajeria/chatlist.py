@@ -89,9 +89,11 @@ def _loading(idx: dict) -> bool:
         return False
 
 
-def ask(db: dict, platform: str, *, older: bool = False) -> bool:
+def ask(db: dict, platform: str, *, older: bool = False, by: str = "") -> bool:
     """Queue one page for the connector. The first page is refreshed at most every REFRESH_S; an older page is
-    asked only while the connector has not said the list is complete. Returns whether anything was queued."""
+    asked only while the connector has not said the list is complete. `by="beat"` marks an ask nobody is waiting
+    on (the owner's own beat): its answer is stored on the engine's own clock (`paced_answer`). Returns whether
+    anything was queued."""
     if platform not in LIST_PLATFORMS:
         return False
     idx = _index(db, platform)
@@ -110,10 +112,17 @@ def ask(db: dict, platform: str, *, older: bool = False) -> bool:
         before = None
     db.setdefault("pending_chats", []).append({"platform": platform, "before": before, "limit": PAGE})
     idx["asked_at"] = time.time()
+    idx["asked_by"] = by
     return True
 
 
-def refresh(db: dict) -> bool:
+def paced_answer(db: dict, platform: str) -> bool:
+    """Was the first page now being answered asked by the beat, with nobody waiting? Its store write is then the
+    engine's own work, never a person's activity: a list refreshed every REFRESH_S must not keep an idle engine up."""
+    return ((db.get("chat_index") or {}).get(platform) or {}).get("asked_by") == "beat"
+
+
+def refresh(db: dict, by: str = "") -> bool:
     """The card is being read (shown, or asked about): every connected platform's first page is asked again, so
     the list follows the platform — newest chats, last message, unread counters — instead of the snapshot taken the
     last time he entered that platform. Bounded by `ask` (REFRESH_S, one ask in flight); the screen never waits for
@@ -123,7 +132,7 @@ def refresh(db: dict) -> bool:
     asked = False
     for p in LIST_PLATFORMS:
         if (plats.get(p) or {}).get("status") == "connected":
-            asked = ask(db, p) or asked
+            asked = ask(db, p, by=by) or asked
     return asked
 
 

@@ -1,7 +1,9 @@
 """widgets/agenda/mirror.py — the Google mirror of a write, as the operator hears it: which calendar he named, and
 what the answer offers when a connected calendar did not take the write (split from `gcal.py`, which does the
-round trip and fills the status this module reads)."""
+round trip and fills the status this module reads); and the mirror of an EDIT, owed until Google takes it."""
 from __future__ import annotations
+
+from loguru import logger
 
 
 def calendar_named(db: dict, name) -> str:
@@ -36,3 +38,56 @@ def mirror_offer(status: dict | None) -> dict:
         line = ""
     return {"mirror": {"mirrored": False, "reason": str(st.get("reason") or ""), "offer": "reconnect_calendar"},
             "message": str(line)}
+
+
+def patch_google(m: dict) -> bool:
+    """Mirror a LOCAL edit onto the Google event this meeting already came from or was already pushed to
+    (`m['source'] == 'google'`, or our series' master). Mutates `m` in place with whatever Google echoes back. True
+    when Google took it (or the row owes Google nothing). A refusal or a dropped connection leaves the local edit
+    standing AND marks the row `patchPending`, so the next sync pass offers it again (`repush`) instead of letting the
+    two calendars diverge in silence. An edit made in Google meanwhile arrives with that pass and wins: the outside
+    change is the newer one."""
+    if m.get("googleSeriesId") and m.get("source") != "google":
+        return _settled(m, _patch_series(m))
+    if m.get("source") != "google":
+        return True
+    from .gcal import svc
+    s = svc()
+    if s is None:
+        return _settled(m, False)
+    try:
+        r = s.patch_event(m, m)
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"agenda: patch of {m.get('title')!r} on Google failed: {e!r}")
+        return _settled(m, False)
+    if not r.get("ok"):
+        return _settled(m, False)
+    for k, v in r["meeting"].items():
+        m[k] = v
+    return _settled(m, True)
+
+
+def _settled(m: dict, ok: bool) -> bool:
+    """The row's mirror state after an edit: pending until Google took it."""
+    if ok:
+        m.pop("patchPending", None)
+    else:
+        m["patchPending"] = True
+    return ok
+
+
+def _patch_series(m: dict) -> bool:
+    """V2-770 — mirror an edit of OUR series onto its one Google master: the rule, the days it skips (EXDATE),
+    title, hours, details. The echo is NOT folded back — Google answers with the master's first instance,
+    and our row is the series. The local edit stands either way; True when Google took it."""
+    from .gcal import svc
+    s = svc()
+    if s is None or not isinstance(m.get("repeat"), dict):
+        return s is not None
+    from . import recur
+    try:
+        r = s.patch_event({**m, "googleId": m["googleSeriesId"]},
+                          {**m, "rrule": recur.to_rrule(m["repeat"]), "exdates": list(m["repeat"].get("skip") or [])})
+    except Exception:  # noqa: BLE001
+        return False
+    return bool((r or {}).get("ok"))

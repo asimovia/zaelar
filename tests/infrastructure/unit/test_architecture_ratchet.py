@@ -1612,3 +1612,5 @@ _PACKAGE_CEILINGS["widgets"] += 49       # 2026-11-26 (4.635): a held draft is d
 _TOTAL_MAX += 49     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (4.642): a music search row picked by its number under its obvious names (`index`, `position`, `number`) through the same resolver (`musica/browse.a_play_result`)
 _TOTAL_MAX += 3      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 77       # 2026-11-26 (4.643, 4.644): the chat lists follow the platforms on the messaging owner's own beat, on the engine's own clock (`owner._follow_lists`, `chatlist.paced_answer`), and an edit Google did not take is owed and offered again (`agenda/mirror.patch_google` moved out of `gcal.py`, `patchPending` in `repush`)
+_TOTAL_MAX += 77     # same, measured
