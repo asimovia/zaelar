@@ -241,7 +241,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         return {"ok": True, "synced": done, "pending": len(todo) - done}
 
     if action == "open_channel":
-        name = str(p.get("channel") or p.get("name") or p.get("item") or "").strip()
+        name = str(p.get("channel") or p.get("name") or p.get("item") or db.get("channel") or "").strip()   # none named: the playing video's
         ch = _followed(db, name)
         followed = ch is not None
         if ch is None:

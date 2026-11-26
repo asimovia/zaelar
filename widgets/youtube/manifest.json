@@ -98,6 +98,7 @@
       }
     },
     "add": {
+      "direct": true,
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "añade UNO O VARIOS vídeos a la LISTA (pega el texto con todos los enlaces en 'url', o 'urls' como lista, o un nombre a buscar) — nunca reproduce solo",
       "payload": {
@@ -286,7 +287,7 @@
     },
     "unmute": {
       "direct": true,
-      "desc": "quita el silencio (vuelve a oírse)",
+      "desc": "quita el silencio DEL VÍDEO: vuelve a oírse («quita el silencio», «ponle sonido», «que se oiga» con un vídeo en el reproductor)",
       "payload": {},
       "done_when": {"widget": "youtube", "field": "report.muted", "is": "false"}
     },
@@ -383,10 +384,10 @@
     "open_channel": {
       "done_when": {"widget": "youtube", "field": "report.screen", "is": "channel"},
       "direct": true,
-      "desc": "ABRE la página de un canal que sigue (sus vídeos, directos, shorts y listas, navegable) y busca sus vídeos nuevos. «ábreme el canal de X», «enséñame lo de X».",
+      "desc": "ABRE la página de un canal (sus vídeos, directos, shorts y listas, navegable) y busca sus vídeos nuevos. «ábreme el canal de X», «enséñame lo de X»; sin nombre es el canal del vídeo del reproductor («abre este canal», «el canal de este vídeo»).",
       "how": "No suscribe a nada en YouTube: las suscripciones son NUESTRAS",
       "payload": {
-        "channel": "nombre del canal que sigue",
+        "channel": "nombre del canal (opcional: sin él, el del vídeo que suena)",
         "tab": "videos | streams | shorts | playlists (opcional)"
       }
     },
