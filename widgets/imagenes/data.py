@@ -334,3 +334,14 @@ def apply_action(action: str, payload: dict = None) -> dict:
         return {"ok": True, "n": 0}
 
     return {"ok": False, "error": f"acción desconocida: {action}"}
+
+
+def facts(order: dict, report: dict, store: dict) -> dict:
+    """The picture its ORDER puts in front (plan estado-UI N1), for the state line with no screen: which one of the
+    set (1-based, 0 = none) and its title, as the viewer's header names it."""
+    items = (store or {}).get("items") or []
+    if not items:
+        return {"shown": 0, "title": ""}
+    i = max(0, min(int(order.get("i") or 0), len(items) - 1))
+    cur = items[i] if isinstance(items[i], dict) else {}
+    return {"shown": i + 1, "title": str(cur.get("title") or (store or {}).get("title") or (store or {}).get("query") or "")[:40]}
