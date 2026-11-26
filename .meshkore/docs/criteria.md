@@ -881,7 +881,8 @@ of its ending. The manager keeps the conversation; the row is what both read.
  artefact, and one `ask` event puts the question on screen with a way to answer. A screen answer carries its `ask_id`
  (`POST /api/tasks/{id}/answer`, 409 when that question is not open). Nothing routes his words before the model
  (`conversation_host/routing.HostRoute`): the model reads what is open — the queue's tasks by `#n`, each by what it
- DOES, its state and a waiting one's question word for word with its declared answers, a question open on something
+ DOES, its state, a running one's last note said as the note of a task NOT finished (V2-950 A2, node 13.167 — never
+ its delivery), and a waiting one's question word for word with its declared answers, a question open on something
  else by its key, and our own last question (`conversation_host/open_block.py` over the board
  `switchboard/board.open_processes`) — and his words about a process's MATTER go to it only by the model's
  `task_say(#n)` — one task, several, or every one waiting on a question (`all`: «yes to all», the same act with more

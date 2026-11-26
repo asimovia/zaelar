@@ -45,7 +45,18 @@ def test_a_running_task_is_listed_with_what_its_worker_last_reported(monkeypatch
     monkeypatch.setattr(dispatch, "active_sessions", lambda now=None: [
         {"uid": tid, "done": 3, "total": 4, "phase": "playing it", "note": "Found the report  and put it on the player"}])
     assert open_block.text().split("\n")[0] == (f"#{n} · worker · running · the closing report · step 3/4 · playing it"
-                                                " · it last reported: «Found the report and put it on the player»")
+                                                " · NOT finished; its last progress note: «Found the report and put it on the player»")
+
+
+@pytest.mark.parametrize("note", ["la lista ya está lista", "the list is ready"])
+def test_a_note_that_sounds_done_is_still_the_note_of_an_unfinished_task(monkeypatch, note):
+    """A 15-minute errand wrote «the list is ready» halfway and the mouth delivered it (V2-950 A2): a running task's
+    note is listed as the progress note of a task that has NOT finished, whatever its words say."""
+    from nucleo import dispatch
+    tid, n = _task("the flat hunt", "running")
+    monkeypatch.setattr(dispatch, "active_sessions", lambda now=None: [{"uid": tid, "note": note}])
+    first = open_block.text().split("\n")[0]
+    assert first.startswith(f"#{n} · worker · running") and f"NOT finished; its last progress note: «{note}»" in first
 
 
 def test_fifty_pending_are_twelve_lines_and_the_rest_counted():
