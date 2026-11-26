@@ -124,7 +124,6 @@ class NoMemory:
         return []
 
     async def him(self, account, *, budget_tokens):
-        from conversation.ports import Block
         return Block("HIM", "")
 
     async def ended(self, account, *, since_ms):
