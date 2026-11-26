@@ -1578,3 +1578,5 @@ _TOTAL_MAX -= 63     # same, measured: the copies and their readers weigh more t
 _PACKAGE_CEILINGS["widgets"] += 146      # 2026-11-26 (plan estado-UI N1, V1, V2, 4.632): SCREEN is the state of his screens and of every widget, seen or not — `state_render.screen` (a line per open screen, a state line per widget open or with live work), the line generalised (`_surfaces`: one flag of how it is seen, what no screen confirms said as ORDERED by `ordered`/`facts`, never «unreported»), `stops_now` over the order too, `screen_doc.devs`; the timer's phase by the clock and the players' ordered `playing` in their `facts`
 _PACKAGE_CEILINGS["nucleo/workers"] += 12    # same: the worker's `act state` carries the same text (`state_now.screen`)
 _TOTAL_MAX += 117    # same, measured (the conversation's dead `screen` of NOW and the old SCREEN/FRONT readers went)
+_PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (plan estado-UI N1, the review): «at rest» is a screen's word — a surface nobody reported, with nothing ordered, is `?`
+_TOTAL_MAX += 2      # same, measured

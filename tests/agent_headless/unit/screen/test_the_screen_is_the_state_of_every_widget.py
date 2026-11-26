@@ -60,7 +60,8 @@ def test_on_a_screen_the_canvas_the_front_and_every_widget_are_said(stores, monk
     lines = state_render.screen().splitlines()
     assert lines[0] == ("screen@computer (this turn): open mensajeria, musica, timer · front mensajeria · "
                         "out of view timer · panel config over it"), lines
-    assert lines[1].startswith("mensajeria@computer(front)"), "the widget in front does not come right after its screen"
+    assert lines[1] == "mensajeria@computer(front): ?", "unseen and unordered is unknown, never «at rest», and the " \
+        "widget in front comes right after its screen"
     assert any(x.startswith("musica@computer(visible): playing (stop: pause)") and "(ordered)" not in x for x in lines)
     assert any(x.startswith("timer@computer(min): phase=running") and x.endswith("(ordered)") for x in lines), lines
     assert memory_read.front_card() == "mensajeria", "FRONT is not the widget really in front"

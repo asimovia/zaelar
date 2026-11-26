@@ -47,6 +47,7 @@ def show(dev, ids=(), *, layout: str = "windows", front: str | None = None, mini
 
 
 def unconfirmed(line: str) -> bool:
-    """A state line no screen confirms (plan estado-UI N1): at rest, or what was ordered, marked — never «unreported»."""
+    """A state line no screen confirms (plan estado-UI N1): unknown (`?`) or what was ordered, marked — never
+    «unreported», never «at rest» (a screen's word)."""
     body = line.split(" · facts:")[0]
-    return "unreported" not in line and (body.endswith(": at rest") or body.endswith("(ordered)"))
+    return "unreported" not in line and (body.endswith(": ?") or body.endswith("(ordered)"))

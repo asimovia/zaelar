@@ -15,7 +15,8 @@ counts once the document lands and a dead screen stops counting. A one-screen ap
 The state is the WIDGET's and a screen confirms it: what a screen reports is said as it is, a field an order moved and
 no screen has acked yet is `?ordered`, and what no screen confirms is what was ORDERED (`ordered`: the order a field
 follows, or what the app derives from several), marked `(ordered)` once. The head says how it is seen: front ·
-visible · behind · min · hidden (its tab asleep) · no-screen. Never «unreported»: with no screen nothing vanishes and
+visible · behind · min · hidden (its tab asleep) · no-screen. `at rest` only where a screen reported it; nothing
+confirmed nor ordered is `?`. Never «unreported»: with no screen nothing vanishes and
 nothing reads unmet. Bounded: one line per app ≤ `CLAUSE_MAX` (at most `MAX_SURFACES` screens, this turn's first;
 fields cut before facts), the whole state ≤ `SCREEN_MAX`, in whole lines.
 """
@@ -208,19 +209,19 @@ def _bits(spec: dict, s: dict) -> list[list]:
     return bits
 
 
-def _body(bits: list[list], cut: bool) -> str:
+def _body(bits: list[list], cut: bool, empty: str) -> str:
     said, ordered = [b[1] for b in bits if not b[3]], [b[1] for b in bits if b[3]]
-    return ", ".join(said + ([", ".join(ordered) + " (ordered)"] if ordered else []) + ["…"] * cut) or "at rest"
+    return ", ".join(said + ([", ".join(ordered) + " (ordered)"] if ordered else []) + ["…"] * cut) or empty
 
 
-def _fit(head: str, bits: list[list], facts: list[str], room: int) -> str:
+def _fit(head: str, bits: list[list], facts: list[str], room: int, empty: str = "at rest") -> str:
     """One surface in `room` characters: the longest text value shortened first (never below `TEXT_MIN`, marked «…»
     inside its quotes) — it is the field that says WHICH record, letter or page — then fields cut from the end, then
     facts, then the head itself. What was ordered comes after what a screen says, marked once."""
     cut = False
     while True:
         tail = f" · facts: {', '.join(facts)}" if facts else ""
-        line = f"{head}: {_body(bits, cut)}{tail}"
+        line = f"{head}: {_body(bits, cut, empty)}{tail}"
         if len(line) <= room:
             return line
         long = max((b for b in bits if b[2] and len(b[2]) > TEXT_MIN), key=lambda b: len(b[2]), default=None)
@@ -302,7 +303,8 @@ def clause(app, dev=None) -> str:
         head = f"{inst}({vis})" if not s["dev"] else f"{inst}@{'+'.join(word(m) for m in members)}({vis})"
         others = len(shown) - 1 - i
         room = left - others * OTHER_MIN if i == 0 else (left // (others + 1))
-        parts.append(_fit(head, _bits(spec, s), list(s["facts"]), room))
+        parts.append(_fit(head, _bits(spec, s), list(s["facts"]), room,
+                          "at rest" if s["reported"] else "?"))   # «at rest» is a screen's word: unseen, unknown
         left -= len(parts[-1])
     return "; ".join(parts) + extra
 
