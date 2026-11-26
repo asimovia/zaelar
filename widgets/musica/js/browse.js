@@ -83,7 +83,8 @@ export function searchBox(el, data, ctx, kind){
   const inp = h("input", "hb-mus2-sinp");
   inp.type = "search";
   inp.placeholder = tt("search_ph", null, "Canciones, artistas o álbumes");
-  const last = shownSearch(data).query || "";
+  const shown = shownSearch(data);
+  const last = "chosen" in shown ? "" : (shown.query || "");   // the agent's own search for a play is never prefilled
   // The last query belongs to the search screen; elsewhere the always-there desktop field starts empty.
   inp.value = el._hbDraft != null ? el._hbDraft : (kind === "search" ? last : "");
   inp.addEventListener("input", () => { el._hbDraft = inp.value; });
@@ -169,13 +170,15 @@ const FILTERS = [["all", () => tt("f_all", null, "Todo")], ["tracks", () => tt("
                  ["playlists", () => tt("playlists_found", null, "Listas")],
                  ["shows", () => tt("podcasts_found", null, "Podcasts")]];
 
-// V2-876 — a search the agent ran to PLAY something is not one he made: once it sounds, the Search tab opens blank
-// (never his words prefilled, never «Nothing for X» while X is playing). One still pending or one that failed stays.
+// V2-876 — a search the agent ran to PLAY something that found NOTHING to list is not shown once it sounds (never
+// «Nothing for X» while X is playing). What it did find stays on the Search tab, numbered, with the one that sounds
+// marked: it is the list the agent still reads and he may pick another from («not this one», «the second one») —
+// hiding it left the screen blank while the agent said «it is on your screen». One pending or failed stays too.
 export function shownSearch(data){
   const res = (data.browse || {}).search || {};
   if(res.pending || res.failed || !nowPlaying(data)) return res;
-  const any = ["tracks", "artists", "albums", "playlists", "shows"].some(k => (res[k] || []).length);
-  return ("chosen" in res || "candidates" in res || !any) ? {} : res;
+  const any = ["tracks", "artists", "albums", "playlists", "shows", "candidates"].some(k => (res[k] || []).length);
+  return any ? res : {};
 }
 
 export function searchView(el, data, ctx){
@@ -193,7 +196,7 @@ export function searchView(el, data, ctx){
     s.scroll.appendChild(h("div", "hb-mus2-note mid", res.pending ? tt("searching", {q: res.query}, "Buscando «{q}»…") : tt("search_hint", null, "Busca una canción, un artista o un álbum.")));
     s.done(); return;
   }
-  if(!has("tracks") && !has("artists") && !has("albums") && !has("playlists") && !has("shows")){
+  if(!has("tracks") && !has("artists") && !has("albums") && !has("playlists") && !has("shows") && !has("candidates")){
     s.scroll.appendChild(h("div", "hb-mus2-note", tt("no_results", {q: res.query}, "Nada para «{q}».")));
     s.done(); return;
   }
@@ -212,6 +215,7 @@ export function searchView(el, data, ctx){
     s.scroll.appendChild(row);
   }
   const show = k => has(k) && (f === "all" || f === k);
+  if(f === "all" && (res.candidates || []).length) s.scroll.appendChild(foundPanel(res, ctx, data));
   if(show("tracks")){
     const sec = panel(tt("songs", null, "Canciones"), null, []);
     const g = h("div", "hb-mus2-grid");
@@ -259,6 +263,30 @@ export function searchView(el, data, ctx){
     sec.appendChild(grid); s.scroll.appendChild(sec);
   }
   s.done();
+}
+
+// ── WHAT WAS FOUND, NUMBERED — the same rows, in the same order, the agent reads (digest.py `_found_lines`) and
+// `play_result` picks from. «The second one» is said about what is on screen: with the catalogue's sections alone
+// the screen's second song and the agent's second candidate were two different things. Each row says what it is and
+// whose; a tap plays that row by its number, exactly as the spoken pick does.
+const KIND = {track: () => tt("kind_song", null, "Canción"), album: () => tt("album", null, "Álbum"),
+              artist: () => tt("artist", null, "Artista"), playlist: () => tt("playlist", null, "Lista"),
+              show: () => tt("kind_podcast", null, "Podcast")};
+export function foundPanel(res, ctx, data){
+  const sec = panel(res.query ? tt("found_for", {q: res.query}, "Resultados de «{q}»") : tt("found_top", null, "Resultados"), null, []);
+  sec.classList.add("hb-mus2-found");
+  const g = h("div", "hb-mus2-grid");
+  res.candidates.forEach((c, i) => {
+    const kind = (KIND[c.kind] || (() => ""))();
+    const row = trackRow({title: c.name, artist: [kind, c.owner].filter(Boolean).join(" · "), art: c.art, uri: c.uri},
+                         ctx, {index: String(i + 1), play: () => fire(ctx, "play_result", {item: i + 1}),
+                               current: !!(res.chosen && c.uri && c.uri === res.chosen),
+                               ...(c.kind === "track" ? {data, addToList: true} : {})});
+    row.dataset.item = String(i + 1);
+    g.appendChild(row);
+  });
+  sec.appendChild(g);
+  return sec;
 }
 
 export function albumShelf(title, albums, ctx){

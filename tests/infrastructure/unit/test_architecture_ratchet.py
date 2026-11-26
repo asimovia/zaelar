@@ -1591,3 +1591,5 @@ _PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (plan estado-UI X1, the re
 _TOTAL_MAX += 3      # same, measured
 _PACKAGE_CEILINGS["conversation"] += 66   # 2026-11-26 (node 13.195): a declared new mechanism — a thought said in pieces is one turn: his voice going on with words chains the batch (`Inbox._chained`, `chains`), an act that went out seals its run (`dispatch.went`), one gate before a line or a further act of a sealed run (`hold.floor_his`, `speaking`, `answered_by_model`), the not-his clock from his last words, a repeated empty stop closed in silence
 _TOTAL_MAX += 74     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 4        # 2026-11-26 (4.470): the search shows what was found NUMBERED, the same rows the agent reads and `play_result` picks from (`foundPanel`), and a picked song plays by its title and its artist with the songs found after it as its queue
+_TOTAL_MAX += 4      # same, measured

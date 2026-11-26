@@ -215,7 +215,11 @@ def a_play_result(action: str, p: dict) -> dict:
     if row.get("kind") in ("show", "playlist", "album") and row.get("uri"):
         r = music.play_whole(str(row["uri"]), str(row.get("name") or ""), str(row.get("kind") or ""))
     else:
-        r = music.control("play", "" if row.get("uri") else str(row.get("name") or ""), str(row.get("uri") or ""))
+        # a song is its title AND who made it («Rosalia» by somebody else is not a song by Rosalía), and the songs
+        # found after it are its queue: «next» right after a pick has somewhere to go
+        rest = [x for x in rows[i:] if x.get("kind") not in ("show", "playlist", "album", "artist")]
+        r = music.play_list([(" ".join(v for v in (str(x.get("name") or ""), str(x.get("owner") or "")) if v),
+                              str(x.get("uri") or "")) for x in rest])
     # the pick becomes the chosen one, and the card moves exactly as a spoken request does
     found = {"answer": {k: v for k, v in ((_d._load_db().get("browse") or {}).get("search") or {}).items()
                         if k in _CAP}, "candidates": rows, "chosen": str(row.get("uri") or "")}
