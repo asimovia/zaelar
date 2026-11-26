@@ -31,6 +31,17 @@ class Capture extends AudioWorkletProcessor {
 registerProcessor("${CAPTURE_PROCESSOR}", Capture);
 `;
 const models = new Map();
+// ZAELAR CHANGE: a borrowed context gets the capture worklet once.
+const workletReady = new WeakMap();
+async function addCapture(context) {
+    const url = URL.createObjectURL(new Blob([CAPTURE_WORKLET], { type: "text/javascript" }));
+    try {
+        await context.audioWorklet.addModule(url);
+    }
+    finally {
+        URL.revokeObjectURL(url);
+    }
+}
 function loadModel(url) {
     let model = models.get(url);
     if (!model) {
@@ -70,6 +81,10 @@ export class TalkingAvatar {
         this.modelUrl = options.modelUrl ?? DEFAULT_MODEL_URL;
         this.streamDelayS = (options.streamDelayMs ?? DEFAULT_STREAM_DELAY_MS) / 1000;
         this.onError = options.onError ?? ((error) => console.error(error));
+        // ZAELAR CHANGE: `options.context` — a function returning the page's own AudioContext. With it the avatar
+        // listens on that graph (the one the page resumes inside its gestures) and never opens or closes a second
+        // context: on mobile WebKit a context opened outside a gesture stays suspended and hears silence.
+        this.contextOf = typeof options.context === "function" ? options.context : null;
         // ZAELAR CHANGE: the renderer is injected (Zaelar draws its own non-human faces; upstream's GLB human
         // renderer is not vendored). Contract: getFrame() -> { visemes, mode } once per frame; dispose().
         this.renderer = options.createRenderer(options.container, () => this.frameNow());
@@ -159,6 +174,7 @@ export class TalkingAvatar {
                 }
                 attached.detector.push(data.samples);
                 attached.expectedTime = data.time + data.samples.length / context.sampleRate;
+                this.heardAt = performance.now();
             }
             catch (error) {
                 this.onError(error);
@@ -166,8 +182,12 @@ export class TalkingAvatar {
         };
         this.stream = attached;
     }
+    /** ZAELAR CHANGE — is audio of the observed stream reaching the model right now? (false: no level can be read) */
+    capturing() { return !!this.stream && this.heardAt > 0 && performance.now() - this.heardAt < 400; }
     /** ZAELAR CHANGE — resume the audio context from a user gesture. */
     async unlock() {
+        if (this.contextOf && !this.contextOf())
+            return "none"; // the page's graph is not open yet: the page resumes it in its own gesture
         const context = await this.audioContext();
         if (context.state !== "running")
             await context.resume().catch(() => { });
@@ -182,6 +202,7 @@ export class TalkingAvatar {
         if (!attached)
             return;
         this.stream = null;
+        this.heardAt = 0;
         attached.capture.port.onmessage = null;
         attached.source.disconnect();
         attached.delay.disconnect();
@@ -258,9 +279,21 @@ export class TalkingAvatar {
         this.stopSpeaking();
         this.detachStream();
         this.renderer.dispose();
-        void this.context?.close();
+        if (!this.contextOf)
+            void this.context?.close();
     }
     async audioContext() {
+        if (this.contextOf) {
+            // ZAELAR CHANGE: the page's context; the capture worklet is added once per context (it may be rebuilt).
+            const context = this.contextOf();
+            if (!context)
+                throw new Error("talking-avatar: no audio context yet");
+            if (!workletReady.has(context))
+                workletReady.set(context, addCapture(context));
+            await workletReady.get(context);
+            this.context = context;
+            return context;
+        }
         this.contextReady ??= (async () => {
             const context = new AudioContext({ latencyHint: "interactive" });
             const url = URL.createObjectURL(new Blob([CAPTURE_WORKLET], { type: "text/javascript" }));
