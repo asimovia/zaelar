@@ -73,3 +73,25 @@ def test_the_state_fits_in_whole_lines(stores, monkeypatch):
     from widgets import state_render
     text = state_render.screen(max_chars=120)
     assert len(text) <= 120 and text.splitlines()[-1].startswith("+") and text.endswith("more"), text
+
+
+def test_what_is_loaded_is_read_with_no_screen(tmp_path, monkeypatch):
+    """Every widget says with no screen what is loaded on it — by the order it follows or what its `facts` derive from
+    its store — never silent about it (the review's point 2: youtube, mensajeria, imagenes, documento, agenda)."""
+    from widgets import state, state_render, store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    state._reset_for_tests()
+    store.save("mensajeria", {"active_chat": {"platform": "whatsapp", "chatId": "w1"},
+                              "threads": {"whatsapp|w1": {"name": "Irene Prueba"}}, "view": {"platform": "whatsapp"}})
+    store.save("youtube", {"videoId": "abcdefghijk", "title": "Una canción", "paused": False})
+    store.save("imagenes", {"items": [{"title": "Un coche"}, {"title": "Otro"}], "i": 1})
+    store.save("documento", {"title": "Receta", "body": "# Receta\n", "focus": {"text": "Ingredientes", "at": 1}})
+    store.save("agenda", {"view": {"sel": "2026-11-27", "n": 3, "at": time.time()}})
+    want = {"mensajeria": 'thread_open="Irene Prueba (whatsapp)", screen=thread, platform=whatsapp (ordered)',
+            "youtube": 'title="Una canción" (ordered)', "imagenes": 'shown=2, title="Otro" (ordered)',
+            "documento": 'title="Receta", at="Ingredientes" (ordered)',
+            "agenda": 'view=day, date_shown="2026-11-27" (ordered)'}
+    for app, tail in want.items():
+        line = state_render.clause(app)
+        assert line.startswith(f"{app}(no-screen): ") and line.endswith(tail), line
+    state._reset_for_tests()
