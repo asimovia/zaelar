@@ -206,15 +206,18 @@ def test_by_default_an_action_is_the_workers_and_only_a_declared_direct_one_is_t
     """Operator, 2026-11-22: «when in doubt, the worker». One call that ends in itself is declared `direct` in its
     manifest; a search outside, a list built from results, a download — and every act that leaves — is work."""
     work = set(WORK)
-    for w, a in (("youtube", "add_results"), ("archivos", "torrent_search"),
+    for w, a in (("archivos", "torrent_search"),
                  ("archivos", "torrent_download"), ("mensajeria", "send_to"),
-                 ("youtube", "add"), ("musica", "add_tracks"), ("musica", "add_to_playlist"),
+                 ("musica", "add_tracks"), ("musica", "add_to_playlist"),
                  ("agenda", "accept_proposal")):          # a list filled call by call; a yes that tells the person
         assert (w, a) in work, f"{w}:{a} is work"
     for w, a in (("timer", "set"), ("musica", "play"), ("musica", "pause"), ("agenda", "add_meeting"),
                  ("agenda", "cancel_meeting"), ("mensajeria", "show_view"), ("youtube", "play"),
                  # operator, 2026-11-23: «a song can be searched directly; music in the music sources, videos in video ones»
-                 ("musica", "search"), ("youtube", "search")):
+                 ("musica", "search"), ("youtube", "search"),
+                 # 2026-11-26, the video pass on his phone: one video queued by name, or rows already listed, is one
+                 # call that ends in the queue (measured 3 s; as a task it took a worker)
+                 ("youtube", "add"), ("youtube", "add_results")):
         assert (w, a) not in work, f"{w}:{a} is one call that ends in itself"
     assert not actions.direct({"direct": True, "effects": ["external.send"]}, "x"), "an act that leaves is never direct"
     assert not actions.direct({}, "x"), "undeclared: the worker's"

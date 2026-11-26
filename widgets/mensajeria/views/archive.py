@@ -104,6 +104,21 @@ def mailbox_fill(terms) -> int:
     return n
 
 
+#: how long a READ waits for the real mailbox. The ask goes on behind it and indexes what it finds for the next read:
+#: a question about the card is never held by a slow mail server (measured: one read held a turn for 15 s)
+_READ_FILL_S = 2.5
+
+
+def _fill_within(terms, wait_s: float | None = None) -> int:
+    """`mailbox_fill` for a read: what it indexed inside the wait, 0 when it is still asking."""
+    import threading
+    box: list[int] = []
+    t = threading.Thread(target=lambda: box.append(_f.mailbox_fill(terms)), name="mailbox-fill", daemon=True)
+    t.start()
+    t.join(_READ_FILL_S if wait_s is None else wait_s)
+    return box[0] if box else 0
+
+
 def _unknown_terms(text: str) -> list[str]:
     """The words of a question the archive has NEVER seen — the ones that carry news (a sender, a product, an
     invoice number). A word the archive already holds adds nothing the local search did not already weigh."""
@@ -126,7 +141,7 @@ def read_query_answer(question: str) -> str:
     if not words:
         return ""
     unknown = _f._unknown_terms(question)
-    filled = bool(unknown and _f.mailbox_fill(unknown))
+    filled = bool(unknown and _fill_within(unknown))
     # …and the card brings what was found INTO its conversation through its one writer (`search_archive` →
     # _bring_back_found_mail), since «open it» and a forward act on the card. A sender the question names is
     # brought back whether the archive or the mailbox found it.

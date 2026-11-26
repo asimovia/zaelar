@@ -99,6 +99,25 @@ def receipt_done(entry: dict | None, ok: bool, wait_s: float | None = None) -> d
     return {"done": confirm(entry, wait_s)}
 
 
+def already_so(wid: str, action: str, payload: dict | None = None) -> bool:
+    """Was the end state this act declares already true BEFORE it ran? Only a STATE it names (a field that `is` a
+    value, present or absent) — never a change or a row, which an act always makes. The receipt then says `already`:
+    asked to pause what is paused, the answer is that it was, not that it has just been done."""
+    from nucleo.circuit import spec as _spec, verify as _verify
+    if "::" in str(wid):
+        return False
+    try:
+        tpl = _spec._fill(_spec.template_of(wid, action), dict(payload or {}))
+        clauses = _verify._clauses(tpl)[1]
+        if not clauses or any(_verify.kind_of(c) not in ("field", "desktop") or not (
+                "is" in c or str(c.get("expect") or "").lower() in ("present", "absent")) for c in clauses):
+            return False
+        return _verify.check(tpl) is True
+    except Exception as e:  # noqa: BLE001 — an unreadable state is not «already»
+        logger.debug(f"already_so: {wid}:{action} unreadable: {e}")
+        return False
+
+
 def order_done(seqs, wait_s: float | None = None) -> dict:
     """What a screen order's receipt says (`screen_orders.outcome` of each of its `seqs`, waiting up to the ack clock in
     all): `met` when the screens did it or had nothing to do (`why`: it was already in front, it was not open), `unmet`
