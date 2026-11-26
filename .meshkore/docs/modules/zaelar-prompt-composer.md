@@ -100,7 +100,7 @@ nobody sees settles `unverifiable` (`no_ack`, `nucleo/circuit/reported.py`), nev
 - **No screen**: nothing reports. A screen counts as open while its event stream is open or for `GONE_AFTER_S` (90 s)
   after it dropped (`voice/screens.py`); a sleeping tab closes its stream after its idle timer.
 
-Card-level exceptions found (each is the card's own code, not the host's):
+Card-level exceptions found (each is the card's own code, not the host's; closed by V2-947, below):
 
 | Card | Hidden behaviour | Why |
 |---|---|---|
@@ -110,25 +110,57 @@ Card-level exceptions found (each is the card's own code, not the host's):
 | `map` | `zoom` changes on restore with no order | computed from a fallback size while hidden |
 | activity rail | gets no data pushes while shown in the rail | `refreshData` only handles cards |
 
-### What reaches each model today
+### What reaches each model (built, V2-947)
 
-- **Conversation manager** (the TAIL): `FRONT` = ONE widget with its actions, fields and `holds` (`state_render.clause`
-  + digest); `SCREEN` = the ids open, full screen and recently used. The other open widgets travel as ids only; their
-  state is read on demand (`read_state(screen)`, `read_widget`).
-- **Worker**: `nucleo/workers/state_now.block` — channels, open widget ids, other tasks, clusters; `read_widget`
-  returns the whole manifest, the raw report and the data bounded to 12 KB (`nucleo/cli/worker_api_exec.py`).
-- **What sounds**: `widgets/producers.producing` reads the store (`active_when` over `view_data`); `stops_now` and the
-  model read the report.
+ONE text is the state of his screens and widgets for every model: `widgets/state_render.screen()`. It is SCREEN in the
+manager's TAIL, the `screen` topic of `read_state`, and `screen` in the worker's `act state`.
 
-**Planned (V2-947, in progress):**
-- The TAIL carries one line per widget that is open or has live work (sounding, a countdown, a chat being written),
-  built from what the widget ordered and confirmed by its report, with ONE visibility flag in its head
-  (`front | visible | behind | min | hidden | no-screen`).
-- An unknown canvas reads `screen unknown`, never `none`.
-- The canvas has one source (`screen_doc.canvas`) and the legacy copies go.
-- The worker reads the state line of the widget its task names; `read_widget` returns the state line, the actions by
-  screen and the fields (the whole manifest only with `full: true`).
-- A stop ends what a screen reports sounding OR what the store still orders to sound.
+```
+screen@computer (this turn): open mensajeria, musica, timer · front mensajeria · out of view timer · panel config over it
+mensajeria@computer(front): thread_open="Proyecto X (whatsapp)", screen=thread, platform=whatsapp
+musica@computer(visible): playing (stop: pause), playing_id=vid1, !muted, volume=80, title="Canción X"
+timer@computer(min): phase=running (stop: pause), label="pasta" (ordered)
+```
+
+With no screen:
+
+```
+screen (this turn): ? — it has not said what it shows
+musica(no-screen): playing (stop: pause), playing_id=vid1, title="Canción X" (ordered)
+timer(no-screen): phase=running (stop: pause), label="pasta" (ordered)
+```
+
+How each line is built:
+
+- **The screen lines.** One line per open screen, the turn's first, read from its document (`screen_doc.canvas`, the
+  canvas's ONE reader; with no turn and nobody holding the voice, the only open screen). An unknown screen says `?`,
+  never «nothing open».
+- **Which widgets get a line.** Every widget open on any screen, the one in front first, then by layer. Also every
+  widget with live work, seen or not: `stops_now`, a field that declares a `stop` at its `when`, as reported, else as
+  ordered.
+- **The head.** `app@surface(vis)`, with ONE visibility flag: `front | visible | behind | min | hidden` (its tab
+  asleep) `| no-screen`. When two surfaces share a name, `here` marks the turn's.
+- **The body.**
+  - What a screen reports, as it reports it.
+  - A field an order moved and no screen acked yet: `?ordered`.
+  - What no screen confirms: what was ORDERED (`state_render.ordered`), marked `(ordered)` once. A field that follows
+    one order takes that order's value (`!` inverts a bool) when it fits the field's type (`decl.coerce`, so a counter
+    never shows). A field that follows several takes what the widget derives in `facts(order, known)` (the timer's
+    phase by the clock, music's `playing`).
+  - A field nobody confirms and nothing orders is absent. `at rest` only for a surface that reported its rest.
+- **The budget.** Each line ≤ `CLAUSE_MAX`. The whole text ≤ `SCREEN_MAX` (1100), in whole lines, with `+N more` for
+  what does not fit; `_blocks` cuts a block at a line, never inside one.
+- **FRONT.** The widget REALLY in front (its document's full screen, else its front), with its actions, fields and
+  digest. Its line is SCREEN's, never written twice.
+- **The worker.** The brief carries the line of the widget its first act names. `read_widget` returns the state line,
+  the actions by screen and the fields, with the data bounded (the whole manifest only with `full: true`).
+- **A stop.** It ends what a screen reports sounding OR what the store still orders to sound
+  (`widgets/producers.producing`): a start the browser kept silent would sound at the first tap. What the model reads
+  is the line.
+
+The card-level exceptions above are closed: `documento` and `map` forget `at`/`zoom` while not laid out, `fotos`
+reports after mounting its data, the timer's face counts from its end time, and the activity rail's reporter is
+disposed when it fades.
 
 ### Changes made outside Zaelar, by connector
 
