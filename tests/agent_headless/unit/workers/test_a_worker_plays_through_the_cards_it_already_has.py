@@ -3,7 +3,8 @@
 Measured on a phone (2026-11-07, T96): a generic worker asked the network («a shopping agent, no use»), drove the
 headless browser at open.spotify.com (HTTP 500 twice) and found the podcast seven minutes after the turn — while the
 music card's own search answers from the connected catalogue. No new tool: `widget_data` on the card's declared
-actions is ALLOWED (FAST) by the worker policy, the card's `search` hands back playable candidates with their `uri`,
+plays is ALLOWED (FAST) by the worker policy (its `search` fills his screen, so it is his: V2-950 point 4, and a
+worker plays by name), the card's `search` hands back playable candidates with their `uri`,
 and `play_album {uri}` takes the one rule the voice takes (`music.play_whole`). The worker's level 1 says so (the
 `search` family, first). Disarm: `a_search` without candidates → red.
 """
@@ -44,9 +45,21 @@ def _act(action, payload):
     return asyncio.run(W._exec_allow("widget_data", {"widget_id": "musica", "action": action, "payload": payload}, rec))
 
 
-def test_the_policy_lets_a_worker_search_and_play_on_the_music_card():
-    for action, payload in (("search", {"query": "x"}), ("play_album", {"uri": "spotify:show:9"})):
+def test_the_policy_lets_a_worker_play_on_the_music_card_but_not_fill_his_search():
+    """A worker DELIVERS a play by name or uri; the card's search fills the screen he is looking at, so it is his
+    (`"worker": false`, V2-950 point 4) and a worker plays by name instead (`play {query}` names the whole)."""
+    for action, payload in (("play", {"query": "x"}), ("play_album", {"uri": "spotify:show:9"})):
         assert P.classify_act("widget_data", {"widget_id": "musica", "action": action, "payload": payload}) == P.ALLOW
+    assert P.classify_act("widget_data", {"widget_id": "musica", "action": "search", "payload": {"query": "x"}}) != P.ALLOW
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_the_workers_brief_plays_by_name_and_never_names_a_players_search(lang):
+    import json
+    from pathlib import Path
+    pack = Path(__file__).resolve().parents[4] / "i18n" / "genesis" / lang / "voice.json"
+    text = json.loads(pack.read_text())["worker_brief"]["family_text"]["search"]
+    assert "musica play" in text and "data musica search" not in text and "data youtube search" not in text, text
 
 
 def test_the_cards_search_hands_a_worker_playable_candidates(card):
