@@ -85,17 +85,17 @@ def swap_to(db: dict, it: dict) -> None:
 
 def next_unblocked(db: dict, dead: str) -> "dict | None":
     """The replacement for a video OUR side picked and the player refused: the queue's next playable item
-    when the dead one was playing FROM the queue, else the search band's next playable result, else the
-    same search re-resolved with the blocklist applied. None = nothing honest to offer."""
+    when the dead one was playing FROM the queue, else the next playable result of the search band it was picked
+    from, else the same search re-resolved with the blocklist applied. None = nothing honest to offer."""
     bids = blocked_ids(db)
     pos = int(db.get("pos", -1))
     if pos >= 0:
         for it in (db.get("list") or [])[pos + 1:]:
             if str(it.get("videoId") or "") not in bids:
                 return it
-    for it in (db.get("search_results") or []):
-        v = str(it.get("videoId") or "")
-        if v and v != dead and v not in bids:
+    band = db.get("search_results") or []      # only the band he picked it FROM: an older search is another request
+    for it in band if any(str(x.get("videoId") or "") == dead for x in band) else ():
+        if (v := str(it.get("videoId") or "")) and v != dead and v not in bids:
             return it
     q = str(db.get("last_query") or "").strip()
     if q:

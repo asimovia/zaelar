@@ -3852,7 +3852,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_play_the_second_one_over_the_search_band_plays_it.py",
                                  "tests/browser/unit/youtube/test_next_after_a_pick_goes_to_the_row_found_after_it.py",
                                  "tests/browser/unit/youtube/test_this_channel_is_the_one_of_the_video_on_the_player.py",
-                                 "tests/browser/unit/youtube/test_a_count_of_listed_rows_queues_the_first_ones.py"]},
+                                 "tests/browser/unit/youtube/test_a_count_of_listed_rows_queues_the_first_ones.py",
+                                 "tests/browser/unit/youtube/test_a_refused_video_is_replaced_by_one_of_its_own_search.py"]},
         {"id": "2.268", "title": "What the agent says goes in the session's language — «I'm in Madrid» turned an English "
                                  "session Spanish, reply and spoken notice (V2-781)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_reply_in_the_other_language_is_said_in_the_sessions.py"]},
@@ -5439,7 +5440,7 @@ DOMAINS: list[dict] = [
                                  "head, once per caption segment; «no te preocupes», «si quieres», «nobody» are neither. "
                                  "Disarm: the old speech bob",
             "ch": UNIT, "paths": ["tests/browser/unit/presence/test_the_face_nods_to_say_yes.py"]},
-        {"id": "4.635", "title": "The face moves its lips on the phone too (V2-928): the lip sync listens on the SESSION's audio "
+        {"id": "4.636", "title": "The face moves its lips on the phone too (V2-928): the lip sync listens on the SESSION's audio "
                                  "graph (services/audio.js, resumed in the taps that start and wake the voice) and never opens "
                                  "or closes a context of its own — mobile WebKit left that one suspended and the mouth still; "
                                  "with no level to read while the agent speaks, the mouth moves from the «speaking» state. "

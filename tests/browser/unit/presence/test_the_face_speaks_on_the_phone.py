@@ -1,4 +1,4 @@
-"""The face moves its lips on the phone too (V2-928, node 4.635).
+"""The face moves its lips on the phone too (V2-928, node 4.636).
 
 On mobile WebKit the face's lip sync opened an AudioContext of its own, outside any gesture: it stayed suspended, the
 model heard silence and the mouth never moved, while the desktop (which allows a later resume) moved it. The lip sync
