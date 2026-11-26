@@ -127,6 +127,8 @@ def _stop(args: dict) -> ToolResult:
         return ToolResult("ok" if ok else "failed", {"stopped": [f"#{row['num']}"]} if ok else {"reason": "refused"})
     tids = dispatch.cancel_soon(key if row is not None else which)
     __import__("nucleo.request.stop_row", fromlist=["x"]).stopped_by_his_turn(tids, words=routing.said())
+    if not tids and row is None:                 # «all» with nothing running: a fact to say, never a failure
+        return ToolResult("ok", {"stopped": [], "nothing_running": True})
     return ToolResult("ok" if tids else "failed", {"stopped": tids} if tids else {"reason": "no_such_task"})
 
 

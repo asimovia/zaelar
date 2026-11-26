@@ -24,14 +24,20 @@ START, UPDATE, RESUMED, EAGER, END = "StartOfTurn", "Update", "TurnResumed", "Ea
 
 @dataclass
 class StreamClock:
-    """Audio seconds of one stream → wall milliseconds, fixed at the stream's first message (A9)."""
+    """Audio seconds of one stream → wall milliseconds, fixed at the stream's first message (A9) and moved back by
+    any later message whose audio would otherwise map past its own arrival: a time in the future froze every wait
+    that counts from it (measured: one message 36 s ahead held the turns behind it until the wall clock caught up)."""
     t0_wall_ms: int | None = None
 
     def wall(self, audio_s: float, now_ms: int | None = None) -> int:
         if self.t0_wall_ms is None:
             now = int(time.time() * 1000) if now_ms is None else now_ms
             self.t0_wall_ms = now - int(round(float(audio_s) * 1000))
-        return self.t0_wall_ms + int(round(float(audio_s) * 1000))
+        at = self.t0_wall_ms + int(round(float(audio_s) * 1000))
+        if now_ms is not None and at > now_ms:      # audio cannot have been heard after it arrived: the origin was
+            self.t0_wall_ms -= at - now_ms          # fixed on a late message (or the provider's clock jumped) — it
+            at = now_ms                             # moves back, for this fact and every one after it
+        return at
 
 
 @dataclass
