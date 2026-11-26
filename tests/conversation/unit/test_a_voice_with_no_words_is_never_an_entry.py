@@ -70,9 +70,12 @@ def test_ended_says_how_many_requests_it_closed(store):
     assert all(p["refs"].get("req") for _lab, p in h.closes())
 
 
-def _session(h, name: str, seq0: int) -> tuple[list, int]:
-    """One voice SESSION of the same process: a tap of its own, its stream from 0 — the boot unchanged."""
+def _session(h, name: str, seq0: int, monkeypatch) -> tuple[list, int]:
+    """One voice SESSION of the same process: a tap of its own, its stream from 0 — the boot unchanged. Each message
+    arrives when its audio ends, on the replay's clock: audio is never heard after it arrived (#347)."""
     facts: list = []
+    arrival = [0]
+    monkeypatch.setattr(ear_tap, "_now_ms", lambda: arrival[0])
     tap = ear_tap.Tap("d1", facts.append)
     tap.new_stream()
     finals, seq, start = [], seq0, None
@@ -83,6 +86,7 @@ def _session(h, name: str, seq0: int) -> tuple[list, int]:
         if start is None:
             start = h.clock.mono + 3000
             tap.clock.t0_wall_ms = start
+        arrival[0] = start + int(round(float(msg.get("audio_window_end") or 0) * 1000))
         if msg["event"] == "EndOfTurn":
             finals += [w["word"] for w in msg.get("words") or ()]
         tap.on_message(msg)
@@ -94,13 +98,13 @@ def _session(h, name: str, seq0: int) -> tuple[list, int]:
     return finals, seq
 
 
-def test_a_second_session_of_the_same_process_hears_him_whole(store):
+def test_a_second_session_of_the_same_process_hears_him_whole(store, monkeypatch):
     ear_in._reset_for_tests()
     h = Harness(store, grace=False)
     h.model.default = lambda ids: [reply("w_ok"), Done()]
     h.at(T0)
-    first, seq = _session(h, "en-clean-03-g9", 0)
-    second, _ = _session(h, "mix-pauses1500-00-g9u1", seq)
+    first, seq = _session(h, "en-clean-03-g9", 0, monkeypatch)
+    second, _ = _session(h, "mix-pauses1500-00-g9u1", seq, monkeypatch)
     rows = sorted((r for _k, r in h.store.snapshot(h.conv.account).scan("inbox") if r["kind"] == "user.utterance"),
                   key=lambda r: r["accepted"])
     heard = [w for r in rows for w in r["env"]["body"]["text"].split()]

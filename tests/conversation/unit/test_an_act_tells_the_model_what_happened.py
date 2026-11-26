@@ -88,9 +88,11 @@ def _cap(store, tool):
 @pytest.mark.parametrize("tool", ["agenda_add", "search"])
 def test_a_run_at_its_step_cap_says_what_it_did_and_opens_no_task(store, tool):
     """Its last step is offered no call and told to say what it did and what is still to do (`STEPS_DONE`); a run that
-    calls past it ends in the language's own line — never a task opened for him by the cap (operator, 2026-11-22)."""
+    calls past it ends in the language's own line — never a task opened for him by the cap (operator, 2026-11-22).
+    Its line follows what landed (CRIT-CT9, node 13.200, since #355): only reads → the «I lost that» line; an act that
+    went out → the host's line of its receipts (`Words.acted`), never «say it again» over an act already done."""
     from conversation.manager import run
     said, opened, last = _cap(store, tool)
-    assert said == ["w_lost"] and opened == [], "no task is opened by the cap"
+    assert said == (["w_acted agenda_add:?"] if tool == "agenda_add" else ["w_lost"]) and opened == [], said
     assert last and "what you did and what is still to do" in str(last[0][1].data), "the last step says so"
     assert run.STEPS_DONE.endswith("what is still to do")
