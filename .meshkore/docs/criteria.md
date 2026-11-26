@@ -1508,6 +1508,10 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  whole for `dialogue_days`, one row per turn, found by meaning in its own lane, each line saying who said it — only
  his words are evidence; a window filters for real but a fact with a slot is read as it was then (`as_of`), and with
  no window only today's value comes back. — since 2026-11-24 (prompt composer F4) · nodes 13.191.
+- **CRIT-CT18 · An act is said by its receipt's verdict, and `unverifiable` is never «done»**: the prefix says an act
+ done only on `done: met`; `started` is begun, its end not seen, never redone in the same answer; `unverifiable` is an
+ outcome that could not be confirmed — said so, never as done (the workers' word in `circuit/verdict.py`); `unmet`
+ says what is missing. — since 2026-11-26 (V2-950 F, D2) · nodes 13.84.
 
 ## Contradicciones (contradictions — this table must stay empty)
 

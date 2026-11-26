@@ -16,9 +16,9 @@ from conversation.ports import ToolSpec
 #: actions (800), the turn's shape in STYLE (850), and on 2026-11-23 what a reply to him owes — never silent, a widget's act
 #: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979);
 #: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027);
-#: on 2026-11-25 an act is said by the verdict its receipt carries, `done`, a started one never redone in the same
-#: answer (F-A: 1038); a waiting question is recalled once (1052); a leaving type more, `messaging.unsend` (1057)
-MAX_TOKENS = 1057
+#: on 2026-11-25 an act is said by its receipt's `done`, a started one never redone (F-A: 1038); a waiting question
+#: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1065)
+MAX_TOKENS = 1065
 
 #: the only lines a prefix carries, in this order
 #: the state field the prefix names him by (PERSON): HIM does not say it again
@@ -80,8 +80,8 @@ def _said_done() -> str:
     if not circuit.receipt_waits():
         return ("a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else "
                 "being put on or not started")
-    return ("an act is said done only on done: met; started: asked, unseen — said so, never redone in this answer; "
-            "unverifiable: done, unchecked; unmet: what is missing")
+    return ("an act is said done only on done: met; started: begun, its end not seen — said so, never redone in this "
+            "answer; unverifiable: its outcome could not be confirmed — said so, never as done; unmet: what is missing")
 
 
 def held_acts(catalog: list[ToolSpec] = ()) -> tuple[str, ...]:
