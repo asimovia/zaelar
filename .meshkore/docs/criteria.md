@@ -647,6 +647,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  `done_when_unreadable` reason — and checkpoint 1 is never relaxed for an act with no readable end state.
  — since 2026-11-04 (the receipt rule 2026-11-16, node 2.1784) · nodes 2.1008, 2.1784, 2.1794 · `nucleo/circuit/verify.py`, `nucleo/circuit/baseline.py`,
  `nucleo/circuit/__init__.py::tick`, `widgets/effects.py`.
+- **CRIT-E9g · An act that filled none of its slots is refused only where its effect can be seen**: at the widget
+ funnel, one that declares `fills` is refused before it runs; any other turns its `ok` into `slots_unfilled` only when
+ its card's view did not change — but an act that declares `done_when_unreadable` keeps its handler's answer (a view
+ that cannot see the effect cannot deny it), never promoted: its verdict stays the circuit's `unverifiable`.
+ — since 2026-11-11 (the unreadable keep 2026-11-26, V2-950 F D3) · nodes 4.474, 4.619, 4.660 · `widgets/empty_act.py`.
 - **CRIT-E9d · A send reaches the person his words name, or it asks.** When a call names nobody (`reply {n}`), the card
  answers who it reaches (`recipients_of`, read by `on_his_behalf.who_of`); a person his words do not name, and not
  the conversation open on a visible card, makes the send ask. «He named this recipient» has ONE reading

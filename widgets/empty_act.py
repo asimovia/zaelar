@@ -17,7 +17,8 @@ An act that declares `fills` is judged BEFORE it runs: its content is named, so 
 refused without touching the card (measured: `timer.set {"minutes": 5}` zeroed a running countdown, so the card had
 changed and the after-judgement kept its `ok`).
 A backed card (queued to its owner) and an unreadable view are left as they are: this never invents a failure it
-cannot see.
+cannot see — nor does an act that declares its effect unreadable (`done_when_unreadable`): it keeps the handler's
+answer, and its verdict stays the circuit's `unverifiable`, never `met` (V2-950 F, D3).
 """
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ def what_it_fills(spec: dict) -> dict:
 async def run(wid: str, action: str, payload: dict, act):
     """`await act(wid, action, payload)`, with its answer turned into the `slots_unfilled` refusal when the call
     filled none of the act's declared slots and the card did not change. Never raises beyond what `act` raises."""
-    from . import contract
+    from . import contract, effects
     try:
         spec = contract._spec(wid, action)
         probe = contract.unfilled(wid, action, what_it_fills(spec), payload)
@@ -66,6 +67,8 @@ async def run(wid: str, action: str, payload: dict, act):
         spec, probe = {}, None
     if probe and isinstance((spec or {}).get("fills"), list):
         return _refused(wid, action, probe)     # its content is declared and none came: never run (the card unchanged)
+    if probe and effects.unattestable(wid, action):
+        return await act(wid, action, payload)  # its effect is not on the view, which cannot deny it; never `met` (circuit)
     before = await _view(wid, payload) if probe else None
     res = await act(wid, action, payload)
     if probe is None or before is None or not isinstance(res, dict) or res.get("ok") is False or res.get("queued"):

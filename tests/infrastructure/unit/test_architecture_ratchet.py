@@ -1619,3 +1619,5 @@ _PACKAGE_CEILINGS["connectors"] += 16    # same cause: a Google Calendar refusal
 _TOTAL_MAX += 122    # same, measured
 _PACKAGE_CEILINGS["widgets"] += 49       # 2026-11-26 (V2-950 F, 4.645–4.647): the agenda's writers read «what» and «when» in one shape (`when.common_shape`), each of its actions carries a hint, and a named list counts its rows (`sweep.radius`)
 _TOTAL_MAX += 49     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (4.660, V2-950 F D3): an act that declares `done_when_unreadable` keeps its handler's answer over an unchanged view — a view that cannot see the effect cannot deny it (`empty_act.run`)
+_TOTAL_MAX += 3      # same, measured
