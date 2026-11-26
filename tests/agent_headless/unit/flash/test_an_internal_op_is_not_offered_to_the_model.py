@@ -34,10 +34,13 @@ def test_the_cards_that_report_on_themselves_declare_it():
 def test_an_op_whose_only_object_is_a_held_row_is_named_by_that_row_not_by_the_catalog():
     """`open_draft` / `discard_draft` act only on a held draft, and a held draft reaches every turn as a pending-work
     row that names those verbs (V2-807 T-10). Naming them in the catalog too cost every turn, with or without a
-    draft — part of what put the composed prompt over its ceiling. Declared data (`"row_verb": true`)."""
+    draft — part of what put the composed prompt over its ceiling. Declared data (`"row_verb": true`).
+
+    `discard_draft` left this set on 2026-11-26 (4.635): the OPEN row of a held draft names no verbs and the widget door
+    refuses a row verb, so «get rid of that draft» reached no act at all — it is an offered act now."""
     acts = json.loads((ROOT / "widgets" / "mensajeria" / "manifest.json").read_text(encoding="utf-8"))["actions"]
     row_verbs = {n for n, s in acts.items() if isinstance(s, dict) and s.get("row_verb") is True}
-    assert {"open_draft", "discard_draft"} <= row_verbs
+    assert {"open_draft"} <= row_verbs and "discard_draft" not in row_verbs
     offered = brief._offered_action_names(acts)
     assert not [o for o in offered if o.split("(")[0] in row_verbs], "a row verb is offered on every turn"
     # offered by NAME: whether it asks first is its friction (`actions.classify`), not whether it is offered

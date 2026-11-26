@@ -301,8 +301,10 @@
       ],
       "slots": {"recipient": {"key": "contact", "from": "his_words"}, "draft": {"key": "key", "from": "held"}}
     },
-    "cancel_send": {"done_when_unreadable": "a scheduled send waits in the card's queue, which no declared collection lists",
+    "cancel_send": {
       "direct": true,
+      "hint": "ONLY a send scheduled for later; a draft: discard_draft",
+      "done_when": {"widget": "mensajeria", "collection": "sent", "where": {"name|chatId~": "{contact?}", "id": "{ref?}", "scheduled_for>": "0"}, "expect": "absent"},
       "desc": "Cancela un envío PROGRAMADO para más tarde que aún no ha salido — el de la persona que nombre (contact) o, si solo hay uno, ese.",
       "payload": {
         "contact": "opcional: a quién iba el envío programado",
@@ -642,19 +644,19 @@
       },
       "safe": true
     },
-    "discard_draft": {"done_when_unreadable": "a draft is a key of the card's drafts, which the grammar reads only as a whole",
+    "discard_draft": {
+      "direct": true,
+      "hint": "drop a held draft, unsent («get rid of it»): contact",
+      "done_when": {"widget": "mensajeria", "collection": "held", "where": {"to|chatId~": "{contact?}", "key": "{key?}"}, "expect": "absent"},
       "event": "messaging.draft_discard",
-      "desc": "DESCARTA un borrador: se borra y no se envía nada («tira ese borrador», botón «Descartar»).",
-      "row_verb": true,
+      "desc": "DESCARTA un borrador que espera su OK: se borra y no se envía nada («tira ese borrador», «quita esos borradores», botón «Descartar»). Uno por llamada, nombrado por a quién iba (contact).",
       "payload": {
-        "contact": "opcional: a quién iba",
-        "key": "opcional: la clave del borrador"
+        "contact": "a quién iba el borrador (su nombre, o el chat); sin él, solo si hay uno",
+        "key": "opcional: la clave del borrador, tal cual la da su fila"
       },
       "effects": [
         "state.change"
-      ],
-      "confirm": true,
-      "confirm_q": "¿Descarto ese borrador? Se borra y no se envía."
+      ]
     },
     "compose": {
       "desc": "El botón «Enviar» de la pantalla de borrador (y «Guardar» de un correo nuevo aún sin guardar). Por voz, un mensaje nuevo es `send_to`.",
@@ -723,6 +725,14 @@
         "list"
       ]
     },
+    "held": {
+      "id": "key",
+      "label": "to",
+      "from": "view",
+      "ops": [
+        "list"
+      ]
+    },
     "outbox": {
       "id": "ref",
       "label": "name",
@@ -781,6 +791,7 @@
                     "to": {"read": "readchat", "all_read": "clear", "hidden": "hide", "unhidden": "unhide"}},
       "remove_message": {"class": "remove", "collection": "mail", "to": "trash"},
       "remove_sent": {"class": "remove", "collection": "messages", "to": "unsend"},
+      "remove_draft": {"class": "remove", "collection": "drafts", "to": "discard_draft"},
       "add_message": {"class": "add", "collection": "messages", "by": "as",
                       "to": {"new": "send_to", "reply": "reply", "forward": "forward", "draft": "draft", "from_draft": "send_draft"}},
       "add_group": {"class": "add", "collection": "groups", "to": "create_group"},
@@ -790,7 +801,7 @@
               "to": {"notify": "set_notify", "media_days": "set_media_days", "signature": "set_signature",
                      "signature_line": "set_signature_line", "no_signature": "clear_signature", "mail_sort": "mail_sort"}}
     },
-    "internal": ["save_draft", "discard_draft", "compose", "mail_open"],
+    "internal": ["save_draft", "compose", "mail_open"],
     "card_only": ["connect", "settings"]
   }
 }

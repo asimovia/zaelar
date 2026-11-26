@@ -126,6 +126,8 @@ def view_data(q: str = "") -> dict:
         # One draft PER CONVERSATION, keyed by `_draft_key` (V2-680): a second reply never destroys the first. The
         # widget reads its own screen's key; `draft` above stays the most recent.
         "drafts": dict(db.get("drafts") or {}),
+        # The same drafts as ROWS (who, which chat, its key): what `discard_draft`'s end state reads back.
+        "held": _held.held(db),
         # His OWN signature (V2-611), read fresh so a settings edit shows at once. [] = none; nothing is appended.
         "email_signature": _email_signature(),
         # His per-platform lens criteria and, per platform that has one, the matching conversations (V2-624).

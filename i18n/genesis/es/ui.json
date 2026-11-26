@@ -2299,6 +2299,8 @@
  "widgets.mensajeria.no_saved_draft_for": "No hay ningún borrador guardado para {name}.",
  "widgets.mensajeria.draft_gone": "Ese borrador ya no existe.",
  "widgets.mensajeria.no_draft_to_discard": "No hay ningún borrador que descartar.",
+ "widgets.mensajeria.several_drafts": "Hay varios borradores esperando: dime de quién descarto.",
+ "widgets.mensajeria.a_draft_not_a_scheduled_send": "Eso es un borrador, no un envío programado: lo descarto si me lo dices.",
  "widgets.mensajeria.draft_no_target": "No sé a qué conversación o mensaje se refiere el borrador.",
  "widgets.mensajeria.draft_ready": "Ya está escrito: revísalo y confírmame si lo mando ya o cuándo.",
  "widgets.mensajeria.no_draft_for": "No tengo ningún borrador para esa persona.",

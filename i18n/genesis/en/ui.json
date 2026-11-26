@@ -2299,6 +2299,8 @@
  "widgets.mensajeria.no_saved_draft_for": "There is no saved draft for {name}.",
  "widgets.mensajeria.draft_gone": "That draft no longer exists.",
  "widgets.mensajeria.no_draft_to_discard": "There is no draft to discard.",
+ "widgets.mensajeria.several_drafts": "Several drafts are waiting: tell me whose to discard.",
+ "widgets.mensajeria.a_draft_not_a_scheduled_send": "That is a draft, not a scheduled send: I can discard it if you say so.",
  "widgets.mensajeria.draft_no_target": "I don't know which conversation or message the draft is for.",
  "widgets.mensajeria.draft_ready": "It's written: check it and tell me whether to send it now or when.",
  "widgets.mensajeria.no_draft_for": "I have no draft for that person.",

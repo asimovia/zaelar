@@ -203,10 +203,9 @@ def _a_save_draft(action, payload) -> dict:
 # «Descartar» in the draft screen, or «tira ese borrador»: the draft goes, nothing is sent.
 def _a_discard_draft(action, payload) -> dict:
     db = _d.load_db()
-    key = _draft_key(db, payload)
+    key, refused = _d._held.to_discard(db, contact=str(payload.get("contact") or ""), key=str(payload.get("key") or ""))
     if key is None:
-        return {"ok": False, "error": "no_draft", "message": _say("no_draft_to_discard", "There is no draft to discard."),
-                **_d.view_data()}
+        return {**refused, **_d.view_data()}
     t = (db["drafts"][key].get("target") or {})
     _d._drafts.forget(db, key)
     _mbx.back(db)
