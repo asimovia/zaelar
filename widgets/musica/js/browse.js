@@ -278,7 +278,9 @@ export function foundPanel(res, ctx, data){
   const g = h("div", "hb-mus2-grid");
   res.candidates.forEach((c, i) => {
     const kind = (KIND[c.kind] || (() => ""))();
-    const row = trackRow({title: c.name, artist: [kind, c.owner].filter(Boolean).join(" · "), art: c.art, uri: c.uri},
+    // its cover is the catalogue's own row of that name (a candidate carries none)
+    const art = c.art || ((res.tracks || []).concat(res.albums || []).find(t => (t.title || t.name) === c.name) || {}).art;
+    const row = trackRow({title: c.name, artist: [kind, c.owner].filter(Boolean).join(" · "), art, uri: c.uri},
                          ctx, {index: String(i + 1), play: () => fire(ctx, "play_result", {item: i + 1}),
                                current: !!(res.chosen && c.uri && c.uri === res.chosen),
                                ...(c.kind === "track" ? {data, addToList: true} : {})});
