@@ -96,7 +96,7 @@ def _openai_kwargs_sent(monkeypatch, spec) -> dict:
     class _Client:
         chat = _Chat()
 
-    monkeypatch.setattr(FastClient, "_client_for", lambda self, s: _Client())
+    monkeypatch.setattr(FastClient, "_client_for", lambda self, s, ck=None: _Client())
     with pytest.raises(_Captured):
         asyncio.run(FastClient().complete([{"role": "user", "content": "hola"}], spec=spec, max_tokens=1600,
                                           no_thinking=True))

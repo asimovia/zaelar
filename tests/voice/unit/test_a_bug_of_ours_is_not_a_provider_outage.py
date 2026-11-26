@@ -536,7 +536,7 @@ def _wire(monkeypatch, *, failing: dict, seen: list):
     monkeypatch.setattr(fc, "_CONNECT_RETRIES", 0, raising=False)
     mk = _fake_client(failing, seen)
     monkeypatch.setattr(fc.FastClient, "_client_for",
-                        lambda self, spec: mk(spec.resolved_base_url().rstrip("/")))
+                        lambda self, spec, ck=None: mk(spec.resolved_base_url().rstrip("/")))
     return ModelSpec(model="deepseek-flash", base_url="https://api.deepseek.com", api_key="k1",
                      provider="deepseek")
 
