@@ -97,7 +97,8 @@ def _seed(wid: str) -> None:
         store.save(co.WIDGET_ID, db)
 
 
-@pytest.mark.parametrize("wid,name,field", [("musica", "delete_playlist", "playlist")])
+@pytest.mark.parametrize("wid,name,field", [("musica", "delete_playlist", "playlist"),
+                                            ("contactos", "delete_group", "groupId")])
 def test_an_empty_container_runs_and_a_full_one_asks(wid, name, field):
     """V2-950 L2: the music card's playlist and the contacts card's group count what the call takes, as the agenda
     and the video card do — the empty one is one thing and runs, the one with two inside asks and says three."""

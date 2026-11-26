@@ -1630,3 +1630,5 @@ _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (V2-950 L1): the video car
 _TOTAL_MAX += 2      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 11       # 2026-11-26 (V2-950 L2, 4.645): the music card counts what `delete_playlist` takes, the list and its songs (`musica/data.radius`)
 _TOTAL_MAX += 11     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 20       # 2026-11-26 (V2-950 L2b, 4.645): the contacts card counts what `delete_group` takes, the group and its members (`contactos/group_actions.radius`, read by `data.radius`)
+_TOTAL_MAX += 20     # same, measured
