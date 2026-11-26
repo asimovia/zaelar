@@ -350,6 +350,8 @@ DOMAINS: list[dict] = [
             # `worker_policy.classify_act` answered DENY for all four ops, because `frontend.action_mode`
             # resolves `None` for anything a manifest does not declare — and `rows.*` is undeclared BY
             # DESIGN. Measured 2026-09-16: the door had no live caller at all.
+            # V2-950 L1/L2: every producer (YouTube, Music) is split — the plays a worker delivers stay open,
+            # its queue, screen, controls and card-filling searches are `"worker": false` (disarmed → red).
             "tests/agent_headless/unit/workers/test_the_generic_door_is_open_to_the_worker_it_was_built_for.py",
             # V2-719 (2026-09-17, session 923f0adc): the worker composed the one correct `agenda.invite` for
             # ivan@example.com and the gate parked it on «¿Lo autorizas?» — `action_mode` reads the manifest

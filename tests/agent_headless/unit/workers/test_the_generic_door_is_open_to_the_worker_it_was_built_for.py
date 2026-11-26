@@ -90,6 +90,33 @@ def test_an_action_the_widget_declares_his_own_control_is_denied_to_a_worker():
     assert _act("widget_data", widget_id="contactos", action="add_contact") == ALLOW
 
 
+#: Every producer (a card whose state reports `playing`) splits its acts in two (V2-950 L1/L2, point 4): the plays a
+#: worker DELIVERS to him stay open (V2-860 T3.2), and what drives his player — its queue, its screen, its controls,
+#: a search that fills the card — is his own control, so a worker never uses the player as its own search engine.
+PRODUCER_PLAYS = {"youtube": {"load", "queue_search", "play_result"},
+                  "musica": {"search", "play", "play_result", "play_album", "play_playlist"}}
+PRODUCER_HIS = {"youtube": {"search", "channel_videos", "show_history", "suggest", "add", "add_results", "play",
+                            "pause", "next", "remove", "clear_list", "show_tab", "volume_up", "open_channel"},
+                "musica": {"queue", "queue_clear", "pause", "next", "seek", "set_volume", "open_view", "back",
+                           "shuffle", "take_over"}}
+
+
+def test_every_producer_is_split():
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[4] / "widgets"
+    producers = {p.parent.name for p in root.glob("*/manifest.json")
+                 if "playing" in ((json.loads(p.read_text()).get("state") or {}).get("report") or {})}
+    assert producers == set(PRODUCER_PLAYS), f"a producer with no declared split: {producers ^ set(PRODUCER_PLAYS)}"
+
+
+@pytest.mark.parametrize("wid,action,want", sorted(
+    [(w, a, ALLOW) for w, acts in PRODUCER_PLAYS.items() for a in acts]
+    + [(w, a, DENY) for w, acts in PRODUCER_HIS.items() for a in acts]))
+def test_a_worker_delivers_a_play_but_never_drives_his_player(wid, action, want):
+    assert _act("widget_data", widget_id=wid, action=action) == want, f"{wid}:{action}"
+
+
 # ── 3 · and the radius still is the friction, through the worker's own door ──────────────────────────────
 
 @pytest.fixture

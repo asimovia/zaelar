@@ -71,7 +71,7 @@
   ],
   "entry": "widget.js",
   "usage": "CARA + LISTAS del conector de música. «Ponme una lista de X» es BUSCAR listas que ya existen (search) y poner una (play_result o play_album); crear una lista (create_playlist, add_tracks) solo cuando diga «crea» o «hazme una lista». Conectar Spotify: show_panel(panel='conectores', connector='spotify'). Una canción o un artista suelto: play{query}. LISTAS: add_to_playlist{playlist,title,artist} (crea la lista si falta; sin canción guarda la que suena; el artista SIEMPRE en su campo), create_playlist{name} solo para estrenar una vacía (solo eso: añadir o guardar canciones, ni la que suena, únicamente si él lo pide), remove_from_playlist{playlist,item}, rename_playlist{playlist,name}, delete_playlist{playlist}, move_track{playlist,item,to}, play_playlist{playlist[,from,shuffle:true]}, favorite_current{} (la que suena → Favoritos). COLA: queue{query} añade, queue_remove{item}, queue_move{item,to}, queue_clear{}. MODOS: shuffle{on}, repeat{mode:off|one|all}, set_volume{level} o {mute:true|false}. POSICIÓN: «ponla en el minuto dos» → seek{to:120}, «adelanta medio minuto» → seek{by:30}. CATÁLOGO: search{query}; open_view{kind:artist|album,name} abre su página; play_album{album,artist}. VISTAS: open_view{kind:now|library|queue|playlist(id)|connect}, back. Montar una lista nueva ('hazme una lista de disco') es de un worker: su receta está en worker_guide.",
-  "worker_guide": "PARA MONTAR UNA LISTA NUEVA (solo cuando él dice «crea» o «hazme una lista»; «ponme una lista de X» NO es montar: es search y play_result de una lista que ya existe). Tres pasos: (1) busca las canciones con search{query}, una búsqueda por tema o artista; (2) añádelas con add_tracks{playlist, tracks:[{title, artist}]}, hasta 25 por llamada y varias llamadas si hacen falta, el artista SIEMPRE en su campo; (3) ponla con play_playlist{playlist}. No has terminado hasta que SUENA: el estado final de la tarea es el done_when de play_playlist (here.title cambia a una canción de la lista), no que la lista exista.",
+  "worker_guide": "PARA MONTAR UNA LISTA NUEVA (solo cuando él dice «crea» o «hazme una lista»; «ponme una lista de X» NO es montar: es search y play_result de una lista que ya existe). Tres pasos: (1) busca las canciones con search{query}, una búsqueda por tema o artista; (2) añádelas con add_tracks{playlist, tracks:[{title, artist}]}, hasta 25 por llamada y varias llamadas si hacen falta, el artista SIEMPRE en su campo; (3) ponla con play_playlist{playlist}. No has terminado hasta que SUENA: el estado final de la tarea es el done_when de play_playlist (here.title cambia a una canción de la lista), no que la lista exista. Un worker ENTREGA un play (search, play, play_result, play_album, play_playlist) y nunca usa el reproductor como su propio buscador: la cola, la pantalla y los controles del reproductor llevan \"worker\": false porque son de él.",
   "actions": {
     "search": {
       "done_when": {"widget": "musica", "field": "report.screen", "is": "search"},
@@ -254,6 +254,7 @@
       }
     },
     "open_view": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "report.screen", "is": "{kind}"},
       "direct": true,
       "desc": "cambia la cara del widget: la canción que suena (now), la biblioteca (library), la cola (queue), una lista (playlist), «Tu música» con sus pestañas (collection), un artista o un álbum del catálogo (artist/album) o las fuentes (connect)",
@@ -265,6 +266,7 @@
       "view": true
     },
     "back": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "report.screen", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la vista Home",
@@ -272,6 +274,7 @@
       "view": true
     },
     "play_local": {
+      "worker": false,
       "direct": true,
       "desc": "reproduce un audio que ya está en la biblioteca del agente (por su ruta)",
       "payload": {
@@ -285,6 +288,7 @@
       }
     },
     "pause": {
+      "worker": false,
       "direct": true,
       "desc": "pausa la reproducción en curso",
       "hint": "stops the sound, keeps the track loaded",
@@ -298,6 +302,7 @@
       }
     },
     "resume": {
+      "worker": false,
       "direct": true,
       "desc": "reanuda la reproducción pausada",
       "payload": {},
@@ -310,6 +315,7 @@
       }
     },
     "take_over": {
+      "worker": false,
       "direct": true,
       "desc": "toma Spotify de otro dispositivo de la cuenta y suena aquí; si no encuentra ninguno, que abra Spotify en el móvil y le dé a play un segundo",
       "payload": {},
@@ -322,6 +328,7 @@
       }
     },
     "release": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "here.title", "expect": "absent"},
       "direct": true,
       "desc": "deja Spotify en el otro dispositivo; el widget queda en blanco",
@@ -329,6 +336,7 @@
       "sensitivity": "routine"
     },
     "next": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "here.title", "expect": "changed"},
       "direct": true,
       "desc": "salta a la siguiente canción de la cola",
@@ -338,6 +346,7 @@
       "repeatable": true
     },
     "seek": {
+      "worker": false,
       "done_when_unreadable": "the player reports no position: nothing reads where in the song it is",
       "direct": true,
       "desc": "mueve el punto de reproducción de la canción que suena: a un momento concreto (to, en segundos) o hacia delante/atrás (by, en segundos, negativo para retroceder)",
@@ -349,6 +358,7 @@
       "repeatable": true
     },
     "previous": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "here.title", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la canción anterior",
@@ -356,6 +366,7 @@
       "repeatable": true
     },
     "volume_up": {
+      "worker": false,
       "done_when": {"any": [{"widget": "musica", "field": "report.volume", "expect": "changed"}, {"widget": "musica", "field": "now_playing.volume", "expect": "changed"}]},
       "direct": true,
       "desc": "sube el volumen",
@@ -363,6 +374,7 @@
       "repeatable": true
     },
     "volume_down": {
+      "worker": false,
       "done_when": {"any": [{"widget": "musica", "field": "report.volume", "expect": "changed"}, {"widget": "musica", "field": "now_playing.volume", "expect": "changed"}]},
       "direct": true,
       "desc": "baja el volumen",
@@ -370,6 +382,7 @@
       "repeatable": true
     },
     "set_volume": {
+      "worker": false,
       "done_when": {"any": [{"widget": "musica", "field": "report.volume", "is": "{level}"}, {"widget": "musica", "field": "now_playing.volume", "is": "{level}"}]},
       "direct": true,
       "desc": "fija el volumen a un nivel concreto (0-100), o silencia / devuelve el sonido",
@@ -380,6 +393,7 @@
       "types": {"mute": "bool"}
     },
     "queue": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "queue.items", "expect": "changed"},
       "direct": true,
       "desc": "añade una canción al final de la cola de reproducción",
@@ -388,6 +402,7 @@
       }
     },
     "queue_remove": {
+      "worker": false,
       "done_when": {"any": [{"widget": "musica", "field": "queue.items", "expect": "changed"}, {"widget": "musica", "field": "queue.items", "expect": "absent"}]},
       "direct": true,
       "desc": "quita una canción de la cola de reproducción",
@@ -396,6 +411,7 @@
       }
     },
     "queue_move": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "queue.items", "expect": "changed"},
       "direct": true,
       "desc": "cambia de sitio una canción de la cola (to=1: que suene la siguiente)",
@@ -405,6 +421,7 @@
       }
     },
     "queue_clear": {
+      "worker": false,
       "done_when": {"widget": "musica", "field": "queue.items", "expect": "absent"},
       "direct": true,
       "desc": "vacía la cola: no suena nada más después de la canción actual",
@@ -412,6 +429,7 @@
       "payload": {}
     },
     "shuffle": {
+      "worker": false,
       "_done_when": "In the free player the mode IS Zaelar's own state, read by our own code to pick the next track (local data, not an order to a third party); in Spotify mode it is Spotify's reading. If the free player ever hands it to YouTube's, this end state becomes unreadable.",
       "done_when": {"widget": "musica", "field": "modes.shuffle", "is": "{on}"},
       "direct": true,
@@ -423,6 +441,7 @@
       "sensitivity": "routine"
     },
     "repeat": {
+      "worker": false,
       "_done_when": "In the free player the mode IS Zaelar's own state, read by our own code to pick the next track (local data, not an order to a third party); in Spotify mode it is Spotify's reading. If the free player ever hands it to YouTube's, this end state becomes unreadable.",
       "done_when": {"widget": "musica", "field": "modes.repeat", "is": "{mode}"},
       "direct": true,

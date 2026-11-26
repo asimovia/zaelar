@@ -78,3 +78,37 @@ def test_emptying_a_list_of_three_asks_and_names_how_many():
     _lists(3)
     assert frontend.action_mode_now("agenda", "clear_list", {"list": "general"}) == _wa.CONFIRM
     assert frontend.action_verdict("agenda", "clear_list", {"list": "general"})["n"] == 3
+
+
+def _seed(wid: str) -> None:
+    """Two invented containers per card: «Road trip» empty, «Sunday» holding two."""
+    if wid == "musica":
+        from widgets.musica import data as mu
+        db = mu._load_db()
+        db["playlists"] = [{"id": "p1", "name": "Road trip", "tracks": []},
+                           {"id": "p2", "name": "Sunday", "tracks": [{"title": "Song A"}, {"title": "Song B"}]}]
+        store.save(mu.WID, db)
+    else:
+        from widgets.contactos import data as co
+        db = co.load_db()
+        db["groups"] = [{"groupId": "g1", "name": "Road trip", "native": False},
+                        {"groupId": "g2", "name": "Sunday", "native": False}]
+        db["contacts"] = [{"id": f"c{i}", "name": f"Invented Person {i}", "groups": ["Sunday"]} for i in (1, 2)]
+        store.save(co.WIDGET_ID, db)
+
+
+@pytest.mark.parametrize("wid,name,field", [("musica", "delete_playlist", "playlist")])
+def test_an_empty_container_runs_and_a_full_one_asks(wid, name, field):
+    """V2-950 L2: the music card's playlist and the contacts card's group count what the call takes, as the agenda
+    and the video card do — the empty one is one thing and runs, the one with two inside asks and says three."""
+    from nucleo.acts import frontend
+    from widgets import actions as _wa
+    import importlib
+    _seed(wid)
+    data = importlib.import_module(f"widgets.{wid}.data")
+    assert data.radius(name, {field: "Road trip"}) == 1
+    assert data.radius(name, {field: "Sunday"}) == 3
+    assert data.radius(name, {field: "Nowhere"}) is None and data.radius("other", {field: "Sunday"}) is None
+    assert frontend.action_mode_now(wid, name, {field: "Road trip"}) != _wa.CONFIRM, f"{wid}: an empty one asked"
+    assert frontend.action_mode_now(wid, name, {field: "Sunday"}) == _wa.CONFIRM
+    assert frontend.action_verdict(wid, name, {field: "Sunday"})["n"] == 3

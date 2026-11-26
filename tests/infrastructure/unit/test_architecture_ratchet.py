@@ -1628,3 +1628,5 @@ _PACKAGE_CEILINGS["widgets"] += 15       # 2026-11-26 (V2-950 F1, 4.645): a swee
 _TOTAL_MAX += 15     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (V2-950 L1): the video card's «latest» is the call's declared `order` field (`data._wants_latest`), read by load/add/search/queue_search
 _TOTAL_MAX += 2      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 11       # 2026-11-26 (V2-950 L2, 4.645): the music card counts what `delete_playlist` takes, the list and its songs (`musica/data.radius`)
+_TOTAL_MAX += 11     # same, measured
