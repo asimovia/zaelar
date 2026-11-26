@@ -38,8 +38,7 @@ from conversation.manager import cover, focus, stop
 from conversation.mouth import Device, choose
 from conversation.telemetry import root
 from conversation.ports import COVER as PORT_COVER
-from conversation.ports import SOUND
-from conversation.ports import (ARRIVED, RELAY, UNCLAIMED, Command, Done, Failed, StaleEpoch, TextDelta,
+from conversation.ports import (ARRIVED, RELAY, SOUND, UNCLAIMED, Command, Done, Failed, StaleEpoch, TextDelta,
                                 ToolCall, ToolResult)
 from conversation.composer.compose import BARGE, CONTENT, INBOX
 from conversation.types import EffectClass, EnvelopeKind, Evidence, ItemKind, MgrState

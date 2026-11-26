@@ -3849,7 +3849,8 @@ DOMAINS: list[dict] = [
         {"id": "2.269", "title": "«Play the second one» over Home's results and an empty queue plays that result — play_item "
                                  "said «not in the list» and a worker took 90 s (V2-781)",
             "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_play_the_second_one_over_the_search_band_plays_it.py",
-                                 "tests/browser/unit/youtube/test_next_after_a_pick_goes_to_the_row_found_after_it.py"]},
+                                 "tests/browser/unit/youtube/test_next_after_a_pick_goes_to_the_row_found_after_it.py",
+                                 "tests/browser/unit/youtube/test_this_channel_is_the_one_of_the_video_on_the_player.py"]},
         {"id": "2.268", "title": "What the agent says goes in the session's language — «I'm in Madrid» turned an English "
                                  "session Spanish, reply and spoken notice (V2-781)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_reply_in_the_other_language_is_said_in_the_sessions.py"]},
