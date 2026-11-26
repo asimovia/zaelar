@@ -1614,3 +1614,6 @@ _PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (4.642): a music search ro
 _TOTAL_MAX += 3      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 77       # 2026-11-26 (4.643, 4.644): the chat lists follow the platforms on the messaging owner's own beat, on the engine's own clock (`owner._follow_lists`, `chatlist.paced_answer`), and an edit Google did not take is owed and offered again (`agenda/mirror.patch_google` moved out of `gcal.py`, `patchPending` in `repush`)
 _TOTAL_MAX += 77     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 106      # 2026-11-26 (4.644, 4.643): an outside call Google or Telegram refused waits (the review: the writes go on while the read waits, a reconnect clears it, no answer is a short fixed retry, an edit Google did not take is said through `mirror_offer`) — a row or the calendar read waits a next try that doubles to an hour (`agenda/mirror.due`/`hold`/`settle`, honouring `Retry-After`), a 404/410 on an edit settles it, and the chat list's beat asks once an idle period (longer after an error, `chatlist._window_s`)
+_PACKAGE_CEILINGS["connectors"] += 16    # same cause: a Google Calendar refusal carries its status and `Retry-After` (`google_calendar._refused`), and a read where every calendar was refused is a refusal (`service.fetch`)
+_TOTAL_MAX += 122    # same, measured

@@ -300,12 +300,13 @@ def _a_move_meeting(action, payload, db, _extra) -> dict:
                          "`newTime` (HH:MM) y/o `endTime`"}
     m = _hits[0]
     _day = _d._resolve_date(str(payload["date"])) if str(payload.get("date") or "").strip() else ""
+    _mst, _cst = {}, {}                                # what Google took of this move, for `mirror_offer`
     if _day and isinstance(m.get("repeat"), dict) and not payload.get("whole"):
         _one = _d.edit.detach(db, m, _day)                # this day leaves the series; the rest stays put
         if _one is None:
             return {"ok": False, "error": f"«{m.get('title')}» no cae el {_day} — dime qué día es"}
-        _d.gcal.patch_google(m)
-        m = _d.gcal.commit_meeting(db, _one)
+        _d.gcal.patch_google(m, _mst)
+        m = _d.gcal.commit_meeting(db, _one, _cst)
     new_date = (_d._resolve_date(_rawnew, at=_d._resolve_time(_rawtime) if _rawtime else "") if _rawnew
                 else str(m.get("date") or _d._today()))
     new_start = _d._resolve_time(_rawtime) if _rawtime else str(m.get("startTime") or "17:00")
@@ -318,12 +319,13 @@ def _a_move_meeting(action, payload, db, _extra) -> dict:
         m["repeat"]["days"] = [_d.series.weekday(new_date)]
     m["date"], m["startTime"], m["endTime"] = new_date, new_start, _end
     m.pop("reminder_id", None); m.pop("remindAt", None); m.pop("remindAsked", None)
-    _d.gcal.patch_google(m)   # V2-679: a moved Google-origin meeting is rescheduled on Google too
+    _d.gcal.patch_google(m, _mst)   # V2-679: a moved Google-origin meeting is rescheduled on Google too
     _jid, _at = _d._schedule_reminder(m.get("title", "Cita"), _d.recur.next_occurrence(m, _d._today()) or new_date,
                                    new_start)
     if _jid:
         m["reminder_id"], m["remindAt"] = _jid, _at
     _extra = {"stored": dict(m)}
+    _extra.update(_mirror.mirror_offer(_mst) or _mirror.mirror_offer(_cst))   # not in Google yet: said
     _d.edit.touch(db, m)
     _d.writes.note(db, "move_meeting", m, asked=str(payload.get("title") or ""))   # this move's end state
     return _d._Continue(_extra)
@@ -377,7 +379,9 @@ def _a_update_meeting(action, payload, db, _extra) -> dict:
     if _nt:
         m["title"] = _nt[:160]
     _d.edit.touch(db, m)
-    _d.gcal.patch_google(m)   # V2-679: an edited Google-origin meeting is patched on Google too
+    _mst: dict = {}
+    _d.gcal.patch_google(m, _mst)   # V2-679: an edited Google-origin meeting is patched on Google too
+    _extra.update(_mirror.mirror_offer(_mst))      # not in Google yet, offered again by the sync: said, never silent
     _d.writes.note(db, "update_meeting", m, asked=str(payload.get("title") or ""))   # this edit's end state
     return _d._Continue(_extra)
 

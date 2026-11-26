@@ -4,7 +4,10 @@ A message that reaches triage moves its chat's row at once (it joins the thread)
 triage — a group he wrote in from his phone, a muted channel — only moved when the card asked the platform for its
 list, so a card nobody had opened kept rows days old. Now the owner's beat asks every connected platform for its first
 page, bounded by `chatlist.REFRESH_S`, and both the ask and its answer are stored on the engine's own clock: a list
-refreshed every minute must not count as a person and keep an idle engine awake. People and chats are invented.
+refreshed every minute must not count as a person and keep an idle engine awake. With nobody reading, the beat asks
+at most once an idle period (`background_idle_every_s`, 300 s) and much less after an answer that carried an error (a
+flood wait): a list asked every minute all day is a hot method to its platform. A read of the card keeps REFRESH_S.
+People and chats are invented.
 """
 from __future__ import annotations
 
@@ -122,3 +125,33 @@ def test_an_answer_he_is_waiting_on_is_stored_as_usual():
     assert chatlist.refresh(db) is True
     assert chatlist.paced_answer(db, "whatsapp") is False, "a read of the card is his own ask"
     msgstore.add_chats("whatsapp", {"chats": [], "before": None, "complete": True})
+
+
+def _answered(ago_s: float, error: str = "") -> dict:
+    """A store whose telegram first page was answered `ago_s` seconds ago, with nothing in flight."""
+    import time
+    db = data.load_db()
+    db["pending_chats"] = []
+    db.setdefault("chat_index", {})["telegram"] = {"answered_at": time.time() - ago_s, "error": error, "rows": {}}
+    return db
+
+
+def test_with_nobody_reading_the_beat_asks_once_an_idle_period():
+    from widgets import background
+    idle = background._idle_every_s()
+    assert idle > chatlist.REFRESH_S, "the idle period is the passive widgets' own, longer than a read's window"
+    assert chatlist.ask(_answered(chatlist.REFRESH_S + 1), "telegram", by="beat") is False, \
+        "a minute after the last answer the beat does not ask the platform again"
+    assert chatlist.ask(_answered(idle - 1), "telegram", by="beat") is False
+    assert chatlist.ask(_answered(idle + 1), "telegram", by="beat") is True
+    assert chatlist.ask(_answered(chatlist.REFRESH_S + 1), "telegram") is True, "reading the card keeps REFRESH_S"
+
+
+def test_after_an_answer_with_an_error_the_beat_waits_much_longer():
+    from widgets import background
+    flood = "A wait of 412 seconds is required (caused by messages.GetDialogsRequest)"
+    assert chatlist.BEAT_AFTER_ERROR_S > background._idle_every_s()
+    assert chatlist.ask(_answered(background._idle_every_s() + 1, flood), "telegram", by="beat") is False, \
+        "a platform that just refused is not asked again by a beat nobody reads"
+    assert chatlist.ask(_answered(chatlist.BEAT_AFTER_ERROR_S + 1, flood), "telegram", by="beat") is True
+    assert chatlist.ask(_answered(chatlist.REFRESH_S + 1, flood), "telegram") is True, "his read still asks"

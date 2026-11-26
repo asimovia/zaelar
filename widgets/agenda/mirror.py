@@ -1,9 +1,56 @@
 """widgets/agenda/mirror.py — the Google mirror of a write, as the operator hears it: which calendar he named, and
 what the answer offers when a connected calendar did not take the write (split from `gcal.py`, which does the
-round trip and fills the status this module reads); and the mirror of an EDIT, owed until Google takes it."""
+round trip and fills the status this module reads); the mirror of an EDIT, owed until Google takes it; and the wait
+owed after Google refused (`due` / `hold` / `settle`), one for a row and for the background read."""
 from __future__ import annotations
 
+import time as _time
+
 from loguru import logger
+
+
+#: A call Google refused is asked again only after a wait that DOUBLES from this floor: the sync runs every 10 s
+#: with a screen open, and asking a refusing API at that pace is how a quota becomes a ban.
+RETRY_FLOOR_S = 60
+#: …up to this ceiling: an hour holds a refusal of the day (the daily quota, a calendar he cannot write) at 24 asks a
+#: day, while a passing refusal (a per-minute quota, a 5xx) is retried within minutes.
+RETRY_CEIL_S = 3600
+#: A failure with no answer from Google (no network, a dropped connection) is not a refusal: it is tried again after
+#: this fixed wait and does not lengthen the doubling — an hour without wifi must not hold the sync for an hour.
+RETRY_NO_ANSWER_S = 30
+
+
+def _now() -> float:
+    return _time.time()
+
+
+def due(state: dict) -> bool:
+    """May this be asked of Google now? `state` is a row, or the read's `_READ`: its `retryAt` is the next try."""
+    try:
+        return _now() >= float(state.get("retryAt") or 0)
+    except (TypeError, ValueError):
+        return True                               # an unreadable hold holds nothing
+
+
+def hold(state: dict, wait_s: float = 0.0, answered: bool = True) -> None:
+    """Google refused: the next try waits twice the last wait, between the floor and the ceiling — or the wait Google
+    named (`Retry-After`) when that is longer, never past the ceiling. A failure Google never `answered` waits only
+    RETRY_NO_ANSWER_S and leaves the doubling where it was."""
+    if not answered:
+        state["retryAt"] = _now() + RETRY_NO_ANSWER_S
+        return
+    try:
+        gap = min(RETRY_CEIL_S, max(RETRY_FLOOR_S, 2 * float(state.get("retryGap") or 0)))
+    except (TypeError, ValueError):
+        gap = RETRY_FLOOR_S
+    state["retryGap"] = gap
+    state["retryAt"] = _now() + max(gap, min(RETRY_CEIL_S, float(wait_s or 0)))
+
+
+def settle(state: dict) -> None:
+    """Google took it (or has nothing to take): no wait is owed."""
+    state.pop("retryAt", None)
+    state.pop("retryGap", None)
 
 
 def calendar_named(db: dict, name) -> str:
@@ -40,31 +87,50 @@ def mirror_offer(status: dict | None) -> dict:
             "message": str(line)}
 
 
-def patch_google(m: dict) -> bool:
+def patch_google(m: dict, status: dict | None = None) -> bool:
     """Mirror a LOCAL edit onto the Google event this meeting already came from or was already pushed to
     (`m['source'] == 'google'`, or our series' master). Mutates `m` in place with whatever Google echoes back. True
     when Google took it (or the row owes Google nothing). A refusal or a dropped connection leaves the local edit
     standing AND marks the row `patchPending`, so the next sync pass offers it again (`repush`) instead of letting the
     two calendars diverge in silence. An edit made in Google meanwhile arrives with that pass and wins: the outside
-    change is the newer one."""
+    change is the newer one. `status`, when given, is filled the way `commit_meeting` fills it (`{mirrored, reason}`,
+    reason `refused: …` when Google answered, `error: …` when it did not), so the answer says it through
+    `mirror_offer`; a first failure is kept when one answer carries two edits."""
+    st = status if isinstance(status, dict) else {}
+    st.setdefault("mirrored", True)
     if m.get("googleSeriesId") and m.get("source") != "google":
-        return _settled(m, _patch_series(m))
+        return _settled(m, _patch_series(m) or _failed(st, "refused: the series was not updated"))
     if m.get("source") != "google":
         return True
     from .gcal import svc
     s = svc()
     if s is None:
-        return _settled(m, False)
+        return _settled(m, _failed(st, "not_connected"))
     try:
         r = s.patch_event(m, m)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"agenda: patch of {m.get('title')!r} on Google failed: {e!r}")
-        return _settled(m, False)
+        return _settled(m, _failed(st, f"error: {str(e)[:160]}"))
     if not r.get("ok"):
-        return _settled(m, False)
+        if r.get("status") in _GONE:
+            m.pop("patchPending", None)              # nothing left there to patch: the pull brings the deletion
+            return False
+        return _settled(m, _failed(st, f"refused: {str(r.get('error') or '')[:160]}"))
     for k, v in r["meeting"].items():
         m[k] = v
     return _settled(m, True)
+
+
+def _failed(st: dict, reason: str) -> bool:
+    """Record why Google does not have the edit (the first reason wins) and answer False."""
+    if st.get("mirrored") is not False:
+        st.update(mirrored=False, reason=reason)
+    return False
+
+
+#: Google's answer for an event that is no longer there: an edit of it is owed to nobody, and offering it again
+#: every pass would ask for ever. The next pull removes the row (`service.merge`), the outside change winning.
+_GONE = (404, 410)
 
 
 def _settled(m: dict, ok: bool) -> bool:
@@ -88,6 +154,7 @@ def _patch_series(m: dict) -> bool:
     try:
         r = s.patch_event({**m, "googleId": m["googleSeriesId"]},
                           {**m, "rrule": recur.to_rrule(m["repeat"]), "exdates": list(m["repeat"].get("skip") or [])})
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"agenda: patch of the series {m.get('title')!r} on Google failed: {e!r}")
         return False
     return bool((r or {}).get("ok"))
