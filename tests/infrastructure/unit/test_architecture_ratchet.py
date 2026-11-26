@@ -1635,3 +1635,5 @@ _TOTAL_MAX += 20     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (V2-950 L3, 5.950): a contacts push marks only the rows Google confirmed and keeps the deletions it did not do (`gcontacts._sync`)
 _PACKAGE_CEILINGS["connectors"] += 6     # same: the push says which rows landed and which deletions are left (`contacts/service.push`: `landed`, `left`)
 _TOTAL_MAX += 8      # same, measured
+_PACKAGE_CEILINGS["connectors"] += 64    # 2026-11-26 (V2-950 L4, 2.950): one mail poll is one IMAP login shared by its steps (`mailbox.begin_poll`/`end_poll`, the lent connection `_Lent`; `service._poll_once`)
+_TOTAL_MAX += 64     # same, measured
