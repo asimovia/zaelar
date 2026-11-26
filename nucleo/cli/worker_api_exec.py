@@ -47,7 +47,8 @@ def _without_protocol(man: dict) -> dict:
 
 def _what_it_offers(wid: str, man: dict, *, full: bool) -> dict:
     """What a worker reads of a widget is what the manager's `read_widget` reads (`memory_read.widget_facts`): its state
-    line and digest (`holds`), every action grouped by the screen it is offered on, with its hint, and their fields.
+    line (V2-884: the one reader the turn uses) and digest (`holds`), every action grouped by the screen it is
+    offered on, with its hint, and their fields.
     The whole manifest (mensajeria 34 KB, agenda 31 KB) only when it asks for it (`full: true`); its declaration
     alone is `card`."""
     from nucleo.conversation_host.memory_read import widget_facts
@@ -55,12 +56,6 @@ def _what_it_offers(wid: str, man: dict, *, full: bool) -> dict:
     return {"widget": wid, "holds": f["holds"], "actions": f["actions"], "fields": f["fields"],
             **({"manifest": _without_protocol(man)} if full else {})}
 
-
-def _state_of(wid: str) -> dict:
-    """V2-884: what a worker reads of an app's state is what the turn reads — its surface's report."""
-    from widgets import state_render
-    got = state_render.read(wid)
-    return {"state": got} if got["declared"] else {}
 
 async def _exec_allow(action: str, payload: dict, rec) -> dict:
     payload = payload or {}
@@ -126,7 +121,7 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
             _schema = _rows.schema(wid)
             from nucleo.workers import widget_view as _wv
             return {"ok": True, "result": {**_what_it_offers(wid, man, full=payload.get("full") is True),
-                                           **_state_of(wid), **({"collections": _schema} if _schema else {}),
+                                           **({"collections": _schema} if _schema else {}),
                                            **_wv.bounded(wid, _stranger_text(wid, None if data is MISSING else data))}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"read_widget falló: {e}"}

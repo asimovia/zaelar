@@ -187,9 +187,9 @@ def sounding(app) -> bool | None:
     stops = {f: got[1] for f, sp in decl.report_fields(decl.of(app)).items() if (got := decl.stop_of(sp))}
     if not stops or not _surface_acts(app):
         return None
-    surfaces = read(app)["surfaces"]
-    if any(f in s["fields"] and s["fields"][f] == when for s in surfaces for f, when in stops.items()):
+    if stops_now(app):                       # the one reader of the stop declaration says it runs
         return True
+    surfaces = read(app)["surfaces"]
     return False if surfaces and all(f in s["fields"] for s in surfaces for f in stops) else None
 
 
