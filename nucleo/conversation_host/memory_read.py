@@ -114,7 +114,7 @@ def widget_facts(wid: str, *, every_screen: bool = False) -> dict:
         actions = brief.offered_by_screen(acts, hints=True)
     else:
         actions = brief._offered_action_names(acts, hints=True, screen=reported_screen(wid))
-    return {"actions": actions, "fields": brief._payload_keys(acts, every=True) if acts else "",
+    return {"actions": actions, "fields": brief._payload_keys(acts) if acts else "",
             "holds": widget_read.read(wid, with_state=every_screen)}   # FRONT: its line is SCREEN's
 
 

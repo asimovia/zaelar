@@ -39,7 +39,7 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     offered = _offered(base)
     if action not in offered:
         return ToolResult("failed", {"reason": "no_such_action", "widget": base, "actions": sorted(offered),
-                                     "fields": brief._payload_keys(offered, every=True)})
+                                     "fields": brief._payload_keys(offered)})
     card = instances.data_target(wid, _open())
     if not wactions.direct(offered[action], action, offered):  # work: a task with his words, never its fields
         return card, action, {"_work": True}

@@ -119,7 +119,6 @@
         "platform": "whatsapp | telegram | email — SOLO si él nombra el canal",
         "tab": "opcional, solo en un GRUPO: chat | members | files («enséñame los miembros del grupo» = members; sin `name` ni `n`, cambia la pestaña del grupo abierto)"
       },
-      "how": "`name` = el chat o la persona tal como aparece («abre el chat de Jose Vicente»), o quien mandó el correo o mensaje del que se hablaba; la bandeja es show_view. «el whatsapp de Anna» / «Anna's email»: el canal que él NOMBRA va en `platform`; sin canal dicho, ninguno",
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},
                             {"widget": "mensajeria", "field": "report.thread_open", "has": "{platform?}"}]},
       "safe": true,
@@ -166,7 +165,6 @@
     "dismiss": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
       "direct": true,
       "desc": "Solo OCULTA el mensaje N de ESTA lista; nunca sale ni borra un grupo o un chat de su app — «quítalo de aquí». «Déjalo sin leer» NO es esto: eso es `unread`",
-      "how": "«Elimina / borra / sal del grupo X» NO es esto: eso es `leave_group`. «Borra el mensaje que le mandaste a X» tampoco: eso es `unsend`.",
       "payload": {
         "n": "int"
       },
@@ -410,7 +408,6 @@
     "leave_group": {
       "always_leaves": true,
       "desc": "SALE de uno o varios grupos de WhatsApp o Telegram y los BORRA de sus chats. No se puede deshacer. Para «elimina / borra / sal del grupo X», «delete the groups X and Y»",
-      "how": "`groups`: los nombres tal como los dijo (lista, o un texto con «,», « y », « and »). Se buscan en SU lista de chats de grupo; si uno no está o es ambiguo no se hace nada y se le pregunta cuál. Varios grupos con EXACTAMENTE el mismo nombre: ese nombre UNA vez y sale de todos (la confirmación dice cuántos); nunca les inventes un número.",
       "payload": {
         "groups": "lista de nombres de grupo tal como los dijo",
         "platform": "opcional: 'whatsapp' | 'telegram'"
@@ -564,7 +561,6 @@
     "mail_folder": {"done_when_unreadable": "the card reports that a mail list is shown, not which folder (the state's filter cell, level 1)",
       "direct": true,
       "desc": "Abre una CARPETA del correo como un cliente de correo: «enséñame los enviados», «abre la papelera», «enséñame promociones».",
-      "how": "`folder` = inbox | flagged | drafts | sent | archive | all | junk | trash o una carpeta suya; `category` = una categoría de la bandeja SOLO si `result.categories` la trae. Devuelve `result.messages` y los no leídos reales en `result.unread`.",
       "payload": {
         "folder": "string (inbox | drafts | sent | … | nombre de carpeta)",
         "category": "opcional: primary | promotions | social | updates | forums (las que dé el proveedor)"
@@ -576,7 +572,6 @@
     "mail_sort": {"done_when_unreadable": "the card's view lists no sorting rules to read the change from",
       "direct": true,
       "desc": "Cambia SUS criterios de las categorías de la bandeja: «los de Amazon que vayan a Principal», «no me enseñes Social», «quita esa regla». Se guarda como regla suya y NO mueve nada en su buzón real.",
-      "how": "Las categorías son las que da el proveedor (por defecto, las de Gmail tal cual). «los de Amazon que vayan a Principal» → from + to; «no me enseñes Social» → hide; «vuelve a enseñarme Social» → show; «quita esa regla» → forget.",
       "payload": {
         "from": "remitente: dirección, dominio o una palabra (amazon.com)",
         "to": "categoría destino (primary | promotions | social | updates | forums — solo las que dé el proveedor)",
@@ -621,7 +616,6 @@
     },
     "open_draft": {"done_when": {"widget": "mensajeria", "field": "report.screen", "is": "compose"},
       "desc": "Abre un BORRADOR que está a medias ocupando todo el widget: «abre el borrador», «enséñame el correo que tenía pendiente para X». Sin `contact` abre el más reciente.",
-      "how": "El widget enseña destinatario, asunto, texto y los botones Enviar / Guardar / Descartar.",
       "row_verb": true,
       "payload": {
         "contact": "opcional: a quién va el borrador",
@@ -661,7 +655,6 @@
     "compose": {
       "desc": "El botón «Enviar» de la pantalla de borrador (y «Guardar» de un correo nuevo aún sin guardar). Por voz, un mensaje nuevo es `send_to`.",
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
-      "how": "Escribe lo que hay en pantalla en el borrador (`key`, o uno nuevo para `to`) y con `send: true` lo ENVÍA.",
       "internal": true,
       "payload": {
         "key": "opcional: el borrador abierto",

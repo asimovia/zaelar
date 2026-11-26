@@ -121,7 +121,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  is the introduction block, a system section carrying the name-and-voice offer — and, on an install's first turn,
  the PRESENTATION (the language's `introduction.presentation`: its name, word activation, that
  its name is his to change, one operator, his name), said once and marked `intro_presentation_said` by the turn whose
- reply named the agent; it carries the offer, so the offer is told with it (node 3.236, since 2026-11-17). The phase's watcher subscribes at
+ reply named the agent — whether or not that line leaves memory (`ingest: false`, V2-950 T4, node 13.133); it carries the offer, so the offer is told with it (node 3.236, since 2026-11-17). The phase's watcher subscribes at
  boot whatever the language, and reads its condition per turn; the block reads THE TURN — when he just answered something we asked (the answer rule, or a sure `answer` verdict
  even if our reply did not end on the question) it says, CONDITIONALLY, that what he said is known before memory
  writes it, never guessing which goal it was (I1); it closes on his name AND the offer told (`intro_offer_told`,
@@ -204,6 +204,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  `no_change`; a moved row's line says where it was. A sure `corrects_last` onto ANOTHER row of the card's last act
  runs the card's own undo first (`undo_of`), once. — since 2026-11-12 · nodes 2.1725 · `widgets/agenda/edit.py`,
  `widgets/agenda/sweep.py`, `widgets/ref_day.py`.
+- **CRIT-C3d · An edit that finds no appointment asks which.** Move, update, cancel and remind over a selector that matches no row refuse with the «ask him which» mark (`widgets.contract.ASKS_WHICH`) and that day's appointments (else the next ones) as `candidates` (`edit.not_found`): no other act of that answer runs, never a retry with a looser selector onto another row. — since 2026-11-27 (V2-950 T3) · nodes 4.662 · `widgets/agenda/edit.py`, `widgets/agenda/actions.py`, `widgets/agenda/notice_actions.py`.
 - **CRIT-C3c · A correction onto the other row is ONE unit, whatever the model emitted.** The card's last act being
  corrected is recorded at the door and one door question asks which kind of correction it is (`correction_kind`:
  another item · a different change · undo only, asked only on that turn); once the turn's acts landed the card's END
@@ -1391,7 +1392,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  reaches the sheet as `criteria.excluded` (structured, accumulated by the `criteria` op) and rejects every row that
  names it in its title, subtitle, facts or link; a declared exclusion is never a subject. A criteria change is the
  turn's paraphrase: it adds specs, ceilings and ruled-out words, never a subject read from its capitals. A card on
- screen shows the turn the payload keys of its actions that declare a field contract (`how`), so the model composing the op sees `excluded`. A STANDING rule that
+ screen shows the turn the payload keys of its direct actions (`brief._payload_keys`), so the model composing the op sees `excluded`. A STANDING rule that
  rules something out is shaped once, by the shaping model, into a `rules` row `excluded: [names]` at the `search`
  scope (rows add up; anywhere else it stays a note); the sheet's door reads the rules active on its path on every
  present, append and recheck — a rule from an earlier session reaches a clean search, the sheet on screen meets it

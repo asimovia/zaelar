@@ -34,6 +34,7 @@ def _spent(said: str) -> bool:
 class MemoryRecord:
     def pair(self, account: str, said: str, answered: str, *, ref: str, channel: str = "voice") -> None:
         from memory import api as memory
+        _presented(answered)                    # the introduction is settled by what was SAID, memory or not (T4)
         if _spent(said):                        # a line that asked to leave no memory: neither its pair nor its words
             return
         # the literal dialogue (prompt composer F4): the turn whole, one row, `dialogue_days` (genome), with a vector
@@ -41,7 +42,6 @@ class MemoryRecord:
         memory.write(f"{said}\n{answered}", kind="conv", level="short", importance=0.2, ttl_days=_dialogue_days(),
                      meta={"source": "conv", "u": said, "a": answered, "conv": ref})
         _ingest(said, channel, ref)
-        _presented(answered)
 
 
 def _presented(answered: str) -> None:

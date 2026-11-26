@@ -32,7 +32,7 @@ FILE_MAX, FUNC_MAX, BRANCH_MAX = 800, 120, 100
 # dad7f3bd) and stayed red through 114 commits — a ratchet nobody runs holds nothing. Re-measured at HEAD and
 # frozen there: every entry is today's size, down-only from here. The debt it names is unchanged and still owed.
 FILES = {
-    'nucleo/llm/fast_client.py': 814,
+    'nucleo/llm/fast_client.py': 818,   # +4 2026-11-27 (#361, cc0b289ed): one model call resolves its route once and hands it on (`_client_ready` returns it, `_client_for(ck=)`), so one lease admit and one gateway row per call; only shrinks
     'voice/observer.py': 809,   # 2026-11-19 V2-941: the isolated turn manager's kinds get their observer family (27a14c358, plan PA-1); +2 2026-11-21 INI-078: the queue's own kind (`queue`) and the decider's record (`route`); only shrinks
     'widgets/directory.py': 801,   # 2026-11-18 contacts: one directory fed by every linked source, one row per person (18b837d66, b76bfb801, 98a166e3f); found red on main 2026-11-19, recorded by INI-042 #44; only shrinks   # 2026-11-09: red on main before the V2-867/868/859/575 batch (observability owner); only shrinks from here
 }

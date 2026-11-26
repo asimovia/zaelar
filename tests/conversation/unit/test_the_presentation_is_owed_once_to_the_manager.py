@@ -44,3 +44,13 @@ def test_nothing_is_owed_before_his_language_or_after_the_introduction(install):
     assert memory_read._present() == ""
     install.update(stt_language="en", intro_done=True)
     assert memory_read._present() == ""
+
+
+@pytest.mark.parametrize("said", ["w_hola, ¿quién eres?", "w_hello, who are you?"])
+def test_a_line_that_leaves_no_memory_still_settles_it(install, said):
+    """The introduction is settled by what was SAID, memory or not (V2-950 T4): a line that asked to leave no memory
+    (`ingest: false`, the text door every test speaks through) returned before the settle, so the welcome rode almost
+    every answer of a test pass."""
+    record.unfile(said)
+    record.MemoryRecord().pair("acct", said, "I'm W_Zed. What is your name?", ref="r1", channel="typed")
+    assert install[presentation.FLAG] is True and _carried() == ""

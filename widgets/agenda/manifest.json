@@ -86,7 +86,6 @@
       "hint": "puts an appointment on a day and hour",
       "direct": true,
       "desc": "añade una cita/reunión al día, SOLO cuando él pide apuntarla/reservarla. «Búscame un hueco / encuéntrame 45 minutos libres / ¿cuándo puedo verle?» es una PREGUNTA, no una cita.",
-      "how": "Se contesta con la hora libre y NO se apunta nada hasta que él diga «resérvalo / apúntalo» — crea SOLA su aviso por defecto (~2h antes), no hace falta pedirlo; si pide el aviso OTRO día o a otra hora («avísame el miércoles», «el día antes») va en `remind` de ESTA misma cita, nunca en otra cita llamada «Aviso»; acepta también quién viene, dónde, categoría y notas. Si SE REPITE («todos los jueves», «cada semana hasta junio», «los martes y jueves») es UNA sola cita con `repeat` + `days` + `until`: nunca la apuntes suelta ni metas la repetición en category o notes. Si DURA VARIOS DÍAS (unas vacaciones, un viaje, «del 20 de diciembre al 4 de enero») es UNA sola cita `allDay` con `date` = primer día y `until` = último día, sin `repeat`",
       "payload": {
         "when": "YYYY-MM-DD HH:MM — the whole instant, instead of date + time (optional)",
         "title": "string",
@@ -210,13 +209,12 @@
       "hint": "cancels an appointment (one day of a series)",
       "direct": true,
       "desc": "cancela/elimina una cita. Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»);",
-      "how": "`whole: true` = todo lo que el título nombra: la serie, o TODAS las citas sueltas que casen cuando lo pide en plural («quítalas todas», «all entries like this»); sin nada y con varias distintas, pregunta. Se lleva sus copias idénticas (para dejar UNA de varias duplicadas: dedupe_meetings)",
       "ref": "title",
       "payload": {
         "title": "string",
         "date": "YYYY-MM-DD (opcional, filtra por fecha)",
         "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)",
-        "whole": "true = todo lo que el título nombra: la serie entera, o todas las citas sueltas con ese título (opcional)",
+        "whole": "true = todo lo que el título nombra: la serie entera, o todas las citas sueltas con ese título (opcional); para dejar UNA de varias duplicadas: dedupe_meetings",
         "from": "YYYY-MM-DD o «enero» — desde cuándo deja de repetirse (opcional)"
       },
       "types": {"whole": "bool"},
@@ -401,7 +399,6 @@
       "hint": "moves an appointment's day, hour or length",
       "direct": true,
       "desc": "CAMBIA EL DÍA, LA HORA O LA DURACIÓN de una cita («pásame el dentista al jueves», «la reunión a las 10», «que dure hasta las cinco») — el aviso se mueve con ella.",
-      "how": "Si se REPITE: con `date` mueve SOLO ese día; sin `date`, la serie entera",
       "ref": "title",
       "payload": {
         "title": "string (título de la cita, aunque sea parcial)",
@@ -580,7 +577,6 @@
       "hint": "creates a task list",
       "direct": true,
       "desc": "CREA una lista de tareas nueva («hazme una lista de la compra», «una lista para el viaje»), CON lo que va dentro si lo dice («una lista de la compra: leche, huevos y pan» → `items`).",
-      "how": "Queda numerada y con su propio identificador; si ya existe una con ese nombre, devuelve esa y le añade lo que falte",
       "payload": {
         "name": "cómo la llama él: «la compra», «casa», «viaje a Roma»",
         "items": "[string, …] — lo que va en la lista, un texto por fila, tal como lo dijo, solo si lo nombra (opcional)"

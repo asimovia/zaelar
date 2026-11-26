@@ -2744,7 +2744,6 @@
  "widgets.youtube.say_not_following": "I don't follow that channel.",
  "widgets.youtube.say_no_recent": "I couldn't find recent videos from that channel.",
  "widgets.youtube.say_no_history": "I haven't played any video yet, so there's no history.",
- "widgets.youtube.say_list_empty_nothing_to_save": "The list is empty; there's nothing to save.",
  "widgets.youtube.say_which_name": "Tell me what name to save it under.",
  "widgets.youtube.say_no_list_named": "I have no saved list with that name.",
  "widgets.youtube.say_not_in_history": "I can't find anything like that in the history.",

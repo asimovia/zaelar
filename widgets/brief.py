@@ -42,25 +42,19 @@ def _purpose(text: str, cap: int = _PURPOSE_CAP) -> str:
 purpose = _purpose   # the public name another domain reads a card's mission by (V2-860 T3.3)
 
 
-def _payload_keys(acts: dict, *, every: bool = False) -> str:
-    """The declared payload KEYS of each offered action — `criteria: changes·excluded` — for a card ON SCREEN only
-    (V2-838). The turn that writes an op on the card he is looking at composes its payload from what it is shown, and
-    a key it never saw is a field it never fills: «evita Flexicar» reached the sheet as a `changes` sentence because
-    the `excluded` field existed only in the manifest. Keys, never values or prose: the declared field is the
-    mechanism. Their own line, so no key can be read as part of an action's NAME. Only the actions whose manifest
-    declares a `how` — the card's own statement that a field carries a contract the name does not show — because the
-    line is paid on every turn the card is on screen (the everyday screen has a ceiling).
-
-    `every` (V2-879): EVERY offered act's keys, for the card his words NAME this turn and that is not on screen. The
-    row named the act only (`set`) and the model filled it in its own vocabulary — `{"minutes": 10}` on a timer that
-    reads `seconds`, 4 of 4. Every card's keys on every turn measured +917 tokens; this way an idle turn pays 0."""
+def _payload_keys(acts: dict) -> str:
+    """The declared payload KEYS of each offered action — `criteria: changes·excluded` — for the card his words name or
+    that a turn writes on (V2-838, V2-879). A key the model never saw is a field it never fills: the row named the act
+    only (`set`) and the model filled it in its own vocabulary — `{"minutes": 10}` on a timer that reads `seconds`.
+    Keys, never values or prose: the declared field is the mechanism. An internal op, a row verb and work (named,
+    never filled, by the manager: C16) are not listed. Asked per card, so an idle turn pays nothing."""
     from . import actions as wactions
     out = []
     for name, spec in acts.items():
         spec = spec if isinstance(spec, dict) else {}
         pay = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
-        if pay and (every or spec.get("how")) and spec.get("internal") is not True and spec.get("row_verb") is not True \
-                and wactions.direct(spec, name, acts):     # work is named, never filled, by the manager (C16)
+        if pay and spec.get("internal") is not True and spec.get("row_verb") is not True \
+                and wactions.direct(spec, name, acts):
             out.append(f"{name}: {'·'.join(pay)}")
     return " ; ".join(out)
 

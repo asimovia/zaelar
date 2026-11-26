@@ -62,7 +62,7 @@ def direct_instead(args: dict) -> ToolResult | None:
     if action not in offered or not wactions.direct(offered[action], action, offered):
         return None
     return ToolResult("ok", {"runs_as": "direct", "no_task": True, "widget": wid.split("::", 1)[0], "action": action,
-                             "call": "widget_action", "fields": brief._payload_keys({action: offered[action]}, every=True)})
+                             "call": "widget_action", "fields": brief._payload_keys({action: offered[action]})})
 
 
 def _start(args: dict) -> ToolResult:

@@ -195,9 +195,10 @@ def _a_cancel_meeting(action, payload, db, _extra) -> dict:
             res = {**res, "message": _d._spoken("agenda_series_scope")}
         elif res.get("error") == "ambiguous" and res.get("options"):   # V2-770: never a bare code aloud
             res = {**res, "message": _d._spoken("ask_which_item").replace("{cands}", ", ".join(res["options"][:4]))}
-        elif res.get("error") == "not_found":
+        elif res.get("error") == "not_found":           # a question to him, as every edit's not-found (T3)
             _soon = sorted({str(m.get("title") or "") for m in db.get("meetings", []) if m.get("title")})[:4]
-            res = {**res, "message": (_d._spoken("widget_selector_missing").replace("{options}", ", ".join(_soon))
+            _q = _d.edit.not_found(db, payload)
+            res = {**res, "asks": _q["asks"], "candidates": _q["candidates"], "message": (_d._spoken("widget_selector_missing").replace("{options}", ", ".join(_soon))
                                       if _soon else _d._spoken("widget_selector_missing_bare"))}
         return _d.answer(res)
     _d.writes.note(db, "cancel_meeting", title=str(res.get("title") or ""),   # this cancel's end state
@@ -277,7 +278,7 @@ def _a_move_meeting(action, payload, db, _extra) -> dict:
     # V2-770 — found tolerantly like cancel; an END can be said; a DATED move of a series moves that day only.
     _hits = _d.edit.find(db, payload)
     if not _hits:
-        return {"ok": False, "error": _d.edit.missing(db, payload)}
+        return _d.edit.not_found(db, payload)
     if (_ask := _d.edit.which(db, _hits, payload)):
         return _ask
     _rawnew = str(payload.get("newDate") or payload.get("new_date") or payload.get("day")
@@ -357,7 +358,7 @@ def _a_update_meeting(action, payload, db, _extra) -> dict:
     if not _hits and set(payload) == {"title"} and (_hits := _d.edit.find(db, {})):
         payload = {"newTitle": payload["title"]}    # V2-781 pair 5: a bare title naming no row is the new name
     if not _hits:
-        return {"ok": False, "error": _d.edit.missing(db, payload)}
+        return _d.edit.not_found(db, payload)
     if (_ask := _d.edit.which(db, _hits, payload)):
         return _ask
     _fields = ("notes", "details", "location", "place", "category", "attendees", "people", "with",

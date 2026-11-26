@@ -27,11 +27,11 @@ MESSAGES = [("mensajeria", "reply"), ("mensajeria", "send_to"), ("mensajeria", "
 
 
 def _offered_fields() -> dict[str, set[str]]:
-    """Every action whose fields the manager is offered (`_payload_keys(every=True)`, what read_widget gives)."""
+    """Every action whose fields the manager is offered (`_payload_keys`, what read_widget gives)."""
     out = {}
     for m in runtime.catalog():
         acts = (runtime.get(str(m.get("id"))) or {}).get("actions") or {}
-        keys = brief._payload_keys(acts, every=True)
+        keys = brief._payload_keys(acts)
         out[str(m.get("id"))] = {item.split(":", 1)[0].strip() for item in keys.split(" ; ") if item}
     return out
 

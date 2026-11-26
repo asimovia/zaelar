@@ -87,7 +87,6 @@ def test_dismiss_says_it_only_hides_and_points_to_leave_group():
     from widgets import runtime
     spec = runtime.get("mensajeria")["actions"]["dismiss"]
     assert "nunca sale ni borra un grupo" in spec["desc"] and len(spec["desc"]) <= 200
-    assert "leave_group" in spec["how"]
 
 
 def test_disarmed_a_standard_level_would_run_it_without_asking(monkeypatch):
