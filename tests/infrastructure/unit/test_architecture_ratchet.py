@@ -1606,3 +1606,5 @@ _TOTAL_MAX += 15     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 33       # 2026-11-26 (4.634): the messaging card follows the platforms — reading it or asking about messages asks each connected platform's chat list again (`chatlist.refresh`), and the inbox is ordered by last activity (`views/chats._group_chats`)
 _PACKAGE_CEILINGS["connectors"] += 30    # same (4.634): a platform's absolute unread counter retires pending messages read elsewhere (`store/sync._follow_unread`); an unknown WhatsApp counter stays unknown (`directory._count`)
 _TOTAL_MAX += 63     # same, measured
+_PACKAGE_CEILINGS["conversation"] += 2   # 2026-11-26 (13.107): only a line his voice JUST cut is a line a stop cuts (`Speaker.stop`, within `resume_cut_within_ms`) — an old one made a stop of nothing stand and the order close in silence
+_TOTAL_MAX += 10     # same, measured — with the stream clock that moves its origin back when a message maps past its arrival (`ear_feed.StreamClock`) and «stop all» with nothing running answered as a fact

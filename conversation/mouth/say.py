@@ -156,7 +156,8 @@ class Speaker:
     def stop(self, endpoint: str | None, reason: str, asked_ms: int, trace: str | None = None) -> bool:
         """The control lane: immediate and local, never through the inbox. Its event carries the trace of the line it
         cuts (the newest in course), else the one the caller names (the run, the control). True when it cut a line:
-        one in course, or one his voice had just cut."""
+        one in course, or one his voice had JUST cut (within the window it could still be given back in: an old cut
+        line is no line — it made a stop of nothing count as one, and the order closed in silence)."""
         self.mouth.stop(endpoint, reason=reason)
         with self.store.tx(self.lease()) as tx:
             live = [r for _k, r in tx.scan(SAYS, states=LIVE)]
@@ -164,7 +165,8 @@ class Speaker:
                 tx.put(SAYS, r["say_id"], {**r, "stopped": True})
             cut = False
             for _k, r in tx.scan(SAYS, states=("ended",)):   # …and a line his voice had just cut: his stop wins over
-                if r.get("outcome") == "cut" and not r.get("resumed") and not r.get("stopped"):   # giving it back
+                if (r.get("outcome") == "cut" and not r.get("resumed") and not r.get("stopped")   # giving it back
+                        and self.clock.now_ms() - (r.get("ended_ms") or 0) <= self.cfg.resume_cut_within_ms):
                     tx.put(SAYS, r["say_id"], {**r, "stopped": True})
                     cut = True
         line = max(live, key=lambda r: r["t_ms"], default=None)
