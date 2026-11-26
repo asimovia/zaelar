@@ -1,6 +1,6 @@
 // musica — the one bar (crumb, search, source chip), the screen shell, and the catalogue screens: search, artist
 // and album (refactor2710-12 T-03).
-import { maybeEnrich, nowPlaying, playback, playbackBar, reportPlayed } from "./controls.js";
+import { maybeEnrich, miniBar, nowPlaying, playback, playbackBar, reportPlayed } from "./controls.js";
 import { navTabs, phoneTabs, sidebar } from "./layout.js";
 import { soundRow } from "./players.js";
 import { panel, pill, trackRow } from "./playlist.js";
@@ -126,8 +126,9 @@ export function shell(el, data, ctx, kind, opts){
   body.appendChild(main);
   wrap.appendChild(body);
   return {wrap, scroll, main, body, L, done: () => {
-    const np = L.mode === "mobile" && nowPlaying(data);   // the phone draws nothing at the foot (V2-876)
-    if(np){ maybeEnrich(np, ctx); reportPlayed(np, ctx); }
+    const np = L.mode === "mobile" && nowPlaying(data);   // the phone's foot: its mini-player, off the player itself
+    if(np){ maybeEnrich(np, ctx); reportPlayed(np, ctx);
+            const mini = kind !== "now" && miniBar(el, data, ctx); if(mini) wrap.appendChild(mini); }
     else if(L.mode !== "mobile") wrap.appendChild(playbackBar(el, data, ctx));
     el._viewHost.appendChild(wrap);
   }};

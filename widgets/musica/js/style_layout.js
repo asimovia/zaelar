@@ -112,9 +112,21 @@ export const CSS_LAYOUT = `
   .hb-mus2-psegb .hb-mus2-eq{position:absolute;top:5px;right:6px;width:9px;height:9px}
   .hb-mus2-psegp{position:absolute;left:8px;right:8px;bottom:3px;height:2px;border-radius:2px;background:var(--hb-line,#e3e8f0)}
   .hb-mus2-psegp b{display:block;height:100%;width:0;background:var(--sp-green);border-radius:2px}
-  .hb-mus2-ptabpp{flex:0 0 auto;width:44px;height:44px;border:0;border-radius:50%;background:var(--hb-ink,#0d1622);
-                  color:var(--hb-bg,#fff);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-  .hb-mus2-ptabpp svg{width:20px;height:20px}
+  /* the phone's mini-player: one 56 px row at the card's foot, only while something sounds */
+  .hb-mus2-mini{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:6px;min-height:56px;padding:4px 6px 4px 10px;
+                border-top:1px solid var(--mus-line);background:var(--hb-bg-soft,rgba(127,127,127,.08))}
+  .hb-mus2-minimeta{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;
+                    min-height:44px;color:var(--hb-ink,#0d1622);text-align:left;cursor:pointer}
+  .hb-mus2-minimeta .hb-mus2-art{width:40px;height:40px;border-radius:6px}
+  .hb-mus2-miniw{min-width:0;display:flex;flex-direction:column;gap:1px}
+  .hb-mus2-minit,.hb-mus2-minia{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-mus2-minit{font-size:14px;font-weight:700}
+  .hb-mus2-minia{font-size:12px;color:var(--hb-muted,#5b6b82)}
+  .hb-mus2-barc.mini{flex:0 0 auto;gap:0}
+  .hb-mus2-barc.mini .hb-mus2-cbtn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0}
+  .hb-mus2-barc.mini .hb-mus2-cbtn.mode{display:none}
+  .hb-mus2-minip{position:absolute;left:0;right:0;top:-1px;height:2px;background:transparent}
+  .hb-mus2-minip b{display:block;height:100%;width:0;background:var(--sp-green)}
   .hb-mus2-main > .hb-mus2-tapsound{margin:6px 12px 0;width:auto}
 
   /* ── THE PHONE: tighter middle, touch-size rows, no hover-only actions ── */

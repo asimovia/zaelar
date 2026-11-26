@@ -262,6 +262,10 @@ ARRIVED = "ARRIVED"
 #: the origin of the line said while a voice answer works: it answers nothing — never the line his next words, or his
 #: yes to a question of ours, are read against
 COVER = "cover"
+#: what an act's receipt says (`says`) when its effect is something he HEARS — a song, a video started: the sound is
+#: the answer. The reply of a run whose last act said so is written, never spoken: our voice does not talk over what
+#: he asked to listen to
+SOUND = "sound"
 
 
 class Owed(Protocol):

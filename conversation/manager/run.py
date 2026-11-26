@@ -38,6 +38,7 @@ from conversation.manager import cover, focus, stop
 from conversation.mouth import Device, choose
 from conversation.telemetry import root
 from conversation.ports import COVER as PORT_COVER
+from conversation.ports import SOUND
 from conversation.ports import (ARRIVED, RELAY, UNCLAIMED, Command, Done, Failed, StaleEpoch, TextDelta,
                                 ToolCall, ToolResult)
 from conversation.composer.compose import BARGE, CONTENT, INBOX
@@ -471,7 +472,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
         r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
     elif isinstance(result.data, dict) and result.data.get("says") == COVER:
         r.handed += 1                        # it only handed his words on: the cover answers for it (`cover.handed`)
-    return result
+    r.sounding = result.status == "ok" and isinstance(result.data, dict) and result.data.get("says") == SOUND
+    return result                            # its LAST act started what he hears: the reply is written, not spoken
 
 
 def met(data: dict) -> bool:
@@ -727,6 +729,8 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
     (`hold.park`); `due` says it waited and why it goes now — `wall`: as text only."""
     reply = choose(batch.envelopes, conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint)),
                    text_gets_voice=bool(conv.prefs("reply_voice_to_text", True)))     # his rule, as it stands now
+    if r.sounding and r.origin in (REPLY, RESTATED):  # what he asked to hear is sounding: the reply is written only
+        reply = dataclasses.replace(reply, channels=frozenset({"text"}), voice_unavailable=False)
     if due is None and batch.reason == MONOLOGUE:    # a monologue past its ceiling: the wall while he still speaks,
         due = "wall" if hold.open_on(conv, *hold.devices_of(r)) is not None else "voice"   # the voice once he stopped
     if due is None and hold.floor_his(conv, r, voice="voice" in reply.channels):

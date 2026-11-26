@@ -128,8 +128,9 @@ def his(conv) -> None:
 def due(conv, now: int) -> str | None:
     """Why the waiting reply goes out now — `voice` (his voice closed), `not_his`, `wall` — or None while it waits."""
     w = conv.waiting
-    if w is None or conv.current is not None:
-        return None
+    if w is None or conv.current is not None or conv._run_task is not None:
+        return None     # …a batch already taken from the inbox whose run has not set itself as current yet: it is no
+                        # longer «pending» there, and this reply said now would go out ahead of the words it carries
     if not _open_requests(conv, w):             # the sweep closed them (he is owed the line): nothing to say
         conv.waiting = None
         return None

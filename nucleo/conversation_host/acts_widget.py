@@ -121,7 +121,11 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if done := await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown):   # read back where it lives
         got = {("card_done" if k == "done" else k): v for k, v in got.items()}   # a card's own `done` (a count) stays its
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
+    from conversation.ports import SOUND
+    from widgets import producers
+    heard = ok and done.get("done") != "unmet" and producers.starts_production(card.split("::", 1)[0], action)
     return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got, **done,
+                                                   **({"says": SOUND} if heard else {}),   # he hears it: nothing to say
                                                    "on_screen": await asyncio.to_thread(on_screen, card)},
                       _text_evidence(f"widget:{card}", got) if ok else ())
 

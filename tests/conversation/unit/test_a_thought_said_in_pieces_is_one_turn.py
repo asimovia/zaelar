@@ -240,3 +240,18 @@ def test_a_stop_that_stops_nothing_ordered_again_is_silence(store):
     assert cmds.count("stop_refused") == 1 and "max_steps" not in cmds
     assert [p.get("outcome") for k, lab, p in h.tel.events if k == "conv_run" and lab == "ended"] == ["stopped"]
     assert h.mouth.orders == [] and len(h.model.calls) == 2
+
+
+def test_a_waiting_reply_never_goes_out_between_a_batch_leaving_the_inbox_and_its_run(store, monkeypatch):
+    """The pump takes his new words out of the inbox and starts their run as a task; until that task takes its first
+    step nothing is «pending» and no run is «current». A second pump (the timer's) landing in that gap said the
+    waiting reply ahead of the words that were about to answer it (measured live, 2026-11-26)."""
+    from conversation.manager import hold
+    h = _ready_then_he_speaks(store, cfg=Config(intervention_max_ms=60_000))
+    _talks(h, 1000)
+    assert h.conv.waiting is not None
+    monkeypatch.setattr(hold, "open_on", lambda conv, *eps: None)       # his voice closed
+    h.at(h.clock.mono + 10_000)
+    assert hold.due(h.conv, h.clock.now_ms()) == "voice"
+    h.conv._run_task = object()                                         # a batch dequeued, its run not started yet
+    assert hold.due(h.conv, h.clock.now_ms()) is None

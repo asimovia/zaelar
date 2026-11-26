@@ -230,6 +230,31 @@ export function playbackBar(el, data, ctx){
   return bar;
 }
 
+// THE PHONE'S MINI-PLAYER (operator, 2026-11-26: «as most music apps do»): while something sounds and the face is not
+// the player itself, ONE row at the foot of the card — the cover and the song (a tap opens the player), previous ·
+// play/pause · next, a progress line — so he walks lists, search and the queue with the transport under his thumb.
+// Nothing sounding, or sounding on a device that is not ours: no row.
+export function miniBar(el, data, ctx){
+  const np = nowPlaying(data);
+  if(!np || takenBy(data)) return null;
+  const bar = h("div", "hb-mus2-mini");
+  const open = h("button", "hb-mus2-minimeta");
+  open.appendChild(artNode(np.art, ICON_NOTE));
+  const words = h("span", "hb-mus2-miniw");
+  words.appendChild(h("span", "hb-mus2-minit", np.title || tt("music_fb", null, "Música")));
+  if(np.artist) words.appendChild(h("span", "hb-mus2-minia", np.artist));
+  open.appendChild(words);
+  open.setAttribute("aria-label", tt("nav_now", null, "Sonando"));
+  open.onclick = () => fire(ctx, "open_view", {kind: "now"});
+  bar.appendChild(open);
+  bar.appendChild(transport(data, ctx, np, "mini").ctrls);
+  const line = h("i", "hb-mus2-minip"), fill = h("b");
+  line.appendChild(fill); bar.appendChild(line);
+  el._hbTickers.push(() => { const pb = playback(el, data, ctx);
+    fill.style.width = (pb && pb.dur ? Math.max(0, Math.min(1, pb.pos / pb.dur)) * 100 : 0) + "%"; });
+  return bar;
+}
+
 // THE PROGRESS ROW (V2-795): elapsed · a rail you click or drag · total, then the volume as a bar you can see.
 // Same rules as the big scrubber: the rail and the times appear only once the player says where the song is,
 // the shared tick paints them, a drag owns the paint and asks for ONE seek on release — so a voice `seek`, which

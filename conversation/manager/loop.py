@@ -86,6 +86,7 @@ class Running:
     covered: bool = False                 # its cover line was said, or its moment passed: once per run
     cover_said: bool = False              # …and it SOUNDED in this run
     handed: int = 0                       # acts of this run that only handed his words on (`says: cover`)
+    sounding: bool = False                # its last act started what he hears (`says: sound`): its reply is written
     arrived: tuple = ()                   # the keys of the lines owed that its state showed (ARRIVED): said by its reply
     composed: dict = field(default_factory=dict)   # its `composed` event: tokens per layer, calls, what was cached
     known: dict = field(default_factory=dict)      # what the engine put in the prompt from its stores: {HIM, TIMELINE}
