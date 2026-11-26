@@ -27,7 +27,7 @@ from conversation.composer import compose, snapshot, timeline, view_from
 from conversation.composer.blocks import entry_facts
 from conversation.gateway import dispatch
 from conversation.gateway.authority import RunCtx, whole
-from conversation.gateway.outbox import ASKED_WHICH, ASKS, WHY, Claimed, Read
+from conversation.gateway.outbox import ASKED_WHICH, ASKS, PERSON_SPEAKING, WHY, Claimed, Read
 from conversation.inbox.mailbox import MONOLOGUE, Batch
 from conversation.inbox import ordering
 from conversation.manager import claims as CL
@@ -97,8 +97,11 @@ def sweep_liveness(conv: "Conversation", now: int) -> None:
     if not rows:
         return
     carried, last = conv.inbox.in_course()
+    chains = conv.current is None and conv.inbox.chains()      # his batch waits for the piece he is still saying
     for row in rows:
         if row["id"] in waiting or row["data"].get("event"):    # an event closes with its own run, owing him nothing
+            continue
+        if chains and row["data"].get("iv") in carried:         # …and that is no stall: its ceiling is the monologue's
             continue
         start = row["data"].get("sealed_ms", row["created_ms"])
         if row["data"].get("iv") in carried and last is not None:
@@ -155,6 +158,8 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
     r.stages["queue_ms"] = max(0, conv.clock.now_ms() - max((e.accepted_ms for e in batch.envelopes), default=0))
     conv.em.bind(run_id, r.trace)
     conv.current, conv.state = r, MgrState.RUNNING
+    if hold.speaking(conv, *hold.devices_of(r)):
+        r.actions_held = PERSON_SPEAKING        # his voice was already up, with words, when it started: no act over it
     _emit(conv, "started", r, batch_envs=list(r.batch_ids), reason=batch.reason)
     _emit(conv, "input", r, text=[getattr(e.body, "text", None) for e in batch.envelopes],
           entries=[{k: v for k, v in f.items() if k != "text"}
@@ -233,6 +238,9 @@ def _hold(conv: "Conversation", r: "Running", iv: str | None, onset: int | None 
 def _checkpoint(conv: "Conversation", r: "Running") -> None:
     if r.interrupt is None:
         return
+    if r.interrupt in ("resumed", "superseded") and r.claimed:
+        r.interrupt = None                         # asked to stop before its act landed: it landed — the run goes on
+        return                                     # to its answer, and what he said meanwhile is the next batch
     if r.interrupt == "resumed" and not r.claimed:
         _hold(conv, r, r.resumed_iv)               # the run stops; its batch waits for that voice
         raise _Stop()
@@ -417,7 +425,9 @@ async def _memory(conv: "Conversation", r: "Running", since_ms: int) -> tuple[li
 
 
 async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResult:
-    decision = conv.gw.request(r.ctx, call, held=r.actions_held)
+    held = r.actions_held or (PERSON_SPEAKING if r.claimed and conv.inbox.pending() else None)
+    decision = conv.gw.request(r.ctx, call, held=held)   # a run that acted and was not restarted: words of his it
+                                                         # has not read hold its next act, as his open voice does
     deadline = conv.clock.mono_ms() + conv.cfg.tool_ms
     if isinstance(decision, Read):
         t_tool = conv.clock.mono_ms()
@@ -430,9 +440,12 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
     if isinstance(decision, Claimed):
         r.effect_open = True                        # the act in flight is never cut; once it landed, a rerun finds its row
         try:
-            return await _act(conv, r, call, decision, deadline)
+            result = await _act(conv, r, call, decision, deadline)
         finally:
             r.effect_open = False
+        if dispatch.went(result.status):
+            r.claimed = True                        # it went out — landed, or we cannot tell: the run is never
+        return result                               # restarted, and his next words FOLLOW it
     r.acts_refused.append(call.name)
     why = WHY.get(decision.reason)                  # a bare reason was repeated to the step cap: say what it means
     return ToolResult("refused", data={"reason": decision.reason, **({"why": why} if why else {})})
@@ -716,8 +729,8 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
                    text_gets_voice=bool(conv.prefs("reply_voice_to_text", True)))     # his rule, as it stands now
     if due is None and batch.reason == MONOLOGUE:    # a monologue past its ceiling: the wall while he still speaks,
         due = "wall" if hold.open_on(conv, *hold.devices_of(r)) is not None else "voice"   # the voice once he stopped
-    if "voice" in reply.channels and due is None and hold.open_on(conv, *hold.devices_of(r)) is not None:
-        hold.park(conv, r, batch, text, steps)
+    if due is None and hold.floor_his(conv, r, voice="voice" in reply.channels):
+        hold.park(conv, r, batch, text, steps)  # his voice is open, or he said more since: it waits for those words
         return
     if due == "wall":
         reply = dataclasses.replace(reply, channels=frozenset({"text"}))

@@ -78,6 +78,9 @@ async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = Fa
     line = _run()._line(conv, "mute_lines", r)
     if not line or not users or (not screen_only and any(e.kind is not EnvelopeKind.USER_TEXT for e in users)):
         return False
+    from conversation.manager import hold
+    if r.claimed and hold.floor_his(conv, r):       # it acted and was not restarted for his voice: its line is owed,
+        return False                                # said once he is done — never in place over what he is saying
     if not conv.gw.seal_publication(r.ctx, [e.refs.intervention_id for e in users]):
         _run()._emit(conv, "fenced", r)
         return False

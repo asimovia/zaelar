@@ -44,7 +44,10 @@ async def take(conv, r, order: commands.Stop, steps: list) -> bool:
                                      conv.cfg.tool_ms, {"run": r.run_id})
         except Exception as e:  # noqa: BLE001 — a host that fails or is late may have stopped something: it stands
             r.said.append(("stops", f"{type(e).__name__}"))
-    if not cut and ended == 0:
+    if not cut and ended == 0 and r.nothing_to_stop:
+        ended = None                            # told once that nothing was running, it orders the stop again: he
+    if not cut and ended == 0:                  # asked for silence, and silence is the answer — never a loop to the cap
+        r.nothing_to_stop = True
         r.stopped, r.effect_open = "", False
         _emit(conv, "command", r, command="stop_refused", scope=order.scope.value, reason="nothing_to_stop")
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": NOTHING_TO_STOP})))

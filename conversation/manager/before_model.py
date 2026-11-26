@@ -39,7 +39,8 @@ async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list)
             continue
         if line is None:
             r.effect_open = False               # nobody took them: nothing was done
-            if await _shortcut(conv, r, batch, door, text):
+            from conversation.manager import hold
+            if not hold.answered_by_model(conv) and await _shortcut(conv, r, batch, door, text):
                 return True
             continue
         from conversation.manager import run

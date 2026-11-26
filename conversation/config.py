@@ -32,6 +32,9 @@ class Config:
     #: a batch waits for such a resumed voice at most this long from the close of its last entry, and words do not
     #: reset it — the same sense and value as `cross_channel_hold_ms`: nobody waits behind a voice longer. Past it the
     #: batch runs as it is and the open voice stays its own intervention (a TV that never stops cannot hold it forever).
+    #: It rules a voice with NO word yet, and one that rose after he had stopped. A voice that goes on WITH WORDS from
+    #: the close of the batch's last piece is him still saying his thought: it chains the batch (`Inbox._chained`), up
+    #: to `monologue_max_ms`.
     resume_hold_max_ms: int = 8000
     #: R3 (plan v3.2 §4): neither bound above lets a line out by voice over his voice — a ready reply waits, parked,
     #: while an intervention of his is open on its device. It is said anyway past `not_his_ms` when everything closed

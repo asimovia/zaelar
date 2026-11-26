@@ -8,11 +8,14 @@ hold's bound no longer let a line out over his voice.
 A reply that is READY while his voice is open is parked (`park`), never dropped and never made again; its requests
 are not swept as stalled while it waits. What he says meanwhile is another batch, run with that reply in view
 (`note`): a reply to it replaces the waiting one (`absorb`: its requests and its batch go out with the new answer); a
-`no_reply` marks that chunk not his — it never enters a run again — and the waiting reply still stands.
+`no_reply` marks that chunk not his — it never enters a run again — and the waiting reply still stands. That batch is
+the MODEL's (`answered_by_model`): a shortcut's silent act cannot judge what the waiting reply still owes him. The
+line of a run that ACTED, which is not restarted for his new words, waits the same way when words of his it has not
+read are queued (`floor_his`): it never answers less than he has said.
 
-Two ways out, neither over his voice: (a) everything closed on that device since the reply was ready was not his — a
-guard's discard, the ear's `no_words`, a chunk the model closed with no reply — and `not_his_ms` passed with no chunk
-of his waiting: it is said; (b) `monologue_max_ms` passed: it goes to the wall as text, never by voice.
+Two ways out, neither over his voice: (a) everything closed on that device since his last words was not his — a
+guard's discard, the ear's `no_words`, a chunk the model closed with no reply; never the tail of a voice that closed
+(`no_voice`) — and `not_his_ms` passed since those words with no chunk of his waiting: it is said; (b) `monologue_max_ms` passed: it goes to the wall as text, never by voice.
 
 A voice the host judged another person's (`foreign_voice`: the enrolled voice's verdicts on that device) holds
 nothing: it is not his voice open. The host answers only where it has verdicts; with none, the voice holds.
@@ -33,6 +36,27 @@ def open_on(conv, *endpoints: str | None) -> str | None:
     foreign = conv.foreign_voice
     return next((iv for iv, onset, ep in conv.ear.open_interventions()
                  if (anywhere or ep in endpoints) and not (foreign is not None and foreign(ep, onset))), None)
+
+
+def floor_his(conv, r, *, voice: bool = True) -> bool:
+    """Is the floor his, for a line of this run? A line by voice: his voice is open where it would sound. Any line of a
+    run that ACTED (it was not restarted for his new words, so it must not answer past them): his voice is open, or
+    words of his it has not read are waiting to run — said now, it would answer less than he has said."""
+    if (voice or r.claimed) and open_on(conv, *devices_of(r)) is not None:
+        return True
+    return r.claimed and conv.inbox.pending()
+
+
+def speaking(conv, *endpoints: str | None) -> bool:
+    """A voice of his that has brought a WORD is open on one of those devices: he is speaking there (a rise with no
+    word yet — the tail of the piece that just closed, a noise — is not that)."""
+    return any(iv in conv._heard and ep in endpoints for iv, _onset, ep in conv.ear.open_interventions())
+
+
+def answered_by_model(conv) -> bool:
+    """A reply waits for his voice: what he says next is answered by the model alone, which reads both — whether the
+    new words replace it, add to it or leave it standing is a judgement, never a shortcut's silent act."""
+    return conv.waiting is not None
 
 
 def devices_of(r) -> tuple:
@@ -67,7 +91,7 @@ def absorb(conv, r) -> None:
     r.requests = tuple(dict.fromkeys(w.requests + r.requests))
     r.batch_ids = tuple(dict.fromkeys(w.batch_ids + r.batch_ids))
     r.voice_parked_at = w.voice_parked_at
-    r.not_his = w.not_his
+    r.not_his, r.quiet_from = w.not_his, w.quiet_from
     conv.waiting = None
 
 
@@ -98,6 +122,7 @@ def his(conv) -> None:
     """Something of his was accepted while a reply waits: «everything since was not his» starts again from zero."""
     if conv.waiting is not None:
         conv.waiting.not_his = 0
+        conv.waiting.quiet_from = conv.clock.now_ms()
 
 
 def due(conv, now: int) -> str | None:
@@ -116,8 +141,8 @@ def due(conv, now: int) -> str | None:
         return None                             # a chunk of his still to run: it runs first, with this reply in view
     if open_on(conv, *devices_of(w)) is None:
         return "voice"
-    if now - w.voice_parked_at >= conv.cfg.not_his_ms and w.not_his > 0:   # since his last word, nothing his
-        return "not_his"
+    if now - max(w.voice_parked_at, w.quiet_from) >= conv.cfg.not_his_ms and w.not_his > 0:
+        return "not_his"                        # that long since his last words, and nothing since was his
     return None
 
 

@@ -252,21 +252,38 @@ class Inbox:
                and now - e["sealed_ms"] < self.cfg.nonterminal_start_ms for e in envs):
             return True
         first = self._chained(tx, pick)
-        if first is not None:                   # a piece cut by its length, his voice still up: the next piece joins
-            return now - first < self.cfg.monologue_max_ms    # it — until the monologue's ceiling, then it runs
+        if first is not None:                   # his voice goes on with words: the next piece joins this one — until
+            return now - first < self.cfg.monologue_max_ms    # the monologue's ceiling, then it runs
         voices = [(iv, v["onset"], v.get("endpoint")) for iv, v in tx.scan(VOICE, states=("open",))]
         return ordering.waits_for_voice([(e["sealed_ms"], e.get("endpoint")) for e in envs], voices, now,
                                         self.cfg.resume_window_ms, self.cfg.resume_hold_max_ms) is not None
 
     def _chained(self, tx, pick: list[dict]) -> int | None:
-        """R3 (plan v3.2 §4): a voice entry cut by its LENGTH (`too_long`) while his voice is still open on its device
-        does not run: it waits for the next piece and they enter together. The onset of the batch's first voice entry
-        (the monologue's start), or None when nothing chains."""
+        """R3 (plan v3.2 §4): a voice entry does not run while his voice goes on where it was said — it waits for the
+        next piece and they enter together. His voice goes on when a piece was cut by its LENGTH (`too_long`) with a
+        voice still open on its device, or when a voice open there has brought a WORD (`heard`) and rose at the close
+        of the last piece said there — within `nonterminal_start_ms` of it, the time he is taken to be going on: a
+        thought said in pieces, however long each piece is. A voice with no word (a noise), or one that rose later
+        (something new, after he had stopped), chains nothing: the hold's short bound rules it.
+        The onset of the batch's first voice entry (the monologue's start), or None when nothing chains."""
         envs = [r["env"] for r in pick if r["kind"] == str(EnvelopeKind.USER_UTTERANCE)]
         cut = {e.get("endpoint") for e in envs if e["body"].get("reason") == TOO_LONG}
-        if not cut or not any(v.get("endpoint") in cut for _iv, v in tx.scan(VOICE, states=("open",))):
+        last: dict = {}
+        for e in envs:
+            if e.get("endpoint"):
+                last[e["endpoint"]] = max(last.get(e["endpoint"], e["sealed_ms"]), e["sealed_ms"])
+        goes_on = any(v.get("endpoint") in cut or (v.get("heard") and v.get("endpoint") in last and v["onset"]
+                                                   - last[v["endpoint"]] <= self.cfg.nonterminal_start_ms)
+                      for _iv, v in tx.scan(VOICE, states=("open",)))
+        if not envs or not goes_on:
             return None
         return min(e["onset_ms"] for e in envs)
+
+    def chains(self) -> bool:
+        """Is his queued batch waiting for a piece his voice is still saying? (A read: the liveness asks it.)"""
+        view = self.store.view(self.acct)
+        pick = [r for _k, r in view.scan(T, ("queued",)) if r["kind"] in WORDS]
+        return bool(pick) and self._chained(view, pick) is not None
 
     def words_since(self, t_ms: int) -> bool:
         """Did the person send an entry with words (an utterance or a text) accepted after `t_ms`?"""

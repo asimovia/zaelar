@@ -75,9 +75,11 @@ class Running:
     waits_voice: bool = False             # its ready reply waits for his voice to close (R3, `hold.py`)
     voice_parked_at: int = 0              # when that reply was ready
     not_his: int = 0                      # what closed on its device since his last accepted words, and was not his
+    quiet_from: int = 0                   # when his last words were accepted while it waited: «not his» counts from it
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
+    nothing_to_stop: bool = False         # a stop of this run ended nothing and was handed back, once
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
     inherited: list = field(default_factory=list)   # (call, result) run before the model — a shortcut's act: it reads it
     cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)
@@ -203,7 +205,8 @@ class Conversation:
         self.inbox.voice_done(d.intervention_id, self.clock.now_ms())
         self._voice_done(d.endpoint)
         focus.drop(self, d.endpoint)                    # what was read early for it: not his
-        hold.not_his(self, d.endpoint)                  # a reply waiting for his voice: this was not his
+        if d.reason != "no_voice":                      # the tail of a voice that closed says nothing of what follows
+            hold.not_his(self, d.endpoint)              # a reply waiting for his voice: this was not his
         if d.reason != "stop" and Op.RESUME_LINE in policy.decide(d, self.state):   # a barge-in with no word: our
                                                                                      # line goes on — never his stop
             line = self.speaker.cut_line(d.endpoint, self.clock.now_ms(), self.cfg.resume_cut_within_ms)
@@ -289,9 +292,9 @@ class Conversation:
         waits — the model, a read, the memory: all of them idempotent —, never at its next checkpoint, which a slow read
         put seconds away. Its batch goes back and joins his new words (`run_batch`). Never a run with an effect claimed
         (an act reserved, his words handed to a door, a publication sealed), never a reply waiting for its grace, never
-        an event's run (it has no `current`), and never our voice: what sounds goes on. `effect_open`, not `claimed`: marking
-        `claimed` moves the policy to its RUN_EFFECT column, whose follow-ups publish over his voice and inside a grace
-        (measured: three broken invariants in the random conversations)."""
+        an event's run (it has no `current`), and never our voice: what sounds goes on. `effect_open` covers the act in
+        flight; once it went out the run is `claimed` (sealed) and the policy's RUN_EFFECT column rules: his new words
+        follow it, and the one gate (`hold.floor_his`) keeps its line from going out past them or over his voice."""
         r, t = self.current, self._run_task
         if r is None:                       # an event's run has no `current`: it is never cut
             return

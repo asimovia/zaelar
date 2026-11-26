@@ -1475,6 +1475,13 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
 - **CRIT-CT12 · His new sentence never waits for a slow port**: a run of HIS words superseded or held for his resumed
  voice is cancelled where it waits (the model, a read, the memory) and its batch joins his new words; never while an
  effect is in flight (`effect_open`), never an event's run, never our voice. — since 2026-11-21 (V2-943) · nodes 13.173.
+- **CRIT-CT16 · A thought said in pieces is one turn**: a batch does not run while his voice goes on WITH WORDS from
+ the close of its last piece (within `nonterminal_start_ms`; ceiling `monologue_max_ms`) — the next piece joins it; a
+ voice with no word, or one that rose later, holds it only `resume_hold_max_ms`. An act that WENT OUT (landed, or
+ unknown) seals its run: never restarted, his new words are the next batch; sealed, it neither answers nor acts again
+ past words of his it has not read. While a reply waits for his voice, his next words go to the model, never to a
+ shortcut. «Not his» counts from his last words, and the tail of a closed voice is no evidence. A stop that stopped
+ nothing, ordered again, closes in silence. — since 2026-11-26 · nodes 13.195.
 - **CRIT-CT13 · The prompt's stable layers are sent byte for byte**: the prompt is read in layers, from what never
  changes to what changes every turn (PREFIX · HIM · CONVERSATION · TAIL · INPUT, `PromptParts.layers`, the one order
  every client builds from); HIM is sent from the manager's snapshot and rewritten only when what memory reads of him
