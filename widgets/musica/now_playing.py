@@ -78,7 +78,8 @@ def surface_acts(db: dict) -> bool:
 def tick(ctx) -> None:
     """X1 (plan estado-UI §12): what plays on Spotify, read while the card is on a screen or the session is ours, and
     stored only when it changed (the track, whether it plays, the device): the save repaints the card and feeds its
-    state line (`sound.facts`). Its cadence is the manifest's `background` (5 s looking, 300 s with nobody,
+    state line (`sound.facts`) — what the card would show: somebody else's device, never ours, is kept as nothing.
+    Its cadence is the manifest's `background` (5 s looking, 300 s with nobody,
     `widgets/background.py`). The page player says itself: no call then, nor with nobody looking at a session not ours."""
     from widgets import screen_doc, store
     db = _d._load_db()
@@ -87,6 +88,8 @@ def tick(ctx) -> None:
     if not screen_doc.screens_of(_d.WID) and (db.get("source") or {}).get("provider") != "spotify":
         return
     np = _now_playing() or {}
+    if np and _elsewhere(db, np) and not _ours_taken(db):
+        np = {}              # what another person of the account listens to is not ours to keep (2026-11-08)
     seen = {k: np.get(k) for k in ("title", "artist", "playing", "device")} if np else {}
     with store.mutating(_d.WID):              # the round trip held no lock; the save is one step with the rows now
         db = _d._load_db()

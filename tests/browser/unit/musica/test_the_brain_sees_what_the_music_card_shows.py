@@ -170,3 +170,26 @@ def test_spotify_is_read_while_someone_looks_and_stored_only_when_it_changes(car
     reading.update(title="Another one", playing=False)           # he skips and pauses in Spotify
     md.tick(_Ctx())
     assert len(calls) == 3 and [s["title"] for s in saved] == ["Elsewhere", "Another one"], (calls, saved)
+
+
+def test_what_another_person_of_the_account_plays_is_never_kept(card, monkeypatch):
+    """X1, the review: the tick kept what Spotify played on ANOTHER person's device of the account, and the line carried
+    it into every prompt. What the card would show is what it keeps: never ours there, nothing (operator, 2026-11-08).
+    Disarm: the tick keeps the reading as it is → red."""
+    import widgets.store as store
+    from tests.on_screen import show
+    from widgets import state_render
+    from widgets.musica import now_playing as np_mod
+    monkeypatch.setattr(np_mod, "_read_now_playing", lambda: {"title": "Su canción", "artist": "Alguien", "playing": True,
+                                                                "device": "Móvil de Ana", "device_id": "ana",
+                                                                "provider": "spotify"})
+    monkeypatch.setattr(np_mod, "_elsewhere", lambda db, now: {"provider": "spotify", "device": "Móvil de Ana"})
+
+    class _Ctx:
+        def save(self, data):
+            store.save("musica", data)
+    store.save("musica", {"source": {}})                         # the account plays elsewhere, never our session
+    show("desktop:x1b", ["musica"])
+    md.tick(_Ctx())
+    assert not (md._load_db().get("spotify_seen") or {}), "another person's song was kept"
+    assert "Su canción" not in state_render.clause("musica"), state_render.clause("musica")

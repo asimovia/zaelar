@@ -1587,3 +1587,5 @@ _PACKAGE_CEILINGS["connectors"] += 4     # same: `calendar.service.merge` hands 
 _TOTAL_MAX += 27     # same, measured (with the worker's read of a widget carrying its state line once)
 _PACKAGE_CEILINGS["widgets"] += 31       # 2026-11-26 (plan estado-UI X1): Spotify is read while someone looks — the music card's declared tick (`now_playing.tick`, stored only when it changed) and its line from that reading (`sound.facts`), never the page's stale song (`ordered(derived_only=…)`)
 _TOTAL_MAX += 31     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (plan estado-UI X1, the review): what another person of the account plays on their device is never kept (`now_playing.tick`, the card's own rule)
+_TOTAL_MAX += 3      # same, measured
