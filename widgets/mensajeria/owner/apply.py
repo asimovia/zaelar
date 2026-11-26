@@ -101,12 +101,38 @@ class _Apply:
         for ev in self._drain(self._chats_sub):
             platform = (ev or {}).get("platform")
             if platform:
-                msgstore.add_chats(platform, ev)
+                first = ev.get("before") is None and not ev.get("chatId")
+                if first and _chatlist().paced_answer(msgstore.load(), platform):
+                    with _paced():
+                        msgstore.add_chats(platform, ev)
+                else:
+                    msgstore.add_chats(platform, ev)
                 if ev.get("error"):
                     logger.warning(f"mensajeria: {platform} chat list page failed: {ev['error']}")
                 for row in ev.get("chats") or []:
                     if isinstance(row, dict) and row.get("ref"):
                         _f._settle(row["ref"], True)
+
+    def _follow_lists(self) -> None:
+        """The chat lists follow the platforms on the owner's own beat, not only when the card is read: a chat whose
+        messages never reach triage (a group he wrote in from his phone, a muted channel) still moves its row and its
+        unread counter, and the card opens on the list as the platform has it. Bounded by `chatlist.REFRESH_S` (one
+        store read per window) and on the engine's own clock; nothing while the agent is switched off."""
+        import time as _t
+        if _t.monotonic() - getattr(self, "_lists_at", float("-inf")) < _chatlist().REFRESH_S:
+            return
+        self._lists_at = _t.monotonic()
+        try:
+            from nucleo import runstate
+            if runstate.stopped():
+                return
+        except Exception as e:  # noqa: BLE001 — an unreadable switch is «on», as the background scheduler reads it
+            logger.debug(f"mensajeria owner: run state unreadable ({e!r})")
+        from widgets import store as _wstore
+        with _paced(), _wstore.mutating(msgstore.WIDGET_ID):
+            db = msgstore.load()
+            if _chatlist().refresh(db, by="beat"):
+                msgstore.save(db)
 
     def _apply_chats_gone(self) -> None:
         """Chats he LEFT (`leave_group`, `connector.chats_gone`): they leave the card, and the order's outbox row is
@@ -208,6 +234,21 @@ class _Apply:
             logger.info(f"mensajeria: +{len(items)} from {platform} ({len(notice)} avisan)")
             if notice:
                 await notify.announce(_f._LABEL.get(platform, platform), notice)
+
+
+def _chatlist():
+    from .. import chatlist
+    return chatlist
+
+
+def _paced():
+    """The engine's own clock (`observability/identity.paced`): what the beat does for nobody is not activity."""
+    try:
+        from observability import identity
+        return identity.paced()
+    except Exception:  # noqa: BLE001
+        import contextlib
+        return contextlib.nullcontext()
 
 
 from .. import owner as _f  # noqa: E402 — the facade: a patch on `owner.<name>` governs the calls above

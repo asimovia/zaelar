@@ -103,6 +103,7 @@ class _Lifecycle:
             for what, fn in (("outbound", self._apply_outbound), ("failed", self._apply_send_failures),
                              ("read", self._apply_external_reads),
                              ("history", self._apply_history), ("chats", self._apply_chats),
+                             ("lists", self._follow_lists),
                              ("gone", self._apply_chats_gone),
                              ("mailbox", self._apply_mailbox),
                              ("media", self._sweep_media), ("queues", self._flush_queues)):
