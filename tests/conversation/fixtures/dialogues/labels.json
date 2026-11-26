@@ -1,0 +1,119 @@
+{
+ "_": "Real dialogues, every word a token (export_manager_session.py). `thoughts`: pieces (0-based, in the order they closed) that are ONE thought of his and must reach one answer together - the next piece began within a second of the previous one's close, or within a second and a half of a close with no sentence mark: he had not finished. A piece said after a finished sentence and a longer silence is an addition, answered on its own. `acts`: pieces whose thought asks for an act; the judge's model acts on every batch that carries one, whole or not, so a manager that runs half a thought is caught acting on it.",
+ "d1": {
+  "pieces": 24,
+  "thoughts": [
+   [
+    3,
+    4
+   ],
+   [
+    12,
+    13
+   ],
+   [
+    16,
+    17
+   ]
+  ],
+  "acts": [
+   2,
+   3,
+   4,
+   5,
+   7,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   19,
+   22,
+   23
+  ]
+ },
+ "d2": {
+  "pieces": 49,
+  "thoughts": [
+   [
+    1,
+    2
+   ],
+   [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   [
+    15,
+    16
+   ],
+   [
+    21,
+    22,
+    23
+   ],
+   [
+    24,
+    25
+   ],
+   [
+    27,
+    28,
+    29
+   ],
+   [
+    33,
+    34,
+    35
+   ],
+   [
+    37,
+    38
+   ],
+   [
+    39,
+    40
+   ],
+   [
+    42,
+    43
+   ],
+   [
+    44,
+    45,
+    46
+   ]
+  ],
+  "acts": [
+   4,
+   10,
+   11,
+   12,
+   13,
+   15,
+   16,
+   18,
+   20,
+   21,
+   22,
+   23,
+   27,
+   28,
+   30,
+   31,
+   32,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47
+  ]
+ }
+}

@@ -33,6 +33,12 @@ def _settled(status: str) -> str:
     return "submission_unknown"
 
 
+def went(status: str) -> bool:
+    """May the act have happened? Yes unless it was refused before it left, or the provider itself said no: accepted
+    and unknown both mean the world may hold it, and nothing that read «it never happened» may order it again."""
+    return status != "refused" and _settled(status) != "rejected"
+
+
 async def read(gw: Gateway, tools: Tools, call: ToolCall, deadline_mono_ms: int) -> ToolResult:
     """A read goes straight to the port — only a read (the catalog says so), without the model's attribution
     hint, under its deadline: no seal, no reservation, nothing to undo."""

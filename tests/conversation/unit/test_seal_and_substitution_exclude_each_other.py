@@ -141,7 +141,7 @@ def test_an_unsealed_refusal_tells_the_model_to_wait_and_not_repeat_the_act():
     from types import SimpleNamespace as NS
     from conversation.manager import run as R
     conv = NS(gw=NS(request=lambda ctx, call, held: Refused("unsealed")), clock=NS(mono_ms=lambda: 0), cfg=NS(tool_ms=1))
-    r = NS(ctx=None, actions_held=False, acts_refused=[])
+    r = NS(ctx=None, actions_held=False, acts_refused=[], claimed=False)
     got = asyncio.run(R._tool(conv, r, ADD))
     assert got.status == "refused" and got.data["reason"] == "unsealed" and r.acts_refused == [ADD.name]
     assert "cut off" in got.data["why"] and "do not repeat" in got.data["why"]

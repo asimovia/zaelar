@@ -1589,3 +1589,5 @@ _PACKAGE_CEILINGS["widgets"] += 31       # 2026-11-26 (plan estado-UI X1): Spoti
 _TOTAL_MAX += 31     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (plan estado-UI X1, the review): what another person of the account plays on their device is never kept (`now_playing.tick`, the card's own rule)
 _TOTAL_MAX += 3      # same, measured
+_PACKAGE_CEILINGS["conversation"] += 66   # 2026-11-26 (node 13.195): a declared new mechanism — a thought said in pieces is one turn: his voice going on with words chains the batch (`Inbox._chained`, `chains`), an act that went out seals its run (`dispatch.went`), one gate before a line or a further act of a sealed run (`hold.floor_his`, `speaking`, `answered_by_model`), the not-his clock from his last words, a repeated empty stop closed in silence
+_TOTAL_MAX += 74     # same, measured

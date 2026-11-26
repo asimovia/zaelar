@@ -74,9 +74,7 @@ def test_a_ready_reply_never_starts_over_his_open_voice(store):
     assert len(h.model.calls) == 1, "the ready reply is never made again"
 
 
-def test_a_reply_made_while_his_voice_is_already_open_waits_for_it(store):
-    """His voice went on at the end of turn (the ear's successor): the batch runs at the hold's bound, its reply is
-    ready with his voice still open, and it waits — it is never said over him."""
+def _ended_with_his_voice_up(store):
     h = Harness(store, grace=False, config=Config(intervention_max_ms=60_000))
     h.model.default = lambda ids: [reply("w9"), Done()]
     t = 10
@@ -86,8 +84,19 @@ def test_a_reply_made_while_his_voice_is_already_open_waits_for_it(store):
     h.hear(S.WordSpan("d1", 1, 1, True, ws, (t, end)), h.beats(end, end + 300),
            S.EotHint("d1", "flux", "end", .9, end + 300))           # the provider ends the turn, his voice still up
     h.t0 = end + 300
-    _talks(h, 12_000)
-    assert len(h.model.calls) == 1 and h.mouth.orders == []
+    return h
+
+
+def test_a_piece_is_not_run_while_his_voice_goes_on_with_words(store):
+    """His voice went on at the end of turn (the ear's successor) and it brings WORDS: he is still saying his thought.
+    The first piece does not run at the hold's bound — a run there read, and acted on, half of it (the operator's
+    dialogues, 2026-11-26) — and once he ends, both pieces reach the model in ONE prompt."""
+    h = _ended_with_his_voice_up(store)
+    _talks(h, 12_000)                       # well past the hold's bound
+    assert h.model.calls == [] and h.mouth.orders == []
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(500)
+    assert len(h.model.calls) == 1 and len(h.model.calls[0].key.split("+")) == 2
 
 
 def test_a_line_owed_waits_even_when_the_onset_was_lost(store):
