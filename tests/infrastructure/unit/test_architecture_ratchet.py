@@ -1621,3 +1621,6 @@ _PACKAGE_CEILINGS["widgets"] += 49       # 2026-11-26 (V2-950 F, 4.645–4.647):
 _TOTAL_MAX += 49     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (4.660, V2-950 F D3): an act that declares `done_when_unreadable` keeps its handler's answer over an unchanged view — a view that cannot see the effect cannot deny it (`empty_act.run`)
 _TOTAL_MAX += 3      # same, measured
+_PACKAGE_CEILINGS["conversation"] += 25   # 2026-11-26 (13.200, V2-950 F D1): a run that acted and lost its answer says what landed, never «say it again» — `say_lost` splits nothing landed (`mute_lines`) from something landed (`failed.landed`, the `Words.acted` port and its double)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 49   # same: the host words what landed from declared data only (`PackWords.acted`: the card, the `remove` class, the verdict, the undo), the pack line as the model's example
+_TOTAL_MAX += 75     # same, measured

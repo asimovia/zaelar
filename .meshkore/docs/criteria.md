@@ -1470,8 +1470,12 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  the reason to answer with what it has; on the run's last step (`max_steps`) every call is refused the same way
  (`STEPS_DONE`: say what you did and what is still to do), so a run that spends its steps ends with the model's answer
  of what it did and what remains; one that still calls past it ends in the language's own line (`mute_lines`) and
- opens no task (operator, 2026-11-22); the catalogue is never cut.
- — since 2026-11-20, the steps since 2026-11-21 (INI-078) · nodes 13.107, 13.145.
+ opens no task (operator, 2026-11-22); the catalogue is never cut. A run that ends with nothing to say after an act
+ WENT OUT never says «say it again»: the host words what landed from declared data only (`Words.acted`: the card, a
+ `remove`-class action said removed, only `met` said done, «it can be undone» only when every confirmed receipt carries
+ `undo`); `mute_lines` is for a run where nothing landed.
+ — since 2026-11-20, the steps since 2026-11-21 (INI-078), what landed since 2026-11-26 (V2-950 F D1) · nodes 13.107,
+ 13.145, 13.200.
 - **CRIT-CT10 · A voice answer with work to do is covered by ONE line**: chosen by the host's one function
  (`cover.cover_line`: Jev over the language pack's catalog, a tool narrowing it to the classes that fit, the picker of
  the tool's class without a sure choice), asked as the run starts and said by voice once per REQUEST, only where

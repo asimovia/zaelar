@@ -184,6 +184,11 @@
   "Perdona, no te he seguido bien. ¿Qué querías que hiciera?",
   "Se me ha cruzado algo por dentro y no te he contestado. Dime otra vez qué necesitas."
  ],
+ "acted_done": "{card}: hecho.",
+ "acted_removed": "{card}: borrado.",
+ "acted_unconfirmed": "{card}: pedido, pero sin confirmar.",
+ "acted_undo": "Se puede deshacer.",
+ "acted_what": "Lo que pedías",
  "worker_ask_named": "Oye, el proceso «{goal}» pregunta: {question}",
  "worker_ask_generic": "Oye, uno de los procesos en marcha pregunta: {question}",
  "worker_confirm_widget": "El worker quiere hacer «{action}» en «{widget}», y no se puede deshacer. ¿Lo autorizas?",

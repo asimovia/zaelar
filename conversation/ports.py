@@ -201,6 +201,9 @@ class Words(Protocol):
     def cover(self, near: str, hint: str = "") -> str: ...
     #: a reply in its sentences (the host's marks of a sentence's end): a sentence can be taken out alone
     def sentences(self, text: str) -> list[str]: ...
+    #: the line for a run that acted and lost its answer: `acts` what landed (`act`, `args`, `data` with its `done`),
+    #: worded from declared data only, never «say it again»; "" for none. It may block: called in a thread.
+    def acted(self, acts: list[dict], near: str = "") -> str: ...
 
 
 class Record(Protocol):
