@@ -1481,7 +1481,11 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  unknown) seals its run: never restarted, his new words are the next batch; sealed, it neither answers nor acts again
  past words of his it has not read. While a reply waits for his voice, his next words go to the model, never to a
  shortcut. «Not his» counts from his last words, and the tail of a closed voice is no evidence. A stop that stopped
- nothing, ordered again, closes in silence. — since 2026-11-26 · nodes 13.195.
+ nothing, ordered again, closes in silence. A reply that waits never goes out between a batch leaving the inbox and
+ its run taking its first step. — since 2026-11-26 · nodes 13.195.
+- **CRIT-CT17 · What he asked to hear is not talked over**: an action a manifest declares as starting a production
+ (`runtime.produce`), carried out and not read back unmet, says `sound` on its receipt; the reply of a run whose last
+ act said so is written, never spoken. — since 2026-11-26 · nodes 13.196.
 - **CRIT-CT13 · The prompt's stable layers are sent byte for byte**: the prompt is read in layers, from what never
  changes to what changes every turn (PREFIX · HIM · CONVERSATION · TAIL · INPUT, `PromptParts.layers`, the one order
  every client builds from); HIM is sent from the manager's snapshot and rewritten only when what memory reads of him

@@ -12,8 +12,8 @@
 // A card inside the phone shell (`.zm-scroll`) or on a coarse-pointer small screen is `mobile`; a tablet-sized one
 // (both sides ≥700) gets `compact` — the touch rules still apply there through `(hover:none)`.
 import { nowPlaying } from "./controls.js";
-import { ICON_HOME, ICON_LIBRARY, ICON_NOTE, ICON_PAUSE, ICON_PLAY, ICON_QUEUE, ICON_SEARCH,
-  ICON_SIDEBAR, eqIcon, fire, h, svgEl, tt, takenBy } from "./shared.js";
+import { ICON_HOME, ICON_LIBRARY, ICON_NOTE, ICON_QUEUE, ICON_SEARCH,
+  ICON_SIDEBAR, eqIcon, fire, h, svgEl, tt } from "./shared.js";
 
 export function inShell(el){ return !!(el && el.closest && el.closest(".zm-scroll")); }
 
@@ -125,10 +125,9 @@ export function sidebar(el, data, ctx, kind, mode){
   return side;
 }
 
-// ── THE PHONE (V2-876 rule 1): the shell's dock is the ONE bar at the foot, so the four destinations are segmented
-// tabs at the TOP of the card. The mini-player folds into this row instead of stacking as a strip: «Now Playing»
-// carries the sounding bars and a progress line, and a play/pause sits at the row's end while the face is not the
-// player itself. Every target is 44 px tall.
+// ── THE PHONE (V2-876 rule 1): the shell's dock is the ONE navigation at the foot, so the four destinations are
+// segmented tabs at the TOP of the card; «Now Playing» carries the sounding bars and a progress line. The transport is
+// the mini-player at the card's foot (`controls.miniBar`), as every music app has it. Every target is 44 px tall.
 export function phoneTabs(el, data, ctx, kind, playback){
   const row = h("div", "hb-mus2-ptabs");
   const seg = h("nav", "hb-mus2-pseg");
@@ -150,12 +149,5 @@ export function phoneTabs(el, data, ctx, kind, playback){
     seg.appendChild(b);
   });
   row.appendChild(seg);
-  if(np && tab !== "now" && !takenBy(data)){
-    const playing = !!np.playing, label = playing ? tt("pause", null, "Pausa") : tt("play", null, "Reproducir");
-    const pp = h("button", "hb-mus2-ptabpp");
-    pp.appendChild(svgEl(playing ? ICON_PAUSE : ICON_PLAY)); pp.title = label; pp.setAttribute("aria-label", label);
-    pp.onclick = () => fire(ctx, playing ? "pause" : "resume");
-    row.appendChild(pp);
-  }
   return row;
 }

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import asyncio
 
-from conversation.ports import COVER, ToolResult, ToolSpec
+from conversation.ports import COVER, SOUND, ToolResult, ToolSpec
 from nucleo.conversation_host import tools_read
 from nucleo.conversation_host.declared import declared
 
@@ -309,7 +309,7 @@ def _unsaid(got: ToolResult) -> ToolResult:
     cover`) carries no line: the mark stays."""
     from dataclasses import replace
     data = getattr(got, "data", None)
-    if not isinstance(data, dict) or data.get("done") in (None, "met") or data.get("says") == COVER \
+    if not isinstance(data, dict) or data.get("done") in (None, "met") or data.get("says") in (COVER, SOUND) \
             or not ({"say", "says"} & set(data)):
         return got
     return replace(got, data={k: v for k, v in data.items() if k not in ("say", "says")})

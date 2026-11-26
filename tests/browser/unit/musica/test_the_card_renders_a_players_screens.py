@@ -543,8 +543,8 @@ def test_the_phone_gets_top_tabs_with_the_mini_player_folded_in(_phone):
     assert _layout(page) == "mobile"
     labels = page.eval_on_selector_all(".hb-mus2-psegb > span", "els => els.map(e => e.textContent)")
     assert labels == ["Inicio", "Buscar", "Tu música", "Sonando"]
-    assert page.query_selector(".hb-mus2-side, .hb-mus2-bar, .hb-mus2-headfix, .hb-mus2-bnav, .hb-mus2-mini") is None, \
-        "no sidebar, no desktop bar, no header of its own under the shell's, nothing at the foot"
+    assert page.query_selector(".hb-mus2-side, .hb-mus2-bar, .hb-mus2-headfix, .hb-mus2-bnav") is None, \
+        "no sidebar, no desktop bar, no header of its own under the shell's, no navigation at the foot"
     page.click(".hb-mus2-psegb:nth-child(4)")
     assert _calls(page, "open_view") == [{"kind": "now"}]
     page.click(".hb-mus2-psegb:nth-child(3)")

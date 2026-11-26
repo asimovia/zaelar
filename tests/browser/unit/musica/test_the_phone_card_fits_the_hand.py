@@ -128,13 +128,13 @@ def test_the_card_draws_no_bar_at_its_foot_and_its_tabs_sit_on_top(phone, view):
         const tabs = document.querySelector('.hb-mus2-ptabs').getBoundingClientRect();
         // every piece of the card that is not the scrolling content must sit ABOVE it — nothing at the foot
         const below = [...document.querySelectorAll('.hb-mus2 > *, .hb-mus2-main > *, .hb-mus2-body > *')]
-          .filter(e => !e.matches('.hb-mus2-body, .hb-mus2-main, .hb-mus2-scroll'))
+          .filter(e => !e.matches('.hb-mus2-body, .hb-mus2-main, .hb-mus2-scroll, .hb-mus2-mini'))
           .filter(e => e.getBoundingClientRect().height && e.getBoundingClientRect().top >= sc.bottom - 1)
           .map(e => e.className);
         return {tabsBottom: tabs.bottom, scTop: sc.top, below, n: document.querySelectorAll('[role=tablist]').length,
-                old: document.querySelectorAll('.hb-mus2-bnav, .hb-mus2-mini, .hb-mus2-bar').length};
+                old: document.querySelectorAll('.hb-mus2-bnav, .hb-mus2-bar').length};
     }""")
-    assert geo["old"] == 0, "no bottom navigation, no mini-player strip, no desktop bar on the phone"
+    assert geo["old"] == 0, "no bottom navigation, no desktop bar on the phone"
     assert geo["below"] == [], f"{view}: something stacks under the content: {geo['below']}"
     assert geo["tabsBottom"] <= geo["scTop"] + 1, "the four destinations are segmented tabs ABOVE the content"
     labels = phone.eval_on_selector_all(".hb-mus2-psegb > span", "els => els.map(e => e.textContent)")
@@ -148,16 +148,39 @@ def _player_plays(pg):
     pg.wait_for_timeout(200)
 
 
-def test_the_mini_player_folds_into_the_tab_row(phone):
-    _mount(phone, _data(view={"kind": "library", "id": ""}))
+@pytest.mark.parametrize("view", ["library", "search", "collection", "queue"])
+def test_the_mini_player_is_one_row_at_the_foot_while_something_sounds(phone, view):
+    """As every music app has it (the operator, 2026-11-26): while a song sounds and the face is not the player, ONE
+    row at the card's foot — the song (a tap opens the player) and previous · play/pause · next, each 44 pt — under
+    the content, never in the tab row. On the player itself, and with nothing sounding, there is no row."""
+    _mount(phone, _data(view={"kind": view, "id": ""}))
     _player_plays(phone)
-    pp = phone.query_selector(".hb-mus2-ptabs .hb-mus2-ptabpp")
-    assert pp is not None, "off the player, a play/pause rides in the tab row"
+    geo = phone.evaluate("""() => {
+        const m = document.querySelector('.hb-mus2-mini'); if (!m) return null;
+        const r = m.getBoundingClientRect(), sc = document.querySelector('.hb-mus2-scroll').getBoundingClientRect();
+        const btns = [...m.querySelectorAll('.hb-mus2-barc button')].filter(b => b.getBoundingClientRect().width);
+        return {top: r.top, h: r.height, scBottom: sc.bottom, right: r.right, vw: innerWidth,
+                btns: btns.map(b => b.getAttribute('aria-label')),
+                small: btns.filter(b => b.getBoundingClientRect().width < 44 || b.getBoundingClientRect().height < 44).length,
+                title: m.querySelector('.hb-mus2-minit').textContent, rows: document.querySelectorAll('.hb-mus2-mini').length};
+    }""")
+    assert geo is not None and geo["rows"] == 1, f"{view}: no mini-player while a song sounds"
+    assert geo["top"] >= geo["scBottom"] - 1 and geo["h"] <= 72 and geo["right"] <= geo["vw"] + 1
+    assert geo["btns"] == ["Anterior", "Pausa", "Siguiente"] and geo["small"] == 0 and geo["title"]
+    assert phone.query_selector(".hb-mus2-ptabs .hb-mus2-ptabpp, .hb-mus2-ptabs .hb-mus2-cbtn") is None
     assert phone.query_selector(".hb-mus2-psegb:last-child .hb-mus2-eq") is not None, "«Now Playing» says it sounds"
-    pp.click()
+    phone.click(".hb-mus2-mini .hb-mus2-cbtn.main")
     assert phone.evaluate("() => window.__calls.map(c => c[0])")[-1] == "pause"
+    phone.click(".hb-mus2-minimeta")
+    assert phone.evaluate("() => window.__calls.slice(-1)[0]") == ["open_view", {"kind": "now"}]
+
+
+def test_no_mini_player_on_the_player_itself_nor_with_nothing_sounding(phone):
     _mount(phone, _data(view={"kind": "now", "id": ""}))
-    assert phone.query_selector(".hb-mus2-ptabpp") is None, "on the player itself it would say the same thing twice"
+    _player_plays(phone)
+    assert phone.query_selector(".hb-mus2-mini") is None, "on the player itself it would say the same thing twice"
+    _mount(phone, _data(yt={}, queue={"items": [], "editable": True, "source": "youtube"}, view={"kind": "library", "id": ""}))
+    assert phone.query_selector(".hb-mus2-mini") is None, "nothing sounds: nothing at the foot"
 
 
 # ── rule 2: 44 pt targets ───────────────────────────────────────────────────────────────────────────────────
