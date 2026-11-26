@@ -1,6 +1,7 @@
 """The `Words` port (V2-941, B7b): the few fixed lines the manager says itself, as they are, from the language pack of
 the person's language (`i18n.langs`) — a figure it could not confirm (`unverified_fact`), an answer it lost
-(`mute_lines`, its first variant). The operator's pack first, then the English one: a pack that does not carry a key
+(`mute_lines`, its first variant), and what a run that lost its answer did (`acted`: the card, a removal, the
+verdict, the undo — worded by a model with the pack's line as the example and the last resort). The operator's pack first, then the English one: a pack that does not carry a key
 yet falls back, so the manager is never silent for a missing line — and never says a line of ours.
 """
 from __future__ import annotations
@@ -17,6 +18,14 @@ def _of(spec, key: str) -> str:
     return v.strip() if isinstance(v, str) else ""
 
 
+#: what a run that acted and lost its answer tells him, worded from the receipts' facts (C4w: never a fixed sentence)
+ACTED = ("Your answer to him was lost, but some of what he asked for was acted on. Tell him what landed, exactly as the "
+         "facts say: confirmed is done (a removal said as removed), the rest asked but not confirmed — never done. "
+         "Never ask him to say it again. The facts: {facts}")
+#: a receipt's verdict, in the pack's three pieces: confirmed, confirmed removal, not confirmed
+_PIECES = {"met": "acted_done", "remove": "acted_removed"}
+
+
 class PackWords:
     def line(self, key: str, near: str = "") -> str:
         """The pack of the language his words are in (`near`, when the engine can tell), else the operator's, then
@@ -28,6 +37,25 @@ class PackWords:
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
         return next((got for got in (_of(p, key) for p in packs) if got), "")
 
+    def acted(self, acts: list[dict], near: str = "") -> str:
+        """What landed, from declared data only: each act's card (`card_name`), whether its action is of the `remove`
+        class its manifest declares, its receipt's verdict (`done`: only `met` is done); «it can be undone» only when
+        every confirmed act's receipt carries `undo`. The pack's line is the model's example and the last resort."""
+        from nucleo import wording
+        said, facts = [], []
+        for card, verdict, removal in (_fact(a) for a in acts):
+            key = _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed")
+            piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
+            if piece not in said:
+                said.append(piece)
+                facts.append(f"«{card or 'what he asked'}»: {'removed' if key == 'acted_removed' else verdict}")
+        met = [a for a in acts if _data(a).get("done") == "met"]
+        if met and all(_data(a).get("undo") for a in met):
+            said.append(self.line("acted_undo", near))
+            facts.append("what was done can be undone")
+        plain = " ".join(p for p in said if p)
+        return wording.word(ACTED.format(facts="; ".join(facts)), examples=(plain,), about=near, fallback=plain)
+
     def sentences(self, text: str) -> list[str]:
         """A reply in its sentences, by the marks the ear reads as a sentence's end (`figures.sentences`)."""
         from nucleo.conversation_host.figures import sentences
@@ -37,3 +65,25 @@ class PackWords:
         """The line said while a voice answer works (`cover.cover_line`): his words, and the tool called first."""
         from nucleo.conversation_host.cover import cover_line
         return cover_line(near, hint)
+
+
+def _data(act: dict) -> dict:
+    return act.get("data") if isinstance(act.get("data"), dict) else {}
+
+
+def _fact(act: dict) -> tuple[str, str, bool]:
+    """(the card's name in his language, the receipt's verdict, whether the action is of the `remove` class)."""
+    args = act.get("args") if isinstance(act.get("args"), dict) else {}
+    named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
+    verdict = str(_data(act).get("done") or "unverifiable")      # no verdict read back: not confirmed
+    if not named:
+        return "", verdict, False
+    from widgets import names, runtime, validator_protocol
+    from widgets import read as widget_read
+    base = named.split("::", 1)[0].strip().lower()
+    try:
+        base = str(widget_read.resolve(named) or base).split("::", 1)[0].strip().lower()   # the act's own resolver
+        removal = "remove" in validator_protocol.class_of(runtime.get(base) or {}).get(action, set())
+    except Exception:  # noqa: BLE001 — a manifest unread declares no removal
+        removal = False
+    return names.card_name(base), verdict, removal

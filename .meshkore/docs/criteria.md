@@ -647,6 +647,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  `done_when_unreadable` reason — and checkpoint 1 is never relaxed for an act with no readable end state.
  — since 2026-11-04 (the receipt rule 2026-11-16, node 2.1784) · nodes 2.1008, 2.1784, 2.1794 · `nucleo/circuit/verify.py`, `nucleo/circuit/baseline.py`,
  `nucleo/circuit/__init__.py::tick`, `widgets/effects.py`.
+- **CRIT-E9g · An act that filled none of its slots is refused only where its effect can be seen**: at the widget
+ funnel, one that declares `fills` is refused before it runs; any other turns its `ok` into `slots_unfilled` only when
+ its card's view did not change — but an act that declares `done_when_unreadable` keeps its handler's answer (a view
+ that cannot see the effect cannot deny it), never promoted: its verdict stays the circuit's `unverifiable`.
+ — since 2026-11-11 (the unreadable keep 2026-11-26, V2-950 F D3) · nodes 4.474, 4.619, 4.660 · `widgets/empty_act.py`.
 - **CRIT-E9d · A send reaches the person his words name, or it asks.** When a call names nobody (`reply {n}`), the card
  answers who it reaches (`recipients_of`, read by `on_his_behalf.who_of`); a person his words do not name, and not
  the conversation open on a visible card, makes the send ask. «He named this recipient» has ONE reading
@@ -1465,8 +1470,12 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  the reason to answer with what it has; on the run's last step (`max_steps`) every call is refused the same way
  (`STEPS_DONE`: say what you did and what is still to do), so a run that spends its steps ends with the model's answer
  of what it did and what remains; one that still calls past it ends in the language's own line (`mute_lines`) and
- opens no task (operator, 2026-11-22); the catalogue is never cut.
- — since 2026-11-20, the steps since 2026-11-21 (INI-078) · nodes 13.107, 13.145.
+ opens no task (operator, 2026-11-22); the catalogue is never cut. A run that ends with nothing to say after an act
+ WENT OUT never says «say it again»: the host words what landed from declared data only (`Words.acted`: the card, a
+ `remove`-class action said removed, only `met` said done, «it can be undone» only when every confirmed receipt carries
+ `undo`); `mute_lines` is for a run where nothing landed.
+ — since 2026-11-20, the steps since 2026-11-21 (INI-078), what landed since 2026-11-26 (V2-950 F D1) · nodes 13.107,
+ 13.145, 13.200.
 - **CRIT-CT10 · A voice answer with work to do is covered by ONE line**: chosen by the host's one function
  (`cover.cover_line`: Jev over the language pack's catalog, a tool narrowing it to the classes that fit, the picker of
  the tool's class without a sure choice), asked as the run starts and said by voice once per REQUEST, only where
@@ -1508,6 +1517,10 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  whole for `dialogue_days`, one row per turn, found by meaning in its own lane, each line saying who said it — only
  his words are evidence; a window filters for real but a fact with a slot is read as it was then (`as_of`), and with
  no window only today's value comes back. — since 2026-11-24 (prompt composer F4) · nodes 13.191.
+- **CRIT-CT18 · An act is said by its receipt's verdict, and `unverifiable` is never «done»**: the prefix says an act
+ done only on `done: met`; `started` is begun, its end not seen, never redone in the same answer; `unverifiable` is an
+ outcome that could not be confirmed — said so, never as done (the workers' word in `circuit/verdict.py`); `unmet`
+ says what is missing. — since 2026-11-26 (V2-950 F, D2) · nodes 13.84.
 
 ## Contradicciones (contradictions — this table must stay empty)
 

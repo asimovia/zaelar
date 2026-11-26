@@ -184,6 +184,10 @@ class FixedWords:
     def line(self, key: str, near: str = "") -> str:
         return next((text for k, text in self.LINES if k == key), "")
 
+    def acted(self, acts: list[dict], near: str = "") -> str:
+        """What landed, as tokens: each act's name and its verdict (`w_acted act:done`)."""
+        return "w_acted " + " ".join(f"{a['act']}:{a['data'].get('done', '?')}" for a in acts)
+
     def sentences(self, text: str) -> list[str]:
         """A test's sentences end with a full stop and a space."""
         return [s.strip() + ("." if not s.strip().endswith(".") else "") for s in text.split(". ") if s.strip()]

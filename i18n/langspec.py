@@ -307,6 +307,14 @@ class LangSpec:
     # and said it every single time — four times in ninety seconds on the operator's engine (2026-09-06, session
     # e1acdcca), blaming his SPEECH for a turn the model returned empty. These say the honest thing: the fault was ours.
     mute_lines: tuple = ()
+    # V2-950 F: a run that ACTED and lost its answer says what landed, never «say it again» — each act by its card
+    # ({card}, else `acted_what`): confirmed, a confirmed removal, or asked and not confirmed; «it can be undone» only
+    # when every confirmed act carries its undo. The model's example and the last resort (C4w), never said as is.
+    acted_done: str = ""
+    acted_removed: str = ""
+    acted_unconfirmed: str = ""
+    acted_undo: str = ""
+    acted_what: str = ""
     # PROACTIVE DELIVERY (finding 2026-07-23: nucleo/pulse/loop.py, nucleo/pulse/sparks.py, and connectors/messaging/notify.py
     # spoke with fixed Spanish f-strings without going through this catalog — deaf to a language change). These are
     # SPOKEN phrases initiated by zaelar itself (the operator did not request them in this turn): worker questions,

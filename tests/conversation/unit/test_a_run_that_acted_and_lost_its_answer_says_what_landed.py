@@ -1,0 +1,69 @@
+"""A run that acted and lost its answer says what landed — never «say it again» (node 13.200, V2-950 F D1).
+
+Measured on a hosted session: a run cleared a list, then read to its step cap and ended in the language's «I lost that,
+say it again» line — over an act that had already landed, so his repeat would have run it twice. `say_lost` now splits
+the two: nothing landed → `mute_lines`, as before; something landed → the host's line of what the receipts say
+(`Words.acted`), composed from declared data only — the card's name, whether its action is of the `remove` class its
+manifest declares, the verdict (`done`: only `met` is done) and «it can be undone» only when every confirmed act's
+receipt carries `undo`. The pack's line is the model's example and the last resort (C4w); offline here, it is the line.
+"""
+from __future__ import annotations
+
+import pytest
+
+from conversation.ports import Done, ToolCall, ToolResult
+from i18n import langs
+from nucleo.conversation_host.words import PackWords
+from tests.conversation.unit.convkit import Harness
+from widgets import runtime
+
+PROBE = {"id": "probe", "name": "Probe", "actions": {"wipe": {}, "note": {}},
+         "protocol": {"acts": {"wipe": {"class": "remove", "to": "wipe"}, "note": {"class": "add", "to": "note"}}}}
+ES, EN = "borra todo lo de mi lista de pruebas, por favor", "could you please clear everything that is on my probe list for me"
+
+
+@pytest.fixture
+def h(store, monkeypatch):
+    real = runtime.get
+    monkeypatch.setattr(runtime, "get", lambda wid: PROBE if str(wid).split("::")[0] == "probe" else real(wid))
+    h = Harness(store, grace=False)
+    h.conv.words = PackWords()
+    return h
+
+
+def _to_the_cap(h, text: str, action: str, data: dict, *, reads_only: bool = False) -> list[str]:
+    """A run that calls until its step cap: an act on the probe card each step (or only reads), never an answer."""
+    h.tools.answers["agenda_add"] = ToolResult("ok", data=data)
+    call = ToolCall("c", "market_data", {"q": "w1"}) if reads_only else \
+        ToolCall("c", "agenda_add", {"widget": "probe", "action": action, "payload": {}})
+    h.model.default = lambda ids: [call, Done()]
+    h.typed(text, 0)
+    h.at(1000).pump()
+    h.settle()
+    assert any(p.get("command") == "max_steps" for k, lab, p in h.tel.events if k == "conv_run")
+    return [o.text for o in h.mouth.orders]
+
+
+def test_a_confirmed_removal_is_said_removed_never_the_lost_line(h):
+    es = langs.LANGUAGES["es"]
+    said = _to_the_cap(h, ES, "wipe", {"done": "met", "undo": "restore"})
+    assert said == [f"{es.acted_removed.replace('{card}', 'Probe')} {es.acted_undo}"], said
+    assert not any(line in said[0] for line in es.mute_lines)
+
+
+def test_only_reads_is_the_lost_line(h):
+    said = _to_the_cap(h, ES, "", {}, reads_only=True)
+    assert said == [langs.LANGUAGES["es"].mute_lines[0]], said
+
+
+def test_an_unconfirmed_act_is_said_not_confirmed_and_never_undoable(h):
+    es = langs.LANGUAGES["es"]
+    said = _to_the_cap(h, ES, "note", {"done": "unverifiable", "undo": "restore"})
+    assert said == [es.acted_unconfirmed.replace("{card}", "Probe")], said
+    assert es.acted_undo not in said[0] and es.acted_done.replace("{card}", "Probe") not in said[0]
+
+
+def test_his_words_in_english_get_the_english_line(h):
+    en = langs.LANGUAGES["en"]
+    said = _to_the_cap(h, EN, "wipe", {"done": "met"})
+    assert said == [en.acted_removed.replace("{card}", "Probe")], said          # no undo on the receipt: none said

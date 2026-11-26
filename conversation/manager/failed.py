@@ -1,6 +1,6 @@
 """A run that failed, and what he is told (§6.3): its batch accounted `failed`, its requests closed `recovered`, and the
 host's own line in his language — said in place for typed entries, else owed (`Owed.owe`); never the failed model's
-words. `say_lost`: the «I lost that» line when a run ends with nothing to say. Split from `run.py` (modularity §8)."""
+words. `say_lost`: the line when a run ends with nothing to say — «I lost that», or what it did when an act landed. Split from `run.py` (modularity §8)."""
 from __future__ import annotations
 
 import asyncio
@@ -93,14 +93,32 @@ async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = Fa
 
 
 async def say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list, why: str) -> bool:
-    """Never silence: the language's own «I lost that» line (`mute_lines`), counted as `why` — a run that called past its
-    last step (told to say what it did and what is still to do, `STEPS_DONE`) ends here too. False with no line."""
-    line = _run()._line(conv, "mute_lines", r)
+    """Never silence, counted as `why` — a run that called past its last step (told to say what it did and what is still
+    to do, `STEPS_DONE`) ends here too. Nothing landed: the language's own «I lost that» line (`mute_lines`). Something
+    landed: never «say it again» — the host's line of what its receipts say (`Words.acted`). False with no line."""
+    acts = landed(conv, steps)
+    line = await _acted(conv, r, acts) if acts else _run()._line(conv, "mute_lines", r)
     if not line:
         return False
-    _run()._emit(conv, "command", r, command=why)
+    _run()._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))
     r.origin, r.lost = _run().FAILURE, why
     held = commands.Reply(line, complete=r.reading)    # it waits the grace the model's last reading gave the thought
     if not _run()._park(conv, r, batch, held, line, _run()._real(steps), conv.clock.now_ms()):
         await _run()._publish(conv, r, batch, line, _run()._real(steps))
     return True
+
+
+def landed(conv: "Conversation", steps: list) -> list[dict]:
+    """The acts of the run that went out — not a read, not refused, not read back `unmet`, not the gateway's answer to
+    a repeat of one (`repeat`) — each as its call and what came back (`act`, `args`, `data`): what the host words."""
+    def went(res) -> bool:
+        data = res.data if isinstance(res.data, dict) else {}
+        return res.status in ("ok", "unknown") and data.get("done") != "unmet" and not data.get("repeat")
+    return [{"act": c.name, "args": dict(c.args or {}), "data": dict(res.data) if isinstance(res.data, dict) else {}}
+            for c, res in steps if c.call_id not in _run().PSEUDO and not _run()._is_read(conv, c) and went(res)]
+
+
+async def _acted(conv: "Conversation", r: "Running", acts: list[dict]) -> str:
+    """The host's line for what landed, in the language of his words; it may block (a model words it): in a thread."""
+    acted = getattr(conv.words, "acted", None)
+    return str(await asyncio.to_thread(acted, acts, _run()._his_text(r)) or "") if acted is not None else ""
