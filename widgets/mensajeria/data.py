@@ -62,6 +62,8 @@ from .inbox_read import prompt_digest, read_query  # noqa: F401,E402 — re-expo
 
 def view_data(q: str = "") -> dict:
     db = load_db()
+    if _chatlist.refresh(db):            # reading the card follows the platforms (bounded; the screen never waits)
+        store.save(WIDGET_ID, db)
     items = _visible_items(db)
     chats = _group_chats(items)
     muted_channels = db.get("muted_channels", [])

@@ -221,6 +221,18 @@ def prompt_digest() -> str:
     return "\n".join([head] + rows)
 
 
+def _follow_the_platforms() -> None:
+    """A question about his messages refreshes the platforms' chat lists the way showing the card does
+    (`chatlist.refresh`, bounded): this answer reads what is stored, the next one reads what the platform says."""
+    from . import data as _d
+    try:
+        db = _d.load_db()
+        if _d._chatlist.refresh(db):
+            _d.store.save(_d.WIDGET_ID, db)
+    except Exception as e:  # noqa: BLE001 — a read never fails for a refresh it could not queue
+        logger.warning(f"chat list refresh on read: {type(e).__name__}")
+
+
 def read_query(question: str) -> str:
     """The messages this question is about — and, when it is about a PERSON, how this card would reach him.
 
@@ -232,6 +244,7 @@ def read_query(question: str) -> str:
 
     V2-807 T-13 — and it answers from what the SCREEN holds: with a draft or one mail open, that object is the answer
     and the inbox is not searched (a keyword hit on filler words answered about a stranger's mail, live)."""
+    _follow_the_platforms()
     shown = on_screen(question)
     if shown:
         return shown
