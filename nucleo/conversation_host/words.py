@@ -20,7 +20,8 @@ def _of(spec, key: str) -> str:
 
 #: what a run that acted and lost its answer tells him, worded from the receipts' facts (C4w: never a fixed sentence)
 ACTED = ("Your answer to him was lost, but some of what he asked for was acted on. Tell him what landed, exactly as the "
-         "facts say: confirmed is done (a removal said as removed), the rest asked but not confirmed — never done. "
+         "facts say: confirmed is done (a removal said as removed), a question waiting for his yes is asked again as it is, "
+         "the rest asked but not confirmed — never done. "
          "Never ask him to say it again. The facts: {facts}")
 #: a receipt's verdict, in the pack's three pieces: confirmed, confirmed removal, not confirmed
 _PIECES = {"met": "acted_done", "remove": "acted_removed"}
@@ -40,15 +41,22 @@ class PackWords:
     def acted(self, acts: list[dict], near: str = "") -> str:
         """What landed, from declared data only: each act's card (`card_name`), whether its action is of the `remove`
         class its manifest declares, its receipt's verdict (`done`: only `met` is done); «it can be undone» only when
-        every confirmed act's receipt carries `undo`. The pack's line is the model's example and the last resort."""
+        every confirmed act's receipt carries `undo`; an act that only asked his yes (`asked`) is said as its question.
+        The pack's line is the model's example and the last resort."""
         from nucleo import wording
         said, facts = [], []
-        for card, verdict, removal in (_fact(a) for a in acts):
-            key = _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed")
-            piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
+        for act in acts:
+            card, verdict, removal = _fact(act)
+            question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
+            if question and verdict != "met":
+                piece, fact = question, f"«{card or 'what he asked'}»: waits for his yes to «{question}»"
+            else:
+                key = _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed")
+                piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
+                fact = f"«{card or 'what he asked'}»: {'removed' if key == 'acted_removed' else verdict}"
             if piece not in said:
                 said.append(piece)
-                facts.append(f"«{card or 'what he asked'}»: {'removed' if key == 'acted_removed' else verdict}")
+                facts.append(fact)
         met = [a for a in acts if _data(a).get("done") == "met"]
         if met and all(_data(a).get("undo") for a in met):
             said.append(self.line("acted_undo", near))

@@ -61,7 +61,7 @@ def _fast(monkeypatch):
 
 def _run(monkeypatch, bodies):
     cli = _Client(bodies)
-    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec: cli)
+    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec, ck=None: cli)
 
     async def go():
         out = []

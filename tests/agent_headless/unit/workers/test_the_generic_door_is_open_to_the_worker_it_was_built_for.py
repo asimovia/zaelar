@@ -94,10 +94,10 @@ def test_an_action_the_widget_declares_his_own_control_is_denied_to_a_worker():
 #: worker DELIVERS to him stay open (V2-860 T3.2), and what drives his player — its queue, its screen, its controls,
 #: a search that fills the card — is his own control, so a worker never uses the player as its own search engine.
 PRODUCER_PLAYS = {"youtube": {"load", "queue_search", "play_result"},
-                  "musica": {"search", "play", "play_result", "play_album", "play_playlist"}}
+                  "musica": {"play", "play_result", "play_album", "play_playlist"}}
 PRODUCER_HIS = {"youtube": {"search", "channel_videos", "show_history", "suggest", "add", "add_results", "play",
                             "pause", "next", "remove", "clear_list", "show_tab", "volume_up", "open_channel"},
-                "musica": {"queue", "queue_clear", "pause", "next", "seek", "set_volume", "open_view", "back",
+                "musica": {"search", "queue", "queue_clear", "pause", "next", "seek", "set_volume", "open_view", "back",
                            "shuffle", "take_over"}}
 
 
@@ -108,6 +108,27 @@ def test_every_producer_is_split():
     producers = {p.parent.name for p in root.glob("*/manifest.json")
                  if "playing" in ((json.loads(p.read_text()).get("state") or {}).get("report") or {})}
     assert producers == set(PRODUCER_PLAYS), f"a producer with no declared split: {producers ^ set(PRODUCER_PLAYS)}"
+
+
+def _producers() -> dict:
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[4] / "widgets"
+    out = {}
+    for p in root.glob("*/manifest.json"):
+        m = json.loads(p.read_text())
+        if "playing" in ((m.get("state") or {}).get("report") or {}):
+            out[p.parent.name] = m.get("actions") or {}
+    return out
+
+
+def test_what_changes_his_screen_is_his_on_every_producer():
+    """The same split for every producer, read from its manifest: an action that changes the view he is looking at
+    (`view: true`, or the `present.mount` effect) is his own control, so it declares `"worker": false`."""
+    open_views = sorted(f"{w}:{a}" for w, acts in _producers().items() for a, spec in acts.items()
+                        if isinstance(spec, dict) and (spec.get("view") or "present.mount" in (spec.get("effects") or []))
+                        and spec.get("worker") is not False)
+    assert not open_views, f"a worker could change his screen through: {open_views}"
 
 
 @pytest.mark.parametrize("wid,action,want", sorted(

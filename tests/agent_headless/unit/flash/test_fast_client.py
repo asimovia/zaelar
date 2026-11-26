@@ -47,7 +47,7 @@ class _FakeClient:
 
 
 def _patch_client(monkeypatch, chunks, recorder):
-    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec: _FakeClient(chunks, recorder))
+    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec, ck=None: _FakeClient(chunks, recorder))
 
 
 # ── ModelSpec ────────────────────────────────────────────────────────────────────────────────────────────

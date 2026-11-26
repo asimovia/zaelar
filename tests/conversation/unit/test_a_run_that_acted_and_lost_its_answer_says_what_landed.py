@@ -67,3 +67,13 @@ def test_his_words_in_english_get_the_english_line(h):
     en = langs.LANGUAGES["en"]
     said = _to_the_cap(h, EN, "wipe", {"done": "met"})
     assert said == [en.acted_removed.replace("{card}", "Probe")], said          # no undo on the receipt: none said
+
+
+def test_an_act_that_only_asked_his_yes_says_its_question(h):
+    """`done: started` with `asked`: nothing landed yet, the row waits on his yes — the line is the question it waits on,
+    never «asked, unconfirmed» (nor done)."""
+    es = langs.LANGUAGES["es"]
+    question = "¿Borro todo lo de la lista de pruebas?"
+    said = _to_the_cap(h, ES, "wipe", {"done": "started", "asked": question, "waits_for": "his yes"})
+    assert said == [question], said
+    assert es.acted_unconfirmed.replace("{card}", "Probe") not in said[0]

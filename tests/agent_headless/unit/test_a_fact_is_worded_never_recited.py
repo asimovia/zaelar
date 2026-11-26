@@ -106,3 +106,15 @@ def test_the_receipts_line_is_the_models(model, monkeypatch):
     model.answers = ["No ha salido: el teléfono no tiene conexión."]
     asyncio.run(send_receipt._say("u1", "failed", "send_failed", why="no connection"))
     assert said == ["No ha salido: el teléfono no tiene conexión."] and "no connection" in model.seen[0]["user"]
+
+
+def test_the_line_is_worded_in_the_language_of_his_words_not_the_accounts(model, monkeypatch):
+    """The account speaks Spanish; he asked in English → the model is told to word it in English (the turn's language,
+    as the pack line already is); words that do not tell keep the account's."""
+    from i18n import langs
+    monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES["es"])
+    en, es = langs.LANGUAGES["en"].name, langs.LANGUAGES["es"].name
+    wording.word(wording.FACTS["send_done"], about="could you please send the note to Quinn for me", fallback="Sent.")
+    assert f"in {en}," in model.seen[-1]["system"] and f"in {es}," not in model.seen[-1]["system"], model.seen[-1]["system"]
+    wording.word(wording.FACTS["send_done"], about="ok", fallback="Sent.")
+    assert f"in {es}," in model.seen[-1]["system"], model.seen[-1]["system"]

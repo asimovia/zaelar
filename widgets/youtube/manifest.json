@@ -20,7 +20,7 @@
   "connector_families": ["video"],
   "title": "YouTube",
   "description": "Reproductor de YouTube REAL embebido en el canvas: reproduce el vídeo de verdad (no una captura) y se controla por voz — reproducir, pausar, subir/bajar volumen, silenciar y reiniciar.",
-  "whenToUse": "Un vídeo: load+query (play reanuda); varios: queue_search. Canción o artista: Música. BUSCAR vídeos para elegir, su HISTORIAL, los CANALES que sigue, sus LISTAS, sus PREFERENCIAS (calidad, subtítulos), o CONECTAR una cuenta. Una búsqueda pinta resultados numerados en su INICIO, nunca la hoja.",
+  "whenToUse": "Un vídeo: load+query; varios: queue_search; el último: order=latest. play reanuda. Canción o artista: Música. BUSCAR vídeos para elegir, su HISTORIAL, los CANALES que sigue, sus LISTAS, sus PREFERENCIAS, o CONECTAR una cuenta. Una búsqueda pinta resultados numerados en su INICIO, nunca la hoja.",
   "keywords": [
     "youtube",
     "vídeo",
@@ -78,12 +78,12 @@
   ],
   "entry": "widget.js",
   "worker_guide": "Un worker ENTREGA un play (load, queue_search, play_result) y nunca usa el reproductor como su propio buscador: para encontrar vídeos usa el servicio de búsqueda, no search ni channel_videos. La cola, la pantalla, los canales y los controles del reproductor llevan \"worker\": false porque son de él.",
-  "usage": "Para poner un vídeo NUEVO usa 'load' con url/videoId o 'query' con el nombre (lo busca); 'play' SOLO reanuda lo ya cargado y con nada cargado no hace nada. Una canción o un artista sin pedir vídeo va al widget Música, que lo pone en su reproductor conectado (Spotify) o, sin él, por YouTube-audio. Para PONER varios vídeos de un tema («ponme unos vídeos de X», «pon tres de X», «put on a few videos of X») usa 'queue_search': busca, ARRANCA el primero y deja los demás detrás. Para BUSCAR candidatos sin poner nada («búscame vídeos de X», «qué vídeos hay de X») usa 'search' con query: llena la lista para elegir y no toca el player. Cuando pide el MÁS RECIENTE (el último, el de hoy, el de esta mañana, today's, the latest) pasa order='latest' a load/add/search/queue_search: ordena por fecha de subida. El vídeo empieza EN SILENCIO (autoplay): para que se oiga LLAMA a 'unmute'/'volume_up'; de si SUENA di solo lo que devuelve el widget, que es lo que dice el reproductor (`playing`, `muted`, `audio_blocked`; `unconfirmed` = el reproductor aún no lo ha confirmado: di que lo has puesto o pedido, nunca «ya suena»; `playing: false` = no arranca). Si el navegador bloquea el audio por no venir de un toque real (pedido por voz), el widget muestra un botón «toca para activar el sonido» sobre el vídeo — dile al operador que lo toque una vez para que suene. Controla la reproducción con play/pause/mute/unmute/volume_up/volume_down/set_volume/restart — son data-ops instantáneas, ninguna es irreversible. Para cerrar/quitar el vídeo del reproductor (deja de reproducirse de verdad y el widget muestra 'sin vídeo') usa 'close'. LISTA de reproducción (estilo YouTube, en limpio): 'add' mete un vídeo en la lista (link pegado de youtube.com/youtu.be, id o nombre) y NUNCA arranca la reproducción — como el «Añadir a la cola» de YouTube; con el reproductor vacío, 'play' arranca la lista. Los vídeos se reproducen uno detrás de otro solos (el widget avisa 'ended' y el servidor pasa al siguiente). 'next'/'previous' saltan por la lista, 'play_item' reproduce uno concreto (número o título). 'close' cierra el VÍDEO pero conserva la lista. Varios enlaces pegados = UNA sola llamada con todos dentro de 'url' (se añaden todos, en orden y sin duplicar). CANALES BLOQUEADOS: 'block_channel' filtra un canal de TODAS las búsquedas por nombre y barre sus vídeos de la lista ('unblock_channel' lo deshace); si el operador da un CRITERIO («no quiero canales de IA») en vez de un nombre, bloquea los canales concretos según los identifiques — un enlace pegado explícito nunca se filtra. PANTALLA DE INICIO: sin vídeo cargado el widget enseña la lista como catálogo con miniaturas (se elige tocando); con vídeo, el botón «⌂ Inicio» del widget alterna catálogo/reproductor sin cortar la reproducción. CUENTA DE YOUTUBE: conectarla NO es de este widget — show_panel(panel='conectores', connector='youtube'). Con la cuenta conectada, 'suggest' llena el inicio con los vídeos recientes de SUS suscripciones (canales bloqueados ya filtrados) — úsala cuando pida sugerencias; sin cuenta conectada dilo y ofrece conectarla. SU BIBLIOTECA (V2-604 — es NUESTRA, no depende de ninguna cuenta conectada): 'show_history' llena la lista con lo que ha visto de verdad (opcional 'query' para buscar dentro: «el de cocina que vi el martes») y 'clear_history' lo borra — el historial se graba solo al reproducir, así que existe siempre. CANALES QUE SIGUE: 'follow_channel'/'unfollow_channel' (es la lista de suscripciones NUESTRA, no la de YouTube) y 'channel_videos' llena la lista con lo más reciente de uno. LISTAS GUARDADAS: 'save_list' guarda la lista actual con un nombre, 'open_list' la recupera (no arranca la reproducción) y 'delete_list' la borra. PREFERENCIAS: 'set_preference' con key+value — 'min_definition' (144-2160), 'captions' (sí/no) y 'volume' (0-100) se APLICAN solas; cualquier otra cosa se guarda como nota y la respuesta lo dice, así que no prometas que se cumple sola. La calidad mínima AVISA, nunca salta un vídeo que él ha pedido, y solo se sabe cuando el reproductor ya tiene el vídeo.",
+  "usage": "Para poner un vídeo NUEVO usa 'load' con url/videoId o 'query' con el nombre (lo busca); 'play' SOLO reanuda lo ya cargado y con nada cargado no hace nada. Una canción o un artista sin pedir vídeo va al widget Música, que lo pone en su reproductor conectado (Spotify) o, sin él, por YouTube-audio. Para PONER varios vídeos de un tema («ponme unos vídeos de X», «pon tres de X», «put on a few videos of X») usa 'queue_search': busca, ARRANCA el primero y deja los demás detrás. Para BUSCAR candidatos sin poner nada («búscame vídeos de X», «qué vídeos hay de X») usa 'search' con query: llena la lista para elegir y no toca el player. Cuando pide el MÁS RECIENTE (el último, el de hoy, el de esta mañana, today's, the latest) pasa order='latest' a load/add/search/queue_search y deja esas palabras FUERA de query: ordena por fecha de subida. El vídeo empieza EN SILENCIO (autoplay): para que se oiga LLAMA a 'unmute'/'volume_up'; de si SUENA di solo lo que devuelve el widget, que es lo que dice el reproductor (`playing`, `muted`, `audio_blocked`; `unconfirmed` = el reproductor aún no lo ha confirmado: di que lo has puesto o pedido, nunca «ya suena»; `playing: false` = no arranca). Controla la reproducción con play/pause/mute/unmute/volume_up/volume_down/set_volume/restart — son data-ops instantáneas, ninguna es irreversible. Para cerrar/quitar el vídeo del reproductor (deja de reproducirse de verdad y el widget muestra 'sin vídeo') usa 'close'. LISTA de reproducción (estilo YouTube, en limpio): 'add' mete un vídeo en la lista (link pegado de youtube.com/youtu.be, id o nombre) y NUNCA arranca la reproducción — como el «Añadir a la cola» de YouTube; con el reproductor vacío, 'play' arranca la lista. Los vídeos se reproducen uno detrás de otro solos (el widget avisa 'ended' y el servidor pasa al siguiente). 'next'/'previous' saltan por la lista, 'play_item' reproduce uno concreto (número o título). 'close' cierra el VÍDEO pero conserva la lista. Varios enlaces pegados = UNA sola llamada con todos dentro de 'url' (se añaden todos, en orden y sin duplicar). CANALES BLOQUEADOS: 'block_channel' filtra un canal de TODAS las búsquedas por nombre y barre sus vídeos de la lista ('unblock_channel' lo deshace); si el operador da un CRITERIO («no quiero canales de IA») en vez de un nombre, bloquea los canales concretos según los identifiques — un enlace pegado explícito nunca se filtra. PANTALLA DE INICIO: sin vídeo cargado el widget enseña la lista como catálogo con miniaturas (se elige tocando); con vídeo, el botón «⌂ Inicio» del widget alterna catálogo/reproductor sin cortar la reproducción. CUENTA DE YOUTUBE: conectarla NO es de este widget — show_panel(panel='conectores', connector='youtube'). Con la cuenta conectada, 'suggest' llena el inicio con los vídeos recientes de SUS suscripciones (canales bloqueados ya filtrados) — úsala cuando pida sugerencias; sin cuenta conectada dilo y ofrece conectarla. SU BIBLIOTECA (V2-604 — es NUESTRA, no depende de ninguna cuenta conectada): 'show_history' llena la lista con lo que ha visto de verdad (opcional 'query' para buscar dentro: «el de cocina que vi el martes») y 'clear_history' lo borra — el historial se graba solo al reproducir, así que existe siempre. CANALES QUE SIGUE: 'follow_channel'/'unfollow_channel' (es la lista de suscripciones NUESTRA, no la de YouTube) y 'channel_videos' llena la lista con lo más reciente de uno. LISTAS GUARDADAS: 'save_list' guarda la lista actual con un nombre, 'open_list' la recupera (no arranca la reproducción) y 'delete_list' la borra. PREFERENCIAS: 'set_preference' con key+value — 'min_definition' (144-2160), 'captions' (sí/no) y 'volume' (0-100) se APLICAN solas; cualquier otra cosa se guarda como nota y la respuesta lo dice, así que no prometas que se cumple sola. La calidad mínima AVISA, nunca salta un vídeo que él ha pedido, y solo se sabe cuando el reproductor ya tiene el vídeo.",
   "actions": {
     "load": {
       "direct": true,
       "desc": "carga y reproduce un vídeo de YouTube (por URL, id o nombre)",
-      "hint": "puts a video on now, by url or by name (query)",
+      "hint": "one video now, by url or name; the newest: order",
       "payload": {
         "url": "URL o id de YouTube (opcional)",
         "videoId": "id de 11 caracteres (opcional)",
@@ -102,7 +102,7 @@
     "add": {
       "worker": false,
       "direct": true,
-      "hint": "«add to the queue X» by name or link; what plays stays",
+      "hint": "«add to the queue X», what plays stays; newest: order",
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "AÑADE A LA COLA un vídeo por su nombre («añade a la cola un vídeo de X», «pon después X» → query) o uno o varios enlaces (el texto con todos en 'url', o 'urls' como lista) — nunca reproduce solo",
       "payload": {
@@ -117,7 +117,7 @@
       "worker": false,
       "direct": true,
       "effects": ["present.mount"],
-      "hint": "lists to choose, plays none; one: load; a few: queue_search",
+      "hint": "picks, plays none (a few: queue_search); newest: order",
       "desc": "BUSCAR vídeos para elegir: pinta hasta n resultados NUMERADOS en el INICIO del widget (reemplaza la búsqueda anterior; NUNCA toca la cola ni el reproductor). Desde ahí play_result reproduce uno. Si pide PONER varios no es esto: es queue_search.",
       "payload": {
         "query": "qué buscar, en lenguaje natural",
@@ -604,7 +604,7 @@
     },
     "queue_search": {
       "direct": true,
-      "hint": "«put on a few of X»: starts the first now, the rest follow",
+      "hint": "«put on a few of X», the first now; the newest: order",
       "done_when": {"all": [{"widget": "youtube", "field": "report.playing_id", "expect": "changed"}, {"widget": "youtube", "field": "report.playing", "is": "true"}]},
       "desc": "CAMBIA lo que suena por VARIOS vídeos SEGUIDOS de un tema: busca, ARRANCA el primero y deja los demás detrás («ponme unos cuantos vídeos de X»). «Añade a la cola…» y «pon después…» NO son esto: son add, que no toca lo que suena",
       "payload": {
@@ -685,6 +685,22 @@
     "list": {
       "id": "videoId",
       "label": "title",
+      "from": "view",
+      "ops": [
+        "list"
+      ]
+    },
+    "channels": {
+      "id": "name",
+      "label": "name",
+      "from": "view",
+      "ops": [
+        "list"
+      ]
+    },
+    "lists": {
+      "id": "name",
+      "label": "name",
       "from": "view",
       "ops": [
         "list"

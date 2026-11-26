@@ -254,8 +254,10 @@ class FastClient:
             raise RuntimeError(f"sin credencial para el modelo rápido ({spec.model} @ {base})")
         return (base, key, tuple(sorted(extra.items())))
 
-    def _client_for(self, spec: ModelSpec):
-        ck = self._client_key(spec)
+    def _client_for(self, spec: ModelSpec, ck: tuple | None = None):
+        """This loop's client for `spec`; `ck` is the route this call already resolved (`_client_key` is the lease gate
+        and writes the call's one `gateway` row, so a call resolves it ONCE and hands it on)."""
+        ck = ck or self._client_key(spec)
         from nucleo.llm import loop_clients
         cli = loop_clients.get(FastClient._clients, ck)   # one client per event loop (see that module)
         if cli is None:
@@ -263,15 +265,17 @@ class FastClient:
             loop_clients.put(FastClient._clients, ck, cli)
         return cli
 
-    async def _client_ready(self, spec: ModelSpec) -> None:
-        """Build this loop's client in a THREAD the first time: importing the SDK, the TLS context and its lazy
-        `chat.completions` held a cloud host's loop 1.0 s at boot (the prewarm's first stream). Cached: free after."""
+    async def _client_ready(self, spec: ModelSpec) -> tuple:
+        """Resolve this call's route ONCE and build this loop's client in a THREAD the first time: importing the SDK,
+        the TLS context and its lazy `chat.completions` held a cloud host's loop 1.0 s at boot (the prewarm's first
+        stream). Cached: free after. Returns the route, for `_client_for` and the call's metrics."""
         from nucleo.llm import loop_clients
         ck = self._client_key(spec)
         if loop_clients.get(FastClient._clients, ck) is None:
             cli = await asyncio.to_thread(self._build_client, ck)
             if loop_clients.get(FastClient._clients, ck) is None:     # another caller may have landed first
                 loop_clients.put(FastClient._clients, ck, cli)
+        return ck
 
     @staticmethod
     def _build_client(ck: tuple):
@@ -585,12 +589,12 @@ class FastClient:
         # Chars EXACTOS del input (mensajes + esquemas de tools) + tokens ESTIMADOS. Distingue «lento por el
         # modelo» de «lento por prompt gigante». Todo en `metrics` (best-effort; nunca rompe el turno).
         m = metrics if metrics is not None else {}
+        ck = await self._client_ready(spec)          # this call's route, resolved ONCE: one lease admit, one row
         try:
             import json as _json
             prompt_chars = sum(len(str(msg.get("content") or "")) for msg in messages)
             sys_chars = sum(len(str(msg.get("content") or "")) for msg in messages if msg.get("role") == "system")
             tools_chars = len(_json.dumps(tools)) if tools else 0
-            ck = self._client_key(spec)
             now = time.time()
             last = FastClient._last_call_at.get(ck)
             gap_s = (now - last) if last else None
@@ -615,11 +619,11 @@ class FastClient:
         # nothing but the extra round-trip: no half-spoken sentence to undo, no tool call fired twice. Once the
         # `async for` below has yielded anything, a retry would duplicate speech, so the relay is NOT attempted
         # from there — a mid-stream failure stays a failed turn, which is the honest outcome.
-        await self._client_ready(spec)
         _attempt, _relayed = 0, False
         while True:
             try:
-                stream = (await self._client_for(spec).chat.completions.create(**call_kwargs)).__aiter__()
+                ck = ck or await self._client_ready(spec)    # a stand-in resolves its own route, once
+                stream = (await self._client_for(spec, ck=ck).chat.completions.create(**call_kwargs)).__aiter__()
                 _held = await _silent_head(stream)   # V2-831: a 200 whose body dies before it says anything is re-sent
                 break
             except Exception as e:  # noqa: BLE001
@@ -653,7 +657,7 @@ class FastClient:
                 m["relayed_to"] = _relay.model
                 m["relay_reason"] = str(e)[:160]
                 _relayed = True
-                _attempt = 0
+                _attempt, ck = 0, None
                 spec = _relay
                 # The body is rebuilt for the NEW provider: `thinking:disabled` is DeepSeek's and a 400 at
                 # OpenAI. Reusing the titular's body would make a healthy stand-in look broken.

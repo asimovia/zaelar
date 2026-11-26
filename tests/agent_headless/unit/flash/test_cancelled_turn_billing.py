@@ -97,7 +97,7 @@ def _wire(monkeypatch, stream):
     class _Client:
         chat = _Chat()
 
-    monkeypatch.setattr(fc.FastClient, "_client_for", lambda self, spec: _Client())
+    monkeypatch.setattr(fc.FastClient, "_client_for", lambda self, spec, ck=None: _Client())
 
 
 LONG = [{"role": "system", "content": "x" * 8000}, {"role": "user", "content": "vacía la agenda"}]

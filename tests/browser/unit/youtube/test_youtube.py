@@ -85,3 +85,18 @@ def test_captions_on_off_store_the_choice_and_bump_the_command(monkeypatch, tmp_
     assert r["ok"] and yt._load()["captions"] is False
     assert yt._load()["cmd_seq"] == seq1 + 1, "cmd_seq must advance or the player never applies the toggle"
 
+
+
+def test_the_order_field_reaches_the_turn_that_composes_the_call():
+    """Measured in a sandbox (ES and EN): «put on the latest from X» went out as `search`/`load` with the words in
+    `query` and never `order`. The conversation manager reads a card through the index line (its mission and its
+    action names) and only reads hints and keys when it opens the card (`read_widget`): the field is named in the
+    mission the index carries, and in the hint of every action that takes it."""
+    from widgets import brief, runtime
+    acts = runtime.get("youtube")["actions"]
+    takes = sorted(n for n, s in acts.items() if "order" in ((s or {}).get("payload") or {}) and not s.get("internal"))
+    assert takes == ["add", "load", "queue_search", "search"], takes
+    line = next(l for l in brief.index() if l.startswith("youtube "))
+    assert "order=latest" in line.split(" · actions:")[0], line[:120]
+    for name in takes:
+        assert "order" in acts[name]["hint"], f"{name}: its hint does not name `order`"

@@ -46,7 +46,7 @@ def _spec():
 
 def test_complete_retries_transient_then_succeeds(monkeypatch):
     fake = _FakeClient(fail_n=2, exc=ConnectionError("Connection error."), content="hola")
-    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec: fake)
+    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec, ck=None: fake)
     out = asyncio.run(FastClient().complete([{"role": "user", "content": "hi"}], spec=_spec()))
     assert out == "hola"
     assert fake.calls == 3          # 2 failures + 1 success
@@ -54,7 +54,7 @@ def test_complete_retries_transient_then_succeeds(monkeypatch):
 
 def test_complete_gives_up_after_retries(monkeypatch):
     fake = _FakeClient(fail_n=99, exc=ConnectionError("Connection error."))
-    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec: fake)
+    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec, ck=None: fake)
     with pytest.raises(Exception):
         asyncio.run(FastClient().complete([{"role": "user", "content": "hi"}], spec=_spec()))
     assert fake.calls == 3          # initial attempt + 2 retries, then gives up
@@ -64,7 +64,7 @@ def test_complete_does_not_retry_request_error(monkeypatch):
     # a request 4xx (auth/input) is NOT retried (retrying will not fix it)
     err = type("BadRequest", (Exception,), {"status_code": 400})()
     fake = _FakeClient(fail_n=99, exc=err)
-    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec: fake)
+    monkeypatch.setattr(FastClient, "_client_for", lambda self, spec, ck=None: fake)
     with pytest.raises(Exception):
         asyncio.run(FastClient().complete([{"role": "user", "content": "hi"}], spec=_spec()))
     assert fake.calls == 1          # no retries

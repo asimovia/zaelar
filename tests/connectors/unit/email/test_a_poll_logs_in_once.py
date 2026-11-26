@@ -129,3 +129,52 @@ def test_the_service_poll_shares_one_login_across_its_steps(server, monkeypatch)
             await S._loop()
     asyncio.run(_run())
     assert (server.logins, server.logouts) == (1, 1), (server.logins, server.logouts)
+
+
+# ── no step outlives the poll's session ───────────────────────────────────────────────────────────────────────────
+# A task started inside the poll copies its context, so it would still see the poll's holder after `end_poll`: its
+# first read would log in into a session nobody closes any more. Read 2026-11-27: no step of `_poll_once` starts a task
+# of its own (the bus only enqueues, and every other caller builds its own `Mailbox`), so this pins it.
+
+def _wire_service(monkeypatch, mb):
+    from connectors.email import service as S
+    monkeypatch.setattr(S.config, "mailbox", lambda: mb)
+    monkeypatch.setattr(S.config, "address", lambda: "someone@example.invalid")
+    monkeypatch.setattr(S.ingest, "v2_enabled", lambda: False)
+    return S
+
+
+def _poll_tracking_tasks(S, mb) -> tuple[list, list]:
+    """Run ONE real poll (every step as it is), recording each task started while the poll's session is open.
+    Returns (the tasks still running once the poll closed, every task it started)."""
+    spawned: list = []
+
+    async def run():
+        loop = asyncio.get_running_loop()
+
+        def factory(lp, coro, **kw):
+            task = asyncio.Task(coro, loop=lp, **kw)
+            if task.get_context().get(M._POLL) is not None:      # it carries the poll's session
+                spawned.append(task)
+            return task
+        loop.set_task_factory(factory)
+        token, holder = mb.begin_poll()
+        try:
+            await S._poll_once(mb)
+        finally:
+            await asyncio.to_thread(mb.close_poll, mb.end_poll(token, holder))
+        left = [t for t in spawned if not t.done()]
+        await asyncio.sleep(0.05)              # what is left gets its chance to read after the poll
+        for t in spawned:
+            t.cancel()
+        await asyncio.gather(*spawned, return_exceptions=True)
+        return left
+    return asyncio.run(run()), spawned
+
+
+def test_no_step_of_a_poll_outlives_its_session(server, monkeypatch):
+    mb = _mailbox()
+    S = _wire_service(monkeypatch, mb)
+    left, _spawned = _poll_tracking_tasks(S, mb)
+    assert not left, f"a step started a task that outlives the poll's session: {left}"
+    assert server.logins == server.logouts, ("a connection left open", server.logins, server.logouts)
