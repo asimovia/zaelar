@@ -151,7 +151,9 @@ def push(rows: list[dict], provider_id: str = "google-contacts", *, gone: list[s
 
     Never raises, and never reports more than it did: every row is counted as `sent`, `created` or
     `failed` individually, because a partial push is the normal case (one etag conflict must not throw
-    away the other forty writes) and because «synced» is a claim the operator will trust.
+    away the other forty writes) and because «synced» is a claim the operator will trust. Which rows Google
+    confirmed is said too, one by one: `landed` holds the positions in `rows` it took (or already held), `left` the
+    resource names of `gone` it did not remove — so the caller marks only those and offers the rest again.
     """
     p = _pv.get(provider_id)
     if not p:
@@ -169,6 +171,8 @@ def push(rows: list[dict], provider_id: str = "google-contacts", *, gone: list[s
 
     sent = created = failed = removed = 0
     problems: list[str] = []
+    landed: list[int] = []
+    left: list[str] = []
     with httpx.Client() as client:
         for gid in gone or []:
             res = _gp.delete_person(client, _api(p), tok, str(gid))
@@ -176,13 +180,15 @@ def push(rows: list[dict], provider_id: str = "google-contacts", *, gone: list[s
                 removed += 1
             else:
                 failed += 1
+                left.append(str(gid))
                 if len(problems) < 3:
                     problems.append(f"borrar {gid}: {res.get('error') or res.get('status')}")
-        for c in rows or []:
+        for i, c in enumerate(rows or []):
             gid = str(c.get("googleId") or "").strip()
             res = _gp.update_person(client, _api(p), tok, gid, c) if gid \
                 else _gp.create_person(client, _api(p), tok, c)
             if res.get("ok"):
+                landed.append(i)
                 if res.get("skipped"):
                     continue
                 if gid:
@@ -195,4 +201,4 @@ def push(rows: list[dict], provider_id: str = "google-contacts", *, gone: list[s
                 if len(problems) < 3:
                     problems.append(f"{c.get('name') or c.get('id')}: {res.get('error') or res.get('status')}")
     return {"ok": True, "sent": sent, "created": created, "failed": failed, "removed": removed,
-            "problems": problems}
+            "problems": problems, "landed": landed, "left": left}

@@ -1632,3 +1632,6 @@ _PACKAGE_CEILINGS["widgets"] += 11       # 2026-11-26 (V2-950 L2, 4.645): the mu
 _TOTAL_MAX += 11     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 20       # 2026-11-26 (V2-950 L2b, 4.645): the contacts card counts what `delete_group` takes, the group and its members (`contactos/group_actions.radius`, read by `data.radius`)
 _TOTAL_MAX += 20     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (V2-950 L3, 5.950): a contacts push marks only the rows Google confirmed and keeps the deletions it did not do (`gcontacts._sync`)
+_PACKAGE_CEILINGS["connectors"] += 6     # same: the push says which rows landed and which deletions are left (`contacts/service.push`: `landed`, `left`)
+_TOTAL_MAX += 8      # same, measured

@@ -6064,6 +6064,8 @@ DOMAINS: list[dict] = [
         # niega a creerse un borrado masivo.
         {"id": "5.29", "title": "V2-887 step 9: a pass under way is said (`sync.running`) until it ends, so the app keeps «Sincronizando…» across tabs; La sincronización de contactos se queda encendida y es un espejo",
             "ch": UNIT, "paths": ["tests/connectors/unit/contacts/test_a_sync_that_stays_on.py"]},
+        {"id": "5.950", "title": "A contacts push marks only what Google confirmed, row by row (V2-950 L3): the push says which rows landed and which deletions are left; a refused row is offered again next pass and a refused deletion stays queued (disarmed: every row marked and the queue emptied on `ok` → red)",
+            "ch": UNIT, "paths": ["tests/connectors/unit/contacts/test_a_refused_row_is_offered_again.py"]},
         {"id": "5.28", "title": "Una cuenta conectada avisa a la app de que ha conectado",
             "ch": UNIT, "paths": [
                 "tests/connectors/unit/test_a_connected_account_tells_the_card_it_landed.py"]},
