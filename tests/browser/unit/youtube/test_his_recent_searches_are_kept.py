@@ -44,7 +44,7 @@ def test_a_search_puts_its_question_first_once_and_keeps_eight(sandbox):
 
 def test_an_unanswered_search_is_still_his_recent_question(sandbox, monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=6: io.BytesIO(b"<html></html>"))
-    monkeypatch.setattr(yt, "_search_many", lambda q, n=5: [])
+    monkeypatch.setattr(yt, "_search_many", lambda q, n=5, **_k: [])
     out = yt.apply_action("search", {"query": "nada de nada"})
     assert out.get("ok") is False and _db()["recent_queries"] == ["nada de nada"]
 

@@ -289,3 +289,14 @@ def apply_action(action: str, payload: dict = None) -> dict:
     if handler is None:
         return {"ok": False, "error": "unknown_action", "action": action}
     return handler(action, p)
+
+
+def radius(action: str, payload: dict | None = None) -> int | None:
+    """What THIS call removes, for the consent rule (the seam `nucleo/acts` reads, as the agenda's and the video
+    card's): `delete_playlist` takes the list AND its songs, so an empty list is one thing and runs, and a list with
+    songs asks. None for any other act, or a list that is not there (the handler refuses it)."""
+    if action != "delete_playlist":
+        return None
+    p = payload or {}
+    pl = _find_playlist(_load_db(), p.get("playlist") or p.get("id"))
+    return 1 + len(pl.get("tracks") or []) if pl is not None else None

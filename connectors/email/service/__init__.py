@@ -232,38 +232,47 @@ async def _loop() -> None:
     if _demand_task is None or _demand_task.done():
         _demand_task = asyncio.create_task(_serve_demands(mb))
     while True:
-        # What the OPERATOR is waiting for goes first (demo pass 48, 2026-09-29: the receipt's history order,
-        # asked at E1, landed 43 s later — after this tick's new-mail fetch, flag poll and the rest, each its own
-        # IMAP login — with «open it» and the forward already failed). `_nap` wakes on these same three orders.
-        for what, fn in (("sends", _drain_sends), ("history", _drain_history), ("fetch", _drain_fetch),
-                         ("mailbox", _drain_mailbox)):
-            try:
-                await fn(mb)
-            except Exception as e:  # noqa: BLE001
-                logger.debug(f"Email {what} tick (first): {e}")
+        token, holder = mb.begin_poll()       # ONE IMAP login per poll, shared by its steps (V2-950 L4)
         try:
-            await _ingest_new(mb)
-        except Exception as e:
-            logger.debug(f"Email ingest tick: {e}")
-        try:
-            await _drain_reads(mb)
-        except Exception as e:
-            logger.debug(f"Email reads tick: {e}")
-        try:
-            await _drain_replies(mb)
-        except Exception as e:
-            logger.debug(f"Email reply tick: {e}")
-        try:
-            await _drain_disposals(mb)
-        except Exception as e:
-            logger.debug(f"Email disposal tick: {e}")
-        for what, fn in (("sends", _drain_sends), ("unreads", _drain_unreads), ("flags", _poll_external_flags),
-                         ("history", _drain_history), ("fetch", _drain_fetch)):
-            try:
-                await fn(mb)
-            except Exception as e:  # noqa: BLE001
-                logger.debug(f"Email {what} tick: {e}")
+            await _poll_once(mb)
+        finally:
+            await asyncio.to_thread(mb.close_poll, mb.end_poll(token, holder))
         await _nap(config.poll_interval())
+
+
+async def _poll_once(mb) -> None:
+    """One poll: the operator's queues first, then new mail, then the housekeeping — each step its own failure."""
+    # What the OPERATOR is waiting for goes first (demo pass 48, 2026-09-29: the receipt's history order,
+    # asked at E1, landed 43 s later — after this tick's new-mail fetch, flag poll and the rest, each its own
+    # IMAP login — with «open it» and the forward already failed). `_nap` wakes on these same three orders.
+    for what, fn in (("sends", _drain_sends), ("history", _drain_history), ("fetch", _drain_fetch),
+                     ("mailbox", _drain_mailbox)):
+        try:
+            await fn(mb)
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f"Email {what} tick (first): {e}")
+    try:
+        await _ingest_new(mb)
+    except Exception as e:
+        logger.debug(f"Email ingest tick: {e}")
+    try:
+        await _drain_reads(mb)
+    except Exception as e:
+        logger.debug(f"Email reads tick: {e}")
+    try:
+        await _drain_replies(mb)
+    except Exception as e:
+        logger.debug(f"Email reply tick: {e}")
+    try:
+        await _drain_disposals(mb)
+    except Exception as e:
+        logger.debug(f"Email disposal tick: {e}")
+    for what, fn in (("sends", _drain_sends), ("unreads", _drain_unreads), ("flags", _poll_external_flags),
+                     ("history", _drain_history), ("fetch", _drain_fetch)):
+        try:
+            await fn(mb)
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f"Email {what} tick: {e}")
 
 
 _NAP_STEP_S = 0.5

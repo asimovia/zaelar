@@ -13,6 +13,18 @@ def _group_of(db, payload):
     return _d._groups.find(db, payload.get("groupId") or payload.get("group") or payload.get("name"))
 
 
+def radius(action, payload, db) -> "int | None":
+    """What THIS call takes, for the consent rule (`data.radius`, the agenda's and the video card's rule): a group
+    with no members is one thing and runs; one with members asks. None for any other act, a native group or a group
+    that is not there (the handler refuses those)."""
+    if action != "delete_group":
+        return None
+    g = _group_of(db, payload)
+    if not g or g.get("native"):
+        return None
+    return 1 + len(_d._groups.members(db, g))
+
+
 def _no_group(db, payload) -> dict:
     names = ", ".join(str(r.get("name")) for r in _d._groups.sync(db))
     return {"ok": False, "error": f"no tengo el grupo «{payload.get('groupId') or payload.get('group') or ''}» — "

@@ -4,7 +4,6 @@
 # STATE/command in the store; the client (widget.js) applies it to the player through postMessage (YouTube IFrame API,
 # NO library). data.py is pure server code (stdlib) — it never touches the player.
 #
-import re
 import time
 
 from .. import store
@@ -44,8 +43,10 @@ _blocked_ids, _swap_to = _avail.blocked_ids, _avail.swap_to
 from . import sources as _sources        # V2-638: where a playable row comes from (youtube | local | torrent)
 
 
-# Requests the MOST RECENT video (e.g. "the latest video by Jose Luis Carpatos") → sort by upload date.
-_LATEST_RE = re.compile(r"\b(?:[uú]ltim[oa]s?|m[aá]s\s+recientes?|reciente|nuevo|last|latest|newest)\b", re.I)
+def _wants_latest(p: dict | None) -> bool:
+    """Does the call ask for the MOST RECENT upload («the latest from X», «today's one»)? The model says so in the
+    declared `order` field of `load` / `add` / `search` / `queue_search`; no word of the query is read."""
+    return str((p or {}).get("order") or "").strip().lower() == "latest"
 
 
 def _accept_language() -> str:
@@ -61,18 +62,18 @@ def _accept_language() -> str:
     return "en-US,en;q=0.9" if code == "en" else f"{code},en;q=0.5"
 
 
-def _search_many(q: str, n: int = 5) -> list:
+def _search_many(q: str, n: int = 5, latest: bool = False) -> list:
     """Top-N DISTINCT videos for a phrase, in the results-page order — the search service's video door
     (`search/video.py`, V2-833 F1: the page, then the warm Chromium; every call reports its outcome). A media SEARCH
     («find me videos about X») lands several candidates in the player's list (V2-402); an unnamed hit is never one
-    (V2-469). Sorted by upload date when the phrase asks for the most recent."""
+    (V2-469). Sorted by upload date when the call asks for the most recent (`order: latest`)."""
     from search import video as _video
-    return _video.find_videos(q, n, latest=bool(_LATEST_RE.search(q or "")), accept_language=_accept_language())
+    return _video.find_videos(q, n, latest=bool(latest), accept_language=_accept_language())
 
 
-def _search_id(q: str, blocked: list = None, blocked_ids: set = None) -> dict:
+def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bool = False) -> dict:
     """Best-effort: resolve a phrase ("Messi goal") to the first YouTube video. Stdlib, 6s, fail-open.
-    If the phrase asks for someone's MOST RECENT video ("the latest from ..."), sort by upload date.
+    With `latest` (the call's `order: latest`), sort by upload date.
     Returns {videoId,title,channel,published,latest} — publication date lets the operator VERIFY it is the correct
     video (V2-057: do not execute blindly; deliver a checkable result at a glance).
 
@@ -80,8 +81,8 @@ def _search_id(q: str, blocked: list = None, blocked_ids: set = None) -> dict:
     wants — a few candidates are fetched and the blocked ones skipped, so «pon el vídeo de X» never lands on a
     channel he told us to filter out."""
     q = (q or "").strip()
-    out = {"videoId": "", "title": "", "channel": "", "published": "", "latest": bool(_LATEST_RE.search(q))}
-    hits = _search_many(q, 6 if (blocked or blocked_ids) else 3)
+    out = {"videoId": "", "title": "", "channel": "", "published": "", "latest": bool(latest)}
+    hits = _search_many(q, 6 if (blocked or blocked_ids) else 3, latest=bool(latest))
     if blocked:
         hits, _ = _drop_blocked(hits, blocked)
     if blocked_ids:   # V2-634: a video the player already refused is never offered again

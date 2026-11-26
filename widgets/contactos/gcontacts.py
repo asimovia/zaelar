@@ -161,10 +161,12 @@ def _sync(db: dict, *, merge, since: float = 0.0, remove=None, pull_only: bool =
                 out.update({"pushed": res.get("sent", 0), "created": res.get("created", 0),
                             "failed": res.get("failed", 0), "problems": res.get("problems") or [],
                             "deletedThere": res.get("removed", 0)})
-                _mark_pushed(mine)
-                # The queue is spent only on a pass that actually reached Google. Clearing it on a refused
-                # push would lose the deletion silently and let the next full read resurrect the row.
-                state["pendingDeletes"] = []
+                # Only what Google CONFIRMED, row by row: a row it refused keeps its edit unsent and is offered
+                # again next pass, and a deletion it did not do stays queued — clearing either on a partial pass
+                # would lose it silently and let the next full read resurrect the row.
+                landed = set(res.get("landed") or [])
+                _mark_pushed([c for i, c in enumerate(mine) if i in landed])
+                state["pendingDeletes"] = [g for g in gone if g in set(res.get("left") or [])]
             else:
                 # A refused push is NOT a refused sync: the pull half still works and is still worth
                 # doing. It is reported, never swallowed.

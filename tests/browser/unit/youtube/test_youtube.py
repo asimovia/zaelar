@@ -26,12 +26,12 @@ def _fake_urlopen(seen):
 def test_search_extracts_channel_and_published(monkeypatch):
     seen = []
     monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen(seen))
-    r = yt._search_id("el último vídeo de José Luis Cárpatos")
+    r = yt._search_id("el último vídeo de José Luis Cárpatos", latest=True)   # the call's `order: latest`
     assert r["videoId"] == "6V2lKeUE8YA"
     assert r["channel"] == "José Luis Cárpatos"
     assert r["published"] == "hace 2 días"      # ← the VERIFIABLE data (it is from 2 days ago, not a month ago)
     assert r["latest"] is True
-    assert "sp=CAI%3D" in seen[0]               # «el último» → sort by upload date
+    assert "sp=CAI%3D" in seen[0]               # order: latest → sort by upload date
 
 
 def test_search_relevance_when_not_latest(monkeypatch):
@@ -39,7 +39,17 @@ def test_search_relevance_when_not_latest(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen(seen))
     r = yt._search_id("Despacito")
     assert r["latest"] is False
-    assert "sp=CAI%3D" not in seen[0]           # without «último» → normal sort by relevance
+    assert "sp=CAI%3D" not in seen[0]           # no order → normal sort by relevance
+
+
+def test_no_word_of_the_query_asks_for_the_latest(monkeypatch):
+    """V2-950 L1 (point 3): «el de hoy» was missing from a word list and played a six-day-old video. The order is
+    the call's declared `order` field, filled by the model; the query's words decide nothing."""
+    seen = []
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen(seen))
+    assert yt._search_id("el último vídeo de José Luis Cárpatos")["latest"] is False
+    assert "sp=CAI%3D" not in seen[0]
+    assert yt._wants_latest({"order": "latest"}) and not yt._wants_latest({"query": "the latest one"})
 
 
 def test_load_stores_verifiable_metadata(monkeypatch, tmp_path):
@@ -51,7 +61,7 @@ def test_load_stores_verifiable_metadata(monkeypatch, tmp_path):
     # 2026-08-13 because the global switch (V2-092) made the effect visible: the suite left the operator's widget
     # in «playing» with the agent stopped. Same approach as the rest of the suite (see test_rehydrate.py).
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
-    out = yt.apply_action("load", {"query": "el último de Cárpatos"})
+    out = yt.apply_action("load", {"query": "el último de Cárpatos", "order": "latest"})
     assert out["ok"] is True
     db = yt._load()
     assert db["channel"] == "José Luis Cárpatos"

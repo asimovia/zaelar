@@ -284,7 +284,15 @@ from .actions import (  # noqa: E402,F401
     _a_add_contact, _a_update_contact, _a_set_channel, _a_add_channel, _a_remove_contact, _a_set_favorite,
     _a_hide_contact, _a_link_contact, _a_set_flag, _a_restore_contact, _a_set_alias, relations)
 from .group_actions import (  # noqa: E402,F401
-    _a_create_group, _a_rename_group, _a_delete_group, _a_add_to_group, _a_set_agent, _a_message_group)
+    _a_create_group, _a_rename_group, _a_delete_group, _a_add_to_group, _a_set_agent, _a_message_group,
+    radius as _group_radius)
+
+
+def radius(action: str, payload: dict | None = None) -> int | None:
+    """What THIS call takes, for the consent rule — the seam `nucleo/acts` looks for; the count is the group's own."""
+    return _group_radius(str(action or ""), dict(payload or {}), load_db())
+
+
 from .person_actions import _a_merge_contacts, _a_split_contact  # noqa: E402,F401
 from .views import (  # noqa: E402,F401
     _a_show_sources, _a_show_contact_members, _a_show_view, _a_show_contact, _a_sync_contacts)
