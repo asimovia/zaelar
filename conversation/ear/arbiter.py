@@ -59,6 +59,7 @@ class _Voice:
     expect: str | None = None
     amends: str | None = None
     previous: str | None = None             # the last intervention that ended with words, on this device
+    heard_empty: str | None = None          # the intervention the provider heard whole with no word in it
     agent_spoke: bool = False               # we spoke after `previous` ended: what follows is new, not its amendment
     closed_ms: int = 0
     last_word_ms: int | None = None
@@ -274,6 +275,13 @@ class Ear:
             self._incomplete(v, t, "too_long", out)          # never reset by words: a background cannot hold it open
             if v.up:
                 self._start(v, t, out, successor=True)
+        elif (v.heard_empty != v.iv and v.fall_ms is not None and not v.up and not self.spans.words(v.iv)
+              and (v.watermark_ms or 0) >= v.fall_ms + self.cfg.empty_margin_ms):
+            v.heard_empty = v.iv                    # the provider heard all of it and found no word: said once
+            self.em.emit("conv_ear", "heard_empty", owner="ear", cause={"kind": "provider"}, refs=self._refs(v),
+                         watermark_ms=v.watermark_ms, vad_fall_ms=v.fall_ms, t0_ms=v.onset_ms)
+            if self.cfg.empty_discard:
+                self._discard_empty(v, t, out)
         elif t - anchor >= cap:
             if not self.spans.words(v.iv):
                 self._discard_empty(v, t, out)

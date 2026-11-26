@@ -61,6 +61,9 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                                      "the_wall_as_text"),
     "an intervention that never ends": (("intervention_max_ms",), U + "test_the_ear_holds_against_foreign_voice_"
                                         "and_background::test_a_background_with_words_and_no_end_never_holds_a_turn_open"),
+    "a voice with no word the provider heard whole": (("empty_margin_ms",), U + "test_a_voice_with_no_word_stops_"
+                                                      "holding_once_it_was_heard::test_heard_whole_with_no_word_it_"
+                                                      "is_said_at_the_margin_and_discarded_when_armed"),
     "a voice born at a close that was its tail": (("min_voice_ms",), U + "test_the_ear_holds_against_foreign_voice_"
                                                   "and_background::test_the_providers_end_before_the_fall_costs_nothing"),
     "a batch whose voice closed with no sentence mark": (("nonterminal_start_ms",), U + "test_half_a_thought_is_not_"

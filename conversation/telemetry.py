@@ -28,6 +28,7 @@ class EarLabels(_Labels):
     INCOMPLETE, DISCARDED, ONSET, TYPED = "incomplete", "discarded", "onset", "typed"
     GAP = "gap"
     LOCAL_PHRASE = "local_phrase"
+    HEARD_EMPTY = "heard_empty"     # a voice with no word the provider heard whole: said once, the discard is its own
 
 
 class InboxLabels(_Labels):
