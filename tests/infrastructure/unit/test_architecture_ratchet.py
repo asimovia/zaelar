@@ -1601,3 +1601,5 @@ _TOTAL_MAX += 6      # same, measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 19   # 2026-11-26 (2.1835): a declared new mechanism — an act over a state that was already so says `already` in its receipt (`circuit.already_so`, read before the act): asked to pause what is paused, the answer is that it was
 _PACKAGE_CEILINGS["widgets"] += 15       # 2026-11-26 (2.137): a read of the messaging card waits a bounded time for the real mailbox (`views/archive._fill_within`); the ask goes on behind it and indexes for the next read
 _TOTAL_MAX += 36     # same, measured
+_PACKAGE_CEILINGS["conversation"] += 14   # 2026-11-26 (13.195): a declared new mechanism, measuring first — a voice with no word that the provider heard whole is said (`heard_empty`, `empty_margin_ms`); the discard there is behind `empty_discard`, off until measured
+_TOTAL_MAX += 15     # same, measured

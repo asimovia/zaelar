@@ -23,6 +23,12 @@ class Config:
     #: no message ARRIVED for this long, his voice fallen: stalled (adapter doc A6). Healthy ~240 ms; on a 20 %-loss line
     #: within it all but once in 70 s — the voice process's `PROVIDER_STALL_MS`, kept equal by a test.
     stall_ms: int = 2000
+    #: a voice with NO word, fallen, was HEARD EMPTY once the provider has processed this much audio past its fall and
+    #: reported nothing in it — a breath, the tail of his voice, the room (measured: one turn in four waited 2.7–4.5 s
+    #: for the cap behind such a voice). The ear says so (`heard_empty`); it discards there only with `empty_discard`,
+    #: off until the event has been measured against what those voices turned out to be (a replayed dialogue split)
+    empty_margin_ms: int = 400
+    empty_discard: bool = False
     #: the same person speaking again on a device that contributed to the batch, within this window of the last entry
     #: there, while its run has not published, stops that run and makes its batch wait for that voice (the
     #: continuation travels with it). The hold's bound below rules inside it: past `resume_hold_max_ms` from the batch's
