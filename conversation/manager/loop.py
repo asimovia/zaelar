@@ -81,6 +81,8 @@ class Running:
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     nothing_to_stop: bool = False         # a stop of this run ended nothing and was handed back, once
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
+    effects: dict = field(default_factory=dict)   # call_id → the reservation of the act it claimed (`Claimed.effect_id`)
+    facts: list = field(default_factory=list)     # what its reply asserts: the acts that landed, each with its reservation
     inherited: list = field(default_factory=list)   # (call, result) run before the model — a shortcut's act: it reads it
     cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)
     covered: bool = False                 # its cover line was said, or its moment passed: once per run

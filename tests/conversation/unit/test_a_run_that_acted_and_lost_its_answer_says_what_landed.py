@@ -77,3 +77,14 @@ def test_an_act_that_only_asked_his_yes_says_its_question(h):
     said = _to_the_cap(h, ES, "wipe", {"done": "started", "asked": question, "waits_for": "his yes"})
     assert said == [question], said
     assert es.acted_unconfirmed.replace("{card}", "Probe") not in said[0]
+
+
+def test_each_landed_act_carries_its_own_reservation(h):
+    """A line that waits asserts these facts (V2-950 A3): each landed act with the reservation the publish door
+    re-reads; a read and an act with no reservation carry none."""
+    from conversation.manager.failed import landed
+    act = ToolCall("c1", "agenda_add", {"widget": "probe", "action": "wipe", "payload": {}})
+    read = ToolCall("c2", "market_data", {"q": "w1"})
+    steps = [(act, ToolResult("ok", data={"done": "met"})), (read, ToolResult("ok", data={}))]
+    assert [f.get("effect") for f in landed(h.conv, steps, {"c1": "eff_1", "c2": "eff_2"})] == ["eff_1"]
+    assert "effect" not in landed(h.conv, steps)[0]

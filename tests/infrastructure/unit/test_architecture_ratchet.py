@@ -1677,3 +1677,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # same: the search receipt 
 _TOTAL_MAX += 13     # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1   # 2026-11-26 (V2-950 A2, 13.167): a running task's note is listed as the note of a task NOT finished (`open_block.line`)
 _TOTAL_MAX += 1      # same, measured
+_PACKAGE_CEILINGS["conversation"] += 7   # 2026-11-26 (V2-950 A3, 13.200): a run's line carries the facts it asserts, each landed act with its reservation (`Running.effects`/`facts`, `failed.landed`)
+_TOTAL_MAX += 7      # same, measured
