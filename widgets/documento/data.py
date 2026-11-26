@@ -258,3 +258,12 @@ def apply_action(action: str, payload: dict = None) -> dict:
     if handler is None:
         return {"ok": False, "error": f"acción desconocida: {action}"}
     return handler(action, p)
+
+
+def facts(order: dict, report: dict, store: dict) -> dict:
+    """What the sheet holds as its ORDER says it (plan estado-UI N1), for the state line with no screen: the document
+    on it and the passage `goto` marked ("" = none — where he reads is the screen's to say)."""
+    body, focus = str((store or {}).get("body") or ""), order.get("focus")
+    title = str((store or {}).get("title") or "").strip()[:60] if (body or (store or {}).get("src")) else ""
+    at = str(focus.get("text") or "").strip()[:40] if isinstance(focus, dict) else ""
+    return {"title": title, **({"at": at} if at else {})}
