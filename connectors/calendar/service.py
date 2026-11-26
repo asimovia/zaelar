@@ -109,7 +109,8 @@ def sync(db: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
 def fetch(db: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
     """The NETWORK half of `sync`: the calendars and every selected calendar's events since its sync token,
     read against the tokens and selection `db` holds. Touches nothing in `db`. Returns
-    {"ok", "calendars", "pulled": [(calendar_id, events_result), ...], "error"}."""
+    {"ok", "calendars", "pulled": [(calendar_id, events_result), ...], "error"}; a refusal carries Google's `status`
+    and `retry_after`, and a read where every selected calendar was refused is a refusal, not an empty success."""
     import httpx
     p, tok, err = _prepared(provider_id)
     if err:
@@ -119,8 +120,9 @@ def fetch(db: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
     with httpx.Client() as client:
         cals = _gc.list_calendars(client, p.api_base, tok)
         if not cals.get("ok"):
-            return {"ok": False, "error": cals.get("error"), "calendars": [], "pulled": []}
+            return {**cals, "calendars": [], "pulled": []}
         pulled: list[tuple[str, dict]] = []
+        refused: dict = {}
         for cal in cals["calendars"]:
             if not cal.get("selected", True):
                 continue
@@ -131,14 +133,18 @@ def fetch(db: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
                 if not res.get("ok") and res.get("expired"):
                     tok_stored = ""  # fall through to a fresh full sync below
                 elif not res.get("ok"):
+                    refused = res
                     continue          # one calendar's failure must not stop the others (V2-557 isolation rule)
             if not tok_stored:
                 res = _gc.list_events(client, p.api_base, tok, cid,
                                       time_min=_dt_offset_rfc3339(-_PAST_DAYS),
                                       time_max=_dt_offset_rfc3339(_FUTURE_DAYS))
                 if not res.get("ok"):
+                    refused = res
                     continue
             pulled.append((cid, res))
+    if refused and not pulled:
+        return {**refused, "calendars": [], "pulled": []}
     return {"ok": True, "calendars": cals["calendars"], "pulled": pulled}
 
 

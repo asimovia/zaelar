@@ -57,6 +57,10 @@ def svc():
         return None
 
 
+#: The read's own hold (`tick`). Process memory on purpose: a restart asks once more, and nothing is written for it.
+_READ: dict = {}
+
+
 def _push(s, m: dict, cal: str) -> tuple[dict | None, str]:
     """Create `m` on Google: (the row to store, "") when it took it, (None, why) when it refused."""
     if isinstance(m.get("repeat"), dict):
@@ -88,26 +92,33 @@ def repush(s, db: dict, limit: int = 5) -> bool:
     """V2-880 — a row Google refused while connected stays LOCAL, marked `mirrorPending`, and the connect-time
     migration never runs again: it diverged for good. Each sync pass offers the FUTURE ones to Google again, a few
     at a time; a past one is history and stays local. An EDIT Google did not take (`patchPending`, `patch_google`)
-    is offered again the same way. True when a row went up."""
+    is offered again the same way. A row Google refuses again waits its next try (`hold`), so a row it will never
+    take costs one ask an hour, not one a pass. True when a row's mirror state changed — it went up, settled, or
+    its next try moved — so the caller stores it."""
     today, rows, moved = _time.strftime("%Y-%m-%d"), db.get("meetings", []), False
     cal = (db.get("google") or {}).get("defaultCalendarId") or ""
     for i, m in enumerate(rows):
         if limit <= 0:
             break
-        if not (m.get("mirrorPending") or m.get("patchPending")) or str(m.get("date") or "") < today:
+        if not (m.get("mirrorPending") or m.get("patchPending")) or str(m.get("date") or "") < today or not due(m):
             continue
         limit -= 1
+        moved = True                                     # it went up, settled, or waits longer: all are stored
         if m.get("patchPending"):
-            moved = patch_google(m) or moved             # the row is patched in place; it stays pending on a refusal
+            patch_google(m)                              # patched in place; still pending on a refusal
+            (hold if m.get("patchPending") else settle)(m)
             continue
         try:
             pushed, _why = _push(s, dict(m), m.get("googleCalendarId") or cal)
-        except Exception as e:  # noqa: BLE001 — it stays pending for the next pass
+        except Exception as e:  # noqa: BLE001 — it stays pending for the next try
             logger.debug(f"agenda: re-push of {m.get('title')!r} failed: {e!r}")
+            pushed = None
+        if pushed is None:
+            hold(m)
             continue
-        if pushed is not None:
-            pushed.pop("mirrorPending", None)
-            rows[i], moved = pushed, True
+        pushed.pop("mirrorPending", None)
+        settle(pushed)
+        rows[i] = pushed
     return moved
 
 
@@ -277,9 +288,13 @@ def tick(ctx) -> None:
     from . import data as ag
     from .. import store
     # The round trip reads a COPY and holds no lock: it takes seconds, and a voice write must not wait for it.
+    if not due(_READ):                                     # Google refused the last read: it waits its next try
+        return
     pulled = s.fetch(ag.load_db())
     if not pulled.get("ok"):
+        hold(_READ, pulled.get("retry_after") or 0)
         return
+    settle(_READ)
     # The merge is one step with the rows as they are NOW (`store.mutating`, the contacts' lesson): merging into
     # the copy the pull started from erased the appointment dictated in between — and then noticed its Google
     # twin a second time as «fresh», leaving the first notice orphaned to ring over a moved or cancelled
@@ -362,5 +377,6 @@ def _migrate_on_connect(s, ag, store) -> None:
     store.save(ag.WIDGET_ID, db)
 
 
-# An edit's mirror lives beside the other mirror readings; reached here by every caller (`gcal.patch_google`).
-from .mirror import _patch_series, _settled, patch_google  # noqa: E402,F401
+# An edit's mirror and the wait owed after a refusal live beside the other mirror readings; reached here by every
+# caller (`gcal.patch_google`, `gcal.hold`).
+from .mirror import RETRY_CEIL_S, RETRY_FLOOR_S, _patch_series, _settled, due, hold, patch_google, settle  # noqa: E402,F401

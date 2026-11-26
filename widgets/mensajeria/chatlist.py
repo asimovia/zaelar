@@ -21,6 +21,9 @@ PAGE = 20
 MIN_SHOWN = 10
 REFRESH_S = 60           # showing the card (or a platform) refreshes each first page at most this often
 ASK_TIMEOUT_S = 45       # an unanswered ask stops counting as «loading» after this
+#: The beat's window after an answer that carried an error (a flood wait, a dropped session): a platform that just
+#: refused is not asked again by a beat nobody reads for half an hour; a read of the card still asks after REFRESH_S.
+BEAT_AFTER_ERROR_S = 1800
 
 
 #: the chat list's kind filters per platform — the card's chips, and `show_view {kind}`: one declared state
@@ -89,11 +92,23 @@ def _loading(idx: dict) -> bool:
         return False
 
 
+def _window_s(idx: dict, by: str) -> float:
+    """How long a first page stays fresh for this ask. A read of the card: REFRESH_S. The beat, with nobody reading:
+    the idle period every passive widget already ticks at (`background_idle_every_s`), and BEAT_AFTER_ERROR_S after
+    an answer that carried an error — a chat list asked every minute all day is a hot method to its platform."""
+    if by != "beat":
+        return REFRESH_S
+    if idx.get("error"):
+        return BEAT_AFTER_ERROR_S
+    from ..background import _idle_every_s
+    return max(REFRESH_S, _idle_every_s())
+
+
 def ask(db: dict, platform: str, *, older: bool = False, by: str = "") -> bool:
-    """Queue one page for the connector. The first page is refreshed at most every REFRESH_S; an older page is
-    asked only while the connector has not said the list is complete. `by="beat"` marks an ask nobody is waiting
-    on (the owner's own beat): its answer is stored on the engine's own clock (`paced_answer`). Returns whether
-    anything was queued."""
+    """Queue one page for the connector. The first page is refreshed at most once a window (`_window_s`: REFRESH_S
+    for a read, longer for the beat); an older page is asked only while the connector has not said the list is
+    complete. `by="beat"` marks an ask nobody is waiting on (the owner's own beat): its answer is stored on the
+    engine's own clock (`paced_answer`). Returns whether anything was queued."""
     if platform not in LIST_PLATFORMS:
         return False
     idx = _index(db, platform)
@@ -105,7 +120,7 @@ def ask(db: dict, platform: str, *, older: bool = False, by: str = "") -> bool:
         before = idx["cursor"]
     else:
         try:
-            if idx.get("answered_at") and time.time() - float(idx["answered_at"]) < REFRESH_S:
+            if idx.get("answered_at") and time.time() - float(idx["answered_at"]) < _window_s(idx, by):
                 return False
         except (TypeError, ValueError):
             _log.warning("chat list: unreadable answer time, refreshing")

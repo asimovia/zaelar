@@ -39,6 +39,16 @@ def _err_of(resp) -> str:
     return f"Google Calendar respondió {resp.status_code}" + (f" ({reason or msg[:80]})" if (reason or msg) else "")
 
 
+def _refused(resp) -> dict:
+    """A refusal as every Google connector answers one (the contacts connector's `{ok, status, error}`), plus the wait
+    Google named when it named one (`Retry-After` in seconds), so a caller that asks on a timer can hold its next ask."""
+    out = {"ok": False, "status": resp.status_code, "error": _err_of(resp)}
+    wait = str((getattr(resp, "headers", None) or {}).get("retry-after") or "").strip()
+    if wait.isdigit():                        # absent, or an HTTP date: the caller's own doubling decides
+        out["retry_after"] = float(wait)
+    return out
+
+
 def _local_tz_name() -> str:
     """The machine's IANA zone («Europe/Madrid»). Google REQUIRES it on a recurring event — an offset alone
     would pin every week to the summer hour and shift the series by one hour after the clocks change."""
@@ -256,7 +266,7 @@ def list_calendars(client, api_base: str, token: str) -> dict:
         r = client.get(f"{api_base}/users/me/calendarList", params={"maxResults": 250},
                        headers={"Authorization": f"Bearer {token}"}, timeout=_TIMEOUT)
         if r.status_code != 200:
-            return {"ok": False, "error": _err_of(r)}
+            return _refused(r)
         out = []
         for it in r.json().get("items") or []:
             out.append({"id": it.get("id"), "summary": str(it.get("summary") or it.get("id") or "")[:120],
@@ -299,7 +309,7 @@ def list_events(client, api_base: str, token: str, calendar_id: str, sync_token:
         if r.status_code == 410:
             return {"ok": False, "error": "sync token caducado", "expired": True}
         if r.status_code != 200:
-            return {"ok": False, "error": _err_of(r)}
+            return _refused(r)
         body = r.json()
         for ev in body.get("items") or []:
             if str(ev.get("status") or "") == "cancelled":
@@ -343,7 +353,7 @@ def insert_event(client, api_base: str, token: str, calendar_id: str, body: dict
         r = client.post(f"{api_base}/calendars/{_q(calendar_id)}/events", json=body, params=params,
                         headers={"Authorization": f"Bearer {token}"}, timeout=_TIMEOUT)
         if r.status_code not in (200, 201):
-            return {"ok": False, "error": _err_of(r)}
+            return _refused(r)
         return {"ok": True, "event": r.json()}
     except Exception as e:
         return {"ok": False, "error": f"no pude crear la cita en Google Calendar: {e}"[:200]}
@@ -357,7 +367,7 @@ def get_event(client, api_base: str, token: str, calendar_id: str, event_id: str
         r = client.get(f"{api_base}/calendars/{_q(calendar_id)}/events/{_q(event_id)}",
                        headers={"Authorization": f"Bearer {token}"}, timeout=_TIMEOUT)
         if r.status_code != 200:
-            return {"ok": False, "error": _err_of(r)}
+            return _refused(r)
         return {"ok": True, "event": r.json()}
     except Exception as e:
         return {"ok": False, "error": f"no pude leer la cita en Google Calendar: {e}"[:200]}
@@ -370,7 +380,7 @@ def patch_event(client, api_base: str, token: str, calendar_id: str, event_id: s
         r = client.patch(f"{api_base}/calendars/{_q(calendar_id)}/events/{_q(event_id)}", json=body,
                          params=params, headers={"Authorization": f"Bearer {token}"}, timeout=_TIMEOUT)
         if r.status_code != 200:
-            return {"ok": False, "error": _err_of(r)}
+            return _refused(r)
         return {"ok": True, "event": r.json()}
     except Exception as e:
         return {"ok": False, "error": f"no pude actualizar la cita en Google Calendar: {e}"[:200]}
@@ -381,7 +391,7 @@ def delete_event(client, api_base: str, token: str, calendar_id: str, event_id: 
         r = client.delete(f"{api_base}/calendars/{_q(calendar_id)}/events/{_q(event_id)}",
                           headers={"Authorization": f"Bearer {token}"}, timeout=_TIMEOUT)
         if r.status_code not in (200, 204, 404, 410):    # already gone counts as done
-            return {"ok": False, "error": _err_of(r)}
+            return _refused(r)
         return {"ok": True}
     except Exception as e:
         return {"ok": False, "error": f"no pude borrar la cita en Google Calendar: {e}"[:200]}
