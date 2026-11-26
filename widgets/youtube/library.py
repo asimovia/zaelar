@@ -126,6 +126,16 @@ def _find_list(db: dict, name: str) -> "dict | None":
     return next((L for L in lists if n in _norm(L.get("name"))), None)
 
 
+def radius(action: str, p: dict, db: dict) -> "int | None":
+    """What this call removes, for the consent rule (V2-720, the agenda's `sweep.radius`): `delete_list` takes the
+    named list AND every video in it, so an empty list is one thing and runs, and a list with videos is a sweep and
+    asks how much goes. None for any other act, or a list that is not there (the handler refuses it)."""
+    if action != "delete_list":
+        return None
+    hit = _find_list(db, str(p.get("name") or p.get("title") or p.get("item") or "").strip())
+    return 1 + len(hit.get("items") or []) if hit is not None else None
+
+
 def _row(h: dict) -> dict:
     """A history/library row shaped exactly like a `list` row, so everything the player already knows how to
     do with a queue item — play_item, remove, move, next — works on these without a second code path."""

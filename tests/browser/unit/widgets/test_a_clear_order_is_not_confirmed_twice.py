@@ -38,7 +38,8 @@ _RUNS = [
     ("contactos", "remove_contact", {"contactId": "c17"}, "borra el contacto Juan"),
     ("archivos", "delete_file", {"fileId": "f9"}, "borra el informe.pdf"),
     ("mensajeria", "trash", {"n": 3}, "tira ese correo"),
-    ("youtube", "delete_list", {"name": "Rock"}, "borra la lista Rock"),
+    # an EMPTY named list is one thing: deleting it removes nothing else (its radius is 1, `youtube/library.radius`)
+    ("youtube", "delete_list", {"name": "Rock"}, "borra la lista Rock (vacía)"),
     ("archivos", "torrent_remove", {"id": "t3"}, "cancela esa descarga"),   # V2-764: was torrent:remove
     # «desconecta Spotify» / «desconecta el calendario» used to be rows here: since 2026-10-04 no widget
     # carries a connect/disconnect action — accounts are managed in the ⚙ Conectores section, outside the
@@ -53,7 +54,19 @@ _STILL_ASK = [
     ("agenda", "drop_project", {"projectId": "p2"}, "congela el proyecto entero"),
     ("youtube", "clear_history", {}, "borra el historial"),
     ("mensajeria", "clear_signature", {}, "borra mi firma"),
+    # a named list WITH videos is a sweep: what goes is the list and everything in it, so it asks how much (V2-950 F1)
+    ("youtube", "delete_list", {"name": "Jazz"}, "borra la lista Jazz (con sus vídeos)"),
 ]
+
+
+@pytest.fixture(autouse=True)
+def _his_saved_lists(tmp_path, monkeypatch):
+    """The video card's saved lists in a temp store — one empty, one with videos — for the radius to count."""
+    from widgets import store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(store, "_last_hash", {})
+    store.save("youtube", {"lists": [{"name": "Rock", "items": []},
+                                     {"name": "Jazz", "items": [{"videoId": "v1"}, {"videoId": "v2"}]}]})
 
 
 @pytest.mark.parametrize("wid,act,payload,order", _RUNS, ids=[c[3] for c in _RUNS])

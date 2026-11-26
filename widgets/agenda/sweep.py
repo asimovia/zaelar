@@ -132,11 +132,11 @@ def radius(action: str, payload: dict, db: dict) -> int | None:
             return len(db.get("meetings", []) or []) + len(db.get("tasks", []) or [])
         if action in ("clear_list", "delete_list"):        # a named LIST is a container: its rows are what goes
             raw = payload.get("list") or payload.get("name") or payload.get("listId")
-            if not str(raw or "").strip():
-                return None                                 # no list named: the handler refuses it, nothing to count
             from . import task_read
-            lst, _why = task_read.pick_list(db, raw)
-            return len([t for t in db.get("tasks", []) if str(t.get("listId") or "") == lst["id"]]) if lst else None
+            lst = task_read.pick_list(db, raw)[0] if str(raw or "").strip() else None   # none named: the handler refuses
+            # `delete_list` takes the list too (one thing more, as the video card counts it); General is only emptied
+            return None if lst is None else (len([t for t in db.get("tasks", []) if str(t.get("listId") or "") == lst["id"]])
+                                             + (action == "delete_list" and lst["id"] != task_read.GENERAL))
     except Exception:  # noqa: BLE001 — an uncountable radius is not a smaller one
         return None
     return None
