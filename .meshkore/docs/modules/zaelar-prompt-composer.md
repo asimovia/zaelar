@@ -87,7 +87,7 @@ nobody sees settles `unverifiable` (`no_ack`, `nucleo/circuit/reported.py`), nev
 |---|---|---|---|
 | The canvas of one screen: apps open (by instance, top layer first), the one in front, full screen, minimized, the native panel over it | the screen's own document, per device | `POST /api/screen/report` → `widgets/screen_doc.write` | `screen_doc.canvas(dev)` — `None` is UNKNOWN, never an empty screen |
 | What a card's face shows (section, open record, playing, phase) | the card, after each paint, with the revision it applied | `POST /widgets/{id}/state` → `widgets/state.report` (declared fields only, `state.report` in the manifest) | `widgets/state_render.read` / `clause` |
-| What was ordered (track loaded, countdown target, chat asked to open) | the widget's store | the widget's own actions (`state.order` names the keys) | `state_decl.order_value`, the widget's `facts(order, known)` |
+| What was ordered (track loaded, countdown target, chat asked to open) | the widget's store | the widget's own actions (`state.order` names the keys) | `state_decl.order_value`, the widget's `facts(order, known[, store])` |
 | What a widget holds (rows, messages, events) | the widget's store, fed by its connector | the connector's loop or the widget's background tick (`widgets/background.py`) | `refs.prompt_digest`, `read_query`, `items_line` (`widgets/read.py`) |
 | The tab is hidden | the reporter's snapshot on `visibilitychange` (`visible: false`, fields kept) | the state door | `state_render` (`(hidden)`) |
 
@@ -143,10 +143,12 @@ How each line is built:
 - **The body.**
   - What a screen reports, as it reports it.
   - A field an order moved and no screen acked yet: `?ordered`.
-  - What no screen confirms: what was ORDERED (`state_render.ordered`), marked `(ordered)` once. A field that follows
-    one order takes that order's value (`!` inverts a bool) when it fits the field's type (`decl.coerce`, so a counter
-    never shows). A field that follows several takes what the widget derives in `facts(order, known)` (the timer's
-    phase by the clock, music's `playing`).
+  - What no screen confirms: what was ORDERED (`state_render.ordered`), marked `(ordered)` once. A field takes first
+    what the widget derives for it in `facts(order, known[, store])` — it knows what is loaded: the timer's phase by the
+    clock, music's `playing`, the conversation open, the picture, the document and its marked passage, the agenda's
+    face — else the value of the one order it follows (`!` inverts a bool); only a value that fits the field's type
+    (`decl.coerce`, so a counter never shows). A `facts` that takes a third argument reads the store, parsed once per
+    version of its file (`state_render._stored`).
   - A field nobody confirms and nothing orders is absent. `at rest` only for a surface that reported its rest.
 - **The budget.** Each line ≤ `CLAUSE_MAX`. The whole text ≤ `SCREEN_MAX` (1100), in whole lines, with `+N more` for
   what does not fit; `_blocks` cuts a block at a line, never inside one.

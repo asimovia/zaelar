@@ -55,20 +55,39 @@ def _field(spec, held, moved: dict, now: float) -> tuple[str, object]:
 
 
 def _derived(app: str, inst: str, st: dict, known: dict) -> dict:
-    """What the app derives from what was ORDERED (its store) and the KNOWN report, by its `facts(order, known)`: its
-    declared facts and — generalised (plan estado-UI N1) — the value of a report field several orders move. {} when it
-    derives nothing (no function, no store: never one it would have to create)."""
+    """What the app derives from what was ORDERED and the KNOWN report, by its `facts(order, known[, store])`: its
+    declared facts and — generalised (plan estado-UI N1) — the value of a report field, from what is loaded (a facts
+    that takes a third argument reads its store, as is, never to write). {} when it derives nothing (no function, no
+    store: never one it would have to create)."""
     try:
         import importlib
-        from widgets import store
+        import inspect
         fn = getattr(importlib.import_module(f"widgets.{app}.data"), "facts", None)
-        disk = state.disk_id(inst)
-        if not callable(fn) or not store.has_state(disk):
+        data = _stored(inst)
+        if not callable(fn) or data is None:
             return {}
-        return dict(fn(_order(st, store.load(disk, {})), dict(known)) or {})
+        args = (_order(st, data), dict(known)) + ((data,) if len(inspect.signature(fn).parameters) > 2 else ())
+        return dict(fn(*args) or {})
     except Exception as e:  # noqa: BLE001 — what it cannot derive is not said
         logger.debug(f"state_render: {app} derives nothing ({e!r})")
         return {}
+
+
+#: disk id → (its store's version, the store as read): a store is parsed again only when its file moved
+_READ: dict = {}
+
+
+def _stored(inst: str) -> dict | None:
+    """The instance's store as it stands, read once per version of its file; None when it has none (never one created)."""
+    from widgets import store
+    disk = state.disk_id(inst)
+    ver = store.version(disk) if store.has_state(disk) else None
+    if ver is None:
+        return None
+    got = _READ.get(disk)
+    if not got or got[0] != ver:
+        _READ[disk] = got = (ver, store.load(disk, {}))
+    return got[1]
 
 
 def _order(st: dict, data: dict) -> dict:
@@ -85,29 +104,29 @@ def _facts(app: str, inst: str, st: dict, known: dict) -> list[str]:
 
 def ordered(app, instance=None, known=None) -> dict:
     """`{field: value}` the app's ORDER gives each declared report field (plan estado-UI N1: the state is the widget's,
-    a screen confirms it): a field one order moves takes that order's value (`!` inverts a bool), one several move
-    takes what the app derives (`facts`); only a value of the field's type — a counter never fits — and nothing else."""
+    a screen confirms it): what the app derives for it (`facts`: it knows what is loaded), else the value of the one
+    order it follows (`!` inverts a bool); only a value of the field's type — a counter never fits — and nothing else."""
     app = decl.base(app)
     st = decl.of(app)
     spec, inst = decl.report_fields(st), str(instance or app)
     try:
-        from widgets import store
-        disk = state.disk_id(inst)
-        if not spec or not store.has_state(disk):
+        data = _stored(inst) if spec else None
+        if data is None:
             return {}
-        order = _order(st, store.load(disk, {}))
+        order = _order(st, data)
     except Exception as e:  # noqa: BLE001 — an unreadable store orders nothing
         logger.debug(f"state_render: the order of {inst} unreadable ({e!r})")
         return {}
-    derived, out = None, {}
+    derived, out = _derived(app, inst, st, known or {}), {}
     for f, sp in spec.items():
         keys = decl.follows_all(sp)
-        if len(keys) == 1:
+        if f in derived:                         # what the app derives for it first: it knows what is loaded
+            v = derived[f]
+        elif len(keys) == 1:
             v = order.get(keys[0].lstrip("!"))
             v = (not v if isinstance(v, bool) else None) if keys[0].startswith("!") else v
         else:
-            derived = _derived(app, inst, st, known or {}) if derived is None else derived
-            v = derived.get(f)
+            continue
         ok, v = decl.coerce(sp, v)
         if ok:
             out[f] = v

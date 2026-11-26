@@ -1580,3 +1580,5 @@ _PACKAGE_CEILINGS["nucleo/workers"] += 12    # same: the worker's `act state` ca
 _TOTAL_MAX += 117    # same, measured (the conversation's dead `screen` of NOW and the old SCREEN/FRONT readers went)
 _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-26 (plan estado-UI N1, the review): «at rest» is a screen's word — a surface nobody reported, with nothing ordered, is `?`
 _TOTAL_MAX += 2      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 70       # 2026-11-26 (plan estado-UI N1, the review's point 2): what is loaded is read with no screen — `facts(order, report, store)` for mensajeria, imagenes, documento and agenda, youtube's title an order, and a store parsed once per version of its file (`state_render._stored`)
+_TOTAL_MAX += 70     # same, measured
