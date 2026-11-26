@@ -125,4 +125,5 @@ JS_TOTAL_MAX += 2    # 2026-11-25 F-A (13.117): the ◷ row says what an act's r
 JS_TOTAL_MAX += 3    # 2026-11-25 (plan estado-UI S4, 4.508): the messages card reports the platform tab it shows and the mail folder on it (`widget.js` reportShown)
 JS_TOTAL_MAX += 3    # 2026-11-25 (plan estado-UI S4): the music card reports the title its player bar shows (`widget.js` reportScreen)
 JS_TOTAL_MAX += 8    # 2026-11-26 (plan estado-UI V3–V7, 4.633): a hidden card says only what it knows — the sheet forgets its passage, the gallery reports once mounted, the timer counts by the clock, the map forgets its zoom, the rail closes through the one close
-JS_TOTAL_MAX += 15   # 2026-11-26 (        ): the music card never pans sideways on any layout (a clipped frame, one-axis scrollers, cards as wide as their track) and Search raises no keyboard on a phone
+JS_TOTAL_MAX += 15   # 2026-11-26 (4.470): the music card never pans sideways on any layout (a clipped frame, one-axis scrollers, cards as wide as their track) and Search raises no keyboard on a phone
+JS_TOTAL_MAX += 30   # 2026-11-26 (4.470): the search shows what was found NUMBERED, the same rows the agent reads and `play_result` picks from (`foundPanel`), and a picked song plays by its title and its artist with the songs found after it as its queue

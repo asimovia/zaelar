@@ -5592,7 +5592,8 @@ DOMAINS: list[dict] = [
                                  "letterboxed (YouTube's barred thumbnail cropped, the video slot 16:9, a paused embed leaves "
                                  "the art); no «Unknown artist»; middle-truncated title; the queue a page; Search never opens "
                                  "on the playing query; 44 pt targets; the desktop geometry pinned unchanged",
-            "ch": UNIT, "paths": ["tests/browser/unit/musica/test_the_phone_card_fits_the_hand.py"]},
+            "ch": UNIT, "paths": ["tests/browser/unit/musica/test_the_phone_card_fits_the_hand.py",
+                                 "tests/browser/unit/musica/test_a_picked_song_is_its_title_and_its_artist.py"]},
         {"id": "4.471", "title": "YouTube on the phone at 393x852 (V2-876 P-24, V2-877 #6): one row of 44 pt chips that "
                                  "scrolls sideways (`data-hpan`, no ⋯; «Reproductor» is not a chip, its ⌄ goes back), Home "
                                  "reachable with what is loaded in the mini-player, the player 16:9 with 4 controls of 44 pt, the "

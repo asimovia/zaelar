@@ -227,7 +227,9 @@ export const CSS_LAYOUT = `
      a shelf, the filters) is its own sideways scroller; a column child never grows to its content's width. ── */
   .hb-mus2-root,.hb-mus2-viewhost,.hb-mus2,.hb-mus2-body,.hb-mus2-main{overflow:clip}
   .hb-mus2-scroll,.hb-mus2-qscroll{overflow-x:hidden;overscroll-behavior-x:none}
-  .hb-mus2-scroll:not(.mid):not(.player) > *,.hb-mus2-qscroll > *,.hb-mus2-sec > *{min-width:0;max-width:100%}
+  .hb-mus2-scroll:not(.mid):not(.player) > :not(.hb-mus2-stop),.hb-mus2-qscroll > *,.hb-mus2-sec > *{min-width:0;max-width:100%}
+  /* while he types on a phone the keyboard leaves half a screen: the sound notice steps aside, the results stay */
+  .L-mobile:has(.hb-mus2-sinp:focus) .hb-mus2-tapsound{display:none}
   /* a card of a grid or a shelf is as wide as its track: a long name is cut with an ellipsis, it never widens it */
   .hb-mus2-pl,.hb-mus2-face{min-width:0}
   .hb-mus2-pl > *{max-width:100%}
