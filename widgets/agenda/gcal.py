@@ -105,16 +105,21 @@ def repush(s, db: dict, limit: int = 5) -> bool:
         limit -= 1
         moved = True                                     # it went up, settled, or waits longer: all are stored
         if m.get("patchPending"):
-            patch_google(m)                              # patched in place; still pending on a refusal
-            (hold if m.get("patchPending") else settle)(m)
+            st: dict = {}
+            patch_google(m, st)                          # patched in place; still pending on a refusal
+            if m.get("patchPending"):                    # a wait that doubles only when Google answered no
+                hold(m, answered=str(st.get("reason") or "").startswith("refused"))
+            else:
+                settle(m)
             continue
+        answered = True
         try:
             pushed, _why = _push(s, dict(m), m.get("googleCalendarId") or cal)
         except Exception as e:  # noqa: BLE001 — it stays pending for the next try
             logger.debug(f"agenda: re-push of {m.get('title')!r} failed: {e!r}")
-            pushed = None
+            pushed, answered = None, False
         if pushed is None:
-            hold(m)
+            hold(m, answered=answered)
             continue
         pushed.pop("mirrorPending", None)
         settle(pushed)
@@ -288,22 +293,20 @@ def tick(ctx) -> None:
     from . import data as ag
     from .. import store
     # The round trip reads a COPY and holds no lock: it takes seconds, and a voice write must not wait for it.
-    if not due(_READ):                                     # Google refused the last read: it waits its next try
-        return
-    pulled = s.fetch(ag.load_db())
-    if not pulled.get("ok"):
-        hold(_READ, pulled.get("retry_after") or 0)
-        return
-    settle(_READ)
+    # A read Google refused waits its next try; the writes do not wait with it — each row has its own (`repush`).
+    pulled = s.fetch(ag.load_db()) if due(_READ) else None
+    if pulled is not None and not pulled.get("ok"):
+        hold(_READ, pulled.get("retry_after") or 0, answered=bool(pulled.get("status")))
+        pulled = None
+    elif pulled is not None:
+        settle(_READ)
     # The merge is one step with the rows as they are NOW (`store.mutating`, the contacts' lesson): merging into
     # the copy the pull started from erased the appointment dictated in between — and then noticed its Google
     # twin a second time as «fresh», leaving the first notice orphaned to ring over a moved or cancelled
     # appointment (agenda-appointment-lifecycle EN, 2026-11-06: jobs 207/208 for one row). CRIT-C4c.
     with store.mutating(ag.WIDGET_ID):
         db = ag.load_db()
-        res = s.merge(db, pulled)
-        if not res.get("ok"):
-            return
+        res = s.merge(db, pulled) if pulled is not None else {"ok": False}
         if repush(s, db):                                  # what Google refused before, offered again (V2-880)
             res["changed"] = True
         by_gid = {m.get("googleId"): m for m in db.get("meetings", []) if m.get("source") == "google"}
@@ -339,6 +342,7 @@ def on_calendar_connected() -> None:
         return
     from . import data as ag
     from .. import store
+    settle(_READ)                             # a new link is a new account state: the read asks at once
     with store.mutating(ag.WIDGET_ID):        # load → Google pass → save as ONE step, like the tick above
         _migrate_on_connect(s, ag, store)
 
@@ -379,4 +383,4 @@ def _migrate_on_connect(s, ag, store) -> None:
 
 # An edit's mirror and the wait owed after a refusal live beside the other mirror readings; reached here by every
 # caller (`gcal.patch_google`, `gcal.hold`).
-from .mirror import RETRY_CEIL_S, RETRY_FLOOR_S, _patch_series, _settled, due, hold, patch_google, settle  # noqa: E402,F401
+from .mirror import RETRY_CEIL_S, RETRY_FLOOR_S, RETRY_NO_ANSWER_S, _patch_series, _settled, due, hold, patch_google, settle  # noqa: E402,F401

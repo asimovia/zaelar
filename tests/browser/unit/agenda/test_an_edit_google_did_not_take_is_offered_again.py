@@ -220,3 +220,101 @@ def test_a_read_where_every_calendar_was_refused_is_a_refusal(monkeypatch):
     monkeypatch.setattr(gc, "list_events", lambda c, b, t, cid, **k: (
         {"ok": True, "events": []} if cid == "a" else {"ok": False, "status": 403, "error": "forbidden"}))
     assert service.fetch({"google": {}})["ok"] is True, "one calendar's refusal does not stop the others (V2-557)"
+
+
+class _ReadAndPatch(_Reader):
+    """The read is refused; the patch answers what `patch_ok` says."""
+
+    def __init__(self, answers, patch_ok=False):
+        super().__init__(answers)
+        self.patch_ok, self.patches = patch_ok, 0
+
+    def patch_event(self, meeting, changes):
+        self.patches += 1
+        return {"ok": True, "meeting": {**changes}} if self.patch_ok else {"ok": False, "status": 503, "error": "x"}
+
+
+def _store_rows(rows):
+    from widgets import store
+    from widgets.agenda import data as ag
+    db = ag.load_db()
+    db["meetings"] = rows
+    store.save(ag.WIDGET_ID, db)
+
+
+def _stored():
+    from widgets.agenda import data as ag
+    return ag.load_db()["meetings"]
+
+
+def test_the_writes_go_on_while_the_read_waits(gcal, monkeypatch):
+    refusal = {"ok": False, "status": 403, "error": "calendar not readable"}
+    s = _ReadAndPatch([refusal] * 9, patch_ok=True)
+    monkeypatch.setattr(gcal, "svc", lambda: s)
+    _store_rows([{**_row(), "patchPending": True}])
+    gcal.tick(_Ctx())
+    assert s.reads == 1 and s.patches == 1, "a refused read does not stop the edit Google still owes us"
+    s.patch_ok = False
+    _store_rows([{**_row(), "patchPending": True}])
+    gcal.tick(_Ctx())
+    assert s.reads == 1 and s.patches == 2, "while the read waits, the rows are still offered on their own wait"
+
+
+def test_a_reconnect_clears_the_read_s_wait(gcal, monkeypatch):
+    class _Linked:
+        def sync(self, db):
+            return {"ok": False, "error": "nothing to read"}
+    monkeypatch.setattr(gcal, "svc", lambda: _Linked())
+    gcal.hold(gcal._READ)
+    assert not gcal.due(gcal._READ)
+    gcal.on_calendar_connected()
+    assert gcal.due(gcal._READ) and gcal._READ == {}, "a new link reads at once, not after an old account's wait"
+
+
+def test_the_wait_is_bookkeeping_the_model_never_reads(gcal):
+    from widgets.agenda import details
+    seen = details.as_seen({**_row(), "patchPending": True, "retryAt": 1_900_000_060.0, "retryGap": 60})
+    assert "retryAt" not in seen and "retryGap" not in seen, seen
+    assert seen.get("patchPending") is True, "that Google does not have it yet stays visible"
+
+
+def test_a_wait_google_names_never_passes_the_ceiling(gcal):
+    st: dict = {}
+    gcal.hold(st, 10 ** 6)
+    assert st["retryAt"] - gcal.clock["t"] == gcal.RETRY_CEIL_S
+
+
+def test_no_answer_from_google_is_not_a_refusal(gcal, monkeypatch):
+    s = _Reader([{"ok": False, "error": "no pude hablar con Google Calendar: network unreachable"}] * 3)
+    monkeypatch.setattr(gcal, "svc", lambda: s)
+    for _ in range(3):
+        gcal.tick(_Ctx())
+        assert gcal._READ["retryAt"] - gcal.clock["t"] == gcal.RETRY_NO_ANSWER_S, "a short fixed retry"
+        assert "retryGap" not in gcal._READ, "the doubling is not lengthened by a missing network"
+        gcal.clock["t"] += gcal.RETRY_NO_ANSWER_S
+    cal = _Cal(refuse=False)
+    cal.patch_event = lambda m, c: (_ for _ in ()).throw(ConnectionError("network unreachable"))
+    db = {"meetings": [{**_row(), "patchPending": True}], "google": {}}
+    monkeypatch.setattr(gcal, "svc", lambda: cal)
+    gcal.repush(cal, db)
+    gcal.clock["t"] += gcal.RETRY_NO_ANSWER_S
+    gcal.repush(cal, db)
+    assert db["meetings"][0]["retryAt"] - gcal.clock["t"] == gcal.RETRY_NO_ANSWER_S and "retryGap" not in db["meetings"][0]
+
+
+@pytest.mark.parametrize("action,payload", [
+    ("update_meeting", {"title": "Lunch with Odile Varga", "notes": "bring the plans"}),
+    ("move_meeting", {"title": "Lunch with Odile Varga", "newTime": "15:00"}),
+])
+def test_an_edit_google_did_not_take_is_said_in_the_answer(gcal, monkeypatch, action, payload):
+    from widgets.agenda import data as ag
+    cal = _Cal(refuse=True)
+    monkeypatch.setattr(gcal, "svc", lambda: cal)
+    _store_rows([_row()])
+    res = ag.apply_action(action, payload)
+    assert cal.patches, "the edit went to Google"
+    assert res.get("mirror", {}).get("mirrored") is False and res["mirror"]["offer"] == "reconnect_calendar", res
+    assert str(res.get("message") or "").strip(), "said, never silent"
+    cal.refuse = False
+    _store_rows([_row()])
+    assert "mirror" not in ag.apply_action(action, payload), "taken: nothing to say"
