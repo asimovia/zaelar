@@ -49,10 +49,17 @@ def test_searching_for_a_video_asks_nobody_for_permission():
     assert A.classify(spec, "search") == A.FAST, "this is the modal that covered his loaded video"
 
 
+#: The measured `youtube:search` desc, as it stood when «manda» fired (a clause about `add_results`). The card's own
+#: desc no longer says it (V2-950 L1 dropped the queue invitation from `search`), so the evidence is kept here.
+_MEASURED_DESC = ("BUSCAR vídeos para elegir: pinta hasta n resultados NUMERADOS en el INICIO del widget (reemplaza la "
+                  "búsqueda anterior; NUNCA toca la cola ni el reproductor). Desde ahí: play_result reproduce uno, "
+                  "add_results los manda a la cola.")
+
+
 def test_a_verb_in_the_usage_guidance_no_longer_decides():
     """The word that fired was «manda», in a clause about `add_results`, not about `search`."""
-    assert "manda" in _manifest("youtube")["actions"]["search"]["desc"], \
-        "the prose that caused it is still there — the fix is that it no longer decides"
+    assert "manda" in _MEASURED_DESC, "the prose that caused it is still there — the fix is that it no longer decides"
+    assert not A._looks_irreversible("search", _MEASURED_DESC)
     assert not A._looks_irreversible("search", _manifest("youtube")["actions"]["search"]["desc"])
     # …and the action's OWN clause is still read in full
     assert A._looks_irreversible("pay", "Paga la reserva con la tarjeta guardada. Úsala cuando te lo pida.")
