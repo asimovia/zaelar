@@ -60,12 +60,15 @@ function drawView(el, data, ctx){
   let kind = (view.kind || "home").toLowerCase();
   if(kind === "nowplaying") kind = "now";                       // the pre-V2-717 spelling, never implemented
   if(kind !== "search") el._hbDraft = null;
-  el._hbFocusSearch = kind === "search" && (hadFocus || el._hbLastKind !== "search");
-  el._hbLastKind = kind;
   // The arrangement is read from the card's real box on EVERY draw (js/layout.js); a resize that crosses a
   // threshold redraws from the same data, so nothing that is playing, queued or selected is touched by it.
   const L = el._hbLayout = layoutOf(el);
   el._hbLayoutKey = L.key;
+  // A field that takes the focus on a phone raises the keyboard: opening Search there — by a tap on its tab, or by
+  // the agent while he speaks — never does it. The box keeps the focus it already had (a repaint under his typing),
+  // and on a desktop, where focus costs nothing, the face opens ready to type.
+  el._hbFocusSearch = kind === "search" && (hadFocus || (el._hbLastKind !== "search" && L.mode !== "mobile"));
+  el._hbLastKind = kind;
   if(kind === "queue" && (L.mode === "compact" || L.mode === "narrow")){
     // On a desktop window the queue is a layer over the player; the phone gives it the card (V2-876: a sheet there
     // half-covered the art).

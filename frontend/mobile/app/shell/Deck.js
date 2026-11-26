@@ -115,7 +115,7 @@ function injectStyles() {
   /* THE SCROLLER is a wrapper around the widget's own div, never the widget div itself: a widget.js does
      el.className="…" and would wipe any class we put on its root (same lesson as the desktop host). */
   .zm-scroll{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-    display:flex;flex-direction:column}
+    display:flex;flex-direction:column;overflow-x:hidden}   /* a card never pans sideways: a row that is wider is its own scroller */
   /* CONTENT STARTS AT THE TOP, AND EVERY CARD IS THE SAME BOX (V2-573, operator: «show widgets on top of the
      screen, aligned, try to use fixed sizes to all. on top widgets will have tabs if needed»).
      Until 2026-09-04 this was margin-block:auto, which VERTICALLY CENTRED anything shorter than the screen so a
