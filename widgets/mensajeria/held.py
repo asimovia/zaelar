@@ -83,10 +83,38 @@ def held(db: dict) -> list[dict]:
     out = []
     for k, d in (db.get("drafts") or {}).items():
         t = d.get("target") or {}
-        out.append({"key": k, "to": _shown(t),
+        out.append({"key": k, "to": _shown(t), "chatId": str(t.get("chatId") or t.get("to") or ""),
                     "platform": str(t.get("platform") or ""), "subject": str(t.get("subject") or ""),
                     "text": str(d.get("text") or ""), "at": float(d.get("at") or 0), "new": bool(t.get("new"))})
     return sorted(out, key=lambda r: -r["at"])
+
+
+#: How a row of OPEN names a held draft (`pending_work`: `<widget>:<key>`): the model copies it back as the key.
+_ROW_PREFIX = "mensajeria:"
+
+
+def to_discard(db: dict, *, contact: str = "", key: str = "") -> tuple[str | None, dict | None]:
+    """`(key, None)` of the held draft a discard names, or `(None, refusal)`. Named by its key (as the card's button
+    and his OPEN row give it) or by whom it goes to; unnamed, only when exactly ONE is held — two would be a guess
+    about which of his messages to throw away."""
+    drafts = db.get("drafts") or {}
+    key = str(key or "").strip()
+    key = key[len(_ROW_PREFIX):] if key.startswith(_ROW_PREFIX) and key not in drafts else key
+    if key:
+        found = key if key in drafts else None
+    elif str(contact or "").strip():
+        found = draft_for(db, str(contact))
+    else:
+        rows = held(db)
+        if len(rows) > 1:
+            return None, {"ok": False, "error": "which_draft", "asks": "which",
+                          "message": _say("several_drafts", "Several drafts are waiting: tell me whose to discard."),
+                          "held": [r["to"] for r in rows]}
+        found = rows[0]["key"] if rows else None
+    if found is None:
+        return None, {"ok": False, "error": "no_draft",
+                      "message": _say("no_draft_to_discard", "There is no draft to discard.")}
+    return found, None
 
 
 def scheduled(db: dict, now: float | None = None) -> list[dict]:
@@ -112,6 +140,11 @@ def cancel(db: dict, *, ref: str = "", contact: str = "", now: float | None = No
                 "message": _say("several_scheduled", "There are several scheduled sends: tell me which one to cancel."),
                 "scheduled": [str(o.get("name") or o.get("to") or "") for o in rows]}
     if not rows:
+        if (contact or not ref) and to_discard(db, contact=contact)[0]:
+            # what he named is a HELD draft, never scheduled: this act would find nothing and say nothing — the
+            # draft is dropped by `discard_draft`, the one act for it
+            return {"ok": False, "error": "is_a_draft", "use": "discard_draft",
+                    "message": _say("a_draft_not_a_scheduled_send", "That is a draft, not a scheduled send.")}
         return {"ok": False, "error": "nothing_scheduled", "message": _say("nothing_scheduled", "There is no scheduled send to cancel.")}
     gone = {id(o) for o in rows}
     for q in ("pending_send", "pending_reply"):

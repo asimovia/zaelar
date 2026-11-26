@@ -35,7 +35,22 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
         return _by_number(action, payload)
     if action in ("read", "dismiss"):
         return _message_by_number(payload)
+    if action in ("discard_draft", "cancel_send"):
+        return _held_row(action, payload)
     return None
+
+
+def _held_row(action: str, payload: dict) -> dict | None:
+    """A held draft dropped, or a scheduled send stopped: refused BEFORE the owner's queue when it names nothing there,
+    by the act's own reader on a copy (`held.cancel` edits the dict it is given). A queued act that finds nothing
+    answers nobody, and his «get rid of them» was told done while both drafts stayed."""
+    import copy
+    db = _d.load_db()
+    if action == "discard_draft":
+        key, refused = _d._held.to_discard(db, contact=str(payload.get("contact") or ""), key=str(payload.get("key") or ""))
+        return refused or {"ok": True, "result": {"will": "discard", "key": key}}
+    out = _d._held.cancel(copy.deepcopy(db), ref=str(payload.get("ref") or ""), contact=str(payload.get("contact") or ""))
+    return None if out.get("ok") else out
 
 
 def _named(payload: dict, ans: dict | None) -> dict | None:

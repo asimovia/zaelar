@@ -271,6 +271,9 @@ _DESTRUCTIVE_AND_FAST = {
     # V2-800 — stopping a send HE scheduled, before it leaves: it takes nothing back from anybody, and with two
     # scheduled and no name it refuses (`held.cancel`) instead of guessing which.
     ("mensajeria", "cancel_send"),
+    # 2026-11-26 (4.635) — dropping a draft HE asked to be dropped: nothing leaves, it is named by whom it goes to, and
+    # with two held and no name it asks which (`held.to_discard`). A second question after «get rid of them» is noise.
+    ("mensajeria", "discard_draft"),
 }
 
 

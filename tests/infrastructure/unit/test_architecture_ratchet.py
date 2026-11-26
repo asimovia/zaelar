@@ -1608,3 +1608,5 @@ _PACKAGE_CEILINGS["connectors"] += 30    # same (4.634): a platform's absolute u
 _TOTAL_MAX += 63     # same, measured
 _PACKAGE_CEILINGS["conversation"] += 2   # 2026-11-26 (13.107): only a line his voice JUST cut is a line a stop cuts (`Speaker.stop`, within `resume_cut_within_ms`) — an old one made a stop of nothing stand and the order close in silence
 _TOTAL_MAX += 10     # same, measured — with the stream clock that moves its origin back when a message maps past its arrival (`ear_feed.StreamClock`) and «stop all» with nothing running answered as a fact
+_PACKAGE_CEILINGS["widgets"] += 49       # 2026-11-26 (4.635): a held draft is dropped by ONE offered act (`discard_draft`, named by whom it goes to, `held.to_discard`), read back from the card's `held` rows, and `cancel_send` over a draft is refused before the owner's queue (`answers._held_row`)
+_TOTAL_MAX += 49     # same, measured
