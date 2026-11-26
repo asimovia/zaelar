@@ -203,8 +203,11 @@ def a_play_result(action: str, p: dict) -> dict:
     rows = found_rows()
     if not rows:
         return {"ok": False, "error": "no_results", "message": "There are no search results on the widget right now."}
-    # the row is named by its number, or by anything the list itself says of it: its uri, its name, who made it
-    ref = next((p[k] for k in ("item", "n", "name", "title", "owner") if p.get(k) not in (None, "")), None)
+    # the row is named by its number, or by anything the list itself says of it: its uri, its name, who made it. The
+    # declared field is `item`; the obvious other names of a row number (`index`, `position`, `number`) are the same
+    # reference through the same resolver — a model that says `index: 1` means the first row, not «which one?».
+    ref = next((p[k] for k in ("item", "n", "index", "position", "number", "name", "title", "owner")
+                if p.get(k) not in (None, "")), None)
     by_uri = next((n for n, r in enumerate(rows) if p.get("uri") and r.get("uri") == p["uri"]), None)
     i = by_uri if by_uri is not None else _rr.resolve(
         [{"title": r.get("name", ""), "channel": r.get("owner", "")} for r in rows], ref)

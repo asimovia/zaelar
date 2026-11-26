@@ -26,7 +26,8 @@ export let _ytReady = null, _ytEnded = null;
 // (`playerState`, `muted`, `volume`, the video it delivered) and our <audio> in its events; both are said through the
 // card's one state door with the protocol every card's player shares, and the engine answers the fact
 // `audio_blocked`: the tap row and the gesture unlock follow it.
-let _el = null, _frameNow = null, _blocked = false;
+let _el = null, _frameNow = null, _blocked = false, _frameBorn = 0, _frameStarted = false;
+const SILENT_MS = 5000;
 function _paintFacts(facts){
   const was = _blocked;
   _blocked = facts.indexOf("audio_blocked") >= 0;
@@ -35,7 +36,7 @@ function _paintFacts(facts){
   if(typeof _el._hbRedraw === "function") _el._hbRedraw();
 }
 const _P = playerReport({fields: ["playing", "playing_id", "muted", "volume"], forget: ["playing_id", "muted", "volume"],
-                         onFacts: _paintFacts, silentMs: 5000, quiet: () => !!_el && halted(_el._hbCtx)});
+                         onFacts: _paintFacts, silentMs: SILENT_MS, quiet: () => !!_el && halted(_el._hbCtx)});
 const _sound = (a) => ({muted: !!a.muted, volume: Math.round((a.volume || 0) * 100)});
 // INI-042 #53 — whether the page player PLAYS, as it says it (never the order): the bar's play face reads it, and a
 // change redraws the card. A new player has said nothing yet: it does not play.
@@ -65,13 +66,19 @@ if (typeof window !== "undefined" && !window.__hbMusicaYtBound){
     else if (d.event === "onStateChange" && Number(d.info) === 0 && _ytEnded) _ytEnded();   // 0 = ENDED
     else if (d.event === "onError" && _ytRefused) _ytRefused(String(d.info));   // 101/150 = embedding refused
     else if (d.event === "infoDelivery" && d.info && typeof d.info === "object"){
-      const info = d.info;
+      const info = d.info, was = _ytClock.at ? _ytClock.t : null;
       if (typeof info.currentTime === "number"){ _ytClock.t = info.currentTime; _ytClock.at = Date.now(); }
       if (typeof info.duration === "number" && info.duration > 0) _ytClock.d = info.duration;
       // a message still queued by a replaced player is not the current one's
       if (_frameNow && ev.source && ev.source !== window && ev.source !== _frameNow.contentWindow) return;
       const p = {}, st = info.playerState, vid = info.videoData && info.videoData.video_id;
+      if (st === 1 || st === 3) _frameStarted = true;
+      // A player still loading (-1 unstarted, 5 cued) has not been refused anything: its muted «not yet» is not the
+      // browser keeping it silent. Its word counts once it moves, or after `SILENT_MS` (the protocol's silence).
+      if ((st === -1 || st === 5) && !_frameStarted && Date.now() - _frameBorn < SILENT_MS) return;
       if (typeof st === "number") p.playing = st === 1 || st === 3;   // 3 = buffering: on its way to sound
+      // the song's own clock moving IS the song playing, whatever a stale state says
+      if (was !== null && typeof info.currentTime === "number" && info.currentTime - was > 0.2) p.playing = true;
       if (typeof info.muted === "boolean") p.muted = info.muted;
       if (typeof info.volume === "number") p.volume = Math.max(0, Math.min(100, Math.round(info.volume)));
       if (typeof vid === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(vid)) p.playing_id = vid;
@@ -242,7 +249,8 @@ export function syncYtPlayer(el, data, ctx){
   frame.addEventListener("load", () => ytStartListening(frame));
   host.appendChild(frame);
   el._hbFrame = frame; el._hbVid = yt.videoId; el._hbSeq = yt.cmd_seq;
-  _frameNow = frame; _replaced(ctx);               // a new song's player: the old one's word does not stand
+  _frameNow = frame; _frameBorn = Date.now(); _frameStarted = false;
+  _replaced(ctx);                                  // a new song's player: the old one's word does not stand
   el._hbSeekN = 0;
   const wake = () => {
     if(halted(ctx)){ ytPost(frame, "pauseVideo"); return; }   // re-read because `wake` runs in timeouts up to 2.6s

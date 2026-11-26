@@ -159,7 +159,12 @@ export function transport(data, ctx, np, cls){
     b.appendChild(svgEl(svg));
     if(title){ b.title = title; b.setAttribute("aria-label", title); }
     if(!np) b.disabled = true;
-    b.onclick = (e) => { e.stopPropagation(); fire(ctx, action, payload); };
+    const isTx = action in TX_ACTIONS;
+    if(isTx && tx.busy && (tx.busy === action || (action in TOGGLE && tx.busy in TOGGLE))){
+      b.classList.add("pending"); b.setAttribute("aria-busy", "true");
+    }
+    b.onclick = (e) => { e.stopPropagation();
+      if(isTx) tapTransport(ctx, action, payload, redrawOf(b)); else fire(ctx, action, payload); };
     return b;
   };
   const md = data.modes || {};
@@ -176,11 +181,58 @@ export function transport(data, ctx, np, cls){
   if(!modesOk) repB.disabled = true;
   ctrls.appendChild(shuf);
   ctrls.appendChild(mk(ICON_PREV, "previous", "", undefined, tt("previous", null, "Anterior")));
-  ctrls.appendChild(mk(playing ? ICON_PAUSE : ICON_PLAY, playing ? "pause" : "resume", "main", undefined,
-                       playing ? tt("pause", null, "Pausa") : tt("play", null, "Reproducir")));
+  // While a play/pause is on its way the face is HIS intent (the last one he tapped), not the player's last word.
+  const intent = (tx.want || tx.busy) in TOGGLE ? (tx.want || tx.busy) : "";
+  const showPause = intent ? intent === "resume" : playing;
+  ctrls.appendChild(mk(showPause ? ICON_PAUSE : ICON_PLAY, showPause ? "pause" : "resume", "main", undefined,
+                       showPause ? tt("pause", null, "Pausa") : tt("play", null, "Reproducir")));
   ctrls.appendChild(mk(ICON_NEXT, "next", "", undefined, tt("next", null, "Siguiente")));
   ctrls.appendChild(repB);
+  if(tx.err) ctrls.appendChild(h("div", "hb-mus2-taperr", tx.err));
   return {ctrls, mk};
+}
+
+// ── A TAP ON THE TRANSPORT ───────────────────────────────────────────────────────────────────────────────
+// A tap is a call to the server (`ctx.action` → `/widgets/musica/action` → the provider) and the player obeys only
+// when the new state comes back down. On a slow link both legs take seconds: a tap that shows nothing is tapped again,
+// six times, and every copy is replayed later in a burst. So the button shows the tap at once (`pending`, his intent
+// on the play/pause face), a transport call is never re-sent while one is in flight, play/pause taps made meanwhile
+// collapse into the LAST intent (sent once, only if it differs from what is already on its way), and a call that
+// fails or does not come back within `tx.timeoutMs` says so on the card.
+const TX_ACTIONS = {pause: 1, resume: 1, previous: 1, next: 1};
+const TOGGLE = {pause: 1, resume: 1};
+export const tx = {busy: "", want: "", err: "", timeoutMs: 8000};
+// The card's root, found while the tapped button is still in it: a redraw replaces the button, never the root.
+function redrawOf(b){
+  const root = b && b.closest ? b.closest(".hb-mus2-root") : null;
+  return () => { if(root && typeof root._hbRedraw === "function") root._hbRedraw(); };
+}
+export function tapTransport(ctx, action, payload, redraw){
+  const paint = () => { try{ if(redraw) redraw(); }catch(_){} };
+  tx.err = "";
+  if(tx.busy){
+    if(action in TOGGLE && tx.busy in TOGGLE) tx.want = action === tx.busy ? "" : action;   // the last intent wins
+    paint();
+    return null;                                     // never a second copy while the first is on its way
+  }
+  tx.busy = action; tx.want = "";
+  paint();
+  let over = false;
+  const done = (ok) => {
+    if(over) return;
+    over = true; clearTimeout(timer);
+    tx.busy = "";
+    const next = tx.want; tx.want = "";
+    if(!ok){ tx.err = tt("tap_failed", null, "El reproductor no ha respondido. Vuelve a tocar."); paint(); return; }
+    if(next && next !== action) tapTransport(ctx, next, undefined, redraw); else paint();
+  };
+  const timer = setTimeout(() => done(false), tx.timeoutMs);
+  let p;
+  try{ p = ctx.action(action, payload); }catch(_){ done(false); return null; }
+  if(p && typeof p.then === "function")
+    p.then((r) => done(!!r && r.ok !== false && !r.error), () => done(false));
+  else done(true);                                   // a host whose action answers nothing: nothing to wait for
+  return p;
 }
 
 // ── THE TRANSPORT ────────────────────────────────────────────────────────────────────────────────────────

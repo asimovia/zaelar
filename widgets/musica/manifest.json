@@ -114,7 +114,7 @@
       "hint": "puts on one search result, a playlist too",
       "desc": "pone UNO de los resultados que el widget encontró (la lista numerada del resumen): por su número, su nombre o su autor",
       "payload": {
-        "item": "número, nombre o autor del resultado"
+        "item": "el resultado: su número de la lista (1 = el primero), su nombre o su autor"
       },
       "sensitivity": "routine",
       "activation": true,
