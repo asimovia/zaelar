@@ -1,6 +1,7 @@
 {
   "id": "musica",
   "screens": "single",
+  "background": {"every": "5s"},
   "state": {
     "order": {"video": "yt.videoId", "paused": "yt.paused", "muted": "yt.muted", "volume": "yt.volume", "cmd": "yt.cmd_seq",
               "refused": "yt.player_error", "file": "local.src", "file_paused": "local.paused", "view": "view",

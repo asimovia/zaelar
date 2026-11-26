@@ -1585,3 +1585,5 @@ _TOTAL_MAX += 70     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 29       # 2026-11-26 (plan estado-UI X8): an event moved in Google moves its notice — `reminders.move_with` (the old one cancelled, the new one at the same lead) and the sync hands it the moved rows
 _PACKAGE_CEILINGS["connectors"] += 4     # same: `calendar.service.merge` hands back the notice of a row whose day or hour changed instead of carrying it over
 _TOTAL_MAX += 27     # same, measured (with the worker's read of a widget carrying its state line once)
+_PACKAGE_CEILINGS["widgets"] += 31       # 2026-11-26 (plan estado-UI X1): Spotify is read while someone looks — the music card's declared tick (`now_playing.tick`, stored only when it changed) and its line from that reading (`sound.facts`), never the page's stale song (`ordered(derived_only=…)`)
+_TOTAL_MAX += 31     # same, measured

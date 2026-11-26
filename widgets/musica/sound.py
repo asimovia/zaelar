@@ -15,16 +15,23 @@ contradicts an agent order and outlives `late_report.SETTLE_S`. Same class as th
 from __future__ import annotations
 
 from . import data as _d
+from . import now_playing as _np
 
 
-def facts(order: dict, report: dict) -> dict:
+def facts(order: dict, report: dict, store: dict | None = None) -> dict:
     """The derived facts the manifest declares, from what was ORDERED and what the page player REPORTS (V2-884 C1). A
     refused song is not a blocked browser (`refused`), and a field not yet confirmed is absent — never a value. And the
-    report field several orders move (`playing`) as its ORDER sets it, for the state line with no screen to confirm it."""
+    report field several orders move (`playing`) as its ORDER sets it, for the state line with no screen to confirm it
+    — or, when Spotify plays it rather than the page, as Spotify was last read (`spotify_seen`, X1)."""
     wanted = bool(order.get("video")) and not order.get("paused") and not order.get("muted") and not order.get("refused")
     plays = (bool(order.get("video")) and not order.get("paused") and not order.get("refused")) or \
         (bool(order.get("file")) and not order.get("file_paused"))       # what was ORDERED to sound (plan estado-UI N1)
-    return {"audio_blocked": wanted and (report.get("muted") is True or report.get("playing") is False), "playing": plays}
+    out = {"audio_blocked": wanted and (report.get("muted") is True or report.get("playing") is False), "playing": plays}
+    if store is not None and not _np.surface_acts(store):     # Spotify plays it, not the page: its last reading (X1)
+        seen = store.get("spotify_seen") or {}
+        out.pop("playing")
+        out.update({"playing": bool(seen.get("playing")), "title": str(seen.get("title") or "")[:60]} if seen else {})
+    return out
 
 
 #: The IFrame API's fatal codes (101/150 the owner refuses embedding, 100 removed, 2/5 broken) — the video card's set.

@@ -70,8 +70,29 @@ def _in_page(db: dict, connected: bool) -> bool:
 
 
 def surface_acts(db: dict) -> bool:
-    """The page's report is the card's state only while the page plays (`state_render._surface_acts`, V2-884)."""
+    """The page's report is the card's state only while the page plays (`state_render._surface_acts`, V2-884); else
+    its line is what Spotify was last read playing (`spotify_seen`, X1)."""
     return _in_page(db, bool(_spotify_status().get("logged_in")))
+
+
+def tick(ctx) -> None:
+    """X1 (plan estado-UI §12): what plays on Spotify, read while the card is on a screen or the session is ours, and
+    stored only when it changed (the track, whether it plays, the device): the save repaints the card and feeds its
+    state line (`sound.facts`). Its cadence is the manifest's `background` (5 s looking, 300 s with nobody,
+    `widgets/background.py`). The page player says itself: no call then, nor with nobody looking at a session not ours."""
+    from widgets import screen_doc, store
+    db = _d._load_db()
+    if _in_page(db, True) or not _spotify_status().get("logged_in"):
+        return
+    if not screen_doc.screens_of(_d.WID) and (db.get("source") or {}).get("provider") != "spotify":
+        return
+    np = _now_playing() or {}
+    seen = {k: np.get(k) for k in ("title", "artist", "playing", "device")} if np else {}
+    with store.mutating(_d.WID):              # the round trip held no lock; the save is one step with the rows now
+        db = _d._load_db()
+        if seen != (db.get("spotify_seen") or {}):
+            db["spotify_seen"] = seen
+            ctx.save(db)
 
 
 def _live_fields(db: dict, fresh_s: float = 0.0) -> dict:

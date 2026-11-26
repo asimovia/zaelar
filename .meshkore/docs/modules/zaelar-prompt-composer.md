@@ -171,7 +171,7 @@ the widget's store → its digest → `FRONT` (only while that card is in front)
 
 | Connector | External change | How it arrives today | State it updates | Not covered |
 |---|---|---|---|---|
-| Spotify (`connectors/spotify`, `widgets/musica/now_playing.py`) | he pauses, skips or moves device in Spotify | read on demand: `GET /me/player` when the music card's live fields are rebuilt (mount, save, `refresh`, a digest read; a reading ≤ 5 s old is reused) | `now_playing`, `elsewhere`, `here` (rebuilt, never stored) | no poll while the card is on screen, so the face stays on the old track; with the card not in front the model does not know |
+| Spotify (`connectors/spotify`, `widgets/musica/now_playing.py`) | he pauses, skips or moves device in Spotify | the music card's declared tick (`background` 5 s; 300 s with no screen) reads `GET /me/player` while the card is on a screen or the session is ours, and stores it only when it changed (`spotify_seen`: track, playing, device) — the save repaints the card; with nobody looking at a session not ours, no call | `spotify_seen`; `now_playing`, `elsewhere`, `here` rebuilt from it | nothing while looking; the state line says what Spotify plays (`sound.facts` reads `spotify_seen` when the page is not what sounds), never the page's stale song |
 | WhatsApp (`connectors/whatsapp`) | a message arrives | the bridge's socket queues it; drained every 5 s (`WA_POLL_INTERVAL`) | the inbox and its chat | — |
 | WhatsApp | he reads a chat on his phone | `chats.update` when the unread count reaches 0 | the chat's pending items | partial reads |
 | WhatsApp | he sends from his phone | observed outgoing messages join the thread | the thread | — |

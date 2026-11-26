@@ -115,11 +115,18 @@ def test_with_spotify_playing_the_page_says_nothing_beside_it(card, monkeypatch)
     store.save("musica", {"yt": {"videoId": "VID00000001", "title": "Dai Dai", "paused": True, "volume": 50},
                           "source": {"provider": "spotify", "device_id": "pc", "live": True}})
     md._np_last.update(at=0.0, np=None)
-    assert not _state_lines(widget_read.read("musica")), "no page line at all — not even «unreported»"
     page_player(monkeypatch)(playing=False, playing_id="VID00000001", muted=False, volume=50)
     block = widget_read.read("musica")
     assert "Elsewhere" in block and "Spotify" in block and "playing" in block, block
-    assert not _state_lines(block), f"the page's stale report spoke beside Spotify: {block}"
+    lines = _state_lines(block)
+    assert lines and not any("Dai Dai" in ln or "!playing" in ln for ln in lines), \
+        f"the page's stale report or order spoke beside Spotify: {block}"
+    class _Ctx:                                                     # X1: the tick stores what Spotify plays
+        def save(self, data):
+            store.save("musica", data)
+    md.tick(_Ctx())
+    assert any('playing (stop: pause), title="Elsewhere" (ordered)' in ln for ln in _state_lines(widget_read.read("musica"))), \
+        widget_read.read("musica")
     store.save("musica", {"yt": {"videoId": "VID00000001", "title": "Dai Dai", "volume": 50},
                           "source": {"provider": "youtube", "screen": "mobile:aa11"}})
     assert _state_lines(widget_read.read("musica")), "a song in the page: its report is the state again"
@@ -136,3 +143,30 @@ def test_disarm_a_page_line_beside_spotify_contradicts_it(card, monkeypatch):
     md._np_last.update(at=0.0, np=None)
     page_player(monkeypatch)(playing=False, playing_id="VID00000001", muted=False, volume=50)
     assert _state_lines(widget_read.read("musica")), "the disarm did not land"
+
+
+def test_spotify_is_read_while_someone_looks_and_stored_only_when_it_changes(card, monkeypatch):
+    """X1 (plan estado-UI §12): he pauses or skips in Spotify itself and the card, open, kept the old track. Its tick
+    reads Spotify while the card is on a screen or the session is ours, and stores the reading only when it changed
+    (the save repaints the card and feeds its line); nobody looking at a session not ours costs no call at all.
+    Disarm: the tick reads with nobody looking → red."""
+    import widgets.store as store
+    from tests.on_screen import show
+    from widgets.musica import now_playing as np_mod
+    calls, saved = [], []
+    reading = {"title": "Elsewhere", "artist": "Someone", "playing": True, "device": "Home computer"}
+    monkeypatch.setattr(np_mod, "_read_now_playing", lambda: calls.append(1) or dict(reading))
+
+    class _Ctx:
+        def save(self, data):
+            saved.append(dict(data.get("spotify_seen") or {}))
+            store.save("musica", data)
+    store.save("musica", {"source": {}})                         # Spotify plays, never our session, nobody looks
+    md.tick(_Ctx())
+    assert calls == [], "a reading with nobody looking at a session not ours"
+    show("desktop:x1", ["musica"])                               # he opens the card
+    md.tick(_Ctx())
+    md.tick(_Ctx())                                              # nothing changed: nothing stored again
+    reading.update(title="Another one", playing=False)           # he skips and pauses in Spotify
+    md.tick(_Ctx())
+    assert len(calls) == 3 and [s["title"] for s in saved] == ["Elsewhere", "Another one"], (calls, saved)

@@ -102,10 +102,11 @@ def _facts(app: str, inst: str, st: dict, known: dict) -> list[str]:
     return [n for n in names if got.get(n) is True]
 
 
-def ordered(app, instance=None, known=None) -> dict:
+def ordered(app, instance=None, known=None, *, derived_only: bool = False) -> dict:
     """`{field: value}` the app's ORDER gives each declared report field (plan estado-UI N1: the state is the widget's,
     a screen confirms it): what the app derives for it (`facts`: it knows what is loaded), else the value of the one
-    order it follows (`!` inverts a bool); only a value of the field's type — a counter never fits — and nothing else."""
+    order it follows (`!` inverts a bool); only a value of the field's type — a counter never fits — and nothing else.
+    `derived_only`: what the app derives alone, when its surface is not what acts (`_surface_acts`)."""
     app = decl.base(app)
     st = decl.of(app)
     spec, inst = decl.report_fields(st), str(instance or app)
@@ -122,7 +123,7 @@ def ordered(app, instance=None, known=None) -> dict:
         keys = decl.follows_all(sp)
         if f in derived:                         # what the app derives for it first: it knows what is loaded
             v = derived[f]
-        elif len(keys) == 1:
+        elif len(keys) == 1 and not derived_only:
             v = order.get(keys[0].lstrip("!"))
             v = (not v if isinstance(v, bool) else None) if keys[0].startswith("!") else v
         else:
@@ -263,7 +264,8 @@ def _surfaces(app: str, dev=None) -> list[dict]:
     from voice import screens
     from widgets import screen_doc
     spec, lives = decl.report_fields(decl.of(app)), screens.playing_on(app)    # a one-screen app: where it lives
-    out = [{**s, "reported": True} for s in read(app, dev=dev)["surfaces"]]
+    acts = _surface_acts(app)
+    out = [{**s, "reported": True} for s in read(app, dev=dev)["surfaces"]] if acts else []
     seen = {(s["dev"], s["instance"]) for s in out}
     bare = {"visible": True, "fields": {}, "pending": [], "unknown": list(spec), "facts": [], "at": 0.0,
             "away": True, "reported": False}
@@ -273,7 +275,7 @@ def _surfaces(app: str, dev=None) -> list[dict]:
     if not out and not dev:
         out.append({**bare, "dev": "", "instance": app})
     for s in out:
-        s["ordered"] = ordered(app, s["instance"], s["fields"]) if s["unknown"] else {}
+        s["ordered"] = ordered(app, s["instance"], s["fields"], derived_only=not acts) if s["unknown"] else {}
         s["vis"] = ("no-screen" if not s["dev"] else "hidden" if not s["visible"]
                     else screen_doc.vis(s["instance"], s["dev"]) or "visible")
     return [s for s in out if s["reported"] or s["ordered"]] or out[:1]   # a bare surface only when it is the line
@@ -281,7 +283,8 @@ def _surfaces(app: str, dev=None) -> list[dict]:
 
 def _surface_acts(app: str) -> bool:
     """An app may declare `surface_acts(store)` when something else can be acting (music on a provider's own device):
-    False = no line at all — never a stale one nor «unreported» — and its content says what plays (V2-884 audit P1)."""
+    False = the screens' reports are not its state: its line is what the app derives (music: what Spotify was last
+    read playing, X1), never a stale page report (V2-884 audit P1)."""
     try:
         import importlib
         from widgets import store
@@ -297,7 +300,7 @@ def clause(app, dev=None) -> str:
     «unreported»: what no screen confirms is what was ordered, marked so, and the head says how it is seen."""
     from voice import screens
     app = decl.base(app)
-    if not decl.report_fields(decl.of(app)) or not _surface_acts(app):
+    if not decl.report_fields(decl.of(app)):
         return ""
     spec, groups, surfaces = decl.report_fields(decl.of(app)), [], _surfaces(app, dev)
     if not surfaces:
