@@ -131,7 +131,35 @@ export function render(el, data, ctx){
       el._hbRO.observe(el);
     }
   }
+  if(isStale(el, data, ctx)) return;
   el._hbData = data; el._hbCtx = ctx;
-  syncYtPlayer(el, data, ctx);
+  syncPlayerOnce(el, data, ctx);
   drawView(el, data, ctx);
+}
+
+// A slow link to the phone delivers the card's data late, in a burst, and not always in order (each change is its own
+// fetch). Two rules keep the player on his LAST intent instead of replaying every step: a revision older than one
+// already drawn is dropped (`isStale`), and a song that REPLACES the one in the player waits `BURST_MS` — whatever
+// lands meanwhile joins it and only the newest is applied (`syncPlayerOnce`): a «previous» and a «next» that land
+// together never load the song in between. A command on the same song applies at once (its end state is the same).
+export const BURST_MS = 250;
+function isStale(el, data, ctx){
+  const r = data && data._rev;
+  if(!r || !r.epoch || !Number.isInteger(r.rev)) return false;
+  const seen = el._hbRevSeen;
+  if(seen && el._hbCtx === ctx && seen.epoch === r.epoch && r.rev < seen.rev) return true;
+  el._hbRevSeen = {epoch: r.epoch, rev: r.rev};
+  return false;
+}
+function syncPlayerOnce(el, data, ctx){
+  const vid = (data.yt || {}).videoId;
+  if(el._hbSyncTimer || (el._hbFrame && el._hbVid && vid && vid !== el._hbVid)){
+    if(!el._hbSyncTimer) el._hbSyncTimer = setTimeout(() => {
+      el._hbSyncTimer = null;
+      syncYtPlayer(el, el._hbData, el._hbCtx);
+      if(typeof el._hbRedraw === "function") el._hbRedraw();
+    }, BURST_MS);
+    return;
+  }
+  syncYtPlayer(el, data, ctx);
 }

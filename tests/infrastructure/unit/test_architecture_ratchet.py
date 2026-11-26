@@ -1610,3 +1610,5 @@ _PACKAGE_CEILINGS["conversation"] += 2   # 2026-11-26 (13.107): only a line his 
 _TOTAL_MAX += 10     # same, measured — with the stream clock that moves its origin back when a message maps past its arrival (`ear_feed.StreamClock`) and «stop all» with nothing running answered as a fact
 _PACKAGE_CEILINGS["widgets"] += 49       # 2026-11-26 (4.635): a held draft is dropped by ONE offered act (`discard_draft`, named by whom it goes to, `held.to_discard`), read back from the card's `held` rows, and `cancel_send` over a draft is refused before the owner's queue (`answers._held_row`)
 _TOTAL_MAX += 49     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 3        # 2026-11-26 (4.642): a music search row picked by its number under its obvious names (`index`, `position`, `number`) through the same resolver (`musica/browse.a_play_result`)
+_TOTAL_MAX += 3      # same, measured

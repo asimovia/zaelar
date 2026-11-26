@@ -75,6 +75,12 @@ export const CSS_PAGES = `  /* ── a page head (list, artist, album): cover, 
                      color:var(--hb-bg,#fff);align-items:center;justify-content:center;padding:0;
                      box-shadow:0 4px 12px rgba(0,0,0,.28)}
   .hb-mus2-cbtn.main svg{width:16px;height:16px}
+  .hb-mus2-cbtn.pending{opacity:.55;animation:hb-mus2-pend 1s ease-in-out infinite}
+  @keyframes hb-mus2-pend{50%{opacity:.25}}
+  .hb-mus2-barc{position:relative}
+  .hb-mus2-taperr{position:absolute;right:0;top:100%;white-space:nowrap;font-size:11px;color:#d93a3a}
+  .hb-mus2-barc.mini .hb-mus2-taperr{top:auto;bottom:100%;right:auto;left:0}
+  .hb-mus2-root:has(.hb-mus2-barc.big) .hb-mus2-barc.mini .hb-mus2-taperr{display:none}
   .hb-mus2-cbtn.main:hover{color:var(--hb-bg,#fff);opacity:.88}
   .hb-mus2-cbtn:disabled{opacity:.32;cursor:default;pointer-events:none}
   /* the volume, always visible: where it is, clickable, draggable — the same rail drawing as the progress */
