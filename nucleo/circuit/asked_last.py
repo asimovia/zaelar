@@ -29,7 +29,9 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "", *, turn: str =
 
 def last(ask_id: str) -> bool:
     """Is `ask_id` the last thing he was told? False when it was never noted in this process (a restart: fail closed),
-    when a question of the asker came after it, or any line of ours of another turn than the one that told it last."""
+    when a question of the asker came after it, any line of ours of another turn than the one that told it last, or
+    when that turn is the one now answering — a question handed back or reused in this batch was said AFTER his words
+    (V2-950 C2: a «yes» said before it, chained by the model, ran the delete)."""
     ask_id = str(ask_id or "")
     with _LOCK:
         told = sorted(_TOLD, key=lambda t: t[0])
@@ -37,7 +39,18 @@ def last(ask_id: str) -> bool:
     if not ask_id or not mine:
         return False
     turn = told[mine[-1]][2]            # the turn that told it last: its own reply voices it again
+    if turn and turn == _current():     # told in the very turn now answering: his words came BEFORE it (C2)
+        return False
     return not any((t[1] and t[1] != ask_id) or (not t[1] and (not turn or t[2] != turn)) for t in told[mine[-1] + 1:])
+
+
+def _current() -> str:
+    """The turn now running ("" when none): a question said in it cannot have been heard before his words of it."""
+    try:
+        from nucleo.conversation_host import turns
+        return str(turns.current() or "")
+    except Exception:  # noqa: BLE001 — no turn known: the rule falls back to the lines it holds
+        return ""
 
 
 def reset() -> None:   # tests

@@ -133,17 +133,32 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
         return "", ""
 
 
-def open_for_widget(wid: str) -> dict | None:
+def _same_act(wid: str, action: str, payload: dict | None, retained: dict) -> bool:
+    """Is the retained act the one asked again? Its action, and the fields its manifest DECLARES compared without case
+    — a loose key the model adds («confirmar: true») is not another act; another selector value (another list) is."""
+    if action and str(retained.get("action") or "") != action:
+        return False
+    if payload is None:
+        return True
+    from widgets import effects
+    declared = (((effects._manifest(base(wid)).get("actions") or {}).get(action) or {}).get("payload") or {})
+    held = retained.get("payload") or {}
+    return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
+
+
+def open_for_widget(wid: str, action: str = "", payload: dict | None = None) -> dict | None:
     """The open consent question an act of card `wid` waits on (its row, ask_id and options), or None — what the
     card's own Yes/No button answers (`POST /widgets/{id}/confirm`), so the button and the voice answer ONE question.
-    `wid` may be a native surface's reserved id (the Clusters tab)."""
+    `wid` may be a native surface's reserved id (the Clusters tab). With `action` (and `payload`), only a question
+    held for THAT act (`_same_act`): what a repeated act reuses instead of opening a second row (V2-950 C2)."""
     try:
         from nucleo.circuit import asker
         from nucleo.cli import worker_api
         for a in sorted(worker_api.open_asks(), key=lambda a: -int(a.get("since") or 0)):
             art = asker.artefact(a["task_id"])
-            if art.get("inline") and art.get("consent") == "ask_consent" \
-                    and base((art.get("retained") or {}).get("widget")) == base(wid):
+            ret = art.get("retained") or {}
+            if art.get("inline") and art.get("consent") == "ask_consent" and base(ret.get("widget")) == base(wid) \
+                    and _same_act(wid, action, payload, ret):
                 return {**a, "options": [str(o) for o in (art.get("options") or [])]}
     except Exception as e:  # noqa: BLE001
         note(e)
