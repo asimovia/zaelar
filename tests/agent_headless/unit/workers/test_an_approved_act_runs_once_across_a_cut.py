@@ -27,6 +27,7 @@ from nucleo.cli import worker_api
 from nucleo.cli import worker_api_answer as wa
 from nucleo.conversation_host import mouth
 from nucleo.switchboard import board
+from tests.agent_headless.unit.heard import he_speaks
 from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
     _held, _lang, _say_to, door)
 from tests.agent_headless.unit.workers.test_an_irreversible_act_waits_for_his_yes_on_its_row import (  # noqa: F401
@@ -64,6 +65,7 @@ def _voiced_then_yes(monkeypatch, a: dict, lang: str):
     monkeypatch.setattr(mouth, "trace_of", lambda order: "t-said")
     mouth._ours(time.monotonic(), True, f"ask:{a['ask_id']}", SimpleNamespace(text="q", request_id="r"))
     monkeypatch.setattr(turns, "current", lambda: "t-his-yes")
+    he_speaks()                                                      # his «Sí» begins after it sounded (P3)
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: asyncio.run(worker_api.answer(a, t, choice=c)))
     p = {"key": a["task_id"], "dispatch": "", "title": "q", "state": board.WAITING, "question": a["question"],
          "ask_id": a["ask_id"], "since": 1}

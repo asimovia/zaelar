@@ -76,8 +76,9 @@ def asked(row, monkeypatch):
         m._ACTS["c1"] = {"uid": "row-1", "task_id": "t1", "question": "¿Se lo mando a Raquel?", "state": "pending",
                          "retained": {"action": "widget_data", "payload": {"action": "send_to"}}}
         from nucleo.circuit import asked_last
+        from tests.agent_headless.unit.heard import heard
         asked_last.reset()
-        asked_last.ours(0.0, 0.0, True, "c1")                    # put on his screen, as `asker.ask` notes it
+        heard("c1")                                              # delivered by the mouth, then his words
         asyncio.run(wa.answer("c1", text, resume=False, choice=choice))
         return ("ran" if ran else "declined" if declined else "neither")
     yield say

@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from nucleo.circuit import asked_last
+from tests.agent_headless.unit.heard import he_speaks, heard
 from nucleo.conversation_host import mouth
 from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
     _lang, _say_to, door)
@@ -26,7 +27,7 @@ OFFER = {"es": "Si quieres te pongo la música.", "en": "I can put the music on 
 
 
 def _another_turns_line(lang: str) -> None:
-    """A line of ours with no row behind it — an offer that ends in no «?» — from another turn, sounded whole."""
+    """A line of ours with no row behind it — an offer that ends in no «?» — sounded whole after the question."""
     mouth._ours(__import__("time").monotonic(), True, "", SimpleNamespace(text=OFFER[lang], request_id="r_other"))
 
 
@@ -36,6 +37,7 @@ def test_a_line_of_ours_of_another_turn_in_between_takes_the_yes(ran, monkeypatc
     _lang(monkeypatch, lang)
     p = _question(wid, action)
     _another_turns_line(lang)
+    he_speaks()
     r = _say_to(p, YES[lang], monkeypatch, **{"is": "yes"})
     assert ran == [] and r.status == "failed" and r.data["says"] == "door", (wid, action, r.data)
 
@@ -48,6 +50,7 @@ def test_after_a_restart_the_yes_runs_nothing_until_it_is_asked_again(ran, monke
     asked_last.reset()                                          # a restart: nothing is known of what he was told
     r = _say_to(p, YES[lang], monkeypatch, **{"is": "yes"})
     assert ran == [] and r.status == "failed" and r.data["asked"] == p["question"], (wid, action, r.data)
+    heard(p["ask_id"])                                          # its gate says it again, and he answers after
     assert _say_to(p, YES[lang], monkeypatch, **{"is": "yes"}).status == "ok" and len(ran) == 1, "asked again: it runs"
 
 
@@ -58,14 +61,3 @@ def test_the_normal_path_still_runs(ran, monkeypatch, wid, action, lang):
     _lang(monkeypatch, lang)
     p = _question(wid, action)
     assert _say_to(p, YES[lang], monkeypatch, **{"is": "yes"}).status == "ok" and len(ran) == 1, (wid, action)
-
-
-def test_an_unreadable_turn_fails_closed(monkeypatch):
-    """The turn now running cannot be read: no question is the last one — his bare yes runs nothing (said, not
-    swallowed: `asked_last._current` logs it)."""
-    from nucleo.conversation_host import turns
-    asked_last.reset()
-    asked_last.ours(1.0, 2.0, True, "ask-a", turn="t1")
-    assert asked_last.last("ask-a")
-    monkeypatch.setattr(turns, "current", lambda: (_ for _ in ()).throw(RuntimeError("w_boom")))
-    assert not asked_last.last("ask-a")

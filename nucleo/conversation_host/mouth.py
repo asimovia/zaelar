@@ -125,7 +125,6 @@ def _ours(start: float, whole: bool, key: str = "", order=None) -> None:
     it may be asked (`circuit/asked_last.ours`) — a line of another turn displaces a pending question, whatever it says."""
     try:
         from nucleo.circuit import asked_last
-        asked_last.ours(start, time.monotonic(), whole, getattr(order, "asks", "") or ask_of(key),
-                        turn=trace_of(order) if order is not None else "")
+        asked_last.ours(start, time.monotonic(), whole, getattr(order, "asks", "") or ask_of(key))
     except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")
