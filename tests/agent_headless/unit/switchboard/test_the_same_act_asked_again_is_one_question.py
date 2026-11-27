@@ -17,6 +17,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.agent_headless.unit.heard import he_speaks, heard, told
+
 from nucleo.cli import worker_api
 from nucleo.conversation_host import acts_widget, mouth
 from nucleo.request import consent_ask
@@ -63,13 +65,17 @@ def _payload(wid: str, action: str, value: str = "W_Uno") -> dict:
 def test_asked_again_it_is_the_same_question_and_his_next_yes_runs_it_once(ran, asks, monkeypatch, wid, action, lang):
     _lang(monkeypatch, lang)
     pay = _payload(wid, action)
-    assert acts_widget._ask(wid, action, dict(pay)).status == "ok"
+    first = acts_widget._ask(wid, action, dict(pay))
+    assert first.status == "ok"
+    heard(first.data["ask_id"])
     mouth._ours(__import__("time").monotonic(), True, "", SimpleNamespace(text="w_x", request_id="r_other"))
+    he_speaks()
     r = _say_to(_process(wid, action), YES[lang], monkeypatch, **{"is": "yes"})
-    assert ran == [] and r.status == "failed", "C1: a line of another turn came in between — nothing runs"
+    assert ran == [] and r.status == "failed", "C1: a line of ours came in between — nothing runs"
     again = acts_widget._ask(wid, action, {**{k: v.upper() for k, v in pay.items()}, "confirmar": True})
     assert again.status == "ok" and again.data["asked"] == f"Shall I {action}?"
     assert len(_open(wid, action)) == 1, "the same act asked again opens no second row"
+    heard(again.data["ask_id"])                              # its gate said it again; he answered after
     assert _say_to(_process(wid, action), YES[lang], monkeypatch, **{"is": "yes"}).status == "ok"
     assert len(ran) == 1, (wid, action, ran)
 
@@ -85,17 +91,16 @@ def test_another_selector_is_another_question(ran, asks, monkeypatch, wid, actio
 @pytest.mark.parametrize("wid, action", ASKED)
 def test_a_yes_in_the_batch_that_says_it_again_runs_nothing_and_the_next_turn_runs_it(ran, asks, monkeypatch, wid,
                                                                                     action, lang):
-    """The Advisor's condition on C2: the act reused (or handed back) in a batch is said AFTER his words of that batch,
-    so the model's chained `task_say` with his earlier «Sí.» runs nothing; his «Sí.» of the next turn runs it once."""
-    from nucleo.conversation_host import turns
+    """C2, now by causality (P3): the act reused (or handed back) in a batch is said AFTER his words of that batch
+    began, so the model's chained `task_say` with his earlier «Sí.» runs nothing; his «Sí.» begun after it runs it once."""
     _lang(monkeypatch, lang)
     pay = _payload(wid, action)
-    monkeypatch.setattr(turns, "current", lambda: "t1")
-    acts_widget._ask(wid, action, dict(pay))
+    heard(acts_widget._ask(wid, action, dict(pay)).data["ask_id"])
     mouth._ours(__import__("time").monotonic(), True, "", SimpleNamespace(text="w_x", request_id="r_other"))
-    monkeypatch.setattr(turns, "current", lambda: "t2")      # his «Sí.» arrives; the model asks the act again first
-    acts_widget._ask(wid, action, dict(pay))
+    he_speaks()                                              # his «Sí.» begins; the model asks the act again first
+    again = acts_widget._ask(wid, action, dict(pay))
+    told(again.data["ask_id"])                               # its gate says it — after his words began
     r = _say_to(_process(wid, action), YES[lang], monkeypatch, **{"is": "yes"})
-    assert ran == [] and r.status == "failed", "said again in this very batch: his yes came before it"
-    monkeypatch.setattr(turns, "current", lambda: "t3")      # his next words
+    assert ran == [] and r.status == "failed", "said again after his words began: his yes came before it"
+    he_speaks()                                              # his next words
     assert _say_to(_process(wid, action), YES[lang], monkeypatch, **{"is": "yes"}).status == "ok" and len(ran) == 1

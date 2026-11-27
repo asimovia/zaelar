@@ -107,9 +107,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
             from widgets import contract
             payload = contract.fold_aliases(base(wid), action, dict(payload or {}))
         if wid and (same := open_for_widget(wid, action, payload, op=op)) is not None:
-            from nucleo.circuit import asked_last        # the asker says it again: the last question he is told
-            asked_last.said_now(str(same["ask_id"]))
-            return str(same["task_id"]), str(same["ask_id"])
+            return str(same["task_id"]), str(same["ask_id"])     # said again by its gate: the mouth notes it then
         from nucleo.request import model as _rq
         row = row or (_rq.opened(wid, action, text=text) if text or _rq.current() else "") or _own_row(
             wid, action, text or question)

@@ -92,6 +92,8 @@ def listen(kind: str, label: str, p: dict) -> None:
             _keep(_env_iv, str(refs.get("env") or ""), str(refs["iv"]))
         from nucleo import his_words                # his words are his from the moment his entry is accepted: a
         his_words.note(str(p.get("text") or ""))     # door inside his turn (the map, on his behalf, consent) reads them
+        from nucleo.circuit import asked_last        # when he BEGAN: a question that ended after it is not answered
+        asked_last.began((p.get("onset_ms") or 0) / 1000)
         if p.get("kind") == "user.text":             # a line he TYPED, known as such in THIS process: the voice's own
             from voice import attention              # stamp lives in its process (V2-891), and a typed yes was judged
             attention.note_typed(text=str(p.get("text") or ""))   # by his last spoken onset (2026-11-24)

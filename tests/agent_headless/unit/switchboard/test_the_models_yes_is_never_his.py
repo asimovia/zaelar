@@ -18,6 +18,8 @@ import pathlib
 
 import pytest
 
+from tests.agent_headless.unit.heard import heard
+
 from nucleo.cli import worker_api
 from nucleo.switchboard import board
 from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
@@ -54,6 +56,7 @@ def _question(wid: str, action: str) -> dict:
     from nucleo.request import consent_ask
     row, ask = consent_ask.ask_consent(wid, action, {}, f"Shall I {action}?")
     assert row and ask, (wid, action)
+    heard(ask)                                              # the gate said it and he spoke after
     return {"key": row, "dispatch": "", "title": action, "state": board.WAITING, "question": f"Shall I {action}?",
             "ask_id": ask, "since": 1}
 

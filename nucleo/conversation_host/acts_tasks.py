@@ -240,8 +240,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
-    from nucleo.circuit import asked_last, asker
-    asked_last.said_now(str(p.get("ask_id") or ""))      # handed back to be said again in THIS turn (C1)
+    from nucleo.circuit import asker                       # said again by its gate: the mouth notes it then
     return ToolResult("failed", {**out, "asked": p["question"], "ask_id": str(p.get("ask_id") or ""), "says": "door",
                                  "answers": list(asker.artefact(str(p.get("key") or "")).get("options") or [])})
     # still open: the gate says its question again, tied to its row — never an instruction to the model to say it

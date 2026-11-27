@@ -97,8 +97,8 @@ class Inbox:
                            text=getattr(env.body, "text", None))
                 return Admission(None, "duplicate")
             # his words travel with their acceptance: the host's record, wall and turns write them from here
-            self._emit("accepted", env, trace=trace, **({"text": env.body.text} if env.kind in (
-                EnvelopeKind.USER_UTTERANCE, EnvelopeKind.USER_TEXT) else {}))
+            self._emit("accepted", env, trace=trace, **({"text": env.body.text, "onset_ms": env.onset_ms} if env.kind in (
+                EnvelopeKind.USER_UTTERANCE, EnvelopeKind.USER_TEXT) else {}))   # when he BEGAN: what a question ends before
             extra = admit(tx, env) if admit is not None else None
             disposition = self._route(tx, env, now)
         return Admission(env, disposition, extra)

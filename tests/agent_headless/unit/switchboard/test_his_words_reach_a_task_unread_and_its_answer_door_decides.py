@@ -18,6 +18,7 @@ from memory import db as memdb
 from memory import embeddings as mememb
 from memory import tasks_store as ts
 from nucleo.circuit import asked_last, asker
+from tests.agent_headless.unit.heard import he_speaks, heard, told
 from nucleo.cli import worker_api, worker_api_answer, worker_api_resume
 from nucleo.switchboard import act, board
 
@@ -55,8 +56,8 @@ def _held(uid: str, question: str = "Shall I create the group «Trip» with Quin
     rec = SimpleNamespace(task_id=uid.split("-")[-1], uid=uid, native_sid="s-" + uid, waiting_on="", ask="",
                           ask_corr="", parked=False)
     from nucleo.request.consent_ask import yes_no
-    return worker_api._register_ask(rec, question, action="widget_data", options=yes_no(),
-                                    retained={"action": "widget_data", "payload": {"note": uid}})
+    return heard(worker_api._register_ask(rec, question, action="widget_data", options=yes_no(),
+                                          retained={"action": "widget_data", "payload": {"note": uid}}))
 
 
 def _lang(monkeypatch, lang: str) -> None:
@@ -136,9 +137,9 @@ def _inline(uid: str = "b0-9") -> str:
     now = int(time.time())
     ts.task_put({"id": uid, "goal": "delete the widget Trips", "state": "running", "created_at": now, "started_at": now})
     from nucleo.request.consent_ask import yes_no
-    return asker.ask(uid, {"ask_id": uid + "-q", "corr_id": uid + "-q", "uid": uid, "task_id": "", "inline": True,
-                           "consent": "ask_consent", "question": "Shall I delete the widget Trips?", "answer": "",
-                           "result": None, "said": True, "options": yes_no(), "retained": {"kind": "delete"}})
+    return heard(asker.ask(uid, {"ask_id": uid + "-q", "corr_id": uid + "-q", "uid": uid, "task_id": "", "inline": True,
+                                 "consent": "ask_consent", "question": "Shall I delete the widget Trips?", "answer": "",
+                                 "result": None, "said": True, "options": yes_no(), "retained": {"kind": "delete"}}))
 
 
 @pytest.mark.parametrize("words", ["ok, delete it", "wait, which one was that?"])
@@ -283,18 +284,41 @@ def test_the_mouth_notes_the_question_a_line_of_ours_voiced(monkeypatch, heard_c
     v.ack(SayStarted("s_1", 1))
     v.ack(SayEnded("s_1", "played" if whole else "cut", heard_chars, 2, "holder"))
     wall._reset_for_tests()
+    he_speaks()
     assert asked_last.last("ask-m") and not asked_last.last("ask-earlier")
 
 
-def test_a_line_of_ours_displaces_a_question_only_from_another_turn(monkeypatch):
-    """V2-950 C1: the reply of the turn that asked voices its own question; any line of ours of ANOTHER turn — a
-    result, an offer, whatever it says — is what he heard last, and a bare yes after it is not this question's."""
+def test_any_line_of_ours_after_the_question_displaces_it(monkeypatch):
+    """V2-950 C1, P3: the gate says the question and the run ends; any line of ours delivered after it — a result, an
+    offer, whatever it says — is what he heard last, and a bare yes after it is not this question's."""
     asked_last.reset()
-    asked_last.ours(1.0, 2.0, True, "ask-a", turn="t1")
-    asked_last.ours(3.0, 4.0, True, turn="t1")             # the same turn's reply, saying the question
+    heard("ask-a")
     assert asked_last.last("ask-a")
-    asked_last.ours(5.0, 6.0, True, turn="t2")             # «still on it», of another turn
+    told("")                                               # «still on it»
+    he_speaks()
     assert not asked_last.last("ask-a")
+
+
+def test_a_yes_that_began_before_the_question_ended_is_not_its_answer(monkeypatch):
+    """V2-950 P3, the causality that replaces the same-turn rule: words of his already on their way when the question
+    sounded are not its answer — they began before it ended; words begun after it are."""
+    import time as _t
+    asked_last.reset()
+    asked_last.began(_t.time() - 1.0)                      # he began speaking…
+    told("ask-a")                                          # …and the question ended after that
+    assert not asked_last.last("ask-a")
+    he_speaks()
+    assert asked_last.last("ask-a")
+
+
+def test_a_question_created_but_never_delivered_is_never_the_last(door):
+    """Only the mouth notes: the asker creating a row tells him nothing (disarm: note at creation → red)."""
+    from nucleo.cli import worker_api as _wa
+    rec = SimpleNamespace(task_id="9", uid="b0-9x", native_sid="s-b0-9x", waiting_on="", ask="", ask_corr="", parked=False)
+    from nucleo.request.consent_ask import yes_no
+    ask = _wa._register_ask(rec, "Shall I?", action="widget_data", options=yes_no(), retained={"action": "widget_data"})
+    he_speaks()
+    assert not asked_last.last(ask)
 
 
 def test_only_a_question_notice_names_an_ask():
