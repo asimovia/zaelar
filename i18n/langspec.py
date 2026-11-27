@@ -67,8 +67,9 @@ class LangSpec:
     #: the operator hears: the action did not run, and it is worth saying again rather than doing it blind.
     #: V2-879 — a card act whose call filled none of its declared slots: nothing was done, and the turn says so.
     widget_slots_unfilled: str = ""
-    #: a field whose action declares its values got one it does not hold (`widgets.contract.value_unknown`)
-    widget_value_unknown: str = ""
+    #: the call named something its act does not declare: a value outside its set ({options}: its values) or a field
+    #: it does not read (`widgets.contract.undeclared`, V2-950 S0)
+    widget_undeclared: str = ""
     #: V2-883 — a periodic job the order names and the scheduler does not hold (`{options}`: the ones it does), none
     #: at all, or a schedule that never parsed: the mouth says it instead of «done».
     cron_no_match: str = ""
@@ -221,6 +222,8 @@ class LangSpec:
     #: V2-931 — a send's ONE confirmation, asked by the exit door when the worker has it ready ({who}: his contact).
     send_ready_confirm: str = ""
     asked_again_unconfirmed: str = ""   # V2-950 E1: an approved act cut while it ran is asked again, saying so
+    send_when: str = ""         # « mañana a las 10:12»: a send asked for later says when ({day}, {hm})
+    send_when_date: str = ""    # « el jueves 4 a las 10:12»: the same, three days or more ahead ({date}, {hm})
     #: V2-931 — the RECORD line of an answered confirmation, said to him («You confirmed with a yes»; `{name}` may still appear: his first name, else `operator_generic`).
     ask_confirmed: str = ""
     ask_refused: str = ""

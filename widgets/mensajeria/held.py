@@ -59,6 +59,22 @@ def when(payload: dict, now: float | None = None) -> tuple[float, str]:
     return ts, ""
 
 
+def said_when(payload: dict, now: float | None = None) -> str:
+    """When a send asked for later leaves, in his language — « mañana a las 10:12», « el jueves 4 a las 10:12» (the
+    pack's `send_when`/`send_when_date` and day words); "" for a send that leaves now."""
+    ts, _bad = when(payload, now)
+    if not ts:
+        return ""
+    from i18n import langs
+    L = langs.current_language()
+    d, n = datetime.fromtimestamp(ts), (datetime.fromtimestamp(ts).date() - datetime.fromtimestamp(now or time.time()).date()).days
+    if n < 3:
+        return str(L.send_when or "").format(day=(L.day_today, L.day_tomorrow, L.day_after_tomorrow)[n], hm=d.strftime("%H:%M"))
+    wd = tuple(L.weekdays or ())
+    return str(L.send_when_date or "").format(date=f"{wd[d.weekday()]} {d.day}" if len(wd) == 7 else d.strftime("%d/%m"),
+                                              hm=d.strftime("%H:%M"))
+
+
 def _shown(t: dict) -> str:
     """Who a held message goes to, by his card's name when one holds that chat."""
     from widgets.chat_names import name_of

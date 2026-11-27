@@ -88,11 +88,16 @@ def test_a_send_to_an_address_is_met_by_the_row_that_keeps_that_address():
     row = {"ref": "s1", "name": "Quinn", "chatId": "quinn@example.com", "platform": "email", "state": "sent"}
     for action in ("forward", "send_to"):
         for contact in ("quinn@example.com", "Quinn", "Quinn (quinn@example.com)"):
-            where = spec._fill(spec.template_of("mensajeria", action), {"contact": contact})["where"]
+            where = spec._fill(_outbox(spec.template_of("mensajeria", action)), {"contact": contact})["where"]
             assert rows.matches(row, where), (action, contact, where)
-        where = spec._fill(spec.template_of("mensajeria", action), {"contact": "rowan@example.com"})["where"]
+        where = spec._fill(_outbox(spec.template_of("mensajeria", action)), {"contact": "rowan@example.com"})["where"]
         assert not rows.matches(row, where), "another address is another send"
-        quinn = spec._fill(spec.template_of("mensajeria", action), {"contact": "Quinn"})["where"]
+        quinn = spec._fill(_outbox(spec.template_of("mensajeria", action)), {"contact": "Quinn"})["where"]
         assert not rows.matches({**row, "state": "queued"}, quinn), "V2-847: a row still in the queue has not left"
     assert not rows.matches(row, {"name|chatId!": "Quinn"}), "a negative over several fields: every one must differ"
     assert rows.matches(row, {"name|chatId!": "Rowan"})
+
+
+def _outbox(template: dict) -> dict:
+    """The outbox branch of a send's end state (`send_to` also declares a send left for later, as `send_draft`)."""
+    return template["any"][0] if "any" in template else template

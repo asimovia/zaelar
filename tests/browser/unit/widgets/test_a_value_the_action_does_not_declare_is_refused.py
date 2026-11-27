@@ -6,7 +6,7 @@ dropped. The class: a declared field received a value its reader does not know, 
 default in silence. A value set is now DATA in the manifest (`types: {field: [values]}`) and nothing else — no list
 of other words for a value, which would only grow with each failure: case, spaces and hyphens are insignificant, and
 the contract refuses a value the set does not hold, naming the field and its values, so the caller calls again with
-one (`contract.value_unknown`).
+one (`contract.undeclared`, the same rule that refuses a field an irreversible act does not read).
 """
 from __future__ import annotations
 

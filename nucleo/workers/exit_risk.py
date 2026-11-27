@@ -146,7 +146,7 @@ def ready_question(wid: str, act: str, inner: dict, cls: str = "") -> str:
         tpl = str(getattr(_lg.current_language(), "send_ready_confirm", "") or "")
         text = " ".join(str((inner or {}).get("text") or card.get("text") or "").split())
         if tpl and who and text:
-            return tpl.format(who=who, text=text)
+            return tpl.format(who=who, text=text, when=card.get("when") or "")   # a send for later says when
     except Exception as e:  # noqa: BLE001
         logger.debug(f"exit_gate: the ready line unread ({e!r})")
     return _ob.question(wid, act, inner)

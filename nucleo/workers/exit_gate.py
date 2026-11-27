@@ -158,12 +158,11 @@ def gate(rec, payload: dict) -> Exit:
     if not wid or not act or not leaves(wid, act):
         return _for_him(rec, payload, payload)       # it stays here: asked only when it reaches somebody he never named
     cited = str((inner or {}).get(CONFIRMED_BY) or "").strip()      # the sentence of his the worker read as his yes
-    if CONFIRMED_BY in (inner or {}):                               # the door's own field: the card never sees it
-        inner = {k: v for k, v in inner.items() if k != CONFIRMED_BY}
-        payload = {**payload, "payload": inner}
     from widgets import contract as _contract     # an act that would refuse this call is said so before any question
+    if (read := _contract.fold_aliases(wid, act, {k: v for k, v in (inner or {}).items() if k != CONFIRMED_BY})) != inner:
+        inner, payload = read, {**payload, "payload": read}   # the door's own field off; synonyms as the act reads them
     if (no := _contract.would_refuse(wid, act, inner)):
-        why = str(no.get("message") or no.get("error") or "refused")
+        why = str(no.get("message") or no.get("error") or "refused") + (f" — {no['detail']}" if no.get("detail") else "")
         _emit("🚫 the act would refuse this call — nothing is asked", f"{wid}:{act} · {why}"[:200],
               {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}", "error": str(no.get("error") or "")})
         return Exit(payload, refused=f"{wid}:{act} would be refused ({no.get('error') or 'refused'}): {why}")

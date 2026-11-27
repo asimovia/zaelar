@@ -668,8 +668,8 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-E9v · A field that declares its values takes one of them, never the default in silence.** An action's
  `types` may declare a value set (`{field: [values]}`, no other words for them): case, spaces and hyphens are
  insignificant (`field_types.coerce` writes the declared value), and the contract refuses a value the set does not
- hold, naming the field and its values (`value_unknown`), so the caller calls again. An empty value is absent.
- — since 2026-11-27 · nodes 4.671 · `widgets/field_types.py`, `widgets/contract.py::value_unknown`.
+ hold, naming the field and its values (`undeclared`, the one rule that also refuses a field an irreversible act does not read, node 4.701), so the caller calls again. An empty value is absent.
+ — since 2026-11-27 · nodes 4.671 · `widgets/field_types.py`, `widgets/contract.py::undeclared`.
 - **CRIT-E9d · A send reaches the person his words name, or it asks.** When a call names nobody (`reply {n}`), the card
  answers who it reaches (`recipients_of`, read by `on_his_behalf.who_of`); a person his words do not name, and not
  the conversation open on a visible card, makes the send ask. «He named this recipient» has ONE reading

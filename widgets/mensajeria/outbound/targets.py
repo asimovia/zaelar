@@ -7,6 +7,7 @@ import re
 import time
 
 from ..words import say as _say
+from . import several as _several
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
 
@@ -266,6 +267,8 @@ def resolve_target(payload: dict | None = None) -> dict:
                                       f"contactos/add_contact (o set_channel) y vuelve a intentarlo; si no, "
                                       f"pregúntaselo."}
 
+    if not (cid or rel) and (several := _several.refusal(who, hits, d)):   # his words name someone else too (V2-950 S0)
+        return several
     c = hits[0]
     up = connected_platforms()
     takes = _takes_kw(d.channel_for, "connected")

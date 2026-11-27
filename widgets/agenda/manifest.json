@@ -214,7 +214,8 @@
         "date": "YYYY-MM-DD (opcional, filtra por fecha)",
         "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)",
         "whole": "true = todo lo que el título nombra: la serie entera, o todas las citas sueltas con ese título (opcional); para dejar UNA de varias duplicadas: dedupe_meetings",
-        "from": "YYYY-MM-DD o «enero» — desde cuándo deja de repetirse (opcional)"
+        "from": "YYYY-MM-DD o «enero» — desde cuándo deja de repetirse (opcional)",
+        "reason": "por qué se anula (opcional): si la cita es de una gestión con otra persona, se le dice a ella"
       },
       "types": {"whole": "bool"},
       "done_when": {
