@@ -325,7 +325,7 @@
       "desc": "VACÍA la agenda ENTERA y para siempre: todas las tareas, todos los proyectos y TODAS las citas, de cualquier fecha. Solo cuando pida dejarla vacía «del todo»/«por completo»/«hoy y siempre». Para limpiar UN TRAMO (esta semana, estos días), y sobre todo si dice «menos…» o «excepto…», usa clear_range: clear_all no sabe conservar nada",
       "payload": {},
       "confirm": true,
-      "confirm_q": "¿Vacío la agenda entera? Es permanente."
+      "confirm_q": "¿Vacío la agenda entera? Se van {n} cosas y es permanente."
     },
     "clear_range": {"done_when_unreadable": "the stretch keeps what he names in `keep`, and one clause cannot read «all gone but those»",
       "hint": "DELETES the appointments of a range of days",
@@ -605,7 +605,7 @@
         "list": "cuál: su número o su nombre"
       },
       "confirm": true,
-      "confirm_q": "¿Vacío la lista «{item}»? Se van todos sus ítems."
+      "confirm_q": "¿Vacío la lista «{item}»? Se van sus {n} ítems."
     },
     "delete_list": {"done_when_unreadable": "the list is named by its name or number, which only the card maps to its rows",
       "hint": "DELETES a task list with its tasks",
@@ -618,7 +618,7 @@
         "list": "cuál: su número o su nombre"
       },
       "confirm": true,
-      "confirm_q": "¿Borro la lista «{item}» entera, con todo lo que tiene dentro?"
+      "confirm_q": "¿Borro la lista «{item}» entera? Se van {n} cosas, la lista incluida."
     },
     "show_tasks": {"done_when": {"widget": "agenda", "field": "report.view", "is": "tasks"},
       "hint": "opens the tasks section; changes nothing",

@@ -128,6 +128,14 @@ def radius(wid: str, action: str, payload: dict) -> dict | None:
     return None
 
 
+def count(wid: str, action: str, payload: dict) -> int | None:
+    """How much THIS call takes, counted by the widget itself (its `radius` in `data.py`, read by
+    `act_policy.declared_radius`): the ONE count the question says (`{n}`), the row keeps and the yes counts again
+    (V2-950 P5). None — the widget does not count this act."""
+    from nucleo.acts import frontend as _fe          # the acts' public face (importing `act_policy` alone cycles)
+    return _fe.declared_radius((wid or "").split("::", 1)[0].strip().lower(), action, payload or {})
+
+
 def scope_mismatch(wid: str, action: str, payload: dict, order: str) -> dict:
     """The order named a count and the radius resolved to a different one → `{"asked", "n", "names",
     "sentence"}`; `{}` when the two agree, when he named no number, or when this call cannot be counted.
@@ -259,6 +267,8 @@ def own_question(wid: str, action: str, payload: dict) -> str:
     # instrucciones internas y pidiéndole que dijera «sí» a eso.
     if human:
         # the manifest's other placeholders are the call's own payload keys; a sentence with a hole is no question
+        if "{n}" in human and (n := count(wid, action, payload or {})) is not None:
+            human = human.replace("{n}", str(n))            # how much goes: the widget's own count (P5)
         for key in {k for _l, k, _s, _c in Formatter().parse(human) if k}:
             if key != "item":
                 val = (payload or {}).get(key) or ""
@@ -328,11 +338,13 @@ def decide(wid: str, action: str, payload: dict, order: str = "") -> dict:
     if mis:
         return {"kind": "mismatch", "sentence": mis["sentence"], "asked": mis["asked"], "n": mis["n"],
                 "names": mis["names"], "wid": wid, "action": action}
-    r = radius(wid, action, payload or {})
+    n = count(wid, action, payload or {})                # the widget's own count rules; the gate's own only where
+    if n is None and (r := radius(wid, action, payload or {})) is not None:   # the widget counts nothing
+        n = int(r.get("n") or 0)
+    if n == 0:                                           # nothing would go: no question, it already is so (P5)
+        return {"kind": "empty", "wid": wid, "action": action, "n": 0}
     q = _human_confirm_question(wid, action, payload or {})
-    if r is not None and not r.get("n"):
-        return {"kind": "empty", "sentence": q, "wid": wid, "action": action}
-    return {"kind": "ask", "question": q, "wid": wid, "action": action,
+    return {"kind": "ask", "question": q, "wid": wid, "action": action, "n": n,
             "op": {"action": action, "payload": payload or {}}}
 
 

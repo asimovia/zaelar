@@ -680,7 +680,8 @@
    "name": "Bridge",
    "paths": [
     "nucleo/cli/bridge.py",
-    "nucleo/cli/worker_api.py"
+    "nucleo/cli/worker_api.py",
+    "nucleo/cli/worker_api_retained.py"
    ],
    "emits": [
     "worker_act"

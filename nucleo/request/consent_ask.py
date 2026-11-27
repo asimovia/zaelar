@@ -101,13 +101,17 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
     try:
         if rec is not None:
             from nucleo.cli import worker_api
+            n = _count_of({"action": action, "payload": payload})     # the count its question says, kept (P5)
             return str(getattr(rec, "uid", "") or ""), worker_api._register_ask(
-                rec, question, action=action, retained={"action": action, "payload": payload}, options=yes_no())
+                rec, question, action=action, options=yes_no(),
+                retained={"action": action, "payload": payload, **({"n": n} if n is not None else {})})
         if not kind:
             from widgets import contract
             payload = contract.fold_aliases(base(wid), action, dict(payload or {}))
         if wid and (same := open_for_widget(wid, action, payload, op=op)) is not None:
-            return str(same["task_id"]), str(same["ask_id"])     # said again by its gate: the mouth notes it then
+            if _counted(same) == (retained or {}).get("n"):  # the same act, the same count: the question that waits
+                return str(same["task_id"]), str(same["ask_id"])     # said again by its gate: the mouth notes it then
+            row = str(same["task_id"])                  # its count changed: the same row asks again, with it (P5)
         from nucleo.request import model as _rq
         row = row or (_rq.opened(wid, action, text=text) if text or _rq.current() else "") or _own_row(
             wid, action, text or question)
@@ -128,6 +132,51 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
     except Exception as e:  # noqa: BLE001 — a question that could not reach its row is not asked
         note(e)
         return "", ""
+
+
+def _act_of(retained: dict) -> tuple[str, str, dict]:
+    """(widget, action, payload) of a kept act: a card's own (`widget`), or the worker's `widget_data` resolved."""
+    if retained.get("widget"):
+        return str(retained["widget"]), str(retained.get("action") or ""), dict(retained.get("payload") or {})
+    if str(retained.get("action") or "") == "widget_data":
+        from nucleo import on_his_behalf
+        return on_his_behalf._resolve(dict(retained.get("payload") or {}))
+    return "", "", {}
+
+
+def _count_of(retained: dict) -> int | None:
+    wid, action, payload = _act_of(retained)
+    from widgets import confirm_gate
+    return confirm_gate.count(wid, action, payload) if wid and action else None
+
+
+def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
+    """His yes authorised the count its question said (`retained.n`, the widget's own): counted AGAIN at that yes by
+    BOTH executors (the inline row's `rerun` and the worker's `_run_retained`), before anything runs. No count, or the
+    same → None: it runs. Nothing left → `{"outcome": "already", "done": "met"}`. Another count → nothing runs and the
+    same row asks again with it → `{"outcome": "asked_again", "ask_id", "question"}` (V2-950 P5)."""
+    retained = entry.get("retained") or {}
+    said = retained.get("n")
+    now = _count_of(retained) if said is not None else None
+    if now is None or int(now) == int(said):
+        return None
+    if int(now) == 0:
+        return {"outcome": "already", "done": "met"}
+    from widgets import confirm_gate
+    wid, action, payload = _act_of(retained)
+    q = str((confirm_gate.decide(wid, action, payload) or {}).get("question")
+            or confirm_gate.own_question(wid, action, payload) or "")
+    if rec is not None:
+        _row, ask_id = ask_consent("", str(retained.get("action") or ""), retained.get("payload"), q, rec=rec)
+    else:
+        _row, ask_id = ask_consent(wid, action, payload, q, row=row, retained={"n": int(now)})
+    return {"outcome": "asked_again", "ask_id": ask_id, "question": q}
+
+
+def _counted(ask: dict) -> int | None:
+    """The count an open question said (`retained.n`, the widget's own), or None."""
+    from nucleo.circuit import asker
+    return (asker.artefact(str(ask.get("task_id") or "")).get("retained") or {}).get("n")
 
 
 def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: dict | None = None) -> bool:

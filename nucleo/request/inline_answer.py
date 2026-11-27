@@ -87,6 +87,11 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
             from nucleo import circuit
             circuit.settle(row=uid, state="cancelled", outcome="he did not confirm it")
             return None
+        if (moved := _ca.recount(entry, row=uid)):    # his ONE yes, read above: counted again before it runs (P5)
+            if moved["outcome"] == "already":
+                from nucleo import circuit
+                circuit.settle(row=uid, state="done", outcome="nothing left to go: it already was so")
+            return {**moved, "row": uid}
     else:
         payload = bound(retained, text, choice)
     if not (wid and action) or payload is None:
@@ -103,3 +108,4 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     from nucleo.acts import data_ops
     return await data_ops.dispatch_and_report(wid, action, payload, row=uid,
                                               text=str(row.get("goal") or row.get("title") or ""))
+

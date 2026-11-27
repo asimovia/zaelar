@@ -74,8 +74,8 @@ def test_an_act_that_does_not_leave_crosses_no_door(world):
 
 
 def test_the_bridge_and_the_answer_ask_the_one_door_and_nothing_by_name():
-    from nucleo.cli import worker_api, worker_api_answer
-    for mod in (worker_api, worker_api_answer):
+    from nucleo.cli import worker_api, worker_api_retained     # the act, and the act his yes runs (moved by concern)
+    for mod in (worker_api, worker_api_retained):
         src = inspect.getsource(mod)
         assert "exit_gate.leave(" in src         # the one door, for the act and for the act his yes runs
         assert "exit_gate.gate if" not in src and '("widget_data", "mesh_serve")' not in src
