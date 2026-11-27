@@ -62,12 +62,22 @@ async def _on_engine_loop(coro):
 
 def _ask(card: str, action: str, payload: dict) -> ToolResult:
     """An act its widget asks his yes for: the confirm gate's verdict, and the question waiting on its row through
-    the one asker (`consent_ask.ask_consent`) — answered by the card's buttons, or by his answer to the row."""
+    the one asker (`consent_ask.ask_consent`) — answered by the card's buttons, or by his answer to the row. The same
+    act asked again (its declared fields) reuses the question that waits: a second row displaced the first and no
+    question was ever the last one when his yes came (V2-950 C2)."""
     from nucleo.request import consent_ask
     from widgets import confirm_gate
     d = confirm_gate.decide(card, action, payload) or {}
     if d.get("kind") != "ask":
         return ToolResult("failed", {"reason": d.get("kind") or "not_asked", "said": d.get("sentence", "")})
+    if (same := consent_ask.open_for_widget(card, action, payload)) is not None:   # the act asked again: ONE question
+        import time
+        from nucleo.circuit import asked_last
+        from nucleo.conversation_host import turns
+        now = time.monotonic()                   # said again in THIS turn: its last telling (C1)
+        asked_last.ours(now, now, True, str(same.get("ask_id") or ""), turn=turns.current())
+        return ToolResult("ok", {"asked": same.get("question") or d["question"], "waits_for": "his yes",
+                                 "widget": card, "action": action})
     row, _ask_id = consent_ask.ask_consent(card, action, payload, d["question"])
     if not row:
         return ToolResult("failed", {"reason": "no_row_to_ask_on"})

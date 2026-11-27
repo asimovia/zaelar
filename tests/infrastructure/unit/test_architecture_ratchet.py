@@ -1662,3 +1662,6 @@ _PACKAGE_CEILINGS["nucleo/errands"] -= 6     # same: `mandate.watch_only` had no
 _TOTAL_MAX -= 19     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 6        # 2026-11-27 (V2-950 B1): the task refusal lives in `tasklists._which`, out of `apply` (its line and branch ceilings)
 _TOTAL_MAX += 6      # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 10   # 2026-11-27 (V2-950 C2, 2.1829): the same act asked again reuses its question, noted said in this turn (`acts_widget._ask`)
+_PACKAGE_CEILINGS["nucleo/request"] += 15    # same: the open question is found for THAT act by its declared fields (`consent_ask._same_act`, `open_for_widget`)
+_TOTAL_MAX += 25     # same, measured
