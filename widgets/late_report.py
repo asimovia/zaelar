@@ -73,7 +73,9 @@ def deliver(wid: str, res) -> bool:
 
         async def _after_settle():
             await asyncio.sleep(SETTLE_S)
-            await notices.notify(_base(wid), said, task_id=row, key=key, kind="info")
+            from nucleo.circuit import spec           # the app's own tell: re-read before it is said
+            await notices.notify(_base(wid), said, task_id=row, key=key, kind="info",
+                                 detail={"asserts": spec.asserting(row, "unmet", tell=True)})
         task = asyncio.get_running_loop().create_task(_after_settle())
         _pending.add(task)                       # a bare task can be collected before it runs
         _settling[_base(wid)] = task

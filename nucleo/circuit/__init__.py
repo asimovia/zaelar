@@ -320,7 +320,7 @@ def _say_now(e: dict, missing: str, *, fact: str = "", verdict: str = "unmet") -
             if line:
                 row = str(e.get("row") or "")
                 await notices.notify("circuito", line, task_id=row, key="" if row else f"circuit:{e.get('id')}:{verdict}",
-                                     kind="info")
+                                     kind="info", detail={"asserts": {"spec": e.get("id"), "row": row, "is": verdict}})   # re-read before said
         except Exception as ex:  # noqa: BLE001
             logger.debug(f"circuit: spoken correction failed ({ex})")
     loop.create_task(_go())
@@ -443,13 +443,30 @@ def _settle_unmet_inline(e: dict, now: float) -> None:
         _spec._emit("❌ spec: SIN cumplir tras el plazo — se le dice al modelo", e, missing=missing[:300])
     except Exception:  # noqa: BLE001
         pass
-    if e.get("reported"):
-        return                               # the op was refused and the turn's own mouth said why
-    if _made_good_later(e):
-        return                               # a later write of the same card action landed: nothing left to correct
-    if _told_by_the_app(e):
-        return                               # the app's own late tell already said it (`late_report`): said once
-    _say_now(e, missing)                     # he ordered it and it did not happen: said NOW, on its row
+    if e.get("reported") or not still_owed(e):
+        return                               # the turn's own mouth said why it was refused, or it is no longer his
+    _say_now(e, missing)                     # he ordered it and it did not happen: said NOW, on its row (re-read there)
+
+
+def still_owed(e: dict, verdict: str = "unmet", *, by_the_app: bool = False) -> bool:
+    """Is a line that says this act's end state is `verdict` still his to hear, read NOW? Not when a later order of
+    his changed it (`relieved`); for a line that says it did NOT happen, not when a later write of the same action
+    made it good, nor when the app's own tell already said it (unless the line IS that tell, `by_the_app`); and not
+    when the end state reads against the line now (unmet said, met now; met said, unmet now). Unreadable → owed:
+    the line is said as before, never dropped on a guess."""
+    from nucleo.circuit import spec as _spec
+    if relieved(e):
+        return False
+    if verdict != "met" and (_made_good_later(e) or (not by_the_app and _told_by_the_app(e))):
+        return False
+    return _spec.attest(e) is not (verdict != "met")
+
+
+def still_owed_by(asserts: dict | None) -> bool:
+    """`still_owed` for what a notice asserts (`spec.asserting`): its end state found by id; gone or none → owed."""
+    from nucleo.circuit import spec as _spec
+    e = _spec.by_id(str((asserts or {}).get("spec") or ""))
+    return True if e is None else still_owed(e, str(asserts.get("is") or "unmet"), by_the_app=bool(asserts.get("tell")))
 
 
 # ── the ending of a worker ─────────────────────────────────────────────────────────────────────────────────

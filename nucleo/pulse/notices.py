@@ -9,7 +9,7 @@ A reminder that rings, a commission that finished, an approval the agent is wait
     shown    painted on a screen that connected later (the owed list drains there)
     answered a question (`ask_id`) closed before it could be delivered — never delivered after (V2-852 T09)
     seen     he opened it (notification click)
-    dropped  an EPHEMERAL line («still on it») that could not be said when it was due: worth nothing later
+    dropped  an EPHEMERAL line («still on it») not said when due; or one whose fact no longer stands (`asserts`)
     owed     nobody could take it yet: retried with backoff, and drained to the next screen that opens
 
 Tested in `tests/agent_headless/unit/test_notice_ledger.py`: NEVER TWICE (`dedupe_key` is UNIQUE; a re-emit
@@ -167,8 +167,8 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         from voice import proactive
         await proactive.notify(title or "zaelar", text, key=key, speak=speak, **voice_kw)
         return {"id": None, "state": "", "channel": "voice", "duplicate": False}
-    if not fresh:
-        return {"id": row["id"], "state": row["state"], "channel": row.get("channel") or "", "duplicate": True}
+    if not fresh or _ask.no_longer_so(row):   # a repeat — or what it says (`detail.asserts`) no longer stands: never said
+        return {"id": row["id"], "state": row["state"], "channel": row.get("channel") or "", "duplicate": not fresh}
     if covered_by:
         _set(row["id"], state="covered", channel=covered_by, delivered_at=_now())
         _observe(row, "covered", covered_by)
@@ -250,7 +250,7 @@ async def retry_owed(now: float | None = None) -> int:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"notices: owed list unreadable, retry skipped: {e!r}")
         return 0
-    rows = [r for r in rows if not _ask.closed_answered(r)]
+    rows = [r for r in rows if not _ask.moot(r)]
     if not rows or not _targets():
         for r in rows:
             _owe(r)
@@ -277,7 +277,7 @@ def drain_to_screen(dev: str = "") -> int:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"notices: owed list unreadable, nothing drained: {e!r}")
         return 0
-    rows = [r for r in rows if not _ask.closed_answered(r)]
+    rows = [r for r in rows if not _ask.moot(r)]
     if not rows:
         return 0
     try:

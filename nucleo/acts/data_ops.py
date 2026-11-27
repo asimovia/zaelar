@@ -81,8 +81,10 @@ async def report_failure(wid: str, action: str, res: dict, *, late: bool = False
             from nucleo.pulse import notices
             line = await _rline.said(wid, res)
             if line:
+                from nucleo.circuit import spec as _spec   # «refused»: re-read before it is said
                 await notices.notify(wid.split("::")[0].capitalize(), line, task_id=row,
-                                     key="" if row else f"refused:{wid}:{action}:{int(time.time())}", kind="info")
+                                     key="" if row else f"refused:{wid}:{action}:{int(time.time())}", kind="info",
+                                     detail={"asserts": _spec.asserting(row, "unmet")})
                 told = True
         except Exception:  # noqa: BLE001
             pass

@@ -1494,9 +1494,12 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  `undo`); `mute_lines` is for a run where nothing landed. A line that WAITED (its grace, his voice) re-reads the facts
  it asserts as done right before it is said (`Tools.attest`, never its words): as they were → said; changed by a later
  order of his → not said; reading otherwise now → redone from the facts as they read now, in the language of his words
- (no words for it → not said); a fact still `started` is never re-read.
+ (no words for it → not said); a fact still `started` is never re-read. A line said OUT of turn that asserts an act's
+ end state (`detail.asserts`) is re-read by ONE check right before it reaches him (`notice_ask.moot` →
+ `circuit.still_owed`): «not done» not said once met, made good, relieved by his later order or already told by the app;
+ «done» not said once unmet; unreadable → said as before.
  — since 2026-11-20, the steps since 2026-11-21 (INI-078), what landed since 2026-11-26 (V2-950 F D1), the re-read since
- 2026-11-27 (V2-950 A4) · nodes 13.107, 13.145, 13.200, 13.201.
+ 2026-11-27 (V2-950 A4, A5) · nodes 13.107, 13.145, 13.200, 13.201, 2.1884.
 - **CRIT-CT10 · A voice answer with work to do is covered by ONE line**: chosen by the host's one function
  (`cover.cover_line`: Jev over the language pack's catalog, a tool narrowing it to the classes that fit, the picker of
  the tool's class without a sure choice), asked as the run starts and said by voice once per REQUEST, only where
