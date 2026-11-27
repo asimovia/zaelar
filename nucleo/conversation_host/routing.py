@@ -1,6 +1,8 @@
 """The `Route` port (INI-078 F2 steps 3-4, R-3): NOTHING decides his words before the model but a verbatim shortcut
-(`shortcut.py`), which only hands the manager the declared call the model would make. The port keeps the batch in
-course (`said`); the model is the one decider — an open task by its #number (`task_say`).
+(`shortcut.py`), which only hands the manager the declared call the model would make, and his EXACT answer to the
+consent question he was told last (`answered`, V2-950 P6): one of that row's two declared answers, whole — never a word
+table. The port keeps the batch in course (`said`); anything else is the model's — an open task by its #number
+(`task_say`).
 """
 from __future__ import annotations
 
@@ -17,7 +19,8 @@ class HostRoute:
 
     async def take(self, account: str, text: str) -> str | None:
         _last["said"] = text
-        return None
+        import asyncio
+        return await asyncio.to_thread(answered, text)
 
     async def shortcut(self, account: str, text: str):
         """Its first stage that can act (`shortcut.call`): his whole utterance as the declared act it is verbatim, when
@@ -25,3 +28,25 @@ class HostRoute:
         import asyncio
         from nucleo.conversation_host import shortcut
         return await asyncio.to_thread(shortcut.call, text)
+
+
+def answered(text: str) -> str | None:
+    """His words ARE one of the two declared answers (`consent_ask.declared_answer`) of the OPEN consent question he
+    was told last (`asked_last.last`): the host delivers them to that row through the one answer door
+    (`switchboard.act.deliver`, as `task_say` would) before any model, and the line said is the acknowledgement
+    `task_say` gets (`cover.cover_line`); the act's own result comes through its door. None — no such question, other
+    words, or the door did not take them — and the model answers, as always (V2-950 P6: a bare «yes» the model
+    re-routed into the act asked the same question four times)."""
+    from nucleo.circuit import asked_last, asker
+    from nucleo.request import consent_ask
+    from nucleo.switchboard import act, board
+    for p in board.open_processes():
+        entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
+        if p.get("state") != board.WAITING or entry.get("consent") != "ask_consent" or not asked_last.last(p["ask_id"]):
+            continue
+        verdict = consent_ask.declared_answer(text, entry.get("options") or None)
+        if verdict is None or not act.deliver(p, text, verdict):
+            return None
+        from nucleo.conversation_host import cover
+        return cover.cover_line(text, "task_say")
+    return None

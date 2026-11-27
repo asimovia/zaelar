@@ -1714,3 +1714,5 @@ _PACKAGE_CEILINGS["widgets"] += 2            # same: the app's own tell says wha
 _TOTAL_MAX += 68     # same, measured (with the callers in `nucleo/acts` that say what their line asserts; the claim names its row)
 _PACKAGE_CEILINGS["widgets"] += 258      # 2026-11-27 (V2-901): his bikes — a kind per ride, same-kind ghost, rankings and PRs (`widgets/cycling/bikes.py`)
 _TOTAL_MAX += 257    # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 25   # 2026-11-27 (V2-950 P6, 2.1883): his exact declared answer to the consent question he heard last answers it before the model (`routing.answered`, by the route door)
+_TOTAL_MAX += 25     # same, measured

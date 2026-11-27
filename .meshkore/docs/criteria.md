@@ -371,7 +371,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
  send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); a question no row
- could hold is not asked (C6: no registry; ONE entry builds every consent question, `consent_ask.ask_consent`, node 2.1880). The
+ could hold is not asked (C6: no registry; ONE entry builds every consent question, `consent_ask.ask_consent`, node 2.1880).
+ His EXACT answer — one of the two declared, whole — to the open consent question he was told last answers it before
+ any model, by the host's route door (P6, node 2.1883); anything longer is the model's. The
  question is said by its GATE, as asked on its row and with its label, and the run ends: the model words nothing about
  an act that waits; our offer of work is an act too (`start_task` with `ask`), his yes starting it `offered` (P2, node
  2.1881) — its question the one the model words, the accepted exception (no manifest declares an offer). Every question card carries a ✕: closing it is his
