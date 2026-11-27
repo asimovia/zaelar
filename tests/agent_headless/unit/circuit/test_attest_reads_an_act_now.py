@@ -2,11 +2,12 @@
 
 A line that waited asks, right before it is said, whether each fact it asserts still stands. The host keeps the end
 state each reservation's act opened (`acts._kept`, filled by the widget door) and reads it where it lives, without
-waiting: `met`, `unmet`, `relieved` when a later order of his in another turn changed it (`circuit._relieved`), or
+waiting: `met`, `unmet`, `relieved` when a later order of his in another turn changed it (`circuit.relieved`), or
 None when nothing can be read now — never a verdict guessed. Over each CLASS of end state: a card's field, a row of a
 collection, a canvas, and a screen's report. Invented people.
 
-Disarm: `attest` that answers from the receipt instead of reading → the reading that moved stays `met` (red).
+Disarms: `attest` that answers without reading → the reading that moved stays `met` (red); the widget door without
+`acts._kept` → nothing to read after its act (red).
 """
 from __future__ import annotations
 
@@ -127,3 +128,53 @@ def test_an_order_of_the_same_turn_relieves_nothing(monkeypatch):
     monkeypatch.setattr(spec, "_turn", lambda: "T1")
     served_writes.note("musica", "pause", "", {"ok": True}, now=time.time())
     assert HostTools().attest(eid) == "met"
+
+
+def test_the_widget_door_keeps_what_attest_reads(monkeypatch, tmp_path):
+    """Through the real `widget_act`: the act its reservation took out is read afterwards by that reservation — met
+    once the screen reports it, unmet once it reports another thread. Without `acts._kept` A4 has nothing to read."""
+    import asyncio
+    from nucleo.acts import data_ops, frontend
+    from nucleo.conversation_host import acts_widget
+    from tests.on_screen import show
+    from voice import screens
+    from widgets import actions as wactions, screen_orders, state, state_render, store
+    from widgets.mensajeria import data
+    dev, name = "desktop:aaa", "Odile Varga"
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(state_render, "PENDING_S", 0.05)
+    state._reset_for_tests(); screens._reset_for_tests(); screen_orders._reset_for_tests()
+    try:
+        db = data.load_db()
+        db["platforms"] = {"whatsapp": {"status": "connected"}}
+        store.save("mensajeria", db)
+        screens.attach(dev)
+        show({dev: ["mensajeria"]})
+        n = {"n": 0}
+
+        def says(thread_open):
+            n["n"] += 1
+            code, got = state.report("mensajeria", {"dev": dev, "mount": "m1", "n": n["n"], "full": n["n"] == 1,
+                                                    "patch": {"thread_open": thread_open},
+                                                    "ack": state.stamp("mensajeria")})
+            assert code == 200, got
+
+        async def door(wid, action, payload, *, spec_box=None, **_k):
+            spec_box["entry"] = spec.open_for_action(wid, action, payload)
+            return {"ok": True, "result": {"found": name}}
+        monkeypatch.setattr(acts_widget, "_widget_target", lambda a: ("mensajeria", "open", {"name": name}))
+        monkeypatch.setattr(frontend, "action_mode_now", lambda *a: wactions.FAST)
+        monkeypatch.setattr(data_ops, "dispatch_and_report", door)
+        monkeypatch.setattr(acts_widget, "_on_engine_loop", lambda coro: coro)
+        monkeypatch.setattr(acts_widget, "_mount", lambda *a: None)
+        monkeypatch.setattr(acts_widget, "on_screen", lambda card: True)
+        says("")
+        got = asyncio.run(acts_widget.widget_act({}, "eff_door"))
+        assert got.status == "ok" and got.data.get("done") == "started", got.data
+        time.sleep(0.02)
+        says(f"{name} (whatsapp)")
+        assert HostTools().attest("eff_door") == "met"
+        says("Ixora Quillon (whatsapp)")
+        assert HostTools().attest("eff_door") == "unmet"
+    finally:
+        state._reset_for_tests(); screens._reset_for_tests(); screen_orders._reset_for_tests()

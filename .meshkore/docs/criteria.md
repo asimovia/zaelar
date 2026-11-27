@@ -1480,8 +1480,9 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  WENT OUT never says «say it again»: the host words what landed from declared data only (`Words.acted`: the card, a
  `remove`-class action said removed, only `met` said done, «it can be undone» only when every confirmed receipt carries
  `undo`); `mute_lines` is for a run where nothing landed. A line that WAITED (its grace, his voice) re-reads the facts
- it asserts right before it is said (`Tools.attest`, never its words): as they were → said; changed by a later order of
- his → not said; reading otherwise now → redone from the facts as they read now, in the language of his words.
+ it asserts as done right before it is said (`Tools.attest`, never its words): as they were → said; changed by a later
+ order of his → not said; reading otherwise now → redone from the facts as they read now, in the language of his words
+ (no words for it → not said); a fact still `started` is never re-read.
  — since 2026-11-20, the steps since 2026-11-21 (INI-078), what landed since 2026-11-26 (V2-950 F D1), the re-read since
  2026-11-27 (V2-950 A4) · nodes 13.107, 13.145, 13.200, 13.201.
 - **CRIT-CT10 · A voice answer with work to do is covered by ONE line**: chosen by the host's one function

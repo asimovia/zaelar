@@ -359,7 +359,7 @@ class HostTools:
 
     def attest(self, effect_id: str) -> str | None:
         """The verdict of the act this reservation took out, read NOW where its end state lives, without waiting:
-        `relieved` when a later order of his, in another turn, changed it (`circuit._relieved`); else `met`, `unmet`, or
+        `relieved` when a later order of his, in another turn, changed it (`circuit.relieved`); else `met`, `unmet`, or
         None when nothing can be read now (no end state kept, or unreadable) — never a verdict guessed."""
         from conversation.ports import RELIEVED
         from nucleo import circuit
@@ -367,7 +367,7 @@ class HostTools:
         entry = _ENDS.get(effect_id or "")
         if entry is None:
             return None
-        if circuit._relieved(entry):
+        if circuit.relieved(entry):
             return RELIEVED
         return {True: "met", False: "unmet"}.get(spec.attest(entry))
 

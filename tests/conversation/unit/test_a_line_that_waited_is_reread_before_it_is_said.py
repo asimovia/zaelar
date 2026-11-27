@@ -8,18 +8,21 @@ before it is said, and never a word of the line:
   · every fact as its receipt said → the line as it is;
   · a fact a later order of his changed (`relieved`) and none otherwise → nothing is said, the request closes;
   · a fact that reads otherwise now → the line is redone from the facts as they read now (`Words.acted`), in the
-    language of HIS words — never the line the model wrote.
+    language of HIS words — never the line the model wrote; with no words for it, nothing (`unworded`, not `relieved`);
+  · only a DONE fact is re-read: one that came out `started` may only have risen, and its line stands.
 
 Over EVERY widget action that declares its end state (`done_when` in its manifest), the three outcomes each. The host's
 half (`HostTools.attest` over each class of end state) is `tests/agent_headless/unit/test_attest_reads_an_act_now.py`.
 
-Disarm: drop the re-read in `say._publish` → the written line is said over a fact that moved (red).
+Disarms: drop the re-read in `say._publish` → the written line is said over a fact that moved (red); re-read every
+fact, not only the done ones → a `started` act read now as `unmet` redoes a line still true (red).
 """
 from __future__ import annotations
 
 import pytest
 
 from conversation.ports import COVER, RELIEVED, Done, ToolCall, ToolResult
+from conversation.manager.say import UNWORDED
 from conversation.testing.scripted_model import reply
 from i18n import langs
 from nucleo.circuit import spec
@@ -51,12 +54,13 @@ ES = tuple("ponlo en marcha ahora mismo, que lo necesito para la reunión de est
 EN = ("could", "you", "please", "start", "that", "for", "me", "right", "now")
 
 
-def _waits_then(store, wid: str, action: str, now: str | None, words=ES) -> tuple[Harness, list[str]]:
-    """His words; the run acts on `wid:action` (its receipt: met), its reply waits its grace, and meanwhile the act
+def _waits_then(store, wid: str, action: str, now: str | None, words=ES, done: str = "met",
+                words_port=True) -> tuple[Harness, list[str]]:
+    """His words; the run acts on `wid:action` (its receipt: `done`), its reply waits its grace, and meanwhile the act
     reads as `now`. What he is told."""
     h = Harness(store)
-    h.conv.words = PackWords()
-    h.tools.answers["agenda_add"] = ToolResult("ok", data={"widget": wid, "action": action, "done": "met"})
+    h.conv.words = PackWords() if words_port else None
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"widget": wid, "action": action, "done": done})
     calls = []
 
     def model(ids):
@@ -95,6 +99,22 @@ def test_a_fact_that_moved_is_said_as_it_reads_now(store, wid, action):
     _h, said = _waits_then(store, wid, action, "unmet")
     assert said and said != [WRITTEN], (wid, action, said)
     assert said[0].endswith(_tail("es")), (wid, action, said)       # «not confirmed», in the language of his words
+
+
+@pytest.mark.parametrize("wid,action", ACTIONS)
+def test_a_fact_still_started_is_never_reread_and_its_line_stands(store, wid, action):
+    """Only a done fact can have fallen since: one that came out `started`, read now without waiting, reads `unmet` —
+    still running, not undone — and its line is said as written."""
+    h, said = _waits_then(store, wid, action, "unmet", done="started")
+    assert said == [WRITTEN], (wid, action, said)
+
+
+def test_a_fact_that_moved_with_no_words_for_it_is_not_said_and_not_called_relieved(store):
+    wid, action = ACTIONS[0]
+    h, said = _waits_then(store, wid, action, "unmet", words_port=False)
+    assert said == [], said
+    why = [p.get("reason") for k, lab, p in h.tel.events if k == "conv_close" and lab == "stopped"]
+    assert why == [UNWORDED], why
 
 
 def test_in_english_the_line_is_redone_in_his_language_with_the_account_in_spanish(store, monkeypatch):

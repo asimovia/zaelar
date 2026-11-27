@@ -105,8 +105,8 @@ def not_his(conv, endpoint: str | None) -> None:
 
 def drop(conv, why: str, w=None) -> None:
     """A stop (of our voice, of the run, of everything; the button's cancel) — or a line that waited whose facts he
-    changed since (`RELIEVED`, the run `w` about to publish it): the reply that waits is never said — its requests close
-    `stopped`, its batch is accounted silent."""
+    changed since, or that has no true words now (`say._reread`, the run `w` about to publish it): the reply that waits
+    is never said — its requests close `stopped`, its batch is accounted silent."""
     w = conv.waiting if w is None else w
     if w is None:
         return

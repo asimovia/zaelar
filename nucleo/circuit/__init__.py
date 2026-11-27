@@ -162,7 +162,7 @@ def tick(now: float | None = None) -> list[dict]:
                 settle(e, verdict="met", now=now)
                 if not e.get("task_id") and _fx.leaves(str(e.get("widget") or ""), str(e.get("action") or "")):
                     _say_now(e, "", fact=_sent_fact(e), verdict="met")   # a worker's errand speaks through its own `close`   # V2-850: the mouth said «started»; the echo is «sent»
-            elif _relieved(e):                     # unmet or unreadable: its request row ends `cancelled`, in silence
+            elif relieved(e):                     # unmet or unreadable: its request row ends `cancelled`, in silence
                 _spec.withdraw(e)
                 if e.get("row"):
                     settle(row=str(e["row"]), state="cancelled", outcome="relevada por una orden posterior", now=now)
@@ -355,7 +355,7 @@ def _made_good_later(e: dict) -> bool:
         return False
 
 
-def _relieved(e: dict) -> bool:
+def relieved(e: dict) -> bool:
     """A later order of his, in another turn, that starts or stops the card's output (its producer's `produce` and
     `suspend`; a stop's suspension included) landed: he moved on, so it is neither retried nor corrected (C03: the
     declared next step of `play` put the song back after «Parado»). A volume change relieves nothing."""
