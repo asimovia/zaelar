@@ -43,17 +43,41 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// `{on: true}` sends the voice to the loudspeaker even with the earpiece as the session's default; `false` hands
     /// the choice back (a connected headset or AirPods win again). Only meaningful while the session plays and records.
+    /// The override exists only to avoid the earpiece: with an external output connected (Bluetooth, wired, car) an
+    /// `on` is refused, never applied. Every ask is reported as an `audioRoute` event (`reason: speaker_asked`) with
+    /// who asked (`by`, the caller's own tag) and whether it was applied.
     @objc func setSpeaker(_ call: CAPPluginCall) {
         let on = call.getBool("on") ?? true
+        let by = call.getString("by") ?? "unknown"
         let session = AVAudioSession.sharedInstance()
-        do {
-            try session.overrideOutputAudioPort(on ? .speaker : .none)
-            speakerForced = on
-            call.resolve(Self.describe(session, forced: speakerForced))
-        } catch {
-            call.reject("speaker override refused: \(error.localizedDescription)", "speaker_refused", error,
-                        ["category": session.category.rawValue])
+        let external = Self.externalOutput(session)
+        var applied = false
+        if !(on && external) {
+            do {
+                try session.overrideOutputAudioPort(on ? .speaker : .none)
+                speakerForced = on
+                applied = true
+            } catch {
+                NSLog("[zaelar] speaker override refused: \(error)")
+            }
         }
+        var data = Self.describe(session, forced: speakerForced)
+        data["reason"] = "speaker_asked"
+        data["asked"] = on
+        data["by"] = by
+        data["applied"] = applied
+        if on && external { data["refusedBecause"] = "external_output" }
+        notifyListeners("audioRoute", data: data)
+        call.resolve(data)
+    }
+
+    /// An output that must win over the loudspeaker: one on the current route, or a Bluetooth/wired/car device the
+    /// session lists as an input (a speaker override hides an A2DP-only device from the route, never a hands-free one).
+    static func externalOutput(_ session: AVAudioSession) -> Bool {
+        let ext: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .headphones, .headsetMic,
+                                            .carAudio, .usbAudio, .airPlay, .HDMI, .lineOut]
+        if session.currentRoute.outputs.contains(where: { ext.contains($0.portType) }) { return true }
+        return (session.availableInputs ?? []).contains(where: { ext.contains($0.portType) })
     }
 
     @objc private func routeChanged(_ note: Notification) {
@@ -95,6 +119,8 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
                 "inputName": inp?.portName ?? "", "sampleRate": session.sampleRate,
                 "outputChannels": session.outputNumberOfChannels, "mode": session.mode.rawValue,
                 "options": session.categoryOptions.rawValue,
+                "outputs": session.currentRoute.outputs.map { $0.portType.rawValue },
+                "availableInputs": (session.availableInputs ?? []).map { $0.portType.rawValue },
                 "speakerForced": forced, "category": session.category.rawValue]
     }
 

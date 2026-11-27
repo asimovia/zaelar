@@ -16,7 +16,11 @@ function logRoute(r, reason) {
   if (!r) return;
   const port = r.outputPort ? ` ${r.outputPort} ${r.sampleRate ? Math.round(r.sampleRate) + "Hz" : ""}`.trimEnd() : "";
   const inp = r.inputPort ? ` in:${r.inputPort}` : "";
-  try { api.clientLog("🔈 audio route", { text: `${r.output} ${r.name || ""} (${reason || ""})${port}${inp}`, state: r.output }); } catch (_) {}
+  const outs = Array.isArray(r.outputs) ? ` outs:${r.outputs.join("+")}` : "";
+  const avail = Array.isArray(r.availableInputs) ? ` avail:${r.availableInputs.join("+")}` : "";
+  const ask = reason === "speaker_asked" ? ` asked:${r.asked} by:${r.by} applied:${r.applied}${r.refusedBecause ? " refused:" + r.refusedBecause : ""}` : "";
+  const forced = r.speakerForced ? " forced" : "";
+  try { api.clientLog("🔈 audio route", { text: `${r.output} ${r.name || ""} (${reason || ""})${port}${inp}${outs}${avail}${forced}${ask}`, state: r.output }); } catch (_) {}
 }
 
 let _watching = false;

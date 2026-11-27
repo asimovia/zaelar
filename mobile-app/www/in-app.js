@@ -115,7 +115,7 @@
     return {
       available: function () { return call('available').then(function (r) { return !!(r && r.available); }); },
       route: function () { return call('route'); },
-      setSpeaker: function (on) { return call('setSpeaker', { on: on !== false }); },
+      setSpeaker: function (on, by) { return call('setSpeaker', { on: on !== false, by: String(by || 'page') }); },
       onRouteChange: function (cb) { return listen('audioRoute', cb); },
       onInterruption: function (cb) { return listen('audioInterruption', cb); },
     };
