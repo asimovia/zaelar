@@ -57,9 +57,9 @@ def _widgets() -> dict:
 
 
 def _memory() -> dict:
-    from widgets import confirm
-    return {# the card questions are rows (C6): the database part holds them; this is their reading, for the diff
-            "confirmations": {k: {x: v[x] for x in sorted(v) if x != "ts"} for k, v in sorted(confirm.pending().items())}}
+    from nucleo.cli import worker_api
+    return {# the questions are rows (C6): the database part holds them; this is their reading, for the diff
+            "confirmations": sorted((a["task_id"], a["ask_id"], a.get("question") or "") for a in worker_api.open_asks())}
 
 
 def parts() -> dict:

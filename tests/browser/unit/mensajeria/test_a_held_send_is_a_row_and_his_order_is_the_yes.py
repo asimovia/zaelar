@@ -45,8 +45,6 @@ def _isolated(tmp_path, monkeypatch):
     # Process state the gate tests leave behind (the disarm leaves a pending question ON PURPOSE): a later voice
     # turn in the same process answered it instead of closing its card.
     from nucleo import his_words as _hw, untrusted
-    from widgets import confirm as wc
-    wc.reset()
     untrusted.reset()
     _hw.reset()
 

@@ -605,12 +605,17 @@ async def widget_restore(wid: str):
 async def widget_restore_ask(wid: str):
     """OPEN the restore confirmation (V2-518): the gear panel's button never executes directly — discarding
     the operator's fork gets the same Si/No gate as the voice path. The question is emitted over SSE, lands
-    on the card AND in the chat thread, and resolves via /widgets/{id}/confirm (button) or voice."""
-    from . import confirm
-    r = confirm.request_restore(_safe(wid))
-    if not r:
+    on its row through the one consent entry (`consent_ask.ask_consent`), and resolves via /widgets/{id}/confirm
+    (button) or voice. What is RESTORABLE (forks + hidden shipped widgets) is `lifecycle.restorable_id`."""
+    from i18n import langs
+    from nucleo.request import consent_ask
+    from . import lifecycle
+    if not (rid := lifecycle.restorable_id(_safe(wid))):
         return JSONResponse({"ok": False, "error": "nothing to restore"}, status_code=404)
-    return JSONResponse({"ok": True, **r})
+    question = langs.current_language().widget_restore_confirm.format(wid=rid)
+    if not consent_ask.ask_consent(rid, "restore", {}, question, text=question, kind="restore")[0]:
+        return JSONResponse({"ok": False, "error": "the question could not be kept"}, status_code=503)
+    return JSONResponse({"ok": True, "wid": rid, "question": question})
 
 
 def _emit_confirmed(wid: str, action: str) -> None:

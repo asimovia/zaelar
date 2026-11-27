@@ -99,7 +99,7 @@ def open_asks() -> list[dict]:
         art = _artefact(str(r.get("id") or ""))
         out.append({"task_id": str(r.get("id") or ""), "ask_id": str(r.get("ask_id") or ""),
                     "question": str(r.get("ask") or ""), "title": str(r.get("title") or r.get("goal") or ""),
-                    "since": int(r.get("waiting_since") or 0),
+                    "since": int(r.get("waiting_since") or 0), "trace": str(r.get("trace_id") or ""),
                     # an inline door's ASK_WHICH: the candidates his answer is one of (V2-851 §3a)
                     "candidates": [str(c) for c in (art.get("candidates") or [])], "said": bool(art.get("said"))})
     return out

@@ -59,7 +59,6 @@ def asked(row, monkeypatch):
     """A retained send waiting on his answer; the judge is off (None), the act and the resume are recorded, not run."""
     from nucleo.cli import worker_api as m
     from nucleo.cli import worker_api_answer as wa
-    from widgets import confirm as wc
     ran, declined = [], []
     monkeypatch.setattr(wa, "_declined", lambda uid, ret: declined.append(uid))
     monkeypatch.setattr(wa, "_keep", lambda uid, e: None)

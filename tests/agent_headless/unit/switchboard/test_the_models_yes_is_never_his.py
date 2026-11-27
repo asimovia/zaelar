@@ -41,6 +41,8 @@ def ran(door, monkeypatch):
 
     async def _rerun(uid, entry, text, choice=None):
         got.append(text)
+        from nucleo import circuit                 # the door's echo ends the row, as the real re-run's does
+        circuit.settle(row=uid, state="done", outcome="ran")
         return {"ok": True}
     from nucleo.request import inline_ask
     monkeypatch.setattr(inline_ask, "rerun", _rerun)

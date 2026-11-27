@@ -12,6 +12,7 @@ The questions are the language pack's own lines, the widget resolved by its decl
 from __future__ import annotations
 
 from conversation.ports import ToolResult
+from nucleo.conversation_host.acts import _asked
 
 
 def _line(key: str, **kw) -> str:
@@ -36,19 +37,11 @@ def _build(args: dict) -> ToolResult:
     return ToolResult("ok" if tid else "rejected", {"task": tid} if tid else {"reason": "not started"})
 
 
-def _ask(wid: str, kind: str, question: str) -> ToolResult:
-    from nucleo.request import consent_ask
-    row, _ask_id = consent_ask.ask_consent(wid, kind, {}, question, text=question, kind=kind)
-    if not row:
-        return ToolResult("failed", {"reason": "no_row_to_ask_on"})
-    return ToolResult("ok", {"asked": question, "waits_for": "his yes"})
-
-
 def _delete(args: dict) -> ToolResult:
     wid = _named(args)
     if not wid:
         return ToolResult("failed", {"reason": "no_such_widget", "named": args.get("widget")})
-    return _ask(wid, "delete", _line("widget_delete_confirm_named", wid=wid))
+    return _asked(wid, "delete", {}, q := _line("widget_delete_confirm_named", wid=wid), text=q, kind="delete")
 
 
 def _restore(args: dict) -> ToolResult:
@@ -56,7 +49,7 @@ def _restore(args: dict) -> ToolResult:
     wid = lifecycle.restorable_id(str(args.get("widget") or ""))
     if not wid:
         return ToolResult("failed", {"reason": "nothing_to_restore", "say": _line("widget_restore_nothing")})
-    return _ask(wid, "restore", _line("widget_restore_confirm", wid=wid))
+    return _asked(wid, "restore", {}, q := _line("widget_restore_confirm", wid=wid), text=q, kind="restore")
 
 
 def _alias(args: dict) -> ToolResult:

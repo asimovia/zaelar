@@ -17,7 +17,7 @@ Rules (see `zaelar-memory.md` actions <-> memory section):
 
 DELETE is deterministic (rm folder + `store.delete` + invalidate catalog + close the card). It does NOT need the
 headless code agent, which is only for CREATE/MODIFY because those write code. Therefore FlashBrain can trigger it
-instantly after confirmation (see `widgets/confirm.py`) in the loop resolving confirmation, either the voice
+instantly after confirmation (see `nucleo/request/consent_ask.py`) in the loop resolving confirmation, either the voice
 job-thread or the server loop: `delete_widget` is a coroutine that runs disk I/O in a thread.
 """
 from __future__ import annotations

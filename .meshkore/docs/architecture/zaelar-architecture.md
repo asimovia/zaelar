@@ -611,8 +611,8 @@ row and the two answers DECLARED as candidates (`answer_yes` · `answer_no` of t
 (`TaskAsk`), the card's own button (`POST /widgets/{id}/confirm` → `widgets/confirm_answer.py`) answers that same question, and the yes re-runs
 the act through its own door once (`inline_ask.rerun`, `take`). Nothing waits in this process's memory and no word
 list or model reads the yes. Since V2-878 §4 every gate question waits on a row (a card's delete or restore,
-a cluster connect or held send, a parked offer, a scheduled notice that asks): `widgets/confirm.py` and
-`dispatch/confirm.py` keep only an index of those rows, the model points his words at one by its number (never the
+a cluster connect or held send, a parked offer, a scheduled notice that asks), built by ONE entry
+(`consent_ask.ask_consent`, V2-950 P1); `dispatch/confirm.py` keeps only an index of its rows, the model points his words at one by its number (never the
 most recent), and only the screen's pick or a reply that IS one of the row's declared answers decides
 (`consent_ask.declared_answer`) — the yes/no word tables, the hot-path judge and every reader of his yes are gone.
 
@@ -627,7 +627,7 @@ manifest (`send_to`) still reads his `ask`/`never` rule for its class and channe
 | Door | Decision | Why |
 |---|---|---|
 | Errand reply (`nucleo/errands/watch.py` → the errand's task resumed as a worker task) | **Kept as a consequence bound, and routed inside it** | The mandate (`may: message`, `channels`) rides on the worker session (`rec.mandate`); its exit door reads it (`exit_gate.under_mandate` → `mandate.covers`) and his «ask»/«never» for that channel still stops it. |
-| Cluster message (`connectors/meshkore/bridge/` → `send_gate.py`) | **Routed** | Each `cluster.send` is `messaging.send_new@meshkore`, with connecting (his yes) as `his_yes`. Asked → one pending row under the Clusters id in `widgets/confirm.py`, op with `effects: external.send`; refused → not sent, said. A confirmed row is dispatched with `confirmed`, read by `send_gate.confirmed_tag` from both the voice/chat resolver and the Clusters tab's button. |
+| Cluster message (`connectors/meshkore/bridge/` → `send_gate.py`) | **Routed** | Each `cluster.send` is `messaging.send_new@meshkore`, with connecting (his yes) as `his_yes`. Asked → one question on its row under the Clusters id (`consent_ask.ask_consent`), op with `effects: external.send`; refused → not sent, said. A confirmed row is dispatched with `confirmed`, read by `send_gate.confirmed_tag` from both the voice/chat resolver and the Clusters tab's button. |
 | Worker's click (`widgets/navegador/click_gate.py`) | **Routed for what it can name; unreadable stays a bound** | `kind_of` names what the click IS; `CONSENT_OF` maps it to the event type `payment.authorize` or `web.commit`, whose declared level (critical · sensitive) the door reads, both `ask` in genesis — the gate's old behaviour. `may_act` asks `decide_act`: `allow` runs, `never` refuses. A page that cannot be read has no class and keeps asking. Since V2-857 phase 4 the errand's birth class is the brief's verdict alone (`errand.class_of`) — `nucleo/danger.py` no longer fills it from his words; only a critical class asks at birth, and a send is decided once, at its exit. |
 | Agenda invitation (`widgets/agenda/invite.py`) | **Kept — a follow-up, not a second gate** | The door decides `invite` once (`consent_scope` → `calendar.invite_agreed` / `invite_new_party`); `run` publishes what was decided and only refuses on a missing fact or a doubt. |
 | Spoken rules (`rules/shape.py`, V2-806) | **Fixed** | Understood once when written, validated against declared scopes; removed by id. |

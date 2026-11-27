@@ -31,6 +31,7 @@ from __future__ import annotations
 import pytest
 
 from nucleo import asked_count
+from nucleo.cli import worker_api
 from widgets import confirm_gate as gate
 
 DAY = "2026-09-17"
@@ -104,11 +105,9 @@ def test_the_measured_order_is_REFUSED_instead_of_confirmed(agenda):
 def test_and_NOTHING_is_registered_so_a_later_yes_executes_nothing(agenda):
     """The whole point. On 2026-09-16 the confirmation was registered with that question and his «Yes.»
     found a mutation waiting for it."""
-    from widgets import confirm as wconfirm
-    wconfirm.reset()
     d = _decide(_ORDER)
     assert d["kind"] == "mismatch"
-    assert not wconfirm.pending(), "a contradiction must leave nothing for a «yes» to resolve"
+    assert not worker_api.open_asks(), "a contradiction must leave nothing for a «yes» to resolve"
 
 
 def test_a_count_that_AGREES_confirms_exactly_as_before(agenda):
@@ -126,11 +125,9 @@ def test_an_order_with_NO_count_confirms_exactly_as_before(agenda):
 def test_an_EMPTY_radius_does_not_open_a_confirmation_either(agenda):
     """i=10578→10609: a range with nothing in it was registered as a confirmation whose «question» was the
     statement «No hay ninguna cita que borrar en ese tramo.» — a yes/no with no question in it."""
-    from widgets import confirm as wconfirm
-    wconfirm.reset()
     d = _decide("clean that week", {"from": "2027-01-01", "to": "2027-01-02"})
     assert d["kind"] == "empty"
-    assert not wconfirm.pending()
+    assert not worker_api.open_asks()
 
 
 def test_a_keeper_is_counted_the_way_the_DELETION_counts_it(agenda):

@@ -71,30 +71,23 @@ def _write(p: dict, **fields) -> None:
 
 
 def _ask(task_id: str, p: dict, uid: str = "", *, row_kind: str = "") -> str:
-    """The parked errand's question on its ROW, through the one asker (V2-857 P0-1) — the ONE writer of a start
-    question. With no row yet (an offer, a gate reached outside a session) the asker opens one. The row WAITS on it and
-    keeps what his yes relaunches; the turn already said it (`_deliver_confirm`), so the pulse never relays it again.
-    Returns the `ask_id`, "" when no row could hold it (then nothing waits: a question only in memory is no question)."""
+    """The parked errand's question on its ROW, through the one consent entry (`consent_ask.ask_consent`, V2-950 P1).
+    With no row yet (an offer, a gate reached outside a session) the asker opens one. The row WAITS on it and keeps
+    what his yes relaunches (`retained.pending`); the turn already said it (`_deliver_confirm`), so the pulse never
+    relays it again. Returns the `ask_id`, "" when no row could hold it (then nothing waits)."""
     import json
     try:
         from nucleo.circuit import asker
-        from observability import identity
-        from nucleo.runtime_ids import boot_id, next_seq
+        from nucleo.request import consent_ask
         ctx = p.get("context") or {}
         uid = uid or asker.open_row(str(p.get("request") or ""), kind=row_kind or str(p.get("kind") or "generic"),
                                     surface=str(ctx.get("surface") or ""))
-        if not uid:
-            return ""
-        # One id per ASK, never per row (V2-877 #2): a re-ask under the row's old id was a spent question — his
-        # every later yes was «bound» and refused, and the row waited a week. Unique across restarts (`boot_id`).
-        ask_id = f"{uid}-start-{boot_id()}-{next_seq('confirm.start')}"
         keep = json.loads(json.dumps({k: v for k, v in p.items() if k != "question"}, default=str))
-        entry = {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": str(task_id), "inline": True,
-                 "consent": "ask_consent", "question": str(p.get("question") or ""), "answer": "", "result": None,
-                 "session": identity.session_id(), "said": True, "retained": {"kind": START, "pending": keep}}
-        from nucleo.request.consent_ask import yes_no
-        entry["candidates"] = entry["options"] = yes_no()   # the two DECLARED answers of the question (`#0` is yes)
-        ask_id = asker.ask(uid, entry, bus_id=str(task_id)) or ask_id   # the open one, when it asks the same again
+        _row, ask_id = consent_ask.ask_consent("", START, {}, str(p.get("question") or ""), row=uid,
+                                               task_id=str(task_id), retained={"kind": START, "pending": keep}) \
+            if uid else ("", "")
+        if not ask_id:
+            return ""
         # The notice that SAID it (`_deliver_confirm`, keyed before the ask existed) is the question's: once it is
         # answered the notice settles instead of being painted on the next screen (V2-877 #2 N2).
         from nucleo.pulse import notice_ask as _notice_ask

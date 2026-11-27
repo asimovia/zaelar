@@ -1,7 +1,7 @@
 """A question he was asked lives ONLY on its row (C6, CRIT-T4) — node 2.1830.
 
 Two in-memory registries used to say whether a question was still open, each with a clock of its own: the task gate's
-(`dispatch/confirm._PENDING_CONFIRM`, 300 s) and the card gate's (`widgets/confirm._PENDING`, 90 s), both indexes over
+(`dispatch/confirm._PENDING_CONFIRM`, 300 s) and the card gate's (an in-memory registry, 90 s), both indexes over
 the one asker's rows with lifetimes different from the row's rule. Two places said whether a question was alive, and
 what one of them held (what he added while it waited, the sheet, whether it was said) a restart lost.
 
@@ -25,7 +25,7 @@ import pytest
 from nucleo.circuit import asker
 from nucleo.cli import worker_api  # noqa: F401 — the package first: its answer module imports it back
 from nucleo.dispatch import confirm as dc
-from widgets import confirm as wc
+from nucleo.request import consent_ask as ca
 
 BILL = "pay the gas bill before Friday"
 
@@ -36,13 +36,12 @@ def launched(monkeypatch):
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: sent.append((req, dict(context or {}))) or 1)
     yield sent
-    wc.reset()
 
 
 def _restart() -> None:
     """The process forgets: both gate modules are executed again, so nothing they held in memory survives."""
     importlib.reload(dc)
-    importlib.reload(wc)
+    importlib.reload(ca)
 
 
 def _park() -> str:
@@ -50,7 +49,7 @@ def _park() -> str:
     ask_id = dc.remember_confirm("k1", BILL, task, uid=asker.open_row(BILL, kind="generic"))
     assert ask_id, "the question is not on a row"
     dc.absorb_refinement("k1", "from the joint account")
-    assert wc.request("delete", "meteo", "Delete the weather card?", notify_ui=False) == "meteo"
+    assert ca.ask_consent("meteo", "delete", {}, "Delete the weather card?", kind="delete")[1]
     return ask_id
 
 
@@ -59,7 +58,7 @@ def test_a_restart_forgets_nothing_the_row_holds(launched):
     _restart()
     p, = dc.parked()
     assert p["request"] == BILL and p["refinements"] == ["from the joint account"] and p["ask_id"] == ask_id, p
-    assert "meteo" in wc.pending() and wc.pending()["meteo"]["action"] == "delete"
+    assert ca.open_for_widget("meteo", "delete") is not None
     a = next(x for x in worker_api.open_asks() if x["ask_id"] == ask_id)
     assert asyncio.run(worker_api.answer(ask_id, a["candidates"][0], choice=0))       # his yes, bound to the row
     (req, ctx), = launched
@@ -70,15 +69,16 @@ def test_a_row_that_moved_on_is_closed_for_every_reader(launched):
     ask_id = _park()
     a = next(x for x in worker_api.open_asks() if x["ask_id"] == ask_id)
     assert asyncio.run(worker_api.answer(ask_id, a["candidates"][1], choice=1))        # his «no», on the screen
-    w = wc.pending()["meteo"]
+    w = ca.open_for_widget("meteo")
     assert asyncio.run(worker_api.answer(w["ask_id"], "no", choice=1))
-    assert dc.parked() == [] and "meteo" not in wc.pending() and dc.absorb_refinement("k1", "x") == ""
+    assert dc.parked() == [] and ca.open_for_widget("meteo") is None and dc.absorb_refinement("k1", "x") == ""
     assert not launched
 
 
-@pytest.mark.parametrize("mod", [dc, wc], ids=["dispatch.confirm", "widgets.confirm"])
+@pytest.mark.parametrize("mod", [dc, ca], ids=["dispatch.confirm", "request.consent_ask"])
 def test_no_gate_keeps_a_registry_of_questions(mod):
-    held = sorted(n for n, v in vars(mod).items() if not n.startswith("__") and isinstance(v, (dict, list, set)))
+    held = sorted(n for n, v in vars(mod).items() if not n.startswith("__") and isinstance(v, (dict, list, set))
+                  and n != "ACTS")              # `consent_ask.ACTS`: the doors a yes runs, a declared table of code
     assert held == [], f"{mod.__name__} keeps questions beside their rows: {held}"
 
 
@@ -93,4 +93,4 @@ def test_a_question_is_never_hidden_behind_rows_waiting_on_something_else(launch
                                  "state": "waiting", "waiting_for": ledger.WORKER, "created_at": old + i})
     ask_id = _park()
     assert any(a["ask_id"] == ask_id for a in worker_api.open_asks()), "the question vanished for every reader"
-    assert dc.parked() and "meteo" in wc.pending()
+    assert dc.parked() and ca.open_for_widget("meteo") is not None

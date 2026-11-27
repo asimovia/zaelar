@@ -152,9 +152,8 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     if pol == CONFIRM or _q_exit:             # ONE question: the exit door's, else the act's declared confirmation
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
         q = _q_exit or _confirm_question(action, payload)
-        from nucleo.request import consent_ask       # its two answers DECLARED, as every yes/no question's (C13): OPEN
-        corr = _register_ask(rec, q, action=action, retained={"action": action, "payload": payload},   # lists them
-                             options=consent_ask.yes_no())
+        from nucleo.request import consent_ask       # the one consent entry: its two answers DECLARED (C13, V2-950 P1)
+        _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec)
         return {"ok": True, "status": "pending", "corr_id": corr}
 
     from nucleo import network_rows_gate as _net     # a network agent's rows never open a sheet for a report

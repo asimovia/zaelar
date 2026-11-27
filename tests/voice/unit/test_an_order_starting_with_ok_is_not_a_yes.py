@@ -5,25 +5,23 @@ decides; a reply that carries its own words never sends on a word (V2-878 §4b: 
 against the question's ROW, its one place (C6)."""
 import pytest
 
-from widgets import confirm
 
 _Q = "I'll write to Rowan on Telegram: «you free for a 45-minute call tomorrow?». Shall I send it?"
 
 
 @pytest.fixture(autouse=True)
 def pending():
-    confirm.reset()
-    confirm.request("data", "mensajeria", _Q, op={"action": "send_to", "payload": {}}, notify_ui=False)
+    from nucleo.request import consent_ask
+    consent_ask.ask_consent("mensajeria", "send_to", {}, _Q)
     yield
-    confirm.reset()
 
 
 def _declared(text: str):
     """The one reader of a yes/no outside the brief's pick, over the question's DECLARED answers on its row."""
     from nucleo.circuit import asker
     from nucleo.request import consent_ask
-    p = confirm.pending()["mensajeria"]
-    return consent_ask.declared_answer(text, asker.artefact(p["uid"]).get("options"))
+    p = consent_ask.open_for_widget("mensajeria")
+    return consent_ask.declared_answer(text, asker.artefact(p["task_id"]).get("options"))
 
 
 @pytest.fixture

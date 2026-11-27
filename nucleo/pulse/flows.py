@@ -43,14 +43,14 @@ class FlowsPulse:
         try:
             from observability import identity, flows as _obs_flows
             from nucleo import dispatch as _disp_stale
-            from widgets import confirm as _confirm_stale
+            from nucleo.cli import worker_api as _wapi_stale
             from voice import trace as _trace_stale
             from voice.observer import emit as _emit_stale
 
             sid = identity.session_info().get("session_id")
             if not sid:
                 return
-            confirm_trace_ids = {v.get("trace_id") for v in _confirm_stale.pending().values()}
+            confirm_trace_ids = {a["trace"] for a in _wapi_stale.open_asks()}
             for f in _obs_flows.flows(limit=200, session_id=sid):
                 corr_id = str(f.get("corr_id") or "")
                 if not corr_id or f.get("ended_events"):
@@ -62,7 +62,7 @@ class FlowsPulse:
                 if _disp_stale.has_live_trace(corr_id):
                     continue                                       # a live worker is NEVER closed due to time
                 if corr_id in confirm_trace_ids:
-                    continue                                       # waiting for the operator's yes/no
+                    continue                                       # a row waits for his answer
                 with _trace_stale.scope(corr_id):
                     _emit_stale("flow", "end", role="system",
                                 extra={"ok": True, "reason": "stale_no_input", "idle_s": int(age)})

@@ -30,7 +30,7 @@ import pytest
 from nucleo.circuit import asker
 from nucleo.cli import worker_api  # noqa: F401 — the package first: its answer module imports it back
 from nucleo.dispatch import confirm as dc
-from widgets import confirm as wc
+from nucleo.request import consent_ask
 
 
 # ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
@@ -68,13 +68,11 @@ def no_model(monkeypatch):
 @pytest.fixture
 def clean(monkeypatch):
     from nucleo.request import inline_ask
-    wc.reset()
     inline_ask._TAKEN.clear()
     launched: list = []
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: launched.append((req, context)) or 1)
     yield launched
-    wc.reset()
 def _open(ask_id_of: str) -> dict:
     return next(a for a in worker_api.open_asks() if a["ask_id"] == ask_id_of)
 
@@ -87,7 +85,7 @@ def _open(ask_id_of: str) -> dict:
 
 def test_a_parked_offer_survives_a_suspension_and_a_restart(clean, monkeypatch):
     dc.remember_offer("busca vuelos a Roma para el puente", context={"kind": "web"}, question="¿Te busco vuelos?")
-    wc.request("delete", "meteo", "¿Borro la app del tiempo?", notify_ui=False)
+    consent_ask.ask_consent("meteo", "delete", {}, "¿Borro la app del tiempo?", kind="delete")
     offer, = dc.parked()
     key = offer["task_id"]
     assert offer.get("ask_id"), "the offer is not on a row"
@@ -96,7 +94,7 @@ def test_a_parked_offer_survives_a_suspension_and_a_restart(clean, monkeypatch):
     monkeypatch.setattr(time, "time", lambda: woke)
     assert _parked_of(key), "the wall clock expired a question that waits on its row"
     assert dc.parked()[0].get("offered") is True
-    assert "meteo" in wc.pending()
+    assert consent_ask.open_for_widget("meteo") is not None
     a = _open(offer["ask_id"])
     assert a["candidates"] and len(a["candidates"]) == 2, "the row lost its declared answers"
     assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][0], choice=0))
