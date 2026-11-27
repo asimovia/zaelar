@@ -254,7 +254,7 @@ def _a_clear_all(action, payload, db, _extra) -> dict:
     # EMPTY THE ENTIRE AGENDA in ONE action (2026-08-14): «vacía la agenda por completo» was asked SIX times and never
     # done, because the API could only remove ONE thing per turn — when a frequent intention does not fit the declared
     # vocabulary, the vocabulary grows; the prompt is not tuned. IRREVERSIBLE → `confirm:true` in the manifest, the gate
-    # in `widgets/confirm.py` asks first. All THREE lists are emptied; projects are FROZEN (as `drop_project`), not
+    # (`confirm_gate` → `consent_ask.ask_consent`) asks first. All THREE lists are emptied; projects are FROZEN (as `drop_project`), not
     # deleted: they are the operator's working memory, and he asked for an empty agenda, not to lose them.
     for t in db.get("tasks", []):
         if t.get("status") in (None, "todo", "in_progress"):

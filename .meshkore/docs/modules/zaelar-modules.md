@@ -401,7 +401,7 @@ ONE of three modes:
 - **FAST** (default for every declared action): the conversation manager runs it immediately (`widget_action`).
   Declaring an action *is* granting the manager permission to run it.
 - **CONFIRM** (irreversible): the manager still runs it — it is NOT escalated to code — but only after the operator
-  says yes on its row, through the one asker (reuses `widgets/confirm.py`, the same Sí/No overlay + deterministic yes/no net as delete; sibling of
+  says yes on its row, through the one asker (`consent_ask.ask_consent`, the one consent entry, the same declared yes/no as delete; sibling of
   `nucleo/danger.py`). Marked `"confirm": true` (alias `"irreversible": true`) or inferred by a NARROW heuristic
   (pay/send/publish/delete-all) over the action name+desc.
 - **ESCALATE** — a TASK run by a Brain Worker: every action that declares `external.send` (its end lies outside), or

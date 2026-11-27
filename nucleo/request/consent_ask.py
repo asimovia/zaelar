@@ -1,11 +1,8 @@
-"""nucleo/request/consent_ask.py — a card's irreversible act waits for his yes ON ITS ROW (V2-857 phase 3).
+"""nucleo/request/consent_ask.py — the ONE entry of a consent question: an act waits for his yes ON ITS ROW.
 
-The question used to live in this process's memory (`widgets.confirm._PENDING`, 90 s) and its yes was read by a word
-list before the brief: a restart or a barge-in lost it, and «ok, book it» once sent a mail. Now it is one more
-durable question of the one asker (`inline_ask.held` → `circuit/asker`): the request's inline row waits with its
-`ask_id`, the act is retained on the row, the two answers are DECLARED candidates (the screen's buttons:
-`#0` yes, `#1` no) and the screen shows as buttons, the card's own button answers the same `ask_id`
-(`widgets/confirm_answer.py`), and the yes re-runs the act through its own door once (`inline_ask.rerun`, `take`).
+`ask_consent` opens it through the one asker (`inline_ask.held` → `circuit/asker`): the row waits with its `ask_id`, the
+act is retained on it, its two answers are DECLARED (`#0` yes, `#1` no: the screen's buttons, the card's own button
+`widgets/confirm_answer.py`), and the yes re-runs the act through its own door once (`inline_ask.rerun`, `take`).
 """
 from __future__ import annotations
 
@@ -74,51 +71,53 @@ async def _cluster(ret: dict) -> dict:
     return {"ok": True}
 
 
-#: The acts that are not a card's data-op but still wait for his yes on a ROW (V2-857 phase 3, the operator's
-#: decision 2026-11-06: «sí, tarea con fila»): deleting or restoring a card, connecting a cluster, a held cluster send.
-#: Each is what his yes runs — the same door the old in-memory resolver ran, now from the row (`inline_ask.rerun`).
+#: The acts that are not a card's data-op but still wait for his yes on a ROW (V2-857 phase 3, «sí, tarea con fila»):
+#: deleting or restoring a card, connecting a cluster, a held cluster send — what his yes runs (`inline_ask.rerun`).
 ACTS = {f.__name__.lstrip("_"): f for f in (_delete, _restore, _cluster)}   # keyed by its door's own name
 
 
 def _own_row(wid: str, action: str, text: str) -> str:
-    """No request of this turn to hang the question on (a card's endpoint, a gate reached outside a turn): the act gets
-    its own row through the asker, so the question still waits durably and never only in memory (V2-878 §4)."""
+    """No request of this turn to hang it on (a card's endpoint, a gate outside a turn): its own row, with the trace."""
     from nucleo.circuit import asker
     from nucleo.request import model as _rq
     row = asker.open_row(text, kind=_rq.KIND, surface=base(wid))
     if row:
         try:
             from nucleo.circuit import ledger
-            ledger.store().task_patch(row, outcome=f"{wid}:{action}")
+            from voice import trace
+            ledger.store().task_patch(row, outcome=f"{wid}:{action}", trace_id=trace.current() or "")
         except Exception as e:  # noqa: BLE001
             note(e)
     return row
 
 
 def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, text: str = "", kind: str = "",
-                op: dict | None = None) -> tuple[str, str]:
-    """An irreversible act of a card (`confirm:true`, or the one consent rule's ASK_CONSENT) waits for his yes ON ITS
-    ROW through the one asker (V2-857 phase 3). It used to wait in this process's memory (`widgets.confirm._PENDING`,
-    90 s) and its yes was read by a word list before the brief: a restart or a barge-in lost the question, and «ok,
-    book it» sent a mail. Now the request's inline row (`request.model.opened`) waits with its `ask_id`, the act is
-    retained on the row, the two answers are DECLARED candidates (the screen's buttons: `#0` yes,
-    `#1` no) and the screen shows as buttons, and the yes re-runs the act through its own door (`rerun`). Returns
-    `(row, ask_id)`, or `("", "")` when no row could be opened — the caller then keeps the act's old gate."""
+                op: dict | None = None, row: str = "", task_id: str = "", retained: dict | None = None,
+                rec=None) -> tuple[str, str]:
+    """THE one entry that builds a consent question (V2-950 P1), for a card's act, a card's delete or restore (`kind`,
+    one of ACTS), a cluster act (`op`), an errand's start (`row` + `retained`) and a worker's held act (`rec`). The same
+    act asked again — its declared fields, synonyms folded (`contract.fold_aliases`), the same `op` — is the question
+    that already waits (V2-950 C2); a caller that names its `row` owns its questions. `(row, ask_id)`, or `("", "")`."""
     try:
+        if rec is not None:
+            from nucleo.cli import worker_api
+            return str(getattr(rec, "uid", "") or ""), worker_api._register_ask(
+                rec, question, action=action, retained={"action": action, "payload": payload}, options=yes_no())
+        if not kind:
+            from widgets import contract
+            payload = contract.fold_aliases(base(wid), action, dict(payload or {}))
+        if not row and (same := open_for_widget(wid, action, payload, op=op)) is not None:
+            from nucleo.circuit import asked_last        # the asker says it again: the last question he is told
+            asked_last.said_now(str(same["ask_id"]))
+            return str(same["task_id"]), str(same["ask_id"])
         from nucleo.request import model as _rq
-        row = (_rq.opened(wid, action, text=text) if text or _rq.current() else "") or _own_row(wid, action,
-                                                                                              text or question)
-        if not row:
-            return "", ""
+        row = row or (_rq.opened(wid, action, text=text) if text or _rq.current() else "") or _own_row(
+            wid, action, text or question)
+        extra = {**({"kind": kind, "op": dict(op or {})} if kind else {}), **(retained or {})}
         ask_id = held(row, wid, action, payload, {"ok": False, "consent": "ask_consent"}, question=question,
-                      options=yes_no())
+                      options=yes_no(), task_id=task_id, retained=extra) if row else ""
         if not ask_id:
             return "", ""
-        if kind:                                      # not a data-op: what his yes runs is one of ACTS
-            from nucleo.circuit import asker
-            art = asker.artefact(row)
-            art.setdefault("retained", {}).update(kind=kind, op=dict(op or {}))
-            asker.keep(row, art)
         try:
             from voice.observer import emit
             emit("task", "⚠️ an irreversible act waits for his yes on its row", role="system",
@@ -128,15 +127,15 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
         except Exception as e:  # noqa: BLE001
             note(e)
         return row, ask_id
-    except Exception as e:  # noqa: BLE001 — a question that could not reach its row keeps the old gate
+    except Exception as e:  # noqa: BLE001 — a question that could not reach its row is not asked
         note(e)
         return "", ""
 
 
-def _same_act(wid: str, action: str, payload: dict | None, retained: dict) -> bool:
-    """Is the retained act the one asked again? Its action, and the fields its manifest DECLARES compared without case
-    — a loose key the model adds («confirmar: true») is not another act; another selector value (another list) is."""
-    if action and str(retained.get("action") or "") != action:
+def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: dict | None = None) -> bool:
+    """Is the retained act the one asked again? Its action, its `op`, and the fields its manifest DECLARES without case —
+    a loose key the model adds is not another act; another selector value (another list, another message) is."""
+    if (action and str(retained.get("action") or "") != action) or (op is not None and retained.get("op") != op):
         return False
     if payload is None:
         return True
@@ -146,7 +145,7 @@ def _same_act(wid: str, action: str, payload: dict | None, retained: dict) -> bo
     return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
 
 
-def open_for_widget(wid: str, action: str = "", payload: dict | None = None) -> dict | None:
+def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, op: dict | None = None) -> dict | None:
     """The open consent question an act of card `wid` waits on (its row, ask_id and options), or None — what the
     card's own Yes/No button answers (`POST /widgets/{id}/confirm`), so the button and the voice answer ONE question.
     `wid` may be a native surface's reserved id (the Clusters tab). With `action` (and `payload`), only a question
@@ -158,7 +157,7 @@ def open_for_widget(wid: str, action: str = "", payload: dict | None = None) -> 
             art = asker.artefact(a["task_id"])
             ret = art.get("retained") or {}
             if art.get("inline") and art.get("consent") == "ask_consent" and base(ret.get("widget")) == base(wid) \
-                    and _same_act(wid, action, payload, ret):
+                    and _same_act(wid, action, payload, ret, op):
                 return {**a, "options": [str(o) for o in (art.get("options") or [])]}
     except Exception as e:  # noqa: BLE001
         note(e)

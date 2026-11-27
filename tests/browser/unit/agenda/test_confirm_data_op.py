@@ -36,9 +36,8 @@ ENGINE = pathlib.Path(__file__).resolve().parents[4]
 @pytest.fixture
 def agenda(tmp_path, monkeypatch):
     """ISOLATED store: without this, the test would empty the operator’s REAL agenda."""
-    from widgets import confirm, store
+    from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
-    confirm.reset()
     from widgets.agenda import data as ag
     db = ag.load_db()
     db["projects"] = [{"id": "p1", "name": "Reddit", "priority": 1, "status": "active"}]
@@ -50,8 +49,9 @@ def agenda(tmp_path, monkeypatch):
 
 def test_el_boton_Si_EJECUTA_la_data_op(agenda):
     """The exact bug from the session: pressing “Yes” while the agenda remained full."""
-    from widgets import confirm, server_api
-    confirm.request("data", "agenda", "¿Vacío la agenda entera?", op={"action": "clear_all", "payload": {}})
+    from nucleo.request import consent_ask
+    from widgets import server_api
+    consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
 
     res = asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
     assert json.loads(res.body)["ok"] is True, "el botón tiene que ejecutar, no devolver «acción no soportada»"
@@ -65,56 +65,30 @@ def test_un_Si_que_no_ejecuta_no_puede_QUEMAR_la_confirmacion(agenda):
     """What turned a bug into a LOOP. If a branch does not know how to execute, the least it can do is let the operator
     try again; previously the confirmation was consumed anyway and the subsequent spoken “yes” found nothing
     to resolve, so the model opened ANOTHER confirmation. Six times."""
-    from widgets import confirm, server_api
-    confirm.request("data", "agenda", "¿Vacío la agenda entera?", op={"action": "clear_all", "payload": {}})
+    from nucleo.request import consent_ask
+    from widgets import server_api
+    consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
     asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
     # After a “Yes” that DOES execute, the confirmation is consumed — correct. The reverse must not happen:
     # consuming it without executing. This is checked through its effect, which is what the operator experiences.
-    assert not confirm.pending(), "una confirmación ya ejecutada no puede quedarse colgada"
+    assert consent_ask.open_for_widget("agenda") is None, "una confirmación ya ejecutada no puede quedarse colgada"
     assert agenda.load_db()["meetings"] == []
 
 
 def test_el_No_cancela_y_no_toca_nada(agenda):
-    from widgets import confirm, server_api
-    confirm.request("data", "agenda", "¿Vacío la agenda entera?", op={"action": "clear_all", "payload": {}})
+    from nucleo.request import consent_ask
+    from widgets import server_api
+    consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
     res = asyncio.run(server_api.confirm_widget("agenda", {"ok": False}))
     assert json.loads(res.body)["cancelled"] is True
     assert agenda.load_db()["meetings"], "un «no» no puede vaciar nada"
 
 
 def test_una_confirmacion_sin_accion_guardada_no_ejecuta_a_ciegas(agenda):
-    from widgets import confirm, server_api
-    assert confirm.request("data", "agenda", "¿?", op={"action": "", "payload": {}}) is None, \
-        "no act declared: nothing a yes could run, so nothing is asked (C6: a question is a row or nothing)"
+    from widgets import server_api
     res = asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
     assert res.status_code == 409
     assert agenda.load_db()["meetings"], "sin acción declarada no se toca nada"
-
-
-# ── Voice-only widget: WITHOUT a visual overlay, voice remains unchanged (2026-08-15, operator request) ─────────
-def test_confirm_ui_false_no_pinta_overlay_pero_la_confirmacion_sigue_pendiente():
-    """`agenda/manifest.json` declares `confirm_ui: false` — “the agenda widget is handled by voice only”. The
-    confirmation record (so that spoken “yes”/“no” can resolve it) must be IDENTICAL; the only change is that the
-    `widget/confirm` event used by the UI to render the button is not emitted."""
-    from widgets.confirm import ui_paints as _confirm_ui_paints   # moved out of the provider (V2-515 ratchet)
-    from voice import observer
-    from widgets import confirm
-
-    assert _confirm_ui_paints("agenda") is False
-
-    before = len(observer.debug_events(kind="widget"))
-    confirm.request("data", "agenda", "¿Vacío la agenda entera?", op={"action": "clear_all", "payload": {}},
-                     notify_ui=_confirm_ui_paints("agenda"))
-    after = observer.debug_events(kind="widget")
-    assert len(after) == before, "confirm_ui:false no puede seguir emitiendo el evento que pinta el overlay"
-    assert confirm.pending().get("agenda"), "la confirmación sigue registrada pese a no pintar overlay"
-
-
-def test_confirm_ui_defaults_true_para_widgets_sin_el_flag():
-    from widgets.confirm import ui_paints as _confirm_ui_paints   # moved out of the provider (V2-515 ratchet)
-
-    assert _confirm_ui_paints("meteo-soria") is True
-    assert _confirm_ui_paints("no-existe-este-widget") is True
 
 
 # ── The QUESTION read aloud to the operator ───────────────────────────────────────────────────────────────────

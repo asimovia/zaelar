@@ -9,7 +9,7 @@ V2-707 F6. Measured in session `080b96a7` (2026-09-16):
                calendar — the three all-day entries on the 17th are still there.»
 
 Both sentences are the model reasoning about the CONFIRMATION LEDGER, which is the only thing it had:
-`widgets/confirm.pending_line()` says what is WAITING for a yes, and the window carries what was SAID.
+the waiting rows (`consent_ask.open_for_widget`) say what WAITS for a yes, and the window carries what was SAID.
 Nothing anywhere told the turn what the engine had DONE. So it deduced from the absence of a pending
 confirmation that nothing happened — and told its owner his calendar was intact while it was two sweeps
 lighter. He spent six turns trying to convince it otherwise.

@@ -31,23 +31,20 @@ def _isolated(tmp_path, monkeypatch):
     cd.apply_action("set_channel", {"contactId": "c1", "platform": "whatsapp", "handle": "+34600111222"})
     monkeypatch.setattr(consent, "_overrides_path", lambda: tmp_path / "consent.json")
     consent._reset_for_tests()
-    from widgets import confirm as wc
-    wc.reset()
     _forget_cluster_questions()
     yield
     _forget_cluster_questions()
-    wc.reset()
     consent._reset_for_tests()
 
 
 def _forget_cluster_questions() -> None:
     """A held cluster send waits on a row of the shared ledger (V2-857 phase 3): none waits for the next test."""
     from nucleo.circuit import ledger
+    from connectors.meshkore.send_gate import NATIVE_CLUSTERS
     from nucleo.request import consent_ask, model as rq
-    from widgets import confirm as wc
     rq._TURN.set(None)               # a gate called outside a turn begins one in this context: it goes with the test
     for _ in range(20):
-        a = consent_ask.open_for_widget(wc.NATIVE_CLUSTERS)
+        a = consent_ask.open_for_widget(NATIVE_CLUSTERS)
         if a is None:
             return
         ledger.store().task_forget(a["task_id"])
@@ -192,9 +189,9 @@ def _bridge():
 def _held_cluster_question():
     """The open question the held cluster send waits on (V2-857 phase 3: on a ROW, never in this process's memory)."""
     from nucleo.circuit import asker
+    from connectors.meshkore.send_gate import NATIVE_CLUSTERS
     from nucleo.request import consent_ask
-    from widgets import confirm as wc
-    a = consent_ask.open_for_widget(wc.NATIVE_CLUSTERS)
+    a = consent_ask.open_for_widget(NATIVE_CLUSTERS)
     return a, ((asker.artefact(a["task_id"]).get("retained") or {}) if a else {})
 
 
@@ -205,10 +202,8 @@ def test_a_cluster_message_goes_through_the_door_and_his_ask_rule_holds_it():
     consent.set_class("messaging.send_new@meshkore", "ask")
     asyncio.run(b.dispatch("cluster.send", {"name": "arena", "data": {"text": "second line"}}))
     assert len(m.sent) == 1, "his rule for the cluster holds the message"
-    from widgets import confirm as wc
     a, ret = _held_cluster_question()
-    assert a is not None and wc.pending()[wc.NATIVE_CLUSTERS]["uid"] == a["task_id"], \
-        "the held send waits on a row, and the tab's question IS that row"
+    assert a is not None, "the held send waits on a row, and the tab's question IS that row"
     op = ret.get("op") or {}
     assert ret.get("kind") == "cluster" and op["action"] == "cluster_send" and op["payload"]["text"] == "second line"
     assert "external.send" in (op.get("effects") or []), "a held cluster send LEAVES: a long «ok …» is not its yes"
@@ -259,14 +254,14 @@ def _invitation_scene(monkeypatch) -> list:
 
 def _invite_after_the_door(monkeypatch):
     """What runs once the door said yes, with his «ask» rule standing: every consent read is recorded."""
-    from widgets import confirm as wc
+    from nucleo.request import consent_ask
     from widgets.agenda import data as agenda
     consent.set_class("calendar.invite_new_party", "ask")
     reads = []
     for name in ("decide", "decide_act", "class_policy"):
         real = getattr(consent, name)
         monkeypatch.setattr(consent, name, lambda *a, _r=real, _n=name, **k: reads.append(_n) or _r(*a, **k))
-    monkeypatch.setattr(wc, "request", lambda *a, **k: reads.append("confirm.request"))
+    monkeypatch.setattr(consent_ask, "ask_consent", lambda *a, **k: reads.append("ask_consent"))
     return agenda.apply_action("invite", STRANGER), reads
 
 

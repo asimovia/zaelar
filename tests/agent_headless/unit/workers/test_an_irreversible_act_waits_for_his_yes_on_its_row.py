@@ -1,7 +1,7 @@
 """An irreversible act of a card waits for his yes ON ITS ROW, through the one asker (V2-857 phase 3).
 
 What he does by hand: «vacía toda la agenda» — the agenda's `clear_all` is `confirm:true`, so the engine asks. The
-question used to live in this process's memory for 90 s (`widgets.confirm._PENDING`) and its yes was read by a word
+question used to live in this process's memory for 90 s (an in-memory registry) and its yes was read by a word
 list before the brief: a restart or a barge-in lost it, and «ok, book it» once sent a mail. Now the request's inline
 row waits with its `ask_id`, the act is retained on the row, the two answers are DECLARED candidates the brief picks
 (`#0` yes · `#1` no) and the screen shows as buttons, and the yes re-runs the act through its own door — once,
@@ -23,7 +23,6 @@ TURNS = {"es": ("vacía toda la agenda", "¿Vacío toda la agenda?", "sí, vací
 def world(monkeypatch):
     from nucleo.cli import worker_api_resume
     from nucleo.acts import data_ops
-    from widgets import confirm as wc
     st = {"dispatched": [], "events": []}
 
     async def _dispatch(wid, action, payload, **kw):
@@ -35,14 +34,12 @@ def world(monkeypatch):
     real = _obs.emit
     monkeypatch.setattr(_obs, "emit", lambda kind, label, text="", role="", extra=None, **kw:
                         st["events"].append((kind, label, dict(extra or {}))) or real(kind, label, text=text, role=role, extra=extra))
-    wc.reset()
     ia._TAKEN.clear()
     st["rows"] = []
     yield st
     from nucleo.circuit import ledger
     for uid in st["rows"]:                      # the rows this test opened go with it: nothing waits for the next test
         ledger.store().task_forget(uid)
-    wc.reset()
     ia._TAKEN.clear()
     rq._TURN.set(None)
 

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from connectors import meshkore
-from connectors.meshkore import store, security
+from connectors.meshkore import send_gate, store, security
 
 router = APIRouter()
 
@@ -124,9 +124,9 @@ async def confirm(body: dict, _=Depends(_guard)):
     """The Clusters tab's Yes/No answers the question a cluster act waits on (a connect, a send his rule held, V2-086 /
     V2-805) — on its ROW, the same one the voice answers (`confirm_answer.answer_row`): the act runs once through
     `dispatch_tag`, whoever answered. No question waiting: 409, and no socket opens without his explicit «yes»."""
-    from widgets import confirm as _confirm, confirm_answer as _ca
+    from widgets import confirm_answer as _ca
     ok = bool((body or {}).get("ok"))
-    if (r := await _ca.answer_row(_confirm.NATIVE_CLUSTERS, ok, lambda *_a: None)) is not None:
+    if (r := await _ca.answer_row(send_gate.NATIVE_CLUSTERS, ok, lambda *_a: None)) is not None:
         return r
     return JSONResponse({"ok": False, "error": "no hay confirmación pendiente"}, status_code=409)
 

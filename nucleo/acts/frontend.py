@@ -6,7 +6,7 @@ rápido emite estas tags como texto; `voice.tag_protocol.strip_tags` las saca de
 (el provider `nucleo.py` es quien conecta el `emit`). Aquí viven los helpers que COMPONEN esas tags y, sobre
 todo, el **gate de gobernanza de widgets** (V2-025): TODA acción DECLARADA en el `manifest.json` es una data-op
 que la capa rápida ejecuta ELLA MISMA (nunca se escala a un agente de código — ese era el bug de `add_meeting`
-`safe:false`). Lo único que se separa es si la acción es IRREVERSIBLE (→ confirmación, `widgets/confirm.py`) o
+`safe:false`). Lo único que se separa es si la acción es IRREVERSIBLE (→ confirmación, `nucleo/request/consent_ask.py`) o
 no. La semántica canónica (FAST/CONFIRM/ESCALATE) vive en `widgets/actions.py`; aquí solo se consulta el catálogo
 cacheado. El refresco de datos sigue por `widgets/store.save()` → SSE.
 """

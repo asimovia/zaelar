@@ -165,7 +165,6 @@
    "paths": [
     "server/canvas_api.py",
     "widgets/server_api.py",
-    "widgets/confirm.py",
     "widgets/state.py",
     "widgets/state_api.py",
     "widgets/state_adopt.py",

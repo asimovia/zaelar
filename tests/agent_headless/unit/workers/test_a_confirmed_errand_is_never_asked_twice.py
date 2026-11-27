@@ -97,7 +97,7 @@ def test_a_new_ask_on_the_same_row_gets_a_new_id(monkeypatch):
     for _ in range(2):
         dc.remember_code_change("7", "build me an app that shows the time in Tokyo", task, uid=rec.uid)
     first, second = asked
-    assert first.startswith("c1-1-start-") and second.startswith("c1-1-start-")
+    assert first.startswith("c1-1-q") and second.startswith("c1-1-q")
     assert first != second, "the row's second question reused the first one's (spent) id"
     assert bound == [("approval:7", first), ("approval:7", second)], "the notice that said it is bound to its ask"
 

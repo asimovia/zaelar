@@ -86,7 +86,7 @@ def names_the_errand(title: str, goal: str) -> bool:
 
 
 def spec_for_naming():
-    """WHO names it — one public door for every caller (V2-778: `widgets/confirm.py` reached a private name).
+    """WHO names it — one public door for every caller (V2-778: a caller reached a private name).
     The voice tier first, and that order is measured, not a preference: on 2026-08-31 the reasoning chain's only reachable rung answered nothing in 20 s while the voice tier composed every title in
     ~1.5 s. It is also the right shape for the job — naming is one line, not deliberation, so a non-reasoning
     model is what this wants; the reasoning chain stays as the fallback for a machine wired the other way."""

@@ -108,7 +108,6 @@
     "google photos"
   ],
   "origin": "builtin",
-  "confirm_ui": true,
   "security": "standard",
   "protocol": {
     "collections": {

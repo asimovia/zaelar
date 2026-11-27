@@ -67,12 +67,11 @@ def test_cluster_registro_widget_is_gone():
 def test_native_clusters_surface_owns_its_confirm():
     """Connecting to a network requests deterministic Yes/No confirmation, and that confirmation lives in the
     native surface — not in a canvas card (which no longer exists)."""
-    from widgets import confirm
-    assert confirm.NATIVE_CLUSTERS == "clusters"
-    confirm.request("data", confirm.NATIVE_CLUSTERS, "¿Conectar?",
-                    op={"action": "connect_cluster", "payload": {"name": "commons"}})
-    try:
-        p = confirm.pending()[confirm.NATIVE_CLUSTERS]
-        assert p["op"]["action"] == "connect_cluster"
-    finally:
-        confirm.reset()
+    from connectors.meshkore.send_gate import NATIVE_CLUSTERS
+    from nucleo.circuit import asker
+    from nucleo.request import consent_ask
+    assert NATIVE_CLUSTERS == "clusters"
+    row, _ask = consent_ask.ask_consent(NATIVE_CLUSTERS, "cluster", {}, "¿Conectar?", kind="cluster",
+                                        op={"action": "connect_cluster", "payload": {"name": "commons"}})
+    assert consent_ask.open_for_widget(NATIVE_CLUSTERS)["task_id"] == row
+    assert asker.artefact(row)["retained"]["op"]["action"] == "connect_cluster"

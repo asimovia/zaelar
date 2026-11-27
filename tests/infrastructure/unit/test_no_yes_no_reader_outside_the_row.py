@@ -68,8 +68,8 @@ def test_no_pattern_in_product_code_reads_a_yes_and_a_no():
 
 
 def test_the_old_readers_are_gone():
-    from widgets import confirm
-    assert not [n for n in GONE if hasattr(confirm, n)]
+    from nucleo.request import consent_ask
+    assert not [n for n in GONE if hasattr(consent_ask, n)]
 
 
 def test_the_probe_sees_the_old_tables():

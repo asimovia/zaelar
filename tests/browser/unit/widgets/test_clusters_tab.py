@@ -68,8 +68,8 @@ def test_the_tab_shows_state_peers_and_traffic_but_no_conversation():
 
 # ── the CONNECT confirmation lives on the native surface, not in a card ───────────────────────────────────────
 def test_connect_confirm_is_routed_to_the_native_tab():
-    from widgets import confirm
-    assert confirm.NATIVE_CLUSTERS == "clusters"
+    from connectors.meshkore.send_gate import NATIVE_CLUSTERS
+    assert NATIVE_CLUSTERS == "clusters"
     assert 'd.id === "clusters"' in SSE, "SSE does not route the network confirmation to the tab"
     assert "setClusterConfirm" in SSE and "resolve: store.clusterConfirmResolve" in BRIDGE
 

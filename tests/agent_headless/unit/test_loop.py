@@ -224,22 +224,18 @@ def test_a_stale_flow_with_a_live_worker_never_closes_no_matter_how_old(flow_ses
 
 
 def test_a_stale_flow_with_a_pending_confirmation_is_left_for_the_operators_answer(flow_session):
-    from widgets import confirm
+    from nucleo.circuit import asker
+    from nucleo.request import consent_ask
     from voice import observer
 
     tid = _make_stale_flow("borra todos los datos de mi agenda")
     from voice import trace
-    confirm.reset()
     with trace.scope(tid):                       # the question is asked in that flow: its row keeps the trace
-        assert confirm.request("data", "agenda", "¿seguro?", op={"action": "clear_all", "payload": {}},
-                               notify_ui=False) == "agenda"
-    assert confirm.pending()["agenda"]["trace_id"] == tid
-    try:
-        lp = nloop.OrchestratorLoop(spark_gate=_never_spark(), deliver=_noop, consolidate_every_s=1e9)
-        asyncio.run(lp._supervise_stale_flows(time.time() + lp._stale_flow_secs + 1))
-        assert not [e for e in observer.debug_events(kind="flow") if e.get("trace") == tid]
-    finally:
-        confirm.reset()
+        row, _ask = consent_ask.ask_consent("agenda", "clear_all", {}, "¿seguro?")
+    assert row and asker.trace_of(row) == tid
+    lp = nloop.OrchestratorLoop(spark_gate=_never_spark(), deliver=_noop, consolidate_every_s=1e9)
+    asyncio.run(lp._supervise_stale_flows(time.time() + lp._stale_flow_secs + 1))
+    assert not [e for e in observer.debug_events(kind="flow") if e.get("trace") == tid]
 
 
 def test_supervise_stale_flows_is_throttled_and_does_not_run_every_tick(flow_session):

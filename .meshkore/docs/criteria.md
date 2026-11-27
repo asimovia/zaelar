@@ -367,7 +367,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
  send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); a question no row
- could hold is not asked (C6: `widgets/confirm.py` keeps no registry). Every question card carries a ✕: closing it is his
+ could hold is not asked (C6: no registry; ONE entry builds every consent question, `consent_ask.ask_consent`, node 2.1880). Every question card carries a ✕: closing it is his
  no — the row ends through his cancel door, once, never re-asked (V2-886 D7, `POST
  /api/tasks/<row>/asks/<ask_id>/dismiss`); a card sits under the turn that opened its row (the row's trace), never
  pinned at the foot of the chat (D6, node 4.359). — since 2026-11-06 (rewritten 2026-11-21, INI-078 L1; the model's
@@ -439,7 +439,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  waits is read by its two declared answers: the answer words decide only a reply made of them, and a yes/no word
  inside a longer sentence is neither (a question that waits on a ROW is the switchboard's, CRIT-T3). A
  yes/no word that answered nothing is said: «X is still waiting for your yes or no» (`errand_still_waiting`) — never
- a lost turn. — since 2026-11-10 (V2-873) · nodes 2.1624, 2.1685 · `widgets/confirm.py`.
+ a lost turn. — since 2026-11-10 (V2-873) · nodes 2.1624, 2.1685 · `nucleo/request/consent_ask.py`.
 - **CRIT-C15 · Every act of a worker that leaves crosses ONE declared exit door.** The bridge acts that leave are
  declared once (`exit_gate.EXITS`: the door each crosses and how its event type is read — the card's own class refined
  by its hook, or a fixed type); the bridge and the retained act his yes runs ask `exit_gate.leave(rec, action, payload)`
@@ -925,7 +925,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  reads it from the row, with since when. The row is the ONLY place a question lives: no gate keeps a registry or a
  clock of its own — the task gate and the card gate read and write what it asks on the row (C6, 2026-11-22). — since
  2026-11-05 · nodes 2.1015 · 2.1830 · `nucleo/circuit/waits.py::expired_waits` (re-exported by the ledger),
- `nucleo/pulse/workers.py`, `nucleo/dispatch/confirm.py::parked`, `widgets/confirm.py::pending`.
+ `nucleo/pulse/workers.py`, `nucleo/dispatch/confirm.py::parked`, `nucleo/request/consent_ask.py::open_for_widget`.
 - **CRIT-T5 · A worker that read a stranger's text asks before anything leaves.** Taint is PROVENANCE, not permission:
  every untrusted read a worker session does (a web search, a page, a browser page, an inbound message or mail, a
  network agent's answer) marks THAT session (`nucleo/untrusted.py` per session, read through `nucleo/workers/taint.py`,

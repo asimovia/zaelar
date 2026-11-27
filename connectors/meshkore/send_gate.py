@@ -7,9 +7,8 @@ the act. Now each message is an act of class `messaging.send_new` on channel `me
 
 Connecting was his yes to the conversation, so it travels as `his_yes` (the mandate): the class default does not
 add a question to every line of a collaboration he opened, and his standing «ask»/«never» for this channel still
-stop it. Asked → ONE pending row in the shared confirmation registry (`widgets/confirm.py`, the Clusters tab's
-reserved id), resolved by a «yes» in any channel through `confirmed_tag` — the voice/chat resolver and the tab's
-button call that same function. Refused → not sent, and said.
+stop it. Asked → ONE question on its row (`consent_ask.ask_consent`, keyed by `NATIVE_CLUSTERS`), resolved by a «yes»
+in any channel through `confirmed_tag`, the one function the voice and the tab's button call. Refused → not sent, said.
 """
 from __future__ import annotations
 
@@ -18,6 +17,8 @@ import logging
 logger = logging.getLogger("zaelar.meshkore.send_gate")
 
 CLASS, CHANNEL = "messaging.send_new", "meshkore"
+#: Reserved id of the ChatWall «Clusters» tab (V2-086), not a catalog widget: a cluster question's row is keyed by it.
+NATIVE_CLUSTERS = "clusters"
 #: The declared effect of a held cluster send: it LEAVES the machine (kept on its row's `op`).
 EFFECTS = ["external.send"]
 
@@ -43,7 +44,6 @@ def gate(name: str, to, text: str, media=None) -> str:
         _emit(f"🚫 {name}·{to or '*'}: his rule forbids this send — not sent", name, to)
         return "refused"
     try:
-        from widgets import confirm as _wconfirm
         from i18n import langs as _lg
         _sp = _lg.current_language()      # his language, never a literal here
         q = _sp.cluster_send_confirm.format(name=name, to=_sp.cluster_send_to.format(to=to) if to else "",
@@ -51,7 +51,7 @@ def gate(name: str, to, text: str, media=None) -> str:
         op = {"action": "cluster_send", "effects": EFFECTS, "payload": {"name": name, "to": to, "text": text, "media": media}}
         # V2-857 phase 3: the held send waits on a ROW through the one asker — or it is not held, and not sent
         from nucleo.request import consent_ask as _ca
-        row, _ask_id = _ca.ask_consent(_wconfirm.NATIVE_CLUSTERS, "cluster", {}, q, text=f"{name}: {text or ''}"[:200],
+        row, _ask_id = _ca.ask_consent(NATIVE_CLUSTERS, "cluster", {}, q, text=f"{name}: {text or ''}"[:200],
                                        kind="cluster", op=op)
         if not row:
             raise RuntimeError("no row could hold the question")

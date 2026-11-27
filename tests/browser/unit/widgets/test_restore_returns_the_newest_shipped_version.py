@@ -17,7 +17,8 @@ import os
 
 import pytest
 
-from widgets import confirm, hidden, lifecycle, paths, runtime
+from nucleo.request import consent_ask
+from widgets import hidden, lifecycle, paths, runtime
 
 
 @pytest.fixture
@@ -25,7 +26,6 @@ def lab(tmp_path, monkeypatch):
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
     monkeypatch.setattr(lifecycle, "_mem_write", lambda text, importance, wid="": None)
     monkeypatch.setattr(lifecycle, "_emit_widget", lambda action, w, src="system": None)
-    confirm.reset()
     runtime.invalidate()
     yield tmp_path
     hidden.unhide("clock")
@@ -98,13 +98,12 @@ def test_the_gear_buttons_ask_endpoint_opens_the_confirmation(lab):
     → 404, and no pending is registered."""
     from widgets import server_api
     resp = asyncio.run(server_api.widget_restore_ask("clock"))
-    assert resp.status_code == 404 and not confirm.pending()
+    assert resp.status_code == 404 and consent_ask.open_for_widget("clock") is None
     _fork_clock(lab)
     resp = asyncio.run(server_api.widget_restore_ask("clock"))
     body = json.loads(bytes(resp.body))
     assert resp.status_code == 200 and body["wid"] == "clock"
-    p = confirm.pending().get("clock")
-    assert p and p["action"] == "restore"
+    assert consent_ask.open_for_widget("clock", "restore") is not None
 
 
 def test_the_yes_button_executes_a_restore_confirmation(lab):
@@ -112,7 +111,7 @@ def test_the_yes_button_executes_a_restore_confirmation(lab):
     the pending and executes NOTHING. The restore class must execute from the card's Yes button."""
     from widgets import server_api
     fork = _fork_clock(lab)
-    confirm.request("restore", "clock", "¿Vuelvo el widget a la versión de sistema?")
+    consent_ask.ask_consent("clock", "restore", {}, "¿Vuelvo el widget a la versión de sistema?", kind="restore")
     resp = asyncio.run(server_api.confirm_widget("clock", {"ok": True}))
     body = json.loads(bytes(resp.body))
     assert body["ok"] is True

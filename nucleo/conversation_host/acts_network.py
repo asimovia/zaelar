@@ -42,15 +42,11 @@ def _connect(args: dict) -> ToolResult:
         payload["vis"] = "public"
     if bool(args.get("code")):              # his grant of code travels with the connection (`store.set_perms`)
         payload["perms"] = {"workers": True, "code": True, "repo": str(args.get("repo") or "").strip() or None}
-    from nucleo.request import consent_ask
-    from widgets import confirm
+    from connectors.meshkore.send_gate import NATIVE_CLUSTERS
+    from nucleo.conversation_host.acts import _asked
     question = _line("cluster_connect_confirm", name=name, cid=cid[:10])
-    op = {"action": "connect_cluster", "payload": payload}
-    row, _ask = consent_ask.ask_consent(confirm.NATIVE_CLUSTERS, "cluster", {}, question, text=question,
-                                        kind="cluster", op=op)
-    if not row:                             # no row could hold the question: nothing is asked, nothing connects
-        return ToolResult("failed", {"reason": "the question could not be kept"})
-    return ToolResult("ok", {"asked": question, "waits_for": "his yes", "cluster": name})
+    return _asked(NATIVE_CLUSTERS, "cluster", {}, question, more={"cluster": name}, text=question, kind="cluster",
+                  op={"action": "connect_cluster", "payload": payload})
 
 
 def _objective(args: dict) -> ToolResult:

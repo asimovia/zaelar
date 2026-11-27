@@ -27,8 +27,6 @@ import pytest
 def tasks():
     t = importlib.import_module("widgets.navegador.tasks")
     t._tasks.clear()
-    from widgets import confirm
-    confirm.reset()
     return t
 
 
