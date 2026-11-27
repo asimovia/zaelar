@@ -323,3 +323,14 @@ def interpolate_trackpoints(prev: dict, curr: dict, coords: list, every_sec: int
             "source": "reconstructed",
         })
     return out
+
+
+def thin(pts: list, n: int) -> list:
+    """At most about n points of a line, its ends kept: every k-th one."""
+    if len(pts) <= n:
+        return list(pts)
+    step = math.ceil(len(pts) / n)
+    out = pts[::step]
+    if out[-1] is not pts[-1]:
+        out.append(pts[-1])
+    return out

@@ -95,7 +95,7 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
     its sender or subject — «the mail from Inworld»).
 
     V2-901 added THIRTEEN, one batch: the cycling widget joining main. A ride is named by its name, town, date or
-    «last», a segment by its name, so every action on an existing one declares `ref: ride` / `ref: segment`."""
+    «last», a segment by its name, so every action on an existing one declares `ref: ride` / `ref: segment`; his bikes (set, edit, delete) `ref: bike`."""
     from widgets import runtime
 
     def sufijo_solo(wid: str, action: str):
@@ -116,10 +116,11 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
         ("agenda", "open_meeting"), ("agenda", "rename_list"), ("agenda", "rsvp_meeting"),
         ("agenda", "set_reminder"), ("agenda", "update_meeting"), ("agenda", "update_task"),
         ("archivos", "torrent_download"),
-        ("cycling", "create_segment"), ("cycling", "delete_ride"), ("cycling", "delete_segment"),
-        ("cycling", "enrich"), ("cycling", "ghost_select"), ("cycling", "recalc_segment"),
+        ("cycling", "create_segment"), ("cycling", "delete_bike"), ("cycling", "delete_ride"), ("cycling", "delete_segment"),
+        ("cycling", "edit_bike"), ("cycling", "enrich"), ("cycling", "ghost_select"), ("cycling", "recalc_segment"),
         ("cycling", "reconstruct_gaps"), ("cycling", "redo_segment"), ("cycling", "rename_ride"),
-        ("cycling", "rename_segment"), ("cycling", "ride_detail"), ("cycling", "segment_detail"), ("cycling", "show"),
+        ("cycling", "rename_segment"), ("cycling", "ride_detail"), ("cycling", "segment_detail"),
+        ("cycling", "set_bike"), ("cycling", "show"),
         ("documento", "goto"),
         ("imagenes", "select"),
         ("map", "select"),

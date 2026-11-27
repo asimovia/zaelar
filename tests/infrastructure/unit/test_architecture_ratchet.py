@@ -1712,3 +1712,5 @@ _PACKAGE_CEILINGS["nucleo/pulse"] += 28      # same: ONE check at every door of 
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1   # same: the manager's take of a claimed line reads it (`owed._answered`)
 _PACKAGE_CEILINGS["widgets"] += 2            # same: the app's own tell says what it asserts (`late_report`)
 _TOTAL_MAX += 68     # same, measured (with the callers in `nucleo/acts` that say what their line asserts; the claim names its row)
+_PACKAGE_CEILINGS["widgets"] += 258      # 2026-11-27 (V2-901): his bikes — a kind per ride, same-kind ghost, rankings and PRs (`widgets/cycling/bikes.py`)
+_TOTAL_MAX += 257    # same, measured

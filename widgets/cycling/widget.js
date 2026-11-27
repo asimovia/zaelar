@@ -9,6 +9,7 @@ import { injectStyles } from "./js/styles.js";
 import { S, renderRide, stopSensors, forgetRide, recorderOf } from "./js/ride.js";
 import { renderDetail } from "./js/detail.js";
 import { renderPicker, renderEditor, renderRanking, renderSegment } from "./js/segments.js";
+import { renderBikes, bikePicker } from "./js/bikes.js";
 
 // The card's navigation (module state: it outlives the re-renders every data push causes). A screen change is ONE
 // transition, `go`, whoever asks for it: a tap here, or a view the brain pushed through `show` (ui.n moved).
@@ -99,12 +100,13 @@ export function render(el, data, ctx) {
   } else if (det && det.missing) {
     el.appendChild(crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") }, { label: dash }]));
     el.appendChild(txt("div", "hb-empty-state", tt("not_found", null, "It is no longer there.")));
-  } else if (N.view === "ride") { renderDetail(el, det, ctx, nav); shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10); }
+  } else if (N.view === "ride") { renderDetail(el, det, ctx, nav, d); shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10); }
   else if (N.view === "editor") { renderEditor(el, det, ctx, nav); shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10); }
-  else if (N.view === "segment") { renderSegment(el, det, ctx, nav); shown = det.segment.name || ""; }
+  else if (N.view === "segment") { renderSegment(el, det, ctx, nav, d); shown = det.segment.name || ""; }
   else if (N.view === "segments") renderPicker(el, d, ctx, nav);
   else if (N.view === "ranking") { renderRanking(el, d, ctx, nav); shown = (N.local.ranking || {}).name || ""; }
   else if (N.view === "history") renderHistory(el, d, ctx, nav);
+  else if (N.view === "bikes") renderBikes(el, d, ctx, nav, crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") }, { label: tt("bikes", null, "Bikes") }]));
   else renderMenu(el, d, ctx, nav);
   enrich(d, ctx);
   reportShown(ctx, d, N.view === "ranking" ? "segment" : N.view, shown);
@@ -252,6 +254,12 @@ function renderMenu(el, d, ctx, nav) {
     S.tapped = true; ctx.action("start", {});
   });
   el.appendChild(start);
+  // The bike this ride will be on: the one in use, changed here or by voice («today I'm on the electric»).
+  const bk = txt("div", "cy-bikerow");
+  bk.appendChild(txt("span", "cy-muted", tt("riding_on", null, "Bike")));
+  bk.appendChild(bikePicker(d, ctx, { current: d.bike ? d.bike.id : null }));
+  bk.appendChild(btn("hb-btn hb-btn--ghost hb-btn--sm", tt("bikes", null, "Bikes"), () => nav.go("bikes")));
+  el.appendChild(bk);
   const gps = { none: tt("no_gps_here", null, "This screen has no GPS: start the ride from the phone."),
     probing: tt("gps_probing", null, "Looking for the GPS signal…"),
     denied: tt("gps_denied", null, "Location is not allowed: turn it on for Zaelar in the phone's settings. Without GPS the ride cannot be recorded."),
@@ -318,7 +326,7 @@ function reportShown(ctx, d, view, shown) {
   if (!ctx || typeof ctx.state !== "function") return;
   const cur = d.status === "running" ? d.current : null;
   const phase = !cur ? "idle" : Date.now() < cur.countdown_until_ms ? "countdown" : cur.paused ? "paused" : "running";
-  const views = ["menu", "history", "ride", "segments", "segment", "editor", "recording"];
+  const views = ["menu", "history", "ride", "segments", "segment", "editor", "recording", "bikes"];
   try { Promise.resolve(ctx.state({ phase, recorder: recorderOf(cur), screen: views.includes(view) ? view : "menu",
     shown: String(shown || "").slice(0, 40) }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
 }

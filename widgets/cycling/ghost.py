@@ -13,7 +13,10 @@ time (`rivals`), so every screen and the voice see the same race.
 """
 from __future__ import annotations
 
+from . import bikes as BK
 from . import engine as E
+from . import segments as SG
+from . import tracks as T
 
 ENTER_M = 35
 EXIT_M = 35
@@ -153,3 +156,47 @@ def rivals(active_seg: dict, attempts: list, now_ms: float) -> list:
         out.append({"id": a.get("id"), "delta_sec": delta, "time_sec": a["time_sec"], "is_pr": bool(a.get("is_pr")),
                     "session_id": a.get("session_id"), "session_name": a.get("session_name")})
     return out
+
+
+# ── The ghost's data for a segment (rivals + the PR's real path), cached per state of its attempts ──────────────
+
+PR_POLYLINE_POINTS = 120
+_GHOST_CACHE: dict = {}
+
+
+def segment_ghost(db: dict, seg_id, kind: str | None = None) -> dict | None:
+    """His attempts on a segment as rivals, each with the kind of its ride's bike, and the PR's real path. With a
+    `kind` («compare me only with the same kind»), only attempts on that kind race him and its best one is the PR."""
+    seg = SG.get_segment(db, seg_id)
+    if not seg:
+        return None
+    atts = [dict(a, kind=BK.session_kind(db, a.get("session_id"))) for a in db.get("attempts") or []
+            if a.get("segment_id") == seg_id and (a.get("time_sec") or 0) > 0]
+    atts = sorted((a for a in atts if not kind or a["kind"] == kind), key=lambda a: a["time_sec"])[:50]
+    key = (seg_id, kind, tuple((a["id"], a["kind"]) for a in atts), seg.get("pr_session_id"), seg.get("pr_time_sec"))
+    hit = _GHOST_CACHE.get((seg_id, kind))
+    if hit and hit[0] == key:
+        return hit[1]
+    pr = atts[0] if kind else next((a for a in atts if a.get("is_pr")), atts[0] if atts else None)
+    rows = []
+    for a in atts:
+        s = SG.get_session(db, a["session_id"]) or {}
+        rows.append({"id": a["id"], "session_id": a["session_id"], "time_sec": a["time_sec"],
+                     "is_pr": 1 if pr and a["id"] == pr["id"] else 0, "kind": a["kind"],
+                     "avg_hr": a.get("avg_hr"), "avg_speed_kmh": a.get("avg_speed_kmh"),
+                     "session_name": s.get("name"), "session_started_at": s.get("started_at")})
+    pr_poly = None
+    if pr:
+        lo, hi = E.ts_ms(pr["started_at"]), E.ts_ms(pr["ended_at"])
+        pts = [[p["lat"], p["lng"]] for p in T.load(pr["session_id"]) if lo <= E.ts_ms(p.get("ts")) <= hi]
+        if len(pts) > 1:
+            pr_poly = E.thin(pts, PR_POLYLINE_POINTS)
+    out = {"segment_id": seg_id, "kind": kind, "attempts": rows, "pr_polyline": pr_poly}
+    _GHOST_CACHE[(seg_id, kind)] = (key, out)
+    return out
+
+
+def pr_paths(db: dict, cur: dict, kind: str | None = None) -> dict:
+    sel = (cur.get("ghost") or {}).get("selected")
+    g = segment_ghost(db, sel, kind) if sel else None
+    return {sel: g["pr_polyline"]} if g and g.get("pr_polyline") else {}

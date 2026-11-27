@@ -14,8 +14,9 @@ def cyc(monkeypatch, tmp_path):
     """The app's data module on an empty store of its own; any network call fails like a service that is down."""
     from widgets import store
     from widgets.cycling import data, net
+    from widgets.cycling import ghost as G
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
-    data._GHOST_CACHE.clear()
+    G._GHOST_CACHE.clear()
 
     def offline(*a, **k):
         raise OSError("offline in tests")

@@ -129,3 +129,4 @@ JS_TOTAL_MAX += 15   # 2026-11-26 (4.470): the music card never pans sideways on
 JS_TOTAL_MAX += 32   # 2026-11-26 (4.470): the search shows what was found NUMBERED, the same rows the agent reads and `play_result` picks from (`foundPanel`), and a picked song plays by its title and its artist with the songs found after it as its queue
 JS_TOTAL_MAX += 30   # 2026-11-26 (4.470): the phone's mini-player at the card's foot while something sounds (`controls.miniBar`), and a found row picked by its number, uri, name or owner
 JS_TOTAL_MAX += 1615 # 2026-11-27 (V2-901): the cycling widget joins main — its shell, heart rate on the ghost view, the ride panes, the ride and segment pages, the editor, the tile maps
+JS_TOTAL_MAX += 211  # 2026-11-27 (V2-901): his bikes in the cycling widget — the BIKES screen, the bike picker, the kind colours, legend and switch (`js/bikes.js`)
