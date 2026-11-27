@@ -6,11 +6,11 @@ His engine, a scheduled WhatsApp: `send_to` declared no time, so «mándale mañ
 and by which channel) and the language pack's line carries the slot: «¿Se lo mando mañana a las 10:12?».
 
 Three sends, ES and EN, each with its disarm: one now (no time in the question), one for later (the time in the
-question and on the queued send), and one to several people (the time survives when the card cannot name one person).
+question and on the queued send), and one that names two people — never sent to one of them in silence: the act names
+both before any question and sends nothing; one call per person sends each (`targets._also_named`).
 """
 from __future__ import annotations
 
-import time
 from datetime import datetime, timedelta
 
 import pytest
@@ -78,21 +78,41 @@ def test_disarm_a_question_without_its_time_is_seen(card, monkeypatch):
     assert WHEN[card] not in _ask({"at": _tomorrow_at()}), "the later-send test cannot see a question that lost its time"
 
 
-@pytest.mark.parametrize("card", LANGS, indirect=True)
-def test_a_send_to_several_people_names_them_all_with_its_time(card):
-    q = exit_gate.ready_question("mensajeria", "send_to", {"to": ["Rowan Pike", "Lena Ortiz"],
-                                                           "text": "w_on my way", "in_minutes": 24 * 60})
-    assert "Rowan Pike" in q and "Lena Ortiz" in q, q
-    hm = time.strftime("%H:%M", time.localtime(time.time() + 24 * 3600))
-    assert q.rstrip("?").endswith(f"{WHEN[card].split(' 10:12')[0]} {hm}"), q
+TWO = {"es": "Quinn y Rowan", "en": "Quinn and Rowan"}
+
+
+@pytest.fixture
+def two(card):
+    from widgets.contactos import data as cd
+    cd.apply_action("add_contact", {"name": "Rowan Pike", "phone": "600 000 004"})
+    cd.apply_action("set_channel", {"contactId": "c2", "platform": "whatsapp", "handle": "+34600000004"})
+    return card
+
+
+def _to_two(lang: str) -> dict:
+    return {"contact": TWO[lang], "text": "w_on my way", "at": _tomorrow_at()}
 
 
 @pytest.mark.parametrize("card", LANGS, indirect=True)
-def test_disarm_several_people_lose_the_time_when_the_card_names_nobody(card, monkeypatch):
-    real = md.confirm_values                    # the old shape: no single person resolved → no values at all
-    monkeypatch.setattr(md, "confirm_values",
-                        lambda action, payload: real(action, payload) if send._sent_to(dict(payload)).get("ok") else {})
-    assert md.confirm_values("send_to", {"to": ["Rowan Pike"], "in_minutes": 60}) == {}, "the disarm did not land"
-    q = exit_gate.ready_question("mensajeria", "send_to", {"to": ["Rowan Pike", "Lena Ortiz"],
-                                                           "text": "w_on my way", "in_minutes": 24 * 60})
-    assert WHEN[card].split(" 10:12")[0] not in q, "the several-people test cannot see a time lost with the card's names"
+def test_a_send_that_names_two_people_never_goes_to_one_of_them(two):
+    """«Quinn y Rowan» resolved to Quinn by her first name and Rowan was dropped in silence: the act names them BOTH
+    and sends nothing, before any question, in his language; one message goes to each, one call per person."""
+    from nucleo.request import refusal_line
+    from widgets import contract
+    refused = contract.would_refuse("mensajeria", "send_to", _to_two(two))
+    assert refused and refused["error"].startswith("several_people") and refused["people"] == ["Quinn Ferrer Soler", "Rowan Pike"]
+    said = refusal_line.speakable("mensajeria", refused)
+    assert "Quinn Ferrer Soler" in said and "Rowan Pike" in said, said
+    assert said.startswith({"es": "ese mensaje nombra", "en": "that message names"}[two]), said
+    got = send._a_send_to("send_to", _to_two(two))
+    assert got["ok"] is False and not (md.load_db().get("outbox") or []), "nothing leaves while he named two people"
+    for person in ("Quinn Ferrer Soler", "Rowan Pike"):          # one call per person: each goes, each to its person
+        assert send._a_send_to("send_to", {**_to_two(two), "contact": person})["result"]["to"] == person
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_disarm_a_second_name_read_as_decoration_is_seen(two, monkeypatch):
+    from widgets.mensajeria.outbound import targets
+    monkeypatch.setattr(targets, "_also_named", lambda who, hits, d: [])
+    got = send._a_send_to("send_to", _to_two(two))
+    assert got["ok"] and got["result"]["to"] == "Quinn Ferrer Soler", "the two-people test cannot see Rowan dropped"
