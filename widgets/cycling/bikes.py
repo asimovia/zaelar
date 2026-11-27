@@ -1,0 +1,213 @@
+"""His bikes (V2-901): a name and a kind — `pedal` or `electric` — and the bike each ride was ridden on.
+
+Comparing a ride on pedals against one on an electric bike is not fair, so every attempt on a segment carries the
+kind of its ride's bike, and «compare me only with the same kind» (on by default, remembered) narrows the ghost's
+rivals, the ranking and the PR to the kind of the bike in use. A ride with no bike is «unassigned»: it has no kind,
+so with the switch on it is nobody's rival.
+
+The bike in use is the one he chose last (`bike_pref.current`): a ride starts on it, «today I'm on the electric» sets
+it (and the running ride's, if one runs). Handlers read `data` at call time (`_data()`): `data` and `ghost` import this module.
+"""
+from __future__ import annotations
+
+from . import engine as E
+from . import segments as SG
+
+KINDS = ("pedal", "electric")
+NAME_MAX = 40
+
+
+def pref(db: dict) -> dict:
+    p = db.setdefault("bike_pref", {})
+    p.setdefault("current", None)
+    p.setdefault("same_kind", True)
+    return p
+
+
+def get(db: dict, bike_id) -> dict | None:
+    return next((b for b in db.get("bikes") or [] if b.get("id") == bike_id), None)
+
+
+def kind_of(db: dict, bike_id) -> str | None:
+    b = get(db, bike_id)
+    return b.get("kind") if b else None
+
+
+def resolve(db: dict, ref=None, kind=None) -> dict | None:
+    """A bike from its id, its name (or words of it), or — said as «the electric one» — its kind when one bike has
+    it. The kind is the model's reading of his words into a declared value, never a word list here."""
+    bikes = db.get("bikes") or []
+    r = str(ref or "").strip().lower()
+    if r:
+        for b in bikes:
+            if str(b.get("id")) == r or str(b.get("name") or "").strip().lower() == r:
+                return b
+        words = [w for w in r.split() if len(w) > 2]
+        hits = [b for b in bikes if words and all(w in str(b.get("name") or "").lower() for w in words)]
+        if len(hits) == 1:
+            return hits[0]
+    k = str(kind or "").strip().lower()
+    of_kind = [b for b in bikes if b.get("kind") == k]
+    return of_kind[0] if len(of_kind) == 1 else None
+
+
+def in_use(db: dict) -> dict | None:
+    """The bike of the running ride, else the one he chose last."""
+    cur = db.get("current")
+    if db.get("status") == "running" and cur:
+        return get(db, cur.get("bike_id"))
+    return get(db, pref(db)["current"])
+
+
+def compare_kind(db: dict) -> str | None:
+    """The kind every comparison is narrowed to, or None (switch off, or no bike in use)."""
+    b = in_use(db)
+    return b.get("kind") if b and pref(db)["same_kind"] else None
+
+
+def session_kind(db: dict, session_id) -> str | None:
+    s = next((x for x in db.get("sessions") or [] if x.get("id") == session_id), None)
+    return kind_of(db, s.get("bike_id")) if s else None
+
+
+def best_of_kind(db: dict, segment_id, kind: str) -> dict | None:
+    """The fastest attempt on a segment ridden on a bike of that kind: the PR the comparison is against."""
+    atts = [a for a in db.get("attempts") or [] if a.get("segment_id") == segment_id and (a.get("time_sec") or 0) > 0
+            and session_kind(db, a.get("session_id")) == kind]
+    return min(atts, key=lambda a: a["time_sec"]) if atts else None
+
+
+def segments_for(db: dict, kind: str | None) -> list:
+    """The segments as the live ghost should judge them: with the switch on, each one's PR is its same-kind PR."""
+    segs = db.get("segments") or []
+    if not kind:
+        return segs
+    out = []
+    for s in segs:
+        best = best_of_kind(db, s.get("id"), kind)
+        out.append({**s, "pr_time_sec": best["time_sec"] if best else None,
+                    "pr_session_id": best["session_id"] if best else None})
+    return out
+
+
+def summary(db: dict) -> dict:
+    """What the card shows of the bikes: the list with how many rides each has, the one in use, the switch."""
+    count: dict = {}
+    for s in db.get("sessions") or []:
+        count[s.get("bike_id")] = count.get(s.get("bike_id"), 0) + 1
+    b = in_use(db)
+    return {"bikes": [{**x, "rides": count.get(x.get("id"), 0)} for x in db.get("bikes") or []],
+            "bike": dict(b) if b else None, "same_kind": bool(pref(db)["same_kind"]),
+            "unassigned_rides": count.get(None, 0)}
+
+
+def _data():
+    """`data`, read at call time: it imports this module (the bikes are part of every view), so not at the top."""
+    from . import data
+    return data
+
+
+def _kind(p: dict) -> str | None:
+    k = str(p.get("kind") or "").strip().lower()
+    return k if k in KINDS else None
+
+
+# ── Actions ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def a_add_bike(action: str, p: dict) -> dict:
+    _d = _data()
+    db = _d._load()
+    name, kind = str(p.get("name") or "").strip()[:NAME_MAX], _kind(p)
+    if not name or not kind:
+        return {"ok": False, "error": "a bike needs a name and a kind (pedal or electric)"}
+    if any(str(b.get("name") or "").lower() == name.lower() for b in db.get("bikes") or []):
+        return {"ok": False, "error": "there is already a bike with that name"}
+    b = {"id": SG._next_id(db, "bike"), "name": name, "kind": kind, "created_at": E.now_iso()}
+    db.setdefault("bikes", []).append(b)
+    if pref(db)["current"] is None:
+        pref(db)["current"] = b["id"]
+    _d._save(db)
+    return {"ok": True, "bike": b}
+
+
+def a_edit_bike(action: str, p: dict) -> dict:
+    _d = _data()
+    db = _d._load()
+    b = resolve(db, p.get("bike"))
+    if not b:
+        return {"ok": False, "error": "bike_not_found", "bikes": [x.get("name") for x in db.get("bikes") or []]}
+    name = str(p.get("name") or "").strip()[:NAME_MAX]
+    if name:
+        b["name"] = name
+    if _kind(p):
+        b["kind"] = _kind(p)
+    _d._save(db)
+    return {"ok": True, "bike": b}
+
+
+def a_delete_bike(action: str, p: dict) -> dict:
+    """Delete a bike. Its rides are kept: `rides` says whether they become «unassigned» or move to bike `to`; with
+    rides and no answer, nothing is deleted and the count comes back so he can be asked."""
+    _d = _data()
+    db = _d._load()
+    b = resolve(db, p.get("bike"))
+    if not b:
+        return {"ok": False, "error": "bike_not_found"}
+    mine = [s for s in db.get("sessions") or [] if s.get("bike_id") == b["id"]]
+    what = str(p.get("rides") or "").strip().lower()
+    to = resolve(db, p.get("to")) if what == "move" else None
+    if mine and what not in ("unassign", "move"):
+        return {"ok": False, "error": "has_rides", "rides": len(mine), "choices": ["unassign", "move"]}
+    if what == "move" and (not to or to["id"] == b["id"]):
+        return {"ok": False, "error": "move needs another bike in `to`"}
+    for s in mine:
+        s["bike_id"] = to["id"] if to else None
+    cur = db.get("current")
+    if cur and cur.get("bike_id") == b["id"]:
+        cur["bike_id"] = to["id"] if to else None
+    db["bikes"] = [x for x in db.get("bikes") or [] if x.get("id") != b["id"]]
+    if pref(db)["current"] == b["id"]:
+        pref(db)["current"] = to["id"] if to else None
+    _d._save(db)
+    return {"ok": True, "deleted": b["name"], "rides": len(mine), "moved_to": to["name"] if to else None}
+
+
+def a_set_bike(action: str, p: dict) -> dict:
+    """The bike he rides: of a saved ride (`ride`), else the running one and the next ones. `bike` empty with
+    `unassigned` true leaves the ride without one."""
+    _d = _data()
+    db = _d._load()
+    clear = p.get("unassigned") in (True, "true", 1)
+    b = None if clear else resolve(db, p.get("bike"), p.get("kind"))
+    if not b and not clear:
+        return {"ok": False, "error": "bike_not_found", "bikes": [{"name": x.get("name"), "kind": x.get("kind")}
+                                                                 for x in db.get("bikes") or []]}
+    bid = b["id"] if b else None
+    if p.get("ride"):
+        s = _d.resolve_ride(db, p.get("ride"))
+        if not s:
+            return {"ok": False, "error": "ride_not_found"}
+        s["bike_id"] = bid
+        if (db.get("current") or {}).get("id") == s["id"]:
+            db["current"]["bike_id"] = bid
+    else:
+        pref(db)["current"] = bid
+        cur = db.get("current")
+        if db.get("status") == "running" and cur:
+            cur["bike_id"] = bid
+            s = next((x for x in db.get("sessions") or [] if x.get("id") == cur["id"]), None)
+            if s:
+                s["bike_id"] = bid
+    _d._save(db)
+    return {"ok": True, "bike": b, "ride": p.get("ride") or None}
+
+
+def a_set_compare(action: str, p: dict) -> dict:
+    _d = _data()
+    db = _d._load()
+    v = p.get("same_kind")
+    pref(db)["same_kind"] = not (v in (False, "false", 0, "0", "off"))
+    _d._save(db)
+    return {"ok": True, "same_kind": pref(db)["same_kind"]}
+
+

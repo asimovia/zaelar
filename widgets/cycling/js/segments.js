@@ -4,6 +4,14 @@
 
 import { tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, avgKmh, date, rideTitle, crumbs, stat } from "./util.js";
 import { tileMap } from "./map.js";
+import { compareKind, compareToggle, kindClass, kindMark, kindOfRide, legend } from "./bikes.js";
+
+// The attempts he is compared with: with «only the same kind» on, those ridden on a bike of the kind in use.
+function sameKind(rows, d, kindOf) {
+  const k = compareKind(d);
+  return k ? rows.filter((a) => kindOf(a) === k) : rows;
+}
+function kindPanel(el, d, ctx) { const p = txt("div", "hb-panel cy-panel"); compareToggle(p, d, ctx); legend(p); el.appendChild(p); }
 
 const R = 6371000, rad = Math.PI / 180;
 function hav(a, b) { const dl = (b[0] - a[0]) * rad, dn = (b[1] - a[1]) * rad;
@@ -100,16 +108,18 @@ export function renderEditor(el, det, ctx, nav) {
 }
 
 export function renderRanking(el, d, ctx, nav) {
+  const kindOf = (p) => kindOfRide(d, p.session_id);
   const res = nav.local.ranking || {};
   const seg = (d.segments || []).find((s) => s.id === res.segment) || {};
   el.appendChild(crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") }, { label: seg.name || res.name || tt("segment", null, "Segment") }]));
   el.appendChild(txt("div", "cy-note cy-left", (seg.distance_m ? (seg.distance_m / 1000).toFixed(2) + " km · " : "") +
     tt("passes_found", { n: res.passes || 0 }, "{n} pass(es) found in your history")));
   const list = txt("div", "cy-list");
-  (res.ranking || []).forEach((p, i) => {
-    const row = txt("div", "hb-card cy-rank");
+  const ranking = sameKind(res.ranking || [], d, kindOf);
+  ranking.forEach((p, i) => {
+    const row = txt("div", "hb-card cy-rank " + kindClass(kindOf(p)));
     row.appendChild(txt("b", "cy-rank-n", String(i + 1)));
-    row.appendChild(txt("b", "cy-rank-t", fmtSec(p.time_sec)));
+    row.appendChild(txt("b", "cy-rank-t", kindMark(kindOf(p)) + fmtSec(p.time_sec)));
     const bits = [date(p.started_at, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })];
     if (p.avg_speed_kmh) bits.push(p.avg_speed_kmh + " km/h");
     if (p.max_speed_kmh) bits.push("⚡ " + p.max_speed_kmh);
@@ -118,13 +128,17 @@ export function renderRanking(el, d, ctx, nav) {
     row.appendChild(txt("span", "cy-muted", bits.join(" · ")));
     list.appendChild(row);
   });
-  if (!(res.ranking || []).length) list.appendChild(txt("div", "cy-note", tt("no_passes", null, "No earlier ride goes through it yet.")));
+  if (!ranking.length) list.appendChild(txt("div", "cy-note", tt("no_passes", null, "No earlier ride goes through it yet.")));
   el.appendChild(list);
+  kindPanel(el, d, ctx);
   if (res.segment) el.appendChild(btn("hb-btn hb-btn--secondary", tt("open_seg", null, "Open the segment"), () => nav.go("segment", { segment: res.segment })));
 }
 
-export function renderSegment(el, det, ctx, nav) {
+export function renderSegment(el, det, ctx, nav, d = {}) {
   const s = det.segment;
+  const atts = sameKind(det.attempts || [], d, (a) => a.kind);
+  const best = atts.filter((a) => a.time_sec != null).sort((x, y) => x.time_sec - y.time_sec);
+  const prTime = compareKind(d) ? (best[0] ? best[0].time_sec : null) : s.pr_time_sec;   // the PR of the kind in use
   el.appendChild(crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") }, { label: s.name || tt("segment", null, "Segment") }]));
   const head = txt("div", "cy-title-row");
   if (nav.local.editingName) {
@@ -151,9 +165,9 @@ export function renderSegment(el, det, ctx, nav) {
   }
   const g = txt("div", "cy-grid");
   g.appendChild(stat(s.distance_m ? (s.distance_m / 1000).toFixed(2) : dash, tt("km", null, "km")));
-  g.appendChild(stat(s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash, tt("pr", null, "PR"), "is-accent"));
-  g.appendChild(stat(det.pr_speed_kmh != null ? String(det.pr_speed_kmh) : dash, tt("pr_avg", null, "PR avg km/h")));
-  g.appendChild(stat(String(s.attempts || (det.attempts || []).length || 0), tt("attempts", null, "attempts")));
+  g.appendChild(stat(prTime ? fmtSec(prTime) : dash, tt("pr", null, "PR"), "is-accent"));
+  g.appendChild(stat(prTime && s.distance_m ? avgKmh(s.distance_m, prTime) : dash, tt("pr_avg", null, "PR avg km/h")));
+  g.appendChild(stat(String(compareKind(d) ? atts.length : (s.attempts || atts.length || 0)), tt("attempts", null, "attempts")));
   el.appendChild(g);
   const row = txt("div", "cy-row2");
   row.appendChild(btn("hb-btn hb-btn--secondary", nav.local.recalcBusy ? tt("processing", null, "Processing…") : tt("recalc", null, "↻ Recalculate passes"), async () => {
@@ -168,25 +182,26 @@ export function renderSegment(el, det, ctx, nav) {
 
   const top = txt("div", "hb-panel cy-panel");
   top.appendChild(txt("div", "hb-panel-title", tt("best_times", null, "🏆 Best times")));
-  (det.top3 || []).forEach((a, i) => {
-    const r = txt("div", "cy-board");
+  best.slice(0, 3).forEach((a, i) => {
+    const r = txt("div", "cy-board " + kindClass(a.kind));
     r.appendChild(txt("b", "cy-rank-n", String(i + 1)));
-    r.appendChild(txt("b", "cy-rank-t", fmtSec(a.time_sec)));
+    r.appendChild(txt("b", "cy-rank-t", kindMark(a.kind) + fmtSec(a.time_sec)));
     const bits = [date(a.started_at, { day: "numeric", month: "short", year: "numeric" }), avgKmh(s.distance_m, a.time_sec) + " km/h"];
     if (a.temp_c != null) bits.push(Math.round(a.temp_c) + "°C");
     r.appendChild(txt("span", "cy-muted", bits.join(" · ")));
     top.appendChild(r);
   });
-  if (!(det.top3 || []).length) top.appendChild(txt("div", "cy-note", tt("no_attempts", null, "No attempts recorded yet.")));
+  if (!best.length) top.appendChild(txt("div", "cy-note", tt("no_attempts", null, "No attempts recorded yet.")));
   el.appendChild(top);
 
   const all = txt("div", "hb-panel cy-panel");
   all.appendChild(txt("div", "hb-panel-title", tt("attempts_title", null, "Attempts")));
-  for (const a of det.attempts || []) {
-    const r = btn("cy-rowbtn", null, () => nav.go("ride", { ride: a.session_id }));
+  for (const a of atts) {
+    const r = btn("cy-rowbtn " + kindClass(a.kind), null, () => nav.go("ride", { ride: a.session_id }));
     const t = txt("div", "cy-row-top");
-    t.appendChild(txt("b", null, fmtSec(a.time_sec)));
-    if (a.is_pr) t.appendChild(txt("span", "hb-badge hb-badge--ok", tt("pr_badge", null, "🏆 PR")));
+    t.appendChild(txt("i", "cy-kdot"));
+    t.appendChild(txt("b", null, kindMark(a.kind) + fmtSec(a.time_sec)));
+    if (best[0] && a.id === best[0].id && (compareKind(d) || a.is_pr)) t.appendChild(txt("span", "hb-badge hb-badge--ok", tt("pr_badge", null, "🏆 PR")));
     t.appendChild(txt("span", "cy-muted", date(a.started_at, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })));
     r.appendChild(t);
     const bits = ["💨 " + avgKmh(s.distance_m, a.time_sec) + " km/h"];
@@ -196,6 +211,7 @@ export function renderSegment(el, det, ctx, nav) {
     r.appendChild(txt("div", "cy-muted", bits.join(" · ")));
     all.appendChild(r);
   }
-  if (!(det.attempts || []).length) all.appendChild(txt("div", "cy-note", tt("no_attempts_hint", null, "No attempts yet: ride through it and save the ride.")));
+  if (!atts.length) all.appendChild(txt("div", "cy-note", tt("no_attempts_hint", null, "No attempts yet: ride through it and save the ride.")));
   el.appendChild(all);
+  kindPanel(el, d, ctx);
 }

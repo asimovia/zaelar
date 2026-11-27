@@ -91,8 +91,21 @@ export function injectStyles() {
     border-radius:var(--hb-r-l,12px);overflow:hidden;
     background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 43px,var(--hb-line-subtle,rgba(255,255,255,.09)) 43px,var(--hb-line-subtle,rgba(255,255,255,.09)) 44px)}
   .hb-cycling .cy-rival{position:absolute;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;border:2px solid var(--hb-ink,#F2F4F7)}
-  .hb-cycling .cy-rival.is-ahead{background:var(--hb-warn,#FFC53D)} .hb-cycling .cy-rival.is-behind{background:var(--hb-ok,#3DDC97)}
-  .hb-cycling .cy-rival.is-pr{background:var(--hb-c-violet,#A47CFF)}
+  .hb-cycling .cy-k-pedal{--cy-k:var(--hb-c-teal,#2DD4BF)} .hb-cycling .cy-k-electric{--cy-k:var(--hb-c-amber,#FFC53D)}
+  .hb-cycling .cy-k-none{--cy-k:var(--hb-c-grey,#8B98AC)}
+  .hb-cycling .cy-rival{background:var(--cy-k,var(--hb-c-grey,#8B98AC))}
+  .hb-cycling .cy-rival.is-pr{box-shadow:0 0 0 3px var(--hb-c-violet,#A47CFF)}
+  .hb-cycling .cy-kdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--cy-k,var(--hb-c-grey,#8B98AC));flex:none}
+  .hb-cycling .cy-board.cy-k-pedal,.hb-cycling .cy-board.cy-k-electric,.hb-cycling .cy-rank.cy-k-pedal,.hb-cycling .cy-rank.cy-k-electric,
+  .hb-cycling .cy-bike{border-left:3px solid var(--cy-k,transparent)}
+  .hb-cycling .cy-legend{display:flex;flex-wrap:wrap;gap:var(--sp-3,12px);font-size:var(--fs-caption,.86rem);color:var(--hb-muted,#A7B0BE);margin-top:var(--sp-2,8px)}
+  .hb-cycling .cy-legend-it{display:inline-flex;align-items:center;gap:var(--sp-1,4px)}
+  .hb-cycling .cy-toggle{display:flex;align-items:center;gap:var(--sp-2,8px);font-size:var(--fs-ui,.875rem);color:var(--hb-ink,#F2F4F7)}
+  .hb-cycling .cy-toggle input{width:18px;height:18px;accent-color:var(--hb-accent,#AE90FF)}
+  .hb-cycling .cy-panel-kinds{display:flex;flex-direction:column;gap:var(--sp-1,4px);margin-top:var(--sp-2,8px)}
+  .hb-cycling .cy-bikerow{display:flex;align-items:center;gap:var(--sp-2,8px);flex-wrap:wrap}
+  .hb-cycling .cy-bikesel{flex:1 1 140px;min-width:0}
+  .hb-cycling .cy-bike{display:flex;flex-direction:column;gap:var(--sp-2,8px)}
   .hb-cycling .cy-rival-lbl{position:absolute;left:18px;top:-3px;font-size:var(--fs-micro,.8rem);white-space:nowrap;color:var(--hb-ink,#F2F4F7)}
   .hb-cycling .cy-me-mark{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;font-weight:700;font-size:var(--fs-caption,.86rem);
     border-top:2px solid var(--hb-accent,#AE90FF);color:var(--hb-accent,#AE90FF)}

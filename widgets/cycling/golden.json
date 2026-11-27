@@ -1,12 +1,16 @@
 {
   "view_data_shape": {
+    "bike": "NoneType",
+    "bikes": "list",
     "paused": "bool",
     "readiness": "NoneType",
     "rides": "list",
     "rides_total": "int",
+    "same_kind": "bool",
     "segments": "list",
     "status": "str",
     "ui": "dict",
+    "unassigned_rides": "int",
     "zone": "dict"
   }
 }

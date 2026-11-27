@@ -4,8 +4,9 @@
 
 import { tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, date, rideTitle, crumbs, stat, sparkline } from "./util.js";
 import { tileMap } from "./map.js";
+import { bikePicker } from "./bikes.js";
 
-export function renderDetail(el, det, ctx, nav) {
+export function renderDetail(el, det, ctx, nav, d = {}) {
   const r = det.ride;
   el.appendChild(crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") },
     { label: tt("rides", null, "Rides"), go: () => nav.go("history") }, { label: rideTitle(r) }]));
@@ -31,6 +32,10 @@ export function renderDetail(el, det, ctx, nav) {
   if (r.locality) sub.push(r.locality);
   if (r.weather_temp_c != null) sub.push(Math.round(r.weather_temp_c) + "°C");
   el.appendChild(txt("div", "cy-note cy-left", sub.join(" · ")));
+  const bk = txt("div", "cy-bikerow");                      // the bike this ride was on; «unassigned» until he says
+  bk.appendChild(txt("span", "cy-muted", tt("riding_on", null, "Bike")));
+  bk.appendChild(bikePicker(d, ctx, { ride: r.id, current: r.bike_id }));
+  el.appendChild(bk);
 
   if (det.route && det.route.length) {
     const box = txt("div", "cy-mapbox");

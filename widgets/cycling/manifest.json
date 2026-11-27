@@ -18,7 +18,7 @@
         "rest": "none"
       },
       "screen": {
-        "type": "enum:menu|history|ride|segments|segment|editor|recording",
+        "type": "enum:menu|history|ride|segments|segment|editor|bikes|recording",
         "follows": "view"
       },
       "shown": {
@@ -56,7 +56,11 @@
     "récord personal",
     "stopwatch",
     "ride stopwatch",
-    "cronómetro de la bici"
+    "cronómetro de la bici",
+    "bici eléctrica",
+    "electric bike",
+    "mis bicis",
+    "my bikes"
   ],
   "aliases": [
     "Cycling",
@@ -77,15 +81,17 @@
     "w": 320,
     "h": 380
   },
-  "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs.",
+  "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs. «Today I'm on the electric» is `set_bike` (kind electric); «my bikes» is `show` bikes. Comparisons (ghost, rankings, PRs) are against rides on the same kind of bike unless he switches it off (`set_compare`).",
   "actions": {
     "start": {
       "direct": true,
       "desc": "Start recording a bike ride NOW (GPS + heart rate) after a 5-second GPS countdown: when he sets off or asks to start the ride or its stopwatch. Only opening the widget is `show`.",
-      "how": "zone is z1..z5 (z2 endurance, z3 tempo, z4 threshold) or hr_zone_min/hr_zone_max in bpm; default the zone he set. name is optional.",
+      "how": "zone is z1..z5 (z2 endurance, z3 tempo, z4 threshold) or hr_zone_min/hr_zone_max in bpm; default the zone he set. name is optional. bike names his bike, or kind (pedal|electric) when he names only its kind; with neither, the bike in use.",
       "payload": {
         "zone": "z2",
-        "name": "morning loop"
+        "name": "morning loop",
+        "bike": "",
+        "kind": ""
       },
       "done_when": {
         "widget": "cycling",
@@ -94,7 +100,13 @@
       },
       "effects": [
         "present.mount"
-      ]
+      ],
+      "types": {
+        "kind": [
+          "pedal",
+          "electric"
+        ]
+      }
     },
     "pause": {
       "direct": true,
@@ -174,7 +186,7 @@
     },
     "show": {
       "direct": true,
-      "desc": "Open the widget (menu) or one of its screens: history (all rides), ride (one ride's page), segments, segment. «Open the cycling widget» is show menu, never start.",
+      "desc": "Open the widget (menu) or one of its screens: history, ride, segments, segment, bikes (his bikes). «Open the cycling widget» is show menu, never start.",
       "how": "ride names the ride (its name, town, date or «last»); segment names the segment.",
       "payload": {
         "view": "ride",
@@ -384,6 +396,122 @@
       },
       "ref": "ride",
       "internal": true
+    },
+    "add_bike": {
+      "direct": true,
+      "desc": "Add one of his bikes: a name and its kind, pedal or electric.",
+      "payload": {
+        "name": "Road bike",
+        "kind": "pedal"
+      },
+      "types": {
+        "kind": [
+          "pedal",
+          "electric"
+        ]
+      },
+      "on": [
+        "bikes"
+      ],
+      "done_when": {
+        "widget": "cycling",
+        "collection": "bikes",
+        "where": {
+          "name~": "{name}"
+        },
+        "expect": "added"
+      }
+    },
+    "edit_bike": {
+      "direct": true,
+      "desc": "Rename one of his bikes or change its kind (pedal or electric).",
+      "payload": {
+        "bike": "Road bike",
+        "name": "",
+        "kind": ""
+      },
+      "types": {
+        "kind": [
+          "pedal",
+          "electric"
+        ]
+      },
+      "ref": "bike",
+      "on": [
+        "bikes"
+      ],
+      "done_when": {
+        "widget": "cycling",
+        "field": "bikes",
+        "expect": "changed"
+      }
+    },
+    "delete_bike": {
+      "direct": true,
+      "desc": "Delete one of his bikes; its rides stay, unassigned or moved to another bike.",
+      "how": "rides is unassign or move (then to names the other bike); with rides and no answer it says how many, ask him which.",
+      "payload": {
+        "bike": "Old bike",
+        "rides": "unassign",
+        "to": ""
+      },
+      "ref": "bike",
+      "on": [
+        "bikes"
+      ],
+      "done_when": {
+        "widget": "cycling",
+        "field": "bikes",
+        "expect": "changed"
+      }
+    },
+    "set_bike": {
+      "direct": true,
+      "desc": "Set the bike he rides: «I'm on the electric today» / «hoy voy con la eléctrica» IS the order, do it (the running ride's too). With ride, that saved ride's bike.",
+      "how": "kind alone (pedal|electric) is enough when he names only the kind: the widget picks his bike of that kind; bike names one; unassigned true leaves the ride without one.",
+      "payload": {
+        "bike": "",
+        "kind": "electric",
+        "ride": ""
+      },
+      "types": {
+        "kind": [
+          "pedal",
+          "electric"
+        ]
+      },
+      "ref": "bike",
+      "done_when": {
+        "any": [
+          {
+            "widget": "cycling",
+            "field": "bike",
+            "expect": "changed"
+          },
+          {
+            "widget": "cycling",
+            "field": "rides",
+            "expect": "changed"
+          }
+        ]
+      }
+    },
+    "set_compare": {
+      "direct": true,
+      "desc": "Compare him only with rides on the same kind of bike (ghost, rankings, PRs), or with all of them.",
+      "payload": {
+        "same_kind": true
+      },
+      "on": [
+        "recording",
+        "segment",
+        "bikes"
+      ],
+      "done_when": {
+        "widget": "cycling",
+        "field": "same_kind",
+        "expect": "changed"
+      }
     }
   },
   "protocol": {
@@ -404,6 +532,13 @@
           "number",
           "id"
         ]
+      },
+      "bikes": {
+        "home": "zaelar",
+        "named_by": [
+          "name",
+          "id"
+        ]
       }
     },
     "targets": {
@@ -412,7 +547,8 @@
         "values": [
           "menu",
           "history",
-          "segments"
+          "segments",
+          "bikes"
         ],
         "via": "show",
         "args": {
@@ -537,6 +673,29 @@
         "class": "remove",
         "collection": "segments",
         "to": "delete_segment"
+      },
+      "add_bike": {
+        "class": "add",
+        "collection": "bikes",
+        "to": "add_bike"
+      },
+      "edit_bike": {
+        "class": "edit",
+        "collection": "bikes",
+        "to": "edit_bike"
+      },
+      "delete_bike": {
+        "class": "remove",
+        "collection": "bikes",
+        "to": "delete_bike"
+      },
+      "bike": {
+        "class": "set",
+        "to": "set_bike"
+      },
+      "compare": {
+        "class": "set",
+        "to": "set_compare"
       }
     },
     "internal": [

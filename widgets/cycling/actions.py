@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 import time
 
+from . import bikes as BK
 from . import engine as E
 from . import segments as SG
 from . import ghost as G
@@ -48,19 +49,24 @@ def a_start(action: str, p: dict) -> dict:
     preset = str(p.get("zone") or "").lower()
     if preset in z["defaults"] and isinstance(z["defaults"][preset], dict):
         zmin, zmax = z["defaults"][preset]["min"] or None, z["defaults"][preset]["max"]
+    bike = BK.resolve(db, p.get("bike"), p.get("kind")) if (p.get("bike") or p.get("kind")) else BK.in_use(db)
+    if bike:
+        BK.pref(db)["current"] = bike["id"]                      # the bike he rides is the one in use from now on
     now = _now()
     rid = SG._next_id(db, "session")
     cur = R.new_ride(rid, now, zmin, zmax)
+    cur["bike_id"] = bike["id"] if bike else None
     db["current"], db["status"] = cur, "running"
     db.setdefault("sessions", []).append({
         "id": rid, "started_at": cur["started_at"], "ended_at": None, "status": "active", "duration_sec": None,
         "distance_km": None, "avg_speed_kmh": None, "max_speed_kmh": None, "avg_hr": None, "max_hr": None,
         "elevation_gain_m": None, "hr_zone_min": zmin, "hr_zone_max": zmax, "notes": None,
         "name": (str(p.get("name") or "").strip()[:_NAME_MAX] or None), "weather_temp_c": None, "locality": None,
-        "start_lat": None, "start_lng": None})
+        "start_lat": None, "start_lng": None, "bike_id": cur["bike_id"]})
     _ui(db, "recording", ride=rid)
     _d._save(db)
-    return {"ok": True, "status": "running", "ride": rid, "countdown_s": R.COUNTDOWN_S, "zone": [zmin, zmax]}
+    return {"ok": True, "status": "running", "ride": rid, "countdown_s": R.COUNTDOWN_S, "zone": [zmin, zmax],
+            "bike": bike}
 
 
 def a_pause(action: str, p: dict) -> dict:
@@ -149,7 +155,8 @@ def a_samples(action: str, p: dict) -> dict:
     if cur.get("owner") != str(p.get("owner") or ""):
         return {"ok": False, "owned_by_another_screen": True}
     batch = [s for s in (p.get("samples") or [])[:5000] if isinstance(s, dict)]
-    taken, tps = R.take(cur, batch, db.get("segments") or [], _d.pr_paths(db, cur))
+    kind = BK.compare_kind(db)                          # «only the same kind»: the ghost races that kind's PR
+    taken, tps = R.take(cur, batch, BK.segments_for(db, kind), G.pr_paths(db, cur, kind))
     T.append(cur["id"], tps)
     sess = SG.get_session(db, cur["id"])
     if sess and sess.get("start_lat") is None and cur.get("start_lat") is not None:

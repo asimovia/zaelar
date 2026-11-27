@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import os
 import time
 
 from .. import store
+from . import bikes as BK
 from . import engine as E
 from . import segments as SG
 from . import ghost as G
@@ -28,14 +28,13 @@ from . import recorder as R
 from . import tracks as T
 
 WID = "cycling"
-DB_VERSION = 1
+DB_VERSION = 2   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`)
 log = logging.getLogger("widgets.cycling")
 
 RIDES_IN_VIEW = 100
 LIVE_ROUTE_POINTS = 400
 DETAIL_ROUTE_POINTS = 800
 PROFILE_POINTS = 240
-PR_POLYLINE_POINTS = 120
 
 
 def views() -> list[str]:
@@ -52,13 +51,17 @@ def views() -> list[str]:
 def _default() -> dict:
     return {"_v": DB_VERSION, "status": "idle", "current": None, "zone": {"min": None, "max": None, "age": None},
             "sessions": [], "segments": [], "attempts": [], "next_id": {},
-            "ui": {"view": "menu", "ride": None, "segment": None, "n": 0}, "readiness": None}
+            "ui": {"view": "menu", "ride": None, "segment": None, "n": 0}, "readiness": None,
+            "bikes": [], "bike_pref": {"current": None, "same_kind": True}}
 
 
 def _migrate(db: dict, _from_v) -> dict:
+    """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which."""
     base = _default()
     for k, v in base.items():
         db.setdefault(k, v)
+    for sess in db.get("sessions") or []:
+        sess.setdefault("bike_id", None)
     return db
 
 
@@ -70,14 +73,6 @@ def _save(db: dict) -> None:
     store.save(WID, db)
 
 
-def _thin(pts: list, n: int) -> list:
-    if len(pts) <= n:
-        return list(pts)
-    step = math.ceil(len(pts) / n)
-    out = pts[::step]
-    if out[-1] is not pts[-1]:
-        out.append(pts[-1])
-    return out
 
 
 def zones(db: dict) -> dict:
@@ -92,7 +87,7 @@ def zones(db: dict) -> dict:
 def ride_summary(s: dict) -> dict:
     keys = ("id", "name", "started_at", "ended_at", "status", "duration_sec", "distance_km", "avg_speed_kmh",
             "max_speed_kmh", "avg_hr", "max_hr", "elevation_gain_m", "weather_temp_c", "locality", "start_lat",
-            "start_lng", "locality_tried", "temp_tried")
+            "start_lng", "locality_tried", "temp_tried", "bike_id")
     return {k: s.get(k) for k in keys}
 
 
@@ -143,49 +138,12 @@ def ref_index() -> list[dict]:
                for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)[:40]]
         out += [{"id": str(s["id"]), "label": str(s.get("name") or ""), "field": "segment", "hint": "segment"}
                 for s in db.get("segments") or []]
+        out += [{"id": str(b["id"]), "label": str(b.get("name") or ""), "field": "bike", "hint": b.get("kind")}
+                for b in db.get("bikes") or []]
         return out
     except Exception as e:  # noqa: BLE001 — no index is no resolution, never a broken turn
         log.warning(f"cycling: ref_index failed: {e}")
         return []
-
-
-# ── The ghost's data for a segment (rivals + the PR's real path), cached per state of its attempts ──────────────
-
-_GHOST_CACHE: dict = {}
-
-
-def segment_ghost(db: dict, seg_id) -> dict | None:
-    seg = SG.get_segment(db, seg_id)
-    if not seg:
-        return None
-    atts = sorted((a for a in db.get("attempts") or [] if a.get("segment_id") == seg_id and (a.get("time_sec") or 0) > 0),
-                  key=lambda a: a["time_sec"])[:50]
-    key = (seg_id, len(atts), seg.get("pr_session_id"), seg.get("pr_time_sec"))
-    hit = _GHOST_CACHE.get(seg_id)
-    if hit and hit[0] == key:
-        return hit[1]
-    rows = []
-    for a in atts:
-        s = SG.get_session(db, a["session_id"]) or {}
-        rows.append({"id": a["id"], "session_id": a["session_id"], "time_sec": a["time_sec"], "is_pr": a.get("is_pr"),
-                     "avg_hr": a.get("avg_hr"), "avg_speed_kmh": a.get("avg_speed_kmh"),
-                     "session_name": s.get("name"), "session_started_at": s.get("started_at")})
-    pr = next((a for a in atts if a.get("is_pr")), atts[0] if atts else None)
-    pr_poly = None
-    if pr:
-        lo, hi = E.ts_ms(pr["started_at"]), E.ts_ms(pr["ended_at"])
-        pts = [[p["lat"], p["lng"]] for p in T.load(pr["session_id"]) if lo <= E.ts_ms(p.get("ts")) <= hi]
-        if len(pts) > 1:
-            pr_poly = _thin(pts, PR_POLYLINE_POINTS)
-    out = {"segment_id": seg_id, "attempts": rows, "pr_polyline": pr_poly}
-    _GHOST_CACHE[seg_id] = (key, out)
-    return out
-
-
-def pr_paths(db: dict, cur: dict) -> dict:
-    sel = (cur.get("ghost") or {}).get("selected")
-    g = segment_ghost(db, sel) if sel else None
-    return {sel: g["pr_polyline"]} if g and g.get("pr_polyline") else {}
 
 
 # ── The view every screen gets ───────────────────────────────────────────────────────────────────────────────────
@@ -196,13 +154,14 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
     el = R.elapsed_s(cur, now_ms)
     hr = R.hr_now(cur, now_ms)
     g = cur.get("ghost") or {}
-    segs = {s["id"]: s for s in db.get("segments") or []}
+    kind = BK.compare_kind(db)                             # «only the same kind»: rivals and PRs of that kind
+    segs = {s["id"]: s for s in BK.segments_for(db, kind)}
     act = G.active(cur)
     sel = g.get("selected")
-    ghost_data = segment_ghost(db, sel) if sel else None
+    ghost_data = G.segment_ghost(db, sel, kind) if sel else None
     approach = g.get("approach")
     if approach and not ghost_data:
-        ghost_data = segment_ghost(db, approach["id"])     # preloaded so the map has it ready, as the source did
+        ghost_data = G.segment_ghost(db, approach["id"], kind)   # preloaded so the map has it ready, as the source did
     nearby = []
     for n in g.get("nearby") or []:
         s = segs.get(n["id"])
@@ -210,7 +169,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
             nearby.append({"id": s["id"], "name": s.get("name"), "dist_m": n["dist_m"],
                            "distance_m": s.get("distance_m"), "pr_time_sec": s.get("pr_time_sec"),
                            "start": [s["start_lat"], s["start_lng"]], "end": [s["end_lat"], s["end_lng"]],
-                           "polyline": _thin(G.polyline_for(s) or [], 100)})
+                           "polyline": E.thin(G.polyline_for(s) or [], 100)})
     return {
         "id": cur["id"], "owner": cur.get("owner"), "started_ms": cur["started_ms"],
         "countdown_until_ms": cur["countdown_until_ms"], "paused": R.is_paused(cur), "elapsed_s": el,
@@ -219,9 +178,10 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "max_speed_kmh": cur.get("max_speed") or 0, "altitude_m": cur.get("altitude"),
         "heart_rate": hr, "has_heart_rate": bool(cur.get("hr")),
         "zone": {"min": zmin, "max": zmax}, "zone_status": E.hr_zone_status(hr, zmin, zmax),
-        "has_location": cur.get("last_lat") is not None, "route": _thin(cur.get("route") or [], LIVE_ROUTE_POINTS),
+        "has_location": cur.get("last_lat") is not None, "route": E.thin(cur.get("route") or [], LIVE_ROUTE_POINTS),
         "last": [cur["last_lat"], cur["last_lng"]] if cur.get("last_lat") is not None else None,
         "reconstructed": cur.get("reconstructed") or 0, "events": (cur.get("events") or [])[-5:],
+        "bike_id": cur.get("bike_id"), "compare_kind": kind,
         "ghost": {
             "inside": [{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}
                        for s in g.get("inside") or []],
@@ -253,6 +213,7 @@ def view_data(q: str = "") -> dict:
             "ui": db.get("ui") or {"view": "menu", "n": 0},
             "readiness": db.get("readiness"),
             "paused": False,
+            **BK.summary(db),
         }
         cur = db.get("current")
         if db.get("status") == "running" and cur:
@@ -279,8 +240,8 @@ def ride_detail(db: dict, s: dict) -> dict:
     gaps = E.find_gaps(tps)
     return {
         "ride": ride_summary(s),
-        "route": _thin([[p["lat"], p["lng"], p.get("altitude_m")] for p in geo], DETAIL_ROUTE_POINTS),
-        "hr": _thin(hr, PROFILE_POINTS), "elevation": _thin(elev, PROFILE_POINTS),
+        "route": E.thin([[p["lat"], p["lng"], p.get("altitude_m")] for p in geo], DETAIL_ROUTE_POINTS),
+        "hr": E.thin(hr, PROFILE_POINTS), "elevation": E.thin(elev, PROFILE_POINTS),
         "stats": E.compute_session_stats(tps), "splits": E.compute_session_splits(tps, 1),
         "attempts": SG.list_session_attempts(db, s["id"]),
         "gaps": [{"gap_sec": g["gap_sec"], "idx": g["idx"]} for g in gaps],
@@ -290,16 +251,25 @@ def ride_detail(db: dict, s: dict) -> dict:
 
 
 def segment_detail(db: dict, seg: dict) -> dict:
-    atts = SG.list_segment_attempts(db, seg["id"])
+    atts = [dict(a, kind=BK.session_kind(db, a.get("session_id"))) for a in SG.list_segment_attempts(db, seg["id"])]
     top3 = sorted((a for a in atts if a.get("time_sec") is not None), key=lambda a: a["time_sec"])[:3]
-    g = segment_ghost(db, seg["id"]) or {}
+    g = G.segment_ghost(db, seg["id"]) or {}
     pr_speed = (E.jround((seg["distance_m"] / 1000) / (seg["pr_time_sec"] / 3600), 1)
                 if seg.get("pr_time_sec") and seg.get("distance_m") else None)
     return {"segment": {k: seg.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "pr_session_id", "pr_at",
                                                   "attempts", "start_lat", "start_lng", "end_lat", "end_lng", "source",
                                                   "created_at")},
-            "polyline": _thin(G.polyline_for(seg, g.get("pr_polyline")) or [], 300),
+            "polyline": E.thin(G.polyline_for(seg, g.get("pr_polyline")) or [], 300),
             "attempts": atts, "top3": top3, "pr_speed_kmh": pr_speed}
+
+
+def _bikes_line(db: dict) -> str:
+    b, bikes = BK.in_use(db), db.get("bikes") or []
+    if not bikes:
+        return "; no bikes yet"
+    names = ", ".join(f"{x.get('name')} ({x.get('kind')})" for x in bikes)
+    return (f"; bikes: {names}; riding: {b.get('name') if b else 'none chosen'}; compares only with the same kind: "
+            f"{'yes' if BK.pref(db)['same_kind'] else 'no'}")
 
 
 def prompt_digest() -> str:
@@ -327,7 +297,7 @@ def prompt_digest() -> str:
                 bits.append(f"inside segment «{a['name']}» for {int(el)} s{pr}")
             elif v["ghost"]["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
-            return "Cycling on screen: " + ", ".join(bits) + "."
+            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "."
         done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                 if s.get("status") == "done"]
         line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
@@ -335,7 +305,7 @@ def prompt_digest() -> str:
             s = done[0]
             line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
                      f"{(s.get('duration_sec') or 0) // 60} min" + (f" from {s['locality']}" if s.get("locality") else ""))
-        return line + "."
+        return line + _bikes_line(db) + "."
     except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
         log.warning(f"cycling: prompt_digest failed: {e}")
         return ""
@@ -351,6 +321,10 @@ from .segment_actions import (  # noqa: E402
     a_create_segment as _a_create_segment, a_redo_segment as _a_redo_segment, a_rename_segment as _a_rename_segment,
     a_delete_segment as _a_delete_segment, a_recalc_segment as _a_recalc_segment, a_ghost_select as _a_ghost_select,
     a_readiness as _a_readiness, a_reconstruct_gaps as _a_reconstruct_gaps, a_enrich as _a_enrich,
+)
+from .bikes import (  # noqa: E402
+    a_add_bike as _a_add_bike, a_edit_bike as _a_edit_bike, a_delete_bike as _a_delete_bike,
+    a_set_bike as _a_set_bike, a_set_compare as _a_set_compare,
 )
 
 ACTIONS = {
@@ -376,6 +350,11 @@ ACTIONS = {
     "readiness": _a_readiness,
     "reconstruct_gaps": _a_reconstruct_gaps,
     "enrich": _a_enrich,
+    "add_bike": _a_add_bike,
+    "edit_bike": _a_edit_bike,
+    "delete_bike": _a_delete_bike,
+    "set_bike": _a_set_bike,
+    "set_compare": _a_set_compare,
 }
 
 

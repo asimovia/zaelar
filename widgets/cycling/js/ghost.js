@@ -19,7 +19,7 @@ export function competitors(g, now) {
   return g.attempts.filter((att) => att.time_sec > 0).map((att) => {
     const deltaSec = elapsed - att.time_sec * progress;
     return { id: att.id, deltaSec, time_sec: att.time_sec, is_pr: !!att.is_pr, session_id: att.session_id,
-      session_name: att.session_name, pctX: 50 + Math.max(-1, Math.min(1, deltaSec / 60)) * 50 };
+      session_name: att.session_name, kind: att.kind || null, pctX: 50 + Math.max(-1, Math.min(1, deltaSec / 60)) * 50 };
   });
 }
 

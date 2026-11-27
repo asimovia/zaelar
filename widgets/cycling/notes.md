@@ -63,13 +63,16 @@
   the watch by its name. With a strap AND the watch in range both are listed: pick one; with none chosen the phone takes the
   first it finds. The watch must keep broadcasting for the whole ride (it uses its own battery; an activity started
   on the watch also broadcasts if «Broadcast During Activity» is on).
-- STORE FORMAT (an importer writes exactly this; `DB_VERSION = 1`). `store.load("cycling")` → `state.json`:
-  `{"_v": 1, "status": "idle", "current": null, "zone": {"min", "max", "age"}, "sessions": [...], "segments": [...],
-  "attempts": [...], "next_id": {"session": N, "segment": N, "attempt": N}, "ui": {...}, "readiness": null}`.
+- STORE FORMAT (an importer writes exactly this; `DB_VERSION = 2` since 2026-11-27). `store.load("cycling")` →
+  `state.json`: `{"_v": 2, "status": "idle", "current": null, "zone": {"min", "max", "age"}, "sessions": [...],
+  "segments": [...], "attempts": [...], "bikes": [...], "bike_pref": {"current": <bike id|null>, "same_kind": true},
+  "next_id": {"session": N, "segment": N, "attempt": N, "bike": N}, "ui": {...}, "readiness": null}`.
+  - bike (v2): `id` (int), `name` (≤ 40), `kind` ("pedal" | "electric"), `created_at` (ISO). `bike_pref.current` is the
+    bike in use (new rides start on it); `same_kind` the «compare me only with the same kind» switch.
   - session: `id` (int), `started_at`/`ended_at` (ISO UTC `YYYY-MM-DDTHH:MM:SS.mmmZ`), `status` ("done";
     "active" only for the one being recorded), `duration_sec` (riding time), `distance_km`, `avg_speed_kmh`,
     `max_speed_kmh`, `avg_hr`, `max_hr`, `elevation_gain_m`, `hr_zone_min`, `hr_zone_max`, `notes`, `name`,
-    `weather_temp_c`, `locality`, `start_lat`, `start_lng` (null where unknown; a done ride with `start_lat` and no
+    `weather_temp_c`, `locality`, `start_lat`, `start_lng`, `bike_id` (v2: a bike's id, or null = «unassigned») (null where unknown; a done ride with `start_lat` and no
     `locality`/`weather_temp_c` is filled once by `enrich`).
   - segment: `id`, `name`, `distance_m`, `start_lat`, `start_lng`, `end_lat`, `end_lng`, `polyline` ([[lat, lng],…]
     or null), `ele_gain_m`, `pr_time_sec`, `pr_session_id`, `pr_at`, `attempts` (count), `source`, `created_at`.
@@ -105,3 +108,14 @@
 - 2026-11-27: `reconstruct_gaps` is `direct` too — ONE call that ends in itself (bounded road-route reads, it writes
   only that ride's own track, nothing leaves), so the manager runs it. As work it had to be offered globally as a
   task, and it is offered on the ride's page only (`test_a_task_is_never_started_in_two_places`).
+- 2026-11-27 his bikes (operator): two bikes, a pedal one (the only one until about July) and an electric one since;
+  comparing a pedal ride with an electric one is not fair. A BIKES screen (name + kind, add, edit, delete — a bike
+  with rides asks first: leave them unassigned or move them to another bike), the bike of each ride (`bike_id`,
+  shown and changed on the recording screen and the ride's page; «unassigned» allowed), the bike in use (new rides
+  start on it; «today I'm on the electric» = `set_bike` with kind electric, the running ride's too). The ghost's
+  rivals, the segment's ranking and its PR take the kind of each attempt's ride: pedal `--hb-c-teal`, electric
+  `--hb-c-amber` with ⚡ beside it, unassigned `--hb-c-grey`, with a legend; «compare me only with the same kind»
+  (on by default, stored in `bike_pref.same_kind`) narrows them to the kind of the bike in use — the live ghost judges
+  a finish against that kind's PR (`bikes.segments_for`). Store v2: `bikes`, `bike_pref`, `bike_id` per ride; v1 rides
+  open unassigned. The ghost's data (`segment_ghost`, `pr_paths`) moved from data.py to ghost.py and `thin` to
+  engine.py, to keep data.py under its shape.

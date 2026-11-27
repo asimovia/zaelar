@@ -254,6 +254,9 @@ def test_the_index_and_the_digest_agree_on_what_comes_next(tmp_path, monkeypatch
 # down as one here, with the reason for each survivor beside it.
 
 _DESTRUCTIVE_AND_FAST = {
+    # V2-901 — one of his bikes, named: its rides are KEPT (left unassigned or moved to another bike), and a bike with
+    # rides answers how many and waits for which before deleting anything.
+    ("cycling", "delete_bike"),
     # DELIBERATE, and re-confirmed in V2-711: one row with a selector and a snapshot runs; N>1 asks by
     # RADIUS (V2-707 F1). Making it CONFIRM reopens the five-minute case that motivated F0 — «borra la
     # cita» parked a whole worker before it ran a single step.
