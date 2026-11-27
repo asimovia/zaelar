@@ -107,8 +107,8 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     """Resolve question `corr_id` with his `text`: recorded on the artefact, a retained act runs only on his yes, the row stops
     waiting and its session resumes with it; an INLINE row re-runs its act with the answer bound. True if it was open."""
     e = _entry(corr_id)
-    if e is None or refusal(corr_id, text, choice):
-        return False
+    if e is None or (why := refusal(corr_id, text, choice)):
+        return bool(e and _refused(corr_id, why, say=False))   # never a silent drop: its event (the bind door says it)
     uid = str(e.get("uid") or "")
     e["answer"] = text or ""
     e["state"] = "answered"
@@ -264,7 +264,7 @@ def answer_soon(ask_id: str, text: str, choice: int | None = None) -> bool:
         return False
 
 
-def _refused(ask_id: str, why: str) -> None:
+def _refused(ask_id: str, why: str, *, say: bool = True) -> None:
     """An answer the answer door would not take: recorded, and — when its question was already answered — said to him
     once through the out-of-turn mouth, in his language (`answer_already_given`). A closed question says nothing: his
     words were not an answer to anything open. Never raises."""
@@ -274,7 +274,7 @@ def _refused(ask_id: str, why: str) -> None:
              extra={"cat": "worker_api", "ask_id": str(ask_id), "why": why})
     except Exception as e:  # noqa: BLE001
         _note(e)
-    if why != ANSWERED:
+    if why != ANSWERED or not say:
         return
     try:
         import asyncio
