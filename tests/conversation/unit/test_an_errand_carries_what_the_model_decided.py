@@ -2,7 +2,7 @@
 brief gave it its kind, its consent class, its surface and the act it starts with, and the manager has no brief — so
 `start_task` declares them, their choices read from the modules that own them (never copied), and the errand's
 context carries them at the model's word, with his words; the worker's first step is the declared action it named; a
-widget the model orders built starts with no «shall I?» (C4: a sure order), a changed one as a change."""
+widget the model orders built starts with no «shall I?» (C4: a sure order), a changed one as a change that asks once."""
 from __future__ import annotations
 
 from nucleo.conversation_host import acts, acts_life, acts_tasks, routing
@@ -46,5 +46,6 @@ def test_a_widget_the_model_orders_built_is_a_sure_order(monkeypatch):
     acts_life.run("build", {"request": "w_a_tracker"})
     acts_life.run("build", {"request": "w_my_tracker", "change": True})
     assert [kind.code_change(c[kind.KEY]) for c in born] == ["create", "modify"]
-    assert all(kind.sure_order(c) for c in born) and not kind.sure_order({kind.KEY: born[0][kind.KEY]})
+    assert kind.sure_order(born[0]) and not kind.sure_order({kind.KEY: born[0][kind.KEY]})
+    assert not kind.sure_order(born[1]), "a change to one of his is not a sure order (bridge D-10): the gate asks once"
     assert all(c["errand_class"]["choice"] == "none" for c in born), "a card built for him sends nothing: no brief read"

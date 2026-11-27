@@ -215,7 +215,9 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-C4 · Building or rewriting a card of his asks first**, at the one door a worker is lit
  (`dispatch._run_session`, `kind == code`) — only when the order is in DOUBT. The conversation manager's build act
  carries his SURE order as a fact of the errand (`kind.SURE`, `conversation_host/acts_life.py`) and that errand starts
- with no question (`kind.sure_order`); anything else asks ONE question, worded for him (`kind.asked`). The cluster
+ with no question (`kind.sure_order`); anything else asks ONE question, worded for him (`kind.asked`). Bridge until the
+ bounded reader of what he said is measured: only a NEW widget is a sure order — a CHANGE to one he has (flagged, or
+ named in the request) asks once, and his yes starts it once (node 13.212). The cluster
  dev-worker is exempt. A start gate's question is on its row BEFORE it is said (`confirm.park`): his answer has
  somewhere to go from the instant the gate decides to ask. ONE act, ONE question: a send asks once, at its exit door,
  never also at its start (CRIT-C14). Whether it asks at all: the confirmation is a step the worker drives, in one order: HIS rule for that type and channel (`exit_risk.his_rule`: `allow` runs it, `never` refuses, `ask` asks — a row he wrote, never the factory's); then a sentence of HIS on this task the call cites (`confirmed_by`), which the door lets through only when the engine recorded those whole words as his on that row (the order, what he added, what he answered: `exit_risk.his_own_words`, no model; the sentence is kept on the door's event); else ONE question (operator, 2026-11-25:
@@ -223,7 +225,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  (`send_receipt.owns_the_verdict`, `circuit._close`). The local ear's wake backstop never answers words the paid ear
  already delivered as a turn (`agent_events.heard_by_the_paid_ear`). — since 2026-09-23, narrowed 2026-11-17 and
  2026-11-18 (rewritten 2026-11-21, INI-078 L1; the yes said before its question retired 2026-11-25) · nodes 2.76,
- 2.1170, 2.1826.
+ 2.1170, 2.1826, 13.212.
 - **CRIT-C4q · ONE live confirmation question per act, and one line when he answers it — any act that asks.** A
  question's identity is its act and its terms (`ask_trace.terms_of`); the row keeps one question at a time, so a new
  one over it SUPERSEDES the one before (`asker.ask` → `ask_trace.superseded`): said on the timeline, its card

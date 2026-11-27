@@ -1696,3 +1696,5 @@ _TOTAL_MAX += 2098   # same, measured
 _PACKAGE_CEILINGS["conversation"] += 17    # 2026-11-27 (V2-950 P2, 2.1881): the gate says the question with its row's label (`act._act` takes `asked`, `Running.door_asks`, `SayOrder.asks`), an offer only written is handed back once (`Reply.offers`, `OFFER`); `order._unsayable` folds two same-shaped refusals
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 11   # same: the receipt of a question is its gate's line (`acts._asked`, `_unsaid` keeps it), the mouth notes its label, `task_say` hands the question back as that line, `start_task(ask)` parks our offer (its question the model's, the one exception), the prefix says `offers`
 _TOTAL_MAX += 28     # same, measured (with the prefix's `offers` and the offer's model-worded question, the Advisor's condition)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 13   # 2026-11-27 bridge D-10 (C4, node 13.212): a change to a widget he has is no sure order — the request read for a widget it names, and the cause beside it
+_TOTAL_MAX += 13     # same, measured
