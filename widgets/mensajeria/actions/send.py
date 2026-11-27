@@ -154,6 +154,11 @@ def would_refuse(action: str, payload: dict) -> dict | None:
     """The refusal a send WOULD get, read before the confirmation is asked (`widgets.contract.would_refuse`): a reply
     whose number answers nothing, a draft that is not there. None when the act can run."""
     p = dict(payload or {})
+    if action in ("send_to", "send_draft") and (bad := _d._held.when(p)[1]):   # a time it cannot read: said BEFORE
+        return {"ok": False, "error": bad, "field": "at",                     # he is asked, never «now» after his yes
+                "message": _say("when_unclear", "I don't understand when: tell me the time, or in how long."),
+                "detail": f"`at` takes a local ISO date-time («2026-11-28T10:12»), `in_minutes` a number; "
+                          f"«{p.get('at') or p.get('when') or p.get('in_minutes')}» is neither — call again with one."}
     if action == "leave_group":            # every group named must be found, one by one, before he is asked
         from .leave import refusal
         return refusal(p)
@@ -217,14 +222,15 @@ def _card_send_of(payload: dict) -> bool:
 
 def _a_send_draft(action, payload, typed: bool = False) -> dict:
     from .. import card_send as _card
-    if _card.is_card_send(payload):     # V2-819: the card's own Send — its text, its conversation, answered
-        return _card.send(payload)
-    db = _d.load_db()
-    # The widget's button names WHICH conversation; a bare voice «envíalo» gets the most recent draft. A held NEW
-    # message is named by its recipient (`contact`), and `at`/`in_minutes` schedule it (V2-800).
+    # `at`/`in_minutes` schedule it, whichever door sends it (V2-800; V2-950 S0: the card's own Send ignored them)
     not_before, bad = _d._held.when(payload)
     if bad:
         return {"ok": False, "error": bad, "message": _say("when_unclear", "I don't understand when: tell me the time, or in how long.")}
+    if _card.is_card_send(payload):     # V2-819: the card's own Send — its text, its conversation, answered
+        return _card.send(payload, not_before=not_before)
+    db = _d.load_db()
+    # The widget's button names WHICH conversation; a bare voice «envíalo» gets the most recent draft. A held NEW
+    # message is named by its recipient (`contact`).
     key, draft, text, files, refused = draft_named(db, payload)
     if refused:
         return refused

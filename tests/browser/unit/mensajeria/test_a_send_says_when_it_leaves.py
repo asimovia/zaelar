@@ -154,3 +154,65 @@ def test_disarm_an_exit_door_that_does_not_fold_asks_with_no_time(card, monkeypa
     monkeypatch.setattr(contract, "fold_aliases", lambda wid, action, payload: payload)
     got = _leave({"contact": "Quinn Ferrer Soler", "text": "w_on my way", "channel": "whatsapp", "when": _tomorrow_at()})
     assert got.question and WHEN[card] not in got.question, "the time test cannot see the question that lost it"
+
+
+# ── sandbox pass 12: a time it cannot read, and the doors that are not the worker's ─────────────────────────────────
+FREE = {"es": "mañana a las 10:12", "en": "tomorrow at 10:12"}
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_a_time_it_cannot_read_is_refused_before_he_is_asked(card):
+    """«when: mañana a las 10:12» reached the question with no time, and after his yes the task hung: the time the send
+    cannot read is refused at the exit door, naming the field, before anything is asked or sent."""
+    got = _leave({"contact": "Quinn Ferrer Soler", "text": "w_on my way", "when": FREE[card]})
+    assert got.refused and "bad_time" in got.refused and "`at`" in got.refused and not got.question, got
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_disarm_a_time_read_as_now_is_asked_with_no_time(card, monkeypatch):
+    monkeypatch.setattr(held, "when", lambda payload, now=None: (0.0, ""))       # the old reading: unreadable = now
+    got = _leave({"contact": "Quinn Ferrer Soler", "text": "w_on my way", "when": FREE[card]})
+    assert got.question and not got.refused, "the bad-time test cannot see a question asked with no time"
+
+
+def _http(action: str, payload: dict) -> dict:
+    import asyncio
+    import json
+    from widgets import server_api
+    return json.loads(asyncio.run(server_api.widget_action("mensajeria", {"action": action, "payload": payload})).body)
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_the_widget_route_schedules_a_send_for_later(card):
+    at = _tomorrow_at().replace("T", " ")
+    got = _http("send_to", {"contact": "Quinn Ferrer Soler", "text": "w_on my way", "when": at})
+    assert got["ok"] and got["result"]["scheduled_for"] == datetime.fromisoformat(at).timestamp(), got
+    assert _http("send_to", {"contact": "Quinn Ferrer Soler", "text": "w_x", "when": FREE[card]})["error"] == "bad_time"
+
+
+@pytest.fixture
+def chat(monkeypatch):
+    from widgets.mensajeria import card_send
+    target = {"platform": "whatsapp", "chatId": "34600000003@s.whatsapp.net", "name": "Quinn Ferrer Soler"}
+    monkeypatch.setattr(card_send, "check", lambda db, payload: (target, None))
+    return {"ref": "c-1", "text": "w_on my way", "chat": {"platform": "whatsapp", "chatId": target["chatId"]}}
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_the_cards_own_send_keeps_the_time(card, chat):
+    at = _tomorrow_at()
+    got = _http("send_draft", {**chat, "at": at})
+    want = datetime.fromisoformat(at).timestamp()
+    assert got.get("ok") and got.get("scheduled_for") == want, got
+    rows = [o for o in (md.load_db().get("pending_reply") or []) if o.get("ref") == "c-1"]   # the queued order
+    assert rows and rows[0].get("not_before") == want, "the card's Send left now: its time was dropped"
+
+
+@pytest.mark.parametrize("card", ["es"], indirect=True)
+def test_disarm_a_card_send_that_drops_the_time_leaves_now(card, chat, monkeypatch):
+    from widgets.mensajeria import card_send
+    real = card_send.send
+    monkeypatch.setattr(card_send, "send", lambda payload, not_before=0.0: real(payload))
+    _http("send_draft", {**chat, "at": _tomorrow_at()})
+    rows = [o for o in (md.load_db().get("pending_reply") or []) if o.get("ref") == "c-1"]
+    assert rows and not rows[0].get("not_before"), "the card-send test cannot see a time dropped"
