@@ -172,6 +172,9 @@ class Config:
     #: the values the host's acts say their effect was read back as (`done` on a receipt, F-A): the host's vocabulary,
     #: handed over as data; a receipt's `done` outside it is no verdict and never reaches the receipt event. None: none.
     verdicts: tuple = ()
+    #: the tools no cover line is said BEFORE (the host's data): an answer to our own question is never covered ahead
+    #: of what it decides («Got it…» before a «no»); what it did is the reply (V2-950 P4)
+    cover_never_before: tuple = ()
 
     def misordered(self) -> list[str]:
         """The graces only bound each other in this order (§1.6 quater: the model's reading never waits longer than

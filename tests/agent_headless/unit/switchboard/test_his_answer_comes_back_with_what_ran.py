@@ -1,0 +1,266 @@
+"""His answer to a one-step question of ours comes back with what ran — no cover, no `is` (node 2.1885, V2-950 P4).
+
+`task_say` handed his words to the answer door and came back «delivered» with a cover line («Got it…»): the act ran
+later, out of sight, and what it did never reached the reply — and the cover was said even before a «no». Now, on a
+consent question of the manager's own (an inline row), `task_say` waits for the answer door (`deliver(wait=)`) and
+its receipt carries what happened: his yes — the act's receipt (what went, whether it can be undone) and its `done`;
+his no — `done: cancelled`, nothing ran; anything else — the question again, said by its gate. No cover: the reply
+says it. And the model's `is` is gone: only his words, as he said them, reach the door.
+
+Over every action a manifest declares `confirm` or `fans_out`, ES and EN.
+
+Disarm: the old «delivered» receipt (no wait, `says: cover`) → red.
+"""
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from nucleo.cli import worker_api
+from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
+    _lang, _say_to, door)
+from tests.agent_headless.unit.switchboard.test_the_models_yes_is_never_his import ASKED, NO, YES, _question
+
+NOT_IT = {"es": "sí, bórralo", "en": "yes, delete it"}
+
+
+def _decides(uid, entry, text, choice):
+    """The double of the answer door's one read (`inline_answer.rerun`): its decision, on the entry before it runs."""
+    from nucleo.cli.worker_api_answer import decision
+    from nucleo.request import inline_answer
+    inline_answer._decided(uid, entry, decision(str(entry.get("question") or ""), text, choice, entry.get("options")))
+
+
+@pytest.fixture
+def ran(door, monkeypatch):
+    """The act behind the question, recorded; its receipt says what went and that it can be undone."""
+    got = []
+
+    async def _rerun(uid, entry, text, choice=None):
+        got.append(text)
+        _decides(uid, entry, text, choice)
+        from nucleo import circuit
+        circuit.settle(row=uid, state="done", outcome="ran")
+        return {"ok": True, "removed": 3, "undo": "restore", "done": "met"}
+    from nucleo.request import inline_ask
+    monkeypatch.setattr(inline_ask, "rerun", _rerun)
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+    return got
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED)
+def test_his_yes_comes_back_with_what_the_act_did(ran, monkeypatch, wid, action, lang):
+    _lang(monkeypatch, lang)
+    r = _say_to(_question(wid, action), YES[lang], monkeypatch)
+    assert r.status == "ok" and ran == [YES[lang]], (wid, action, r.data)
+    assert r.data["answered"] == "yes" and r.data["done"] == "met", r.data
+    assert r.data["ran"].get("removed") == 3 and r.data["ran"].get("undo") == "restore", r.data
+    assert "says" not in r.data, "no cover: the reply says what ran"
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED)
+def test_his_no_comes_back_as_nothing_done_with_no_cover(ran, monkeypatch, wid, action, lang):
+    _lang(monkeypatch, lang)
+    r = _say_to(_question(wid, action), NO[lang], monkeypatch)
+    assert r.status == "ok" and r.data["answered"] == "no" and r.data["done"] == "cancelled", r.data
+    assert "says" not in r.data and "ran" not in r.data, "a «no» is never covered, and nothing is said done"
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED[:3])
+def test_anything_else_is_the_question_again(ran, monkeypatch, wid, action, lang):
+    _lang(monkeypatch, lang)
+    p = _question(wid, action)
+    r = _say_to(p, NOT_IT[lang], monkeypatch)
+    assert r.status == "failed" and ran == [] and r.data["asked"] == p["question"] and r.data["says"] == "door"
+
+
+def test_task_say_takes_no_is_any_more():
+    from nucleo.conversation_host.declared import declared
+    ts = declared()["acts"]["task_say"]
+    assert "is" not in ts["schema"]["properties"], "the model's reading of his yes has no field to stand in"
+    assert "task_say" in declared()["cover"]["never_before"], "no cover said before an answer"
+    from nucleo.conversation_host import config
+    assert "task_say" in config.build()[0].cover_never_before, "the manager reads it as data"
+
+
+@pytest.fixture
+def slow(door, monkeypatch):
+    """The act behind the question takes longer than the answer's wait: it runs on the real answer door, on a server
+    loop of its own, held until the test lets it finish."""
+    import threading
+    from nucleo import dispatch
+    from nucleo.switchboard import act
+    loop = asyncio.new_event_loop()
+    threading.Thread(target=loop.run_forever, daemon=True).start()
+    monkeypatch.setattr(dispatch, "_LOOP", loop, raising=False)
+    monkeypatch.setattr(act, "ANSWER_S", 0.2)
+    gate, got = threading.Event(), []
+
+    async def _rerun(uid, entry, text, choice=None):
+        got.append(text)
+        _decides(uid, entry, text, choice)
+        await asyncio.get_running_loop().run_in_executor(None, gate.wait, 5)
+        from nucleo import circuit
+        circuit.settle(row=uid, state="done", outcome="ran")
+        return {"ok": True, "removed": 3}
+    from nucleo.request import inline_ask
+    monkeypatch.setattr(inline_ask, "rerun", _rerun)
+    yield got, gate
+    gate.set()
+    loop.call_soon_threadsafe(loop.stop)
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED[:3])
+def test_a_yes_still_running_past_the_wait_is_under_way_never_the_question_again(slow, monkeypatch, wid, action, lang):
+    """#386 condition 1: the act outlives the answer's wait — his yes is already running on its `approved` row, so the
+    reply says it is under way (`started`), never asks the question again; the act runs once."""
+    got, gate = slow
+    _lang(monkeypatch, lang)
+    p = _question(wid, action)
+    r = _say_to(p, YES[lang], monkeypatch)
+    assert r.status == "ok" and r.data["answered"] == "yes" and r.data["done"] == "started", r.data
+    assert "asked" not in r.data and "says" not in r.data, "the question asked again while his yes runs"
+    gate.set()
+    from tests.waiting import until_sync
+    until_sync(lambda: _not_waiting(p), "his yes's act to end", timeout_s=5)
+    assert got == [YES[lang]], got
+
+
+def _not_waiting(p: dict) -> bool:
+    from nucleo.circuit import asker
+    return asker.artefact(p["key"]).get("result") is not None
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("answer", ["yes", "no"])
+def test_the_hosts_exact_answer_says_what_was_done_as_task_say_does(ran, monkeypatch, answer, lang):
+    """#386 condition 2: the host's exact-answer path (P6) says the same receipt as `task_say`: his yes — the card's
+    done line; his no — nothing was done. Never the bare acknowledgement."""
+    from i18n import langs
+    from nucleo.conversation_host import routing
+    from nucleo.switchboard import board
+    from nucleo.circuit import asked_last
+    _lang(monkeypatch, lang)
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    p = _question(*ASKED[0])
+    monkeypatch.setattr(board, "open_processes", lambda: [p])
+    asked_last.reset()
+    import time
+    now = time.monotonic()
+    asked_last.ours(now, now, True, p["ask_id"])                     # the mouth delivered it last…
+    time.sleep(0.002)
+    asked_last.began(time.time())                                    # …then he spoke (P3)
+    said = {"yes": YES, "no": {"es": "No.", "en": "No."}}[answer][lang]
+    line = routing.answered(said)
+    spec = langs.spec(lang)
+    piece = (spec.acted_removed if answer == "yes" else spec.acted_declined).split("{card}")[-1].strip()
+    assert line and piece and piece in line, (line, piece)
+    assert ran == [said], ran                                        # his words reached the door, once
+
+
+# ── `done` only from what the act attests; a hand-off runs elsewhere; P5's two outcomes; no decision, no line ─────────
+def _door_returns(monkeypatch, result, *, decide=True, then=None):
+    async def _rerun(uid, entry, text, choice=None):
+        if decide:
+            _decides(uid, entry, text, choice)
+        if then:
+            then(uid)
+        return result
+    from nucleo.request import inline_ask
+    monkeypatch.setattr(inline_ask, "rerun", _rerun)
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED[:3])
+def test_a_receipt_with_no_done_is_never_said_done(door, monkeypatch, wid, action, lang):
+    _lang(monkeypatch, lang)
+    _door_returns(monkeypatch, {"ok": True, "removed": 3})            # it answered ok, and attested nothing
+    r = _say_to(_question(wid, action), YES[lang], monkeypatch)
+    assert r.status == "ok" and r.data["done"] == "unverifiable", r.data
+
+
+@pytest.mark.parametrize("handed", [{"ok": True, "worker": "t-9"}, {"ok": True, "relayed_to": "t-9"}])
+def test_an_act_handed_on_is_under_way(door, monkeypatch, handed):
+    _lang(monkeypatch, "es")
+    _door_returns(monkeypatch, handed)
+    r = _say_to(_question(*ASKED[0]), YES["es"], monkeypatch)
+    assert r.status == "ok" and r.data["done"] == "started", r.data
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_nothing_left_to_go_is_said_as_it_already_was_so(door, monkeypatch, lang):
+    from i18n import langs
+    from nucleo.conversation_host import acts_widget
+    _lang(monkeypatch, lang)
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    p = _question(*ASKED[0])
+    _door_returns(monkeypatch, {"outcome": "already", "done": "met"})
+    r = _say_to(p, YES[lang], monkeypatch)
+    assert r.status == "ok" and r.data["outcome"] == "already", r.data
+    from nucleo.circuit import asker
+    line = acts_widget.ran_line(r.data, asker.artefact(p["key"]), YES[lang])
+    assert langs.spec(lang).acted_already.split("{card}")[-1].strip() in line, line
+
+
+def test_a_count_that_changed_is_its_new_question_said_by_its_gate(door, monkeypatch):
+    from nucleo.circuit import asker
+    _lang(monkeypatch, "es")
+    p = _question(*ASKED[0])
+
+    def _asks_again(uid):                                              # P5: the same row asks again with its count
+        asker.keep(uid, {**asker.artefact(uid), "ask_id": "w_new", "question": "w_q5", "state": "pending",
+                         "result": None, "decision": ""})
+    _door_returns(monkeypatch, {"outcome": "asked_again", "ask_id": "w_new", "question": "w_q5"}, then=_asks_again)
+    r = _say_to(p, YES["es"], monkeypatch)
+    assert r.status == "failed" and r.data["asked"] == "w_q5" and r.data["ask_id"] == "w_new", r.data
+    assert r.data["says"] == "door" and "done" not in r.data, r.data
+
+
+def test_no_decision_hands_the_question_back_never_not_done(door, monkeypatch):
+    _lang(monkeypatch, "es")
+    p = _question(*ASKED[0])
+    _door_returns(monkeypatch, None, decide=False)
+    r = _say_to(p, YES["es"], monkeypatch)
+    assert r.status == "failed" and r.data["asked"] == p["question"] and "done" not in r.data, r.data
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_yes_said_under_way_leaves_its_receipt_once_when_it_ends(slow, monkeypatch, lang):
+    """Said «under way», its end is owed: ONE notice with its receipt, keyed by the attempt, when the act ends."""
+    from nucleo.pulse import notices
+    got, gate = slow
+    left = []
+
+    async def _notify(title, text, **kw):
+        left.append((text, kw.get("key")))
+        return {"id": 1, "state": "said"}
+    monkeypatch.setattr(notices, "notify", _notify)
+    _lang(monkeypatch, lang)
+    p = _question(*ASKED[0])
+    r = _say_to(p, YES[lang], monkeypatch)
+    assert r.data["done"] == "started", r.data
+    gate.set()
+    from tests.waiting import until_sync
+    until_sync(lambda: left, "the owed receipt to be left", timeout_s=5)
+    __import__("time").sleep(0.05)                                   # and never a second one
+    assert len(left) == 1 and left[0][0] and p["ask_id"] in str(left[0][1]), left
+
+
+def test_a_yes_that_ended_within_the_wait_leaves_no_notice(ran, monkeypatch):
+    from nucleo.pulse import notices
+    left = []
+
+    async def _notify(*a, **kw):
+        left.append(a)
+    monkeypatch.setattr(notices, "notify", _notify)
+    _lang(monkeypatch, "es")
+    r = _say_to(_question(*ASKED[0]), YES["es"], monkeypatch)
+    assert r.data["done"] == "met" and left == [], (r.data, left)

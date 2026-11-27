@@ -41,7 +41,9 @@ def build(genesis: dict | None = None) -> tuple[Config, list[str]]:
     from nucleo.input import typed
     from nucleo.circuit import verdict
     cfg = Config(**out, cross_channel_hold_ms=int(typed.CAP_S * 1000),     # an act's `done`: the receipt's four (F-A)
-                 verdicts=tuple(v.name for v in (verdict.MET, verdict.STARTED, verdict.UNMET, verdict.UNVERIFIABLE)))
+                 verdicts=tuple(v.name for v in (verdict.MET, verdict.STARTED, verdict.UNMET, verdict.UNVERIFIABLE)),
+                 cover_never_before=tuple(__import__("nucleo.conversation_host.declared", fromlist=["x"]).declared()[
+                     "cover"].get("never_before") or ()))
     cfg = dataclasses.replace(cfg, **_sandbox_deadline())
     return cfg, problems + cfg.misordered()
 

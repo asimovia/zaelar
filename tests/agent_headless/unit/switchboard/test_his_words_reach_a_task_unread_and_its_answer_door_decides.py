@@ -187,7 +187,7 @@ def test_yes_to_all_is_the_same_act_with_more_than_one_destination(door, monkeyp
              {"key": "k3", "dispatch": "d3", "title": "w3", "state": board.RUNNING, "question": "", "ask_id": ""}]
     got = []
     monkeypatch.setattr(board, "open_processes", lambda: procs)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: got.append(a) or True)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, **_k: got.append(a) or True)
     monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: got.append(which) or True)
     monkeypatch.setitem(routing._last, "said", "yes to all of them")
     r = acts_tasks._say({"task": task})
@@ -208,32 +208,32 @@ def test_words_a_question_did_not_take_come_back_with_the_question(door, monkeyp
 
 
 # ── whoever drives the act reads the answer to its question ─────────────────────────────────────────────────────
-def test_the_managers_pick_is_ignored_on_a_row_a_worker_drives(door, monkeypatch):
+def test_a_stray_is_on_a_row_a_worker_drives_runs_nothing(door, monkeypatch):
     """A worker's row + `is: yes` + a sentence that is no declared answer: nothing it held runs, the worker is resumed
     with his words. Disarm: `deliver` takes the pick on any row → the held act runs on the model's reading → red."""
     ask = _held("b0-1")
     p = {"key": "b0-1", "dispatch": "", "title": "Group Trip", "state": board.WAITING, "question": "Shall I?",
          "ask_id": ask, "since": 1}
     monkeypatch.setattr(worker_api, "answer_soon",
-                        lambda a, t, c=None: asyncio.run(worker_api.answer(a, t, choice=c)))
-    r = _say_to(p, "how is the group thing going?", monkeypatch, **{"is": "yes"})
+                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+    r = _say_to(p, "how is the group thing going?", monkeypatch, **{"is": "yes"})   # a stray `is`: read by nobody
     assert r.status == "ok" and door.ran == [], "a task reads its own answer"
     assert door.resumed and door.resumed[0][1]["answer"] == "how is the group thing going?"
 
 
-def test_the_managers_pick_decides_its_own_one_step_question_under_the_same_bounds(door, monkeypatch):
+def test_only_his_words_decide_its_own_one_step_question_under_the_same_bounds(door, monkeypatch):
     ask = _inline()
     p = {"key": "b0-9", "dispatch": "", "title": "delete the widget Trips", "state": board.WAITING,
          "question": "Shall I delete the widget Trips?", "ask_id": ask, "since": 1}
     taken = []
     real = worker_api_answer.refusal
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: taken.append(t) or not real(a, t, c))
-    r = _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"})
-    assert r.status == "failed" and taken == [], "his words are not the declared yes: the model's yes never stands in"
-    assert _say_to(p, "Yes.", monkeypatch, **{"is": "yes"}).status == "ok"
-    assert taken == ["Yes"], "delivered as the question's declared answer"
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, **_k: taken.append(t) or not real(a, t, c))
+    r = _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"})   # a stray `is`: there is no pick to stand in (P4)
+    assert r.status == "failed" and r.data["asked"] == p["question"], "his words are not a declared answer"
+    assert _say_to(p, "Yes.", monkeypatch).data["delivered"] is True
+    assert taken[-1] == "Yes.", "his words, as he said them: the door reads them"
     _held("b0-2", "Shall I send «On my way» to Wren?")               # another question of ours came after it
-    r = _say_to(p, "Yes.", monkeypatch, **{"is": "yes"})
+    r = _say_to(p, "Yes.", monkeypatch)
     assert r.status == "failed" and r.data["asked"] == p["question"] and r.data["answers"] == ["Yes", "No"]
 
 

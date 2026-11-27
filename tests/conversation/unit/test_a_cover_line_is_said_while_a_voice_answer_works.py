@@ -248,3 +248,14 @@ def test_a_handed_typed_turn_always_has_its_acknowledgement(store):
     h.typed("w1", 100, ep="d1")
     h.settle()
     assert _texts(h) == ["w_cover"] and len(calls) == 2, (_texts(h), calls)
+
+
+def test_a_tool_the_host_declares_never_covered_before_it_runs_has_no_cover(store):
+    """V2-950 P4: an answer to our own question is never covered ahead of what it decides («Got it…» before a «no»):
+    the host declares the tool (`cover_never_before`), the cover is not said, and the reply says what it did."""
+    import dataclasses
+    h = _harness(store, [[ToolCall("t1", "search", {"q": "w"})], [reply("w_answer")]])
+    h.conv.cfg = dataclasses.replace(h.conv.cfg, cover_never_before=("search",))
+    h.utter([(["w1", "w2"], 0)])
+    h.settle()
+    assert _texts(h) == ["w_answer"], _texts(h)

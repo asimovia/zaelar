@@ -24,7 +24,10 @@ ACTED = ("Your answer to him was lost, but some of what he asked for was acted o
          "the rest asked but not confirmed — never done. "
          "Never ask him to say it again. The facts: {facts}")
 #: a receipt's verdict, in the pack's three pieces: confirmed, confirmed removal, not confirmed
-_PIECES = {"met": "acted_done", "remove": "acted_removed"}
+#: `started` (an act still running or handed on) is said under way; `cancelled` (his no) as not done; `already` (P5: nothing
+#: was left to go) as it already was so. No receipt outside his answer carries `cancelled`.
+_PIECES = {"met": "acted_done", "remove": "acted_removed", "started": "acted_running", "cancelled": "acted_declined",
+           "already": "acted_already"}
 
 
 class PackWords:
@@ -51,9 +54,11 @@ class PackWords:
             if question and verdict != "met":
                 piece, fact = question, f"«{card or 'what he asked'}»: waits for his yes to «{question}»"
             else:
-                key = _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed")
+                key = _PIECES["already"] if _data(act).get("outcome") == "already" else _PIECES["remove"] if (
+                    verdict == "met" and removal) else _PIECES.get(verdict, "acted_unconfirmed")
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
-                fact = f"«{card or 'what he asked'}»: {'removed' if key == 'acted_removed' else verdict}"
+                fact = f"«{card or 'what he asked'}»: " + ("removed" if key == "acted_removed" else
+                                                           "it already was so" if key == "acted_already" else verdict)
             if piece not in said:
                 said.append(piece)
                 facts.append(fact)

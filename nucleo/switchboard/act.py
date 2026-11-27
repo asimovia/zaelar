@@ -11,21 +11,20 @@ from nucleo.switchboard import board as _board
 
 #: How long the turn waits for the sessions' loop to run his stop before it says nothing was stopped.
 STOP_S = 2.0
+#: How long the turn that answers a one-step question of its own waits for the act to run, to say what it did (P4).
+ANSWER_S = 8.0
 
 
-def deliver(p: dict, text: str, pick: str = "", *, proven: bool = False) -> bool:
+def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "") -> bool:
     """Hand `text` to process `p` as he said it, unread: its open question takes it at the answer door
     (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held, and
     anything else resumes its worker with his words), a step parked on his OK takes its declared answer the same way,
-    and a running worker takes it as his next words. Whoever drives the act reads the answer to its question: `pick`
-    (the manager's `yes`/`no`) counts only on an INLINE row — a one-step act of the manager's, whose question its own
-    mouth asked — where it is delivered as that declared answer, under the door's same bounds; on a row a worker
-    drives it is ignored. A `yes` counts only when his words in that turn ARE the question's declared yes
-    (`consent_ask.declared_answer`, the row's two answers): else nothing is delivered and the question stays open —
-    the model's reading never stands in for his yes (V2-950, a list deleted with no yes of his). Accepted cost until
-    the ear reads a longer answer (system B): «sí, bórrala» does not count. A `no` closes it as before. `proven`: the
-    host already proved this question the last he heard and his words its declared `pick` (`routing.answered`, P6) —
-    handed on as that pick, so the answer door never re-reads «last said» after the acknowledgement is noted."""
+    and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
+    reading — only his words, when they ARE one of the row's two declared answers (V2-950 P4: `task_say` lost `is`).
+    Accepted cost until the ear reads a longer answer (system B): «sí, bórrala» does not count. `wait`: the turn that
+    answers waits that long for what ran, to say it (P4). `proven`: the ONE proof path — the host already proved this
+    question the last he heard and his words its declared answer (`routing.answered`, P6), handed on as that answer's
+    pick, so the answer door never re-reads «last said» after the acknowledgement is noted."""
     if str(p.get("ask_id") or "").startswith(_board.STEP):      # a parked step: its declared answer goes to THAT step
         from nucleo.request.consent_ask import declared_answer
         if declared_answer(text):
@@ -35,17 +34,9 @@ def deliver(p: dict, text: str, pick: str = "", *, proven: bool = False) -> bool
         from nucleo import dispatch as _d      # anything else is for the process that runs it
         return bool(p.get("dispatch")) and bool(_d.relay_his_words(p["dispatch"], text))
     if p["state"] == _board.WAITING and p.get("ask_id"):
-        from nucleo.circuit import asker
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
-        entry = asker.artefact(str(p.get("key") or ""))
-        if pick in ("yes", "no") and entry.get("inline"):
-            from nucleo.request.consent_ask import declared_answer, yes_no
-            opts = (entry.get("options") or yes_no()) + yes_no()
-            if pick == "yes" and declared_answer(text, opts[:2]) != "yes":
-                return False     # the model's «yes» is never his: only his words, when they ARE the declared yes (C13b)
-            text = str(opts[pick == "no"])
-        proof = ({"yes": 0, "no": 1}.get(pick),) if proven else ()    # ONE check of «last said»: the host's
-        return bool(worker_api.answer_soon(p["ask_id"], text, *proof)) or _absorbed(p, text)
+        kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
+        return bool(worker_api.answer_soon(p["ask_id"], text, **kw)) or _absorbed(p, text)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand

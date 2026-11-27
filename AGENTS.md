@@ -492,8 +492,8 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   itself there, never in a second table; a class the code names and the table lacks is nobody's event. His
   exception for ONE person is a `subject:<id>` row of the cascade (C12), read by every door that resolves her. An
   irreversible act of a card waits for his yes on its ROW through the one asker, its two answers declared. Whoever
-  drives the act reads the answer to its question (C13): the manager's `task_say(is: yes|no)` decides only its own
-  one-step (inline) question; a worker's row takes his words unread and its answer door decides — the screen's pick
+  drives the act reads the answer to its question (C13): his words reach the manager's own one-step (inline) question
+  by `task_say` as he said them — no `is`, no pick — and the turn says what ran; a worker's row takes his words unread and its answer door decides — the screen's pick
   or a reply that IS a declared answer, else the worker reads them; never a word list. An errand's class is the model's `start_task(class)`, only a
   critical one asks at birth, and a send is asked once, at its exit (C14). A task is opened only by the model's call
   (`start_task`), never by his words (C16).

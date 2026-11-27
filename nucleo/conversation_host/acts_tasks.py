@@ -236,8 +236,15 @@ def _say_one(which: str, args: dict) -> ToolResult:
     p = next((p for p in board.open_processes() if keys & {p.get("key"), p.get("dispatch"), p.get("ask_id")}), None)
     if p is None:
         return _not_open(which)
-    ok = act.deliver(p, routing.said(), str(args.get("is") or "").lower())   # HIS words; `is` only on an inline row
+    from nucleo.circuit import asker
+    from nucleo.conversation_host import acts_widget
+    art = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
+    own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
+    ok = act.deliver(p, routing.said(), **({"wait": act.ANSWER_S} if own else {}))   # HIS words, never read
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
+    if ok and own:                       # what ran, said by the reply: no cover; no decision or asked again → its question
+        got = acts_widget.ran(str(p.get("key") or ""), art)
+        return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
     from nucleo.circuit import asker                       # said again by its gate: the mouth notes it then
