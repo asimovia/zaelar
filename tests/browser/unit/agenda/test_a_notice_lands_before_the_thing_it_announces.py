@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import datetime as dt
 
+import pytest
+
 from widgets.agenda import notice
 
 NOW = dt.datetime(2026, 10, 28, 12, 0)          # a Wednesday, noon
@@ -40,8 +42,19 @@ def test_a_missing_slot_is_asked_never_guessed():
     assert notice.bound({"notice_at": "next wednesday"}, NOW)["verdict"] == "asked", "words are not a slot"
 
 
-def test_the_job_tells_the_agent_to_notify():
-    assert notice.prompt_for({"commitment": "renew the car insurance"}).startswith("AVISA al operador")
+def _line(what: str, code: str | None = None) -> str:
+    from i18n import langs
+    return langs.words("agenda.notice_prompt", code).format(what=what)
+
+
+@pytest.mark.parametrize("code", ["es", "en"])
+def test_the_job_tells_the_agent_to_notify_in_his_language(monkeypatch, code):
+    """The instruction is the language pack's line, never a Spanish sentence fixed in the engine (V2-950 B4)."""
+    from i18n import langs
+    monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES[code])
+    said = notice.prompt_for({"commitment": "renew the car insurance"})
+    assert said == _line("renew the car insurance", code)
+    assert notice.prompt_for({"commitment": said}) == said, "our own instruction is never wrapped twice"
     assert notice.prompt_for({}) == ""
 
 
@@ -56,8 +69,7 @@ def test_the_door_bounds_a_one_off_and_leaves_a_cadence_alone():
     r, v = notice.schedule(create, {"schedule": "2020-01-01 09:00", "prompt": "renew the insurance"})
     assert v == "cannot" and not r["ok"] and len(made) == 1, "a day gone schedules nothing"
     r, v = notice.schedule(create, {"notice_at": "2099-01-01 09:00", "prompt": "I have to renew the insurance"})
-    assert v == "met" and made[-1] == ("AVISA al operador, es el recordatorio que te pidió: I have to renew the "
-                                       "insurance", "2099-01-01 09:00")
+    assert v == "met" and made[-1] == (_line("I have to renew the insurance"), "2099-01-01 09:00")
 
 
 def test_add_reminder_is_the_agendas_own_action(monkeypatch):
@@ -66,12 +78,12 @@ def test_add_reminder_is_the_agendas_own_action(monkeypatch):
     from widgets.agenda import data
     made = []
     monkeypatch.setattr(scheduler, "create", lambda prompt, when, name="", repeat="":
-                        made.append((prompt, when)) or {"ok": True, "display": when})
+                        made.append((prompt, when, name)) or {"ok": True, "display": when, "id": "job7"})
     out = data.apply_action("add_reminder", {"commitment": "renew the insurance"})
     assert out.get("verdict") == "asked" and not made
     out = data.apply_action("add_reminder", {"notice_at": "2099-03-04 09:00", "commitment": "renew the insurance"})
-    assert out.get("ok") and made == [("AVISA al operador, es el recordatorio que te pidió: renew the insurance",
-                                       "2099-03-04 09:00")]
+    assert out.get("ok") and made == [(_line("renew the insurance"), "2099-03-04 09:00", "renew the insurance")]
+    assert (out["id"], out["name"]) == ("job7", "renew the insurance"), "its entry is named and its id returned (B3)"
 
 
 def test_offsets_read_only_iso_durations():

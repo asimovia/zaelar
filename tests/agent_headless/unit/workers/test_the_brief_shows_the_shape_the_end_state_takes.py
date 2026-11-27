@@ -98,3 +98,12 @@ def test_every_bridge_the_playbook_names_carries_the_argument_its_parser_require
         if req.get(sub) and not re.search(r'<[^>]+>|@\w|"[^"]+"', rest):
             bare.append(f"cli.{mod} {sub}")
     assert not bare, f"[{lang}] the {name} playbook names a bridge without the argument its parser requires: {bare}"
+
+
+@pytest.mark.parametrize("name", ["errand", "document", "message"])
+def test_the_method_has_an_exit_for_what_nothing_can_do(lang, name):
+    """V2-950 B5: with nothing among its resources that can do the errand, the worker ends at checkpoint 4 with one line
+    of what is missing, never a simulated result — the «cannot» exit a worker started for a fax had no way to take."""
+    four = next(ln for ln in _block(name).splitlines() if ln.startswith("4 "))
+    assert {"es": "TERMINA ya", "en": "END now"}[lang] in four and {"es": "nunca lo simules",
+                                                                   "en": "never simulate it"}[lang] in four, four

@@ -131,7 +131,7 @@
     "query"
    ],
    "optional": {
-    "where": "leave it out: it looks in all that is his at once — his facts, what he asked and what was done for him (a group created, a message sent, a booking), what was said · conversation (what was said, word for word — only to re-read a stretch of time HE names) · messages (what others wrote to him, each line saying whose — only when he asks about a message someone sent him; what was done for him is not there)",
+    "where": "leave it out (`own`): it looks in all that is his at once, messages apart — his facts, what he asked and what was done for him (a group created, a message sent, a booking), what was said · conversation (what was said, word for word — only to re-read a stretch of time HE names) · messages (what others wrote to him, each line saying whose — only when he asks about a message someone sent him; what was done for him is not there)",
     "since": "the window's start, his local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM — only when HE gave a time, and wide: «yesterday» is the whole day, never an hour you guess",
     "until": "the window's end, the same way; a fact that changed is read as it was then"
    },

@@ -88,7 +88,7 @@
     "play": {
       "direct": true,
       "desc": "reproduce/reanuda la reproducción actual, o busca y reproduce si se da 'query'",
-      "hint": "ONE song or artist only; a list or playlist of X: search",
+      "hint": "resumes, or ONE song or artist; a list of X: search",
       "payload": {
         "query": "opcional: UNA canción o artista (una lista o playlist de X no: eso es search)",
         "source": "el proveedor, spotify o youtube, solo si lo nombra (nunca «playlist» ni otra cosa)"
@@ -193,7 +193,7 @@
       }
     },
     "add_tracks": {
-      "hint": "only when he says make, create or build a NEW list",
+      "hint": "several songs into a list by name, created if missing",
       "desc": "añade VARIAS canciones a una lista POR NOMBRE (la crea si no existe), cada una mapeada a una pista reproducible del proveedor conectado; se llama varias veces para llenarla poco a poco",
       "payload": {
         "playlist": "nombre de la lista (se crea si no existe)",

@@ -282,6 +282,7 @@
       "done_when": {"widget": "results", "field": "criteria", "expect": "changed"},
       "direct": true,
       "desc": "Fija o corrige los criterios de búsqueda. Se siembran solos desde el brief, así que lo normal es AÑADIR una corrección del operador en `changes`. Un `goal` distinto = investigación nueva: vacía la hoja de la anterior (`reset:false` lo evita).",
+      "hint": "what he rules out by name goes in excluded",
       "payload": {
         "changes": [
           "solo esloras de 42 a 49 pies",
