@@ -79,3 +79,23 @@ def test_another_selector_is_another_question(ran, asks, monkeypatch, wid, actio
     acts_widget._ask(wid, action, _payload(wid, action, "W_Uno"))
     acts_widget._ask(wid, action, _payload(wid, action, "W_Dos"))
     assert len(_open(wid, action)) == 2, "another list is another question"
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED)
+def test_a_yes_in_the_batch_that_says_it_again_runs_nothing_and_the_next_turn_runs_it(ran, asks, monkeypatch, wid,
+                                                                                    action, lang):
+    """The Advisor's condition on C2: the act reused (or handed back) in a batch is said AFTER his words of that batch,
+    so the model's chained `task_say` with his earlier «Sí.» runs nothing; his «Sí.» of the next turn runs it once."""
+    from nucleo.conversation_host import turns
+    _lang(monkeypatch, lang)
+    pay = _payload(wid, action)
+    monkeypatch.setattr(turns, "current", lambda: "t1")
+    acts_widget._ask(wid, action, dict(pay))
+    mouth._ours(__import__("time").monotonic(), True, "", SimpleNamespace(text="w_x", request_id="r_other"))
+    monkeypatch.setattr(turns, "current", lambda: "t2")      # his «Sí.» arrives; the model asks the act again first
+    acts_widget._ask(wid, action, dict(pay))
+    r = _say_to(_process(wid, action), YES[lang], monkeypatch, **{"is": "yes"})
+    assert ran == [] and r.status == "failed", "said again in this very batch: his yes came before it"
+    monkeypatch.setattr(turns, "current", lambda: "t3")      # his next words
+    assert _say_to(_process(wid, action), YES[lang], monkeypatch, **{"is": "yes"}).status == "ok" and len(ran) == 1

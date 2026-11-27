@@ -1665,3 +1665,5 @@ _TOTAL_MAX += 6      # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 10   # 2026-11-27 (V2-950 C2, 2.1829): the same act asked again reuses its question, noted said in this turn (`acts_widget._ask`)
 _PACKAGE_CEILINGS["nucleo/request"] += 15    # same: the open question is found for THAT act by its declared fields (`consent_ask._same_act`, `open_for_widget`)
 _TOTAL_MAX += 25     # same, measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 13    # 2026-11-27 (V2-950 C2, the Advisor's condition): a question said in the turn now answering is not the last one (`asked_last._current`)
+_TOTAL_MAX += 13     # same, measured
