@@ -174,6 +174,18 @@ def _a_worded_line_never_reaches_the_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _the_asked_reader_never_reaches_the_network(monkeypatch):
+    """`nucleo/request/asked.py` reads with a PAID model whether he asked for the work an act starts (V2-950). Inside
+    the suite it reads every call as his order — the contract the suite's acts were written for — offline; the tests
+    of the reader give it their own verdicts (`asked._ask`)."""
+    try:
+        from nucleo.request import asked
+        monkeypatch.setattr(asked, "_ask", lambda system, user: asked.REQUESTED)
+    except Exception:  # noqa: BLE001 — a tree without the module has nothing to keep offline
+        pass
+
+
+@pytest.fixture(autouse=True)
 def _the_spec_ledger_starts_empty():
     """V2-776 L1 keeps the open end states in one in-process ledger (`nucleo.circuit.spec._OPEN`); a test that dispatched a
     data-op left its spec open, and every later brief asked an `end_state` question it never expected — measured

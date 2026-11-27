@@ -72,14 +72,20 @@ def _start(args: dict) -> ToolResult:
         return ToolResult("failed", {"reason": "no_request"})
     if (direct := direct_instead(args)) is not None:
         return direct
-    # our OFFER: parked on its row, his yes starts it `offered`. Its question is the one text of a question the MODEL
-    # words (the accepted exception: no manifest declares an offer, and he must recognise what he is answering)
-    if ask := str(args.get("ask") or "").strip():
+    # our OFFER — or work HE did not ask for (the bounded reader of his words of this turn, never the model's call:
+    # V2-950, a remark started work): parked on its row, asked once, his yes starts it `offered`. Our offer's question
+    # is the model's words (no manifest declares an offer, he must recognise it); else the gate's own line.
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
+    ask = str(args.get("ask") or "").strip()
+    if ask or asked.read(routing.said(), "start_task") != asked.REQUESTED:
         from nucleo.dispatch import confirm
-        ask_id = confirm.remember_offer(request, context=errand_context(args), question=ask[:200])
-        return ToolResult("ok", {"asked": ask[:200], "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
+        q = ask[:200] or confirm.unlicensed_question(request)
+        ask_id = confirm.remember_offer(request, context=errand_context(args), question=q)
+        return ToolResult("ok", {"asked": q, "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
-    tid = errand.escalate_to_slowbrain(request, context=errand_context(args))
+    from nucleo.request import kind as _kind      # read as his order: a widget's work starts unasked too (C4)
+    tid = errand.escalate_to_slowbrain(request, context={**errand_context(args), _kind.SURE: True})
     if not tid:
         return ToolResult("rejected", {"reason": "the errand door did not start it (refused, parked or stopped)"})
     return ToolResult("ok", {"task": tid, "started": request[:160], "says": COVER})   # handed over: the cover answers

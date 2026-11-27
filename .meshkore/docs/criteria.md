@@ -215,9 +215,11 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-C4 · Building or rewriting a card of his asks first**, at the one door a worker is lit
  (`dispatch._run_session`, `kind == code`) — only when the order is in DOUBT. The conversation manager's build act
  carries his SURE order as a fact of the errand (`kind.SURE`, `conversation_host/acts_life.py`) and that errand starts
- with no question (`kind.sure_order`); anything else asks ONE question, worded for him (`kind.asked`). Bridge until the
- bounded reader of what he said is measured: only a NEW widget is a sure order — a CHANGE to one he has (flagged, or
- named in the request) asks once, and his yes starts it once (node 13.212). The cluster
+ with no question (`kind.sure_order`) — and that fact is set ONLY when a bounded reader of HIS words of this turn
+ (`request/asked`: the table's fast model, no conversation, no tools, the act's fixed description and the host's fields,
+ never the model's text) reads them as asking for it; anything else, or no answer, asks ONE question, worded for him
+ (`kind.asked`). The same reader gates `start_task`: work he did not ask for is ONE offer on its row
+ (`confirm.remember_offer`), asked once, and his yes starts it (nodes 13.212, 13.250). The cluster
  dev-worker is exempt. A start gate's question is on its row BEFORE it is said (`confirm.park`): his answer has
  somewhere to go from the instant the gate decides to ask. ONE act, ONE question: a send asks once, at its exit door,
  never also at its start (CRIT-C14). Whether it asks at all: the confirmation is a step the worker drives, in one order: HIS rule for that type and channel (`exit_risk.his_rule`: `allow` runs it, `never` refuses, `ask` asks — a row he wrote, never the factory's); then a sentence of HIS on this task the call cites (`confirmed_by`), which the door lets through only when the engine recorded those whole words as his on that row (the order, what he added, what he answered: `exit_risk.his_own_words`, no model; the sentence is kept on the door's event); else ONE question (operator, 2026-11-25:

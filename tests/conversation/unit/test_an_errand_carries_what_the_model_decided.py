@@ -41,11 +41,13 @@ def test_the_workers_first_step_is_the_declared_action_the_model_named(monkeypat
 def test_a_widget_the_model_orders_built_is_a_sure_order(monkeypatch):
     from nucleo.acts import errand
     from nucleo.request import kind
+    from nucleo.conversation_host import routing
+    monkeypatch.setitem(routing._last, "said", "w_build me a tracker")  # his order of this turn (the reader: `asked`)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or 9)
     acts_life.run("build", {"request": "w_a_tracker"})
     acts_life.run("build", {"request": "w_my_tracker", "change": True})
     assert [kind.code_change(c[kind.KEY]) for c in born] == ["create", "modify"]
     assert kind.sure_order(born[0]) and not kind.sure_order({kind.KEY: born[0][kind.KEY]})
-    assert not kind.sure_order(born[1]), "a change to one of his is not a sure order (bridge D-10): the gate asks once"
+    assert kind.sure_order(born[1]), "a change he asked for (read so by `request/asked`) is his sure order; else 13.212"
     assert all(c["errand_class"]["choice"] == "none" for c in born), "a card built for him sends nothing: no brief read"

@@ -1,11 +1,12 @@
-"""Changing a widget he already has asks him once; building a new one does not (CRIT-C4, bridge D-10, node 13.212).
+"""A change to a widget of his he did not ask for asks him once; one he asked for does not (CRIT-C4, node 13.212).
 
 The manager's `build_widget` stamped every call his SURE order, so a mere remark about a widget («the timer looks
-dull») rewrote it with no question. Until the bounded reader of what he said is measured, a CHANGE to one of his
-widgets — flagged by the call, or named by its request — is never a sure order: the one start gate
-(`dispatch._run_session`, `kind == code`) parks ONE question, and his yes starts it ONCE. A NEW widget is unchanged.
-Every widget of the catalog — shipped and his own — in Spanish and English. Disarm: a request naming one of his
-widgets read as new is a sure order again (`test_disarmed_a_change_is_a_sure_order_again`).
+dull») rewrote it with no question. Whether he asked is now read by the bounded reader of HIS words of this turn
+(`nucleo/request/asked.py`, pinned here; its quality is the real-model bench's): a change to one of his widgets — flagged
+by the call, or named by its request — he did not ask for is never a sure order: the one start gate
+(`dispatch._run_session`, `kind == code`) parks ONE question, and his yes starts it ONCE. A new widget he asked for is
+his sure order. Every widget of the catalog — shipped and his own — in Spanish and English. Disarm: the reader ignored,
+the call taken as his order again (`test_disarmed_a_change_is_a_sure_order_again`).
 """
 from __future__ import annotations
 
@@ -16,9 +17,9 @@ import pytest
 
 from nucleo import dispatch
 from nucleo.acts import errand
-from nucleo.conversation_host import acts_life
+from nucleo.conversation_host import acts_life, routing
 from nucleo.dispatch import confirm as _dconf
-from nucleo.request import kind
+from nucleo.request import asked, kind
 from nucleo.workers.session_record import SessionRecord
 from widgets import runtime
 
@@ -62,7 +63,10 @@ def _door(request: str, context: dict, monkeypatch, tid: str = "d10") -> bool:
     return seen["passed"]
 
 
-def _built(request: str, monkeypatch) -> dict:
+def _built(request: str, monkeypatch, verdict: str = asked.REQUESTED) -> dict:
+    """`build_widget` with his words of this turn = the request, the reader's verdict pinned."""
+    monkeypatch.setitem(routing._last, "said", request)
+    monkeypatch.setattr(asked, "_ask", lambda system, user: verdict)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or "d10")
     assert acts_life.run("build", {"request": request}).status == "ok"
@@ -83,10 +87,10 @@ def _yes(ask_id: str) -> bool:
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
-def test_a_change_to_any_widget_of_his_asks_once_and_his_yes_starts_it_once(lang, monkeypatch):
+def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, monkeypatch):
     for n, wid in enumerate(_ids()):
         tid, request = f"d10-{lang}-{n}", CHANGE[lang].format(w=wid)
-        ctx = _built(request, monkeypatch)
+        ctx = _built(request, monkeypatch, asked.NOT_REQUESTED)
         assert not kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "modify", wid
         assert not _door(request, ctx, monkeypatch, tid), f"{wid}: his widget was going to be rewritten unasked"
         waiting = _dconf.parked()
@@ -103,15 +107,15 @@ def test_a_change_to_any_widget_of_his_asks_once_and_his_yes_starts_it_once(lang
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
-def test_a_new_widget_is_his_sure_order_unchanged(lang, monkeypatch):
+def test_a_new_widget_he_asked_for_is_his_sure_order(lang, monkeypatch):
     ctx = _built(NEW[lang], monkeypatch)
     assert kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "create"
     assert _door(NEW[lang], ctx, monkeypatch) and not _dconf.parked()
 
 
 def test_disarmed_a_change_is_a_sure_order_again(monkeypatch):
-    """With the bridge's reading taken out, the remark rewrites his timer unasked: the red this file guards."""
-    monkeypatch.setattr(acts_life, "_names_one_of_his", lambda request: False)
+    """With the reader's verdict ignored, the remark rewrites his timer unasked: the red this file guards."""
     request = CHANGE["es"].format(w="timer")
-    ctx = _built(request, monkeypatch)
+    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)
+    ctx = _built(request, monkeypatch, asked.NOT_REQUESTED)
     assert kind.sure_order(ctx) and _door(request, ctx, monkeypatch) and not _dconf.parked()
