@@ -32,11 +32,13 @@ WORDED = "the clearing is under way"
 TEXT = {"es": "borra todo lo de esa lista ahora mismo, por favor", "en": "please clear everything on that list right now"}
 
 
-def _asks(store, question: str, text: str, receipt_status: str = "ok") -> Harness:
-    """He orders an act; its gate answers with the question it waits on; the model would word something else."""
+def _asks(store, question: str, text: str, receipt_status: str = "ok", done: str | None = "started") -> Harness:
+    """He orders an act; its gate answers with the question it waits on (its receipt's `done` as given, or none at all);
+    the model would word something else."""
     h = Harness(store, grace=False)
     h.tools.answers["agenda_add"] = ToolResult(receipt_status, data={
-        "asked": question, "ask_id": "ask-7", "says": "door", "waits_for": "his yes", "done": "started"})
+        "asked": question, "ask_id": "ask-7", "says": "door", "waits_for": "his yes",
+        **({"done": done} if done is not None else {})})
     calls = []
 
     def model(ids):
@@ -63,6 +65,15 @@ def test_the_question_said_is_its_rows_own_with_its_label_and_nothing_else(store
     assert [o.text for o in said] == [question], (wid, action, [o.text for o in said])
     assert said[0].asks == "ask-7" and said[0].origin == "door", said[0]
     assert len(h.model.calls) == 1, "the model was asked to word an act that waits"
+
+
+@pytest.mark.parametrize("done", [None, "met"], ids=["no_done", "met"])
+def test_a_receipt_that_asks_with_no_done_or_met_keeps_its_question(store, done):
+    """A door whose receipt carries no `done` (a widget's delete or restore, a cluster, our offer) — or one read `met`
+    — still says ITS question: the door line of a done act never overwrites it with an empty `say`."""
+    h = _asks(store, "¿Borro el widget del tiempo?", TEXT["es"], done=done)
+    assert [o.text for o in h.mouth.orders] == ["¿Borro el widget del tiempo?"] and h.mouth.orders[0].asks == "ask-7"
+    assert len(h.model.calls) == 1
 
 
 def test_a_question_handed_back_still_open_is_said_by_its_gate(store):

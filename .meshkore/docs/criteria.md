@@ -370,7 +370,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  could hold is not asked (C6: no registry; ONE entry builds every consent question, `consent_ask.ask_consent`, node 2.1880). The
  question is said by its GATE, as asked on its row and with its label, and the run ends: the model words nothing about
  an act that waits; our offer of work is an act too (`start_task` with `ask`), his yes starting it `offered` (P2, node
- 2.1881). Every question card carries a ✕: closing it is his
+ 2.1881) — its question the one the model words, the accepted exception (no manifest declares an offer). Every question card carries a ✕: closing it is his
  no — the row ends through his cancel door, once, never re-asked (V2-886 D7, `POST
  /api/tasks/<row>/asks/<ask_id>/dismiss`); a card sits under the turn that opened its row (the row's trace), never
  pinned at the foot of the chat (D6, node 4.359). — since 2026-11-06 (rewritten 2026-11-21, INI-078 L1; the model's

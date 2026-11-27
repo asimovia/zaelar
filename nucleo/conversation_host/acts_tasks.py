@@ -72,7 +72,9 @@ def _start(args: dict) -> ToolResult:
         return ToolResult("failed", {"reason": "no_request"})
     if (direct := direct_instead(args)) is not None:
         return direct
-    if ask := str(args.get("ask") or "").strip():          # our OFFER: parked on its row, his yes starts it `offered`
+    # our OFFER: parked on its row, his yes starts it `offered`. Its question is the one text of a question the MODEL
+    # words (the accepted exception: no manifest declares an offer, and he must recognise what he is answering)
+    if ask := str(args.get("ask") or "").strip():
         from nucleo.dispatch import confirm
         ask_id = confirm.remember_offer(request, context=errand_context(args), question=ask[:200])
         return ToolResult("ok", {"asked": ask[:200], "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
