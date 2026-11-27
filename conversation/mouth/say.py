@@ -71,7 +71,7 @@ class Speaker:
 
     async def say(self, *, run_id: str, request_id: str, text: str, channels: frozenset[str], endpoint: str | None,
                   trace: str, lang: str = "", iv: str | None = None, notice_key: str | None = None,
-                  resumes: str | None = None, origin: str = "reply") -> str:
+                  resumes: str | None = None, origin: str = "reply", asks: str = "") -> str:
         say_id = self.ids.new("s")
         row = {"say_id": say_id, "run": run_id, "req": request_id, "text": text, "channels": sorted(channels),
                "endpoint": endpoint, "state": "ordered", "heard_chars": None, "heard_source": "unknown",
@@ -84,7 +84,7 @@ class Speaker:
         try:
             await guard.call(self.em, self.cfg, "mouth", self.mouth.say(SayOrder(say_id, run_id, request_id, text,
                                                                                  frozenset(channels), endpoint, lang,
-                                                                                 notice_key, row["origin"])),
+                                                                                 notice_key, row["origin"], asks)),
                              self.cfg.mouth_ms, {"say": say_id, "run": run_id})
         except guard.PortTimeout:              # the order went unanswered: the line ended «unknown», nobody waits on it
             self.ack(SayEnded(say_id, "unknown", None, self.clock.now_ms(), endpoint, "unknown"))

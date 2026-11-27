@@ -65,7 +65,7 @@ def test_words_that_are_not_its_answer_and_the_models_yes_run_nothing(ran, monke
     p = _question(wid, action)
     r = _say_to(p, NOT_IT[lang], monkeypatch, **{"is": "yes"})
     assert r.status == "failed" and r.data["delivered"] is False and ran == [], (wid, action, r.data)
-    assert r.data["question"] == p["question"] and "still open" in r.data["do"]
+    assert r.data["asked"] == p["question"] and r.data["says"] == "door"
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])

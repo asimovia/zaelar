@@ -22,7 +22,7 @@ def _lines() -> dict:
 
 def test_the_orders_say_what_no_reply_is_for_and_that_a_held_act_is_a_reply():
     orders = _lines()["ORDERS"]
-    assert orders.startswith("reply(text, claims, complete, later) | no_reply(reason, complete)")
+    assert orders.startswith("reply(text, claims, complete, later, offers) | no_reply(reason, complete)")
     assert "no_reply: an entry not addressed to you (noise, someone else)" in orders
     assert "one to you, even «forget it», gets at least a word or two" in orders     # a voice batch closed silent
     assert "an act is said done only on done: met" in orders     # «open the group», said «open» over a queue

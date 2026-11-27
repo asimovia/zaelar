@@ -55,11 +55,14 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
         standing = conv.gw.standing(claimed.effect_id)        # a repeat: where it stands, with its verdict
         result = ToolResult("ok" if standing["state"] == "provider_accepted" else "refused",
                             data={**standing, "repeat": claimed.repeat})
+    data = result.data if isinstance(result.data, dict) else {}
+    if data.get("says") == DOOR and data.get("asked"):   # it waits for his yes: the gate says ITS question, tied to its
+        r.door_line, r.door_asks = str(data["asked"]).strip(), str(data.get("ask_id") or "")   # row — never the model
     if result.status != "ok":
         r.acts_refused.append(call.name)
         if isinstance(result.data, dict) and result.data.get(ASKS[0]) == ASKS[1]:
             r.actions_held = ASKED_WHICH     # a refusal that asks him which: no other act this answer, only reads
-    elif isinstance(result.data, dict) and result.data.get("says") == DOOR and met(result.data):   # its door's own
+    elif data.get("says") == DOOR and not data.get("asked") and met(data):   # its door's own (never over a question)
         r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
     elif isinstance(result.data, dict) and result.data.get("says") == COVER:
         r.handed += 1                        # it only handed his words on: the cover answers for it (`cover.handed`)

@@ -18,8 +18,9 @@ from conversation.ports import ToolSpec
 #: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027);
 #: on 2026-11-25 an act is said by its receipt's `done`, a started one never redone (F-A: 1038); a waiting question
 #: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1070, with a 23-letter name); a
-#: search's `answered: false` is pages, not a failure (A1: 1085)
-MAX_TOKENS = 1085
+#: search's `answered: false` is pages, not a failure (A1: 1085); 11-27, `offers` and a remark that orders nothing, offered by
+#: `start_task` with `ask` (P2: 1128, measured in a sandbox: unasked work 11 → 7 of 12, asked offers 0 → 2)
+MAX_TOKENS = 1128
 
 #: the only lines a prefix carries, in this order
 #: the state field the prefix names him by (PERSON): HIM does not say it again
@@ -52,7 +53,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                  + ", ".join(held)) if held
                 else "none held in this session",
         "WIDGETS": " | ".join(widgets) or "none",
-        "ORDERS": "reply(text, claims, complete, later) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
+        "ORDERS": "reply(text, claims, complete, later, offers) | no_reply(reason, complete) | stop_voice | stop_media | stop_run | "
                   f"stop_all; {declared()['stop_rule']}; no_reply: an entry not addressed to you (noise, someone else); one to you, even «forget it», "
                   "gets at least a word or two; by voice only what he asked; older news only if asked or needed; "
                   f"{_said_done()}; "
@@ -67,7 +68,8 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   "said with its basis",
         "COMPLETE": "true: the person has finished this thought, whether or not you can answer it yet; false: they "
                     "seem to be mid-thought; later: true when your text says something will be done that you neither did "
-                    "nor started in this answer",
+                    "nor started in this answer; offers: true when it offers him work he did not order — a remark "
+                    "orders nothing: offer it by start_task with ask, his yes starts it",
     }
     told = "; ".join(f"{ch}: {v}" for ch, v in sorted((budget or {}).items()))
     lines["LENGTH"] = f"{told}; longer only when asked" if told else "as the answer needs"
