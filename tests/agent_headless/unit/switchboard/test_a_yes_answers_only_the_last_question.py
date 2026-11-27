@@ -58,3 +58,14 @@ def test_the_normal_path_still_runs(ran, monkeypatch, wid, action, lang):
     _lang(monkeypatch, lang)
     p = _question(wid, action)
     assert _say_to(p, YES[lang], monkeypatch, **{"is": "yes"}).status == "ok" and len(ran) == 1, (wid, action)
+
+
+def test_an_unreadable_turn_fails_closed(monkeypatch):
+    """The turn now running cannot be read: no question is the last one — his bare yes runs nothing (said, not
+    swallowed: `asked_last._current` logs it)."""
+    from nucleo.conversation_host import turns
+    asked_last.reset()
+    asked_last.ours(1.0, 2.0, True, "ask-a", turn="t1")
+    assert asked_last.last("ask-a")
+    monkeypatch.setattr(turns, "current", lambda: (_ for _ in ()).throw(RuntimeError("w_boom")))
+    assert not asked_last.last("ask-a")
