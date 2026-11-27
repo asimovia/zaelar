@@ -365,6 +365,7 @@
       ]
     },
     "reconstruct_gaps": {
+      "direct": true,
       "desc": "Rebuild the stretches of a saved ride where the GPS lost signal over 30 s, along real roads.",
       "payload": {
         "ride": "last"

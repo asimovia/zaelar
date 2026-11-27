@@ -102,3 +102,6 @@
   words the source left to the model — is red; else recovered). Still not here, each for a reason: the FOOD light
   (meals live in a diet widget to come), haptics (the device bridge has none), the source's «Analyse gaps» button
   (the gaps are found when the ride's page opens), Garmin LiveTrack (a stub in the source too).
+- 2026-11-27: `reconstruct_gaps` is `direct` too — ONE call that ends in itself (bounded road-route reads, it writes
+  only that ride's own track, nothing leaves), so the manager runs it. As work it had to be offered globally as a
+  task, and it is offered on the ride's page only (`test_a_task_is_never_started_in_two_places`).
