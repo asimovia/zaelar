@@ -67,28 +67,33 @@ def verdict_of(res) -> dict | None:
 
 
 def held(row: str, wid: str, action: str, payload: dict | None, res, *, question: str = "", options=None,
-         task_id: str = "", retained: dict | None = None) -> str:
-    """The door asked: row `row` waits on its question (`retained`: what a consent's yes runs). Its `ask_id`, or ""."""
+         task_id: str = "", retained: dict | None = None, entry: bool = False) -> str:
+    """The door asked: row `row` waits on its question (`retained`: what a consent's yes runs). Its `ask_id`, or "".
+    A consent question is built by its ONE entry (`consent_ask.ask_consent`, which calls back with `entry`)."""
+    from nucleo import consent
+    from nucleo.request import refusal_line
     v = verdict_of(res)
     if not row or v is None:
         return ""
+    q = (question or refusal_line.speakable(base(wid), res) or str(res.get("message") or "")).strip()
+    if v["verdict"] == consent.ASK_CONSENT and not entry:
+        from nucleo.request import consent_ask
+        return consent_ask.ask_consent(wid, action, payload, q, row=row, task_id=task_id, retained=retained)[1]
     try:
         from nucleo.circuit import asker, ledger
-        from nucleo.request import refusal_line
         from nucleo.runtime_ids import boot_id, next_seq
         from observability import identity
         ask_id = f"{row}-q{boot_id()}-{next_seq('inline.ask')}"    # one id per ASK, unique across restarts
         session = identity.session_id()          # the conversation that asked: its answer resumes this row
-        q = (question or refusal_line.speakable(base(wid), res) or str(res.get("message") or "")).strip()
-        entry = {"ask_id": ask_id, "corr_id": ask_id, "uid": row, "task_id": task_id, "inline": True, "action": action,
-                 "question": q, "answer": "", "result": None, "session": session,
-                 "consent": v["verdict"], "candidates": list(options or v["candidates"]),
-                 "options": list(options or v["candidates"]),
-                 "said": True,                   # the turn's own mouth said it: the pulse never relays it again
-                 "retained": {"widget": wid, "action": action, "payload": dict(payload or {}), "slot": v["slot"],
-                              "candidates": v["candidates"], **(retained or {})}}
+        ask = {"ask_id": ask_id, "corr_id": ask_id, "uid": row, "task_id": task_id, "inline": True, "action": action,
+               "question": q, "answer": "", "result": None, "session": session,
+               "consent": v["verdict"], "candidates": list(options or v["candidates"]),
+               "options": list(options or v["candidates"]),
+               "said": True,                   # the turn's own mouth said it: the pulse never relays it again
+               "retained": {"widget": wid, "action": action, "payload": dict(payload or {}), "slot": v["slot"],
+                            "candidates": v["candidates"], **(retained or {})}}
         ledger.store().task_patch(row, session_id=session)
-        return asker.ask(row, entry, bus_id=task_id)
+        return asker.ask(row, ask, bus_id=task_id)
     except Exception as e:  # noqa: BLE001 — a question that could not be made durable leaves the refusal as it was
         note(e)
         return ""
