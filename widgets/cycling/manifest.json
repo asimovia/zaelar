@@ -1,0 +1,553 @@
+{
+  "id": "cycling",
+  "screens": "shared",
+  "state": {
+    "order": {
+      "status": "status",
+      "view": "ui.n"
+    },
+    "report": {
+      "phase": {
+        "type": "enum:idle|countdown|running|paused",
+        "follows": "status",
+        "rest": "idle"
+      },
+      "recorder": {
+        "type": "enum:none|here|elsewhere",
+        "follows": "status",
+        "rest": "none"
+      },
+      "screen": {
+        "type": "enum:menu|history|ride|segments|segment|editor|recording",
+        "follows": "view"
+      },
+      "shown": {
+        "type": "text:40",
+        "follows": "view",
+        "rest": ""
+      }
+    }
+  },
+  "version": "0.1.0",
+  "owner": "Zaelar",
+  "licence": "SUL-1.0",
+  "title": "Cycling",
+  "name": "Cycling",
+  "description": "Bike rides recorded with the phone's GPS and a heart-rate strap: speed, distance, climb and heart-rate zone live, a ghost rider racing his earlier attempts on each segment, the history of every ride with its route, splits and segments, and his segments with their PRs.",
+  "whenToUse": "His bike rides, segments and PRs.",
+  "keywords": [
+    "cycling",
+    "ciclismo",
+    "cyclist",
+    "ciclista",
+    "segment",
+    "segmento",
+    "segmentos",
+    "ghost rider",
+    "fantasma",
+    "my rides",
+    "mis rutas",
+    "ride history",
+    "historial de rutas",
+    "salida en bici",
+    "heart rate zone",
+    "zona cardiaca",
+    "personal record",
+    "récord personal",
+    "stopwatch",
+    "ride stopwatch",
+    "cronómetro de la bici"
+  ],
+  "aliases": [
+    "Cycling",
+    "Ciclismo",
+    "Bici",
+    "my bike rides",
+    "mis salidas en bici",
+    "segments",
+    "segmentos"
+  ],
+  "entry": "widget.js",
+  "security": "standard",
+  "size": {
+    "w": 460,
+    "h": 620
+  },
+  "min": {
+    "w": 320,
+    "h": 380
+  },
+  "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs.",
+  "actions": {
+    "start": {
+      "direct": true,
+      "desc": "Start recording a bike ride NOW (GPS + heart rate) after a 5-second GPS countdown: when he sets off or asks to start the ride or its stopwatch. Only opening the widget is `show`.",
+      "how": "zone is z1..z5 (z2 endurance, z3 tempo, z4 threshold) or hr_zone_min/hr_zone_max in bpm; default the zone he set. name is optional.",
+      "payload": {
+        "zone": "z2",
+        "name": "morning loop"
+      },
+      "done_when": {
+        "widget": "cycling",
+        "field": "status",
+        "is": "running"
+      },
+      "effects": [
+        "present.mount"
+      ]
+    },
+    "pause": {
+      "direct": true,
+      "desc": "Pause the ride being recorded: time and distance stop counting until he resumes.",
+      "payload": {},
+      "done_when": {
+        "widget": "cycling",
+        "field": "paused",
+        "is": "true"
+      }
+    },
+    "resume": {
+      "direct": true,
+      "desc": "Resume the paused ride.",
+      "payload": {},
+      "done_when": {
+        "widget": "cycling",
+        "field": "paused",
+        "is": "false"
+      }
+    },
+    "stop": {
+      "direct": true,
+      "desc": "End and SAVE the ride being recorded; it is matched against his segments (times, PRs).",
+      "payload": {},
+      "done_when": {
+        "widget": "cycling",
+        "field": "status",
+        "is": "idle"
+      }
+    },
+    "discard": {
+      "direct": true,
+      "desc": "Throw away the ride being recorded without saving it: its track is deleted.",
+      "payload": {},
+      "confirm": true,
+      "done_when": {
+        "widget": "cycling",
+        "field": "status",
+        "is": "idle"
+      },
+      "confirm_q": "Throw this ride away? Its recording is deleted for good."
+    },
+    "claim": {
+      "desc": "The screen that reads the sensors claims the ride (sent by the widget itself).",
+      "payload": {
+        "owner": "screen-token"
+      },
+      "internal": true
+    },
+    "samples": {
+      "desc": "A batch of sensor samples from the screen that owns the ride (sent by the widget itself).",
+      "payload": {
+        "owner": "screen-token",
+        "samples": []
+      },
+      "internal": true
+    },
+    "set_zone": {
+      "direct": true,
+      "desc": "Set the heart-rate zone he wants to ride in (a preset or two bpm values), or his age for the default zones.",
+      "how": "zone z1..z5 from HR max = 220 - age; or min and max in bpm; age 8-100.",
+      "payload": {
+        "zone": "z2",
+        "min": 120,
+        "max": 140,
+        "age": 40
+      },
+      "done_when": {
+        "widget": "cycling",
+        "field": "zone",
+        "expect": "changed"
+      },
+      "on": [
+        "menu"
+      ]
+    },
+    "show": {
+      "direct": true,
+      "desc": "Open the widget (menu) or one of its screens: history (all rides), ride (one ride's page), segments, segment. «Open the cycling widget» is show menu, never start.",
+      "how": "ride names the ride (its name, town, date or «last»); segment names the segment.",
+      "payload": {
+        "view": "ride",
+        "ride": "last",
+        "segment": ""
+      },
+      "ref": "ride",
+      "done_when": {
+        "widget": "cycling",
+        "field": "report.screen",
+        "is": "{view}"
+      },
+      "effects": [
+        "present.mount"
+      ]
+    },
+    "ride_detail": {
+      "desc": "One ride's full page data (sent by the widget itself).",
+      "payload": {
+        "ride": "12"
+      },
+      "ref": "ride",
+      "internal": true
+    },
+    "segment_detail": {
+      "desc": "One segment's full page data (sent by the widget itself).",
+      "payload": {
+        "segment": "3"
+      },
+      "ref": "segment",
+      "internal": true
+    },
+    "rename_ride": {
+      "direct": true,
+      "desc": "Give a saved ride a name.",
+      "payload": {
+        "ride": "last",
+        "name": "Coastal loop"
+      },
+      "ref": "ride",
+      "done_when": {
+        "widget": "cycling",
+        "collection": "rides",
+        "where": {
+          "name~": "{name}"
+        }
+      },
+      "on": [
+        "ride"
+      ]
+    },
+    "delete_ride": {
+      "direct": true,
+      "desc": "Delete a saved ride, its track and its segment times.",
+      "payload": {
+        "ride": "12"
+      },
+      "ref": "ride",
+      "confirm": true,
+      "confirm_q": "Delete the ride «{item}»? Its track and segment times go too.",
+      "done_when": {
+        "widget": "cycling",
+        "field": "rides_total",
+        "expect": "changed"
+      },
+      "on": [
+        "ride"
+      ]
+    },
+    "create_segment": {
+      "direct": true,
+      "desc": "Make a segment (a stretch to race again) from a saved ride, between a start and an end on it; every earlier ride is ranked on it.",
+      "how": "ride names the ride; start/end as [lat, lng] marked on it, or from_km/to_km along it; name is required.",
+      "payload": {
+        "ride": "last",
+        "name": "The climb",
+        "from_km": 3.2,
+        "to_km": 5.0
+      },
+      "ref": "ride",
+      "done_when": {
+        "widget": "cycling",
+        "collection": "segments",
+        "where": {
+          "name~": "{name}"
+        },
+        "expect": "added"
+      },
+      "on": [
+        "ride"
+      ]
+    },
+    "redo_segment": {
+      "direct": true,
+      "desc": "Redraw a segment's start and end on a ride and recompute all its times and the PR.",
+      "how": "segment names it; ride, start/end or from_km/to_km as in create_segment.",
+      "payload": {
+        "segment": "The climb",
+        "ride": "last",
+        "from_km": 3.0,
+        "to_km": 5.1
+      },
+      "ref": "segment",
+      "done_when": {
+        "widget": "cycling",
+        "field": "segments",
+        "expect": "changed"
+      },
+      "on": [
+        "segment"
+      ]
+    },
+    "rename_segment": {
+      "direct": true,
+      "desc": "Rename a segment.",
+      "payload": {
+        "segment": "The climb",
+        "name": "Hill to the village"
+      },
+      "ref": "segment",
+      "done_when": {
+        "widget": "cycling",
+        "collection": "segments",
+        "where": {
+          "name~": "{name}"
+        }
+      },
+      "on": [
+        "segment"
+      ]
+    },
+    "delete_segment": {
+      "direct": true,
+      "desc": "Delete a segment and all its times.",
+      "payload": {
+        "segment": "The climb"
+      },
+      "ref": "segment",
+      "confirm": true,
+      "confirm_q": "Delete the segment «{item}» and all its times?",
+      "done_when": {
+        "widget": "cycling",
+        "field": "segments",
+        "expect": "changed"
+      },
+      "on": [
+        "segment"
+      ]
+    },
+    "recalc_segment": {
+      "direct": true,
+      "desc": "Recompute a segment's passes and PR over every saved ride.",
+      "payload": {
+        "segment": "The climb"
+      },
+      "ref": "segment",
+      "done_when_unreadable": "a recount over rides that did not change leaves every time and the PR as they were, so no field differs to read",
+      "on": [
+        "segment"
+      ]
+    },
+    "ghost_select": {
+      "direct": true,
+      "desc": "During a ride, race the ghost on another of the segments he is inside now (they can overlap).",
+      "payload": {
+        "segment": "The climb"
+      },
+      "ref": "segment",
+      "done_when_unreadable": "the segment the ghost races is part of the ride being recorded, which the view carries only while one runs",
+      "on": [
+        "recording"
+      ]
+    },
+    "readiness": {
+      "direct": true,
+      "desc": "Is now a good time to ride? Weather over the ride's usual length (rain, heat, UV, cold); legs and food are not judged yet.",
+      "how": "lat/lng optional (else where his last ride started); force re-checks within the 30-minute cache.",
+      "payload": {
+        "force": false
+      },
+      "done_when": {
+        "widget": "cycling",
+        "field": "readiness",
+        "expect": "present"
+      },
+      "on": [
+        "menu"
+      ]
+    },
+    "reconstruct_gaps": {
+      "desc": "Rebuild the stretches of a saved ride where the GPS lost signal over 30 s, along real roads.",
+      "payload": {
+        "ride": "last"
+      },
+      "ref": "ride",
+      "done_when_unreadable": "the rebuilt points live in the ride's track file, which no field of the card reads",
+      "on": [
+        "ride"
+      ]
+    },
+    "enrich": {
+      "desc": "Fill a ride's starting town and temperature (sent by the widget itself).",
+      "payload": {
+        "ride": "12",
+        "lang": "en"
+      },
+      "ref": "ride",
+      "internal": true
+    }
+  },
+  "protocol": {
+    "collections": {
+      "rides": {
+        "home": "zaelar",
+        "named_by": [
+          "name",
+          "date",
+          "number",
+          "id"
+        ]
+      },
+      "segments": {
+        "home": "zaelar",
+        "named_by": [
+          "name",
+          "number",
+          "id"
+        ]
+      }
+    },
+    "targets": {
+      "view": {
+        "kind": "section",
+        "values": [
+          "menu",
+          "history",
+          "segments"
+        ],
+        "via": "show",
+        "args": {
+          "value": "view"
+        },
+        "done_when": {
+          "widget": "cycling",
+          "field": "report.screen",
+          "is": "{view}"
+        }
+      },
+      "ride": {
+        "kind": "item",
+        "collection": "rides",
+        "named_by": [
+          "name",
+          "date",
+          "number"
+        ],
+        "resolver": "data:resolve_ride",
+        "via": "show",
+        "args": {
+          "name": "ride",
+          "date": "ride",
+          "number": "ride"
+        },
+        "done_when": {
+          "widget": "cycling",
+          "field": "report.screen",
+          "is": "ride"
+        }
+      },
+      "segment": {
+        "kind": "item",
+        "collection": "segments",
+        "named_by": [
+          "name",
+          "number"
+        ],
+        "resolver": "data:resolve_segment",
+        "via": "show",
+        "args": {
+          "name": "segment",
+          "number": "segment"
+        },
+        "done_when": {
+          "widget": "cycling",
+          "field": "report.screen",
+          "is": "segment"
+        }
+      }
+    },
+    "acts": {
+      "start": {
+        "class": "control",
+        "to": "start"
+      },
+      "pause": {
+        "class": "control",
+        "to": "pause"
+      },
+      "resume": {
+        "class": "control",
+        "to": "resume"
+      },
+      "stop": {
+        "class": "control",
+        "to": "stop"
+      },
+      "discard": {
+        "class": "control",
+        "to": "discard"
+      },
+      "set_zone": {
+        "class": "set",
+        "to": "set_zone"
+      },
+      "ghost": {
+        "class": "set",
+        "to": "ghost_select"
+      },
+      "readiness": {
+        "class": "read",
+        "to": "readiness"
+      },
+      "rename_ride": {
+        "class": "edit",
+        "collection": "rides",
+        "to": "rename_ride"
+      },
+      "rebuild_gaps": {
+        "class": "edit",
+        "collection": "rides",
+        "to": "reconstruct_gaps"
+      },
+      "delete_ride": {
+        "class": "remove",
+        "collection": "rides",
+        "to": "delete_ride"
+      },
+      "create_segment": {
+        "class": "add",
+        "collection": "segments",
+        "to": "create_segment"
+      },
+      "redo_segment": {
+        "class": "edit",
+        "collection": "segments",
+        "to": "redo_segment"
+      },
+      "rename_segment": {
+        "class": "edit",
+        "collection": "segments",
+        "to": "rename_segment"
+      },
+      "recalc_segment": {
+        "class": "edit",
+        "collection": "segments",
+        "to": "recalc_segment"
+      },
+      "delete_segment": {
+        "class": "remove",
+        "collection": "segments",
+        "to": "delete_segment"
+      }
+    },
+    "internal": [
+      "claim",
+      "samples",
+      "ride_detail",
+      "segment_detail",
+      "enrich"
+    ],
+    "card_only": [
+      "editor",
+      "recording"
+    ]
+  }
+}
