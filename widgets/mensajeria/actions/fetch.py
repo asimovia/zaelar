@@ -93,6 +93,39 @@ def _a_archive(action, payload) -> dict:
             **_d.view_data()}
 
 
+def _mail_at(payload: dict) -> dict | None:
+    """The mail a call names by its number in the list (or its id), as `_a_archive` finds it."""
+    n, mid = payload.get("n"), payload.get("messageId")
+    items = _d._renumber(_d.load_db().get("items", []))
+    return next((it for it in items if (n is not None and str(it.get("n")) == str(n))
+                 or (mid and it.get("messageId") == mid)), None)
+
+
+def asked_mail(payload: dict) -> dict:
+    """The mail a trash names, for its question (`confirm_values`): «its subject — its sender». {} when not found."""
+    hit = _mail_at(payload)
+    return {"item": " — ".join(x for x in (str(hit.get("subject") or "").strip(), sender_of(hit)) if x)} if hit else {}
+
+
+def bound_mail(payload: dict) -> dict:
+    """The call bound to the mail it names NOW (V2-950 P5b): its id, never its position — a mail that arrives
+    between the question and his yes renumbers the list, and his yes deletes the mail he was asked about."""
+    hit = _mail_at(payload)
+    if not hit or not hit.get("messageId"):
+        return payload
+    return {**{k: v for k, v in payload.items() if k != "n"}, "messageId": hit["messageId"]}
+
+
+def chat_of(payload: dict) -> dict:
+    """Whom a reply goes to, read off the card's chat `n` even when it is not on screen, and its channel (an unreadable
+    card is said by its reader, `exit_risk._card_values`)."""
+    v, n = _d.view_data(), payload.get("n")
+    rows = (v.get("active_items") or []) if v.get("active_chat") else (v.get("chats") or [])
+    hit = next((r for r in rows if r.get("n") == n), None) or {}
+    who = str(hit.get("from") or hit.get("name") or "")
+    return {"who": who, "channel": _d._outbound.label(str(hit.get("platform") or ""))} if who else {}
+
+
 def _no_message(n) -> str:
     """The refusal of a write by number on a message the list does not have (`actions/open.no_row`)."""
     from widgets.mensajeria.actions.open import no_row

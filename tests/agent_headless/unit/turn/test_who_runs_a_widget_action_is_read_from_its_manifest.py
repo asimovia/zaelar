@@ -209,9 +209,10 @@ def test_an_act_whose_own_lane_is_not_declared_is_refused_before_he_is_asked(doo
     """An invitation goes by the calendar's lane: the door asks the act's REAL lane first, so a lane no road declares
     is refused before he is asked his yes, never after it."""
     monkeypatch.setattr(__import__("nucleo.workers.exit_risk", fromlist=["x"]), "_done_already", lambda *a: False)
-    assert not door.gate(_rec(), {"widget_id": wid, "action": act, "payload": {}}).refused   # its own lane leaves
+    named = {"who": "Odile Varga", "meeting": "Budget review"}         # a call its question can name (P5b)
+    assert not door.gate(_rec(), {"widget_id": wid, "action": act, "payload": named}).refused   # its own lane leaves
     monkeypatch.setattr(door, "_lanes_of", lambda w, a: ("w_nobody",))
-    call = {"widget_id": wid, "action": act, "payload": {}}
+    call = {"widget_id": wid, "action": act, "payload": named}
     ex = door.gate(_rec(), call)
     assert ex.refused and "held" in ex.refused and not ex.question, ex
     monkeypatch.setattr(door, "_lanes_of", lambda w, a: ())           # disarmed: only the worker's stamp is asked

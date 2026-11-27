@@ -4,7 +4,7 @@ A send task is asked ONCE before it leaves. The door used to ask with the on-beh
 to do «send_to» with «…» on your behalf…» — the act's raw id and the word for our machinery read to him. Now a send is
 asked with the ready line (`exit_gate.ready_question`, i18n `send_ready_confirm`) naming his contact; the on-behalf
 line stays only for an act that declares no question of its own. The turn's gate is unchanged:
-`_human_confirm_question` is `own_question`, else `_from_desc`, for every declared action.
+`_human_confirm_question` is `own_question` for every declared action (V2-950 P5b: no description read aloud).
 
 Through the real door (`exit_gate.leave`), over an isolated directory, ES and EN.
 """
@@ -80,10 +80,10 @@ def test_a_send_is_asked_with_the_ready_sentence_naming_her(world, monkeypatch, 
 def test_an_act_with_no_question_of_its_own_still_gets_the_on_behalf_line(monkeypatch, lang):
     monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
     from i18n import langs
-    assert confirm_gate.own_question("mensajeria", "create_group", {}) == ""
-    q = on_his_behalf.question("mensajeria", "create_group", {"name": "Cena"})
-    who = on_his_behalf.shown_who("mensajeria", "create_group", {"name": "Cena"}) or "mensajeria"
-    assert q == langs.current_language().worker_confirm_on_behalf.format(action="create_group", who=who), q
+    assert confirm_gate.own_question("agenda", "add_task", {}) == ""         # it declares no sentence at all
+    q = on_his_behalf.question("agenda", "add_task", {"title": "Cena"})
+    who = on_his_behalf.shown_who("agenda", "add_task", {"title": "Cena"}) or "agenda"
+    assert q == langs.current_language().worker_confirm_on_behalf.format(action="add_task", who=who), q
 
 
 def test_an_unreadable_own_question_still_asks_with_the_on_behalf_line(monkeypatch):
@@ -98,18 +98,15 @@ def test_an_unreadable_own_question_still_asks_with_the_on_behalf_line(monkeypat
 
 
 @pytest.mark.parametrize("wid,action", ACTS, ids=[f"{w}:{a}" for w, a in ACTS])
-def test_the_turns_gate_is_the_acts_own_question_else_its_description(wid, action):
-    own = confirm_gate.own_question(wid, action, {})
-    expected = own or confirm_gate._from_desc(wid, action, {})
-    assert confirm_gate._human_confirm_question(wid, action, {}) == expected
-    assert expected, f"{wid}:{action} has no question at all"
+def test_the_turns_gate_is_the_acts_own_question(wid, action):
+    """V2-950 P5b: one question per act, the same at every door — no description read aloud in its place."""
+    assert confirm_gate._human_confirm_question(wid, action, {}) == (confirm_gate.own_question(wid, action, {}) or "")
+    assert not hasattr(confirm_gate, "_from_desc"), "a tool's description read aloud as his question"
 
 
 @pytest.mark.parametrize("wid,action,payload", [
-    ("mensajeria", "reply", {"n": 1, "text": "ok"}),
     ("mensajeria", "send_to", {"contact": "Odile Varga", "text": "llego tarde", "platform": "whatsapp"}),
     ("mensajeria", "send_to", {"contact": "Odile Varga", "text": "llego tarde", "objective": "quedar el viernes"}),
-    ("mensajeria", "forward", {"contact": "Odile Varga", "text": "mira esto"}),
     ("agenda", "clear_range", {}),
     ("agenda", "clear_all", {}),
 ])
@@ -119,17 +116,16 @@ def test_the_acts_that_compose_their_own_sentence_have_one(world, monkeypatch, w
     assert q and q == confirm_gate._human_confirm_question(wid, action, payload), q
 
 
-def test_an_unknown_act_has_no_own_question_and_the_gate_asks_the_generic_line(monkeypatch):
+def test_an_unknown_act_has_no_question_at_all(monkeypatch):
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     assert confirm_gate.own_question("nowhere", "frobnicate", {}) == ""
-    assert confirm_gate._human_confirm_question("nowhere", "frobnicate", {}) == confirm_gate._from_desc(
-        "nowhere", "frobnicate", {}) != ""
+    assert confirm_gate._human_confirm_question("nowhere", "frobnicate", {}) == ""
 
 
 def test_a_manifest_question_fills_its_placeholders_from_the_payload_and_a_hole_is_no_question():
     q = confirm_gate.own_question("agenda", "invite", {"who": "Odile Varga", "meeting": "Budget review"})
     assert "Odile Varga" in q and "Budget review" in q and "{" not in q, q
-    assert confirm_gate.own_question("agenda", "invite", {"who": "Odile Varga"}) == ""
+    assert confirm_gate.own_question("agenda", "invite", {"who": "Odile Varga"}) is None   # a fact it cannot name
     assert "{" not in confirm_gate._human_confirm_question("agenda", "invite", {"who": "Odile Varga"})
 
 

@@ -11,13 +11,15 @@ from __future__ import annotations
 
 def _ask(payload, lang="en"):
     from widgets import confirm_gate as cg
+    from widgets.mensajeria import data as md
     from i18n import langs
-    real = cg._say
+    real, ref = cg._say, md._outbound._message_ref
     cg._say = lambda: langs.spec(lang)
+    md._outbound._message_ref = lambda db, src: {"subject": "Inworld invoice"}   # the message it forwards (P5b: named)
     try:
         return cg._human_confirm_question("mensajeria", "forward", payload)
     finally:
-        cg._say = real
+        cg._say, md._outbound._message_ref = real, ref
 
 
 def test_the_question_names_what_who_and_the_note():

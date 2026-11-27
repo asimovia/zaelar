@@ -26,12 +26,16 @@ def test_a_send_of_a_draft_that_is_not_there_is_refused_before_the_question():
 
 
 def test_an_act_that_can_run_is_still_asked(monkeypatch):
+    from nucleo.workers import exit_risk                    # the chat it answers, as the card reads it (P5b)
+    monkeypatch.setattr(exit_risk, "_card_values", lambda *a: {"who": "w_Quinn", "channel": "WhatsApp"})
     monkeypatch.setattr(mens, "would_refuse", lambda *_a: None)
     d = confirm_gate.decide("mensajeria", "reply", {"n": 1, "text": "hola"})
     assert d["kind"] == "ask" and d["op"]["action"] == "reply"
 
 
 def test_disarmed_the_gate_asks_about_an_act_that_cannot_run(monkeypatch):
+    from nucleo.workers import exit_risk                    # the chat it answers, as the card reads it (P5b)
+    monkeypatch.setattr(exit_risk, "_card_values", lambda *a: {"who": "w_Quinn", "channel": "WhatsApp"})
     monkeypatch.setattr(contract, "would_refuse", lambda *_a: None)
     d = confirm_gate.decide("mensajeria", "reply", {"text": "Hola Raquel"})
     assert d["kind"] == "ask"                              # the measured bug, reproduced with the check removed

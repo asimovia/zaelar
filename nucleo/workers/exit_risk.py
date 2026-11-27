@@ -96,23 +96,11 @@ def asks_by_itself(wid: str, act: str, inner: dict | None) -> bool:
         return False
 
 
-def own_question(wid: str, act: str, inner: dict | None) -> str:
-    """The act's OWN declared question (`confirm_q`, in his language) with what this call carries in its blanks, and
-    the words it would send when it carries any. "" when the act declares none."""
-    try:
-        from nucleo.request import consent_ask
-        tpl = consent_ask.question(wid, act, inner)
-        if not tpl:
-            return ""
-        vals = {k: (", ".join(str(x.get("name") if isinstance(x, dict) else x) for x in v)
-                    if isinstance(v, (list, tuple)) else str(v)) for k, v in (inner or {}).items()}
-        vals.update(_card_values(wid, act, inner))
-        q = tpl.format_map(type("_Blank", (dict,), {"__missing__": lambda self, k: ""})(vals)).strip()
-        text = " ".join(str((inner or {}).get("text") or "").split())
-        return f"{q} «{text[:160]}»" if q and text and text not in q else q
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"exit_gate: the act's own question unread ({e!r})")
-        return ""
+def own_question(wid: str, act: str, inner: dict | None) -> str | None:
+    """The act's ONE question, built where every door builds it (`confirm_gate.own_question`, V2-950 P5b): '' — it
+    declares none; None — a fact it needs cannot be named."""
+    from widgets import confirm_gate
+    return confirm_gate.own_question(str(wid or "").split("::", 1)[0], act, dict(inner or {}))
 
 
 def _card_values(wid: str, act: str, inner: dict | None) -> dict:
@@ -129,27 +117,29 @@ def _card_values(wid: str, act: str, inner: dict | None) -> dict:
         return {}
 
 
-def ready_question(wid: str, act: str, inner: dict, cls: str = "") -> str:
-    """The door's ONE question, in his language. A message READS its text: «To <her>: «<text>». Shall I send it?»,
-    naming his contact by the WHOLE name he keeps her under (never a raw id, never a first name two people share) and the
-    channel it leaves by, as the card resolves them (`confirm_values`); with several people, all. A call that carries
-    no text of its own (a draft sent by name) reads the text the card says it will send.
-    An act whose declared type is not a message asks its OWN declared question — never the message's sentence."""
+def ready_question(wid: str, act: str, inner: dict, cls: str = "") -> str | None:
+    """The door's ONE question, in his language: the act's own (`own_question`, one builder for every door — a message
+    reads whom by the whole name he keeps them under, the channel and its text, `send_ready_confirm`); the on-behalf
+    line only for an act that declares no sentence; None when a fact it needs cannot be named (D-b: no question)."""
     from nucleo import on_his_behalf as _ob
-    if family(wid, act, inner) != "send" and (q := own_question(wid, act, inner)):
-        return q
-    card = _card_values(wid, act, inner)              # the person and channel the card resolves the call to
-    who = card.get("who") or _ob.shown_who(wid, act, inner) or ", ".join(_ob.who_of(wid, act, inner)) or ""
-    who = f"{who} ({card['channel']})" if who and card.get("channel") else who
-    try:
-        from i18n import langs as _lg
-        tpl = str(getattr(_lg.current_language(), "send_ready_confirm", "") or "")
-        text = " ".join(str((inner or {}).get("text") or card.get("text") or "").split())
-        if tpl and who and text:
-            return tpl.format(who=who, text=text, when=card.get("when") or "")   # a send for later says when
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"exit_gate: the ready line unread ({e!r})")
-    return _ob.question(wid, act, inner)
+    q = own_question(wid, act, inner)
+    return q if q is None or q else _ob.question(wid, act, inner)
+
+
+def unnamed(wid: str, act: str, inner: dict) -> dict:
+    """The refusal of an act whose question cannot name what it acts on (V2-950 P5b, D-b): nothing is asked, and the
+    worker asks him «which?» with the candidates (`asks: which`) — never the on-behalf line with a hole."""
+    from widgets import confirm_gate
+    return {"refused": f"{wid}:{act}: what it acts on cannot be named — ask him which, nothing was asked",
+            "asks": confirm_gate.asks_which(wid, act, inner)}
+
+
+def unnamed_call(action: str, payload: dict | None) -> dict | None:
+    """`unnamed` for a worker's card act whose question cannot name what it acts on (`own_question` is None) — the
+    bridge's confirmation of an act that stays here asks with the same builder, never a generic line with a hole."""
+    from nucleo import on_his_behalf as _ob
+    wid, act, inner = _ob._resolve(payload or {}) if action == "widget_data" else ("", "", {})
+    return unnamed(wid, act, inner) if wid and act and own_question(wid, act, inner) is None else None
 
 
 def _lanes_of(wid: str, act: str) -> tuple[str, ...]:

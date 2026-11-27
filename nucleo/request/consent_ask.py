@@ -22,16 +22,6 @@ def yes_no() -> list[str]:
         return ["yes", "no"]
 
 
-def question(wid: str, action: str, payload: dict | None = None) -> str:
-    """An irreversible act's question asked outside a turn: the card's declared `confirm_q` in his language, its item named."""
-    from i18n import runtime as _rt
-    from widgets import effects, refs
-    card = base(wid)
-    raw = str(((effects._manifest(card).get("actions") or {}).get(action) or {}).get("confirm_q") or "")
-    item = str((payload or {}).get(field := refs.id_field_for_action(card, action) or "") or "")
-    return _rt.text(f"widgets.{card}.confirm.{action}", raw).replace("{item}", refs.label_for(card, field, item) or item)
-
-
 def _flat(text) -> str:
     import unicodedata
     n = unicodedata.normalize("NFKD", str(text or ""))
@@ -101,13 +91,16 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
     try:
         if rec is not None:
             from nucleo.cli import worker_api
+            from widgets import confirm_gate
+            w, a, inner = act_of({"action": action, "payload": payload})   # the item it names, bound for his yes (P5b)
+            payload = {**payload, "payload": confirm_gate.bound(w, a, inner)} if w and isinstance(payload, dict) else payload
             n = _count_of({"action": action, "payload": payload})     # the count its question says, kept (P5)
             return str(getattr(rec, "uid", "") or ""), worker_api._register_ask(
                 rec, question, action=action, options=yes_no(),
                 retained={"action": action, "payload": payload, **({"n": n} if n is not None else {})})
         if not kind:
-            from widgets import contract
-            payload = contract.fold_aliases(base(wid), action, dict(payload or {}))
+            from widgets import confirm_gate, contract
+            payload = confirm_gate.bound(base(wid), action, contract.fold_aliases(base(wid), action, dict(payload or {})))
         if wid and (same := open_for_widget(wid, action, payload, op=op)) is not None:
             if _counted(same) == (retained or {}).get("n"):  # the same act, the same count: the question that waits
                 return str(same["task_id"]), str(same["ask_id"])     # said again by its gate: the mouth notes it then

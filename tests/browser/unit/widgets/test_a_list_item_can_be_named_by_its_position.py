@@ -95,7 +95,11 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
     its sender or subject — «the mail from Inworld»).
 
     V2-901 added THIRTEEN, one batch: the cycling widget joining main. A ride is named by its name, town, date or
-    «last», a segment by its name, so every action on an existing one declares `ref: ride` / `ref: segment`; his bikes (set, edit, delete) `ref: bike`."""
+    «last», a segment by its name, so every action on an existing one declares `ref: ride` / `ref: segment`; his bikes (set, edit, delete) `ref: bike`.
+
+    V2-950 P5b added THREE, one batch: the acts whose question never named WHAT they removed now declare their
+    selector, so it is named or «which?» is asked — `mensajeria:trash` (`n`), `musica:delete_playlist` (`playlist`),
+    `youtube:delete_list` (`name`)."""
     from widgets import runtime
 
     def sufijo_solo(wid: str, action: str):
@@ -124,8 +128,9 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
         ("documento", "goto"),
         ("imagenes", "select"),
         ("map", "select"),
-        ("mensajeria", "forward"), ("mensajeria", "open"), ("mensajeria", "unread"),
-        ("youtube", "move"), ("youtube", "play_item"), ("youtube", "remove"),
+        ("mensajeria", "forward"), ("mensajeria", "open"), ("mensajeria", "trash"), ("mensajeria", "unread"),
+        ("musica", "delete_playlist"),
+        ("youtube", "delete_list"), ("youtube", "move"), ("youtube", "play_item"), ("youtube", "remove"),
     ], cambian
 
 

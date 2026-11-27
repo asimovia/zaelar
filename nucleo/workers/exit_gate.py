@@ -12,13 +12,13 @@ consumed a stranger's text since its last confirmed act, an exit asks unless a m
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from loguru import logger
 
 from nucleo.workers.exit_risk import (  # noqa: F401 — the door's readers
     CONFIRMED_BY, _done_already, _lanes_of, _taken_out, asks_by_itself, family, his_own_words, his_rule, klass,
-    own_question, ready_question)
+    own_question, ready_question, unnamed, unnamed_call)
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,7 @@ class Exit:
     slots: dict = field(default_factory=dict)   # {declared slot: its source} — recorded on the exit's event
     why: str = ""           # what released it, for the record («harmless by its declared type»)
     on_yes: dict = field(default_factory=dict)  # asked: the call as his yes to that question runs it, lane stamped
+    asks: dict = field(default_factory=dict)    # refused because what it acts on cannot be named: «which?» (P5b)
 
     @property
     def verdict(self) -> str:
@@ -60,8 +61,7 @@ def leave(rec, action: str, payload: dict | None) -> Exit | None:
     p = dict(payload or {})
     ex = globals()[spec.body](rec, p)
     event, subject, who, channel = _event_of(spec, ex.payload if ex.payload else p)
-    ex = Exit(ex.payload, ex.question, ex.refused, ex.released, event=event, subject=subject, slots=ex.slots,
-              why=ex.why, on_yes=ex.on_yes)
+    ex = replace(ex, event=event, subject=subject)
     _emit(f"🚪 exit door: {ex.verdict}", f"{event or action} → {', '.join(who) or channel or '?'}"[:200],
           {"id": str(getattr(rec, "task_id", "")), "exit": action, "event": event, "channel": channel,
            "subject": subject, "who": who[:3], "verdict": ex.verdict, "slots": dict(ex.slots),
@@ -205,7 +205,8 @@ def gate(rec, payload: dict) -> Exit:
                     "harmless by its declared type — his order is the yes")
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
-    return Exit(out, question=ready_question(wid, act, inner, cls), on_yes=go)
+    q = ready_question(wid, act, inner, cls)          # None: what it acts on cannot be named — «which?», no question (D-b)
+    return Exit(out, **unnamed(wid, act, inner)) if q is None else Exit(out, question=q, on_yes=go)
 
 
 #: why an exit asks when no rule of the act's type does: it reaches, in his name, somebody he never named

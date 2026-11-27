@@ -175,138 +175,107 @@ def _sweep_question(r: dict) -> str:
 
 
 def _human_confirm_question(wid: str, action: str, payload: dict) -> str:
-    """Texto HUMANO de una confirmación de data-op irreversible (overlay + voz). Expone el ALCANCE real leído del
-    MANIFEST — qué HACE la acción (`desc`) y sobre QUÉ item (etiqueta resuelta) — para que el operador vea si es
-    MÁS de lo que pidió (p.ej. un PROYECTO entero en vez de una tarea). Genérico: sirve a cualquier widget. Fallback
-    prudente si no hay manifest/desc."""
-    return own_question(wid, action, payload) or _from_desc(wid, action, payload)
+    """The sentence he hears for one irreversible act: its own question (`own_question`), or none."""
+    return own_question(wid, action, payload) or ""
 
 
-def own_question(wid: str, action: str, payload: dict) -> str:
-    """The act's OWN question to him — one composed here from what leaves (who, by which app, the draft) or the
-    manifest's `confirm_q` — '' when the act declares none. Every door that asks him about a card act asks with it
-    (the turn's gate, a task's exit door): one sentence per act, whoever is asking."""
+#: The facts a question names (V2-950 P5b, D-a): what the act already DECLARES — its selector (`ref`), its `slots`
+#: (to whom, by which channel, with which text), how much (`{n}`) and when (the card's reading of `at`/`in_minutes`).
+#: A spoken text is cut at this many characters, and says it goes on (D-11 keeps today's 180: the operator's to change).
+SPOKEN_TEXT = 180
+
+
+def facts(wid: str, action: str, payload: dict) -> dict | None:
+    """The blanks of this call's question, from its declared facts and the card's own reading (`confirm_values`): the
+    call's fields, `item` (its selector's label, `named` its piece), `who` (with its channel), `text` (spoken, cut at
+    `SPOKEN_TEXT`; `says` its piece), `when`, `n`. None — a fact the call carries
+    cannot be named (D-b: never «“”»; the door asks «which?» instead)."""
+    from nucleo.workers import exit_risk
+    from widgets import refs, runtime
+    p = dict(payload or {})
+    spec = ((runtime.get(wid) or {}).get("actions") or {}).get(action) or {}
+    card = exit_risk._card_values(wid, action, p)
+    out = {k: (", ".join(str(x.get("name") if isinstance(x, dict) else x) for x in v) if isinstance(v, (list, tuple))
+               else str(v).strip()) for k, v in p.items()}
+    out = {k: v for k, v in {**out, **card}.items() if v}       # a fact unknown is ABSENT: its blank asks nothing
+    out["named"] = out["says"] = ""                              # the pieces said only when the call carries them
     sp = _say()
-    # V2-693 — DELETING A RANGE OF THE AGENDA. Same reason as the two messaging branches below: the question
-    # has to expose the REAL SCOPE, and here the scope is a NUMBER. Measured 2026-09-14: he asked to clear
-    # the week keeping two appointments, the model called `clear_all` (whose scope is EVERYTHING and
-    # forever), and the canned question said «¿Vacío la agenda entera?» — true of the action and unrelated
-    # to what he had asked for.
-    if wid == "agenda" and action == "clear_range":
+    field = refs.id_field_for_action(wid, action)
+    if field and str(p.get(field) or "").strip():
+        got = refs.resolve(wid, action, "", dict(p))       # a name where its id goes: the row it names
+        rid = got.payload.get(field) if got.ok else p[field]
+        out["item"] = card.get("item") or refs.label_for(wid, field, rid) or refs.label_for(wid, field, p[field])
+        if not out["item"]:
+            return None                                  # the thing it acts on cannot be named
+        out["named"] = sp.data_confirm_item.format(item=out["item"])
+    slots = spec.get("slots") if isinstance(spec.get("slots"), dict) else {}
+    key = {role: str((s or {}).get("key") or "") for role, s in slots.items() if isinstance(s, dict)}
+    if "recipient" in key or exit_risk.family(wid, action, p) == "send":
+        raw = "" if (slots.get("recipient") or {}).get("from") == "card" else out.get(key.get("recipient", ""), "")
+        who = card.get("who") or _ob.shown_who(wid, action, p) or ", ".join(_ob.who_of(wid, action, p)) or raw
+        if not who:
+            return None                                  # a send says to whom, always (D-c)
+        via = card.get("channel") or _out_label(p.get(key.get("channel", ""))) or str(p.get(key.get("channel", "")) or "")
+        out["who"] = f"{who} ({via})" if via else who    # and by which channel, always (D-c)
+    text = " ".join(str(p.get(key.get("text", "")) or card.get("text") or "").split())
+    if text:
+        out["text"] = text[:SPOKEN_TEXT] + (sp.q_text_more if len(text) > SPOKEN_TEXT else "")
+        out["says"] = sp.q_text.format(text=out["text"])
+    out["when"] = card.get("when") or ""
+    if (n := count(wid, action, p)) is not None:
+        out["n"] = str(n)
+    return out
+
+
+def own_question(wid: str, action: str, payload: dict) -> str | None:
+    """The act's ONE question to him, whoever asks it (the turn's gate, a task's exit door): its declared sentence
+    (`confirm_q`, in his language) with this call's facts in its blanks (`facts`; `says`, `named` and `when` are said
+    only when the call carries them) — '' when the act declares no sentence; None when a fact it needs cannot be named
+    (D-b: never a sentence with a hole — the door asks «which?»)."""
+    if wid == "agenda" and action == "clear_range":      # its scope is a span of the agenda: the sweep says it
         r = radius(wid, action, payload)
-        return _sweep_question(r) if r else sp.sweep_confirm_bare
-
-    # V2-051: RESPONDER un mensaje → la confirmación LEE el borrador (destinatario + texto), no la jerga de la
-    # acción. Así el operador oye exactamente qué se va a enviar antes de decir sí.
-    if wid == "mensajeria" and action == "reply":
-        body = str((payload or {}).get("text") or "").strip()
-        draft = (body[:180] + "…") if len(body) > 180 else body
-        who = ""
-        try:
-            from widgets.mensajeria import data as _md
-            v = _md.view_data()
-            n = (payload or {}).get("n")
-            if v.get("active_chat"):
-                hit = next((it for it in v.get("active_items", []) if it.get("n") == n), None)
-                who = (hit or {}).get("from") or ""
-            else:
-                hit = next((c for c in v.get("chats", []) if c.get("n") == n), None)
-                who = (hit or {}).get("name") or ""
-        except Exception:
-            pass
-        return sp.reply_confirm.format(dest=sp.reply_confirm_dest.format(who=who) if who else "", draft=draft)
-
-    # V2-683 — WRITING TO A PERSON. Same reason as the branch above, one step further: this send does not
-    # answer a conversation, it OPENS one, so the question has to name WHO and by WHICH app before anything
-    # leaves — «¿Le escribo a Iván por Telegram: "…"?». And when the order carries an `objective`, this
-    # sentence is also the MANDATE: the one yes that authorises the whole exchange that follows, said out
-    # loud instead of asked again per message. `confirm_q` cannot do it (it interpolates `{item}` and nothing
-    # else), which is exactly why `reply` composes its own here too.
-    if wid == "mensajeria" and action == "send_to":
-        p = payload or {}
-        try:
-            from widgets.mensajeria import outbound as _out
-            d = _out.describe(p)
-        except Exception:  # noqa: BLE001
-            d = {}
-        body = str(p.get("text") or "").strip()
-        draft = (body[:180] + "…") if len(body) > 180 else body
-        who = str(d.get("name") or p.get("contact") or p.get("to") or "").strip()
-        via = _out_label(d.get("platform") or p.get("channel") or "")
-        parts = {"who": sp.send_to_who.format(who=who) if who else "",
-                 "via": sp.send_to_via.format(via=via) if via else "", "draft": draft}
-        obj = str(p.get("objective") or "").strip()
-        return (sp.send_to_confirm_mandate.format(objective=obj, **parts) if obj
-                else sp.send_to_confirm.format(**parts))
-
-    # A FORWARD says what goes, to whom, and the note — the manifest's `desc` is written for the model (pass 100).
-    if wid == "mensajeria" and action == "forward":
-        p = payload or {}
-        what = str(p.get("from") or p.get("subject") or "").strip()
-        note = str(p.get("text") or "").strip()
-        return sp.forward_confirm.format(
-            what=sp.forward_confirm_what.format(what=what) if what else "",
-            who=str(p.get("contact") or p.get("to") or "").strip() or "?",
-            note=sp.forward_confirm_note.format(note=(note[:180] + "…") if len(note) > 180 else note) if note else "")
-
-    human = ""
-    label = ""
+        return _sweep_question(r) if r else _say().sweep_confirm_bare
     try:
-        from widgets import refs, runtime
+        from widgets import runtime
         spec = ((runtime.get(wid) or {}).get("actions") or {}).get(action) or {}
-        human = _confirm_q(wid, action, spec)
-        field = refs.id_field_for_action(wid, action)
-        if field:
-            label = refs.label_for(wid, field, (payload or {}).get(field, ""))
-    except Exception:
-        pass
-    # `confirm_q` MANDA: es la pregunta escrita PARA EL OPERADOR (2026-08-15, sesión 319252e7). El `desc` del
-    # manifest es la descripción de la tool, o sea texto escrito PARA EL MODELO — y leerlo en voz alta es un error
-    # de categoría que el operador oyó entero: «VACÍA la agenda entera de una vez: descarta todas las tareas…
-    # **Úsala cuando el operador pida** dejarla vacía «del todo»/«por completo»…». Le estábamos recitando nuestras
-    # instrucciones internas y pidiéndole que dijera «sí» a eso.
-    if human:
-        # the manifest's other placeholders are the call's own payload keys; a sentence with a hole is no question
-        if "{n}" in human and (n := count(wid, action, payload or {})) is not None:
-            human = human.replace("{n}", str(n))            # how much goes: the widget's own count (P5)
-        for key in {k for _l, k, _s, _c in Formatter().parse(human) if k}:
-            if key != "item":
-                val = (payload or {}).get(key) or ""
-                val = ", ".join(str(x) for x in val) if isinstance(val, (list, tuple)) else str(val).strip()
-                if not val:
-                    return ""
-                human = human.replace("{" + key + "}", val)
-        # `{item}` deja que el autor del widget coloque el elemento DONDE suena bien al oído, en vez de pegarlo
-        # al final: «¿Congelo el proyecto «Reddit» entero?» en vez de «…entero. («Reddit»)». Si no hay item
-        # resuelto, la frase se queda sin él antes que decir «el proyecto «»».
-        if "{item}" in human:
-            q = human.replace(" «{item}»", f" «{label}»" if label else "").replace("{item}", label)
-        else:
-            q = human + (sp.data_confirm_item.format(item=label) if label else "")
-        return q if "?" in q else sp.data_confirm_needs_q.format(q=q)
-    return ""
+        tpl = _confirm_q(wid, action, spec)
+        from nucleo.workers import exit_risk
+        if not tpl and exit_risk.family(wid, action, payload) == "send":
+            tpl = _say().send_ready_confirm              # a send with no verb of its own: the one send line
+        if action == "send_to" and str((payload or {}).get("objective") or "").strip():
+            tpl = _say().send_to_confirm_mandate          # its yes is the mandate for the exchange that follows
+        got = facts(wid, action, payload) if tpl else None
+        r = radius(wid, action, payload) if not tpl else None
+    except Exception as e:  # noqa: BLE001 — unread: nothing it can name, so no question (fails closed)
+        logger.debug(f"confirm_gate: {wid}:{action} question unread ({e!r})")
+        return None
+    if not tpl:                                          # asked by its scope (a sweep of rows): the sweep says it
+        return _sweep_question(r) if r else ""
+    if got is None or any(key and key not in got for _l, key, _s, _c in Formatter().parse(tpl)):
+        return None                                      # a fact it needs cannot be named: «which?», never a hole
+    q = tpl.format(**got)
+    return q if "?" in q else _say().data_confirm_needs_q.format(q=q)
 
 
-def _from_desc(wid: str, action: str, payload: dict) -> str:
-    """The last resort for an act with no question of its own: the first sentence of its `desc`, else its id."""
-    sp = _say()
-    desc = tail = ""
+def bound(wid: str, action: str, payload: dict) -> dict:
+    """The call bound to the item it names NOW (the card's `bound(action, payload)`, when it declares one): what the row
+    keeps and his yes runs, so a list that moves between the question and the yes never moves the act (P5b)."""
     try:
-        from widgets import refs, runtime
-        spec = ((runtime.get(wid) or {}).get("actions") or {}).get(action) or {}
-        desc = str(spec.get("desc") or "").strip().rstrip(".")
-        field = refs.id_field_for_action(wid, action)
-        label = refs.label_for(wid, field, (payload or {}).get(field, "")) if field else ""
-        tail = sp.data_confirm_item.format(item=label) if label else ""
-    except Exception as e:  # noqa: BLE001 — an unreadable manifest asks with the act's id
-        logger.debug(f"confirm_gate: {wid}:{action} description unread ({e!r})")
-    if desc:
-        # Sin `confirm_q`, se cita SOLO la primera frase del desc: la guía de uso («Úsala cuando…») vive a partir
-        # del primer punto y no es asunto del operador. Mejor que la jerga cruda de 2026-07-15 («¿Confirmas
-        # drop_project?»), que es lo que esta rama vino a arreglar, y sin arrastrar el resto del prompt.
-        primera = desc.split(". ")[0].rstrip(".")
-        return sp.data_confirm_from_desc.format(what=primera, item=tail)
-    return sp.data_confirm_generic.format(action=action, item=tail)
+        import importlib
+        hook = getattr(importlib.import_module(f"widgets.{(wid or '').split('::', 1)[0]}.data"), "bound", None)
+        return dict(hook(action, dict(payload or {}))) if callable(hook) else dict(payload or {})
+    except Exception as e:  # noqa: BLE001 — unread: the call as it came
+        logger.debug(f"confirm_gate: {wid}:{action} not bound ({e!r})")
+        return dict(payload or {})
+
+
+def asks_which(wid: str, action: str, payload: dict) -> dict:
+    """The «which?» a question that cannot name its item asks instead (D-b), every door alike: the `asks` mark and the
+    rows its selector could name."""
+    from widgets import refs
+    from widgets.contract import ASKS_WHICH
+    field = refs.id_field_for_action(wid, action) or ""
+    return {**ASKS_WHICH, "candidates": [str(i["label"]) for i in refs._ref_index(wid) if i.get("field") == field][:6]}
 
 
 def decide(wid: str, action: str, payload: dict, order: str = "") -> dict:
@@ -344,6 +313,8 @@ def decide(wid: str, action: str, payload: dict, order: str = "") -> dict:
     if n == 0:                                           # nothing would go: no question, it already is so (P5)
         return {"kind": "empty", "wid": wid, "action": action, "n": 0}
     q = _human_confirm_question(wid, action, payload or {})
+    if not q:                                            # a fact it cannot name: «which?», never a question with a hole
+        return {"kind": "which", "wid": wid, "action": action, **asks_which(wid, action, payload or {})}
     return {"kind": "ask", "question": q, "wid": wid, "action": action, "n": n,
             "op": {"action": action, "payload": payload or {}}}
 

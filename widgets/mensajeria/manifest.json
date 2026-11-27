@@ -192,7 +192,8 @@
         "n": "int (número del correo en la lista)"
       },
       "confirm": true,
-      "confirm_q": "¿Borro ese correo de tu buzón real? Irá a la papelera del proveedor."
+      "ref": "n",
+      "confirm_q": "¿Borro el correo «{item}» de tu buzón real? Irá a la papelera del proveedor."
     },
     "hide": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
       "direct": true,
@@ -215,7 +216,6 @@
     },
     "reply": {
       "desc": "Enviar una respuesta al mensaje/chat N por su propio canal (email con hilo, WhatsApp y Telegram como respuesta al mensaje). El envío real lo hace el conector de esa plataforma.",
-      "confirm_q": "¿Envío esa respuesta por su propio canal?",
       "payload": {
         "n": "int (número del mensaje/chat en la lista)",
         "text": "string (el texto a enviar)"
@@ -259,7 +259,6 @@
     "send_draft": {
       "hint": "ONLY a draft already written before; else send_to",
       "desc": "Envía un borrador que YA estaba escrito y que él ordena enviar — ahora, o MÁS TARDE con at/in_minutes (queda programado y se puede cancelar).",
-      "confirm_q": "¿Envío el borrador que hay escrito en el cuadro?",
       "taken_back_by": "discard_draft",
       "payload": {
         "n": "opcional: el email concreto cuyo borrador se envía (sin esto va el último borrador tocado)",
@@ -298,6 +297,7 @@
       "effects": [
         "external.send"
       ],
+      "confirm_q": "Voy a enviar el borrador{named} a {who}{says}. ¿Se lo mando{when}?",
       "slots": {"recipient": {"key": "contact", "from": "his_words"}, "draft": {"key": "key", "from": "held"}}
     },
     "cancel_send": {
@@ -379,7 +379,7 @@
         "channel": {"key": "platform", "from": "reading"},
         "text": {"key": "text", "from": "composed"}
       },
-      "confirm_q": "¿Creo el grupo «{name}» con {members}?",
+      "confirm_q": "¿Creo el grupo «{name}» con {who}{says}?",
       "consent_class": "messaging.create_group",
       "effects": [
         "present.mount",
@@ -452,6 +452,7 @@
     "forward": {
       "always_leaves": true,
       "ref": "from",
+      "confirm_q": "Voy a reenviar «{item}» a {who}{says}. ¿Lo envío?",
       "desc": "REENVÍA por correo un mensaje que llegó, con sus ADJUNTOS (factura, PDF…), a una PERSONA: «mándale a Quinn la factura de este correo». Sin `n`, el correo ABIERTO. No es `reply`",
       "payload": {
         "contact": "string (a quién, el nombre tal como lo dijo el operador, o una dirección)",
@@ -681,7 +682,6 @@
         "channel": "opcional (email por defecto)"
       },
       "types": {"send": "bool"},
-      "confirm_q": "¿Envío ese correo?",
       "consent_class": "messaging.send_new",
       "effects": [
         "external.send"

@@ -51,6 +51,8 @@ def card(monkeypatch):
     from widgets import contract
     state = {"n": 3, "ran": []}
     monkeypatch.setattr(confirm_gate, "count", lambda wid, action, payload: state["n"])
+    from widgets import refs                                 # the item each call names reads as its label (P5b)
+    monkeypatch.setattr(refs, "label_for", lambda wid, field, item: f"w_{item}" if str(item or "").strip() else "")
     monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
 
     async def _door(wid, action, payload, **kw):
@@ -60,6 +62,13 @@ def card(monkeypatch):
     monkeypatch.setattr(worker_api, "answer_soon",
                         lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
     return state
+
+
+def _call(wid: str, action: str) -> dict:
+    """A call that names what it acts on (its declared selector): a question names it, or asks «which?» (P5b)."""
+    from widgets import refs
+    field = refs.id_field_for_action(wid, action)
+    return {field: "item1"} if field else {}
 
 
 def _open(wid: str, action: str) -> list[dict]:
@@ -87,14 +96,14 @@ def test_there_are_acts_that_ask():
 @pytest.mark.parametrize("wid,action", ASKED, ids=[f"{w}.{a}" for w, a in ASKED])
 def test_a_count_of_zero_asks_nothing_and_says_it_already_is_so(lang, card, wid, action):
     card["n"] = 0
-    got = acts_widget._ask(wid, action, {})
+    got = acts_widget._ask(wid, action, _call(wid, action))
     assert got.status == "ok" and got.data.get("outcome") == "already" and got.data.get("done") == "met", got.data
     assert _open(wid, action) == [], "a count of 0 opened a question"
 
 
 @pytest.mark.parametrize("wid,action", ASKED, ids=[f"{w}.{a}" for w, a in ASKED])
 def test_the_count_said_is_kept_and_his_yes_runs_it_once(lang, card, wid, action):
-    got = acts_widget._ask(wid, action, {})
+    got = acts_widget._ask(wid, action, _call(wid, action))
     assert got.status == "ok" and got.data.get("asked"), got.data
     (a,) = _open(wid, action)
     from nucleo.circuit import asker
@@ -104,7 +113,7 @@ def test_the_count_said_is_kept_and_his_yes_runs_it_once(lang, card, wid, action
 
 @pytest.mark.parametrize("wid,action", ASKED, ids=[f"{w}.{a}" for w, a in ASKED])
 def test_a_count_that_changed_before_his_yes_runs_nothing_and_asks_again(lang, card, wid, action):
-    acts_widget._ask(wid, action, {})
+    acts_widget._ask(wid, action, _call(wid, action))
     (a,) = _open(wid, action)
     card["n"] = 5                                             # it filled between the question and his yes
     _yes(lang, a["ask_id"])
@@ -118,7 +127,7 @@ def test_a_count_that_changed_before_his_yes_runs_nothing_and_asks_again(lang, c
 
 @pytest.mark.parametrize("wid,action", ASKED[:4], ids=[f"{w}.{a}" for w, a in ASKED[:4]])
 def test_a_count_gone_to_zero_before_his_yes_runs_nothing_and_ends(lang, card, wid, action):
-    acts_widget._ask(wid, action, {})
+    acts_widget._ask(wid, action, _call(wid, action))
     (a,) = _open(wid, action)
     card["n"] = 0
     _yes(lang, a["ask_id"])
@@ -127,10 +136,10 @@ def test_a_count_gone_to_zero_before_his_yes_runs_nothing_and_ends(lang, card, w
 
 @pytest.mark.parametrize("wid,action", ASKED[:4], ids=[f"{w}.{a}" for w, a in ASKED[:4]])
 def test_the_same_act_asked_again_with_another_count_is_asked_with_it(lang, card, wid, action):
-    acts_widget._ask(wid, action, {})
+    acts_widget._ask(wid, action, _call(wid, action))
     (a,) = _open(wid, action)
     card["n"] = 7
-    acts_widget._ask(wid, action, {})
+    acts_widget._ask(wid, action, _call(wid, action))
     (b,) = _open(wid, action)
     from nucleo.circuit import asker
     assert b["task_id"] == a["task_id"] and (asker.artefact(b["task_id"]).get("retained") or {}).get("n") == 7
@@ -156,7 +165,7 @@ def test_the_question_says_the_widgets_own_count(monkeypatch, tmp_path, lang_cod
 
 # ── the worker's executor counts again too (`_run_retained`), and his yes is read once ──────────────────────────────
 def _held(wid: str, action: str) -> dict:
-    return {"action": "widget_data", "payload": {"widget_id": wid, "action": action, "payload": {}}}
+    return {"action": "widget_data", "payload": {"widget_id": wid, "action": action, "payload": _call(wid, action)}}
 
 
 def _worker_rec():
@@ -195,7 +204,7 @@ def test_his_yes_is_read_once_when_the_count_changed(lang, card, monkeypatch):
     from nucleo.circuit import asker
     from nucleo.request import inline_answer
     wid, action = ASKED[0]
-    acts_widget._ask(wid, action, {})
+    acts_widget._ask(wid, action, _call(wid, action))
     (a,) = _open(wid, action)
     entry = dict(asker.artefact(a["task_id"]))
     reads, real = [], worker_api_answer.decision
