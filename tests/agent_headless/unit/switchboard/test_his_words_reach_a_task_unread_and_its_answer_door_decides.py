@@ -108,11 +108,13 @@ def test_an_answer_past_the_rows_deadline_runs_nothing(door):
     assert door.ran == [] and door.resumed == [] and asker.artefact("b0-1")["state"] == "pending"
 
 
-def test_after_a_restart_nothing_is_known_and_nothing_is_refused_for_it(door):
+def test_after_a_restart_an_unknown_question_is_never_the_last_one(door):
+    """V2-950 C1: after a restart nothing is known of what he was told, so no question is the last one — it fails
+    closed: his bare yes runs nothing and resumes the worker with his words; the screen's pick still names it."""
     ask = _held("b0-1")
     asked_last.reset()
-    assert asked_last.last(ask)
-    assert asyncio.run(worker_api.answer(ask, "yes")) is True and door.ran == [{"note": "b0-1"}]
+    assert not asked_last.last(ask)
+    assert asyncio.run(worker_api.answer(ask, "yes")) is True and door.ran == [] and door.resumed[0][0] == "b0-1"
 
 
 # ── a question holds only the act it was asked for ────────────────────────────────────────────────────────────

@@ -19,6 +19,8 @@ from i18n import packs as _packs
 #: The characters that end a sentence, in any script — punctuation, not words of a language. One list for its two
 #: readers: the voice's ear (a transcript the provider closed a turn with) and the reader of a tool's text.
 SENTENCE_END = tuple(".?!…。？！")
+#: The marks that close a QUESTION, in any script: a line of ours ending in one asks him something (`asked_last`).
+QUESTION_END = tuple("?？؟")
 
 # The TECHNICAL half of a language: what no translator produces. Kokoro voices are language-specific and only
 # verified-native ones are listed, so a voice can never be sent through the wrong-language pipeline.
