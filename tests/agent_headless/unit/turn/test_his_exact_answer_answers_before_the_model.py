@@ -11,7 +11,11 @@ heard — goes to the model, as always.
 
 Over every action a manifest declares `confirm` or `fans_out`, in Spanish and English, «yes» and «no».
 
-Disarm: the route door takes nothing (`answered` → None) → the model is called for his bare yes (red).
+Through the one answer door, so E1 holds here too: the host's yes is written `approved` on the row before its act
+runs, and a second yes runs nothing.
+
+Disarms: the route door takes nothing (`answered` → None) → the model is called for his bare yes (red); `approved` not
+written before the act (E1's own disarm) → red here too.
 """
 from __future__ import annotations
 
@@ -22,8 +26,10 @@ import pytest
 
 from nucleo.cli import worker_api  # noqa: F401 — the package first: its answer module imports it back
 from nucleo.circuit import asked_last
+from nucleo.cli import worker_api
 from nucleo.conversation_host import routing
 from nucleo.request import consent_ask
+from tests.agent_headless.unit.workers.test_an_irreversible_act_waits_for_his_yes_on_its_row import world  # noqa: F401
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 ASKED = sorted((p.parent.name, name) for p in ENGINE.glob("widgets/*/manifest.json")
@@ -116,3 +122,31 @@ def test_in_the_manager_with_no_open_question_his_yes_goes_to_the_model(lang, st
     h.typed(SAID[lang][0], 0)
     h.settle(3000)
     assert len(h.model.calls) == 1 and [o.text for o in h.mouth.orders] == ["w9"] and door == []
+
+
+@pytest.mark.parametrize("lang", sorted(ANSWERS))
+def test_a_host_taken_yes_is_approved_before_its_act_runs_and_a_second_runs_nothing(world, monkeypatch, lang):
+    """Through the ONE answer door (E1, #373): the host's «Sí.» writes `approved` on the row before its act runs, the act
+    runs once, and a second «Sí.» finds the question spent — nothing runs again."""
+    import asyncio
+    from nucleo.acts import data_ops
+    from nucleo.circuit import asker, waits
+    from nucleo.cli import worker_api_answer as wa
+    from tests.agent_headless.unit.workers.test_an_irreversible_act_waits_for_his_yes_on_its_row import _ask
+    monkeypatch.setattr(consent_ask, "yes_no", lambda: list(ANSWERS[lang]))
+    asked_last.reset()
+    row, ask_id = _ask(world, lang)
+    asked_last.ours(1.0, 2.0, True, ask_id, turn="T-asked")
+    states, ran = [], []
+
+    async def _dispatch(wid, action, payload, **kw):
+        states.append(asker.artefact(row).get("state"))
+        ran.append((wid, action))
+        return {"ok": True}
+    monkeypatch.setattr(data_ops, "dispatch_and_report", _dispatch)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: asyncio.run(wa.answer(a, t, choice=c)))
+    assert routing.answered(SAID[lang][0]), "the host did not take his exact yes"
+    assert ran == [("agenda", "clear_all")] and states == [waits.APPROVED], (ran, states)
+    routing.answered(SAID[lang][0])
+    assert ran == [("agenda", "clear_all")], "a second yes ran the act again"
+    asked_last.reset()
