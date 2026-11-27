@@ -225,10 +225,12 @@ def test_the_managers_pick_decides_its_own_one_step_question_under_the_same_boun
     taken = []
     real = worker_api_answer.refusal
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: taken.append(t) or not real(a, t, c))
-    assert _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"}).status == "ok"
+    r = _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"})
+    assert r.status == "failed" and taken == [], "his words are not the declared yes: the model's yes never stands in"
+    assert _say_to(p, "Yes.", monkeypatch, **{"is": "yes"}).status == "ok"
     assert taken == ["Yes"], "delivered as the question's declared answer"
     _held("b0-2", "Shall I send «On my way» to Wren?")               # another question of ours came after it
-    r = _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"})
+    r = _say_to(p, "Yes.", monkeypatch, **{"is": "yes"})
     assert r.status == "failed" and r.data["question"] == p["question"] and r.data["answers"] == ["Yes", "No"]
 
 
