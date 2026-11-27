@@ -23,7 +23,7 @@ def test_the_ask_is_one_sentence_with_her_name_as_he_says_it_and_the_text_word_f
     from nucleo import on_his_behalf as ob
     monkeypatch.setattr(ob, "shown_who", lambda wid, act, inner: "Quinn Ferrer Soler")
     q = exit_gate.ready_question("mensajeria", "send_to", {"contact": "Quinn Ferrer Soler", "text": "w_on my  way"})
-    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn Ferrer Soler", text="w_on my way"), \
+    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn Ferrer Soler", text="w_on my way", when=""), \
         "the whole name: two Quinns never read as one"
     assert "«w_on my way»" in q and q.rstrip().endswith("?"), q
 
@@ -95,4 +95,4 @@ def test_a_draft_sent_by_name_is_asked_with_the_text_it_will_send(tmp_path, monk
     cd.apply_action("add_contact", {"name": "Quinn Ferrer Soler", "phone": "600 000 003"})
     assert md.apply_action("draft", {"contact": "Quinn Ferrer Soler", "text": "w_on my way", "channel": "whatsapp"})["ok"]
     q = exit_gate.ready_question("mensajeria", "send_draft", {"contact": "Quinn Ferrer Soler"})
-    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn Ferrer Soler (WhatsApp)", text="w_on my way"), q
+    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn Ferrer Soler (WhatsApp)", text="w_on my way", when=""), q

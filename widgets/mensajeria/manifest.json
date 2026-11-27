@@ -318,7 +318,7 @@
       "always_leaves": true,
       "primary": true,
       "hint": "«tell / write / send X…»: his words, ONE task",
-      "desc": "Escribe a una PERSONA del directorio de contactos por su canal (el preferido si no dices cuál), ABRIENDO la conversación si no existía. Es lo que se usa para «mándale un mensaje a X», «escríbele a X», «contacta con X» — `reply` solo sirve para contestar a algo que YA llegó. También REENVÍA lo que llegó: con `attach_from` los adjuntos de ese mensaje (una factura, un PDF) viajan en el correo — «mándale a X la factura de este correo».",
+      "desc": "Escribe a una PERSONA del directorio de contactos por su canal (el preferido si no dices cuál), ABRIENDO la conversación si no existía. Es lo que se usa para «mándale un mensaje a X», «escríbele a X», «contacta con X», ahora o MÁS TARDE con at/in_minutes (queda programado y se puede cancelar) — `reply` solo sirve para contestar a algo que YA llegó. También REENVÍA lo que llegó: con `attach_from` los adjuntos de ese mensaje (una factura, un PDF) viajan en el correo — «mándale a X la factura de este correo».",
       "payload": {
         "contact": "string (el nombre tal y como lo dijo el operador, aunque sea ambiguo: la acción pregunta cuál; también vale una dirección de correo suelta)", "relation": "opcional: si la nombra por QUIÉN ES para él («mamá», «mi mujer», «my mum») y no por su nombre — uno de los `relations` de contactos (mother, partner…); `contact` lleva la palabra tal como la dijo",
         "text": "string (lo que hay que decirle)",
@@ -326,7 +326,9 @@
         "subject": "opcional, solo email",
         "objective": "opcional: si esto abre una gestión que habrá que seguir («organizar una reunión esta tarde»), para qué, con las palabras del operador",
         "attach_from": "opcional: el mensaje cuyos ADJUNTOS van en el envío — su `n` en la lista, {\"messageId\": …}, o {} para el que está ABIERTO; por cualquier canal",
-        "files": "opcional: ficheros que el operador adjuntó en la app (sus nombres); una foto sola también es un mensaje"
+        "files": "opcional: ficheros que el operador adjuntó en la app (sus nombres); una foto sola también es un mensaje",
+        "at": "opcional: para enviarlo más tarde, fecha y hora local ISO («2026-10-26T11:30»)",
+        "in_minutes": "opcional, alternativa a at: dentro de cuántos minutos («dentro de 10 horas» = 600)"
       },
       "confirm": false,
       "usage": "Si no tienes su canal guardado, guárdalo antes con contactos/set_channel. A QUIÉN y por QUÉ CANAL lo resuelve esta acción, no tú: llámala con el nombre y el canal TAL COMO LOS DIJO, aunque conozcas a varios con ese nombre o no sepas si tiene ese canal. Si hay duda, el widget le pregunta cuál (con los candidatos) y la petición ESPERA su respuesta; no le preguntes tú «¿cuál?» antes de llamarla, y nunca escojas tú a uno por parecido. SU CONFIRMACIÓN es un paso de quien la llama, en este orden: su regla para este tipo de mensaje y canal (la aplica el motor: «los WhatsApp, sin preguntar» sale sin más); después SUS PALABRAS en esta tarea — solo las que dicen que salga sin preguntarle, o su sí a la pregunta ya hecha sobre este mismo texto: entonces la llamada lleva `confirmed_by` con su frase tal cual (pedir que se envíe es la orden, no su confirmación); y si nada lo confirma, el motor se lo pregunta UNA vez con el destinatario, el canal y el texto. No le preguntes tú antes de llamarla. Un cambio a un envío que YA tiene su tarea abierta no es otra llamada: son sus palabras para ESA tarea.",
@@ -337,15 +339,28 @@
       ],
       "slots": {"recipient": {"key": "contact", "from": "his_words"}, "channel": {"key": "channel", "from": "reading"}, "text": {"key": "text", "from": "composed"}},
       "done_when": {
-        "widget": "mensajeria",
-        "collection": "outbox",
-        "where": {
-          "name|contactId|chatId~": "{contact}",
-          "platform": "{channel?}",
-          "kind!": "group",
-          "state": "sent"
-        },
-        "expect": "added"
+        "any": [
+          {
+            "widget": "mensajeria",
+            "collection": "outbox",
+            "where": {
+              "name|contactId|chatId~": "{contact}",
+              "platform": "{channel?}",
+              "kind!": "group",
+              "state": "sent"
+            },
+            "expect": "added"
+          },
+          {
+            "widget": "mensajeria",
+            "collection": "sent",
+            "where": {
+              "name|chatId~": "{contact}",
+              "scheduled_for>": "0"
+            },
+            "expect": "added"
+          }
+        ]
       }
     },
     "create_group": {

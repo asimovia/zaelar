@@ -221,6 +221,8 @@ class LangSpec:
     #: V2-931 — a send's ONE confirmation, asked by the exit door when the worker has it ready ({who}: his contact).
     send_ready_confirm: str = ""
     asked_again_unconfirmed: str = ""   # V2-950 E1: an approved act cut while it ran is asked again, saying so
+    send_when: str = ""         # « mañana a las 10:12»: a send asked for later says when ({day}, {hm})
+    send_when_date: str = ""    # « el jueves 4 a las 10:12»: the same, three days or more ahead ({date}, {hm})
     #: V2-931 — the RECORD line of an answered confirmation, said to him («You confirmed with a yes»; `{name}` may still appear: his first name, else `operator_generic`).
     ask_confirmed: str = ""
     ask_refused: str = ""

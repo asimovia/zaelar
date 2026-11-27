@@ -99,9 +99,9 @@ def test_a_failed_order_never_meets_its_end_state(box):
 
 def test_a_named_channel_is_part_of_the_end_state(box):
     from nucleo.circuit import spec
-    dw = spec.render("mensajeria", "send_to", {"contact": "Rowan", "text": "hi", "channel": "whatsapp"})
-    assert dw["where"]["platform"] == "whatsapp"
-    assert "platform" not in spec.render("mensajeria", "send_to", {"contact": "Rowan", "text": "hi"})["where"]
+    dw = spec.render("mensajeria", "send_to", {"contact": "Rowan", "text": "hi", "channel": "whatsapp"})["any"][0]
+    assert dw["where"]["platform"] == "whatsapp"          # the outbox branch; the other is a send left for later
+    assert "platform" not in spec.render("mensajeria", "send_to", {"contact": "Rowan", "text": "hi"})["any"][0]["where"]
 
 
 # ── forward goes by the contact's channel, not mail by default ──────────────────────────────────────────────────

@@ -1721,3 +1721,5 @@ _TOTAL_MAX += 2      # same, measured (the answer door's silent drop now leaves 
 _TOTAL_MAX += 1      # 2026-11-27 (V2-950 P6, #382): re-measured on main after #385 — P6 was merged at the commit before its +1 (the total had no slack left)
 _PACKAGE_CEILINGS["nucleo/request"] += 15     # 2026-11-27 (V2-950, the Advisor's follow-up a): the reader reads a short answer with his sentence just before (`asked._before`, `BEFORE_S`), its instruction re-frozen
 _TOTAL_MAX += 15     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 22       # 2026-11-27 (V2-950 S0, 4.700): `send_to` leaves later by `at`/`in_minutes` and its question says when (`held.said_when`, `confirm_values`, its end state for later)
+_TOTAL_MAX += 22     # same, measured
