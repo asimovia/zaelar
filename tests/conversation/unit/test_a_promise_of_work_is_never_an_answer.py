@@ -6,7 +6,7 @@ Z1 after it). Work is started only by its call (C16). The model reads its own te
 same kind of field as `complete`): `later: true` is refused once with the reason, and a second one ends the run as a
 failure — the request is never `answered` by a promise.
 
-Disarm: drop the `cmd.later` branch in `conversation/manager/run._command` → red.
+Disarm: drop the `cmd.later` branch in `conversation/manager/order._command` → red.
 
 A promise of a task this answer DID start is no promise (RJJ 2026-11-23, «se me ha ido» after `start_task` landed): an act
 that landed (`ok`) and says it `started` work is the proof; refused, or claimed with no receipt, it still blocks.

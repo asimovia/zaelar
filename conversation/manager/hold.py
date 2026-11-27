@@ -67,7 +67,7 @@ def devices_of(r) -> tuple:
 def park(conv, r, batch, text: str, steps: int) -> None:
     """A ready reply waits for his voice to close, as the run in wait (`conv.waiting`). One waits at a time: a newer
     answer takes the older one's requests and batch with it."""
-    from conversation.manager.run import _emit
+    from conversation.manager.ending import _emit
     from conversation.types import MgrState
     absorb(conv, r)
     r.parked, r.waits_voice = (text, steps, batch, "voice"), True
@@ -85,7 +85,7 @@ def absorb(conv, r) -> None:
     w = conv.waiting
     if w is None or w is r:
         return
-    from conversation.manager.run import _emit
+    from conversation.manager.ending import _emit
     _emit(conv, "command", r, command="absorbed", run_absorbed=w.run_id, batch_envs=list(w.batch_ids))
     r.before = w.before + _his(w)
     r.requests = tuple(dict.fromkeys(w.requests + r.requests))
@@ -109,7 +109,7 @@ def drop(conv, why: str) -> None:
     w = conv.waiting
     if w is None:
         return
-    from conversation.manager.run import _emit, close
+    from conversation.manager.ending import _emit, close
     conv.waiting, w.parked = None, None
     now = conv.clock.now_ms()
     conv.inbox.account(list(w.batch_ids), "silent", now, reason="stopped")
@@ -169,7 +169,9 @@ def _his(r) -> tuple:
 async def publish_waiting(conv) -> None:
     """A reply that waited for his voice goes out when it is due (`hold.due`): his voice closed, everything since was
     not his, or the monologue's ceiling (to the wall)."""
-    from conversation.manager.run import _Stalled, _Stop, _emit, _lost, _publish
+    from conversation.manager.ending import _Stalled, _Stop, _emit
+    from conversation.manager.failed import lost as _lost
+    from conversation.manager.say import _publish
     from conversation.types import MgrState
     why = due(conv, conv.clock.now_ms())
     if why is None:
@@ -207,7 +209,9 @@ def _unpark(conv) -> tuple:
 def drop_parked(conv) -> None:
     """A reply waiting for its grace meets an interrupt — his voice again, a new entry, a stop, the liveness: it takes
     effect as at any checkpoint, and the reply is never said."""
-    from conversation.manager.run import _Stalled, _Stop, _checkpoint, _emit, _owe
+    from conversation.manager.ending import _Stalled, _Stop, _emit
+    from conversation.manager.run import _checkpoint
+    from conversation.manager.failed import owe as _owe
     r = conv.current
     if r is None or r.parked is None or r.interrupt is None:
         return
@@ -229,8 +233,9 @@ def drop_parked(conv) -> None:
 
 async def publish_parked(conv) -> bool:
     """At the end of its grace a waiting reply is published. False while it still waits."""
-    from conversation.manager.run import (_Stalled, _Stop, _hold, _listening, _lost, _publish, _resumed_voice,
-                                          _silent)
+    from conversation.manager.ending import _Stalled, _Stop
+    from conversation.manager.say import _hold, _listening, _publish, _resumed_voice, _silent
+    from conversation.manager.failed import lost as _lost
     from conversation.types import MgrState
     r = conv.current
     if r is None or r.parked is None or conv.clock.now_ms() < r.publish_at:

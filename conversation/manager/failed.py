@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
-from conversation.manager import commands
+from conversation.manager import act, commands, ending, say
 from conversation.mouth import Device, choose
 from conversation.ports import StaleEpoch
 from conversation.types import EnvelopeKind
@@ -14,11 +14,6 @@ from conversation.types import EnvelopeKind
 if TYPE_CHECKING:
     from conversation.inbox.mailbox import Batch
     from conversation.manager.loop import Conversation, Running
-
-
-def _run():
-    from conversation.manager import run
-    return run
 
 
 async def fail(conv: "Conversation", r: "Running", reason: str) -> None:
@@ -29,24 +24,24 @@ async def fail(conv: "Conversation", r: "Running", reason: str) -> None:
     pushed, or shown."""
     now = conv.clock.now_ms()
     conv.inbox.account(list(r.batch_ids), "failed", now)            # accounted first: whatever the mouth does next
-    said, screen = False, _run()._barge_cut(conv, r)    # a batch that cut our voice and fails says so on screen only
+    said, screen = False, say._barge_cut(conv, r)    # a batch that cut our voice and fails says so on screen only
     try:                                    # said BEFORE the close: whoever waits on the close finds the line there
         said = await _say_failed_safely(conv, r, screen_only=screen)
     finally:                                # …and closed whatever the mouth did, a cancel included
-        closed = [req for req in r.requests if _run().close(conv, req, "recovered", "recovered", r, reason=reason)]
+        closed = [req for req in r.requests if ending.close(conv, req, "recovered", "recovered", r, reason=reason)]
     if not said:                            # never silence: unsaid, it is owed — on the screen only when it cut us
         owe(conv, r, reason, closed, voice=not screen)
-    _run()._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
+    ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
 
 
 async def lost(conv: "Conversation", r: "Running", reason: str) -> None:
     """A run whose requests the liveness closed: its batch accounted, and the line said in place or owed."""
     conv.inbox.account(list(r.batch_ids), "failed", conv.clock.now_ms())
-    screen = _run()._barge_cut(conv, r)
+    screen = say._barge_cut(conv, r)
     said = await _say_failed_safely(conv, r, screen_only=screen)
     if not said:
         owe(conv, r, reason, voice=not screen)
-    _run()._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
+    ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
 
 
 def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice: bool = True) -> None:
@@ -65,7 +60,7 @@ async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bo
     except (StaleEpoch, asyncio.CancelledError):
         raise
     except Exception as e:  # noqa: BLE001 — the mouth's failure is counted; the person is owed the line
-        _run()._emit(conv, "command", r, command="mouth_failed", error=type(e).__name__)
+        ending._emit(conv, "command", r, command="mouth_failed", error=type(e).__name__)
         return False
 
 
@@ -75,20 +70,20 @@ async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = Fa
     stop may be what he said): its line goes on the screen, whatever the batch held, and never on the voice."""
     envs = tuple(r.ctx.batch.values())
     users = [e for e in envs if e.is_user]
-    line = _run()._line(conv, "mute_lines", r)
+    line = say._line(conv, "mute_lines", r)
     if not line or not users or (not screen_only and any(e.kind is not EnvelopeKind.USER_TEXT for e in users)):
         return False
     from conversation.manager import hold
     if r.claimed and hold.floor_his(conv, r):       # it acted and was not restarted for his voice: its line is owed,
         return False                                # said once he is done — never in place over what he is saying
     if not conv.gw.seal_publication(r.ctx, [e.refs.intervention_id for e in users]):
-        _run()._emit(conv, "fenced", r)
+        ending._emit(conv, "fenced", r)
         return False
     r.effect_open = True                            # sealed: its line is going out
     reply = choose(envs, conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint)), text_gets_voice=False)
     channels = frozenset({"text"}) if screen_only else reply.channels
     await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=line, channels=channels,
-                           endpoint=r.ctx.endpoint, trace=r.trace, iv=users[0].refs.intervention_id, origin=_run().FAILURE)
+                           endpoint=r.ctx.endpoint, trace=r.trace, iv=users[0].refs.intervention_id, origin=ending.FAILURE)
     return True
 
 
@@ -97,14 +92,14 @@ async def say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list
     to do, `STEPS_DONE`) ends here too. Nothing landed: the language's own «I lost that» line (`mute_lines`). Something
     landed: never «say it again» — the host's line of what its receipts say (`Words.acted`). False with no line."""
     acts = landed(conv, steps)
-    line = await _acted(conv, r, acts) if acts else _run()._line(conv, "mute_lines", r)
+    line = await _acted(conv, r, acts) if acts else say._line(conv, "mute_lines", r)
     if not line:
         return False
-    _run()._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))
-    r.origin, r.lost = _run().FAILURE, why
+    ending._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))
+    r.origin, r.lost = ending.FAILURE, why
     held = commands.Reply(line, complete=r.reading)    # it waits the grace the model's last reading gave the thought
-    if not _run()._park(conv, r, batch, held, line, _run()._real(steps), conv.clock.now_ms()):
-        await _run()._publish(conv, r, batch, line, _run()._real(steps))
+    if not say._park(conv, r, batch, held, line, act._real(steps), conv.clock.now_ms()):
+        await say._publish(conv, r, batch, line, act._real(steps))
     return True
 
 
@@ -117,10 +112,10 @@ def landed(conv: "Conversation", steps: list, effects: dict | None = None) -> li
         return res.status in ("ok", "unknown") and data.get("done") != "unmet" and not data.get("repeat")
     return [{"act": c.name, "args": dict(c.args or {}), "data": dict(res.data) if isinstance(res.data, dict) else {},
              **({"effect": effects[c.call_id]} if effects and c.call_id in effects else {})}
-            for c, res in steps if c.call_id not in _run().PSEUDO and not _run()._is_read(conv, c) and went(res)]
+            for c, res in steps if c.call_id not in act.PSEUDO and not act._is_read(conv, c) and went(res)]
 
 
 async def _acted(conv: "Conversation", r: "Running", acts: list[dict]) -> str:
     """The host's line for what landed, in the language of his words; it may block (a model words it): in a thread."""
     acted = getattr(conv.words, "acted", None)
-    return str(await asyncio.to_thread(acted, acts, _run()._his_text(r)) or "") if acted is not None else ""
+    return str(await asyncio.to_thread(acted, acts, say._his_text(r)) or "") if acted is not None else ""

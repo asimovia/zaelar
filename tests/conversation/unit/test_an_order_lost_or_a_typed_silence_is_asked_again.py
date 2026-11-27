@@ -22,6 +22,7 @@ import threading
 
 import pytest
 
+from conversation.manager import order
 from conversation.manager import run as R
 from conversation.ports import Command, Done, ToolCall, ToolResult
 from conversation.testing.scripted_model import reply
@@ -84,7 +85,7 @@ def test_the_re_runs_stall_an_order_dropped_after_a_restate_is_asked_again_and_a
     h.settle(2000)
     cmds = _commands(h)
     assert "reply_blocked" in cmds and "no_order" in cmds and "unended" not in cmds, cmds
-    assert h.model.calls[3].prompt.steps[-1][1].data["reason"] == R.UNREAD       # told why: its order was unreadable
+    assert h.model.calls[3].prompt.steps[-1][1].data["reason"] == order.UNREAD       # told why: its order was unreadable
     assert w["future"].result() == "answered" and at_close == ["w8"]
 
 
@@ -118,7 +119,7 @@ def test_a_no_reply_to_a_typed_line_is_asked_once_for_the_reply(store, door):
     h.typed("w1", 0, cid="c1")
     h.settle(2000)
     assert "no_reply_typed" in _commands(h)
-    assert h.model.calls[1].prompt.steps[-1][1].data["reason"] == R.TYPED_TO_YOU
+    assert h.model.calls[1].prompt.steps[-1][1].data["reason"] == order.TYPED_TO_YOU
     assert at_close == ["w7"]
 
 

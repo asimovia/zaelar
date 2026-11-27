@@ -15,12 +15,12 @@ if TYPE_CHECKING:
 
 
 def _emit(conv, label, r, **payload) -> None:
-    from conversation.manager.run import _emit as emit
+    from conversation.manager.ending import _emit as emit
     emit(conv, label, r, **payload)
 
 
 def _his_text(r) -> str:
-    from conversation.manager.run import _his_text as his
+    from conversation.manager.say import _his_text as his
     return his(r)
 
 
@@ -82,13 +82,13 @@ async def handed(conv: "Conversation", r: "Running", batch, steps: list) -> None
     """Every act of this answer only handed his words on (its receipt `says: cover`): the model read nothing of what
     they did, so he hears the cover line alone — already said at the tool's seam, or now as the reply — never the
     model's words about it. Whoever took them tells him the rest."""
-    from conversation.manager import run
-    hint = next(c.name for c, _res in reversed(steps) if getattr(c, "call_id", "") not in run.PSEUDO)
+    from conversation.manager import act, say
+    hint = next(c.name for c, _res in reversed(steps) if getattr(c, "call_id", "") not in act.PSEUDO)
     # an answer that only handed his words on always has its acknowledgement: a choice that came late is asked again,
     line = "" if r.cover_said else (await _line(conv, r, hint) or await _line(conv, r, hint))   # and the host's
     # second answer is its picker's (no model: `Words.cover` never waits twice for one question)
     _emit(conv, "command", r, command=HANDED, said=bool(line), covered=r.cover_said)
     if line:
-        await run._publish(conv, r, batch, line, run._real(steps))
+        await say._publish(conv, r, batch, line, act._real(steps))
     else:
-        run._silent(conv, r, HANDED, conv.clock.now_ms())
+        say._silent(conv, r, HANDED, conv.clock.now_ms())

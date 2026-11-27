@@ -1,7 +1,7 @@
 """His words before any model (plan F2 §3): something of his that is OPEN takes them by the host's doors (`Route`); the
 line the door answers is said and the run ends with that door as its origin. Then its first stage that can act,
 FlashBrain.Shortcut: his whole utterance, when it is verbatim a declared act the host may run now, is that act's
-`ToolCall`, run through the SAME gateway and doors as a model's (`run._tool`); not `ok`, the model answers as if it
+`ToolCall`, run through the SAME gateway and doors as a model's (`act._tool`); not `ok`, the model answers as if it
 had not been tried. Split out of `run.py`, which calls it first thing in a run."""
 from __future__ import annotations
 
@@ -43,12 +43,12 @@ async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list)
             if not hold.answered_by_model(conv) and await _shortcut(conv, r, batch, door, text):
                 return True
             continue
-        from conversation.manager import run
-        run._emit(conv, "command", r, command=origin, said=bool(line))
+        from conversation.manager import ending, say
+        ending._emit(conv, "command", r, command=origin, said=bool(line))
         if line:
-            await run._publish(conv, r, batch, str(line), 0)
+            await say._publish(conv, r, batch, str(line), 0)
         else:
-            run._silent(conv, r, origin, conv.clock.now_ms())
+            say._silent(conv, r, origin, conv.clock.now_ms())
         return True
     return False
 
@@ -58,14 +58,14 @@ SHORTCUT = "shortcut"
 
 async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text: str) -> bool:
     """His words as the declared act they are verbatim (`Route.shortcut`), run as a model's call would be: reserved
-    on his entries, at its door. `ok` with its effect met (`run.met`): the act's own line (`say`) or nothing, and the run
+    on his entries, at its door. `ok` with its effect met (`act.met`): the act's own line (`say`) or nothing, and the run
     ends with origin `shortcut`. `ok` with its effect not read back: the model answers with the act and its receipt as
     a step already taken. Anything else: the model — a gateway row left `unknown` is the same operation, so a model's
     repeat is that row."""
     find = getattr(door, "shortcut", None)
     if find is None:
         return False
-    from conversation.manager import run
+    from conversation.manager import act, ending, say
     try:
         call = await guard.call(conv.em, conv.cfg, "tools", find(conv.account, text), conv.cfg.tool_ms,
                                 {"run": r.run_id})
@@ -75,7 +75,7 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
     if call is None:
         return False
     t0 = conv.clock.mono_ms()
-    result = await run._tool(conv, r, call)
+    result = await act._tool(conv, r, call)
     ms = conv.clock.mono_ms() - t0
     if result.status != "ok":
         r.door_line = ""
@@ -83,32 +83,32 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
             r.acts_refused.pop()                # tried before the model: the model's run starts clean
         if r.actions_held == ASKED_WHICH:
             r.actions_held = None               # …and its question with it: the model never read it, so it holds nothing
-        run._emit(conv, "command", r, command="shortcut_missed", tool=call.name, status=result.status, act_ms=ms)
+        ending._emit(conv, "command", r, command="shortcut_missed", tool=call.name, status=result.status, act_ms=ms)
         return False
     data = result.data if isinstance(result.data, dict) else {}
-    if not run.met(data):                       # its effect not read back: the model reads the receipt and says it
+    if not act.met(data):                       # its effect not read back: the model reads the receipt and says it
         r.door_line = ""
         r.inherited.append((call, result))      # …as a step it already took: the act is not asked for again
-        run._emit(conv, "command", r, command="shortcut_unmet", tool=call.name, done=data.get("done"), act_ms=ms)
+        ending._emit(conv, "command", r, command="shortcut_unmet", tool=call.name, done=data.get("done"), act_ms=ms)
         return False
     line = r.door_line or str(data.get("say") or "").strip()
     r.origin = SHORTCUT
-    run._emit(conv, "command", r, command=SHORTCUT, tool=call.name, said=bool(line), act_ms=ms)
+    ending._emit(conv, "command", r, command=SHORTCUT, tool=call.name, said=bool(line), act_ms=ms)
     if line:
-        await run._publish(conv, r, batch, line, 0)
+        await say._publish(conv, r, batch, line, 0)
     else:
-        run._silent(conv, r, SHORTCUT, conv.clock.now_ms())
+        say._silent(conv, r, SHORTCUT, conv.clock.now_ms())
     return True
 
 
 async def door(conv: "Conversation", r: "Running", batch: Batch, steps: int, stream) -> None:
     """An act's door answered him in its own words (its result `says: door`): that line, as is, ends the run —
     the model is asked nothing more, and the calls of the same answer it therefore never ran are named."""
-    from conversation.manager import run
+    from conversation.manager import ending, say
     from conversation.ports import ToolCall
-    run._emit(conv, "command", r, command=run.DOOR)
-    r.origin = run.DOOR
-    await run._publish(conv, r, batch, r.door_line, steps)
+    ending._emit(conv, "command", r, command=ending.DOOR)
+    r.origin = ending.DOOR
+    await say._publish(conv, r, batch, r.door_line, steps)
     skipped, unread = [], False
 
     async def drain() -> None:
@@ -120,4 +120,4 @@ async def door(conv: "Conversation", r: "Running", batch: Batch, steps: int, str
     except Exception:  # noqa: BLE001 — a provider late or failing after its act: what it would have asked is unknown
         unread = True
     if skipped or unread:
-        run._emit(conv, "command", r, command="door_skipped", tools=skipped + (["unknown"] if unread else []))
+        ending._emit(conv, "command", r, command="door_skipped", tools=skipped + (["unknown"] if unread else []))

@@ -28,7 +28,7 @@ from conversation.inbox import Inbox
 from conversation.ledger import Book
 from conversation.ledger.book import BookTx
 from conversation import guard
-from conversation.manager import focus, hold, policy, run
+from conversation.manager import ending, focus, hold, policy, run, say
 from conversation.manager import record as records
 from conversation.mouth import Device, SayEnded, SayStarted, Speaker
 from conversation.ports import (Clock, Events, Memory, Model, Mouth, Owed, Prefs, Record, Route, StaleEpoch, Stops, Store, Tasks,
@@ -284,7 +284,7 @@ class Conversation:
             elif op is Op.ACTIONS_WAIT and self.current is not None and not self.current.actions_held:
                 self.current.actions_held = PERSON_SPEAKING   # an act asked for while they speak is refused with that reason
             elif (op is Op.HOLD_FOR_VOICE and self.current is not None
-                  and run.resumed(self, self.current, o.intervention_id, o.endpoint, o.t_ms)):
+                  and say.resumed(self, self.current, o.intervention_id, o.endpoint, o.t_ms)):
                 self.current.interrupt = "resumed"      # stop it at its next checkpoint; its batch waits for that voice
                 self.current.resumed_iv = o.intervention_id
                 self._cut_wait()
@@ -332,7 +332,7 @@ class Conversation:
                 for row in self.inbox.drop_pending(self.clock.now_ms()):
                     iv = row["env"]["refs"].get("intervention_id")
                     if iv:
-                        run.close(self, f"r_{iv}", "silent", "silent", reason="stopped")
+                        ending.close(self, f"r_{iv}", "silent", "silent", reason="stopped")
             elif op is Op.BY_ID:
                 self._by_id(env)
             # RUN, FOLLOW_UP: the queue keeps it; the next pump with the manager free runs it.
@@ -359,7 +359,7 @@ class Conversation:
         """A line ended — played, cut, or unknown past its deadline: we are not speaking any more, and the pair it
         answers goes to the record with what sounded of it."""
         row = self.store.view(self.account).get("says", say_id) or {}
-        if self.state is MgrState.SPEAKING and row.get("origin") != run.COVER:   # a cover's end is not the answer's
+        if self.state is MgrState.SPEAKING and row.get("origin") != ending.COVER:   # a cover's end is not the answer's
             self.state = MgrState.IDLE
         records.heard(self, say_id)
 

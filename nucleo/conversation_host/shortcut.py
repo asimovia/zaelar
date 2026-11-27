@@ -11,7 +11,7 @@ punctuation and a leading wake word aside) — never a split, never an intent re
     the model's — and his rule does not hold it (`action_mode_now`, the call's own friction).
 
 The call is then run by the manager through the SAME gateway and doors as a model's (`before_model.taken` →
-`run._tool`): reserved on his entries, idempotent by its operation, held while he speaks. Anything else — no hit, a
+`act._tool`): reserved on his entries, idempotent by its operation, held while he speaks. Anything else — no hit, a
 check that fails, a door that does not answer `ok` — goes to the model unchanged: when in doubt, the model.
 """
 from __future__ import annotations

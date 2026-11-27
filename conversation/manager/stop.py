@@ -26,7 +26,8 @@ async def take(conv, r, order: commands.Stop, steps: list) -> bool:
     how many things it ended. A stop that ended NOTHING — no line of ours cut, the host's count zero — is handed back
     to the model (`nothing_to_stop`): it acts on what he named, never a «Stopped.» over something still running. A host
     that cannot tell (no count, late, failing) is a stop that may have worked: it stands. True when valid."""
-    from conversation.manager.run import PSEUDO, _emit
+    from conversation.manager.act import PSEUDO
+    from conversation.manager.ending import _emit
     asked = [c for c, _res in steps if c.call_id not in PSEUDO]      # a read it asked for, refused or not
     if r.ordered or r.stopped or asked:
         _emit(conv, "command", r, command="stop_refused", scope=order.scope.value,
@@ -60,7 +61,8 @@ async def stopped(conv, r) -> None:
     """The batch closes `stopped`: nothing is said — but a batch only typed gets the language's fixed minimal line
     (`stopped`), on the text channel, so a typed order is never met with nothing."""
     from conversation.manager import hold
-    from conversation.manager.run import _emit, _line, _typed_only, close
+    from conversation.manager.ending import _emit, close
+    from conversation.manager.say import _line, _typed_only
     if commands.Scope(r.stopped) in commands.SILENCES:
         hold.drop(conv, r.stopped)              # a reply waiting for his voice is never said after his stop
     now, said = conv.clock.now_ms(), False
@@ -84,7 +86,8 @@ def cut(conv, r) -> bool:
     if r.claimed or r.effect_open or r.interrupt not in ("superseded", "resumed") \
             or asyncio.current_task().uncancel() > 0:
         return False
-    from conversation.manager.run import _emit, _hold
+    from conversation.manager.ending import _emit
+    from conversation.manager.say import _hold
     _emit(conv, "command", r, command="cut_waiting", interrupt=r.interrupt)    # where it waited: no checkpoint's wait
     if r.interrupt == "resumed":
         _hold(conv, r, r.resumed_iv)
