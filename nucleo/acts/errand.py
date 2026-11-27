@@ -2,7 +2,7 @@
 
 The ONE gateway every escalation passes through: it records the intent (live status can say «still on it») and
 publishes `escalate.requested` on the bus; `nucleo.dispatch` runs the worker and delivers through `voice/proactive`
-and a `[SISTEMA]` note, then calls `finish()`. Below it, `errand_target`: which errand his words are for.
+and a `[SISTEMA]` note, then calls `finish()`.
 """
 from __future__ import annotations
 
@@ -170,20 +170,6 @@ def reset() -> None:
     """Clear the registry (tests)."""
     _tasks.clear()
     _reset_seq("escalate.task")
-
-
-# ── which errand his words are for: the brief's `errand_target` (refactor2710-06 T-03) ────────────────────────────
-# Three arms leave the turn with no verdict of their own: a message to a cluster peer, an injection into the running
-# errand and the cluster's objective. The brief answers once; each arm reads it ASYMMETRICALLY
-# agreeing runs, a sure contrary verdict vetoes, an unsure one asks which,
-# and no verdict (an old brief, no worker running) keeps the arm's own deterministic route — never a new question.
-TARGET_KEY = "errand_target"
-_TARGETS = (
-    ("running_errand", "his words are for the errand that is RUNNING now: a correction, a detail, a «yes» it asked for"),
-    ("cluster_peer", "his words are a message for a PEER of the cluster (another agent or person in it)"),
-    ("cluster_objective", "his words change the cluster's shared OBJECTIVE"),
-    ("none", "his words are for none of these: a new order, a question, small talk"),
-)
 
 
 CLASS_KEY = "errand_class"

@@ -219,7 +219,7 @@ from nucleo.dispatch import session_steps as _dss  # noqa: E402 — V2-778 F1, r
 async def _a_slot(_d, key, rec, answered: bool = False):
     """Where a commission waits until it may RUN, said the way the operator should see it, and its silence counted only
     from when it runs (the loop's stuck clock reads it). HIS commission is a task of the queue: it waits for its TURN —
-    one worker at a time, in order, his «it's urgent» first (`nucleo/queue/lanes`). An internal one (memory, dev) is
+    as many at a time as its lane is wide, in the queue's order (`nucleo/queue/lanes`). An internal one (memory, dev) is
     not a task: it waits only for measured room (`workers/envelope`), as before."""
     from nucleo.queue import lanes
     from nucleo.switchboard import held as _h            # V2-935: the record says NOT started while it waits

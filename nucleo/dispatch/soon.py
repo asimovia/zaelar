@@ -39,7 +39,7 @@ def his_words_may_reach_an_errand() -> bool:
 
 def relay_his_words(which: str, words: str) -> bool:
     """THE door for HIS sentence into a running errand, whatever the route (the steer, the promise's refinement, the
-    model's `send_to_worker`, part by part, a refinement escalation): refused when a card owns the turn — the ONE owner
+    manager's `task_say`, part by part, a refinement escalation): refused when a card owns the turn — the ONE owner
     rule (`his_words_may_reach_an_errand`, V2-831 T-19). True when it was sent. Our own notes to a worker use `inject_soon`."""
     from nucleo import dispatch
     if not his_words_may_reach_an_errand():
