@@ -43,12 +43,15 @@ def ran(door, monkeypatch):
 
     async def _rerun(uid, entry, text, choice=None):
         got.append(text)
+        from nucleo.cli.worker_api_answer import decision    # the door's one read, on its entry, as the real re-run's
+        from nucleo.request import inline_answer
+        inline_answer._decided(uid, entry, decision(str(entry.get("question") or ""), text, choice, entry.get("options")))
         from nucleo import circuit                 # the door's echo ends the row, as the real re-run's does
         circuit.settle(row=uid, state="done", outcome="ran")
         return {"ok": True}
     from nucleo.request import inline_ask
     monkeypatch.setattr(inline_ask, "rerun", _rerun)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: asyncio.run(worker_api.answer(a, t, choice=c)))
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
     return got
 
 
@@ -76,8 +79,8 @@ def test_words_that_are_not_its_answer_and_the_models_yes_run_nothing(ran, monke
 def test_his_declared_yes_runs_it_and_a_no_closes_it(ran, monkeypatch, wid, action, lang):
     _lang(monkeypatch, lang)
     p = _question(wid, action)
-    assert _say_to(p, YES[lang], monkeypatch, **{"is": "yes"}).status == "ok"
-    assert ran == [{"es": "Sí", "en": "Yes"}[lang]], (wid, action, ran)
+    assert _say_to(p, YES[lang], monkeypatch).status == "ok"
+    assert ran == [YES[lang]], (wid, action, ran)                     # his words, as he said them (P4: no pick)
     q = _question(wid, action)
-    assert _say_to(q, NO[lang], monkeypatch, **{"is": "no"}).status == "ok"
-    assert ran[1:] == ["No"], "a no is delivered as the declared no: nothing it held runs"
+    assert _say_to(q, NO[lang], monkeypatch).status == "ok"
+    assert ran[1:] == [NO[lang]], "his no, as he said it: nothing it held runs"

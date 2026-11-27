@@ -34,7 +34,8 @@ def answered(text: str) -> str | None:
     """His words ARE one of the two declared answers (`consent_ask.declared_answer`) of the OPEN consent question he
     was told last (`asked_last.last`): the host delivers them to that row through the one answer door
     (`switchboard.act.deliver`, as `task_say` would) before any model, and the line said is the acknowledgement
-    `task_say` gets (`cover.cover_line`); the act's own result comes through its door. None — no such question, other
+    `task_say` gets — on our own one-step question, the receipt of what it did (P4), else the acknowledgement
+    (`cover.cover_line`). None — no such question, other
     words, or the door did not take them — and the model answers, as always (V2-950 P6: a bare «yes» the model
     re-routed into the act asked the same question four times)."""
     from nucleo.circuit import asked_last, asker
@@ -45,8 +46,9 @@ def answered(text: str) -> str | None:
         if p.get("state") != board.WAITING or entry.get("consent") != "ask_consent" or not asked_last.last(p["ask_id"]):
             continue
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
-        if verdict is None or not act.deliver(p, text, verdict, proven=True):
+        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S if entry.get("inline") else 0):
             return None
-        from nucleo.conversation_host import cover
-        return cover.cover_line(text, "task_say")
+        from nucleo.conversation_host import acts_widget, cover   # its own one-step act: what it did, as task_say says it
+        return acts_widget.ran_line(acts_widget.ran(str(p["key"]), entry, verdict), entry, text) if entry.get(
+            "inline") else cover.cover_line(text, "task_say")
     return None

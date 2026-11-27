@@ -319,6 +319,9 @@ class LangSpec:
     acted_done: str = ""
     acted_removed: str = ""
     acted_unconfirmed: str = ""
+    acted_running: str = ""        # P4: his yes is running past the answer's wait — said under way, its receipt later
+    acted_declined: str = ""       # P4: his no — nothing was done
+    acted_already: str = ""        # P5: nothing was left to go — it already was so
     acted_undo: str = ""
     acted_what: str = ""
     # PROACTIVE DELIVERY (finding 2026-07-23: nucleo/pulse/loop.py, nucleo/pulse/sparks.py, and connectors/messaging/notify.py

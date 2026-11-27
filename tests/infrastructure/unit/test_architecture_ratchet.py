@@ -1737,3 +1737,9 @@ _PACKAGE_CEILINGS["widgets"] += 12            # same: ONE count, the widget's ow
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3   # same: a count of 0 answers `{"outcome": "already", "done": "met"}` with no row (`acts_widget._ask`)
 _PACKAGE_CEILINGS["nucleo/cli"] += 24         # same: `_run_retained` counts again and a re-ask resumes nothing (+9); «his yes runs the retained act» moved by concern to `worker_api_retained.py` so `worker_api_answer` stays under the 300-line file line (+15, its header)
 _TOTAL_MAX += 71     # same, measured
+_PACKAGE_CEILINGS["conversation"] += 3    # 2026-11-27 (V2-950 P4, 2.1885): no cover said before an answer to our own question (`Config.cover_never_before`, the host's data)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 76   # same: `task_say` on our own one-step question waits for the answer door and says what ran (`acts_widget.ran`/`ran_line`, the host's exact-answer path too); `done` only from what the act attests (its receipt's, else its row's verdict), `started` while running or handed on, P5's `asked_again` (its question, by its gate) and `already`, no decision → the question back; the owed receipt after «under way» (`_owed`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5      # same: «under way» vs «ended», decided under one lock (`waits.said_under_way`/`ended`), so its receipt is owed once
+_PACKAGE_CEILINGS["nucleo/request"] += 9      # same: the answer door's ONE read of his answer is kept on its entry before anything runs (`inline_answer._decided`)
+_PACKAGE_CEILINGS["nucleo/cli"] += 4          # same: the answer door waits for what ran (`answer_soon(wait=)`) and leaves the owed receipt when it ends
+_TOTAL_MAX += 110    # same, measured

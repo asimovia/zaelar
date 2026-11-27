@@ -234,3 +234,61 @@ def receipt(card: str, res: dict, ok: bool) -> dict:
     return out
 
 
+def ran(key: str, asked: dict, verdict: str = "") -> dict:
+    """What his answer to a one-step question of ours did, from the answer door's own record (P4): the decision it took
+    (`decision`; `verdict`, the host's proof, P6) — none, and the question is handed back, never «not done»; his no —
+    nothing was done (`cancelled`); the same row asking again (P5) — its new question, said by its gate; his yes — the
+    act's receipt and the `done` the ACT attests (its receipt's, else its row's verdict), `started` while it still runs
+    or was handed on, else `unverifiable`: never `met` deduced from `ok` (CRIT-CT18)."""
+    from nucleo.circuit import asker, ledger, waits
+    art = asker.artefact(key)
+    if art.get("ask_id") and str(art["ask_id"]) != str(asked.get("ask_id") or "") and art.get("state") == "pending":
+        return {"asked": str(art.get("question") or ""), "ask_id": str(art["ask_id"]), "says": "door",
+                "answers": list(art.get("options") or [])}      # its count changed: the same row asks again (P5)
+    decided = verdict or str(art.get("decision") or "")
+    if decided not in ("yes", "no"):
+        return {"asked": str(asked.get("question") or ""), "ask_id": str(asked.get("ask_id") or ""), "says": "door",
+                "answers": list(asked.get("options") or [])}
+    if decided == "no":
+        return {"answered": "no", "done": "cancelled"}
+    res = art.get("result")
+    if res is None and art.get("state") == waits.APPROVED and waits.said_under_way(str(asked.get("ask_id") or ""),
+                                                                                   _owed(key, asked)):
+        return {"answered": "yes", "done": "started"}
+    res = asker.artefact(key).get("result") if res is None else res      # it ended meanwhile: what it left
+    if isinstance(res, dict) and res.get("outcome") == "already":
+        return {"answered": "yes", "outcome": "already", "done": "met"}
+    if isinstance(res, dict) and (res.get("worker") or res.get("relayed_to")):
+        return {"answered": "yes", "done": "started"}                      # handed on: it runs there
+    inner = res.get("result") if isinstance(res, dict) and isinstance(res.get("result"), dict) else res
+    inner = inner if isinstance(inner, dict) else {}
+    ok = inner.get("ok", True) is not False and not inner.get("error")
+    card = str((asked.get("retained") or {}).get("widget") or "")
+    row = ledger.store().task_get(key) or {}
+    done = str(inner.get("done") or row.get("verdict") or "unverifiable")
+    return {"answered": "yes", "ran": receipt(card, inner, ok), "done": done}
+
+
+def _owed(key: str, asked: dict):
+    """The receipt owed for an act said «under way»: left ONCE, when it ends, in the owed ledger (`notices`, keyed by
+    its question: one attempt), in the language of his answer."""
+    from nucleo.conversation_host import routing
+    near = routing.said()
+
+    async def owed() -> None:
+        from nucleo.pulse import notices
+        line = ran_line(ran(key, asked, "yes"), asked, near)
+        await notices.notify("zaelar", line, key=f"answer_ran:{asked.get('ask_id') or key}", task_id="", kind="info")
+    return owed
+
+
+def ran_line(ran: dict, asked: dict, near: str) -> str:
+    """The receipt of his answer, worded as any act that landed (`Words.acted`): what the host says when it took his
+    exact answer itself (P6), as `task_say`'s reply says it."""
+    from nucleo.conversation_host.words import PackWords
+    ret = asked.get("retained") or {}
+    if ran.get("asked"):
+        return str(ran["asked"])                       # no act to tell: the question, said again
+    act = {"act": "widget_action", "args": {"widget": ret.get("widget"), "action": ret.get("action")},
+           "data": {**(ran.get("ran") or {}), "done": ran.get("done"), "outcome": ran.get("outcome")}}
+    return PackWords().acted([act], near)

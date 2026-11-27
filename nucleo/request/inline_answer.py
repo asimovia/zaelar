@@ -53,6 +53,7 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         if not inline_ask.take(str(entry.get("ask_id") or "")):
             return None
         yes = said == "yes"
+        _decided(uid, entry, said)
         from nucleo import circuit
         if not yes:
             circuit.settle(row=uid, state="cancelled", outcome="he did not confirm it")
@@ -82,6 +83,7 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         # his answer is the candidate the screen chose — `#0` yes, `#1` no — or a reply that IS one of the two
         from nucleo.cli.worker_api_answer import decision
         yes = decision(str(entry.get("question") or ""), text, choice, entry.get("options")) == "yes"
+        _decided(uid, entry, "yes" if yes else "no")
         payload = dict(retained.get("payload") or {}) if yes else None
         if payload is None:
             from nucleo import circuit
@@ -109,3 +111,10 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     return await data_ops.dispatch_and_report(wid, action, payload, row=uid,
                                               text=str(row.get("goal") or row.get("title") or ""))
 
+
+def _decided(uid: str, entry: dict, said: str) -> None:
+    """His ONE read answer, on its entry before anything runs (`decision`: yes | no): what the turn says reads it,
+    never his words again (V2-950 P4). No field — the door took no decision, and the question is handed back."""
+    from nucleo.circuit import asker
+    entry["decision"] = said
+    asker.keep(uid, entry)

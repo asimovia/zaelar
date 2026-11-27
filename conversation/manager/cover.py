@@ -42,7 +42,7 @@ async def say(conv: "Conversation", r: "Running", hint: str) -> None:
     the answer before it (`hint`: that tool). By voice only, on a device the reply would speak on, never over his open
     voice, never in a run being stopped. A turn with no tool has none — a late first token is not work (2026-11-21: «Vaya.»
     heard «Vale…» and then nothing). The host's choice waits at most `cover_pick_ms`: late, nothing is said."""
-    if r.covered or r.interrupt is not None or r.cover is None:
+    if r.covered or r.interrupt is not None or r.cover is None or hint in conv.cfg.cover_never_before:
         return
     r.covered = True
     device = conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint))

@@ -205,6 +205,33 @@ def expired_waits(now: float | None = None) -> list[dict]:
 APPROVED = "approved"
 
 
+#: An answer whose act was said «under way» before it ended (V2-950 P4): its end is owed ONCE, by the answer door. One
+#: lock decides which came first — the turn saying «under way», or the act ending — so the receipt is never lost nor twice.
+_UNDER_WAY: dict[str, object] = {}
+_ENDED: set[str] = set()
+_LOCK = __import__("threading").Lock()
+
+
+def said_under_way(ask_id: str, owed) -> bool:
+    """The turn is about to say the act of `ask_id` is under way: True — its end is owed (`owed`, an async callable that
+    leaves the receipt); False — it has already ended, and the turn reads its result instead."""
+    with _LOCK:
+        if ask_id in _ENDED:
+            return False
+        _UNDER_WAY[ask_id] = owed
+        return True
+
+
+def ended(ask_id: str):
+    """The act of `ask_id` has ended (its result is on the row): what is owed for it, if the turn said «under way»."""
+    with _LOCK:
+        _ENDED.add(ask_id)
+        if len(_ENDED) > 256:
+            _ENDED.clear()
+            _ENDED.add(ask_id)
+        return _UNDER_WAY.pop(ask_id, None)
+
+
 def mark(uid: str, e: dict, state: str) -> None:
     """His answer on the row: `approved` before its act runs, `answered` after — unless the act asked again (a new one)."""
     from nucleo.circuit import asker

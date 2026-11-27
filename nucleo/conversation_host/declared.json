@@ -764,7 +764,7 @@
    "act": "errand.answer", "done_when": {"started": "his words are handed to the task: it reads them and tells him how it ends"},
    "door": "task",
    "op": "say",
-   "about": "his words to an open task, by its #number in OPEN — several numbers when they are for several (#3 #5), or all for every task that waits on a question («yes to all») — or to one that ENDED, by the #number OPEN or TIMELINE gives it, ONLY when he asks for it again or confirms it (that brings the same task back with what it kept; a question about how it ended you answer yourself from TIMELINE and it reopens nothing) — only when they are about what that task DOES: they answer its question, authorize or refuse it, give or change a fact of it. You only hand them over: the task reads them, asks him what it needs and tells him how it ended. is: yes or no ONLY when he answers a question YOU asked him for a one-step action of yours (not a task's own question: a task reads its answer itself). A remark about you, a question about how it is going, a greeting or something new are NOT for it. In doubt, do not use this: answer him yourself",
+   "about": "his words to an open task, by its #number in OPEN — several numbers when they are for several (#3 #5), or all for every task that waits on a question («yes to all») — or to one that ENDED, by the #number OPEN or TIMELINE gives it, ONLY when he asks for it again or confirms it (that brings the same task back with what it kept; a question about how it ended you answer yourself from TIMELINE and it reopens nothing) — only when they are about what that task DOES: they answer its question, authorize or refuse it, give or change a fact of it. You only hand them over: the task reads them, asks him what it needs and tells him how it ended. A remark about you, a question about how it is going, a greeting or something new are NOT for it. In doubt, do not use this: answer him yourself",
    "schema": {
     "type": "object",
     "required": [
@@ -776,8 +776,7 @@
      },
      "text": {
       "type": "string"
-     },
-     "is": {"type": "string", "enum": ["yes", "no"]}
+     }
     }
    }
   },
@@ -886,6 +885,7 @@
    "wait": ["a2a_connect", "connect_cluster"],
    "short": ["task_say"]
   },
+  "never_before": ["task_say"],
   "fields": {
    "short": "fillers",
    "act": "fillers_action",

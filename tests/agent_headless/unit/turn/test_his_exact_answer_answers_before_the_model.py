@@ -52,7 +52,7 @@ def lang(request, monkeypatch):
 def door(monkeypatch):
     """The answer door's last step (it hands the answer to the server loop): recorded, nothing else replaced."""
     got: list = []
-    monkeypatch.setattr(worker_api, "answer_soon", lambda ask_id, text, choice=None: got.append((ask_id, text)) or True)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda ask_id, text, choice=None, **_k: got.append((ask_id, text, choice)) or True)
     return got
 
 
@@ -75,7 +75,7 @@ def test_his_exact_answer_is_delivered_to_that_row_before_the_model(lang, door, 
     ask_id = _asked(wid, action)
     line = routing.answered(SAID[lang][answer])
     assert line, "his exact answer to the open question went to the model"
-    assert door == [(ask_id, ANSWERS[lang][answer])], door
+    assert door == [(ask_id, SAID[lang][answer], answer)], door   # his words, with the host's proof as the pick
 
 
 def test_other_words_or_no_question_he_heard_go_to_the_model(lang, door):
@@ -145,7 +145,7 @@ def test_a_host_taken_yes_is_approved_before_its_act_runs_and_a_second_runs_noth
         ran.append((wid, action))
         return {"ok": True}
     monkeypatch.setattr(data_ops, "dispatch_and_report", _dispatch)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: asyncio.run(wa.answer(a, t, choice=c)))
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, choice=None, **_k: asyncio.run(wa.answer(a, t, choice=c if c is not None else choice)))
     assert routing.answered(SAID[lang][0]), "the host did not take his exact yes"
     assert ran == [("agenda", "clear_all")] and states == [waits.APPROVED], (ran, states)
     routing.answered(SAID[lang][0])
@@ -174,7 +174,7 @@ def test_the_acknowledgement_noted_before_the_answer_lands_never_loses_the_yes(w
         return {"ok": True}
     monkeypatch.setattr(data_ops, "dispatch_and_report", _dispatch)
     monkeypatch.setattr(worker_api, "answer_soon",
-                        lambda a, t, c=None: later.append((a, t, c)) or wa.refusal(a, t, c) == "")   # runs later
+                        lambda a, t, c=None, choice=None, **_k: later.append((a, t, c if c is not None else choice)) or wa.refusal(a, t, later[-1][2]) == "")   # runs later
     assert routing.answered(SAID[lang][0]), "the host did not take his exact yes"
     import time as _t
     now = _t.monotonic()

@@ -6,6 +6,7 @@ asked by id (`worker_api_resume`), and its worker reads them. Every name of the 
 """
 from __future__ import annotations
 
+import concurrent.futures
 import time
 
 from nucleo import consequence as _consequence
@@ -126,6 +127,8 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
             _keep(uid, e)
             return False
         waits.mark(uid, e, "answered")
+        if (owed := waits.ended(str(e.get("ask_id") or corr_id))):
+            await owed()                         # said «under way»: its receipt, once, in the owed ledger (P4)
         return True
     if e.get("remote"):                        # a network agent's job asked it: his answer goes back to THAT job
         import asyncio
@@ -180,7 +183,7 @@ async def answer_task(uid: str, ask_id: str, text: str) -> bool:
 
 
 @_consequence.door("worker.answer", neutral=False)
-def answer_soon(ask_id: str, text: str, choice: int | None = None) -> bool:
+def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0) -> bool:
     """Fire-and-forget onto the server loop, from the FlashBrain's job thread: answer the question the turn's verdict
     ROUTED here (`nucleo/switchboard`). True if the question was open AND its answer will be taken — the same reading the
     answer door makes (`refusal`): an answer it would refuse is never reported bound, and a spent question is said
@@ -194,10 +197,11 @@ def answer_soon(ask_id: str, text: str, choice: int | None = None) -> bool:
 
         from nucleo import dispatch
         loop = getattr(dispatch, "_LOOP", None)
-        if loop is not None:
-            asyncio.run_coroutine_threadsafe(_m.answer(ask_id, text, choice=choice), loop)
-        else:
-            asyncio.ensure_future(_m.answer(ask_id, text, choice=choice))
+        if loop is not None:                   # `wait`: the turn that answers waits for what ran (P4), from its thread
+            fut = asyncio.run_coroutine_threadsafe(_m.answer(ask_id, text, choice=choice), loop)
+            late = bool(wait) and not concurrent.futures.wait([fut], wait).done
+            return True if not wait or late else bool(fut.result())   # past `wait` it still runs: under way, never lost
+        asyncio.ensure_future(_m.answer(ask_id, text, choice=choice))
         return True
     except Exception as e:  # noqa: BLE001
         _note(e)
