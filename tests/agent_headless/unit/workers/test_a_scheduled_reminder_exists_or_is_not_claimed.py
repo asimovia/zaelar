@@ -231,7 +231,9 @@ def test_la_TERCERA_puerta_al_scheduler_normaliza_como_las_otras_dos(agenda, mon
     monkeypatch.setattr(scheduler, "create", _spy, raising=False)
     out = _act({"when": "mañana a las 9", "prompt": "el jueves tengo que renovar el seguro del coche"})
     assert out.get("ok"), out
-    assert creados and creados[0].startswith("AVISA al operador"), creados
+    from i18n import langs
+    head = langs.words("agenda.notice_prompt").split("{what}")[0]    # the pack's line, in the active language (B4)
+    assert creados and creados[0].startswith(head), creados
 
 
 def test_y_un_prompt_que_YA_es_una_orden_al_agente_no_se_toca(agenda, monkeypatch):

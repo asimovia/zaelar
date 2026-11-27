@@ -1654,3 +1654,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 5   # same: the mouth notes eve
 _TOTAL_MAX += 15     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-27 (V2-950 B1, 4.662): a task edit that finds no row asks which, with its list's rows (`agenda/tasklists`)
 _TOTAL_MAX += 2      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 6        # 2026-11-27 (V2-950 B3, B4): `add_reminder` names its entry and returns its id; a loose notice's instruction is the language pack's line (`agenda/notice`)
+_TOTAL_MAX += 6      # same, measured

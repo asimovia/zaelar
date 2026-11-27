@@ -500,6 +500,7 @@
   },
   "remind_prompt": "Remind the operator: «{title}» on {date}.",
   "remind_prompt_at": "Remind the operator: «{title}» on {date} at {time}.",
+  "notice_prompt": "Notify the operator, it is the reminder they asked for: {what}",
   "when": {
    "months": [
     "january",

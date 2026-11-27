@@ -23,8 +23,9 @@ from loguru import logger
 
 #: How soon a notice rings when the instant he gave already passed today.
 SOON_S = 300
-#: The head of the instruction a notice's job carries (the agent reads it when it fires).
-_NOTIFY = "AVISA al operador"
+#: The instruction a notice's job carries (the agent reads it when it fires): the language pack's line
+#: (`agenda.notice_prompt`), never a sentence fixed here (V2-950 B4).
+_PROMPT = "agenda.notice_prompt"
 _UNITS = {"D": 86400, "H": 3600, "M": 60, "S": 1}
 
 
@@ -83,10 +84,13 @@ def bound(payload: dict, now: _dt.datetime | None = None) -> dict:
 
 def prompt_for(payload: dict) -> str:
     """What the job hands the agent when it fires: an instruction to NOTIFY, carrying what he asked to be told."""
+    from i18n import langs
     what = str((payload or {}).get("commitment") or "").strip()
-    if not what or what.startswith(_NOTIFY):
+    heads = {str(langs.words(_PROMPT, code) or "").split("{what}")[0].split(",")[0].strip().casefold()
+             for code in langs.LANGUAGES}         # its first clause, in any language: «avisa al operador…»
+    if not what or any(h and what.casefold().startswith(h) for h in heads):
         return what                                  # already our own instruction: never wrapped twice
-    return f"{_NOTIFY}, es el recordatorio que te pidió: {what}"[:300]
+    return str(langs.words(_PROMPT, default="{what}")).format(what=what)[:300]
 
 
 def schedule(create, data: dict) -> tuple[dict, str]:
@@ -185,6 +189,9 @@ def _a_add_reminder(action, payload, db, _extra) -> dict:
         return {"ok": False, "verdict": "asked", "say": "widgets.agenda.notice_when",     # the question is the card's
                 "error": "no moment to ring at: give notice_at (or a date and a time that are a day and an hour)"}
     from nucleo.pulse import scheduler as _sched
-    r, verdict = schedule(_sched.create, {**p, "prompt": p.get("commitment") or p.get("prompt") or ""})
+    what = str(p.get("commitment") or p.get("prompt") or "")
+    name = str(p.get("name") or what).strip()[:80]       # its entry is named by what he asked (V2-950 B3)
+    r, verdict = schedule(_sched.create, {**p, "prompt": what, "name": name})
     return {"ok": bool(r.get("ok")), "verdict": verdict, "display": r.get("display") or "",
+            **({"id": r["id"], "name": name} if r.get("ok") and r.get("id") else {}),   # the entry, to move or cancel
             **({} if r.get("ok") else {"error": r.get("error") or "not scheduled"})}
