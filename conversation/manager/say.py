@@ -15,7 +15,7 @@ from conversation.mouth import Device, choose
 from conversation.composer.compose import BARGE
 from conversation.ports import RELIEVED
 from conversation.types import EnvelopeKind, MgrState
-from conversation.manager.ending import COVER, FAILURE, LISTENING, REPLY, RESTATED, _Stop, _emit, _grace, close
+from conversation.manager.ending import COVER, DOOR, FAILURE, LISTENING, REPLY, RESTATED, _Stop, _emit, _grace, close
 
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
@@ -182,7 +182,7 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
     say_id = await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=text, channels=reply.channels,
                            endpoint=r.ctx.endpoint, trace=r.trace,
                            iv=next(iter(r.ctx.batch.values())).refs.intervention_id if r.ctx.batch else None,
-                           origin=r.origin)
+                           origin=r.origin, asks=r.door_asks if r.origin == DOOR else "")
     _arrived_said(conv, r)
     lost = r.origin == FAILURE                  # «I lost that» said in place: told, and still a failure (as `_fail`)
     for req in r.requests:

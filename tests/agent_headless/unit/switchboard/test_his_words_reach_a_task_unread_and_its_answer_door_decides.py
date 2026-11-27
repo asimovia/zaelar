@@ -203,7 +203,7 @@ def test_words_a_question_did_not_take_come_back_with_the_question(door, monkeyp
     p = {"key": "b0-9", "dispatch": "", "title": "delete the widget Trips", "state": board.WAITING,
          "question": "Shall I delete the widget Trips?", "ask_id": ask, "since": 1}
     r = _say_to(p, "ok, delete it", monkeypatch)
-    assert r.status == "failed" and r.data["delivered"] is False and r.data["question"] == p["question"]
+    assert r.status == "failed" and r.data["delivered"] is False and r.data["asked"] == p["question"]
 
 
 # ── whoever drives the act reads the answer to its question ─────────────────────────────────────────────────────
@@ -233,7 +233,7 @@ def test_the_managers_pick_decides_its_own_one_step_question_under_the_same_boun
     assert taken == ["Yes"], "delivered as the question's declared answer"
     _held("b0-2", "Shall I send «On my way» to Wren?")               # another question of ours came after it
     r = _say_to(p, "Yes.", monkeypatch, **{"is": "yes"})
-    assert r.status == "failed" and r.data["question"] == p["question"] and r.data["answers"] == ["Yes", "No"]
+    assert r.status == "failed" and r.data["asked"] == p["question"] and r.data["answers"] == ["Yes", "No"]
 
 
 def test_a_parked_errand_keeps_words_its_start_question_did_not_take(door, monkeypatch):

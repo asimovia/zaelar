@@ -238,7 +238,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     order = commands.parse(ev)
                     r.reading = getattr(order, "complete", r.reading)     # its last reading of his thought
                     _emit(conv, "command", r, command=ev.name, complete=getattr(order, "complete", None),
-                          later=getattr(order, "later", None), not_his=getattr(order, "not_his", None),
+                          later=getattr(order, "later", None), offers=getattr(order, "offers", None), not_his=getattr(order, "not_his", None),
                           derived=sum(c.derived for c in getattr(order, "claims", ())),
                           unclaimed=ev.args.get(UNCLAIMED))
                     r.unclaimed = int(ev.args.get(UNCLAIMED) or 0)

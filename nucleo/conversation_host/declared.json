@@ -299,7 +299,7 @@
    "act": "errand.open", "done_when": {"started": "a task opens: its end state is its row's, judged at its ending"},
    "door": "task",
    "op": "start",
-   "about": "is what he asks ONE action not marked (task), or a read? then that; anything else is a task, however simple it looks: start it with his words and the worker does all of it (it finds who and what, asks once, acts, ends), never begin it here; it runs apart and you are told when it ends; one call per thing he asks; something already in OPEN is that task's (task_say), not a new one; kind: the work it is (web: done ON a site), class: what it does in the world, surface: what he will look at; widget and action: the NAME of a declared action marked (task) it is, never its values",
+   "about": "is what he asks ONE action not marked (task), or a read? then that; anything else is a task, however simple it looks: start it with his words and the worker does all of it (it finds who and what, asks once, acts, ends), never begin it here; it runs apart and you are told when it ends; one call per thing he asks; something already in OPEN is that task's (task_say), not a new one; kind: the work it is (web: done ON a site), class: what it does in the world, surface: what he will look at; widget and action: the NAME of a declared action marked (task) it is, never its values; ask: to OFFER work he did not order, the question he answers",
    "schema": {
     "type": "object",
     "required": [
@@ -322,6 +322,9 @@
       "type": "string"
      },
      "action": {
+      "type": "string"
+     },
+     "ask": {
       "type": "string"
      }
     }

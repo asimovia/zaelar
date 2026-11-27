@@ -37,7 +37,7 @@ def test_a_line_of_ours_of_another_turn_in_between_takes_the_yes(ran, monkeypatc
     p = _question(wid, action)
     _another_turns_line(lang)
     r = _say_to(p, YES[lang], monkeypatch, **{"is": "yes"})
-    assert ran == [] and r.status == "failed" and "still open" in r.data["do"], (wid, action, r.data)
+    assert ran == [] and r.status == "failed" and r.data["says"] == "door", (wid, action, r.data)
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
@@ -47,7 +47,7 @@ def test_after_a_restart_the_yes_runs_nothing_until_it_is_asked_again(ran, monke
     p = _question(wid, action)
     asked_last.reset()                                          # a restart: nothing is known of what he was told
     r = _say_to(p, YES[lang], monkeypatch, **{"is": "yes"})
-    assert ran == [] and r.status == "failed" and r.data["question"] == p["question"], (wid, action, r.data)
+    assert ran == [] and r.status == "failed" and r.data["asked"] == p["question"], (wid, action, r.data)
     assert _say_to(p, YES[lang], monkeypatch, **{"is": "yes"}).status == "ok" and len(ran) == 1, "asked again: it runs"
 
 

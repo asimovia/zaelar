@@ -36,6 +36,7 @@ TYPED_TO_YOU = "a line typed to you is addressed to you: reply to it"
 
 
 LATER = "work is started only by its call: call the act or start_task now, or reply with only what was done"
+OFFER = "an offer of work is its call: start_task with ask (the question he answers), or reply without offering"
 
 
 #: the source of an evidence built from his own entries
@@ -62,26 +63,33 @@ def _order_text(text: str) -> bool:
     return str(text or "").strip().casefold().startswith(ORDER_TEXT)
 
 
+def _unsayable(cmd) -> tuple[str, str] | None:
+    """A reply that can never be said, with why and what the model is told: no words he would hear (`empty_reply`), or
+    an order written as its words (`order_as_text`)."""
+    if isinstance(cmd, commands.Reply) and not str(cmd.text or "").strip():
+        return "empty_reply", EMPTY
+    if isinstance(cmd, commands.Reply) and _order_text(cmd.text):
+        return "order_as_text", AS_TEXT
+    return None
+
+
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
-    if isinstance(cmd, commands.Reply) and not str(cmd.text or "").strip():
-        _emit(conv, "command", r, command="empty_reply")        # an answer he would not hear: never published
+    if (unsaid := _unsayable(cmd)) is not None:      # an answer he would not hear, or our protocol's words: never said
+        _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
-            steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": EMPTY})))
+            steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": unsaid[1]})))
             return False
-        if not await _say_lost(conv, r, batch, steps, "empty_reply"):
-            _silent(conv, r, "empty_reply", now)
+        if not await _say_lost(conv, r, batch, steps, unsaid[0]):
+            _silent(conv, r, unsaid[0], now)
         return True
-    if isinstance(cmd, commands.Reply) and _order_text(cmd.text):
-        _emit(conv, "command", r, command="order_as_text")    # his line would be our protocol's words: never said
-        if not last_try:
-            steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": AS_TEXT})))
-            return False
-        if not await _say_lost(conv, r, batch, steps, "order_as_text"):
-            _silent(conv, r, "order_as_text", now)
-        return True
+    if isinstance(cmd, commands.Reply) and cmd.offers and not last_try and not any(
+            isinstance(x.data, dict) and x.data.get("asked") for _, x in steps):   # offered in prose: handed back ONCE
+        _emit(conv, "command", r, command="offer_unasked")
+        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": OFFER})))
+        return False
     if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and ("started" in x.data or x.data.get("done") == "started") for _, x in steps):
         _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act whose receipt says `started` is)
         if not last_try:

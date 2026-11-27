@@ -72,6 +72,11 @@ def _start(args: dict) -> ToolResult:
         return ToolResult("failed", {"reason": "no_request"})
     if (direct := direct_instead(args)) is not None:
         return direct
+    if ask := str(args.get("ask") or "").strip():          # our OFFER: parked on its row, his yes starts it `offered`
+        from nucleo.dispatch import confirm
+        ask_id = confirm.remember_offer(request, context=errand_context(args), question=ask[:200])
+        return ToolResult("ok", {"asked": ask[:200], "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
+            if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
     tid = errand.escalate_to_slowbrain(request, context=errand_context(args))
     if not tid:
         return ToolResult("rejected", {"reason": "the errand door did not start it (refused, parked or stopped)"})
@@ -229,9 +234,9 @@ def _say_one(which: str, args: dict) -> ToolResult:
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
     from nucleo.circuit import asked_last, asker
     asked_last.said_now(str(p.get("ask_id") or ""))      # handed back to be said again in THIS turn (C1)
-    return ToolResult("failed", {**out, "question": p["question"],
-                                 "answers": list(asker.artefact(str(p.get("key") or "")).get("options") or []),
-                                 "do": "it is still open: say the question to him again"})
+    return ToolResult("failed", {**out, "asked": p["question"], "ask_id": str(p.get("ask_id") or ""), "says": "door",
+                                 "answers": list(asker.artefact(str(p.get("key") or "")).get("options") or [])})
+    # still open: the gate says its question again, tied to its row — never an instruction to the model to say it
 
 
 def _reopen_it(row: dict, words: str) -> ToolResult:

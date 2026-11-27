@@ -252,6 +252,7 @@ class SayOrder:
     lang: str = ""
     notice_key: str | None = None     # this line says a line owed (`Owed`): its outcome goes back to that ledger
     origin: str = ""                  # where it came from (`says.origin`): a COVER answers nothing
+    asks: str = ""                    # the question of his yes this line IS (its row's `ask_id`): the mouth notes it said
 
 
 @dataclass(frozen=True)

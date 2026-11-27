@@ -116,12 +116,13 @@ def _asked(wid: str, action: str, payload: dict | None, question: str, more: dic
     """An act of the manager that waits for his yes: its question on its row through the one consent entry
     (`consent_ask.ask_consent`) — the same act asked again is the question that already waits — or, with no row to
     hold it, nothing is asked and nothing runs. The one receipt of every such act (a card's, a card's delete or restore,
-    a cluster's)."""
+    a cluster's): its question is the line the gate says (`says: door`), tied to its row (`ask_id`) — the model words
+    nothing about an act that waits."""
     from nucleo.request import consent_ask
-    row, _ask_id = consent_ask.ask_consent(wid, action, payload, question, **kw)
+    row, ask_id = consent_ask.ask_consent(wid, action, payload, question, **kw)
     if not row:
         return ToolResult("failed", {"reason": "no_row_to_ask_on"})
-    return ToolResult("ok", {"asked": question, "waits_for": "his yes", **(more or {})})
+    return ToolResult("ok", {"asked": question, "ask_id": ask_id, "says": "door", "waits_for": "his yes", **(more or {})})
 
 
 def _which(ids: list[str]) -> ToolResult:
@@ -333,7 +334,7 @@ def _unsaid(got: ToolResult) -> ToolResult:
     from dataclasses import replace
     data = getattr(got, "data", None)
     if not isinstance(data, dict) or data.get("done") in (None, "met") or data.get("says") in (COVER, SOUND) \
-            or not ({"say", "says"} & set(data)):
+            or data.get("asked") or not ({"say", "says"} & set(data)):   # a question of his yes: the gate says it
         return got
     return replace(got, data={k: v for k, v in data.items() if k not in ("say", "says")})
 
