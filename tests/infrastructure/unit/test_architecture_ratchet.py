@@ -1698,3 +1698,6 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 11   # same: the receipt of a q
 _TOTAL_MAX += 28     # same, measured (with the prefix's `offers` and the offer's model-worded question, the Advisor's condition)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 13   # 2026-11-27 bridge D-10 (C4, node 13.212): a change to a widget he has is no sure order — the request read for a widget it names, and the cause beside it
 _TOTAL_MAX += 13     # same, measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 69    # 2026-11-27 (V2-950 E1, 2.1882): his yes is written `approved` before its act runs, the boot asks again one cut while it ran as a NEW question the relay says (`waits.mark`, `cut_while_running`, `again_if_cut`), and a row that ends closes its open question (`waits.closed` on `task.ended`)
+_PACKAGE_CEILINGS["nucleo/queue"] += 3       # same: a waiting task takes a new question (`wait` from waiting) and the boot adopts no one-step question as a worker task
+_TOTAL_MAX += 76     # same, measured on main f4b2d46ee (the answer door's calls, the boot's, the pack line included)
