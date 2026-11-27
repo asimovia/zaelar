@@ -97,7 +97,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
     """THE one entry that builds a consent question (V2-950 P1), for a card's act, a card's delete or restore (`kind`,
     one of ACTS), a cluster act (`op`), an errand's start (`row` + `retained`) and a worker's held act (`rec`). The same
     act asked again — its declared fields, synonyms folded (`contract.fold_aliases`), the same `op` — is the question
-    that already waits (V2-950 C2); a caller that names its `row` owns its questions. `(row, ask_id)`, or `("", "")`."""
+    that already waits (V2-950 C2), whichever row asks again (an errand's start names no card). `(row, ask_id)` or `("", "")`."""
     try:
         if rec is not None:
             from nucleo.cli import worker_api
@@ -106,7 +106,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
         if not kind:
             from widgets import contract
             payload = contract.fold_aliases(base(wid), action, dict(payload or {}))
-        if not row and (same := open_for_widget(wid, action, payload, op=op)) is not None:
+        if wid and (same := open_for_widget(wid, action, payload, op=op)) is not None:
             from nucleo.circuit import asked_last        # the asker says it again: the last question he is told
             asked_last.said_now(str(same["ask_id"]))
             return str(same["task_id"]), str(same["ask_id"])
@@ -115,7 +115,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
             wid, action, text or question)
         extra = {**({"kind": kind, "op": dict(op or {})} if kind else {}), **(retained or {})}
         ask_id = held(row, wid, action, payload, {"ok": False, "consent": "ask_consent"}, question=question,
-                      options=yes_no(), task_id=task_id, retained=extra) if row else ""
+                      options=yes_no(), task_id=task_id, retained=extra, entry=True) if row else ""
         if not ask_id:
             return "", ""
         try:

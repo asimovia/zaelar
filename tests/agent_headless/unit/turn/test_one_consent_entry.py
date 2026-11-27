@@ -10,9 +10,11 @@ data-op (delete a card, restore it, join a cluster), in Spanish and English: the
 act with another name for a field (a declared synonym, or a loose key and other case) is the same row; another
 destination is another row. Disarm: no reuse → two rows.
 
-Test 13 — no product module outside `consent_ask` builds a consent question (a `consent: ask_consent` entry, or the
-declared yes/no handed to a row writer), and `widgets/confirm.py` does not exist. Disarm: the dispatcher's start
-question built by hand again → red.
+Test 13 — no product module outside `consent_ask` builds a consent question: statically (a `consent: ask_consent`
+entry, or the declared yes/no handed to a row writer; `widgets/confirm.py` gone) and at run time — every consent
+question the row writer receives, from every caller and from a widget door that refuses with «ask his yes» (the
+data-op door, `inline_ask.held`), was built inside `ask_consent`, the door's twice-asked act being one question.
+Disarms: the dispatcher's question built by hand again → seen; a door that builds its own consent row → seen.
 """
 from __future__ import annotations
 
@@ -161,3 +163,82 @@ def test_disarm_the_dispatchers_question_built_by_hand_again_is_seen():
                   '    entry = {"ask_id": uid, "consent": "ask_consent", "question": q}\n'
                   '    entry["candidates"] = entry["options"] = yes_no()\n    return entry\n')
     assert len([b for b in _outside(tree) if b.startswith(rel)]) == 2, "test 13 cannot see a second entry"
+
+
+# ── test 13, at run time: ANY consent question that reaches the row writer was built inside the entry ───────────────
+def _inside_the_entry() -> bool:
+    import sys
+    f = sys._getframe(1)
+    while f is not None and f.f_code is not consent_ask.ask_consent.__code__:
+        f = f.f_back
+    return f is not None
+
+
+@pytest.fixture
+def built_outside(monkeypatch):
+    """Every consent question the asker writes: (built inside `ask_consent`, its question)."""
+    from nucleo.circuit import asker
+    real, seen = asker.ask, []
+
+    def _ask(uid, entry, **kw):
+        if asker.kind_of(entry) == asker.KIND_CONSENT:
+            seen.append((_inside_the_entry(), str(entry.get("question") or entry.get("ask_id"))))
+        return real(uid, entry, **kw)
+    monkeypatch.setattr(asker, "ask", _ask)
+    return seen
+
+
+def _door_asks_his_yes(monkeypatch, lang: str) -> list[str]:
+    """A widget door that refuses with «ask his yes» (`consent: ask_consent`), through the data-op door, twice — the
+    second time with a synonym for its field: the ids of the questions his rows wait on."""
+    import asyncio
+    import widgets
+    from nucleo.acts import data_ops
+    from nucleo.request import model as rq
+
+    async def _tag(tag, data):
+        return {"ok": False, "consent": "ask_consent", "message": {"es": "¿Vacío la lista?", "en": "Empty the list?"}[lang]}
+    monkeypatch.setattr(widgets, "dispatch_tag", _tag)
+    rq.begin("vacía la lista de la compra", trace="t-door")
+    try:
+        for pay in ({"list": "compra"}, {"name": "compra"}):
+            asyncio.run(data_ops.dispatch_and_report("agenda", "clear_list", pay, text="vacía la lista de la compra"))
+    finally:
+        rq._TURN.set(None)
+    return sorted({a["ask_id"] for a in worker_api.open_asks()})
+
+
+def test_a_doors_consent_refusal_is_asked_through_the_entry_once(built_outside, lang, monkeypatch):
+    asks = _door_asks_his_yes(monkeypatch, lang)
+    assert len(asks) == 1, f"the door's consent question asked twice: {asks}"
+    assert built_outside and all(inside for inside, _q in built_outside), f"built outside the entry: {built_outside}"
+
+
+def test_every_caller_asks_through_the_entry(built_outside, lang, monkeypatch):
+    import asyncio
+    from connectors.meshkore import send_gate
+    from nucleo import consent
+    from nucleo.conversation_host import acts_life, acts_network, acts_widget
+    from nucleo.dispatch import confirm as dc
+    from widgets import confirm_gate, lifecycle, server_api
+    monkeypatch.setattr(confirm_gate, "decide", lambda c, a, p: {"kind": "ask", "question": f"¿{a}?"})
+    monkeypatch.setattr(send_gate, "verdict", lambda: {"verdict": consent.ASK_CONSENT})
+    monkeypatch.setattr(lifecycle, "restorable_id", lambda spoken: "clock")
+    monkeypatch.setattr(acts_life, "_named", lambda args: "meteo")
+    assert acts_widget._ask("agenda", "clear_all", {}).status == "ok"
+    assert acts_life.DOORS["delete"]({"widget": "meteo"}).status == "ok"
+    assert acts_life.DOORS["restore"]({"widget": "clock"}).status == "ok"
+    assert acts_network._connect({"cluster_id": "c-arena", "vis": "public", "name": "arena"}).status == "ok"
+    assert send_gate.gate("arena", None, "hello") == "held"
+    assert asyncio.run(server_api.widget_restore_ask("clock")).status_code == 200
+    assert dc.remember_offer("find flights to Rome", context={"kind": "web"}, question="¿Busco vuelos?")
+    assert len(built_outside) >= 7, f"a caller asked nothing: {built_outside}"
+    assert all(inside for inside, _q in built_outside), f"built outside the entry: {built_outside}"
+
+
+def test_disarm_a_door_that_builds_its_own_consent_row_is_seen(built_outside, monkeypatch):
+    from nucleo.request import inline_ask
+    real = inline_ask.held
+    monkeypatch.setattr(inline_ask, "held", lambda *a, **k: real(*a, **{**k, "entry": True}))
+    _door_asks_his_yes(monkeypatch, "es")
+    assert [q for inside, q in built_outside if not inside], "test 13 cannot see a consent row the door builds itself"

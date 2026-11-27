@@ -1684,3 +1684,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 11   # same: the manager's thre
 _PACKAGE_CEILINGS["nucleo/dispatch"] -= 7     # same: the start question is no longer built by hand
 _PACKAGE_CEILINGS["nucleo/cli"] -= 1          # same: the worker's held act asks through the entry
 _TOTAL_MAX -= 232    # same, measured
+_PACKAGE_CEILINGS["nucleo/request"] += 5      # 2026-11-27 (V2-950 P1, the Advisor's condition): a door's «ask his yes» refusal is built by the one entry (`inline_ask.held` → `ask_consent`)
+_TOTAL_MAX += 5      # same, measured
