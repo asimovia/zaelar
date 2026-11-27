@@ -67,9 +67,9 @@ class LangSpec:
     #: the operator hears: the action did not run, and it is worth saying again rather than doing it blind.
     #: V2-879 — a card act whose call filled none of its declared slots: nothing was done, and the turn says so.
     widget_slots_unfilled: str = ""
-    #: a field whose action declares its values got one it does not hold (`widgets.contract.value_unknown`)
-    widget_value_unknown: str = ""
-    widget_field_unknown: str = ""   # V2-950 S0: the call of an irreversible act carried a field it does not read
+    #: the call named something its act does not declare: a value outside its set ({options}: its values) or a field
+    #: it does not read (`widgets.contract.undeclared`, V2-950 S0)
+    widget_undeclared: str = ""
     #: V2-883 — a periodic job the order names and the scheduler does not hold (`{options}`: the ones it does), none
     #: at all, or a schedule that never parsed: the mouth says it instead of «done».
     cron_no_match: str = ""

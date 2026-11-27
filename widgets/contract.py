@@ -75,11 +75,11 @@ _MAX_OPTIONS = 8
 #: temporizador de 10 minutos» sent `timer.set {"minutes": 10}` (and `{"duration": 600}`) to a card that reads
 #: `seconds`; the card set 0, answered `ok`, and the turn said «Listo» over a timer that never ran — 4 of 4, es and en.
 SLOTS_UNFILLED = "slots_unfilled"
-#: A field whose action declares its VALUES (`types`, `field_types.value_of`) arrived holding none of them: refused,
-#: naming the field and its values, so the caller calls again — never read as the default in silence.
-VALUE_UNKNOWN = "value_unknown"
-#: An irreversible act's call carried a field its manifest neither declares nor folds (V2-950 S0): refused, named.
-FIELD_UNKNOWN = "field_unknown"
+#: The call names something its act does not declare (`undeclared`): a VALUE outside a field's declared set (`types`,
+#: `field_types.value_of`), or a FIELD it neither declares nor folds (V2-950 S0) — refused, named, never read as the
+#: default in silence. Which acts each rule reads is data:
+VALUE_UNKNOWN, FIELD_UNKNOWN = "value_unknown", "field_unknown"
+UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", FIELD_UNKNOWN: "irreversible"}   # irreversible: removes, leaves, fans out
 #: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation.
 _ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by"})
 
@@ -368,32 +368,29 @@ def unfilled(widget_id: str, action: str, spec: dict, payload: dict | None) -> d
                        f"{{{', '.join(sent)}}} — none of its slots. Nothing was done.")}
 
 
-def value_unknown(widget_id: str, action: str, payload: dict | None) -> dict | None:
-    """The refusal for a call whose declared value set (`types`) received a value it does not hold; None otherwise."""
+def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | None) -> dict | None:
+    """The refusal for a call that names something its act does not declare — a value outside a field's declared set,
+    or a field it neither declares nor folds as a synonym (`_ALIASES`; the engine's own keys aside) — each rule over
+    the acts `UNDECLARED_SCOPE` gives it. One shape, one spoken line naming the field and its values when it has a set,
+    so the caller calls again right; nothing is asked or done until then. None otherwise."""
     from . import field_types
-    bad = field_types.unknown_value(widget_id, action, payload)
-    if not bad:
-        return None
-    field, values = bad
-    return {"ok": False, "error": VALUE_UNKNOWN, "field": field, "values": values, "widget": widget_id,
-            "action": action, "message": _spoken(", ".join(values), "widget_value_unknown").replace("{field}", field),
-            "detail": (f"`{field}` of `{action}` on `{widget_id}` takes one of {{{', '.join(values)}}}; "
-                       f"«{(payload or {}).get(field)}» is none of them — call again with one. Nothing was done.")}
-def _unknown_field(wid: str, act: str, spec: dict, payload: dict | None) -> dict | None:
-    """An IRREVERSIBLE act (it removes, leaves the machine or fans out) whose call carries a field its manifest neither
-    declares nor folds as a synonym (`_ALIASES`) is refused, naming the field — dropped in silence, «at 10:12» left
-    now (V2-950 S0). The caller calls again with the declared field; nothing is asked or done until then."""
-    if not (is_destructive(spec, act) or spec.get("always_leaves") is True or spec.get("fans_out") is True):
-        return None
+    pl, spec = (payload if isinstance(payload, dict) else {}), (spec if isinstance(spec, dict) else {})
     declared = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
+    irreversible = is_destructive(spec, action) or spec.get("always_leaves") is True or spec.get("fans_out") is True
     known = set(declared) | {a for k in declared for a in _ALIASES.get(k, ())} | _ENGINE_KEYS
-    extra = sorted(str(k) for k in (payload or {}) if not str(k).startswith("_") and k not in known)
-    if not extra:
+    extra = sorted(str(k) for k in pl if not str(k).startswith("_") and k not in known)
+    if (bad := field_types.unknown_value(widget_id, action, payload)):
+        error, (field, values) = VALUE_UNKNOWN, bad
+        detail = f"`{field}` takes one of {{{', '.join(values)}}}; «{pl.get(field)}» is none of them"
+    elif extra and {"every act": True, "irreversible": irreversible}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN], False):
+        error, field, values = FIELD_UNKNOWN, extra[0], []
+        detail = f"it takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor a synonym of one"
+    else:
         return None
-    return {"ok": False, "error": FIELD_UNKNOWN, "field": extra[0], "widget": wid, "action": act,
-            "message": _spoken("", "widget_field_unknown").replace("{field}", extra[0]),
-            "detail": (f"`{act}` on `{wid}` takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor "
-                       f"a synonym of one — call again with the declared field. Nothing was asked or done.")}
+    return {"ok": False, "error": error, "field": field, **({"values": list(values)} if values else {}),
+            "widget": widget_id, "action": action,
+            "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field),
+            "detail": f"`{action}` on `{widget_id}`: {detail} — call again with what it declares. Nothing was done."}
 
 
 def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
@@ -413,10 +410,9 @@ def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
     wid = str(widget_id or "").strip().lower()
     act = str(action or "").strip()
     try:
-        if (bad := value_unknown(wid, act, payload)) is not None:
-            return bad
         spec = _spec_strict(wid, act)
-        unknown = _unknown_field(wid, act, spec, payload) if spec else None   # said once the selector rule has passed
+        if (unknown := undeclared(wid, act, spec, payload)) is not None and unknown["error"] == VALUE_UNKNOWN:
+            return unknown                       # a value outside its set: first; a field, once the selector rule passed
         if not spec or not is_destructive(spec, act):
             return unknown
         field = selector_for(wid, act, spec)

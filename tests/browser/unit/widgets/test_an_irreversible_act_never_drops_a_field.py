@@ -4,8 +4,9 @@ Sandbox pass 9: a worker sent a timed WhatsApp as `{"when": "2026-11-28 10:12"}`
 was read by nobody: the question went out with no time and «Sí.» sent the message at once. A synonym the table did not
 fold yet is the next incident, whatever the act.
 
-Now the contract refuses, before anything is asked or done, an IRREVERSIBLE act (it removes, leaves the machine or fans
-out) whose call carries a field its manifest neither declares nor folds as a synonym — naming the field, in his
+Now the contract refuses (`contract.undeclared`, one rule with the value rule of node 4.671, its scope as data), before
+anything is asked or done, an IRREVERSIBLE act (it removes, leaves the machine or fans out) whose call carries a field
+its manifest neither declares nor folds as a synonym — naming the field, in his
 language, so the caller calls again with the declared one. Over every such act of every manifest, ES and EN, with its
 disarm. The keys the engine adds itself (the order's name, a composer's ref, the exit door's citation) are not his.
 """
@@ -26,7 +27,7 @@ IRREVERSIBLE = sorted(
     if isinstance(spec, dict) and (contract.is_destructive(spec, name) or spec.get("always_leaves") is True
                                    or spec.get("fans_out") is True))
 IDS = [f"{w}.{a}" for w, a, _f in IRREVERSIBLE]
-LINE = {"es": "esa orden traía «zz_unheard»", "en": "that order carried «zz_unheard»"}
+LINE = {"es": "no sabe leer «zz_unheard»", "en": "can't read «zz_unheard»"}
 
 
 def _call(fields: list[str], **more) -> dict:
@@ -56,7 +57,7 @@ def test_its_own_fields_a_synonym_and_the_engines_keys_pass(wid, action, fields)
 
 
 def test_disarm_a_guard_that_reads_no_unknown_field_is_seen(monkeypatch):
-    monkeypatch.setattr(contract, "_unknown_field", lambda *a, **k: None)
+    monkeypatch.setitem(contract.UNDECLARED_SCOPE, contract.FIELD_UNKNOWN, "no act")      # the field rule over nothing
     seen = [(w, a) for w, a, f in IRREVERSIBLE
             if (contract.guard(w, a, _call(f, zz_unheard="w_dos")) or {}).get("error") == contract.FIELD_UNKNOWN]
     assert not seen, "the class test cannot see a field dropped in silence"
