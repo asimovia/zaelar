@@ -1,0 +1,185 @@
+"""The run's mouth: publish a line, stay silent, ask him to go on, seal the batch, and what decides whether it parks.
+Split out of `run.py`; it imports only `ending` and `act`."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+import dataclasses
+
+from conversation.gateway.authority import whole
+from conversation.inbox.mailbox import MONOLOGUE, Batch
+from conversation.inbox import ordering
+from conversation.manager import hold
+from conversation.manager import record as records
+from conversation.mouth import Device, choose
+from conversation.composer.compose import BARGE
+from conversation.types import EnvelopeKind, MgrState
+from conversation.manager.ending import COVER, FAILURE, LISTENING, REPLY, RESTATED, _Stop, _emit, _grace, close
+
+if TYPE_CHECKING:
+    from conversation.manager.loop import Conversation, Running
+
+
+def _line(conv: "Conversation", key: str, r: "Running") -> str:
+    """The host's fixed line for `key`, in the language of what it answers (his words in the run's batch)."""
+    if conv.words is None:
+        return ""
+    return conv.words.line(key, near=_his_text(r))
+
+
+def _his_text(r: "Running") -> str:
+    """His words in the run's batch, as one line."""
+    return " ".join(str(getattr(e.body, "text", "") or "") for e in r.ctx.batch.values() if e.is_user).strip()
+
+
+def resumed(conv: "Conversation", r: "Running", iv: str, endpoint: str | None, t_ms: int) -> bool:
+    """The person speaks again on a device that contributed to the batch, within the window of its last entry there —
+    or even before it closed (he went on while the provider was ending) — and the run has not published: the
+    publication waits for that voice (it may be the rest of the sentence), at most `resume_hold_max_ms` from the close
+    of the batch's last entry. The same predicate as the inbox's (`ordering.waits_for_voice`). «Not published» needs no
+    flag: a run is held only at its checkpoints, while its reply waits for its grace, and right before it seals."""
+    return not r.claimed and ordering.waits_for_voice(
+        list(r.entries), [(iv, t_ms, endpoint)], conv.clock.now_ms(), conv.cfg.resume_window_ms,
+        conv.cfg.resume_hold_max_ms) is not None
+
+
+def _resumed_voice(conv: "Conversation", r: "Running") -> tuple[str, int, str] | None:
+    """The check repeated right before sealing: a voice open on a device that contributed to the batch."""
+    return next(((iv, onset, ep) for iv, onset, ep in conv.ear.open_interventions()
+                 if resumed(conv, r, iv, ep, onset)), None)
+
+
+def _hold(conv: "Conversation", r: "Running", iv: str | None, onset: int | None = None,
+          endpoint: str | None = None) -> None:
+    """The run stops and its batch goes back; the inbox keeps it until that voice ends, or the hold's bound. A voice
+    whose onset never reached the manager (it opened after the last checkpoint) is noted open here, so the inbox
+    holds by the same rule the run did."""
+    conv.inbox.requeue(list(r.batch_ids))
+    if iv is not None and onset is not None:
+        conv.inbox.voice_open(iv, onset, endpoint)
+    _emit(conv, "held", r, waits_for=iv)
+
+
+def _last_answer(conv: "Conversation") -> str:
+    """Where our last ANSWER to a request came from ('' with none): a notice said since is not an answer."""
+    for _k, row in conv.store.view(conv.account).recent("says", 8):
+        if row.get("origin") not in ("notice", COVER) and not row.get("notice_key"):
+            return str(row.get("origin") or REPLY)
+    return ""
+
+
+def _park(conv: "Conversation", r: "Running", batch: Batch, cmd, text: str | None, steps: int, now: int) -> bool:
+    """The order waits for its grace — the model's reading of the thought if it gave one, the marks' otherwise. True:
+    parked (`text` None: a silent close waits)."""
+    r.publish_at = _grace(conv, batch, getattr(cmd, "complete", None))
+    if r.publish_at is None or now >= r.publish_at:
+        return False
+    r.parked = (text, steps, batch, getattr(cmd, "reason", ""))
+    r.stages["parked_at"] = now
+    _emit(conv, "held", r, waits_for="grace", until_ms=r.publish_at, complete=getattr(cmd, "complete", None))
+    return True
+
+
+def _silent(conv: "Conversation", r: "Running", reason: str, now: int) -> None:
+    if conv.waiting is not None and conv.waiting is not r and r.judged_not_his:
+        hold.not_his(conv, r.ctx.endpoint)      # a chunk the model judged not his while a reply waits
+    for req in r.requests:
+        close(conv, req, "silent", "silent", r, reason=reason)
+    cut = _barge_cut(conv, r)
+    conv.inbox.account(list(r.batch_ids), "silent", now, reason=BARGE if cut else None)
+    _emit(conv, "ended", r, outcome="no_reply", reason=reason, after_refused_act=bool(r.acts_refused),
+          after_reads=r.asked_after_reads, typed_only=_typed_only(r), barge_cut=cut)
+
+
+def _barge_cut(conv: "Conversation", r: "Running") -> bool:
+    """His voice in this batch began while a line of ours sounded, and that line ended CUT — by his voice, not by our
+    stop: the batch is a barge-in that stopped us."""
+    voice = [e.onset_ms for e in r.ctx.batch.values() if e.is_user and e.kind is EnvelopeKind.USER_UTTERANCE]
+    if not voice:
+        return False
+    cut = [(row["t_ms"], row.get("ended_ms") or row["t_ms"]) for _k, row in conv.store.view(conv.account).recent(
+        "says", 8) if row.get("outcome") == "cut" and not row.get("stopped")]
+    return any(start <= onset <= end for onset in voice for start, end in cut)
+
+
+def _typed_only(r: "Running") -> bool:
+    """Every entry of his in the batch was typed: a line typed to the agent is addressed to it."""
+    users = [e for e in r.ctx.batch.values() if e.is_user]
+    return bool(users) and all(e.kind is EnvelopeKind.USER_TEXT for e in users)
+
+
+async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, steps: int, *,
+                   due: str | None = None) -> None:
+    """Seal, say, close the requests, account the batch. Never by voice over his open voice: the reply waits, parked
+    (`hold.park`); `due` says it waited and why it goes now — `wall`: as text only."""
+    reply = choose(batch.envelopes, conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint)),
+                   text_gets_voice=bool(conv.prefs("reply_voice_to_text", True)))     # his rule, as it stands now
+    if r.sounding and r.origin in (REPLY, RESTATED):  # what he asked to hear is sounding: the reply is written only
+        reply = dataclasses.replace(reply, channels=frozenset({"text"}), voice_unavailable=False)
+    if due is None and batch.reason == MONOLOGUE:    # a monologue past its ceiling: the wall while he still speaks,
+        due = "wall" if hold.open_on(conv, *hold.devices_of(r)) is not None else "voice"   # the voice once he stopped
+    if due is None and hold.floor_his(conv, r, voice="voice" in reply.channels):
+        hold.park(conv, r, batch, text, steps)  # his voice is open, or he said more since: it waits for those words
+        return
+    if due == "wall":
+        reply = dataclasses.replace(reply, channels=frozenset({"text"}))
+    hold.absorb(conv, r)                        # a reply that waited goes out with this one
+    if not _seal_batch(conv, r, batch):
+        conv.inbox.requeue(list(r.batch_ids))   # fenced: the batch waits; the request stays open
+        r.requeued = True
+        return
+    if reply.voice_unavailable:
+        conv.speaker.voice_unavailable(r.run_id, r.ctx.endpoint, r.trace)
+    conv.state = MgrState.SPEAKING
+    t_say = conv.clock.mono_ms()
+    if "parked_at" in r.stages:
+        r.stages["grace_wait_ms"] = max(0, conv.clock.now_ms() - r.stages.pop("parked_at"))
+    say_id = await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=text, channels=reply.channels,
+                           endpoint=r.ctx.endpoint, trace=r.trace,
+                           iv=next(iter(r.ctx.batch.values())).refs.intervention_id if r.ctx.batch else None,
+                           origin=r.origin)
+    _arrived_said(conv, r)
+    lost = r.origin == FAILURE                  # «I lost that» said in place: told, and still a failure (as `_fail`)
+    for req in r.requests:
+        close(conv, req, *(("recovered", "recovered") if lost else ("answered", "answered")), r, steps=steps,
+              stages={**r.stages, "publish_ms": conv.clock.mono_ms() - t_say}, **({"reason": r.lost} if lost else {}))
+    conv.inbox.account(list(r.batch_ids), "told", conv.clock.now_ms())
+    _emit(conv, "ended", r, outcome="failed" if lost else "answered", requests=len(r.requests),   # one close per
+          **({"reason": r.lost, "said": True} if lost else {}))                                  # request, its req
+    records.owe(conv, r.run_id, batch.envelopes, say_id)   # with what SOUNDED of it, when it ends
+
+
+async def _listening(conv: "Conversation", r: "Running", batch: Batch, steps: int) -> bool:
+    """Half a thought, and the rest never came: never nothing — the language's «go on, I'm listening», once (never
+    twice in a row, by where our last answer came from). False: no line, or it was our last answer."""
+    line = _line(conv, LISTENING, r)
+    if not line or _last_answer(conv) == LISTENING:
+        return False
+    waits = _resumed_voice(conv, r)             # his voice up again on that device: it waits for its silence
+    if waits is not None:
+        _hold(conv, r, *waits)
+        raise _Stop()
+    _emit(conv, "command", r, command=LISTENING)
+    r.origin = LISTENING
+    await _publish(conv, r, batch, line, steps)
+    return True
+
+
+def _seal_batch(conv: "Conversation", r: "Running", batch: Batch) -> bool:
+    """The first publication seals every intervention of the person's in the batch — all of them, or none and the run
+    is fenced."""
+    ivs = [env.refs.intervention_id for env in batch.envelopes if whole(env)]   # an incomplete one asks, unsealed
+    if not conv.gw.seal_publication(r.ctx, ivs):
+        _emit(conv, "fenced", r)
+        return False
+    r.effect_open = True                            # sealed: its answer is going out
+    return True
+
+
+def _arrived_said(conv: "Conversation", r: "Running") -> None:
+    """The model's answer went out with the lines owed in its state (ARRIVED) in view: it carried them, so they are
+    said — never said again in the next free moment. A line of the host's own (a failure, «go on») carried nothing."""
+    if conv.owed is None or not r.arrived or r.origin not in (REPLY, RESTATED):
+        return
+    for key in r.arrived:
+        conv.owed.settle(key)
+    _emit(conv, "command", r, command="arrived_said", lines=len(r.arrived))

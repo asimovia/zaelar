@@ -29,7 +29,7 @@ def is_event_batch(batch: Batch) -> bool:
 
 
 async def run_event_batch(conv: "Conversation", batch: Batch) -> None:
-    from conversation.manager import run
+    from conversation.manager import ending
     for env in batch.envelopes:
         run_id = conv.ids.new("run")
         refs = {"run": run_id, "req": request_of(env)}
@@ -45,6 +45,6 @@ async def run_event_batch(conv: "Conversation", batch: Batch) -> None:
             outcome, to, label = f"{type(e).__name__}", "failed", "failed"
         conv.inbox.account([env.id], {"answered": "told", "silent": "silent"}.get(to, "failed"), conv.clock.now_ms(),
                            reason=outcome)
-        run.close(conv, request_of(env), to, label, None, reason=outcome)
+        ending.close(conv, request_of(env), to, label, None, reason=outcome)
         conv.em.emit("conv_run", "ended", owner="manager", cause={"kind": "event", "ref": env.id}, refs=refs,
                      outcome=to, reason=outcome, origin=env.body.origin)

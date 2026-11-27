@@ -76,7 +76,7 @@ def test_an_act_runs_in_its_turns_trace(seen, monkeypatch):
 
 
 def test_a_close_counts_the_runs_real_steps_never_its_repairs():
-    from conversation.manager import run
-    steps = [(ToolCall("c1", "web_search", {}), ToolResult("ok")), (ToolCall(run.ORDERS_ID, "orders_check", {}),
-             ToolResult("refused")), (ToolCall(run.READS_ID, "reads_check", {}), ToolResult("refused"))]
-    assert run._real(steps) == 1
+    from conversation.manager import act
+    steps = [(ToolCall("c1", "web_search", {}), ToolResult("ok")), (ToolCall(act.ORDERS_ID, "orders_check", {}),
+             ToolResult("refused")), (ToolCall(act.READS_ID, "reads_check", {}), ToolResult("refused"))]
+    assert act._real(steps) == 1

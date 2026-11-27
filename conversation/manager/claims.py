@@ -261,7 +261,7 @@ def his_words(conv, r) -> dict:
     clock time with its spoken forms, as NOW's — and what he said there, every turn of his and what an episode quotes
     of him). Never our lines, nor what an episode quotes of our replies: what we said is no evidence for itself."""
     from conversation.composer.compose import CONTENT, INBOX
-    from conversation.manager.run import HIS_WORDS
+    from conversation.manager.order import HIS_WORDS
     from conversation.types import Evidence
     if conv.figures is None:
         return {}
@@ -291,7 +291,7 @@ def _now_figures(conv, now: int) -> tuple[float, ...]:
     («4:36 PM», «las 4 y 36», «las 16.36» are all 16:36)."""
     from datetime import datetime, timedelta, timezone
     from conversation.composer.blocks import now_block
-    from conversation.manager.run import _zone
+    from conversation.manager.ending import _zone
     out: list[float] = []
     for t in (now, now - 60_000):
         off, name = _zone(conv, t)
@@ -345,7 +345,8 @@ def read_or_cut(conv, r, cmd, evidence: dict, steps: list, *, block: bool, last_
     to read them — None, the round is in `steps` —, then only the sentence that carries one leaves and the language's
     line goes in its place (the reply returned with its text cut). With none, the reply as it is."""
     import dataclasses
-    from conversation.manager.run import _emit, _line
+    from conversation.manager.ending import _emit
+    from conversation.manager.say import _line
     from conversation.ports import ToolCall, ToolResult
     missing = (unsourced(conv, cmd.text, cmd.claims, evidence,
                          declared=bool(conv.prefs("cut_unsourced_declared", False)),
@@ -368,7 +369,7 @@ def read_or_cut(conv, r, cmd, evidence: dict, steps: list, *, block: bool, last_
 def count_sources(conv, r, claims, this_run: frozenset, his: dict) -> None:
     """A published reply's claims by what they rest on — his words, TIMELINE, HIM, a read of an earlier run still
     valid: counted, each source its own command."""
-    from conversation.manager.run import _emit
+    from conversation.manager.ending import _emit
     cited = [i for c in claims for i in (c.cites or (c.evidence_id,))]
     counts = {"evidence_timeline": sum(e == "TIMELINE" for e in cited), "evidence_him": sum(e == "HIM" for e in cited),
               "evidence_focus": sum(e == "FOCUS" for e in cited),
@@ -385,7 +386,7 @@ def annotate(conv, r, bad, evidence: dict, steps=()) -> None:
     `none` — with the figures of the text it declared no claim for (`unclaimed`), said even when they are all there
     is. What we said is what TIMELINE and FOCUS quote of us and a read's lines of this run said by us (a recall's
     `who: assistant` or `episode` — his words in one are evidence already)."""
-    from conversation.manager.run import _emit
+    from conversation.manager.ending import _emit
     said = [known.get("ours", "") for known in (r.known or {}).values()]       # TIMELINE's, FOCUS's
     said += [str(x.get("text") or "") for _call, res in steps if isinstance(getattr(res, "data", None), dict)
              for x in res.data.get("lines") or () if isinstance(x, dict) and x.get("who") in ("assistant", "episode")]

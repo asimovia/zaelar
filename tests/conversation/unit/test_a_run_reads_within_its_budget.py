@@ -14,7 +14,7 @@ on `lost_after_acts` while the model still answers. Disarm: drop the last step's
 from __future__ import annotations
 
 from conversation.config import Config
-from conversation.manager import run as R
+from conversation.manager import act
 from conversation.ports import Done, ToolCall
 from conversation.testing.fakes import FixedWords
 from conversation.testing.scripted_model import reply
@@ -43,8 +43,8 @@ def test_past_two_reads_the_run_answers_with_what_it_has(store):
     h.settle(2000)
     assert [c[0] for c in h.tools.calls] == ["market_data", "market_data"]          # never a third
     assert _commands(h) == [("reads_capped", 2)] and [o.text for o in h.mouth.orders] == ["w9"]
-    told = [res.data.get("reason") for c, res in h.model.calls[-1].prompt.steps if c.call_id == R.READS_ID]
-    assert told == [R.READS_DONE]
+    told = [res.data.get("reason") for c, res in h.model.calls[-1].prompt.steps if c.call_id == act.READS_ID]
+    assert told == [act.READS_DONE]
     assert all(len(c.tools) == len(h.model.calls[0].tools) for c in h.model.calls)  # the catalog is never cut (I7)
 
 
@@ -66,7 +66,7 @@ def test_a_read_past_the_budget_in_the_same_step_is_refused_not_made(store):
     h.settle(2000)
     assert len(h.tools.calls) == 2
     refused = [res.data.get("reason") for c, res in h.model.calls[-1].prompt.steps if res.status == "refused"]
-    assert R.READS_DONE in refused and [o.text for o in h.mouth.orders] == ["w9"]
+    assert act.READS_DONE in refused and [o.text for o in h.mouth.orders] == ["w9"]
 
 
 def test_the_budgets_are_the_genomes_thresholds():
@@ -87,15 +87,15 @@ def test_a_run_that_spends_its_steps_ends_with_the_models_answer(store):
     h.conv.words = FixedWords()
 
     def step(ids):
-        told = any(c.call_id == R.STEPS_ID for c, _res in h.model.calls[-1].prompt.steps)
+        told = any(c.call_id == act.STEPS_ID for c, _res in h.model.calls[-1].prompt.steps)
         return [reply("w9"), Done()] if told else [ToolCall(f"c{len(h.model.calls)}", "agenda_add", {"q": f"w{len(h.model.calls)}"}), Done()]
     h.model.default = step
     h.typed("w1", 0)
     h.settle(3000)
     assert [o.text for o in h.mouth.orders] == ["w9"], "the run ends with the model's answer, never «part was done»"
     assert len(h.tools.calls) == 2, "the last step makes no call"
-    told = [res.data.get("reason") for c, res in h.model.calls[-1].prompt.steps if c.call_id == R.STEPS_ID]
-    assert told == [R.STEPS_DONE]
+    told = [res.data.get("reason") for c, res in h.model.calls[-1].prompt.steps if c.call_id == act.STEPS_ID]
+    assert told == [act.STEPS_DONE]
 
 
 def test_a_call_on_the_last_step_is_refused_with_the_reason(store):

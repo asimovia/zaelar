@@ -4,7 +4,7 @@ Measured on a sandbox pass (EN): «move Thursday's meeting to four» was sent as
 card answered «I can't find that appointment», the model tried again without the hour, and moved the dentist. Every
 edit of a row — move, update, cancel, remind — that matches nothing now carries the «ask him which» mark
 (`widgets.contract.ASKS_WHICH`) with that day's appointments to name one by: the manager runs no other act in that
-answer (`run._act`, `asked_which`), only reads, until his next words.
+answer (`act._act`, `asked_which`), only reads, until his next words.
 """
 from __future__ import annotations
 

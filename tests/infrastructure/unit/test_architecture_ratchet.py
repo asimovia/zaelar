@@ -1686,3 +1686,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] -= 1          # same: the worker's held act asks
 _TOTAL_MAX -= 232    # same, measured
 _PACKAGE_CEILINGS["nucleo/request"] += 5      # 2026-11-27 (V2-950 P1, the Advisor's condition): a door's «ask his yes» refusal is built by the one entry (`inline_ask.held` → `ask_consent`)
 _TOTAL_MAX += 5      # same, measured
+_PACKAGE_CEILINGS["conversation"] += 101   # 2026-11-27 (V2-950, the split of run.py): `conversation/manager/run.py` (800) splits into `ending`, `act`, `say`, `order` and `run` (316), moves only — the four new files' headers, imports and TYPE_CHECKING blocks
+_TOTAL_MAX += 101    # same, measured
