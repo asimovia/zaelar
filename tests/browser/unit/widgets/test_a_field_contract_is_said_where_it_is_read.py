@@ -13,7 +13,9 @@ import pytest
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 SAID = [("results", "criteria", "excluded"), ("agenda", "add_meeting", "remind"), ("agenda", "add_meeting", "repeat"),
-        ("mensajeria", "dismiss", "leave_group")]
+        ("mensajeria", "dismiss", "leave_group"),
+        # B7: a hint and a desc that contradicted each other now say the same act
+        ("musica", "add_tracks", "created if missing"), ("musica", "play", "resumes"), ("youtube", "save_list", "vacía")]
 
 
 @pytest.mark.parametrize("wid, action, word", SAID)
