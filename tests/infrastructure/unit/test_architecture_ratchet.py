@@ -1743,3 +1743,5 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 5      # same: «under way» vs «ended»
 _PACKAGE_CEILINGS["nucleo/request"] += 9      # same: the answer door's ONE read of his answer is kept on its entry before anything runs (`inline_answer._decided`)
 _PACKAGE_CEILINGS["nucleo/cli"] += 4          # same: the answer door waits for what ran (`answer_soon(wait=)`) and leaves the owed receipt when it ends
 _TOTAL_MAX += 110    # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 6   # 2026-11-27 (V2-950 P6-ext, 2.1887): the host's exact answer takes a worker's held act too (`asker.kind_of`), and a worker's noted no is said as not done (`routing.answered` waits for its door on a no)
+_TOTAL_MAX += 6      # same, measured

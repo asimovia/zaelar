@@ -134,7 +134,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
         return "", ""
 
 
-def _act_of(retained: dict) -> tuple[str, str, dict]:
+def act_of(retained: dict) -> tuple[str, str, dict]:
     """(widget, action, payload) of a kept act: a card's own (`widget`), or the worker's `widget_data` resolved."""
     if retained.get("widget"):
         return str(retained["widget"]), str(retained.get("action") or ""), dict(retained.get("payload") or {})
@@ -145,7 +145,7 @@ def _act_of(retained: dict) -> tuple[str, str, dict]:
 
 
 def _count_of(retained: dict) -> int | None:
-    wid, action, payload = _act_of(retained)
+    wid, action, payload = act_of(retained)
     from widgets import confirm_gate
     return confirm_gate.count(wid, action, payload) if wid and action else None
 
@@ -163,7 +163,7 @@ def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
     if int(now) == 0:
         return {"outcome": "already", "done": "met"}
     from widgets import confirm_gate
-    wid, action, payload = _act_of(retained)
+    wid, action, payload = act_of(retained)
     q = str((confirm_gate.decide(wid, action, payload) or {}).get("question")
             or confirm_gate.own_question(wid, action, payload) or "")
     if rec is not None:
