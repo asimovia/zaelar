@@ -27,10 +27,11 @@ def set_voice_live(live: bool) -> None:
 
 
 def _answered(r: dict) -> bool:
-    """A claimed line that is a QUESTION he already answered is closed, never said (`notice_ask.closed_answered`):
-    read just before it would sound — its answer can land between the claim and the manager's free moment."""
+    """A claimed line no longer his to hear is closed, never said (`notice_ask.moot`): a QUESTION he already answered, or
+    a line whose asserted fact no longer stands — read just before it would sound, since either can change between
+    the claim and the manager's free moment."""
     from nucleo.pulse import notice_ask, notices
-    return notice_ask.closed_answered(notices._row(r))
+    return notice_ask.moot(notices._row(r))
 
 
 class NoticesOwed:

@@ -183,8 +183,10 @@ async def settle(wid: str, action: str, res, *, before: str, row: str = "") -> s
     _told(f"The action «{action}» on «{wid}» was not confirmed ({out}); it is not done.", wid, action, before, row)
     try:
         from nucleo.pulse import notices          # a line of the request's row, out of turn (V2-851 F2)
+        from nucleo.circuit import spec                # «not done»: re-read before it is said
         await notices.notify("Agenda" if wid == "agenda" else wid.capitalize(), line, task_id=row,
-                             key="" if row else f"receipt:{wid}:{action}:{before}", kind="info")
+                             key="" if row else f"receipt:{wid}:{action}:{before}", kind="info",
+                             detail={"asserts": spec.asserting(row, "unmet")})
     except Exception:  # noqa: BLE001
         pass
     return out

@@ -90,3 +90,31 @@ def closed_answered(row: dict) -> bool:
     notices._set(row["id"], state="answered", next_try_at=None)
     notices._observe(row, "answered", "")
     return True
+
+
+def moot(row: dict) -> bool:
+    """Is this notice no longer his to hear, read right before it would reach him (claimed for the voice, pushed,
+    painted)? A question he already answered (`closed_answered`) or a line whose asserted fact no longer stands
+    (`no_longer_so`). The ONE check of every door of the out-of-turn mouth after its first delivery."""
+    return closed_answered(row) or no_longer_so(row)
+
+
+def no_longer_so(row: dict) -> bool:
+    """A line that asserts an act's end state (`detail.asserts`, `spec.asserting`) whose fact no longer stands, read
+    NOW (`circuit.still_owed_by`: he changed it since, it came good, it reads otherwise) is closed `dropped`, never
+    said. No assertion, or unreadable: said, as before."""
+    asserts = (row.get("detail") or {}).get("asserts")
+    if not asserts:
+        return False
+    try:
+        from nucleo import circuit
+        if circuit.still_owed_by(asserts):
+            return False
+    except Exception as e:  # noqa: BLE001 — unreadable: said, as before
+        logger.debug(f"notices: asserted fact unread ({e!r})")
+        return False
+    from nucleo.pulse import notices
+    notices._set(row["id"], state="dropped", channel="", next_try_at=None, delivered_at=notices._now())
+    row.update(state="dropped", channel="")
+    notices._observe(row, "dropped", "reread")
+    return True
