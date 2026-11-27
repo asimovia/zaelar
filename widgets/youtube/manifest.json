@@ -91,7 +91,7 @@
         "title": "título a mostrar (opcional)",
         "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
       },
-      "types": {"order": {"latest": ["newest", "recent", "most_recent", "newest_first", "latest_first", "date", "upload_date", "reciente", "más_reciente", "último", "ultimo"], "relevance": ["relevant", "default"]}},
+      "types": {"order": ["latest", "relevance"]},
       "done_when": {
         "all": [
           {"widget": "youtube", "field": "report.playing_id", "expect": "changed"},
@@ -113,7 +113,7 @@
         "urls": "lista de URLs (opcional)",
         "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
       },
-      "types": {"order": {"latest": ["newest", "recent", "most_recent", "newest_first", "latest_first", "date", "upload_date", "reciente", "más_reciente", "último", "ultimo"], "relevance": ["relevant", "default"]}}
+      "types": {"order": ["latest", "relevance"]}
     },
     "search": {
       "worker": false,
@@ -126,7 +126,7 @@
         "n": "cuántos candidatos (1-8, def 5) (opcional)",
         "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
       },
-      "types": {"order": {"latest": ["newest", "recent", "most_recent", "newest_first", "latest_first", "date", "upload_date", "reciente", "más_reciente", "último", "ultimo"], "relevance": ["relevant", "default"]}},
+      "types": {"order": ["latest", "relevance"]},
       "view": true,
       "done_when": {
         "widget": "youtube",
@@ -616,7 +616,7 @@
         "n": "cuántos a la cola (2-10, def 5) (opcional)",
         "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
       },
-      "types": {"order": {"latest": ["newest", "recent", "most_recent", "newest_first", "latest_first", "date", "upload_date", "reciente", "más_reciente", "último", "ultimo"], "relevance": ["relevant", "default"]}}
+      "types": {"order": ["latest", "relevance"]}
     },
     "clear_search": {
       "worker": false,

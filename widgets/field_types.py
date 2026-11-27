@@ -14,10 +14,10 @@ non-blank item, a `bool` holds a value that reads as one, and an undeclared fiel
 number the card reads, such as a list position, counts). A value of the wrong kind fills nothing: it is asked, never
 sent. Every reader of «does this slot have a value» on a leaving act crosses this one function.
 
-A type may also be a VALUE SET (`"types": {"order": {"latest": ["newest", "recent"], "relevance": []}}`): each declared
-value with the other spellings the action accepts for it. The door folds a spelling onto its value (`coerce`), and a
-value the set does not hold is never read as the default in silence — the contract refuses it, naming the field and
-its values (`unknown_value`). Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
+A type may also be a VALUE SET (`"types": {"order": ["latest", "relevance"]}`): the values the action reads, and
+nothing else — no list of other words for them, which would only grow. Case, spaces and hyphens do not tell two values
+apart (`coerce` writes the declared one); a value the set does not hold is never read as the default in silence — the
+contract refuses it, naming the field and its values (`unknown_value`), and the caller calls again with one. Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
 came first.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ def declared(wid: str, action: str) -> dict:
         from widgets import runtime
         spec = ((runtime.get(str(wid).split("::", 1)[0]) or {}).get("actions") or {}).get(action) or {}
         types = spec.get("types") if isinstance(spec, dict) else None
-        return {str(k): (v if isinstance(v, dict) else str(v)) for k, v in types.items()} if isinstance(types, dict) else {}
+        return {str(k): (v if isinstance(v, list) else str(v)) for k, v in types.items()} if isinstance(types, dict) else {}
     except Exception as e:  # noqa: BLE001 — an unread declaration converts nothing
         logger.debug(f"field_types: {wid}:{action} unread ({e!r})")
         return {}
@@ -84,13 +84,10 @@ def _spelling(value) -> str:
     return "_".join(str(value).strip().lower().replace("-", " ").split())
 
 
-def value_of(values: dict, value) -> str | None:
-    """The declared value `value` names — itself or one of its declared spellings — or None when the set holds none."""
+def value_of(values: list, value) -> str | None:
+    """The declared value `value` is, read by `_spelling`, or None when the set holds none."""
     word = _spelling(value)
-    for canon, others in values.items():
-        if word == _spelling(canon) or word in {_spelling(o) for o in (others or ())}:
-            return str(canon)
-    return None
+    return next((str(v) for v in values if _spelling(v) == word), None)
 
 
 def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | None:
@@ -100,7 +97,7 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
         return None
     for key, kind in declared(wid, action).items():
         val = payload.get(key)
-        if not isinstance(kind, dict) or val is None or not str(val).strip():
+        if not isinstance(kind, list) or val is None or not str(val).strip():
             continue
         if value_of(kind, val) is None:
             return key, [str(v) for v in kind]
@@ -126,11 +123,11 @@ def coerce(wid: str, action: str, payload):
         return payload
     out = dict(payload)
     for key, kind in types.items():
-        if key not in out or not (kind == BOOL or isinstance(kind, dict)):
+        if key not in out or not (kind == BOOL or isinstance(kind, list)):
             continue
         if out[key] is None or (isinstance(out[key], str) and not out[key].strip()):
             out.pop(key)                       # null / empty: absent — the handler's own default, as when omitted
-        elif isinstance(kind, dict):           # a declared spelling folded onto its value; an unknown one left as it came
+        elif isinstance(kind, list):           # the declared value written as declared; an unknown one left as it came
             out[key] = value_of(kind, out[key]) or out[key]
         else:
             out[key] = as_bool(out[key])

@@ -5757,8 +5757,8 @@ DOMAINS: list[dict] = [
         # word → red.
         {"id": "4.663", "title": "A field contract is said where the model reads it (desc or hint): `excluded` on the results' criteria, `remind` and `repeat` on add_meeting, `leave_group` on dismiss",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_field_contract_is_said_where_it_is_read.py"]},
-        # Disarmed 2026-11-27 (no fold in `coerce`, no refusal in `unknown_value`) → 17 red.
-        {"id": "4.671", "title": "A field that declares its values takes one of them (`types: {field: {value: [spellings]}}`): a declared spelling is folded at the widget door and runs, an undeclared value is refused naming the field and its values (es/en), an empty one is absent; YouTube `order: newest` on search and load-by-name sorts by upload date",
+        # Disarmed 2026-11-27 (no case-folding in `coerce`, no refusal in `unknown_value`) → 14 red.
+        {"id": "4.671", "title": "A field that declares its values takes one of them (`types: {field: [values]}`, no list of other words): a declared value in any case or spacing runs, an undeclared one is refused naming the field and its values (es/en), an empty one is absent; YouTube `order: LATEST` on search and load-by-name sorts by upload date, `newest` is refused before any search",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_value_the_action_does_not_declare_is_refused.py"]},
         {"id": "4.513", "title": "The timer's phase is what each screen's countdown shows (V2-884 C8 step 5): the card says `phase` (idle · running · paused · finished) and `label` after every paint — finished the second its own count reaches zero, while the store still says running; `set`/`pause`/`start`/`reset` are `?ordered` on each screen until it acks (the phase follows both `running` and the target); two screen pairs; disarmed → red",
             "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_reports_its_phase.py"]},
