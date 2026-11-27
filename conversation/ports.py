@@ -151,6 +151,10 @@ class Tools(Protocol):
     async def call(self, name: str, args: dict, *, effect_id: str | None, idempotency_key: str | None,
                    deadline_mono_ms: int) -> ToolResult: ...
 
+    #: the verdict of the act that reservation took out, read NOW where it lives (`met` · `unmet` · `unverifiable` …),
+    #: or `RELIEVED` (a later order of his changed it); None: nothing to read. A line that waited re-reads its facts here
+    def attest(self, effect_id: str) -> str | None: ...
+
 
 class Tasks(Protocol):
     """The host's tasks, by id. A button that cancels one is handled here; the task's row and its writer are the
@@ -269,6 +273,8 @@ COVER = "cover"
 #: the answer. The reply of a run whose last act said so is written, never spoken: our voice does not talk over what
 #: he asked to listen to
 SOUND = "sound"
+#: an act's re-read (`Tools.attest`) when a later order of his changed what it did: a line about it has nothing to say
+RELIEVED = "relieved"
 
 
 class Owed(Protocol):

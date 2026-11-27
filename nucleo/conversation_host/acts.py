@@ -140,6 +140,17 @@ def _sent(src: str, seq) -> None:
             _SENT.pop(next(iter(_SENT)))
 
 
+#: the end state each reservation's act opened (`effect_id` → its circuit entry): what `HostTools.attest` re-reads
+_ENDS: dict[str, dict] = {}
+
+
+def _kept(effect_id: str | None, entry: dict | None) -> None:
+    if effect_id and entry:
+        _ENDS[effect_id] = entry
+        while len(_ENDS) > _SENT_MAX:
+            _ENDS.pop(next(iter(_ENDS)))
+
+
 def _order(op: str, wid: str, src: str, **extra) -> int | None:
     """One order through the canvas door: its `seq` in the screen ledger, None when the door refused it."""
     from nucleo.acts import canvas
@@ -345,6 +356,20 @@ class HostTools:
         if "refused" in got:
             return "rejected"
         return "provider_accepted" if got and all(g == "confirmed" or g.startswith("noop:") for g in got) else None
+
+    def attest(self, effect_id: str) -> str | None:
+        """The verdict of the act this reservation took out, read NOW where its end state lives, without waiting:
+        `relieved` when a later order of his, in another turn, changed it (`circuit._relieved`); else `met`, `unmet`, or
+        None when nothing can be read now (no end state kept, or unreadable) — never a verdict guessed."""
+        from conversation.ports import RELIEVED
+        from nucleo import circuit
+        from nucleo.circuit import spec
+        entry = _ENDS.get(effect_id or "")
+        if entry is None:
+            return None
+        if circuit._relieved(entry):
+            return RELIEVED
+        return {True: "met", False: "unmet"}.get(spec.attest(entry))
 
     async def call(self, name: str, args: dict, *, effect_id: str | None, idempotency_key: str | None,
                    deadline_mono_ms: int) -> ToolResult:

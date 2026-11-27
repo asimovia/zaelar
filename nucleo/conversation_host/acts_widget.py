@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 
 from conversation.ports import ToolResult
-from nucleo.conversation_host.acts import _asked, _not_found, _open, _order
+from nucleo.conversation_host.acts import _asked, _kept, _not_found, _open, _order
 
 
 def _offered(base: str) -> dict:
@@ -115,6 +115,7 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     ok = res.get("ok") is not False and not res.get("error")
     shown = await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}") if ok else None
     got = receipt(card, res, ok)
+    _kept(effect_id, box.get("entry"))                     # what a line about this act re-reads before it is said
     if done := await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown):   # read back where it lives
         got = {("card_done" if k == "done" else k): v for k, v in got.items()}   # a card's own `done` (a count) stays its
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does

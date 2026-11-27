@@ -1688,3 +1688,6 @@ _PACKAGE_CEILINGS["nucleo/request"] += 5      # 2026-11-27 (V2-950 P1, the Advis
 _TOTAL_MAX += 5      # same, measured
 _PACKAGE_CEILINGS["conversation"] += 101   # 2026-11-27 (V2-950, the split of run.py): `conversation/manager/run.py` (800) splits into `ending`, `act`, `say`, `order` and `run` (316), moves only — the four new files' headers, imports and TYPE_CHECKING blocks
 _TOTAL_MAX += 101    # same, measured
+_PACKAGE_CEILINGS["conversation"] += 47    # 2026-11-27 (V2-950 A4, 13.201): a line that waited re-reads the facts it asserts before it is said (`say._reread`, the port `Tools.attest`, `RELIEVED`, `hold.drop` of the run about to publish, the fake's double)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 26   # same: the host keeps each reservation's end state and reads it now (`acts._kept`, `HostTools.attest`)
+_TOTAL_MAX += 73     # same, measured

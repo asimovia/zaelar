@@ -2,8 +2,9 @@
 Split out of `run.py`; it imports only `ending` and `act`."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import asyncio
 import dataclasses
+from typing import TYPE_CHECKING
 
 from conversation.gateway.authority import whole
 from conversation.inbox.mailbox import MONOLOGUE, Batch
@@ -12,6 +13,7 @@ from conversation.manager import hold
 from conversation.manager import record as records
 from conversation.mouth import Device, choose
 from conversation.composer.compose import BARGE
+from conversation.ports import RELIEVED
 from conversation.types import EnvelopeKind, MgrState
 from conversation.manager.ending import COVER, FAILURE, LISTENING, REPLY, RESTATED, _Stop, _emit, _grace, close
 
@@ -107,10 +109,43 @@ def _typed_only(r: "Running") -> bool:
     return bool(users) and all(e.kind is EnvelopeKind.USER_TEXT for e in users)
 
 
+async def _reread(conv: "Conversation", r: "Running", text: str) -> str | None:
+    """The facts a line asserts (`r.facts`: each act that landed, with its reservation), re-read NOW where they live
+    (`Tools.attest`): all as their receipts said → the line as it is; some changed by a later order of his (`RELIEVED`)
+    and none otherwise → None, nothing to say; one that reads otherwise now → the line redone from the facts as they
+    read now (`_acted`), in the language of his words. Never a word of the line is read: only its facts."""
+    attest = getattr(conv.tools, "attest", None)
+    if attest is None:
+        return text
+    facts, moved, relieved = [], [], False
+    for f in r.facts:
+        was = (f.get("data") or {}).get("done")
+        now = await asyncio.to_thread(attest, f["effect"]) if f.get("effect") else None
+        if now == RELIEVED:
+            relieved = True
+            continue
+        if now is not None and now != was:
+            moved.append({"act": f.get("act"), "was": was, "now": now})
+            f = {**f, "data": {**(f.get("data") or {}), "done": now}}
+        facts.append(f)
+    _emit(conv, "command", r, command="reread", facts=len(r.facts), moved=moved, relieved=relieved)
+    if not moved:
+        return None if relieved else text
+    return await _acted(conv, r, facts) or None
+
+
+async def _acted(conv: "Conversation", r: "Running", acts: list[dict]) -> str:
+    """The host's line for what landed, in the language of his words; it may block (a model words it): in a thread."""
+    acted = getattr(conv.words, "acted", None)
+    return str(await asyncio.to_thread(acted, acts, _his_text(r)) or "") if acted is not None else ""
+
+
 async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, steps: int, *,
                    due: str | None = None) -> None:
     """Seal, say, close the requests, account the batch. Never by voice over his open voice: the reply waits, parked
-    (`hold.park`); `due` says it waited and why it goes now — `wall`: as text only."""
+    (`hold.park`); `due` says it waited and why it goes now — `wall`: as text only. A line that waited re-reads the
+    facts it asserts first (`_reread`)."""
+    waited = due is not None or "parked_at" in r.stages     # for his voice, or for its grace: its facts may have moved
     reply = choose(batch.envelopes, conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint)),
                    text_gets_voice=bool(conv.prefs("reply_voice_to_text", True)))     # his rule, as it stands now
     if r.sounding and r.origin in (REPLY, RESTATED):  # what he asked to hear is sounding: the reply is written only
@@ -119,6 +154,9 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
         due = "wall" if hold.open_on(conv, *hold.devices_of(r)) is not None else "voice"   # the voice once he stopped
     if due is None and hold.floor_his(conv, r, voice="voice" in reply.channels):
         hold.park(conv, r, batch, text, steps)  # his voice is open, or he said more since: it waits for those words
+        return
+    if waited and r.facts and (text := await _reread(conv, r, text)) is None:
+        hold.drop(conv, RELIEVED, r)            # he changed what it was about since: nothing of it is said
         return
     if due == "wall":
         reply = dataclasses.replace(reply, channels=frozenset({"text"}))

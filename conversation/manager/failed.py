@@ -92,7 +92,7 @@ async def say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list
     to do, `STEPS_DONE`) ends here too. Nothing landed: the language's own «I lost that» line (`mute_lines`). Something
     landed: never «say it again» — the host's line of what its receipts say (`Words.acted`). False with no line."""
     acts = landed(conv, steps)
-    line = await _acted(conv, r, acts) if acts else say._line(conv, "mute_lines", r)
+    line = await say._acted(conv, r, acts) if acts else say._line(conv, "mute_lines", r)
     if not line:
         return False
     ending._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))
@@ -115,7 +115,3 @@ def landed(conv: "Conversation", steps: list, effects: dict | None = None) -> li
             for c, res in steps if c.call_id not in act.PSEUDO and not act._is_read(conv, c) and went(res)]
 
 
-async def _acted(conv: "Conversation", r: "Running", acts: list[dict]) -> str:
-    """The host's line for what landed, in the language of his words; it may block (a model words it): in a thread."""
-    acted = getattr(conv.words, "acted", None)
-    return str(await asyncio.to_thread(acted, acts, say._his_text(r)) or "") if acted is not None else ""
