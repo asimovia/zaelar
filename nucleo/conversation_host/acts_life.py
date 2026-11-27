@@ -1,8 +1,8 @@
 """The `Tools` port's acts on a widget's LIFE and on pictures (INI-078 F2 step 7), each to the door that already does it:
 
-  build     a widget to build or change: an errand of kind `code` through the one errand gateway — a new one starts as
-            his sure order; a change to one he has (flagged, or named in the request) asks his yes once at the
-            dispatch door (C4, bridge D-10)
+  build     a widget to build or change: an errand of kind `code` through the one errand gateway — it starts as his
+            sure order only when the bounded reader reads HIS words of this turn as asking for it (`request/asked`);
+            anything else asks his yes once at the dispatch door (C4)
   delete    a widget deleted, and `restore` one back to its shipped version: his yes asked on its ROW through the one
             asker (`consent_ask.ask_consent`, kind `delete`/`restore`); his yes runs it — never here
   alias     a name a widget opens by, added or removed (`widgets.aliases`, its collision guard included)
@@ -26,11 +26,15 @@ def _named(args: dict) -> str | None:
     return widget_read.resolve(str(args.get("widget") or ""))
 
 
-def _names_one_of_his(request: str) -> bool:
-    """Does the request NAME a widget he already has (by name or alias, a tie included)? Never by context."""
+def _one_of_his(request: str) -> str:
+    """The widget he already has that the request NAMES (by name or alias; a tie, its first), "" for none. Never by
+    context: the host's field the reader is given, never the request's text."""
     from widgets import runtime
     hit = runtime.identify(request) or {}
-    return not hit.get("by_context") and bool(hit.get("match") or hit.get("ambiguous"))
+    amb = hit.get("ambiguous")
+    if hit.get("by_context") or not (hit.get("match") or amb):
+        return ""
+    return str(hit.get("match") or (amb[0] if isinstance(amb, list) and amb else "?"))   # a tie: one of his still
 
 
 def _build(args: dict) -> ToolResult:
@@ -38,14 +42,18 @@ def _build(args: dict) -> ToolResult:
     from nucleo.request import kind as _kind
     if not (request := str(args.get("request") or "").strip()):
         return ToolResult("failed", {"reason": "no_request"})
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
     flagged = args.get("change") is True or str(args.get("change")).lower() == "true"
-    work = _kind.CHANGE if flagged or _names_one_of_his(request) else _kind.BUILD
-    # BRIDGE (D-10), until the bounded reader of what he said is measured: the model's call was stamped his SURE order
-    # for every build, so a mere remark about a widget («the timer looks dull») rewrote it with no question. A NEW
-    # widget is still his sure order (C4); a CHANGE to one he already has is not, and the start gate asks him once.
+    wid = _one_of_his(request)
+    work = _kind.CHANGE if flagged or wid else _kind.BUILD
+    # his SURE order is what the bounded reader reads in HIS words of this turn — never the model's call (V2-950): a
+    # remark about a widget («the timer looks dull») rewrote it with no question. Else the start gate asks once (C4).
+    sure = asked.read(routing.said(), "change_widget" if work == _kind.CHANGE else "build_widget", widget=wid) \
+        == asked.REQUESTED
     tid = errand.escalate_to_slowbrain(request, context={
         "origin": "conversation", "kind": "code", _kind.KEY: {"choice": work, "confidence": 1.0},
-        **({_kind.SURE: True} if work == _kind.BUILD else {}),
+        **({_kind.SURE: True} if sure else {}),
         "errand_class": {"choice": "none", "confidence": 1.0}})                 # a card built for him: nothing leaves
     return ToolResult("ok" if tid else "rejected", {"task": tid} if tid else {"reason": "not started"})
 

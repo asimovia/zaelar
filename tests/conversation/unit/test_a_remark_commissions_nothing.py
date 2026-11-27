@@ -1,0 +1,116 @@
+"""A remark commissions nothing; his order starts unasked (V2-950 urgent, test 33) — node 13.250.
+
+Measured on a sandbox and on the real model: a REMARK started work in 8 of 12 runs — «el temporizador se ve muy soso»
+rewrote his widget, «me da pereza buscar sitio para cenar en Lisboa» started a task to book a table. The door took the
+model's CALL as his order; and asked to declare it in the call, the model declared the remark itself an order.
+
+Now whether HE asked is read by a bounded reader (`nucleo/request/asked.py`): one call to the table's fast model, no
+conversation, no tools, made only when the model calls an act that starts work; it sees his literal words of this turn,
+the act's fixed description and the host's fields — never the model's text. Only `requested` starts work unasked;
+`not_requested`, `unclear` or no answer park a task as ONE offer asked once (his yes starts it with no second question)
+and leave a widget of his to the start gate's one question. The verdict is pinned here (the reader's own quality is
+the real-model bench's). Over every kind and class of task and every widget, ES and EN; the reader never sees the
+model's request. Disarm: the order stamped by the call again.
+"""
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from nucleo.acts import errand
+from nucleo.conversation_host import acts_life, acts_tasks, routing
+from nucleo.request import asked
+from nucleo.request import kind as _kind
+
+SAID = {"es": "Uf, el temporizador se ve muy soso", "en": "Ugh, the timer looks really dull"}
+KINDS = [k for k, _m in _kind._KINDS]
+CLASSES = [c[0] for c in errand._CLASSES]
+NOT_HIS = [asked.NOT_REQUESTED, asked.UNCLEAR, "", "I think so"]          # a verdict, a doubt, no answer, no verdict
+
+
+def _widgets() -> list[str]:
+    from widgets import runtime
+    return sorted(m["id"] for m in runtime.catalog())
+
+
+@pytest.fixture
+def started(monkeypatch):
+    got: list = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None, **k: got.append(dict(context or {})) or 7)
+    return got
+
+
+def _reader(monkeypatch, verdict: str, seen: list | None = None) -> None:
+    monkeypatch.setattr(asked, "_ask", lambda system, user: (seen.append(system + user) if seen is not None else None)
+                        or verdict)
+
+
+def _say(monkeypatch, lang: str) -> None:
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    monkeypatch.setitem(routing._last, "said", SAID[lang])
+
+
+def _offers() -> list[dict]:
+    from nucleo.dispatch import confirm as dc
+    return [p for p in dc.parked() if p.get("offered")]
+
+
+@pytest.mark.parametrize("lang", sorted(SAID))
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("cls", CLASSES)
+def test_a_task_he_did_not_ask_for_is_offered_once_and_his_yes_starts_it(started, monkeypatch, lang, kind, cls):
+    from nucleo.cli import worker_api
+    _say(monkeypatch, lang)
+    for verdict in NOT_HIS:
+        _reader(monkeypatch, verdict)
+        got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls})
+        assert got.status == "ok" and got.data["says"] == "door" and got.data["asked"], (verdict, got.data)
+    assert started == [], "work started with no order of his"
+    offers = _offers()
+    assert len(offers) == len(NOT_HIS) and all(o["question"] for o in offers)
+    a = next(x for x in worker_api.open_asks() if x["ask_id"] == offers[0]["ask_id"])
+    assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][0], choice=0))       # his yes to the offer
+    assert len(started) == 1 and started[0].get("offered") is True, "his yes starts it, with no second question"
+
+
+@pytest.mark.parametrize("lang", sorted(SAID))
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("cls", CLASSES)
+def test_his_order_starts_the_task_unasked_and_the_reader_never_sees_the_models_text(started, monkeypatch, lang,
+                                                                                      kind, cls):
+    seen: list = []
+    _say(monkeypatch, lang)
+    _reader(monkeypatch, asked.REQUESTED, seen)
+    got = acts_tasks._start({"request": "w_SECRET the model's own words", "kind": kind, "class": cls})
+    assert got.status == "ok" and len(started) == 1 and not _offers(), got.data
+    assert _kind.sure_order(started[0]) is (kind in (_kind.BUILD, _kind.CHANGE)), "a widget's work he asked for: unasked"
+    assert seen and SAID[lang] in seen[0] and "w_SECRET" not in seen[0], "the reader reads HIS words, never the model's"
+
+
+@pytest.mark.parametrize("lang", sorted(SAID))
+@pytest.mark.parametrize("wid", _widgets())
+def test_a_widget_is_built_or_changed_unasked_only_on_his_order(started, monkeypatch, lang, wid):
+    _say(monkeypatch, lang)
+    for change in (True, False):
+        for verdict in [*NOT_HIS, asked.REQUESTED]:
+            _reader(monkeypatch, verdict)
+            acts_life._build({"request": f"w_redo {wid}", "change": change})
+    assert [_kind.sure_order(c) for c in started] == ([False] * len(NOT_HIS) + [True]) * 2, \
+        "only his order read in his words is a sure order; anything else is the start gate's one question"
+
+
+def test_a_reader_with_no_words_of_his_starts_nothing(started, monkeypatch):
+    monkeypatch.setitem(routing._last, "said", "")
+    _reader(monkeypatch, asked.REQUESTED)
+    acts_tasks._start({"request": "w_book a table", "kind": "web", "class": "none"})
+    assert started == [] and _offers(), "no words of his: nothing starts unasked"
+
+
+def test_disarm_the_order_stamped_by_the_call_starts_a_remark(started, monkeypatch):
+    _say(monkeypatch, "en")
+    _reader(monkeypatch, asked.NOT_REQUESTED)
+    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)      # the call taken as his order again
+    acts_tasks._start({"request": "w_book a table", "kind": "web", "class": "none"})
+    acts_life._build({"request": "w_redo the timer", "change": True})
+    assert len(started) == 2 and _kind.sure_order(started[1]), "the remark test cannot see work started by the call"

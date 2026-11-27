@@ -109,6 +109,8 @@ def test_start_task_on_a_direct_action_hands_it_back_and_on_work_opens_it(monkey
     every offered action, so one declared later inherits it (measured: searching an email went to a task 17 of 20)."""
     from nucleo.acts import errand
     from nucleo.conversation_host import acts_tasks
+    from nucleo.conversation_host import routing
+    monkeypatch.setitem(routing._last, "said", "w_his words")           # his order of this turn (the reader: `asked`)
     started = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: started.append(context) or "t-1")
     assert len(DIRECT) >= 100 and WORK
