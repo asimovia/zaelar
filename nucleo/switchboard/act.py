@@ -20,7 +20,10 @@ def deliver(p: dict, text: str, pick: str = "") -> bool:
     and a running worker takes it as his next words. Whoever drives the act reads the answer to its question: `pick`
     (the manager's `yes`/`no`) counts only on an INLINE row — a one-step act of the manager's, whose question its own
     mouth asked — where it is delivered as that declared answer, under the door's same bounds; on a row a worker
-    drives it is ignored."""
+    drives it is ignored. A `yes` counts only when his words in that turn ARE the question's declared yes
+    (`consent_ask.declared_answer`, the row's two answers): else nothing is delivered and the question stays open —
+    the model's reading never stands in for his yes (V2-950, a list deleted with no yes of his). Accepted cost until
+    the ear reads a longer answer (system B): «sí, bórrala» does not count. A `no` closes it as before."""
     if str(p.get("ask_id") or "").startswith(_board.STEP):      # a parked step: its declared answer goes to THAT step
         from nucleo.request.consent_ask import declared_answer
         if declared_answer(text):
@@ -34,8 +37,11 @@ def deliver(p: dict, text: str, pick: str = "") -> bool:
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         entry = asker.artefact(str(p.get("key") or ""))
         if pick in ("yes", "no") and entry.get("inline"):
-            from nucleo.request.consent_ask import yes_no
-            text = str(((entry.get("options") or yes_no()) + yes_no())[pick == "no"])
+            from nucleo.request.consent_ask import declared_answer, yes_no
+            opts = (entry.get("options") or yes_no()) + yes_no()
+            if pick == "yes" and declared_answer(text, opts[:2]) != "yes":
+                return False     # the model's «yes» is never his: only his words, when they ARE the declared yes (C13b)
+            text = str(opts[pick == "no"])
         return bool(worker_api.answer_soon(p["ask_id"], text)) or _absorbed(p, text)
     if p.get("dispatch"):
         from nucleo import dispatch as _d

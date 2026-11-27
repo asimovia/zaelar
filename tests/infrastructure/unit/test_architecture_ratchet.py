@@ -1647,3 +1647,5 @@ _PACKAGE_CEILINGS["widgets"] += 10       # 2026-11-27 (V2-950 T3, 4.662): an age
 _TOTAL_MAX += 11     # same, measured
 _PACKAGE_CEILINGS["widgets"] -= 6        # 2026-11-27 (V2-950 cleanup): `brief._payload_keys` lost its `every=False` branch and the `how` gate, no product caller
 _TOTAL_MAX -= 6      # same, measured
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 6   # 2026-11-27 (V2-950, 2.1827): the model's yes counts only when his words ARE the declared yes (`act.deliver`)
+_TOTAL_MAX += 6      # same, measured

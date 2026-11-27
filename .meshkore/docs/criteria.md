@@ -374,6 +374,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  pick and the reading of his yes retired 2026-11-25) · nodes 2.1613, 2.1616, 2.1624, 2.1692, 2.1826 ·
  `nucleo/request/consent_ask.py`, `nucleo/request/inline_ask.py`, `nucleo/cli/worker_api_answer.py`,
  `widgets/confirm_answer.py`.
+- **CRIT-C13b · The model's yes is never his.** On an inline question (the manager's own one-step ask), `task_say(is: yes)` counts only when his words in that turn ARE the question's declared yes (`consent_ask.declared_answer` over the row's two answers, no word table); otherwise nothing is delivered and the receipt says the question is still open, so the mouth never says it went ahead (CRIT-CT18). `is: no` closes it as the declared no. Accepted cost until the ear reads a longer answer (system B): «sí, bórrala» does not count as his yes. — since 2026-11-27 (V2-950) · nodes 2.1827, 2.1826 · `nucleo/switchboard/act.py::deliver`.
 - **CRIT-C14 · Consent is decided at the EXIT, never at an errand's birth from its words.** An errand's class is the
  model's own argument (`start_task(class)`, carried at full confidence by `acts_tasks.errand_context`; read by
  `errand.class_of` at the licence, else «none» — the money vocabulary no longer fills it), said once as a `task`

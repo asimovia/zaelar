@@ -1,0 +1,78 @@
+"""The model's «yes» is never his: `task_say(is: yes)` decides an inline question only when HIS words in that turn
+ARE its declared yes (node 2.1827, CRIT-C13b).
+
+Measured on a sandbox pass (2026-11-27): a list was deleted with no yes of his. `switchboard.act.deliver` REPLACED his
+words with the declared answer whenever the manager read them as a yes, so the answer door never saw what he said.
+Now `is: yes` counts only when `consent_ask.declared_answer` finds his words to be the row's own yes (its two declared
+answers, no word table); anything else delivers nothing and the receipt says the question is still open. `is: no`
+closes it as before. Accepted cost until the ear reads a longer answer (system B): «sí, bórrala» does not count.
+
+Over every action a manifest declares `confirm` or `fans_out`: words that are not its answer + `is: yes` → nothing
+runs; «Sí.» / «Yes.» + `is: yes` → it runs; `is: no` → it closes without acting.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import pathlib
+
+import pytest
+
+from nucleo.cli import worker_api
+from nucleo.switchboard import board
+from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
+    _lang, _say_to, door)
+
+ENGINE = pathlib.Path(__file__).resolve().parents[4]
+ASKED = sorted((p.parent.name, name) for p in ENGINE.glob("widgets/*/manifest.json")
+               for name, spec in (json.loads(p.read_text("utf-8")).get("actions") or {}).items()
+               if isinstance(spec, dict) and (spec.get("confirm") is True or spec.get("fans_out") is True))
+NOT_IT = {"es": "¿cuál era esa?", "en": "which one was that?"}
+YES, NO = {"es": "Sí.", "en": "Yes."}, {"es": "no", "en": "no"}
+
+
+def test_there_are_actions_to_ask_about():
+    assert len(ASKED) >= 10, ASKED
+
+
+@pytest.fixture
+def ran(door, monkeypatch):
+    got = []
+
+    async def _rerun(uid, entry, text, choice=None):
+        got.append(text)
+        return {"ok": True}
+    from nucleo.request import inline_ask
+    monkeypatch.setattr(inline_ask, "rerun", _rerun)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None: asyncio.run(worker_api.answer(a, t, choice=c)))
+    return got
+
+
+def _question(wid: str, action: str) -> dict:
+    from nucleo.request import consent_ask
+    row, ask = consent_ask.ask_consent(wid, action, {}, f"Shall I {action}?")
+    assert row and ask, (wid, action)
+    return {"key": row, "dispatch": "", "title": action, "state": board.WAITING, "question": f"Shall I {action}?",
+            "ask_id": ask, "since": 1}
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED)
+def test_words_that_are_not_its_answer_and_the_models_yes_run_nothing(ran, monkeypatch, wid, action, lang):
+    _lang(monkeypatch, lang)
+    p = _question(wid, action)
+    r = _say_to(p, NOT_IT[lang], monkeypatch, **{"is": "yes"})
+    assert r.status == "failed" and r.data["delivered"] is False and ran == [], (wid, action, r.data)
+    assert r.data["question"] == p["question"] and "still open" in r.data["do"]
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("wid, action", ASKED)
+def test_his_declared_yes_runs_it_and_a_no_closes_it(ran, monkeypatch, wid, action, lang):
+    _lang(monkeypatch, lang)
+    p = _question(wid, action)
+    assert _say_to(p, YES[lang], monkeypatch, **{"is": "yes"}).status == "ok"
+    assert ran == [{"es": "Sí", "en": "Yes"}[lang]], (wid, action, ran)
+    q = _question(wid, action)
+    assert _say_to(q, NO[lang], monkeypatch, **{"is": "no"}).status == "ok"
+    assert ran[1:] == ["No"], "a no is delivered as the declared no: nothing it held runs"
