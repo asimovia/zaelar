@@ -20,6 +20,7 @@
  "widget_selector_missing_bare": "No he entendido cuál dices, así que no he tocado nada. ¿Cuál?",
  "rule_kept_not_applied": "Lo he apuntado como nota, sin aplicarlo: si quieres que con esa persona pregunte o deje de preguntar antes de enviar, dímelo así.",
  "widget_slots_unfilled": "No lo he hecho: la orden no llevaba los datos que ese widget necesita, así que no lo doy por hecho. ¿Me lo repites?",
+ "widget_value_unknown": "No lo he hecho: «{field}» no admite ese valor; los que admite son: {options}.",
  "cron_no_match": "no encuentro esa tarea periódica, así que no he borrado nada. Las que tienes son: {options}.",
  "cron_none": "no tienes ninguna tarea periódica programada, así que no había nada que borrar.",
  "widget_guard_error": "No he podido comprobar esa acción antes de hacerla, así que no la he hecho. Dímelo otra vez y lo miro.",

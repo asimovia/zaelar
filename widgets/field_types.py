@@ -13,6 +13,12 @@ The same declaration says when a value FILLS its field (`filled`, V2-919 M1): a 
 non-blank item, a `bool` holds a value that reads as one, and an undeclared field is text — a non-blank string (a
 number the card reads, such as a list position, counts). A value of the wrong kind fills nothing: it is asked, never
 sent. Every reader of «does this slot have a value» on a leaving act crosses this one function.
+
+A type may also be a VALUE SET (`"types": {"order": ["latest", "relevance"]}`): the values the action reads, and
+nothing else — no list of other words for them, which would only grow. Case, spaces and hyphens do not tell two values
+apart (`coerce` writes the declared one); a value the set does not hold is never read as the default in silence — the
+contract refuses it, naming the field and its values (`unknown_value`), and the caller calls again with one. Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
+came first.
 """
 from __future__ import annotations
 
@@ -24,7 +30,7 @@ def declared(wid: str, action: str) -> dict:
         from widgets import runtime
         spec = ((runtime.get(str(wid).split("::", 1)[0]) or {}).get("actions") or {}).get(action) or {}
         types = spec.get("types") if isinstance(spec, dict) else None
-        return {str(k): str(v) for k, v in types.items()} if isinstance(types, dict) else {}
+        return {str(k): (v if isinstance(v, list) else str(v)) for k, v in types.items()} if isinstance(types, dict) else {}
     except Exception as e:  # noqa: BLE001 — an unread declaration converts nothing
         logger.debug(f"field_types: {wid}:{action} unread ({e!r})")
         return {}
@@ -73,6 +79,31 @@ def _item(x) -> bool:
     return (isinstance(x, str) and bool(x.strip())) or (isinstance(x, dict) and bool(x))
 
 
+def _spelling(value) -> str:
+    """One spelling of a declared value: case, spaces and hyphens do not tell two values apart."""
+    return "_".join(str(value).strip().lower().replace("-", " ").split())
+
+
+def value_of(values: list, value) -> str | None:
+    """The declared value `value` is, read by `_spelling`, or None when the set holds none."""
+    word = _spelling(value)
+    return next((str(v) for v in values if _spelling(v) == word), None)
+
+
+def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | None:
+    """`(field, declared values)` for the first field of a value set that arrived holding none of them; None otherwise.
+    An absent or empty value is not this rule's: the handler's own default, as when omitted."""
+    if not isinstance(payload, dict):
+        return None
+    for key, kind in declared(wid, action).items():
+        val = payload.get(key)
+        if not isinstance(kind, list) or val is None or not str(val).strip():
+            continue
+        if value_of(kind, val) is None:
+            return key, [str(v) for v in kind]
+    return None
+
+
 def as_bool(value):
     """The boolean a value means, or the value itself when it means none."""
     if isinstance(value, bool):
@@ -92,10 +123,12 @@ def coerce(wid: str, action: str, payload):
         return payload
     out = dict(payload)
     for key, kind in types.items():
-        if key not in out or kind != BOOL:
+        if key not in out or not (kind == BOOL or isinstance(kind, list)):
             continue
         if out[key] is None or (isinstance(out[key], str) and not out[key].strip()):
             out.pop(key)                       # null / empty: absent — the handler's own default, as when omitted
+        elif isinstance(kind, list):           # the declared value written as declared; an unknown one left as it came
+            out[key] = value_of(kind, out[key]) or out[key]
         else:
             out[key] = as_bool(out[key])
     return out

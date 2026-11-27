@@ -83,14 +83,15 @@
     "load": {
       "direct": true,
       "desc": "carga y reproduce un vídeo de YouTube (por URL, id o nombre)",
-      "hint": "one video now, by url or name; the newest: order",
+      "hint": "one video now, by url or name; the newest: order=latest",
       "payload": {
         "url": "URL o id de YouTube (opcional)",
         "videoId": "id de 11 caracteres (opcional)",
         "query": "nombre del vídeo a buscar (opcional)",
         "title": "título a mostrar (opcional)",
-        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); vacío = por relevancia (opcional)"
+        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
       },
+      "types": {"order": ["latest", "relevance"]},
       "done_when": {
         "all": [
           {"widget": "youtube", "field": "report.playing_id", "expect": "changed"},
@@ -102,7 +103,7 @@
     "add": {
       "worker": false,
       "direct": true,
-      "hint": "«add to the queue X», what plays stays; newest: order",
+      "hint": "«add to the queue X», what plays stays; newest: order=latest",
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "AÑADE A LA COLA un vídeo por su nombre («añade a la cola un vídeo de X», «pon después X» → query) o uno o varios enlaces (el texto con todos en 'url', o 'urls' como lista) — nunca reproduce solo",
       "payload": {
@@ -110,20 +111,22 @@
         "query": "nombre del vídeo a buscar (opcional)",
         "title": "título a mostrar (opcional)",
         "urls": "lista de URLs (opcional)",
-        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); vacío = por relevancia (opcional)"
-      }
+        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
+      },
+      "types": {"order": ["latest", "relevance"]}
     },
     "search": {
       "worker": false,
       "direct": true,
       "effects": ["present.mount"],
-      "hint": "picks, plays none (a few: queue_search); newest: order",
+      "hint": "picks, plays none (few: queue_search); newest: order=latest",
       "desc": "BUSCAR vídeos para elegir: pinta hasta n resultados NUMERADOS en el INICIO del widget (reemplaza la búsqueda anterior; NUNCA toca la cola ni el reproductor). Desde ahí play_result reproduce uno. Si pide PONER varios no es esto: es queue_search.",
       "payload": {
         "query": "qué buscar, en lenguaje natural",
         "n": "cuántos candidatos (1-8, def 5) (opcional)",
-        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); vacío = por relevancia (opcional)"
+        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
       },
+      "types": {"order": ["latest", "relevance"]},
       "view": true,
       "done_when": {
         "widget": "youtube",
@@ -605,14 +608,15 @@
     },
     "queue_search": {
       "direct": true,
-      "hint": "«put on a few of X», the first now; the newest: order",
+      "hint": "«put on a few of X», the first now; newest: order=latest",
       "done_when": {"all": [{"widget": "youtube", "field": "report.playing_id", "expect": "changed"}, {"widget": "youtube", "field": "report.playing", "is": "true"}]},
       "desc": "CAMBIA lo que suena por VARIOS vídeos SEGUIDOS de un tema: busca, ARRANCA el primero y deja los demás detrás («ponme unos cuantos vídeos de X»). «Añade a la cola…» y «pon después…» NO son esto: son add, que no toca lo que suena",
       "payload": {
         "query": "qué vídeos, en lenguaje natural",
         "n": "cuántos a la cola (2-10, def 5) (opcional)",
-        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); vacío = por relevancia (opcional)"
-      }
+        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
+      },
+      "types": {"order": ["latest", "relevance"]}
     },
     "clear_search": {
       "worker": false,
