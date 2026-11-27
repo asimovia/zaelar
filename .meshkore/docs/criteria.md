@@ -661,6 +661,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  its card's view did not change — but an act that declares `done_when_unreadable` keeps its handler's answer (a view
  that cannot see the effect cannot deny it), never promoted: its verdict stays the circuit's `unverifiable`.
  — since 2026-11-11 (the unreadable keep 2026-11-26, V2-950 F D3) · nodes 4.474, 4.619, 4.660 · `widgets/empty_act.py`.
+- **CRIT-E9v · A field that declares its values takes one of them, never the default in silence.** An action's
+ `types` may declare a value set (`{field: {value: [spellings]}}`): the widget funnel folds a declared spelling onto
+ its value (`field_types.coerce`) and the contract refuses a value the set does not hold, naming the field and its
+ values (`value_unknown`), so the caller calls again. An empty value is absent — the handler's default.
+ — since 2026-11-27 · nodes 4.671 · `widgets/field_types.py`, `widgets/contract.py::value_unknown`.
 - **CRIT-E9d · A send reaches the person his words name, or it asks.** When a call names nobody (`reply {n}`), the card
  answers who it reaches (`recipients_of`, read by `on_his_behalf.who_of`); a person his words do not name, and not
  the conversation open on a visible card, makes the send ask. «He named this recipient» has ONE reading

@@ -1701,3 +1701,5 @@ _TOTAL_MAX += 13     # same, measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 69    # 2026-11-27 (V2-950 E1, 2.1882): his yes is written `approved` before its act runs, the boot asks again one cut while it ran as a NEW question the relay says (`waits.mark`, `cut_while_running`, `again_if_cut`), and a row that ends closes its open question (`waits.closed` on `task.ended`)
 _PACKAGE_CEILINGS["nucleo/queue"] += 3       # same: a waiting task takes a new question (`wait` from waiting) and the boot adopts no one-step question as a worker task
 _TOTAL_MAX += 76     # same, measured on main f4b2d46ee (the answer door's calls, the boot's, the pack line included)
+_PACKAGE_CEILINGS["widgets"] += 53       # 2026-11-27 (4.671): a field may declare its VALUES (`types: {field: {value: [spellings]}}`) — folded at the widget door (`field_types.value_of`/`coerce`), an undeclared one refused naming the field (`contract.value_unknown`)
+_TOTAL_MAX += 54     # same, measured (with the `widget_value_unknown` pack field)

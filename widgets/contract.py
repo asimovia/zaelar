@@ -75,6 +75,9 @@ _MAX_OPTIONS = 8
 #: temporizador de 10 minutos» sent `timer.set {"minutes": 10}` (and `{"duration": 600}`) to a card that reads
 #: `seconds`; the card set 0, answered `ok`, and the turn said «Listo» over a timer that never ran — 4 of 4, es and en.
 SLOTS_UNFILLED = "slots_unfilled"
+#: A field whose action declares its VALUES (`types`, `field_types.value_of`) arrived holding none of them: refused,
+#: naming the field and its values, so the caller calls again — never read as the default in silence.
+VALUE_UNKNOWN = "value_unknown"
 
 
 def _spec_strict(widget_id: str, action: str) -> dict:
@@ -358,6 +361,19 @@ def unfilled(widget_id: str, action: str, spec: dict, payload: dict | None) -> d
                        f"{{{', '.join(sent)}}} — none of its slots. Nothing was done.")}
 
 
+def value_unknown(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a call whose declared value set (`types`) received a value it does not hold; None otherwise."""
+    from . import field_types
+    bad = field_types.unknown_value(widget_id, action, payload)
+    if not bad:
+        return None
+    field, values = bad
+    return {"ok": False, "error": VALUE_UNKNOWN, "field": field, "values": values, "widget": widget_id,
+            "action": action, "message": _spoken(", ".join(values), "widget_value_unknown").replace("{field}", field),
+            "detail": (f"`{field}` of `{action}` on `{widget_id}` takes one of {{{', '.join(values)}}}; "
+                       f"«{(payload or {}).get(field)}» is none of them — call again with one. Nothing was done.")}
+
+
 def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
     """The refusal for this call, or None when the call may proceed. Never raises.
 
@@ -375,6 +391,8 @@ def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
     wid = str(widget_id or "").strip().lower()
     act = str(action or "").strip()
     try:
+        if (bad := value_unknown(wid, act, payload)) is not None:
+            return bad
         spec = _spec_strict(wid, act)
         if not spec or not is_destructive(spec, act):
             return None
