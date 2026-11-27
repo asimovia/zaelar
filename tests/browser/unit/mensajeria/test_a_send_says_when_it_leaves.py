@@ -7,7 +7,7 @@ and by which channel) and the language pack's line carries the slot: «¿Se lo m
 
 Three sends, ES and EN, each with its disarm: one now (no time in the question), one for later (the time in the
 question and on the queued send), and one that names two people — never sent to one of them in silence: the act names
-both before any question and sends nothing; one call per person sends each (`targets._also_named`).
+both before any question and sends nothing; one call per person sends each (`outbound/several.py`).
 """
 from __future__ import annotations
 
@@ -112,7 +112,45 @@ def test_a_send_that_names_two_people_never_goes_to_one_of_them(two):
 
 @pytest.mark.parametrize("card", LANGS, indirect=True)
 def test_disarm_a_second_name_read_as_decoration_is_seen(two, monkeypatch):
-    from widgets.mensajeria.outbound import targets
-    monkeypatch.setattr(targets, "_also_named", lambda who, hits, d: [])
+    from widgets.mensajeria.outbound import several
+    monkeypatch.setattr(several, "others_named", lambda said, hits, d: [])
     got = send._a_send_to("send_to", _to_two(two))
     assert got["ok"] and got["result"]["to"] == "Quinn Ferrer Soler", "the two-people test cannot see Rowan dropped"
+
+
+# ── sandbox pass 9: the time arrived as `when` ─────────────────────────────────────────────────────────────────────
+def _leave(payload: dict):
+    from types import SimpleNamespace
+    rec = SimpleNamespace(task_id="t9", uid="u9", playbook_chosen="message", started=0, depth=0, trace_id="",
+                          surface="", sheet="", mandate={}, reading=None, heard=[], own_words=True)
+    return exit_gate.leave(rec, "widget_data", {"widget_id": "mensajeria", "action": "send_to", "payload": payload})
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_a_time_sent_as_when_is_asked_with_its_time_and_leaves_then(card):
+    """The worker's own spelling of the time is folded before the question (the exit door reads the call as the act
+    will), so «Sí» schedules it; with a field the act does not read («confirmed») nothing is asked, and the corrected
+    call is the one that leaves — scheduled, never now."""
+    at = _tomorrow_at().replace("T", " ")
+    asked = _leave({"contact": "Quinn Ferrer Soler", "text": "w_on my way", "channel": "whatsapp", "when": at})
+    assert asked.question.endswith(f"{WHEN[card].split(' 10:12')[0]} 10:12?") and not asked.refused, asked
+    refused = _leave({"contact": "Quinn Ferrer Soler", "text": "w_on my way", "when": at, "confirmed": True})
+    assert refused.refused and "confirmed" in refused.refused and not refused.question, refused
+    sent = send._a_send_to("send_to", dict(asked.payload["payload"]))
+    assert sent["ok"] and sent["result"]["scheduled_for"] == datetime.fromisoformat(at).timestamp(), sent
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_disarm_a_time_whose_synonym_is_not_folded_is_refused_never_sent_now(card, monkeypatch):
+    from widgets import contract
+    monkeypatch.delitem(contract._ALIASES, "at")
+    got = _leave({"contact": "Quinn Ferrer Soler", "text": "w_on my way", "when": _tomorrow_at()})
+    assert got.refused and "when" in got.refused and not got.question, "without the fold the guard still names it"
+
+
+@pytest.mark.parametrize("card", LANGS, indirect=True)
+def test_disarm_an_exit_door_that_does_not_fold_asks_with_no_time(card, monkeypatch):
+    from widgets import contract
+    monkeypatch.setattr(contract, "fold_aliases", lambda wid, action, payload: payload)
+    got = _leave({"contact": "Quinn Ferrer Soler", "text": "w_on my way", "channel": "whatsapp", "when": _tomorrow_at()})
+    assert got.question and WHEN[card] not in got.question, "the time test cannot see the question that lost it"

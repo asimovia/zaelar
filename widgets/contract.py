@@ -78,6 +78,10 @@ SLOTS_UNFILLED = "slots_unfilled"
 #: A field whose action declares its VALUES (`types`, `field_types.value_of`) arrived holding none of them: refused,
 #: naming the field and its values, so the caller calls again — never read as the default in silence.
 VALUE_UNKNOWN = "value_unknown"
+#: An irreversible act's call carried a field its manifest neither declares nor folds (V2-950 S0): refused, named.
+FIELD_UNKNOWN = "field_unknown"
+#: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation.
+_ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by"})
 
 
 def _spec_strict(widget_id: str, action: str) -> dict:
@@ -224,6 +228,9 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     # came back and the reply offered 3:00 over the 3-4 meeting
     "from": ("afterTime", "after_time"),
     "duration_min": ("duration", "minutes", "durationMin", "duration_minutes"),
+    # sandbox pass 9 (V2-950 S0): a worker sent a timed WhatsApp as {"when": "2026-11-28 10:12"} — asked with no time
+    "at": ("when",),
+    "reason": ("why",),          # the errand's call-off reads both (`errands.book.meeting_act`)
 }
 
 
@@ -372,6 +379,21 @@ def value_unknown(widget_id: str, action: str, payload: dict | None) -> dict | N
             "action": action, "message": _spoken(", ".join(values), "widget_value_unknown").replace("{field}", field),
             "detail": (f"`{field}` of `{action}` on `{widget_id}` takes one of {{{', '.join(values)}}}; "
                        f"«{(payload or {}).get(field)}» is none of them — call again with one. Nothing was done.")}
+def _unknown_field(wid: str, act: str, spec: dict, payload: dict | None) -> dict | None:
+    """An IRREVERSIBLE act (it removes, leaves the machine or fans out) whose call carries a field its manifest neither
+    declares nor folds as a synonym (`_ALIASES`) is refused, naming the field — dropped in silence, «at 10:12» left
+    now (V2-950 S0). The caller calls again with the declared field; nothing is asked or done until then."""
+    if not (is_destructive(spec, act) or spec.get("always_leaves") is True or spec.get("fans_out") is True):
+        return None
+    declared = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
+    known = set(declared) | {a for k in declared for a in _ALIASES.get(k, ())} | _ENGINE_KEYS
+    extra = sorted(str(k) for k in (payload or {}) if not str(k).startswith("_") and k not in known)
+    if not extra:
+        return None
+    return {"ok": False, "error": FIELD_UNKNOWN, "field": extra[0], "widget": wid, "action": act,
+            "message": _spoken("", "widget_field_unknown").replace("{field}", extra[0]),
+            "detail": (f"`{act}` on `{wid}` takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor "
+                       f"a synonym of one — call again with the declared field. Nothing was asked or done.")}
 
 
 def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
@@ -394,17 +416,18 @@ def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
         if (bad := value_unknown(wid, act, payload)) is not None:
             return bad
         spec = _spec_strict(wid, act)
+        unknown = _unknown_field(wid, act, spec, payload) if spec else None   # said once the selector rule has passed
         if not spec or not is_destructive(spec, act):
-            return None
+            return unknown
         field = selector_for(wid, act, spec)
         if not field:
-            return None
+            return unknown
         pl = payload if isinstance(payload, dict) else {}
         # …or its DECLARED plural sibling (`item` → `items`, V2-756): «remove the second one» sent `items: "2"`
         # and was refused as naming nothing (V2-781).
         for key in (field, field + "s") if field + "s" in (spec.get("payload") or {}) else (field,):
             if str(pl.get(key) if pl.get(key) is not None else "").strip():
-                return None
+                return unknown
         options = _options(wid, field)
         menu = ("; ".join(options[:5])) if options else ""
         return {

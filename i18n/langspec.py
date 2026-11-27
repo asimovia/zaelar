@@ -69,6 +69,7 @@ class LangSpec:
     widget_slots_unfilled: str = ""
     #: a field whose action declares its values got one it does not hold (`widgets.contract.value_unknown`)
     widget_value_unknown: str = ""
+    widget_field_unknown: str = ""   # V2-950 S0: the call of an irreversible act carried a field it does not read
     #: V2-883 — a periodic job the order names and the scheduler does not hold (`{options}`: the ones it does), none
     #: at all, or a schedule that never parsed: the mouth says it instead of «done».
     cron_no_match: str = ""

@@ -7,6 +7,7 @@ import re
 import time
 
 from ..words import say as _say
+from . import several as _several
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
 
@@ -71,29 +72,6 @@ def _resolve_recipient(who: str, want: str = ""):
         if hits:
             return hits
     return []
-
-
-def _also_named(who: str, hits: list, d) -> list[dict]:
-    """Other people his words name beside the one they resolved to: each word the resolved person does not explain (by
-    the directory's own measure, `_word`), and not filler `textmatch` already ignores, read by the same resolver. «Quinn
-    y Rowan» resolves to Quinn by her first name; Rowan is a person too, never decoration dropped in silence."""
-    from ... import textmatch
-    toks = [d._tokens_of(n) for h in hits for n in d.names(h)]
-    ids, out = {str(h.get("id") or "") for h in hits}, []
-    for w in d._tokens(who):
-        if len(w) > 2 and w not in textmatch._GENERIC and not any(d._word(w, t, False) for t in toks):
-            out += [c for c in d.resolve(w, tolerant=False) if str(c.get("id") or "") not in ids and c not in out]
-    return out
-
-
-def _several(who: str, hits: list, d) -> dict | None:
-    """The refusal of a send whose words name several people — all of them named, nothing sent — or None."""
-    if not (also := _also_named(who, hits, d)):
-        return None
-    people = [str(x.get("name") or "") for x in [hits[0], *also]]
-    return {"ok": False, "say": "widgets.mensajeria.refusal_several_people", "say_args": {"names": ", ".join(people)},
-            "people": people, "error": f"several_people — «{who}» nombra a varias personas ({', '.join(people)}): "
-                                       f"send_to lleva UNA; llama a send_to una vez por cada una, con el mismo texto."}
 
 
 def _takes_platform(fn) -> bool:
@@ -289,7 +267,7 @@ def resolve_target(payload: dict | None = None) -> dict:
                                       f"contactos/add_contact (o set_channel) y vuelve a intentarlo; si no, "
                                       f"pregúntaselo."}
 
-    if not (cid or rel) and (several := _several(who, hits, d)):   # his words name someone else too (V2-950 S0)
+    if not (cid or rel) and (several := _several.refusal(who, hits, d)):   # his words name someone else too (V2-950 S0)
         return several
     c = hits[0]
     up = connected_platforms()
