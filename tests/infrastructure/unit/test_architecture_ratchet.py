@@ -1745,3 +1745,7 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 4          # same: the answer door waits for 
 _TOTAL_MAX += 110    # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6   # 2026-11-27 (V2-950 P6-ext, 2.1887): the host's exact answer takes a worker's held act too (`asker.kind_of`), and a worker's noted no is said as not done (`routing.answered` waits for its door on a no)
 _TOTAL_MAX += 6      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 33       # 2026-11-27 (V2-950 P5b, 2.1888): the question names its facts — ONE builder for every door (`confirm_gate.facts`/`own_question`: selector, slots, count, when; the description fallback and the three hand-built send sentences went), «which?» for an item it cannot name (`asks_which`), the call bound to its item (`confirm_gate.bound`, the trash by its mail id), and the cards' own readings (`confirm_values` for trash, reply, forward, compose, a draft and a saved YouTube list)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1   # same: «which?» answered with the `asks` mark (`acts_widget._ask`)
+_PACKAGE_CEILINGS["nucleo/cli"] += 2     # same: the worker's bridge refuses a card act it cannot name with «which?» before its confirmation (`exit_risk.unnamed_call`)
+_TOTAL_MAX += 20     # same, measured (the exit door fails closed too — `exit_risk.unnamed`; the old question builders went: `consent_ask.question`, the ready line's branch)

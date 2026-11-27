@@ -88,6 +88,8 @@ def test_a_reply_that_answers_nothing_is_refused_at_the_door_before_any_question
 def test_disarmed_the_acts_refusal_is_asked_about(door, monkeypatch):
     from widgets import contract
     monkeypatch.setattr(contract, "would_refuse", lambda *_a: None)
+    from nucleo.workers import exit_risk                  # the chat it answers, as the card reads it (P5b)
+    monkeypatch.setattr(exit_risk, "_card_values", lambda *a: {"who": "w_Quinn", "channel": "WhatsApp"})
     his_words.note("reply to Raquel that we're waiting")
     got = _act(door, "reply", {"text": "Te esperamos en casa."})
     assert got.get("status") == "pending" or got.get("ok"), "the disarm did not take"

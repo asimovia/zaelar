@@ -59,7 +59,8 @@ def test_there_are_acts_that_ask():
 @pytest.mark.parametrize("lang", sorted(TEXT))
 @pytest.mark.parametrize("wid,action", ASKED, ids=[f"{w}.{a}" for w, a in ASKED])
 def test_the_question_said_is_its_rows_own_with_its_label_and_nothing_else(store, wid, action, lang):
-    question = consent_ask.question(wid, action, {}) or f"{wid}.{action}?"
+    from widgets import confirm_gate          # the one builder of a question (V2-950 P5b)
+    question = confirm_gate.own_question(wid, action, {}) or f"{wid}.{action}?"
     h = _asks(store, question, TEXT[lang])
     said = [o for o in h.mouth.orders]
     assert [o.text for o in said] == [question], (wid, action, [o.text for o in said])

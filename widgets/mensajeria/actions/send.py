@@ -202,12 +202,33 @@ def confirm_values(action: str, payload: dict) -> dict:
         _key, draft, text, _files, refused = draft_named(_d.load_db(), dict(payload or {}))
         t = draft.get("target") or {}
         return {} if refused else {"who": str(t.get("name") or t.get("to") or ""), "text": text,
+                                   "item": str(draft.get("subject") or t.get("name") or t.get("to") or ""),
                                    "channel": _d._outbound.label(str(t.get("platform") or "")), **later}
+    if action in ("trash", "reply"):       # the mail it names; whom a reply goes to (V2-950 P5b)
+        from .fetch import asked_mail, chat_of
+        return (asked_mail if action == "trash" else chat_of)(dict(payload or {}))
+    if action == "forward":                # what goes: the message it carries, as the forward itself finds it
+        p = dict(payload or {})
+        orig = _d._outbound._message_ref(_d.load_db(), {k: p[k] for k in ("n", "messageId", "from")
+                                                         if p.get(k) not in (None, "")}) or {}
+        return {"item": str(orig.get("subject") or orig.get("from") or "")} if orig else {}   # found, or «which?»
+    if action == "compose":                # an email: to whom it goes (its open draft's, when the call names none)
+        p = dict(payload or {})
+        to = str(p.get("to") or ((_d.load_db().get("drafts") or {}).get(str(p.get("key") or "")) or {}).get("to") or "")
+        return {"who": to, "channel": _d._outbound.label("email")} if to else {}
     if action == "unsend":                 # the message it found: its words and the chat it is in
         from .fetch import unsent
         m = unsent(_d.load_db(), dict(payload or {}))[0] or {}
         return {"who": m.get("name", ""), "text": " ".join(str(m.get("body") or "").split())[:160]} if m else {}
     return {}
+
+
+def bound(action: str, payload: dict) -> dict:
+    """The call bound to the item it names now, kept for his yes (V2-950 P5b): a trash by its mail's id."""
+    if action == "trash":
+        from .fetch import bound_mail
+        return bound_mail(dict(payload or {}))
+    return dict(payload or {})
 
 
 def _sent_to(p: dict) -> dict:

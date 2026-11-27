@@ -163,20 +163,12 @@ class LangSpec:
     data_confirm_item: str = ""
     #: A `confirm_q` from a manifest that is not phrased as a question already.
     data_confirm_needs_q: str = ""
-    #: No `confirm_q`: the action's own one-line description is quoted instead.
-    data_confirm_from_desc: str = ""
-    #: Not even a description — the last-resort sentence, which names the raw action.
-    data_confirm_generic: str = ""
-    #: ANSWERING a message (V2-051) and WRITING to a person (V2-683): the confirmation reads the draft.
-    reply_confirm: str = ""
-    reply_confirm_dest: str = ""
-    send_to_confirm: str = ""
-    forward_confirm: str = ""
-    forward_confirm_what: str = ""
-    forward_confirm_note: str = ""
+    #: A send's question (V2-950 P5b): its text as a piece where the act's own verb leaves room for it, and the note
+    #: that a text cut at `confirm_gate.SPOKEN_TEXT` goes on (D-11: today's 180, the whole text on screen).
+    q_text: str = ""
+    q_text_more: str = ""
+    #: WRITING to a person with an objective (V2-683): the question is also the mandate for the exchange.
     send_to_confirm_mandate: str = ("")
-    send_to_who: str = ""
-    send_to_via: str = ""
     widget_delete_confirm_named: str = ""
     widget_restore_confirm: str = ""
     # Demo pass 62, S1: «Tienes 2 abiertas: ¿cuál te enseño…?» was spoken in Spanish to an English operator — the

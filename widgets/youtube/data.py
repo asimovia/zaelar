@@ -189,6 +189,14 @@ def prompt_digest() -> str:
     return "\n".join(lines)
 
 
+def confirm_values(action: str, payload: dict) -> dict:
+    """What a question names for this call, as the card reads it (V2-950 P5b): the saved list a `delete_list` removes."""
+    if action != "delete_list":
+        return {}
+    hit = library._find_list(_load(), str((payload or {}).get("name") or (payload or {}).get("item") or "").strip())
+    return {"item": str(hit.get("name") or "")} if hit else {}
+
+
 def ref_index() -> list:
     """The videos in the LIST, so the brain can name one instead of guessing an index (`widgets/refs.py`).
 

@@ -138,7 +138,7 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     from nucleo.workers import exit_gate
     if (_ex := exit_gate.leave(rec, action, payload or {})) is not None:
         if _ex.refused:
-            return {"ok": False, "error": _ex.refused}
+            return {"ok": False, "error": _ex.refused, **_ex.asks}
         payload, _q_exit, _released, _why = _ex.payload, _ex.question, _ex.released, _ex.why
         if _released and pol == CONFIRM:
             pol = ALLOW                                 # his order over the row he saw is the yes (CRIT-C9)
@@ -151,6 +151,8 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         _q_exit = _plain if not wording.keeps_quoted(_plain, _q_exit) else _q_exit   # a message's text is read as is
     if pol == CONFIRM or _q_exit:             # ONE question: the exit door's, else the act's declared confirmation
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
+        if not _q_exit and (_un := exit_gate.unnamed_call(action, payload)):   # it cannot name what it acts on: «which?»
+            return {"ok": False, "error": _un["refused"], **_un["asks"]}
         q = _q_exit or _confirm_question(action, payload)
         from nucleo.request import consent_ask       # the one consent entry: its two answers DECLARED (C13, V2-950 P1)
         _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec)

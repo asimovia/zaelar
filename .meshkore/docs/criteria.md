@@ -397,6 +397,13 @@ below is the first kind, or it names the mechanism that replaced the second.
  one `consent_ask.recount` before anything runs — changed, nothing runs and the same row asks again with the new count
  (`outcome: asked_again`); gone to 0, `outcome: already`. The count guarantees HOW MANY, not WHICH. — since 2026-11-27
  (V2-950 P5) · nodes 2.1886 · `widgets/confirm_gate.py::count`, `nucleo/request/consent_ask.py::recount`.
+- **CRIT-C13f · The question names its facts.** Every door asks an act's ONE question (`confirm_gate.own_question`),
+ built from what the act declares — its selector (`ref`), its `slots` (to whom — the whole name, the channel always —
+ and with which text, cut at `SPOKEN_TEXT` and said to go on), how much (`{n}`) and when — in its own sentence
+ (`confirm_q`, ES and EN; a send with no verb of its own says the one send line). A fact the call carries that cannot be
+ named is no question: «which?» with the candidates, and no row; no description is read aloud in its place. The row
+ keeps the item its question named (the card's `bound`), so his yes acts on THAT one. — since 2026-11-27 (V2-950 P5b) ·
+ nodes 2.1888 · `widgets/confirm_gate.py::own_question`, `::facts`, `::bound`.
 - **CRIT-C14 · Consent is decided at the EXIT, never at an errand's birth from its words.** An errand's class is the
  model's own argument (`start_task(class)`, carried at full confidence by `acts_tasks.errand_context`; read by
  `errand.class_of` at the licence, else «none» — the money vocabulary no longer fills it), said once as a `task`

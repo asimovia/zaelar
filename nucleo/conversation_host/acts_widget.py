@@ -66,6 +66,8 @@ def _ask(card: str, action: str, payload: dict) -> ToolResult:
     d = confirm_gate.decide(card, action, payload) or {}
     if d.get("kind") == "empty":                   # nothing would go: it already is so — no question, no row (P5)
         return ToolResult("ok", {"widget": card, "action": action, "outcome": "already", "done": "met"})
+    if d.get("kind") == "which":                   # what it acts on cannot be named: «which?», no row (P5b, D-b)
+        return ToolResult("failed", {"reason": "which_one", "asks": d["asks"], "candidates": d["candidates"]})
     if d.get("kind") != "ask":
         return ToolResult("failed", {"reason": d.get("kind") or "not_asked", "said": d.get("sentence", "")})
     return _asked(card, action, payload, d["question"], more={"widget": card, "action": action},

@@ -239,6 +239,7 @@
       "direct": true,
       "desc": "borra una lista entera (todas sus canciones)",
       "confirm": true,
+      "ref": "playlist",
       "payload": {
         "playlist": "nombre de la lista"
       },

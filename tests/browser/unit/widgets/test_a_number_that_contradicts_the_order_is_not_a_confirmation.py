@@ -158,7 +158,7 @@ def test_an_action_with_no_countable_radius_is_untouched(agenda):
     the door inventing a disagreement."""
     assert gate.radius("agenda", "cancel_meeting", {"title": "Dentist"}) is None
     d = gate.decide("agenda", "cancel_meeting", {"title": "Dentist"}, "delete the three")
-    assert d["kind"] == "ask"
+    assert d["kind"] != "mismatch", d                      # no count compared (it asks, or «which?» for no row)
 
 
 def test_the_generic_data_door_shares_the_same_radius(agenda):

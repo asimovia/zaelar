@@ -95,4 +95,4 @@ def test_a_draft_sent_by_name_is_asked_with_the_text_it_will_send(tmp_path, monk
     cd.apply_action("add_contact", {"name": "Quinn Ferrer Soler", "phone": "600 000 003"})
     assert md.apply_action("draft", {"contact": "Quinn Ferrer Soler", "text": "w_on my way", "channel": "whatsapp"})["ok"]
     q = exit_gate.ready_question("mensajeria", "send_draft", {"contact": "Quinn Ferrer Soler"})
-    assert q == langs.spec(lang).send_ready_confirm.format(who="Quinn Ferrer Soler (WhatsApp)", text="w_on my way", when=""), q
+    assert "Quinn Ferrer Soler (WhatsApp)" in q and "w_on my way" in q, q          # the draft's own sentence (P5b)

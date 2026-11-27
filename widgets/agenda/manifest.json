@@ -202,7 +202,7 @@
         "date": "YYYY-MM-DD o «hoy»/«mañana» (opcional, limita a ese día)"
       },
       "confirm": true,
-      "confirm_q": "¿Dejo una de cada cita repetida y borro las copias?"
+      "confirm_q": "¿Dejo una de cada cita repetida{named} y borro las copias?"
     },
     "cancel_meeting": {
       "hint": "cancels an appointment (one day of a series)",
