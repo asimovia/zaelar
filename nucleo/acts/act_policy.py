@@ -22,7 +22,7 @@ def _scope(wid: str, name: str, spec: dict, payload: dict | None) -> tuple[bool,
         # THE WIDGET MAY COUNT ITS OWN ROWS (V2-720). The CALL measures nothing for a WINDOW selector: «clear today»
         # (`clear_range`, selector `from`) read as «one thing» and ran `fast` over `confirm:true` (2026-09-17).
         # A widget may give `radius(action, payload) -> int | None`; like `consent_scope` it REFINES (None = as before).
-        n = _fe._declared_radius(wid, name, payload)
+        n = _fe.declared_radius(wid, name, payload)
         if n is not None:
             # ZERO IS NOT «ONE NAMED THING» (V2-726 A4 T0): `n <= 1` folded one row with an empty widget, so
             # «vacía la agenda» came back FAST in the empty sandbox. A no-op that asks costs a question; a sweep
@@ -222,7 +222,7 @@ def _policy_key(wid: str, name: str, spec: dict, payload: dict | None) -> str:
         return declared
 
 
-def _declared_radius(wid: str, name: str, payload: dict | None) -> int | None:
+def declared_radius(wid: str, name: str, payload: dict | None) -> int | None:
     """What the widget says this call will touch, or None (V2-720). Same shape as `_policy_key`'s hook."""
     try:
         import importlib

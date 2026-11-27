@@ -242,7 +242,7 @@
       "payload": {
         "playlist": "nombre de la lista"
       },
-      "confirm_q": "¿Borro la lista «{item}» con todas sus canciones? No se puede deshacer."
+      "confirm_q": "¿Borro la lista «{item}» con sus canciones? Se van {n} cosas, la lista incluida. No se puede deshacer."
     },
     "move_track": {
       "done_when_unreadable": "a playlist's order is kept, but nothing in the end-state grammar reads a track's place in it",

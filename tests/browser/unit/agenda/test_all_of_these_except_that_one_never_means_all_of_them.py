@@ -155,8 +155,8 @@ def test_a_sweep_that_would_delete_exactly_one_keeps_its_old_answer(agenda):
 def test_a_widget_without_the_hook_decides_exactly_as_before(agenda):
     """The hook REFINES (the `consent_scope` shape): an unreadable or absent count keeps the old verdict."""
     from nucleo.acts import frontend
-    assert frontend._declared_radius("mensajeria", "send_to", {"to": "Ivan"}) is None
-    assert frontend._declared_radius("nope", "whatever", {}) is None
+    assert frontend.declared_radius("mensajeria", "send_to", {"to": "Ivan"}) is None
+    assert frontend.declared_radius("nope", "whatever", {}) is None
 
 
 def test_the_worker_gate_gets_the_same_answer(agenda):

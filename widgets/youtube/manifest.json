@@ -500,7 +500,7 @@
       "done_when": {"any": [{"widget": "youtube", "field": "lists", "expect": "changed"}, {"widget": "youtube", "field": "lists", "expect": "absent"}]},
       "direct": true,
       "desc": "borra una lista guardada",
-      "confirm_q": "¿Borro esa lista guardada? Es permanente.",
+      "confirm_q": "¿Borro esa lista guardada? Se van {n} cosas, la lista incluida. Es permanente.",
       "payload": {
         "name": "nombre de la lista guardada"
       },
