@@ -158,3 +158,15 @@ def test_a_query_that_matches_nothing_in_its_window_returns_the_window():
     got = memapi.recall("w_que w_hablamos", k=2, where="conversation", since_ms=(now - 30 * 3600) * 1000,
                         until_ms=(now - 20 * 3600) * 1000)
     assert [x["text"] for x in got["lines"]] == ["w_pon las canciones de w_indi", "w_hecho, tu lista de w_indi"]
+
+
+def test_the_catalogue_names_the_default_the_tool_sends(monkeypatch):
+    """V2-950 B6: the manager's `recall` leaves `where` out and the tool sends `own` (his facts, tasks and what was
+    said — never what others wrote to him); its catalogue text names that default, so the model never reads «all»."""
+    from nucleo.conversation_host import tools_read
+    from nucleo.conversation_host.declared import declared
+    sent = {}
+    monkeypatch.setattr(memapi, "recall", lambda q, **kw: sent.update(kw) or {"lines": [], "his": ""})
+    tools_read._recall({"query": "w_x"})
+    said = declared()["reads"]["recall"]["optional"]["where"]
+    assert sent["where"] == "own" and f"(`{sent['where']}`)" in said, said[:80]
