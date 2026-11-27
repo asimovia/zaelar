@@ -286,11 +286,15 @@ def test_the_mouth_notes_the_question_a_line_of_ours_voiced(monkeypatch, heard_c
     assert asked_last.last("ask-m") and not asked_last.last("ask-earlier")
 
 
-def test_a_line_of_ours_that_asks_nothing_changes_no_question(monkeypatch):
+def test_a_line_of_ours_displaces_a_question_only_from_another_turn(monkeypatch):
+    """V2-950 C1: the reply of the turn that asked voices its own question; any line of ours of ANOTHER turn — a
+    result, an offer, whatever it says — is what he heard last, and a bare yes after it is not this question's."""
     asked_last.reset()
-    asked_last.ours(1.0, 2.0, True, "ask-a")
-    asked_last.ours(3.0, 4.0, True)                       # «still on it», a result: no question of the one asker
+    asked_last.ours(1.0, 2.0, True, "ask-a", turn="t1")
+    asked_last.ours(3.0, 4.0, True, turn="t1")             # the same turn's reply, saying the question
     assert asked_last.last("ask-a")
+    asked_last.ours(5.0, 6.0, True, turn="t2")             # «still on it», of another turn
+    assert not asked_last.last("ask-a")
 
 
 def test_only_a_question_notice_names_an_ask():

@@ -121,13 +121,10 @@ def ask_of(notice_key) -> str:
 
 
 def _ours(start: float, whole: bool, key: str = "", order=None) -> None:
-    """A line of ours he heard (or read) ends now: noted for the yes it may be asked (`circuit/asked_last.ours`) — the
-    question it voices, or, a line that is a question with none (its closing mark), a free question of its turn."""
+    """A line of ours he heard (or read) ends now: noted, with its turn and the question it voices if any, for the yes
+    it may be asked (`circuit/asked_last.ours`) — a line of another turn displaces a pending question, whatever it says."""
     try:
-        from i18n.langs import QUESTION_END
         from nucleo.circuit import asked_last
-        text = str(getattr(order, "text", "") or "").rstrip(" \"'»”)")
-        asked_last.ours(start, time.monotonic(), whole, ask_of(key), turn=trace_of(order) if order is not None else "",
-                        asks=bool(text) and text.endswith(QUESTION_END))
+        asked_last.ours(start, time.monotonic(), whole, ask_of(key), turn=trace_of(order) if order is not None else "")
     except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")
