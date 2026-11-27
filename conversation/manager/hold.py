@@ -103,14 +103,17 @@ def not_his(conv, endpoint: str | None) -> None:
         w.not_his += 1
 
 
-def drop(conv, why: str) -> None:
-    """A stop (of our voice, of the run, of everything; the button's cancel): the reply that waits is never said — its
-    requests close `stopped`, its batch is accounted silent."""
-    w = conv.waiting
+def drop(conv, why: str, w=None) -> None:
+    """A stop (of our voice, of the run, of everything; the button's cancel) — or a line that waited whose facts he
+    changed since, or that has no true words now (`say._reread`, the run `w` about to publish it): the reply that waits
+    is never said — its requests close `stopped`, its batch is accounted silent."""
+    w = conv.waiting if w is None else w
     if w is None:
         return
     from conversation.manager.ending import _emit, close
-    conv.waiting, w.parked = None, None
+    if conv.waiting is w:
+        conv.waiting = None
+    w.parked = None
     now = conv.clock.now_ms()
     conv.inbox.account(list(w.batch_ids), "silent", now, reason="stopped")
     for req in w.requests:

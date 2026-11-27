@@ -6,7 +6,7 @@ Now an order of his in a LATER turn that starts or stops the card's output (its 
 stop's suspension included) settles the earlier order in silence, unmet or unreadable; a volume change, another op of
 the same request, or the circuit's own step relieves nothing.
 
-Disarm: make `circuit._relieved` return False and the first test goes red.
+Disarm: make `circuit.relieved` return False and the first test goes red.
 """
 from __future__ import annotations
 

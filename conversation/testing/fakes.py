@@ -64,6 +64,7 @@ class RecordingTools:
     before: Callable[[str], None] | None = None
     delay_s: float = 0.0                       # real time a call takes (deadlines are wall clock)
     raises: dict = field(default_factory=dict)  # tool name → exception the adapter raises
+    now: dict = field(default_factory=dict)     # effect id → what its act reads as NOW (`attest`); absent: nothing
 
     def catalog(self) -> list[ToolSpec]:
         return list(self.specs)
@@ -78,6 +79,9 @@ class RecordingTools:
             raise self.raises[name]
         return self.answers.get(name, ToolResult("ok", data={"tool": name},
                                                  receipt={"delivered": True} if effect_id else None))
+
+    def attest(self, effect_id: str) -> str | None:
+        return self.now.get(effect_id)
 
 
 @dataclass
