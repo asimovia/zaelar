@@ -13,7 +13,7 @@ from nucleo.switchboard import board as _board
 STOP_S = 2.0
 
 
-def deliver(p: dict, text: str, pick: str = "") -> bool:
+def deliver(p: dict, text: str, pick: str = "", *, proven: bool = False) -> bool:
     """Hand `text` to process `p` as he said it, unread: its open question takes it at the answer door
     (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held, and
     anything else resumes its worker with his words), a step parked on his OK takes its declared answer the same way,
@@ -23,7 +23,9 @@ def deliver(p: dict, text: str, pick: str = "") -> bool:
     drives it is ignored. A `yes` counts only when his words in that turn ARE the question's declared yes
     (`consent_ask.declared_answer`, the row's two answers): else nothing is delivered and the question stays open —
     the model's reading never stands in for his yes (V2-950, a list deleted with no yes of his). Accepted cost until
-    the ear reads a longer answer (system B): «sí, bórrala» does not count. A `no` closes it as before."""
+    the ear reads a longer answer (system B): «sí, bórrala» does not count. A `no` closes it as before. `proven`: the
+    host already proved this question the last he heard and his words its declared `pick` (`routing.answered`, P6) —
+    handed on as that pick, so the answer door never re-reads «last said» after the acknowledgement is noted."""
     if str(p.get("ask_id") or "").startswith(_board.STEP):      # a parked step: its declared answer goes to THAT step
         from nucleo.request.consent_ask import declared_answer
         if declared_answer(text):
@@ -42,7 +44,8 @@ def deliver(p: dict, text: str, pick: str = "") -> bool:
             if pick == "yes" and declared_answer(text, opts[:2]) != "yes":
                 return False     # the model's «yes» is never his: only his words, when they ARE the declared yes (C13b)
             text = str(opts[pick == "no"])
-        return bool(worker_api.answer_soon(p["ask_id"], text)) or _absorbed(p, text)
+        proof = ({"yes": 0, "no": 1}.get(pick),) if proven else ()    # ONE check of «last said»: the host's
+        return bool(worker_api.answer_soon(p["ask_id"], text, *proof)) or _absorbed(p, text)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand

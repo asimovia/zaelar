@@ -150,3 +150,50 @@ def test_a_host_taken_yes_is_approved_before_its_act_runs_and_a_second_runs_noth
     routing.answered(SAID[lang][0])
     assert ran == [("agenda", "clear_all")], "a second yes ran the act again"
     asked_last.reset()
+
+
+@pytest.mark.parametrize("lang", sorted(ANSWERS))
+def test_the_acknowledgement_noted_before_the_answer_lands_never_loses_the_yes(world, monkeypatch, lang):
+    """Sandbox pass 13 (3 of 12): the answer door runs in the background, and by then the mouth had noted the
+    acknowledgement — the question was no longer «the last said», the yes came out undecided and vanished. The host
+    already proved it at `take`: it hands that proof on as the declared pick, so «last said» is checked ONCE. Forced
+    here: the acknowledgement is noted between the take and the answer; the act still runs once."""
+    import asyncio
+    from nucleo.acts import data_ops
+    from nucleo.cli import worker_api_answer as wa
+    from tests.agent_headless.unit.workers.test_an_irreversible_act_waits_for_his_yes_on_its_row import _ask
+    monkeypatch.setattr(consent_ask, "yes_no", lambda: list(ANSWERS[lang]))
+    asked_last.reset()
+    row, ask_id = _ask(world, lang)
+    asked_last.ours(1.0, 2.0, True, ask_id, turn="T-asked")
+    ran, later = [], []
+
+    async def _dispatch(wid, action, payload, **kw):
+        ran.append((wid, action))
+        return {"ok": True}
+    monkeypatch.setattr(data_ops, "dispatch_and_report", _dispatch)
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, c=None: later.append((a, t, c)) or wa.refusal(a, t, c) == "")   # runs later
+    assert routing.answered(SAID[lang][0]), "the host did not take his exact yes"
+    import time as _t
+    now = _t.monotonic()
+    asked_last.ours(now, now, True, "", turn="T-his-yes")          # the mouth notes «Sí…» BEFORE the answer lands
+    assert not asked_last.last(ask_id), "the race is not forced: the question is still the last said"
+    for a, t, c in later:
+        asyncio.run(wa.answer(a, t, choice=c))
+    assert ran == [("agenda", "clear_all")], "the yes was lost once the acknowledgement was noted"
+    asked_last.reset()
+
+
+def test_an_answer_the_door_does_not_take_leaves_its_event(world, monkeypatch):
+    """Never a silent drop: a background answer the door refuses says why (`answer not taken`)."""
+    import asyncio
+    from nucleo.cli import worker_api_answer as wa
+    from tests.agent_headless.unit.workers.test_an_irreversible_act_waits_for_his_yes_on_its_row import _ask
+    monkeypatch.setattr(consent_ask, "yes_no", lambda: list(ANSWERS["en"]))
+    asked_last.reset()
+    _row, ask_id = _ask(world, "en")
+    seen = []
+    monkeypatch.setattr(wa, "_refused", lambda a, why, **k: seen.append((a, why)))
+    assert asyncio.run(wa.answer(ask_id, "Yes, clear it")) is False   # not a declared answer: undecided
+    assert seen == [(ask_id, wa.UNDECIDED)], seen

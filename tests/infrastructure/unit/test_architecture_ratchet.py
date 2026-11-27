@@ -1716,3 +1716,5 @@ _PACKAGE_CEILINGS["widgets"] += 258      # 2026-11-27 (V2-901): his bikes — a 
 _TOTAL_MAX += 257    # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 25   # 2026-11-27 (V2-950 P6, 2.1883): his exact declared answer to the consent question he heard last answers it before the model (`routing.answered`, by the route door)
 _TOTAL_MAX += 25     # same, measured
+_PACKAGE_CEILINGS["nucleo/switchboard"] += 3   # 2026-11-27 (V2-950 P6, sandbox pass 13): the host's proof that his yes answers the last question is handed on as its pick (`act.deliver(proven=)`): «last said» is read once, never again after the acknowledgement is noted
+_TOTAL_MAX += 2      # same, measured (the answer door's silent drop now leaves its event, in the line it had)

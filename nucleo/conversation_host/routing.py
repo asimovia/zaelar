@@ -45,7 +45,7 @@ def answered(text: str) -> str | None:
         if p.get("state") != board.WAITING or entry.get("consent") != "ask_consent" or not asked_last.last(p["ask_id"]):
             continue
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
-        if verdict is None or not act.deliver(p, text, verdict):
+        if verdict is None or not act.deliver(p, text, verdict, proven=True):
             return None
         from nucleo.conversation_host import cover
         return cover.cover_line(text, "task_say")
