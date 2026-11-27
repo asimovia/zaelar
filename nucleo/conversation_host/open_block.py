@@ -48,7 +48,8 @@ def _live() -> dict:
 
 def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str:
     """One task of the queue as the model reads it; a running one with what its worker last reported (`live`, its
-    session now) — its step, its phase and its own last line of progress."""
+    session now) — its step, its phase and its own last line of progress, said as the note of a task NOT finished:
+    a worker writing «list ready» mid-errand was read as the delivery (V2-950 A2)."""
     bits = [f"#{row.get('num')}", str(row.get("owner") or ""), str(row.get("state") or ""),
             " ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
     prog = {**(row.get("progress") or {}), **{k: v for k, v in (live or {}).items() if k in ("done", "total", "note")}}
@@ -58,7 +59,7 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str
         if (phase := (live or {}).get("phase") or row.get("phase")):
             bits.append(str(phase)[:100])
         if (note := " ".join(str(prog.get("note") or "").split())):
-            bits.append(f"it last reported: «{note[:160]}»")
+            bits.append(f"NOT finished; its last progress note: «{note[:160]}»")   # a note, never its delivery
     elif row.get("state") == "waiting" and row.get("ask"):
         asked = f"ASKED ({_age(row.get('waiting_since'), now)}): «{str(row['ask'])[:240]}»"
         bits.append(asked + (f" · answers: {a}" if (a := _answers(row)) else ""))

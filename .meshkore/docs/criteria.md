@@ -881,7 +881,8 @@ of its ending. The manager keeps the conversation; the row is what both read.
  artefact, and one `ask` event puts the question on screen with a way to answer. A screen answer carries its `ask_id`
  (`POST /api/tasks/{id}/answer`, 409 when that question is not open). Nothing routes his words before the model
  (`conversation_host/routing.HostRoute`): the model reads what is open — the queue's tasks by `#n`, each by what it
- DOES, its state and a waiting one's question word for word with its declared answers, a question open on something
+ DOES, its state, a running one's last note said as the note of a task NOT finished (V2-950 A2, node 13.167 — never
+ its delivery), and a waiting one's question word for word with its declared answers, a question open on something
  else by its key, and our own last question (`conversation_host/open_block.py` over the board
  `switchboard/board.open_processes`) — and his words about a process's MATTER go to it only by the model's
  `task_say(#n)` — one task, several, or every one waiting on a question (`all`: «yes to all», the same act with more
@@ -1432,6 +1433,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
 - **CRIT-S17 · An errand is bound to its row.** Every errand-scoped store (the brief first) is keyed by `runtime_ids.errand_key` — the row id, else the boot-stamped id — never the per-boot `task_id`; a brief names its errand and the judge refuses a stranger's, never relaunching blind; a relaunch reuses a brief only for the resumed row (V2-868 D1–D2) — since 2026-11-09 · nodes 2.1654, 2.1655 · `nucleo/workers/brief_store.py`, `nucleo/circuit/breadth.py`.
 - **CRIT-S18 · A sign-in it cannot do is a wait, not a result.** `awaiting_login` / `blocked` parks the errand on one question through the asker, stops its worker and writes nothing to a sheet; the same row resumes on a confirmed sign-in; on the phone the line says to open the agent on a computer; «not a research» owes no results contract (V2-868 D3) — since 2026-11-09 · nodes 2.1656 · `nucleo/request/sign_in_wait.py`.
 - **CRIT-S19 · A result says where it was found.** A worker's row that states data needs a url or a source the sheet knows, else it lands in Rejected with its reason (V2-868 D4) — since 2026-11-09 · nodes 4.416 · `widgets/results/provenance.py`.
+- **CRIT-S20 · A fact search says whether it answered.** In answer mode a rung that brings pages and no answer does not close the chain: its rows are kept and ONE more rung is asked; if that one does not answer either, the first rows come back with the answer empty. The receipt the manager reads carries `answered`, and `answered: false` is pages found, not a failure (V2-950 A1) — since 2026-11-26 · nodes 4.661 · `search/web.py::search`, `nucleo/conversation_host/tools_read.py::_search`.
 
 ## 9 · The conversation and turn manager (`conversation/`, isolated — F0)
 

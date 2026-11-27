@@ -107,7 +107,7 @@
    ],
    "core": true,
    "reads": true,
-   "about": "the world now: news, prices, weather, sports, places, facts"
+   "about": "the world now: news, prices, weather, sports, places, facts; answered false: pages, no answer, not a failure"
   },
   "read_widget": {
    "args": [

@@ -222,6 +222,7 @@ def search(query: str, k: int = _MAX_RESULTS, mode: str = "answer") -> dict:
         _remember_answer(q if mode == "answer" else f"{mode}:{q}", _res)
         return _out
     _why: list[str] = []
+    held: dict | None = None   # rows without an answer, kept while ONE more rung is asked for the answer
     for src in (_order() if mode == "answer" else _order(mode)):
         try:
             r = _within(_RUNG_WALL_S, _BACKENDS[src], q, k)
@@ -232,6 +233,11 @@ def search(query: str, k: int = _MAX_RESULTS, mode: str = "answer") -> dict:
                 _meter_search(src)
                 note_success()
                 _answered(src)
+                if mode == "answer" and not r["answer"] and held is None:
+                    held = r   # pages, not an answer: a fact search spends one more call on the next rung
+                    continue
+                if mode == "answer" and not r["answer"]:
+                    break
                 _remember_answer(q if mode == "answer" else f"{mode}:{q}", r)
                 return r
             _why.append(f"{src}: sin resultados")
@@ -239,6 +245,11 @@ def search(query: str, k: int = _MAX_RESULTS, mode: str = "answer") -> dict:
             logger.warning(f"websearch backend '{src}' falló, siguiente: {e}")
             _why.append(f"{src}: {_brief(e, 120)}")
             _set_aside_if_lasting(src, str(e))
+        if held is not None:
+            break
+    if held is not None:   # no rung answered: the first rows come back with the answer empty
+        _remember_answer(q, held)
+        return held
     # THE CHAIN COLLAPSED. Recorded, not just logged — see `note_failure`. An empty result on its own cannot tell
     # the brain whether the world has nothing or our searching is broken, and those two deserve opposite replies.
     detail = " · ".join(_why)

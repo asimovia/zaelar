@@ -32,7 +32,7 @@ from conversation.inbox.mailbox import MONOLOGUE, Batch
 from conversation.inbox import ordering
 from conversation.manager import claims as CL
 from conversation.manager import before_model, commands, events, hold
-from conversation.manager.failed import fail as _fail, lost as _lost, owe as _owe, say_lost as _say_lost  # noqa: E402,F401
+from conversation.manager.failed import fail as _fail, landed as _landed, lost as _lost, owe as _owe, say_lost as _say_lost  # noqa: E402,F401
 from conversation.manager import record as records
 from conversation.manager import cover, focus, stop
 from conversation.mouth import Device, choose
@@ -438,7 +438,7 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
             CL.remember(tx, result.evidence, conv.clock.now_ms(), conv.cfg.evidence_ttl_ms)
         return result
     if isinstance(decision, Claimed):
-        r.effect_open = True                        # the act in flight is never cut; once it landed, a rerun finds its row
+        r.effects[call.call_id], r.effect_open = decision.effect_id, True  # its reservation; in flight never cut, landed = a rerun finds its row
         try:
             result = await _act(conv, r, call, decision, deadline)
         finally:
@@ -563,7 +563,7 @@ def _last_answer(conv: "Conversation") -> str:
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
-    now = conv.clock.now_ms()
+    now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
     if isinstance(cmd, commands.Reply) and not str(cmd.text or "").strip():
         _emit(conv, "command", r, command="empty_reply")        # an answer he would not hear: never published
         if not last_try:
