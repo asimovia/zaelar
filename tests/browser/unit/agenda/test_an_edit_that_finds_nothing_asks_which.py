@@ -63,3 +63,37 @@ def test_a_second_act_of_that_answer_is_held(lang):
     h.settle(3000)
     assert [c[0] for c in h.tools.calls] == ["agenda_add"], h.tools.calls
     assert [p["reason"] for _k, lab, p in h.tel.events if lab == "refused"] == ["asked_which"]
+
+
+def _declared(collection: str) -> list[str]:
+    """The actions the manifest declares as an edit or a removal of one row of `collection` (its protocol's class)."""
+    import json
+    import pathlib
+    acts = json.loads((pathlib.Path(agenda.__file__).parent / "manifest.json").read_text("utf-8"))["protocol"]["acts"]
+    out = []
+    for spec in acts.values():
+        if spec.get("collection") == collection and spec.get("class") in ("edit", "remove"):
+            to = spec["to"]
+            out += list(to.values()) if isinstance(to, dict) else [to]
+    return sorted(set(out) - {"restore"})          # `restore` names what the bin holds, not a row by its selector
+
+
+TASK_EDITS = _declared("tasks")
+
+
+def test_the_task_edits_are_read_from_the_declared_class():
+    assert {"done", "delete_task", "update_task"} <= set(TASK_EDITS), TASK_EDITS
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("action", TASK_EDITS)
+def test_a_task_edit_that_matches_nothing_asks_which_with_the_lists_rows(action, lang):
+    """V2-950 B1: the task actions refused «not found» as a bare error, and the model tried a looser name."""
+    kept, missing = ("comprar pan", "llamar al fontanero") if lang == "es" else ("buy bread", "call the plumber")
+    agenda.apply_action("add_task", {"title": kept})
+    before = [t.get("title") for t in agenda.load_db().get("tasks", [])]
+    res = agenda.apply_action(action, {"task": missing, "newTitle": "x"})
+    assert res.get("ok") is False and res.get("asks") == "which", (action, res)
+    assert kept in res["candidates"], res["candidates"]
+    assert [t.get("title") for t in agenda.load_db().get("tasks", [])] == before, "a question changes nothing"
+    assert receipt("agenda", res, False)["asks"] == "which"

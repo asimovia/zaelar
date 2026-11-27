@@ -1652,3 +1652,5 @@ _TOTAL_MAX += 6      # same, measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 10    # 2026-11-27 (V2-950 C1, 2.1828): any line of ours of another turn displaces a row's question, an unknown one fails closed (`asked_last`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 5   # same: the mouth notes every line of ours with its turn (`mouth._ours`), a question handed back is re-noted (`acts_tasks._say_one`)
 _TOTAL_MAX += 15     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-27 (V2-950 B1, 4.662): a task edit that finds no row asks which, with its list's rows (`agenda/tasklists`)
+_TOTAL_MAX += 2      # same, measured

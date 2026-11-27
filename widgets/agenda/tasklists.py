@@ -23,6 +23,7 @@ import time
 
 from .when import _strip_accents, _resolve_date, _resolve_time, _today
 from widgets.agenda import task_read as _task_read  # split out (refactor2710-99)
+from widgets.contract import ASKS_WHICH
 
 
 #: Every action this module owns. `data.apply_action` delegates the whole set in one branch — the four
@@ -209,14 +210,15 @@ def apply(action: str, payload: dict, db: dict) -> dict:
 
     if act in ("update_task", "delete_task", "done", "drop", "snooze", "not_now"):
         lst, why = _task_read.pick_list(db, p.get("list") or p.get("listId"))
-        if not lst:
-            return {"ok": False, "error": why}
+        if not lst:                                   # a question to him, as every edit's not-found (V2-950 B1)
+            return {"ok": False, "error": why, **ASKS_WHICH, "candidates": [l["name"] for l in _task_read.lists(db)][:8]}
         tid = str(p.get("taskId") or "").strip()
         t = _task_read._raw_task(db, tid) if tid else None
         if t is None:
             t, why = _task_read.pick_task(db, lst, p.get("task") or p.get("item") or p.get("title") or tid)
             if t is None:
-                return {"ok": False, "error": why}
+                return {"ok": False, "error": why, **ASKS_WHICH,
+                        "candidates": [r["title"] for r in _task_read.items(db, lst["id"])][:8]}
         if act == "delete_task":
             # The removal is DIRECT and it is remembered — the two halves of the operator's rule of
             # 2026-09-21 («cuando digo borrar esto, lo borras sin preguntar (...) otra cosa es que guardes un
