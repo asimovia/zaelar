@@ -26,6 +26,7 @@ import pytest
 
 from nucleo.cli import worker_api  # noqa: F401 — the package first: its answer module imports it back
 from nucleo.circuit import asked_last
+from tests.agent_headless.unit.heard import heard, told
 from nucleo.cli import worker_api
 from nucleo.conversation_host import routing
 from nucleo.request import consent_ask
@@ -60,7 +61,7 @@ def _asked(wid: str, action: str, *, told: bool = True) -> str:
     assert row and ask_id
     asked_last.reset()
     if told:
-        asked_last.ours(1.0, 2.0, True, ask_id, turn="T-asked")      # he heard it, in a turn before this one
+        heard(ask_id)                                    # the mouth delivered it, then he spoke (P3)
     return ask_id
 
 
@@ -136,7 +137,7 @@ def test_a_host_taken_yes_is_approved_before_its_act_runs_and_a_second_runs_noth
     monkeypatch.setattr(consent_ask, "yes_no", lambda: list(ANSWERS[lang]))
     asked_last.reset()
     row, ask_id = _ask(world, lang)
-    asked_last.ours(1.0, 2.0, True, ask_id, turn="T-asked")
+    heard(ask_id)
     states, ran = [], []
 
     async def _dispatch(wid, action, payload, **kw):
@@ -165,7 +166,7 @@ def test_the_acknowledgement_noted_before_the_answer_lands_never_loses_the_yes(w
     monkeypatch.setattr(consent_ask, "yes_no", lambda: list(ANSWERS[lang]))
     asked_last.reset()
     row, ask_id = _ask(world, lang)
-    asked_last.ours(1.0, 2.0, True, ask_id, turn="T-asked")
+    heard(ask_id)
     ran, later = [], []
 
     async def _dispatch(wid, action, payload, **kw):
@@ -177,7 +178,7 @@ def test_the_acknowledgement_noted_before_the_answer_lands_never_loses_the_yes(w
     assert routing.answered(SAID[lang][0]), "the host did not take his exact yes"
     import time as _t
     now = _t.monotonic()
-    asked_last.ours(now, now, True, "", turn="T-his-yes")          # the mouth notes «Sí…» BEFORE the answer lands
+    told("")                                                       # the mouth notes «Sí…» BEFORE the answer lands
     assert not asked_last.last(ask_id), "the race is not forced: the question is still the last said"
     for a, t, c in later:
         asyncio.run(wa.answer(a, t, choice=c))
