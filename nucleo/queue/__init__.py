@@ -36,7 +36,7 @@ JUMPS = {
               "failed": ARCHIVE},    # it could not start (a provider asleep, a gate that refused it)
     RUNNING: {"wait": WAITING, "progress": RUNNING, "back": PENDING,
               "done": ARCHIVE, "failed": ARCHIVE, "cancelled": ARCHIVE},
-    WAITING: {"back": PENDING, "progress": WAITING, "cancelled": ARCHIVE,   # a parked worker still beats
+    WAITING: {"back": PENDING, "progress": WAITING, "cancelled": ARCHIVE, "wait": WAITING,   # still beats; a new question
               "follow": RUNNING,     # his yes ran its act: the engine follows the receipt, which ends it
               "done": ARCHIVE, "failed": ARCHIVE},   # what it waited for came: an errand verified, or not
     # his words to a task archived a moment ago bring it back to the head of its lane, the same task (`recent`)

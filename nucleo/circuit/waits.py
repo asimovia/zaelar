@@ -233,14 +233,27 @@ def cut_while_running(born: float) -> list[dict]:
 
 
 def again_if_cut(a: dict, art: dict, born: float | None) -> dict:
-    """The SAME question opens again, saying it could not be confirmed, when its act was cut while it ran; else as is."""
+    """A question whose act was cut while it ran is asked AGAIN as a new question on the same row, through the one asker
+    (its own `ask_id`: said by the relay like any open question, noted said when delivered, its own `take`; an answer
+    bound to the old id finds it closed). It says it could not be confirmed. Else `a` as it is."""
     if not _cut(art, born):
         return a
     from i18n import langs
     from nucleo.circuit import asker
+    from nucleo.runtime_ids import boot_id, next_seq
     q = str(langs.current_language().asked_again_unconfirmed or "{question}").format(
         question=str(art.get("question") or a.get("question") or ""))
-    art.update(state="pending", answer="", answered_at=None, question=q, said=False)
-    asker.keep(a["task_id"], art)
-    waiting(a["task_id"], "user_answer", a["ask_id"], q, cls=art.get("event") or asker.event_of(art))
-    return {**a, "question": q}
+    new = f"{a['task_id']}-q{boot_id()}-{next_seq('inline.ask')}"
+    entry = {k: v for k, v in art.items() if k not in ("created", "event", "answered_at", "confirmed")}
+    entry.update(ask_id=new, corr_id=new, question=q, state="pending", answer="", result=None, said=False)
+    got = asker.ask(a["task_id"], entry, bus_id=str(art.get("task_id") or ""))
+    return {**a, "ask_id": got or new, "question": q, "shown": True}
+
+
+def closed(uid: str) -> None:
+    """A row that ENDED (`task.ended`) closes the question still open on it: its record never says pending again."""
+    from nucleo.circuit import asker
+    art = asker.artefact(uid)
+    if art.get("ask_id") and art.get("state") in (None, "pending"):
+        art["state"] = "closed"
+        asker.keep(uid, art)

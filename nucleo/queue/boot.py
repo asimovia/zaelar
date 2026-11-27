@@ -17,6 +17,7 @@ from nucleo import queue as _q
 
 #: what a worker commission's row is: his (visible), now, alive — the rows the queue adopts at boot
 _LIVE = ("pending", "running", "waiting")
+_INLINE = "inline"     #: a one-step request's row (`request.model.KIND`): its own door ends it, never a worker
 
 
 def adopted() -> list[str]:
@@ -24,8 +25,9 @@ def adopted() -> list[str]:
     from nucleo.circuit import ledger
     out = []
     for r in ledger.store().tasks_where(states=_LIVE, modes=("now",), visible_only=True, limit=500):
-        if r.get("owner") or not ledger.is_visible(kind=str(r.get("kind") or ""), origin=str(r.get("origin") or "voz")):
-            continue
+        if r.get("owner") or str(r.get("kind") or "") == _INLINE or not ledger.is_visible(
+                kind=str(r.get("kind") or ""), origin=str(r.get("origin") or "voz")):
+            continue                              # a one-step request waiting for his yes is no worker commission
         tid = _q.add("worker", str(r.get("title") or ""), goal=str(r.get("goal") or ""), kind=str(r.get("kind") or ""),
                      origin=str(r.get("origin") or "voz"), trace=str(r.get("trace_id") or ""), task_id=str(r["id"]))
         if tid and r.get("state") == "waiting":       # it was waiting for him: it still is

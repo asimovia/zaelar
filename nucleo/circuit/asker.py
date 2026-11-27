@@ -144,10 +144,13 @@ def emit_ask(*, task_id: str, ask_id: str, text: str, session: str = "", options
 
 
 def _on_bus(ev: dict) -> None:
-    """The `worker.ask` subscriber (a bus sink: synchronous, survives no `bus.reset`, so it is re-armed per ask)."""
-    if not isinstance(ev, dict) or ev.get("topic") != "worker.ask":
+    """The `worker.ask` and `task.ended` subscriber (a bus sink: synchronous, survives no `bus.reset`, so it is re-armed
+    per ask and at the boot's re-show)."""
+    if not isinstance(ev, dict) or ev.get("topic") not in ("worker.ask", "task.ended"):
         return
     p = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+    if ev.get("topic") == "task.ended":            # a row that ended closes its open question (V2-950 E1)
+        return __import__("nucleo.circuit.waits", fromlist=["x"]).closed(str(p.get("task_id") or ""))
     emit_ask(task_id=p.get("task_id") or "", ask_id=p.get("ask_id") or p.get("corr_id") or "",
              text=p.get("question") or "", session=p.get("session") or "", options=p.get("options"),
              kind=str(p.get("kind") or KIND_CLARIFY), reply=str(p.get("reply") or ""))
@@ -260,10 +263,13 @@ def reshow(asks, born: float | None = None) -> int:
     """Put open questions back on screen (no voice): after a restart the screen that showed them is a new one. With
     `born` (the boot), one approved before it whose act never said it ran is asked again, saying so (`waits`, E1)."""
     from nucleo.circuit import waits
+    _subscribe()
     n = 0
     for a in [*(asks or []), *(waits.cut_while_running(born) if born is not None else [])]:
         art = artefact(a["task_id"])
-        a = waits.again_if_cut(a, art, born)
+        if (a := waits.again_if_cut(a, art, born)).get("shown"):   # asked again: the asker put it on screen
+            n += 1
+            continue
         emit_ask(task_id=a["task_id"], ask_id=a["ask_id"], text=a.get("question") or art.get("question") or "",
                  session=str(art.get("session") or ""), options=art.get("options"), kind=kind_of(art),
                  reply=str(art.get("reply") or ""))
