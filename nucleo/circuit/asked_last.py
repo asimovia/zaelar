@@ -1,4 +1,4 @@
-"""Which question he was told LAST — by `ask_id`, and our free questions too, never by the words we said.
+"""Which question he was told LAST — by `ask_id` and by the turn of each line of ours, never by the words we said.
 
 The one asker notes every question it puts on his screen (`asker.ask`), with the turn that asked it; the mouth notes
 EVERY line of ours that sounded or was shown, with the question it voices (if any) and its turn
@@ -25,6 +25,13 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "", *, turn: str =
     with _LOCK:
         _TOLD.append((float(start), str(ask_id or ""), str(turn or "")))
         del _TOLD[:-_KEEP]
+
+
+def said_now(ask_id: str) -> None:
+    """A question said again in THIS turn — reused for the same act, or handed back still open: its last telling."""
+    import time
+    now = time.monotonic()
+    ours(now, now, True, ask_id, turn=_current() or "")
 
 
 def last(ask_id: str) -> bool:
