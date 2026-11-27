@@ -227,7 +227,11 @@ def _say_one(which: str, args: dict) -> ToolResult:
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
-    from nucleo.circuit import asker
+    import time
+    from nucleo.circuit import asked_last, asker
+    from nucleo.conversation_host import turns
+    now = time.monotonic()                   # handed back to be said again in THIS turn: its last telling (C1)
+    asked_last.ours(now, now, True, str(p.get("ask_id") or ""), turn=turns.current())
     return ToolResult("failed", {**out, "question": p["question"],
                                  "answers": list(asker.artefact(str(p.get("key") or "")).get("options") or []),
                                  "do": "it is still open: say the question to him again"})

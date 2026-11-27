@@ -108,11 +108,13 @@ def test_an_answer_past_the_rows_deadline_runs_nothing(door):
     assert door.ran == [] and door.resumed == [] and asker.artefact("b0-1")["state"] == "pending"
 
 
-def test_after_a_restart_nothing_is_known_and_nothing_is_refused_for_it(door):
+def test_after_a_restart_an_unknown_question_is_never_the_last_one(door):
+    """V2-950 C1: after a restart nothing is known of what he was told, so no question is the last one — it fails
+    closed: his bare yes runs nothing and resumes the worker with his words; the screen's pick still names it."""
     ask = _held("b0-1")
     asked_last.reset()
-    assert asked_last.last(ask)
-    assert asyncio.run(worker_api.answer(ask, "yes")) is True and door.ran == [{"note": "b0-1"}]
+    assert not asked_last.last(ask)
+    assert asyncio.run(worker_api.answer(ask, "yes")) is True and door.ran == [] and door.resumed[0][0] == "b0-1"
 
 
 # ── a question holds only the act it was asked for ────────────────────────────────────────────────────────────
@@ -284,11 +286,15 @@ def test_the_mouth_notes_the_question_a_line_of_ours_voiced(monkeypatch, heard_c
     assert asked_last.last("ask-m") and not asked_last.last("ask-earlier")
 
 
-def test_a_line_of_ours_that_asks_nothing_changes_no_question(monkeypatch):
+def test_a_line_of_ours_displaces_a_question_only_from_another_turn(monkeypatch):
+    """V2-950 C1: the reply of the turn that asked voices its own question; any line of ours of ANOTHER turn — a
+    result, an offer, whatever it says — is what he heard last, and a bare yes after it is not this question's."""
     asked_last.reset()
-    asked_last.ours(1.0, 2.0, True, "ask-a")
-    asked_last.ours(3.0, 4.0, True)                       # «still on it», a result: no question of the one asker
+    asked_last.ours(1.0, 2.0, True, "ask-a", turn="t1")
+    asked_last.ours(3.0, 4.0, True, turn="t1")             # the same turn's reply, saying the question
     assert asked_last.last("ask-a")
+    asked_last.ours(5.0, 6.0, True, turn="t2")             # «still on it», of another turn
+    assert not asked_last.last("ask-a")
 
 
 def test_only_a_question_notice_names_an_ask():

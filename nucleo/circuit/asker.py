@@ -242,7 +242,8 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     opts = [str(o) for o in (entry.get("options") or []) if str(o or "").strip()]
     from nucleo.circuit import asked_last
     _now = time.monotonic()                    # put on his screen now: the last question he was told (`asked_last`)
-    asked_last.ours(_now, _now, True, ask_id)
+    from nucleo.conversation_host import turns as _turns
+    asked_last.ours(_now, _now, True, ask_id, turn=_turns.current())
     try:
         import bus
         bus.emit_sync("worker.ask", {"id": bus_id or uid, "task_id": uid or bus_id, "ask_id": ask_id,

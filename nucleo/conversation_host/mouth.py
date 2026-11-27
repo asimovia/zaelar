@@ -65,7 +65,7 @@ class WallMouth:
             return
         from nucleo.conversation_host import wall
         wall.ours(order, "shown")
-        _ours(time.monotonic(), True, getattr(order, "notice_key", None))   # shown whole on his screen: read
+        _ours(time.monotonic(), True, getattr(order, "notice_key", None), order)   # shown whole on his screen: read
         if notice:
             _card(order)                                # shown: its card, as every notice
         else:
@@ -99,7 +99,7 @@ class WallMouth:
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
                     if getattr(order, "origin", "") != COVER:   # a cover answers nothing: never the line he heard
                         _ours(begun[0] if begun else time.monotonic(), sig.heard_chars is None
-                              or sig.heard_chars >= len(order.text), getattr(order, "notice_key", None))
+                              or sig.heard_chars >= len(order.text), getattr(order, "notice_key", None), order)
                 if heard.strip():
                     observer.emit("transcript", "zaelar", text=heard, role="assistant",
                                   extra={"trace": trace_of(order), "conv_say": order.say_id, "conv": True,
@@ -120,10 +120,11 @@ def ask_of(notice_key) -> str:
     return k[len("ask:"):] if k.startswith("ask:") else ""        # never a task's `task:<id>:…`
 
 
-def _ours(start: float, whole: bool, key: str = "") -> None:
-    """A line of ours he heard (or read) ends now: noted for the yes it may be asked (`circuit/asked_last.ours`)."""
+def _ours(start: float, whole: bool, key: str = "", order=None) -> None:
+    """A line of ours he heard (or read) ends now: noted, with its turn and the question it voices if any, for the yes
+    it may be asked (`circuit/asked_last.ours`) — a line of another turn displaces a pending question, whatever it says."""
     try:
         from nucleo.circuit import asked_last
-        asked_last.ours(start, time.monotonic(), whole, ask_of(key))
+        asked_last.ours(start, time.monotonic(), whole, ask_of(key), turn=trace_of(order) if order is not None else "")
     except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")

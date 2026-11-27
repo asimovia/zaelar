@@ -76,6 +76,9 @@ def asked(row, monkeypatch):
         ran.clear(), declined.clear()
         m._ACTS["c1"] = {"uid": "row-1", "task_id": "t1", "question": "¿Se lo mando a Raquel?", "state": "pending",
                          "retained": {"action": "widget_data", "payload": {"action": "send_to"}}}
+        from nucleo.circuit import asked_last
+        asked_last.reset()
+        asked_last.ours(0.0, 0.0, True, "c1")                    # put on his screen, as `asker.ask` notes it
         asyncio.run(wa.answer("c1", text, resume=False, choice=choice))
         return ("ran" if ran else "declined" if declined else "neither")
     yield say
