@@ -21,11 +21,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     /// Voice v1 runs inside the WebView (WebRTC). Without this the session stays `soloAmbient`: the agent's voice
     /// comes out of the earpiece at call volume once the mic opens, and Bluetooth headsets are ignored.
-    /// `voiceChat` turns on the system echo cancellation, which a hands-free voice agent needs.
+    ///
+    /// Bluetooth OUTPUT goes over A2DP (stereo, full band), never the hands-free profile: `.allowBluetoothA2DP`
+    /// without `.allowBluetooth`, mode `.default`. With `.allowBluetooth` (HFP) and `.voiceChat`, music played in the
+    /// page reached a car or headphones as a mono, narrow-band phone call. The cost: the mic is the phone's own, not
+    /// the headset's, and the system's voice-processing echo cancellation is not forced by the mode (the page still
+    /// asks WebRTC for its own). `.videoChat` is avoided on purpose: it turns HFP back on. WebKit may reconfigure the
+    /// session while it captures; `AudioPlugin` reports the real port type so that is measured, not assumed.
     private func configureAudioSession() {
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try session.setActive(true)
         } catch {
             NSLog("[zaelar] audio session not configured: \(error)")

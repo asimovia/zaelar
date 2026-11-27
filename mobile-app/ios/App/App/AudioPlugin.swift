@@ -83,10 +83,18 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// The current output as one word the page can act on, plus what iOS calls it (e.g. «AirPods Pro de Ana»).
+    /// `outputPort`/`inputPort` are iOS's own port types (`BluetoothA2DPOutput`, `BluetoothHFP`, `Speaker`,
+    /// `MicrophoneBuiltIn`…): `output` folds every Bluetooth profile into one word, and only the port type tells a
+    /// stereo A2DP route from a hands-free one. `sampleRate`, `outputChannels`, `mode` and `options` complete the reading.
     static func describe(_ session: AVAudioSession, forced: Bool) -> [String: Any] {
         let out = session.currentRoute.outputs.first
+        let inp = session.currentRoute.inputs.first
         return ["output": out.map { outputKind($0.portType) } ?? "none", "name": out?.portName ?? "",
-                "input": session.currentRoute.inputs.first.map { outputKind($0.portType) } ?? "none",
+                "input": inp.map { outputKind($0.portType) } ?? "none",
+                "outputPort": out?.portType.rawValue ?? "none", "inputPort": inp?.portType.rawValue ?? "none",
+                "inputName": inp?.portName ?? "", "sampleRate": session.sampleRate,
+                "outputChannels": session.outputNumberOfChannels, "mode": session.mode.rawValue,
+                "options": session.categoryOptions.rawValue,
                 "speakerForced": forced, "category": session.category.rawValue]
     }
 

@@ -3,8 +3,21 @@
 // and a ROUTE change (AirPods in or out, the car, the speaker) revive the context the iOS voice gain plays in
 // (`audio.revive`: resume, else rebuild), so the agent is heard again without a tap; every route change and interruption
 // is recorded for the session's trace. The level is never the app's: it stays services/volume.js's.
+// The record names the real port (`BluetoothA2DPOutput` vs `BluetoothHFP`), the sample rate and the input, and the
+// route is read again each time the mic opens or closes (WebKit may reconfigure the session while it captures).
 import * as audio from "./audio.js?v=2";
 import * as api from "./api.js?v=2";
+import * as store from "../core/store.js?v=2";
+import { createEffect } from "../core/reactive.js?v=2";
+
+const MIC_SETTLE_MS = 800;   // WebKit reconfigures the session after the capture starts or stops
+
+function logRoute(r, reason) {
+  if (!r) return;
+  const port = r.outputPort ? ` ${r.outputPort} ${r.sampleRate ? Math.round(r.sampleRate) + "Hz" : ""}`.trimEnd() : "";
+  const inp = r.inputPort ? ` in:${r.inputPort}` : "";
+  try { api.clientLog("🔈 audio route", { text: `${r.output} ${r.name || ""} (${reason || ""})${port}${inp}`, state: r.output }); } catch (_) {}
+}
 
 let _watching = false;
 
@@ -18,8 +31,16 @@ export function watch() {
     if (e.phase === "ended" || e.phase === "reset") audio.revive("interruption_" + e.phase);
   });
   bridge.onRouteChange((r) => {
-    try { api.clientLog("🔈 audio route", { text: `${r.output} ${r.name || ""} (${r.reason || ""})`, state: r.output }); } catch (_) {}
+    logRoute(r, r.reason);
     audio.revive("route:" + (r.reason || r.output || ""));   // 2026-11-24: nobody resumed after a route change (V2)
+  });
+  if (typeof bridge.route !== "function") return true;
+  let micOpen = null;   // a closed mic releases the device (mic-device.js): open = a live session with the mic on
+  createEffect(() => {
+    const open = !!store.started() && !store.micMuted();
+    if (open === micOpen) return;
+    micOpen = open;
+    setTimeout(() => { Promise.resolve(bridge.route()).then((r) => logRoute(r, open ? "mic_open" : "mic_closed"), () => {}); }, MIC_SETTLE_MS);
   });
   return true;
 }
