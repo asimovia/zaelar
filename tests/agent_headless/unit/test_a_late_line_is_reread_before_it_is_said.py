@@ -163,3 +163,10 @@ def test_the_circuits_own_correction_reads_the_same_function(now_reads, monkeypa
     e3 = _act(row="row-3")
     circuit._settle_unmet_inline(e3, time.time())
     assert told == [e3["id"]]
+
+
+def test_what_a_line_asserts_names_its_row_where_the_end_state_is_saved(now_reads):
+    """The claim names the ROW as well as the entry: the row keeps the act's end state (`spec.persist`, a one-step
+    row included), so a re-read past the ledger's sweep or a restart has somewhere to read it from."""
+    e = _act(row="row-9")
+    assert spec.asserting("row-9", "unmet") == {"spec": e["id"], "row": "row-9", "is": "unmet"}

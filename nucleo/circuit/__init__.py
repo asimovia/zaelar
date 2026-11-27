@@ -320,7 +320,7 @@ def _say_now(e: dict, missing: str, *, fact: str = "", verdict: str = "unmet") -
             if line:
                 row = str(e.get("row") or "")
                 await notices.notify("circuito", line, task_id=row, key="" if row else f"circuit:{e.get('id')}:{verdict}",
-                                     kind="info", detail={"asserts": {"spec": e.get("id"), "is": verdict}})   # re-read before said
+                                     kind="info", detail={"asserts": {"spec": e.get("id"), "row": row, "is": verdict}})   # re-read before said
         except Exception as ex:  # noqa: BLE001
             logger.debug(f"circuit: spoken correction failed ({ex})")
     loop.create_task(_go())

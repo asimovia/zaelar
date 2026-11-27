@@ -289,10 +289,11 @@ def by_id(sid: str) -> dict | None:
 
 def asserting(row: str, verdict: str, *, tell: bool = False) -> dict | None:
     """What a line about the act of request row `row` asserts — its end state (the latest the row opened) and the
-    `verdict` the line says — for the out-of-turn mouth to re-read right before it is said (`notices.notify`).
+    `verdict` the line says, and the row (its end state is saved there: `of_task`, what a re-read past the sweep or a
+    restart can fall back to) — for the out-of-turn mouth to re-read right before it is said (`notices.notify`).
     None when no end state of that row is kept: the line is said as it is."""
     e = next((x for x in reversed(_OPEN) if row and str(x.get("row") or "") == str(row)), None)
-    return {"spec": e["id"], "is": verdict, **({"tell": True} if tell else {})} if e else None
+    return {"spec": e["id"], "row": str(row), "is": verdict, **({"tell": True} if tell else {})} if e else None
 
 
 def withdraw(e: dict) -> None:
