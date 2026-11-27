@@ -530,6 +530,20 @@ def _the_memory_state_row_is_given_back():
 
 
 @_pytest5.fixture(autouse=True)
+def _a_tests_source_outcomes_leave_with_it():
+    """What the errands of a test learned about their sources (`nucleo.workers.source_outcomes`, a key of the session's
+    one test database) comes out of the test as it went in. Left behind, a later brief carried «VISTO EN ENCARGOS
+    ANTERIORES: roomrover funcionó…» — 305 characters a sample brief measured against its ceiling only in a folder run
+    (V2-950), red in the gate and green alone."""
+    so = _sys5.modules.get("nucleo.workers.source_outcomes")
+    before = so._load() if so is not None else None
+    yield
+    so = _sys5.modules.get("nucleo.workers.source_outcomes")
+    if so is not None and so._load() != (before or {}):
+        so._save(before or {})
+
+
+@_pytest5.fixture(autouse=True)
 def _a_tests_task_rows_leave_with_it():
     """THE TASK LEDGER — every errand, inline question and parked offer (`memory.tasks_store`) — comes out of each test as
     it went in (2026-11-17). It is a table of the session's single test database, and a row a test left WAITING on his

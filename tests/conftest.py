@@ -287,8 +287,9 @@ def _the_errand_registries_start_empty():
     modules are already loaded (importing them here would change what the suite imports)."""
     import sys
     esc, ended = sys.modules.get("nucleo.acts.errand"), sys.modules.get("nucleo.workers.ended")
+    nav = sys.modules.get("widgets.navegador.tasks")    # the browser's live tasks: «the first active one» was a stranger's
     # A module another test's thread is still IMPORTING is in `sys.modules` without its registry yet: nothing to clear
-    for registry in (getattr(esc, "_tasks", None), getattr(ended, "_ENDED_SESSIONS", None)):
+    for registry in (getattr(esc, "_tasks", None), getattr(ended, "_ENDED_SESSIONS", None), getattr(nav, "_tasks", None)):
         if registry is not None:
             registry.clear()
     yield

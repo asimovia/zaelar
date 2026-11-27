@@ -1,4 +1,4 @@
-"""Which question he was told LAST — by `ask_id`, and our free questions too, never by the words we said.
+"""Which question he was told LAST — by `ask_id` and by the turn of each line of ours, never by the words we said.
 
 The one asker notes every question it puts on his screen (`asker.ask`), with the turn that asked it; the mouth notes
 EVERY line of ours that sounded or was shown, with the question it voices (if any) and its turn
@@ -27,6 +27,13 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "", *, turn: str =
         del _TOLD[:-_KEEP]
 
 
+def said_now(ask_id: str) -> None:
+    """A question said again in THIS turn — reused for the same act, or handed back still open: its last telling."""
+    import time
+    now = time.monotonic()
+    ours(now, now, True, ask_id, turn=_current() or "")
+
+
 def last(ask_id: str) -> bool:
     """Is `ask_id` the last thing he was told? False when it was never noted in this process (a restart: fail closed),
     when a question of the asker came after it, any line of ours of another turn than the one that told it last, or
@@ -39,18 +46,22 @@ def last(ask_id: str) -> bool:
     if not ask_id or not mine:
         return False
     turn = told[mine[-1]][2]            # the turn that told it last: its own reply voices it again
-    if turn and turn == _current():     # told in the very turn now answering: his words came BEFORE it (C2)
-        return False
+    now = _current()
+    if now is None or (turn and turn == now):   # told in the very turn now answering — his words came BEFORE it (C2) —
+        return False                            # or that turn unknown: closed
     return not any((t[1] and t[1] != ask_id) or (not t[1] and (not turn or t[2] != turn)) for t in told[mine[-1] + 1:])
 
 
-def _current() -> str:
-    """The turn now running ("" when none): a question said in it cannot have been heard before his words of it."""
+def _current() -> str | None:
+    """The turn now running ("" when none): a question said in it cannot have been heard before his words of it.
+    None when it could not be read — and `last` then FAILS CLOSED: his bare yes runs nothing, the question is asked again."""
     try:
         from nucleo.conversation_host import turns
         return str(turns.current() or "")
-    except Exception:  # noqa: BLE001 — no turn known: the rule falls back to the lines it holds
-        return ""
+    except Exception as e:  # noqa: BLE001
+        from loguru import logger
+        logger.warning(f"asked_last: the turn now running is unreadable, no question is the last one ({e!r})")
+        return None
 
 
 def reset() -> None:   # tests
