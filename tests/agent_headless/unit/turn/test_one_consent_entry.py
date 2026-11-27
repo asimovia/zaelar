@@ -149,6 +149,7 @@ def _outside(tree: dict[str, str]) -> list[str]:
 
 
 def test_no_module_outside_the_entry_builds_a_consent_question():
+    assert not (ENGINE / "widgets" / "confirm.py").exists(), "the second entry is back"
     assert builders(ENTRY, (ENGINE / ENTRY).read_text("utf-8")), "the probe cannot see the entry it guards"
     assert not _outside(_product()), f"a consent question built outside `consent_ask.ask_consent`: {_outside(_product())}"
 
