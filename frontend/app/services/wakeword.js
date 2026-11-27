@@ -271,15 +271,15 @@ export function install(deps) { _deps = deps || null; if (_deps) _askHeard(); }
 // does it). Then nothing leaves the machine and an 8-hour tab costs nothing. Where the pack is missing, or the
 // browser has no local mode (Safari, older Chrome), or the local run fails, the vendor's service stays the ear.
 let _local = false, _probed = false;
-// The pack is ~350 MB: nobody downloads it unasked. Until the operator decides how that is said, only a screen
-// opened once with `?wake_local=1` installs it; one that already has it uses it.
+// The pack is ~350 MB: nobody downloads it unasked; only a screen opened once with `?wake_local=1` installs or even
+// probes it (`SR.available()` froze the whole page where no on-device service exists — headless tests, V2-950).
 function _optIn() {
   try { if (/[?&]wake_local=1/.test(window.location.search)) localStorage.setItem("zaelar.wake_local", "1");
         return localStorage.getItem("zaelar.wake_local") === "1"; } catch (_) { return false; }
 }
 function _probeLocal(lang) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (_probed || !SR || typeof SR.available !== "function") return;
+  if (_probed || !SR || typeof SR.available !== "function" || !_optIn()) return;
   _probed = true;
   const opts = { langs: [lang], processLocally: true }, log = m => { try { _deps && _deps.log && _deps.log(m); } catch (_) {} };
   const go = () => Promise.resolve(SR.install(opts)).then(ok => { _local = !!ok; log("wakeword: on-device " + (ok ? "ready" : "refused")); }, () => {});

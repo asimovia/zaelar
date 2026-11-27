@@ -276,9 +276,18 @@ globalThis.window = saved;
 // Chrome's local recogniser costs nothing and sends nothing; where its language pack is present the ear runs
 // there, and a local run that fails hands the next run to the service instead of leaving him unheard.
 wake._reset();
-FakeSR.available = async () => "available";
+let probed = 0;
+FakeSR.available = async () => { probed++; return "available"; };
 FakeSR.install = async () => true;
-globalThis.window = { SpeechRecognition: FakeSR };
+// A screen that never opted in never asks about the local ear: the probe froze a browser with no on-device service.
+globalThis.window = { SpeechRecognition: FakeSR, location: { search: "" } };
+wake.install({ getNames: () => ["johnny"], getLang: () => "es-ES", onSpot: () => {} });
+wake.start(); await tick();
+assert.equal(probed, 0, "not opted in: `available()` is never called");
+wake.stop(); wake._reset();
+const _ls = {};
+globalThis.localStorage = { getItem: k => (k in _ls ? _ls[k] : null), setItem: (k, v) => { _ls[k] = String(v); } };
+globalThis.window = { SpeechRecognition: FakeSR, location: { search: "?wake_local=1" } };
 wake.install({ getNames: () => ["johnny"], getLang: () => "es-ES", onSpot: () => {} });
 wake.start();
 await tick();
@@ -298,6 +307,6 @@ assert.equal(FakeSR.last.processLocally, true);
 for (let i = 0; i < 3 && FakeSR.last.processLocally; i++) { FakeSR.last.stop(); await wait(450); }
 assert.notEqual(FakeSR.last.processLocally, true, "empty local runs: the ear goes back to the service");
 assert.equal(wake.armed(), false, "…without ever having claimed to hear");
-wake.stop(); wake._reset(); delete FakeSR.available; delete FakeSR.install;
+wake.stop(); wake._reset(); delete FakeSR.available; delete FakeSR.install; delete globalThis.localStorage;
 
 console.log("ok — the cheap ear spots the name");
