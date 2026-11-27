@@ -37,7 +37,7 @@ MODULES = (
     "nucleo/workers/prompts/playbook.py", "nucleo/workers/prompts/research.py",
     "nucleo/workers/prompts/surfaces.py", "nucleo/workers/prompts/web.py", "nucleo/workers/providers/generator.py",
     "voice/observer.py", "voice/screens.py", "rules/labels.py", "widgets/aliases.py", "widgets/brief.py",
-    "widgets/confirm.py", "widgets/refs.py", "widgets/server_api.py", "widgets/state_render.py",
+    "widgets/refs.py", "widgets/server_api.py", "widgets/state_render.py",
     "widgets/contactos/digest.py", "widgets/contactos/group_actions.py", "widgets/contactos/lookup.py",
     "widgets/mensajeria/held.py", "widgets/mensajeria/inbox_read.py", "widgets/mensajeria/outbound/queue.py",
     "widgets/musica/browse.py", "widgets/musica/digest.py", "widgets/navegador/data.py",
