@@ -114,3 +114,36 @@ def test_disarm_the_order_stamped_by_the_call_starts_a_remark(started, monkeypat
     acts_tasks._start({"request": "w_book a table", "kind": "web", "class": "none"})
     acts_life._build({"request": "w_redo the timer", "change": True})
     assert len(started) == 2 and _kind.sure_order(started[1]), "the remark test cannot see work started by the call"
+
+
+# ── an order completed over two turns (follow-up a): «find me a table» → «for how many?» → «for two» ────────────────
+BEFORE = {"es": ("Búscame mesa para cenar en Lisboa.", "Para dos."), "en": ("Find me a table for dinner in Lisbon.", "For two.")}
+
+
+@pytest.mark.parametrize("lang", sorted(BEFORE))
+def test_the_reader_reads_a_short_answer_with_the_request_it_completes(monkeypatch, lang):
+    import time
+    from nucleo import his_words
+    order, answer = BEFORE[lang]
+    his_words.note("w_an hour ago", ts=time.time() - asked.BEFORE_S - 60)
+    his_words.note(order, ts=time.time() - 20)
+    his_words.note(answer)
+    monkeypatch.setitem(routing._last, "said", answer)
+    seen: list = []
+    _reader(monkeypatch, asked.REQUESTED, seen)
+    asked.read(routing.said(), "start_task")
+    assert f"HIS PREVIOUS WORDS: «{order}»" in seen[0] and f"«{answer}»" in seen[0], seen
+    assert "w_an hour ago" not in seen[0], "a sentence outside the window is not this exchange"
+
+
+def test_disarm_a_reader_without_his_previous_sentence_reads_the_answer_alone(monkeypatch):
+    import time
+    from nucleo import his_words
+    order, answer = BEFORE["en"]
+    his_words.note(order, ts=time.time() - 20)
+    monkeypatch.setitem(routing._last, "said", answer)
+    monkeypatch.setattr(asked, "_before", lambda said: "")
+    seen: list = []
+    _reader(monkeypatch, asked.REQUESTED, seen)
+    asked.read(routing.said(), "start_task")
+    assert "HIS PREVIOUS WORDS: «" not in seen[0], "the two-turn test cannot see the answer read alone"
