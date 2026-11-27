@@ -95,6 +95,7 @@
  "ask_refused": "Has dicho que no.",
  "operator_generic": "El operador",
  "send_ready_confirm": "A {who}: «{text}». ¿Se lo mando?",
+ "asked_again_unconfirmed": "No he podido confirmar si llegó a hacerse. {question}",
  "send_done": "Mensaje enviado.",
  "send_failed": "No se ha podido enviar el mensaje: {why}",
  "send_unconfirmed": "Aún no me consta que haya salido. Te aviso en cuanto se confirme.",

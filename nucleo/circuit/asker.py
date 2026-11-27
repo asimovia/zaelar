@@ -256,11 +256,14 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     return ask_id
 
 
-def reshow(asks) -> int:
-    """Put open questions back on screen (no voice): after a restart the screen that showed them is a new one."""
+def reshow(asks, born: float | None = None) -> int:
+    """Put open questions back on screen (no voice): after a restart the screen that showed them is a new one. With
+    `born` (the boot), one approved before it whose act never said it ran is asked again, saying so (`waits`, E1)."""
+    from nucleo.circuit import waits
     n = 0
-    for a in asks or []:
+    for a in [*(asks or []), *(waits.cut_while_running(born) if born is not None else [])]:
         art = artefact(a["task_id"])
+        a = waits.again_if_cut(a, art, born)
         emit_ask(task_id=a["task_id"], ask_id=a["ask_id"], text=a.get("question") or art.get("question") or "",
                  session=str(art.get("session") or ""), options=art.get("options"), kind=kind_of(art),
                  reply=str(art.get("reply") or ""))

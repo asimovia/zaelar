@@ -118,7 +118,7 @@ class WorkersPulse:
         self._reshown = True
         try:
             from nucleo.circuit import asker
-            n = asker.reshow([a for a in worker_api.open_asks() if a.get("since", 0) < born])
+            n = asker.reshow([a for a in worker_api.open_asks() if a.get("since", 0) < born], born=born)
             if n:
                 _observe("❓ open questions back on screen after the boot", f"{n}", n=n)
         except Exception as e:  # noqa: BLE001 — the pulse never breaks on a re-show; it says it

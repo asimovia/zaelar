@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 
 from nucleo import consequence as _consequence
+from nucleo.circuit import waits
 from nucleo.cli.worker_api_asks import _artefact, _keep, _note, _record_for, open_ask, open_asks  # noqa: F401
 
 
@@ -114,7 +115,7 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     e["answered_at"] = time.time()
     retained = e.get("retained") or {}
     if e.get("inline"):
-        _keep(uid, e)
+        waits.mark(uid, e, waits.APPROVED)       # V2-950 E1: on the row BEFORE its act runs
         try:
             from nucleo.request import inline_ask
             e["result"] = await inline_ask.rerun(uid, e, text, choice)
@@ -124,6 +125,7 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
             e.update(state="pending", answer="", answered_at=None)   # not a decision: the question stays open
             _keep(uid, e)
             return False
+        waits.mark(uid, e, "answered")
         return True
     if e.get("remote"):                        # a network agent's job asked it: his answer goes back to THAT job
         import asyncio
@@ -142,7 +144,9 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     elif retained.get("action") and said is None:
         e["result"] = {"ok": False, "unclear": True}   # neither yes nor no: nothing runs, nothing ends — the session
     elif retained.get("action"):                       # resumes with his words; the worker reads them (V2-931)
+        waits.mark(uid, e, waits.APPROVED)             # V2-950 E1: on the row BEFORE its act runs
         e["result"] = await _run_retained(e, _record_for(e))
+        e["state"] = "answered"
     if corr_id in _m._ACTS:
         _m._ACTS[corr_id] = e
     _keep(uid, e)
