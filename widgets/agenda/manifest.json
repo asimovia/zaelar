@@ -83,7 +83,7 @@
   "actions": {
     "add_meeting": {
       "text_field": "title",
-      "hint": "puts an appointment on a day and hour",
+      "hint": "a day and hour; its notice: remind; a series: repeat",
       "direct": true,
       "desc": "añade una cita/reunión al día, SOLO cuando él pide apuntarla/reservarla. «Búscame un hueco / encuéntrame 45 minutos libres / ¿cuándo puedo verle?» es una PREGUNTA, no una cita.",
       "payload": {

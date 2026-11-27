@@ -165,6 +165,7 @@
     "dismiss": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
       "direct": true,
       "desc": "Solo OCULTA el mensaje N de ESTA lista; nunca sale ni borra un grupo o un chat de su app — «quítalo de aquí». «Déjalo sin leer» NO es esto: eso es `unread`",
+      "hint": "hides it here only; to leave a group: leave_group",
       "payload": {
         "n": "int"
       },
