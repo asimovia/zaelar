@@ -92,7 +92,10 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
     (V2-770, a meeting named by its title, like its siblings above); `imagenes:select` and `map:select`
     (6be74d91, a picture or a place named by its position or title); `documento:goto` (761f5e2a, a passage
     named by its text); and `mensajeria:open` / `unread` / `forward` (7ba9f2f1, 5f6d2a81, a message named by
-    its sender or subject — «the mail from Inworld»)."""
+    its sender or subject — «the mail from Inworld»).
+
+    V2-901 added THIRTEEN, one batch: the cycling widget joining main. A ride is named by its name, town, date or
+    «last», a segment by its name, so every action on an existing one declares `ref: ride` / `ref: segment`."""
     from widgets import runtime
 
     def sufijo_solo(wid: str, action: str):
@@ -113,6 +116,10 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
         ("agenda", "open_meeting"), ("agenda", "rename_list"), ("agenda", "rsvp_meeting"),
         ("agenda", "set_reminder"), ("agenda", "update_meeting"), ("agenda", "update_task"),
         ("archivos", "torrent_download"),
+        ("cycling", "create_segment"), ("cycling", "delete_ride"), ("cycling", "delete_segment"),
+        ("cycling", "enrich"), ("cycling", "ghost_select"), ("cycling", "recalc_segment"),
+        ("cycling", "reconstruct_gaps"), ("cycling", "redo_segment"), ("cycling", "rename_ride"),
+        ("cycling", "rename_segment"), ("cycling", "ride_detail"), ("cycling", "segment_detail"), ("cycling", "show"),
         ("documento", "goto"),
         ("imagenes", "select"),
         ("map", "select"),

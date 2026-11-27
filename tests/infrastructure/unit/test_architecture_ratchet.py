@@ -1691,3 +1691,5 @@ _TOTAL_MAX += 101    # same, measured
 _PACKAGE_CEILINGS["conversation"] += 55    # 2026-11-27 (V2-950 A4, 13.201): a line that waited re-reads the facts it asserts as done before it is said (`say._reread`, `UNWORDED`, the port `Tools.attest`, `RELIEVED`, `hold.drop` of the run about to publish, the fake's double)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 26   # same: the host keeps each reservation's end state and reads it now (`acts._kept`, `HostTools.attest`)
 _TOTAL_MAX += 81     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 2098     # 2026-11-27 (V2-901): the cycling widget joins main — rides with GPS and heart rate, ghost, segments; every file under its shape
+_TOTAL_MAX += 2098   # same, measured

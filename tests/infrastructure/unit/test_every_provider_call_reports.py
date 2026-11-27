@@ -165,6 +165,7 @@ _WIDGET_CALLS = {
     "widgets/map/data.py": 1,                # geocoding → a provider of search/ (step 8)
     "widgets/markets/data.py": 1,            # quotes → a provider of search/ (step 8)
     "widgets/search/data.py": 1,             # weather → a provider of search/ (step 8)
+    "widgets/cycling/net.py": 1,             # V2-901 (2026-11-27): weather, town, road route → providers of search/ (step 8)
 }
 #: Not a widget calling a service: the widget framework's own seam (`desktop_props`) fetches the image he chose as his
 #: wallpaper — listed with its reason, never counted against the widgets.

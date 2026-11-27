@@ -25,7 +25,7 @@ from . import runtime, system_surfaces
 # tab in ChatWall), not a user widget: it is system infrastructure, not something the operator creates.
 _BUILTINS = {"agenda", "clock", "timer", "search", "results", "navegador", "mensajeria", "musica", "youtube",
              "imagenes", "contactos", "documento", "archivos", "fotos", "markets", "map",
-             "activity"}
+             "activity", "cycling"}
 # V2-764: `torrent` left this list — the download client is the Torrents SECTION of `archivos` now.
 
 

@@ -1,0 +1,104 @@
+- 2026-11-13 V2-901: created by porting the cycling area of the person's previous product so it works the same inside the agent:
+  heart-rate zone setup, ride recording (GPS + strap heart rate + altitude through the device bridge, 5-s countdown,
+  pause/resume, save or discard), trackpoints per ride, stats and 1-km splits, ride history with names and the town,
+  ride page (route, splits, heart-rate and elevation profiles, segments crossed, GPS gaps), segments (create from a
+  ride, rename, redo the path, recalculate, delete, PR, attempts), and the live ghost rider.
+- Decisions:
+  - `screens: shared`, the same claim pattern as `activity`: ONE screen reads the sensors (the phone app, or the screen
+    where he tapped Start); a desktop never starts reading because of a request made elsewhere. Samples arrive in
+    batches every 5 s (the missed ones in one batch when the locked phone comes back), deduplicated by `seq`.
+  - The source's per-fix GPS pipeline (accuracy 30 m / 20 m while calibrating, 80 km/h outlier, 6-s window blended
+    60/40 with the GPS speed, low-pass 0.65, persist every >5 s) runs in `recorder.py`, sample by sample in time
+    order, so a batch handed over late gives the same ride. A pause is an interval of TIME, not a flag.
+  - Trackpoints live in `store.data_dir("cycling")/rides/<id>.jsonl`, never in `state.json` (rewritten every save).
+  - The maths are ported 1:1 with JavaScript rounding (`engine.jround`, half up). The live trace for the map is
+    thinned (a point every ≥ 8 m, ≤ 1,500) instead of every fix.
+  - Maps are OSM tiles as plain `<img>` with an SVG overlay (approach copied from `widgets/map`, not imported). No
+    network from widget.js: details come through internal read actions (`ride_detail`, `segment_detail`).
+  - The ghost runs in data.py on every accepted fix (so every screen and the voice see the same race); the rivals'
+    per-second positions are computed in the widget (`js/ghost.js`).
+  - Network only in actions, bounded: Open-Meteo (ride temperature, readiness window), Nominatim (town, ≥ 1.1 s
+    apart), OSRM (a blackout rebuilt along the road; one routed gap per batch, the rest counted straight).
+- Deliberate differences from the source (each one a bug or a host constraint):
+  - A blackout's distance is counted ONCE (the source added the routed/straight stretch AND the direct step).
+  - A saved ride keeps its average and max heart rate and climb (the source left them empty on save).
+  - Deleting a ride gives its segments' PR back to the best remaining attempt (the source kept a deleted ride's PR).
+  - The ride's temperature reads Open-Meteo's local hours with their UTC offset (the source compared them as UTC).
+  - A heart rate older than 15 s is not «now» (the source kept showing the strap's last value).
+  - No screen wake lock, no IndexedDB queue, no haptics: the native bridge keeps recording with the screen locked
+    and buffers what the widget missed. Toasts are events said once on the screen that sees them.
+  - Discard is one action with `confirm` (the voice asks); on the widget it is the source's two-step overlay.
+- Known limits / phase I (V2-902): the food light needs the meals of a diet widget, through the core (it says «not
+  available yet»; the legs light runs the source's own rule since 2026-11-27); not in the catalogue (`_BUILTINS`) and «ride» still routes to Activity; the
+  two catalogue ratchets that need a row for a new widget; no Apple Health export of a ride.
+- 2026-11-13: naming (operator): in user-facing strings and docs this is a «widget», never «app», «card» or «tarjeta»; «phone app» is the native phone application and stays.
+- 2026-11-27 V2-901 brought onto `main` (the 13-nov port had never merged), adapted to today's widget contract:
+  every offered action has its end state (`done_when`, or `done_when_unreadable` with why) and is `direct` except
+  `reconstruct_gaps` (several road-routing calls: a worker's); a `protocol` block (collections `rides`/`segments`,
+  targets `view`/`ride`/`segment`, every handler one class); `show` confirms on the PAINTED view (`report.view`);
+  registered as a built-in (`widgets/registry.py::_BUILTINS`). The report's screen field is `screen` (was `view`),
+  so actions can be screen-scoped: what is done looking at a ride (rename, delete, rebuild gaps) or a segment
+  (rename, delete, redo, recalc) is offered `on` that page, discard and the ghost's segment while recording, the
+  zone and «ready to ride?» on the menu — the widgets index every turn pays for stays under its ceiling; start,
+  pause, resume, stop, show and create_segment stay global. Fixed against the source and against Activity:
+  - Start's pre-flight asks for a real GPS fix (10 s), as the source did, and says «not allowed» and «no signal»
+    apart; a screen with no GPS at all says so. Before, only the capability was checked.
+  - The screen token is per tab (`sessionStorage`), the sensors start BEFORE the claim and a failure is per ride —
+    the same three fixes Activity got in V2-898: a reloaded phone web view no longer orphans its own ride.
+  - A batch the engine did not take (no coverage on the road, a thrown request) is kept and sent with the next one,
+    also in `localStorage` (`hb-cycling-queue`, ≤ 20,000 samples) so a reload of the web view does not lose it — the
+    role of the source's IndexedDB queue. Dropped when the ride is over.
+  - Saving says what the source said: «🏆 N PR · M segment(s) matched» (or «Ride saved»); discarding says so.
+  - The heart-rate panel shows the source in use by name with «Change» (the name is the phone's, shared with
+    its own `localStorage` key `hb-cycling-strap`), and with several sources in range asks which one.
+- Heart rate from a Garmin watch: there is NO Garmin integration (V2-902 D2: never Garmin's unofficial sign-in). A
+  Garmin in «Broadcast Heart Rate» advertises the standard Bluetooth Heart Rate Service (0x180D), which the phone
+  app reads as it reads a chest strap. On the watch (the menu path varies by model): hold UP/MENU → Settings →
+  Health & Wellness (older: Sensors & Accessories) → Wrist Heart Rate → Broadcast Heart Rate; many models also
+  have «Broadcast Heart Rate» in the Controls menu, and «Broadcast During Activity» to broadcast whenever an
+  activity runs on the watch. ⚠️ Older models broadcast over ANT+ only, which an iPhone cannot read: such a watch
+  never appears in the list. MEASURED live 2026-11-16 on the shared bridge (Activity): a Garmin Vivosmart 5 in
+  broadcast over BLE 0x180D, the app in the background. Cycling reads it through the same `ctx.device()` door, no
+  device code of its own. Start the broadcast, then «Choose strap» → pick
+  the watch by its name. With a strap AND the watch in range both are listed: pick one; with none chosen the phone takes the
+  first it finds. The watch must keep broadcasting for the whole ride (it uses its own battery; an activity started
+  on the watch also broadcasts if «Broadcast During Activity» is on).
+- STORE FORMAT (an importer writes exactly this; `DB_VERSION = 1`). `store.load("cycling")` → `state.json`:
+  `{"_v": 1, "status": "idle", "current": null, "zone": {"min", "max", "age"}, "sessions": [...], "segments": [...],
+  "attempts": [...], "next_id": {"session": N, "segment": N, "attempt": N}, "ui": {...}, "readiness": null}`.
+  - session: `id` (int), `started_at`/`ended_at` (ISO UTC `YYYY-MM-DDTHH:MM:SS.mmmZ`), `status` ("done";
+    "active" only for the one being recorded), `duration_sec` (riding time), `distance_km`, `avg_speed_kmh`,
+    `max_speed_kmh`, `avg_hr`, `max_hr`, `elevation_gain_m`, `hr_zone_min`, `hr_zone_max`, `notes`, `name`,
+    `weather_temp_c`, `locality`, `start_lat`, `start_lng` (null where unknown; a done ride with `start_lat` and no
+    `locality`/`weather_temp_c` is filled once by `enrich`).
+  - segment: `id`, `name`, `distance_m`, `start_lat`, `start_lng`, `end_lat`, `end_lng`, `polyline` ([[lat, lng],…]
+    or null), `ele_gain_m`, `pr_time_sec`, `pr_session_id`, `pr_at`, `attempts` (count), `source`, `created_at`.
+  - attempt: `id`, `segment_id`, `session_id`, `started_at`, `ended_at`, `time_sec`, `is_pr` (1/0), `avg_hr`,
+    `max_hr`, `avg_speed_kmh`, `max_speed_kmh`, `distance_m`.
+  - trackpoints: `store.data_dir("cycling")/rides/<session id>.jsonl`, one JSON object per line, time order:
+    `ts` (ISO as above), `lat`, `lng`, `speed_kmh`, `heart_rate`, `distance_km`, `altitude_m`, `accuracy_m`,
+    `source` ("gps" | "reconstructed").
+  - `next_id` must stay above every id used. After an import, `recalc_segment` on each segment (or importing the
+    attempts as they were) gives the PRs; every id is the widget's own (no user ids).
+- Still open (decision, not code): «ride/bike/bici» still route to Activity (its `kinds` keep `cycling`); Cycling
+  answers «cycling, my rides, segments, ghost». Who answers «start my ride» is the operator's call.
+- 2026-11-27 (operator's corrections): cycling is its own widget, never mixed with Activity (its strap name has its own
+  key, `hb-cycling-strap`); running, daily activity and diet will be separate widgets. The ghost view shows the heart
+  rate: the source's ghost column had speed, average, time in segment and segment distance only, so a ♥ figure was
+  added there, and outside a segment (or with no segments) the ghost view keeps a strip of time, distance, speed
+  and heart rate. Voice is declared in the manifest only: «open the bike widget» is `show` and starts nothing;
+  «start the stopwatch» with this widget open is `start`, never the kitchen timer (keyword `stopwatch`, which the
+  timer does not declare). Measured BY TEXT on an isolated engine from this tree (real models, ES and EN): open,
+  start (with the countdown), pause, resume, figures, save, history, last ride, segments, discard — each reached
+  this widget. A COLD «start the stopwatch» with nothing about a bike said goes to the timer: right without context.
+  `discard` stays global (offered with no screen report: a phone in a pocket); a ride's or a segment's edits, and
+  `create_segment`, are offered on their page.
+- 2026-11-27 full-port audit against the source, screen by screen: menu (zone, readiness, rides | segments, strap),
+  ride (control / map / ghost, countdown, save/discard overlay), history, ride page (map, stats, analysis, splits,
+  segments crossed, gaps and their rebuild), segment picker, editor (mark start/end snapped to the ride, highlighted
+  path, distance and climb, reset, save), ranking, segment page (hero figures, map, recalc, redo, best three,
+  attempts) — all present. The LEGS light now runs the rule the source wrote into its model prompt (`judge_legs`:
+  under 12 h a ride over 30 min or 15 km is loaded; two rides inside 24 h or a hard one — 2 h or 50 km, the two
+  words the source left to the model — is red; else recovered). Still not here, each for a reason: the FOOD light
+  (meals live in a diet widget to come), haptics (the device bridge has none), the source's «Analyse gaps» button
+  (the gaps are found when the ride's page opens), Garmin LiveTrack (a stub in the source too).
