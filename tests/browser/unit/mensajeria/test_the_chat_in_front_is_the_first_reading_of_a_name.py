@@ -30,7 +30,8 @@ def world(tmp_path, monkeypatch):
                            "email": "vanessa@example.org", "emails": [{"value": "vanessa@example.org", "label": ""}],
                            "aliases": [], "channels": []})
     people.store.save(people.WIDGET_ID, db)
-    from widgets.mensajeria import data as msgs, thread
+    from widgets.mensajeria import data as msgs
+    from widgets.messages import thread
     mdb = msgs.load_db()
     thread._thread(mdb, "whatsapp", CHAT)["name"] = "Banesa Olt"
     mdb["active_chat"] = {"platform": "whatsapp", "chatId": CHAT}

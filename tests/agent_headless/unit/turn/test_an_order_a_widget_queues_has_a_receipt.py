@@ -187,7 +187,7 @@ def test_a_group_row_and_a_send_row_never_answer_for_each_other(card, act, paylo
     """The receipt names its class: a group called like a person never settles that person's send, and her send never
     settles a group of her name (the class is declared by whoever opens the row, never inferred)."""
     md = card
-    from widgets.mensajeria import sent as _sent
+    from widgets.messages import sent as _sent
     send_dw = spec.render("mensajeria", act, payload)
     group_dw = spec.render("mensajeria", "create_group", {"platform": "whatsapp", "name": "Rowan", "members": ["Ana"]})
     ref = md.apply_action("create_group", {"platform": "whatsapp", "name": "Rowan", "members": ["Ana Prat"]})["result"]["ref"]

@@ -78,7 +78,8 @@ def test_a_voice_send_keeps_its_own_path(box):
 
 
 def test_the_owner_settles_the_row_from_the_echo_and_from_the_failure(box):
-    from widgets.mensajeria import owner, sent
+    from widgets.mensajeria import owner
+    from widgets.messages import sent
     box.apply_action("send_draft", _card())
     box.apply_action("send_draft", _card(ref="c-test-2", text="otro"))
     o = owner._Owner()
@@ -96,7 +97,7 @@ def test_the_owner_settles_the_row_from_the_echo_and_from_the_failure(box):
 
 
 def test_a_row_nobody_settles_is_shown_unconfirmed(box):
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     db = box.load_db()
     sent.outbox_queue(db, "c-old", "whatsapp", _CHAT["chatId"], "k", "hola")
     db["outbox"][-1]["at"] = time.time() - sent.OUTBOX_STALE_S - 5

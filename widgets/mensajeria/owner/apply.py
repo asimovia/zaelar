@@ -81,7 +81,7 @@ class _Apply:
     def _sweep_media(self) -> None:
         """Once an hour: downloaded media older than the operator's window leaves this device (media.py)."""
         from widgets import store as _wstore
-        from .. import media as _media
+        from widgets.messages import media as _media
         db = msgstore.load()
         if not _media.due(db):
             return

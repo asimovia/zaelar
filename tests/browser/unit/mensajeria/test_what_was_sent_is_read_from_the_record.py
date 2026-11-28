@@ -16,7 +16,8 @@ import time
 import pytest
 
 from widgets import store as wstore
-from widgets.mensajeria import data, sent
+from widgets.mensajeria import data
+from widgets.messages import sent
 
 SIGNED = ("Hola, equipo:\n\nQueremos solicitar acceso a la API de reservas para integrarnos directamente con vuestra "
           "plataforma y dejar de depender del navegador para cada reserva que hacen nuestros usuarios. Quedamos a la "

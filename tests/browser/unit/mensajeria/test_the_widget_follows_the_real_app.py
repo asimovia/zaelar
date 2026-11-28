@@ -11,7 +11,7 @@ anything:
   · There was NO conversation store. `items` was the pending inbox and reading a message DELETED it, so
     opening a chat showed what was unread and nothing else — no history, and no way to continue a thread.
 
-This file covers the seam that fixes both: the thread (widgets/mensajeria/thread.py), the store writers that
+This file covers the seam that fixes both: the thread (widgets/messages/thread.py), the store writers that
 reflect what happened elsewhere, and the read side the widget paints.
 """
 from __future__ import annotations
@@ -233,7 +233,7 @@ def test_the_boundary_is_not_offered_where_the_transport_cannot_serve_it(msg, mo
 
 # ── The thread module's own rules ───────────────────────────────────────────
 def test_the_same_message_twice_does_not_duplicate_the_thread():
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     db = {}
     thread.append(db, "whatsapp", CHAT, {"messageId": "m1", "body": "uno", "ts": 1.0}, "in")
     thread.append(db, "whatsapp", CHAT, {"messageId": "m1", "body": "uno", "ts": 1.0}, "in")
@@ -241,7 +241,7 @@ def test_the_same_message_twice_does_not_duplicate_the_thread():
 
 
 def test_a_redelivery_does_not_resurrect_an_unread_mark():
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     db = {}
     thread.append(db, "whatsapp", CHAT, {"messageId": "m1", "body": "uno", "ts": 1.0}, "in")
     thread.mark_read(db, "whatsapp", CHAT)
@@ -252,7 +252,7 @@ def test_a_redelivery_does_not_resurrect_an_unread_mark():
 def test_a_late_outgoing_message_lands_in_TIME_order_not_arrival_order():
     """An "out" captured from the phone can reach us after a later inbound one; a thread out of order reads
     as a different conversation."""
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     db = {}
     thread.append(db, "whatsapp", CHAT, {"messageId": "b", "body": "después", "ts": 200.0}, "in")
     thread.append(db, "whatsapp", CHAT, {"messageId": "a", "body": "antes", "ts": 100.0}, "out")
@@ -260,7 +260,7 @@ def test_a_late_outgoing_message_lands_in_TIME_order_not_arrival_order():
 
 
 def test_dropping_the_oldest_message_stops_claiming_the_thread_is_complete():
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     db = {}
     thread.prepend(db, "whatsapp", CHAT, [{"messageId": "x", "body": "x", "ts": 1.0}], complete=True)
     for i in range(thread.KEEP + 2):
@@ -270,7 +270,7 @@ def test_dropping_the_oldest_message_stops_claiming_the_thread_is_complete():
 
 
 def test_old_conversations_are_pruned_but_recent_ones_are_not():
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     db = {}
     thread.append(db, "whatsapp", "viejo", {"messageId": "a", "body": "a", "ts": 1.0}, "in")
     thread.append(db, "whatsapp", "nuevo", {"messageId": "b", "body": "b", "ts": 1.0}, "in")
@@ -280,7 +280,7 @@ def test_old_conversations_are_pruned_but_recent_ones_are_not():
 
 
 def test_a_conversation_survives_days_which_is_the_whole_point():
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     db = {}
     thread.append(db, "whatsapp", CHAT, {"messageId": "a", "body": "a", "ts": 1.0}, "in")
     db["threads"][thread.key("whatsapp", CHAT)]["touched"] = time.time() - (thread.DAYS - 1) * 86400
@@ -290,6 +290,6 @@ def test_a_conversation_survives_days_which_is_the_whole_point():
 
 def test_at_least_twenty_messages_per_chat_are_kept():
     """The operator's stated floor. A ceiling below it would make the feature not the feature he asked for."""
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     assert thread.KEEP >= 20
     assert thread.DAYS >= 3

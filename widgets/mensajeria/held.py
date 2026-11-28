@@ -175,7 +175,7 @@ def cancel(db: dict, *, ref: str = "", contact: str = "", now: float | None = No
     gone = {id(o) for o in rows}
     for q in ("pending_send", "pending_reply"):
         db[q] = [o for o in (db.get(q) or []) if id(o) not in gone]
-    from . import sent as _sent
+    from widgets.messages import sent as _sent
     for o in rows:                                       # its outbox row ends too: nobody waits on a cancelled send
         _sent.outbox_settle(db, o.get("ref"), False, "cancelled")
     return {"ok": True, "cancelled": [str(o.get("name") or o.get("to") or "") for o in rows]}

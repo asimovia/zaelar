@@ -161,7 +161,7 @@ def _open(db: dict, n, name, payload: dict) -> dict:
 
 def _open_chat(db: dict, platform, chat_id, known: dict | None = None) -> dict:
     """Open one conversation by identity; a bare one (no `known` row) must be held or listed, never arbitrary."""
-    from .. import thread as _th
+    from widgets.messages import thread as _th
     key_, at = (platform, chat_id), (platform, str(chat_id))
     db["active_chat"] = {"platform": platform, "chatId": chat_id}
     if _th.window(db, *key_) or any((i.get("platform"), str(i.get("chatId"))) == at for i in db.get("items", [])):

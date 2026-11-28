@@ -12,13 +12,13 @@ import time
 
 from .. import store
 from . import chatlist as _chatlist
-from . import media as _media
-from . import drafts as _drafts
+from widgets.messages import media as _media
+from widgets.messages import drafts as _drafts
 from . import held as _held
 from . import outbound as _outbound
-from . import sent as _sent
+from widgets.messages import sent as _sent
 from . import groups as _groups
-from . import names as _names   # V2-819: one resolver names every conversation the card shows
+from widgets.messages import names as _names   # V2-819: one resolver names every conversation the card shows
 # The READ side lives in views.py (names, thread/activity views, peek, the open reference,
 # the effective notify policy). One direction only: views.py lazy-imports this module where it needs the store.
 from .views import (_activity_answer, _activity_chats,

@@ -260,7 +260,7 @@ def _newest_inbound(platform, chat_id, since: float) -> tuple[str, float]:
     older than `since` (an errand must never answer a message that predates its own birth)."""
     try:
         from connectors.messaging import store as msgstore
-        from widgets.mensajeria import thread as _thread
+        from widgets.messages import thread as _thread
         db = msgstore.load()
         th = (db.get("threads") or {}).get(_thread.key(platform, chat_id)) or {}
         for m in reversed(list(th.get("msgs") or [])):

@@ -39,7 +39,7 @@ def test_a_voice_note_he_sent_from_his_phone_reaches_the_thread_playable(ms, tmp
 
 def test_a_redelivery_without_media_keeps_the_player():
     """The conversation's own rule, on the row itself: a second delivery of one message fills in, never empties."""
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     db = {}
     media = [{"url": "/widgets/mensajeria/asset/aud_1.ogg", "type": "ptt", "name": "aud_1.ogg"}]
     thread.append(db, "whatsapp", "c1", {"messageId": "OUT2", "body": "", "mediaType": "ptt", "media": media}, "out")

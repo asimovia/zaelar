@@ -128,7 +128,7 @@ class Armed:
 # ── reading what happened, from the engine's own stores ─────────────────────────────────────────────────
 def _thread(chat_id: str) -> list[dict]:
     from connectors.messaging import store as msgstore
-    from widgets.mensajeria import thread as _thread_mod
+    from widgets.messages import thread as _thread_mod
     db = msgstore.load()
     th = (db.get("threads") or {}).get(_thread_mod.key(PLATFORM, chat_id)) or {}
     return list(th.get("msgs") or [])

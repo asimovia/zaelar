@@ -89,7 +89,7 @@ def _visible_items(db: dict) -> list:
     Each item carries `highlight` (V2-607): does it meet the SUMMARY tab's criterion (default: addressed to him).
     Nothing is filtered here; computed at read time, so a policy change re-sorts the screen already shown.
     """
-    from . import policy as _policy
+    from widgets.messages import policy as _policy
     muted_channels = db.get("muted_channels", [])
     muted_keys = {(m.get("platform"), str(m.get("chatId"))) for m in muted_channels}
     pols: dict = {}

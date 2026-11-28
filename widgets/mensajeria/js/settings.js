@@ -25,7 +25,7 @@ export function settingsPanel(platforms, data, ctx, rerender){
   // Connect/disconnect lives in the CHANNELS panel from the header button, with credential-deletion confirmation.
   // Settings only contains profile + muted channels, to avoid two different disconnection paths.
 
-  // How long downloaded media stays on this device (widgets/mensajeria/media.py). Older pictures, videos and
+  // How long downloaded media stays on this device (widgets/messages/media.py). Older pictures, videos and
   // voice notes leave this device and stay on the phone; the message keeps saying what was there.
   wrap.appendChild(el("div","stitle",tt("media_keep", null, "Multimedia en este dispositivo")));
   const mseg = el("div","seg");

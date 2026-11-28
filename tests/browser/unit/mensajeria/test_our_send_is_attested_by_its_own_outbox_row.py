@@ -43,7 +43,7 @@ def _links(md, **status):
 
 
 def _settle(md, ref, ok=True):
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     db = md.load_db()
     assert sent.outbox_settle(db, ref, ok, "" if ok else "bridge refused")
     md.store.save(md.WIDGET_ID, db)

@@ -27,7 +27,7 @@ def store(tmp_path, monkeypatch):
     from widgets import store as wstore
     monkeypatch.setattr(wstore, "DATA_DIR", str(tmp_path))
     from connectors.messaging import store as ms
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     return ms, thread
 
 

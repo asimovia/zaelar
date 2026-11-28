@@ -4234,7 +4234,7 @@
      "stands_for": [],
      "side": "both",
      "paths": [
-      "widgets/mensajeria/drafts.py"
+      "widgets/messages/drafts.py"
      ],
      "in_frame": true
     },

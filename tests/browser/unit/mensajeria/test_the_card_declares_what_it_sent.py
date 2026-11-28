@@ -53,7 +53,7 @@ def _left(md, body):
 
 def _ours_landed(md, ref, body, name="Rowan", platform="telegram", chat_id="1000000017"):
     """OUR order: its outbox row opened as the card queues it, then settled by the connector's echo bound to `ref`."""
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     db = md.load_db()
     sent.outbox_queue(db, ref, platform, chat_id, "", body, name=name)
     assert sent.outbox_settle(db, ref, True)

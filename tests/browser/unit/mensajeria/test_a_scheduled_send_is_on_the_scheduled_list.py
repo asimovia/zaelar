@@ -48,7 +48,7 @@ def test_its_cancel_takes_it_out_of_the_queue_and_off_the_list(card):
 
 def test_its_outbox_row_ends_cancelled_so_nobody_waits_on_it(card):
     md, _ = card
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     db = md.load_db()
     sent.outbox_open(db, "r-1", {"platform": "whatsapp", "to": "+34600000003", "name": "Quinn Ferrer Soler"}, "w_on my way")
     from widgets import store

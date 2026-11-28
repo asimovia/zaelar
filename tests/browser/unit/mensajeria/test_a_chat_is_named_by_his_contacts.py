@@ -4,7 +4,7 @@ The operator: a WhatsApp chat titled with a bare phone number that is in his con
 header named a conversation its own way (the connector's index, the thread's stored name, the first sender, the
 id's digits) and none asked his contacts. Now `widgets.directory.namer` is the ONE resolver — the contact holding
 this conversation, then the contact whose phone or address the conversation's id carries, then the platform's own
-display name, then the bare id — and `widgets/mensajeria/names.py` applies it to the whole view at once.
+display name, then the bare id — and `widgets/messages/names.py` applies it to the whole view at once.
 """
 from __future__ import annotations
 

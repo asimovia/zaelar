@@ -181,7 +181,7 @@ def _a_unsend(action, payload) -> dict:
         return no
     ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     lane = _d._outbound.lane.passes("unsend", "", {"ref": ref, "platform": m["platform"]})   # held → nothing is queued
-    from .. import sent as _sent
+    from widgets.messages import sent as _sent
     _sent.outbox_open(db, ref, m, m["body"], kind="unsend")
     db.setdefault("pending_trash", []).append({"platform": m["platform"], "chatId": m["chatId"],
                                                "messageId": m["messageId"], "ref": ref, "lane": lane,

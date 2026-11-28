@@ -275,7 +275,7 @@ def test_the_ref_the_caller_is_given_is_the_ref_of_the_order_the_owner_queues(wo
     assert len(rows) == 1, (ref, md.load_db().get("outbox"))
     monkeypatch.setattr(verify, "card_view", lambda wid: md.view_data())
     assert send_receipt.receipt("mensajeria", ref, None) == ("", ""), "queued: no receipt yet"
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     db = md.load_db()
     assert sent.outbox_settle(db, ref, True)
     md.store.save(md.WIDGET_ID, db)

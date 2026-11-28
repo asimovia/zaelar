@@ -353,7 +353,7 @@ class _Outbox:
 
     def __init__(self, monkeypatch):
         from widgets import rows as R
-        from widgets.mensajeria import sent as _sent
+        from widgets.messages import sent as _sent
         self.db: dict = {"outbox": []}
         self._sent = _sent
         monkeypatch.setattr(R, "declared", lambda wid: {"outbox": {"id": "ref", "from": "view"}, "sent": {"id": "id",

@@ -25,7 +25,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from memory import api as memapi
-from widgets.mensajeria import media as _media
+from widgets.messages import media as _media
 
 from .memory_viewer_apps import (  # noqa: F401 — moved, imported back under their names
     _dir_rows, _dirs, _lock, _measure_dirs, _widgets_root)
@@ -33,7 +33,7 @@ from .memory_viewer_apps import (  # noqa: F401 — moved, imported back under t
 router = APIRouter()
 
 #: What a connector writes into the messaging data dir — the same prefixes its media sweep owns.
-# The stored-file prefixes are declared once, where the files are written (`widgets/mensajeria/media.py`).
+# The stored-file prefixes are declared once, where the files are written (`widgets/messages/media.py`).
 _MEDIA_PREFIXES = _media.PREFIXES
 #: Days of the per-store series.
 SERIES_DAYS = 30

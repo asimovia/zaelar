@@ -243,7 +243,7 @@ PER_FILE: dict[str, int] = {
     'widgets/brief.py': 4,
     'widgets/contactos/actions.py': 3,
     'widgets/contactos/gcontacts.py': 1,
-    'widgets/mensajeria/thread.py': 1,
+    'widgets/messages/thread.py': 1,
     'widgets/navegador/click_gate.py': 2,
     'widgets/navegador/data.py': 1,
     'widgets/presentation.py': 4,
