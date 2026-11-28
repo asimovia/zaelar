@@ -3435,5 +3435,6 @@
  "widgets.mensajeria.send_note": "Send voice note",
  "widgets.mensajeria.voice_as_audio": "It could not be made a voice note: it leaves as an audio file.",
  "widgets.mensajeria.attach_cancel": "Cancel upload",
- "widgets.messages.cannot_write": "Only the admins can write in that chat, so nothing was sent."
+ "widgets.messages.cannot_write": "Only the admins can write in that chat, so nothing was sent.",
+ "widgets.mensajeria.later_needs_you": "It did not leave: {why}"
 }

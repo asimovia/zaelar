@@ -63,7 +63,7 @@ function localIso(d, withZone = false){
 }
 
 // When it leaves: the next hour, tonight's or tomorrow morning's, or a time he picks — future only, and the sheet says
-// to whom and by which platform it goes (it leaves even with the app closed: the engine holds it, `held.when`).
+// to whom and by which platform it goes (it leaves even with the app closed: a task for later, V2-953 #6).
 export function scheduleSheet(anchor, who, platform, onPick){
   const {sh, close} = sheet(anchor);
   sh.appendChild(el("b", "mxsht", tt("schedule_title", null, "Programar envío")));

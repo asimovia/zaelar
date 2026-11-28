@@ -136,6 +136,8 @@ def on_ended(ev: dict) -> None:
     from nucleo.pulse import scheduler
     if job and scheduler.is_pending(job):
         scheduler.cancel(job)
+    ret = (_ts().artifact_get(uid, _l.SLOT) or {}).get("retained") or {}
+    _l.tell_card(str(ret.get("action") or ""), ret.get("payload"))   # its card's strip no longer shows it
 
 
 def reconcile(now: float | None = None) -> dict:

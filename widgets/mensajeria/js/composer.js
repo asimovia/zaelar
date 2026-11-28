@@ -12,23 +12,34 @@ import { canRecord } from "./recorder.js";
 import { drop, refuse, track } from "./pending.js";
 import { voiceNote } from "./voicenote.js";
 
-// The messages of THIS chat that leave later (data.sent's scheduled rows), shown over the composer, compact.
-function laterStrip(data, active, ctx){
-  const later = (data.sent || []).filter(r => r && r.scheduled_for && r.platform === active.platform && String(r.chatId) === String(active.chatId));
+// What THIS chat has kept for later, shown over the composer, compact: the card's own tasks for later (`_later`, the
+// board's rows — V2-953 #6), and, until the old queue drains, a send held there (`data.sent`'s scheduled rows).
+// Cancelar ends a task through the board's one cancel door (`ctx.cancelLater`); an old-queue row through `cancel_send`.
+function _laterHere(data, active){
+  const here = c => c && c.platform === active.platform && String(c.chatId) === String(active.chatId);
+  const rows = (data._later || []).filter(r => r && here((r.payload || {}).chat))
+    .map(r => ({id: r.id, at: r.at, text: (r.payload || {}).text || r.title, needs: r.state === "needs_you", why: r.why, task: true}));
+  const old = (data.sent || []).filter(r => r && r.scheduled_for && here(r))
+    .map(r => ({id: r.id, at: r.scheduled_for, text: r.body, task: false}));
+  return rows.concat(old).sort((x, y) => x.at - y.at);
+}
+
+function laterStrip(later, ctx){
   if(!later.length) return null;
-  const s = el("div", "mxlater"); s.appendChild(icon("clock"));
-  const first = new Date(Number(later[0].scheduled_for) * 1000);
-  const today = first.toDateString() === new Date().toDateString();    // the day only when it is not today
-  const at = first.toLocaleString(S.LANG, today ? {hour: "2-digit", minute: "2-digit"} : {weekday: "short", hour: "2-digit", minute: "2-digit"});
+  const s = el("div", "mxlater" + (later.some(r => r.needs) ? " needs" : "")); s.appendChild(icon(later.some(r => r.needs) ? "alert" : "clock"));
+  const when = r => { const d = new Date(Number(r.at) * 1000), today = d.toDateString() === new Date().toDateString();   // in HIS zone
+    return d.toLocaleString(S.LANG, today ? {hour: "2-digit", minute: "2-digit"} : {weekday: "short", hour: "2-digit", minute: "2-digit"}); };
+  const at = when(later[0]);
   s.appendChild(el("span", null, tt("n_scheduled", {n: later.length, at}, `${later.length} envío programado · ${at}`)));
   const open = s.appendChild(el("button", null, tt("see", null, "Ver")));
   open.onclick = () => {
     s.querySelectorAll(".mxlaterrow").forEach(n => n.remove());
     later.forEach(r => {
-      const row = s.appendChild(el("div", "mxlaterrow"));
-      row.appendChild(el("span", null, String(r.body || "")));
+      const row = s.appendChild(el("div", "mxlaterrow" + (r.needs ? " needs" : "")));
+      row.appendChild(el("span", null, (r.needs ? "" : when(r) + " · ") + String(r.text || "")));
+      if(r.needs) row.appendChild(el("small", null, tt("later_needs_you", {why: r.why || ""}, "No salió: " + (r.why || ""))));
       const x = row.appendChild(el("button", null, tt("cancel_send", null, "Cancelar")));
-      x.onclick = () => { x.disabled = true; ctx.action("cancel_send", {ref: r.id}); };
+      x.onclick = () => { x.disabled = true; if(r.task) ctx.cancelLater && ctx.cancelLater(r.id); else ctx.action("cancel_send", {ref: r.id}); };
     });
   };
   return s;
@@ -77,7 +88,7 @@ function picker(btn, chats, cur, ctx){
 // reconciled by its outbox row. A send for later is not a bubble — the strip over the box shows it waiting — and if
 // it cannot be scheduled his text comes back to the box with the reason. Also the retry of a failed bubble.
 export async function dispatch(ctx, key, chat, text, files, quote, later = {}){
-  const ref = _newRef(), soon = !later.at;
+  const ref = _newRef(), soon = !later.run_at;
   delete _sendNote[key];
   if(soon) track(key, {ref, text, files, chat});
   _draftLocal[key] = ""; _draftFiles[key] = []; delete _cache[key]; S.repaint();
@@ -86,8 +97,7 @@ export async function dispatch(ctx, key, chat, text, files, quote, later = {}){
   const bad = !res || res.ok === false || (res.error && !res.ok);
   if(bad && soon) refuse(key, ref, _sendFailText(res, chat.platform));
   else if(bad){ _draftLocal[key] = text; _draftFiles[key] = files; _sendNote[key] = _sendFailText(res, chat.platform); }
-  else if(res.scheduled_for) drop(key, ref);
-  if(bad || res.scheduled_for){ delete _cache[key]; S.repaint(); }
+  if(bad || res.scheduled){ delete _cache[key]; S.repaint(); }   // kept for later: the strip shows its row
 }
 
 // A failed bubble put back in the box, to change it before sending again.
@@ -98,7 +108,7 @@ export function editAgain(key, e){
 export function composer(data, ctx, active, meta){
   const key = "c:" + active.platform + ":" + active.chatId;     // the open chat's draft, as the server keys it
   const route = routeOf(meta || {}, active);
-  const later = (data.sent || []).filter(r => r && r.scheduled_for && String(r.chatId) === String(active.chatId)).map(r => r.id);
+  const later = _laterHere(data, active);
   const sig = JSON.stringify([route, _sendNote[key], S.quote && S.quote.id, (data.composing || {}).text, later]);
   const hit = _cache[key];
   if(hit && hit.sig === sig && hit.el.isConnected !== undefined) return hit.el;
@@ -110,7 +120,7 @@ export function composer(data, ctx, active, meta){
     x.onclick = () => { S.quote = null; delete _cache[key]; S.repaint(); };
   }
   if(_sendNote[key]) wrap.appendChild(el("div", "mxerr", _sendNote[key]));
-  const strip = laterStrip(data, active, ctx); if(strip) wrap.appendChild(strip);
+  const strip = laterStrip(later, ctx); if(strip) wrap.appendChild(strip);
   if(!(key in _draftFiles)){            // what the conversation's saved draft carries comes back as its thumbnails
     const saved = (((data.drafts || {})[key] || {}).files) || [];
     _draftFiles[key] = saved.map(n => ({name: n, url: "/widgets/mensajeria/asset/" + n, original: String(n).split("_").slice(2).join("_") || n,
@@ -144,7 +154,7 @@ export function composer(data, ctx, active, meta){
     const f = Array.from((e.clipboardData && e.clipboardData.files) || []);
     if(f.length){ e.preventDefault(); att.add(f); }
   });
-  const askWhen = () => scheduleSheet(send, (meta && meta.name) || "", route.chat.platform, at => go({at}));
+  const askWhen = () => scheduleSheet(send, (meta && meta.name) || "", route.chat.platform, at => go({run_at: at}));   // his time WITH his offset (V2-953 #6)
   const grow = () => { if(!box.value){ box.style.height = ""; return; } box.style.height = "auto"; box.style.height = Math.min(132, box.scrollHeight) + "px"; };
   // An empty composer offers the microphone (a voice note, `voicenote.js`); text or a file turn it into send.
   const micMode = () => !!ctx.voiceHold && canRecord() && !box.value.trim() && !files.length;

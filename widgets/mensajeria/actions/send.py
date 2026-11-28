@@ -197,6 +197,13 @@ def confirm_values(action: str, payload: dict) -> dict:
         return {} if refused else {"who": str(t.get("name") or t.get("to") or ""), "text": text,
                                    "item": str(draft.get("subject") or t.get("name") or t.get("to") or ""),
                                    "channel": _d._outbound.label(str(t.get("platform") or ""))}
+    if action == "send_draft":             # the card's own Send: the chat it names, how, and the box's text (V2-955)
+        p = dict(payload or {})
+        chat = p.get("chat") if isinstance(p.get("chat"), dict) else {}
+        plat, cid = str(chat.get("platform") or ""), str(chat.get("chatId") or "")
+        row = (((_d.load_db().get("chat_index") or {}).get(plat) or {}).get("rows") or {}).get(cid) or {}
+        return {"who": str(row.get("name") or ""), "text": str(p.get("text") or ""),
+                "channel": _d._outbound.label(plat)} if cid else {}
     if action in ("trash", "reply"):       # the mail it names; whom a reply goes to (V2-950 P5b)
         from .fetch import asked_mail, chat_of
         return (asked_mail if action == "trash" else chat_of)(dict(payload or {}))

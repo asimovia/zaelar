@@ -1039,6 +1039,13 @@ of its ending. The manager keeps the conversation; the row is what both read.
  (boot re-derives clocks). The manager never does now an act he wants later: it is a task. — since 2026-11-28 (V2-953
  #6; replaces the messaging queue's own `at`/`in_minutes`) · nodes 2.1894, 4.700 · `nucleo/circuit/later.py`,
  `nucleo/circuit/later_fire.py`.
+- **CRIT-T17 · His own tap for later is the same task for later.** A card's own act that carries `run_at` (the
+ composer's «Programar», any card) is kept at the widget action door through the one seam, approved by his HAND — the
+ only door that writes that approval, and an approval the act's question at its time accepts; no other road can write
+ it. The card never sees a time; its data carries its own live tasks for later (`_later`), and the board's one cancel
+ ends row and clock. The row is named by what its act declares (to whom, by which channel, its first words); a time
+ with an offset is that instant. — since 2026-11-28 (V2-955, on V2-953 #6) · nodes 2.1895, 4.714 ·
+ `widgets/server_api._later_by_hand`, `nucleo/circuit/later.py` (`APPROVED`, `of_card`).
 
 ## 5 · Memory and rules
 

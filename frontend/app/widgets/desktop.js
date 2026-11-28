@@ -23,7 +23,7 @@ import { mountState, refreshed } from "./state-reporter.js?v=1";
 import { desktopScreen } from "./desktop-screen.js?v=1";
 import { closePanels } from "./screen-panel.js?v=1";
 import { frontDoor } from "./card-front.js?v=1";
-import { uploadTo, voiceHold } from "./card-upload.js?v=1";   // V2-955 M4b: progress, cancel, the voice note
+import { uploadTo, voiceHold, cancelLater } from "./card-doors.js?v=1";   // V2-955 M4b: progress, cancel, the voice note
 // V2-792 — services load on first use: a host imports none statically (tests mount it with its core imports stubbed).
 const _screens = () => import("../services/screens.js?v=1");
 const _sensors = () => import("../services/device.js?v=1");   // V2-870 P2: ctx.device — the screen's sensors
@@ -928,7 +928,7 @@ export class Desktop {
         // A FILE the operator picked in the card (a photo to send): the canvas uploads it to the widget's own
         // data dir and hands back {name, url, type, size}; the widget then only NAMES it in an action. Same
         // boundary as `action`: widget.js never touches the network. Only widgets declaring `uploads` get it.
-        upload:(file, o)=>uploadTo(baseId, file, o), voiceHold,
+        upload:(file, o)=>uploadTo(baseId, file, o), voiceHold, cancelLater,
         // 2026-10-04 — THE door a card uses to reach ITS connector: the ⚙ Conectores section opened on that
         // connector alone, with its guide. Cards no longer carry connect screens of their own — the voice
         // would not know which of the two to open — so a plug button, a dimmed provider icon or a «connect»
@@ -1013,7 +1013,7 @@ export class Desktop {
         // The rail has no scroller of its own and no window to watch a login from, so those are honest no-ops.
         top:()=>{}, scroll:()=>{},
         connect:async()=>({ok:false, error:"open the card to connect"}),
-        upload:(file, o)=>uploadTo(id, file, o), voiceHold,
+        upload:(file, o)=>uploadTo(id, file, o), voiceHold, cancelLater,
         openConnector:(cx)=>{ try{ document.dispatchEvent(new CustomEvent("hb:open-config",
           {detail: {tab: "conectores", connector: String(cx || ""), from: ""}})); }catch(_e){} },
         get running(){ return desk._running; } };            // V2-092: same contract as on a normal card
