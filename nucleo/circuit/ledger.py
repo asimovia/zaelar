@@ -688,6 +688,9 @@ def scheduled_mirrored(entry: dict) -> None:
     if not isinstance(entry, dict) or not entry.get("id"):
         return
     d = entry.get("detail") or {}
+    if d.get("origin") == "task":       # a scheduled task's clock: its row is the task's own (`later`), not a mirror
+        __import__("nucleo.circuit.later", fromlist=["x"]).job_moved(entry)
+        return
     sch = d.get("schedule") or {}
     mode = _SCHED_MODE.get(str(sch.get("type") or ""), "scheduled")
     nxt = sch.get("next_run")

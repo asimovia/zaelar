@@ -67,7 +67,7 @@ def check(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
 
 def send(payload: dict, not_before: float = 0.0) -> dict:
     """Queue the card's send and open its outbox row; a refusal settles the row at once, with the reason. `not_before`:
-    the time it leaves when it was asked for later (read at the door, `held.when`)."""
+    the time its composer's «Programar» asked for (`held.when`, the card's own button only)."""
     db = _d.load_db()
     ref = str(payload.get("ref") or "").strip()
     target, refusal = check(db, payload)

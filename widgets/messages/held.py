@@ -9,9 +9,10 @@ Both are rows here now, with the shapes this card already had:
 
   · a HELD draft is a draft (`drafts.py`), keyed by who it goes to when it opens a new conversation; it is what
     `send_draft` sends, named by its recipient (`contact`) or, unnamed, the most recent one;
-  · a SCHEDULED send is an order in the outbound queue with `not_before` (`outbound.enqueue`), which the owner's
-    own beat already holds until its time — visible in `sent` with `scheduled_for`, and removable with
-    `cancel_send` until it leaves.
+  · a SCHEDULED send is an order in the outbound queue with `not_before`, which the owner's own beat holds until its
+    time — visible in `sent` with `scheduled_for`, and removable with `cancel_send` until it leaves. No new one is
+    written (V2-953 #6: a send for later is a task for later, `nucleo/circuit/later.py`); these readers drain the
+    ones queued before, and go once none can remain.
 
 `held_row` is the hook the consent rule reads: a draft he has SEEN —
 one that has been in front of him across at least one turn of his — is the row his explicit order to send it
@@ -29,50 +30,34 @@ from .words import say as _say
 
 logger = logging.getLogger("zaelar.mensajeria.held")
 
-#: The furthest ahead a send may be scheduled. A bound on a consequence, not a judgement: an order parked for
-#: months is a forgotten order.
+
+#: The furthest ahead the card's own «Programar» may hold a send. A bound on a consequence: an order parked for months
+#: is a forgotten order.
 MAX_AHEAD_S = 30 * 86400
 
 
-def _fold(v) -> str:
-    t = unicodedata.normalize("NFKD", str(v or "").lower())
-    return "".join(c for c in t if not unicodedata.combining(c)).strip()
-
-
 def when(payload: dict, now: float | None = None) -> tuple[float, str]:
-    """`(epoch, "")` for a send asked for later, `(0.0, "")` for now, `(0.0, error)` when the time cannot be read.
-
-    Two declared keys, both read as data: `at` (an ISO local date-time, «2026-10-26T11:30») and `in_minutes` (a
-    number — «dentro de 10 horas» is 600). The model turns his words into one of them; nothing here reads words."""
+    """`(epoch, "")` for the card's OWN send asked for later (its composer's «Programar», V2-955 M4), `(0.0, "")` for
+    now, `(0.0, error)` when the time cannot be read. Read only on the card's own Send: whatever the model asks for
+    later is a task for later (`nucleo/circuit/later.py`, V2-953 #6) and no act of this card reads a time for it."""
     now = float(now if now is not None else time.time())
-    at, mins = payload.get("at"), payload.get("in_minutes")
-    if at in (None, "") and mins in (None, ""):
+    at = payload.get("at")
+    if at in (None, ""):
         return 0.0, ""
     try:
-        ts = now + float(mins) * 60.0 if mins not in (None, "") else datetime.fromisoformat(str(at).strip()).timestamp()
+        ts = datetime.fromisoformat(str(at).strip()).timestamp()
     except (TypeError, ValueError):
         return 0.0, "bad_time"
     if ts <= now + 5:
-        return 0.0, ""                      # a time already here is «now»
+        return 0.0, ""
     if ts - now > MAX_AHEAD_S:
         return 0.0, "too_far"
     return ts, ""
 
 
-def said_when(payload: dict, now: float | None = None) -> str:
-    """When a send asked for later leaves, in his language — « mañana a las 10:12», « el jueves 4 a las 10:12» (the
-    pack's `send_when`/`send_when_date` and day words); "" for a send that leaves now."""
-    ts, _bad = when(payload, now)
-    if not ts:
-        return ""
-    from i18n import langs
-    L = langs.current_language()
-    d, n = datetime.fromtimestamp(ts), (datetime.fromtimestamp(ts).date() - datetime.fromtimestamp(now or time.time()).date()).days
-    if n < 3:
-        return str(L.send_when or "").format(day=(L.day_today, L.day_tomorrow, L.day_after_tomorrow)[n], hm=d.strftime("%H:%M"))
-    wd = tuple(L.weekdays or ())
-    return str(L.send_when_date or "").format(date=f"{wd[d.weekday()]} {d.day}" if len(wd) == 7 else d.strftime("%d/%m"),
-                                              hm=d.strftime("%H:%M"))
+def _fold(v) -> str:
+    t = unicodedata.normalize("NFKD", str(v or "").lower())
+    return "".join(c for c in t if not unicodedata.combining(c)).strip()
 
 
 def _shown(t: dict) -> str:
@@ -206,8 +191,8 @@ def prompt_lines(db: dict, now: float | None = None, *, drafts: bool = True) -> 
     for d in (held(db)[:3] if drafts else []):
         subj = f" «{d['subject']}»" if d["subject"] else ""
         out.append(f"· BORRADOR esperando su OK para {d['to']}{subj}: «{d['text'][:120]}» — ya está escrito y lo ha "
-                   f"visto en el widget; se envía con send_draft (contact: {d['to']!r}), ahora o con `at`/`in_minutes` "
-                   "para más tarde. Su orden explícita de mandarlo ES su confirmación. «Ábrelo / enséñamelo» = "
+                   f"visto en el widget; se envía con send_draft (contact: {d['to']!r}). "
+                   "Su orden explícita de mandarlo ES su confirmación. «Ábrelo / enséñamelo» = "
                    f"open_draft (contact: {d['to']!r}): ocupa el widget entero para revisarlo.")
     for o in scheduled(db, now)[:3]:
         hhmm = datetime.fromtimestamp(float(o.get("not_before") or 0)).strftime("%d/%m %H:%M")

@@ -578,7 +578,11 @@ def _close(rec, relay_cap: int) -> str:
         rec.verdict = "skipped"      # its send is followed to the connector's receipt: THAT is the verdict, and it ends
         _emit(rec, "skipped", missing="the send's receipt is this task's verdict")   # the row — never a relaunch
         return "skipped"
-    verdict, missing = verdict_of(rec)
+    # V2-953 #6: an act this task kept for LATER is its delivery — the task for later's row holds it now; read as its
+    # end state unmet, a relaunch would park it again or, worse, do it now (measured on a sandbox: both)
+    parked = __import__("nucleo.circuit.later", fromlist=["x"]).parked_by(str(getattr(rec, "uid", "") or ""),
+                                                                           float(getattr(rec, "started", 0) or 0))
+    verdict, missing = ("met", "") if parked else verdict_of(rec)
     entry = _entry_for(rec)
     tries = int((entry or {}).get("tries") or 0) + (1 if getattr(rec, "goal_retried", False) else 0)
     # An INFERRED spec is the model's guess at the end state, never the operator's words (demo pass 64: the INIT list
@@ -588,7 +592,7 @@ def _close(rec, relay_cap: int) -> str:
     if verdict == "unmet" and "inferred" in str(_src_entry.get("source") or ""):
         verdict, missing = "unverifiable", ""
     # V2-840 H2 — the brief's own target is part of the end state: a model judged the shortfall NOT enough.
-    gap = _breadth.another_round(rec) if verdict in ("met", "unverifiable", "undeclared") else ""
+    gap = _breadth.another_round(rec) if verdict in ("met", "unverifiable", "undeclared") and not parked else ""
     if gap and tries < retries() and int(getattr(rec, "relay_gen", 0) or 0) < relay_cap:
         verdict, missing = "unmet", gap
     elif verdict in ("met", "unverifiable", "undeclared"):
@@ -596,7 +600,7 @@ def _close(rec, relay_cap: int) -> str:
         # INI-071 B3 — …and so is what the errand DELIVERED: a search that found nothing satisfies a card's end state
         # («the query is on the page») and still handed over nothing. Read AFTER the target's gap, which carries the
         # judge's next step and the brief to resume; empty is a shortfall, never `met`.
-        if (empty := _breadth.delivered_nothing(rec)):
+        if not parked and (empty := _breadth.delivered_nothing(rec)):
             verdict, missing = "unmet", empty
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back

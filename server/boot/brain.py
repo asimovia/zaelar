@@ -90,6 +90,12 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
             nucleo_queue_boot.at_boot()
         except Exception as e:
             logger.warning(f"queue at boot failed (voice/chat unaffected): {e}")
+        try:                     # V2-953 #6: scheduled tasks claim their clocks; the row is the registry
+            from nucleo.circuit import later as nucleo_later
+            nucleo_later.subscribe()
+            nucleo_later.reconcile()
+        except Exception as e:
+            logger.warning(f"scheduled tasks at boot failed (voice/chat unaffected): {e}")
         try:
             from nucleo.pulse import rehydrate as nucleo_rehydrate
             _reh = nucleo_rehydrate.at_boot()

@@ -205,7 +205,7 @@ def gate(rec, payload: dict) -> Exit:
                     "harmless by its declared type — his order is the yes")
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
-    q = ready_question(wid, act, inner, cls)          # None: what it acts on cannot be named — «which?», no question (D-b)
+    q = ready_question(wid, act, __import__("nucleo.circuit.later", fromlist=["x"]).timed(inner, out), cls)   # with the call's time (V2-953 #6); None: what it acts on cannot be named — «which?» (D-b)
     return Exit(out, **unnamed(wid, act, inner)) if q is None else Exit(out, question=q, on_yes=go)
 
 

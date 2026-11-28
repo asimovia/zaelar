@@ -36,8 +36,7 @@ class DuePulse:
             stopped = runstate.stopped()
         except Exception:
             pass
-        if stopped and not self._can_push():
-            return
+        mute = stopped and not self._can_push()   # nothing can be said or pushed: only a task's clock fires
         try:
             jobs = _scheduler.due(now)
         except Exception as e:  # noqa: BLE001
@@ -48,7 +47,8 @@ class DuePulse:
             prompt = (d.get("prompt") or job.get("title") or "").strip()
             name = (d.get("name") or job.get("title") or "zaelar").strip()
             from nucleo.workers import quota_wait as _qwait
-            if stopped and (_qwait.takes(d) or not prompt):
+            task = d.get("origin") == "task"      # a task for later's clock (V2-953 #6): approved, no model, no voice —
+            if not task and (mute or (stopped and (_qwait.takes(d) or not prompt))):   # it fires with ⏻ off
                 continue                          # work, not a notice: it waits for ⏻ like before
             fired_for = (d.get("schedule") or {}).get("next_run")
             try:
@@ -65,8 +65,9 @@ class DuePulse:
                 _trace = None
             try:
                 _emit("loop.scheduled_fired", {"id": job.get("id"), "name": name, "prompt": prompt})
-                if await self._routed(job, name, prompt):
-                    continue                        # a task waits for this job, or a rule subscribes to it (V2-851 F4)
+                if await self._routed(job, name, prompt) or task:
+                    continue                        # a task waits for this job, or a rule subscribes to it (V2-851 F4);
+                    # a task's clock nobody claims (its row ended, or taken) says nothing: it is never a reminder
                 if _qwait.takes(d):                 # an errand parked for the quota's reset: relaunch it, not a speech
                     await _qwait.fire(d, self._deliver)
                 elif prompt:
@@ -74,7 +75,8 @@ class DuePulse:
             finally:
                 if _trace is not None:
                     _trace.adopt("")
-        await self._retry_owed(now)
+        if not mute:
+            await self._retry_owed(now)
 
     async def _routed(self, job: dict, name: str, prompt: str) -> bool:
         """The job's moment is an event (`cron.due`) routed by the one door: True when a waiting task or a subscribed

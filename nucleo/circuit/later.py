@@ -1,0 +1,228 @@
+"""nucleo/circuit/later.py — a task with a TIME: the acts it holds run then, approved now (V2-953 #6).
+
+A scheduled task is the same task row as any other: `mode=scheduled`, `due_at`, the act it holds on its artefact (as a
+question holds the act it asks about), and its clock — ONE keyed scheduler job derived from the row. Whatever the act is
+(a message, a mail, a file, an agenda change), no widget and no connector knows about time: «later» is only the row's.
+
+  · the SEAM (`parks`): where an act is cleared to run — it crossed the exit door with no question, or with his yes —
+    a call that carries `run_at` (an envelope key of `widget_data`, never inside the card's payload) is parked instead
+    of run. Every precondition is resolved by then: the words written, the recipient named, his yes given;
+  · the PARK (`park`): one door writes the row, its held act and its clock in one step; a clock that cannot be written
+    fails the row, never leaves it waiting for nothing;
+  · the FIRE (`claim` / `fire`): the job's `cron.due` is claimed here through the router's claimants; the row is taken
+    waiting → running ONCE (a second `cron.due` or the boot pass finds it taken) and its act crosses the same door his
+    yes uses (`_run_retained`), under a record built from the row — the exit door is never skipped;
+  · NEEDS YOU: an act that would not run as he approved it (refused, recounted, a lane held, too late) is NOT run and
+    asks nothing that can expire: the row waits for his answer with the reason, outside every ask-window sweep (its
+    mode is not `now`), and one notice says what was not done and why; his later yes runs it through the normal door;
+  · the RECONCILE (`reconcile`, at boot): the row is the registry — a waiting row without its clock gets it again, a
+    clock without a live row is dropped, a row a crash left running is never run again: it needs him.
+"""
+from __future__ import annotations
+
+import time
+
+from loguru import logger
+
+#: The envelope key a `widget_data` call carries when he wants it LATER: an ISO local date-time («2026-11-29 10:12»)
+#: or the scheduler's relative form («30m», «2h»). Read here and nowhere else; the card never sees it.
+RUN_AT = "run_at"
+#: The artefact slot that holds a scheduled row's act and what approved it.
+SLOT = "later"
+#: The scheduler origin of a scheduled task's clock: never mirrored as a reminder, never a notice of its own.
+ORIGIN = "task"
+#: What a parked row waits for (`waits.py`): its time.
+TIME = "time"
+#: The row ids this door writes: what the ending's follower recognises.
+PREFIX = "later-"
+#: The furthest ahead a task may be parked: an order parked for months is a forgotten order.
+MAX_AHEAD_S = 30 * 86400
+#: Past its time by more than this, a held act no longer runs by itself: an engine that slept through it (a Machine
+#: that never woke) would deliver «see you at 10» at noon. It needs him instead, saying how late it is.
+LATE_S = 3600.0
+#: A `run_at` this close to the present is «now»; one further in the past is refused, never run at once: the model
+#: writing today's date for «tomorrow at 10» would otherwise send an irreversible act the moment it is asked.
+NOW_S = 60.0
+
+
+def _ts():
+    return __import__("nucleo.circuit.ledger", fromlist=["x"]).store()
+
+
+def _say():
+    from i18n import langs
+    return langs.current_language()
+
+
+def when(payload: dict | None, now: float | None = None) -> tuple[float, str, str]:
+    """`(epoch, display, "")` for a call asked for later, `(0.0, "", "")` for now (no `run_at`, or within `NOW_S`),
+    `(0.0, "", error)` when its time cannot be read, has passed or is too far. Read as data: the model turns his words
+    into `run_at`; nothing here reads words. `display` is the ONE absolute instant the row, clock and question carry."""
+    raw = str((payload or {}).get(RUN_AT) or "").strip()
+    if not raw:
+        return 0.0, "", ""
+    now = time.time() if now is None else now
+    from nucleo.pulse import scheduler
+    sch = scheduler.parse_schedule(raw.replace("T", " ") if raw[:4].isdigit() else raw, now=now)
+    if not sch or sch.get("type") != "once" or not isinstance(sch.get("next_run"), (int, float)):
+        return 0.0, "", "bad_time"
+    at = float(sch["next_run"])
+    if at < now - NOW_S:
+        return 0.0, "", "past"
+    if at <= now + NOW_S:
+        return 0.0, "", ""                  # a time already here is «now»
+    if at - now > MAX_AHEAD_S:
+        return 0.0, "", "too_far"
+    return at, time.strftime("%Y-%m-%d %H:%M", time.localtime(at)), ""
+
+
+def _refused(raw, bad: str) -> dict:
+    return {"ok": False, "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead "
+                                  "(«2026-11-29 10:12») or «30m» / «2h», within 30 days — call again with one. "
+                                  "Nothing was done."}
+
+
+def lift(action: str, payload: dict | None) -> tuple[dict | None, dict | None]:
+    """`(call, refusal)` — the call's time read ONCE, before any door: a `run_at` written inside the card's payload (the
+    widget CLI's `@msg.json`) moves to the envelope, so no card sees a time it does not declare; a relative one («30m»)
+    becomes its one absolute instant, which the question, the park and the clock all carry; a time that cannot be kept
+    (unreadable, past, too far) refuses the call here — it never runs now."""
+    p = payload if isinstance(payload, dict) else None
+    inner = (p or {}).get("payload")
+    if action == "widget_data" and isinstance(inner, dict) and RUN_AT in inner:
+        p = {**p, "payload": {k: v for k, v in inner.items() if k != RUN_AT}, RUN_AT: p.get(RUN_AT) or inner[RUN_AT]}
+    if not p or RUN_AT not in p:
+        return payload, None
+    at, display, bad = when(p)
+    if bad:
+        return p, _refused(p[RUN_AT], bad)
+    return ({**p, RUN_AT: display} if at else {k: v for k, v in p.items() if k != RUN_AT}), None
+
+
+def timed(inner: dict, call: dict) -> dict:
+    """The card's payload with the call's `run_at` beside it — what an act's QUESTION reads, never what the card runs."""
+    return {**inner, RUN_AT: call[RUN_AT]} if RUN_AT in (call or {}) else inner
+
+
+def said(payload: dict | None, now: float | None = None) -> str:
+    """When a call asked for later runs, in his language — « mañana a las 10:12», « el jueves 4 a las 10:12» (the pack's
+    `send_when` / `send_when_date` and its day words); "" for a call that runs now."""
+    at, _d, _bad = when(payload, now)
+    if not at:
+        return ""
+    from datetime import datetime
+    L, now = _say(), time.time() if now is None else now
+    d = datetime.fromtimestamp(at)
+    n = (d.date() - datetime.fromtimestamp(now).date()).days
+    if n < 3:
+        return str(L.send_when or "").format(day=(L.day_today, L.day_tomorrow, L.day_after_tomorrow)[n],
+                                             hm=d.strftime("%H:%M"))
+    wd = tuple(L.weekdays or ())
+    return str(L.send_when_date or "").format(date=f"{wd[d.weekday()]} {d.day}" if len(wd) == 7 else d.strftime("%d/%m"),
+                                              hm=d.strftime("%H:%M"))
+
+
+def changed(entry: dict, ex, payload: dict) -> str:
+    """At a task's time: "" when the door would run what he approved at park, else why not (it needs him). Approved
+    with no question and the door asks now → he never said yes to this; approved by his yes and the call the door
+    yields now differs from the one he said yes to → not what he approved. A call that is no task for later: ""."""
+    held = (entry or {}).get(SLOT)
+    if not isinstance(held, dict):
+        return ""
+    if getattr(ex, "question", "") and held.get("approved") != "asked":
+        return _say().later_why_unasked
+    return "" if _without_lane(payload) == _without_lane(held.get("payload")) else _say().later_why_changed
+
+
+def parks(rec, action: str, payload: dict | None, *, verdict: str = "pass") -> tuple[dict | None, dict]:
+    """THE seam (V2-953 #6): `(result, payload)` — `result` is the park (or its refusal) when the call carries a
+    `run_at` ahead, else None and the call runs now; `payload` is the call without `run_at`, as it runs."""
+    p = dict(payload or {})
+    if RUN_AT not in p:
+        return None, p
+    raw = p.pop(RUN_AT)
+    at, display, bad = when({RUN_AT: raw})
+    if bad:
+        return _refused(raw, bad), p                   # read again at his yes: a time that passed meanwhile refuses
+    if not at:
+        return None, p
+    return park(rec, action, p, at, display, verdict=verdict), p
+
+
+def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: str = "pass") -> dict:
+    """The one door that parks: the row, its held act and its clock, in one step."""
+    import secrets
+    from nucleo import circuit
+    from nucleo.pulse import scheduler
+    ts, now = _ts(), time.time()
+    parent = str(getattr(rec, "uid", "") or "")
+    if (same := _parked_already(parent, action, payload, at)) is not None:     # his yes said twice: ONE task
+        return {"ok": True, "scheduled": True, "existed": True, "result": {"task": same, "when": display, "at": int(at)},
+                "say": _say().later_parked.format(what=str((_ts().task_get(same) or {}).get("title") or action),
+                                                  when=said({RUN_AT: display}).strip() or display)}
+    prow = (ts.task_get(parent) or {}) if parent else {}
+    title = str(getattr(rec, "title", "") or prow.get("title") or getattr(rec, "goal", "") or action)[:120]
+    uid = f"{PREFIX}{secrets.token_hex(5)}"
+    ts.task_put({"id": uid, "title": title, "goal": str(getattr(rec, "goal", "") or prow.get("goal") or title),
+                 "kind": str(getattr(rec, "kind", "") or "generic"), "mode": "scheduled", "state": "waiting",
+                 "visible": True, "origin": ORIGIN, "surface": str(getattr(rec, "surface", "") or ""),
+                 "parent_id": parent, "trace_id": str(getattr(rec, "trace_id", "") or ""), "due_at": int(at),
+                 "schedule": {"type": "once", "display": display, "next_run": int(at)}})
+    ts.task_patch(uid, waiting_for=TIME, waiting_since=int(now))
+    ts.artifact_put(uid, SLOT, {"retained": {"action": action, "payload": payload}, "at": at, "display": display,
+                                "from": parent, "approved": verdict, "parked_at": now})
+    stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+    job = scheduler.once("", stamp, name=title, key=f"{ORIGIN}:{uid}", origin=ORIGIN)
+    if not (job or {}).get("ok"):
+        circuit.settle(row=uid, state="failed", outcome=f"its clock could not be written: {(job or {}).get('error')}")
+        return {"ok": False, "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
+    ts.task_patch(uid, schedule={"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
+    _event("⏰ a task is kept for later", f"{title} — {display}", uid, job=job["id"], at=int(at), parent=parent)
+    return {"ok": True, "scheduled": True, "result": {"task": uid, "when": display, "at": int(at)},
+            "say": _say().later_parked.format(what=title, when=said({RUN_AT: display}).strip() or display)}
+
+
+def _without_lane(payload) -> dict:
+    """The call as he approved it, without the lane the exit door stamps (`connectors.exit.by`): who asked for the exit
+    is no part of WHAT leaves."""
+    p = dict(payload or {})
+    inner = p.get("payload")
+    if isinstance(inner, dict):
+        p["payload"] = {k: v for k, v in inner.items() if not str(k).startswith("_")}
+    return p
+
+
+def _parked_already(parent: str, action: str, payload: dict, at: float) -> str | None:
+    """The live task for later that already holds this very act at this instant — or None. Whichever request parks it
+    (his yes said twice, a second task born for the same order: measured on a sandbox, two sends), the same act at the
+    same minute is ONE task: an act is never taken out twice."""
+    held = ({"action": action, "payload": _without_lane(payload)}, int(at) // 60)
+    for r in __import__("nucleo.circuit.later_fire", fromlist=["x"])._rows():
+        art = _ts().artifact_get(str(r["id"]), SLOT) or {}
+        ret = art.get("retained") or {}
+        if ({"action": ret.get("action"), "payload": _without_lane(ret.get("payload"))}, int(art.get("at") or 0) // 60) == held:
+            return str(r["id"])
+    return None
+
+
+def parked_by(uid: str, since: float = 0.0) -> bool:
+    """Did THIS run of task `uid` (started at `since`) keep an act for later? Its delivery is that park. A park of an
+    earlier run is not this run's work: his new words to the task (a second send) still have to be done."""
+    try:
+        return bool(uid) and any(str(r.get("parent_id") or "") == uid and float(r.get("created_at") or 0) >= since - 1
+                                 for r in __import__("nucleo.circuit.later_fire", fromlist=["x"])._rows(("waiting", "running")))
+    except Exception as e:  # noqa: BLE001 — unreadable: the task is judged by its own end state, as before
+        logger.debug(f"later: parked_by({uid}) unreadable ({e!r})")
+        return False
+
+
+def _event(label: str, text: str, uid: str, **extra) -> None:
+    try:
+        from voice.observer import emit
+        emit("task", label, text=text[:200], role="system", extra={"id": uid, "cat": "later", **extra})
+    except Exception as e:  # noqa: BLE001 — the row is the truth; its event only reports it
+        logger.debug(f"later: event not emitted ({e!r})")
+
+
+from nucleo.circuit.later_fire import (  # noqa: E402,F401 — moved by concern: the time, the needs-you, the registry
+    _job_of, _rows, claim, fire, job_moved, needs_you, on_claimed, on_ended, reconcile, record, subscribe)

@@ -102,23 +102,22 @@ def test_send_draft_named_by_its_recipient_sends_that_draft_with_its_subject():
 # ── a send for later is a scheduled row: held until its time, visible, cancellable ─────────────────────
 
 def test_a_send_for_later_waits_is_visible_and_is_cancelled():
+    """A send queued for later BEFORE V2-953 #6 (no new one is written: a task for later holds it now) still drains:
+    held until its time, visible, cancellable."""
     from connectors.messaging import store as msgstore
-    _held_email()
-    out = data.apply_action("send_draft", {"contact": "hospitality", "in_minutes": 600})
-    assert out["ok"] and out["scheduled_for"] > time.time() + 590 * 60
+    from widgets.messages import sent as _sent
+    db = data.load_db()
+    at = time.time() + 600 * 60
+    db.setdefault("pending_send", []).append({"platform": "email", "to": "hospitality@example.com", "name": "w_hotel",
+                                              "text": "w_hello", "ref": "r-old", "not_before": at, "scheduled": True})
+    _sent.outbox_open(db, "r-old", {"platform": "email", "to": "hospitality@example.com"}, "w_hello", not_before=at)
+    msgstore.save(db)
     assert msgstore.take_pending_send() == [], "a scheduled send must not leave before its time"
     sent = data.view_data()["sent"]
     assert any(r.get("scheduled_for") for r in sent)
     assert any("PROGRAMADO" in l for l in held.prompt_lines(data.load_db()))
     assert data.apply_action("cancel_send", {})["ok"]
     assert not held.scheduled(data.load_db())
-
-
-def test_an_unreadable_time_is_refused_not_sent_now():
-    _held_email()
-    out = data.apply_action("send_draft", {"contact": "hospitality", "at": "tonight-ish"})
-    assert not out["ok"] and out["error"] == "bad_time"
-    assert not data.load_db().get("pending_send")
 
 
 # ── his order over a SEEN draft is the yes — one rule, every channel ───────────────────────────────────

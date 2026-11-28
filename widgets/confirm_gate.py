@@ -208,7 +208,7 @@ def _human_confirm_question(wid: str, action: str, payload: dict) -> str:
 
 
 #: The facts a question names (V2-950 P5b, D-a): what the act already DECLARES — its selector (`ref`), its `slots`
-#: (to whom, by which channel, with which text), how much (`{n}`) and when (the card's reading of `at`/`in_minutes`).
+#: (to whom, by which channel, with which text), how much (`{n}`) and when (the call's `run_at`, `circuit.later.said`).
 #: A spoken text is cut at this many characters, and says it goes on (D-11 keeps today's 180: the operator's to change).
 SPOKEN_TEXT = 180
 
@@ -250,7 +250,8 @@ def facts(wid: str, action: str, payload: dict) -> dict | None:
     if text:
         out["text"] = text[:SPOKEN_TEXT] + (sp.q_text_more if len(text) > SPOKEN_TEXT else "")
         out["says"] = sp.q_text.format(text=out["text"])
-    out["when"] = card.get("when") or ""
+    from nucleo.circuit import later                   # a call for later says WHEN, whatever its card (V2-953 #6)
+    out["when"] = card.get("when") or later.said(p)
     if (n := count(wid, action, p)) is not None:
         out["n"] = str(n)
     return out
@@ -283,6 +284,8 @@ def own_question(wid: str, action: str, payload: dict) -> str | None:
     if got is None or any(key and key not in got for _l, key, _s, _c in Formatter().parse(tpl)):
         return None                                      # a fact it needs cannot be named: «which?», never a hole
     q = tpl.format(**got)
+    if got.get("when") and "{when}" not in tpl and "?" in q:   # a sentence with no slot for it still says when
+        q = q[:q.rindex("?")] + got["when"] + q[q.rindex("?"):]
     return q if "?" in q else _say().data_confirm_needs_q.format(q=q)
 
 
