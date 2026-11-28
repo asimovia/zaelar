@@ -119,23 +119,23 @@ export function paintSubsFeed(home, root, data, ctx){
       {id: "connect", label: tt("connect_account", null, "Conectar la cuenta"), run: () => { const p = root.querySelector(".hb-yt-plug"); if(p) p.click(); }}]));
     return;
   }
-  if(Y.feedCh && !chans.some((c) => c.id === Y.feedCh)) Y.feedCh = "";
+  const only = chans.some((c) => c.id === data.feed_channel) ? data.feed_channel : "";   // the store's (`filter_feed`)
   const strip = el("div", "hb-yt-chstrip");
   strip.dataset.hpan = "";
-  const pick = (id) => { Y.feedCh = id; Y.feedN.inicio = PAGE; if(Y.repaintHome) Y.repaintHome(); };
-  const all = el("button", "hb-yt-chall" + (Y.feedCh ? "" : " on"), tt("all", null, "Todos"));
+  const pick = (id) => { Y.feedN.inicio = PAGE; act(ctx, "filter_feed", {channel_id: id}); };
+  const all = el("button", "hb-yt-chall" + (only ? "" : " on"), tt("all", null, "Todos"));
   all.type = "button"; all.addEventListener("click", () => pick(""));
   strip.appendChild(all);
   chans.forEach((c) => {
-    const b = el("button", "hb-yt-chpick" + (Y.feedCh === c.id ? " on" : ""));
+    const b = el("button", "hb-yt-chpick" + (only === c.id ? " on" : ""));
     b.type = "button"; b.title = c.name;
     b.append(avatar(c.avatar, c.name, true), el("span", "hb-yt-chpname", c.name));
-    b.addEventListener("click", () => pick(Y.feedCh === c.id ? "" : c.id));
+    b.addEventListener("click", () => pick(only === c.id ? "" : c.id));
     strip.appendChild(b);
   });
   home.appendChild(strip);
-  if(Y.feedCh){
-    const c = chans.find((x) => x.id === Y.feedCh) || {};
+  if(only){
+    const c = chans.find((x) => x.id === only) || {};
     const h = el("div", "hb-yt-chfocus");
     h.appendChild(el("span", "hb-yt-chfname", c.name || ""));
     const open = el("button", "hb-yt-seeall", tt("see_channel", null, "Ver canal"));
@@ -145,7 +145,7 @@ export function paintSubsFeed(home, root, data, ctx){
     home.appendChild(h);
   }
   home.appendChild(toolbar(root, data, ctx, true));
-  const rows = (Array.isArray(data.feed) ? data.feed : []).filter((r) => !Y.feedCh || r.channel_id === Y.feedCh);
+  const rows = (Array.isArray(data.feed) ? data.feed : []).filter((r) => !only || r.channel_id === only);
   const show = shownRows(data, rows);
   if(!rows.length){ if(Y.feedBusy || data.feed_stale) home.appendChild(skeleton(3)); else home.appendChild(el("div", "hb-yt-note", tt("feed_none", null, "Tus canales no han subido nada en las últimas semanas."))); return; }
   if(!show.length) return upToDate(home, ctx);
