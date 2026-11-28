@@ -72,20 +72,23 @@ export function attachControls(ctx, files, onChange){
   const btn = el("button","bt attbtn"); btn.appendChild(actionIcon("clip"));
   btn.title = tt("attach", null, "Adjuntar foto, vídeo o archivo"); btn.setAttribute("aria-label", btn.title);
   btn.onclick = ()=> input.click();
-  input.onchange = async ()=>{
-    const picked = Array.from(input.files || []);
-    input.value = "";
-    if(!picked.length || typeof ctx.upload !== "function") return;
+  // Every way a file arrives (the picker, the gallery, the camera, a paste, a recorded voice note) lands here.
+  const add = async (picked)=>{
+    picked = Array.from(picked || []);
+    if(!picked.length || typeof ctx.upload !== "function") return 0;
     btn.disabled = true; btn.classList.add("busy");
+    let n = 0;
     for(const file of picked){
       const r = await ctx.upload(file);
-      if(r && r.name) files.push({name: r.name, url: r.url, type: r.type, original: r.original || file.name});
+      if(r && r.name){ files.push({name: r.name, url: r.url, type: r.type, original: r.original || file.name}); n++; }
     }
     btn.disabled = false; btn.classList.remove("busy");
     paint(); onChange();
+    return n;
   };
+  input.onchange = async ()=>{ const picked = Array.from(input.files || []); input.value = ""; await add(picked); };
   paint();
-  return {row, btn, input};
+  return {row, btn, input, add};
 }
 
 // The reply / reply-all selector of `composeBar`, and what reply-all adds, named out loud.

@@ -32,6 +32,10 @@ const P = {
   checks: [["path", {d: "M18 6 7 17l-5-5"}], ["path", {d: "m22 10-7.5 7.5L13 16"}]],
   contact: [["circle", {cx: 12, cy: 8, r: 5}], ["path", {d: "M20 21a8 8 0 0 0-16 0"}]],
   play: [["polygon", {points: "6 3 20 12 6 21 6 3"}]],
+  cam: [["path", {d: "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"}], ["circle", {cx: 12, cy: 13, r: 3}]],
+  paste: [["rect", {x: 8, y: 2, width: 8, height: 4, rx: 1}], ["path", {d: "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"}]],
+  sched: [["path", {d: "M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"}], ["path", {d: "M16 2v4M8 2v4M3 10h5"}], ["circle", {cx: 16, cy: 16, r: 6}], ["path", {d: "M16 14v2.2l1.6 1"}]],
+  lock: [["rect", {x: 3, y: 11, width: 18, height: 11, rx: 2}], ["path", {d: "M7 11V7a5 5 0 0 1 10 0v4"}]],
 };
 
 export function icon(name){

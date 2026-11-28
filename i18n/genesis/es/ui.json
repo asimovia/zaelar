@@ -3410,5 +3410,21 @@
  "widgets.mensajeria.kind_for_you": "Para ti",
  "widgets.mensajeria.unsend_on": "Eliminar en {platform} para todos…",
  "widgets.mensajeria.send_by": "Enviar por {platform}",
- "widgets.mensajeria.yesterday_lc": "ayer"
+ "widgets.mensajeria.yesterday_lc": "ayer",
+ "widgets.mensajeria.att_gallery": "Galería",
+ "widgets.mensajeria.att_camera": "Cámara",
+ "widgets.mensajeria.att_file": "Archivo",
+ "widgets.mensajeria.att_paste": "Pegar",
+ "widgets.mensajeria.att_schedule": "Programar",
+ "widgets.mensajeria.schedule_title": "Programar envío",
+ "widgets.mensajeria.schedule_to": "A {name} por {platform} · sale aunque cierres la app",
+ "widgets.mensajeria.sch_in_hour": "En 1 hora",
+ "widgets.mensajeria.sch_today_at": "Hoy {t}",
+ "widgets.mensajeria.sch_tomorrow": "Mañana 9:00",
+ "widgets.mensajeria.sch_go": "Programar · {when}",
+ "widgets.mensajeria.n_scheduled": "{n} envío programado · {at}",
+ "widgets.mensajeria.see": "Ver",
+ "widgets.mensajeria.voice_note": "Grabar nota de voz",
+ "widgets.mensajeria.no_mic": "No hay micrófono disponible.",
+ "widgets.mensajeria.recording": "Grabando"
 }
