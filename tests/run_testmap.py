@@ -7123,7 +7123,7 @@ DOMAINS: list[dict] = [
          "ch": HTTP, "paths": ["tests/infrastructure/unit/core/test_feedback_api.py"]},
         {"id": "7.31", "title": "GET /api/connectors/catalog sirve solo lo NO-live y falla abierto",
          "ch": HTTP, "paths": ["tests/infrastructure/unit/core/test_connector_catalog_route.py"]},
-        {"id": "7.16", "title": "La imagen de la nube trae TODO lo que el motor importa al arrancar", "ch": UNIT,
+        {"id": "7.16", "title": "La imagen de la nube trae TODO lo que el motor importa al arrancar — y el mapa de arquitectura que lee al arrancar (`observability.pieces`)", "ch": UNIT,
          "paths": ["tests/infrastructure/unit/test_docker_boot_copy.py"]},
         # 2026-09-05 (V2-554 → V2-601 T-08): un cerebro CONFIGURADO que no monta MATA el arranque en vez de
         # degradarlo a un warning — la otra mitad del incidente que el 7.16 cierra por el lado de la imagen.

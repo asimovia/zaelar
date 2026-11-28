@@ -81,6 +81,9 @@ COPY library ./library
 # ever shown, and this COPY is the only way that number reaches production: there is no `.git` inside
 # the image, so the commit only arrives as the ZAELAR_COMMIT build arg below.
 COPY update ./update
+# The architecture map (V2-950 §3): `observability/pieces.py` reads it at boot to stamp each event with the piece that
+# emitted it. Without it the image booted with «the architecture map cannot be read» and every event lost its `piece`.
+COPY .meshkore/docs/architecture/zaelar-architecture-map.json ./.meshkore/docs/architecture/zaelar-architecture-map.json
 # Root-level modules the packages import (NOT part of any package dir). version.py backs /api/status +
 # the observer's per-event `ver` stamp; without it the engine ran but the Status panel showed "No
 # module named 'version'" (found live 2026-08-05). Only ship RUNTIME root modules here — conftest.py is
