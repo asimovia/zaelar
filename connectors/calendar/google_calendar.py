@@ -189,7 +189,29 @@ def event_to_meeting(ev: dict, calendar_id: str, calendar_color: str = "") -> di
     if ev.get("recurringEventId"):          # one instance of a series — the sync needs to know whose
         m["googleSeriesId"] = str(ev["recurringEventId"])
     m["googleReminders"] = reminders_mode(ev)
+    m["googlePopups"] = popup_minutes(ev)
     return m
+
+
+def popup_minutes(ev: dict) -> list:
+    """The minutes-before of the event's OWN popup alarms, as Google read them back (V2-953) — [] on its defaults."""
+    rem = ev.get("reminders") if isinstance(ev.get("reminders"), dict) else {}
+    return [] if rem.get("useDefault") else sorted(int(o.get("minutes") or 0) for o in (rem.get("overrides") or [])
+                                                   if isinstance(o, dict) and str(o.get("method")) == "popup")
+
+
+def asked_minutes(m: dict) -> int | None:
+    """How many minutes before its start the notice HE ASKED FOR rings (`remindAsked` + `remindAt`), or None."""
+    import datetime as _dt
+    if not m.get("remindAsked") or not m.get("remindAt") or not m.get("date"):
+        return None
+    try:
+        start = _dt.datetime.strptime(f"{m['date']} {m.get('startTime') or '00:00'}", "%Y-%m-%d %H:%M")
+        n = int((start - _dt.datetime.strptime(str(m["remindAt"])[:16], "%Y-%m-%d %H:%M")).total_seconds() // 60)
+    except (TypeError, ValueError) as e:
+        __import__("logging").getLogger("zaelar.calendar").debug(f"asked notice of {m.get('title')!r} unread: {e!r}")
+        return None
+    return n if 0 <= n <= 40320 else None        # Google takes up to four weeks before
 
 
 def reminders_mode(ev: dict) -> str:
@@ -223,6 +245,10 @@ def meeting_to_event(m: dict) -> dict:
         off = _local_offset()
         body["start"] = {"dateTime": f"{m['date']}T{m.get('startTime', '00:00')}:00{off}"}
         body["end"] = {"dateTime": f"{m['date']}T{m.get('endTime') or m.get('startTime', '00:00')}:00{off}"}
+    if (mins := asked_minutes(m)) is not None:    # his asked notice rings from Google, once (V2-953)
+        body["reminders"] = {"useDefault": False, "overrides": [{"method": "popup", "minutes": mins}]}
+    elif m.get("remindInGoogle") is not None:      # the popup WE put there, no longer asked: Google's defaults again
+        body["reminders"] = {"useDefault": True}
     if m.get("location"):
         body["location"] = str(m["location"])[:1024]
     if m.get("notes"):

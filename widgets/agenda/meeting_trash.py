@@ -20,7 +20,7 @@ import unicodedata
 
 TRASH_MAX = 20
 _KEY = "meetingTrash"
-_TIES = ("googleId", "googleSeriesId", "reminder_id", "remindAt", "remindFor", "source", "etag", "htmlLink")
+_TIES = ("googleId", "googleSeriesId", "googlePopups", "remindInGoogle", "reminder_id", "remindAt", "remindFor", "source", "etag", "htmlLink")
 
 
 def _norm(s) -> str:

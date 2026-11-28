@@ -264,8 +264,9 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-C4d · A notice is a ROW and reaches him exactly once.** Every reminder, finished job and pending approval goes
  through `nucleo/pulse/notices.py`: voice when he is at a screen, Web Push to his devices when not, `owed` (retried, then
  shown on the next screen) when nothing could take it — the same `dedupe_key` never twice. A DEFAULT appointment
- notice that Google Calendar alarms itself is `covered` (read at fire time); an asked one is always ours. ⏻ silences
- the voice, never the push. Two appointments with the same words at the same instant share ONE scheduled notice
+ notice that Google Calendar alarms itself is `covered` (read at fire time); an asked one goes up to Google as its
+ own popup and is `covered` only once Google's read brings that minute back (V2-953), else ours. ⏻ silences
+ the voice, never the push. Two appointments with the same words at the same instant share ONE scheduled notice (the scheduler's keyed door, `create(key=…)`, V2-953)
  (`agenda.reminders._schedule_reminder` answers with the pending twin), kept while any row still carries it. A notice
  AT the moment of the thing it announces is valid; only one after it is refused. — since 2026-10-25, twins
  2026-11-12, the bound 2026-11-26 · nodes 2.800, 2.801, 2.802, 4.271, 3.205, 4.646 · `nucleo/pulse/notices.py`,

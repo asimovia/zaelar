@@ -81,6 +81,37 @@ def create(prompt: str, schedule: str, name: str = "", repeat: str = "",
             "label": label_of(title)}       # V2-883: the reference the job is addressed by from now on
 
 
+def once(prompt: str, schedule: str, name: str = "", *, key: str, origin: str = "cron", repeat: str = "") -> dict:
+    """THE door for a notice (V2-953): `key` is the caller's name for what it schedules (`key_for`). A live job with
+    that key at that instant IS this notice — it answers (`existed`) and no second one is made; else `create`."""
+    disp = (parse_schedule(schedule) or {}).get("display") or ""
+    if (live := _keyed(key, disp, origin)) is not None:
+        return {"ok": True, "id": live["id"], "display": disp, "existed": True, "error": None,
+                "label": label_of(live.get("name") or name)}
+    r = create(prompt, schedule, name=name, **({"repeat": repeat} if repeat else {}),
+               **({"origin": origin} if origin != "cron" else {}))
+    try:
+        if (r or {}).get("ok") and (e := _journal.get(int(r["id"]))):
+            _journal.update(e["id"], status=e.get("status") or "pending", detail={**(e.get("detail") or {}), "key": key})
+    except Exception as ex:  # noqa: BLE001 — a stand-in journal or id: the job stands, unkeyed (its name keys it)
+        __import__("logging").getLogger("zaelar.scheduler").debug(f"scheduler: key not stamped: {ex!r}")
+    return r
+
+
+def key_for(what: str) -> str:
+    """The key of a notice that says `what`: its words, folded — the same thing asked again is the same key."""
+    return "notice:" + " ".join(str(what or "").casefold().split())
+
+
+def _keyed(key: str, display: str, origin: str = "cron") -> dict | None:
+    """The live job `key` names at `display`, among the jobs of the SAME writer (`origin`): an appointment's notice and
+    a reminder he asked for apart never share one job, so cancelling one never takes the other. A job written before
+    keys existed answers by its name's key."""
+    return next((j for j in list_jobs(active_only=True) if display and str(j.get("schedule") or "") == display
+                 and str(j.get("origin") or "cron") == origin
+                 and (j.get("key") or key_for(j.get("name"))) == key), None)
+
+
 def _scheduled(entries: list[dict]) -> list[dict]:
     return [e for e in entries if (e.get("detail") or {}).get("kind") == _KIND]
 
@@ -152,6 +183,7 @@ def list_jobs(active_only: bool = True) -> list[dict]:
             "id": e["id"], "name": d.get("name") or e["title"], "prompt": d.get("prompt") or "",
             "schedule": sch.get("display") or "", "type": sch.get("type"),
             "next_run": sch.get("next_run"), "status": e["status"], "fire_count": d.get("fire_count", 0),
+            **({"key": d["key"]} if d.get("key") else {}), "origin": d.get("origin") or "cron",
         })
     return out
 

@@ -193,7 +193,7 @@ def _a_add_reminder(action, payload, db, _extra) -> dict:
     name = str(p.get("name") or what).strip()[:80]       # its entry is named by what he asked (V2-950 B3)
     def once(prompt, when, name="", repeat=""):    # the same thing at the same instant asked again is that notice
         return _sched.create(prompt, when, name=name, repeat=repeat) if repeat else \
-            _sched.create_unless_ringing(prompt, when, name, same_name=True)
+            _sched.once(prompt, when, name, key=_sched.key_for(name))
     r, verdict = schedule(once, {**p, "prompt": what, "name": name})
     return {"ok": bool(r.get("ok")), "verdict": verdict, "display": r.get("display") or "",
             **({"existed": True, "say": "widgets.agenda.notice_already"} if r.get("existed") else {}),
