@@ -538,7 +538,7 @@
  "daemon.tunnel.off": "Apagado: tu agente en la nube navega desde su propia conexión.",
  "daemon.tunnel.waiting": "Encendido — esperando a que tu agente en la nube se conecte a través de él.",
  "daemon.tunnel.carrying": "Encendido — lleva la navegación de tu agente en la nube ({n} webs en la última hora).",
- "daemon.tunnel.on_computer": "Actívalo o desactívalo desde el icono de Zaelar en tu ordenador: «Outbound tunnel».",
+ "daemon.tunnel.on_computer": "Actívalo o desactívalo desde el icono de Zaelar en tu ordenador: «Navegar desde tu conexión».",
  "daemon.tunnel.confirm": "Lo entiendo, actívalo",
  "daemon.tunnel.cancel": "Ahora no",
  "daemon.mobile.browser_line": "Navegador · {state}",
@@ -3336,7 +3336,6 @@
  "daemon.wiz.opt.macos.signed": "Firmado por Zaelar y notarizado por Apple. Se instala solo para tu usuario, sin contraseña de administrador.",
  "daemon.wiz.opt.macos.unsigned": "Se instala solo para tu usuario, sin contraseña de administrador. Esta versión no está notarizada: macOS te pedirá que la permitas en Ajustes.",
  "daemon.wiz.opt.windows.signed": "Para Windows 10 y 11. Firmado por Zaelar. Se instala solo para tu usuario.",
- "daemon.wiz.opt.windows.unsigned": "Para Windows 10 y 11. Aún no lleva firma de editor: Windows SmartScreen te avisará antes de ejecutarlo.",
  "daemon.wiz.opt.source": "Un comando que comprueba la firma de la descarga antes de instalarla, o el código público en GitHub para ejecutarlo con Python.",
  "daemon.wiz.g.folders": "Solo lee las carpetas que tú eliges y nunca cambia ni borra nada. Bloquea los ficheros de contraseñas y claves conocidos y los datos de otros navegadores, y nunca copia tus cookies.",
  "daemon.wiz.g.files": "Solo lee un fichero cuando tu agente lo necesita para contestarte, y lo que lee va a tu agente.",
@@ -3366,7 +3365,7 @@
  "daemon.wiz.win.1.title": "Descárgalo",
  "daemon.wiz.win.1.body": "Pulsa el botón: se descarga el instalador de Zaelar.",
  "daemon.wiz.win.2.title": "Ábrelo",
- "daemon.wiz.win.2.body": "Doble clic. Windows avisa de que aún no está firmado: pulsa «Más información» y «Ejecutar de todas formas» solo si confías en esta descarga; si no, cancela y usa la opción del terminal.",
+ "daemon.wiz.win.2.body": "Doble clic y sigue el instalador. Se instala solo para ti.",
  "daemon.wiz.win.3.title": "Busca su icono",
  "daemon.wiz.win.3.body": "Aparece abajo a la derecha, junto al reloj. Te pedirá un código: deja esta página abierta.",
  "daemon.wiz.source.lead": "Pégalo en un terminal: descarga la versión publicada, comprueba su firma y la instala para tu usuario, sin avisos de seguridad.",
@@ -3383,5 +3382,7 @@
  "daemon.wiz.ok.folders": "Elegir carpetas",
  "daemon.wiz.ok.later": "Ahora no",
  "daemon.wiz.s3.intel": "¿Tu Mac es Intel?",
- "daemon.wiz.s3.intel_link": "Descarga la versión Intel"
+ "daemon.wiz.s3.intel_link": "Descarga la versión Intel",
+ "daemon.wiz.soon": "Próximamente",
+ "daemon.wiz.opt.windows.soon": "El instalador de Windows llega cuando esté firmado por su editor. Hoy, en Windows, usa la opción del terminal: comprueba la firma y no muestra avisos."
 }

@@ -83,17 +83,13 @@ def _update_item(health: dict, lang: str = "en") -> Item:
     return Item("updates", say("updates", lang))
 
 
-#: Shown as the tunnel item's tooltip: switching it on from the menu IS his consent, so the menu says what it means.
-EGRESS_CONSENT = ("With the tunnel on, your cloud agent browses the web through this computer, so websites see your "
-                  "own connection and your IP is associated with that traffic.")
-
-
 def _egress_item(egress: dict | None, lang: str = "en") -> Item:
-    """The outbound tunnel (V2-836): «on» or «off» as the daemon's own config says, connected or not."""
+    """The outbound tunnel (V2-836): «on» or «off» as the daemon's own config says, connected or not. Switching it
+    on from the menu IS his consent, so its tooltip says what it means — in his language, like the item."""
     if egress is None:
         return Item("egress", say("egress_na", lang), False, "Not available in this build.")
     if not egress.get("enabled"):
-        return Item("egress", say("egress_off", lang), True, EGRESS_CONSENT)
+        return Item("egress", say("egress_off", lang), True, say("egress_consent", lang))
     return Item("egress", say("egress_carrying" if egress.get("connected") else "egress_on", lang), True,
                 "Click to switch it off.")
 

@@ -32,7 +32,13 @@ export function Wizard(ctx) {
   const [now, setNow] = createSignal(Date.now());
   const [asking, setAsking] = createSignal(false);
   const go = (n) => { setStep(n); api.uiEvent("daemon:wizard", { step: n }); };
-  const chosen = () => os() || ((daemon.status() || {}).platform === "windows" ? "windows" : "macos");
+  // ⚠️ WINDOWS IS «COMING SOON» UNTIL ITS INSTALLER IS PUBLISHER-SIGNED (INI-056, trust over speed): a consumer is
+  // never told to click «Run anyway». Until the release says `signed: true`, a Windows visitor starts on the terminal
+  // card, which checks the signature and raises no dialog. The flip is the release's own flag, nothing to edit here.
+  const offered = (name) => name !== "windows" || (daemon.platforms().windows || {}).signed === true;
+  const mine = () => { const p = (daemon.status() || {}).platform === "windows" ? "windows" : "macos";
+    return offered(p) ? p : "source"; };
+  const chosen = () => os() || mine();
   const entry = () => daemon.platforms()[chosen()] || {};
   // MEMOS: the status object changes on every poll, and a step rebuilt every 2 s would undo a «Copied».
   const pairable = createMemo(() => !!daemon.relay());
@@ -90,12 +96,14 @@ export function Wizard(ctx) {
 
   const card = (name) => {
     const e = daemon.platforms()[name] || {};
-    const here = name === ((daemon.status() || {}).platform || "");
-    const body = name === "source" ? "daemon.wiz.opt.source"
+    const soon = !offered(name);
+    const body = name === "source" ? "daemon.wiz.opt.source" : soon ? `daemon.wiz.opt.${name}.soon`
       : `daemon.wiz.opt.${name}.${e.signed === true ? "signed" : "unsigned"}`;
-    return h("button", { class: () => "dwz-opt" + (chosen() === name ? " on" : ""), type: "button", "data-os": name,
+    return h("button", { class: () => "dwz-opt" + (chosen() === name ? " on" : "") + (soon ? " is-soon" : ""),
+                         type: "button", "data-os": name, disabled: soon,
                          onClick: () => { setOs(name); api.uiEvent("daemon:platform", { platform: name }); } },
-      here ? h("span", { class: "dsx-tag dsx-default" }, () => t("daemon.wiz.here")) : null,
+      soon ? h("span", { class: "dsx-tag dsx-soon" }, () => t("daemon.wiz.soon"))
+        : name === mine() ? h("span", { class: "dsx-tag dsx-default" }, () => t("daemon.wiz.here")) : null,
       h("b", {}, () => t("daemon.wiz.os." + name)),
       h("p", {}, () => t(body)));
   };

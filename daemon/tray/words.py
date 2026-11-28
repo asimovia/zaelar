@@ -1,100 +1,92 @@
-"""The tray's words in the computer's own language (English, or Spanish when the system says so).
+"""The tray's words in the computer's own language.
 
 The install wizard in the agent's page names a menu item («Connect to my agent…» / «Conectar con mi agente…»), so
 the menu has to read in the language the person reads their computer in — a wizard pointing at a label that is not
 there is the bug this exists for. The page's language is not known here; the SYSTEM's is, and it is the one the
 menu bar around this icon already speaks.
 
-Standard library only. `ZAELAR_DAEMON_LANG` wins (tests, a person who wants the other one); then the OS: macOS's
-preferred languages, Windows' UI language, then `LANG`/`LC_ALL`. Anything not Spanish is English.
+The words live in language packs beside this module (`lang/<code>.json`), never in it: a new language is a new
+file. Standard library only. `ZAELAR_DAEMON_LANG` wins (tests, a person who wants another one); then the OS: macOS's
+preferred languages, Windows' UI language, then `LANG`/`LC_ALL`. A language with no pack is English.
 """
 from __future__ import annotations
 
 import functools
+import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
-LANGS = ("en", "es")
+def _note(where: str, e: BaseException) -> None:
+    """One line on stderr — the daemon's log: the language falls back to the next source, and says why."""
+    print(f"zaelar-daemon tray: {where}: {type(e).__name__}", file=sys.stderr, flush=True)
 
-_WORDS = {
-    "en": {
-        "not_running": "Zaelar — not running",
-        "downloading": "Zaelar {version} — downloading the browser {pct}%",
-        "choose_folders": "Zaelar {version} — choose the folders it may read",
-        "running": "Zaelar {version} — running",
-        "pair": "Connect to my agent…",
-        "open": "Open Zaelar",
-        "folders": "Allowed folders…",
-        "signin_open": "Open sign-in window",
-        "signin_close": "Close sign-in window",
-        "signin_off": "Sign-in window",
-        "download_cancel": "Cancel browser download ({pct}%{tail})",
-        "download_of": " of {size} MB",
-        "download_start": "Download the browser for sign-ins…",
-        "egress_na": "Outbound tunnel",
-        "egress_off": "Outbound tunnel: off",
-        "egress_on": "Outbound tunnel: on",
-        "egress_carrying": "Outbound tunnel: on (carrying)",
-        "update_install": "Install Zaelar {version} (build {build}) and restart",
-        "update_downloading": "Downloading the update…",
-        "updates": "Check for updates",
-        "quit": "Quit Zaelar",
-        # the pairing dialog, and what the tray says after it
-        "pair_prompt": "Type the code shown on your agent’s page",
-        "pair_ok_button": "Connect",
-        "pair_cancel_button": "Cancel",
-        "pair_done": "Connected to your agent.",
-        "pair_bad_code": "A code looks like ABCD-EFGH. Try again from the Zaelar icon.",
-        "pair_rejected": "That code did not work: it may be mistyped, already used or expired. "
-                         "Get a new one on your agent's page.",
-        "pair_unreachable": "Your agent could not be reached. Check the internet connection and try again.",
-        "pair_no_relay": "This copy of Zaelar has no agent to connect to.",
-    },
-    "es": {
-        "not_running": "Zaelar — no está en marcha",
-        "downloading": "Zaelar {version} — descargando el navegador {pct}%",
-        "choose_folders": "Zaelar {version} — elige las carpetas que puede leer",
-        "running": "Zaelar {version} — en marcha",
-        "pair": "Conectar con mi agente…",
-        "open": "Abrir Zaelar",
-        "folders": "Carpetas permitidas…",
-        "signin_open": "Abrir la ventana para entrar en webs",
-        "signin_close": "Cerrar la ventana para entrar en webs",
-        "signin_off": "Ventana para entrar en webs",
-        "download_cancel": "Cancelar la descarga del navegador ({pct}%{tail})",
-        "download_of": " de {size} MB",
-        "download_start": "Descargar el navegador para entrar en webs…",
-        "egress_na": "Navegar desde tu conexión",
-        "egress_off": "Navegar desde tu conexión: apagado",
-        "egress_on": "Navegar desde tu conexión: encendido",
-        "egress_carrying": "Navegar desde tu conexión: encendido (en uso)",
-        "update_install": "Instalar Zaelar {version} (build {build}) y reiniciar",
-        "update_downloading": "Descargando la actualización…",
-        "updates": "Buscar actualizaciones",
-        "quit": "Salir de Zaelar",
-        "pair_prompt": "Escribe el código que ves en la página de tu agente",
-        "pair_ok_button": "Conectar",
-        "pair_cancel_button": "Cancelar",
-        "pair_done": "Conectado con tu agente.",
-        "pair_bad_code": "Un código tiene esta forma: ABCD-EFGH. Vuelve a probar desde el icono de Zaelar.",
-        "pair_rejected": "Ese código no ha funcionado: puede estar mal escrito, usado o caducado. "
-                         "Pide uno nuevo en la página de tu agente.",
-        "pair_unreachable": "No se ha podido llegar a tu agente. Revisa la conexión a internet y vuelve a probar.",
-        "pair_no_relay": "Esta copia de Zaelar no tiene ningún agente con el que conectarse.",
-    },
-}
+
+LANG_DIR = "lang"   # `<code>.json` per language, beside this module: a new language is a new file
+
+
+def _read(code: str) -> dict:
+    """One language pack, or {} when it is not shipped. From the package (source tree, zipapp), else from the copy
+    PyInstaller unpacked next to the frozen program — the same two places the tray icons are found."""
+    name = f"{code}.json"
+    for where in (_packaged, _frozen):
+        text = where(name)
+        if text:
+            try:
+                return json.loads(text)
+            except ValueError as e:
+                print(f"zaelar-daemon: the {name} language pack is unreadable ({e})", file=sys.stderr)
+    return {}
+
+
+def _packaged(name: str) -> str:
+    from importlib import resources   # noqa: PLC0415
+    try:
+        return (resources.files(__package__) / LANG_DIR / name).read_text(encoding="utf-8")
+    except (OSError, ModuleNotFoundError, TypeError) as e:
+        if not isinstance(e, FileNotFoundError):
+            _note(f"language pack {name} unreadable", e)
+        return ""
+
+
+def _frozen(name: str) -> str:
+    path = Path(getattr(sys, "_MEIPASS", "") or ".") / "daemon" / "tray" / LANG_DIR / name
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+@functools.lru_cache(maxsize=8)
+def pack(code: str) -> dict:
+    return _read(code)
+
+
+@functools.lru_cache(maxsize=1)
+def shipped() -> list[str]:
+    """The language codes with a pack (`en` always first: it is the fallback)."""
+    try:
+        from importlib import resources   # noqa: PLC0415
+        found = sorted(p.name[:-5] for p in (resources.files(__package__) / LANG_DIR).iterdir()
+                       if p.name.endswith(".json"))
+    except (OSError, ModuleNotFoundError, TypeError) as e:
+        frozen = Path(getattr(sys, "_MEIPASS", "") or ".") / "daemon" / "tray" / LANG_DIR
+        found = sorted(p.stem for p in frozen.glob("*.json")) if frozen.is_dir() else []
+        if not found:
+            _note("language packs unlisted", e)
+    return ["en"] + [c for c in found if c != "en"]
 
 
 def _pick(raw: str) -> str:
-    return "es" if (raw or "").strip().lower().replace("_", "-").startswith("es") else "en"
+    """`es-ES` / `es_ES.UTF-8` → `es` when that pack is shipped; anything else → `en`."""
+    code = (raw or "").strip().lower().replace("_", "-").split("-")[0].split(".")[0]
+    return code if code in shipped() else "en"
 
 
 def _macos_first_language() -> str:
     try:
         out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True,
                              timeout=3, check=False).stdout
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError) as e:
+        _note("macOS languages unreadable", e)
         return ""
     tokens = [t.strip('"') for t in out.replace("(", " ").replace(")", " ").replace(",", " ").split()]
     return next((t for t in tokens if t), "")
@@ -103,10 +95,11 @@ def _macos_first_language() -> str:
 def _windows_ui_language() -> str:
     try:
         import ctypes   # noqa: PLC0415 — Windows only
-        primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
-    except (AttributeError, OSError):
+        import locale   # noqa: PLC0415
+        return locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "")
+    except (AttributeError, OSError) as e:
+        _note("Windows UI language unreadable", e)
         return ""
-    return "es" if primary == 0x0A else "en"
 
 
 def _system() -> str:
@@ -123,6 +116,5 @@ def lang() -> str:
 
 
 def say(key: str, lang_: str = "en", **values) -> str:
-    table = _WORDS.get(lang_) or _WORDS["en"]
-    text = table.get(key) or _WORDS["en"][key]
+    text = pack(lang_).get(key) or pack("en")[key]
     return text.format(**values) if values else text

@@ -22,8 +22,15 @@ LOCAL = {"enabled": True, "reason": ""}
 
 
 class _FakePairing:
-    def __init__(self, available=True, paired=False, fail=""):
+    def __init__(self, available=True, paired=False, fail="", dismissed=False):
         self.available, self.paired, self.fail, self.codes = available, paired, fail, []
+        self.was_dismissed = dismissed
+
+    def dismissed(self):
+        return self.was_dismissed
+
+    def dismiss(self):
+        self.was_dismissed = True
 
     def state(self):
         return {"available": self.available, "paired": self.paired}
@@ -50,9 +57,12 @@ def _controller(pairing, typed="ABCD-EFGH", lang="en"):
 @pytest.mark.parametrize("lang,label", [("en", "Connect to my agent…"), ("es", "Conectar con mi agente…")])
 def test_the_menu_offers_to_connect_in_the_computers_language(lang, label):
     from daemon.tray import model
-    v = model.view(HEALTH, LOCAL, relay={"available": True, "paired": False}, lang=lang)
+    from daemon.tray.words import say
+    v = model.view(HEALTH, LOCAL, relay={"available": True, "paired": False}, egress={"enabled": False}, lang=lang)
     assert [i.id for i in v.items][:2] == ["status", "pair"]
     assert v.items[1].label == label and v.items[1].enabled
+    tunnel = next(i for i in v.items if i.id == "egress")
+    assert tunnel.tooltip == say("egress_consent", lang), "the tooltip that IS his consent speaks his language"
 
 
 def test_the_item_needs_a_relay():
@@ -70,7 +80,8 @@ def test_the_wizards_label_is_the_trays_label():
     root = Path(__file__).resolve().parents[4]
     for lang in ("en", "es"):
         where = json.loads((root / f"i18n/genesis/{lang}/ui.json").read_text(encoding="utf-8"))["daemon.wiz.s4.where"]
-        assert f"«{say('pair', lang)}»" in where, (lang, where)
+        quoted = f"“{say('pair', lang)}”" if lang == "en" else f"«{say('pair', lang)}»"
+        assert quoted in where, (lang, where)
 
 
 def test_choosing_it_pairs_with_what_was_typed():
@@ -98,23 +109,58 @@ def test_every_refusal_says_what_to_do(code, key):
     assert said == [say(key, "en")]
 
 
-def test_the_first_start_asks_only_when_unpaired(monkeypatch):
+def test_the_first_start_asks_only_when_unpaired_and_not_dismissed(monkeypatch):
+    from daemon.tray import controller
     for pairing, expected in ((_FakePairing(), True), (_FakePairing(paired=True), False),
-                              (_FakePairing(available=False), False)):
+                              (_FakePairing(available=False), False), (_FakePairing(dismissed=True), False)):
         c, _, _ = _controller(pairing)
         started = []
-        monkeypatch.setattr(c, "act_async", lambda item: started.append(item))
+        monkeypatch.setattr(controller.threading, "Thread", lambda target, **k: type("T", (), {
+            "start": lambda self: started.append(target)})())
         assert c.ask_to_pair_on_first_run() is expected
-        assert started == (["pair"] if expected else [])
+        assert len(started) == (1 if expected else 0)
+
+
+def test_a_cancelled_first_run_prompt_is_not_asked_again_but_the_item_still_asks():
+    pairing = _FakePairing()
+    c, _, asked = _controller(pairing, typed="")
+    c._first_run_pair()
+    assert pairing.was_dismissed and len(asked) == 1, "a cancel at first run is remembered"
+    assert c.ask_to_pair_on_first_run() is False
+    c.act("pair")
+    assert len(asked) == 2 and pairing.was_dismissed, "the tray item always asks"
+
+
+def test_the_dismissed_flag_lives_in_the_daemons_state_dir():
+    from daemon.tray.controller import _Pairing
+    p = _Pairing()
+    assert not p.dismissed()
+    p.dismiss()
+    assert p.dismissed()
+    p._flag().unlink()
+
+
+def test_every_pair_prompt_builds_a_windows_command_that_holds(monkeypatch):
+    """PowerShell takes ‘ ’ as quote delimiters too: a typographic apostrophe in a prompt closed the string early and
+    the dialog never opened, in silence."""
+    from daemon import picker
+    from daemon.tray import words
+    monkeypatch.setattr(picker.sys, "platform", "win32")
+    for lang in words.shipped():
+        cmd = picker._ask_command(words.say("pair_prompt", lang), words.say("pair_ok_button", lang),
+                                  words.say("pair_cancel_button", lang))
+        call = cmd[-1].split("InputBox(", 1)[1]
+        assert sum(call.count(q) for q in "'\u2018\u2019\u201a\u201b") == 6, (lang, call)
+    assert picker._clean("agent\u2019s \u201cpage\u201d") == "agents page"
 
 
 def test_the_dialog_text_cannot_close_its_string(monkeypatch):
     from daemon import picker
     for platform in ("darwin", "win32"):
         monkeypatch.setattr(picker.sys, "platform", platform)
-        cmd = picker._ask_command('code"); do shell script "x', "Connect'", "Cancel\\")
+        cmd = picker._ask_command('code"); do shell script "x', "Connect\u2019", "Cancel\\")
         body = cmd[-1]
-        assert 'do shell script "x' not in body and "Connect'" not in body and "Cancel\\" not in body, body
+        assert 'do shell script "x' not in body and "Connect\u2019" not in body and "Cancel\\" not in body, body
 
 
 def test_the_terminal_has_a_pair_command(monkeypatch):
@@ -124,6 +170,13 @@ def test_the_terminal_has_a_pair_command(monkeypatch):
     monkeypatch.setattr(pairing, "pair", lambda code, url="": seen.append((code, url)) or {"account_hint": ""})
     assert cli.main(["zaelar-daemon", "pair", "ABCD-EFGH"]) == 0
     assert seen == [("ABCD-EFGH", "")]
+
+
+def test_every_pack_has_every_word():
+    from daemon.tray import words
+    assert words.shipped()[0] == "en" and "es" in words.shipped()
+    for code in words.shipped():
+        assert set(words.pack(code)) == set(words.pack("en")), code
 
 
 def test_the_language_follows_the_override(monkeypatch):

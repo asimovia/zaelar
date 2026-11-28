@@ -44,7 +44,8 @@ def _step(pg) -> str:
 def test_the_wizard_walks_from_what_it_is_to_connected(server, lang):
     from playwright.sync_api import sync_playwright
     b = BUNDLES[lang]
-    api = {"status": _AWAY, "pair": (200, _code(600))}
+    signed_win = {**_PLATFORMS, "windows": {**_PLATFORMS["windows"], "signed": True}}
+    api = {"status": {**_AWAY, "downloads": {"platforms": signed_win}}, "pair": (200, _code(600))}
     with sync_playwright() as pw:
         pg = open_page(pw, server, api, lang=lang)
         mount_screen(pg)
@@ -72,7 +73,7 @@ def test_the_wizard_walks_from_what_it_is_to_connected(server, lang):
         first = read(pg)["pairLeft"]
         until_sync(lambda: read(pg)["pairLeft"] != first, "the countdown to tick", timeout_s=4)
         assert pg.inner_text(".dwz-where") == b["daemon.wiz.s4.where"]
-        api["status"] = _PAIRED
+        api["status"] = {**_PAIRED, "downloads": {"platforms": signed_win}}
         recheck(pg)
         pg.wait_for_selector("[data-card='connected']", timeout=5000)
         assert read(pg)["tabs"] == [], "«Connected» first, the tabs after"
@@ -104,7 +105,8 @@ def test_i_already_have_it_jumps_to_the_code_and_an_expired_one_is_renewed(serve
         pg.click(".dwz-back")
         pg.click(".dwz-back")
         pg.wait_for_selector("[data-step='2']", timeout=3000)
-        assert pg.get_attribute(".dwz-opt.on", "data-os") == "windows", "Windows visitors get Windows first"
+        assert pg.get_attribute(".dwz-opt.on", "data-os") == "source", \
+            "a Windows visitor starts on the terminal while the Windows installer is unsigned"
         assert not pg._errors, pg._errors
         pg._browser.close()
 

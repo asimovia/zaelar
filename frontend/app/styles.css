@@ -1766,6 +1766,7 @@ body.dbg-open .orbwrap{left:calc(50% - var(--dbg-w) / 2)}
 .dwz-opt{position:relative;text-align:left;padding:14px;border:1px solid var(--hb-line);border-radius:var(--hb-r-m);
   background:var(--hb-bg-soft);cursor:pointer;font:inherit}
 .dwz-opt.on{border-color:var(--hb-accent);box-shadow:0 0 0 1px var(--hb-accent)}
+.dwz-opt.is-soon{cursor:default;opacity:.7}
 .dwz-opt .dsx-tag{position:absolute;top:10px;right:10px;margin:0}
 .dwz-guar{margin:0;padding:12px 14px 12px 32px;border-radius:var(--hb-r-m);background:var(--hb-bg-soft);
   color:var(--hb-ink);font-size:0.8125rem;line-height:1.5;display:flex;flex-direction:column;gap:6px}

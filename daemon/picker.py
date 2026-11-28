@@ -19,10 +19,14 @@ import sys
 TIMEOUT_S = 300.0
 
 
+#: PowerShell reads these as quote delimiters too: one of them inside a `'…'` string closes it early.
+_TYPOGRAPHIC_QUOTES = "\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f"
+
+
 def _clean(prompt: str) -> str:
     """The dialog's title, from the engine. Quotes, backslashes and line breaks are dropped: it is spliced into an
     AppleScript / PowerShell string, and a caller must never be able to close that string."""
-    text = "".join(ch for ch in str(prompt or "") if ch not in "\"'\\`$\r\n")
+    text = "".join(ch for ch in str(prompt or "") if ch not in "\"'\\`$\r\n" + _TYPOGRAPHIC_QUOTES)
     return " ".join(text.split())[:120] or "Choose a folder"
 
 
