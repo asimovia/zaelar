@@ -3320,5 +3320,7 @@
  "widgets.youtube.watched_done": "Visto ✓",
  "widgets.youtube.all_watched": "Estás al día: ya has visto todo lo nuevo.",
  "widgets.youtube.show_watched": "Mostrar vistos",
- "widgets.youtube.history_empty": "Aquí aparecerán los vídeos que veas."
+ "widgets.youtube.history_empty": "Aquí aparecerán los vídeos que veas.",
+ "widgets.youtube.clear_history_btn": "Borrar historial",
+ "widgets.youtube.clear_history_again": "Toca otra vez para borrarlo"
 }

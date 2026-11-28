@@ -196,5 +196,17 @@ export function paintHistory(home, root, data, ctx){
     return;
   }
   // Nearly everything here is watched: the hide-watched preference is not applied, and so not offered, on this face.
+  // What it offers is «clear history», which cannot be undone: the first tap only asks for a second one (4 s).
+  const bar = el("div", "hb-yt-ftools");
+  const label = () => tt("clear_history_btn", null, "Borrar historial");
+  const clr = el("button", "hb-btn hb-btn--sm hb-yt-hclear", label());
+  clr.type = "button";
+  clr.addEventListener("click", () => {
+    if(clr.dataset.armed) return act(ctx, "clear_history", {});
+    clr.dataset.armed = "1"; clr.textContent = tt("clear_history_again", null, "Toca otra vez para borrarlo");
+    setTimeout(() => { delete clr.dataset.armed; clr.textContent = label(); }, 4000);
+  });
+  bar.appendChild(clr);
+  home.appendChild(bar);
   dayFeed(home, root, data, ctx, rows, {id: "historial", key: "played_at"});
 }

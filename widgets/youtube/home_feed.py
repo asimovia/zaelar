@@ -28,6 +28,7 @@ _FEATURED_S = 7 * 86400       # the «Channels» tab changes rarely: read weekly
 _ACCOUNT_S = 6 * 3600         # the account's subscription list
 _WINDOW_S = 60 * 86400        # how far back the feed goes
 _FEED_MAX, _RELATED_MAX, _RELATED_CH = 250, 150, 8
+_KEEP = 2                     # a quiet channel still shows its newest uploads, past the window
 _WATCHED = 0.95
 _WATCH_MAX = 600
 
@@ -52,16 +53,40 @@ def _subs(db: dict) -> list:
     return out
 
 
+def _items(cache: "dict | None") -> list:
+    return (((cache or {}).get("sections") or {}).get("videos") or {}).get("items") or []
+
+
+def _latin(rows: list) -> "bool | None":
+    """Whether most of these titles are written in the Latin alphabet; None with nothing to read."""
+    n = [sum(1 for ch in t if ch.isalpha() and ord(ch) < 0x250) / max(1, sum(1 for ch in t if ch.isalpha()))
+         for t in (str(r.get("title") or "") for r in rows[:12]) if any(ch.isalpha() for ch in t)]
+    return None if not n else sum(n) / len(n) >= 0.5
+
+
+def _sibling(name: str, of: str) -> bool:
+    """The featuring channel's own second channel or dub («Dinge Erklärt – Kurzgesagt», «Veritasium en español»): the
+    longest word of its name (5+ letters) inside this one's. The same creator is not a NEW channel to suggest."""
+    words = sorted(_ch._fold(of).replace("–", " ").split(), key=len)
+    return bool(words) and len(words[-1]) >= 5 and words[-1] in _ch._fold(name).split()
+
+
 def _related(db: dict, subs: list, caches: dict) -> list:
-    """The channels his channels feature, ranked by how many of his feature them, minus his own, blocked, dismissed."""
+    """The channels his channels feature, ranked by how many of his feature them, minus his own, blocked, dismissed,
+    the featuring creator's own channels, and those whose uploads are in another alphabet than his feed's."""
     mine = {s["id"] for s in subs}
+    his = _latin([r for s in subs for r in _items(caches.get(s["id"]))])
     gone = set(db.get("related_dismissed") or [])
     blocked = {_ch._fold(b) for b in db.get("blocked_channels") or []}
     score = {}
     for s in subs:
         for r in (caches.get(s["id"]) or {}).get("featured") or []:
-            if r["id"] in mine or r["id"] in gone or _ch._fold(r.get("name")) in blocked:
+            if r["id"] in mine or r["id"] in gone or _ch._fold(r.get("name")) in blocked or _sibling(r.get("name"), s["name"]):
                 continue
+            if his is not None and r["id"] not in score:
+                theirs = _latin(_items(_ch._load_cache(r["id"])))
+                if theirs is not None and theirs != his:
+                    continue
             row = score.setdefault(r["id"], dict(r, by=[]))
             row["by"].append(s["name"])
     ranked = sorted(score.values(), key=lambda r: (-len(r["by"]), -int(r.get("subscribers") or 0)))
@@ -107,13 +132,18 @@ def _stale(db: dict, now: int, fresh: int) -> list:
     return sorted([w for w in want if age[w[0]] > fresh], key=lambda w: -age[w[0]])
 
 
+def _unresolved(db: dict, now: int) -> list:
+    """Followed rows still without a channel id, due another try (a failed search is retried on the feed's clock)."""
+    return [c for c in db.get("channels") or [] if not c.get("id") and now - int(c.get("resolved_at") or 0) > _FRESH_S]
+
+
 def refresh(db: dict, force: bool = False) -> dict:
     """ONE bounded step: the stalest channels (his first, then the related ones) refreshed in parallel inside
     `_STEP_S`, then the feeds rebuilt. `pending` says how many are still stale — the card asks again while > 0
     (counted AFTER the step: reading his channels' «Channels» tabs is what reveals the related ones)."""
     now = int(time.time())
     _sync_account(db, now)
-    for c in [c for c in db.get("channels") or [] if not c.get("id") and now - int(c.get("resolved_at") or 0) > 6 * 3600][:2]:
+    for c in _unresolved(db, now)[:2]:
         _ch._resolve(c)
     todo = _stale(db, now, 0 if force else _FRESH_S)[:_PER_STEP]
     done = 0
@@ -127,18 +157,20 @@ def refresh(db: dict, force: bool = False) -> dict:
     db["feed_at"] = now
     store.save(WID, db)
     # A forced step re-reads everything once; what is left after it is only what is stale by the ordinary clock.
-    left = [w for w in _stale(db, int(time.time()), _FRESH_S) if w not in todo]
+    left = [w for w in _stale(db, int(time.time()), _FRESH_S) if w not in todo] + _unresolved(db, int(time.time()))
     return {"ok": True, "refreshed": done, "pending": len(left), "channels": len(_subs(db)),
             "videos": len(db.get("feed") or [])}
 
 
 # ── the feeds ──────────────────────────────────────────────────────────────────────────────────────────────
 
-def _rows(chan: dict, cache: dict, now: int) -> list:
+def _rows(chan: dict, cache: dict, now: int, keep: int = 0) -> list:
+    """The channel's uploads inside the window, newest first; `keep` of them even when older (a quiet channel he
+    follows is still in his feed, at the foot)."""
     out = []
-    for r in ((cache.get("sections") or {}).get("videos") or {}).get("items") or []:
+    for r in sorted(_items(cache), key=lambda r: -int(r.get("ts") or 0)):
         ts = int(r.get("ts") or 0)
-        if not r.get("id") or r.get("live") or not ts or now - ts > _WINDOW_S:
+        if not r.get("id") or r.get("live") or not ts or (now - ts > _WINDOW_S and len(out) >= keep):
             continue
         out.append({"videoId": r["id"], "title": r.get("title") or "", "channel": chan["name"] or
                     (cache.get("meta") or {}).get("title") or "", "channel_id": chan["id"], "ts": ts,
@@ -159,7 +191,7 @@ def rebuild(db: dict) -> None:
     caches = {s["id"]: _ch._load_cache(s["id"]) for s in subs}
     feed, cards = [], []
     for s in subs:
-        rows = _rows(s, caches[s["id"]], now)
+        rows = _rows(s, caches[s["id"]], now, _KEEP)
         feed += rows
         cards.append(_chan_card(s, caches[s["id"]], max((r["ts"] for r in rows), default=0)))
     seen = set()
@@ -180,7 +212,7 @@ def rebuild(db: dict) -> None:
 
 def _vid(p: dict, db: dict) -> str:
     v = str(p.get("videoId") or p.get("id") or db.get("videoId") or "").strip()
-    return v if v and len(v) < 40 else ""
+    return v if 0 < len(v) <= 20 and all(c.isascii() and (c.isalnum() or c in "-_") for c in v) else ""   # an id, never a phrase
 
 
 def progress(db: dict, p: dict) -> dict:
