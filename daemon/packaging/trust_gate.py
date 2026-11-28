@@ -231,7 +231,7 @@ def check_windows(d: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     ap.add_argument("part", choices=("release", "macos", "windows"))
     ap.add_argument("directory", type=Path)
     ap.add_argument("--tag", default=os.environ.get("GITHUB_REF_NAME", ""))
@@ -245,7 +245,7 @@ def main(argv: list[str]) -> int:
     for f in fails:
         print(f"FAIL {f}")
         if os.environ.get("GITHUB_ACTIONS"):
-            print(f"::error title=trust gate ({a.part})::{f.splitlines()[0]}")
+            print(f"::error title=trust gate ({a.part})::{f.partition(chr(10))[0]}")
     print(f"trust gate {a.part}: {'RED — nothing is published' if fails else 'green'}")
     return 1 if fails else 0
 
