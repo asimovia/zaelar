@@ -54,12 +54,14 @@ def floor(db: dict, platforms) -> float:
     return out
 
 
-def listed(db: dict, platforms: tuple | None = None) -> list[dict]:
-    """The conversations the one list shows: every one newer than `floor`, newest first."""
+def listed(db: dict, platforms: tuple | None = None, convs: list | None = None) -> list[dict]:
+    """The conversations the one list shows: every one newer than `floor`, newest first. `convs`: the fold already
+    made in this reading (one fold per reading, never one per question)."""
     from .. import chatlist
     plats = platforms or chatlist.LIST_PLATFORMS
     low = floor(db, plats)
-    return [c for c in conversations(db, plats) if c["ts"] >= low or c["key"].startswith("d:")]
+    return [c for c in (convs if convs is not None else conversations(db, plats))
+            if c["ts"] >= low or c["key"].startswith("d:")]
 
 
 def conversations(db: dict, platforms: tuple | None = None) -> list[dict]:
@@ -130,14 +132,16 @@ def numbered(db: dict, platform: str = "", kind: str = "all") -> list[dict]:
              "kind": c["kind"], "key": c["key"], "chats": c["chats"]} for i, c in enumerate(rows, 1)]
 
 
-def find(db: dict, key: str) -> dict | None:
+def find(db: dict, key: str, convs: list | None = None) -> dict | None:
     """One conversation by its key, or None."""
-    return next((c for c in conversations(db) if c["key"] == key), None)
+    return next((c for c in (convs if convs is not None else conversations(db)) if c["key"] == key), None)
 
 
-def of_chat(db: dict, platform: str, chat_id) -> dict | None:
+def of_chat(db: dict, platform: str, chat_id, convs: list | None = None) -> dict | None:
     """The conversation a chat is part of (a person's, when it folds), or None."""
-    return find(db, key_of(platform, chat_id))
+    hit = (str(platform), str(chat_id))
+    return next((c for c in (convs if convs is not None else conversations(db))
+                 if any((h["platform"], str(h["chatId"])) == hit for h in c["chats"])), None)
 
 
 def person_thread(db: dict, conv: dict, thread_view, items: list) -> list:

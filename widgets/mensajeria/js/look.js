@@ -5,7 +5,7 @@ export const LOOK = `
   --chip:color-mix(in srgb,var(--hb-accent,#6D4AE8) 14%,transparent);--ring:color-mix(in srgb,var(--hb-accent,#6D4AE8) 55%,transparent)}
 :root:not([data-theme="light"]) .hb-msg.mx{--out:color-mix(in srgb,var(--hb-accent,#AE90FF) 62%,#1a1030)}
 .hb-msg.mx .mxbody{flex:1;min-height:0;display:flex}
-.hb-msg.mx:not(.two).open > .mxband{display:none}
+.hb-msg.mx:not(.two).open > .mxband,.hb-msg.mx:not(.two).open > .mxtop{display:none}
 .hb-msg.mx .mxlist{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;position:relative}
 .hb-msg.mx.two .mxlist{flex:0 0 340px;border-right:1px solid var(--hb-line-subtle)}
 .hb-msg.mx .mxthread{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;position:relative}
@@ -22,6 +22,8 @@ export const LOOK = `
 .hb-msg .mxtab.ic{width:36px;padding:0;justify-content:center}
 .hb-msg .mxtab .n{font:600 11px/17px var(--sans);background:var(--hb-accent);color:#fff;border-radius:9px;padding:0 6px}
 .hb-msg .mxright{display:flex;align-items:center;gap:2px;flex:none}
+.hb-msg .mxtop{flex:none}.hb-msg .mxband.stacked{border-bottom:0;min-height:46px}.hb-msg .mxlead{flex:1;min-width:0;display:flex}
+.hb-msg .mxtabs.row{padding:0 12px 8px;border-bottom:1px solid var(--hb-line-subtle)}
 .hb-msg .mxmark{width:38px;height:38px;border-radius:19px;display:grid;place-items:center;color:var(--hb-muted);background:none;border:0;position:relative;cursor:pointer}
 .hb-msg .mxmark.sel{background:var(--hb-accent);color:#fff}
 .hb-msg .mxmark.sel svg.mxbr path{fill:#fff!important}
@@ -81,8 +83,8 @@ export const LOOK = `
 /* the composer pill */
 .hb-msg .mxcmp{padding:6px 8px 10px;border-top:1px solid var(--hb-line-subtle);background:var(--hb-bg);flex:none}
 .hb-msg .mxbar{display:flex;align-items:flex-end;gap:6px}
-.hb-msg .mxpill{flex:1;min-height:44px;border-radius:22px;background:var(--in);border:1px solid var(--hb-line-subtle);display:flex;align-items:flex-end;padding:2px 4px;gap:2px}
-.hb-msg .mxpill textarea{flex:1;border:0;background:none;resize:none;font:16px/22px var(--sans);color:var(--hb-ink);padding:8px 6px;height:38px;max-height:132px;outline:none;box-sizing:border-box;align-self:center}
+.hb-msg .mxpill{flex:1;min-width:0;min-height:44px;border-radius:22px;background:var(--in);border:1px solid var(--hb-line-subtle);display:flex;align-items:flex-end;padding:2px 4px;gap:2px}
+.hb-msg .mxpill textarea{flex:1;min-width:0;width:100%;border:0;background:none;resize:none;font:16px/22px var(--sans);color:var(--hb-ink);padding:8px 6px;height:38px;max-height:132px;outline:none;box-sizing:border-box;align-self:center}
 .hb-msg .mxvia{display:flex;align-items:center;gap:2px;height:34px;margin:2px 0;padding:0 6px 0 7px;border-radius:17px;background:var(--hb-bg);border:1px solid var(--hb-line-subtle);color:var(--hb-muted);cursor:pointer;flex:none}
 .hb-msg .mxvia svg.mxi{width:14px;height:14px}
 .hb-msg .mxgo{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;background:var(--hb-accent);color:#fff;border:0;cursor:pointer}

@@ -42,9 +42,13 @@ export function matches(c, kind, q, platform){
   return true;
 }
 
+// The one band (the house header standard): the views and, pinned on the right, the brand marks, the plug and ⋯. On
+// one pane (a phone) the views get their own full-width row under it, so «Para ti» and «No leídos» are never hidden
+// behind the pinned icons; a wide card keeps them in the one band.
 export function band(data, ctx, paint, two){
-  const b = el("div", "mxband");
-  const tabs = b.appendChild(el("div", "mxtabs"));
+  const b = el("div", "mxband" + (two ? "" : " stacked"));
+  const tabs = el("div", "mxtabs");
+  if(two) b.appendChild(tabs);
   const s = el("button", "mxtab ic" + (S.searchOpen ? " on" : ""));
   s.title = tt("search", null, "Buscar"); s.setAttribute("aria-label", s.title); s.appendChild(icon("search"));
   s.onclick = () => { S.searchOpen = !S.searchOpen; if(!S.searchOpen) S.inboxQuery = ""; paint(); };
@@ -97,7 +101,13 @@ export function band(data, ctx, paint, two){
   const plug = el("button", "mxmark"); plug.title = tt("connectors", null, "Conectores"); plug.setAttribute("aria-label", plug.title);
   plug.appendChild(icon("plug")); plug.onclick = () => ctx.openConnector && ctx.openConnector(S.platFilter || "");
   right.append(plug, more);
-  return b;
+  if(two) return b;
+  const wrap = el("div", "mxtop");
+  const lead = b.insertBefore(el("div", "mxlead"), right);
+  lead.appendChild(s);                          // the search stays on the first row, the views go to their own
+  wrap.append(b, tabs);
+  tabs.classList.add("row");
+  return wrap;
 }
 
 // A preview's media placeholder («Mamá: [image received]») said as what it is, wherever it sits in the line.
@@ -111,6 +121,16 @@ function previewText(text, mediaType){
   return {before: "", media: "", text: displayBody(t, mediaType)};
 }
 
+// When a row last moved, the way a chat list says it: the time today, «ayer» yesterday, the date before that.
+function rowWhen(ts){
+  const t = Number(ts || 0);
+  if(!t) return "";
+  const d = new Date(t * 1000), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if(d.toDateString() === now.toDateString()) return d.toLocaleTimeString(S.LANG, {hour: "2-digit", minute: "2-digit"});
+  if(d.toDateString() === y.toDateString()) return tt("yesterday_lc", null, "ayer");
+  return d.toLocaleDateString(S.LANG, {day: "numeric", month: "short"});
+}
+
 function rowSig(c, sel){ return JSON.stringify([c.name, c.ts, c.unread, c.last, c.muted, c.platforms, c.draft, c.failed, sel]); }
 
 function row(c, ctx, open, sel){
@@ -120,7 +140,7 @@ function row(c, ctx, open, sel){
   const body = r.appendChild(el("div", "mxrb"));
   const l1 = body.appendChild(el("div", "mxr1"));
   l1.appendChild(el("b", null, c.name || "?"));
-  const t = l1.appendChild(el("time", c.unread ? "u" : null, fmtWhen(c.ts)));
+  const t = l1.appendChild(el("time", c.unread ? "u" : null, rowWhen(c.ts)));
   t.title = new Date((c.ts || 0) * 1000).toLocaleString(S.LANG);
   const l2 = body.appendChild(el("div", "mxr2"));
   const last = c.last || {};

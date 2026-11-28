@@ -138,3 +138,17 @@ def test_for_you_is_a_kind_of_the_one_inbox(world):
     out = msgs.apply_action("show_view", {"platform": "all", "kind": "for_you"})
     assert out.get("ok"), out
     assert out["result"]["kind"] == "for_you" and out["result"]["list"] == ["Odile Varga"], out["result"]
+
+
+def test_open_by_her_name_and_peek_read_her_whole_conversation(world):
+    """The voice reads what the screen shows: `open` by her name opens her ONE thread, and `peek` hands the brain her
+    whole conversation across platforms, each message with its platform."""
+    _people, msgs = world
+    out = msgs.apply_action("open", {"name": "Odile Varga"})
+    assert out.get("ok") is not False, out
+    view = msgs.view_data()
+    assert view["thread_meta"]["key"] == "p:odile" and len(view["active_items"]) == 2
+    got = msgs.answer_action("peek", {"name": "Odile Varga"})["result"]
+    assert [(m["platform"], m["body"]) for m in got["messages"]] == [
+        ("telegram", "te paso el plano"), ("whatsapp", "¿quedamos a las 7?")], got["messages"]
+    assert got["platforms"] == ["telegram", "whatsapp"] and got["name"] == "Odile Varga"

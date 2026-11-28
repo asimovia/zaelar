@@ -83,8 +83,9 @@ def view_data(q: str = "") -> dict:
     # An open chat shows the CONVERSATION (what was said, ours included), not only what is still unread (V2-546).
     active_items = _thread_view(db, active, pending_here) if active_key else []
     thread_meta = _thread_meta(db, active) if active_key else None
-    inbox = _inbox.listed(db)              # V2-955 M3: one list, one conversation per person
-    conv = _inbox.of_chat(db, *active_key) if active_key else None
+    convs = _inbox.conversations(db)       # V2-955 M3: ONE fold per reading — the list and the open conversation
+    inbox = _inbox.listed(db, convs=convs)
+    conv = _inbox.of_chat(db, *active_key, convs=convs) if active_key else None
     if conv and len(conv["chats"]) > 1:   # her chats on every platform, as ONE thread
         active_items = _inbox.person_thread(db, conv, _thread_view, items)
     if thread_meta is not None and conv:

@@ -3409,5 +3409,6 @@
  "widgets.mensajeria.pick_chat": "Pick a conversation",
  "widgets.mensajeria.kind_for_you": "For you",
  "widgets.mensajeria.unsend_on": "Delete on {platform} for everyone…",
- "widgets.mensajeria.send_by": "Send by {platform}"
+ "widgets.mensajeria.send_by": "Send by {platform}",
+ "widgets.mensajeria.yesterday_lc": "yesterday"
 }

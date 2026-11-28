@@ -3409,5 +3409,6 @@
  "widgets.mensajeria.pick_chat": "Elige una conversación",
  "widgets.mensajeria.kind_for_you": "Para ti",
  "widgets.mensajeria.unsend_on": "Eliminar en {platform} para todos…",
- "widgets.mensajeria.send_by": "Enviar por {platform}"
+ "widgets.mensajeria.send_by": "Enviar por {platform}",
+ "widgets.mensajeria.yesterday_lc": "ayer"
 }

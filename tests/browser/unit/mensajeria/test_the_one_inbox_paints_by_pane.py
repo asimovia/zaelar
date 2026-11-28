@@ -154,3 +154,19 @@ def test_the_mail_stays_one_tap_away_with_its_count_until_it_is_its_own_card(bro
     mark.click()
     assert _calls(pg, "show_view")[-1] == {"platform": "email"}
     pg.close()
+
+
+def test_at_a_phones_width_the_views_are_in_sight_and_nothing_leaves_the_card(browser):
+    """At 375 px the views get their own row (the pinned marks never hide «Para ti» or «No leídos»), and the send
+    button sits inside the card, not clipped at its right edge."""
+    pg = _mount(browser, BASE)
+    pinned = pg.locator(".mxright").bounding_box()
+    for name in ("Todos", "Para ti", "No leídos"):
+        box = pg.locator(".mxtab", has_text=name).bounding_box()
+        beside = box["y"] < pinned["y"] + pinned["height"]          # on the row of the pinned marks
+        assert box["x"] >= 0 and box["x"] + box["width"] <= (pinned["x"] if beside else 375), (name, box, pinned)
+    pg.close()
+    pg = _mount(browser, OPEN)
+    go = pg.locator(".mxgo").bounding_box()
+    assert go["x"] + go["width"] <= 375, f"the send button leaves the card: {go}"
+    pg.close()

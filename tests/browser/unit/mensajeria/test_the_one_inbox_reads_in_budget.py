@@ -42,3 +42,15 @@ def test_500_chats_and_2000_contacts_read_within_budget(tmp_path, monkeypatch):
         msgs.view_data()
         took.append(time.perf_counter() - t)
     assert statistics.median(took) < BUDGET_S, f"view_data took {statistics.median(took):.3f} s (budget {BUDGET_S} s)"
+
+
+def test_one_reading_folds_once(tmp_path, monkeypatch):
+    """The list and the open conversation come from ONE fold per reading of the card, never one per question."""
+    msgs = _seed(tmp_path, monkeypatch)
+    from widgets.mensajeria.views import inbox
+    real, calls = inbox.conversations, []
+    monkeypatch.setattr(inbox, "conversations", lambda *a, **k: calls.append(1) or real(*a, **k))
+    msgs.apply_action("open", {"platform": "whatsapp", "chatId": "c1"})
+    calls.clear()
+    msgs.view_data()
+    assert len(calls) == 1, f"one reading of the card folded {len(calls)} times"
