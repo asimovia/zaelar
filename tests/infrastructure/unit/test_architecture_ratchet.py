@@ -1767,3 +1767,5 @@ _TOTAL_MAX += 2      # same, measured
 _PACKAGE_CEILINGS["connectors"] += 13    # 2026-11-28 (V2-953, 2.1891): a message for later wakes a sleeping engine — the queue's earliest `not_before` ahead (`store.next_held_until`)
 _PACKAGE_CEILINGS["nucleo/pulse"] += 7   # same: one more deadline reader (`deadlines._held_send`)
 _TOTAL_MAX += 20     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 32    # 2026-11-28 (V2-953 #4, 4.702): the video feed's «Para ti» keeps out the creator's own channels and another alphabet, a quiet channel still shows two of its uploads, an unknown name keeps the refresh pending, «Borrar historial»
+_TOTAL_MAX += 32     # 2026-11-28 (V2-953 #4, 4.702): the video feed's «Para ti» keeps out the creator's own channels and another alphabet, a quiet channel still shows two of its uploads, an unknown name keeps the refresh pending, «Borrar historial»

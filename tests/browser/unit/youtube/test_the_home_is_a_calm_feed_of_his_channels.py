@@ -69,6 +69,34 @@ def test_hide_watched_is_a_preference_of_the_one_preference_door():
     assert yt.view_data()["prefs"].get("hide_watched") is False
 
 
+def test_for_you_keeps_out_the_creators_own_channels_and_another_alphabet(db):
+    # live 2026-11-28 (V2-953 #4): «Para ti» was Kurzgesagt's German dub and Veritasium's Russian partner channel
+    _ch._save_cache(_A, {**_ch._load_cache(_A), "featured": [
+        {"id": "UCsib", "name": "Dinge Erklärt – Alba Ciencia", "avatar": "", "subscribers": 99},
+        {"id": "UCcyr", "name": "Vert Dider", "avatar": "", "subscribers": 98},
+        {"id": _R, "name": "Rel R", "avatar": "", "subscribers": 1}]})
+    _ch._save_cache("UCcyr", {"sections": {"videos": {"items": [
+        {"id": "C1", "title": "Чёрные дыры: вопросы и ответы", "ts": _NOW - 60, "live": False}]}}, "feed_at": _NOW})
+    hf.rebuild(db)
+    assert [c["id"] for c in db["related_channels"]] == [_R], db["related_channels"]
+
+
+def test_a_quiet_channel_he_follows_keeps_its_newest_uploads_at_the_foot(db):
+    _cache(_B, [("B9", 200 * 86400), ("B8", 100 * 86400), ("B7", 300 * 86400)])
+    hf.rebuild(db)
+    assert [r["videoId"] for r in db["feed"]] == ["A1", "A2", "B8", "B9"], "two newest of a quiet channel, after the rest"
+
+
+def test_a_channel_not_yet_found_keeps_the_refresh_pending_and_a_phrase_is_no_video_id(db, monkeypatch):
+    # live 2026-11-28: two names are looked up per step, and `pending` counted only the cached channels — the card
+    # stopped asking with three of nine followed channels still unknown
+    db["channels"] += [{"name": "Sin Resolver %d" % i} for i in range(3)]
+    monkeypatch.setattr(_ch, "_resolve", lambda c: c.update(resolved_at=int(time.time())) or False)
+    monkeypatch.setattr(hf, "_stale", lambda *a: [])
+    assert hf.refresh(db)["pending"] == 1, "the third name is still to look up: the card asks again"
+    assert hf.mark(db, {"videoId": "AAA BBB CCC"}, True)["ok"] is False, "a phrase is not a video id"
+
+
 def test_a_short_spanish_month_is_a_month_not_a_minute():
     from widgets.youtube import channel_fetch as f
     assert f.age_seconds("hace 1 m") == 30 * 86400 and f.age_seconds("hace 5 min") == 300
@@ -125,6 +153,16 @@ def test_for_you_offers_the_related_channel_and_its_uploads(phone):
     assert "Rel R" in txt and "Rel clip" in txt and "Clip 0" not in txt, txt
     phone.tap(".hb-yt-relfollow")
     assert phone.evaluate("window.__calls")[-1] == ["follow_channel", {"channel": "Rel R", "channel_id": _R}]
+
+
+def test_history_clears_only_on_a_second_tap(phone):
+    _mount(phone, _feed_data(history=[{"videoId": "VIDEOAAAAA0", "title": "Clip 0", "channel": "Alba Ciencia", "played_at": _NOW - 60}]))
+    phone.tap(".hb-yt-tab[data-tab=historial]")
+    phone.tap(".hb-yt-hclear")
+    assert ["clear_history", {}] not in phone.evaluate("window.__calls"), "one tap only asks"
+    assert phone.inner_text(".hb-yt-hclear") == "Toca otra vez para borrarlo"
+    phone.tap(".hb-yt-hclear")
+    assert phone.evaluate("window.__calls")[-1] == ["clear_history", {}]
 
 
 def test_a_stale_feed_asks_for_its_own_refresh(phone):

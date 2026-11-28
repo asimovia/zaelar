@@ -3320,5 +3320,7 @@
  "widgets.youtube.watched_done": "Watched ✓",
  "widgets.youtube.all_watched": "You're all caught up: you've watched everything new.",
  "widgets.youtube.show_watched": "Show watched",
- "widgets.youtube.history_empty": "The videos you watch will show up here."
+ "widgets.youtube.history_empty": "The videos you watch will show up here.",
+ "widgets.youtube.clear_history_btn": "Clear history",
+ "widgets.youtube.clear_history_again": "Tap again to clear it"
 }
