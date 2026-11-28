@@ -1,5 +1,6 @@
 {
   "id": "musica",
+  "icon": "icon.svg",
   "screens": "single",
   "background": {"every": "5s"},
   "state": {

@@ -131,3 +131,4 @@ JS_TOTAL_MAX += 30   # 2026-11-26 (4.470): the phone's mini-player at the card's
 JS_TOTAL_MAX += 1615 # 2026-11-27 (V2-901): the cycling widget joins main — its shell, heart rate on the ghost view, the ride panes, the ride and segment pages, the editor, the tile maps
 JS_TOTAL_MAX += 211  # 2026-11-27 (V2-901): his bikes in the cycling widget — the BIKES screen, the bike picker, the kind colours, legend and switch (`js/bikes.js`)
 JS_TOTAL_MAX += 297  # 2026-11-28 (V2-952, 4.702): the video widget's calm feed — Inicio / Para ti / Historial by day (`js/faces.js`), what he watched on every picture and the player's position reported (`js/watched.js`), their sheet (`js/style_feed.js`); the old catalogue shelves went
+JS_TOTAL_MAX += 27   # 2026-11-28 (7.19): the widget lists draw a widget's own icon, and the ONE letter tile for one without (`lib/widget-tile.js`, read by the phone's Widgets page, the side Apps tab and the apps window)

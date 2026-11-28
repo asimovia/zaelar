@@ -15,6 +15,8 @@
 #
 from __future__ import annotations
 
+import os
+
 from . import runtime, system_surfaces
 
 # Widgets shipped BY DEFAULT with the agent (OSS distribution) — the rest are considered user-created (V2-083).
@@ -88,8 +90,28 @@ def widget_identity(w: dict) -> dict:
     if not seed:                                   # no new field → seed from keywords (lazy migration)
         seed = w.get("keywords") or []
     aliases = _norm_aliases([name, native, *seed])
-    return {"id": wid, "name": name, "aliases": aliases, "surface": "user", "origin": origin_of(w),
-            "forked": bool(w.get("forked_from"))}
+    row = {"id": wid, "name": name, "aliases": aliases, "surface": "user", "origin": origin_of(w),
+           "forked": bool(w.get("forked_from"))}
+    icon = icon_url(w)
+    if icon:
+        row["icon"] = icon
+    return row
+
+
+ICON_FILE = "icon.svg"
+
+
+def icon_url(w: dict) -> str:
+    """The URL of the widget's own icon, or "" (every surface then draws its letter tile).
+
+    A manifest declares it as `"icon": "icon.svg"` — a file in the widget's folder, served by
+    `client_files.widget_icon`. Any other value (an emoji, a letter: the field's older use) carries nothing here."""
+    from . import paths
+    wid = str(w.get("id") or "")
+    if str(w.get("icon") or "") != ICON_FILE or not wid:
+        return ""
+    folder = paths.dir_for(wid)
+    return f"/widgets/{wid}/{ICON_FILE}" if folder and os.path.isfile(os.path.join(folder, ICON_FILE)) else ""
 
 
 def registry() -> list[dict]:

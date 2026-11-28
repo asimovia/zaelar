@@ -1,5 +1,6 @@
 {
   "id": "archivos",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"section": "section", "folder": "folder_id", "provider": "provider", "query": "query", "tab": "torrents.tab", "mode": "mode"},

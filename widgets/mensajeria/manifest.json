@@ -1,5 +1,6 @@
 {
   "id": "mensajeria",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"chat": "active_chat", "mail": "mailbox.open", "view": "view.n", "kind": "view.kind", "platform": "view.platform", "folder": "mailbox.folder"},

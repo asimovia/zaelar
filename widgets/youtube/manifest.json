@@ -1,5 +1,6 @@
 {
   "id": "youtube",
+  "icon": "icon.svg",
   "screens": "single",
   "state": {
     "order": {"video": "videoId", "stream": "src", "paused": "paused", "muted": "muted", "volume": "volume", "cmd": "cmd_seq", "title": "title"},

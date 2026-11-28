@@ -654,3 +654,9 @@ html.zm-consent-pending .zm-orb-btn, html.zm-consent-pending .zm-pwr, html.zm-co
    Nothing is drawn on the phone's home: no greeting, no today, no hint, no tiles. It is see-through onto the shell's
    dark ground, where the agent's face lives (app/presence/) — and with the face off, the dark ground alone. */
 .zm-deck .zm-home { background: transparent; }
+
+/* A widget's own icon (registry `icon`): the SVG carries its black tile, so the box adds no colour and no shade. A
+   widget without one gets that same tile drawn here — black, the hairline, its letter in one of the set's hues. */
+.zm-app-mono { background: #0B0B0F; color: var(--tile); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.zm-app-own { background: none; box-shadow: none; }
+.zm-app-own img { width: 100%; height: 100%; display: block; }

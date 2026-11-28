@@ -1,5 +1,6 @@
 {
   "id": "cycling",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {

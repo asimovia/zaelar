@@ -1,5 +1,6 @@
 {
   "id": "markets",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"symbol": "symbol", "range": "range"},

@@ -345,6 +345,13 @@ button.pcount:focus-visible{outline:none;box-shadow:var(--hb-focus-ring)}
 .aw-bigicon{flex:none;display:flex;align-items:center;justify-content:center;width:56px;height:56px;
   border-radius:var(--hb-r-l);background:var(--hb-bubble);border:1px solid var(--hb-line-subtle);color:var(--hb-accent)}
 .aw-bigicon svg{width:28px;height:28px}
+/* A widget's own icon (registry `icon`) is a whole tile — black ground included — so its box adds nothing. */
+.aw-own{background:none;border:none;padding:0}
+.aw-own img{width:100%;height:100%;display:block}
+/* …and a widget without one wears the same black tile with its letter (app/lib/widget-tile.js sets the colour). */
+.aw-mono{background:#0B0B0F;border:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-weight:800}
+.aw-icon.aw-mono{font-size:15px}
+.aw-bigicon.aw-mono{font-size:28px}
 .aw-titles{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:var(--sp-2,8px);flex-wrap:wrap}
 .aw-title{margin:0;font-size:1.25rem;font-weight:700;line-height:1.25;color:var(--hb-ink);
   overflow:hidden;text-overflow:ellipsis}

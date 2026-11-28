@@ -1759,3 +1759,5 @@ _PACKAGE_CEILINGS["widgets"] += 4        # same: the agenda's notice door asks t
 _TOTAL_MAX += 8      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 17   # 2026-11-28 (V2-950 §3, 4.705): the agenda's list acts owe a READ end state — `spec_call._the_list` resolves the list by `pick_list` (General's delete owes its emptying)
 _TOTAL_MAX += 17     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 33       # 2026-11-28 (7.19): a widget wears its own icon — the manifest's `"icon": "icon.svg"` becomes the registry row's URL (`registry.icon_url`), served inert by `client_files.widget_icon` (widgets/ICONS.md)
+_TOTAL_MAX += 33     # same, measured

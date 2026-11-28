@@ -1,5 +1,6 @@
 {
   "id": "documento",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"doc": "rev", "focus": "focus"},

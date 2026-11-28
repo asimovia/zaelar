@@ -68,6 +68,17 @@ async def widget_js_part(wid: str, name: str, v: str = ""):
 
 
 
+@router.get("/widgets/{wid}/icon.svg")
+async def widget_icon(wid: str):
+    """The widget's own icon (manifest `"icon": "icon.svg"`), drawn by the widget lists as an <img>. The CSP keeps a
+    generated widget's SVG inert if someone opens the URL itself: no script, no fetch, only its own inline style."""
+    p = os.path.join(_folder(wid), "icon.svg")
+    if not os.path.isfile(p):
+        return JSONResponse({"error": "no icon"}, status_code=404)
+    return FileResponse(p, media_type="image/svg+xml", headers={
+        "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+
 
 # The app-shell modules a widget may import (V2-831 T-12) — the house gate (`validator_js.py`) reads this SAME tuple.
 # Each is served at its on-disk path as that one exact file: read-only, no folder, no sibling.

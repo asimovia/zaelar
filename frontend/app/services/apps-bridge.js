@@ -5,11 +5,11 @@ import { createEffect, untrack } from "../core/reactive.js?v=2";
 import * as store from "../core/store.js?v=2";
 import * as api from "./api.js?v=2";
 import { t } from "../core/i18n.js?v=1";
-import { APPS_ICON } from "../lib/icons.js?v=1";
+import { letterTile } from "../lib/widget-tile.js?v=1";
 import { mount } from "../../side/apps/apps.js";
 
 export function mountAppsTab(host) {
-  const tab = mount(host, { t, icon: APPS_ICON, load: async () => ((await api.getWidgetsRegistry()) || {}).registry,
+  const tab = mount(host, { t, letterTile, load: async () => ((await api.getWidgetsRegistry()) || {}).registry,
     open: (id) => document.dispatchEvent(new CustomEvent("hb:open-card", { detail: { id } })),
     scope: store.appsScope, setScope: store.setAppsScope,
     onChange: (fn) => createEffect(() => { store.appsScope(); t("chat.appsSystem"); untrack(fn); }) });

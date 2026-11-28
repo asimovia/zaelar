@@ -1,5 +1,6 @@
 {
   "id": "contactos",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"view": "view.n"},

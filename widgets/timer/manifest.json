@@ -1,5 +1,6 @@
 {
   "id": "timer",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"running": "running", "target": "target_seconds", "label": "label", "started": "started_at", "left": "remaining"},
