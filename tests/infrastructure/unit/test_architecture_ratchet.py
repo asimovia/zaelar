@@ -1807,3 +1807,5 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 16    # 2026-11-28 (V2-953 #6, sandbox pa
 _TOTAL_MAX += 16     # same, measured (+5: the read fails soft)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1      # 2026-11-28 (V2-953 #6, sandbox pass 3): only THIS run's park is its delivery (`parked_by(since)`)
 _TOTAL_MAX += 1      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 5        # 2026-11-28 (V2-955 M4b follow-up): a temp file of the voice note or of an upload that will not go is said, not swallowed (the swallow ratchet had gone red on main)
+_TOTAL_MAX += 5        # same, measured

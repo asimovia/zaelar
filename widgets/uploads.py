@@ -13,6 +13,7 @@ leaves as plain audio.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
 import secrets
@@ -51,11 +52,11 @@ async def save(wid: str, allowed, file, voice_note: str = "") -> tuple[int, dict
         os.replace(part, path)
         kept = True
     finally:
-        if not kept:
+        if not kept and os.path.exists(part):
             try:
                 os.remove(part)
-            except OSError:
-                pass
+            except OSError as e:
+                logging.getLogger("zaelar.widgets.uploads").warning(f"an upload's partial file stayed: {type(e).__name__}")
     out = {"name": name, "url": f"/widgets/{wid}/asset/{name}", "type": kind, "size": size,
            "original": file.filename or base}
     if convert:
