@@ -3424,7 +3424,7 @@
  "widgets.mensajeria.sch_go": "Programar · {when}",
  "widgets.mensajeria.n_scheduled": "{n} envío programado · {at}",
  "widgets.mensajeria.see": "Ver",
- "widgets.mensajeria.voice_note": "Grabar nota de voz",
- "widgets.mensajeria.no_mic": "No hay micrófono disponible.",
- "widgets.mensajeria.recording": "Grabando"
+ "widgets.mensajeria.too_big": "Demasiado grande para enviarlo desde aquí (máx. {mb} MB): {names}",
+ "widgets.mensajeria.retry": "Reintentar",
+ "widgets.mensajeria.edit": "Editar"
 }

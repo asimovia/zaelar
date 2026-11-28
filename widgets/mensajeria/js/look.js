@@ -110,9 +110,15 @@ export const LOOK = `
 .hb-msg .mxlater{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 2px 6px;padding:7px 10px;border-radius:10px;background:var(--hb-warn-bg);border:1px solid var(--hb-warn-border);color:var(--hb-warn-ink);font-size:13px}
 .hb-msg .mxlater>span{flex:1}.hb-msg .mxlater button{background:none;border:0;color:var(--hb-accent);font-weight:600;cursor:pointer}
 .hb-msg .mxlaterrow{flex-basis:100%;display:flex;gap:8px;align-items:center;color:var(--hb-ink)}.hb-msg .mxlaterrow span{flex:1}
-.hb-msg .mxrec{display:flex;align-items:center;gap:10px;flex:1;height:38px;padding:0 10px;font-size:15px;color:var(--hb-ink)}
-.hb-msg .mxrec .dot{width:10px;height:10px;border-radius:5px;background:var(--hb-risk);animation:mxblink 1s infinite}
-@keyframes mxblink{50%{opacity:.3}}
 .hb-msg.two .mxsheet{left:12px;right:auto;bottom:64px;width:360px;max-width:calc(100% - 24px);border-radius:16px;box-shadow:0 8px 30px #0003}
 .hb-msg.two .mxsheet .grab{display:none}
+.hb-msg .mxb.pend.queued{opacity:.75}
+.hb-msg .mxb.pend.failed,.hb-msg .mxb.pend.unconfirmed{background:var(--hb-bg-soft);color:var(--hb-ink);border:1px solid var(--hb-risk)}
+.hb-msg .mxb.pend.unconfirmed{border-color:var(--hb-warn-border)}
+.hb-msg .mxb.pend .m{gap:4px}
+.hb-msg .mxb.pend.failed .m,.hb-msg .mxb.pend.unconfirmed .m{color:var(--hb-risk);opacity:1;white-space:normal;text-align:left;justify-content:flex-start}
+.hb-msg .mxb.pend.unconfirmed .m{color:var(--hb-warn-ink)}
+.hb-msg .mxpact{display:flex;gap:14px;justify-content:flex-end;margin-top:6px}
+.hb-msg .mxpact button{background:none;border:0;color:var(--hb-accent);font:600 14px var(--sans);cursor:pointer;padding:2px 0}
+.hb-msg .mxthread.drop{outline:2px dashed var(--hb-accent);outline-offset:-6px}
 `;

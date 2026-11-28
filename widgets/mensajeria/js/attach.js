@@ -37,7 +37,7 @@ export function attachSheet(anchor, att, onSchedule){
   opt("img", "#6d4ae8", tt("att_gallery", null, "Galería"), () => picker("image/*,video/*", false, att.add));
   opt("cam", "#d6336c", tt("att_camera", null, "Cámara"), () => picker("image/*", true, att.add));
   opt("file", "#1c7ed6", tt("att_file", null, "Archivo"), () => picker("", false, att.add));
-  opt("paste", "#e8890c", tt("att_paste", null, "Pegar"), async () => {
+  if(navigator.clipboard && typeof navigator.clipboard.read === "function") opt("paste", "#e8890c", tt("att_paste", null, "Pegar"), async () => {
     try{
       const items = await navigator.clipboard.read();
       const files = [];
@@ -52,9 +52,14 @@ export function attachSheet(anchor, att, onSchedule){
   return sh;
 }
 
-function localIso(d){
+// `withZone`: the full timestamp the send travels with, his offset included («2026-11-29T09:00+01:00»), so the
+// engine reads the instant he meant wherever it runs; without it, the value a datetime-local input takes.
+function localIso(d, withZone = false){
   const p = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  const s = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  if(!withZone) return s;
+  const o = -d.getTimezoneOffset(), a = Math.abs(o);
+  return s + (o < 0 ? "-" : "+") + p(Math.floor(a / 60)) + ":" + p(a % 60);
 }
 
 // When it leaves: the next hour, tonight's or tomorrow morning's, or a time he picks — future only, and the sheet says
@@ -83,7 +88,7 @@ export function scheduleSheet(anchor, who, platform, onPick){
   pick.oninput = () => { const d = new Date(pick.value); if(d > new Date()){ chosen = d; chips.querySelectorAll(".mxtab").forEach(x => x.classList.remove("on")); label(); } };
   sh.appendChild(pick);
   label();
-  go.onclick = () => { close(); onPick(localIso(chosen)); };
+  go.onclick = () => { close(); onPick(localIso(chosen, true)); };
   sh.appendChild(go);
   return sh;
 }

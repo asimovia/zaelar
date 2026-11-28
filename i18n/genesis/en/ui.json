@@ -3424,7 +3424,7 @@
  "widgets.mensajeria.sch_go": "Schedule · {when}",
  "widgets.mensajeria.n_scheduled": "{n} scheduled · {at}",
  "widgets.mensajeria.see": "See",
- "widgets.mensajeria.voice_note": "Record a voice note",
- "widgets.mensajeria.no_mic": "No microphone available.",
- "widgets.mensajeria.recording": "Recording"
+ "widgets.mensajeria.too_big": "Too large to send from here (max {mb} MB): {names}",
+ "widgets.mensajeria.retry": "Retry",
+ "widgets.mensajeria.edit": "Edit"
 }

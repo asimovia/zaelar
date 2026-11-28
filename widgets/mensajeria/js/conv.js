@@ -7,7 +7,8 @@ import { el } from "./dom.js";
 import { brand, icon } from "./glyph.js";
 import { avatar } from "./inbox.js";
 import { linkify, mediaBlock, isBareMediaLabel, displayBody } from "./media.js";
-import { carry, composer } from "./composer.js";
+import { carry, composer, dispatch, editAgain } from "./composer.js";
+import { bubbles } from "./pending.js";
 import { filesPane, membersPane } from "./group.js";
 
 // What each conversation last showed, kept for the next tap on its row: it paints at once from here, the card's
@@ -153,7 +154,16 @@ export function convPane(pane, data, ctx, conv){
     next.set(id, {sig, el: b}); list.appendChild(b);
   });
   pane._bubbles = next;
-  if(!items.length) list.appendChild(el("div", "mxnone", data.opening ? tt("loading_chat", null, "Abriendo la conversación…")
+  // What he just sent, by any of her chats: pending, or failed with Reintentar · Editar (`pending.js`).
+  const chats = (meta.chats && meta.chats.length) ? meta.chats : [active];
+  let sentHere = 0;
+  for(const c of chats){
+    const key = "c:" + c.platform + ":" + c.chatId;
+    for(const b of bubbles(data, key, e => dispatch(ctx, key, e.chat || c, e.text, e.files || [], null), e => editAgain(key, e))){
+      list.appendChild(b); sentHere++;
+    }
+  }
+  if(!items.length && !sentHere) list.appendChild(el("div", "mxnone", data.opening ? tt("loading_chat", null, "Abriendo la conversación…")
                                                                          : tt("no_messages", null, "Todavía no hay mensajes")));
   const ro = meta.read_only || (conv && conv.kind === "channel" && meta.can_write === false);
   if(ro){
@@ -161,5 +171,9 @@ export function convPane(pane, data, ctx, conv){
       el("span", null, tt("read_only", null, "Solo los administradores pueden escribir aquí")));
     return;
   }
-  pane.appendChild(composer(data, ctx, active, meta));
+  const cmp = pane.appendChild(composer(data, ctx, active, meta));
+  pane.ondragover = e => { if(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")){ e.preventDefault(); pane.classList.add("drop"); } };
+  pane.ondragleave = e => { if(e.target === pane) pane.classList.remove("drop"); };
+  pane.ondrop = e => { pane.classList.remove("drop"); const f = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if(f.length && cmp._add){ e.preventDefault(); cmp._add(f); } };
 }

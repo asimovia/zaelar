@@ -46,7 +46,11 @@ export function _otherRecipients(it){
 // ATTACHING, the way every messaging app does it: the clip opens the file picker, each file is uploaded by the canvas
 // (`ctx.upload` — this widget never touches the network) and shows as a chip; the chips' NAMES travel in the
 // action that sends. `files` is the list being edited; `onChange` re-syncs whatever owns it.
-export function attachControls(ctx, files, onChange){
+// The upload door's own cap (`widgets/server_api.py` `_UPLOAD_MAX_BYTES`, held equal by its test): a file over it is
+// refused here, before a byte leaves, with a line that says so — never a silent 413 after the wait.
+export const UPLOAD_MAX_BYTES = 64 * 1024 * 1024;
+
+export function attachControls(ctx, files, onChange, onRefused){
   const row = el("div","attrow");
   const paint = ()=>{
     row.replaceChildren();
@@ -75,6 +79,9 @@ export function attachControls(ctx, files, onChange){
   // Every way a file arrives (the picker, the gallery, the camera, a paste, a recorded voice note) lands here.
   const add = async (picked)=>{
     picked = Array.from(picked || []);
+    const big = picked.filter(f => f.size > UPLOAD_MAX_BYTES);
+    if(big.length && onRefused) onRefused(big.map(f => f.name));
+    picked = picked.filter(f => f.size <= UPLOAD_MAX_BYTES);
     if(!picked.length || typeof ctx.upload !== "function") return 0;
     btn.disabled = true; btn.classList.add("busy");
     let n = 0;
