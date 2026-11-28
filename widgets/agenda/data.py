@@ -9,6 +9,7 @@ import time
 
 from .. import store
 from . import gcal, sweep
+from .confirm import confirm_values  # noqa: F401 — the card's blanks for its questions (V2-953)
 from .reminders import _cancel_reminder, _schedule_reminder  # noqa: F401  (V2-705)
 from .details import _apply_details, _norm_attendees, _norm_status, default_status, stated  # noqa: F401
 from . import edit, planner, recur, series, tasklists, writes
