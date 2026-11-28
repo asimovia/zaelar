@@ -8,7 +8,9 @@ pulse and must fire while nobody is there, each owned elsewhere and only READ he
   · an open task of the queue stops living at `lives_until` (`nucleo/queue`) — an errand with a third party among
     them (`nucleo/errands`): the pulse archives it and says so once;
   · an owed notice is pushed again at `next_try_at` (`nucleo/pulse/notices`) — only when a device can take the push:
-    with none, a retry only owes it again, and the next screen that opens drains it.
+    with none, a retry only owes it again, and the next screen that opens drains it;
+  · a message he asked to leave later waits in the messaging queue until `not_before`
+    (`connectors/messaging/store.next_held_until`) — the owner's beat sends it, so the engine must be up then.
 
 What runs only while awake and owes nobody anything is NOT here: light and deep sleep of the memory, the chat digest,
 sparks. A sleeping engine has nothing new to consolidate, and the next start runs them when due.
@@ -46,7 +48,12 @@ def _task_life(now: float) -> float | None:
     return queue.next_expiry(now)
 
 
-READERS = (("waiting", _waiting_row), ("task", _task_life), ("owed", _owed_notice))
+def _held_send(now: float) -> float | None:
+    from connectors.messaging import store
+    return store.next_held_until(now)
+
+
+READERS = (("waiting", _waiting_row), ("task", _task_life), ("owed", _owed_notice), ("send", _held_send))
 
 
 def upcoming(now: float) -> dict[str, float]:

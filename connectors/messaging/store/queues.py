@@ -163,6 +163,19 @@ def take_pending_send(platform: str | None = None) -> list[dict]:
     return mine
 
 
+def next_held_until(now: float | None = None) -> float | None:
+    """The earliest `not_before` still ahead among the orders this store holds (a send or a reply for later) — the
+    instant a sleeping engine must be awake for, or they wait until somebody opens the app (V2-953). Read only."""
+    if _svc.nothing_queued("pending_send") and _svc.nothing_queued("pending_reply"):
+        return None
+    now = time.time() if now is None else float(now)
+    db = _svc.load()
+    ahead = [float(k.get("not_before") or 0) for q in ("pending_send", "pending_reply")
+             for k in (db.get(q) or []) if isinstance(k, dict)]
+    ahead = [t for t in ahead if t > now]
+    return min(ahead) if ahead else None
+
+
 def take_control() -> list[dict]:
     """Return (and REMOVE) control orders enqueued by the WIDGET (connect/disconnect). Drained by the supervisor.
     Each order: {platform, cmd:"connect"|"disconnect", api_id?, api_hash?, forget?}. Removing them from the store
