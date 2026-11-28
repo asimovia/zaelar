@@ -67,7 +67,7 @@ from __future__ import annotations
 #         folders, egress tunnel, auto-update) and this is the first release signed with a Developer ID
 #         certificate, notarized by Apple and stapled: macOS opens it without a warning. The relay client,
 #         the session export and the tunnel are new HTTP surface the engine can observe (hence the minor bump).
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 
 # THE PORT. Fixed, so the engine and the wizard can both name it without discovery, and chosen deliberately:
 #   · not in /etc/services (verified 2026-09-04) — no known service to collide with;
