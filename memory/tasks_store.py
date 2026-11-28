@@ -120,6 +120,19 @@ def task_patch(task_id: str, **fields) -> None:
     _patch(task_id, fields, queued=False)
 
 
+def task_claim(task_id: str, frm: str, to: str) -> bool:
+    """Move a task from state `frm` to `to` ATOMICALLY: True for the one caller that moved it, False for every other
+    (a second firing of the same clock finds it taken). Never a task of the queue: its one writer is the queue."""
+    try:
+        with _db_mod.get_db().cursor() as cur:
+            cur.execute("UPDATE tasks SET state=? WHERE id=? AND state=? AND (owner IS NULL OR owner='')",
+                        (str(to), str(task_id or ""), str(frm)))
+            return cur.rowcount == 1
+    except Exception as e:  # noqa: BLE001 — not claimed: the caller does not run (never twice is the safe side)
+        logger.warning(f"tasks_store: claim of {task_id} {frm}→{to} failed: {e!r}")
+        return False
+
+
 def queue_patch(task_id: str, **fields) -> None:
     """Change a few columns of a task of the queue — the queue's own door (`nucleo/queue`), and only its."""
     _patch(task_id, fields, queued=True)

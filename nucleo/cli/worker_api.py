@@ -164,6 +164,10 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     from nucleo import circuit as _deliv    # an errand opens only its deliverable (V2-822)
     if (_why := _deliv.refused(rec, action, payload)):
         return {"ok": False, "error": _why}
+    from nucleo.circuit import later               # cleared to run: now, or parked with its time (V2-953 #6)
+    _parked, payload = later.parks(rec, action, payload, verdict="released" if _released else "pass")
+    if _parked is not None:
+        return _parked
     from nucleo.workers import taint as _taint      # a stranger's text this act renders marks THIS session (§4a)
     with _taint.during(rec, source=str((payload or {}).get("tool") or action)):
         if _released:                              # a send his order released: followed to its receipt like a yes
