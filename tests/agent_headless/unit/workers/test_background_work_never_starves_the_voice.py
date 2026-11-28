@@ -121,7 +121,8 @@ def test_pressure_pauses_the_newest_and_room_resumes_only_what_it_paused(monkeyp
 
 def test_a_worker_runs_below_the_voices_priority(monkeypatch):
     got = []
-    monkeypatch.setattr(os, "nice", lambda n: got.append(n))
+    monkeypatch.setattr(os, "getpriority", lambda *_a: 0)   # the runner's own nice is not this test's: a sweep started
+    monkeypatch.setattr(os, "nice", lambda n: got.append(n))  # by a reniced parent read 5 and nudged by 5, not 10
     monkeypatch.setattr(envelope, "policy", lambda: {"worker_nice": 10, "admit_free_ratio": 0.2,
                                                      "pause_free_ratio": 0.1})
     seen = []

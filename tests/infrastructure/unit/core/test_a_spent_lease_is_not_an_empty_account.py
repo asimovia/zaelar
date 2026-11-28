@@ -126,8 +126,15 @@ def _run(coro):
 async def _spend_and_settle(energy: float):
     """`note_spend` as a worker's end-of-run charge does it, on a running loop, then let the recovery finish."""
     energy_lease.note_spend(energy)
-    await until(lambda: not energy_lease._in_flight(), "the lease recovery to finish", timeout_s=5)
-    await asyncio.sleep(0.2)
+    await _settled("the lease recovery to finish")
+
+
+async def _settled(what: str):
+    """Every task the lease scheduled has run and no request is pending. The recovery is a TASK: `_in_flight` turns
+    true only once it starts, so waiting on the flag alone (or a fixed sleep) passed before it ran under load."""
+    me = asyncio.current_task()
+    await until(lambda: not [t for t in asyncio.all_tasks() if t is not me and not t.done()]
+                and not energy_lease._in_flight(), what, timeout_s=10)
 
 
 # ── the incident ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -210,7 +217,7 @@ def test_a_grant_after_a_stop_clears_the_cause_and_resumes(_clean, monkeypatch):
 
     async def go():
         await energy_lease.ensure(reason="retry_after_exhaustion", force=True)
-        await asyncio.sleep(0.01)
+        await _settled("the resume to run")
     _run(go())
     assert energy_lease.stop_cause() is None and starts == [energy_lease.STOP_SRC]
 
