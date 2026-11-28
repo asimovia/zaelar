@@ -99,7 +99,7 @@ export async function voiceNote({ctx, key, wrap, pill, att, send, route, sync, g
     if(!n) return;
     go({});                                          // the send clears the composer's last note; this one is about it
     if(answer && answer.voice_note === false){
-      _sendNote[key] = tt("voice_as_audio", null, "No se ha podido convertir en nota de voz: saldrá como audio.");
+      _sendNote[key] = tt("voice_as_audio", null, "No se ha podido convertir en nota de voz: saldrá como archivo de audio.");
       S.repaint();
     }
   }

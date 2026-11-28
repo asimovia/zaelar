@@ -51,19 +51,19 @@ def _page():
         srv.terminate()
 
 
-def _mount(page, mic="ok", upload=None):
+def _mount(page, mic="ok", upload=None, types=("audio/webm",)):
     page.goto(page._hb + "/widgets/mensajeria/")
     page.set_content("<div id='w' style='position:relative;height:740px'></div>")
     data = {"platforms": {"telegram": {"status": "connected"}}, "items": [_ITEM], "chats": [], "active_chat": _ACTIVE,
             "active_items": [_ITEM], "sent": [], "outbox": [], "muted_channels": [], "draft": None}
     page.evaluate(
-        """async ([src, data, mic, upload]) => {
+        """async ([src, data, mic, upload, types]) => {
              window.__calls = []; window.__uploads = []; window.__holds = 0; window.__released = 0; window.__order = [];
-             class FakeRec { constructor(){ this.state = "inactive"; this.mimeType = "audio/webm;codecs=opus"; }
-               static isTypeSupported(t){ return t.startsWith("audio/webm"); }
+             class FakeRec { constructor(s, o){ this.state = "inactive"; this.mimeType = (o && o.mimeType) || "audio/webm"; }
+               static isTypeSupported(t){ return types.some(x => t.startsWith(x)); }
                start(){ this.state = "recording"; }
                stop(){ this.state = "inactive";
-                 this.ondataavailable({data: new Blob(["opus"], {type: "audio/webm"})}); setTimeout(() => this.onstop(), 0); } }
+                 this.ondataavailable({data: new Blob(["opus"], {type: this.mimeType})}); setTimeout(() => this.onstop(), 0); } }
              window.MediaRecorder = FakeRec;
              Object.defineProperty(navigator, "mediaDevices", {configurable: true, value: {getUserMedia: async () => {
                window.__order.push("mic");
@@ -74,13 +74,13 @@ def _mount(page, mic="ok", upload=None):
              window.__ctx = { action: (name, payload) => { window.__calls.push([name, payload || {}]); return Promise.resolve({ok: true}); },
                               upload: async (file, o) => { window.__uploads.push([file.name, file.type, (o || {}).voice_note || null]);
                                 if(o && o.onProgress) o.onProgress(1);
-                                return upload || {name: "up_1_nota-de-voz.ogg", url: "/x", type: "audio", voice_note: true}; },
+                                return upload || {name: "up_1_voice-note.ogg", url: "/x", type: "audio", voice_note: true}; },
                               voiceHold: (why) => { window.__holds++; window.__order.push("hold:" + why);
                                 let done = false; return () => { if(!done){ done = true; window.__released++; } }; },
                               top: () => {}, running: true };
              mod.render(document.getElementById('w'), data, window.__ctx);
            }""",
-        [page._hb + "/widgets/mensajeria/widget.js", data, mic, upload])
+        [page._hb + "/widgets/mensajeria/widget.js", data, mic, upload, list(types)])
 
 
 def _calls(page, name):
@@ -103,8 +103,8 @@ def test_a_tap_records_locked_with_the_ear_held_before_the_mic_opens_and_send_gi
     _page.locator(".mxgo").click()
     _page.wait_for_function("() => window.__calls.some(c => c[0] === 'send_draft')", timeout=5000)
     assert _held(_page) == [1, 1]
-    assert _page.evaluate("() => window.__uploads") == [["nota-de-voz.weba", "audio/webm", "telegram"]]
-    assert _calls(_page, "send_draft")[-1]["files"] == ["up_1_nota-de-voz.ogg"]
+    assert _page.evaluate("() => window.__uploads") == [["voice-note.weba", "audio/webm", "telegram"]]
+    assert _calls(_page, "send_draft")[-1]["files"] == ["up_1_voice-note.ogg"]
 
 
 def test_holding_the_mic_records_while_held_and_sends_on_release(_page):
@@ -152,7 +152,7 @@ def test_the_page_hidden_gives_the_ear_back(_page):
 
 
 def test_a_note_that_could_not_be_converted_leaves_as_audio_and_says_so(_page):
-    _mount(_page, upload={"name": "up_1_nota-de-voz.weba", "url": "/x", "type": "audio", "voice_note": False})
+    _mount(_page, upload={"name": "up_1_voice-note.weba", "url": "/x", "type": "audio", "voice_note": False})
     _page.locator(".mxgo.mic").click()
     _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
     _page.locator(".mxgo").click()
@@ -168,3 +168,13 @@ def test_a_host_with_no_voice_hold_offers_no_microphone(_page):
                    " {platforms: {telegram: {status: 'connected'}}, items: [], chats: [], active_chat: {platform: 'telegram', chatId: '778'},"
                    " active_items: [], sent: [], outbox: [], muted_channels: [], draft: null}, window.__ctx); }")
     assert _page.locator(".mxgo.mic").count() == 0
+
+
+def test_a_browser_that_records_mp4_and_webm_records_mp4(_page):
+    """With no conversion the original leaves as an audio file: an .m4a phones play, before a .weba they may not."""
+    _mount(_page, types=("audio/mp4", "audio/webm"))
+    _page.locator(".mxgo.mic").click()
+    _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
+    _page.locator(".mxgo").click()
+    _page.wait_for_function("() => window.__uploads.length === 1", timeout=5000)
+    assert _page.evaluate("() => window.__uploads")[0][:2] == ["voice-note.m4a", "audio/mp4"]

@@ -7,7 +7,9 @@ export function canRecord(){
     && navigator.mediaDevices.getUserMedia);
 }
 
-const TYPES = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/mp4", "audio/webm"];
+// Ogg first (it IS the voice-note format), then mp4 before webm: when the door cannot convert (no ffmpeg on a
+// self-hosted machine, a failure) the original leaves as an audio file, and phones play an .m4a where a .weba may not.
+const TYPES = ["audio/ogg;codecs=opus", "audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
 export const MAX_MS = 15 * 60 * 1000;      // the door's own cap on a note's length (`widgets/voice_note.py`)
 
 // Start recording. `hold` takes the agent's ear and mouth and returns their release. Resolves to a controller
@@ -51,7 +53,7 @@ export async function record(hold){
       if(!parts.length) return null;
       const mime = (rec.mimeType || type || "audio/webm").split(";")[0];
       const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "weba";
-      return new File(parts, "nota-de-voz." + ext, {type: mime});
+      return new File(parts, "voice-note." + ext, {type: mime});
     },
     cancel(){ try{ if(rec.state !== "inactive") rec.stop(); }catch(_){} end(); },
   };

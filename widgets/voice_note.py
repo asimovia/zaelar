@@ -62,7 +62,7 @@ async def convert(src: str, platform: str) -> str | None:
         return None
     ext, out_args = spec
     folder = os.path.dirname(src)
-    out = os.path.join(folder, f"up_{secrets.token_hex(6)}_nota-de-voz{ext}")
+    out = os.path.join(folder, f"up_{secrets.token_hex(6)}_voice-note{ext}")
     tmp = out + ".part"
     args = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
             "-i", "file:" + src, "-t", str(MAX_SECONDS), "-vn", "-sn", "-dn", *out_args, "-y", "file:" + tmp]

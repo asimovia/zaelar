@@ -44,10 +44,10 @@ def _files(store):
 def test_the_recorders_upload_leaves_as_ogg_opus_and_the_original_goes(door, tmp_path):
     c, store, _ = door
     r = c.post("/widgets/mensajeria/upload", data={"voice_note": "whatsapp"},
-               files={"file": ("nota-de-voz.weba", _webm(tmp_path), "audio/webm")})
+               files={"file": ("voice-note.weba", _webm(tmp_path), "audio/webm")})
     got = r.json()
     assert r.status_code == 200 and got["voice_note"] is True, got
-    assert got["name"].endswith("_nota-de-voz.ogg") and got["url"].endswith(got["name"])
+    assert got["name"].endswith("_voice-note.ogg") and got["url"].endswith(got["name"])
     assert _files(store) == [got["name"]], "the original and any partial output are gone"
     probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0",
                             os.path.join(store.data_dir("mensajeria"), got["name"])], capture_output=True, text=True)
@@ -97,10 +97,10 @@ def test_without_a_conversion_the_original_leaves_as_audio_and_nothing_is_left_b
     monkeypatch.setattr(voice_note, "TIMEOUT_S", 0.5)
     monkeypatch.setattr(voice_note.shutil, "which", lambda n: _fake_ffmpeg(tmp_path, body) if body else None)
     r = c.post("/widgets/mensajeria/upload", data={"voice_note": "telegram"},
-               files={"file": ("nota-de-voz.weba", b"\x1aE\xdf\xa3opus", "audio/webm")})
+               files={"file": ("voice-note.weba", b"\x1aE\xdf\xa3opus", "audio/webm")})
     got = r.json()
     assert r.status_code == 200 and got["voice_note"] is False, (why, got)
-    assert got["name"].endswith("_nota-de-voz.weba") and _files(store) == [got["name"]], (why, _files(store))
+    assert got["name"].endswith("_voice-note.weba") and _files(store) == [got["name"]], (why, _files(store))
 
 
 def test_nothing_from_the_upload_reaches_the_ffmpeg_command(door, tmp_path, monkeypatch):
@@ -120,7 +120,7 @@ def test_nothing_from_the_upload_reaches_the_ffmpeg_command(door, tmp_path, monk
     joined = " ".join(args)
     assert "evil" not in joined and "rm -rf" not in joined and "x=-f" not in joined, joined
     src, dst = args[args.index("-i") + 1], args[-1]
-    assert src.startswith("file:" + store.data_dir("mensajeria")) and dst.endswith("_nota-de-voz.ogg.part")
+    assert src.startswith("file:" + store.data_dir("mensajeria")) and dst.endswith("_voice-note.ogg.part")
 
 
 def test_a_platform_that_declares_no_voice_note_format_is_not_converted(door, monkeypatch):

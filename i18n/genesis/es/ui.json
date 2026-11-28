@@ -3433,6 +3433,6 @@
  "widgets.mensajeria.rec_locked": "Bloqueada",
  "widgets.mensajeria.rec_slide_lock": "Desliza para bloquear",
  "widgets.mensajeria.send_note": "Enviar nota de voz",
- "widgets.mensajeria.voice_as_audio": "No se ha podido convertir en nota de voz: saldrá como audio.",
+ "widgets.mensajeria.voice_as_audio": "No se ha podido convertir en nota de voz: saldrá como archivo de audio.",
  "widgets.mensajeria.attach_cancel": "Cancelar subida"
 }

@@ -34,7 +34,7 @@ async def save(wid: str, allowed, file, voice_note: str = "") -> tuple[int, dict
                    and allowed.get("voice_note") and kind == "audio")
     # A recording to convert is named by US (nothing of the upload's name reaches ffmpeg); anything else keeps its
     # sanitized original after the generated prefix.
-    base = ("nota-de-voz" + (".m4a" if "mp4" in mime else ".ogg" if "ogg" in mime else ".weba")) if convert else \
+    base = ("voice-note" + (".m4a" if "mp4" in mime else ".ogg" if "ogg" in mime else ".weba")) if convert else \
         (re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(file.filename or "file"))[-80:].lstrip(".") or "file")
     name = f"up_{secrets.token_hex(6)}_{base}"
     path = os.path.join(_wstore.data_dir(wid), name)
@@ -64,6 +64,6 @@ async def save(wid: str, allowed, file, voice_note: str = "") -> tuple[int, dict
         if made:
             vname = os.path.basename(made)
             out.update(name=vname, url=f"/widgets/{wid}/asset/{vname}", size=os.path.getsize(made),
-                       original="nota-de-voz" + os.path.splitext(vname)[1])
+                       original="voice-note" + os.path.splitext(vname)[1])
         out["voice_note"] = bool(made)
     return 200, out
