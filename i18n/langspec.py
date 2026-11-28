@@ -149,6 +149,7 @@ class LangSpec:
     # in this repo speaks.
     sweep_confirm_one: str = ""
     sweep_confirm_many: str = ""
+    sweep_where: str = ""
     sweep_span_one: str = ""
     sweep_span_range: str = ""
     sweep_keeping: str = ""

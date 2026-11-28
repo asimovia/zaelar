@@ -108,10 +108,11 @@ def radius(wid: str, action: str, payload: dict) -> dict | None:
             inside = [m for m in rows if lo <= str(m.get("date") or "") <= hi]
             doomed = [m for m in inside if not _sweep.kept(m, keep)]
             sp = _say()
-            span = (sp.sweep_span_one.format(since=lo) if hi == lo
-                    else sp.sweep_span_range.format(since=lo, until=hi))
+            span = (sp.sweep_span_one.format(since=_day(lo)) if hi == lo
+                    else sp.sweep_span_range.format(since=_day(lo), until=_day(hi)))
             return {"n": len(doomed), "names": [str(m.get("title") or "?") for m in doomed],
-                    "kept": [m for m in inside if _sweep.kept(m, keep)], "span": span}
+                    "kept": [m for m in inside if _sweep.kept(m, keep)], "span": span,
+                    "where": _calendar_of(doomed, _ag.load_db())}
         except Exception:  # noqa: BLE001
             return None
     if action.startswith("rows."):
@@ -159,6 +160,32 @@ def scope_mismatch(wid: str, action: str, payload: dict, order: str) -> dict:
             "sentence": sp.scope_mismatch.format(asked=asked, n=r["n"], names=names)}
 
 
+def listed(names: list, cap: int = 6) -> str:
+    """«a», «b» y «c» — the rows a question names, the rest counted (`sweep_keeping_more`)."""
+    sp, shown = _say(), [f"«{n}»" for n in names[:cap]]
+    return ", ".join(shown) + (sp.sweep_keeping_more.format(n=len(names) - cap) if len(names) > cap else "")
+
+
+def _day(iso: str) -> str:
+    """A date as he hears it — «jueves 3/12» — never «2026-12-03»; the date itself when it cannot be read."""
+    from datetime import date
+    from i18n import langs
+    try:
+        d, wd = date.fromisoformat(str(iso)), tuple(langs.current_language().weekdays or ())
+    except (TypeError, ValueError):
+        return str(iso)
+    near = 0 <= (d - date.today()).days < 27                  # a day this month or the next weeks: its weekday and number
+    num = f"{d.day}" if near else f"{d.day}/{d.month}"
+    return f"{wd[d.weekday()]} {num}" if len(wd) == 7 else f"{d.day}/{d.month}"
+
+
+def _calendar_of(rows: list, db: dict) -> str:
+    """« de tu calendario «Personal»» when every row goes from ONE named calendar, else ""."""
+    ids = {str(m.get("googleCalendarId") or "") for m in rows}
+    cal = next((c for c in (db.get("google") or {}).get("calendars", []) if len(ids) == 1 and c.get("id") in ids), None)
+    return _say().sweep_where.format(name=cal["summary"]) if cal and cal.get("summary") else ""
+
+
 def _sweep_question(r: dict) -> str:
     """The agenda sweep's own sentence, composed from the table (V2-693's number, F6's language)."""
     sp = _say()
@@ -171,7 +198,8 @@ def _sweep_question(r: dict) -> str:
         keeping = sp.sweep_keeping.format(names=names) + (
             sp.sweep_keeping_more.format(n=len(kept) - 3) if len(kept) > 3 else "")
     tpl = sp.sweep_confirm_one if int(r["n"]) == 1 else sp.sweep_confirm_many
-    return tpl.format(n=r["n"], span=(r.get("span") or "").strip(), keeping=keeping)
+    return tpl.format(n=r["n"], span=(r.get("span") or "").strip(), keeping=keeping, where=r.get("where") or "",
+                      names=listed(r.get("names") or []))
 
 
 def _human_confirm_question(wid: str, action: str, payload: dict) -> str:
@@ -199,6 +227,7 @@ def facts(wid: str, action: str, payload: dict) -> dict | None:
                else str(v).strip()) for k, v in p.items()}
     out = {k: v for k, v in {**out, **card}.items() if v}       # a fact unknown is ABSENT: its blank asks nothing
     out["named"] = out["says"] = ""                              # the pieces said only when the call carries them
+    out["listed"] = card.get("listed", "")                       # the rows the card names, when it names them
     sp = _say()
     field = refs.id_field_for_action(wid, action)
     if field and str(p.get(field) or "").strip():

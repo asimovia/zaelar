@@ -606,7 +606,7 @@
         "list": "cuál: su número o su nombre"
       },
       "confirm": true,
-      "confirm_q": "¿Vacío la lista «{item}»? Se van sus {n} ítems."
+      "confirm_q": "¿Vacío la lista «{item}»? Se van sus {n} ítems{listed}. Si te arrepientes, los recupero."
     },
     "delete_list": {"done_when": {"all": [{"widget": "agenda", "collection": "taskLists", "where": {"id": "{listId}"}, "expect": "absent"}, {"widget": "agenda", "collection": "tasks", "where": {"listId": "{listId}"}, "expect": "absent"}]},
       "hint": "DELETES a task list with its tasks",
@@ -619,7 +619,7 @@
         "list": "cuál: su número o su nombre"
       },
       "confirm": true,
-      "confirm_q": "¿Borro la lista «{item}» entera? Se van {n} cosas, la lista incluida."
+      "confirm_q": "¿Borro la lista «{item}» entera? Se van {n} cosas, la lista incluida{listed}. Si te arrepientes, la recupero."
     },
     "show_tasks": {"done_when": {"widget": "agenda", "field": "report.view", "is": "tasks"},
       "hint": "opens the tasks section; changes nothing",

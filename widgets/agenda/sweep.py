@@ -167,7 +167,7 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     doomed = [m for m in rows if not kept(m, keep)]
     # V2-769 — a series loses the DAYS inside the window, never the whole series: «vacía esta semana» must
     # leave next week's piano where it is.
-    from . import recur
+    from . import meeting_trash, recur
     from widgets.agenda import series as _series_m
     skipped = 0
     for occ in [m for m in doomed if m.get("seriesDate")]:
@@ -176,6 +176,7 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
             skipped += 1
     doomed = [m for m in doomed if not m.get("seriesDate")]
     gone, stuck = gcal.delete_many(doomed)
+    meeting_trash.put(db, "delete", gone)    # one trash entry for the sweep: `restore_meeting` brings the day back
     db["meetings"] = [m for m in db.get("meetings", []) if m not in gone]
     with _rem.rows_in_hand(db):              # E0: a notice a surviving twin still carries stays
         for m in gone:
