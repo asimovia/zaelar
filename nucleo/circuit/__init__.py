@@ -580,7 +580,8 @@ def _close(rec, relay_cap: int) -> str:
         return "skipped"
     # V2-953 #6: an act this task kept for LATER is its delivery — the task for later's row holds it now; read as its
     # end state unmet, a relaunch would park it again or, worse, do it now (measured on a sandbox: both)
-    parked = __import__("nucleo.circuit.later", fromlist=["x"]).parked_by(str(getattr(rec, "uid", "") or ""))
+    parked = __import__("nucleo.circuit.later", fromlist=["x"]).parked_by(str(getattr(rec, "uid", "") or ""),
+                                                                           float(getattr(rec, "started", 0) or 0))
     verdict, missing = ("met", "") if parked else verdict_of(rec)
     entry = _entry_for(rec)
     tries = int((entry or {}).get("tries") or 0) + (1 if getattr(rec, "goal_retried", False) else 0)
