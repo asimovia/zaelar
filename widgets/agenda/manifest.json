@@ -1,5 +1,6 @@
 {
   "id": "agenda",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"view": "view.n", "tasks": "tasksView.n"},

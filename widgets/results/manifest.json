@@ -1,5 +1,6 @@
 {
   "id": "results",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"tab": "tab", "view": "view", "focus": "focus"},

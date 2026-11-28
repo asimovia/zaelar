@@ -1,5 +1,6 @@
 {
   "id": "imagenes",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"set": "set_seq", "i": "i", "auto": "auto"},

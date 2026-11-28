@@ -6884,7 +6884,9 @@ DOMAINS: list[dict] = [
         # widget de sistema declarado exista. Lo que queda no es «un widget menos», es un registro que promete
         # algo que el disco no tiene.
         {"id": "7.19", "title": "Un widget de SISTEMA declarado existe en disco", "ch": UNIT,
-            "paths": ["tests/infrastructure/unit/test_builtin_widgets_exist.py"]},
+            "paths": ["tests/infrastructure/unit/test_builtin_widgets_exist.py",
+                      # and wears its own icon, in the one palette; a widget without one keeps its letter tile
+                      "tests/infrastructure/unit/test_every_builtin_widget_wears_its_own_icon.py"]},
         # 2026-08-14: que el CONTEXTO no se quede atrás del código. La deriva era medible — el log de alineación de
         # contenido iba por la 2.88 con el motor en la 2.94, y 21 decisiones de CLAUDE.md sin iniciativa. Este nodo
         # es la mitad AUTOMÁTICA del cierre (ids únicos, frontmatter cuadrado, decisión↔iniciativa en los dos

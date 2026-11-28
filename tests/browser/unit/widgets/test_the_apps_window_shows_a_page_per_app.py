@@ -149,7 +149,9 @@ def test_the_list_holds_the_apps_and_only_the_apps(desk):
     _open(desk)
     ids = desk.evaluate("() => [...document.querySelectorAll('#appswin .aw-row')].map(r => r.dataset.app)")
     assert sorted(ids) == ["clock", "mi-dia", "musica"], f"a native surface is not an app: {ids}"
-    assert desk.evaluate("() => [...document.querySelectorAll('#appswin .aw-row')].every(r => r.querySelector('.aw-icon svg'))")
+    # every row wears a face: the widget's own icon when the registry carries one, else the shared letter tile
+    assert desk.evaluate("() => [...document.querySelectorAll('#appswin .aw-row .aw-icon')]"
+                         ".every(i => i.querySelector('img') || (i.classList.contains('aw-mono') && i.textContent.trim()))")
 
 
 def test_a_single_click_shows_the_page_and_opens_nothing(desk):

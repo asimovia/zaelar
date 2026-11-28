@@ -1,5 +1,6 @@
 {
   "id": "activity",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"status": "status"},

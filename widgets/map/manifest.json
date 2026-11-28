@@ -1,5 +1,6 @@
 {
   "id": "map",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"places": "places", "selected": "selected"},

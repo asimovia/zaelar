@@ -19,12 +19,12 @@
 //
 // Layout-neutral: the classes below (`aw-row`, `aw-pagehead`, `aw-facts`…) are styled in core/shared-surfaces.css,
 // which both shells link; where the page SITS (a column of a window, a menu sheet) is each shell's own CSS.
-import { h, raw } from "../core/dom.js?v=2";
+import { h } from "../core/dom.js?v=2";
 import { createSignal } from "../core/reactive.js?v=2";
 import * as store from "../core/store.js?v=2";
 import * as api from "../services/api.js?v=2";
 import { t } from "../core/i18n.js?v=1";
-import { APPS_ICON } from "../lib/icons.js?v=1";
+import { letterTile } from "../lib/widget-tile.js?v=1";
 
 // A key the bundle does not carry comes back from t() as the key itself (truthy) — here that means «no label for
 // this id», and the id is the honest thing to show.
@@ -85,7 +85,13 @@ export function appsCatalog({ onOpened = () => {} } = {}) {
   };
 
   // ── the list. `row(w)` builds one row element (the caller's gesture); `rowFace(w)` is what every row shows.
-  const rowFace = (w) => [h("span", { class: "aw-icon" }, raw(APPS_ICON)), h("span", { class: "aw-name" }, w.name || w.id)];
+  // A widget that ships its own icon (the registry's `icon` URL) wears it; any other wears the shared letter tile.
+  const face = (w, cls) => {
+    if (w && w.icon) return h("span", { class: cls + " aw-own" }, h("img", { src: w.icon, alt: "", draggable: "false" }));
+    const { glyph, color } = letterTile(w || {});
+    return h("span", { class: cls + " aw-mono", style: { color } }, glyph);
+  };
+  const rowFace = (w) => [face(w, "aw-icon"), h("span", { class: "aw-name" }, w.name || w.id)];
 
   const listBody = (row) => {
     if (!loaded()) return [h("div", { class: "hb-empty-state" }, () => t("appsWin.loading"))];
@@ -112,10 +118,11 @@ export function appsCatalog({ onOpened = () => {} } = {}) {
     if (p.owner) facts.push(fact("owner", t("appsWin.owner"), p.owner));
     if (p.created) facts.push(fact("created", t("appsWin.created"), fmtDate(p.created)));
     if (p.licence) facts.push(fact("licence", t("appsWin.licence"), tOr("apps.licence." + p.licence, p.licence)));
-    const name = p.name || (rows().find(w => w.id === p.id) || {}).name || p.id;
+    const listed = rows().find(w => w.id === p.id) || {};
+    const name = p.name || listed.name || p.id;
     const out = [
       h("div", { class: "aw-pagehead" },
-        h("span", { class: "aw-bigicon" }, raw(APPS_ICON)),
+        face(listed, "aw-bigicon"),
         h("div", { class: "aw-titles" },
           h("h2", { class: "aw-title" }, name),
           p.origin && p.origin !== "builtin"

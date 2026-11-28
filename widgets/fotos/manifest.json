@@ -1,5 +1,6 @@
 {
   "id": "fotos",
+  "icon": "icon.svg",
   "screens": "shared",
   "state": {
     "order": {"filter": "active_filter"},

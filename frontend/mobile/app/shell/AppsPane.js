@@ -2,14 +2,14 @@
 // iconos»): the dock's Apps button opens a full-screen grid of every app — ITS icon, its name, one line of what it does
 // — and a tap opens it on the deck through `hb:open-card`, the door every opener uses. The list is the registry's user
 // apps (apps-catalog.js reads the same); the line is the app's own `widgets.<id>.about` string in his language, absent
-// for an app that has none. An app's icon is its manifest's `icon` when the registry carries one, else its monogram on
-// its own colour — the same tile the deck's home draws, so an app looks the same on both screens. Never one glyph for all.
+// for an app that has none. An app's icon is its own SVG when the registry carries one (`icon`, the manifest's
+// `"icon": "icon.svg"`), else its letter on the same black tile. Never one glyph for all.
 import { h } from "../../../app/core/dom.js?v=2";
 import { createSignal, createEffect } from "../../../app/core/reactive.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
 import * as api from "../../../app/services/api.js?v=2";
 import { t } from "../../../app/core/i18n.js?v=1";
-import { tileHue } from "./Deck.js?v=5";
+import { letterTile } from "../../../app/lib/widget-tile.js?v=1";
 import { Page } from "./Page.js?v=1";
 
 export const [appsOpen, setAppsOpen] = createSignal(false);
@@ -30,18 +30,16 @@ export function AppsPane() {
     setAppsOpen(false);
     api.uiEvent("mobile:app_open", { id });
   };
-  // Two apps never wear the same tile: the same letter on the same colour moves that colour on (rare: a hash clash).
+  // A widget without its own icon wears the shared letter tile (app/lib/widget-tile.js); `used` keeps two apart.
   let used = new Set();
-  const tile = (w) => {
-    const glyph = w.icon ? String(w.icon) : String(w.name || w.id).trim().charAt(0).toUpperCase();
-    let hue = tileHue(w.id);
-    while (used.has(glyph + hue)) hue = (hue + 47) % 360;
-    used.add(glyph + hue);
-    return h("button", { class: "zm-app", "data-app": w.id, onClick: () => open(w.id) },
-    h("span", { class: "zm-app-ic", style: { "--tile": `hsl(${hue} 62% 46%)` } }, glyph),
+  const monogram = (w) => {
+    const { glyph, color } = letterTile(w, used);
+    return h("span", { class: "zm-app-ic zm-app-mono", style: { "--tile": color } }, glyph);
+  };
+  const tile = (w) => h("button", { class: "zm-app", "data-app": w.id, onClick: () => open(w.id) },
+    w.icon ? h("span", { class: "zm-app-ic zm-app-own" }, h("img", { src: w.icon, alt: "", draggable: "false" })) : monogram(w),
     h("b", null, w.name || w.id),
     line(w.id) ? h("small", null, line(w.id)) : null);
-  };
 
   return Page({ id: "apps", open: appsOpen, title: () => t("mobile.apps"), close: () => setAppsOpen(false) },
     h("div", { class: "zm-apps-grid", role: "list" }, () => {
