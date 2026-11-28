@@ -3410,5 +3410,21 @@
  "widgets.mensajeria.kind_for_you": "For you",
  "widgets.mensajeria.unsend_on": "Delete on {platform} for everyone…",
  "widgets.mensajeria.send_by": "Send by {platform}",
- "widgets.mensajeria.yesterday_lc": "yesterday"
+ "widgets.mensajeria.yesterday_lc": "yesterday",
+ "widgets.mensajeria.att_gallery": "Gallery",
+ "widgets.mensajeria.att_camera": "Camera",
+ "widgets.mensajeria.att_file": "File",
+ "widgets.mensajeria.att_paste": "Paste",
+ "widgets.mensajeria.att_schedule": "Schedule",
+ "widgets.mensajeria.schedule_title": "Schedule send",
+ "widgets.mensajeria.schedule_to": "To {name} by {platform} · it leaves even if you close the app",
+ "widgets.mensajeria.sch_in_hour": "In 1 hour",
+ "widgets.mensajeria.sch_today_at": "Today {t}",
+ "widgets.mensajeria.sch_tomorrow": "Tomorrow 9:00",
+ "widgets.mensajeria.sch_go": "Schedule · {when}",
+ "widgets.mensajeria.n_scheduled": "{n} scheduled · {at}",
+ "widgets.mensajeria.see": "See",
+ "widgets.mensajeria.too_big": "Too large to send from here (max {mb} MB): {names}",
+ "widgets.mensajeria.retry": "Retry",
+ "widgets.mensajeria.edit": "Edit"
 }
