@@ -44,9 +44,10 @@ def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False) -> None:
     """Settle the card's outbox row for the send `ref` (V2-819). Never raises: bookkeeping is not the send."""
     try:
         from widgets.messages import sent as _sent
-        db = msgstore.load()
-        if _sent.outbox_settle(db, ref, ok, reason, retried=retried):
-            msgstore.save(db)
+        with msgstore.mutating():
+            db = msgstore.load()
+            if _sent.outbox_settle(db, ref, ok, reason, retried=retried):
+                msgstore.save(db)
     except Exception as e:  # noqa: BLE001
         logger.info(f"mensajeria: outbox row {ref} not settled ({type(e).__name__}: {e})")
 
@@ -55,9 +56,10 @@ def _settle_gone(ref, platform: str, chat_ids) -> None:
     """Cross the chats a connector says are gone off the outbox row of the order `ref`. Never raises."""
     try:
         from widgets.messages import sent as _sent
-        db = msgstore.load()
-        if _sent.outbox_gone(db, ref, platform, chat_ids):
-            msgstore.save(db)
+        with msgstore.mutating():
+            db = msgstore.load()
+            if _sent.outbox_gone(db, ref, platform, chat_ids):
+                msgstore.save(db)
     except Exception as e:  # noqa: BLE001
         logger.info(f"mensajeria: outbox row {ref} not crossed off ({type(e).__name__}: {e})")
 
@@ -83,7 +85,7 @@ def _offer_after_failure(ev: dict) -> list[str]:
     try:
         from widgets import directory
         from widgets.messages import sent as _sent
-        from ..outbound import targets
+        from widgets.messages.outbound import targets
         ev = ev if isinstance(ev, dict) else {}
         plat = str(ev.get("platform") or "").strip().lower()
         cid = str(ev.get("contactId") or "").strip()
@@ -91,16 +93,17 @@ def _offer_after_failure(ev: dict) -> list[str]:
             or directory.find_by_channel(plat, ev.get("chatId") or ev.get("to"))
         if not contact:
             return []
-        db = msgstore.load()
-        alts = targets.alternatives(contact, targets.connected_platforms(db), directory, but=plat)
-        if not alts:
-            return []
-        ref = str(ev.get("ref") or "")
-        for r in db.get("outbox") or []:
-            if isinstance(r, dict) and ref and r.get("ref") == ref:
-                r["offer"] = list(alts)
-                msgstore.save(db)
-                break
+        with msgstore.mutating():
+            db = msgstore.load()
+            alts = targets.alternatives(contact, targets.connected_platforms(db), directory, but=plat)
+            if not alts:
+                return []
+            ref = str(ev.get("ref") or "")
+            for r in db.get("outbox") or []:
+                if isinstance(r, dict) and ref and r.get("ref") == ref:
+                    r["offer"] = list(alts)
+                    msgstore.save(db)
+                    break
         name = str(contact.get("name") or ev.get("name") or "")
         chans = ", ".join(targets.label(p) for p in alts)
         from .. import owner as _f            # the facade: a patch on `owner._note` governs this line too

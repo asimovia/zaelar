@@ -94,7 +94,7 @@ def test_a_first_name_is_asked_with_the_one_he_talks_to_first(world):
     d.store.save(d.WIDGET_ID, db)
     hits = dr.resolve("Unai")
     assert _names(hits) == ["Unai Sabater", "Unai Elastic"], "two he wrote to this week: a question among them only"
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     t = targets.resolve_target({"contact": "Unai", "text": "¿has probado Zaelar?"})
     assert t["ok"] is False and t["candidates"] == ["Unai Sabater", "Unai Elastic"]
     assert "WhatsApp, hace 2 días" in t["error"]
@@ -125,7 +125,7 @@ def test_the_same_in_english_on_another_channel(world):
     d, dr = world
     _put(d, {"name": "Rowan Ferrer", "channels": _talked(4, "telegram")},
          {"name": "Rowan Lee", "channels": _talked(1, "telegram")})
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     t = targets.resolve_target({"contact": "Rowan", "text": "running late"})
     assert t["candidates"] == ["Rowan Lee", "Rowan Ferrer"] and "Telegram, ayer" in t["error"]
     db = d.load_db()

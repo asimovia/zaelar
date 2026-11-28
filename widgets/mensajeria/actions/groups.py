@@ -251,8 +251,8 @@ def _a_hide(action, payload) -> dict:
 # lives once in `.policy`, the same one notify.surface consults.
 def _a_set_notify(action, payload) -> dict:
     platform = payload.get("platform")
-    if platform not in _d._PLATFORMS:
-        return {"ok": False, "error": f"platform must be one of {_d._PLATFORMS}"}
+    if platform not in _d._platforms():
+        return {"ok": False, "error": f"platform must be one of {_d._platforms()}"}
     from widgets.messages.policy import set_policy
     db = _d.load_db()
     try:

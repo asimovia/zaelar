@@ -4,7 +4,12 @@
 # connectors/messaging/store.py). The widget is the face; connectors are the engines. One list for all platforms.
 #
 # Widget contract: data.py is stdlib-only plus the `widgets` package for isolation, so it does NOT import
-# `connectors`. It uses `widgets.store` directly on the same file/id as the connector. view_data never raises. The
+# `connectors`. The send machinery and the store's shape are the shared `widgets/messages/` package (V2-955 M2a):
+# on every path that has a card, the platforms are that card's (`widgets/messages/card.Card`); only the card-less
+# path (the core readers, the empty store shape) reads the connectors' declaration, lazily, and an unreadable one
+# leaves the stored shape and never raises into view_data. What a platform can do is read through ONE reader,
+# `connectors/catalog.abilities`, behind `widgets/messages/abilities.of`. It uses `widgets.store` on the same file/id
+# as the connector. view_data never raises. The
 # operator's actions enqueue the key, including `platform`, into `pending_read`; the correct connector drains it and
 # marks the message read in its app. A platform failure does not bring down another platform or voice.
 #
@@ -14,8 +19,9 @@ from .. import store
 from . import chatlist as _chatlist
 from widgets.messages import media as _media
 from widgets.messages import drafts as _drafts
-from . import held as _held
-from . import outbound as _outbound
+from widgets.messages import held as _held
+from widgets.messages import outbound as _outbound
+from . import forward_files as _forward_files
 from widgets.messages import sent as _sent
 from . import groups as _groups
 from widgets.messages import names as _names   # V2-819: one resolver names every conversation the card shows
@@ -29,9 +35,9 @@ from .timing import (  # noqa: E402,F401 — V2-778 F1: moved, imported back und
     _COMPOSE_BASE_S, _COMPOSE_LINGER_S, _COMPOSE_MAX_S, _COMPOSE_PER_CHAR_S, _VIEW_TTL_S, _compose_seconds,
     _composing, _email_signature, _fresh_view, _push_view)
 
-# The store shape (id, platforms, empty/reset state, load, the numbered list) lives in shape.py.
-from .shape import (  # noqa: F401 — re-exported under their names
-    WIDGET_ID, _PLATFORMS, _empty, blank, load_db, _renumber, _key, _visible_items)
+# The one store's shape (id, platforms, empty/reset state, load, the numbered list) is shared: widgets/messages/shape.py.
+from widgets.messages.shape import (  # noqa: F401 — re-exported under their names
+    WIDGET_ID, _platforms, _empty, blank, load_db, _renumber, _key, _visible_items)
 
 # Which platforms can go BACK and fetch older messages (V2-546) — a statement about each transport: MTProto and IMAP
 # serve history from the server; WhatsApp asks its phone and may honestly come back empty. Outside it: no button.
@@ -132,8 +138,8 @@ def view_data(q: str = "") -> dict:
         "email_signature": _email_signature(),
         # His per-platform lens criteria and, per platform that has one, the matching conversations (V2-624).
         # Both empty unless he set something.
-        "lens_criteria": {p: c for p in _PLATFORMS if (c := _criteria_for(db, p))},
-        "activity_chats": [row for p in _PLATFORMS if (c := _criteria_for(db, p))
+        "lens_criteria": {p: c for p in _platforms() if (c := _criteria_for(db, p))},
+        "activity_chats": [row for p in _platforms() if (c := _criteria_for(db, p))
                            for row in _activity_chats(db, p, c["window_h"])],
         # A message to a person, being written on screen right now (see `_COMPOSE_*`): the card types it into
         # that conversation's box and presses send at `send_at`, the moment the queued order is released.

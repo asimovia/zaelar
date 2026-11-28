@@ -14,5 +14,9 @@
     "gmail",
     "outlook",
     "imap"
-  ]
+  ],
+  "abilities": {
+    "address": "^[^@\\s]+@[^@\\s.]+\\.[^@\\s]+$",
+    "label_is_common_noun": "email"
+  }
 }

@@ -5,7 +5,7 @@
 import time
 
 from .. import store
-from .shape import WIDGET_ID, load_db
+from widgets.messages.shape import WIDGET_ID, load_db
 
 
 _BRING_BACK_MAX = 2

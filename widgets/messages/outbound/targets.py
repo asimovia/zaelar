@@ -1,4 +1,4 @@
-"""widgets/mensajeria/outbound/targets.py — WHO a send goes to: the conversation a reply answers, the person a new
+"""widgets/messages/outbound/targets.py — WHO a send goes to: the conversation a reply answers, the person a new
 message is for (resolved through `widgets/directory.py`, refused when in doubt), and the one message he points at.
 """
 from __future__ import annotations
@@ -11,17 +11,32 @@ from widgets.messages import thread as _th
 from ..words import say as _say
 from . import several as _several
 
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
-
-#: Kept in step with `widgets/directory.PLATFORMS` — this widget's three channels.
-PLATFORMS = ("whatsapp", "telegram", "email")
-
-_LABEL = {"whatsapp": "WhatsApp", "telegram": "Telegram"}
+def platforms(card=None) -> tuple:
+    """The platforms a send may take: the card's, or every platform the store declares (a caller with no card)."""
+    from ..card import platforms_of
+    return platforms_of(card)
 
 
 def label(platform: str) -> str:
+    """How a platform is named to him: its catalogue label (a brand), or — for one whose name is a common noun, not a
+    brand (`abilities.label_is_common_noun`) — that noun in his language, said through the `<platform>_word` key."""
+    from .. import abilities
     p = str(platform or "").strip().lower()
-    return _LABEL.get(p) or (_say("email_word", "email") if p == "email" else str(platform or ""))
+    ab = abilities.of(p)
+    if ab.get("label_is_common_noun"):
+        return _say(f"{p}_word", str(ab["label_is_common_noun"]))
+    return str(ab.get("label") or platform or "")
+
+
+def _address_platform(who: str, card=None) -> str:
+    """The platform whose DECLARED address pattern this text is (`abilities.address`): a complete way to reach
+    somebody said out loud. '' when it is none."""
+    from .. import abilities
+    for p in platforms(card):
+        pat = abilities.of(p).get("address")
+        if pat and re.match(str(pat), who):
+            return p
+    return ""
 
 
 def _directory():
@@ -39,7 +54,7 @@ def resolve_reply_target(db: dict, n=None, mid: str | None = None) -> dict | Non
     `n`/`messageId` resolve against the flat renumbered list (an ITEM, as in read/dismiss/archive/trash/hide, never
     a `_group_chats` row). With NEITHER and a thread open, it is the conversation itself: «the person I'm talking
     to», not a specific past message."""
-    from .. import data as _d
+    from .. import shape as _d
     if n is not None or mid:
         # Renumber first: a stored item carries no `n` until `_renumber` assigns it, so a bare `n` would never resolve.
         items = _d._renumber(db.get("items", []))
@@ -103,15 +118,16 @@ def connected_platforms(db: dict | None = None) -> set[str] | None:
     connected — an order queued there would wait on a loop that never drains it."""
     try:
         if db is None:
-            from .. import data as _d
+            from .. import shape as _d
             db = _d.load_db()
         plats = (db or {}).get("platforms")
         if not isinstance(plats, dict):
             return None
-        up = {p for p in PLATFORMS if str((plats.get(p) or {}).get("status") or "") == "connected"}
+        known = platforms()
+        up = {p for p in known if str((plats.get(p) or {}).get("status") or "") == "connected"}
         if up:
             return up
-        return set() if all((plats.get(p) or {}).get("reported") for p in PLATFORMS) else None
+        return set() if all((plats.get(p) or {}).get("reported") for p in known) else None
     except Exception as e:  # noqa: BLE001 — unknown is not «down»: the usual choice stands
         import logging
         logging.getLogger("zaelar.widgets.mensajeria").debug(f"targets: link state unreadable: {e!r}")
@@ -176,16 +192,15 @@ def _apart(c: dict, d) -> str:
     return str(c.get("city") or "")
 
 
-def resolve_target(payload: dict | None = None) -> dict:
+def resolve_target(payload: dict | None = None, card=None) -> dict:
     """WHO this is going to and HOW. Returns `{"ok": True, ...}` with the target, or `{"ok": False, "error"}`
     carrying a sentence that says what is missing — never a guess, never the first of several matches."""
     payload = payload or {}
     text = str(payload.get("text") or "").strip()
     who = str(payload.get("contact") or payload.get("to") or "").strip()
     want = str(payload.get("channel") or payload.get("platform") or "").strip().lower()
-    if want and want not in PLATFORMS:
-        return {"ok": False, "error": f"no reconozco el canal «{want}» — send_to admite whatsapp, telegram "
-                                      f"o email"}
+    if want and want not in platforms(card):
+        return {"ok": False, "error": f"no reconozco el canal «{want}» — send_to admite {', '.join(platforms(card))}"}
     if not text and not payload.get("files") and "attach_from" not in payload:   # a photo alone is a message
         return {"ok": False, "error": "no me ha llegado el mensaje — vuelve a llamar a send_to con `text` "
                                       "(lo que hay que decirle), sin volver a preguntárselo al operador si "
@@ -193,7 +208,7 @@ def resolve_target(payload: dict | None = None) -> dict:
     if not who:
         # V2-851 F5b — a missing recipient is a missing FACT (consent V2-712: ask for the fact, never guess): `needs` +
         # `slot` make it ASK_FACT, so the row waits on the question and his answer fills `contact`.
-        return {"ok": False, "say": "widgets.mensajeria.refusal_who_to", "needs": ["contact"], "slot": "contact",
+        return {"ok": False, "say": "widgets.messages.refusal_who_to", "needs": ["contact"], "slot": "contact",
                 "error": "no me ha llegado a quién — vuelve a llamar a send_to con `contact` "
                          "(el nombre tal y como lo dijo el operador)"}
 
@@ -205,31 +220,31 @@ def resolve_target(payload: dict | None = None) -> dict:
     cid = str(payload.get("contact_id") or "").strip()
     chat = str(payload.get("chat_id") or "").strip()
     if chat and want and not cid:    # a conversation already chosen by its id: that chat, as it is —
-        from .. import chatlist, data as _md    # only when the card knows it on THAT platform
+        from .. import shape as _md    # only when the card knows it on THAT platform
         db = _md.load_db()
-        known = chatlist.row(db, want, chat) or _th._thread(db, want, chat, create=False) or any(
+        known = _md.chat_row(db, want, chat) or _th._thread(db, want, chat, create=False) or any(
             str(it.get("platform")) == want and str(it.get("chatId")) == chat for it in db.get("items") or [])
         if not known:
-            return {"ok": False, "say": "widgets.mensajeria.refusal_unknown_person",
+            return {"ok": False, "say": "widgets.messages.refusal_unknown_person",
                     "error": f"there is no {want} conversation with id {chat}"}
         return {"ok": True, "platform": want, "to": chat, "chatId": chat, "name": who or chat, "contactId": "",
                 "known": False}
     if cid:      # the person was already chosen: that row, never the name read again
         hits = [c for c in d._contacts() if str(c.get("id") or "") == cid]
         if not hits:
-            return {"ok": False, "say": "widgets.mensajeria.refusal_unknown_person",
+            return {"ok": False, "say": "widgets.messages.refusal_unknown_person",
                     "error": f"the contact chosen for «{who}» is no longer in the directory"}
     elif rel:
         hits = d.by_relation(rel)
         if not hits:
             d.asked(who, [], rel)
-            return {"ok": False, "say": "widgets.mensajeria.refusal_who_is_relation", "relation": rel,
+            return {"ok": False, "say": "widgets.messages.refusal_who_is_relation", "relation": rel,
                     "error": f"no sé todavía quién es «{who}» ({rel}) en sus contactos — PREGÚNTASELO al operador y "
                              f"vuelve a llamar a send_to con el nombre de esa persona; nunca elijas un contacto porque "
                              f"su nombre lleve esa palabra."}
     else:
         from . import in_front               # the conversation he has open is the first reading of the name
-        from .. import data as _d
+        from .. import shape as _d
         front = in_front.named(_d.load_db(), who, want, d) or {}
         if front.get("ok"):
             return front
@@ -245,7 +260,7 @@ def resolve_target(payload: dict | None = None) -> dict:
         # The ambiguity is the answer: asking which one costs a turn, writing to the wrong person costs
         # something that cannot be taken back (the `refs.py` doctrine, at the one door where it is final).
         # V2-851: `slot` + `candidates` make it a consent ASK_WHICH — the row waits and his choice fills `contact`.
-        return {"ok": False, "say": "widgets.mensajeria.refusal_which_person", "candidates": [c.get("name") for c in top],
+        return {"ok": False, "say": "widgets.messages.refusal_which_person", "candidates": [c.get("name") for c in top],
                 "slot": "contact",
                 "say_args": {"names": names},          # V2-850: the question he hears names the closest ones
                 "error": f"tengo {len(hits)} contactos que encajan con «{who}»: {names}{more}. "
@@ -253,18 +268,18 @@ def resolve_target(payload: dict | None = None) -> dict:
                          f"con el nombre completo."}
     if not hits:
         # No contact — an ADDRESS said out loud is still a complete way to reach somebody.
-        if _EMAIL_RE.match(who) and want in ("", "email"):
-            return {"ok": True, "platform": "email", "to": who, "chatId": who, "name": who,
+        if (addr := _address_platform(who, card)) and want in ("", addr):
+            return {"ok": True, "platform": addr, "to": who, "chatId": who, "name": who,
                     "contactId": "", "known": False}
         near = _near_recipient(who)
         d.asked(who, near, rel)
         if near:
             names = " · ".join(str(c.get("name") or "") for c in near[:3])
-            return {"ok": False, "near": [c.get("name") for c in near[:3]], "say": "widgets.mensajeria.refusal_near_name",
+            return {"ok": False, "near": [c.get("name") for c in near[:3]], "say": "widgets.messages.refusal_near_name",
                     "error": f"no tengo a nadie que se llame exactamente «{who}»; el más parecido es {names}. "
                                f"PREGÚNTALE al operador si es ese y vuelve a llamar con el nombre exacto — "
                                f"nunca se escribe a alguien por parecido."}
-        return {"ok": False, "say": "widgets.mensajeria.refusal_unknown_person", "error": f"no tengo a «{who}» en el directorio. Si el operador te ha dado su "
+        return {"ok": False, "say": "widgets.messages.refusal_unknown_person", "error": f"no tengo a «{who}» en el directorio. Si el operador te ha dado su "
                                       f"teléfono, su usuario o su correo, guárdalo primero con "
                                       f"contactos/add_contact (o set_channel) y vuelve a intentarlo; si no, "
                                       f"pregúntaselo."}
@@ -286,14 +301,14 @@ def resolve_target(payload: dict | None = None) -> dict:
         if want:
             tail = (f"lo que sí tengo suyo es {', '.join(label(p) for p in have)}"
                     if have else "no tengo ningún canal suyo")
-            return {"ok": False, "say": "widgets.mensajeria.refusal_no_channel", "error": f"no tengo el {label(want)} de {name} — {tail}. Pregúntale al "
+            return {"ok": False, "say": "widgets.messages.refusal_no_channel", "error": f"no tengo el {label(want)} de {name} — {tail}. Pregúntale al "
                                           f"operador el dato que falta y guárdalo con contactos/set_channel."}
         if have:
-            return {"ok": False, "say": "widgets.mensajeria.refusal_which_channel", "slot": "channel", "candidates": have,
+            return {"ok": False, "say": "widgets.messages.refusal_which_channel", "slot": "channel", "candidates": have,
                     "error": f"{name} tiene varios canales ({', '.join(label(p) for p in have)}) "
                                           f"y ninguno marcado como preferido. PREGÚNTALE al operador por cuál "
                                           f"le escribe y vuelve a llamar a send_to con `channel`."}
-        return {"ok": False, "say": "widgets.mensajeria.refusal_no_channel", "error": f"no tengo ninguna forma de escribir a {name}: ni teléfono, ni usuario "
+        return {"ok": False, "say": "widgets.messages.refusal_no_channel", "error": f"no tengo ninguna forma de escribir a {name}: ni teléfono, ni usuario "
                                       f"de Telegram, ni correo. Pregúntaselo al operador y guárdalo con "
                                       f"contactos/set_channel."}
 
@@ -317,7 +332,7 @@ def describe(payload: dict | None = None) -> dict:
 def _message_ref(db: dict, ref: dict) -> dict | None:
     """ONE message the operator points at: `n` of the list on screen, a `messageId`, or — with neither — the
     last message received in the conversation that is OPEN (what «this email» means). Its item or thread row."""
-    from .. import data as _d
+    from .. import shape as _d
     ref = ref if isinstance(ref, dict) else {}
     n, mid = ref.get("n"), str(ref.get("messageId") or "").strip()
     who = str(ref.get("from") or "").strip().lower()

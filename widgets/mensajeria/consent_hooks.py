@@ -3,9 +3,9 @@
 # the held row an order confirms, the channel that refines a send's class, the rows held for his word, a text that
 # belongs on one of them, and what the card sent lately. Each hook never raises.
 #
-from . import held as _held
-from . import outbound as _outbound
-from .shape import load_db
+from widgets.messages import held as _held
+from widgets.messages import outbound as _outbound
+from widgets.messages.shape import load_db
 
 
 # ── V2-800 · the consent rule's two hooks (`consent_scope` read by `nucleo/acts/act_policy.py`, same shape as the agenda's) ─────────

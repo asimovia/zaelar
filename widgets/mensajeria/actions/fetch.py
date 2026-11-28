@@ -151,7 +151,7 @@ def unsent(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
         t = {"platform": str(a.get("platform") or ""), "chatId": str(a.get("chatId") or ""), "name": ""}
         if not t["chatId"]:
             return None, {"ok": False, "error": "unsend needs `contact`: whose chat the message is in",
-                          "needs": ["contact"], "slot": "contact", "say": "widgets.mensajeria.refusal_who_to"}
+                          "needs": ["contact"], "slot": "contact", "say": "widgets.messages.refusal_who_to"}
     plat = str(t.get("platform") or "")
     if plat not in _UNSEND_PLATFORMS:
         return None, {"ok": False, "error": "unsupported", "message": _say(

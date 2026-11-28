@@ -103,7 +103,7 @@ def _send_or_forward(action: str, payload: dict) -> dict | None:
         named = str(payload.get("channel") or payload.get("platform") or "").strip().lower()
         payload = {**{k: v for k, v in payload.items() if k not in ("channel", "platform")},
                    "contact": payload.get("contact") or payload.get("to"), **({"channel": named} if named else {})}
-        if (no_files := _d._outbound.forward_without_files(_d.load_db(), payload)):
+        if (no_files := _d._forward_files.forward_without_files(_d.load_db(), payload)):
             return no_files
     t = _d._outbound.resolve_target(payload)
     if not t.get("ok"):

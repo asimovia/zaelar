@@ -14,7 +14,7 @@ Loaded by the interpreter (`sitecustomize`) because the battery puts this folder
      mail, in the normalised shape of `connectors/email/mailbox/parse.py`), then renames it `*.done`.
 
 Why the real platform names and not a `loopback` platform: the outbound door accepts only the platforms it declares
-(`widgets/mensajeria/outbound/targets.PLATFORMS`, `widgets/directory.PLATFORMS`), and adding one is product code. The
+(`widgets/messages/outbound/targets.PLATFORMS`, `widgets/directory.PLATFORMS`), and adding one is product code. The
 sandbox runs with every real connector OFF (`TG_ENABLED=0`, `EMAIL_ENABLED=0`, its own session dirs, an empty
 connector store), so nothing else in the process consumes these orders and nothing can reach a real account: this
 module is the only reader of `msg.send` there.

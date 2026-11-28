@@ -5,7 +5,7 @@ and the row ended `failed`. Consent doctrine (V2-712): a missing fact → ask fo
 a missing recipient with `needs` + `slot` (ASK_FACT), so the inline door's asker makes the row wait on «who?» and his
 answer fills `contact` on the retained act.
 
-Disarm: drop `needs`/`slot` from the no-recipient refusal in `widgets/mensajeria/outbound/targets.py` → red.
+Disarm: drop `needs`/`slot` from the no-recipient refusal in `widgets/messages/outbound/targets.py` → red.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from memory import tasks_store as ts
 from nucleo import consent
 from nucleo.circuit import asker
 from nucleo.request import inline_ask
-from widgets.mensajeria.outbound import targets
+from widgets.messages.outbound import targets
 
 ACT = {"text": "I'll be ten minutes late"}
 
@@ -46,7 +46,7 @@ def fresh(tmp_path, monkeypatch):
 @pytest.mark.parametrize("payload", [ACT, {**ACT, "contact": "  "}, {**ACT, "channel": "email"}])
 def test_a_send_to_nobody_is_an_ask_for_the_fact(payload):
     res = targets.resolve_target(payload)
-    assert res["ok"] is False and res["say"] == "widgets.mensajeria.refusal_who_to"
+    assert res["ok"] is False and res["say"] == "widgets.messages.refusal_who_to"
     assert inline_ask.verdict_of(res) == {"verdict": consent.ASK_FACT, "slot": "contact", "candidates": []}
 
 

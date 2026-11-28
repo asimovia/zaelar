@@ -6,7 +6,10 @@
 # Same door for the pages he asks for afterwards: older messages of a chat and the chat list itself.
 import time
 
+from .door import locked
 
+
+@locked
 def record_outbound(platform: str, chat_id, msg: dict, name: str = "") -> dict:
     """A message the OPERATOR sent — from his real app, or from here. It joins the conversation and NEVER the
     inbox: his own words are context, not something demanding his attention.
@@ -31,6 +34,7 @@ def record_outbound(platform: str, chat_id, msg: dict, name: str = "") -> dict:
     return _svc.save(db)
 
 
+@locked
 def apply_external_read(platform: str, chat_id, upto_ts: float | None = None, ids=None) -> dict:
     """The operator read this chat somewhere else. Reflect it: clear its pending items and mark the conversation
     read up to that point. Like record_outbound, this does NOT enqueue mark-read — telling the app something it
@@ -70,6 +74,7 @@ def _clear_chat_items(db: dict, platform: str, chat_id, upto_ts: float | None = 
     return gone
 
 
+@locked
 def add_history(platform: str, chat_id, msgs: list[dict], complete: bool = False,
                 name: str = "", is_group=None) -> dict:
     """Older messages a connector fetched on demand ("load previous"). Prepends into the conversation and marks
@@ -99,6 +104,7 @@ _CHAT_FIELDS = ("name", "kind", "unread", "ts", "preview", "mediaType", "fromMe"
                 "forum", "lastId", "members", "created")   # `created`: when an order of his made this chat (its echo)
 
 
+@locked
 def add_chats(platform: str, ev: dict) -> dict:
     """Fold one page of a connector's chat list into `chat_index[platform]`.
 
@@ -183,6 +189,7 @@ def _follow_unread(db: dict, platform: str, chats: list) -> int:
     return gone
 
 
+@locked
 def drop_chats(platform: str, chat_ids) -> dict:
     """These chats are GONE from his account (he left the group and the chat was removed, `leave_group`): their row
     in the chat list, the conversation held here, its pending items and a chat open on screen leave the card."""
@@ -203,6 +210,7 @@ def drop_chats(platform: str, chat_ids) -> dict:
     return _svc.save(db)
 
 
+@locked
 def drop_message(platform: str, chat_id, message_id) -> dict:
     """ONE message is gone from its chat (deleted for everyone, `unsend`): it leaves the conversation held here and
     the pending items; the chat stays."""

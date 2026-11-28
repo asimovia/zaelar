@@ -2,7 +2,10 @@
 # REMOVES them in the same synchronous read-modify-write; a failed order is re-enqueued by its drainer.
 import time
 
+from .door import locked
 
+
+@locked
 def take_pending_history(platform: str | None = None) -> list[dict]:
     """Return (and REMOVE) 'load previous' orders enqueued by the widget: {platform, chatId, beforeTs, beforeId,
     limit}. Same drain contract as the other queues."""
@@ -21,6 +24,7 @@ def take_pending_history(platform: str | None = None) -> list[dict]:
     return mine
 
 
+@locked
 def take_pending_group() -> list[dict]:
     """Return (and REMOVE) group-creation orders enqueued by the widget's `create_group`."""
     if _svc.nothing_queued("pending_group"):     # INI-042 #34: an empty queue in an unchanged file is not re-read
@@ -33,6 +37,7 @@ def take_pending_group() -> list[dict]:
     return list(pending)
 
 
+@locked
 def take_pending_group_leave() -> list[dict]:
     """Return (and REMOVE) group-leave orders enqueued by the widget's `leave_group`: {platform, ref, chats}."""
     if _svc.nothing_queued("pending_group_leave"):     # INI-042 #34: an empty queue in an unchanged file is not re-read
@@ -45,6 +50,7 @@ def take_pending_group_leave() -> list[dict]:
     return list(pending)
 
 
+@locked
 def take_pending_chats() -> list[dict]:
     """Return (and REMOVE) chat-list page orders: {platform, before, limit}. Enqueued by the widget, published to
     `msg.chats` by the owner, served by that platform's connector."""
@@ -58,6 +64,7 @@ def take_pending_chats() -> list[dict]:
     return list(pending)
 
 
+@locked
 def take_pending_fetch() -> list[dict]:
     """Return (and REMOVE) platform-wide pull orders (V2-624): {platform, since_hours}. Enqueued by the
     widget's `fetch_now`, published to `msg.fetch` by the owner, served by that platform's connector."""
@@ -72,6 +79,7 @@ def take_pending_fetch() -> list[dict]:
 
 
 # ── pending_read drain by connectors ────────────────────────────────────────
+@locked
 def take_pending_read(platform: str | None = None) -> list[dict]:
     """Return (and REMOVE) pending_read keys; if `platform` is given, only its own. Each connector calls with its
     platform, marks read in its app, and if it fails, re-enqueues with requeue_pending_read()."""
@@ -89,6 +97,7 @@ def take_pending_read(platform: str | None = None) -> list[dict]:
     return mine
 
 
+@locked
 def take_pending_disposal(kind: str, platform: str | None = None) -> list[dict]:
     """Return (and REMOVE) pending archive/trash keys (V2-543). `kind` in ('archive','trash') → the store keys
     `pending_archive`/`pending_trash`, enqueued by the widget's actions and drained through the owner into the
@@ -109,6 +118,7 @@ def take_pending_disposal(kind: str, platform: str | None = None) -> list[dict]:
     return mine
 
 
+@locked
 def take_pending_reply(platform: str | None = None) -> list[dict]:
     """Return (and REMOVE) pending replies to send; if `platform` is given, only its own. Each send-capable connector
     (email today) calls with its platform, sends in its app, and if it fails, re-enqueues.
@@ -126,6 +136,7 @@ def take_pending_reply(platform: str | None = None) -> list[dict]:
     return mine
 
 
+@locked
 def take_pending_unread() -> list[dict]:
     """Return (and REMOVE) the keys to put back to unread in their app."""
     if _svc.nothing_queued("pending_unread"):     # INI-042 #34: an empty queue in an unchanged file is not re-read
@@ -138,6 +149,7 @@ def take_pending_unread() -> list[dict]:
     return mine
 
 
+@locked
 def take_pending_send(platform: str | None = None) -> list[dict]:
     """Return (and REMOVE) pending sends to a PERSON (V2-683) — the sibling of `take_pending_reply` for the
     orders that OPEN a conversation instead of answering one. Each order:
@@ -176,6 +188,7 @@ def next_held_until(now: float | None = None) -> float | None:
     return min(ahead) if ahead else None
 
 
+@locked
 def take_control() -> list[dict]:
     """Return (and REMOVE) control orders enqueued by the WIDGET (connect/disconnect). Drained by the supervisor.
     Each order: {platform, cmd:"connect"|"disconnect", api_id?, api_hash?, forget?}. Removing them from the store
@@ -190,6 +203,7 @@ def take_control() -> list[dict]:
     return cmds
 
 
+@locked
 def requeue_pending_read(keys: list[dict]) -> dict:
     """Re-enqueue keys whose mark-read failed (retry on the next tick). Idempotent."""
     if not keys:

@@ -22,6 +22,8 @@
 import os
 import time
 
+from connectors.messaging.store.door import locked, mutating  # noqa: F401 — the one store's door (V2-955)
+
 WIDGET_ID = "mensajeria"
 PLATFORMS = ("whatsapp", "telegram", "email")  # email: V2-051 (IMAP/SMTP, same unified shape)
 _RANK = {"alta": 0, "media": 1, "baja": 2}
@@ -135,6 +137,7 @@ def _key(it: dict) -> dict:
 
 
 # ── Writes by connectors ────────────────────────────────────────────────────
+@locked
 def set_platform_status(platform: str, status: str, qr=None, detail=None) -> dict:
     """Link state for ONE platform (off | no_creds | starting | connecting | connected | error). `qr` is a PNG
     data-URI or None. `detail` = HUMAN message for the user (what is happening or why it failed) — the widget shows
@@ -150,7 +153,8 @@ def set_platform_status(platform: str, status: str, qr=None, detail=None) -> dic
     return save(db)
 
 
-def upsert_items(platform: str, new_items: list[dict]) -> dict:
+@locked
+def _upsert(platform: str, new_items: list[dict]):
     """Add already-triaged items from `platform` to the common list (dedupe by (platform, messageId)) and re-sort by
     urgency. Normalize from the raw triage verdict (senderName/chatName) to the store shape. Skip items from muted
     channels (muted_channels) so they never enter the store."""
@@ -228,7 +232,16 @@ def upsert_items(platform: str, new_items: list[dict]) -> dict:
     db["taken"] = ([str(k) for k in (db.get("taken") or [])]
                    + [_taken_key(platform, e.get("messageId")) for e in fresh])[-TAKEN_CAP:]
     db["updated"] = _now()
-    out = save(db)     # UI SSE intact: the per-widget store still sends the face
+    return save(db), fresh     # UI SSE intact: the per-widget store still sends the face
+
+
+def upsert_items(platform: str, new_items: list[dict]) -> dict:
+    """New messages of one platform into the store, as ONE locked read-modify-write; the copies (memory, archive,
+    directory) are made after the lock is let go, so a slow copy never holds back a card's action."""
+    res = _upsert(platform, new_items)
+    if not isinstance(res, tuple):
+        return res
+    out, fresh = res
     _to_memory(fresh)  # ALSO, durable content goes to central memory (brain recall)
     _to_archive(fresh)  # AND the canonical communications log (V2-628) — the only copy that does not expire
     _to_directory(platform, fresh)   # AND the contact learns the channel he wrote from (V2-683)
@@ -236,6 +249,7 @@ def upsert_items(platform: str, new_items: list[dict]) -> dict:
 
 
 # ── Operator actions (widget / voice) ───────────────────────────────────────
+@locked
 def clear() -> dict:
     """Mark EVERYTHING visible as read (enqueue each key with its platform) and clear the list."""
     db = load()

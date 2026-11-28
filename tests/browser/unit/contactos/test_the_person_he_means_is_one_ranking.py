@@ -163,7 +163,7 @@ def test_the_act_keeps_who_it_can_reach(world):
 def test_the_send_door_mails_only_who_has_an_address(world):
     d, _dr = world
     _put(d, SPANISH)
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     t = targets.resolve_target({"contact": "Leire Salinas", "channel": "email", "text": "hola"})
     assert t["ok"] is True and t["to"] == "leire.se@example.org", t
 

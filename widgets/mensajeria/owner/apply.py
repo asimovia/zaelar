@@ -82,13 +82,14 @@ class _Apply:
         """Once an hour: downloaded media older than the operator's window leaves this device (media.py)."""
         from widgets import store as _wstore
         from widgets.messages import media as _media
-        db = msgstore.load()
-        if not _media.due(db):
-            return
-        from connectors.messaging import history as _history     # V2-936: the declared disk budget for media
-        folder = _wstore.data_dir("mensajeria")
-        res = _media.sweep(db, folder, budget=_history.media_budget_bytes(folder))
-        msgstore.save(db)
+        with msgstore.mutating():
+            db = msgstore.load()
+            if not _media.due(db):
+                return
+            from connectors.messaging import history as _history     # V2-936: the declared disk budget for media
+            folder = _wstore.data_dir("mensajeria")
+            res = _media.sweep(db, folder, budget=_history.media_budget_bytes(folder))
+            msgstore.save(db)
         if res["files"] or res["messages"]:
             logger.info(f"mensajeria: media past {_media.days(db)} d or over its disk budget removed — {res['files']} file(s), "
                         f"{res['bytes'] / 1e6:.0f} MB, {res['messages']} message(s) now point to the phone")
@@ -159,12 +160,13 @@ class _Apply:
         if not events:
             return
         from .. import mailbox as _mbx
-        db = msgstore.load()
-        for ev in events:
-            _mbx.fold(db, ev)
-            if ev.get("error"):
-                logger.warning(f"mensajeria: mail folder {ev.get('folder')!r} answered with {ev['error']}")
-        msgstore.save(db)
+        with msgstore.mutating():
+            db = msgstore.load()
+            for ev in events:
+                _mbx.fold(db, ev)
+                if ev.get("error"):
+                    logger.warning(f"mensajeria: mail folder {ev.get('folder')!r} answered with {ev['error']}")
+            msgstore.save(db)
 
     def _apply_status(self) -> None:
         """Reflect pending connector.status events into the UI store; the owner is the only writer."""

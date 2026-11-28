@@ -56,7 +56,10 @@ def check(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
     platform = str(target.get("platform") or "")
     status = str(((db.get("platforms") or {}).get(platform) or {}).get("status") or "off")
     if status != "connected":
-        label = {"whatsapp": "WhatsApp", "telegram": "Telegram"}.get(platform) or (_say("email_channel", "Email") if platform == "email" else platform)
+        label = _d._outbound.label(platform)
+        from widgets.messages import abilities as _ab
+        if _ab.of(platform).get("label_is_common_noun"):   # no brand: the card's own way to open a sentence with it
+            label = _say(f"{platform}_channel", label[:1].upper() + label[1:])
         return None, {"ok": False, "error": "not_connected",
                       "message": _say("not_connected_now", "{channel} is not connected right now, so nothing was sent.", channel=label)}
     return target, None
@@ -102,7 +105,7 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
     other action is answered by `answers.answer_action`, unchanged."""
     p = payload or {}
     his_send = bool(str(p.get("ref") or "").strip()) and (is_card_send(p) or (action == "compose" and p.get("send")))
-    if (held := _d._outbound.lane.early(action, payload, sends=his_send)) is not None:
+    if (held := _d._outbound.lane.early(action, payload, card_id=_d.WIDGET_ID, sends=his_send)) is not None:
         return held                          # an act that would queue an order the exit holds: answered now
     if action == "send_draft" and is_card_send(payload or {}):
         _target, refusal = check(_d.load_db(), payload or {})

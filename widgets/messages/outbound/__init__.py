@@ -1,4 +1,4 @@
-"""widgets/mensajeria/outbound/ — writing to a PERSON who has not written to us (V2-683), besides answering one.
+"""widgets/messages/outbound/ — writing to a PERSON who has not written to us (V2-683), besides answering one.
 
 Resolve WHO and by WHICH channel (answered by `widgets/directory.py`), refuse when either is in doubt, and hand the
 order to the SAME queue → bus → connector seam a reply travels; each connector keeps its own tested send.
@@ -13,10 +13,9 @@ from __future__ import annotations
 # Two concerns, re-exported here under their names: `targets` (WHO a send goes to) and `queue` (putting it in the
 # store's outbound queue, with the files it carries).
 from .targets import (  # noqa: F401
-    _EMAIL_RE, PLATFORMS, _LABEL, label, _directory, resolve_reply_target, _resolve_recipient, _near_recipient,
+    platforms, label, _address_platform, _directory, resolve_reply_target, _resolve_recipient, _near_recipient,
     _one_mailbox, resolve_target, describe, _message_ref)
 from .queue import (  # noqa: F401
-    enqueue_reply, new_ref, ref_for, _MAILBOX_FILES, _MAILBOX_MAX_ASKS, _mailbox_files, _mail_identities, attachments_of,
-    forward_without_files, enqueue, same_send_s, _send_key, _file_key, just_sent)
+    enqueue_reply, new_ref, ref_for, enqueue, same_send_s, _send_key, _file_key, just_sent)
 from . import lane  # noqa: F401,E402 — who asked for a send, from the door that took it to the queue
 from .lane import Held  # noqa: F401,E402

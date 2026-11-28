@@ -1,4 +1,4 @@
-"""widgets/mensajeria/outbound/several.py — a send whose words name several people goes to none of them (V2-950 S0).
+"""widgets/messages/outbound/several.py — a send whose words name several people goes to none of them (V2-950 S0).
 
 The resolver peels decoration off his words (`textmatch.spans`) and the first span that resolves wins, so «Quinn y
 Rowan», «Quinn Ferrer Soler, Rowan Pike» or a list became Quinn alone and Rowan was dropped in silence. Here each word
@@ -25,6 +25,6 @@ def refusal(who: str, hits: list[dict], d) -> dict | None:
     if not (also := others_named(who, hits, d)):
         return None
     people = [str(x.get("name") or "") for x in [hits[0], *also]]
-    return {"ok": False, "say": "widgets.mensajeria.refusal_several_people", "say_args": {"names": ", ".join(people)},
+    return {"ok": False, "say": "widgets.messages.refusal_several_people", "say_args": {"names": ", ".join(people)},
             "people": people, "error": f"several_people — «{who}» nombra a varias personas ({', '.join(people)}): "
                                        f"send_to lleva UNA; llama a send_to una vez por cada una, con el mismo texto."}

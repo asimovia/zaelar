@@ -131,4 +131,4 @@ def _notify_policy_view(db: dict) -> dict:
     full platform set, so a reader never has to guess what an absent entry means."""
     from widgets.messages.policy import policy_for
     from .. import data as _d          # `_PLATFORMS` lives with the store shape, not with the views
-    return {p: policy_for(db, p) for p in _d._PLATFORMS}
+    return {p: policy_for(db, p) for p in _d._platforms()}

@@ -20,8 +20,8 @@ _SPANISH = re.compile(r"[áéíóúñ¿¡]|\b(está|hay|ningún|ninguna|dime|aho
                       r"necesita|llamar|pásame|todavía|sin|dónde|cuál|qué)\b", re.I)
 
 #: What each app still holds (2026-11-13). Lower a number when you translate; never raise one.
-LEFT = {"agenda": 26, "archivos": 8, "contactos": 35, "documento": 7, "imagenes": 3, "mensajeria": 41,
-        "(widgets)": 7}
+LEFT = {"agenda": 26, "archivos": 8, "contactos": 35, "documento": 7, "imagenes": 3, "mensajeria": 23,
+        "messages": 9, "(widgets)": 7}   # 2026-11-28 V2-955 M2a-2: nine moved with the send machinery to widgets/messages
 
 
 def _census() -> dict[str, int]:

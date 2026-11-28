@@ -20,7 +20,7 @@ CARD = ENGINE / "widgets" / "mensajeria"
 ])
 def test_a_send_on_a_channel_that_is_down_is_refused_and_offered_in_his_language(monkeypatch, code, down, offer):
     from i18n import runtime as rt
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     monkeypatch.setattr(rt, "active_code", lambda: code)
     out = targets.channel_down("Marta", "whatsapp", ["telegram"])
     assert out["error"] == "channel_down" and out["offer"] == ["telegram"]

@@ -10,7 +10,7 @@ The rule is two declarations and one door, with no reading of what the words mea
     `documento:show`);
   · a card that holds outbound messages for his word says so (`"claims_text": true`) and answers
     `claim_text(text, title) -> {action, payload} | None` in its data module: is this text a version of a message
-    I hold? (`widgets/mensajeria/held.claim` measures overlap with the held draft, and its recipient address).
+    I hold? (`widgets/messages/held.claim` measures overlap with the held draft, and its recipient address).
 
 `route` asks every claimer; a claim turns the write into the claimer's own action on that row. Two callers use it:
 the turn's data door (`redirect`, which also brings the claimer's card through the one canvas door) and the widget

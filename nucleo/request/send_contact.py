@@ -77,7 +77,7 @@ def _front_shares(name: str) -> dict:
         from widgets import directory
         from widgets.contactos import who
         from widgets.mensajeria import data as _md
-        from widgets.mensajeria.outbound import in_front
+        from widgets.messages.outbound import in_front
         front = in_front.conversation(_md.load_db())
         if not front or not front.get("name"):
             return {}
@@ -96,7 +96,7 @@ def _in_front(name: str) -> dict:
     try:
         from widgets import directory
         from widgets.mensajeria import data as _md
-        from widgets.mensajeria.outbound import in_front
+        from widgets.messages.outbound import in_front
         got = in_front.named(_md.load_db(), name, "", directory) or {}
         if got.get("ok"):
             return {"name": got["name"], "platform": got["platform"]}

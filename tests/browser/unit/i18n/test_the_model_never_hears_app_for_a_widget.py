@@ -39,7 +39,7 @@ MODULES = (
     "voice/observer.py", "voice/screens.py", "rules/labels.py", "widgets/aliases.py", "widgets/brief.py",
     "widgets/refs.py", "widgets/server_api.py", "widgets/state_render.py",
     "widgets/contactos/digest.py", "widgets/contactos/group_actions.py", "widgets/contactos/lookup.py",
-    "widgets/mensajeria/held.py", "widgets/mensajeria/inbox_read.py", "widgets/mensajeria/outbound/queue.py",
+    "widgets/messages/held.py", "widgets/mensajeria/inbox_read.py", "widgets/messages/outbound/queue.py",
     "widgets/musica/browse.py", "widgets/musica/digest.py", "widgets/navegador/data.py",
     "widgets/navegador/owner_actions.py", "widgets/results/digest.py",
 )

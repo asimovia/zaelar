@@ -42,7 +42,7 @@ def world(tmp_path, monkeypatch):
 
 
 def _target(payload):
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     return targets.resolve_target(payload)
 
 

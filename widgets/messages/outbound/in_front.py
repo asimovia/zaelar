@@ -1,4 +1,4 @@
-"""widgets/mensajeria/outbound/in_front.py — the conversation he has OPEN is the first reading of a name it carries.
+"""widgets/messages/outbound/in_front.py — the conversation he has OPEN is the first reading of a name it carries.
 
 Measured 2026-11-18: with her chat open on the screen he said «send her a message» by her first name. The name was
 resolved against the directory alone, which held another row of the same person — the one of his address book, with
@@ -20,10 +20,9 @@ def conversation(db: dict) -> dict | None:
     if not isinstance(active, dict) or not active.get("platform") or active.get("chatId") in (None, ""):
         return None
     platform, chat_id = str(active["platform"]), str(active["chatId"])
-    from .. import chatlist
-    from widgets.messages import thread
+    from .. import shape, thread
     th = thread._thread(db, platform, chat_id, create=False) or {}
-    name = str(th.get("name") or (chatlist.row(db, platform, chat_id) or {}).get("name") or "").strip()
+    name = str(th.get("name") or (shape.chat_row(db, platform, chat_id) or {}).get("name") or "").strip()
     from widgets.chat_names import name_of
     return {"platform": platform, "chatId": chat_id, "name": name, "shown": name_of(platform, chat_id, name)}
 

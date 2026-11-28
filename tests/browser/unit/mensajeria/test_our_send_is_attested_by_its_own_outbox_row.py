@@ -107,7 +107,7 @@ def test_a_named_channel_is_part_of_the_end_state(box):
 # ── forward goes by the contact's channel, not mail by default ──────────────────────────────────────────────────
 
 def test_forward_with_no_channel_named_uses_the_contacts_preferred_channel(box, monkeypatch):
-    monkeypatch.setattr(box._outbound, "attachments_of", lambda db, ref: ["/tmp/invoice.pdf"])
+    monkeypatch.setattr(box._forward_files, "attachments_of", lambda db, ref: ["/tmp/invoice.pdf"])
     r = box.apply_action("forward", {"contact": "Rowan", "text": "la factura", "n": 1})
     assert r["ok"] and r["result"]["channel"] == "telegram", "his preferred channel, not email by default"
     r = box.apply_action("forward", {"contact": "Rowan", "text": "the invoice", "n": 1, "channel": "email"})
@@ -171,7 +171,7 @@ def _reported(md, **status):
 @pytest.mark.parametrize("payload", [{"contact": "Rowan", "text": "hi", "channel": "telegram"},
                                      {"contact": "Rowan", "text": "hola"}], ids=["named", "not-named"])
 def test_with_every_link_reported_and_none_connected_a_send_is_refused_and_nothing_is_queued(box, payload):
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     _reported(box)
     assert targets.connected_platforms() == set(), "every connector reported and none is up: known, not unknown"
     r = box.apply_action("send_to", dict(payload))
@@ -193,7 +193,7 @@ def test_a_contact_whose_only_channel_is_down_is_refused_while_another_platform_
 
 
 def test_a_resting_store_nobody_reported_keeps_the_usual_choice(box):
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     _links(box, telegram="off", whatsapp="off", email="off")          # the resting value: no `reported`
     assert targets.connected_platforms() is None
     r = box.apply_action("send_to", {"contact": "Rowan", "text": "hi"})
@@ -201,7 +201,7 @@ def test_a_resting_store_nobody_reported_keeps_the_usual_choice(box):
 
 
 def test_one_unreported_platform_keeps_the_state_unknown(box):
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     _reported(box)
     db = box.load_db()
     db["platforms"]["email"].pop("reported")
@@ -224,7 +224,7 @@ def test_the_owner_reports_every_switched_off_link_and_leaves_a_switched_on_one(
     from config import connectors as switch
     from connectors.messaging import store as ms
     from widgets.mensajeria import owner
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     monkeypatch.setattr(switch, "enabled", lambda p: False)
     owner._Owner()._report_switched_off()
     plats = box.load_db()["platforms"]
@@ -240,7 +240,7 @@ def test_the_owner_reports_every_switched_off_link_and_leaves_a_switched_on_one(
 def test_disarmed_a_down_choice_with_no_channel_named_is_queued_again(box, monkeypatch):
     """Disarm: `connected_platforms` back to «up or None» → every link reported down reads unknown and the send
     is queued."""
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     real = targets.connected_platforms
     monkeypatch.setattr(targets, "connected_platforms", lambda db=None: real(db) or None)
     with pytest.raises(AssertionError):
@@ -254,8 +254,8 @@ def test_disarmed_the_named_only_guard_queues_a_send_on_its_only_down_channel(bo
     import importlib
     import shutil
     from pathlib import Path
-    from widgets.mensajeria import outbound
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages import outbound
+    from widgets.messages.outbound import targets
     src = Path(targets.__file__)
     orig = src.read_text(encoding="utf-8")
     line = 'if ch and up is not None and (down := str(ch.get("platform") or "").strip().lower()) not in up:'

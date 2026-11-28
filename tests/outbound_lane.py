@@ -7,7 +7,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def his_hand():
     from connectors import exit as door
-    from widgets.mensajeria.outbound import lane
+    from widgets.messages.outbound import lane
     token = lane._lane.set(door.HAND)
     try:
         yield

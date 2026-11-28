@@ -47,7 +47,7 @@ def test_his_one_word_still_names_the_favorite(margin_resolver, said):
 
 def test_the_send_door_hands_its_channel_to_the_resolver(monkeypatch):
     from widgets import directory
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     seen = []
 
     def resolve(name, *, tolerant=True, platform=""):
@@ -60,7 +60,7 @@ def test_the_send_door_hands_its_channel_to_the_resolver(monkeypatch):
 
 def test_the_send_door_still_works_on_a_resolver_without_a_channel(monkeypatch):
     from widgets import directory
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
 
     def resolve(name, *, tolerant=True):                    # the base signature
         return [dict(HERNANDEZ, email="ph@example.com")]

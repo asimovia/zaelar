@@ -40,7 +40,7 @@ def directory(tmp_path, monkeypatch):
 
 
 def test_a_near_name_is_named_back_never_written_to(directory):
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     # V2-854: a spelling that SOUNDS the same («Pako») is the name; one that does not («Riuz») is only near.
     t = outbound.resolve_target({"contact": "Paco Riuz", "text": "hi", "channel": "email"})
     assert t["ok"] is False and t["near"] == ["Paco Ruiz"], t
@@ -60,9 +60,9 @@ def test_two_channels_and_none_preferred_is_asked_in_his_language(directory, mon
     directory.apply_action("add_contact", {"name": "Rowan Lee", "kind": "person", "email": "rowan@example.com",
                                            "channels": [{"platform": "email", "handle": "rowan@example.com"},
                                                         {"platform": "telegram", "handle": "@rowanlee"}]})
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     from nucleo.request import refusal_line
     t = outbound.resolve_target({"contact": "Rowan Lee", "text": "hi"})
-    assert t["ok"] is False and t["say"] == "widgets.mensajeria.refusal_which_channel", t
+    assert t["ok"] is False and t["say"] == "widgets.messages.refusal_which_channel", t
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     assert "none is marked as preferred" in refusal_line.speakable("mensajeria", t)

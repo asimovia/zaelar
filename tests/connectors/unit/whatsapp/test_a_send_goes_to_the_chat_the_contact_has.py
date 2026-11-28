@@ -38,7 +38,7 @@ class _Inbox:
 
 
 def _target(who):
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     return targets.resolve_target({"contact": who, "channel": "whatsapp", "text": "¿cuándo vuelves?"})
 
 

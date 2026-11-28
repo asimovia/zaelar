@@ -136,6 +136,6 @@ def test_a_message_to_the_mirrored_group_goes_to_the_group(directory_world, said
     cd.store.save(cd.WIDGET_ID, db)
     group = next(c for c in cd.load_db()["contacts"] if c["name"] == "Grupo de demostración")
     assert group["kind"] == "group" and sorted(group["members"]) == sorted(PARENTS), "one row per person, reused"
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     t = targets.resolve_target({"contact": said, "text": "Reunión el jueves a las 18:00"})
     assert t.get("ok") and t.get("contactId") == group["id"] and t.get("chatId") == "120363000000099999@g.us", t

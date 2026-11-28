@@ -177,7 +177,7 @@ def test_a_held_send_of_the_draft_screen_settles_its_order_and_keeps_the_draft()
     settled «not sent» at once — whoever follows that ref never waits for a receipt that cannot come."""
     _with_categories()
     key = _held()
-    from widgets.mensajeria.outbound import lane
+    from widgets.messages.outbound import lane
     token = lane._lane.set("")                          # no road stamped it (the directory's fixture stamps his hand)
     try:
         out = data.apply_action("send_draft", {"key": key, "ref": "r-held-1"})
