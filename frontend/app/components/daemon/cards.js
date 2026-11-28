@@ -20,12 +20,9 @@ function row(labelKey, value, cls) {
 }
 
 // ── 1 · STATUS: what it is, then installed · running · version · linked to ──────────────────────────────────────
-// A computer that is not linked (cloud, unpaired; or local, not answering) gets ONE line and the way forward instead
-// of "not known" four times. `go(tab)` opens a tab.
-export function StatusCard(go) {
+// Only drawn once a computer is connected (INI-056 §4.1): before that the screen is the install wizard.
+export function StatusCard() {
   const st = () => daemon.status() || {};
-  const unlinked = createMemo(() => { const s = daemon.status(); const r = daemon.relay();
-    return !!s && (s.state === "remote" ? !(r && r.paired) : !s.reachable); });
   const live = createMemo(() => daemon.relayConnected() || (!daemon.isRemote() && daemon.isConnected()));
   // From a cloud engine "installed" and "running" are about the CONTAINER, which has no daemon: what is known
   // there is the relay, so those rows read from it instead of saying "no" about a computer it cannot see.
@@ -43,15 +40,9 @@ export function StatusCard(go) {
       return (s.state === "remote" ? (r && r.version) : s.version) || t("daemon.status.unknown");
     }, "dsx-version"),
     row("daemon.status.link", () => say(daemon.linkLine()), "dsx-link-state"));
-  const away = h("div", { class: "dsx-away" },
-    h("p", { class: "dsx-note dsx-unlinked" }, () => t(daemon.isRemote() ? "daemon.status.unlinked" : "daemon.local.lead")),
-    h("div", { class: "dsx-dl-row" },
-      h("button", { class: "dsx-primary dsx-go-install", onClick: () => go("install") }, () => t("daemon.status.go_install")),
-      () => daemon.isRemote() && daemon.relay()
-        ? h("button", { class: "dsx-dl-btn dsx-go-link", onClick: () => go("link") }, () => t("daemon.status.go_link")) : null));
   return h("section", { class: "dsx-card dsx-status", "data-card": "status" },
     h("p", { class: "dsx-lead" }, () => live() ? h("span", { class: "dsx-dot" }) : null, () => t("daemon.status.what")),
-    () => unlinked() ? away : rows,
+    rows,
   );
 }
 

@@ -302,21 +302,17 @@ def test_the_command_the_screen_shows_runs_the_script_the_repo_ships():
     assert downloads["windows"]["command"].startswith("irm ")
 
 
-def test_the_screen_leads_with_the_command_and_not_with_a_download_button():
-    """The direct file still works and is still offered — but it is the path that COSTS a security dialog,
-    because a browser is what marks a download as quarantined. Leading with it would mean every user meets
-    "Windows protected your PC" on a product whose main claim is that it is careful with their machine."""
-    screen = (ENGINE / "frontend" / "app" / "components" / "DaemonSetup.js").read_text(encoding="utf-8")
-    # ⚠️ The command must be in the element that DISPLAYS it, not merely mentioned somewhere in the file. A
-    # first version of this check looked for `current().command` anywhere, and deleting the `<code>` block left
-    # it green — the copy button still referenced the same expression, so the test passed over a screen where
-    # the command was invisible and only copyable by a button labelled "Copy" with nothing above it.
-    shown = re.search(r'class:\s*"dsx-cmd"\s*\}\s*,\s*\(\)\s*=>\s*current\(\)\.command', screen)
-    assert shown, "the install command is not rendered in the block that shows it"
-    command_at = shown.start()
-    manual_at = screen.index('h("details"')
-    assert command_at < manual_at, "the manual download is shown above the command"
-    assert "daemon.manual.body" in screen, "the screen never warns that the manual path raises a dialog"
+def test_the_wizard_warns_before_the_download_and_keeps_the_verified_command():
+    """The install wizard (INI-056 §4.1) leads with the platform's own download — what a person expects — so the
+    warning a browser-saved file raises must be said BEFORE it: each card's sentence follows the release's `signed`
+    flag. The terminal command, which raises no dialog and checks the signature, stays an option, rendered in the
+    block that shows it (a copy button over an invisible command is a test that passes over a broken screen)."""
+    wizard = (ENGINE / "frontend" / "app" / "components" / "daemon" / "wizard.js").read_text(encoding="utf-8")
+    assert 'e.signed === true ? "signed" : "unsigned"' in wizard, "the card's sentence no longer follows the release"
+    assert re.search(r'h\("code",\s*\{\s*class:\s*"dsx-cmd"\s*\},\s*daemon\.platforms\(\)\[p\]\.command\)', wizard), \
+        "the install command is not rendered in the block that shows it"
+    cards_at, download_at = wizard.index("const s2 = "), wizard.index("dwz-download")
+    assert cards_at < download_at, "the download is offered before the cards that warn about it"
 
 
 # ── the interface: the icon, the screen, the words ────────────────────────────────────────────────────────
@@ -329,7 +325,8 @@ def test_the_icon_is_offered_on_every_engine_once_status_arrives():
     offered = service.split("export function isOffered()")[1].split("\n")[0]
     assert "!!status()" in offered and "remote" not in offered, offered
     setup = (ENGINE / "frontend" / "app" / "components" / "DaemonSetup.js").read_text(encoding="utf-8")
-    assert 's.state === "remote"' in setup and "daemon.remote.limit" in setup, "the cloud screen no longer explains its limit"
+    wizard = (ENGINE / "frontend" / "app" / "components" / "daemon" / "wizard.js").read_text(encoding="utf-8")
+    assert 's.state === "remote"' in setup and "daemon.remote.limit" in wizard, "the cloud screen no longer explains its limit"
     topbar = (ENGINE / "frontend" / "app" / "components" / "TopBar.js").read_text(encoding="utf-8")
     block = topbar.split('id: "daemonBtn"')[0].rsplit('h("button"', 1)[-1]
     assert "daemon.isOffered()" in block and "is-off" in block, "the icon is no longer gated on the first status"
@@ -354,7 +351,8 @@ def test_no_label_on_the_daemon_screen_shows_a_raw_key():
     used = set()
     for name in ("app/components/DaemonSetup.js", "app/components/TopBar.js",
                  "app/components/daemon/cards.js", "app/components/daemon/folders.js",
-                 "app/components/daemon/pairing.js", "mobile/app/shell/MenuSheet.js"):
+                 "app/components/daemon/pairing.js", "app/components/daemon/wizard.js",
+                 "mobile/app/shell/MenuSheet.js"):
         text = (ENGINE / "frontend" / name).read_text(encoding="utf-8")
         used |= {m for m in re.findall(r't\("([a-z0-9_.]+)"\)', text)
                  if m.startswith("daemon.") or m == "topbar.daemon.title"}
@@ -372,19 +370,17 @@ def test_a_self_hoster_is_never_offered_a_download():
     a SECOND daemon of a different version on the machine, competing for the same port.
 
     The download exists for exactly one audience: somebody whose Zaelar runs in the cloud, on a computer that
-    is not theirs. So the whole download block must sit inside the `remote` branch and nowhere else."""
+    is not theirs. So the wizard's step 1 moves on to the options ONLY in its `remote()` branch; the local branch
+    ends on «Connect» and the launcher's commands (rendered: `test_the_daemon_screen_is_its_settings.py`)."""
+    wizard = (ENGINE / "frontend" / "app" / "components" / "daemon" / "wizard.js").read_text(encoding="utf-8")
+    s1 = wizard[wizard.index("const s1 = "):wizard.index("const card = ")]
+    remote_branch, local_branch = s1.split("remote()", 1)[1].split(": h(\"div\", { class: \"dwz-local\" }", 1)
+    assert "go(2)" in remote_branch and "go(2)" not in local_branch and "go(3)" not in local_branch, \
+        "the options are reachable outside the cloud branch — a self-hoster would be offered an installer"
+    assert "ctx.localConnect()" in local_branch
     screen = (ENGINE / "frontend" / "app" / "components" / "DaemonSetup.js").read_text(encoding="utf-8")
-    remote_at = screen.index('s.state === "remote"')
-    local_at = screen.index("if (!s.reachable)")
-    calls = [m.start() for m in re.finditer(r"\n\s+downloads\(\)", screen)]
-    assert len(calls) == 1, f"the download block is rendered from {len(calls)} places"
-    assert remote_at < calls[0] < local_at, (
-        "the download block is reachable outside the cloud branch — a self-hoster would be offered an "
-        "installer for software they already have"
-    )
-    local_branch = screen[local_at:]
-    assert "SOURCE_COMMANDS" in local_branch, "the self-host branch does not tell them how to start it"
-    assert "daemon.local.lead" in local_branch
+    local = screen[screen.index("const localConnect = "):screen.index("const ctx = {")]
+    assert "SOURCE_COMMANDS" in local, "the self-host branch does not tell them how to start it"
 
 
 def test_the_command_a_self_hoster_is_given_is_the_launcher_this_repo_ships():

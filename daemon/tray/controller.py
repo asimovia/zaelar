@@ -19,7 +19,7 @@ from ..browser.window import WINDOWS
 from ..fs import roots as folders
 from ..fs.refusal import Refusal
 from .. import picker
-from . import model
+from . import model, words
 
 POLL_S = 5.0
 
@@ -61,6 +61,40 @@ def update_message(result: dict) -> str:
     return f"Zaelar daemon {current} is up to date."
 
 
+class _Pairing:
+    """The tray's door to `daemon.relay`: is there a relay to pair with, is this computer paired, and pair it."""
+
+    def state(self) -> dict | None:
+        try:
+            from ..relay import config   # noqa: PLC0415
+            return {"available": bool(config.url()), "paired": config.paired()}
+        except Exception as e:   # noqa: BLE001 — an unreadable relay file greys nothing out; the item is just absent
+            from ..egress import note   # noqa: PLC0415
+            note("tray could not read the relay state", e)
+            return None
+
+    def pair(self, code: str) -> dict:
+        from ..relay import pair   # noqa: PLC0415
+        return pair.pair_and_connect(code)
+
+    # A cancelled first-run prompt is remembered: the daemon starts with the computer, and asking again at every
+    # login is a nag. The tray item stays as the way back.
+    @staticmethod
+    def _flag():
+        from ..paths import state_dir   # noqa: PLC0415
+        return state_dir() / "pair-prompt-dismissed"
+
+    def dismissed(self) -> bool:
+        return self._flag().exists()
+
+    def dismiss(self) -> None:
+        try:
+            self._flag().write_text("1", encoding="utf-8")
+        except OSError as e:   # a flag that cannot be written only means he is asked again next start
+            from ..egress import note   # noqa: PLC0415
+            note("tray could not remember the cancelled pairing prompt", e)
+
+
 class _Tray:
     """Stands in for the HTTP request a route receives: the caller is the person at this computer, via the menu."""
 
@@ -73,7 +107,7 @@ class Controller:
     """`notify(title, message)` and `quit_fn()` are supplied by the backend; everything else is injectable."""
 
     def __init__(self, port: int, notify=None, quit_fn=None, health_fn=None, target_fn=None,
-                 app=None, windows=None, job=None, choose=None, updater=None):
+                 app=None, windows=None, job=None, choose=None, updater=None, ask=None, pairing=None, lang=None):
         self.port = port
         self._notify = notify or (lambda title, message: None)
         self._quit = quit_fn or (lambda: os._exit(0))
@@ -84,6 +118,9 @@ class Controller:
         self._job = job or DOWNLOAD
         self._choose = choose or picker.choose_folder
         self._updater = updater or _Updater()
+        self._ask = ask or picker.ask_text
+        self._pairing = pairing or _Pairing()
+        self._lang = lang or words.lang()
         self._lock = threading.Lock()
         self._view = model.view(None, None)
 
@@ -102,7 +139,8 @@ class Controller:
     def refresh(self) -> model.View:
         health = self._health()
         target = self._target() if health else None
-        v = model.view(health, target, self._windows.current_task(), self._egress() if health else None)
+        v = model.view(health, target, self._windows.current_task(), self._egress() if health else None,
+                       self._pairing.state() if health else None, self._lang)
         with self._lock:
             self._view = v
         return v
@@ -141,6 +179,40 @@ class Controller:
     def act_async(self, item_id: str) -> None:
         threading.Thread(target=self.act, args=(item_id,), name=f"tray-{item_id}", daemon=True).start()
 
+    def _do_pair(self, first_run: bool = False) -> None:
+        """«Connect to my agent…»: the system's own input dialog asks for the one-time code his agent's page shows,
+        and the relay redeems it. Every outcome is said in his language; a cancel says nothing."""
+        say = lambda key: words.say(key, self._lang)   # noqa: E731
+        typed = self._ask(say("pair_prompt"), say("pair_ok_button"), say("pair_cancel_button"))
+        if not typed:
+            if first_run:
+                self._pairing.dismiss()
+            return
+        from ..relay.pair import PairingError   # noqa: PLC0415
+        try:
+            self._pairing.pair(typed)
+        except PairingError as e:
+            self._notify("Zaelar", say({"bad_code": "pair_bad_code", "no_relay": "pair_no_relay",
+                                        "unreachable": "pair_unreachable"}.get(e.code, "pair_rejected")))
+            return
+        self._notify("Zaelar", say("pair_done"))
+
+    def ask_to_pair_on_first_run(self) -> bool:
+        """The first start of an installed copy that has a relay and no pairing asks for the code at once — that is
+        the moment the install wizard tells him to expect it. Once per start, never when paired, and never again after
+        he cancelled it (the tray item is the way back)."""
+        state = self._pairing.state() or {}
+        if not state.get("available") or state.get("paired") or self._pairing.dismissed():
+            return False
+        threading.Thread(target=self._first_run_pair, name="tray-pair", daemon=True).start()
+        return True
+
+    def _first_run_pair(self) -> None:
+        try:
+            self._do_pair(first_run=True)
+        finally:
+            self.refresh()
+
     def _do_open(self) -> None:
         out = self._app.open()
         if out.get("already"):
@@ -175,8 +247,8 @@ class Controller:
         from ..http import routes   # noqa: PLC0415
         on = not bool((self._egress() or {}).get("enabled"))
         routes.egress_switch(_Tray(), {"enabled": on, "consent": on})
-        self._notify("Zaelar", "Outbound tunnel on: your cloud agent browses through this computer." if on
-                     else "Outbound tunnel off.")
+        self._notify("Zaelar", "Browsing from your connection is on: your cloud agent browses through this computer." if on
+                     else "Browsing from your connection is off.")
 
     def _do_updates(self) -> None:
         """Check now; when a newer, VERIFIED release exists, download and verify it — then say what happened. The

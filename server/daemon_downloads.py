@@ -148,6 +148,10 @@ def _downloads(version: str) -> dict:
         package = signed.get("package:" + name)
         if entry["signed"] and isinstance(package, str) and package.endswith(".pkg") and "/" not in package:
             entry["package"] = f"{base}/{package}"
+        # An Intel Mac needs its own notarized package; the wizard offers it beside the Apple silicon one.
+        intel = signed.get("package:macos-x86_64") if name == "macos" else None
+        if signed.get("macos-x86_64") and isinstance(intel, str) and intel.endswith(".pkg") and "/" not in intel:
+            entry["package_intel"] = f"{base}/{intel}"
         out["platforms"][name] = entry
     return out
 

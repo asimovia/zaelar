@@ -18,7 +18,7 @@ import * as daemon from "../../services/daemon.js?v=3";
 import { t } from "../../core/i18n.js?v=1";
 
 // mm:ss, or h:mm:ss for a code that lives longer than an hour.
-function clock(ms) {
+export function clock(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
   const p = (n) => String(n).padStart(2, "0");
@@ -76,7 +76,7 @@ export function PairingCard(ctx) {
         const l = left();
         return l == null ? "" : l <= 0 ? t("daemon.pair.expired") : t("daemon.pair.expires_in", { left: clock(l) });
       }),
-      () => expired() ? null : h("p", { class: "dsx-note dsx-pair-how" }, () => t("daemon.pair.how")),
+      () => expired() ? null : h("p", { class: "dsx-note dsx-pair-how" }, () => t("daemon.wiz.s4.where")),
       () => expired() ? null : h("details", { class: "dsx-more" },
         h("summary", {}, () => t("daemon.pair.cli_summary")),
         h("div", { class: "dsx-cmd-row" },
