@@ -231,6 +231,8 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     # sandbox pass 9 (V2-950 S0): a worker sent a timed WhatsApp as {"when": "2026-11-28 10:12"} — asked with no time
     "at": ("when",),
     "reason": ("why",),          # the errand's call-off reads both (`errands.book.meeting_act`)
+    # V2-950 §3: «vacía la lista compras» asked as {name} and again as {list} was two acts, so two questions
+    "list": ("name", "listId"),
 }
 
 
