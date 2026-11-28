@@ -30,7 +30,11 @@ _ROWS = [
     {"platform": "telegram", "chatId": "555", "name": "Grupo Viaje", "isGroup": True, "lastTs": _NOW - 7000,
      "lastFrom": "Luis", "lastBody": "del 12 al 19", "lastMediaType": "", "inWindow": 5, "unread": 0},
 ]
-_TG_CRIT = {**_BASE, "view": {"platform": "telegram", "n": 1, "at": _NOW},
+_INBOX = [{"key": f"c:telegram|{r['chatId']}", "kind": "group" if r["isGroup"] else "person", "name": r["name"],
+           "platforms": ["telegram"], "chats": [{"platform": "telegram", "chatId": r["chatId"]}], "unread": r["unread"],
+           "ts": r["lastTs"], "last": {"platform": "telegram", "chatId": r["chatId"], "ts": r["lastTs"],
+                                       "preview": r["lastBody"]}} for r in _ROWS]       # the one inbox (V2-955 M3)
+_TG_CRIT = {**_BASE, "inbox": _INBOX, "view": {"platform": "telegram", "n": 1, "at": _NOW},
             "lens_criteria": {"telegram": {"window_h": 72.0}}, "activity_chats": _ROWS}
 # n:2 — the pushed view applies only when its witness counter MOVES (V2-543), and the telegram mounts above
 # already consumed n:1 in the same page.
@@ -44,9 +48,9 @@ _MEASURE = """() => {
     critbar: !!el.querySelector('.critbar'),
     critlbl: (el.querySelector('.critlbl')||{}).textContent || '',
     hasFetch: !!el.querySelector('.critfetch'),
-    rows: [...el.querySelectorAll('.chatrow .tfrom')].map(n => n.textContent),
-    counts: [...el.querySelectorAll('.chatrow .tcount')].map(n => n.textContent),
-    empty: (el.querySelector('.empty')||{}).textContent || '',
+    rows: [...el.querySelectorAll('.mxrow b')].map(n => n.textContent),
+    counts: [...el.querySelectorAll('.mxrow .mxbd')].map(n => n.textContent),
+    empty: (el.querySelector('.mxnone')||{}).textContent || '',
     acts: window.__acts || [],
   };
 }"""
@@ -78,7 +82,7 @@ def _run():
             out = {}
             await _mount(pg, _TG_CRIT)
             out["tg"] = await pg.evaluate(_MEASURE)
-            await pg.click(".chatrow")                               # first row: Marta
+            await pg.click(".mxrow")                                 # first row: Marta
             await pg.wait_for_timeout(40)
             out["after_open"] = await pg.evaluate("() => window.__acts")
 

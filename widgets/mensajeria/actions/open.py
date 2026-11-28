@@ -60,7 +60,7 @@ def _a_show_view(action, payload) -> dict:
     _cl.ask(db, platform)
     _d.store.save(_d.WIDGET_ID, db)
     out = _d.view_data()
-    chats = [c for c in out.get("chats", []) if not platform or c.get("platform") == platform]
+    chats = _view_rows(db, platform, kind, out)
     result = {"platform": platform or "all", "count": len(chats),
               "chats": [{"n": c.get("n"), "name": c.get("name"), "platform": c.get("platform"),
                          "count": c.get("count")} for c in chats[:12]]}
@@ -68,6 +68,15 @@ def _a_show_view(action, payload) -> dict:
     if kind:                            # the chat list's filter: the rows it shows now, by name
         result.update(_cl.of_kind(db, platform, kind))
     return {"ok": True, "result": result, **out}
+
+
+def _view_rows(db: dict, platform: str, kind, out: dict | None = None) -> list[dict]:
+    """The numbered rows a view shows: the one inbox for the chats (V2-955 M3), the mail items for the mail section."""
+    if not platform or platform in _cl.LIST_PLATFORMS:
+        from ..views import inbox
+        return inbox.numbered(db, platform, str(kind or "all"))
+    items = (out or {}).get("chats") if out is not None else _d._group_chats(_d._visible_items(db))
+    return [c for c in items or [] if c.get("platform") == platform]
 
 
 _NOT_FOUND = "no encuentro ese chat — vuelve a llamar a open con el `n` de la lista o con `name` tal como aparece en ella"
@@ -108,14 +117,21 @@ def row_at(db: dict, n):
     and window included) when that is on screen, else the main list's numbering. None past its end."""
     view = db.get("view") or {}
     platform = str(view.get("platform") or "")
-    if platform in _cl.KINDS and not db.get("active_chat"):
+    if (platform in _cl.LIST_PLATFORMS or not platform) and not db.get("active_chat"):
+        # V2-955 M3: the list he sees is the ONE inbox, under the platform mark and the kind he picked — «abre el 3»
+        # is its third row, and it opens where that conversation last spoke.
         try:
             i = int(n)
         except (TypeError, ValueError):
             logger.debug(f"mensajeria: «{n!r}» names no row of the list he sees: it is not a number")
             return None
-        rows = _cl.shown(db, platform, str(view.get("kind") or "all"))
-        return {**rows[i - 1], "platform": platform} if 0 < i <= len(rows) else None
+        from ..views import inbox
+        rows = inbox.numbered(db, platform, str(view.get("kind") or "all"))
+        if not 0 < i <= len(rows):
+            return None
+        c = rows[i - 1]
+        last = next((h for h in c["chats"] if h["platform"] == (platform or c["platform"])), c["chats"][0])
+        return {"platform": last["platform"], "chatId": last["chatId"], "name": c["name"], "kind": c["kind"]}
     return next((c for c in _d._group_chats(_d._visible_items(db)) if c.get("n") == n), None)
 
 
@@ -214,6 +230,13 @@ def _a_load_more(action, payload) -> dict:
                 "error": "no hay ninguna conversación abierta — abre primero el chat con open y vuelve a "
                          "llamar a load_more",
                 **_d.view_data()}
+    if not (payload.get("platform") and payload.get("chatId") is not None):
+        from ..views import inbox
+        conv = inbox.of_chat(db, chat.get("platform"), chat.get("chatId"))
+        if conv and len(conv["chats"]) > 1:       # a person on several chats: each pages its own past (V2-955 M3)
+            asked = [_page_history(db, ch, payload) for ch in conv["chats"]]
+            _d.store.save(_d.WIDGET_ID, db)
+            return {"ok": True, "result": {"asked": sum(1 for a in asked if a), "chats": len(asked)}, **_d.view_data()}
     platform = chat.get("platform")
     if platform not in _d._HISTORY_PLATFORMS:
         return {"ok": False,
@@ -241,10 +264,33 @@ def _a_load_more(action, payload) -> dict:
 
 
 # «Cargar más» at the bottom of a platform's chat list (button or voice: «enséñame más chats de WhatsApp»).
+def _page_history(db: dict, chat: dict, payload: dict) -> bool:
+    """Queue one chat's next page of older messages; False when it has none to give or its transport cannot."""
+    if chat.get("platform") not in _d._HISTORY_PLATFORMS:
+        return False
+    info = _d._thread_meta(db, chat) or {}
+    if info.get("complete"):
+        return False
+    try:
+        limit = max(1, min(100, int(payload.get("limit") or _d._HISTORY_LIMIT)))
+    except (TypeError, ValueError):
+        limit = _d._HISTORY_LIMIT
+    db.setdefault("pending_history", []).append({"platform": chat.get("platform"), "chatId": chat.get("chatId"),
+                                                 "beforeTs": info.get("oldest_ts") or 0,
+                                                 "beforeId": info.get("oldest_id") or "", "limit": limit})
+    return True
+
+
 def _a_chats_more(action, payload) -> dict:
     db = _d.load_db()
     raw = str(payload.get("platform") or (db.get("view") or {}).get("platform") or "").strip().lower()
     platform = _d._PLAT_ALIASES.get(raw, raw)
+    if not platform:            # the one inbox: every chat platform pages its own list (V2-955 M3)
+        for p in _cl.LIST_PLATFORMS:
+            if ((db.get("platforms") or {}).get(p) or {}).get("status") == "connected":
+                _cl.more(db, p)
+        _d.store.save(_d.WIDGET_ID, db)
+        return {"ok": True, "result": {"platform": "all"}, **_d.view_data()}
     if platform not in _cl.LIST_PLATFORMS:
         return {"ok": False,
                 "error": "la lista de chats existe para 'whatsapp' y 'telegram' — vuelve a llamar a chats_more "
@@ -263,7 +309,7 @@ def _a_chats_more(action, payload) -> dict:
 # Mark an entire chat read without opening it (voice: [[msg.readchat:N]], N = the CHAT `n`).
 def _a_readchat(action, payload) -> dict:
     db = _d.load_db()
-    match = row_at(db, payload.get("n")) if payload.get("n") is not None else None
+    match = row_at(db, payload.get("n")) if payload.get("n") is not None else _open_one(db)
     if not match:          # a write in his real app: never on a row that is not there
         from widgets.contract import ASKS_WHICH
         return {"ok": False, **ASKS_WHICH, "error": no_row(payload.get("n")), **_d.view_data()}
@@ -280,6 +326,12 @@ def _a_readchat(action, payload) -> dict:
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "result": {"will": "readchat", "chat": match.get("name") or "", "platform": key[0]},
             **_d.view_data()}
+
+
+def _open_one(db: dict) -> dict | None:
+    """The conversation open on the card, as a row (`{platform, chatId, name}`): «this chat», with no number."""
+    a = db.get("active_chat")
+    return {"platform": a["platform"], "chatId": a["chatId"], "name": ""} if a and a.get("platform") else None
 
 
 def no_row(n) -> str:

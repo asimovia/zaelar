@@ -119,7 +119,7 @@ def _base(**extra):
 
 def _open_email_lens(page):
     """The email rows only render inside the email LENS. ORDER=[whatsapp,telegram,email]."""
-    page.locator(".dots .picon.on").nth(2).click()
+    page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
 
 
 def _open(page, subject="Reunión de mañana", **extra):
@@ -339,7 +339,7 @@ def test_a_WHATSAPP_thread_keeps_its_bubbles(_page):
              "platform": "whatsapp", "chatId": "111"}]
     _mount(_page, _base(active_chat=wa, active_items=msgs))
     _page.wait_for_timeout(60)
-    assert _page.locator(".tbubble").count() == 1
+    assert _page.locator(".mxb").count() == 1          # the chat's bubble (V2-955 M3 conversation pane)
     assert _page.locator(".mltr").count() == 0
 
 

@@ -23,13 +23,13 @@ body{margin:0;background:#0a1017}#host{width:520px}
 
 _MEASURE = """() => {
   const el = document.querySelector('.hb-msg');
-  const outBubble = el.querySelector('.tbrow.out .tbubble');
+  const outBubble = el.querySelector('.mxb.out');
   return {
     mounted: !!el,
-    fromNames: [...el.querySelectorAll('.tbfrom')].map(n => n.textContent),
-    inRows: el.querySelectorAll('.tbrow:not(.out)').length,
-    outRows: el.querySelectorAll('.tbrow.out').length,
-    outBodies: [...el.querySelectorAll('.tbrow.out .tbbody')].map(n => n.textContent),
+    fromNames: [...el.querySelectorAll('.mxb .who')].map(n => n.textContent),
+    inRows: el.querySelectorAll('.mxb.in').length,
+    outRows: el.querySelectorAll('.mxb.out').length,
+    outBodies: [...el.querySelectorAll('.mxb.out .tx')].map(n => n.textContent),
     outBubbleColor: outBubble ? getComputedStyle(outBubble).backgroundColor : null,
   };
 }"""

@@ -55,6 +55,11 @@ _BASE = {
     "updated": "10:00:00", "items": _ITEMS, "count": 3, "chats": _CHATS,
     "active_chat": None, "active_items": [], "muted_channels": [], "notify_policy": {},
     "connect_focus": None, "view": None,
+    # The one inbox the server builds (V2-955 M3): the chats only — mail stays in its own section.
+    "inbox": [{"key": "c:whatsapp|111", "kind": "person", "name": "JOSE VICENTE", "platforms": ["whatsapp"], "unread": 2,
+               "chats": [{"platform": "whatsapp", "chatId": "111"}], "ts": 1756742000, "forMe": True,
+               "last": {"platform": "whatsapp", "chatId": "111", "ts": 1756742000, "preview": "[image received]",
+                        "mediaType": "image"}}],
 }
 _WA_THREAD = {**_BASE, "active_chat": {"platform": "whatsapp", "chatId": "111"},
               "active_items": [_ITEMS[0], _ITEMS[1]]}
@@ -70,9 +75,9 @@ _MEASURE = """() => {
   if (!el) return {mounted: false};
   return {
     mounted: true,
-    chats: [...el.querySelectorAll('.chatrow .tfrom')].map(n => n.textContent),
-    previews: [...el.querySelectorAll('.tprev')].map(n => n.textContent),
-    whens: [...el.querySelectorAll('.twhen')].map(n => n.textContent).filter(Boolean).length,
+    chats: [...el.querySelectorAll('.mxrow b')].map(n => n.textContent),
+    previews: [...el.querySelectorAll('.mxr2 p')].map(n => n.textContent),
+    whens: [...el.querySelectorAll('.mxr1 time')].map(n => n.textContent).filter(Boolean).length,
     imgs: [...el.querySelectorAll('img.matt')].map(i => i.getAttribute('src')),
     img_painted: [...el.querySelectorAll('img.matt')].map(i => i.naturalWidth > 0),
     audios: [...el.querySelectorAll('audio.maud')].map(a => ({controls: a.controls, autoplay: a.autoplay,
@@ -87,13 +92,13 @@ _MEASURE = """() => {
     // has to know both or an email claim silently measures an empty list.
     row_acts: [...el.querySelectorAll('.tbrow, .mltr')].map(r =>
       [...r.querySelectorAll('.tacts button')].map(b => b.getAttribute('aria-label') || '').join(' · ')),
-    bodies: [...el.querySelectorAll('.tbbody, .mltrbody')].map(n => n.textContent),
+    bodies: [...el.querySelectorAll('.mxb .tx, .mltrbody')].map(n => n.textContent),
     // V2-610 — the email lens's OWN shape: sender+subject+time, no body (`.msubj`/`.mfrom`, not `.tbody`).
     subjects: [...el.querySelectorAll('.msubj')].map(n => n.textContent),
-    filt: el.querySelectorAll('.picon.filt').length,
+    filt: el.querySelectorAll('.mxmark.sel').length,
     rest: [...el.querySelectorAll('.rest')].map(n => n.textContent),
     acts: window.__acts || [],
-    hasHd: !!el.querySelector('.hd'),
+    hasHd: !!el.querySelector('.hd') || [...el.querySelectorAll('.mxband')].some(b => b.offsetParent !== null),
   };
 }"""
 
@@ -155,7 +160,7 @@ def test_it_mounts_the_chat_list_with_spanish_media_labels_and_times(plain):
     # V2-607 — the SUMMARY is not the mailbox. Ana's mail is not addressed to him, so it is not here; JOSE
     # VICENTE's is. This used to assert both, back when the main list was everything that had been let in.
     assert plain["chats"] == ["JOSE VICENTE"], plain["chats"]
-    assert any("📷 Foto" in p for p in plain["previews"]), \
+    assert any("Foto" in p for p in plain["previews"]), \
         f"the bridge's placeholder must never reach the operator's eyes: {plain['previews']}"
     # V2-622 — the dashboard header belongs to the DASHBOARD itself.
     assert plain["hasHd"] is True
@@ -163,10 +168,11 @@ def test_it_mounts_the_chat_list_with_spanish_media_labels_and_times(plain):
     assert plain["whens"] >= 1, "real timestamps must show"
 
 
-def test_the_summary_says_out_loud_what_it_is_not_showing(plain):
-    """A filtered list that looks exactly like an empty one is how the operator concludes a connector is broken —
-    which is the road to V2-606. So the summary states the remainder instead of just dropping it."""
-    assert plain["rest"] == ["1 mensaje más en sus canales"], plain["rest"]
+def test_the_home_is_every_chat_and_for_you_is_a_filter_not_a_hidden_remainder(plain):
+    """V2-955 M3: the home is the ONE inbox — every conversation of every chat platform — and today's triage is the
+    «Para ti» filter beside «No leídos». Nothing is dropped behind a remainder line any more."""
+    assert plain["rest"] == [], plain["rest"]
+    assert plain["chats"] == ["JOSE VICENTE"]
 
 
 def test_a_lens_shows_EVERYTHING_that_channel_brought(playwright_available):
@@ -205,7 +211,6 @@ def test_asking_for_the_main_list_lands_even_after_a_manual_change(playwright_av
     # subject line (V2-610's compact default), not on `.chatrow` and not on a body it no longer shows.
     assert steps[0]["chats"] == [] and any("factura" in s for s in steps[0]["subjects"]), steps[0]["subjects"]
     assert steps[1]["chats"] == ["JOSE VICENTE"], "the main list must come back"
-    assert steps[1]["rest"] == ["1 mensaje más en sus canales"]
 
 
 def test_an_open_thread_has_no_dashboard_header_stacked_above_it(playwright_available):
@@ -249,7 +254,7 @@ def test_archive_and_trash_appear_ONLY_on_email_rows(playwright_available):
 
 
 def test_clicking_a_header_icon_goes_through_the_same_action_as_the_voice(playwright_available):
-    out = _run([_BASE], clicks=[(0, ".hb-msg .dots .picon.on")])
+    out = _run([_BASE], clicks=[(0, ".hb-msg .mxmark[data-plat=whatsapp]")])
     acts = out[0]["acts"]
-    assert ["show_view", {"platform": "whatsapp"}] in acts, \
+    assert ["show_view", {"platform": "whatsapp", "kind": "all"}] in acts, \
         f"UI and voice must share ONE state — the click has to stamp the server view: {acts}"

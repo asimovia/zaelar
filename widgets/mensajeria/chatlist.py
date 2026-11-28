@@ -26,22 +26,33 @@ ASK_TIMEOUT_S = 45       # an unanswered ask stops counting as «loading» after
 BEAT_AFTER_ERROR_S = 1800
 
 
-#: the chat list's kind filters per platform — the card's chips, and `show_view {kind}`: one declared state
-KINDS = {"whatsapp": ("all", "unread", "person", "group"), "telegram": ("all", "unread", "person", "group", "channel")}
+#: The filters every list has; a platform adds the chat kinds it DECLARES (`abilities.kinds` in its catalogue).
+BASE_KINDS = ("all", "for_you", "unread")
+
+
+def kinds(platform: str) -> tuple:
+    """The kind filters of one platform's list — or, for the ONE inbox (`""`), of every chat platform together."""
+    from widgets.messages import abilities
+    plats = LIST_PLATFORMS if not platform else (platform,) if platform in LIST_PLATFORMS else ()
+    if not plats:
+        return ()
+    own = [k for p in plats for k in (abilities.of(p).get("kinds") or ())]
+    return BASE_KINDS + tuple(dict.fromkeys(own))
 
 
 def kind_of(platform: str, raw) -> tuple[str | None, str | None]:
-    """`(kind, None)` for a kind this platform's list filters by, `(None, None)` when none was asked, else
-    `(None, why)` — the one reading of `show_view {kind}`, for its answer and its act."""
+    """`(kind, None)` for a kind this list filters by, `(None, None)` when none was asked, else `(None, why)` — the
+    one reading of `show_view {kind}`, for its answer and its act. `platform` "" is the one inbox."""
     k = str(raw or "").strip().lower()
     if not k:
         return None, None
     k = _declared_kind(k) or k.removesuffix("s")           # «groups» = «group»: no kind ends in s
-    if k in KINDS.get(platform, ()):
+    have = kinds(platform)
+    if k in have:
         return k, None
-    if platform not in KINDS:
-        return None, "`kind` filters a chat list: use it with platform 'whatsapp' or 'telegram'"
-    return None, f"`kind` for {platform} is one of: {' | '.join(KINDS[platform])}"
+    if not have:
+        return None, "`kind` filters a chat list: the inbox (platform 'all') or a chat platform"
+    return None, f"`kind` for {platform or 'the inbox'} is one of: {' | '.join(have)}"
 
 
 def _declared_kind(word: str) -> str:
@@ -53,15 +64,21 @@ def _declared_kind(word: str) -> str:
 
 
 def matches(r: dict, kind: str) -> bool:
-    """A row of the list under a kind filter (the client's `chatRowMatches`, without the typed search)."""
+    """A row of the list (or a conversation of the inbox) under a kind filter, without the typed search."""
     if kind == "unread":
         return bool(r.get("unread") or r.get("pending"))
+    if kind == "for_you":
+        return bool(r.get("forMe") or r.get("urgent"))
     return kind == "all" or (r.get("kind") or "person") == kind
 
 
 def of_kind(db: dict, platform: str, kind: str) -> dict:
     """What the list shows under `kind`: how many rows match, and the first names, for the turn's answer."""
-    rows = [r for r in view(db, platform)["rows"] if matches(r, kind)]
+    if not platform:                  # the one inbox: its conversations
+        from .views import inbox
+        rows = [r for r in inbox.listed(db) if matches(r, kind)]
+    else:
+        rows = [r for r in view(db, platform)["rows"] if matches(r, kind)]
     made = [{"name": r.get("name"), "created": _when(r["created"])} for r in _made(rows)]
     return {"kind": kind, "list_count": len(rows), "list": [r.get("name") for r in rows[:12]], **({"created_for_him": made} if made else {})}
 

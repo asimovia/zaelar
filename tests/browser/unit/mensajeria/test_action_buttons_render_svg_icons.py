@@ -100,9 +100,13 @@ def _assert_no_emoji_buttons(page, scope: str):
             f"{scope} button {i} has no inline SVG icon"
 
 
-def test_the_thread_action_row_is_svg_icons_not_emoji(_page):
+def test_a_chat_bubble_carries_no_button_row_and_its_menu_is_svg_icons(_page):
+    """V2-955 M3: a chat's bubbles carry no row of buttons (the operator's «looks cheap»); the acts are in the
+    bubble's menu, each a stroke icon with its word."""
     _mount(_page, _data([_WA, _MAIL], {"platform": "whatsapp", "chatId": "111"}), "simple")
-    _assert_no_emoji_buttons(_page, ".tacts")
+    assert _page.locator(".mxb button, .tacts").count() == 0, "a row of buttons under the bubbles came back"
+    _page.locator(".mxb").first.click(button="right")
+    _assert_no_emoji_buttons(_page, ".mxpop")
 
 
 def test_the_email_thread_offers_archive_and_trash_as_icons(_page):
@@ -113,19 +117,15 @@ def test_the_email_thread_offers_archive_and_trash_as_icons(_page):
     _assert_no_emoji_buttons(_page, ".tacts")
 
 
-def test_the_rich_list_action_row_is_svg_icons_not_emoji(_page):
-    highlighted = dict(_WA, highlight=True)
-    _mount(_page, _data([highlighted]), "completo")
-    _assert_no_emoji_buttons(_page, ".acts")
-
-
-def test_clicking_the_icon_buttons_still_fires_the_same_actions(_page):
+def test_the_menus_fire_the_same_declared_actions(_page):
+    """The acts of the old row are the menus' now, the same declared acts: «ocultar solo aquí» is `dismiss` of that
+    message, and the chat's ⋮ marks it read (`readchat`) or silences it (`hide`) — the open chat, no number needed."""
     _mount(_page, _data([_WA], {"platform": "whatsapp", "chatId": "111"}), "simple")
-    _page.locator(".tacts button").nth(0).click()
-    _page.locator(".tacts button").nth(2).click()
-    calls = _page.evaluate("window.__calls")
-    assert ["read", {"n": 1}] in calls, f"check icon must fire read, got {calls}"
-    assert ["hide", {"n": 1}] in calls, f"mute icon must fire hide, got {calls}"
-    mute = _page.locator(".tacts button").nth(2)
-    assert mute.is_disabled(), "mute must stay busy-blocked after the press"
-    assert mute.locator("svg").count() == 1, "busy feedback must keep the icon, not wipe it"
+    _page.locator(".mxb").first.click(button="right")
+    _page.locator(".mxpop .mxmi", has_text="Ocultar solo aquí").click()
+    _page.locator(".mxhd .mxib[title='Más']").click()
+    _page.locator(".mxpop .mxmi", has_text="Silenciar este chat").click()
+    _page.locator(".mxhd .mxib[title='Más']").click()
+    _page.locator(".mxpop .mxmi", has_text="Marcar como leído").click()
+    calls = _page.evaluate("() => window.__calls")
+    assert ["dismiss", {"n": 1}] in calls and ["hide", {}] in calls and ["readchat", {}] in calls, calls

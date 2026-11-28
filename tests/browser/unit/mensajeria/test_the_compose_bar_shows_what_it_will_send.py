@@ -82,7 +82,7 @@ def _mount(page, data: dict, replies: dict | None = None):
 def _open_email_lens(page):
     """The email row and its detail screen only render inside the email LENS — see the discovery in
     test_the_default_screen_answers_and_the_title_goes_home.py. ORDER=[whatsapp,telegram,email]."""
-    page.locator(".dots .picon.on").nth(2).click()
+    page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
 
 
 def _base(**extra):
@@ -146,9 +146,9 @@ def test_the_compose_bar_also_renders_inside_an_open_thread_with_no_target_id(_p
     """A thread reply addresses the CONVERSATION, not a specific message: the order names the chat it is for
     (V2-819 — never «whatever is open on the server» or «the most recent draft»), and no n/messageId."""
     _mount(_page, _base(items=[_WA_ITEM], active_chat=_WA_ACTIVE, active_items=[_WA_ITEM]))
-    assert _page.locator(".composebox").count() == 1
-    _page.locator(".composebox").fill("Nos vemos luego")
-    _page.locator(".compose .bt-primary").click()
+    assert _page.locator(".mxpill textarea").count() == 1          # the conversation's composer (V2-955 M3)
+    _page.locator(".mxpill textarea").fill("Nos vemos luego")
+    _page.locator(".mxgo").click()
     _page.wait_for_function("() => window.__calls.some(c => c[0] === 'send_draft')", timeout=5000)
     send = next(c for c in _page.evaluate("() => window.__calls") if c[0] == "send_draft")
     assert "n" not in send[1] or send[1].get("n") is None

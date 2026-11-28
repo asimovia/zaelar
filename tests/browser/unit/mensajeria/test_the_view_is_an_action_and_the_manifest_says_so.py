@@ -95,7 +95,8 @@ def test_the_spoken_aliases_land_on_the_main_list(msg):
     for word in ("all", "todo", "principal", "general", ""):
         r = msg.apply_action("show_view", _as_the_canvas_sends_it({"platform": word}))
         assert r["ok"] and r["view"]["platform"] == "", word
-    assert r["result"]["count"] == 2
+    # the one inbox (V2-955 M3): JOSE VICENTE's chat — Ana's mail lives in the mail section, not among the chats
+    assert r["result"]["count"] == 1 and r["result"]["chats"][0]["name"] == "JOSE VICENTE"
 
 
 def test_an_unknown_view_is_an_error_that_teaches_the_retry_shape(msg):

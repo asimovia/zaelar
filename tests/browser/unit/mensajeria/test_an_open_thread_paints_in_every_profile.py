@@ -89,19 +89,16 @@ def _data(active):
             "active_items": _ITEMS if active else []}
 
 
-@pytest.mark.parametrize("profile", ["simple", "completo"])
-def test_an_open_chat_paints_its_thread_in_both_profiles(_page, profile):
-    _mount(_page, _data(_ACTIVE), profile)
-    assert _page.locator(".thread").count() == 1, \
-        f"profile {profile!r}: the open chat did not paint — the app is still showing a list"
+# V2-955 M3 — the «simple / completo» profiles are retired (one design, the Advisor's decision, named in V2-955); the
+# guard stays: whatever paints the card, an open chat paints its conversation.
+def test_an_open_chat_paints_its_thread(_page):
+    _mount(_page, _data(_ACTIVE), "simple")
+    assert _page.locator(".thread").count() == 1, "the open chat did not paint — the app is still showing a list"
     assert "Francisco" in _page.locator(".thread").inner_text()
-    assert _page.locator(".back").count() == 1, "a thread must always offer the way back to the list"
+    assert _page.locator(".mxback").count() == 1, "a thread must always offer the way back to the list"
 
 
-@pytest.mark.parametrize("profile", ["simple", "completo"])
-def test_with_no_open_chat_each_profile_keeps_its_own_list(_page, profile):
-    """The fix must not flatten the profiles: with nothing open, «completo» still draws the rich list and
-    «simple» the chat list."""
-    _mount(_page, _data(None), profile)
-    assert _page.locator(".thread").count() == 0
-    assert _page.locator("#w").inner_text().strip() != ""
+def test_with_no_open_chat_the_list_paints(_page):
+    _mount(_page, _data(None), "simple")
+    assert _page.locator(".mxthread .mxhd").count() == 0
+    assert _page.locator(".mxband").count() == 1

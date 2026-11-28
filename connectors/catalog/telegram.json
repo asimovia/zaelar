@@ -11,5 +11,12 @@
     "telegram",
     "mensajes de telegram",
     "chats"
-  ]
+  ],
+  "abilities": {
+    "kinds": [
+      "person",
+      "group",
+      "channel"
+    ]
+  }
 }

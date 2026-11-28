@@ -17,6 +17,8 @@ import time
 
 from .. import store
 from . import chatlist as _chatlist
+from .views import inbox as _inbox
+from widgets.messages import abilities as _abilities
 from widgets.messages import media as _media
 from widgets.messages import drafts as _drafts
 from widgets.messages import held as _held
@@ -81,6 +83,14 @@ def view_data(q: str = "") -> dict:
     # An open chat shows the CONVERSATION (what was said, ours included), not only what is still unread (V2-546).
     active_items = _thread_view(db, active, pending_here) if active_key else []
     thread_meta = _thread_meta(db, active) if active_key else None
+    inbox = _inbox.listed(db)              # V2-955 M3: one list, one conversation per person
+    conv = _inbox.of_chat(db, *active_key) if active_key else None
+    if conv and len(conv["chats"]) > 1:   # her chats on every platform, as ONE thread
+        active_items = _inbox.person_thread(db, conv, _thread_view, items)
+    if thread_meta is not None and conv:
+        thread_meta = {**thread_meta, "key": conv["key"], "platforms": conv["platforms"], "chats": conv["chats"],
+                       "name": conv["name"] or thread_meta.get("name"),
+                       "reply_by": {"platform": active_key[0], "chatId": active_key[1]}}   # the route IS the open chat
     composing = _composing(db)
     writing_here = bool(composing and active_key
                         and (composing.get("platform"), str(composing.get("chatId"))) == active_key)
@@ -105,6 +115,9 @@ def view_data(q: str = "") -> dict:
         "items": items,
         "count": len(items),
         "chats": chats,
+        "inbox": inbox,
+        # What each chat platform can do, as its catalogue declares it (one reader, `messages/abilities`).
+        "abilities": {p: _abilities.of(p) for p in _chatlist.LIST_PLATFORMS},
         "active_chat": active,
         "active_items": active_items,
         "muted_channels": [
@@ -295,5 +308,5 @@ def facts(order: dict, report: dict, store: dict) -> dict:
     elif order.get("mail"):
         out["screen"] = "letter"
     else:
-        out.update(thread_open="", screen="mail" if plat == "email" else "chats" if plat else "list")
+        out.update(thread_open="", screen="mail" if plat == "email" else "list")
     return out

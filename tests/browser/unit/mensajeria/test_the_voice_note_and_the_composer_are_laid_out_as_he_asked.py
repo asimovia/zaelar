@@ -127,41 +127,41 @@ def _box(page, sel):
 
 
 def test_the_waveform_runs_across_the_top_and_the_meta_line_sits_below(page):
-    for row in (".tbrow:not(.out)", ".tbrow.out"):
-        bubble, wave_, meta = _box(page, f"{row} .tbubble"), _box(page, f"{row} .mawave"), _box(page, f"{row} .mameta")
+    for row in (".mxb.in", ".mxb.out"):   # the conversation pane's bubbles (V2-955 M3)
+        bubble, wave_, meta = _box(page, row), _box(page, f"{row} .mawave"), _box(page, f"{row} .mameta")
         assert wave_["y"] + wave_["height"] <= meta["y"] + 1, (row, wave_, meta)
         assert wave_["width"] >= 0.8 * bubble["width"], ("as wide as the bubble", row, wave_, bubble)
         m = page.locator(f"{row} .mameta")
         assert m.locator(".mapbtn").count() == 1 and m.locator(".matime").count() == 1
         assert m.locator(".mawhen").inner_text().strip(), "the date/time is on the meta line"
-        assert page.locator(f"{row} .tbwhen").count() == 0, "printed once, not twice"
+        assert page.locator(f"{row} > .m").count() == 0, "printed once, not twice"
 
 
 def test_the_waveform_is_scrubbable(page):
-    page.wait_for_function("""() => { const a = document.querySelector('.tbrow .maud');
+    page.wait_for_function("""() => { const a = document.querySelector('.mxb .maud');
                                       return a && isFinite(a.duration) && a.duration > 0; }""", timeout=10000)
-    w = _box(page, ".tbrow .mawave")
+    w = _box(page, ".mxb .mawave")
     page.mouse.click(w["x"] + w["width"] * 0.5, w["y"] + w["height"] / 2)
-    t = page.evaluate("() => document.querySelector('.tbrow .maud').currentTime")
+    t = page.evaluate("() => document.querySelector('.mxb .maud').currentTime")
     assert 1.5 <= t <= 2.5, t
-    assert page.locator(".tbrow").first.locator(".mabar.played").count() > 0, "the bars show where he is"
+    assert page.locator(".mxb").first.locator(".mabar.played").count() > 0, "the bars show where he is"
 
 
 def test_the_clip_sits_beside_the_text_box(page):
-    clip, box = _box(page, ".compose .attbtn"), _box(page, ".compose .composebox")
+    clip, box = _box(page, ".mxcmp .attbtn"), _box(page, ".mxcmp textarea")
     assert clip["x"] + clip["width"] <= box["x"] + 1, (clip, box)
     assert clip["y"] < box["y"] + box["height"] and clip["y"] + clip["height"] > box["y"], "on the same row"
 
 
 def test_an_attached_picture_waits_as_a_thumbnail_above_the_box(page):
-    page.wait_for_function("() => { const i = document.querySelector('.compose .attthumb img');"
+    page.wait_for_function("() => { const i = document.querySelector('.mxcmp .attthumb img');"
                            " return i && i.complete && i.naturalWidth > 0; }", timeout=5000)
-    thumb, box = _box(page, ".compose .attthumb"), _box(page, ".compose .composebox")
+    thumb, box = _box(page, ".mxcmp .attthumb"), _box(page, ".mxcmp textarea")
     assert thumb["y"] + thumb["height"] <= box["y"] + 1, (thumb, box)
     assert thumb["width"] >= 60 and thumb["height"] >= 60, thumb
 
 
 def test_nothing_spills_sideways(page):
-    over = page.evaluate("""() => Array.from(document.querySelectorAll('.compose, .thread > .tl, .tbubble'))
+    over = page.evaluate("""() => Array.from(document.querySelectorAll('.mxcmp, .mxmsgs, .mxb'))
         .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className)""")
     assert not over, over

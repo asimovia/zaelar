@@ -130,11 +130,11 @@ def test_the_connectors_button_is_the_door_to_the_section_not_a_screen_of_its_ow
     has no such screen: the plug opens the ⚙ Conectores section — on the channel being looked at, or on the
     list — and the messages underneath never go anywhere."""
     _mount(_page, _base_data())
-    _page.locator(".connbtn").click()
+    _page.locator(".mxmark[aria-label=Conectores]").click()            # the plug of the one band (V2-955 M3)
     assert _page.locator(".chanhead").count() == 0, "no connectors screen inside the app any more"
-    assert _page.get_by_text("Marta", exact=True).count() == 1, "the inbox stays where it was"
+    assert _page.locator(".mxband").count() == 1, "the inbox stays where it was"
     assert ["openConnector", ""] in _page.evaluate("() => window.__calls")
-    _page.locator(".dots .picon.on").nth(2).click()               # ORDER=[whatsapp,telegram,email] → email
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)               # ORDER=[whatsapp,telegram,email] → email
     _page.locator(".connbtn").click()
     assert ["openConnector", "email"] in _page.evaluate("() => window.__calls"), "the lens names the channel"
 
@@ -143,14 +143,11 @@ def test_the_title_returns_to_the_unified_dashboard_from_any_screen(_page):
     """The operator's own words: the unified inbox is «la única que voy a querer mirar en principio» — one
     click on the name that labels it, from a platform lens, from Conectores, from anywhere."""
     _mount(_page, _base_data())
-    _page.locator(".dots .picon.on").nth(2).click()               # narrow to email
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)               # narrow to email
     assert _page.locator(".mrow").count() == 2                    # only email's own items
     _page.locator(".homebtn").click()                             # inside a channel the house is the way home
-    # Back to the unified dashboard: `highlight`-filtered, so WhatsApp's item is visible again and the
-    # non-highlighted bank email (item 3) is not — exactly the V2-607 shape the summary already promises.
-    assert _page.get_by_text("Marta", exact=True).count() == 1
-    assert _page.get_by_text("Ana", exact=True).count() == 1
-    assert _page.get_by_text("Banco Ejemplo", exact=True).count() == 0
+    # Back to the one inbox (V2-955 M3): its band, every chat platform, and no mail among the chats.
+    assert _page.locator(".mxband").count() == 1 and _page.locator(".mrow").count() == 0
     calls = _page.evaluate("() => window.__calls")
     assert ["show_view", {"platform": "all"}] in calls
 
@@ -159,7 +156,7 @@ def test_the_title_returns_to_the_unified_dashboard_from_any_screen(_page):
 
 def test_email_defaults_to_sender_subject_time_and_shows_no_body(_page):
     _mount(_page, _base_data())
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     rows = _page.locator(".mrow")
     assert rows.count() == 2
     txt = rows.nth(0).inner_text()
@@ -175,7 +172,7 @@ def test_the_subject_shown_is_the_real_field_not_a_guess_from_the_body(_page):
     warns is «half a mail» without it) must still show the real subject."""
     it = dict(_ITEMS[1], body="Hola, ¿confirmamos a las 10 en la sala grande? Un saludo, Ana.")
     _mount(_page, _base_data(items=[it]))
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     txt = _page.locator(".mrow").inner_text()
     assert "Reunión de mañana" in txt
     assert "Hola" not in txt, "cayó al primer renglón del cuerpo en vez de leer `subject`"
@@ -183,7 +180,7 @@ def test_the_subject_shown_is_the_real_field_not_a_guess_from_the_body(_page):
 
 def test_opening_a_mail_shows_the_full_detail_on_a_second_screen(_page):
     _mount(_page, _base_data())
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     _page.get_by_text("Reunión de mañana").click()
     assert _page.locator(".mrow").count() == 0                    # left the list — a second SCREEN, not an inline expand
     detail = _page.locator(".mdet")
@@ -196,7 +193,7 @@ def test_opening_a_mail_shows_the_full_detail_on_a_second_screen(_page):
 
 def test_the_back_button_returns_to_the_compact_list_not_the_old_expanded_one(_page):
     _mount(_page, _base_data())
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     _page.get_by_text("Reunión de mañana").click()
     _page.locator(".thd .back").click()
     assert _page.locator(".mdet").count() == 0
@@ -208,7 +205,7 @@ def test_the_detail_screen_carries_the_same_five_actions_as_the_row_used_to(_pag
     """messageActions() was extracted so the row and the detail screen never drift into two different sets
     of buttons — this pins that they stay the SAME five (read/dismiss/archive/trash/hide)."""
     _mount(_page, _base_data())
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     _page.get_by_text("Reunión de mañana").click()
     buttons = _page.locator(".mdet ~ .tacts button, .tacts button")
     titles = _page.eval_on_selector_all(".tacts button", "els => els.map(e => e.title)")
@@ -225,7 +222,7 @@ def test_reading_the_open_mail_returns_to_the_list_instead_of_a_dead_screen(_pag
     that is Banco's mail, not Ana's: the detail screen would silently show the WRONG message instead of
     falling back to the list."""
     _mount(_page, _base_data())
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     _page.get_by_text("Reunión de mañana").click()
     _page.locator(".tacts button").first.click()                  # "read" — server would drop item n=2 (Ana)
     remaining = [dict(it, n=i) for i, it in enumerate(  # positional renumbering, exactly like data.py
@@ -241,7 +238,7 @@ def test_an_open_thread_still_wins_over_an_open_mail(_page):
     no matter what else changed underneath it. Belt-and-braces — the server itself already clears
     `active_chat` on every `show_view` — but the client must not paint a stale mail screen either."""
     _mount(_page, _base_data())
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     _page.get_by_text("Reunión de mañana").click()
     assert _page.locator(".mdet").count() == 1
     _page.evaluate("""(data) => {

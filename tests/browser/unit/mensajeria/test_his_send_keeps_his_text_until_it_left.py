@@ -85,10 +85,10 @@ def _repaint(page, data):
 
 
 def _send(page, text):
-    box = page.locator(".composebox")
+    box = page.locator(".mxpill textarea")
     box.click()
     box.fill(text)
-    page.locator(".composeside .bt-primary").click()
+    page.locator(".mxgo").click()
 
 
 def _sends(page):
@@ -103,12 +103,12 @@ def test_one_order_names_the_conversation_and_the_box_waits_for_the_outcome(_pag
     assert order["text"] == "Sí, voy" and order["chat"] == {"platform": "whatsapp", "chatId": _A}, order
     assert order["ref"] and order["box_key"] == _KEY
     assert not [c for c in _page.evaluate("window.__calls") if c[0] == "draft"], "one order, not draft + send"
-    box = _page.locator(".composebox")
+    box = _page.locator(".mxpill textarea")
     assert box.input_value() == "Sí, voy" and box.get_attribute("readonly") is not None, "kept until it left"
-    assert "Enviando" in _page.locator(".composeside .bt-primary").inner_text()
+    assert "Enviando" in _page.locator(".mxgo").get_attribute("aria-label")
     _repaint(_page, _data(outbox=[{"ref": order["ref"], "state": "sent", "platform": "whatsapp"}]))
-    assert _page.locator(".composebox").input_value() == "", "it left: now the box empties"
-    assert _page.locator(".composeerr").count() == 0
+    assert _page.locator(".mxpill textarea").input_value() == "", "it left: now the box empties"
+    assert _page.locator(".mxerr").count() == 0
 
 
 def test_a_connector_failure_gives_his_text_back_with_the_reason(_page):
@@ -118,24 +118,24 @@ def test_a_connector_failure_gives_his_text_back_with_the_reason(_page):
     ref = _sends(_page)[0]["ref"]
     _repaint(_page, _data(outbox=[{"ref": ref, "state": "failed", "platform": "whatsapp",
                                    "reason": "Not connected to WhatsApp"}]))
-    box = _page.locator(".composebox")
+    box = _page.locator(".mxpill textarea")
     assert box.input_value() == "Sí, voy" and box.get_attribute("readonly") is None
-    assert "Not connected to WhatsApp" in _page.locator(".composeerr").inner_text()
+    assert "Not connected to WhatsApp" in _page.locator(".mxerr").inner_text()
 
 
 def test_a_refusal_keeps_the_text_and_says_it_in_his_words(_page):
     _mount(_page, {"ok": False, "error": "not_connected", "message": "x"})
     _send(_page, "Sí, voy")
-    _page.wait_for_selector(".composeerr", timeout=5000)
-    assert "WhatsApp" in _page.locator(".composeerr").inner_text()
-    assert _page.locator(".composebox").input_value() == "Sí, voy"
+    _page.wait_for_selector(".mxerr", timeout=5000)
+    assert "WhatsApp" in _page.locator(".mxerr").inner_text()
+    assert _page.locator(".mxpill textarea").input_value() == "Sí, voy"
 
 
 def test_an_agent_that_does_not_answer_is_not_a_send(_page):
     _mount(_page, None)
     _send(_page, "Sí, voy")
-    _page.wait_for_selector(".composeerr", timeout=5000)
-    assert _page.locator(".composebox").input_value() == "Sí, voy"
+    _page.wait_for_selector(".mxerr", timeout=5000)
+    assert _page.locator(".mxpill textarea").input_value() == "Sí, voy"
 
 
 def test_an_unconfirmed_send_says_so_and_does_not_claim_it_failed(_page):
@@ -144,5 +144,5 @@ def test_an_unconfirmed_send_says_so_and_does_not_claim_it_failed(_page):
     _page.wait_for_function("() => window.__calls.some(c => c[0] === 'send_draft')", timeout=5000)
     ref = _sends(_page)[0]["ref"]
     _repaint(_page, _data(outbox=[{"ref": ref, "state": "unconfirmed", "platform": "whatsapp"}]))
-    assert "confirmado" in _page.locator(".composeerr").inner_text()
-    assert _page.locator(".composebox").input_value() == "Sí, voy"
+    assert "confirmado" in _page.locator(".mxerr").inner_text()
+    assert _page.locator(".mxpill textarea").input_value() == "Sí, voy"

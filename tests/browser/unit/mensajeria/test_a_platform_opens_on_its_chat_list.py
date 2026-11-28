@@ -181,7 +181,7 @@ def test_a_word_the_manifest_declares_for_a_kind_is_that_kind(word, kind, shown)
     assert out.get("ok") and out["result"]["kind"] == kind and out["result"]["list"] == shown, out
     assert data.answer_action("show_view", {"platform": "whatsapp", "kind": word})["result"]["kind"] == kind
     bad = data.apply_action("show_view", {"platform": "whatsapp", "kind": "favourites"})
-    assert bad.get("ok") is False and "all | unread | person | group" in bad["error"]
+    assert bad.get("ok") is False and "all | for_you | unread | person | group" in bad["error"]
 
 
 @pytest.fixture
@@ -232,7 +232,7 @@ def test_every_kind_the_list_filters_by_is_declared_once_with_its_words():
     from widgets import enums, runtime
     m = runtime.get("mensajeria")
     declared = enums.values(m["actions"]["show_view"]["payload"]["kind"])
-    assert set(declared) == {k for kinds in chatlist.KINDS.values() for k in kinds}
+    assert set(declared) == set(chatlist.kinds(""))
     assert declared == m["protocol"]["targets"]["list"]["values"]
 
 

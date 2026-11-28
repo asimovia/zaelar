@@ -5,8 +5,8 @@
   "state": {
     "order": {"chat": "active_chat", "mail": "mailbox.open", "view": "view.n", "kind": "view.kind", "platform": "view.platform", "folder": "mailbox.folder"},
     "report": {"thread_open": {"type": "text:60", "follows": ["chat", "mail"], "rest": ""},
-               "screen": {"type": "enum:list|connect|chats|thread|group|mail|letter|compose|settings", "follows": ["view", "chat", "mail"], "rest": "list"},
-               "kind": {"type": "enum:all|unread|person|group|channel", "follows": "kind", "rest": "all"},
+               "screen": {"type": "enum:list|connect|thread|group|mail|letter|compose|settings", "follows": ["view", "chat", "mail"], "rest": "list"},
+               "kind": {"type": "enum:all|for_you|unread|person|group|channel", "follows": "kind", "rest": "all"},
                "platform": {"type": "enum:all|whatsapp|telegram|email", "follows": "platform", "rest": "all"},
                "folder": {"type": "text:40", "follows": ["platform", "folder"], "rest": ""}}
   },
@@ -98,12 +98,12 @@
     },
     "show_view": {"done_when": {"widget": "mensajeria", "field": "report.kind", "is": "{kind}"},
       "direct": true,
-      "hint": "kind is singular: all|unread|person|group",
+      "hint": "kind is singular: all|for_you|unread|person|group|channel",
       "desc": "FILTRA lo que se ve por CANAL y PERIODO y CONTESTA («¿tengo whatsapps nuevos?», «do I have new WhatsApp messages?», «show me only today's emails»): platform email|whatsapp|telegram + window_h en horas (24 = hoy). 'all' vuelve a la LISTA PRINCIPAL unificada (y cierra el chat abierto). Devuelve los chats que casan en `result.chats` para que respondas con sus nombres. Es obligatoria para eso — mostrar el widget de nuevo NO cambia la vista. `window_h` (HORAS) fija el CRITERIO de esa vista: enseña las CONVERSACIONES con actividad en esa ventana (72 = últimos 3 días; 0 lo quita) — queda fijado por plataforma hasta cambiarlo, y devuelve las que casan en `result.activity`. `kind` (opcional) es el FILTRO de la lista de whatsapp o telegram, no su nombre: «enséñame los grupos» = group, «los no leídos» = unread, la lista entera = all (channel solo en telegram); sin platform, filtra la lista que se ve",
       "payload": {
         "platform": "string ('all' = lista principal | whatsapp | telegram | email)",
         "window_h": "number opcional (horas de la ventana de actividad; 72 = 3 días; 0 = quitar el criterio)",
-        "kind": "all (chats, todos, todas, conversaciones, everything) | unread (no leídos, sin leer, nuevos) | person (personas, people, contactos) | group (grupos, groups) | channel (canales, channels)"
+        "kind": "all (chats, todos, todas, conversaciones, everything) | for_you (para ti, para mí, lo mío, dirigidos a mí, for me) | unread (no leídos, sin leer, nuevos) | person (personas, people, contactos) | group (grupos, groups) | channel (canales, channels)"
       },
       "safe": true,
       "view": true,
@@ -159,7 +159,7 @@
       "direct": true,
       "desc": "ESCRIBE en su app real: marca TODO el chat N como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído el chat 3»). NO sirve para leer lo que dice un chat ni para ver si hay algo nuevo: eso es peek o show_view, que no marcan nada",
       "payload": {
-        "n": "int (número del chat en la lista)"
+        "n": "int opcional (número del chat en la lista; sin él, el chat ABIERTO)"
       },
       "safe": true
     },
@@ -200,7 +200,7 @@
       "direct": true,
       "desc": "Silencia un canal entero: oculta todos sus mensajes actuales y futuros sin marcarlos como leídos en la app",
       "payload": {
-        "n": "int (número del item en la lista)"
+        "n": "int opcional (número del item en la lista; sin él, el chat ABIERTO)"
       },
       "safe": true,
       "worker": false
@@ -509,9 +509,9 @@
       "direct": true,
       "desc": "Enseña MÁS CHATS en la lista de conversaciones de WhatsApp o Telegram: los siguientes, más antiguos. Para «enséñame más chats», «carga más conversaciones»; no son los mensajes de un chat abierto (eso es load_more)",
       "payload": {
-        "platform": "'whatsapp' | 'telegram' (opcional: el canal que se está viendo)"
+        "platform": "'whatsapp' | 'telegram' | 'all' (opcional: el canal que se está viendo; 'all' = todos a la vez)"
       },
-      "on": ["chats"],
+      "on": ["list"],
       "safe": true,
       "worker": false
     },
@@ -764,10 +764,10 @@
     },
     "targets": {
       "tab": {"kind": "section", "values": ["all", "whatsapp", "telegram", "email"], "via": "show_view", "args": {"value": "platform"},
-              "lands_on": ["list", "chats", "mail"],
+              "lands_on": ["list", "mail"],
               "done_when_unreadable": "the card does not report which channel it filters by: only its screen, which three of the four values share"},
-      "list": {"kind": "section", "values": ["all", "unread", "person", "group", "channel"], "via": "show_view", "args": {"value": "kind"},
-               "lands_on": ["chats"],
+      "list": {"kind": "section", "values": ["all", "for_you", "unread", "person", "group", "channel"], "via": "show_view", "args": {"value": "kind"},
+               "lands_on": ["list"],
                "done_when": {"widget": "mensajeria", "field": "report.kind", "is": "{kind}"}},
       "chat": {"kind": "item", "collection": "chats", "resolver": "actions/open:resolve_ref", "via": "open", "args": {"name": "name", "number": "n", "id": "chatId"},
                "done_when": {"all": [{"widget": "mensajeria", "field": "report.screen", "is": "thread"},
@@ -787,7 +787,7 @@
                                      {"widget": "mensajeria", "field": "report.thread_open", "has": "{name?}"}]}},
       "draft": {"kind": "item", "collection": "drafts", "resolver": "mail_actions:_draft_key", "via": "open_draft", "args": {"recipient": "contact", "id": "key"},
                 "done_when": {"widget": "mensajeria", "field": "report.screen", "is": "compose"}},
-      "back": {"kind": "step", "via": ["close", "mail_back"], "lands_on": ["list", "chats", "mail"],
+      "back": {"kind": "step", "via": ["close", "mail_back"], "lands_on": ["list", "mail"],
                "done_when": {"widget": "mensajeria", "field": "report.thread_open", "expect": "absent"}},
       "more": {"kind": "step", "via": ["chats_more", "mail_more", "load_more"],
                "done_when_unreadable": "the card reports no count of the rows it shows"}

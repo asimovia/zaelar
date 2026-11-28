@@ -3,7 +3,6 @@
 import { PLAT, tt } from "./state.js";
 import { el, platformChip } from "./dom.js";
 import { composeBar } from "./compose.js";
-import { messageRow } from "./list.js";
 import { mailLetter } from "./mail.js";
 import { filesPane, groupTabs, membersPane } from "./group.js";
 
@@ -61,7 +60,6 @@ export function threadView(active, items, data, ctx, rerender, meta){
     if(group.tab === "files"){ wrap.appendChild(filesPane(group)); return wrap; }
   }
   wrap.appendChild(threadStart(meta, ctx));
-  const isGroup = !!(group || (meta && meta.isGroup));
   // V2-680 — EMAIL is read like a mail client, not like a chat. A bubble timeline is the right shape for
   // WhatsApp and Telegram (short turns, one line each) and the wrong one for a letter: it clamped a
   // three-page mail to three lines behind a «mostrar más», hid the subject, showed neither the recipients
@@ -71,12 +69,9 @@ export function threadView(active, items, data, ctx, rerender, meta){
   // whose latest letter is read from its top) opens on its latest message, the way every messaging app does.
   list.dataset.scrollKey = "thread:" + active.platform + ":" + active.chatId;
   if(active.platform !== "email") list.dataset.open = "bottom";
-  if(active.platform === "email"){
-    const who = {chatId: active.chatId};
-    items.forEach(it=> list.appendChild(mailLetter(it, ctx, who)));
-  } else {
-    items.forEach(it=> list.appendChild(messageRow(it, ctx, rerender, isGroup)));
-  }
+  // Only a MAIL is read here (V2-955 M3: a chat is the conversation pane, `conv.js`).
+  const who = {chatId: active.chatId};
+  items.forEach(it=> list.appendChild(mailLetter(it, ctx, who)));
   wrap.appendChild(list);
   // V2-611 — reply to the CONVERSATION, not a specific past message: `{}` lets the server resolve the
   // target from `active_chat` itself (`_resolve_target`), which is what «responderle» means for a thread.

@@ -31,6 +31,9 @@ _BASE = {
     "updated": "10:00:00", "items": [], "count": 0, "chats": _CHATS,
     "active_chat": None, "active_items": [], "muted_channels": [], "notify_policy": {},
     "connect_focus": None, "view": None,
+    "inbox": [{"key": "c:whatsapp|111", "kind": "person", "name": "JOSE VICENTE", "platforms": ["whatsapp"], "unread": 1,
+               "chats": [{"platform": "whatsapp", "chatId": "111"}], "ts": 1,
+               "last": {"platform": "whatsapp", "chatId": "111", "ts": 1, "preview": "Hola"}}],
 }
 _THREAD_DATA = {**_BASE, "active_chat": {"platform": "whatsapp", "chatId": "111"},
                  "active_items": [{"n": 1, "platform": "whatsapp", "from": "JOSE VICENTE", "dir": "in",
@@ -80,13 +83,13 @@ def playwright_available():
 
 
 def test_opening_a_thread_from_the_chat_list_resets_the_scroller(playwright_available):
-    calls, _opened, errors = _run(_BASE, ".chatrow")
+    calls, _opened, errors = _run(_BASE, ".mxrow")
     assert errors == [], errors
     assert calls >= 1, "opening a thread must call ctx.top()"
 
 
 def test_leaving_a_thread_resets_the_scroller(playwright_available):
-    calls, _opened, errors = _run(_THREAD_DATA, ".thd .back")
+    calls, _opened, errors = _run(_THREAD_DATA, ".mxback")
     assert errors == [], errors
     assert calls >= 1, "closing a thread must call ctx.top()"
 
@@ -95,14 +98,14 @@ def test_the_dashboard_title_resets_the_scroller(playwright_available):
     # V2-621 — the dashboard header (title included) only renders for the dashboard itself: an open thread
     # has its OWN header now, with nothing to click back to the title from, so this exercises the title from
     # the dashboard's own chat-list screen instead of `_THREAD_DATA`.
-    calls, _opened, errors = _run(_BASE, ".hdtitle")
+    calls, _opened, errors = _run(_BASE, ".mxtab:not(.ic)")         # «Todos», the one inbox's home view (V2-955 M3)
     assert errors == [], errors
-    assert calls >= 1, "the title always returns to the dashboard — a navigation, not a filter"
+    assert calls >= 1, "the home view always returns to the top of the list"
 
 
 def test_the_plug_leaves_the_card_for_the_connectors_section(playwright_available):
     """Since 2026-10-04 the connectors are not a screen of this card: the plug hands the order to the host's one
     door (⚙ Conectores), so there is no content swap here and nothing to scroll back."""
-    _calls, opened, errors = _run(_BASE, ".connbtn")
+    _calls, opened, errors = _run(_BASE, ".mxmark[aria-label=Conectores]")
     assert errors == [], errors
     assert opened == [""], opened

@@ -111,37 +111,36 @@ def _calls(page, name):
     return [c[1] for c in page.evaluate("window.__calls") if c[0] == name]
 
 
-def test_the_home_lights_the_house_and_the_title_and_holds_no_draft(_page):
-    _mount(_page, _data())
-    assert _page.locator(".hd .homebtn.on").count() == 1
-    assert _page.locator(".hd .hdtitle.on").count() == 1
-    assert _page.locator(".hd .hdsec").count() == 0
+_DRAFT_ROW = {"key": "d:" + _WA_DRAFT["key"], "draftKey": _WA_DRAFT["key"], "kind": "person", "name": "Rowan Pike",
+              "chats": [], "platforms": ["whatsapp"], "unread": 0, "ts": 1700000100, "draft": "See you at 4",
+              "last": {"platform": "whatsapp", "preview": "See you at 4"}}
+
+
+def test_the_home_is_the_one_inbox_and_holds_no_draft_banner(_page):
+    """The home is the one inbox (V2-955 M3): its band with «Todos» on, no banner of held drafts, and a mail draft
+    (it belongs to the mail section) is never among the chats."""
+    _mount(_page, _data(inbox=[_DRAFT_ROW]))
+    assert _page.locator(".mxband .mxtab.on").inner_text() == "Todos"
     assert _page.locator(".pending").count() == 0, "a held draft is not a message addressed to him"
     assert _page.get_by_text("API access").count() == 0
-    assert "1 para ti" in _page.locator(".hd .sub").inner_text(), "the count is what the home shows"
 
 
-def test_inside_a_section_the_house_dims_and_the_section_is_the_current_crumb(_page):
-    _mount(_page, _data())
-    _page.locator(".dots .picon.on").nth(0).click()                      # WhatsApp
-    assert _page.locator(".hd .homebtn.on").count() == 0
-    assert _page.locator(".hd .hdtitle.on").count() == 0
-    assert _page.locator(".hd .hdsec").inner_text() == "WhatsApp"
-    assert _page.locator(".hd .hdtitle").count() == 0, "the channel's name is the whole crumb, not a second title"
+def test_a_new_message_waiting_is_a_row_of_its_channel_and_the_mark_goes_home(_page):
+    _mount(_page, _data(inbox=[_DRAFT_ROW]))
+    _page.locator(".mxmark[data-plat=whatsapp]").click()                    # WhatsApp, as a filter of the one list
+    assert _calls(_page, "show_view")[-1]["platform"] == "whatsapp"
     assert _page.locator(".pending").count() == 0, "a held draft is never a banner over the list (2026-11-22)"
-    row = _page.locator(".draftrow")
-    assert "Rowan Pike" in row.inner_text(), "a new message to a person with no chat is a row of the chat list"
-    assert "See you at 4" in row.locator(".tprev").inner_text(), "it reads like a chat: «Borrador: …»"
+    row = _page.locator(".mxrow", has_text="Rowan Pike")
+    assert "See you at 4" in row.inner_text() and "Borrador" in row.inner_text(), "it reads like a chat: «Borrador: …»"
     row.click()
     assert _calls(_page, "open_draft")[-1] == {"key": "to:whatsapp:rowan pike"}
-    _page.locator(".hd .homebtn").click()
-    assert _page.locator(".hd .homebtn.on").count() == 1
-    assert _calls(_page, "show_view")[-1] == {"platform": "all"}
+    _page.locator(".mxmark[data-plat=whatsapp]").click()                    # the same mark again: every platform
+    assert _calls(_page, "show_view")[-1]["platform"] == "all"
 
 
 def test_the_mail_section_opens_on_the_inbox_with_every_folder_one_tap_away(_page):
     _mount(_page, _data())
-    _page.locator(".dots .picon.on").nth(2).click()                      # email
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)                      # email
     assert _page.locator(".hd .hdsec").inner_text() == "Correo"
     entries = _page.locator(".mrail .mnav .mnl").all_inner_texts()
     assert entries == ["Recibidos", "Borradores", "Enviados", "Facturas"]
@@ -200,7 +199,7 @@ def test_the_outcome_of_a_send_comes_back_through_the_state(_page):
 
 def test_compose_writes_a_new_mail_and_keeps_his_text_while_the_order_travels(_page):
     _mount(_page, _data())
-    _page.locator(".dots .picon.on").nth(2).click()
+    _page.locator(".mxmark[data-plat=email]").click()  # the envelope in the one band (V2-955 M3)
     _page.locator(".mcompose").click()
     ins = _page.locator(".mdin")
     ins.nth(0).fill("partners@example.com")

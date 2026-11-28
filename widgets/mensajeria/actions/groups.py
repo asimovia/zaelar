@@ -218,8 +218,10 @@ def _a_clear_signature(action, payload) -> dict:
 def hide_target(db: dict, n) -> tuple | None:
     """`(platform, chatId, name)` of the channel `hide {n}` names: with a chat open, its message `n`; else the row `n` of
     the list he sees (`row_at`). None when there is no such row."""
-    if n is None:
-        return None
+    if n is None:                       # no number: «this chat», the one open on the card
+        from .open import _open_one
+        one = _open_one(db)
+        return (one["platform"], one["chatId"], "") if one else None
     if db.get("active_chat") is not None:
         it = next((it for it in _d._renumber(db.get("items", [])) if it.get("n") == n), None)
         return (it.get("platform"), it.get("chatId"), it.get("group") or it.get("from") or "") if it else None
