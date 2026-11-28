@@ -2,10 +2,10 @@
 
 Measured 2026-11-12 at one boot: 723 `cron.create` in 3.6 s for 154 distinct (title, instant) pairs — a calendar that
 held the same appointment up to 24 times got one alarm per row, and the alarm said the same words at the same minute
-24 times. Now `_schedule_reminder` answers with the pending twin's id instead of creating another, and
+24 times. Now `_schedule_reminder` goes through the scheduler's keyed door (`once`, V2-953) and gets the pending twin's id, and
 `_cancel_reminder` keeps a shared job while any other row still carries it.
 
-Disarms (each seen red): drop the `_twin` lookup → two creates; drop the `_shared` check → the twin's alarm is gone;
+Disarms (each seen red): drop the scheduler's keyed door (`scheduler.once`) → two creates; drop the `_shared` check → the twin's alarm is gone;
 tell held rows apart by what they say → collapsing two identical LOCAL rows cancels the alarm of the one that stays.
 """
 from __future__ import annotations
@@ -29,6 +29,8 @@ def journal(monkeypatch):
     cancelled: list[str] = []
     monkeypatch.setattr(scheduler, "create", create)
     monkeypatch.setattr(scheduler, "pending_carrying", lambda key: [j for j in jobs if j["detail"].get(key)])
+    monkeypatch.setattr(scheduler, "list_jobs", lambda active_only=True: [   # the keyed door reads the live jobs here
+        {"id": j["id"], "name": j["detail"]["name"], "schedule": j["detail"]["schedule"]["display"]} for j in jobs])
     monkeypatch.setattr(scheduler, "supersede_loose_notices", lambda *a, **k: [])
     monkeypatch.setattr(scheduler, "cancel", lambda ref: cancelled.append(str(ref)) or True)
     return {"jobs": jobs, "cancelled": cancelled}

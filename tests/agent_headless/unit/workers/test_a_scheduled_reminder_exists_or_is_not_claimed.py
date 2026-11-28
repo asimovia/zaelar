@@ -243,7 +243,7 @@ def test_y_un_prompt_que_YA_es_una_orden_al_agente_no_se_toca(agenda, monkeypatc
     creados: list[str] = []
     real = scheduler.create
     monkeypatch.setattr(scheduler, "create",
-                        lambda p, s, n: (creados.append(p), real(p, s, n))[1], raising=False)
+                        lambda p, s, name="": (creados.append(p), real(p, s, name))[1], raising=False)
     _act({"when": "mañana a las 9", "prompt": "AVISA al operador: estreno de Dexter T2"})
     assert creados == ["AVISA al operador: estreno de Dexter T2"], creados
 

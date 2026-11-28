@@ -6,19 +6,16 @@ from __future__ import annotations
 
 
 
-def create_unless_ringing(prompt: str, schedule: str, name: str = "", *, same_name: bool = False) -> dict:
+def create_unless_ringing(prompt: str, schedule: str, name: str = "") -> dict:
     """`create`, unless a live job already rings at that instant — then that job answers (V2-781 pair 3: the
-    worker re-scheduled the premiere the turn had already set, two alarms for one ask). With `same_name`, only a live
-    job of that name answers: the agenda's notice for the same thing asked again (another thing at the same minute
-    is another notice)."""
+    worker re-scheduled the premiere the turn had already set, two alarms for one ask). Otherwise the ONE keyed door
+    (`once`)."""
     disp = (_m.parse_schedule(schedule) or {}).get("display") or ""
-    key = " ".join(str(name or "").casefold().split())
-    live = next((j for j in _m.list_jobs(active_only=True) if disp and str(j.get("schedule") or "") == disp
-                 and (not same_name or " ".join(str(j.get("name") or "").casefold().split()) == key)), None)
+    live = next((j for j in _m.list_jobs(active_only=True) if disp and str(j.get("schedule") or "") == disp), None)
     if live:
         _m._refresh_loose_notice(live, prompt)
         return {"ok": True, "id": live.get("id"), "display": disp, "existed": True, "error": None}
-    return _m.create(prompt, schedule, name)
+    return _m.once(prompt, schedule, name, key=_m.key_for(name))
 
 
 def _refresh_loose_notice(live: dict, prompt: str) -> None:

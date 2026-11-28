@@ -1774,3 +1774,6 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 6  # same: the list reads them (`ledger.b
 _TOTAL_MAX += 16     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 47       # 2026-11-28 (V2-953, 4.707) (+1: the sweep leaves a trash entry): a deletion's question names what goes — the rows (`confirm_gate.listed`), the day in words (`_day`), the one calendar (`_calendar_of`), a list's rows and its restore (`agenda/confirm.py`)
 _TOTAL_MAX += 47     # same, measured
+_PACKAGE_CEILINGS["connectors"] += 24    # 2026-11-28 (V2-953 §#3, 2.1893): his asked notice goes up to Google as its own popup and is read back (`asked_minutes`, `popup_minutes`, `meeting_to_event`)
+_PACKAGE_CEILINGS["nucleo/pulse"] += 26  # 2026-11-28 (V2-953 §#3, 2.1892): ONE door keyed by the caller (`scheduler.once`, `key_for`, `_keyed`), the worker's instant rule on top of it
+_TOTAL_MAX += 39     # same, measured (the agenda's own twin lookup retired into the door)

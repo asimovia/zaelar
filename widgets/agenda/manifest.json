@@ -661,7 +661,7 @@
   "positional": false,
   "collections": {
     "meetings": {
-      "bookkeeping": ["googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
+      "bookkeeping": ["googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
       "id": "title",
       "label": "title",
       "mirror": "google",

@@ -34,7 +34,8 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
                                              m.get("startTime", ""))
             if _jid:
                 m["reminder_id"], m["remindAt"] = _jid, _disp
-                m["remindAsked"] = True     # V2-796: he asked for these notices — ours, whatever Google rings
+                m["remindAsked"] = True     # V2-796: he asked for these notices — up to Google as popups (V2-953)
+                _d.gcal.patch_google(m)
                 _d.writes.note(db, "set_reminder", m)       # this notice's end state
                 _done += 1
             else:

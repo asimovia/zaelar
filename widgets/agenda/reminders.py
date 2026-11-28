@@ -60,18 +60,19 @@ def _schedule_reminder(title: str, date: str, start: str, at: str = "", before_m
     prompt = (_langs.words("agenda.remind_prompt_at", default="").format(title=title, date=date, time=said) if said
               else _langs.words("agenda.remind_prompt", default="").format(title=title, date=date))
     name = f"aviso: {title[:80]}"
-    if (twin := _twin(name, stamp)):
-        return twin, stamp               # E0: identical twins (same words, same instant) ring ONCE, as one job
     try:
         from nucleo.pulse import scheduler as _sched
         # `origin="agenda"` keeps this notice OUT of the calendar's system-task band (V2-728): it already
         # has a place on screen — the appointment it belongs to — and painting it again would show the
         # operator two things where he wrote one.
-        r = _sched.create(prompt, stamp, name=name, origin="agenda")
+        # E0: identical twins (same words, same instant) ring ONCE, as one job — the scheduler's keyed door
+        r = _sched.once(prompt, stamp, name, key=_sched.key_for(name), origin="agenda")
     except Exception as e:  # noqa: BLE001 — the scheduler must never lose the agenda WRITE
         return "", str(e)
     if not (r or {}).get("ok"):
         return "", str((r or {}).get("error") or "scheduler")
+    if r.get("existed"):
+        return str(r.get("id") or ""), stamp
     try:
         _sched.supersede_loose_notices(r.get("display") or stamp)   # V2-781 T519: one alert, the one with a name
     except Exception:  # noqa: BLE001 — the notice itself stands; a loose twin may ring once more
@@ -135,7 +136,9 @@ def ring_as_asked(m: dict, raw, resolve_date) -> str:
     if not jid:
         return disp
     m["reminder_id"], m["remindAt"] = jid, disp
-    m["remindAsked"] = True        # V2-796: an asked notice is always OURS, whatever Google rings (CRIT-C4c)
+    m["remindAsked"] = True        # V2-796: he asked for it — it goes up to Google as its popup (V2-953)
+    from . import gcal
+    gcal.patch_google(m)           # Google's echo carries `googlePopups`: only then does Google ring it (`covered_by`)
     return ""
 
 
@@ -163,25 +166,6 @@ def move_with(m: dict, old: dict, db: dict | None = None) -> None:
         m["reminder_id"], m["remindAt"] = jid, disp
         if at:
             m["remindAsked"] = True
-
-
-def _twin(name: str, stamp: str) -> str:
-    """The id of a PENDING agenda notice that already says these words at this instant, "" when none does.
-
-    E0 (measured 2026-11-12): one boot scheduled 723 notices for 154 distinct (title, instant) pairs — a calendar
-    holding the same appointment many times over got one alarm per row, and the alarm said the same words at the
-    same minute up to 24 times. Twins share one job; `_cancel_reminder` keeps it while any row still carries it."""
-    try:
-        from nucleo.pulse import scheduler as _sched
-        for e in _sched.pending_carrying("origin"):
-            d = e.get("detail") or {}
-            if (d.get("origin") == "agenda" and str(d.get("name") or "") == name
-                    and str((d.get("schedule") or {}).get("display") or "") == stamp):
-                return str(e.get("id") or "")
-    except Exception:  # noqa: BLE001 — unreadable: a second alarm is better than a lost one
-        __import__("logging").getLogger("zaelar.agenda").warning(f"pending notices unreadable, «{name}» may ring twice", exc_info=True)
-        return ""
-    return ""
 
 
 def _same_row(a: dict, b: dict) -> bool:
@@ -324,8 +308,9 @@ def covered_by(job_id, db: dict | None = None) -> str:
 
     V2-796 — the operator's rule: «si Google Calendar ya avisa al usuario, no tenemos que lanzar un aviso desde el
     propio agente». Asked AT FIRE TIME, never at schedule time, because he can remove the Google alarm in between.
-    Only the DEFAULT notice yields: one he ASKED for («avísame el miércoles») is always ours (CRIT-C4c). An unknown
-    alarm state answers "" — a notice too many is better than a lost one."""
+    A notice he ASKED for («avísame el miércoles») went up to Google as its own popup (`meeting_to_event`, V2-953): it
+    yields only once Google's read brings that minute back (`googlePopups`), else it is ours. An unknown alarm state
+    answers "" — a notice too many is better than a lost one."""
     ref = str(job_id or "").strip()
     if not ref:
         return ""
@@ -333,10 +318,12 @@ def covered_by(job_id, db: dict | None = None) -> str:
         from . import data
         db = data.load_db()
     m = next((x for x in db.get("meetings", []) if str(x.get("reminder_id") or "") == ref), None)
-    if not m or m.get("remindAsked"):
+    if not m or (m.get("source") != "google" and not m.get("googleSeriesId")):
         return ""
-    if m.get("source") != "google" and not m.get("googleSeriesId"):
-        return ""
+    if m.get("remindAsked"):     # his asked minute rings from Google ONLY once Google read it back (V2-953)
+        from connectors.calendar.google_calendar import asked_minutes
+        mins = asked_minutes(m)
+        return "google" if mins is not None and mins in (m.get("googlePopups") or []) else ""
     mode = str(m.get("googleReminders") or "")
     if mode == "popup":
         return "google"
