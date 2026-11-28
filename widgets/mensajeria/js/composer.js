@@ -8,7 +8,9 @@ import { el } from "./dom.js";
 import { brand, icon } from "./glyph.js";
 import { _newRef, _playCompose, _sendFailText, attachControls } from "./compose.js";
 import { attachSheet, scheduleSheet } from "./attach.js";
+import { canRecord } from "./recorder.js";
 import { drop, refuse, track } from "./pending.js";
+import { voiceNote } from "./voicenote.js";
 
 // The messages of THIS chat that leave later (data.sent's scheduled rows), shown over the composer, compact.
 function laterStrip(data, active, ctx){
@@ -144,7 +146,12 @@ export function composer(data, ctx, active, meta){
   });
   const askWhen = () => scheduleSheet(send, (meta && meta.name) || "", route.chat.platform, at => go({at}));
   const grow = () => { if(!box.value){ box.style.height = ""; return; } box.style.height = "auto"; box.style.height = Math.min(132, box.scrollHeight) + "px"; };
-  const sync = () => { send.disabled = !box.value.trim() && !files.length; };
+  // An empty composer offers the microphone (a voice note, `voicenote.js`); text or a file turn it into send.
+  const micMode = () => !!ctx.voiceHold && canRecord() && !box.value.trim() && !files.length;
+  const face = () => { const m = micMode(); send.textContent = ""; send.appendChild(icon(m ? "mic" : "send"));
+    send.title = m ? tt("voice_note", null, "Grabar nota de voz") : tt("send", null, "Enviar"); send.setAttribute("aria-label", send.title);
+    send.classList.toggle("mic", m); };
+  const sync = () => { send.disabled = !micMode() && !box.value.trim() && !files.length; face(); };
   let timer = 0;
   box.addEventListener("input", () => {
     _draftLocal[key] = box.value; grow(); sync();
@@ -154,10 +161,13 @@ export function composer(data, ctx, active, meta){
   box.addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches){ e.preventDefault(); send.click(); } });
   // Hold send to choose WHEN it leaves.
   let hold = 0;
-  send.addEventListener("pointerdown", () => { if(!send.disabled) hold = setTimeout(() => { hold = -1; askWhen(); }, 500); });
+  send.addEventListener("pointerdown", e => {
+    if(micMode()){ e.preventDefault(); voiceNote({ctx, key, wrap, pill, att, send, box, route, sync, go, startedBy: e}); return; }
+    if(!send.disabled) hold = setTimeout(() => { hold = -1; askWhen(); }, 500); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(k => send.addEventListener(k, () => { if(hold > 0) clearTimeout(hold); }));
   send.onclick = async () => {
     if(hold === -1){ hold = 0; return; }
+    if(micMode() || send.dataset.rec) return;     // the microphone answers on pointerdown (`voicenote.js`)
     go({});
   };
   const go = (later) => {

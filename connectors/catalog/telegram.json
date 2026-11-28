@@ -17,6 +17,7 @@
       "person",
       "group",
       "channel"
-    ]
+    ],
+    "voice_note": "ogg/opus"
   }
 }

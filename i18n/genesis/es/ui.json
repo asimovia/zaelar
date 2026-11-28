@@ -3426,5 +3426,13 @@
  "widgets.mensajeria.see": "Ver",
  "widgets.mensajeria.too_big": "Demasiado grande para enviarlo desde aquí (máx. {mb} MB): {names}",
  "widgets.mensajeria.retry": "Reintentar",
- "widgets.mensajeria.edit": "Editar"
+ "widgets.mensajeria.edit": "Editar",
+ "widgets.mensajeria.voice_note": "Grabar nota de voz",
+ "widgets.mensajeria.no_mic": "No hay micrófono disponible.",
+ "widgets.mensajeria.recording": "Grabando",
+ "widgets.mensajeria.rec_locked": "Bloqueada",
+ "widgets.mensajeria.rec_slide_lock": "Desliza para bloquear",
+ "widgets.mensajeria.send_note": "Enviar nota de voz",
+ "widgets.mensajeria.voice_as_audio": "No se ha podido convertir en nota de voz: saldrá como archivo de audio.",
+ "widgets.mensajeria.attach_cancel": "Cancelar subida"
 }

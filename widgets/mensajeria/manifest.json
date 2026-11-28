@@ -753,7 +753,7 @@
     }
   },
   "security": "standard",
-  "uploads": true,
+  "uploads": {"voice_note": true},
   "protocol": {
     "collections": {
       "chats": {"home": "mensajeria", "named_by": ["name", "number", "id"]},

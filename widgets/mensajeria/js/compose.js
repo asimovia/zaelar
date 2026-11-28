@@ -46,7 +46,7 @@ export function _otherRecipients(it){
 // ATTACHING, the way every messaging app does it: the clip opens the file picker, each file is uploaded by the canvas
 // (`ctx.upload` — this widget never touches the network) and shows as a chip; the chips' NAMES travel in the
 // action that sends. `files` is the list being edited; `onChange` re-syncs whatever owns it.
-// The upload door's own cap (`widgets/server_api.py` `_UPLOAD_MAX_BYTES`, held equal by its test): a file over it is
+// The upload door's own cap (`widgets/uploads.py` `UPLOAD_MAX_BYTES`, held equal by its test): a file over it is
 // refused here, before a byte leaves, with a line that says so — never a silent 413 after the wait.
 export const UPLOAD_MAX_BYTES = 64 * 1024 * 1024;
 
@@ -76,8 +76,10 @@ export function attachControls(ctx, files, onChange, onRefused){
   const btn = el("button","bt attbtn"); btn.appendChild(actionIcon("clip"));
   btn.title = tt("attach", null, "Adjuntar foto, vídeo o archivo"); btn.setAttribute("aria-label", btn.title);
   btn.onclick = ()=> input.click();
-  // Every way a file arrives (the picker, the gallery, the camera, a paste, a recorded voice note) lands here.
-  const add = async (picked)=>{
+  // Every way a file arrives (the picker, the gallery, the camera, a paste, a drop, a recorded voice note) lands here.
+  // Each upload shows its progress on its own chip and can be cancelled there (`ctx.upload(file, {onProgress,
+  // signal})`); `opts.voice_note` asks the door for the platform's voice-note format, `opts.onResult` hears its answer.
+  const add = async (picked, opts = {})=>{
     picked = Array.from(picked || []);
     const big = picked.filter(f => f.size > UPLOAD_MAX_BYTES);
     if(big.length && onRefused) onRefused(big.map(f => f.name));
@@ -86,7 +88,16 @@ export function attachControls(ctx, files, onChange, onRefused){
     btn.disabled = true; btn.classList.add("busy");
     let n = 0;
     for(const file of picked){
-      const r = await ctx.upload(file);
+      const stop = typeof AbortController === "function" ? new AbortController() : null;
+      const chip = el("span", "attchip up"); chip.appendChild(el("span", null, file.name));
+      const bar = chip.appendChild(el("i", "attbar")), x = chip.appendChild(el("button", null, "✕"));
+      x.title = tt("attach_cancel", null, "Cancelar subida"); x.setAttribute("aria-label", x.title);
+      x.onclick = ()=>{ if(stop) stop.abort(); };
+      row.appendChild(chip); row.style.display = "";
+      const r = await ctx.upload(file, {signal: stop && stop.signal, voice_note: opts.voice_note,
+                                        onProgress: p => { bar.style.width = Math.round(p * 100) + "%"; }});
+      chip.remove();
+      if(opts.onResult) opts.onResult(r);
       if(r && r.name){ files.push({name: r.name, url: r.url, type: r.type, original: r.original || file.name}); n++; }
     }
     btn.disabled = false; btn.classList.remove("busy");

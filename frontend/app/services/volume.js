@@ -16,6 +16,8 @@ import * as store from "../core/store.js?v=2";
 import { createEffect, createSignal } from "../core/reactive.js?v=2";
 import * as audio from "./audio.js?v=2";
 import { watch as watchNativeAudio } from "./native-audio.js?v=1";
+import { held } from "./voice-hold.js?v=1";   // V2-955 M4b: a card recording holds the mouth — and the ear, read by
+export { held as voiceHeld };                    // the session's tap park through this door (`session-lk.js`)
 
 const KEY = "hb_bot_volume";
 /** One spoken «louder» / «quieter». */
@@ -52,7 +54,7 @@ export function setLevel(n) {
 export const step = (dir) => setLevel(_level() + (dir < 0 ? -STEP : STEP));
 
 /** What the bot's <audio> plays at: 0 while the 🔊 is muted, else the level. */
-export const out = () => (store.botMuted() ? 0 : _level() / 100);
+export const out = () => (store.botMuted() || held() ? 0 : _level() / 100);
 
 /** Hold the element to the 🔊 and the level. The vendor rewrites `muted` on every attach, so the session calls this on
  *  attach and on every `volumechange` (writes only on a difference, so it cannot loop). With the voice routed through
@@ -62,7 +64,7 @@ export function enforce(el) {
   audio.setBotGain(out());
   if (!el) return;
   const routed = audio.botOutRouted();
-  const muted = routed || store.botMuted(), v = routed ? 0 : out();
+  const muted = routed || store.botMuted() || held(), v = routed ? 0 : out();
   if (el.muted !== muted) el.muted = muted;
   if (routed) return;   // a volume the platform ignores is not written (it would only fire a `volumechange` loop)
   if (Math.abs((typeof el.volume === "number" ? el.volume : 1) - v) > 0.004) { try { el.volume = v; } catch (_) {} }
@@ -71,7 +73,7 @@ export function enforce(el) {
 export function bind(el) {
   audio.onBotOutChange(() => enforce(el));
   watchNativeAudio();   // inside the app: an interruption's end brings the voice back (services/native-audio.js)
-  createEffect(() => { _level(); store.botMuted(); enforce(el); });
+  createEffect(() => { _level(); store.botMuted(); held(); enforce(el); });
 }
 
 let _honours = null;

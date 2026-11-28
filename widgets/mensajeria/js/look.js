@@ -121,4 +121,14 @@ export const LOOK = `
 .hb-msg .mxpact{display:flex;gap:14px;justify-content:flex-end;margin-top:6px}
 .hb-msg .mxpact button{background:none;border:0;color:var(--hb-accent);font:600 14px var(--sans);cursor:pointer;padding:2px 0}
 .hb-msg .mxthread.drop{outline:2px dashed var(--hb-accent);outline-offset:-6px}
+.hb-msg .mxrec{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:38px;padding:0 10px;font-size:15px;color:var(--hb-ink)}
+.hb-msg .mxrec .dot{width:10px;height:10px;border-radius:5px;background:var(--hb-risk);flex:none;animation:mxblink 1s infinite}
+.hb-msg .mxrec .lbl{color:var(--hb-muted);font-size:13px}
+.hb-msg .mxrec .tm{font-variant-numeric:tabular-nums;font-size:16px}
+.hb-msg .mxrec .wave{flex:1;min-width:40px;height:24px;color:var(--hb-accent)}
+.hb-msg .mxrec .lk{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--hb-muted);flex:none}
+.hb-msg .mxrec .lk.on{color:var(--hb-accent)}.hb-msg .mxrec .lk svg.mxi{width:14px;height:14px}
+@keyframes mxblink{50%{opacity:.3}}
+.hb-msg .attchip.up{position:relative;overflow:hidden}.hb-msg .attchip.up .attbar{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--hb-accent);transition:width .2s}
+@media (max-width:420px){.hb-msg .mxrec .lk span{display:none}}
 `;
