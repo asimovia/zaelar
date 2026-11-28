@@ -38,10 +38,13 @@ def target(platform: str) -> str:
 
 
 def _remove(path: str) -> None:
+    """Remove a temp file of ours; one already gone is nothing to do, one that will not go is said."""
+    if not os.path.exists(path):
+        return
     try:
         os.remove(path)
-    except OSError:
-        pass
+    except OSError as e:
+        logger.warning(f"voice note: a temp file stayed behind: {type(e).__name__}")
 
 
 async def convert(src: str, platform: str) -> str | None:
@@ -58,7 +61,8 @@ async def convert(src: str, platform: str) -> str | None:
     try:
         if os.path.getsize(src) > MAX_IN_BYTES:
             return None
-    except OSError:
+    except OSError as e:
+        logger.warning(f"voice note: the recording is unreadable: {type(e).__name__}")
         return None
     ext, out_args = spec
     folder = os.path.dirname(src)

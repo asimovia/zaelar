@@ -1792,3 +1792,5 @@ _PACKAGE_CEILINGS["widgets"] += 268      # 2026-11-28 (V2-955 M3, 4.711; the dra
 _TOTAL_MAX += 268      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 135      # 2026-11-28 (V2-955 M4b, 4.717): a recording turned into the platform's voice note only when asked (`widgets/voice_note.py`: ffmpeg as its own process, local files, our names, timeout and caps, every temp removed) and the upload door moved out of `server_api.py` into `widgets/uploads.py`, writing to disk in chunks up to the cap
 _TOTAL_MAX += 135      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 5        # 2026-11-28 (V2-955 M4b follow-up): a temp file of the voice note or of an upload that will not go is said, not swallowed (the swallow ratchet had gone red on main)
+_TOTAL_MAX += 5        # same, measured
