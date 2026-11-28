@@ -154,11 +154,6 @@ def would_refuse(action: str, payload: dict) -> dict | None:
     """The refusal a send WOULD get, read before the confirmation is asked (`widgets.contract.would_refuse`): a reply
     whose number answers nothing, a draft that is not there. None when the act can run."""
     p = dict(payload or {})
-    if action in ("send_to", "send_draft") and (bad := _d._held.when(p)[1]):   # a time it cannot read: said BEFORE
-        return {"ok": False, "error": bad, "field": "at",                     # he is asked, never «now» after his yes
-                "message": _say("when_unclear", "I don't understand when: tell me the time, or in how long."),
-                "detail": f"`at` takes a local ISO date-time («2026-11-28T10:12»), `in_minutes` a number; "
-                          f"«{p.get('at') or p.get('when') or p.get('in_minutes')}» is neither — call again with one."}
     if action == "leave_group":            # every group named must be found, one by one, before he is asked
         from .leave import refusal
         return refusal(p)
@@ -192,18 +187,16 @@ def confirm_values(action: str, payload: dict) -> dict:
     if action in ("add_to_group", "remove_from_group"):
         from .groups import members_shown
         return members_shown(dict(payload or {}))
-    if action in ("send_to", "send_draft"):   # a send asked for later says WHEN, whoever it goes to
-        later = {"when": w} if (w := _d._held.said_when(dict(payload or {}))) else {}
     if action == "send_to":                # the person it resolves to and the channel it leaves by, as the send reads them
         t = _sent_to(dict(payload or {}))
-        return {"who": str(t.get("name") or ""), "channel": _d._outbound.label(str(t.get("platform") or "")),
-                **later} if t.get("ok") else {}
+        return {"who": str(t.get("name") or ""), "channel": _d._outbound.label(str(t.get("platform") or ""))} \
+            if t.get("ok") else {}
     if action == "send_draft" and not _card_send_of(dict(payload or {})):   # the draft it names: to whom, how, its text
         _key, draft, text, _files, refused = draft_named(_d.load_db(), dict(payload or {}))
         t = draft.get("target") or {}
         return {} if refused else {"who": str(t.get("name") or t.get("to") or ""), "text": text,
                                    "item": str(draft.get("subject") or t.get("name") or t.get("to") or ""),
-                                   "channel": _d._outbound.label(str(t.get("platform") or "")), **later}
+                                   "channel": _d._outbound.label(str(t.get("platform") or ""))}
     if action in ("trash", "reply"):       # the mail it names; whom a reply goes to (V2-950 P5b)
         from .fetch import asked_mail, chat_of
         return (asked_mail if action == "trash" else chat_of)(dict(payload or {}))
@@ -243,12 +236,8 @@ def _card_send_of(payload: dict) -> bool:
 
 def _a_send_draft(action, payload, typed: bool = False) -> dict:
     from .. import card_send as _card
-    # `at`/`in_minutes` schedule it, whichever door sends it (V2-800; V2-950 S0: the card's own Send ignored them)
-    not_before, bad = _d._held.when(payload)
-    if bad:
-        return {"ok": False, "error": bad, "message": _say("when_unclear", "I don't understand when: tell me the time, or in how long.")}
     if _card.is_card_send(payload):     # V2-819: the card's own Send — its text, its conversation, answered
-        return _card.send(payload, not_before=not_before)
+        return _card.send(payload)
     db = _d.load_db()
     # The widget's button names WHICH conversation; a bare voice «envíalo» gets the most recent draft. A held NEW
     # message is named by its recipient (`contact`).
@@ -262,23 +251,20 @@ def _a_send_draft(action, payload, typed: bool = False) -> dict:
     try:
         if stored.get("new"):
             order = _d._outbound.enqueue(db, stored, text, subject=str(stored.get("subject") or ""), ref=ref,
-                                         attachments=files, not_before=not_before, scheduled=bool(not_before),
-                                         typed=typed)      # the draft screen's own button: his to repeat
+                                         attachments=files, typed=typed)      # the draft screen's own button: his to repeat
             _d._drafts.forget(db, draft.get("key") or key)
             _d.store.save(_d.WIDGET_ID, db)
             return {"ok": True, "to": stored.get("name") or stored.get("to"), "text": text, "ref": order.get("ref"),
-                    "attachments": len(files), **({"scheduled_for": not_before} if not_before else {}),
-                    **({"already_sent": True} if order.get("already_sent") else {})}
+                    "attachments": len(files), **({"already_sent": True} if order.get("already_sent") else {})}
         target = _d._outbound.resolve_reply_target(db, stored.get("n"), stored.get("messageId")) or stored
         cc = _d._drafts.cc_for(draft)
-        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, not_before=not_before, ref=ref,
-                                   typed=typed)
+        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed)
     except _d._outbound.Held as held:          # held at the exit: nothing left, the draft stays with his text
         return _held(db, ref, stored, text, held.why)
     _d._drafts.forget(db, draft.get("key") or key)
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "to": target.get("senderId") or target.get("chatId"), "text": text,
-            "cc": list(cc), "attachments": len(files), **({"scheduled_for": not_before} if not_before else {})}
+            "cc": list(cc), "attachments": len(files)}
 
 
 def _held(db: dict, ref: str, target: dict, text: str, why: str) -> dict:
@@ -297,9 +283,6 @@ def _held(db: dict, ref: str, target: dict, text: str, why: str) -> dict:
 def _a_send_to(action, payload) -> dict:
     # Writing to a PERSON who has not written (V2-683): WHO and WHICH channel resolve in `outbound.py`; an
     # unresolved one is a refusal saying what is missing — words to the WRONG person cannot be taken back.
-    later, bad = _d._held.when(payload)       # `at`/`in_minutes`: it leaves then, as a draft's send does (V2-800)
-    if bad:
-        return {"ok": False, "error": bad, "message": _say("when_unclear", "I don't understand when: tell me the time, or in how long.")}
     db = _d.load_db()
     t = _d._outbound.resolve_target(payload)
     if not t.get("ok"):
@@ -320,12 +303,12 @@ def _a_send_to(action, payload) -> dict:
                  if p not in atts]
     # A chat message is written on screen before it leaves (`_composing`); an email is a document, not a
     # line typed into a conversation, and goes straight out.
-    seen = not later and t.get("platform") != "email" and bool(str(t.get("chatId") or "").strip())
-    send_at = later or (_d.time.time() + _d._compose_seconds(payload.get("text")) if seen else 0.0)
+    seen = t.get("platform") != "email" and bool(str(t.get("chatId") or "").strip())
+    send_at = _d.time.time() + _d._compose_seconds(payload.get("text")) if seen else 0.0
     order = _d._outbound.enqueue(db, t, payload.get("text"), subject=str(payload.get("subject") or ""),
                               objective=str(payload.get("objective") or ""), attachments=atts,
                               playbook=str(payload.get("playbook") or ""),
-                              not_before=send_at, scheduled=bool(later), ref=_d._outbound.ref_for(payload))
+                              not_before=send_at, ref=_d._outbound.ref_for(payload))
     if order.get("already_sent"):
         # The same message to the same chat a moment ago is one send: reported as done, never queued again.
         _d.store.save(_d.WIDGET_ID, db)
@@ -342,8 +325,7 @@ def _a_send_to(action, payload) -> dict:
     learned = _d._outbound._directory().answered_id(t.get("contactId"))
     return {"ok": True, "result": {"to": t.get("name"), "channel": t.get("platform"),
                                    "ref": order.get("ref"), "attachments": len(atts),
-                                   **({"learned": learned} if learned else {}),
-                                   **({"scheduled_for": later} if later else {})}}
+                                   **({"learned": learned} if learned else {})}}
 
 
 def _a_forward(action, payload) -> dict:

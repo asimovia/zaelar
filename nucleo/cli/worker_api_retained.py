@@ -28,10 +28,10 @@ async def _run_retained(e: dict, rec) -> dict:
     try:
         payload, refused = retained.get("payload") or {}, ""
         from nucleo.workers import exit_gate
+        from nucleo.circuit import later           # cleared by his yes: now, or parked with its time (V2-953 #6)
         if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload)) is not None:
             payload = (_ex.on_yes or _ex.payload) if _ex.question else _ex.payload   # the question he answered: its yes
-            refused = _ex.refused
-        from nucleo.circuit import later           # cleared by his yes: now, or parked with its time (V2-953 #6)
+            refused = _ex.refused or later.changed(e, _ex, payload)   # a task for later: only what he approved runs
         _parked, payload = (None, payload) if refused else later.parks(rec, str(retained["action"]), payload,
                                                                        verdict="asked")
         if refused:

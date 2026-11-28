@@ -102,8 +102,8 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if isinstance(target, ToolResult):
         return target
     card, action, payload = target
-    if payload.pop("_work", False):                          # work: a task, opened by `start_task` alone (C16)
-        return _is_task(card, action)
+    if payload.pop("_work", False) or str((args or {}).get("run_at") or "").strip():   # work, or for LATER: a task,
+        return _is_task(card, action)                        # opened by `start_task` alone (C16, V2-953 #6)
     from nucleo.acts import frontend                      # the act policy's one public face (its import order)
     from widgets import actions as wactions
     mode = await asyncio.to_thread(frontend.action_mode_now, card, action, payload)

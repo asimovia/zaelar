@@ -97,6 +97,10 @@ async def worker_act(task_id: str = Body(..., embed=True), token: str = Body("",
 
 async def _one_act(rec, action: str, payload: dict) -> dict:
     """Policy → exit gate → ask, refuse or execute: the outcome of ONE act, before the door records it."""
+    from nucleo.circuit import later               # a time written in the card's payload is the call's (V2-953 #6)
+    payload, _bad_time = later.lift(action, payload)
+    if _bad_time:
+        return _bad_time
     pol = classify_act(action, payload)
     if pol == DENY:
         return {"ok": False, "denied": True, "error": deny_reason(action, payload)}

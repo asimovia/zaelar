@@ -62,6 +62,9 @@ def door(monkeypatch):
 
 
 class _Lines:
+    later_why_unasked = "unasked"
+    later_why_changed = "changed"
+    send_when, send_when_date, day_today, day_tomorrow, day_after_tomorrow, weekdays = " {day} {hm}", " {date} {hm}", "t", "tm", "atm", ()
     later_parked = "parked {what} {when}"
     later_needs_you = "needs you: {what} {when} {why}"
     later_why_late = "late {minutes}"
@@ -197,3 +200,145 @@ def test_the_seam_is_where_an_act_with_no_question_runs(door, monkeypatch):
     assert res.get("scheduled") and door["ran"] == [], res
     res = asyncio.run(worker_api._one_act(_Rec(), "widget_data", dict(ACTS["agenda"])))
     assert door["ran"] == [("widget_data", ACTS["agenda"])], "with no time it runs now"
+
+
+def test_a_time_written_in_the_cards_payload_is_the_calls():
+    """The worker's `@act.json` carries `run_at` inside the payload: it is lifted to the envelope before any door, so no
+    card sees a field it does not declare."""
+    got, bad = later.lift("widget_data", {**ACTS["agenda"], "payload": {**ACTS["agenda"]["payload"], later.RUN_AT: "2h"}})
+    assert bad is None and later.RUN_AT not in got["payload"] and got["payload"] == ACTS["agenda"]["payload"]
+    two_h = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 7200))
+    assert got[later.RUN_AT] == two_h, "a relative time becomes its ONE absolute instant, read once"
+
+
+@pytest.mark.parametrize("when", [" tomorrow at 10:12", ""])
+def test_any_acts_question_says_when_even_with_no_slot_for_it(monkeypatch, when):
+    """A card's own question with no `{when}` blank still says when a call for later runs (V2-953 #6) — and a call
+    for now says nothing (the disarm: the same sentence, no time)."""
+    from widgets import confirm_gate, runtime
+    monkeypatch.setattr(runtime, "get", lambda wid: {"actions": {"w_act": {}}})
+    monkeypatch.setattr(confirm_gate, "_confirm_q", lambda *a: "Shall I move «{item}»?")
+    monkeypatch.setattr(confirm_gate, "facts", lambda *a: {"item": "w_dentist", "when": when})
+    assert confirm_gate.own_question("w_card", "w_act", {}) == f"Shall I move «w_dentist»{when}?"
+
+
+
+@pytest.mark.parametrize("raw", ["w_someday", "{past}", "{far}"])
+def test_a_time_it_cannot_keep_refuses_the_act_and_never_runs_it_now(door, monkeypatch, raw):
+    """Unreadable, past (today's date written for «tomorrow at 10») or beyond 30 days: refused back to the worker
+    BEFORE any question — an irreversible act is never asked about, nor done now in its place."""
+    from nucleo.cli import worker_policy
+    from nucleo.request import consent_ask
+    asked = []
+    monkeypatch.setattr(worker_api, "classify_act", lambda *a, **k: worker_policy.CONFIRM)
+    monkeypatch.setattr(consent_ask, "ask_consent", lambda *a, **k: (asked.append(a), ("", "ask-1"))[1])
+    raw = raw.format(past=time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - 3600)),
+                     far=time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 40 * 86400)))
+    res = asyncio.run(worker_api._one_act(_Rec(), "widget_data", {**ACTS["message"], later.RUN_AT: raw}))
+    assert not res.get("ok") and later.RUN_AT in res["error"] and door["ran"] == [] and asked == [], res
+
+
+def test_a_time_that_has_passed_is_refused_and_only_the_present_minute_is_now(monkeypatch):
+    from nucleo.pulse import scheduler as _s
+    now = time.time()
+    for ago, want in ((3600, "past"), (30, "")):
+        monkeypatch.setattr(_s, "parse_schedule", lambda raw, now=None, _t=now - ago: {"type": "once", "next_run": _t})
+        assert later.when({later.RUN_AT: "w_t"}, now=now) == (0.0, "", want), ago
+
+
+def _exit(question="", payload=None):
+    from dataclasses import dataclass, field
+
+    @dataclass
+    class _Ex:
+        payload: dict
+        refused: str = ""
+        question: str = ""
+        on_yes: dict = field(default_factory=dict)
+    return lambda rec, action, p: _Ex(payload if payload is not None else p, question=question)
+
+
+@pytest.mark.parametrize("approved,question,moved,needs", [
+    ("pass", "w_shall I?", None, True),          # no question then, the door asks now: he never said yes to this
+    ("asked", "w_shall I?", {"w": "other"}, True),   # his yes, but the call the door yields now is another
+    ("asked", "w_shall I?", None, False),        # his yes, the same call: it runs
+    ("pass", "", None, False),                   # no question then or now: it runs
+])
+def test_at_its_time_only_what_he_approved_runs(door, monkeypatch, approved, question, moved, needs):
+    uid = _park("message")
+    art = ledger.store().artifact_get(uid, later.SLOT)
+    ledger.store().artifact_put(uid, later.SLOT, {**art, "approved": approved})
+    asked = []
+    from nucleo.request import consent_ask
+    monkeypatch.setattr(consent_ask, "ask_consent", lambda *a, **k: (asked.append(a), ("", "ask-1"))[1])
+    door["exit"] = _exit(question, moved)
+    res = asyncio.run(later.fire(uid))
+    assert bool(res.get("needs_you")) == needs and (door["ran"] == []) == needs, (res, door["ran"])
+
+
+def test_a_recount_that_moved_asks_once(door, monkeypatch):
+    uid = _park("agenda")
+    from nucleo.request import consent_ask
+    asked = []
+    monkeypatch.setattr(consent_ask, "recount", lambda *a, **k: {"outcome": "asked_again", "ask_id": "r1", "question": "w_q"})
+    monkeypatch.setattr(consent_ask, "ask_consent", lambda *a, **k: (asked.append(a), ("", "ask-2"))[1])
+    res = asyncio.run(later.fire(uid))
+    assert res.get("outcome") == "asked_again" and asked == [], "the recount's own question, never a second one"
+
+
+def test_needs_you_waits_for_his_answer_holds_no_time_and_a_restart_asks_once(door, monkeypatch):
+    uid = _park("message")
+    ledger.store().task_claim(uid, "waiting", "running")          # a crash mid-act
+    calls = []
+    from nucleo.request import consent_ask
+    real = consent_ask.ask_consent
+    monkeypatch.setattr(consent_ask, "ask_consent", lambda *a, **k: (calls.append(a), real(*a, **k))[1])
+    later.reconcile()
+    row = ledger.store().task_get(uid)
+    assert row["state"] == "waiting" and row["waiting_for"] == "user_answer", row
+    assert later.RUN_AT not in (calls[0][2] or {}), "his yes runs it now: the held call carries no time"
+    later.reconcile()
+    assert len(calls) == 1, "a restart does not ask again"
+
+
+def test_an_unclaimed_task_clock_says_nothing_and_a_task_clock_fires_with_the_agent_off(door, monkeypatch):
+    from nucleo import runstate
+    from nucleo.pulse import due as _due
+    uid = _park("agenda")
+    job = int(ledger.store().task_get(uid)["schedule"]["job"])
+    said, routed = [], []
+
+    class _P(_due.DuePulse):
+        _deliver = None
+        async def _deliver_notice(self, *a, **k):
+            said.append(a)
+        async def _routed(self, job, name, prompt):
+            routed.append(job["id"])
+            return False                              # nobody claims it
+        def _can_push(self):
+            return False
+        async def _retry_owed(self, now):
+            pass
+    monkeypatch.setattr(runstate, "stopped", lambda: True)
+    asyncio.run(_P()._fire_due(time.time() + 7200))
+    assert routed == [job], "with ⏻ off the task's clock still fires (routed to its row)"
+    assert said == [], "a task's clock nobody claims is never a reminder"
+
+
+def test_his_yes_said_twice_parks_one_task(door):
+    """Measured on a sandbox: the question shown again and a second «yes» parked the same send twice — two messages."""
+    at = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 3600))
+    one, _ = later.parks(_Rec(), "widget_data", {**ACTS["message"], later.RUN_AT: at})
+    two, _ = later.parks(_Rec(), "widget_data", {**ACTS["message"], later.RUN_AT: at})
+    assert two.get("existed") and two["result"]["task"] == one["result"]["task"]
+    assert len(later._rows()) == 1
+
+
+def test_the_manager_never_does_now_an_act_he_wants_later():
+    """Measured on a sandbox: «in two minutes add the dentist to my calendar» — a direct act — was done at once. An act
+    with `run_at` at the manager's door is a task (its worker parks it), never run now."""
+    from nucleo.conversation_host import acts_widget
+    got = asyncio.run(acts_widget.widget_act({"widget": "agenda", "action": "add_meeting", "run_at": "2h",
+                                              "payload": {"title": "w_dentist", "date": "2026-12-03", "time": "10:00"}},
+                                             None))
+    assert got.status != "ok" or "task" in str(got.data).lower(), got

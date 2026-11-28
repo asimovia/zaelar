@@ -1028,6 +1028,18 @@ of its ending. The manager keeps the conversation; the row is what both read.
  at the head of its lane. — since 2026-11-21 (INI-078 #5) · nodes 13.164, 13.169, 13.170 · `nucleo/queue/__init__.py`,
  `nucleo/circuit/reopen.py`, `nucleo/conversation_host/open_block.py`.
 
+- **CRIT-T16 · A task for later is a task row with its act held, approved now, run then — any act.** An act cleared to
+ run (no question, or his yes) whose call carries `run_at` is parked, never run now: ONE door writes a `mode=scheduled`
+ row with the act on its artefact (every input resolved: the words written, the person named, his yes given) and ONE
+ keyed clock derived from it; no widget or connector knows about time. A time it cannot keep (unreadable, past, beyond
+ 30 days) refuses the act before any question. At its time the row is claimed once and the act crosses the exit door
+ under a record built from the row; what the door would run now must be what he approved, else — refused, recounted,
+ an hour late, interrupted — it is not run and the row needs him (one notice, no question that expires). The same act at
+ the same minute is one task. The clock fires with ⏻ off and, unclaimed, is never a reminder; the row is the registry
+ (boot re-derives clocks). The manager never does now an act he wants later: it is a task. — since 2026-11-28 (V2-953
+ #6; replaces the messaging queue's own `at`/`in_minutes`) · nodes 2.1894, 4.700 · `nucleo/circuit/later.py`,
+ `nucleo/circuit/later_fire.py`.
+
 ## 5 · Memory and rules
 
 - **CRIT-T14 · A shutdown is not a cancellation.** Only HIS cancel (or a wait's deadline) ends a task `cancelled`.
