@@ -114,7 +114,7 @@ export const CSS_PANELS = `\
   .hb-yt .hb-yt-frame,.hb-yt .hb-yt-tline,.hb-yt .hb-yt-ctrls,.hb-yt .hb-yt-hint,
   .hb-yt .hb-yt-list,.hb-yt .hb-yt-addrow,.hb-yt .hb-yt-home,.hb-yt .hb-yt-blocked,.hb-yt .hb-yt-subs,
   .hb-yt .hb-yt-mylists{display:none}
-  .hb-yt.hb-yt-t-inicio .hb-yt-home{display:flex}
+  .hb-yt.hb-yt-t-inicio .hb-yt-home,.hb-yt.hb-yt-t-parati .hb-yt-home,.hb-yt.hb-yt-t-historial .hb-yt-home{display:flex}
   .hb-yt.hb-yt-t-inicio .hb-yt-blocked{display:block}
   .hb-yt.hb-yt-t-player .hb-yt-frame{display:block}
   .hb-yt.hb-yt-t-player .hb-yt-blockmsg{display:block}

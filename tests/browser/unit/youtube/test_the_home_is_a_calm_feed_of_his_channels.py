@@ -1,0 +1,164 @@
+# V2-952 — the video widget's home is a calm feed: the uploads of the channels he follows, newest first, cut into days;
+# «Para ti» the same from the channels his channels feature; what he WATCHED is ours (95 % played, or his word) and
+# every list wears it; one preference hides the watched. The data cases run the store with the channel caches written
+# by hand (no network); the rendered cases mount the real widget.js in the phone shell (test_the_phone_player_fits_the_hand).
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from widgets.youtube import channels as _ch
+from widgets.youtube import data as yt
+from widgets.youtube import home_feed as hf
+
+_NOW = int(time.time())
+_A, _B, _R = "UCaaaaaaaaaaaaaaaaaaaaaa", "UCbbbbbbbbbbbbbbbbbbbbbb", "UCrrrrrrrrrrrrrrrrrrrrrr"
+
+
+def _cache(cid, rows, featured=()):
+    _ch._save_cache(cid, {"sections": {"videos": {"items": [
+        {"id": v, "title": "T " + v, "ts": _NOW - age, "duration": "10:00", "views": 5, "live": False} for v, age in rows]}},
+        "featured": [{"id": f, "name": "Rel " + f[-1], "avatar": "", "subscribers": 9} for f in featured],
+        "feed_at": _NOW, "meta": {"title": cid}})
+
+
+@pytest.fixture()
+def db():
+    d = yt._load()
+    d["channels"] = [{"name": "Alba Ciencia", "id": _A}, {"name": "Bruno Mapas", "id": _B}]
+    _cache(_A, [("A1", 3600), ("A2", 3 * 86400)], featured=[_R, _B])
+    _cache(_B, [("B1", 600), ("B2", 2 * 86400)], featured=[_R])
+    _cache(_R, [("R1", 7200), ("R0", 90 * 86400)])
+    return d
+
+
+def test_the_feed_is_every_followed_upload_newest_first_and_related_ranked_by_who_features_them(db):
+    hf.rebuild(db)
+    assert [r["videoId"] for r in db["feed"]] == ["B1", "A1", "B2", "A2"], "strict upload order, no algorithm"
+    assert {r["channel_id"] for r in db["feed"]} == {_A, _B}
+    rel = db["related_channels"]
+    assert [c["id"] for c in rel] == [_R], "a channel he follows is never «related»"
+    assert rel[0]["by"] == ["Alba Ciencia", "Bruno Mapas"], "ranked by how many of his channels feature it"
+    assert [r["videoId"] for r in db["related_feed"]] == ["R1"], "older than the window stays out"
+    db["related_dismissed"] = [_R]
+    hf.rebuild(db)
+    assert db["related_channels"] == [] and db["related_feed"] == [], "«not interested» removes it"
+    db["blocked_channels"] = ["Bruno Mapas"]
+    hf.rebuild(db)
+    assert [r["videoId"] for r in db["feed"]] == ["A1", "A2"], "a blocked channel feeds nothing"
+
+
+def test_watched_is_ninety_five_percent_or_his_word_and_never_undone_by_a_replay(db):
+    assert hf.progress(db, {"videoId": "A1", "pos": 300, "dur": 600}) == {"ok": True, "watched": False}
+    assert db["watch"]["A1"]["p"] == 300, "half-watched keeps its position (the resume point)"
+    assert hf.progress(db, {"videoId": "A1", "pos": 570, "dur": 600})["watched"] is True, "95 % played is watched"
+    assert hf.progress(db, {"videoId": "A1", "pos": 10, "dur": 600})["watched"] is True, "a replay does not unwatch"
+    assert hf.mark(db, {"videoId": "B1"}, True)["watched"] is True
+    assert hf.mark(db, {"videoId": "B1"}, False)["watched"] is False and db["watch"]["B1"]["p"] == 0
+    hf.rebuild(db)
+    served = hf.watch_for(db, {**db, "videoId": ""})
+    assert set(served) == {"A1", "B1"}, "the card is served the watched rows it shows, not the whole table"
+
+
+def test_hide_watched_is_a_preference_of_the_one_preference_door():
+    r = yt.apply_action("set_preference", {"key": "ocultar vistos", "value": "sí"})
+    assert r.get("ok") and r.get("key") == "hide_watched" and r.get("value") is True, r
+    assert yt.view_data()["prefs"].get("hide_watched") is True
+    yt.apply_action("set_preference", {"key": "hide_watched", "value": "off"})
+    assert yt.view_data()["prefs"].get("hide_watched") is False
+
+
+def test_a_short_spanish_month_is_a_month_not_a_minute():
+    from widgets.youtube import channel_fetch as f
+    assert f.age_seconds("hace 1 m") == 30 * 86400 and f.age_seconds("hace 5 min") == 300
+
+
+# ── rendered ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+pytest.importorskip("playwright.sync_api")
+from tests.browser.unit.youtube.test_the_phone_player_fits_the_hand import _browser, _mount, _open, phone  # noqa: E402,F401
+from tests.browser.unit.youtube.test_the_player_wears_tabs_and_a_dashboard import _data  # noqa: E402
+
+
+def _feed_data(**over):
+    import datetime
+    midnight = int(datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    stamps = [int(time.time()) - 1, midnight - 3600, midnight - 3 * 86400]      # today · yesterday 23:00 · three days back
+    rows = [{"videoId": "VIDEOAAAAA%d" % i, "title": "Clip %d" % i, "channel": "Alba Ciencia", "channel_id": _A,
+             "ts": ts, "duration": "12:0%d" % i, "views": 1200} for i, ts in enumerate(stamps)]
+    d = _data(feed=rows, feed_channels=[{"id": _A, "name": "Alba Ciencia", "avatar": ""}], channels=[{"name": "Alba Ciencia", "id": _A}],
+              feed_at=_NOW - 120, feed_stale=False,
+              watch={"VIDEOAAAAA0": {"p": 300, "d": 720, "w": 0}, "VIDEOAAAAA1": {"p": 720, "d": 720, "w": _NOW}},
+              related_channels=[{"id": _R, "name": "Rel R", "avatar": "", "by": ["Alba Ciencia"]}],
+              related_feed=[{"videoId": "RELATEDAAA1", "title": "Rel clip", "channel": "Rel R", "channel_id": _R, "ts": _NOW - 500}])
+    d.update(over)
+    return d
+
+
+def test_home_is_days_of_his_uploads_with_what_he_watched_on_each_picture(phone):
+    _mount(phone, _feed_data())
+    got = phone.evaluate("""() => ({heads: [...document.querySelectorAll('.hb-yt-home .hb-yt-dayh')].map(h => h.textContent),
+        items: [...document.querySelectorAll('.hb-yt-home .hb-yt-item')].map(it => ({
+            bar: (it.querySelector('.hb-yt-wfill') || {style: {}}).style.width || '', seen: it.classList.contains('hb-yt-watched'),
+            badge: !!it.querySelector('.hb-yt-wbadge')})),
+        sw: document.querySelector('.hb-yt-switch').getAttribute('aria-checked'), tabs: [...document.querySelectorAll('.hb-yt-tab')].map(t => t.dataset.tab)})""")
+    assert got["heads"][:2] == ["Hoy", "Ayer"] and len(got["heads"]) == 3, got
+    assert got["items"][0] == {"bar": "41.7%", "seen": False, "badge": False}, "half-watched: its bar, no badge"
+    assert got["items"][1]["seen"] and got["items"][1]["badge"] and got["items"][1]["bar"] == "100%"
+    assert not got["items"][2]["bar"], "never played: no bar"
+    assert got["sw"] == "false" and got["tabs"][:3] == ["inicio", "parati", "historial"]
+    phone.tap(".hb-yt-switch")
+    assert phone.evaluate("window.__calls") == [["set_preference", {"key": "hide_watched", "value": "on"}]]
+
+
+def test_the_hide_watched_preference_keeps_the_pending_and_the_half_watched(phone):
+    _mount(phone, _feed_data(prefs={"hide_watched": True}))
+    ids = phone.eval_on_selector_all(".hb-yt-home .hb-yt-item .hb-yt-ititle", "els => els.map(e => e.textContent)")
+    assert ids == ["Clip 0", "Clip 2"], "the watched one is hidden, the half-watched stays"
+
+
+def test_for_you_offers_the_related_channel_and_its_uploads(phone):
+    _mount(phone, _feed_data())
+    phone.tap(".hb-yt-tab[data-tab=parati]")
+    txt = phone.inner_text(".hb-yt-home")
+    assert "Rel R" in txt and "Rel clip" in txt and "Clip 0" not in txt, txt
+    phone.tap(".hb-yt-relfollow")
+    assert phone.evaluate("window.__calls")[-1] == ["follow_channel", {"channel": "Rel R", "channel_id": _R}]
+
+
+def test_a_stale_feed_asks_for_its_own_refresh(phone):
+    _mount(phone, _feed_data(feed_stale=True))
+    assert ["refresh_feed", {}] in phone.evaluate("window.__calls"), "he never has to ask for the feed"
+
+
+def test_a_half_watched_video_resumes_where_he_left_it_and_a_watched_one_starts_over(phone):
+    _mount(phone, _feed_data(videoId="VIDEOAAAAA0", title="Clip 0", paused=False))
+    assert "&start=300" in phone.get_attribute(".hb-yt-frame iframe", "src")
+    _mount(phone, _feed_data(videoId="VIDEOAAAAA1", title="Clip 1", paused=False))
+    assert "start=" not in phone.get_attribute(".hb-yt-frame iframe", "src")
+
+
+def test_a_late_upload_reads_its_own_day_and_its_meta_never_contradicts_the_head(phone):
+    """Yesterday at 23:30 under «Ayer» says its clock time, never «1 hour ago» (the Advisor's round-1 finding: the head
+    and the age came from the same instant but were cut differently); the time comes before the views."""
+    import datetime
+    midnight = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    late = int((midnight - datetime.timedelta(minutes=30)).timestamp())
+    rows = [{"videoId": "LATEAAAAAA1", "title": "Late", "channel": "Alba Ciencia", "channel_id": _A, "ts": late, "views": 1200}]
+    _mount(phone, _feed_data(feed=rows))
+    got = phone.evaluate("""() => ({head: document.querySelector('.hb-yt-dayh').textContent,
+        meta: document.querySelector('.hb-yt-imeta').textContent})""")
+    assert got["head"] == "Ayer" and got["meta"].split(" · ")[:2] == ["Alba Ciencia", "11:30 PM"], got   # the ctx speaks English
+
+
+def test_a_wide_card_counts_calendar_days_under_its_week_head(_browser):
+    """Thirty hours ago but two calendar days back is «2 days ago» under «This week», never «yesterday»."""
+    import datetime
+    midnight = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    ts = int((midnight - datetime.timedelta(days=1, hours=1)).timestamp())          # the day before yesterday, 23:00
+    page = _open(_browser, phone=False)
+    _mount(page, _feed_data(feed=[{"videoId": "WIDEAAAAAA1", "title": "W", "channel": "Alba Ciencia", "channel_id": _A, "ts": ts}]), desk=True)
+    got = page.evaluate("() => [document.querySelector('.hb-yt-dayh').textContent, document.querySelector('.hb-yt-imeta').textContent]")
+    page.context.close()
+    assert got[0] == "Esta semana" and "2 days ago" in got[1], got

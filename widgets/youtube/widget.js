@@ -18,6 +18,7 @@ import { buildControls, paintPlayer } from "./js/controls.js";
 import { closeSheet } from "./js/sheet.js";
 import { carrySearch, searchSnapshot } from "./js/search.js";
 import { buildSeek, paintClock, buildInfo, buildChips, paintWatch } from "./js/watch.js";
+import { armProgress, reportProgress } from "./js/watched.js";
 
 function injectStyles(){
   if(document.getElementById("hb-yt-css")) return;
@@ -87,11 +88,12 @@ function buildCard(root, data, ctx, v){
                     subsBox: subsBox, listsBox: listsBox, body: body,
                     sInp: sInp, sClr: sClr, addInp: addInp, newList: newList, nlNote: nlNote, nlSave: nlSave,
                     mini: mini, seek: seek, follow: follow, cc: chips.cc, upnext: chips.upnext };
-  Y.onTime = () => paintClock(root);
+  Y.onTime = () => { paintClock(root); reportProgress(); };   // V2-952: the clock is also what he has watched
 }
 
 export function render(root, data, ctx){
   Y.T = (ctx && typeof ctx.t === "function") ? ctx.t : null;
+  Y.lang = String((ctx && ctx.lang) || document.documentElement.lang || "");
   injectStyles();
   data = data || {};
   const id = data.videoId || "";
@@ -133,6 +135,7 @@ export function render(root, data, ctx){
   paintWatch(root, E, data, ctx);
   paintClock(root);
   bindReporters(data, ctx, id, PL);
+  if(id) armProgress(ctx, id);                          // V2-952: the position reported belongs to THIS video
   paintQueue(root, E, data, ctx);
   paintHome(root, E, data, ctx);
 

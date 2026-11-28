@@ -151,6 +151,8 @@ def age_seconds(s: str) -> int:
     if not m:
         return -1
     unit = m.group(2)
+    if unit == "m" and t[m.start():].startswith("hace"):
+        unit = "mes"                     # YouTube's short Spanish: «hace 1 m» is a MONTH («min» is a minute)
     sec = _UNIT_S.get(unit) or _UNIT_S.get(unit.rstrip("s")) or _UNIT_S.get(re.sub(r"(es|s)$", "", unit))
     return int(m.group(1)) * sec if sec else -1
 
@@ -268,3 +270,20 @@ def _rss(cid: str) -> dict:
         except ValueError:
             continue
     return out
+
+
+def featured(cid: str) -> list:
+    """The channels a channel FEATURES on its public «Channels» tab — the source of «suggested for you» (V2-952).
+    [{id, name, avatar, subscribers}]; a failed read raises (`_get` has reported it). Read by shape: the renderer is `gridChannelRenderer`."""
+    d = _initial_data(_get("https://www.youtube.com/channel/%s/channels?hl=%s" % (urllib.parse.quote(cid), _HL["hl"])))
+    out, seen = [], {cid}
+    for r in _walk(d, "gridChannelRenderer", []) + _walk(d, "channelRenderer", []):
+        rid = str(r.get("channelId") or "")
+        if not rid.startswith("UC") or rid in seen:
+            continue
+        seen.add(rid)
+        texts = [_text(r.get("subscriberCountText")), _text(r.get("videoCountText"))]
+        out.append({"id": rid, "name": _text(r.get("title"))[:80],
+                    "avatar": _best_img((r.get("thumbnail") or {}).get("thumbnails")),
+                    "subscribers": count(next((t for t in texts if _is_subs(t)), ""))})
+    return out[:30]

@@ -110,22 +110,18 @@ def test_with_a_search_the_results_are_the_first_thing_under_the_search_box(page
     assert page.input_value(".hb-yt-search input") == "bruce"
 
 
-def test_without_a_search_home_is_a_catalogue_of_rows_and_an_empty_row_is_omitted(page):
-    _mount(page, _data(history=_Q, channels=[{"name": "MUNDO DE LA VELA"}],
+def test_without_a_search_home_is_his_channels_feed_and_the_rest_have_their_own_tabs(page):
+    """V2-952 — the catalogue of shelves gave way to the calm feed: Inicio is his channels' uploads (faces strip,
+    toolbar, days); what he watched is Historial and his lists keep their own tab."""
+    _mount(page, _data(history=_Q, channels=[{"name": "MUNDO DE LA VELA", "id": "UCmundodelavela0000000000"}],
+                       feed_channels=[{"id": "UCmundodelavela0000000000", "name": "MUNDO DE LA VELA", "avatar": ""}],
                        lists=[{"name": "tarde", "items": _Q[:2]}]))
-    shelves = page.eval_on_selector_all(".hb-yt-shelf", "els => els.map(e => e.dataset.shelf)")
-    # the YouTube app's order (2026-11-17): his channels' faces first, then what he watched, then his lists
-    assert shelves == ["channels", "history", "lists"], "no account connected → no suggestions row at all"
-    # «Ver todo» on what he watched is the old «whole history → queue»: the same action, a quiet label
-    page.locator(".hb-yt-shelf[data-shelf=history] .hb-yt-seeall").click()
-    assert _calls(page)[-1] == ["show_history", {}] and "hb-yt-t-cola" in page.get_attribute(".hb-yt", "class")
-    _tab(page, "inicio")
-    # «ver todo» opens the row's tab
-    page.locator(".hb-yt-shelf[data-shelf=lists] .hb-yt-seeall").click()
-    assert "hb-yt-t-listas" in page.get_attribute(".hb-yt", "class")
-    _tab(page, "inicio")
-    page.locator(".hb-yt-shelf[data-shelf=channels] .hb-yt-seeall").click()
-    assert "hb-yt-t-subs" in page.get_attribute(".hb-yt", "class")
+    assert page.locator(".hb-yt-shelf").count() == 0
+    assert page.locator(".hb-yt-home .hb-yt-chpick").count() == 1 and page.locator(".hb-yt-home .hb-yt-switch").count() == 1
+    _tab(page, "historial")
+    assert _Q[0]["title"] in page.inner_text(".hb-yt-home")
+    _tab(page, "listas")
+    assert "tarde" in page.inner_text(".hb-yt-mylists")
 
 
 def test_an_empty_catalogue_says_one_sentence_and_offers_search_and_the_account(page):
@@ -271,18 +267,20 @@ _BAR = """() => { const r = (s) => { const e = document.querySelector(s); if(!e 
 def test_wide_the_bar_is_one_line_with_the_search_closing_it(page):
     _mount(page, _data(), width=900)
     g = page.evaluate(_BAR)
-    assert g["tabs"] == ["inicio", "player", "cola", "subs", "listas"] and g["more"] is None
+    assert g["tabs"] == ["inicio", "parati", "historial", "player", "cola", "subs", "listas"] and g["more"] is None
     assert abs(g["plug"]["t"] - g["find"]["t"]) < 2 and abs(g["tabsBox"]["t"] - g["nav"]["t"]) < 12, "one line"
     assert g["nav"]["r"] - g["find"]["r"] <= 16, "the search closes the bar at its right edge"
     assert 28 <= g["find"]["l"] - g["plug"]["r"] <= 36, "~30 px between the icons and the search"
 
 
-def test_narrower_the_tools_take_a_second_row_aligned_right(page):
+def test_narrower_every_section_stays_one_tap_away_and_the_search_closes_the_row(page):
+    """V2-952: seven sections no longer fit a 520 px card in one line with the tools: the house bar folds the secondary
+    ones behind its ⋯ (V2-882) — never a wrapped tab — and the search and the ⋯ close the bar at its right edge."""
     _mount(page, _data(), width=520)
     g = page.evaluate(_BAR)
-    assert len(g["tabs"]) == 5 and not g["wraps"]
-    assert g["plug"]["t"] >= g["tabsBox"]["b"] - 1, "the tools sit on their own row under the tabs"
-    assert g["nav"]["r"] - g["find"]["r"] <= 16, "…aligned to the right edge"
+    assert g["tabs"][0] == "inicio" and not g["wraps"] and (len(g["tabs"]) >= 6 or g["more"]), g
+    edge = max(g["find"]["r"], (g["more"] or {"r": 0})["r"])
+    assert g["nav"]["r"] - edge <= 16 and g["find"]["t"] < g["tabsBox"]["b"], "the search and the ⋯ close the ONE row at its right"
 
 
 def test_a_narrow_card_wears_a_chip_row_and_a_desk_one_keeps_its_plug(page):
@@ -292,7 +290,7 @@ def test_a_narrow_card_wears_a_chip_row_and_a_desk_one_keeps_its_plug(page):
     _mount(page, _data(), width=366)
     _tab(page, "inicio")
     g = page.evaluate(_BAR)
-    assert g["tabs"] == ["inicio", "cola", "subs", "listas"] and g["find"] and g["more"] is None
+    assert g["tabs"] == ["inicio", "parati", "historial", "cola", "subs", "listas"] and g["find"] and g["more"] is None
     assert g["plug"] and abs(g["plug"]["t"] - g["tabsBox"]["t"]) < 12 and g["plug"]["r"] <= g["find"]["l"], g
     assert abs(g["find"]["t"] - g["tabsBox"]["t"]) < 8, "one row"
     page.click(".hb-yt-plug")

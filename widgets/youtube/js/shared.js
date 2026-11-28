@@ -50,13 +50,15 @@ export function el(tag, cls, text){
 
 // Ids only: the LABEL is resolved per paint (`tabLabel`), because a module-level table is built once, at IMPORT
 // time, so its text would freeze in whatever language was active the first time this module loaded (V2-694).
-export const _TABS = ["inicio", "player", "cola", "subs", "listas"];
+export const _TABS = ["inicio", "parati", "historial", "player", "cola", "subs", "listas"];
 export function tabLabel(id){
   switch(id){
     case "inicio": return tt("tab_home", null, "Inicio");
+    case "parati": return tt("tab_foryou", null, "Para ti");
+    case "historial": return tt("tab_history", null, "Historial");
     case "player": return tt("tab_player", null, "Reproductor");
     case "cola":   return tt("tab_queue", null, "Cola");
-    case "subs":   return tt("tab_subs", null, "Suscripciones");
+    case "subs":   return tt("tab_subs_short", null, "Canales");   // V2-952: seven sections share the bar
     case "listas": return tt("tab_lists", null, "Listas");
     default:       return id;
   }

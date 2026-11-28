@@ -102,7 +102,7 @@ def test_the_sections_are_one_row_of_44_point_chips_and_the_watch_page_has_its_w
                 find: {h: f.height, top: f.top}, down: {h: d.height, top: d.top}, more: vis(document.querySelector('.hb-bar-more')),
                 plug: vis(document.querySelector('.hb-yt-plug'))}; }""")
     assert geo["hpan"] and geo["scroll"] == "auto", geo
-    assert [t["id"] for t in geo["tabs"]] == ["inicio", "cola", "subs", "listas"], geo["tabs"]
+    assert [t["id"] for t in geo["tabs"]] == ["inicio", "parati", "historial", "cola", "subs", "listas"], geo["tabs"]
     assert all(t["h"] >= 44 and abs(t["top"] - geo["find"]["top"]) < 8 for t in geo["tabs"]), geo
     assert geo["find"]["h"] >= 44 and geo["down"]["h"] >= 44 and not geo["more"], geo
     assert not geo["plug"], "the connector is not a phone control (rule 5)"

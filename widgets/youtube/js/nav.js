@@ -34,6 +34,7 @@ export function buildNav(root, ctx){
     Y.screen = null; Y.connErr = ""; Y.searching = false;  // choosing a tab is ONE transition (V2-626)
     closeSheet(root);
     applyTabClass(root);
+    if(Y.repaintHome && (tid === "inicio" || tid === "parati" || tid === "historial")) Y.repaintHome();   // V2-952: one container, three faces
     paintTabs();
     paintSearchMode(root);
     const cb = root.querySelector(".hb-yt-plug"); if(cb) cb.classList.remove("on");

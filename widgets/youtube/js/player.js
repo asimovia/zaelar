@@ -3,6 +3,7 @@
 import { Y } from "./state.js";
 import { el, halted, tt } from "./shared.js";
 import { reportState } from "./report.js";
+import { resumeAt, watchOf } from "./watched.js";
 
 export const _SOUND_GRACE_MS = 1500;
 // The page may give a cross-origin player sound only after a real gesture (sticky user activation). Without one,
@@ -229,7 +230,8 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
     // cc_load_policy only when captions are wanted: the param covers the LOAD case robustly (a module
     // loaded before the player is ready can be ignored); the live toggle goes through applyCaptions.
     const cc = data.captions ? "&cc_load_policy=1" : "";
-    const params = "enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=" + auto + "&mute=1" + cc
+    const at = resumeAt(watchOf(data, id));            // V2-952: a half-watched video goes on where he left it
+    const params = "enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=" + auto + "&mute=1" + cc + (at ? "&start=" + at : "")
                    + "&origin=" + encodeURIComponent(location.origin)
                    + (ctx && ctx.lang ? "&hl=" + encodeURIComponent(ctx.lang) : "");   // its own labels in his language
     iframe.src = "https://www.youtube.com/embed/" + encodeURIComponent(id) + "?" + params;

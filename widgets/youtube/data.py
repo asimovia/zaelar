@@ -8,7 +8,7 @@ import time
 
 from .. import store
 from i18n import langs as _langs   # V2-778 F3-30: hints are read back aloud, in the agent's language
-from . import account, channels, library     # channels: the followed channels as cards and pages
+from . import account, channels, home_feed, library     # channels: the followed channels as cards and pages
 from .helpers import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names
     _RESULTS_RE, _SEED, _YT_RE, _bump, _drop_blocked, _extract_id, _goto, _index_list, _is_blocked, _norm,
     _oembed_title, _play_pos, _resolve_item, _results_query, _seed, _tab_alias)
@@ -17,13 +17,14 @@ WID = "youtube"
 
 #: The card's own faces (V2-632). Mirrored in `widget.js` as `_TABS`; a test pins the two lists
 #: equal, because a tab that exists on one side only is an order that silently does nothing.
-_TABS = ("inicio", "player", "cola", "subs", "listas")
+_TABS = ("inicio", "parati", "historial", "player", "cola", "subs", "listas")
 
 
 # V2-604 — the widget's OWN library (followed channels, history, preferences, saved lists) lives in
 # `library.py` and merges its fields here, so there is one seed and `_seed()`/`_load()` keep normalizing
 # every field in one place. It owes nothing to the connector and does not degrade when it is absent.
 _SEED.update(library.seed_fields())
+_SEED.update(home_feed.seed_fields())     # V2-952 — the calm feed and the watched state
 
 # How long the cached platform rows are trusted before the card asks for a re-sync. Short and cheap: the
 # sync reads two local files (token store + credential store), no network.
@@ -142,6 +143,9 @@ def view_data(q: str = "") -> dict:
     # numbered search band, and the queue — the three surfaces the card renders.
     out["empty"] = not (db.get("videoId") or db.get("src") or db.get("search_results") or db.get("list"))
     out["channel_cards"], out["channel_page"] = channels.cards(db), channels.page(db)
+    # V2-952 — the card asks for `refresh_feed` on mount when this is true; it gets only the watched rows it shows.
+    out["feed_stale"] = int(time.time()) - int(db.get("feed_at") or 0) > 30 * 60
+    out["watch"] = home_feed.watch_for(db, out)
     return out
 
 
@@ -313,8 +317,14 @@ def apply_action(action: str, payload: dict = None) -> dict:
     if r is not None:
         return r
 
+    r = home_feed.apply(action, p, db)                   # V2-952 — the feed and the watched state
+    if r is not None:
+        return r
     r = channels.apply(action, p, db) or library.apply(action, p, db)   # channel pages · V2-604 library
     if r is not None:
+        if action in ("follow_channel", "unfollow_channel", "block_channel", "unblock_channel") and r.get("ok"):
+            home_feed.rebuild(db)                        # the feed follows who he follows, at once
+            store.save(WID, db)
         return r
 
     return {"ok": False, "error": "unknown_action", "action": action}

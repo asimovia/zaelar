@@ -5861,6 +5861,14 @@ DOMAINS: list[dict] = [
                                   "an unanswered one too) and the band's rows carry the `duration` the results page showed "
                                   "(`search/video.py` reads `lengthText` inside each row's block)",
             "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_his_recent_searches_are_kept.py"]},
+        {"id": "4.702", "title": "The video widget's home is a calm feed of his channels (V2-952, ES/EN): `feed` is every "
+                                  "followed channel's upload (ours + the account's subscriptions) newest first, by day; "
+                                  "«Para ti» is the channels his channels feature, ranked by how many feature them, minus "
+                                  "his own, blocked and dismissed; watched = 95 % played or his `mark_watched`, never undone "
+                                  "by a replay, and only the served rows ride the push; `hide_watched` is a preference of the "
+                                  "one `set_preference` door and keeps the half-watched; a stale feed asks its own refresh; "
+                                  "«hace 1 m» is a month",
+            "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_the_home_is_a_calm_feed_of_his_channels.py"]},
         {"id": "4.564", "title": "The phone's card header names the WIDGET (2026-11-17): `Deck.js::_applyTitle` lends a card its "
                                   "`data.title` only when the manifest declares `live_title`, as desktop.js does — a "
                                   "player's video is not its name; `data.task` and his own name for it still apply; the "

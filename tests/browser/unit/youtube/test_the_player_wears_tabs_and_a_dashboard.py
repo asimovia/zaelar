@@ -107,10 +107,11 @@ def _cls(page):
 def test_the_five_tabs_exist_and_empty_defaults_to_the_dashboard(_page):
     _mount(_page, _data())
     tabs = _page.eval_on_selector_all(".hb-yt-tab", "els => els.map(e => e.dataset.tab)")
-    assert tabs == ["inicio", "player", "cola", "subs", "listas"]
+    assert tabs == ["inicio", "parati", "historial", "player", "cola", "subs", "listas"]
     assert "hb-yt-t-inicio" in _cls(_page)
-    # V2-885: an empty Inicio is ONE empty state that offers the ways in (search, the account)
-    assert "Busca un vídeo" in _page.locator(".hb-yt-home .hb-empty-state").inner_text()
+    # V2-885: an empty Inicio is ONE empty state that offers the ways in (search, the account); V2-952: it says what
+    # Inicio will hold — the uploads of the channels he follows
+    assert "Sigue canales" in _page.locator(".hb-yt-home .hb-empty-state").inner_text()
 
 
 def test_the_player_tab_shows_a_placeholder_where_the_video_will_live(_page):
@@ -239,9 +240,11 @@ def test_a_tab_tapped_on_the_connectors_screen_goes_there_at_once(_page):
 
 
 def test_recently_watched_band_renders_from_our_own_history(_page):
-    _mount(_page, _data(history=[{"videoId": "h1", "title": "Visto Uno", "channel": "Z"}]))
-    assert "Vistos hace poco" in _page.locator(".hb-yt-home").inner_text()
-    _page.locator(".hb-yt-home .hb-yt-tile").first.click()
+    # V2-952: what he watched is its own tab, by the day he played it
+    _mount(_page, _data(history=[{"videoId": "h1", "title": "Visto Uno", "channel": "Z", "played_at": 1}]))
+    _page.locator(".hb-yt-tab[data-tab=historial]").click()
+    assert "Visto Uno" in _page.locator(".hb-yt-home").inner_text()
+    _page.locator(".hb-yt-home .hb-yt-item").first.click()
     calls = _page.evaluate("window.__calls")
     assert ["load", {"videoId": "h1", "title": "Visto Uno"}] in calls
     assert "hb-yt-t-player" in _cls(_page)
