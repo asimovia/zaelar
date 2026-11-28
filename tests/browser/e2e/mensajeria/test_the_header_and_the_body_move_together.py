@@ -34,6 +34,10 @@ _BASE = {
                "highlight": True, "dirigido_a_mi": True, "last": "¿comemos?", "ts": _NOW - 900}],
     "active_chat": None, "active_items": [], "muted_channels": [], "notify_policy": {},
     "connect_focus": None, "view": None, "lens_criteria": {}, "activity_chats": [], "autoresponder": {},
+    # The one inbox the server builds (V2-955 M3): Luis's chat as his conversation.
+    "inbox": [{"key": "c:whatsapp|34600", "kind": "person", "name": "Luis", "platforms": ["whatsapp"], "unread": 1,
+               "chats": [{"platform": "whatsapp", "chatId": "34600"}], "ts": _NOW - 900, "forMe": True,
+               "last": {"platform": "whatsapp", "chatId": "34600", "ts": _NOW - 900, "preview": "¿comemos?"}}],
 }
 # A store still carrying a connect order from before connectors left the card.
 _ON_WIZARD = {**_BASE, "connect_focus": {"platform": "whatsapp", "ts": 1000}}
@@ -55,7 +59,7 @@ _MEASURE = """() => {
     onMailDetail: !!el.querySelector('.mdet'),
     pendingConfirm: !!el.querySelector('.cfm'),
     mails: [...el.querySelectorAll('.mrow .mfrom')].map(n => n.textContent),
-    chats: [...el.querySelectorAll('.chatrow .tfrom')].map(n => n.textContent),
+    chats: [...el.querySelectorAll('.mxrow b')].map(n => n.textContent),
     lit: [...el.querySelectorAll('.dots .filt')].map(n => (n.title||'').split(':')[0]),
     acts: window.__acts || [],
   };
@@ -106,7 +110,7 @@ def _run():
             # The same order given by TAP, from the setup screen: one door, one behaviour.
             await _mount(pg, _ON_WIZARD)
             await _mount(pg, {**_ON_WIZARD, "connect_focus": {"platform": "whatsapp", "ts": 3000}})
-            await _click(pg, ".dots .picon[title^='WhatsApp']")
+            await _click(pg, ".mxmark[data-plat=whatsapp]")
             out["tap"] = await pg.evaluate(_MEASURE)
 
             # Both in one payload: the specific request (open Telegram's wizard) is the one left standing.
@@ -130,7 +134,7 @@ def _run():
 
             # The plug, from a channel: the ⚙ Conectores section on THAT channel, through the host's one door.
             await _mount(pg, {**_BASE, "view": {"platform": "telegram", "n": 9, "at": _NOW}})
-            await _click(pg, ".connbtn")
+            await _click(pg, ".mxmark[aria-label=Conectores]")
             out["plug"] = await pg.evaluate(_MEASURE)
 
             out["errors"] = errors

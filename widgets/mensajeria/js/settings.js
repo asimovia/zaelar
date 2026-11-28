@@ -3,27 +3,13 @@
 import { S, ORDER, PLAT, tt } from "./state.js";
 import { brandIcon, el, iconGrid, markBusy } from "./dom.js";
 
-// Settings panel: simple/complete profile + connected platforms + muted channels. Replaces the old fixed footer
+// Settings panel: the media window + muted channels. Replaces the old fixed footer
 // (always-visible "connected"/"unlink" chips) with something that does not distract unless the user asks for it.
 export function settingsPanel(platforms, data, ctx, rerender){
   const wrap = el("div","settings");
 
-  wrap.appendChild(el("div","stitle",tt("profile", null, "Perfil")));
-  const seg = el("div","seg");
-  [["simple",tt("profile_simple", null, "Simple")], ["completo",tt("profile_full", null, "Completo")]].forEach(([key,label])=>{
-    const b = el("button","segbtn"+(S.profile===key?" active":""), label);
-    b.onclick=()=>{
-      if(S.profile===key) return;
-      S.profile=key;
-      try{ localStorage.setItem("hb-msg-profile", key); }catch{ /* storage blocked: only affects this session */ }
-      rerender();
-    };
-    seg.appendChild(b);
-  });
-  wrap.appendChild(seg);
-
   // Connect/disconnect lives in the CHANNELS panel from the header button, with credential-deletion confirmation.
-  // Settings only contains profile + muted channels, to avoid two different disconnection paths.
+  // Settings holds the media window and the muted chats (the «simple / completo» profile is retired, V2-955 M3).
 
   // How long downloaded media stays on this device (widgets/messages/media.py). Older pictures, videos and
   // voice notes leave this device and stay on the phone; the message keeps saying what was there.

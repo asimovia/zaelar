@@ -53,10 +53,8 @@ export const BRAND_SVG = {
   },
 };
 
-// LOCAL presentation state (cosmetic, does not touch the store): selected profile, settings panel open, expanded
+// LOCAL presentation state (cosmetic, does not touch the store): settings panel open, expanded
 // messages. Survives re-renders because the module loads once.
-S.profile = "simple";
-try { S.profile = localStorage.getItem("hb-msg-profile") || "simple"; } catch { /* storage blocked: use "simple" */ }
 S.settingsOpen = false;
 // V2-521 — the visual formula: ONE inbox by default ("everything, no filters" is the deliberate start),
 // and a per-platform lens on demand. null = todo. V2-543: the lens is no longer voice-deaf — the server
@@ -71,7 +69,6 @@ S.openMail = null;
 // kind filter and the name search. The list itself — window, «Cargar más», what the connector sent — is server
 // state, so voice and clicks agree on it.
 export const _chatKind = {};
-export const _chatQuery = {};   // mailKey() of the single EMAIL item shown in the detail screen (V2-610), or null = list
 export const _expanded = new Set();   // message keys with the body expanded
 
 // ONE DOOR for «the widget is now on channel X» (V2-626). Choosing a channel is a single STATE TRANSITION,
@@ -101,7 +98,6 @@ export function selectPlatform(pl){
 // is the one deliberate act that actually queues a real send, on the SAME text the box displays — never a
 // value cached from an earlier keystroke, so an edit made after dictation is what actually goes out.
 export const _draftFiles = {};   // key -> [{name,url,type,original}] attached in the card, not yet sent
-export const _newForm = {};      // platform -> "chat" | "group" | null — the «Nuevo» form open on that platform's list
 export const _draftLocal = {};   // key -> text not yet round-tripped to the server (keystroke buffer, per screen)
 S.draftTimer = null;
 // V2-819 — a send from his own hand is answered. `_sending[key]` is the order on its way ({ref, text}): the box keeps

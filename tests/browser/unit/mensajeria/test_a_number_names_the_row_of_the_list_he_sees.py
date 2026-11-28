@@ -74,10 +74,13 @@ def test_marking_a_chat_read_by_number_reaches_the_row_he_sees():
     assert not [k for k in read if "@example.com" in str(k)], "a row of the main list was marked instead"
 
 
-def test_with_the_main_list_on_screen_the_number_is_the_main_lists():
+def test_with_the_main_list_on_screen_the_number_is_the_one_inboxs():
+    """V2-955 M3: the main list is the ONE inbox of the chat platforms, newest first — «abre el 2» is its second row
+    (Ana Ruiz on WhatsApp, an hour old, then Noticias Tech on Telegram), and a mail is never one of its rows."""
     data.apply_action("show_view", {"platform": "all"})
     data.apply_action("open", {"n": 2})
-    assert data.load_db()["active_chat"]["platform"] == "email"
+    active = data.load_db()["active_chat"]
+    assert (active["platform"], str(active["chatId"])) == ("telegram", "telegram-0"), active
 
 
 @pytest.mark.parametrize("action", ["readchat", "hide"])

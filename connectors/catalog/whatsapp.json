@@ -12,5 +12,12 @@
     "wasap",
     "mensajes de whatsapp",
     "chats"
-  ]
+  ],
+  "abilities": {
+    "kinds": [
+      "person",
+      "group"
+    ],
+    "unsend": true
+  }
 }

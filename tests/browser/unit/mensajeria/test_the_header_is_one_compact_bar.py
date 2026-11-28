@@ -99,7 +99,7 @@ def _mount(page, platform):
                         {action: () => {}, top: () => {}, openConnector: () => {}, running: true});
            }""",
         [page._hb_base + "/widgets/mensajeria/widget.js", _data(platform)])
-    page.wait_for_selector(".hb-msg .hd")
+    page.wait_for_selector(".hb-msg .hd, .hb-msg .mxband")
 
 
 def _boxes(page, sel):
@@ -108,51 +108,57 @@ def _boxes(page, sel):
                          sel)
 
 
+# The chats wear the one band of V2-955 M3 (views · brand marks · plug · ⋯); the mail section keeps its own header bar
+# until the mail card takes it. Both are ONE bar of icons the same size, each carrying its word in aria-label.
+_BAR = {"whatsapp": (".hb-msg .mxband", ".hb-msg .mxband .mxmark"), "email": (".hb-msg .hd", None)}
+_BAND_MAX = 56
+
+
 @pytest.mark.parametrize("platform", ["whatsapp", "email"])
 def test_the_header_is_one_bar_no_taller_than_the_standard(page, platform):
     _mount(page, platform)
-    (w, h, _), = _boxes(page, ".hb-msg .hd")
-    assert h <= _BAR_MAX, f"{platform}: the header is {h}px tall — a second row of controls has crept in"
+    (w, h, _), = _boxes(page, _BAR[platform][0])
+    assert h <= (_BAND_MAX if platform != "email" else _BAR_MAX), f"{platform}: the bar is {h}px tall — a second row crept in"
 
 
-@pytest.mark.parametrize("platform", ["whatsapp", "email"])
-def test_every_header_control_shares_one_icon_size(page, platform):
-    _mount(page, platform)
+def test_every_control_of_the_chats_band_shares_one_size_on_one_line(page):
+    _mount(page, "whatsapp")
+    marks = _boxes(page, ".hb-msg .mxband .mxmark")
+    glyphs = _boxes(page, ".hb-msg .mxband .mxmark svg")
+    assert len(marks) >= 3, marks                       # the chat platforms · plug · more
+    assert len({(w, h) for w, h, _ in marks}) == 1, f"the band's controls are not one size: {marks}"
+    assert len(glyphs) == len(marks), "a control is drawn without a stroke icon or a brand mark"
+    assert len({t for _, _, t in marks}) == 1, f"the band wrapped onto two lines {marks}"
+
+
+def test_every_header_control_of_the_mail_section_shares_one_icon_size(page):
+    _mount(page, "email")
     targets = _boxes(page, ".hb-msg .hd .homebtn, .hb-msg .hd .picon, .hb-msg .hd .hdactions > button")
     glyphs = _boxes(page, ".hb-msg .hd .homebtn svg, .hb-msg .hd .picon svg, .hb-msg .hd .hdactions > button svg")
     tk = _tokens(page)
-    assert len(targets) >= 6, targets                       # house · 3 channels · plug · settings (· mark read)
-    # The header standard's provider-icon row: 28 px targets (`--hb-icon-h`) — and the plug, settings and mark-read
-    # beside them wear the same size, so nothing in the bar is out of scale.
-    assert {(w, h) for w, h, _ in targets} == {(tk["icon"], tk["icon"])}, f"{platform}: targets {targets} vs {tk}"
+    assert len(targets) >= 6, targets
+    assert {(w, h) for w, h, _ in targets} == {(tk["icon"], tk["icon"])}, f"targets {targets} vs {tk}"
     assert len(glyphs) == len(targets), "a control is drawn without a stroke icon (an emoji or a text glyph)"
-    assert {(w, h) for w, h, _ in glyphs} == {(tk["glyph"], tk["glyph"])}, f"{platform}: glyphs {glyphs} vs {tk}"
-    # Every control sits on the same line: one bar, not a cluster that wrapped.
-    assert len({t for _, _, t in targets}) == 1, f"{platform}: the header controls wrapped onto two lines {targets}"
+    assert {(w, h) for w, h, _ in glyphs} == {(tk["glyph"], tk["glyph"])}, f"glyphs {glyphs} vs {tk}"
+    assert len({t for _, _, t in targets}) == 1, f"the header controls wrapped onto two lines {targets}"
 
 
 @pytest.mark.parametrize("platform", ["whatsapp", "email"])
 def test_the_plug_and_settings_are_labelled_icons_not_emoji(page, platform):
     _mount(page, platform)
-    texts = page.evaluate("""() => [...document.querySelectorAll('.hb-msg .hd .hdactions > button')]
-        .map(b => [b.textContent.trim(), b.getAttribute('aria-label') || ''])""")
+    sel = ".hb-msg .mxband .mxmark" if platform != "email" else ".hb-msg .hd .hdactions > button"
+    texts = page.evaluate("""s => [...document.querySelectorAll(s)]
+        .map(b => [b.textContent.trim(), b.getAttribute('aria-label') || b.getAttribute('title') || ''])""", sel)
     assert texts and all(t == "" and label for t, label in texts), \
-        f"every action is an icon carrying its word in aria-label, never a glyph in the text: {texts}"
+        f"every action is an icon carrying its word, never a glyph in the text: {texts}"
 
 
-def test_the_kind_tabs_are_one_band_under_the_header_with_the_new_buttons(page):
-    """The chat list opens on the house tabs band (Todos · No leídos · Personas · Grupos), new chat / new group at its
-    end; the search sits under it at the small control height, a field with room around it."""
+def test_the_views_are_one_line_and_the_search_opens_under_the_band(page):
+    """The views scroll on ONE line under a fade; the search is a field that opens under the band, never a banner."""
     _mount(page, "whatsapp")
-    tabs = _boxes(page, ".hb-msg .cxtabrow .cxtab")
-    news = _boxes(page, ".hb-msg .cxtabrow .cxnewbt")
-    assert len(tabs) == 4 and len(news) == 2, (tabs, news)
-    assert len({t + h // 2 for _, h, t in tabs}) == 1, f"the tabs wrapped: {tabs}"
-    (_, hh, htop), = _boxes(page, ".hb-msg .hd")
-    (sw, sh, stop), = _boxes(page, ".hb-msg .cxbar .cxsearch")
-    assert htop + hh <= tabs[0][2] < stop, "header, then the tabs, then the search"
-    tk = _tokens(page)
-    assert {(w, h) for w, h, _ in news} == {(tk["icon"], tk["icon"])}
-    assert sh == tk["ctl_sm"], f"the search is {sh}px, not the --hb-ctl-h-sm control height {tk}"
-    bar_w = _boxes(page, ".hb-msg .cxbar")[0][0]
-    assert sw < bar_w * 0.6, f"the search spans {sw}/{bar_w}px — it is a field with room around it, not a banner"
+    tabs = _boxes(page, ".hb-msg .mxband .mxtab")
+    assert len(tabs) >= 3 and len({t + h // 2 for _, h, t in tabs}) == 1, f"the views wrapped: {tabs}"
+    page.locator(".mxtab.ic").click()
+    (_, bh, btop), = _boxes(page, ".hb-msg .mxband")
+    (_, sh, stop), = _boxes(page, ".hb-msg .mxsearch")
+    assert btop + bh <= stop, "band, then the search"

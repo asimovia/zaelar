@@ -100,12 +100,12 @@ def _repaint(page, data):
 
 
 def _gap_to_bottom(page):
-    return page.evaluate("""() => { const l = document.querySelector('.thread > .tl');
+    return page.evaluate("""() => { const l = document.querySelector('.mxthread .mxmsgs');
                                     return l.scrollHeight - l.scrollTop - l.clientHeight; }""")
 
 
 def _wait_at_bottom(page):
-    page.wait_for_function("""() => { const l = document.querySelector('.thread > .tl');
+    page.wait_for_function("""() => { const l = document.querySelector('.mxthread .mxmsgs');
                                       return l && l.scrollHeight > l.clientHeight
                                              && l.scrollHeight - l.scrollTop - l.clientHeight <= 2; }""",
                            timeout=5000)
@@ -114,13 +114,13 @@ def _wait_at_bottom(page):
 def test_a_chat_opens_on_its_latest_message(_page):
     _mount(_page, _data())
     _wait_at_bottom(_page)
-    assert _page.locator(".tbrow").last.is_visible()
+    assert _page.locator(".mxb").last.is_visible()
 
 
 def test_typing_keeps_the_focus_the_caret_and_the_bottom_through_every_repaint(_page):
     _mount(_page, _data())
     _wait_at_bottom(_page)
-    box = _page.locator(".composebox")
+    box = _page.locator(".mxpill textarea")
     box.click()
     box.type("Llego en diez min")
     # The autosave's own echo, then a new message arriving while he writes — two repaints of the same chat.
@@ -130,25 +130,25 @@ def test_typing_keeps_the_focus_the_caret_and_the_bottom_through_every_repaint(_
     _repaint(_page, echo)
     _repaint(_page, _data(n=41))
     state = _page.evaluate("""() => { const a = document.activeElement;
-        return {cls: a && a.className, value: a && a.value, caret: a && a.selectionStart}; }""")
-    assert state["cls"] == "composebox", state
+        return {cls: a && a.closest('.mxpill') ? "" : "elsewhere", value: a && a.value, caret: a && a.selectionStart}; }""")
+    assert state["cls"] == "", state                     # the composer's own field (V2-955 M3: `.mxpill textarea`)
     assert state["value"] == "Llego en diez min" and state["caret"] == len("Llego en diez min"), state
     box.type("utos")
     assert box.input_value() == "Llego en diez minutos", "his next keys land in the box, not nowhere"
     _wait_at_bottom(_page)
-    assert "número 40" in _page.locator(".tbrow").last.inner_text(), "the new message is in view"
+    assert "número 40" in _page.locator(".mxb").last.inner_text(), "the new message is in view"
 
 
 def test_reading_further_up_a_repaint_keeps_the_same_message_in_place(_page):
     _mount(_page, _data())
     _wait_at_bottom(_page)
-    _page.evaluate("() => { const l = document.querySelector('.thread > .tl'); l.scrollTop = 200; }")
-    before = _page.evaluate("""() => { const l = document.querySelector('.thread > .tl');
+    _page.evaluate("() => { const l = document.querySelector('.mxthread .mxmsgs'); l.scrollTop = 200; }")
+    before = _page.evaluate("""() => { const l = document.querySelector('.mxthread .mxmsgs');
         const top = l.getBoundingClientRect().top;
         const r = Array.from(l.querySelectorAll('[data-row-key]')).find(x => x.getBoundingClientRect().bottom > top);
         return {key: r.dataset.rowKey, off: r.getBoundingClientRect().top - top}; }""")
     _repaint(_page, _data(n=42))
-    after = _page.evaluate("""key => { const l = document.querySelector('.thread > .tl');
+    after = _page.evaluate("""key => { const l = document.querySelector('.mxthread .mxmsgs');
         const r = Array.from(l.querySelectorAll('[data-row-key]')).find(x => x.dataset.rowKey === key);
         return r.getBoundingClientRect().top - l.getBoundingClientRect().top; }""", before["key"])
     assert abs(after - before["off"]) <= 2, (before, after)
@@ -158,18 +158,21 @@ def test_reading_further_up_a_repaint_keeps_the_same_message_in_place(_page):
 def test_another_chat_opens_on_its_own_latest_message(_page):
     _mount(_page, _data())
     _wait_at_bottom(_page)
-    _page.evaluate("() => { document.querySelector('.thread > .tl').scrollTop = 0; }")
+    _page.evaluate("() => { document.querySelector('.mxthread .mxmsgs').scrollTop = 0; }")
     _repaint(_page, _data(chat=_B, n=30))
     _wait_at_bottom(_page)
 
 
 def test_the_chat_list_search_keeps_its_focus_through_a_repaint(_page):
-    lens = {"rows": [{"chatId": _A, "name": "Marta", "ts": 1761500000, "preview": "hola"}], "asked": True}
-    d = _data(active_chat=None, chat_list={"whatsapp": lens}, view={"platform": "whatsapp", "n": 7, "at": 0})
+    inbox = [{"key": "c:whatsapp|" + _A, "kind": "person", "name": "Marta", "platforms": ["whatsapp"], "unread": 0,
+              "chats": [{"platform": "whatsapp", "chatId": _A}], "ts": 1761500000,
+              "last": {"platform": "whatsapp", "chatId": _A, "preview": "hola", "ts": 1761500000}}]
+    d = _data(active_chat=None, inbox=inbox)
     _mount(_page, d)
-    s = _page.locator(".cxsearch")
+    _page.locator(".mxtab.ic").click()                      # the search of the one inbox (V2-955 M3)
+    s = _page.locator(".mxsearch input")
     s.click()
     s.type("Mar")
     _repaint(_page, d)
-    assert _page.evaluate("() => !!document.activeElement && document.activeElement.classList.contains('cxsearch')")
-    assert _page.locator(".cxsearch").input_value() == "Mar"
+    assert _page.evaluate("() => !!document.activeElement && !!document.activeElement.closest('.mxsearch')")
+    assert _page.locator(".mxsearch input").input_value() == "Mar"

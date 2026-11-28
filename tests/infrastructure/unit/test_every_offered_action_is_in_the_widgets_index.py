@@ -100,13 +100,13 @@ def test_the_widget_in_front_offers_the_actions_of_the_screen_it_reports(monkeyp
     from nucleo.conversation_host import memory_read
     from widgets import state_render
     monkeypatch.setattr(state_render, "read", lambda app, *a, **k: {"declared": True,
-                                                                    "surfaces": [{"fields": {"screen": "chats"}}]})
-    front = memory_read.widget_facts("mensajeria")["actions"]
+                                                                    "surfaces": [{"fields": {"screen": "list"}}]})
+    front = memory_read.widget_facts("mensajeria")["actions"]       # the one inbox's list (V2-955 M3: no «chats» screen)
     assert "chats_more" in front and not any(a.startswith("load_more") for a in front)
     monkeypatch.setattr(state_render, "read", lambda app, *a, **k: {"declared": True, "surfaces": []})
     assert any(a.startswith("load_more") for a in memory_read.widget_facts("mensajeria")["actions"])   # unknown: all
     grouped = memory_read.widget_facts("mensajeria", every_screen=True)["actions"]
-    assert "chats_more" in grouped["chats"] and "chats_more" not in grouped["any"]
+    assert "chats_more" in grouped["list"] and "chats_more" not in grouped["any"]
 
 
 def test_no_work_action_precedes_a_direct_one_anywhere_the_model_reads_actions():

@@ -176,6 +176,11 @@ def _peek_answer(payload: dict) -> dict:
     from widgets.messages import thread as _th
     platform, chat_id = hit.get("platform"), hit.get("chatId")
     msgs = _th.window(db, platform, chat_id)
+    from . import inbox as _inbox
+    conv = _inbox.of_chat(db, platform, chat_id)
+    if conv and len(conv["chats"]) > 1:   # a person on several chats: her whole conversation, each message by its platform
+        msgs = sorted(({**m, "platform": ch["platform"]} for ch in conv["chats"]
+                       for m in _th.window(db, ch["platform"], ch["chatId"])), key=lambda m: float(m.get("ts") or 0))
     if not msgs:
         return {"ok": False,
                 "error": "no tengo mensajes guardados de esa conversación — si existe en la app real, "
@@ -194,13 +199,16 @@ def _peek_answer(payload: dict) -> dict:
             break
         used += len(body)
         said = m.get("who") or ("yo" if m.get("dir") == "out" else "?")
-        rows.append({"from": sender_of({**m, "from": said, "platform": platform, "chatId": chat_id, "isGroup": group}),
-                     "dir": m.get("dir") or "in", "ts": m.get("ts") or 0, "body": body})
+        rows.append({"from": sender_of({**m, "from": said, "platform": m.get("platform") or platform, "chatId": chat_id,
+                                        "isGroup": group}),
+                     "dir": m.get("dir") or "in", "ts": m.get("ts") or 0, "body": body,
+                     **({"platform": m["platform"]} if m.get("platform") else {})})
     rows.reverse()
     said = hit.get("name") or ""
     return {"result": {
         "name": said if group else name_of(platform, chat_id, said),
         "platform": platform, "chatId": chat_id,
+        **({"platforms": conv["platforms"], "name": conv["name"]} if conv and len(conv["chats"]) > 1 else {}),
         "isGroup": bool(info.get("isGroup")), "held": len(msgs), "returned": len(rows),
         "complete": bool(info.get("complete")),
         "messages": rows,
