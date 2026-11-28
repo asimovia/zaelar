@@ -1764,3 +1764,6 @@ _TOTAL_MAX += 33     # same, measured
 _TOTAL_MAX += 3      # 2026-11-28 (V2-651, 4.704): the `voice_id` act of the agent's own controls
 _PACKAGE_CEILINGS["widgets"] += 2    # 2026-11-28 (V2-950 §3, 2.1890): the alias table folds `name`/`listId` into a declared `list` — the same list act is one question
 _TOTAL_MAX += 2      # same, measured
+_PACKAGE_CEILINGS["connectors"] += 13    # 2026-11-28 (V2-953, 2.1891): a message for later wakes a sleeping engine — the queue's earliest `not_before` ahead (`store.next_held_until`)
+_PACKAGE_CEILINGS["nucleo/pulse"] += 7   # same: one more deadline reader (`deadlines._held_send`)
+_TOTAL_MAX += 20     # same, measured

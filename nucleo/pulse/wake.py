@@ -8,8 +8,8 @@ So the engine reports its NEXT due instant to a wake endpoint, and the deploymen
 it. ONE instant, the earliest of:
 
   * the scheduler's next job (`scheduler.next_due`);
-  * the other clocks the pulse acts on by itself — an errand's expiry, a waiting row's deadline, an owed notice's retry
-    (`deadlines.upcoming`, only instants still ahead);
+  * the other clocks the pulse acts on by itself — an errand's expiry, a waiting row's deadline, an owed notice's retry,
+    a message he asked to leave later (`deadlines.upcoming`, only instants still ahead);
   * when something LISTENS to an inbound channel (`listeners.active_listeners`: a connected channel that can be caught
     up AND a rule, a waiting row, an errand or his preference that reacts to it), the next listen pass — a fixed grid of
     `listen_every_min` (resources policy), so the instant is stable between passes.
