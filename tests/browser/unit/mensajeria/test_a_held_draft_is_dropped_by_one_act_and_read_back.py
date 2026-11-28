@@ -20,7 +20,7 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(wstore, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(wstore, "_last_hash", {})
     people = {"Rowan Pike": {"ok": True, "platform": "whatsapp", "chatId": "chat-rowan-invented", "name": "Rowan Pike"},
-              "Quinn Abara": {"ok": True, "platform": "whatsapp", "chatId": "100000000000473@lid", "name": "Quinn Abara"},
+              "Quinn Abara": {"ok": True, "platform": "whatsapp", "chatId": "chat-quinn-invented", "name": "Quinn Abara"},
               "quinn@example.com": {"ok": True, "platform": "email", "to": "quinn@example.com", "name": "quinn@example.com"}}
     monkeypatch.setattr(data._outbound, "resolve_target", lambda payload=None: dict(people[payload["contact"]]))
     yield
