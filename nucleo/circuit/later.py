@@ -157,7 +157,9 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     ts, now = _ts(), time.time()
     parent = str(getattr(rec, "uid", "") or "")
     if (same := _parked_already(parent, action, payload, at)) is not None:     # his yes said twice: ONE task
-        return {"ok": True, "scheduled": True, "existed": True, "result": {"task": same, "when": display, "at": int(at)}}
+        return {"ok": True, "scheduled": True, "existed": True, "result": {"task": same, "when": display, "at": int(at)},
+                "say": _say().later_parked.format(what=str((_ts().task_get(same) or {}).get("title") or action),
+                                                  when=said({RUN_AT: display}).strip() or display)}
     prow = (ts.task_get(parent) or {}) if parent else {}
     title = str(getattr(rec, "title", "") or prow.get("title") or getattr(rec, "goal", "") or action)[:120]
     uid = f"{PREFIX}{secrets.token_hex(5)}"
@@ -201,6 +203,16 @@ def _parked_already(parent: str, action: str, payload: dict, at: float) -> str |
         if ({"action": ret.get("action"), "payload": _without_lane(ret.get("payload"))}, int(art.get("at") or 0) // 60) == held:
             return str(r["id"])
     return None
+
+
+def parked_by(uid: str) -> bool:
+    """Did the task `uid` keep an act for later (a live task for later born of it)? Its delivery is that park."""
+    try:
+        return bool(uid) and any(str(r.get("parent_id") or "") == uid
+                                 for r in __import__("nucleo.circuit.later_fire", fromlist=["x"])._rows(("waiting", "running")))
+    except Exception as e:  # noqa: BLE001 — unreadable: the task is judged by its own end state, as before
+        logger.debug(f"later: parked_by({uid}) unreadable ({e!r})")
+        return False
 
 
 def _event(label: str, text: str, uid: str, **extra) -> None:

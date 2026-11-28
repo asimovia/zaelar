@@ -325,12 +325,33 @@ def test_an_unclaimed_task_clock_says_nothing_and_a_task_clock_fires_with_the_ag
     assert said == [], "a task's clock nobody claims is never a reminder"
 
 
+def test_with_nothing_to_say_or_push_a_reminder_is_not_consumed(door, monkeypatch):
+    """⏻ off and no device: a REMINDER waits as it always did (pending, overdue) — only a task's clock fires."""
+    from nucleo import runstate
+    from nucleo.pulse import due as _due
+    rid = scheduler.create("w_call the garage", time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 3600)))["id"]
+
+    class _P(_due.DuePulse):
+        _deliver = None
+        async def _deliver_notice(self, *a, **k):
+            raise AssertionError("nothing may be said with the agent off and no device")
+        async def _routed(self, job, name, prompt):
+            return False
+        def _can_push(self):
+            return False
+        async def _retry_owed(self, now):
+            raise AssertionError("nothing owed is pushed with no device")
+    monkeypatch.setattr(runstate, "stopped", lambda: True)
+    asyncio.run(_P()._fire_due(time.time() + 7200))
+    assert scheduler.is_pending(rid) is True, "the reminder stays pending for when he is back"
+
+
 def test_his_yes_said_twice_parks_one_task(door):
     """Measured on a sandbox: the question shown again and a second «yes» parked the same send twice — two messages."""
     at = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 3600))
     one, _ = later.parks(_Rec(), "widget_data", {**ACTS["message"], later.RUN_AT: at})
     two, _ = later.parks(_Rec(), "widget_data", {**ACTS["message"], later.RUN_AT: at})
-    assert two.get("existed") and two["result"]["task"] == one["result"]["task"]
+    assert two.get("existed") and two["result"]["task"] == one["result"]["task"] and two.get("say"), two
     assert len(later._rows()) == 1
 
 
@@ -342,3 +363,18 @@ def test_the_manager_never_does_now_an_act_he_wants_later():
                                               "payload": {"title": "w_dentist", "date": "2026-12-03", "time": "10:00"}},
                                              None))
     assert got.status != "ok" or "task" in str(got.data).lower(), got
+
+
+def test_a_task_that_kept_its_act_for_later_is_met_never_relaunched(door, monkeypatch):
+    """Measured on a sandbox: the worker's row was judged by its act's end state («the message sent», «the meeting in
+    the agenda») right after parking it — unmet → relaunched → parked again, or the meeting added at once."""
+    from nucleo import circuit
+    _park("agenda")                                         # parked by the request row `parent-1`
+    rec = type("R", (), {"uid": "parent-1", "status": "done", "handoff": "", "task_id": "1", "goal": "w_g", "kind": "generic",
+                         "trace_id": "", "result_summary": "w_kept", "done_when": {}, "depth": 0, "relay_gen": 0})()
+    monkeypatch.setattr(circuit, "verdict_of", lambda r: ("unmet", "agenda.meetings[title~=w_dentist]"))
+    monkeypatch.setattr(circuit, "declined", lambda uid: {})
+    launched = []
+    from nucleo.acts import errand
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    assert circuit._close(rec, 3) == "met" and launched == [], "its delivery is the park"
