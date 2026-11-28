@@ -269,13 +269,16 @@ class Chunk:
         tail = list(self.lines)
         if verdict != "hung":
             verdict = "ok" if code == 0 else ("failed" if code == 1 else f"exit{code}")
+        counts = self._counts(tail)
+        if verdict.startswith("exit"):     # killed by a signal or crashed: pytest never wrote its count, so the death
+            counts["failed"] = counts.get("failed", 0) + 1   # is one failure — never a «0 failed» summary
         return {
             "target": label_of(self.target),
             "verdict": verdict,
             "seconds": elapsed,
             "exit": code,
             "hung_at": self.hung_at,
-            "counts": self._counts(tail),
+            "counts": counts,
             "stack": self.stack[:25],
             "tail": tail[-25:],
             "failures": self._failures(tail),
