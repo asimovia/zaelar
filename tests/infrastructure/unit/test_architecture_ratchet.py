@@ -1754,3 +1754,6 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 2     # same: the worker's bridge refuses a c
 _TOTAL_MAX += 20     # same, measured (the exit door fails closed too — `exit_risk.unnamed`; the old question builders went: `consent_ask.question`, the ready line's branch)
 _PACKAGE_CEILINGS["nucleo/request"] += 10   # 2026-11-28 (V2-950 P7a, 2.1889): one live question per destination — `consent_ask.destination` (card + declared selector value) and `open_for_widget(at=)`, so another act on it is asked on its row and the one before is superseded
 _TOTAL_MAX += 17     # same, measured
+_PACKAGE_CEILINGS["nucleo/pulse"] += 4   # 2026-11-28 (V2-950 §3, 4.703): `create_unless_ringing(same_name=)` — the same notice asked again is that notice
+_PACKAGE_CEILINGS["widgets"] += 4        # same: the agenda's notice door asks through it and says `notice_already`
+_TOTAL_MAX += 8      # same, measured

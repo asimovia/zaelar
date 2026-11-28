@@ -191,7 +191,11 @@ def _a_add_reminder(action, payload, db, _extra) -> dict:
     from nucleo.pulse import scheduler as _sched
     what = str(p.get("commitment") or p.get("prompt") or "")
     name = str(p.get("name") or what).strip()[:80]       # its entry is named by what he asked (V2-950 B3)
-    r, verdict = schedule(_sched.create, {**p, "prompt": what, "name": name})
+    def once(prompt, when, name="", repeat=""):    # the same thing at the same instant asked again is that notice
+        return _sched.create(prompt, when, name=name, repeat=repeat) if repeat else \
+            _sched.create_unless_ringing(prompt, when, name, same_name=True)
+    r, verdict = schedule(once, {**p, "prompt": what, "name": name})
     return {"ok": bool(r.get("ok")), "verdict": verdict, "display": r.get("display") or "",
+            **({"existed": True, "say": "widgets.agenda.notice_already"} if r.get("existed") else {}),
             **({"id": r["id"], "name": name} if r.get("ok") and r.get("id") else {}),   # the entry, to move or cancel
             **({} if r.get("ok") else {"error": r.get("error") or "not scheduled"})}
