@@ -272,7 +272,15 @@ def _run_get_sh(tmp_path: Path, cosign_exit: int | None, with_bundle: bool = Tru
         (fixtures / "SHA256SUMS-macos.sigstore.json").write_text("{}", encoding="utf-8")
     marker = tmp_path / "installed"
     (fixtures / "install.sh").write_text(f'echo "$1" > "{marker}"\n', encoding="utf-8")
+    # The signed update manifest is mandatory (I-03): this file is about cosign, so the manifest check is a stub that
+    # passes; its own refusals are pinned in test_a_daemon_release_passes_the_trust_gate.py.
+    (fixtures / "update-manifest.json").write_text(f'{{"sha256": "{hashlib.sha256(binary).hexdigest()}"}}',
+                                                   encoding="utf-8")
+    (fixtures / "update-manifest.json.minisig").write_text("sig", encoding="utf-8")
+    (fixtures / "PUBLIC_KEY").write_text("pub", encoding="utf-8")
     bin_dir = _fake_bin(tmp_path, cosign_exit)
+    (bin_dir / "minisign").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (bin_dir / "minisign").chmod(0o755)
     env = {
         "PATH": f"{bin_dir}:{os.path.dirname(shasum)}:/usr/bin:/bin",
         "HOME": str(tmp_path),
