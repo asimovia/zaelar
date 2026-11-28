@@ -151,3 +151,25 @@ def test_lo_que_git_versiona_dentro_de_un_COPY_llega_a_la_imagen():
 def test_una_exclusion_deliberada_apunta_a_algo_que_existe():
     muertas = [f for f in _EXCLUIDOS_A_PROPOSITO if not (RAIZ / f).exists()]
     assert not muertas, f"exclusiones deliberadas que ya no apuntan a un fichero: {muertas}"
+
+
+def _ignored(rel: str) -> bool:
+    """Would `.dockerignore` keep `rel` out of the build context? Its lines, read as path prefixes or globs."""
+    import fnmatch
+    lines = [ln.strip().rstrip("/") for ln in (RAIZ / ".dockerignore").read_text(encoding="utf-8").splitlines()
+             if ln.strip() and not ln.strip().startswith(("#", "!"))]
+    return any(rel == ln or rel.startswith(ln + "/") or fnmatch.fnmatch(rel, ln) for ln in lines)
+
+
+def test_the_architecture_map_the_boot_reads_travels_in_the_image():
+    """`observability.pieces` reads the architecture map from the engine root at boot; a COPY list by package name
+    never carries a file under `.meshkore/`, and the image booted with «the architecture map cannot be read»: every
+    event lost its `piece`. The path the READER uses must be one the Dockerfile copies, and not one the build context
+    ignores (node 7.16)."""
+    from observability import pieces
+    rel = Path(pieces.MAP_PATH).resolve().relative_to(RAIZ).as_posix()
+    assert (RAIZ / rel).is_file(), rel
+    copied = _copiados()
+    assert any(rel == c.rstrip("/") or rel.startswith(c.rstrip("/") + "/") for c in copied), (
+        f"the Dockerfile copies no source that holds {rel}: add its COPY next to the packages")
+    assert not _ignored(rel), f".dockerignore keeps {rel} out of the build context"
