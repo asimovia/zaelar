@@ -1,11 +1,12 @@
-// DaemonSetup — the full-screen surface behind the 🖥 icon (V2-575, V2-869): THE configuration of the local daemon.
-// Six TABS in the subheader, one topic each, the open one remembered for the session:
-//   STATUS (default) one line of what it is, then installed · running · version · linked to — or, for a computer
-//          that is not linked, ONE line and the way to Install / Link instead of four "not known" rows.
-//   INSTALL from the cloud the one-line command (the manual file folded); on a self-hoster's engine «Connect» and
-//          the launcher's commands, never a download; once installed, "installed, version X" and the update hint.
-//   FOLDERS · BROWSER · LINK · TUNNEL one card each (`components/daemon/`), each with an "unknown" face.
-// The install wizard ENDS on the folders tab when the daemon answers, rather than closing (2026-11-09).
+// DaemonSetup — the full-screen surface behind the 🖥 icon (V2-575, V2-869, INI-056 §4.1): THE local daemon's screen.
+// Two faces, decided by one fact — is a computer connected (the daemon answers, or the cloud relay is paired):
+//   NOT CONNECTED → the install WIZARD (`daemon/wizard.js`): what it is · how · install · connect. No tabs: a
+//          «Folders» tab with no computer behind it is a promise the screen cannot keep.
+//   CONNECTED → six TABS in the subheader, one topic each, the open one remembered for the session:
+//          STATUS (default) installed · running · version · linked to; INSTALL the version and the update hint;
+//          FOLDERS · BROWSER · LINK · TUNNEL one card each (`components/daemon/`), each with an "unknown" face.
+// The moment the computer answers while the wizard is the screen, «Connected» is shown once, leading to Folders
+// (or Status) — the screen stays open rather than closing (2026-11-09).
 //
 // A FULL SCREEN AND NOT A MODAL: it grants access to his documents, and a dialog that vanishes on a stray click
 // leaves permissions half-granted. It closes on the ✕ and on Escape, both deliberate gestures.
@@ -20,7 +21,8 @@ import { t } from "../core/i18n.js?v=1";
 import { CLOSE_ICON, DESKTOP_ICON } from "../lib/icons.js?v=2";
 import { BrowserCard, StatusCard, TunnelCard } from "./daemon/cards.js?v=2";
 import { FoldersCard } from "./daemon/folders.js?v=1";
-import { PairingCard } from "./daemon/pairing.js?v=1";
+import { PairingCard } from "./daemon/pairing.js?v=2";
+import { Connected, Wizard } from "./daemon/wizard.js?v=1";
 
 // The poll starts with the surface, which is mounted for the whole life of the page (system-surfaces.js) —
 // the icon has to be coloured correctly whether or not anybody ever opens this screen.
@@ -110,39 +112,6 @@ export function DaemonSetup() {
 
   const platform = () => chosen() || (daemon.status() || {}).platform || "macos";
 
-  // ── the download block, offered only from the cloud (see the install tab) ─────────────────────────────────
-  const downloads = () => {
-    const all = daemon.platforms();
-    const names = Object.keys(all);
-    if (!names.length) return h("p", { class: "dsx-note" }, () => t("daemon.download.unavailable"));
-    const current = () => all[platform()] || {};
-    return h("div", { class: "dsx-dl" },
-      platformRow(names),
-      h("p", { class: "dsx-note" }, () => t("daemon.cmd.lead")),
-      h("div", { class: "dsx-cmd-row" },
-        h("code", { class: "dsx-cmd" }, () => current().command || ""),
-        copyBtn(() => current().command || "")),
-      h("p", { class: "dsx-note" }, () => t("daemon.cmd.why")),
-      // The direct file stays reachable, folded: it is the path that COSTS a security dialog, because a browser
-      // is what marks a download as quarantined.
-      h("details", { class: "dsx-more" },
-        h("summary", {}, () => t("daemon.manual.summary")),
-        // ⚠️ THE WARNING LINE FOLLOWS THE PUBLISHED BYTES, NOT A HOPE. `signed` comes from the release's own manifest
-        // (V2-869 §5): true only when that platform's asset carries Developer ID + notarization or Authenticode.
-        // Unknown or false keeps the unsigned sentence — telling somebody "no warning" and then showing one is worse
-        // than preparing them for one that does not come.
-        h("p", { class: "dsx-note", "data-signed": () => current().signed === true ? "yes" : "no" },
-          () => current().signed === true ? t("daemon.manual.body.signed." + platform()) : t("daemon.manual.body")),
-        h("p", { class: "dsx-note" },
-          // A notarized `.pkg` is the file a person double-clicks; without one, the zipped app as before.
-          h("a", { class: "dsx-link", href: () => current().package || current().artifact || "#", download: "" },
-            () => current().package ? t("daemon.manual.package") : t("daemon.manual.artifact")), " · ",
-          h("a", { class: "dsx-link", href: () => current().installer || "#", download: "" },
-            () => t("daemon.manual.installer")), " · ",
-          h("a", { class: "dsx-link", href: () => current().checksums || "#" },
-            () => t("daemon.note.checksums_link")))),
-    );
-  };
   function platformRow(names) {
     return h("div", { class: "dsx-dl-row" }, ...names.map((name) =>
       h("button", {
@@ -155,69 +124,59 @@ export function DaemonSetup() {
       () => copied() ? t("daemon.cmd.copied") : t("daemon.cmd.copy"));
   }
 
+  // A SELF-HOSTER IS NEVER OFFERED A DOWNLOAD. They cloned the repository; the daemon is already on their disk as
+  // a Python package with no dependencies, and the launcher starts it. An installer would put a second,
+  // differently-versioned daemon on the machine, competing for the same port. So the wizard's step 1 ends here.
+  const localConnect = () => h("div", {},
+    h("button", { class: "dsx-primary", disabled: () => connecting(), onClick: doConnect },
+      () => connecting() ? t("daemon.connecting") : t("daemon.connect")),
+    // The terminal way, for when the button cannot: folded, because nobody should need it.
+    h("details", { class: "dsx-more" },
+      h("summary", {}, () => t("daemon.details")),
+      h("p", { class: "dsx-note" }, () => t("daemon.local.body")),
+      platformRow(Object.keys(SOURCE_COMMANDS)),
+      h("div", { class: "dsx-cmd-row" },
+        h("code", { class: "dsx-cmd" }, () => SOURCE_COMMANDS[platform()] || SOURCE_COMMANDS.macos),
+        copyBtn(() => SOURCE_COMMANDS[platform()] || SOURCE_COMMANDS.macos)),
+      h("p", { class: "dsx-note" }, () => t("daemon.local.hint"))));
+
   // ── the cards share the screen's plumbing (the busy marker, the refusal line, the copy button) ─────────────────
   const ctx = {
-    busy, act, doPick, copy, copied, said, setProblem,
+    busy, act, doPick, copy, copied, said, setProblem, localConnect,
     bindPath: (el) => (pathEl = el),
     typedPath: () => (pathEl && pathEl.value || "").trim(),
   };
 
-  // What SHAPE the install tab has: rebuilt when that changes (the daemon starts answering, say), never per poll.
+  // Connected: the daemon answers (an engine on this computer), or the cloud relay is paired. Memo: never per poll.
   const shape = createMemo(() => { const s = daemon.status(); const r = daemon.relay();
-    return !s ? "loading" : s.state === "remote" ? (r && r.paired ? "done" : "remote") : s.reachable ? "done" : "absent"; });
-  const hasRelay = createMemo(() => !!daemon.relay());
+    return !s ? "loading" : s.state === "remote" ? (r && r.paired ? "done" : "away") : s.reachable ? "done" : "away"; });
 
-  // Built UNTRACKED: what it reads while built would otherwise subscribe the tab to every poll.
+  // The INSTALL tab, once connected: the version, and the update hint when the daemon is behind.
   const install = () => {
-    const s = daemon.status();
-    if (!s) return h("p", { class: "dsx-note" }, () => t("daemon.loading"));
-    if (shape() === "done") {
-      const v = () => { const st = daemon.status() || {}; return (st.state === "remote" ? (daemon.relay() || {}).version : st.version) || ""; };
-      return h("div", {},
-        h("p", { class: "dsx-lead dsx-installed-line" }, () => v() ? t("daemon.install.done", { v: v() }) : t("daemon.install.done_bare")),
-        () => (daemon.status() || {}).outdated
-          ? h("p", { class: "dsx-warn" }, () => t("daemon.ok.outdated"), " ",
-              h("span", { class: "dsx-mono" }, () => `${daemon.status().version} → ${daemon.status().expected_version}`))
-          : null);
-    }
-    if (s.state === "remote") {
-      return h("div", { class: "dsx-get" },
-        // Said out loud ONLY on an engine without the relay: there, linking to the cloud agent does not exist.
-        () => hasRelay() ? null : h("p", { class: "dsx-warn" }, () => t("daemon.remote.limit")),
-        downloads());
-    }
-    // ⚠️ A SELF-HOSTER IS NEVER OFFERED A DOWNLOAD. They cloned the repository; the daemon is already on their
-    // disk as a Python package with no dependencies, and the launcher starts it. An installer would put a second,
-    // differently-versioned daemon on the machine, competing for the same port.
-    if (!s.reachable) {
-      return h("div", {},
-        h("p", { class: "dsx-lead" }, () => t("daemon.local.lead")),
-        h("button", { class: "dsx-primary", disabled: () => connecting(), onClick: doConnect },
-          () => connecting() ? t("daemon.connecting") : t("daemon.connect")),
-        // The terminal way, for when the button cannot: folded, because nobody should need it.
-        h("details", { class: "dsx-more" },
-          h("summary", {}, () => t("daemon.details")),
-          h("p", { class: "dsx-note" }, () => t("daemon.local.body")),
-          platformRow(Object.keys(SOURCE_COMMANDS)),
-          h("div", { class: "dsx-cmd-row" },
-            h("code", { class: "dsx-cmd" }, () => SOURCE_COMMANDS[platform()] || SOURCE_COMMANDS.macos),
-            copyBtn(() => SOURCE_COMMANDS[platform()] || SOURCE_COMMANDS.macos)),
-          h("p", { class: "dsx-note" }, () => t("daemon.local.hint"))));
-    }
-    return null;
+    const v = () => { const st = daemon.status() || {}; return (st.state === "remote" ? (daemon.relay() || {}).version : st.version) || ""; };
+    return h("div", {},
+      h("p", { class: "dsx-lead dsx-installed-line" }, () => v() ? t("daemon.install.done", { v: v() }) : t("daemon.install.done_bare")),
+      () => (daemon.status() || {}).outdated
+        ? h("p", { class: "dsx-warn" }, () => t("daemon.ok.outdated"), " ",
+            h("span", { class: "dsx-mono" }, () => `${daemon.status().version} → ${daemon.status().expected_version}`))
+        : null);
   };
 
   // Built ONCE: each card binds what it reads, so a status change repaints a line, never a whole card — a card
   // rebuilt every 2 s while a browser downloads would wipe the typed path and close any open fold.
   const panels = {
-    status: StatusCard(setTab), folders: FoldersCard(ctx), browser: BrowserCard(),
+    status: StatusCard(), folders: FoldersCard(ctx), browser: BrowserCard(),
     link: PairingCard(ctx), tunnel: TunnelCard(),
-    install: h("section", { class: "dsx-card", "data-card": "install" }, () => { shape(); return untrack(install); }),
+    install: h("section", { class: "dsx-card", "data-card": "install" }, install()),
   };
+  const wizard = Wizard(ctx);
 
-  // The wizard ENDS on the folders tab: the daemon answering while Install is open moves there.
+  // «Connected» once: the computer answering while the wizard was the screen (not a later reopen of a paired one).
+  const [arrived, setArrived] = createSignal(false);
   let was = untrack(shape);
-  createEffect(() => { const now = shape(); if (was !== "done" && now === "done" && untrack(tab) === "install") setTab("folders"); was = now; });
+  createEffect(() => { const now = shape(); if (was === "away" && now === "done") setArrived(true); was = now; });
+  const connected = Connected((id) => { setArrived(false); setTab(id); });
+  const face = createMemo(() => shape() === "loading" ? "loading" : arrived() ? "connected" : shape() === "done" ? "tabs" : "wizard");
 
   // Arrow keys move along the tab bar (the WAI tabs pattern).
   const onKeydown = (e) => {
@@ -229,22 +188,24 @@ export function DaemonSetup() {
   };
 
   return h("div", { class: () => "ovl dsx-ovl" + (store.daemonSetupOpen() ? " on" : "") },
-    h("div", { class: "dsx-box" },
+    h("div", { class: () => "dsx-box" + (face() === "tabs" ? "" : " is-wizard") },
       h("div", { class: "dsx-head" },
         h("span", { class: "dsx-mark" }, raw(DESKTOP_ICON)),
         h("h2", { class: "dsx-title" }, () => t("daemon.settings.title")),
         h("button", { class: "dsx-icon", title: () => t("daemon.close"), onClick: close }, raw(CLOSE_ICON))),
-      h("nav", { class: "hb-tabs dsx-tabs", role: "tablist", "aria-label": () => t("daemon.settings.title"), onKeydown },
+      () => face() !== "tabs" ? null : h("nav", { class: "hb-tabs dsx-tabs", role: "tablist", "aria-label": () => t("daemon.settings.title"), onKeydown },
         ...TABS.map((id) => h("button", {
           class: () => "hb-tab" + (tab() === id ? " is-on" : ""), type: "button", role: "tab", "data-tab": id,
           "aria-selected": () => String(tab() === id), tabindex: () => (tab() === id ? "0" : "-1"),
           onClick: () => { setTab(id); api.uiEvent("daemon:tab", { tab: id }); },
         }, () => t("daemon.tab." + id)))),
       // A reactive child: the open tab's prebuilt panel is attached, the others wait detached with their state.
-      h("div", { class: "dsx-scroll", role: "tabpanel" },
-        () => panels[tab()],
+      h("div", { class: "dsx-scroll", role: () => face() === "tabs" ? "tabpanel" : null },
+        () => { const f = face(); return f === "loading" ? h("p", { class: "dsx-note" }, () => t("daemon.loading"))
+          : f === "wizard" ? wizard : f === "connected" ? connected : panels[tab()]; },
         () => problem() ? h("p", { class: "dsx-problem" }, problem()) : null,
-        h("button", { class: "dsx-link dsx-recheck", onClick: () => daemon.check() }, () => t("daemon.refresh"))),
+        () => face() !== "tabs" ? null
+          : h("button", { class: "dsx-link dsx-recheck", onClick: () => daemon.check() }, () => t("daemon.refresh"))),
     ),
   );
 }

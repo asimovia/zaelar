@@ -13,6 +13,7 @@ UI, and replacing the token if it leaked.
     zaelar-daemon version         print the version and exit
     zaelar-daemon browser         where the browser stands (Chrome found · Chromium downloaded · neither)
     zaelar-daemon browser install download the Chromium now, with progress (only needed with no Google Chrome)
+    zaelar-daemon pair CODE       link this computer to a cloud agent with the one-time code its page shows
 
     --tray / --no-tray            with or without the menu-bar / notification-area icon. ON by default for the
                                   installed program, OFF for `python -m daemon` (the headless service tests run).
@@ -173,6 +174,10 @@ def main(argv: list[str]) -> int:
         if server.is_running():
             print("the daemon is running: restart it so it starts accepting the new token.", file=sys.stderr)
         return 0
+
+    if command in ("pair", "unpair"):
+        from .relay.__main__ import main as relay_main   # noqa: PLC0415 — the relay's own terminal door
+        return relay_main(["zaelar-daemon", command, *argv[2:]])
 
     if command in ("allow", "deny"):
         return _allow_or_deny(command, argument)

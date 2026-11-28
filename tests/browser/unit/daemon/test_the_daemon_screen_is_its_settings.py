@@ -3,13 +3,13 @@
 Status · Install · Folders · Browser · Link · Tunnel in the subheader, Status open by default, and only the open tab's
 card in the DOM; each painted from a fixture `/api/daemon/status`; a status missing every new field still paints them
 in their "not known" face with no exception; a cloud engine with no paired daemon gets ONE "not linked" line and the way
-forward instead of four "not known" rows; the tunnel switch is drawn disabled while the status says nothing about it
+forward instead of four "not known" rows (now: the install wizard, `test_the_install_wizard_walks_to_connected.py`); the tunnel switch is drawn disabled while the status says nothing about it
 (its live face is `test_the_tunnel_switch_asks_first.py`); the install wizard ENDS on the Folders tab instead of
 closing; and the 🖥 icon's colour follows the status, green for a cloud engine whose relay is connected.
 
 Rendered in Chromium against the real DaemonSetup, TopBar-free icon state (`services/daemon.iconState`) applied to
 the real `.daemonBtn` stylesheet rule, and the shipped bundles. Disarms (seen red 2026-11-09): the close-on-connect
-effect restored → `test_the_wizard_ends_on_the_folders_tab`; `relayConnected()` dropped from `iconState` → the icon
+effect restored → `test_the_wizard_ends_on_connected_then_folders_and_does_not_close`; `relayConnected()` dropped from `iconState` → the icon
 test; the `browser` guard in `browserLine` removed → the missing-fields test throws.
 """
 from __future__ import annotations
@@ -123,30 +123,6 @@ def test_a_cloud_engine_with_a_connected_relay_paints_the_remote_tabs(server, la
         pg._browser.close()
 
 
-@pytest.mark.parametrize("lang", ["es", "en"])
-def test_a_cloud_engine_with_no_paired_computer_says_so_in_one_line(server, lang):
-    """Four "not known" rows say nothing; one line and the way forward (Install, or Link if it is installed)."""
-    from playwright.sync_api import sync_playwright
-    b = BUNDLES[lang]
-    with sync_playwright() as pw:
-        pg = open_page(pw, server, {"status": {**_REMOTE, "relay": {"paired": False, "connected": False}}}, lang=lang)
-        mount_screen(pg)
-        pg.wait_for_selector(".dsx-ovl.on .dsx-unlinked", timeout=5000)
-        r = read(pg)
-        assert r["unlinked"] == b["daemon.status.unlinked"]
-        assert (r["installed"], r["running"], r["version"], r["link"]) == (None, None, None, None), r
-        assert b["daemon.status.unknown"] not in r["text"]
-        pg.click(".dsx-go-install")
-        until_sync(lambda: read(pg)["tab"] == "install", "the Install tab", timeout_s=3)
-        assert read(pg)["getCard"] and pg.query_selector(".dsx-cmd")
-        show(pg, "status")
-        pg.click(".dsx-go-link")
-        until_sync(lambda: read(pg)["tab"] == "link", "the Link tab", timeout_s=3)
-        assert pg.query_selector(".dsx-pair-get")
-        assert not pg._errors, pg._errors
-        pg._browser.close()
-
-
 @pytest.mark.parametrize("status", [
     {"ok": True, "state": "ok", "reachable": True},                          # a daemon that says nothing new
     {"ok": True, "state": "remote", "local": False},                         # a cloud engine with no relay
@@ -159,41 +135,47 @@ def test_missing_fields_paint_unknown_and_never_throw(server, status):
     with sync_playwright() as pw:
         pg = open_page(pw, server, {"status": status})
         mount_screen(pg)
-        pg.wait_for_selector(".dsx-ovl.on [data-card='status']", timeout=5000)
-        v = _visit(pg)
-        assert v["browser"]["browser"] == b["daemon.browser.unknown"], v["browser"]["browser"]
         if status["state"] == "remote":
-            assert v["status"]["unlinked"] == b["daemon.status.unlinked"] and not pg.query_selector(".dsx-go-link")
-            assert v["install"]["getCard"] and v["install"]["limit"] == b["daemon.remote.limit"], "the limit is said"
-            assert not v["link"]["pairCard"] and v["link"]["pairNone"] == b["daemon.remote.limit"]
+            # Not connected: the install wizard, no tabs — and with no relay there is no «I have it» shortcut.
+            pg.wait_for_selector(".dsx-ovl.on [data-step='1']", timeout=5000)
+            assert read(pg)["tabs"] == [] and not pg.query_selector(".dwz-have")
+            pg.click(".dwz-next")
+            pg.wait_for_selector("[data-step='2'] .dsx-warn", timeout=3000)
+            assert pg.inner_text("[data-step='2'] .dsx-warn") == b["daemon.remote.limit"], "the limit is said"
         else:
+            pg.wait_for_selector(".dsx-ovl.on [data-card='status']", timeout=5000)
+            v = _visit(pg)
+            assert v["browser"]["browser"] == b["daemon.browser.unknown"], v["browser"]["browser"]
             assert v["status"]["version"] == b["daemon.status.unknown"]
             assert v["status"]["link"] == b["daemon.link.local"]
             assert v["install"]["installedLine"] == b["daemon.install.done_bare"]
-        assert v["tunnel"]["switchDisabled"] is True
+            assert v["tunnel"]["switchDisabled"] is True
         assert not pg._errors, pg._errors
         pg._browser.close()
 
 
-def test_the_wizard_ends_on_the_folders_tab_and_does_not_close(server):
-    """Install → folders: opened while nothing answers, Status says so in one line and leads to Install; when the
-    daemon answers the screen moves to the Folders tab and stays OPEN — and remembers that tab when reopened."""
+def test_the_wizard_ends_on_connected_then_folders_and_does_not_close(server):
+    """A self-hoster's engine with nothing answering: the wizard's step 1 is «Connect» (never a download); when the
+    daemon answers, «Connected» is shown once, «Choose folders» opens the Folders tab, and the screen stays OPEN —
+    remembering that tab when reopened."""
     from playwright.sync_api import sync_playwright
     b = BUNDLES["es"]
     api = {"status": _ABSENT}
     with sync_playwright() as pw:
         pg = open_page(pw, server, api)
         mount_screen(pg)
-        pg.wait_for_selector(".dsx-ovl.on .dsx-unlinked", timeout=5000)
-        assert read(pg)["unlinked"] == b["daemon.local.lead"]
-        pg.click(".dsx-go-install")
-        until_sync(lambda: read(pg)["tab"] == "install", "the Install tab", timeout_s=3)
+        pg.wait_for_selector(".dsx-ovl.on [data-step='1'] .dwz-local", timeout=5000)
         r = read(pg)
-        assert r["lead"] == b["daemon.local.lead"] and r["title"] == b["daemon.settings.title"], r
-        assert not r["getCard"], "a self-hoster is never offered a download"
+        assert r["tabs"] == [] and r["title"] == b["daemon.settings.title"], r
+        assert not pg.query_selector(".dwz-next") and not pg.query_selector(".dwz-download"), \
+            "a self-hoster is never offered a download"
+        assert pg.inner_text(".dwz-local .dsx-primary") == b["daemon.connect"]
         api["status"] = _FRESH
         recheck(pg)
-        until_sync(lambda: read(pg)["tab"] == "folders", "the wizard to end on Folders", timeout_s=5)
+        pg.wait_for_selector("[data-card='connected']", timeout=5000)
+        assert pg.inner_text("[data-card='connected'] .dwz-h") == b["daemon.wiz.ok.title"]
+        pg.click(".dwz-folders")
+        until_sync(lambda: read(pg)["tab"] == "folders", "Connected to lead to Folders", timeout_s=5)
         api["status"] = {**_FRESH, "roots": ["/Users/x/Documents"], "state": "ok"}
         recheck(pg)
         until_sync(lambda: read(pg)["folders"] == ["/Users/x/Documents"], "the granted folder to appear", timeout_s=5)

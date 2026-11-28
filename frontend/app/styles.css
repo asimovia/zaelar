@@ -1744,6 +1744,52 @@ body.dbg-open .orbwrap{left:calc(50% - var(--dbg-w) / 2)}
 .daemonBtn.is-off{display:none}
 .trw.is-pending{visibility:hidden}
 .dsx-ovl{align-items:center}
+/* The install WIZARD (INI-056 §4.1): the screen while no computer is connected — wider, a four-step bar, one step
+   at a time, the actions pinned to the foot. */
+.dsx-box.is-wizard{width:min(880px,100%)}
+.dwz-steps{margin-bottom:var(--sp-4)}
+.dwz-bar{display:flex;gap:6px}
+.dwz-bar span{flex:1;height:4px;border-radius:2px;background:var(--hb-line)}
+.dwz-bar span.on{background:linear-gradient(90deg,var(--hb-accent),var(--hb-accent2))}
+.dwz-stepname{margin:8px 0 0;color:var(--hb-muted);font-size:0.75rem;letter-spacing:.02em}
+.dwz-h{margin:0 0 var(--sp-2);font-size:1.5rem;line-height:1.25;color:var(--hb-ink)}
+.dwz-feat{padding:10px 0;border-top:1px solid var(--hb-line-subtle)}
+.dwz-feat b,.dwz-opt b,.dwz-howto b{display:block;color:var(--hb-ink);font-size:0.9375rem}
+.dwz-feat p,.dwz-opt p,.dwz-howto p{margin:4px 0 0;color:var(--hb-muted);font-size:0.8125rem;line-height:1.5}
+.dwz-foot{display:flex;align-items:center;gap:12px;margin-top:var(--sp-5);flex-wrap:wrap}
+.dwz-foot .dsx-primary{margin-top:0}
+.dwz-sp{flex:1}
+.dwz-have{background:none;border:none;padding:0;font-size:0.875rem;cursor:pointer}
+.dwz-nodl{margin:0}
+.dwz-local{margin-top:var(--sp-4)}
+.dwz-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:var(--sp-4)}
+.dwz-opt{position:relative;text-align:left;padding:14px;border:1px solid var(--hb-line);border-radius:var(--hb-r-m);
+  background:var(--hb-bg-soft);cursor:pointer;font:inherit}
+.dwz-opt.on{border-color:var(--hb-accent);box-shadow:0 0 0 1px var(--hb-accent)}
+.dwz-opt .dsx-tag{position:absolute;top:10px;right:10px;margin:0}
+.dwz-guar{margin:0;padding:12px 14px 12px 32px;border-radius:var(--hb-r-m);background:var(--hb-bg-soft);
+  color:var(--hb-ink);font-size:0.8125rem;line-height:1.5;display:flex;flex-direction:column;gap:6px}
+.dwz-guar li::marker{color:var(--hb-ok)}
+.dwz-download{text-decoration:none}
+.dwz-howto{margin:var(--sp-4) 0 0;padding:0 0 0 20px;display:flex;flex-direction:column;gap:10px}
+.dwz-pair{display:grid;grid-template-columns:minmax(220px,1fr) 1.2fr;gap:var(--sp-5);align-items:start}
+.dwz-code{font-size:2.25rem;letter-spacing:.08em;text-align:center}
+.dwz-code.is-expired{opacity:.4;text-decoration:line-through}
+.dwz-code-col .dsx-pair-left{text-align:center}
+.dwz-code-row{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:var(--sp-3)}
+.dwz-again{display:block;margin:var(--sp-3) auto 0}
+.dwz-wait{display:inline-flex;align-items:center;gap:8px;color:var(--hb-muted);font-size:0.8125rem}
+.dwz-spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--hb-line);border-top-color:var(--hb-accent);
+  animation:dwz-spin 1s linear infinite}
+@keyframes dwz-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dwz-spin{animation:none}}
+.dwz-where{margin-top:0;font-size:0.875rem}
+.dwz-ok{text-align:center;padding:var(--sp-5) 0}
+.dwz-okdot{width:72px;height:72px;margin:0 auto var(--sp-4);border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:2rem;color:var(--hb-ok);border:2px solid var(--hb-ok);
+  background:color-mix(in srgb,var(--hb-ok) 12%,transparent)}
+.dwz-ok .dwz-foot{justify-content:center}
+@media (max-width:640px){.dwz-pair{grid-template-columns:1fr}.dwz-h{font-size:1.25rem}}
 .dsx-box{width:min(680px,100%);max-height:min(86vh,760px);display:flex;flex-direction:column;
   background:var(--hb-bg);border:1px solid var(--hb-line);border-radius:var(--hb-r-l);box-shadow:var(--hb-shadow-2)}
 .dsx-head{display:flex;align-items:center;gap:10px;padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--hb-line)}
@@ -1756,8 +1802,6 @@ body.dbg-open .orbwrap{left:calc(50% - var(--dbg-w) / 2)}
 .dsx-scroll{overflow-y:auto;padding:var(--sp-5)}
 .dsx-tabs{padding:0 var(--sp-4)}
 .dsx-dot{display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--hb-ok);box-shadow:0 0 8px var(--hb-ok)}
-.dsx-away .dsx-dl-row{margin-top:var(--sp-3)}
-.dsx-away .dsx-primary{margin-top:0}
 .dsx-lead{margin:0 0 var(--sp-4);color:var(--hb-ink);font-size:0.9375rem;line-height:1.5}
 .dsx-note{margin:var(--sp-3) 0 0;color:var(--hb-muted);font-size:0.8125rem;line-height:1.5}
 .dsx-warn{margin:0 0 var(--sp-4);padding:10px 12px;border-radius:var(--hb-r-m);font-size:0.8125rem;line-height:1.5;

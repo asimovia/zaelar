@@ -1,7 +1,8 @@
 """Pairing with the cloud agent (V2-575 P3) on the daemon's settings screen, RENDERED against a mocked
 `POST /api/daemon/pair`.
 
-On a hosted engine with the relay, «Get a code» shows the one-time code big, its countdown RUNS (the text changes
+The Link TAB (a computer already connected re-pairs from there; the first pairing is the install wizard's step 4,
+`test_the_install_wizard_walks_to_connected.py`). On a hosted engine with the relay, «Get a code» shows the one-time code big, its countdown RUNS (the text changes
 second by second, and an expired code says so and drops the instructions), the menu-bar instruction, and the
 command-line form in a fold. `relay_not_available` hides the card. Over loopback the engine answers
 `{paired, mode: "loopback"}` and the card says it is already linked.
@@ -21,7 +22,7 @@ pytest.importorskip("playwright.sync_api")
 
 _REMOTE = {"ok": True, "local": False, "state": "remote", "platform": "macos",
            "downloads": {"platforms": {"macos": {"command": "curl -fsSL x | sh"}}},
-           "relay": {"paired": False, "connected": False}}
+           "relay": {"paired": True, "connected": True}}
 
 
 def _code(seconds: float):
@@ -43,7 +44,7 @@ def test_a_code_appears_and_its_countdown_runs(server):
         r = read(pg)
         assert api["pair_hits"] == 1
         assert r["pairCode"] == "ABCD-EFGH"
-        assert r["pairHow"] == b["daemon.pair.how"]
+        assert r["pairHow"] == b["daemon.wiz.s4.where"]
         assert r["pairCli"] is None or r["pairCli"] == "", "the CLI form is folded away until opened"
         pg.click(".dsx-pair summary")
         assert read(pg)["pairCli"] == "zaelar-daemon pair ABCD-EFGH"

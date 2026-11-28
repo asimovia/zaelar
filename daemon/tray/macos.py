@@ -71,5 +71,6 @@ def run(ctrl: Controller) -> int:
             quit_after()
     ctrl._quit = quit_app
     ctrl.start_polling()
+    ctrl.ask_to_pair_on_first_run()
     _MenuBar(ctrl, notes).run()
     return 0

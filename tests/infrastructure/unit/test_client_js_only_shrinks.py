@@ -135,3 +135,4 @@ JS_TOTAL_MAX += 27   # 2026-11-28 (7.19): the widget lists draw a widget's own i
 JS_TOTAL_MAX += 32   # 2026-11-28 (V2-651, 4.704): «only my voice» untrained says why — `voice-lock.explainVoiceLock` (the 🔒 and the voice act `voice_id`), and the alert carries a title, an action button and a close
 JS_TOTAL_MAX += 12   # 2026-11-28 (V2-953 #4, 4.702): the video Historial offers «Borrar historial», cleared on a second tap (`js/faces.js`)
 JS_TOTAL_MAX += 4    # 2026-11-28 (V2-953, 4.706): the «Scheduled» list cancels a message for later through its card's act (`api.widgetAct`, the bridge)
+JS_TOTAL_MAX += 142  # 2026-11-28 (INI-056 §4.1, 4.708): the daemon screen is an install WIZARD until a computer is connected (`daemon/wizard.js`, its own module: four steps, the code asked for by itself, «Connected»); the old install tab's download block and unlinked status line are gone

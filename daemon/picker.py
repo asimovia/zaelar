@@ -1,4 +1,6 @@
-"""The system's own «choose a folder» window — how a person grants a folder without typing a path.
+"""The system's own small windows: «choose a folder», and «type the pairing code».
+
+The FOLDER dialog: the system's own «choose a folder» window — how a person grants a folder without typing a path.
 
 The daemon runs on the user's desktop, so it can open the native dialog the browser cannot: a web page never learns
 a real folder path (`<input webkitdirectory>` hands over file names, not the folder's place on disk). The chosen
@@ -36,6 +38,34 @@ def _command(prompt: str) -> list[str] | None:
         return ["powershell", "-NoProfile", "-STA", "-Command", script]
     tool = shutil.which("zenity")
     return [tool, "--file-selection", "--directory", f"--title={p}"] if tool else None
+
+
+def _ask_command(prompt: str, ok: str, cancel: str) -> list[str] | None:
+    p, k, c = _clean(prompt), _clean(ok), _clean(cancel)
+    if sys.platform == "darwin":
+        return ["osascript", "-e",
+                f'text returned of (display dialog "{p}" default answer "" with title "Zaelar" '
+                f'buttons {{"{c}", "{k}"}} default button "{k}" cancel button "{c}")']
+    if sys.platform.startswith("win"):
+        script = ("Add-Type -AssemblyName Microsoft.VisualBasic; "
+                  f"[Microsoft.VisualBasic.Interaction]::InputBox('{p}', 'Zaelar', '')")
+        return ["powershell", "-NoProfile", "-STA", "-Command", script]
+    tool = shutil.which("zenity")
+    return [tool, "--entry", "--title=Zaelar", f"--text={p}"] if tool else None
+
+
+def ask_text(prompt: str, ok: str = "OK", cancel: str = "Cancel") -> str:
+    """One line typed into the system's own input dialog — the pairing code (INI-056 I-08) — or "" (cancelled, no
+    dialog on this system, or timed out). What is typed is only ever handed to `relay.pair.normalize_code`."""
+    cmd = _ask_command(prompt, ok, cancel)
+    if not cmd:
+        return ""
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S, check=False)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"zaelar-daemon: the code dialog could not open ({type(e).__name__}: {e})", file=sys.stderr)
+        return ""
+    return (out.stdout or "").strip()[:64] if out.returncode == 0 else ""
 
 
 def choose_folder(prompt: str = "") -> str:

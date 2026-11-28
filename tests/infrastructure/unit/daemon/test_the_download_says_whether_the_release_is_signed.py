@@ -85,3 +85,17 @@ def test_a_failed_read_is_retried_sooner_than_a_good_one(monkeypatch):
     import time
     age = time.time() - c["at"]
     assert daemon_downloads._SIGNED_TTL_S - daemon_downloads._SIGNED_RETRY_S - 5 < age < daemon_downloads._SIGNED_TTL_S
+
+
+def test_an_intel_mac_package_is_offered_only_when_signed_and_listed(monkeypatch):
+    """The install wizard's «Mac with Intel?» link (INI-056 §4.1): the x86_64 `.pkg` only when the manifest lists
+    it AND says that build is signed — never a guessed file name."""
+    both = {"macos": True, "macos-x86_64": True, "package:macos": "Zaelar-macos.pkg",
+            "package:macos-x86_64": "Zaelar-macos-x86_64.pkg"}
+    _cache(monkeypatch, both)
+    platforms = daemon_downloads._downloads("0.2.2")["platforms"]
+    assert platforms["macos"]["package_intel"] == f"{BASE}/Zaelar-macos-x86_64.pkg"
+    assert "package_intel" not in platforms["windows"]
+    for missing in ({**both, "macos-x86_64": False}, {k: v for k, v in both.items() if k != "package:macos-x86_64"}):
+        _cache(monkeypatch, missing)
+        assert "package_intel" not in daemon_downloads._downloads("0.2.2")["platforms"]["macos"], missing

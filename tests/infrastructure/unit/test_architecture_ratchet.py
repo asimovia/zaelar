@@ -1778,3 +1778,4 @@ _PACKAGE_CEILINGS["connectors"] += 26    # 2026-11-28 (V2-953 §#3, 2.1893): his
 _PACKAGE_CEILINGS["nucleo/pulse"] += 29  # 2026-11-28 (V2-953 §#3, 2.1892): ONE door keyed by the caller (`scheduler.once`, `key_for`, `_keyed`), the worker's instant rule on top of it
 _PACKAGE_CEILINGS["widgets"] += 7       # same: our popup taken back off Google when unasked, a day of notices owed to the sync pass
 _TOTAL_MAX += 62     # same, measured (the agenda's own twin lookup retired into the door)
+_TOTAL_MAX += 4      # 2026-11-28 (INI-056 §4.1, 7.138): the status offers the Intel Mac's notarized .pkg beside the Apple silicon one, only when the manifest lists it signed (`daemon_downloads.package_intel`)

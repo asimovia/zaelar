@@ -84,6 +84,7 @@ def run(ctrl: Controller) -> int:
                 pass
 
     ctrl.start_polling()
+    ctrl.ask_to_pair_on_first_run()
     threading.Thread(target=render, name="tray-render", daemon=True).start()
     icon.run()
     return 0
