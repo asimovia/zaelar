@@ -210,12 +210,12 @@ def test_the_question_says_HOW_MANY_it_takes_and_WHAT_it_keeps(agenda):
         q = _human_confirm_question("agenda", "clear_range", payload)
     assert "2 citas" in q, q
     assert "«Northwind»" in q, "lo que se conserva se NOMBRA, o no se puede comprobar antes de decir que sí"
-    assert "permanente" in q.lower() and q.strip().endswith("?")
+    assert "recupero" in q.lower() and q.strip().endswith("?")
 
     with speaking("en"):
         q_en = _human_confirm_question("agenda", "clear_range", payload)
     assert "2 appointments" in q_en, q_en
-    assert "Northwind" in q_en and "permanent" in q_en.lower() and q_en.strip().endswith("?")
+    assert "Northwind" in q_en and "bring them back" in q_en.lower() and q_en.strip().endswith("?")
     assert "citas" not in q_en, "the operator asked, out loud, not to be spoken to in Spanish"
 
 

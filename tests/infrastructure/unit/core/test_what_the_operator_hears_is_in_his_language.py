@@ -226,8 +226,8 @@ def test_the_data_gate_asks_in_his_language():
     en = _in("en", lambda: cg._human_confirm_question("agenda", "clear_range", pl))
     es = _in("es", lambda: cg._human_confirm_question("agenda", "clear_range", pl))
     assert en != es
-    assert "2 appointments" in en and "permanent" in en.lower()
-    assert "2 citas" in es and "permanente" in es.lower()
+    assert "2 appointments" in en and "bring them back" in en.lower()
+    assert "2 citas" in es and "recupero" in es.lower()
 
 
 def test_an_empty_range_and_a_contradicted_scope_answer_in_his_language():

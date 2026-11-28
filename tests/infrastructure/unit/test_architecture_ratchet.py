@@ -1772,5 +1772,5 @@ _TOTAL_MAX += 32     # 2026-11-28 (V2-953 #4, 4.702): the video feed's «Para ti
 _PACKAGE_CEILINGS["widgets"] += 13       # 2026-11-28 (V2-953, 4.706): a message for later on his «Scheduled» list — the queue's rows (`held.board_rows`)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 6  # same: the list reads them (`ledger.board("scheduled")`)
 _TOTAL_MAX += 16     # same, measured
-_PACKAGE_CEILINGS["widgets"] += 46       # 2026-11-28 (V2-953, 4.707): a deletion's question names what goes — the rows (`confirm_gate.listed`), the day in words (`_day`), the one calendar (`_calendar_of`), a list's rows and its restore (`agenda/confirm.py`)
-_TOTAL_MAX += 46     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 47       # 2026-11-28 (V2-953, 4.707) (+1: the sweep leaves a trash entry): a deletion's question names what goes — the rows (`confirm_gate.listed`), the day in words (`_day`), the one calendar (`_calendar_of`), a list's rows and its restore (`agenda/confirm.py`)
+_TOTAL_MAX += 47     # same, measured
