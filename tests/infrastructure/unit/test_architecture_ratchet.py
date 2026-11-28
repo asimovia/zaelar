@@ -1790,3 +1790,5 @@ _PACKAGE_CEILINGS["connectors"] += 31   # 2026-11-28 (V2-955 M2a-2 review, 4.710
 _TOTAL_MAX += 31      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 268      # 2026-11-28 (V2-955 M3, 4.711; the draft moves with the route (`_carry_draft`); peek and open by name read the merged conversation; one fold per reading; the Advisor's eight: route = the open chat, every platform paged, «abre el N» on the list he sees, the one directory pass): the ONE inbox — chats folded by person (`mensajeria/views/inbox.py`), the person's merged thread and its route, drafts and failed sends on their conversation, `for_you` and the kinds read from the catalogue, «this chat» for readchat/hide
 _TOTAL_MAX += 268      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 135      # 2026-11-28 (V2-955 M4b, 4.717): a recording turned into the platform's voice note only when asked (`widgets/voice_note.py`: ffmpeg as its own process, local files, our names, timeout and caps, every temp removed) and the upload door moved out of `server_api.py` into `widgets/uploads.py`, writing to disk in chunks up to the cap
+_TOTAL_MAX += 135      # same, measured

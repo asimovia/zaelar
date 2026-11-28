@@ -55,6 +55,7 @@ import { createEffect } from "../../../app/core/reactive.js?v=2";
 import { paintPips } from "./pips.js?v=2";
 import { deckScreen } from "./deck-screen.js?v=1";
 import { frontDoor } from "../../../app/widgets/card-front.js?v=1";
+import { uploadTo, voiceHold } from "../../../app/widgets/card-upload.js?v=1";   // V2-955 M4b
 
 const CARD_ANIM_MS = 260;
 const EDGE_PX = 22;          // a one-finger swipe that starts this close to a screen edge always pages
@@ -637,12 +638,8 @@ export class Deck {
         // threw. The phone has no ⚙ Conectores section, so its door says where linking is done.
         openConnector: () => noteSent(tr("mobile.connect_on_computer"), 5000),
         // A file the operator picked in the card: uploaded to the widget's own data dir, same boundary as desktop.
-        upload: async (file) => {
-          try {
-            const fd = new FormData(); fd.append("file", file);
-            return await fetch(`/widgets/${baseId}/upload`, { method: "POST", body: fd }).then(r => r.json());
-          } catch (_) { return { error: "upload failed" }; }
-        },
+        upload: (file, o) => uploadTo(baseId, file, o),
+        voiceHold,   // a card recording holds the agent's ear and mouth (card-upload.js)
         // Linking an account from a card (a picker, an OAuth page): the tab is opened INSIDE the tap — one opened
         // after an await is blocked in silence — and pointed at the URL the action returns. The card repaints from
         // the widget's own change notice when the account comes back.

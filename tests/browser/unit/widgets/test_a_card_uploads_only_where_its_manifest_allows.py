@@ -39,4 +39,5 @@ def test_a_card_that_does_not_declare_uploads_gets_none(client):
 
 def test_the_canvas_offers_upload_to_the_card():
     src = open("frontend/app/widgets/desktop.js", encoding="utf-8").read()
-    assert "upload:async(file)=>" in src and "/widgets/${baseId}/upload" in src
+    door = open("frontend/app/widgets/card-upload.js", encoding="utf-8").read()
+    assert "upload:(file, o)=>uploadTo(baseId, file, o)" in src and "/widgets/${id}/upload" in door

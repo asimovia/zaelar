@@ -18,6 +18,7 @@
       "person",
       "group"
     ],
-    "unsend": true
+    "unsend": true,
+    "voice_note": "ogg/opus"
   }
 }

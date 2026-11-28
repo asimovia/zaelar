@@ -8,7 +8,7 @@ import importlib
 import os
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from loguru import logger
 
@@ -452,41 +452,15 @@ def _note_done(wid: str, action: str, payload: dict, res) -> None:
 from widgets.payload_digest import _SECRET_KEY_RE, _payload_digest  # noqa: E402,F401
 
 
-_UPLOAD_MAX_BYTES = 64 * 1024 * 1024        # a phone video; more than that is not a message attachment
-
-
 @router.post("/widgets/{wid}/upload")
-async def widget_upload(wid: str, file: UploadFile = File(...)):
-    """A file the operator picked in a card (a photo or a document to send), saved into THAT widget's data dir
-    so its asset route can show it and its actions can name it. Only for a widget whose manifest declares
-    `"uploads": true`: no card gets a place to write files by accident. The name is generated (`up_<random>_`
-    + the sanitized original), so nothing about the path comes from the browser. Returns {name, url, type,
-    size}; the widget then names the file in an action."""
+async def widget_upload(wid: str, file: UploadFile = File(...), voice_note: str = Form("")):
+    """A file the operator picked in a card, saved into THAT widget's data dir (`widgets/uploads.save`: chunked to
+    disk, the voice note on request, V2-955 M4b). Only for a
+    widget whose manifest declares `"uploads"`: no card gets a place to write files by accident."""
+    from widgets import uploads
     wid = _safe(wid)
-    if not (runtime.get(wid) or {}).get("uploads"):
-        return JSONResponse({"error": "this widget does not take uploads"}, status_code=403)
-    data = await file.read()
-    if not data:
-        return JSONResponse({"error": "empty file"}, status_code=400)
-    if len(data) > _UPLOAD_MAX_BYTES:
-        return JSONResponse({"error": "file too large"}, status_code=413)
-    import re as _re
-    import secrets as _secrets
-    from widgets import store as _wstore
-    base = _re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(file.filename or "file"))[-80:].lstrip(".") or "file"
-    name = f"up_{_secrets.token_hex(6)}_{base}"
-    path = os.path.join(_wstore.data_dir(wid), name)
-    await asyncio.to_thread(_write_bytes, path, data)
-    mime = (file.content_type or "").lower()
-    kind = ("image" if mime.startswith("image/") else "video" if mime.startswith("video/")
-            else "audio" if mime.startswith("audio/") else "document")
-    return JSONResponse({"name": name, "url": f"/widgets/{wid}/asset/{name}", "type": kind, "size": len(data),
-                         "original": file.filename or base})
-
-
-def _write_bytes(path: str, data: bytes) -> None:
-    with open(path, "wb") as f:
-        f.write(data)
+    status, out = await uploads.save(wid, (runtime.get(wid) or {}).get("uploads"), file, voice_note)
+    return JSONResponse(out, status_code=status)
 
 
 @router.post("/widgets/{wid}/action")

@@ -511,10 +511,10 @@ function _applyMicTransport(want) {
   }
 }
 let _capturePaused = false;   // R5: his capture is being revived — the ear waits for it (the state every beat re-sends)
-const _sendTap = () => _publish("zaelar-tap", { parked: _tapParked || !!_train, capture: _capturePaused ? "paused" : "ok" });   // training pauses the agent too
+const _sendTap = () => _publish("zaelar-tap", { parked: _tapParked || !!_train || vol.voiceHeld(), capture: _capturePaused ? "paused" : "ok" });   // training pauses the agent too, and so does a card's recording
+createEffect(() => { vol.voiceHeld(); _sendTap(); });   // V2-955 M4b: a card's recording parks the ear at once, not at the next beat
 const _pauseCapture = (on) => { if (_capturePaused !== on) { _capturePaused = on; _sendTap(); } };
-// Park/unpark WITHOUT touching the switch, through the same transport; a no-op when unchanged (effect-driven).
-export function setTapParked(parked) {
+export function setTapParked(parked) {   // park/unpark WITHOUT touching the switch, same transport; no-op when unchanged
   const next = !!parked;
   if (next === _tapParked) return _tapParked;
   _tapParked = next;

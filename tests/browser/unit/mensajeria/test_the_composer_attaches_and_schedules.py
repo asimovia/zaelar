@@ -175,10 +175,10 @@ def test_a_file_over_the_door_cap_is_refused_before_a_byte_leaves(_page):
 
 
 def test_the_composers_cap_is_the_upload_doors_cap():
-    from widgets import server_api
+    from widgets import uploads
     js = (_ENGINE / "widgets/mensajeria/js/compose.js").read_text()
     m = re.search(r"UPLOAD_MAX_BYTES = (\d+) \* (\d+) \* (\d+)", js)
-    assert m and int(m[1]) * int(m[2]) * int(m[3]) == server_api._UPLOAD_MAX_BYTES, "the two caps drifted apart"
+    assert m and int(m[1]) * int(m[2]) * int(m[3]) == uploads.UPLOAD_MAX_BYTES, "the two caps drifted apart"
 
 
 def test_a_time_with_his_offset_is_the_instant_he_meant():

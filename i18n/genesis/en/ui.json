@@ -3426,5 +3426,13 @@
  "widgets.mensajeria.see": "See",
  "widgets.mensajeria.too_big": "Too large to send from here (max {mb} MB): {names}",
  "widgets.mensajeria.retry": "Retry",
- "widgets.mensajeria.edit": "Edit"
+ "widgets.mensajeria.edit": "Edit",
+ "widgets.mensajeria.voice_note": "Record a voice note",
+ "widgets.mensajeria.no_mic": "No microphone available.",
+ "widgets.mensajeria.recording": "Recording",
+ "widgets.mensajeria.rec_locked": "Locked",
+ "widgets.mensajeria.rec_slide_lock": "Slide up to lock",
+ "widgets.mensajeria.send_note": "Send voice note",
+ "widgets.mensajeria.voice_as_audio": "It could not be made a voice note: it will go as audio.",
+ "widgets.mensajeria.attach_cancel": "Cancel upload"
 }
