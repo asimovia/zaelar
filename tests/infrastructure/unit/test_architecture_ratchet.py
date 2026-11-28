@@ -1749,3 +1749,5 @@ _PACKAGE_CEILINGS["widgets"] += 33       # 2026-11-27 (V2-950 P5b, 2.1888): the 
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1   # same: «which?» answered with the `asks` mark (`acts_widget._ask`)
 _PACKAGE_CEILINGS["nucleo/cli"] += 2     # same: the worker's bridge refuses a card act it cannot name with «which?» before its confirmation (`exit_risk.unnamed_call`)
 _TOTAL_MAX += 20     # same, measured (the exit door fails closed too — `exit_risk.unnamed`; the old question builders went: `consent_ask.question`, the ready line's branch)
+_PACKAGE_CEILINGS["nucleo/request"] += 10   # 2026-11-28 (V2-950 P7a, 2.1889): one live question per destination — `consent_ask.destination` (card + declared selector value) and `open_for_widget(at=)`, so another act on it is asked on its row and the one before is superseded
+_TOTAL_MAX += 17     # same, measured

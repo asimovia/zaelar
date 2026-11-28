@@ -404,6 +404,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  named is no question: «which?» with the candidates, and no row; no description is read aloud in its place. The row
  keeps the item its question named (the card's `bound`), so his yes acts on THAT one. — since 2026-11-27 (V2-950 P5b) ·
  nodes 2.1888 · `widgets/confirm_gate.py::own_question`, `::facts`, `::bound`.
+- **CRIT-C13g · One live question per destination.** An act's destination is its card plus the value of the selector
+ its manifest declares, on the bound payload (`consent_ask.destination`). Another act on a destination whose question
+ is open and said is asked on that row: the one before is superseded and its act never runs; a yes with its id is
+ refused. Another selector value is another question; an act that declares no selector has no destination. — since
+ 2026-11-28 (V2-950 P7a) · nodes 2.1889 · `nucleo/request/consent_ask.py::ask_consent`, `::destination`.
 - **CRIT-C14 · Consent is decided at the EXIT, never at an errand's birth from its words.** An errand's class is the
  model's own argument (`start_task(class)`, carried at full confidence by `acts_tasks.errand_context`; read by
  `errand.class_of` at the licence, else «none» — the money vocabulary no longer fills it), said once as a `task`

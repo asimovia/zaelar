@@ -101,10 +101,13 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
         if not kind:
             from widgets import confirm_gate, contract
             payload = confirm_gate.bound(base(wid), action, contract.fold_aliases(base(wid), action, dict(payload or {})))
-        if wid and (same := open_for_widget(wid, action, payload, op=op)) is not None:
-            if _counted(same) == (retained or {}).get("n"):  # the same act, the same count: the question that waits
-                return str(same["task_id"]), str(same["ask_id"])     # said again by its gate: the mouth notes it then
-            row = str(same["task_id"])                  # its count changed: the same row asks again, with it (P5)
+        same = open_for_widget(wid, action, payload, op=op) if wid else None
+        if same is not None and _counted(same) == (retained or {}).get("n"):  # the same act, the same count:
+            return str(same["task_id"]), str(same["ask_id"])  # the question that waits, said again by its gate
+        if same is None and wid and not kind:  # another act on the same destination: ONE live question (P7a)
+            same = open_for_widget(wid, payload=payload, at=destination(wid, action, payload))
+        if same is not None:   # its count changed, or another act on its destination: its row asks again, and
+            row = str(same["task_id"])    # the one before is superseded (`asker.ask`) — its act never runs (P5, P7a)
         from nucleo.request import model as _rq
         row = row or (_rq.opened(wid, action, text=text) if text or _rq.current() else "") or _own_row(
             wid, action, text or question)
@@ -185,11 +188,24 @@ def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: d
     return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
 
 
-def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, op: dict | None = None) -> dict | None:
+def destination(wid: str, action: str, payload: dict | None) -> str:
+    """What an act acts on: its card and the value of the selector its manifest declares (`refs.id_field_for_action`),
+    on the payload ALREADY bound (`confirm_gate.bound`). "" when it declares none, or names nothing: no destination."""
+    from widgets import refs
+    key = refs.id_field_for_action(base(wid), action)
+    said = _flat(str((payload or {}).get(key) or "")) if key else ""
+    return f"{base(wid)}:{key}={said}" if said else ""
+
+
+def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, op: dict | None = None,
+                    at: str | None = None) -> dict | None:
     """The open consent question an act of card `wid` waits on (its row, ask_id and options), or None — what the
     card's own Yes/No button answers (`POST /widgets/{id}/confirm`), so the button and the voice answer ONE question.
     `wid` may be a native surface's reserved id (the Clusters tab). With `action` (and `payload`), only a question
-    held for THAT act (`_same_act`): what a repeated act reuses instead of opening a second row (V2-950 C2)."""
+    held for THAT act (`_same_act`): what a repeated act reuses instead of opening a second row (V2-950 C2). With
+    `at` (a `destination`), the question said for ANY act on that destination (P7a); `at=""` finds none."""
+    if at == "":
+        return None
     try:
         from nucleo.circuit import asker
         from nucleo.cli import worker_api
@@ -197,7 +213,8 @@ def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, 
             art = asker.artefact(a["task_id"])
             ret = art.get("retained") or {}
             if art.get("inline") and art.get("consent") == "ask_consent" and base(ret.get("widget")) == base(wid) \
-                    and _same_act(wid, action, payload, ret, op):
+                    and (_same_act(wid, action, payload, ret, op) if at is None else bool(a.get("said"))
+                         and destination(wid, str(ret.get("action") or ""), ret.get("payload")) == at):
                 return {**a, "options": [str(o) for o in (art.get("options") or [])]}
     except Exception as e:  # noqa: BLE001
         note(e)
