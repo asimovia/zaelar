@@ -185,7 +185,7 @@ def test_a_preference_we_cannot_enforce_is_stored_as_a_note_and_says_so(sandbox)
     r = yt.apply_action("set_preference", {"key": "nada de vídeos de más de una hora"})
     assert r["ok"] and r["stored_as"] == "note"
     assert "no puedo forzarlo" in r["message"]
-    assert r["enforceable"] == ["captions", "min_definition", "volume"]
+    assert r["enforceable"] == ["captions", "hide_watched", "min_definition", "volume"]
     assert yt.view_data()["prefs"] == {}                 # NOT stored as a rule
     assert yt.view_data()["prefs_notes"][0]["text"] == "nada de vídeos de más de una hora"
 

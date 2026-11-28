@@ -91,6 +91,9 @@ export function buildChips(root, ctx){
   const act = (n, p) => { if(ctx && ctx.action) ctx.action(n, p || {}); };
   const cc = chip("captions", () => act((root._hbYtData || {}).captions ? "captions_off" : "captions_on"));
   chip("repeat", () => act("restart"));
+  // V2-952 — «Mark as watched»: his word on it, at any point of the video (95 % played does the same by itself).
+  chip("watched", () => { const d = root._hbYtData || {}, w = (d.watch || {})[d.videoId];
+                          act("mark_watched", {videoId: d.videoId || "", on: !(w && w.w)}); });
   chip("block", () => act("block_channel", {}));
   const upnext = el("div", "hb-yt-upnext");
   return {row, cc, upnext};
@@ -98,7 +101,7 @@ export function buildChips(root, ctx){
 // The chips' words, read from the bundle on every paint (V2-694: a language switch re-renders, never rebuilds).
 function paintChips(row){
   const words = {captions: tt("captions", null, "Subtítulos"), repeat: tt("repeat", null, "Repetir"),
-                 block: tt("block_channel", null, "Bloquear el canal")};
+                 block: tt("block_channel", null, "Bloquear el canal"), watched: tt("mark_watched", null, "Marcar como visto")};
   row.querySelectorAll(".hb-yt-wchip").forEach((b) => { b.textContent = words[b.dataset.chip]; });
 }
 
@@ -113,7 +116,11 @@ export function paintWatch(root, E, data, ctx){
     E.follow.hidden = !ch;
     E.follow.onclick = () => { if(ctx && ctx.action) ctx.action(on ? "unfollow_channel" : "follow_channel", {channel: ch}); };
   }
-  if(E.cc){ E.cc.classList.toggle("on", !!data.captions); paintChips(E.cc.parentNode); }
+  if(E.cc){
+    E.cc.classList.toggle("on", !!data.captions); paintChips(E.cc.parentNode);
+    const wb = E.cc.parentNode.querySelector('[data-chip="watched"]'), w = (data.watch || {})[data.videoId];
+    if(wb){ wb.classList.toggle("on", !!(w && w.w)); if(w && w.w) wb.textContent = tt("watched_done", null, "Visto ✓"); }
+  }
   if(!E.upnext) return;
   const lst = Array.isArray(data.list) ? data.list : [];
   const pos = Number(data.pos != null ? data.pos : -1);

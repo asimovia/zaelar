@@ -186,3 +186,24 @@ rides the new canvas `minimize` order (`desktop.shrink`).
   at 660×600); everything under the controls scrolls.
 - Rejected: buttons overlaid on thumbnails, a second search box in the body, the video's title as the card header
   (the header names the widget; `live_title` is for cards whose content IS their identity).
+
+## 2026-11-28 — V2-952: the home is a calm feed of his channels
+- Asked: people should not have to ask for each video. Inicio = the uploads of the channels he follows, today first,
+  strictly newest first, no algorithm; «Para ti» = the same from related channels; Historial; watched state everywhere.
+- ONE source of rows: the per-channel cache (`channels.py`, page + RSS) for every channel he follows — ours plus the
+  account's subscriptions (`connectors/video/service.subscriptions`, which only says WHICH channels). `refresh_feed`
+  (`home_feed.py`) refreshes the stalest channels in parallel inside 5 s and answers `pending`; the card repeats while
+  it is > 0 and asks by itself while the store says `feed_stale`. `feed` / `related_feed` are materialised in the store.
+- Related = the channels his channels feature on their public «Channels» tab (`channel_fetch.featured`, weekly), ranked
+  by how many of his feature them, minus his own, blocked and `related_dismissed`.
+- Watched is OURS (`watch`: videoId → p, d, w): the player reports every 15 s of PLAY (`player_progress`), ≥ 95 % or the
+  card's «Marcar como visto» (`mark_watched`, internal) makes it watched, a replay never unwatches; only the rows the
+  card is served ride the push. «Hide watched» is a key of `set_preference` (`hide_watched`), not a new action; it
+  does not apply in Historial. A half-watched video resumes (`start=`).
+- The meta's time is cut by the SAME local day as its head (`watched.stamp`): «Hoy» → «hace N h», one day → its clock
+  time, a wide card's week/month → calendar days. A card ≥ 600 px lays the days out as a grid with week buckets.
+- Fixed in passing: YouTube's short Spanish date «hace 1 m» is a MONTH (was read as a minute).
+- The bar wears «Canales» for subscriptions at every width so the seven sections fit the 680 px desk card on one line.
+- Rejected: a background tick (the card drives the bounded refresh), a second action for hide-watched, a voice act for
+  «mark as watched» (the operator asked for a tap; the offered-actions ratchet only shrinks).
+- Tests: node 4.702 (`test_the_home_is_a_calm_feed_of_his_channels.py`).

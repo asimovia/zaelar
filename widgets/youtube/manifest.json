@@ -8,7 +8,7 @@
       "playing_id": {"type": "id", "follows": "video"},
       "muted": {"type": "bool", "follows": "muted", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
       "volume": {"type": "int:0-100", "follows": "volume", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
-      "screen": {"type": "enum:inicio|player|cola|subs|listas|channel", "rest": "inicio"},
+      "screen": {"type": "enum:inicio|parati|historial|player|cola|subs|listas|channel", "rest": "inicio"},
       "title": {"type": "text:60", "follows": "title"}
     },
     "facts": {"audio_blocked": {"tell": "youtube.audio_blocked"}, "sound_on": {}}
@@ -394,7 +394,8 @@
       "direct": true,
       "desc": "sigue un canal/autor (referencia NUESTRA, sin tocar ninguna cuenta); SIN canal = el autor del vídeo actual («sigue a este», «guarda el autor»)",
       "payload": {
-        "channel": "nombre del canal"
+        "channel": "nombre del canal",
+        "channel_id": "opcional: el id del canal (UC…) cuando la fila ya lo sabe"
       }
     },
     "unfollow_channel": {
@@ -471,6 +472,30 @@
       },
       "on": ["channel"]
     },
+    "refresh_feed": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
+      "desc": "(interno, la dispara el propio widget) refresca, por pasos acotados, los vídeos recientes de los canales que sigue (los suyos y los de su cuenta) y de los canales relacionados; responde pending mientras queden canales por leer",
+      "payload": {"force": "bool opcional: relee aunque esté fresco"}
+    },
+    "player_progress": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
+      "desc": "Internal: the player reports where the current video is (seconds played and its length), so the widget keeps what he has watched and resumes a half-watched video where he left it. Fired by the widget itself, never by voice.",
+      "payload": {"videoId": "id the position belongs to", "pos": "seconds played", "dur": "video length in seconds"}
+    },
+    "mark_watched": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
+      "desc": "(interno, el botón «Marcar como visto» del reproductor y de cada fila) marca un vídeo como visto, o como no visto con on=false; SIN vídeo = el del reproductor",
+      "payload": {"videoId": "id del vídeo; vacío = el del reproductor", "on": "bool opcional: false = quitar la marca de visto"}
+    },
+    "dismiss_related": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
+      "desc": "(interno, el botón «No me interesa» de Para ti) quita un canal relacionado de Para ti sin bloquearlo",
+      "payload": {"id": "id del canal (UC…)"}
+    },
     "sync_channels": {
       "internal": true,
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
@@ -510,9 +535,9 @@
     "set_preference": {
       "done_when": {"any": [{"widget": "youtube", "field": "prefs", "expect": "changed"}, {"widget": "youtube", "field": "prefs_notes", "expect": "changed"}]},
       "direct": true,
-      "desc": "guarda una PREFERENCIA de vídeo. Se aplican solas: 'min_definition' (calidad mínima en píxeles: 144-2160), 'captions' (subtítulos sí/no), 'volume' (0-100). Cualquier otra se guarda como nota y la respuesta lo dice",
+      "desc": "guarda una PREFERENCIA de vídeo. Se aplican solas: 'min_definition' (calidad mínima en píxeles: 144-2160), 'captions' (subtítulos sí/no), 'volume' (0-100), 'hide_watched' (ocultar los vídeos ya vistos sí/no: «oculta los vistos», «enséñame solo los pendientes»). Cualquier otra se guarda como nota y la respuesta lo dice",
       "payload": {
-        "key": "min_definition | captions | volume (o como lo diga él)",
+        "key": "min_definition | captions | volume | hide_watched (o como lo diga él)",
         "value": "el valor, p. ej. 720, «sí», 40"
       }
     },
@@ -629,9 +654,9 @@
       "worker": false,
       "done_when": {"widget": "youtube", "field": "report.screen", "is": "{tab}"},
       "direct": true,
-      "desc": "CAMBIA de pantalla dentro del reproductor SIN tocar lo que suena. «vuelve al catálogo», «al inicio del widget de vídeo», «al dashboard», «enséñame la lista» → tab inicio; y player, cola, listas, subs",
+      "desc": "CAMBIA de pantalla dentro del reproductor SIN tocar lo que suena. «vuelve al catálogo», «al inicio del widget de vídeo», «al dashboard», «enséñame la lista» → tab inicio; y parati (sugeridos), historial (vistos), player, cola, listas, subs",
       "payload": {
-        "tab": "inicio (home, dashboard, catálogo, la lista de resultados, el catálogo de vídeos, search, search results, results, list of videos, list, the list, video list) | player (reproductor, la pantalla del vídeo) | cola (queue, lista de reproducción) | listas (guardadas, mis listas) | subs (suscripciones, canales)"
+        "tab": "inicio (home, dashboard, catálogo, la lista de resultados, el catálogo de vídeos, search, search results, results, list of videos, list, the list, video list) | parati (para ti, sugeridos, suggested for you, recomendados) | historial (history, vistos hace poco, recently watched) | player (reproductor, la pantalla del vídeo) | cola (queue, lista de reproducción) | listas (guardadas, mis listas) | subs (suscripciones, canales)"
       },
       "view": true
     }
@@ -753,6 +778,8 @@
         "kind": "section",
         "values": [
           "inicio",
+          "parati",
+          "historial",
           "player",
           "cola",
           "subs",
@@ -986,7 +1013,11 @@
       "sync_platforms",
       "refresh_channel",
       "channel_playlist",
-      "sync_channels"
+      "sync_channels",
+      "refresh_feed",
+      "player_progress",
+      "dismiss_related",
+      "mark_watched"
     ]
   }
 }

@@ -13,6 +13,8 @@ _KEY_ALIASES = {
     "resolucion minima": "min_definition", "min_quality": "min_definition",
     "captions": "captions", "subtitles": "captions", "subtitulos": "captions",
     "volume": "volume", "volumen": "volume",
+    "hide_watched": "hide_watched", "ocultar vistos": "hide_watched", "ocultar los vistos": "hide_watched",
+    "hide watched": "hide_watched", "vistos": "hide_watched", "watched": "hide_watched",
 }
 
 
@@ -43,12 +45,13 @@ def _pref_value(key: str, raw) -> "tuple[object, str]":
             return None, ("Las calidades que el reproductor sabe medir son 144, 240, 360, 480, 720, 1080, "
                           "1440 y 2160.")
         return n, ""
-    if key == "captions":
+    if key in ("captions", "hide_watched"):
         if s in _TRUE:
             return True, ""
         if s in _FALSE:
             return False, ""
-        return None, "Dime si quiero los subtítulos activados o desactivados."
+        return None, ("Dime si quiero los subtítulos activados o desactivados." if key == "captions"
+                      else "Dime si oculto los vídeos vistos o los enseño.")
     if key == "volume":
         digits = "".join(ch for ch in s if ch.isdigit())
         if not digits:

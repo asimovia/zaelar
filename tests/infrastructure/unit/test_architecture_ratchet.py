@@ -1079,6 +1079,9 @@ _TOTAL_MAX += 3      # 2026-11-24 R2 (voz a tope): an entry that makes no sense 
 _TOTAL_MAX += 3      # 2026-11-24 d3bd436b2 (node 4.622): the interim's lag timed on the engine side — measured, it landed over the ceiling
 _PACKAGE_CEILINGS["conversation"] += 21   # 2026-11-24: a failed run and what he is told split out of `conversation/manager/run.py` (`failed.py`, its header and imports): run.py was over 800 lines
 _TOTAL_MAX += 23     # same, measured
+_PACKAGE_CEILINGS["widgets"] += 303      # 2026-11-28 V2-952 (4.702): the video widget's calm feed — `youtube/home_feed.py` (one bounded refresh over the per-channel cache for his and the account's channels, the related channels his channels feature, the watched state), its faces (`js/faces.js`, `js/watched.js`, `js/style_feed.js`) and the «hace 1 m» month parse; the old catalogue shelves went
+_PACKAGE_CEILINGS["connectors"] += 18    # same: the account says WHICH channels it subscribes to (`video/service.subscriptions`), its uploads ride the widget's cache
+_TOTAL_MAX += 321    # same, measured
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())

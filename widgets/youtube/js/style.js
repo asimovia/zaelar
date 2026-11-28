@@ -3,6 +3,7 @@
 import { CSS_PANELS } from "./style_panels.js";
 import { CSS_CARDS } from "./style_cards.js";
 import { CSS_PHONE } from "./style_phone.js";
+import { CSS_FEED } from "./style_feed.js";
 
 const CSS_PLAYER = `
   /* ONE BOX (V2-717 applied here, 2026-09-29). The canvas window IS the frame: the root draws no border,
@@ -158,4 +159,4 @@ const CSS_PLAYER = `
   .hb-yt-mylists{display:flex;flex-direction:column;gap:var(--sp-3,12px)}
 `;
 
-export const CSS = CSS_PLAYER + CSS_PANELS + CSS_CARDS + CSS_PHONE;
+export const CSS = CSS_PLAYER + CSS_PANELS + CSS_CARDS + CSS_PHONE + CSS_FEED;

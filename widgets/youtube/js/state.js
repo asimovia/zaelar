@@ -43,4 +43,7 @@ export const Y = {
   // read these. pstate "" = it has not said yet · unstarted · playing · paused · buffering · ended · cued · error;
   // pmuted/pvol null = not said. `paintControls` repaints the bars when one changes.
   pstate: "", pmuted: null, pvol: null, paintControls: null,
+  // V2-952 — the calm feed: a refresh in flight and when it was last asked, how many rows each list paints, the
+  // channel Inicio is kept to ("" = all), his language for dates, the position last reported, the home repainter.
+  feedBusy: false, feedAsked: 0, feedN: {}, feedCh: "", lang: "", prog: null, repaintHome: null,
 };

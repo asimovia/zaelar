@@ -23,6 +23,7 @@ _ENFORCEABLE = {
     "min_definition": "el reproductor compara la calidad disponible del vídeo con este mínimo",
     "captions": "los subtítulos se activan solos al cargar cada vídeo",
     "volume": "el volumen de arranque de cada vídeo",
+    "hide_watched": "las listas del widget ocultan los vídeos ya vistos; los empezados se siguen viendo",
 }
 
 # YouTube's own quality level names → vertical resolution. `getAvailableQualityLevels` is the ONLY honest
@@ -102,6 +103,15 @@ def record_play(db: dict, item: dict) -> None:
                "played_at": int(time.time()), "plays": 1, "quality": 0}
     hist.insert(0, row)
     del hist[_HISTORY_MAX:]
+
+
+def _follow_row(name: str, p: dict) -> dict:
+    """A followed channel's row; a card row that already knows WHICH channel carries its id (V2-952)."""
+    row = {"name": name, "added_at": int(time.time())}
+    cid = str(p.get("channel_id") or "").strip()
+    if cid.startswith("UC") and len(cid) < 40:
+        row["id"] = cid
+    return row
 
 
 def _find_channel(db: dict, name: str) -> "dict | None":
@@ -188,7 +198,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         unblocked = [b for b in blocked if _norm(b) == n or n in _norm(b) or _norm(b) in n]
         for b in unblocked:
             blocked.remove(b)
-        db.setdefault("channels", []).append({"name": ch, "added_at": int(time.time())})
+        db.setdefault("channels", []).append(_follow_row(ch, p))
         store.save(WID, db)
         out = {"ok": True, "channel": ch, "channels": [c.get("name") for c in db["channels"]]}
         if unblocked:

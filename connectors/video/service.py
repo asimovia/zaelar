@@ -67,6 +67,24 @@ def _prepared(provider_id: str):
     return p, tok, None
 
 
+def subscriptions(provider_id: str = "youtube", max_n: int = 200) -> dict:
+    """WHICH channels the account subscribes to — {ok, channels: [{channel_id, channel}], total} — and nothing
+    else (V2-952): the widget reads their uploads from the same public channel cache it uses for its own
+    channels, so one path feeds every channel and the account costs a few quota units, never one per channel."""
+    import httpx
+    p, tok, err = _prepared(provider_id)
+    if err:
+        return err
+    try:
+        with httpx.Client() as client:
+            subs = _yt.list_subscriptions(client, p.api_base, tok, max_n=max(1, min(int(max_n or 200), 500)))
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"no pude hablar con {p.label}: {e}"[:200]}
+    if not subs.get("ok"):
+        return {"ok": False, "error": subs.get("error") or "no pude leer las suscripciones"}
+    return {"ok": True, "provider": p.id, "channels": subs.get("channels") or [], "total": subs.get("total")}
+
+
 def suggestions(provider_id: str = "youtube", limit: int = _MAX_ITEMS) -> dict:
     """The home band: recent uploads from the account's subscriptions, newest first, NORMALIZED
     ({videoId,title,channel,published,url}). Per-provider on purpose — results from two platforms are never
