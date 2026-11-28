@@ -1757,3 +1757,5 @@ _TOTAL_MAX += 17     # same, measured
 _PACKAGE_CEILINGS["nucleo/pulse"] += 4   # 2026-11-28 (V2-950 §3, 4.703): `create_unless_ringing(same_name=)` — the same notice asked again is that notice
 _PACKAGE_CEILINGS["widgets"] += 4        # same: the agenda's notice door asks through it and says `notice_already`
 _TOTAL_MAX += 8      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 17   # 2026-11-28 (V2-950 §3, 4.705): the agenda's list acts owe a READ end state — `spec_call._the_list` resolves the list by `pick_list` (General's delete owes its emptying)
+_TOTAL_MAX += 17     # same, measured
