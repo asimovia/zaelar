@@ -39,22 +39,7 @@ def errand_context(args: dict) -> dict:
     if wid and act and _worker_may(wid, act):
         # the declared action it starts with, by NAME: never its values — the worker composes them from his words (C16)
         ctx["first_act"] = {"widget": wid, "action": act}
-        _GIVEN[(turns.run_in_course(), wid.split("::", 1)[0], act)] = True
-        while len(_GIVEN) > 64:
-            _GIVEN.pop(next(iter(_GIVEN)))
     return ctx
-
-
-#: (run, widget, action) a task of this run was started with: the same act called again in the run is that task's
-#: to do, never done here as well (measured on a sandbox: «in two minutes add the dentist…» started as a task AND
-#: added at once by the same run — V2-953 #6).
-_GIVEN: dict = {}
-
-
-def given(card: str, action: str) -> bool:
-    from nucleo.conversation_host import turns
-    run = turns.run_in_course()
-    return bool(run) and (run, str(card or "").split("::", 1)[0], str(action or "")) in _GIVEN
 
 
 def _worker_may(wid: str, act: str) -> bool:

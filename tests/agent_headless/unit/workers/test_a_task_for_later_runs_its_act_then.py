@@ -383,16 +383,17 @@ def test_a_task_that_kept_its_act_for_later_is_met_never_relaunched(door, monkey
     assert circuit._close(rec, 3) == "started" and launched, "an earlier park is not this run's work"
 
 
+def test_disarm_a_task_with_no_park_and_its_end_state_unmet_still_relaunches(door, monkeypatch):
+    """The park is the only thing that makes an unmet end state «met»: a task that parked nothing relaunches as before."""
+    from nucleo import circuit
+    from nucleo.acts import errand
+    rec = type("R", (), {"uid": "w_no_park", "status": "done", "handoff": "", "task_id": "2", "goal": "w_g",
+                         "kind": "generic", "trace_id": "", "result_summary": "", "done_when": {}, "depth": 0,
+                         "relay_gen": 0, "started": time.time() - 5})()
+    monkeypatch.setattr(circuit, "verdict_of", lambda r: ("unmet", "w_missing"))
+    monkeypatch.setattr(circuit, "declined", lambda uid: {})
+    launched = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    assert circuit._close(rec, 3) == "started" and launched
 
-def test_an_act_this_run_gave_to_a_task_is_not_done_here_as_well(monkeypatch):
-    """Measured on a sandbox: the same run called `start_task` (agenda add_meeting, for in two minutes) AND
-    `widget_action` for it without a time — the meeting was added at once and the task's park came after."""
-    from nucleo.conversation_host import acts_tasks, acts_widget, turns
-    monkeypatch.setattr(turns, "run_in_course", lambda: "w_run1")
-    monkeypatch.setattr(acts_tasks, "_worker_may", lambda w, a: True)
-    acts_tasks.errand_context({"request": "w_in two minutes add the dentist", "widget": "agenda", "action": "add_meeting"})
-    got = asyncio.run(acts_widget.widget_act({"widget": "agenda", "action": "add_meeting",
-                                              "payload": {"title": "w_dentist", "date": "2026-12-03", "time": "10:00"}}, None))
-    assert got.data.get("reason") == "its_task_does_it", got
-    monkeypatch.setattr(turns, "run_in_course", lambda: "w_run2")
-    assert not acts_tasks.given("agenda", "add_meeting"), "another run is free to do it"
+
