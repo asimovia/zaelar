@@ -57,8 +57,12 @@ def passes(kind: str, lane: str = "", order: dict | None = None) -> str:
 
 
 def refusal(why: str) -> dict:
-    """What a held act answers: nothing was sent, and why."""
+    """What a held act answers: nothing was sent, and why. `cannot_write` (V2-955 M5a) is the platform's own fact —
+    he may not write in that chat — answered as that fact; the words are the example the wording model starts from."""
     from ..words import say
+    if why == "cannot_write":
+        return {"ok": False, "error": "cannot_write", "held": why,
+                "message": say("cannot_write", "Only the admins can write in that chat, so nothing was sent.")}
     return {"ok": False, "error": "held", "held": why,
             "message": say("held_outbound", "This send came by no declared road, so nothing was sent.")}
 

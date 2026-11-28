@@ -101,7 +101,8 @@ def add_history(platform: str, chat_id, msgs: list[dict], complete: bool = False
 #: Rows kept per platform in the chat index. Enough for months of an active account; the oldest go first.
 CHAT_INDEX_MAX = 600
 _CHAT_FIELDS = ("name", "kind", "unread", "ts", "preview", "mediaType", "fromMe", "archived", "pinned", "muted",
-                "forum", "lastId", "members", "created")   # `created`: when an order of his made this chat (its echo)
+                "forum", "lastId", "members", "created",   # `created`: when an order of his made this chat (its echo)
+                "can_write", "can_write_at")   # V2-955 M5a: may HE write here, as the platform reported it, and when
 
 
 @locked

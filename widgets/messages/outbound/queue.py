@@ -21,6 +21,8 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
     from . import lane as _lane
     ref = str(ref or "") or new_ref()       # every order names itself, so OUR send is attestable (its outbox row)
     lane = _lane.passes("reply", lane, {"ref": ref, "platform": target.get("platform")})   # held → nothing is queued
+    if cannot_write(db, target.get("platform"), target.get("chatId")):
+        raise _lane.Held("cannot_write")
     if (dup := _same(db, typed, ref, target, text, attachments)):
         return dup
     _sent.outbox_open(db, ref, target, text, not_before=not_before)
@@ -66,6 +68,8 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
     from . import lane as _lane
     ref = ref or new_ref()
     lane = _lane.passes("send", lane, {"ref": ref, "platform": target.get("platform")})   # held → not queued
+    if cannot_write(db, target.get("platform"), target.get("chatId")):
+        raise _lane.Held("cannot_write")
     if (dup := _same(db, typed, ref, target, text, attachments)):
         return dup
     order = {
@@ -95,6 +99,29 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
     from widgets.messages import sent as _sent
     _sent.outbox_open(db, order["ref"], order, order["text"], not_before=float(not_before or 0))
     return order
+
+
+def can_write_s() -> float:
+    """How long a «he may not write here» the platform reported still holds (seconds): this card's rule
+    (`prefs.can_write_s`, a row of his on top). Past it the answer is unknown again, and unknown never blocks."""
+    try:
+        import rules
+        return float(rules.value(rules.path(widget="mensajeria"), "can_write_s", 86400.0) or 0)
+    except Exception:  # noqa: BLE001 — unread: the declared default
+        return 86400.0
+
+
+def cannot_write(db: dict, platform, chat_id) -> bool:
+    """V2-955 M5a — the platform REPORTED that he may not write in this chat (an admins-only group, a channel he
+    only reads), recently. Only a reported `false` refuses: absent, unknown or older than `can_write_s` lets the
+    send go, and the platform's own refusal then comes back as a failed send with its reason."""
+    if not chat_id:
+        return False
+    row = (((db.get("chat_index") or {}).get(str(platform or "")) or {}).get("rows") or {}).get(str(chat_id))
+    if not isinstance(row, dict) or row.get("can_write") is not False:
+        return False
+    at = row.get("can_write_at")
+    return isinstance(at, (int, float)) and time.time() - float(at) <= can_write_s()   # no «when» = unknown
 
 
 def same_send_s() -> float:

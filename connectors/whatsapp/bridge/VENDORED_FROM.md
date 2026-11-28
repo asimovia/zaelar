@@ -46,6 +46,9 @@ y reaplicarlos tras un re-vendor. Parches actuales (INI-014):
 6. **`POST /group/participants`** (group members) — adds people to a group of his, or removes them
    (`sock.groupParticipantsUpdate`, as its administrator), each by `phoneJid`; one with no known phone, or one
    WhatsApp did not take (its per-participant status), is answered `422 {error, unknown}`, never guessed.
+7. **`GET /chat/:id` says who may write** (V2-955 M5a) — `canWrite` from `groupMetadata`: `true` unless the group
+   is «only admins can send» (`announce`), then his own participant's admin mark, found by his phone or LID
+   (`mayWrite`); `null` when his row cannot be found, never a guess.
 
 ## Re-vendoring (adoptar mejoras de upstream)
 

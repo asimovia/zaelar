@@ -1809,3 +1809,6 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 1      # 2026-11-28 (V2-953 #6, sandbox p
 _TOTAL_MAX += 1      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 5        # 2026-11-28 (V2-955 M4b follow-up): a temp file of the voice note or of an upload that will not go is said, not swallowed (the swallow ratchet had gone red on main)
 _TOTAL_MAX += 5        # same, measured
+_PACKAGE_CEILINGS["connectors"] += 36    # 2026-11-28 (V2-955 M5a, 4.718): who may write in a chat, as each platform says it — Telegram from its own entity (`account_ops.can_write`, a channel's info no longer rewritten as a group), WhatsApp from `announce` and his admin mark (`directory._chat_info`), the store keeping it with when it was reported
+_PACKAGE_CEILINGS["widgets"] += 35       # 2026-11-28 (V2-955 M5a, 4.718): the exit door refuses a send to a chat he may not write in, only on a recent reported `false` (`outbound/queue.cannot_write`, `can_write_s`), its fact answered (`lane.refusal`), and the conversation's bar (`thread_meta.can_write`)
+_TOTAL_MAX += 71       # same, measured

@@ -16,6 +16,6 @@ from .targets import (  # noqa: F401
     platforms, label, _address_platform, _directory, resolve_reply_target, _resolve_recipient, _near_recipient,
     _one_mailbox, resolve_target, describe, _message_ref)
 from .queue import (  # noqa: F401
-    enqueue_reply, new_ref, ref_for, enqueue, same_send_s, _send_key, _file_key, just_sent)
+    enqueue_reply, new_ref, ref_for, enqueue, same_send_s, can_write_s, cannot_write, _send_key, _file_key, just_sent)
 from . import lane  # noqa: F401,E402 — who asked for a send, from the door that took it to the queue
 from .lane import Held  # noqa: F401,E402

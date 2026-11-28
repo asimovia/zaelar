@@ -209,3 +209,9 @@ def test_a_browser_in_another_zone_sends_the_instant_he_meant(_page):
         assert re.search(r"T09:00-0[45]:00$", at), at
     finally:
         ctx.close()
+
+
+def test_a_group_where_only_admins_write_shows_the_bar_instead_of_the_box(_page):
+    """V2-955 M5a: `can_write: false` (an admins-only group, a channel he reads) — the bar, never a box to type in."""
+    _mount(_page, _base(thread_meta={"count": 1, "isGroup": True, "name": "Vecinos", "can_write": False}))
+    assert _page.locator(".mxro").count() == 1 and _page.locator(".mxpill textarea").count() == 0

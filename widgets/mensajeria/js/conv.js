@@ -165,7 +165,7 @@ export function convPane(pane, data, ctx, conv){
   }
   if(!items.length && !sentHere) list.appendChild(el("div", "mxnone", data.opening ? tt("loading_chat", null, "Abriendo la conversación…")
                                                                          : tt("no_messages", null, "Todavía no hay mensajes")));
-  const ro = meta.read_only || (conv && conv.kind === "channel" && meta.can_write === false);
+  const ro = meta.read_only || meta.can_write === false;     // a channel he reads, a group where only admins write
   if(ro){
     const bar = pane.appendChild(el("div", "mxro")); bar.append(icon("mega"),
       el("span", null, tt("read_only", null, "Solo los administradores pueden escribir aquí")));
