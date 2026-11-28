@@ -27,7 +27,7 @@ def test_the_catalogue_never_lists_the_library():
 
 #: The shared package's size, the row the shape ratchet cannot hold for a folder with no manifest. Only shrinks
 #: unless a later M2 step MOVES code here (and the card it left drops by as much).
-PY_MAX = 885
+PY_MAX = 992
 
 
 def test_the_shape_ratchet_walks_widgets_only_and_the_library_has_its_own_ceiling():

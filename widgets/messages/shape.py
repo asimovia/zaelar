@@ -1,18 +1,24 @@
 #
-# shape.py — the STORE SHAPE of the messaging widget: its id, its three platforms, the empty and the reset state,
-# loading the store with every key present, and the numbered list the widget and the brain both read. stdlib plus
-# the `widgets` package, like data.py (which re-exports every name).
+# shape.py — the SHAPE of the one messaging store every connector writes and every message card reads (V2-955 M2a):
+# its id, the empty and the reset state, loading it with every key present, and the numbered list the cards and the
+# brain both read. The platforms are the connectors' declaration (`connectors/messaging/store.PLATFORMS`), read
+# lazily: this package names none. stdlib plus the `widgets` package, like a card's data.py.
 #
 from .. import store
 
 
-WIDGET_ID = "mensajeria"
-_PLATFORMS = ("whatsapp", "telegram", "email")   # email: V2-051
+WIDGET_ID = "mensajeria"           # the store's id (its file), not a card: both message cards read it
+
+
+def _platforms() -> tuple:
+    """The platforms the connectors write into this store, as they declare them."""
+    from connectors.messaging.store import PLATFORMS
+    return tuple(PLATFORMS)
 
 
 def _empty() -> dict:
     return {
-        "platforms": {p: {"status": "off", "qr": None} for p in _PLATFORMS},
+        "platforms": {p: {"status": "off", "qr": None} for p in _platforms()},
         "updated": "",
         "items": [],
         "pending_read": [],
@@ -45,7 +51,7 @@ def load_db() -> dict:
     db = store.load(WIDGET_ID, _empty())
     if not isinstance(db.get("platforms"), dict):
         db["platforms"] = {}
-    for p in _PLATFORMS:
+    for p in _platforms():
         if not isinstance(db["platforms"].get(p), dict):
             db["platforms"][p] = {"status": "off", "qr": None}
     db.setdefault("items", [])

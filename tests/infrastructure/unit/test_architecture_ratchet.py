@@ -1781,3 +1781,5 @@ _TOTAL_MAX += 62     # same, measured (the agenda's own twin lookup retired into
 _TOTAL_MAX += 4      # 2026-11-28 (INI-056 §4.1, 7.138): the status offers the Intel Mac's notarized .pkg beside the Apple silicon one, only when the manifest lists it signed (`daemon_downloads.package_intel`)
 _PACKAGE_CEILINGS["widgets"] += 5       # 2026-11-28 (V2-955 M2a, 4.709): six message modules moved to the shared `widgets/messages/` — its one-line package docstring and the import lines split in two
 _TOTAL_MAX += 5      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 6       # 2026-11-28 (V2-955 M2a-2, 4.709): the one store's shape moved to `widgets/messages/shape.py` and its platforms read from the connectors' declaration (`_platforms()`) instead of a literal tuple
+_TOTAL_MAX += 6      # same, measured

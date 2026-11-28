@@ -5,7 +5,7 @@
 #
 from . import held as _held
 from . import outbound as _outbound
-from .shape import load_db
+from widgets.messages.shape import load_db
 
 
 # ── V2-800 · the consent rule's two hooks (`consent_scope` read by `nucleo/acts/act_policy.py`, same shape as the agenda's) ─────────
