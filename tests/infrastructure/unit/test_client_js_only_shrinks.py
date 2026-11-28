@@ -132,3 +132,4 @@ JS_TOTAL_MAX += 1615 # 2026-11-27 (V2-901): the cycling widget joins main — it
 JS_TOTAL_MAX += 211  # 2026-11-27 (V2-901): his bikes in the cycling widget — the BIKES screen, the bike picker, the kind colours, legend and switch (`js/bikes.js`)
 JS_TOTAL_MAX += 297  # 2026-11-28 (V2-952, 4.702): the video widget's calm feed — Inicio / Para ti / Historial by day (`js/faces.js`), what he watched on every picture and the player's position reported (`js/watched.js`), their sheet (`js/style_feed.js`); the old catalogue shelves went
 JS_TOTAL_MAX += 27   # 2026-11-28 (7.19): the widget lists draw a widget's own icon, and the ONE letter tile for one without (`lib/widget-tile.js`, read by the phone's Widgets page, the side Apps tab and the apps window)
+JS_TOTAL_MAX += 32   # 2026-11-28 (V2-651, 4.704): «only my voice» untrained says why — `voice-lock.explainVoiceLock` (the 🔒 and the voice act `voice_id`), and the alert carries a title, an action button and a close

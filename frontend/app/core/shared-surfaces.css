@@ -119,6 +119,13 @@
 
 .alert{position:fixed;top:0;left:0;right:0;background:var(--hb-risk);color:#fff;padding:11px 16px;font-size:0.875rem;text-align:center;z-index:60;cursor:pointer;display:none}
 .alert.show{display:block}
+.alert.info{background:var(--hb-c-blue);cursor:default}
+.alert-box{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:6px;align-items:center}
+.alert-title{font-size:1.05rem;font-weight:600}
+.alert-msg{font-size:0.95rem;line-height:1.35}
+.alert-acts{display:flex;gap:8px;align-items:center}
+.alert-act{background:#fff;color:#111;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
+.alert-x{background:transparent;color:#fff;border:0;font-size:1.3rem;min-width:44px;min-height:44px;cursor:pointer}
 
 /* ---------- OUT OF ENERGY (V2-785) — the agent stopped for lack of Energy, said on screen with the way out.
    Both shells mount it (EnergyNotice.js). Above the boot veil (100010) so a page opened after the run-out still

@@ -47,6 +47,9 @@ class Act(str, Enum):
     VOLUME_DOWN = "volume_down"
     VOLUME_SET = "volume_set"
     MIC_OFF = "mic_off"
+    # V2-651 — «only my voice»: where his voice recognition stands. Not trained yet → the lock button's own explanation as
+    # an alert, with the way to Settings ▸ Voice recognition (`voice-lock.explainVoiceLock`, the button's door).
+    VOICE_ID = "voice_id"
 
 
 ACTS: tuple[str, ...] = tuple(a.value for a in Act)

@@ -490,7 +490,7 @@
    "act": "self.controls", "done_when": {"screen": "the asking screen answers the control with what its buttons show after it"},
    "door": "self",
    "op": "controls",
-   "about": "your own controls on his screen: mute, unmute, off, voice_male, voice_female, voice_list, voice_settings, language, presence_on, presence_off, presence_settings, camera_on, camera_off, volume_up, volume_down, volume_set (value 0-100), mic_off (CLOSES his microphone: you stop hearing him until he taps it; no control of yours opens or fixes it); say its line. Only on his ORDER to do that («cierra el micro»): when he says the mic fails or has closed («el micro falla», «se ha cerrado el micro»), he is complaining — answer in words, call nothing",
+   "about": "your own controls on his screen: mute, unmute, off, voice_male, voice_female, voice_list, voice_settings, language, presence_on, presence_off, presence_settings, voice_id (whether you know his voice for «only my voice»; not trained: how to train it), camera_on, camera_off, volume_up, volume_down, volume_set (value 0-100), mic_off (CLOSES his microphone: you stop hearing him until he taps it; no control of yours opens or fixes it); say its line. Only on his ORDER to do that («cierra el micro»): when he says the mic fails or has closed («el micro falla», «se ha cerrado el micro»), he is complaining — answer in words, call nothing",
    "schema": {
     "type": "object",
     "required": [

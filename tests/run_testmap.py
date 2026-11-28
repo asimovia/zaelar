@@ -5444,6 +5444,9 @@ DOMAINS: list[dict] = [
                                  "blind toggle, no wait for the line, an assumed flash, the tail off, the one-word remainder",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/self/test_his_voice_volume_and_mic_by_voice.py",
                                   "tests/browser/unit/voice/test_his_controls_move_the_buttons.py"]},
+        # 2026-11-28 — disarmed (the 🔒 a plain toggle again; the voice act a no-op) → red.
+        {"id": "4.704", "title": "«Only my voice» with no voice learned says WHY (V2-651): the orb's 🔒 press and the voice (`controls` act `voice_id`) go through one door (`voice-lock.explainVoiceLock`) and raise the tooltip's reason as an info alert («your voice is not trained», ES and EN) whose button opens Settings ▸ Voice recognition; its × only closes; switching it OFF always works (the alert is only for turning it on); a trained voice keeps the switch",
+            "ch": UNIT, "paths": ["tests/browser/unit/voice/test_only_my_voice_untrained_says_why.py"]},
         # 2026-11-17 — the operator's rule: every bubble is stamped when it is COMMITTED (his words when final, the
         # agent's line when the voice starts it) and the wall is in that order. His line had landed under its reply.
         {"id": "4.572", "title": "The chat wall is in the order things started, ES+EN (RENDERED): his line, appended where his "

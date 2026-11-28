@@ -153,6 +153,7 @@
   "mic_off": "Cierro el micrófono y ya no te oigo: para volver, toca el micrófono.",
   "off": "Me apago: para volver, pulsa el botón de encendido.",
   "voice_settings": "Te abro los ajustes de voz: elige ahí la que quieras.",
+  "voice_id": "Te enseño cómo está el reconocimiento de tu voz.",
   "voice_list": "Te enseño las voces que tengo: elige la que quieras.",
   "presence_settings": "Te abro los ajustes de presencia: elige ahí mi cara.",
   "camera_on": "Cámara encendida: te miro. Ninguna imagen sale de este dispositivo.",

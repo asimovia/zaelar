@@ -59,6 +59,8 @@ async function run(d) {
     listVoices();
   } else if (act === "voice_settings") {
     store.setConfigInitialTab("settings"); store.setConfigInitialSection("voice"); store.setConfigOpen(true);
+  } else if (act === "voice_id") {   // V2-651: «only my voice» — the lock button's own door (`explainVoiceLock`)
+    import("./voice-lock.js?v=1").then(v => v.explainVoiceLock("voice")).catch(() => {});
   } else if (act === "presence_on" || act === "presence_off") {   // V2-928: its face, the ☺ button's own door
     import("../presence/state.js?v=1").then(p => p.setPresenceOn(act === "presence_on", "voice")).catch(() => {});
   } else if (act === "camera_on" || act === "camera_off") {   // V2-928 T10: the camera it looks at him with, its switch's door
