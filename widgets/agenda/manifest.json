@@ -594,7 +594,7 @@
         "newName": "el nombre nuevo"
       }
     },
-    "clear_list": {"done_when_unreadable": "the list is named by its name or number, which only the card maps to its rows",
+    "clear_list": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"listId": "{listId}"}, "expect": "absent"},
       "hint": "DELETES every task in a list; the list stays",
       "fans_out": true,
       "direct": true,
@@ -607,7 +607,7 @@
       "confirm": true,
       "confirm_q": "¿Vacío la lista «{item}»? Se van sus {n} ítems."
     },
-    "delete_list": {"done_when_unreadable": "the list is named by its name or number, which only the card maps to its rows",
+    "delete_list": {"done_when": {"all": [{"widget": "agenda", "collection": "taskLists", "where": {"id": "{listId}"}, "expect": "absent"}, {"widget": "agenda", "collection": "tasks", "where": {"listId": "{listId}"}, "expect": "absent"}]},
       "hint": "DELETES a task list with its tasks",
       "fans_out": true,
       "direct": true,

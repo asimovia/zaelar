@@ -14,6 +14,8 @@ from .when import _resolve_date, _resolve_time
 
 def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     p = dict(payload or {})
+    if action in ("clear_list", "delete_list"):
+        return _the_list(action, p)
     if action == "update_meeting" and any(str(p.get(k) or "").strip() for k in edit.TIME_KEYS):
         action = "move_meeting"
     for k in ("startTime", "newTime", "endTime", "newEndTime"):     # the act's own fields
@@ -24,3 +26,18 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         if isinstance(p.get(k), str) and p[k].strip():
             p[k] = _resolve_date(p[k], at=at)
     return action, p
+
+
+def _the_list(action: str, p: dict) -> tuple[str, dict]:
+    """A list named by its name or number owes its end state over its ID (`listId`), read by the same `pick_list` the
+    act and its radius use: no task left in it, and for `delete_list` the list gone too. General is only emptied, so its
+    delete owes `clear_list`'s end state. A list it cannot pick leaves `listId` out: the end state stays unverifiable."""
+    raw = p.get("list") or p.get("name") or p.get("listId")
+    if not str(raw or "").strip():
+        return action, p
+    from . import data, task_read
+    lst = task_read.pick_list(data.load_db(), raw)[0]
+    if lst is None:
+        return action, p
+    p["listId"] = lst["id"]
+    return ("clear_list" if action == "delete_list" and lst["id"] == task_read.GENERAL else action), p

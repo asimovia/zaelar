@@ -4842,6 +4842,9 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_container_is_a_sweep_not_one_thing.py"]},
         {"id": "4.646", "title": "A notice AT the moment of the thing it announces is scheduled (`notice_at == commitment_at`, `before: PT0M`, and a passed instant moved to SOON_S that lands exactly on the thing); only one after the thing is refused (disarmed: `>=` in either bound → red)",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_a_notice_at_the_moment_of_the_thing_is_valid.py"]},
+        # 2026-11-28 — disarmed (`spec_call` no longer resolving the list) → red.
+        {"id": "4.705", "title": "A list emptied or deleted by its name or number has a READ end state (V2-950 §3, «apaga las luces» diagnosis): the agenda's `spec_call` resolves the list by the act's own `pick_list` and the manifest declares no task left in it (and for `delete_list` the list gone); before the act it reads unmet, after it met, ES and EN, by name and by number; deleting General owes its emptying; a list it cannot pick stays unverifiable",
+            "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_a_list_act_has_a_readable_end_state.py"]},
         # 2026-11-28 — disarmed (the notice door creating again) → red.
         {"id": "4.703", "title": "The same notice asked again is ONE notice (V2-950 §3): `add_reminder` for the same thing (name, case aside) at the same instant answers with the live job (`existed`, `widgets.agenda.notice_already`, ES and EN) through `scheduler.create_unless_ringing(same_name=True)`; another instant or another thing at the same minute is another notice",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_the_same_notice_asked_again_is_one_notice.py"]},
