@@ -1779,5 +1779,5 @@ _PACKAGE_CEILINGS["nucleo/pulse"] += 29  # 2026-11-28 (V2-953 §#3, 2.1892): ONE
 _PACKAGE_CEILINGS["widgets"] += 7       # same: our popup taken back off Google when unasked, a day of notices owed to the sync pass
 _TOTAL_MAX += 62     # same, measured (the agenda's own twin lookup retired into the door)
 _TOTAL_MAX += 4      # 2026-11-28 (INI-056 §4.1, 7.138): the status offers the Intel Mac's notarized .pkg beside the Apple silicon one, only when the manifest lists it signed (`daemon_downloads.package_intel`)
-_PACKAGE_CEILINGS["widgets"] += 10       # 2026-11-28 (V2-955 M2a, 4.709): six message modules moved to the shared `widgets/messages/` — its one-line package docstring, eight import lines split in two, and a five-line bridge in `mensajeria/__init__` that goes at the next restart (−5 then)
-_TOTAL_MAX += 10      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 5       # 2026-11-28 (V2-955 M2a, 4.709): six message modules moved to the shared `widgets/messages/` — its one-line package docstring and the import lines split in two
+_TOTAL_MAX += 5      # same, measured
