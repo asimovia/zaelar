@@ -17,6 +17,6 @@
   ],
   "abilities": {
     "address": "^[^@\\s]+@[^@\\s.]+\\.[^@\\s]+$",
-    "word": "email"
+    "label_is_common_noun": "email"
   }
 }

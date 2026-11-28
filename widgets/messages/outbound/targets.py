@@ -18,13 +18,13 @@ def platforms(card=None) -> tuple:
 
 
 def label(platform: str) -> str:
-    """How a platform is named to him: its catalogue label, or — for one that is no brand — its common word in his
-    language (`abilities.word`, said through the `<platform>_word` key)."""
+    """How a platform is named to him: its catalogue label (a brand), or — for one whose name is a common noun, not a
+    brand (`abilities.label_is_common_noun`) — that noun in his language, said through the `<platform>_word` key."""
     from .. import abilities
     p = str(platform or "").strip().lower()
     ab = abilities.of(p)
-    if ab.get("word"):
-        return _say(f"{p}_word", str(ab["word"]))
+    if ab.get("label_is_common_noun"):
+        return _say(f"{p}_word", str(ab["label_is_common_noun"]))
     return str(ab.get("label") or platform or "")
 
 

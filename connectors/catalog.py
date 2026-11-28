@@ -42,8 +42,13 @@ _ABILITIES: dict = {}
 
 def abilities(connector_id: str) -> dict:
     """What one connector's platform can do, as its manifest DECLARES it (V2-955): its `label` plus its `abilities`
-    block. The ONE reader of that block — the shared message machinery, the cards' data and the voice ask here, never a
-    second parse of the JSON. {} for an id the catalogue does not list. Kept per manifest mtime."""
+    block. The ONE reader of that block — the shared message machinery, the cards' data, the screen and the voice ask
+    here, never a second parse of the JSON. {} for an id the catalogue does not list. Kept per manifest mtime.
+
+    Declared today: `address` — the pattern of a complete address of that platform said out loud (a bare one is
+    enough to reach somebody); `label_is_common_noun` — the platform's name is a common noun said in his language,
+    not a brand (its value is the English noun, the `<platform>_word` key says it in his). M3 adds what each
+    platform allows (writing per chat kind, member paging, attachments and their limits, edit and delete windows)."""
     p = _DIR / f"{connector_id}.json"
     if not p.is_file():
         return {}                               # the catalogue does not list it: nothing declared

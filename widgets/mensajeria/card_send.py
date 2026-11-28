@@ -58,7 +58,7 @@ def check(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
     if status != "connected":
         label = _d._outbound.label(platform)
         from widgets.messages import abilities as _ab
-        if _ab.of(platform).get("word"):              # no brand: the card's own way to open a sentence with it
+        if _ab.of(platform).get("label_is_common_noun"):   # no brand: the card's own way to open a sentence with it
             label = _say(f"{platform}_channel", label[:1].upper() + label[1:])
         return None, {"ok": False, "error": "not_connected",
                       "message": _say("not_connected_now", "{channel} is not connected right now, so nothing was sent.", channel=label)}

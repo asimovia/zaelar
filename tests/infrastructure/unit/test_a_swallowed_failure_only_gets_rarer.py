@@ -444,7 +444,7 @@ PER_FILE: dict[str, int] = {
     'widgets/markets/data.py': 1,
     'widgets/mensajeria/found_mail.py': 2,
     'widgets/mensajeria/inbox_read.py': 5,
-    'widgets/messages/outbound/queue.py': 1,
+    'widgets/mensajeria/forward_files.py': 1,     # V2-955 M2a-2: the forward's mailbox read moved out of the shared queue
     'widgets/mensajeria/owner/lifecycle.py': 1,
     'widgets/mensajeria/timing.py': 2,
     'widgets/mensajeria/views/archive.py': 4,

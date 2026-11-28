@@ -22,6 +22,8 @@
 import os
 import time
 
+from connectors.messaging.store.door import locked, mutating  # noqa: F401 — the one store's door (V2-955)
+
 WIDGET_ID = "mensajeria"
 PLATFORMS = ("whatsapp", "telegram", "email")  # email: V2-051 (IMAP/SMTP, same unified shape)
 _RANK = {"alta": 0, "media": 1, "baja": 2}
@@ -119,11 +121,6 @@ def load() -> dict:
 _REAL_LOAD = load
 
 
-def mutating():
-    """The ONE store's read-modify-write door (`widgets.store.mutating`): hold it around load … change … save."""
-    return _wstore().mutating(WIDGET_ID)
-
-
 def save(db: dict) -> dict:
     return _wstore().save(WIDGET_ID, db)
 
@@ -140,6 +137,7 @@ def _key(it: dict) -> dict:
 
 
 # ── Writes by connectors ────────────────────────────────────────────────────
+@locked
 def set_platform_status(platform: str, status: str, qr=None, detail=None) -> dict:
     """Link state for ONE platform (off | no_creds | starting | connecting | connected | error). `qr` is a PNG
     data-URI or None. `detail` = HUMAN message for the user (what is happening or why it failed) — the widget shows
@@ -155,6 +153,7 @@ def set_platform_status(platform: str, status: str, qr=None, detail=None) -> dic
     return save(db)
 
 
+@locked
 def _upsert(platform: str, new_items: list[dict]):
     """Add already-triaged items from `platform` to the common list (dedupe by (platform, messageId)) and re-sort by
     urgency. Normalize from the raw triage verdict (senderName/chatName) to the store shape. Skip items from muted
@@ -239,8 +238,7 @@ def _upsert(platform: str, new_items: list[dict]):
 def upsert_items(platform: str, new_items: list[dict]) -> dict:
     """New messages of one platform into the store, as ONE locked read-modify-write; the copies (memory, archive,
     directory) are made after the lock is let go, so a slow copy never holds back a card's action."""
-    with _wstore().mutating(WIDGET_ID):
-        res = _upsert(platform, new_items)
+    res = _upsert(platform, new_items)
     if not isinstance(res, tuple):
         return res
     out, fresh = res
@@ -251,6 +249,7 @@ def upsert_items(platform: str, new_items: list[dict]) -> dict:
 
 
 # ── Operator actions (widget / voice) ───────────────────────────────────────
+@locked
 def clear() -> dict:
     """Mark EVERYTHING visible as read (enqueue each key with its platform) and clear the list."""
     db = load()
@@ -273,25 +272,3 @@ from connectors.messaging.store.queues import (  # noqa: E402,F401
     next_held_until, requeue_pending_read, take_control, take_pending_chats, take_pending_disposal, take_pending_fetch,
     take_pending_group, take_pending_group_leave, take_pending_history, take_pending_read, take_pending_reply, take_pending_send,
     take_pending_unread)
-
-
-def _locked(fn):
-    """One read-modify-write of the ONE store as one step (V2-955 M2a-2): both message cards' owners and every
-    connector write this file from outside a card's action, and a load … save that is not held under the store's
-    `mutating` door loses the change another writer made in between. Reentrant: an action already holds it."""
-    import functools
-
-    @functools.wraps(fn)
-    def run(*a, **k):
-        with _wstore().mutating(WIDGET_ID):
-            return fn(*a, **k)
-    return run
-
-
-for _name in ("set_platform_status", "clear", "add_chats", "add_history", "apply_external_read", "drop_chats",
-              "drop_message", "record_outbound", "requeue_pending_read", "take_control", "take_pending_chats",
-              "take_pending_disposal", "take_pending_fetch", "take_pending_group", "take_pending_group_leave",
-              "take_pending_history", "take_pending_read", "take_pending_reply", "take_pending_send",
-              "take_pending_unread"):
-    globals()[_name] = _locked(globals()[_name])
-del _name

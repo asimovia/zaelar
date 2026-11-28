@@ -58,11 +58,28 @@ def test_a_drain_during_an_action_waits_for_it():
     assert not db.get("pending_send"), "the drained order came back"
 
 
-def test_every_connector_write_of_the_store_is_behind_the_door():
-    from connectors.messaging import store as msgstore
-    for name in ("set_platform_status", "clear", "add_chats", "add_history", "apply_external_read", "drop_chats",
-                 "drop_message", "record_outbound", "requeue_pending_read", "take_control", "take_pending_chats",
-                 "take_pending_disposal", "take_pending_fetch", "take_pending_group", "take_pending_group_leave",
-                 "take_pending_history", "take_pending_read", "take_pending_reply", "take_pending_send",
-                 "take_pending_unread"):
-        assert hasattr(getattr(msgstore, name), "__wrapped__"), f"{name} writes the store outside its door"
+def _writers_off_the_door(folder) -> list[str]:
+    """Every function of the store package that calls `save(` and is neither decorated `@locked` nor holds a
+    `with …mutating()` — the writer a later change adds and forgets to put behind the door."""
+    import ast
+    off = []
+    for py in sorted(folder.glob("*.py")):
+        tree = ast.parse(py.read_text(encoding="utf-8"))
+        for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
+            if fn.name in ("save", "run"):            # the door's own write, and the decorator's wrapper
+                continue
+            saves = any(isinstance(c, ast.Call) and (getattr(c.func, "attr", "") == "save" or getattr(c.func, "id", "") == "save")
+                        for c in ast.walk(fn))
+            if not saves:
+                continue
+            decorated = any(getattr(d, "id", "") == "locked" for d in fn.decorator_list)
+            held = any(isinstance(w, ast.With) and "mutating" in ast.unparse(w.items[0].context_expr) for w in ast.walk(fn))
+            if not (decorated or held):
+                off.append(f"{py.name}::{fn.name}")
+    return off
+
+
+def test_every_writer_of_the_store_is_behind_the_door_where_it_is_defined():
+    from pathlib import Path
+    folder = Path(__file__).resolve().parents[4] / "connectors" / "messaging" / "store"
+    assert not _writers_off_the_door(folder)
