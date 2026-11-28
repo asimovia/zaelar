@@ -139,6 +139,7 @@ def ring_as_asked(m: dict, raw, resolve_date) -> str:
     m["remindAsked"] = True        # V2-796: he asked for it — it goes up to Google as its popup (V2-953)
     from . import gcal
     gcal.patch_google(m)           # Google's echo carries `googlePopups`: only then does Google ring it (`covered_by`)
+    #                                a refusal leaves it `patchPending`: the sync pass offers it again, ours rings meanwhile
     return ""
 
 

@@ -247,6 +247,8 @@ def meeting_to_event(m: dict) -> dict:
         body["end"] = {"dateTime": f"{m['date']}T{m.get('endTime') or m.get('startTime', '00:00')}:00{off}"}
     if (mins := asked_minutes(m)) is not None:    # his asked notice rings from Google, once (V2-953)
         body["reminders"] = {"useDefault": False, "overrides": [{"method": "popup", "minutes": mins}]}
+    elif m.get("remindInGoogle") is not None:      # the popup WE put there, no longer asked: Google's defaults again
+        body["reminders"] = {"useDefault": True}
     if m.get("location"):
         body["location"] = str(m["location"])[:1024]
     if m.get("notes"):

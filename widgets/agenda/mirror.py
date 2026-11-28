@@ -116,9 +116,20 @@ def patch_google(m: dict, status: dict | None = None) -> bool:
             m.pop("patchPending", None)              # nothing left there to patch: the pull brings the deletion
             return False
         return _settled(m, _failed(st, reason_of(r)))
-    for k, v in r["meeting"].items():
+    for k, v in r["meeting"].items():              # the echo carries `googlePopups`: what Google now rings
         m[k] = v
+    _our_popup(m)
     return _settled(m, True)
+
+
+def _our_popup(m: dict) -> None:
+    """Remember the popup WE put on Google (`remindInGoogle`), so a notice he no longer asks for takes it back off."""
+    from connectors.calendar.google_calendar import asked_minutes
+    mins = asked_minutes(m)
+    if mins is None:
+        m.pop("remindInGoogle", None)
+    else:
+        m["remindInGoogle"] = mins
 
 
 def reason_of(res: dict) -> str:
@@ -163,4 +174,7 @@ def _patch_series(m: dict) -> bool:
     except Exception as e:  # noqa: BLE001
         logger.debug(f"agenda: patch of the series {m.get('title')!r} on Google failed: {e!r}")
         return False
+    if (r or {}).get("ok"):                        # only the popups of the echo: the master's alarms ring every day
+        m["googlePopups"] = list(((r.get("meeting") or {}).get("googlePopups")) or [])
+        _our_popup(m)
     return bool((r or {}).get("ok"))

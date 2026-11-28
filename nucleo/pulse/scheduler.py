@@ -85,7 +85,7 @@ def once(prompt: str, schedule: str, name: str = "", *, key: str, origin: str = 
     """THE door for a notice (V2-953): `key` is the caller's name for what it schedules (`key_for`). A live job with
     that key at that instant IS this notice — it answers (`existed`) and no second one is made; else `create`."""
     disp = (parse_schedule(schedule) or {}).get("display") or ""
-    if (live := _keyed(key, disp)) is not None:
+    if (live := _keyed(key, disp, origin)) is not None:
         return {"ok": True, "id": live["id"], "display": disp, "existed": True, "error": None,
                 "label": label_of(live.get("name") or name)}
     r = create(prompt, schedule, name=name, **({"repeat": repeat} if repeat else {}),
@@ -103,9 +103,12 @@ def key_for(what: str) -> str:
     return "notice:" + " ".join(str(what or "").casefold().split())
 
 
-def _keyed(key: str, display: str) -> dict | None:
-    """The live job `key` names at `display`; one written before keys existed answers by its name's key."""
+def _keyed(key: str, display: str, origin: str = "cron") -> dict | None:
+    """The live job `key` names at `display`, among the jobs of the SAME writer (`origin`): an appointment's notice and
+    a reminder he asked for apart never share one job, so cancelling one never takes the other. A job written before
+    keys existed answers by its name's key."""
     return next((j for j in list_jobs(active_only=True) if display and str(j.get("schedule") or "") == display
+                 and str(j.get("origin") or "cron") == origin
                  and (j.get("key") or key_for(j.get("name"))) == key), None)
 
 
@@ -180,7 +183,7 @@ def list_jobs(active_only: bool = True) -> list[dict]:
             "id": e["id"], "name": d.get("name") or e["title"], "prompt": d.get("prompt") or "",
             "schedule": sch.get("display") or "", "type": sch.get("type"),
             "next_run": sch.get("next_run"), "status": e["status"], "fire_count": d.get("fire_count", 0),
-            **({"key": d["key"]} if d.get("key") else {}),
+            **({"key": d["key"]} if d.get("key") else {}), "origin": d.get("origin") or "cron",
         })
     return out
 

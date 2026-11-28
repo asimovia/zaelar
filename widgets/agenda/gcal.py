@@ -86,6 +86,8 @@ def _push(s, m: dict, cal: str) -> tuple[dict | None, str]:
     for k in ("reminder_id", "remindAt", "remindAsked", "created"):
         if k in m:
             enriched[k] = m[k]
+    from .mirror import _our_popup
+    _our_popup(enriched)                         # the popup it went up with is ours: taken back off when unasked
     return enriched, ""
 
 
