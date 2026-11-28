@@ -19,7 +19,9 @@ const follow = (track, fn) => {
 export const mountProcesos = (host) => mount(host, {
   t, lang: store.lang, rows: store.taskRows, scope: store.taskScope, showAll: store.taskShowAll,
   setScope: store.setTaskScope, setShowAll: store.setTaskShowAll, fetchScope: store.fetchTaskScope,
-  fetchLive: store.fetchTasks, reopen: api.taskReopen, removeScheduled: (id) => api.cronAction("remove", id),
+  fetchLive: store.fetchTasks, reopen: api.taskReopen, // A message for later (`send:<ref>`) is cancelled by its card's own act, the same door his click on the card takes.
+  removeScheduled: (id) => (String(id).startsWith("send:") ? api.widgetAct("mensajeria", "cancel_send", { ref: String(id).slice(5) })
+                                                         : api.cronAction("remove", id)),
   // The card opens through the desktop's house door, the one every other card takes.
   openCard: (id) => { try { document.dispatchEvent(new CustomEvent("hb:open-card", { detail: { id } })); } catch (_) {} },
   entry: ProcessEntry, icons: { trash: TRASH_ICON },

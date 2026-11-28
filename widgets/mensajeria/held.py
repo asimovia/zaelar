@@ -141,6 +141,16 @@ def scheduled(db: dict, now: float | None = None) -> list[dict]:
     return sorted(rows, key=lambda o: float(o.get("not_before") or 0))
 
 
+def board_rows(db: dict, now: float | None = None) -> list[dict]:
+    """His scheduled sends as rows of the «Scheduled» list (V2-953): who, by which platform, when, and the text. The
+    list READS this queue, it never copies it; its delete is `cancel_send` by `ref` (the id after `send:`)."""
+    from .outbound.targets import label
+    return [{"id": f"send:{o.get('ref')}", "title": f"{_shown(o)} · {label(o.get('platform'))}",
+             "goal": str(o.get("text") or ""), "kind": "send", "state": "pending", "mode": "scheduled", "visible": True,
+             "schedule": {"type": "once", "next_run": float(o.get("not_before") or 0)}, "platform": o.get("platform"),
+             "contactId": o.get("contactId") or ""} for o in scheduled(db, now) if o.get("ref")]
+
+
 def cancel(db: dict, *, ref: str = "", contact: str = "", now: float | None = None) -> dict:
     """Take a scheduled send out of the queue before it leaves. Named by `ref` or by recipient; with neither, only
     when exactly ONE is scheduled — two would be a guess about which of his sends to stop."""
@@ -165,6 +175,9 @@ def cancel(db: dict, *, ref: str = "", contact: str = "", now: float | None = No
     gone = {id(o) for o in rows}
     for q in ("pending_send", "pending_reply"):
         db[q] = [o for o in (db.get(q) or []) if id(o) not in gone]
+    from . import sent as _sent
+    for o in rows:                                       # its outbox row ends too: nobody waits on a cancelled send
+        _sent.outbox_settle(db, o.get("ref"), False, "cancelled")
     return {"ok": True, "cancelled": [str(o.get("name") or o.get("to") or "") for o in rows]}
 
 
