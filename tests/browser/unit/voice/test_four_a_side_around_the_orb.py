@@ -156,7 +156,7 @@ def test_every_new_label_is_in_both_bundles():
     for rel in ("frontend/app/components/Orb.js", "frontend/mobile/app/shell/DockBar.js",
                 "frontend/app/services/voice-lock.js"):
         keys |= set(re.findall(r'"(orb\.(?:camera|voice_lock)_[a-z]+)"', (ROOT / rel).read_text(encoding="utf-8")))
-    assert len(keys) == 8, keys   # +2 voz a tope R3: «learn your voice», «learning your voice»
+    assert len(keys) == 10, keys  # +2 voz a tope R3: «learn your voice», «learning your voice»; +2 4.704: «not trained», «train it»
     for lang in ("es", "en"):
         missing = sorted(k for k in keys if not PACK[lang].get(k))
         assert not missing, (lang, missing)

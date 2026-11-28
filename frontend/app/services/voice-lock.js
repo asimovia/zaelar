@@ -160,6 +160,22 @@ export function setVoiceLock(v, by = "ui") {
   return next;
 }
 export const toggleVoiceLock = (by = "ui") => setVoiceLock(!on(), by);
+/** Settings ▸ Voice recognition, where his voice is trained. */
+export function openVoiceIdSettings() {
+  import("../core/store.js?v=2").then(s => { s.setConfigInitialTab("settings"); s.setConfigInitialSection("voiceid"); s.setConfigOpen(true); })
+    .catch(() => {});
+}
+/** «Only my voice» with no voice learned does nothing visible, so its press EXPLAINS instead: the tooltip's reason as an
+ *  alert («your voice is not trained»), whose button opens the section that trains it. Trained, it opens that section.
+ *  The orb's 🔒 and the voice (`controls` voice_id) are its two callers. */
+export async function explainVoiceLock(by = "ui") {
+  if (enrolled()) { openVoiceIdSettings(); return "settings"; }
+  const [s, i18n] = await Promise.all([import("../core/store.js?v=2"), import("../core/i18n.js?v=1")]);
+  s.showAlert(i18n.t("orb.voice_lock_untrained_why"), openVoiceIdSettings,
+              { title: i18n.t("orb.voice_lock_untrained"), action: i18n.t("orb.voice_lock_train"), tone: "info" });
+  import("./api.js?v=2").then((api) => api.uiEvent("voice:lock:explain", { by })).catch(() => {});
+  return "explained";
+}
 /** The phone dock's tap (voz a tope R3). Measured: on with no voice learned, a whole session filtered nothing
  *  (`no_enrollment`, no verdicts) while the button read «on». So on without a voice TEACHES it — the same training the
  *  Settings wizard runs, kept at once (his tap was the ask, and the dock shows each sentence to read) — and a tap

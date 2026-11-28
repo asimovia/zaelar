@@ -748,7 +748,7 @@ export const noteServerTime = (tMs) => { const t = Number(tMs); if (t > 0) _skew
 export const serverNow = () => Date.now() + _skewMs;
 
 // Convenience helpers used across services (mirror the old showAlert/hideAlert/setConn).
-export const showAlert = (msg, onClick) => setAlert({ msg, onClick });
+export const showAlert = (msg, onClick, extra = {}) => setAlert({ msg, onClick, ...extra });   // extra: { title, action, tone }
 export const hideAlert = () => setAlert(null);
 export const setConnState = (label, ok = false) => setConn({ label, ok });
 

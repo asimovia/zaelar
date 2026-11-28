@@ -42,7 +42,7 @@ import { problemTitleKey } from "../services/device-health.js?v=1";
 import { VolumeSlider, volumeHands } from "./VolumeSlider.js?v=1";
 import { CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
 import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../presence/look-state.js?v=1";
-import { voiceLock, lockWaits, toggleVoiceLock, lockTitleKey } from "../services/voice-lock.js?v=1";
+import { voiceLock, voiceEnrolled, lockWaits, toggleVoiceLock, explainVoiceLock, lockTitleKey } from "../services/voice-lock.js?v=1";
 
 // Inline SVGs (self-contained, currentColor). Mic + memory + speaker on/off + power + captions + chat + robot.
 const MIC_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
@@ -255,7 +255,7 @@ export function Orb() {
       h("button", { "data-ctl": "lock",
         class: () => (lockWaits() ? "orbic wait" : secClass(voiceLock())),
         title: () => t(lockTitleKey()),
-        onClick: () => toggleVoiceLock("orb"),
+        onClick: () => (voiceLock() || voiceEnrolled() ? toggleVoiceLock("orb") : explainVoiceLock("orb")),   // off always works; on untrained: say why
       }, raw(VOICE_LOCK_ICON)),
     ),
     // orb + its overlays in a RELATIVE box: the caption is ABSOLUTE, anchored above the orb (bottom:100%), so it
