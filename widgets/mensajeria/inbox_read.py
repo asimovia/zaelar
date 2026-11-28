@@ -175,7 +175,8 @@ def _held_lines() -> list[str]:
     """Drafts waiting for his word and sends scheduled for later (V2-800): rows of this card the brain must see,
     or «send it» resolves to nothing and «cancel the one for tonight» to nobody."""
     try:
-        from . import data as _data, held as _held
+        from . import data as _data
+        from widgets.messages import held as _held
         return _held.prompt_lines(_data.load_db(), drafts=False)   # a held draft is a pending-work row (V2-807 T-10)
     except Exception as e:  # noqa: BLE001
         logger.info(f"held lines unreadable: {e}")

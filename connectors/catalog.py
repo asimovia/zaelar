@@ -37,6 +37,31 @@ def load_manifests() -> list[dict]:
     return out
 
 
+_ABILITIES: dict = {}
+
+
+def abilities(connector_id: str) -> dict:
+    """What one connector's platform can do, as its manifest DECLARES it (V2-955): its `label` plus its `abilities`
+    block. The ONE reader of that block — the shared message machinery, the cards' data and the voice ask here, never a
+    second parse of the JSON. {} for an id the catalogue does not list. Kept per manifest mtime."""
+    p = _DIR / f"{connector_id}.json"
+    if not p.is_file():
+        return {}                               # the catalogue does not list it: nothing declared
+    mtime = p.stat().st_mtime
+    hit = _ABILITIES.get(connector_id)
+    if hit and hit[0] == mtime:
+        return dict(hit[1])
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"connectors.catalog: unreadable manifest {p.name}: {e}")
+        return {}
+    block = data.get("abilities") if isinstance(data.get("abilities"), dict) else {}
+    out = {"label": str(data.get("label") or connector_id), **block}
+    _ABILITIES[connector_id] = (mtime, out)
+    return dict(out)
+
+
 def wishlist() -> list[dict]:
     """The NOT-live half of the catalog: `planned` + `not-possible` entries only. A `built` entry's
     manifest exists purely so `search()` can find a connected connector by capability words too — it never

@@ -15,7 +15,7 @@ def _outbound():
     """V2-683 moved the SENDING side out of data.py (the ratchet, paid by extraction along a real seam).
     The claims below are unchanged; they are measured where the code now lives, because a test anchored on
     a name that has moved measures nothing at all (V2-555)."""
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     return outbound
 
 _EMAIL = {"n": 1, "platform": "email", "chatId": "ana@x.com", "messageId": "uid-1", "senderId": "ana@x.com",

@@ -1,4 +1,4 @@
-"""widgets/mensajeria/outbound/lane.py — WHO asked for a send, carried from the door that took the order to the queue.
+"""widgets/messages/outbound/lane.py — WHO asked for a send, carried from the door that took the order to the queue.
 
 Every order this card queues for a connector names its lane (`connectors/exit.py`): the road that asked for it. The
 lane is not a field a caller fills in the order — it is set ONCE, by the code of the door that took the act, under the
@@ -19,7 +19,7 @@ from widgets import effects as _fx      # the acts that always queue are declare
 #: The reserved payload key. Its value counts only as a `door.Stamp` — the same letters written by a model are no lane.
 KEY = "_lane"
 
-_lane: ContextVar[str] = ContextVar("mensajeria_lane", default="")
+_lane: ContextVar[str] = ContextVar("messages_lane", default="")
 
 
 class Held(Exception):
@@ -63,12 +63,12 @@ def refusal(why: str) -> dict:
             "message": say("held_outbound", "This send came by no declared road, so nothing was sent.")}
 
 
-def early(action: str, payload: dict | None, *, sends: bool = False) -> dict | None:
+def early(action: str, payload: dict | None, *, card_id: str, sends: bool = False) -> dict | None:
     """The read-only veto for an act that would queue an order (`data.answer_action`): refused before it is queued,
     answered to whoever asked. None when it may go on, or when the act does not always leave — unless the caller
     knows this one sends now (`sends`: the card's own Send)."""
     p = payload or {}
-    if not sends and not _fx.always_leaves("mensajeria", action) and not (
+    if not sends and not _fx.always_leaves(card_id, action) and not (
             action == "reply" and str(p.get("text") or "").strip()):
         return None
     why = door.check(action, door.stamped(p.get(KEY)) or current())

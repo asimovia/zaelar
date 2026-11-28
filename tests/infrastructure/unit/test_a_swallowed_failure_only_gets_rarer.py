@@ -444,7 +444,7 @@ PER_FILE: dict[str, int] = {
     'widgets/markets/data.py': 1,
     'widgets/mensajeria/found_mail.py': 2,
     'widgets/mensajeria/inbox_read.py': 5,
-    'widgets/mensajeria/outbound/queue.py': 1,
+    'widgets/messages/outbound/queue.py': 1,
     'widgets/mensajeria/owner/lifecycle.py': 1,
     'widgets/mensajeria/timing.py': 2,
     'widgets/mensajeria/views/archive.py': 4,

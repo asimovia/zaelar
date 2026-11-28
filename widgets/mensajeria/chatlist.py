@@ -234,10 +234,7 @@ def shown(db: dict, platform: str, kind: str = "all") -> list[dict]:
     return [r for r in rows if matches(r, kind or "all")]
 
 
-def row(db: dict, platform: str, chat_id) -> dict | None:
-    """The index row of one chat, or None."""
-    r = (((db.get("chat_index") or {}).get(platform) or {}).get("rows") or {}).get(str(chat_id))
-    return dict(r) if isinstance(r, dict) else None
+from widgets.messages.shape import chat_row as row  # noqa: E402,F401 — the one store's reading of a chat's index row
 
 
 #: A chat this recent always rides a read of the card: a group just created is the one he is about to ask about.

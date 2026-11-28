@@ -119,6 +119,11 @@ def load() -> dict:
 _REAL_LOAD = load
 
 
+def mutating():
+    """The ONE store's read-modify-write door (`widgets.store.mutating`): hold it around load … change … save."""
+    return _wstore().mutating(WIDGET_ID)
+
+
 def save(db: dict) -> dict:
     return _wstore().save(WIDGET_ID, db)
 
@@ -150,7 +155,7 @@ def set_platform_status(platform: str, status: str, qr=None, detail=None) -> dic
     return save(db)
 
 
-def upsert_items(platform: str, new_items: list[dict]) -> dict:
+def _upsert(platform: str, new_items: list[dict]):
     """Add already-triaged items from `platform` to the common list (dedupe by (platform, messageId)) and re-sort by
     urgency. Normalize from the raw triage verdict (senderName/chatName) to the store shape. Skip items from muted
     channels (muted_channels) so they never enter the store."""
@@ -228,7 +233,17 @@ def upsert_items(platform: str, new_items: list[dict]) -> dict:
     db["taken"] = ([str(k) for k in (db.get("taken") or [])]
                    + [_taken_key(platform, e.get("messageId")) for e in fresh])[-TAKEN_CAP:]
     db["updated"] = _now()
-    out = save(db)     # UI SSE intact: the per-widget store still sends the face
+    return save(db), fresh     # UI SSE intact: the per-widget store still sends the face
+
+
+def upsert_items(platform: str, new_items: list[dict]) -> dict:
+    """New messages of one platform into the store, as ONE locked read-modify-write; the copies (memory, archive,
+    directory) are made after the lock is let go, so a slow copy never holds back a card's action."""
+    with _wstore().mutating(WIDGET_ID):
+        res = _upsert(platform, new_items)
+    if not isinstance(res, tuple):
+        return res
+    out, fresh = res
     _to_memory(fresh)  # ALSO, durable content goes to central memory (brain recall)
     _to_archive(fresh)  # AND the canonical communications log (V2-628) — the only copy that does not expire
     _to_directory(platform, fresh)   # AND the contact learns the channel he wrote from (V2-683)
@@ -258,3 +273,25 @@ from connectors.messaging.store.queues import (  # noqa: E402,F401
     next_held_until, requeue_pending_read, take_control, take_pending_chats, take_pending_disposal, take_pending_fetch,
     take_pending_group, take_pending_group_leave, take_pending_history, take_pending_read, take_pending_reply, take_pending_send,
     take_pending_unread)
+
+
+def _locked(fn):
+    """One read-modify-write of the ONE store as one step (V2-955 M2a-2): both message cards' owners and every
+    connector write this file from outside a card's action, and a load … save that is not held under the store's
+    `mutating` door loses the change another writer made in between. Reentrant: an action already holds it."""
+    import functools
+
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with _wstore().mutating(WIDGET_ID):
+            return fn(*a, **k)
+    return run
+
+
+for _name in ("set_platform_status", "clear", "add_chats", "add_history", "apply_external_read", "drop_chats",
+              "drop_message", "record_outbound", "requeue_pending_read", "take_control", "take_pending_chats",
+              "take_pending_disposal", "take_pending_fetch", "take_pending_group", "take_pending_group_leave",
+              "take_pending_history", "take_pending_read", "take_pending_reply", "take_pending_send",
+              "take_pending_unread"):
+    globals()[_name] = _locked(globals()[_name])
+del _name

@@ -244,7 +244,7 @@ def test_a_refused_send_closes_its_check_and_is_never_said_unconfirmed(monkeypat
     said = []
 
     async def dispatch(tag, body):
-        return {"ok": False, "say": "widgets.mensajeria.refusal_which_person", "error": "10 match «raquel»"}
+        return {"ok": False, "say": "widgets.messages.refusal_which_person", "error": "10 match «raquel»"}
 
     async def nothing(*a, **k):
         return None

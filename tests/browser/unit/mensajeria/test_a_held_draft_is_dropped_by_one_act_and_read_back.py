@@ -12,7 +12,8 @@ from __future__ import annotations
 import pytest
 
 from widgets import store as wstore
-from widgets.mensajeria import data, held
+from widgets.mensajeria import data
+from widgets.messages import held
 
 
 @pytest.fixture(autouse=True)

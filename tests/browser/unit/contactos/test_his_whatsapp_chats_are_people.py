@@ -80,7 +80,7 @@ def test_imported_he_is_the_unai_he_talks_to(ct):
     d.store.save(d.WIDGET_ID, db)
     hits = directory.resolve("Unai")
     assert hits[0]["name"] == "Unai Garmendia" and directory.level(hits[0]) >= directory.ACTIVE
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     t = targets.resolve_target({"contact": "Unai Garmendia", "text": "¿has probado Zaelar?"})
     assert t["ok"] is True and t["platform"] == "whatsapp" and t["chatId"] == "100000000000747@lid"
 

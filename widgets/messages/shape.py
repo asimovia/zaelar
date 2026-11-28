@@ -11,9 +11,15 @@ WIDGET_ID = "mensajeria"           # the store's id (its file), not a card: both
 
 
 def _platforms() -> tuple:
-    """The platforms the connectors write into this store, as they declare them."""
-    from connectors.messaging.store import PLATFORMS
-    return tuple(PLATFORMS)
+    """The platforms the connectors write into this store, as they declare them — the card-less path only (a card
+    passes its own). Unreadable: () — the stored shape stands and nothing raises into a card's view."""
+    try:
+        from connectors.messaging.store import PLATFORMS
+        return tuple(PLATFORMS)
+    except Exception as e:  # noqa: BLE001
+        import logging
+        logging.getLogger("zaelar.widgets.messages").warning(f"shape: the connectors' platforms unreadable: {e!r}")
+        return ()
 
 
 def _empty() -> dict:
@@ -76,6 +82,12 @@ def _drop_feeds(db: dict) -> None:
     from connectors.messaging.ingest import is_feed
     db["threads"] = {k: t for k, t in db["threads"].items() if not is_feed(str(k).partition("|")[2])}
     db["items"] = [it for it in db["items"] if not (isinstance(it, dict) and is_feed(it.get("chatId")))]
+
+
+def chat_row(db: dict, platform: str, chat_id) -> dict | None:
+    """The connector's index row of one chat, or None."""
+    r = (((db.get("chat_index") or {}).get(platform) or {}).get("rows") or {}).get(str(chat_id))
+    return dict(r) if isinstance(r, dict) else None
 
 
 def _renumber(items: list) -> list:

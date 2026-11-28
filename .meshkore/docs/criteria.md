@@ -300,7 +300,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  words named the person: it is asked, once, at its exit (CRIT-T2b),. — since 2026-09-29 ·
  The question names the person as he knows her (`directory.shown_as`) and the card carries its row's title
  (`asker.title_of`) — never a raw id, never «a process» (V2-886 D5). —
- nodes 2.730, 2.1691 · `nucleo/acts/message.py` (`asked_if_leaving`), `widgets/mensajeria/outbound/`,
+ nodes 2.730, 2.1691 · `nucleo/acts/message.py` (`asked_if_leaving`), `widgets/messages/outbound/`,
  `nucleo/request/consent_ask.py::declared_answer`.
 - **CRIT-C6 · An action does not manufacture permission for its own side effects**; the confirm gate asks
  SOMEONE, and its «yes» returns to the click it stopped. — since 2026-09-18 · nodes 4.21.
@@ -315,7 +315,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  that channel only, and his yes never clears his own «ask» rule for that class (`nucleo/consent.decide`). The
  confirmed act owes its declared end state (`send_draft.done_when`: a sent row for that recipient), so «confirmed» and
  «done» are judged apart. — since 2026-10-26 (rewritten 2026-11-21, INI-078 L1) · nodes 2.806, 2.807 ·
- `widgets/mensajeria/held.py`, `nucleo/consent.decide`.
+ `widgets/messages/held.py`, `nucleo/consent.decide`.
 - **CRIT-C10 · Every act that reaches the real world reads ONE door, and his rules override its defaults.** A widget's
  act through `frontend.action_verdict`; a cluster message, an errand's reply and a worker's click through
  `consent.decide_act(class, channel)` — `messaging.send_new@<channel>`, `web.commit`, `payment.authorize`, defaults
@@ -574,7 +574,7 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-K37 · A conversation is named by his contacts first, through one resolver.** `directory.namer`: the contact holding the conversation, then the contact whose phone (a phone JID only) or address its id carries — unique, or nobody — then the platform's own display name, then the bare id; applied once to the whole messaging view and to the voice lookup. His own downloaded media plays in the thread like what he receives (`store.with_media`, both doors). — since 2026-10-27 · nodes 4.306, 4.307 · `widgets/directory.py`, `widgets/messages/names.py`, `connectors/messaging/store/`.
 - **CRIT-K38 · A header that stays put is not in the scroller.** A card's own fixed band (title, sub-header, tab bar) is a `flex:none` child of a root that fills the card, and ONE region below it scrolls, starting at the band's bottom edge — never `position:sticky` against the card's padded scroller, whose inset is a window the content scrolls through. That region declares itself (`data-hb-scroller`) and both hosts' `ctx.top`/`ctx.scroll` move it (else the card's own scroller); a data repaint keeps its offset. — since 2026-10-27 · nodes 4.309 · `widgets/results/widget.js`, `frontend/app/widgets/desktop.js` (`_scrollerOf`), `frontend/mobile/app/shell/Deck.js` (`scrollerOf`).
 - **CRIT-K39 · An app's page says only what its manifest declares, on the desk and on the phone alike.** The launcher lists the catalogue the Apps tab reads (System · Custom) and shows the selected app's page, built ONCE (`apps-catalog.js`) for both shells. Desk: the rail's corner icon opens a window; one click shows the page, a double click or «Open» opens the app and closes the window. Phone: an «Apps» entry in the ☰ menu; a tap shows the page (no double click on touch), «Open» opens the app on the deck and closes the menu; every control ≥ 44px. Opening is `hb:open-card`, which both hosts (desktop.js, Deck.js) listen on. The page is `/widgets/<id>/about`: owner, created, licence, what it does (`widgets.<id>.about` in his language, else the manifest `description`) and the live connectors serving its declared `connector_families` (read with `serves`); a field the manifest does not declare is absent, never a placeholder. — since 2026-10-27 · nodes 4.315, 4.316, 4.317 · `widgets/about.py`, `frontend/app/components/apps-catalog.js`, `AppsWindow.js`, `frontend/mobile/app/shell/AppsPane.js`.
-- **CRIT-K24 · A message to someone has ONE body: its held row.** An action that writes free text on a card declares the field (`text_field`); a card that holds outbound messages declares `claims_text` and answers `claim_text(text, title)`. At the one door (the turn's data door and `server_api._dispatch`) a text that is a version of a held draft — most of its content, or a good part of it while naming the draft's own recipient address; overlap measured, no word read for its meaning — is written to that row (`save_draft`), the draft card comes up through the canvas door, and the redirect is on the timeline. A document that only mentions the address stays a document. — since 2026-10-26 · nodes 4.281 · `widgets/text_home.py`, `widgets/mensajeria/held.py`.
+- **CRIT-K24 · A message to someone has ONE body: its held row.** An action that writes free text on a card declares the field (`text_field`); a card that holds outbound messages declares `claims_text` and answers `claim_text(text, title)`. At the one door (the turn's data door and `server_api._dispatch`) a text that is a version of a held draft — most of its content, or a good part of it while naming the draft's own recipient address; overlap measured, no word read for its meaning — is written to that row (`save_draft`), the draft card comes up through the canvas door, and the redirect is on the timeline. A document that only mentions the address stays a document. — since 2026-10-26 · nodes 4.281 · `widgets/text_home.py`, `widgets/messages/held.py`.
 - **CRIT-K25 · A held draft is part of the agent's state while it exists, whichever cards are open.** It reaches the prompt from ONE source, its pending-work row (`pending_rows` → `nucleo/pending_work.py`): recipient, subject, a bounded excerpt and the actions that act on it (`open_draft` / `draft` / `send_draft` / `discard_draft`, only those the card declares) with the payload that names it. The card's digest does not repeat it. — since 2026-10-26 · nodes 4.282 · `nucleo/pending_work.py`, `widgets/mensajeria/data.py`.
 - **CRIT-K26 · A worker never runs the operator's own controls of a card.** An action a widget declares
  `"worker": false` (its view navigation and settings) is DENIED to a Brain Worker at its one door
@@ -1108,7 +1108,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  (`directory.asked`/`answered`). A person named by who they are to him is looked up by the declared relation, never
  by a label in a name; the default channel is his choice, else the busiest, else a question. The send door (`contactos/who.find`) and the card's search read a name the same way. — since 2026-11-05 ·
  nodes 4.353, 4.354, 4.355, 4.356, 4.617, 2.1501 · `widgets/directory.py`, `widgets/contactos/`,
- `widgets/mensajeria/outbound/targets.py`.
+ `widgets/messages/outbound/targets.py`.
 - **CRIT-M12c · One person is ONE row, whatever source each row came from.** A phone (any the row holds, as its
  last nine digits), an address or a platform account PROVES a person; a name never does (`contactos/identity.py`).
  Two rows sharing one are folded — on every import, on the store's migration (the look back) and after each
@@ -1137,7 +1137,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  is asked, the one in front first. The look back also runs — and is WRITTEN — at every start of the engine, as the
  card's declared start step (`"background": {"on_start": true}`, `widgets/start_steps.py`): idempotent, off the
  loop. — since 2026-11-18 (V2-934) · nodes 4.581, 4.582, 4.583, 2.1811 ·
- `widgets/contactos/identity.py`, `fusion.py`, `person_actions.py`, `widgets/mensajeria/outbound/in_front.py`,
+ `widgets/contactos/identity.py`, `fusion.py`, `person_actions.py`, `widgets/messages/outbound/in_front.py`,
  `connectors/whatsapp/`.
 - **CRIT-M12d · The messaging past is copied inside declared bounds; live is never bounded.** Every message that
  arrives or leaves is archived. The FIRST import of an account is bounded by days AND conversations AND messages

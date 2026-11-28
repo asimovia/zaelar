@@ -17,7 +17,8 @@ import pytest
 from nucleo import consent
 from nucleo.acts import message as held_send
 from widgets import store as wstore
-from widgets.mensajeria import data, held
+from widgets.mensajeria import data
+from widgets.messages import held
 
 
 def _brief(target: str, conf: float, kind: str = "order") -> dict:

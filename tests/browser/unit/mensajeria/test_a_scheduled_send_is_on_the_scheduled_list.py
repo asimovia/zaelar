@@ -64,6 +64,6 @@ def test_the_lists_delete_of_a_send_takes_the_cards_cancel_not_the_cron():
 
 
 def test_disarm_without_the_join_the_send_is_nowhere_on_the_list(card, monkeypatch):
-    from widgets.mensajeria import held
+    from widgets.messages import held
     monkeypatch.setattr(held, "board_rows", lambda db, now=None: [])
     assert ledger.board("scheduled") == [], "the test cannot see the join it claims to read"

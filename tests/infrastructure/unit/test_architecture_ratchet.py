@@ -1783,3 +1783,6 @@ _PACKAGE_CEILINGS["widgets"] += 5       # 2026-11-28 (V2-955 M2a, 4.709): six me
 _TOTAL_MAX += 5      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 6       # 2026-11-28 (V2-955 M2a-2, 4.709): the one store's shape moved to `widgets/messages/shape.py` and its platforms read from the connectors' declaration (`_platforms()`) instead of a literal tuple
 _TOTAL_MAX += 6      # same, measured
+_PACKAGE_CEILINGS["connectors"] += 63   # 2026-11-28 (V2-955 M2a-2, 4.710): the ONE store's read-modify-write door for every connector write (`store._locked`, `mutating`, the upsert's copies made after the lock), and the one reader of a platform's declared abilities (`catalog.abilities`)
+_PACKAGE_CEILINGS["widgets"] += 95       # 2026-11-28 (V2-955 M2a-2, 4.709/4.710): the shared send machinery takes its card as a value (`messages/card.py`), says its words in its own pack (`messages/words.py`), reads what a platform can do from the catalogue (`messages/abilities.py`: the label, a declared address pattern instead of a name), the forward's mailbox files split off (`mensajeria/forward_files.py`), the contract written in data.py's header
+_TOTAL_MAX += 158      # same, measured

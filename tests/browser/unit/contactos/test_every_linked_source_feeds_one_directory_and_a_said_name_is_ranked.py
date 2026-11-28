@@ -261,7 +261,7 @@ def test_the_worker_is_told_it_is_part_of_a_name_and_whom_to_ask_about(people, m
 def test_the_open_conversation_that_shares_part_of_the_name_is_asked_about_first(people, monkeypatch):
     from nucleo.request import send_contact as send_errand
     from widgets.mensajeria import data as md
-    from widgets.mensajeria.outbound import in_front
+    from widgets.messages.outbound import in_front
     monkeypatch.setattr(send_errand, "_in_front", lambda q: {})
     monkeypatch.setattr(md, "load_db", lambda: {})
     monkeypatch.setattr(in_front, "conversation", lambda db: {"platform": "whatsapp", "chatId": JID, "name": "Odile Stone"})

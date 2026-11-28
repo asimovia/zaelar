@@ -97,7 +97,7 @@ def test_mum_is_asked_never_picked_from_a_label_and_then_known(world):
     _put(ct, {"name": "Amiga Mama", "channels": _wa(1)}, {"name": "Francisco Vecino Mama", "channels": _wa(2)},
          {"name": "Carmen López", "channels": _wa(3)})
     asked = _send(ms, contact="mamá", relation="mother", text="ya he hecho el bizum")
-    assert asked["ok"] is False and asked["say"] == "widgets.mensajeria.refusal_who_is_relation"
+    assert asked["ok"] is False and asked["say"] == "widgets.messages.refusal_who_is_relation"
     sent = _send(ms, contact="Carmen López", text="ya he hecho el bizum")
     assert sent["ok"] is True and sent["result"]["learned"]["relation"] == "mother"
     assert _row(ct, "c2")["relation"] == "mother" and _row(ct, "c2")["aliases"] == ["mamá"]
@@ -134,7 +134,7 @@ def test_a_lookup_learns_nothing_only_a_send_does(world):
     ct, ms, _dr = world
     _put(ct, {"name": "Pablo Sabater", "channels": _wa(1)}, {"name": "Pablo Hernandez", "channels": _wa(2)})
     _send(ms, contact="Pablo")
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     assert targets.resolve_target({"contact": "Pablo Sabater", "text": "x"})["ok"] is True
     assert _row(ct, "c0")["aliases"] == [], "the consent rule's read-only lookup is not his answer"
 

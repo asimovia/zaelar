@@ -18,7 +18,7 @@ import pytest
 from i18n import langs
 from nucleo.workers import exit_gate
 from widgets.mensajeria import data as md  # noqa: F401 — the card first (its actions import it back)
-from widgets.mensajeria import held
+from widgets.messages import held
 from widgets.mensajeria.actions import send
 
 LANGS = ("es", "en")
@@ -112,7 +112,7 @@ def test_a_send_that_names_two_people_never_goes_to_one_of_them(two):
 
 @pytest.mark.parametrize("card", LANGS, indirect=True)
 def test_disarm_a_second_name_read_as_decoration_is_seen(two, monkeypatch):
-    from widgets.mensajeria.outbound import several
+    from widgets.messages.outbound import several
     monkeypatch.setattr(several, "others_named", lambda said, hits, d: [])
     got = send._a_send_to("send_to", _to_two(two))
     assert got["ok"] and got["result"]["to"] == "Quinn Ferrer Soler", "the two-people test cannot see Rowan dropped"

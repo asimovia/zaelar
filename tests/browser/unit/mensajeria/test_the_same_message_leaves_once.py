@@ -43,7 +43,7 @@ def test_the_same_message_by_two_acts_is_queued_once_and_the_second_follows_the_
 
 
 def test_other_words_another_chat_or_a_later_moment_are_queued(box):
-    from widgets.mensajeria.outbound import queue
+    from widgets.messages.outbound import queue
     box.apply_action("send_to", {**TO, "text": TEXT})
     assert not box.apply_action("send_to", {**TO, "text": "w_other words"})["result"].get("already_sent")
     assert not box.apply_action("send_to", {"contact": "Quinn", "channel": "email", "text": TEXT})["result"].get("already_sent")
@@ -81,7 +81,7 @@ def test_a_new_message_sent_twice_with_the_draft_screens_button_is_queued_twice(
 
 
 def test_disarmed_the_queue_takes_it_twice(box, monkeypatch):
-    from widgets.mensajeria.outbound import queue
+    from widgets.messages.outbound import queue
     monkeypatch.setattr(queue, "just_sent", lambda *a, **k: None)
     box.apply_action("send_to", {**TO, "text": TEXT})
     box.apply_action("send_to", {**TO, "text": SAME})

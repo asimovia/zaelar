@@ -1,6 +1,6 @@
 """V2-854 F0 · the send door names only people the ACT can reach, and his pick is learned once.
 
-Asked through the messaging card's own resolution (`widgets/mensajeria/outbound/targets.resolve_target`, what
+Asked through the messaging card's own resolution (`widgets/messages/outbound/targets.resolve_target`, what
 `send_to` and `create_group` both go through) on the synthetic directory. The act filters BEFORE the ranking: a mail
 never offers a phone-only contact, a WhatsApp never offers an e-mail-only one, and a person with no phone, no e-mail
 and no channel (unclassified) is never offered for a send at all. Strict xfails name the phase that turns them green.
@@ -13,7 +13,7 @@ F2 = lambda f: f   # V2-854 F2 landed: the baseline reds are green, the marker s
 
 
 def _target(contact: str, channel: str = "") -> dict:
-    from widgets.mensajeria.outbound import targets
+    from widgets.messages.outbound import targets
     return targets.resolve_target({"contact": contact, "channel": channel, "text": "hola"})
 
 
@@ -81,7 +81,7 @@ def test_an_unclassified_namesake_is_never_offered_for_a_send(directory_world, s
 @pytest.mark.parametrize("said", ["Tomeu Bauzà", "noel quill"])
 def test_an_unclassified_person_named_in_full_is_a_missing_fact_never_a_send(directory_world, said):
     t = _target(said, "whatsapp")
-    assert t.get("ok") is False and t.get("say") == "widgets.mensajeria.refusal_no_channel", t
+    assert t.get("ok") is False and t.get("say") == "widgets.messages.refusal_no_channel", t
 
 
 # ── his favorite, by the channel she really has ──────────────────────────────────────────────────────────────────

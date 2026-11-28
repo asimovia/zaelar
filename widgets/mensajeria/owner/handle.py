@@ -109,10 +109,11 @@ class _Handle:
             from .. import mailbox as _mbx
             orders = []
             if not msgstore.nothing_queued("pending_mail"):     # an empty queue in an unchanged file is not re-read
-                db = msgstore.load()
-                orders = _mbx.take_pending(db)
-                if orders:
-                    msgstore.save(db)
+                with msgstore.mutating():
+                    db = msgstore.load()
+                    orders = _mbx.take_pending(db)
+                    if orders:
+                        msgstore.save(db)
             for order in orders:
                 ingest.publish_mailbox_ask(order)
         except Exception as e:  # noqa: BLE001

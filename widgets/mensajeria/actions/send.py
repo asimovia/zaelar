@@ -64,14 +64,14 @@ def _no_reply_say(db: dict) -> str:
     """The same sentence as an i18n key, so a session in any language hears it (`refusal_line.speakable`)."""
     plats = db.get("platforms") or {}
     offline = all(str((plats.get(p) or {}).get("status") or "off") in ("off", "disconnected")
-                  for p in _d._outbound.PLATFORMS)
+                  for p in _d._outbound.platforms())
     return "widgets.mensajeria.refusal_no_conversation" + ("_offline" if offline else "")
 
 
 def _no_reply_target(db: dict) -> str:
     """The sentence a reply that had no message to answer comes back with: what is missing, and the way out."""
     plats = db.get("platforms") or {}
-    off = [_d._outbound.label(p) for p in _d._outbound.PLATFORMS
+    off = [_d._outbound.label(p) for p in _d._outbound.platforms()
            if str((plats.get(p) or {}).get("status") or "off") in ("off", "disconnected")]
     tail = (f" {', '.join(off)} no {'está conectado' if len(off) == 1 else 'están conectados'} — se conectan en "
             f"⚙ Conectores.") if off else ""
@@ -310,7 +310,7 @@ def _a_send_to(action, payload) -> dict:
     if "attach_from" in payload:
         ref = payload.get("attach_from")
         ref = ref if isinstance(ref, dict) else ({"n": ref} if str(ref or "").strip() else {})
-        atts = _d._outbound.attachments_of(db, ref)
+        atts = _d._forward_files.attachments_of(db, ref)
         if not atts:
             return {"ok": False, "error": "no_attachment",
                     "message": _say("no_attachments", "That message has no attachments I can send — open it or tell me which one.")}

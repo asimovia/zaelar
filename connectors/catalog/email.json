@@ -14,5 +14,9 @@
     "gmail",
     "outlook",
     "imap"
-  ]
+  ],
+  "abilities": {
+    "address": "^[^@\\s]+@[^@\\s.]+\\.[^@\\s]+$",
+    "word": "email"
+  }
 }

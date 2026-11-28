@@ -16,7 +16,8 @@ import pytest
 
 from widgets import store as wstore
 from widgets import text_home
-from widgets.mensajeria import data, held
+from widgets.mensajeria import data
+from widgets.messages import held
 
 ES_ORIGINAL = ("Hola,\n\nSomos Zaelar, un asistente de voz que gestiona reservas de restaurante en nombre de sus "
                "usuarios. Queremos solicitar acceso a la API de reservas para integrarnos directamente con vuestra "

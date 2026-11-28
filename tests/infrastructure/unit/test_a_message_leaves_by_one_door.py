@@ -53,8 +53,8 @@ LEAVE = {
     "widgets/agenda/invite.py::_mail_invitation": 1,
 }
 QUEUE = {
-    "widgets/mensajeria/outbound/queue.py::enqueue_reply": 1,      # the queue itself: `pending_reply`
-    "widgets/mensajeria/outbound/queue.py::enqueue": 1,            # the queue itself: `pending_send`
+    "widgets/messages/outbound/queue.py::enqueue_reply": 1,      # the queue itself: `pending_reply`
+    "widgets/messages/outbound/queue.py::enqueue": 1,            # the queue itself: `pending_send`
     "widgets/mensajeria/actions/send.py::_a_reply": 2,
     "widgets/mensajeria/actions/send.py::_a_send_draft": 2,
     "widgets/mensajeria/actions/send.py::_a_send_to": 1,

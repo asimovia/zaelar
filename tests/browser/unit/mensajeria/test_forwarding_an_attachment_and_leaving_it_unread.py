@@ -198,7 +198,7 @@ def test_a_description_finds_the_message_it_describes(box):
                            "senderId": "support@hosting.example", "from": "Soporte de HostCo",
                            "subject": "Your invoice is available", "body": "x"})
     store.save("mensajeria", db)
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     hit = outbound._message_ref(box.load_db(), {"from": "the receipt email from Acme of September 27, 2026"})
     assert hit and hit["messageId"] == "100001", hit
 
@@ -221,7 +221,7 @@ def test_a_description_finds_a_mail_that_only_lives_in_its_thread(box):
         {"id": "100001", "dir": "in", "who": "Acme Cloud", "ts": 1.0,
          "body": "[Asunto: Your receipt from Acme Cloud #1000-0001] Thanks", "media": item["media"]}]}
     store.save("mensajeria", db)
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     hit = outbound._message_ref(box.load_db(), {"from": "Acme Cloud receipt invoice1000-0001"})
     assert hit and hit["messageId"] == "100001", hit
 
@@ -246,7 +246,7 @@ class _Mailbox:
 
 def test_a_mail_on_the_card_without_its_files_gets_them_from_the_mailbox_in_the_turn(box, monkeypatch):
     from widgets import store
-    from widgets.mensajeria import outbound
+    from widgets.mensajeria import forward_files
     db = box.load_db()
     db["items"] = []
     db.setdefault("threads", {})["email|billing@acme-cloud.example"] = {"msgs": [
@@ -257,7 +257,7 @@ def test_a_mail_on_the_card_without_its_files_gets_them_from_the_mailbox_in_the_
     asked = []
     from connectors.email import config as ecfg
     monkeypatch.setattr(ecfg, "mailbox", lambda: _Mailbox(asked))
-    outbound._MAILBOX_FILES.clear()
+    forward_files._MAILBOX_FILES.clear()
     r = box.answer_action("forward", {"from": "Acme Cloud", "contact": "Quinn", "text": "please book it"})
     assert r and r["ok"], r
     r2 = box.apply_action("forward", {"from": "Acme Cloud", "contact": "Quinn", "text": "please book it"})
@@ -271,7 +271,7 @@ def test_a_mail_only_the_archive_knows_is_fetched_by_its_archived_uid(box, monke
     """Nothing on the card at all (a reset, or a list that scrolled past it): the archive row names the chat and the
     UID, and that is enough to bring the files — without a stand-in sender."""
     from widgets import store
-    from widgets.mensajeria import outbound
+    from widgets.mensajeria import forward_files
     from connectors.messaging import archive
     db = box.load_db()
     db["items"] = [{"platform": "email", "chatId": "support@hosting.example", "messageId": "501", "from": "Soporte de HostCo",
@@ -285,7 +285,7 @@ def test_a_mail_only_the_archive_knows_is_fetched_by_its_archived_uid(box, monke
     asked = []
     from connectors.email import config as ecfg
     monkeypatch.setattr(ecfg, "mailbox", lambda: _Mailbox(asked))
-    outbound._MAILBOX_FILES.clear()
+    forward_files._MAILBOX_FILES.clear()
     r = box.answer_action("forward", {"from": "Acme Cloud", "contact": "Quinn", "text": "please book it"})
     assert r and r["ok"], r
     assert asked == [("billing@acme-cloud.example", "100002", 1)]
@@ -296,7 +296,7 @@ def test_two_contacts_with_one_address_are_one_recipient(box):
     contacts with it — «tengo 2 contactos que encajan con contact@example.com». Two names for one mailbox are one
     recipient; asking which costs the turn and changes nothing about where the mail goes."""
     from widgets.contactos import data as cd
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     cd.apply_action("add_contact", {"name": "Andrés Garcia", "email": "quinn@example.com"})
     t = outbound.resolve_target({"contact": "quinn@example.com", "channel": "email", "text": "book it"})
     assert t["ok"] and t["to"] == "quinn@example.com", t
@@ -324,7 +324,7 @@ def _open_acme(box, active_chat):
 
 
 def test_a_description_that_finds_nothing_falls_to_the_open_conversation_of_that_sender(box):
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     _open_acme(box, {"platform": "email", "chatId": "billing@example.invalid"})
     hit = outbound._message_ref(box.load_db(), {"from": "el recibo de Acme"})
     assert hit and hit["messageId"] == "100001", hit
@@ -333,7 +333,7 @@ def test_a_description_that_finds_nothing_falls_to_the_open_conversation_of_that
 
 
 def test_the_open_conversation_of_another_sender_is_never_the_stand_in(box):
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     _open_acme(box, {"platform": "email", "chatId": "support@hosting.example", "name": "Soporte de HostCo"})
     assert outbound._message_ref(box.load_db(), {"from": "el recibo de Acme"}) is None
 

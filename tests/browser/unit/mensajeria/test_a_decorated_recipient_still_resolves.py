@@ -24,7 +24,7 @@ def directory(tmp_path, monkeypatch):
 
 
 def _target(who, **extra):
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     return outbound.resolve_target({"contact": who, "text": "hi", "channel": "telegram", **extra})
 
 
@@ -83,6 +83,6 @@ def test_two_matching_contacts_still_ask_which(tmp_path, monkeypatch):
 
 def test_a_bare_email_reference_is_untouched(directory):
     """An address said out loud is a complete way to reach somebody — the resolver must not mangle it."""
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     t = outbound.resolve_target({"contact": "someone@example.com", "text": "hi", "channel": "email"})
     assert t["ok"] is True and t["platform"] == "email" and t["to"] == "someone@example.com"

@@ -4,7 +4,12 @@
 # connectors/messaging/store.py). The widget is the face; connectors are the engines. One list for all platforms.
 #
 # Widget contract: data.py is stdlib-only plus the `widgets` package for isolation, so it does NOT import
-# `connectors`. It uses `widgets.store` directly on the same file/id as the connector. view_data never raises. The
+# `connectors`. The send machinery and the store's shape are the shared `widgets/messages/` package (V2-955 M2a):
+# on every path that has a card, the platforms are that card's (`widgets/messages/card.Card`); only the card-less
+# path (the core readers, the empty store shape) reads the connectors' declaration, lazily, and an unreadable one
+# leaves the stored shape and never raises into view_data. What a platform can do is read through ONE reader,
+# `connectors/catalog.abilities`, behind `widgets/messages/abilities.of`. It uses `widgets.store` on the same file/id
+# as the connector. view_data never raises. The
 # operator's actions enqueue the key, including `platform`, into `pending_read`; the correct connector drains it and
 # marks the message read in its app. A platform failure does not bring down another platform or voice.
 #
@@ -14,8 +19,9 @@ from .. import store
 from . import chatlist as _chatlist
 from widgets.messages import media as _media
 from widgets.messages import drafts as _drafts
-from . import held as _held
-from . import outbound as _outbound
+from widgets.messages import held as _held
+from widgets.messages import outbound as _outbound
+from . import forward_files as _forward_files
 from widgets.messages import sent as _sent
 from . import groups as _groups
 from widgets.messages import names as _names   # V2-819: one resolver names every conversation the card shows

@@ -1,4 +1,4 @@
-"""widgets/mensajeria/held.py — a send held for the operator's word is a ROW of this card, and so is a send for later.
+"""widgets/messages/held.py — a send held for the operator's word is a ROW of this card, and so is a send for later.
 
 The class this closes: a message he asked to review before it leaves («write it, show it to me, wait for my "send
 it"») had no durable place to wait. It was shown in a document, the draft box of this card knew nothing about it,

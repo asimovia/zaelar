@@ -553,7 +553,7 @@ def board(scope: str = "live", *, show_all: bool = False) -> list[dict]:
                 else _queue().ordered())
     if scope == "scheduled":       # a message for later is his scheduled work too: the queue's own rows (V2-953)
         try:
-            from widgets.mensajeria import data as _md, held as _held
+            from widgets.messages import held as _held, shape as _md
             rows = list(rows) + _held.board_rows(_md.load_db())
         except Exception as e:  # noqa: BLE001 — an unreadable queue costs its rows, never the list
             __import__("logging").getLogger("zaelar.ledger").warning(f"board: scheduled sends unreadable: {e!r}")

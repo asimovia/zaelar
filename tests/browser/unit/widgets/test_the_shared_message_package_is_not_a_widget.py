@@ -27,7 +27,7 @@ def test_the_catalogue_never_lists_the_library():
 
 #: The shared package's size, the row the shape ratchet cannot hold for a folder with no manifest. Only shrinks
 #: unless a later M2 step MOVES code here (and the card it left drops by as much).
-PY_MAX = 992
+PY_MAX = 2059
 
 
 def test_the_shape_ratchet_walks_widgets_only_and_the_library_has_its_own_ceiling():
@@ -43,3 +43,22 @@ def test_the_shared_package_names_no_platform_for_behaviour():
             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
             if _PLATFORM.search(line.split("#", 1)[0])]
     assert len(hits) <= PLATFORM_LITERALS_MAX, f"a platform decided by its name in the shared package: {hits}"
+
+
+def test_every_word_the_shared_package_says_is_in_both_packs():
+    import ast
+    import json
+    keys = set()
+    for py in _PKG.rglob("*.py"):
+        for node in ast.walk(ast.parse(py.read_text(encoding="utf-8"))):
+            if (isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("_say", "say") and node.args
+                    and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
+                keys.add(node.args[0].value)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("widgets.messages."):
+                keys.add(node.value.removeprefix("widgets.messages."))
+    keys.discard("messages")
+    assert len(keys) > 10, keys
+    for lang in ("es", "en"):
+        pack = json.loads((_ENGINE / f"i18n/genesis/{lang}/ui.json").read_text(encoding="utf-8"))
+        missing = sorted(k for k in keys if f"widgets.messages.{k}" not in pack)
+        assert not missing, f"{lang}: {missing}"

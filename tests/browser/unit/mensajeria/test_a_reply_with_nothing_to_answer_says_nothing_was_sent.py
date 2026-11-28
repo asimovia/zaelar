@@ -45,6 +45,6 @@ def test_an_english_session_hears_why_never_the_cards_generic_line(card, monkeyp
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     said = refusal_line.speakable("mensajeria", card.apply_action("reply", {"n": 1, "text": "be there at nine"}))
     assert "nothing was sent" in said and "Connectors" in said, said
-    from widgets.mensajeria import outbound
+    from widgets.messages import outbound
     said = refusal_line.speakable("mensajeria", outbound.resolve_target({"contact": "Marta", "text": "hi"}))
     assert "isn't in your contacts" in said and "nothing was sent" in said, said
