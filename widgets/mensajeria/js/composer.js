@@ -24,6 +24,15 @@ function chatLabel(c, chats){
   return twins ? label + " · " + (c.name || String(c.chatId).split("@")[0]) : label;
 }
 
+// What he is writing moves with the route, at once on screen (the server moves the draft the same way on `open`).
+export function carry(from, to){
+  const a = "c:" + from.platform + ":" + from.chatId, b = "c:" + to.platform + ":" + to.chatId;
+  if(a === b) return;
+  if(a in _draftLocal){ _draftLocal[b] = _draftLocal[a]; delete _draftLocal[a]; }
+  if(a in _draftFiles){ _draftFiles[b] = _draftFiles[a]; delete _draftFiles[a]; }
+  delete _cache[a];
+}
+
 function picker(btn, chats, cur, ctx){
   const pane = btn.closest(".mxthread") || btn.closest(".hb-msg");
   pane.querySelectorAll(".mxdim,.mxpop").forEach(n => n.remove());
@@ -32,7 +41,7 @@ function picker(btn, chats, cur, ctx){
   for(const c of chats){
     const b = pop.appendChild(el("button", "mxmi")); b.append(brand(c.platform), document.createTextNode(chatLabel(c, chats)));
     if(c.platform === cur.platform && String(c.chatId) === String(cur.chatId)) b.appendChild(el("span", "ck")).appendChild(icon("check"));
-    b.onclick = () => { dim.remove(); pop.remove(); ctx.action("open", {platform: c.platform, chatId: c.chatId}); };
+    b.onclick = () => { dim.remove(); pop.remove(); carry(cur, c); ctx.action("open", {platform: c.platform, chatId: c.chatId}); };
   }
   const box = pane.getBoundingClientRect(), r = btn.getBoundingClientRect();
   pop.style.left = Math.max(8, r.left - box.left) + "px"; pop.style.top = Math.max(8, r.top - box.top - pop.offsetHeight - 8) + "px";

@@ -7,7 +7,7 @@ import { el } from "./dom.js";
 import { brand, icon } from "./glyph.js";
 import { avatar } from "./inbox.js";
 import { linkify, mediaBlock, isBareMediaLabel, displayBody } from "./media.js";
-import { composer } from "./composer.js";
+import { carry, composer } from "./composer.js";
 import { filesPane, membersPane } from "./group.js";
 
 // What each conversation last showed, kept for the next tap on its row: it paints at once from here, the card's
@@ -72,8 +72,10 @@ function bubble(m, ctx, pane, ctxAll){
     const items = [["reply", tt("reply", null, "Responder"), () => {
                       S.quote = {platform: m.platform, chatId: m.chatId, from: m.from, body: m.body, id: m.messageId};
                       const a = ctxAll.active;      // a quote leaves by the quoted message's own chat
-                      if(m.chatId != null && a && (a.platform !== m.platform || String(a.chatId) !== String(m.chatId)))
+                      if(m.chatId != null && a && (a.platform !== m.platform || String(a.chatId) !== String(m.chatId))){
+                        carry(a, {platform: m.platform, chatId: m.chatId});
                         ctx.action("open", {platform: m.platform, chatId: m.chatId});
+                      }
                       ctxAll.repaint(); }],
                    ["copy", tt("copy", null, "Copiar"), () => { try{ navigator.clipboard.writeText(String(m.body || "")); }catch(_){} }]];
     if(m.n != null) items.push(["eyeOff", tt("hide_here", null, "Ocultar solo aquí"), () => ctx.action("dismiss", {n: m.n})]);

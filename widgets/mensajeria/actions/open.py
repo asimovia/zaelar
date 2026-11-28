@@ -175,10 +175,30 @@ def _open(db: dict, n, name, payload: dict) -> dict:
     return _open_chat(db, match["platform"], match["chatId"], known=match)
 
 
+def _carry_draft(db: dict, was: dict | None, now: dict) -> None:
+    """Moving the route of ONE person's conversation to her other chat (the composer's chip, a quote) carries what he
+    was writing: the draft — text and files — moves to the newly opened chat and the old chat's is cleared. A move to
+    somebody else's chat carries nothing (V2-955 M3)."""
+    if not was or (was.get("platform"), str(was.get("chatId"))) == (now["platform"], str(now["chatId"])):
+        return
+    from ..views import inbox
+    conv = inbox.of_chat(db, was.get("platform"), was.get("chatId"))
+    if not conv or not any((h["platform"], str(h["chatId"])) == (now["platform"], str(now["chatId"])) for h in conv["chats"]):
+        return
+    drafts = db.get("drafts") or {}
+    old = drafts.pop(_d._drafts.key(was), None)
+    if old and (str(old.get("text") or "").strip() or old.get("files")):
+        moved = {**old, "key": _d._drafts.key(now), "target": {**(old.get("target") or {}), **now}}
+        drafts[moved["key"]] = moved
+        if (db.get("draft") or {}).get("key") == old.get("key"):
+            db["draft"] = moved
+
+
 def _open_chat(db: dict, platform, chat_id, known: dict | None = None) -> dict:
     """Open one conversation by identity; a bare one (no `known` row) must be held or listed, never arbitrary."""
     from widgets.messages import thread as _th
     key_, at = (platform, chat_id), (platform, str(chat_id))
+    _carry_draft(db, db.get("active_chat"), {"platform": platform, "chatId": chat_id})
     db["active_chat"] = {"platform": platform, "chatId": chat_id}
     if _th.window(db, *key_) or any((i.get("platform"), str(i.get("chatId"))) == at for i in db.get("items", [])):
         # Opening IS reading, locally only (the lens dot reads it); marking read in the real app stays `read`.

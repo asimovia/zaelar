@@ -152,3 +152,21 @@ def test_open_by_her_name_and_peek_read_her_whole_conversation(world):
     assert [(m["platform"], m["body"]) for m in got["messages"]] == [
         ("telegram", "te paso el plano"), ("whatsapp", "¿quedamos a las 7?")], got["messages"]
     assert got["platforms"] == ["telegram", "whatsapp"] and got["name"] == "Odile Varga"
+
+
+def test_what_he_wrote_moves_with_the_route(world):
+    """He types with WhatsApp chosen and then picks Telegram: the box keeps his text and files — the draft moves to the
+    chat now open and the old chat's is cleared. An empty box after switching is a lost message."""
+    _people, msgs = world
+    msgs.apply_action("open", {"platform": "whatsapp", "chatId": WA})
+    msgs.apply_action("draft", {"text": "voy para allá", "files": ["up_1_plano.pdf"]})
+    before = msgs.load_db()["drafts"]
+    assert any(d.get("text") == "voy para allá" for d in before.values()), before
+    msgs.apply_action("open", {"platform": "telegram", "chatId": TG})              # the route chip
+    drafts = msgs.load_db()["drafts"]
+    tg = [d for d in drafts.values() if (d.get("target") or {}).get("platform") == "telegram"]
+    assert len(tg) == 1 and tg[0]["text"] == "voy para allá" and tg[0]["files"] == ["up_1_plano.pdf"], drafts
+    assert not [d for d in drafts.values() if (d.get("target") or {}).get("platform") == "whatsapp"], drafts
+    assert f"c:telegram:{TG}" in drafts, list(drafts)
+    msgs.apply_action("open", {"platform": "whatsapp", "chatId": "g1"})            # somebody else's chat: nothing moves
+    assert f"c:telegram:{TG}" in msgs.load_db()["drafts"]
