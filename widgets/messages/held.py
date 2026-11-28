@@ -31,6 +31,30 @@ from .words import say as _say
 logger = logging.getLogger("zaelar.mensajeria.held")
 
 
+#: The furthest ahead the card's own «Programar» may hold a send. A bound on a consequence: an order parked for months
+#: is a forgotten order.
+MAX_AHEAD_S = 30 * 86400
+
+
+def when(payload: dict, now: float | None = None) -> tuple[float, str]:
+    """`(epoch, "")` for the card's OWN send asked for later (its composer's «Programar», V2-955 M4), `(0.0, "")` for
+    now, `(0.0, error)` when the time cannot be read. Read only on the card's own Send: whatever the model asks for
+    later is a task for later (`nucleo/circuit/later.py`, V2-953 #6) and no act of this card reads a time for it."""
+    now = float(now if now is not None else time.time())
+    at = payload.get("at")
+    if at in (None, ""):
+        return 0.0, ""
+    try:
+        ts = datetime.fromisoformat(str(at).strip()).timestamp()
+    except (TypeError, ValueError):
+        return 0.0, "bad_time"
+    if ts <= now + 5:
+        return 0.0, ""
+    if ts - now > MAX_AHEAD_S:
+        return 0.0, "too_far"
+    return ts, ""
+
+
 def _fold(v) -> str:
     t = unicodedata.normalize("NFKD", str(v or "").lower())
     return "".join(c for c in t if not unicodedata.combining(c)).strip()

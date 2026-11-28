@@ -65,8 +65,9 @@ def check(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
     return target, None
 
 
-def send(payload: dict) -> dict:
-    """Queue the card's send and open its outbox row; a refusal settles the row at once, with the reason."""
+def send(payload: dict, not_before: float = 0.0) -> dict:
+    """Queue the card's send and open its outbox row; a refusal settles the row at once, with the reason. `not_before`:
+    the time its composer's «Programar» asked for (`held.when`, the card's own button only)."""
     db = _d.load_db()
     ref = str(payload.get("ref") or "").strip()
     target, refusal = check(db, payload)
@@ -84,7 +85,7 @@ def send(payload: dict) -> dict:
     reply_all = bool(payload.get("reply_all"))
     cc = [str(a) for a in (target.get("recipients") or []) if str(a).strip()] if reply_all else []
     try:
-        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=True)
+        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=True, not_before=not_before)
     except _d._outbound.Held as held:       # held at the exit: the row is settled with the reason, his text stays
         refusal = _d._outbound.lane.refusal(held.why)
         _sent.outbox_settle(db, ref, False, refusal["message"])
@@ -95,7 +96,7 @@ def send(payload: dict) -> dict:
     _d._drafts.forget(db, _d._drafts.key(target))
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "ref": ref, "to": target.get("senderId") or target.get("chatId"), "text": text,
-            "attachments": len(files)}
+            "attachments": len(files), **({"scheduled_for": not_before} if not_before else {})}
 
 
 def answer_action(action: str, payload: dict | None = None) -> dict | None:
