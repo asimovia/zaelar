@@ -222,6 +222,8 @@ export const memoryViewer = (path, params = {}) => {
 
 // ---- proactive tasks/reminders (loop orquestador propio, nucleo/pulse/scheduler.py) ----
 export const cronAction = (action, ref) => postJSON("/api/cron/" + action, { ref }).then(json).catch(() => ({ ok: false }));
+// One act of a card through the door its own buttons take (`POST /widgets/{id}/action`).
+export const widgetAct = (wid, action, payload) => postJSON(`/widgets/${wid}/action`, { action, payload }).then(json).catch(() => ({ ok: false }));
 
 // ---- el TABLERO DE PROCESOS (V2-728 · V2-744) — «ver resultados» de un proceso terminado ----
 // The board itself is fetched by `core/store.js` (it owns the four scopes and the ⚙ switch); this is the one

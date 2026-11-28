@@ -1769,3 +1769,6 @@ _PACKAGE_CEILINGS["nucleo/pulse"] += 7   # same: one more deadline reader (`dead
 _TOTAL_MAX += 20     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 32    # 2026-11-28 (V2-953 #4, 4.702): the video feed's «Para ti» keeps out the creator's own channels and another alphabet, a quiet channel still shows two of its uploads, an unknown name keeps the refresh pending, «Borrar historial»
 _TOTAL_MAX += 32     # 2026-11-28 (V2-953 #4, 4.702): the video feed's «Para ti» keeps out the creator's own channels and another alphabet, a quiet channel still shows two of its uploads, an unknown name keeps the refresh pending, «Borrar historial»
+_PACKAGE_CEILINGS["widgets"] += 10       # 2026-11-28 (V2-953, 4.706): a message for later on his «Scheduled» list — the queue's rows (`held.board_rows`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 6  # same: the list reads them (`ledger.board("scheduled")`)
+_TOTAL_MAX += 16     # same, measured
