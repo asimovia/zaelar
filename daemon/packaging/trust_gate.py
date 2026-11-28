@@ -19,7 +19,8 @@ WHAT IT REQUIRES
   macos     each `Zaelar-*.zip`: the app's code signature is valid, by "Developer ID Application" of the expected
             Team ID (`APPLE_TEAM_ID`), with the hardened runtime; its notarization ticket is stapled; Gatekeeper
             accepts it as "Notarized Developer ID". Each `Zaelar-*.pkg`: signed by "Developer ID Installer" of that
-            Team ID, stapled, accepted by Gatekeeper for install.
+            Team ID, stapled, accepted by Gatekeeper for install. And `verify_manifest.js` — what `get.sh` runs — under
+            the real `osascript`: the manifest verifies, the same manifest with one byte changed is refused.
   windows   each `.exe`: `signtool verify /pa /tw` (a trusted chain AND a timestamp, so it stays valid after the
             certificate expires). With no `.exe` there is nothing to verify: the `release` part already refused an
             unsigned one, and the withholding is printed.
@@ -171,10 +172,33 @@ def _check_pkg(pkg: Path, team: str) -> list[str]:
     return fails
 
 
+def check_js_verifier(d: Path) -> list[str]:
+    """What `get.sh` runs on a Mac without minisign, run here under the REAL `osascript`: the release's manifest must
+    verify with the committed key, and the same manifest with one byte changed must be refused."""
+    data, sig = d / shape.MANIFEST_NAME, d / shape.SIGNATURE_NAME
+    if not (data.is_file() and sig.is_file()):
+        return [f"{shape.MANIFEST_NAME}: no signed manifest for get.sh's verifier to check"]
+    key = _HERE.parent / "update" / "PUBLIC_KEY"
+    js = ["osascript", "-l", "JavaScript", str(_HERE / "verify_manifest.js"), str(key)]
+    code, out = _run(js + [str(data), str(sig)])
+    if code:
+        return [f"verify_manifest.js under osascript refuses the release manifest\n{out}"]
+    with tempfile.TemporaryDirectory() as tmp:
+        altered = Path(tmp) / data.name
+        raw = bytearray(data.read_bytes())
+        raw[len(raw) // 2] ^= 0x01
+        altered.write_bytes(bytes(raw))
+        code, out = _run(js + [str(altered), str(sig)])
+        if code == 0:
+            return ["verify_manifest.js under osascript ACCEPTS a manifest with one byte changed"]
+    print("ok   get.sh's verifier (osascript): the manifest verifies, one changed byte is refused")
+    return []
+
+
 def check_macos(d: Path, team: str) -> list[str]:
     if not team:
         return ["APPLE_TEAM_ID is not set: the expected publisher cannot be checked"]
-    fails = []
+    fails = check_js_verifier(d)
     for mac in MAC_BUILDS:
         z, pkg = d / f"Zaelar-{mac}.zip", d / f"Zaelar-{mac}.pkg"
         if not z.is_file():

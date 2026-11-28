@@ -69,6 +69,16 @@ def test_the_committed_key_is_the_production_key():
     assert key.key_id != old_dev.key_id, "the old development key's secret is lost: nothing it verifies can be signed"
 
 
+def test_installed_daemons_also_trust_the_offline_spare_key():
+    """The development key's secret was lost once and stranded every install that pinned it. From then on every
+    daemon ships TWO public keys: the CI key and a spare whose secret never touches CI."""
+    from daemon.update import public_keys
+    ids = [k.key_id_hex for k in public_keys()]
+    assert ids == ["A7112703E897A41B", "7573F8B1BFB60A5A"], ids
+    spare = (ENGINE / "daemon" / "update" / "SPARE_KEY").read_text(encoding="utf-8")
+    assert len([ln for ln in spare.splitlines() if ln.strip()]) == 2 and "secret" not in spare.lower()
+
+
 # ── the release part ──────────────────────────────────────────────────────────────────────────────────────────
 
 def _release(tmp: Path, sec: Path | None, exe: bytes | None = None, corrupt: bool = False) -> Path:
@@ -141,6 +151,18 @@ def test_the_gate_exits_non_zero_when_red(tmp_path):
     out = subprocess.run([sys.executable, str(PACKAGING / "trust_gate.py"), "release", str(tmp_path), "--tag", TAG],
                          capture_output=True, text=True, cwd=ENGINE)
     assert out.returncode == 1 and "RED" in out.stdout
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or not shutil.which("osascript"), reason="macOS only")
+def test_the_macos_gate_runs_get_sh_verifier_under_the_real_osascript(tmp_path, monkeypatch):
+    pub, sec = _keypair(tmp_path)
+    g = _gate()
+    d = _release(tmp_path, sec)
+    real_run = g._run
+    monkeypatch.setattr(g, "_run", lambda cmd: real_run([str(pub) if c.endswith("PUBLIC_KEY") else c for c in cmd]))
+    assert g.check_js_verifier(d) == []
+    (d / "update-manifest.json.minisig").unlink()
+    assert g.check_js_verifier(d) != []
 
 
 # ── the JavaScript verifier get.sh uses ───────────────────────────────────────────────────────────────────────

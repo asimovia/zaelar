@@ -584,7 +584,9 @@ key is a DEVELOPMENT key: it is rotated (new pair, new `PUBLIC_KEY`, new secret)
 **The key.** `daemon/update/PUBLIC_KEY` is the production key `A7112703E897A41B` since 2026-11-28. Daemons released
 before it (0.3.0, 0.4.0) pinned a development key whose secret no longer exists, so they can never verify a manifest:
 they are updated once by reinstalling, and every daemon from the first release signed with this key onwards updates
-itself.
+itself. Every daemon also trusts `daemon/update/SPARE_KEY` (`7573F8B1BFB60A5A`), whose secret never touches CI and
+is kept offline: if the CI key is lost or leaked, a manifest signed with the spare still reaches every install and
+announces the next key through `next_key`.
 
 ⚠️ **Not verified live:** the first release signed with the production key is the first real run,
 the macOS swap + `kickstart` was exercised on fake bundles only, and the Windows rename dance only as file
