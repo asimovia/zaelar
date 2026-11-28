@@ -46,6 +46,18 @@ def test_its_cancel_takes_it_out_of_the_queue_and_off_the_list(card):
     assert ledger.board("scheduled") == [] and not md.load_db().get("pending_send")
 
 
+def test_its_outbox_row_ends_cancelled_so_nobody_waits_on_it(card):
+    md, _ = card
+    from widgets.mensajeria import sent
+    db = md.load_db()
+    sent.outbox_open(db, "r-1", {"platform": "whatsapp", "to": "+34600000003", "name": "Quinn Ferrer Soler"}, "w_on my way")
+    from widgets import store
+    store.save(md.WIDGET_ID, db)
+    md.apply_action("cancel_send", {"ref": "r-1"})
+    row = next(r for r in md.load_db().get("outbox") or [] if r.get("ref") == "r-1")
+    assert (row["state"], row["reason"]) == ("failed", "cancelled")
+
+
 def test_the_lists_delete_of_a_send_takes_the_cards_cancel_not_the_cron():
     src = (ENGINE / "frontend/app/services/procesos-bridge.js").read_text()
     assert 'startsWith("send:")' in src and '"cancel_send"' in src
