@@ -490,6 +490,12 @@
       "desc": "(interno, el botón «Marcar como visto» del reproductor y de cada fila) marca un vídeo como visto, o como no visto con on=false; SIN vídeo = el del reproductor",
       "payload": {"videoId": "id del vídeo; vacío = el del reproductor", "on": "bool opcional: false = quitar la marca de visto"}
     },
+    "filter_feed": {
+      "internal": true,
+      "instant": "internal: the card's own bookkeeping, never an act he is told is done",
+      "desc": "(interno, la tira de canales de Inicio) deja Inicio en los vídeos de UN canal que sigue; vacío = todos",
+      "payload": {"channel_id": "id del canal (UC…) o vacío"}
+    },
     "dismiss_related": {
       "internal": true,
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
@@ -1017,7 +1023,8 @@
       "refresh_feed",
       "player_progress",
       "dismiss_related",
-      "mark_watched"
+      "mark_watched",
+      "filter_feed"
     ]
   }
 }

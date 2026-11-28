@@ -162,3 +162,16 @@ def test_a_wide_card_counts_calendar_days_under_its_week_head(_browser):
     got = page.evaluate("() => [document.querySelector('.hb-yt-dayh').textContent, document.querySelector('.hb-yt-imeta').textContent]")
     page.context.close()
     assert got[0] == "Esta semana" and "2 days ago" in got[1], got
+
+
+def test_the_channel_strip_is_a_declared_act_and_the_store_keeps_the_channel(phone, db):
+    hf.rebuild(db)
+    assert hf.apply("filter_feed", {"channel_id": _B}, db)["feed_channel"] == _B
+    assert hf.apply("filter_feed", {"channel_id": "UCnotfollowed000000000000"}, db)["feed_channel"] == "", "only his own"
+    _mount(phone, _feed_data())
+    phone.tap(".hb-yt-chpick")
+    assert phone.evaluate("window.__calls")[-1] == ["filter_feed", {"channel_id": _A}]
+    _mount(phone, _feed_data(feed_channel=_A, feed=[dict(r, channel_id=_B) if r["title"] == "Clip 2" else r
+                                                    for r in _feed_data()["feed"]]))
+    titles = phone.eval_on_selector_all(".hb-yt-home .hb-yt-ititle", "els => els.map(e => e.textContent)")
+    assert titles == ["Clip 0", "Clip 1"], titles

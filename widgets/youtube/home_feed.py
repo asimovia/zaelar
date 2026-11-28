@@ -35,7 +35,7 @@ _WATCH_MAX = 600
 def seed_fields() -> dict:
     return {"feed": [], "related_feed": [], "related_channels": [], "feed_channels": [], "feed_at": 0,
             "account_channels": [], "account_channels_at": 0, "related_dismissed": [],
-            "watch": {}}
+            "watch": {}, "feed_channel": ""}
 
 
 # ── which channels ──────────────────────────────────────────────────────────────────────────────────────────
@@ -237,16 +237,16 @@ def watch_for(db: dict, out: dict) -> dict:
 def apply(action: str, p: dict, db: dict) -> "dict | None":
     if action == "refresh_feed":
         return refresh(db, force=bool(p.get("force")))
-    if action == "player_progress":
-        r = progress(db, p)
+    if action in ("player_progress", "mark_watched"):    # the player's clock, or his tap on «Mark as watched»
+        on = p.get("on") is not False and str(p.get("on")).lower() != "false"
+        r = progress(db, p) if action == "player_progress" else mark(db, p, on)
         if r.get("ok"):
             store.save(WID, db)
         return r
-    if action == "mark_watched":
-        r = mark(db, p, p.get("on") is not False and str(p.get("on")).lower() != "false")
-        if r.get("ok"):
-            store.save(WID, db)
-        return r
+    if action == "filter_feed":                          # the channel Inicio is kept to; "" = all of them
+        db["feed_channel"] = next((s["id"] for s in _subs(db) if s["id"] == str(p.get("channel_id") or "").strip()), "")
+        store.save(WID, db)
+        return {"ok": True, "feed_channel": db["feed_channel"]}
     if action == "dismiss_related":
         cid = str(p.get("id") or p.get("channel_id") or "").strip()
         if not cid:
