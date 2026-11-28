@@ -46,7 +46,7 @@ def test_a_photo_picked_in_the_card_goes_by_whatsapp_and_alone_is_a_message(box)
 
 def test_a_name_can_never_point_outside_the_widget_dir(box, tmp_path):
     from widgets import store
-    from widgets.mensajeria import media
+    from widgets.messages import media
     outside = tmp_path / "secret.txt"
     outside.write_text("x")
     folder = store.data_dir("mensajeria")

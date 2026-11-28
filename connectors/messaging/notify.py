@@ -24,7 +24,7 @@ def deserving(verdicts: list[dict]) -> list[dict]:
 
     A policy read that fails degrades to DEFAULT, which is silence — deliberately: the setting a broken store
     must not resurrect is the one that talks."""
-    from widgets.mensajeria import policy as _policy
+    from widgets.messages import policy as _policy
     try:
         from connectors.messaging import store as msg_store
         db = msg_store.load()
@@ -68,7 +68,7 @@ async def announce(platform_label: str, new_items: list[dict]) -> None:
     now = time.time()
     # Only if there is room (anti-spam), something is urgent or addressed to the operator, AND the connector's
     # policy allows speech (V2-532).
-    from widgets.mensajeria import policy as _policy
+    from widgets.messages import policy as _policy
     try:
         _pol = _policy.policy_for(db, (new_items[0].get("platform") or "?"))
     except Exception:

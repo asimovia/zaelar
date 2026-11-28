@@ -284,7 +284,7 @@ def _a_send_draft(action, payload, typed: bool = False) -> dict:
 def _held(db: dict, ref: str, target: dict, text: str, why: str) -> dict:
     """A send the exit held: the order its ref names is settled with the reason (as the card's own Send does), so
     whoever follows that ref reads «not sent» at once — never a receipt that cannot come."""
-    from .. import sent as _sent
+    from widgets.messages import sent as _sent
     refusal = _d._outbound.lane.refusal(why)
     if ref:
         _sent.outbox_queue(db, ref, str(target.get("platform") or ""), target.get("chatId") or target.get("to") or "",

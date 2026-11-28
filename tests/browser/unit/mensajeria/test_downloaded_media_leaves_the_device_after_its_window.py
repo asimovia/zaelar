@@ -1,4 +1,4 @@
-"""Downloaded media leaves this device after the operator's window (widgets/mensajeria/media.py).
+"""Downloaded media leaves this device after the operator's window (widgets/messages/media.py).
 
 Every picture, video, voice note and attachment the connectors downloaded was kept forever, flat in the widget's
 data dir — measured on a working install: 4,417 files, 5.4 GB, copies of what is still on the phone. The window
@@ -13,7 +13,8 @@ import time
 import pytest
 
 from widgets import store as wstore
-from widgets.mensajeria import data, media
+from widgets.mensajeria import data
+from widgets.messages import media
 
 
 @pytest.fixture(autouse=True)

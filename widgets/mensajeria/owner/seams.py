@@ -43,7 +43,7 @@ def _origin(m: dict) -> tuple[str, str | None]:
 def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False) -> None:
     """Settle the card's outbox row for the send `ref` (V2-819). Never raises: bookkeeping is not the send."""
     try:
-        from .. import sent as _sent
+        from widgets.messages import sent as _sent
         db = msgstore.load()
         if _sent.outbox_settle(db, ref, ok, reason, retried=retried):
             msgstore.save(db)
@@ -54,7 +54,7 @@ def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False) -> None:
 def _settle_gone(ref, platform: str, chat_ids) -> None:
     """Cross the chats a connector says are gone off the outbox row of the order `ref`. Never raises."""
     try:
-        from .. import sent as _sent
+        from widgets.messages import sent as _sent
         db = msgstore.load()
         if _sent.outbox_gone(db, ref, platform, chat_ids):
             msgstore.save(db)
@@ -65,7 +65,7 @@ def _settle_gone(ref, platform: str, chat_ids) -> None:
 def _record_left(ev: dict) -> None:
     """The body a send of this card LEFT with (V2-807), on the timeline (`sent.left_event`): what was sent is
     then read from the record, never rebuilt from the conversation that wrote it."""
-    from .. import sent as _sent
+    from widgets.messages import sent as _sent
     rec = _sent.left_event(ev)
     if rec is None:
         return
@@ -82,7 +82,7 @@ def _offer_after_failure(ev: dict) -> list[str]:
     [] when the order names no known contact, or none of the contact's other channels is connected. Never raises."""
     try:
         from widgets import directory
-        from .. import sent as _sent
+        from widgets.messages import sent as _sent
         from ..outbound import targets
         ev = ev if isinstance(ev, dict) else {}
         plat = str(ev.get("platform") or "").strip().lower()

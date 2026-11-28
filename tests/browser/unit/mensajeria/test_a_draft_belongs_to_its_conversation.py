@@ -15,7 +15,8 @@ import pytest
 
 from connectors.email import mailbox
 from widgets import store as wstore
-from widgets.mensajeria import data, drafts as mdrafts
+from widgets.mensajeria import data
+from widgets.messages import drafts as mdrafts
 
 
 @pytest.fixture(autouse=True)

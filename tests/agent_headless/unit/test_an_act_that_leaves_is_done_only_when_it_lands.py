@@ -45,7 +45,7 @@ class _Sent:
 
     def __init__(self, monkeypatch, rows=()):
         from widgets import rows as R
-        from widgets.mensajeria import sent as _sent
+        from widgets.messages import sent as _sent
         self.rows = [dict(r) for r in rows]
         self.db: dict = {"outbox": []}
         self._sent = _sent

@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 import time
 
+from widgets.messages import thread as _th
+
 from ..words import say as _say
 from . import several as _several
 
@@ -203,7 +205,7 @@ def resolve_target(payload: dict | None = None) -> dict:
     cid = str(payload.get("contact_id") or "").strip()
     chat = str(payload.get("chat_id") or "").strip()
     if chat and want and not cid:    # a conversation already chosen by its id: that chat, as it is —
-        from .. import chatlist, data as _md, thread as _th    # only when the card knows it on THAT platform
+        from .. import chatlist, data as _md    # only when the card knows it on THAT platform
         db = _md.load_db()
         known = chatlist.row(db, want, chat) or _th._thread(db, want, chat, create=False) or any(
             str(it.get("platform")) == want and str(it.get("chatId")) == chat for it in db.get("items") or [])
@@ -315,7 +317,7 @@ def describe(payload: dict | None = None) -> dict:
 def _message_ref(db: dict, ref: dict) -> dict | None:
     """ONE message the operator points at: `n` of the list on screen, a `messageId`, or — with neither — the
     last message received in the conversation that is OPEN (what «this email» means). Its item or thread row."""
-    from .. import data as _d, thread as _th
+    from .. import data as _d
     ref = ref if isinstance(ref, dict) else {}
     n, mid = ref.get("n"), str(ref.get("messageId") or "").strip()
     who = str(ref.get("from") or "").strip().lower()

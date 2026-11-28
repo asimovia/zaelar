@@ -23,7 +23,7 @@ from connectors.messaging import ingest
 from connectors.whatsapp import client
 from connectors.whatsapp import service as wa
 from connectors.whatsapp.service import outbound
-from widgets.mensajeria import sent
+from widgets.messages import sent
 
 LID = "112233445566@lid"
 ORDER = {"ref": "s-9", "platform": "whatsapp", "to": "+34 600 000 020", "chatId": LID, "name": "Olga Ferrer",

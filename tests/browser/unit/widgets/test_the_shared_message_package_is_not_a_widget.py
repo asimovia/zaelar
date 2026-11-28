@@ -1,0 +1,45 @@
+"""`widgets/messages/` is a library both message cards share, never a widget of its own (V2-955 M2).
+
+It is the first folder under `widgets/` with no manifest that is not `_data`/`_user`, so every reader that walks the
+widgets folder must keep it out: the catalogue the brain and the canvas read, and the shape ratchet's own list. And
+the shared piece decides nothing by a platform's NAME — the cards hand it their platforms and their declared
+abilities — so the quoted platform names left in it only go down, to zero by the end of the split (M2c).
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+_ENGINE = Path(__file__).resolve().parents[4]
+_PKG = _ENGINE / "widgets" / "messages"
+
+#: Quoted platform names still deciding behaviour inside the shared package. Only shrinks (target 0 at M2c).
+PLATFORM_LITERALS_MAX = 1
+_PLATFORM = re.compile(r"""["'](email|mail|whatsapp|telegram)["']""")
+
+
+def test_the_catalogue_never_lists_the_library():
+    from widgets import runtime
+    ids = {str(w.get("id") or "") for w in runtime.catalog()}
+    assert "mensajeria" in ids, "the walk itself is broken: the messaging card is missing from the catalogue"
+    assert "messages" not in ids
+
+
+#: The shared package's size, the row the shape ratchet cannot hold for a folder with no manifest. Only shrinks
+#: unless a later M2 step MOVES code here (and the card it left drops by as much).
+PY_MAX = 885
+
+
+def test_the_shape_ratchet_walks_widgets_only_and_the_library_has_its_own_ceiling():
+    from tests.browser.unit.widgets import test_every_widget_keeps_its_shape as shape
+    assert "messages" not in shape._widgets()
+    assert not (_PKG / "manifest.json").exists() and not (_PKG / "widget.js").exists()
+    lines = sum(p.read_text(encoding="utf-8").count("\n") + 1 for p in _PKG.rglob("*.py"))
+    assert lines <= PY_MAX, f"widgets/messages grew to {lines} lines (ceiling {PY_MAX})"
+
+
+def test_the_shared_package_names_no_platform_for_behaviour():
+    hits = [f"{p.relative_to(_ENGINE)}:{n}" for p in sorted(_PKG.rglob("*.py"))
+            for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if _PLATFORM.search(line.split("#", 1)[0])]
+    assert len(hits) <= PLATFORM_LITERALS_MAX, f"a platform decided by its name in the shared package: {hits}"

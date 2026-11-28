@@ -11,7 +11,7 @@ put a label on the screen that states something false about the original.
 """
 from __future__ import annotations
 
-from widgets.mensajeria import thread
+from widgets.messages import thread
 
 
 def _mail(**extra):

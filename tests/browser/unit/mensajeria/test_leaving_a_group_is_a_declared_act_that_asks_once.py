@@ -220,7 +220,7 @@ def test_the_gone_echo_removes_the_chats_and_settles_the_row_only_when_every_cha
 
 
 def test_disarmed_without_the_wait_list_the_first_echo_settles_the_whole_order(box, monkeypatch):
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     monkeypatch.setattr(sent, "outbox_wait", lambda db, ref, keys: None)
     ref = box.apply_action("leave_group", {"groups": ["Book club", "Shopping list"]})["result"]["ref"]
     _owner(gone=[{"platform": "whatsapp", "ref": ref, "chatIds": [WA_BOOK]}])._apply_chats_gone()

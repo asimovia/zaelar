@@ -222,7 +222,7 @@ def _file(folder, name, size, age_days):
 
 
 def test_media_over_its_disk_budget_leaves_oldest_first_whatever_the_window(tmp_path):
-    from widgets.mensajeria import media
+    from widgets.messages import media
     folder = str(tmp_path)
     for name, age in (("vid_a.mp4", 5), ("img_b.jpg", 3), ("aud_c.ogg", 1)):
         _file(folder, name, 1000, age)

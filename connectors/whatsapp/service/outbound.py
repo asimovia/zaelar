@@ -77,7 +77,7 @@ def _left(chat_id: str, text: str, files: list, since: float) -> bool:
     (`widgets/mensajeria/sent.rows`, the record a verifier reads) — the phone's echo of a send that did leave lands
     there even when the bridge's answer never came back."""
     try:
-        from widgets.mensajeria import sent as _sent
+        from widgets.messages import sent as _sent
         body = " ".join(str(text or "").split())
         for row in _sent.rows(store.load()):
             if (row.get("platform") == PLATFORM and str(row.get("chatId")) == str(chat_id) and not row.get("queued")

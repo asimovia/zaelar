@@ -18,7 +18,7 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
     alone) lacks it, and it has no pending item to remove. The order that already carried it, when it is not queued
     again (`_same`); None when it was queued."""
     from .. import data as _d
-    from .. import sent as _sent
+    from widgets.messages import sent as _sent
     from . import lane as _lane
     ref = str(ref or "") or new_ref()       # every order names itself, so OUR send is attestable (its outbox row)
     lane = _lane.passes("reply", lane, {"ref": ref, "platform": target.get("platform")})   # held → nothing is queued
@@ -193,7 +193,7 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
         if scheduled:
             order["scheduled"] = True             # V2-800: HE asked for later (not the few seconds of typing on screen)
     db.setdefault("pending_send", []).append(order)
-    from .. import sent as _sent
+    from widgets.messages import sent as _sent
     _sent.outbox_open(db, order["ref"], order, order["text"], not_before=float(not_before or 0))
     return order
 
@@ -235,7 +235,7 @@ def _same(db: dict, typed: bool, ref: str, target: dict, text, attachments) -> d
     """The last step every send shares never queues the same message twice: an order `just_sent` already carried is
     NOT queued — it answers with that order's `ref` and `already_sent`, and its own ref's row follows that order's
     outcome. Else it is remembered, and None. What he `typed` in the card's own box is his to repeat: always queued."""
-    from .. import sent as _sent
+    from widgets.messages import sent as _sent
     dup = None if typed else just_sent(db, target, text, attachments)
     if dup:
         _sent.outbox_same(db, ref, str(dup.get("ref") or ""), target, text)

@@ -129,6 +129,6 @@ def _open_ref(payload: dict) -> tuple:
 def _notify_policy_view(db: dict) -> dict:
     """Effective (normalized) notification policy per platform, for the card and for read_widget. Always the
     full platform set, so a reader never has to guess what an absent entry means."""
-    from ..policy import policy_for
+    from widgets.messages.policy import policy_for
     from .. import data as _d          # `_PLATFORMS` lives with the store shape, not with the views
     return {p: policy_for(db, p) for p in _d._PLATFORMS}

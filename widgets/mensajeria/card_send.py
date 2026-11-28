@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 
 from . import data as _d
-from . import sent as _sent
+from widgets.messages import sent as _sent
 from .words import say as _say
 
 logger = logging.getLogger("zaelar.mensajeria.card_send")

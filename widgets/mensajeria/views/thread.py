@@ -73,7 +73,7 @@ def _chats_named(db: dict, name: str, platform: str = "") -> list:
         return []
     from .. import chatlist as _cl
     from .. import data as _d
-    from .. import names as _names
+    from widgets.messages import names as _names
     listed = [{**r, "platform": p} for p in _cl.LIST_PLATFORMS for r in _cl._rows(db, p)]
     # The names he SEES are the names he says (V2-819): the pools are named by the same resolver as the card.
     for pool in (_names.rows(_group_chats(_d._visible_items(db))), _names.rows(_known_chats(db)), _names.rows(listed)):
@@ -98,7 +98,7 @@ def _thread_view(db: dict, active: dict, pending_here: list) -> list:
     Falls back to the pending items alone when there is no thread yet: the chat must still open."""
     platform, chat_id = active.get("platform"), active.get("chatId")
     try:
-        from .. import thread
+        from widgets.messages import thread
         msgs = thread.window(db, platform, chat_id)
     except Exception:  # noqa: BLE001
         msgs = []
@@ -142,7 +142,7 @@ def _thread_meta(db: dict, active: dict) -> dict | None:
     thread begins there. Carries `can_load_more` — the button only exists where asking makes sense."""
     from .. import data as _d
     try:
-        from .. import thread
+        from widgets.messages import thread
         info = thread.meta(db, active.get("platform"), active.get("chatId"))
     except Exception:  # noqa: BLE001
         return None
@@ -173,7 +173,7 @@ def _peek_answer(payload: dict) -> dict:
         return {"ok": False,
                 "error": "no sé qué conversación leer — vuelve a llamar a peek con `name` (como aparece en la "
                          "lista) o con la conversación ya abierta"}
-    from .. import thread as _th
+    from widgets.messages import thread as _th
     platform, chat_id = hit.get("platform"), hit.get("chatId")
     msgs = _th.window(db, platform, chat_id)
     if not msgs:

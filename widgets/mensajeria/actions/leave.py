@@ -150,7 +150,7 @@ def _a_leave_group(action, payload) -> dict:
     lane = _d._outbound.lane.passes("group_leave", "", {"ref": ref})   # held → nothing is queued
     names = [r["name"] for r in found]
     plats = sorted({r["platform"] for r in found})
-    from .. import sent as _sent    # the order's receipt: one outbox row, settled when every chat is gone
+    from widgets.messages import sent as _sent    # the order's receipt: one outbox row, settled when every chat is gone
     _sent.outbox_open(db, ref, {"platform": plats[0] if len(plats) == 1 else "", "name": ", ".join(names)}, "",
                       kind="group_leave")
     _sent.outbox_wait(db, ref, [f"{r['platform']}|{r['chatId']}" for r in found])

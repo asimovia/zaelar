@@ -30,7 +30,7 @@ def box(tmp_path, monkeypatch):
 # ── the queue: the last step never queues it twice ─────────────────────────────────────────────────────────────────
 def test_the_same_message_by_two_acts_is_queued_once_and_the_second_follows_the_first(box):
     from widgets.contract import ORDER_REF
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     first = box.apply_action("send_to", {**TO, "text": TEXT})
     box.apply_action("draft", {**TO, "text": SAME})
     again = box.apply_action("send_draft", {"contact": "Quinn", ORDER_REF: "w_ref-2"})
@@ -55,7 +55,7 @@ def test_other_words_another_chat_or_a_later_moment_are_queued(box):
 
 
 def test_a_send_that_failed_is_sent_again_and_what_he_types_is_his_to_repeat(box):
-    from widgets.mensajeria import sent
+    from widgets.messages import sent
     ref = box.apply_action("send_to", {**TO, "text": TEXT})["result"]["ref"]
     db = box.load_db()
     assert sent.outbox_settle(db, ref, False, "w_link down")

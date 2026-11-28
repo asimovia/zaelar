@@ -13,7 +13,7 @@
 #                  would be gigabytes of mail nobody asked about, so nothing is walked: a search the archive cannot
 #                  answer is asked of the mailbox, and only what it returns is archived.
 # In neither mode is the media of the past downloaded: its type travels, the bytes stay at the source. What a
-# connector downloads live is kept for the operator's window (widgets/mensajeria/media.py).
+# connector downloads live is kept for the operator's window (widgets/messages/media.py).
 #
 import os
 

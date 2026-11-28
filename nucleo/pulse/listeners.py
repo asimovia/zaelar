@@ -138,7 +138,7 @@ def _prefs() -> set[str]:
     """Channels where he asked to hear about arrivals (notify level)."""
     try:
         from connectors.messaging import store
-        from widgets.mensajeria import policy
+        from widgets.messages import policy
         db = store.load()
         return {c for c in CATCH_UP if policy.policy_for(db, c)["notify"] != "never"}
     except Exception as e:  # noqa: BLE001

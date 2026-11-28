@@ -15,7 +15,7 @@ saving something that later reads as DEFAULT.
 """
 import pytest
 
-from widgets.mensajeria import policy
+from widgets.messages import policy
 
 
 @pytest.fixture(autouse=True)

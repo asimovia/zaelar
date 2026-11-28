@@ -57,7 +57,7 @@ def _wstore():
 def _thread():
     # lazy, same reason as _wstore. The CONVERSATION rules (cap, order, dedup, read watermark) live in the widget
     # package because `data.py` may not import `connectors` — one copy, read from both sides (V2-546).
-    from widgets.mensajeria import thread
+    from widgets.messages import thread
     return thread
 
 
