@@ -107,3 +107,23 @@ def test_a_healthy_folder_is_never_called_hung(tmp_path):
     assert result["verdict"] == "ok", result
     assert result["hung_at"] is None
     assert result["counts"].get("passed") == 1
+
+
+def test_a_chunk_killed_by_a_signal_counts_as_a_failure(tmp_path):
+    """A segfault kills pytest before it writes its count: the death is one failure in the totals and the exit code,
+    never a sweep that ends «0 failed»."""
+    target = tmp_path / "test_generated.py"
+    target.write_text(textwrap.dedent("""
+        import os
+        import signal
+
+        def test_this_one_dies():
+            os.kill(os.getpid(), signal.SIGSEGV)
+    """))
+    report = tmp_path / "report.json"
+    done = subprocess.run([sys.executable, str(ENGINE / "tests" / "watchdog.py"), str(target), "--report", str(report)],
+                          cwd=str(ENGINE), capture_output=True, text=True, timeout=120)
+    got = json.loads(report.read_text())
+    assert got["results"][0]["verdict"].startswith("exit"), got
+    assert got["totals"]["failed"] >= 1, got["totals"]
+    assert "0 failed" not in done.stdout and done.returncode == 1, done.stdout
