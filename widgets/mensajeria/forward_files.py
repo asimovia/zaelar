@@ -21,7 +21,6 @@ def _mailbox_files(chat_id: str, uid: str) -> list[str]:
     A mail brought back as an archive row has no bytes; `fetch_older` with the UID just above it returns exactly
     that mail (UIDs are monotonic), BODY.PEEK, attachments saved by `parse_message`. [] when email is not
     connected, the UID is not one, or the fetch brings nothing."""
-    import os
     key = (str(chat_id or "").strip(), str(uid or "").strip())
     if not key[0] or not key[1].isdigit():
         return []
@@ -78,7 +77,6 @@ def attachments_of(db: dict, ref: dict) -> list[str]:
     """The files of the message he points at, as local paths inside this widget's own data dir — the only
     place they can be (the connector saved them there on ingestion, and the asset route serves nothing else).
     A mail the card holds WITHOUT them (brought back as an archive row) gets them from the mailbox, in the turn."""
-    import os
     from widgets import store
     m = _message_ref(db, ref)
     base = store.data_dir("mensajeria")

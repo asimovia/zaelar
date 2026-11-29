@@ -139,7 +139,6 @@ def _send_key(t: dict) -> str:
 
 
 def _file_key(paths) -> list[str]:
-    import os
     return sorted(os.path.basename(str(p)) for p in paths or [])
 
 
