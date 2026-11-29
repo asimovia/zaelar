@@ -149,6 +149,8 @@ def _thread_meta(db: dict, active: dict) -> dict | None:
     info["platform"] = active.get("platform")
     info["supports_history"] = active.get("platform") in _d._HISTORY_PLATFORMS
     info["can_load_more"] = bool(info.get("can_load_more")) and info["supports_history"] and info["count"] > 0
+    if _d._outbound.cannot_write(db, active.get("platform"), active.get("chatId")):
+        info["can_write"] = False                  # V2-955 M5a: the bar «only the admins can write» instead of a box
     return info
 
 

@@ -1405,6 +1405,17 @@ app.post('/mark-unread', async (req, res) => {
   }
 });
 
+// ZAELAR-PATCH (who may write, V2-955 M5a): an «only admins can send» group (`announce`) is writable only by its
+// admins. His own row is found by his phone or his LID, the device suffix dropped; when neither is known the answer is
+// unknown (null), never a guess.
+function mayWrite(metadata, user) {
+  if (!metadata || !metadata.announce) return true;
+  const bare = (j) => String(j || '').replace(/:.*@/, '@').replace(/@.*/, '');
+  const mine = new Set([bare(user?.id), bare(user?.lid)].filter(Boolean));
+  const me = (metadata.participants || []).find(p => mine.has(bare(p.id)) || (p.phoneNumber && mine.has(bare(p.phoneNumber))));
+  return me ? !!me.admin : null;
+}
+
 // Chat info
 app.get('/chat/:id', async (req, res) => {
   const chatId = req.params.id;
@@ -1422,11 +1433,13 @@ app.get('/chat/:id', async (req, res) => {
         members.push({ id: p.id, phone: pj ? jidUser(pj) : '', name: c.name || c.notify || c.verifiedName || '',
                        admin: p.admin === 'superadmin' ? 'owner' : (p.admin ? 'admin' : '') });
       }
+      const canWrite = mayWrite(metadata, sock.user);
       return res.json({
         name: metadata.subject,
         isGroup: true,
         participants: metadata.participants.map(p => p.id),
         members,
+        canWrite,
       });
     } catch {
       // Fall through to default

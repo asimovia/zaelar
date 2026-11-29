@@ -119,6 +119,30 @@ async def _walk_tick() -> None:
     await _backfill.walker.tick(_svc._client)
 
 
+def can_write(entity) -> bool | None:
+    """May HE post in this chat, as Telegram's own entity says (V2-955 M5a)? None when it does not say (a person, an
+    unknown kind). A channel: its creator or an admin with the right to post. A group: not banned from sending, by
+    his own restriction or the group's default — an admin is never."""
+    if entity is None or not (hasattr(entity, "default_banned_rights") or hasattr(entity, "broadcast")):
+        return None
+    if getattr(entity, "left", False) or getattr(entity, "deactivated", False):
+        return False
+    if getattr(entity, "creator", False):
+        return True
+    admin = getattr(entity, "admin_rights", None)
+    if getattr(entity, "broadcast", False):
+        return bool(admin and getattr(admin, "post_messages", False))
+    if admin:
+        return True
+    return not any(r is not None and getattr(r, "send_messages", False)
+                   for r in (getattr(entity, "banned_rights", None), getattr(entity, "default_banned_rights", None)))
+
+
+def _writable(entity) -> dict:
+    cw = can_write(entity)
+    return {} if cw is None else {"can_write": cw, "can_write_at": time.time()}
+
+
 def _dialog_row(dialog) -> dict:
     """One dialog in the platform-agnostic shape of `ingest.publish_chats`."""
     msg = dialog.message
@@ -136,7 +160,7 @@ def _dialog_row(dialog) -> dict:
             "mediaType": mtype or "", "fromMe": bool(getattr(msg, "out", False)),
             "archived": bool(getattr(dialog, "archived", False)), "pinned": bool(dialog.pinned), "muted": muted,
             "forum": bool(getattr(dialog.entity, "forum", False)),
-            "lastId": str(getattr(msg, "id", "") or "")}
+            "lastId": str(getattr(msg, "id", "") or ""), **_writable(dialog.entity)}
 
 
 _MEMBERS_MAX = 500     # a group's info screen, bounded: a supergroup can hold far more than a card can show
@@ -145,9 +169,17 @@ _MEMBERS_MAX = 500     # a group's info screen, bounded: a supergroup can hold f
 async def _chat_info(cid: str) -> None:
     """One group's members as Telegram lists them, answered as its chat-list row (`members`) — the admin mark read
     off each participant's own class (creator / admin), the same door a page answers through."""
-    members = []
+    members, entity = [], None
     try:
         group = await _svc._client.get_input_entity(int(cid) if cid.lstrip("-").isdigit() else cid)
+        try:
+            entity = await _svc._client.get_entity(group)      # who may write, read fresh as the chat is opened
+        except Exception as e:  # noqa: BLE001 — the members still answer; who may write stays as it was
+            logger.debug(f"Telegram chat info: entity unreadable: {type(e).__name__}")
+        if getattr(entity, "broadcast", False):
+            ingest.publish_chats("telegram", [{"chatId": cid, "kind": "channel", "members": [], **_writable(entity)}],
+                                 chat_id=cid)
+            return                                             # a channel lists no members to its readers
         async for u in _svc._client.iter_participants(group, limit=_MEMBERS_MAX):
             role = type(getattr(u, "participant", None)).__name__
             name = " ".join(x for x in (getattr(u, "first_name", "") or "", getattr(u, "last_name", "") or "") if x)
@@ -158,7 +190,8 @@ async def _chat_info(cid: str) -> None:
         logger.warning(f"Telegram chat info: {e}")
         ingest.publish_chats("telegram", [], chat_id=cid, error=str(e))
         return
-    ingest.publish_chats("telegram", [{"chatId": cid, "kind": "group", "members": members}], chat_id=cid)
+    ingest.publish_chats("telegram", [{"chatId": cid, "kind": "group", "members": members, **_writable(entity)}],
+                         chat_id=cid)
 
 
 async def _drain_chats() -> None:

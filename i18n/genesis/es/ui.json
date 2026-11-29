@@ -3434,5 +3434,6 @@
  "widgets.mensajeria.rec_slide_lock": "Desliza para bloquear",
  "widgets.mensajeria.send_note": "Enviar nota de voz",
  "widgets.mensajeria.voice_as_audio": "No se ha podido convertir en nota de voz: saldrá como archivo de audio.",
- "widgets.mensajeria.attach_cancel": "Cancelar subida"
+ "widgets.mensajeria.attach_cancel": "Cancelar subida",
+ "widgets.messages.cannot_write": "Solo los administradores pueden escribir en ese chat, así que no se ha enviado nada."
 }
