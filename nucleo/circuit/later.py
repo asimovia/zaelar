@@ -95,9 +95,10 @@ def _instant(raw: str) -> float | None:
 
 
 def _refused(raw, bad: str) -> dict:
+    """The model reads `error`; he reads `message`, in his language (a tap on «Programar» shows it under his text)."""
     return {"ok": False, "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead "
                                   "(«2026-11-29 10:12») or «30m» / «2h», within 30 days — call again with one. "
-                                  "Nothing was done."}
+                                  "Nothing was done.", "message": str(getattr(_say(), f"later_refused_{bad}", "") or "")}
 
 
 def lift(action: str, payload: dict | None) -> tuple[dict | None, dict | None]:

@@ -62,5 +62,5 @@ def of_card(wid: str) -> list[dict]:
                     "action": str((ret.get("payload") or {}).get("action") or ""),
                     "payload": {k: v for k, v in ((ret.get("payload") or {}).get("payload") or {}).items()
                                 if not str(k).startswith("_")},
-                    "state": "waiting" if waits else "needs_you", "why": "" if waits else str(r.get("outcome") or "")})
+                    "state": "waiting" if waits else "needs_you", "why": "" if waits else str(art.get("why") or r.get("outcome") or "")})
     return sorted(out, key=lambda x: x["at"])

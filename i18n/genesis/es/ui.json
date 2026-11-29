@@ -2291,7 +2291,6 @@
  "widgets.mensajeria.unsend_unsupported": "{channel} no me deja borrar un mensaje que ya se envió.",
  "widgets.mensajeria.unsend_none": "No encuentro en ese chat ningún mensaje nuestro que pueda borrar.",
  "widgets.mensajeria.no_draft_to_send": "No hay ningún borrador que enviar.",
- "widgets.mensajeria.when_unclear": "No entiendo para cuándo: dime la hora o dentro de cuánto.",
  "widgets.mensajeria.no_attachments": "Ese mensaje no tiene adjuntos que pueda enviar — ábrelo o dime cuál es.",
  "widgets.mensajeria.which_unread": "Dime qué mensaje dejo sin leer.",
  "widgets.mensajeria.signature_lines": "Dame las líneas de la firma.",
@@ -3436,5 +3435,7 @@
  "widgets.mensajeria.voice_as_audio": "No se ha podido convertir en nota de voz: saldrá como archivo de audio.",
  "widgets.mensajeria.attach_cancel": "Cancelar subida",
  "widgets.messages.cannot_write": "Solo los administradores pueden escribir en ese chat, así que no se ha enviado nada.",
- "widgets.mensajeria.later_needs_you": "No salió: {why}"
+ "widgets.mensajeria.later_needs_you": "No salió: {why}",
+ "widgets.mensajeria.later_not_sent": "No salió.",
+ "widgets.mensajeria.later_reload": "Esta pantalla está desactualizada: recárgala para programar el mensaje."
 }

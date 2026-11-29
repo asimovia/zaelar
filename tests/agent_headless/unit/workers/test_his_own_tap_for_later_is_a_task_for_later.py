@@ -101,11 +101,40 @@ def test_a_time_with_his_offset_is_the_instant_he_meant():
         assert later.when({later.RUN_AT: raw})[0] == pytest.approx(instant), raw
 
 
-def test_a_time_it_cannot_keep_is_refused_and_nothing_is_queued(card):
+def test_a_time_it_cannot_keep_is_refused_in_his_words_and_nothing_is_queued(card):
     c, msgs = card
+    from i18n import langs
     got = _tap(c, "2020-01-01T09:00+01:00")
     assert got.get("ok") is False and "not a time I can keep" in got["error"], got
+    assert got.get("message") == langs.current_language().later_refused_past and got["message"], got
     assert not msgs.load_db().get("pending_reply")
+
+
+def test_a_card_send_that_still_carries_at_is_refused_never_held(card):
+    """The card's own queue for later (`not_before`) has no writer: an older screen's `at` neither leaves now nor waits."""
+    c, msgs = card
+    got = c.post("/widgets/mensajeria/action", json={"action": "send_draft", "payload": {
+        "chat": dict(CHAT), "ref": "cOLD", "box_key": "c:telegram:777", "text": "hola", "files": [],
+        "at": _tomorrow_nine(1)[0]}}).json()
+    assert got.get("ok") is False and got.get("error") == "stale_screen" and got.get("message"), got
+    db = msgs.load_db()
+    assert not db.get("pending_reply") and not db.get("pending_send"), "nothing queued, now or for later"
+
+
+def test_at_its_time_it_takes_its_own_draft_and_never_the_one_he_is_writing(card):
+    """The act a row holds is the card's own Send: at its time it drops the conversation's draft only when that draft
+    IS the text leaving — what he is typing tomorrow at 9:00 stays in his box."""
+    c, msgs = card
+    from widgets.messages import drafts
+    send = {"chat": dict(CHAT), "box_key": "c:telegram:777", "text": "feliz cumple, Rowan", "files": []}
+    act = lambda a, p: c.post("/widgets/mensajeria/action", json={"action": a, "payload": p}).json()
+    act("draft", {"chat": dict(CHAT), "text": "lo que escribo mañana"})
+    assert act("send_draft", {**send, "ref": "cA"}).get("ok")
+    key = drafts.key({"platform": "telegram", "chatId": "777"})
+    assert (msgs.load_db().get("drafts") or {}).get(key, {}).get("text") == "lo que escribo mañana"
+    act("draft", {"chat": dict(CHAT), "text": "feliz cumple, Rowan"})
+    assert act("send_draft", {**send, "ref": "cB"}).get("ok")
+    assert key not in (msgs.load_db().get("drafts") or {}), "the draft that left stayed behind"
 
 
 def test_its_clock_wakes_a_sleeping_host_in_time(card):
@@ -154,8 +183,11 @@ def test_too_late_it_does_not_leave_and_the_card_says_it_needs_him(card, exit_as
     monkeypatch.setattr(consent_ask, "ask_consent", lambda *a, **k: ({}, "ask-1"))
     res = asyncio.run(later.fire(uid, now=at + later.LATE_S + 60))
     assert res.get("needs_you") and not exit_asks, res
-    kept = c.get("/widgets/mensajeria/data").json().get("_later") or []
-    assert [k["state"] for k in kept if k["id"] == uid] == ["needs_you"], kept
+    kept = [k for k in (c.get("/widgets/mensajeria/data").json().get("_later") or []) if k["id"] == uid]
+    assert [k["state"] for k in kept] == ["needs_you"], kept
+    from i18n import langs
+    late = langs.current_language().later_why_late.format(minutes=round((later.LATE_S + 60) / 60))
+    assert kept[0]["why"] == late and late, "he reads why, in his words, never an empty «No salió: »"
 
 
 def test_no_other_road_writes_his_hand():

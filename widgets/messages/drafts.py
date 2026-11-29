@@ -86,9 +86,12 @@ def pick(db: dict, k: str | None) -> dict:
     return (drafts.get(k) if k else None) or db.get("draft") or {}
 
 
-def forget(db: dict, k: str | None) -> None:
-    """Drop the draft that was just sent — and ONLY that one."""
+def forget(db: dict, k: str | None, text: str | None = None) -> None:
+    """Drop the draft that was just sent — and ONLY that one. With `text`, only when the draft still IS that text: a send
+    kept for later leaves at its time, when the box may hold what he is writing then."""
     drafts = db.get("drafts") or {}
+    if text is not None and k and k in drafts and str(drafts[k].get("text") or "").strip() != str(text).strip():
+        return
     if k:
         drafts.pop(k, None)
     if (db.get("draft") or {}).get("key") in (None, k):

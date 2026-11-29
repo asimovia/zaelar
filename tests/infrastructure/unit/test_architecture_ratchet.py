@@ -1814,3 +1814,4 @@ _PACKAGE_CEILINGS["widgets"] += 35       # 2026-11-28 (V2-955 M5a, 4.718): the e
 _TOTAL_MAX += 71       # same, measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 90   # 2026-11-28 (V2-955 «Programar» on V2-953 #6, 2.1895): his own tap for later is a task for later — the approvals a question at its time accepts (`later.APPROVED`: asked, hand), a time with its offset read as that instant (`later._instant`), and a card's face of its tasks for later (`later_card.py`: the row named by what its act declares, the card's live rows, the card told when one is kept or ends)
 _TOTAL_MAX += 114      # same, measured (with the hand door in `widgets/server_api._later_by_hand` and the card's naming of its own Send in `mensajeria/actions/send.confirm_values`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 2    # 2026-11-28 (V2-955 «Programar», Advisor fixes): a row that needs him keeps why for its card (`later_fire.needs_you`), its refusal says why in his words (`later._refused`)

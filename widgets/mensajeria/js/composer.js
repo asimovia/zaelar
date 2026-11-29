@@ -37,7 +37,8 @@ function laterStrip(later, ctx){
     later.forEach(r => {
       const row = s.appendChild(el("div", "mxlaterrow" + (r.needs ? " needs" : "")));
       row.appendChild(el("span", null, (r.needs ? "" : when(r) + " · ") + String(r.text || "")));
-      if(r.needs) row.appendChild(el("small", null, tt("later_needs_you", {why: r.why || ""}, "No salió: " + (r.why || ""))));
+      if(r.needs) row.appendChild(el("small", null, r.why ? tt("later_needs_you", {why: r.why}, "No salió: " + r.why)
+                                                             : tt("later_not_sent", null, "No salió.")));
       const x = row.appendChild(el("button", null, tt("cancel_send", null, "Cancelar")));
       x.onclick = () => { x.disabled = true; if(r.task) ctx.cancelLater && ctx.cancelLater(r.id); else ctx.action("cancel_send", {ref: r.id}); };
     });
@@ -97,6 +98,7 @@ export async function dispatch(ctx, key, chat, text, files, quote, later = {}){
   const bad = !res || res.ok === false || (res.error && !res.ok);
   if(bad && soon) refuse(key, ref, _sendFailText(res, chat.platform));
   else if(bad){ _draftLocal[key] = text; _draftFiles[key] = files; _sendNote[key] = _sendFailText(res, chat.platform); }
+  if(!bad && res.scheduled) ctx.action("draft", {chat, key, text: "", files: []});   // its draft leaves with it, now
   if(bad || res.scheduled){ delete _cache[key]; S.repaint(); }   // kept for later: the strip shows its row
 }
 

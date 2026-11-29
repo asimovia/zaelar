@@ -243,11 +243,11 @@ def _card_send_of(payload: dict) -> bool:
 
 def _a_send_draft(action, payload, typed: bool = False) -> dict:
     from .. import card_send as _card
-    if _card.is_card_send(payload):     # V2-819: the card's own Send — its text, its conversation, answered; its
-        not_before, bad = _d._held.when(payload)     # composer's «Programar» holds it (V2-955 M4, the card's own button)
-        if bad:
-            return {"ok": False, "error": bad, "message": _say("when_unclear", "I don't understand when: tell me the time, or in how long.")}
-        return _card.send(payload, not_before=not_before)
+    if _card.is_card_send(payload):     # V2-819: the card's own Send — its text, its conversation, answered. For later
+        if payload.get("at"):           # it is a task for later (`run_at`, V2-953 #6); an older screen's `at` never leaves now
+            return {"ok": False, "error": "stale_screen",
+                    "message": _say("later_reload", "This screen is out of date: reload it to schedule the message.")}
+        return _card.send(payload)
     db = _d.load_db()
     # The widget's button names WHICH conversation; a bare voice «envíalo» gets the most recent draft. A held NEW
     # message is named by its recipient (`contact`).

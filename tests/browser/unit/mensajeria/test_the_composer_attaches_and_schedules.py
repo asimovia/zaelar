@@ -131,6 +131,8 @@ def test_schedule_sends_the_boxs_order_with_a_local_time_and_frees_the_box(_page
     _page.wait_for_function("() => document.querySelector('.mxpill textarea') && "
                             "!document.querySelector('.mxpill textarea').readOnly", timeout=5000)
     assert _page.locator(".mxpill textarea").input_value() == "", "a send for later kept the box busy"
+    _page.wait_for_function("() => window.__calls.some(c => c[0] === 'draft' && c[1].text === '')", timeout=5000)
+    assert _calls(_page, "draft")[-1]["files"] == [], "its autosaved draft leaves with it, or a reload brings it back"
 
 
 def test_what_waits_shows_over_the_box_and_cancel_is_its_ref(_page):
@@ -182,16 +184,6 @@ def test_the_composers_cap_is_the_upload_doors_cap():
     assert m and int(m[1]) * int(m[2]) * int(m[3]) == uploads.UPLOAD_MAX_BYTES, "the two caps drifted apart"
 
 
-def test_a_time_with_his_offset_is_the_instant_he_meant():
-    from datetime import datetime, timedelta, timezone
-    from widgets.messages import held
-    now = datetime(2026, 11, 28, 20, 0, tzinfo=timezone.utc).timestamp()
-    ts, err = held.when({"at": "2026-11-29T09:00+01:00"}, now=now)
-    assert not err and ts == datetime(2026, 11, 29, 8, 0, tzinfo=timezone.utc).timestamp()
-    ts2, _ = held.when({"at": "2026-11-29T09:00-05:00"}, now=now)
-    assert ts2 - ts == timedelta(hours=6).total_seconds()
-
-
 def test_a_browser_in_another_zone_sends_the_instant_he_meant(_page):
     """He is in New York, the engine runs in Madrid: «Mañana 9:00» is 9:00 HIS time, so the order carries -05:00."""
     browser = _page.context.browser
@@ -240,11 +232,13 @@ def test_the_strip_reads_his_tasks_for_later_and_cancel_is_the_boards(_page):
 
 
 def test_a_time_it_cannot_keep_keeps_his_text_and_says_why_and_no_bubble_is_sent(_page):
-    _mount(_page, _base(), replies={"send_draft": {"ok": False, "error": "`run_at` is not a time I can keep (past)"}})
+    _mount(_page, _base(), replies={"send_draft": {"ok": False, "error": "`run_at` is not a time I can keep (past)",
+                                                   "message": "Esa hora ya ha pasado: elige una que esté por llegar."}})
     _page.locator(".mxpill textarea").fill("buenos días")
     _page.locator(".mxcmp .attbtn").click()
     _page.locator(".mxsheet .mxopt[aria-label='Programar']").click()
     _page.locator(".mxsheet .mxwide").click()
     _page.wait_for_selector(".mxcmp .mxerr", timeout=5000)
     assert _page.locator(".mxpill textarea").input_value() == "buenos días"
+    assert "Esa hora ya ha pasado" in _page.locator(".mxcmp .mxerr").inner_text(), "he reads why, in his language"
     assert _page.locator(".mxmsgs .mxb.pend").count() == 0, "a send for later is never an «Enviando…» bubble"

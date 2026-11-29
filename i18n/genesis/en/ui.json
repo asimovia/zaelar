@@ -2291,7 +2291,6 @@
  "widgets.mensajeria.unsend_unsupported": "{channel} does not let me delete a message that was already sent.",
  "widgets.mensajeria.unsend_none": "I find no message of ours in that chat that I can delete.",
  "widgets.mensajeria.no_draft_to_send": "There is no draft to send.",
- "widgets.mensajeria.when_unclear": "I don't understand when: tell me the time, or in how long.",
  "widgets.mensajeria.no_attachments": "That message has no attachments I can send — open it or tell me which one.",
  "widgets.mensajeria.which_unread": "Tell me which message to leave unread.",
  "widgets.mensajeria.signature_lines": "Give me the signature's lines.",
@@ -3436,5 +3435,7 @@
  "widgets.mensajeria.voice_as_audio": "It could not be made a voice note: it leaves as an audio file.",
  "widgets.mensajeria.attach_cancel": "Cancel upload",
  "widgets.messages.cannot_write": "Only the admins can write in that chat, so nothing was sent.",
- "widgets.mensajeria.later_needs_you": "It did not leave: {why}"
+ "widgets.mensajeria.later_needs_you": "It did not leave: {why}",
+ "widgets.mensajeria.later_not_sent": "It did not leave.",
+ "widgets.mensajeria.later_reload": "This screen is out of date: reload it to schedule the message."
 }
