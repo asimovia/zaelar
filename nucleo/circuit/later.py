@@ -96,9 +96,8 @@ def _instant(raw: str) -> float | None:
 
 def _refused(raw, bad: str) -> dict:
     """The model reads `error`; he reads `message`, in his language (a tap on «Programar» shows it under his text)."""
-    return {"ok": False, "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead "
-                                  "(«2026-11-29 10:12») or «30m» / «2h», within 30 days — call again with one. "
-                                  "Nothing was done.", "message": str(getattr(_say(), f"later_refused_{bad}", "") or "")}
+    return {"ok": False, "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead («2026-11-29 10:12») "
+                                  "or «30m» / «2h», within 30 days — call again with one. Nothing was done.", "message": str(getattr(_say(), f"later_refused_{bad}", "") or "")}
 
 
 def lift(action: str, payload: dict | None) -> tuple[dict | None, dict | None]:
@@ -134,11 +133,9 @@ def said(payload: dict | None, now: float | None = None) -> str:
     d = datetime.fromtimestamp(at)
     n = (d.date() - datetime.fromtimestamp(now).date()).days
     if n < 3:
-        return str(L.send_when or "").format(day=(L.day_today, L.day_tomorrow, L.day_after_tomorrow)[n],
-                                             hm=d.strftime("%H:%M"))
+        return str(L.send_when or "").format(day=(L.day_today, L.day_tomorrow, L.day_after_tomorrow)[n], hm=d.strftime("%H:%M"))
     wd = tuple(L.weekdays or ())
-    return str(L.send_when_date or "").format(date=f"{wd[d.weekday()]} {d.day}" if len(wd) == 7 else d.strftime("%d/%m"),
-                                              hm=d.strftime("%H:%M"))
+    return str(L.send_when_date or "").format(date=f"{wd[d.weekday()]} {d.day}" if len(wd) == 7 else d.strftime("%d/%m"), hm=d.strftime("%H:%M"))
 
 
 def changed(entry: dict, ex, payload: dict) -> str:
@@ -172,22 +169,18 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     """The one door that parks: the row, its held act and its clock, in one step."""
     import secrets
     from nucleo import circuit
+    from nucleo.circuit import waits
     from nucleo.pulse import scheduler
     ts, now = _ts(), time.time()
     parent = str(getattr(rec, "uid", "") or "")
     if (same := _parked_already(parent, action, payload, at)) is not None:     # his yes said twice: ONE task
         return {"ok": True, "scheduled": True, "existed": True, "result": {"task": same, "when": display, "at": int(at)},
-                "say": _say().later_parked.format(what=str((_ts().task_get(same) or {}).get("title") or action),
-                                                  when=said({RUN_AT: display}).strip() or display)}
+                "say": _say().later_parked.format(what=str((_ts().task_get(same) or {}).get("title") or action), when=said({RUN_AT: display}).strip() or display)}
     prow = (ts.task_get(parent) or {}) if parent else {}
     title = str(getattr(rec, "title", "") or prow.get("title") or getattr(rec, "goal", "") or _named(action, payload))[:120]
     uid = f"{PREFIX}{secrets.token_hex(5)}"
-    ts.task_put({"id": uid, "title": title, "goal": str(getattr(rec, "goal", "") or prow.get("goal") or title),
-                 "kind": str(getattr(rec, "kind", "") or "generic"), "mode": "scheduled", "state": "waiting",
-                 "visible": True, "origin": ORIGIN, "surface": str(getattr(rec, "surface", "") or ""),
-                 "parent_id": parent, "trace_id": str(getattr(rec, "trace_id", "") or ""), "due_at": int(at),
-                 "schedule": {"type": "once", "display": display, "next_run": int(at)}})
-    ts.task_patch(uid, waiting_for=TIME, waiting_since=int(now))
+    waits.parked(uid, {"type": "once", "display": display, "next_run": int(at)}, now, title=title, goal=str(getattr(rec, "goal", "") or prow.get("goal") or title), due_at=int(at),
+                 kind=str(getattr(rec, "kind", "") or "generic"), origin=ORIGIN, surface=str(getattr(rec, "surface", "") or ""), parent_id=parent, trace_id=str(getattr(rec, "trace_id", "") or ""))
     ts.artifact_put(uid, SLOT, {"retained": {"action": action, "payload": payload}, "at": at, "display": display,
                                 "from": parent, "approved": verdict, "parked_at": now})
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
@@ -195,11 +188,10 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     if not (job or {}).get("ok"):
         circuit.settle(row=uid, state="failed", outcome=f"its clock could not be written: {(job or {}).get('error')}")
         return {"ok": False, "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
-    ts.task_patch(uid, schedule={"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
+    waits.parked(uid, {"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
     _event("⏰ a task is kept for later", f"{title} — {display}", uid, job=job["id"], at=int(at), parent=parent)
     tell_card(action, payload)
-    return {"ok": True, "scheduled": True, "result": {"task": uid, "when": display, "at": int(at)},
-            "say": _say().later_parked.format(what=title, when=said({RUN_AT: display}).strip() or display)}
+    return {"ok": True, "scheduled": True, "result": {"task": uid, "when": display, "at": int(at)}, "say": _say().later_parked.format(what=title, when=said({RUN_AT: display}).strip() or display)}
 
 
 def _without_lane(payload) -> dict:

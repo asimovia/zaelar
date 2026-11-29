@@ -8,7 +8,7 @@ import time
 
 from loguru import logger
 
-from nucleo.circuit import later as _l
+from nucleo.circuit import later as _l, waits
 
 
 def _ts():
@@ -160,7 +160,7 @@ def reconcile(now: float | None = None) -> dict:
             stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
             job = scheduler.once("", stamp, name=str(r.get("title") or ""), key=f"{_l.ORIGIN}:{r['id']}", origin=_l.ORIGIN)
             if (job or {}).get("ok"):
-                _ts().task_patch(str(r["id"]), schedule={**(r.get("schedule") or {}), "job": int(job["id"])})
+                waits.parked(str(r["id"]), {**(r.get("schedule") or {}), "job": int(job["id"])})
                 out["clock"] += 1
     for j in scheduler.list_jobs(active_only=True):
         if str(j.get("origin") or "") == _l.ORIGIN and str(j.get("key") or "").split(":", 1)[-1] not in live:

@@ -284,3 +284,11 @@ def closed(uid: str) -> None:
     if art.get("ask_id") and art.get("state") in (None, "pending"):
         art["state"] = "closed"
         asker.keep(uid, art)
+
+
+def parked(uid: str, schedule: dict, now: float = 0.0, **f) -> None:
+    """The one writer of a task for later's row (V2-953 #6): born WAITING for its time (`now`), else its clock moved."""
+    if not now:
+        return _store().task_patch(uid, schedule=schedule)
+    _store().task_put({"id": uid, "mode": "scheduled", "state": "waiting", "visible": True, "schedule": schedule, **f})
+    _store().task_patch(uid, waiting_for="time", waiting_since=int(now))

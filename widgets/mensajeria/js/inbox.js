@@ -9,8 +9,8 @@ import { fmtWhen, displayBody } from "./media.js";
 import { criteriaBar, newForm } from "./chats.js";
 
 export const CHAT_PLATFORMS = ["whatsapp", "telegram"];
-const KINDS = [["all", "kind_all", "Todos"], ["for_you", "kind_for_you", "Para ti"], ["unread", "kind_unread", "No leídos"],
-               ["group", "kind_group", "Grupos"], ["channel", "kind_channel", "Canales"]];
+const KINDS = () => [["all", tt("kind_all", null, "Todos")], ["for_you", tt("kind_for_you", null, "Para ti")], ["unread", tt("kind_unread", null, "No leídos")],
+                     ["group", tt("kind_group", null, "Grupos")], ["channel", tt("kind_channel", null, "Canales")]];
 const COLOURS = ["#7c4dff", "#e8890c", "#0f9d76", "#d6336c", "#1c7ed6", "#9c36b5", "#1098ad", "#5c677d"];
 
 export function avatar(name, photo, kind){
@@ -57,9 +57,9 @@ export function band(data, ctx, paint, two){
   const plats = CHAT_PLATFORMS.filter(p => ((data.platforms || {})[p] || {}).status === "connected");
   // A chat kind is a view only where a connected platform DECLARES it (`abilities.kinds`), never by its name.
   const has = new Set(plats.flatMap(p => (((data.abilities || {})[p] || {}).kinds) || []));
-  for(const [k, key, fb] of KINDS){
+  for(const [k, label] of KINDS()){
     if((k === "group" || k === "channel") && !has.has(k)) continue;
-    const t = el("button", "mxtab" + (kindOf() === k ? " on" : ""), tt(key, null, fb));
+    const t = el("button", "mxtab" + (kindOf() === k ? " on" : ""), label);
     if(k === "unread"){
       const n = inbox.filter(c => matches(c, "unread", "", S.platFilter)).length;
       if(n) t.appendChild(el("span", "n", String(n)));
