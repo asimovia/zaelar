@@ -221,6 +221,9 @@ class LangSpec:
     later_why_unasked: str = ""   # …because the door would ask now and nothing was asked when it was scheduled
     later_why_changed: str = ""   # …because what would run now differs from what he approved
     later_why_interrupted: str = ""   # …because the process stopped while it ran
+    later_refused_past: str = ""     # a «Programar» time already passed: pick one still to come (he reads it under his text)
+    later_refused_too_far: str = ""  # …further than the 30 days a task may be kept
+    later_refused_bad_time: str = ""  # …a time that cannot be read
     send_when: str = ""         # « mañana a las 10:12»: a send asked for later says when ({day}, {hm})
     send_when_date: str = ""    # « el jueves 4 a las 10:12»: the same, three days or more ahead ({date}, {hm})
     #: V2-931 — the RECORD line of an answered confirmation, said to him («You confirmed with a yes»; `{name}` may still appear: his first name, else `operator_generic`).

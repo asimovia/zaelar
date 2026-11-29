@@ -107,6 +107,6 @@ def test_only_the_ear_and_the_mouth_read_the_hold():
     readers = sorted(str(p.relative_to(_ENGINE)) for p in (_ENGINE / "frontend").rglob("*.js")
                      if "vendor" not in p.parts and p.name != "voice-hold.js"
                      and "voice-hold.js" in p.read_text(encoding="utf-8"))
-    assert readers == ["frontend/app/services/volume.js", "frontend/app/widgets/card-upload.js"], readers
+    assert readers == ["frontend/app/services/volume.js", "frontend/app/widgets/card-doors.js"], readers
     lk = (_ENGINE / "frontend/app/services/session-lk.js").read_text(encoding="utf-8")
     assert lk.count("vol.voiceHeld()") == 2, "the session reads the hold only for the tap park"

@@ -69,6 +69,7 @@ def _mount(page, data: dict, replies: dict | None = None):
                                 window.__calls.push([name, payload || {}]);
                                 return Promise.resolve((replies || {})[name] || {ok: true});
                               },
+                              cancelLater: async (id) => { window.__calls.push(["cancelLater", {id}]); return {ok: true}; },
                               upload: async (file) => { window.__uploads.push([file.name, file.type]);
                                 return {name: "up_1_" + file.name, url: "/x/" + file.name, type: "document", original: file.name}; },
                               top: () => {}, running: true };
@@ -117,7 +118,7 @@ def test_an_empty_box_has_a_disabled_send_and_text_enables_it(_page):
 
 
 def test_schedule_sends_the_boxs_order_with_a_local_time_and_frees_the_box(_page):
-    _mount(_page, _base(), replies={"send_draft": {"ok": True, "ref": "r", "scheduled_for": 1900000000}})
+    _mount(_page, _base(), replies={"send_draft": {"ok": True, "scheduled": True, "result": {"task": "later-1", "at": 1900000000}}})
     _page.locator(".mxpill textarea").fill("feliz cumple")
     _page.locator(".mxcmp .attbtn").click()
     _page.locator(".mxsheet .mxopt[aria-label='Programar']").click()
@@ -125,11 +126,13 @@ def test_schedule_sends_the_boxs_order_with_a_local_time_and_frees_the_box(_page
     _page.locator(".mxsheet .mxwide").click()
     _page.wait_for_function("() => window.__calls.some(c => c[0] === 'send_draft')", timeout=5000)
     send = _calls(_page, "send_draft")[-1]
-    assert send["text"] == "feliz cumple" and send["chat"] == _ACTIVE, send
-    assert re.search(r"T09:00[+-]\d\d:\d\d$", send["at"]), "the time travels with his offset: " + send["at"]
+    assert send["text"] == "feliz cumple" and send["chat"] == _ACTIVE and "at" not in send, send
+    assert re.search(r"T09:00[+-]\d\d:\d\d$", send["run_at"]), "the time travels with his offset: " + send["run_at"]
     _page.wait_for_function("() => document.querySelector('.mxpill textarea') && "
                             "!document.querySelector('.mxpill textarea').readOnly", timeout=5000)
     assert _page.locator(".mxpill textarea").input_value() == "", "a send for later kept the box busy"
+    _page.wait_for_function("() => window.__calls.some(c => c[0] === 'draft' && c[1].text === '')", timeout=5000)
+    assert _calls(_page, "draft")[-1]["files"] == [], "its autosaved draft leaves with it, or a reload brings it back"
 
 
 def test_what_waits_shows_over_the_box_and_cancel_is_its_ref(_page):
@@ -181,16 +184,6 @@ def test_the_composers_cap_is_the_upload_doors_cap():
     assert m and int(m[1]) * int(m[2]) * int(m[3]) == uploads.UPLOAD_MAX_BYTES, "the two caps drifted apart"
 
 
-def test_a_time_with_his_offset_is_the_instant_he_meant():
-    from datetime import datetime, timedelta, timezone
-    from widgets.messages import held
-    now = datetime(2026, 11, 28, 20, 0, tzinfo=timezone.utc).timestamp()
-    ts, err = held.when({"at": "2026-11-29T09:00+01:00"}, now=now)
-    assert not err and ts == datetime(2026, 11, 29, 8, 0, tzinfo=timezone.utc).timestamp()
-    ts2, _ = held.when({"at": "2026-11-29T09:00-05:00"}, now=now)
-    assert ts2 - ts == timedelta(hours=6).total_seconds()
-
-
 def test_a_browser_in_another_zone_sends_the_instant_he_meant(_page):
     """He is in New York, the engine runs in Madrid: «Mañana 9:00» is 9:00 HIS time, so the order carries -05:00."""
     browser = _page.context.browser
@@ -198,14 +191,14 @@ def test_a_browser_in_another_zone_sends_the_instant_he_meant(_page):
     page = ctx.new_page()
     page._hb_widget_url, page._hb_origin = _page._hb_widget_url, _page._hb_origin
     try:
-        _mount(page, _base(), replies={"send_draft": {"ok": True, "ref": "r", "scheduled_for": 1900000000}})
+        _mount(page, _base(), replies={"send_draft": {"ok": True, "scheduled": True, "result": {"task": "later-1", "at": 1900000000}}})
         page.locator(".mxpill textarea").fill("buenos días")
         page.locator(".mxcmp .attbtn").click()
         page.locator(".mxsheet .mxopt[aria-label='Programar']").click()
         page.locator(".mxsheet .mxtab", has_text="Mañana 9:00").click()
         page.locator(".mxsheet .mxwide").click()
         page.wait_for_function("() => window.__calls.some(c => c[0] === 'send_draft')", timeout=5000)
-        at = _calls(page, "send_draft")[-1]["at"]
+        at = _calls(page, "send_draft")[-1]["run_at"]
         assert re.search(r"T09:00-0[45]:00$", at), at
     finally:
         ctx.close()
@@ -215,3 +208,37 @@ def test_a_group_where_only_admins_write_shows_the_bar_instead_of_the_box(_page)
     """V2-955 M5a: `can_write: false` (an admins-only group, a channel he reads) — the bar, never a box to type in."""
     _mount(_page, _base(thread_meta={"count": 1, "isGroup": True, "name": "Vecinos", "can_write": False}))
     assert _page.locator(".mxro").count() == 1 and _page.locator(".mxpill textarea").count() == 0
+
+
+def test_the_strip_reads_his_tasks_for_later_and_cancel_is_the_boards(_page):
+    """V2-953 #6: the card's own tasks for later (`_later`, the board's rows) are what the strip shows — this chat's only,
+    a row that needs him says so — and Cancelar ends the row through the board's one door (`ctx.cancelLater`)."""
+    later = [{"id": "later-a", "at": 1900000000, "title": "Marta (WhatsApp) · «feliz cumple»", "action": "send_draft",
+              "payload": {"chat": _ACTIVE, "text": "feliz cumple"}, "state": "waiting", "why": ""},
+             {"id": "later-b", "at": 1900003600, "title": "x", "action": "send_draft",
+              "payload": {"chat": {"platform": "whatsapp", "chatId": "999"}, "text": "de otro chat"}, "state": "waiting"},
+             {"id": "later-c", "at": 1800000000, "title": "y", "action": "send_draft",
+              "payload": {"chat": _ACTIVE, "text": "lo de ayer"}, "state": "needs_you", "why": "late 90"}]
+    _mount(_page, _base(_later=later))
+    strip = _page.locator(".mxcmp .mxlater")
+    assert strip.count() == 1 and "2 envío" in strip.inner_text() and "needs" in (strip.get_attribute("class") or "")
+    strip.locator("button", has_text="Ver").click()
+    rows = strip.locator(".mxlaterrow")
+    assert rows.count() == 2 and "de otro chat" not in strip.inner_text()
+    assert "late 90" in rows.nth(0).inner_text() and "feliz cumple" in rows.nth(1).inner_text()
+    rows.nth(1).locator("button").click()
+    _page.wait_for_function("() => window.__calls.some(c => c[0] === 'cancelLater')", timeout=5000)
+    assert _calls(_page, "cancelLater")[-1] == {"id": "later-a"} and not _calls(_page, "cancel_send")
+
+
+def test_a_time_it_cannot_keep_keeps_his_text_and_says_why_and_no_bubble_is_sent(_page):
+    _mount(_page, _base(), replies={"send_draft": {"ok": False, "error": "`run_at` is not a time I can keep (past)",
+                                                   "message": "Esa hora ya ha pasado: elige una que esté por llegar."}})
+    _page.locator(".mxpill textarea").fill("buenos días")
+    _page.locator(".mxcmp .attbtn").click()
+    _page.locator(".mxsheet .mxopt[aria-label='Programar']").click()
+    _page.locator(".mxsheet .mxwide").click()
+    _page.wait_for_selector(".mxcmp .mxerr", timeout=5000)
+    assert _page.locator(".mxpill textarea").input_value() == "buenos días"
+    assert "Esa hora ya ha pasado" in _page.locator(".mxcmp .mxerr").inner_text(), "he reads why, in his language"
+    assert _page.locator(".mxmsgs .mxb.pend").count() == 0, "a send for later is never an «Enviando…» bubble"

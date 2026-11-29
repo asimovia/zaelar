@@ -131,4 +131,5 @@ export const LOOK = `
 @keyframes mxblink{50%{opacity:.3}}
 .hb-msg .attchip.up{position:relative;overflow:hidden}.hb-msg .attchip.up .attbar{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--hb-accent);transition:width .2s}
 @media (max-width:420px){.hb-msg .mxrec .lk span{display:none}}
+.hb-msg .mxlater.needs{background:var(--hb-risk-bg,var(--hb-warn-bg));border-color:var(--hb-risk)}.hb-msg .mxlaterrow.needs small{flex-basis:100%;color:var(--hb-risk)}
 `;

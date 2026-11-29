@@ -40,6 +40,10 @@ MAX_AHEAD_S = 30 * 86400
 #: Past its time by more than this, a held act no longer runs by itself: an engine that slept through it (a Machine
 #: that never woke) would deliver «see you at 10» at noon. It needs him instead, saying how late it is.
 LATE_S = 3600.0
+#: Who approved the EXACT call a row holds: his yes to its question (`asked`), or his own tap on the card that made it
+#: (`hand`, written only by the widget action door, `widgets/server_api.widget_action`). Anything else (`pass`) was
+#: cleared with no word of his, so a question the door asks at its time is one he never answered.
+APPROVED = frozenset({"asked", "hand"})
 #: A `run_at` this close to the present is «now»; one further in the past is refused, never run at once: the model
 #: writing today's date for «tomorrow at 10» would otherwise send an irreversible act the moment it is asked.
 NOW_S = 60.0
@@ -62,11 +66,16 @@ def when(payload: dict | None, now: float | None = None) -> tuple[float, str, st
     if not raw:
         return 0.0, "", ""
     now = time.time() if now is None else now
-    from nucleo.pulse import scheduler
-    sch = scheduler.parse_schedule(raw.replace("T", " ") if raw[:4].isdigit() else raw, now=now)
-    if not sch or sch.get("type") != "once" or not isinstance(sch.get("next_run"), (int, float)):
+    try:
+        at = _instant(raw)                 # a time with its offset (a browser elsewhere): that instant, exactly
+    except ValueError:
         return 0.0, "", "bad_time"
-    at = float(sch["next_run"])
+    if at is None:
+        from nucleo.pulse import scheduler
+        sch = scheduler.parse_schedule(raw.replace("T", " ") if raw[:4].isdigit() else raw, now=now)
+        if not sch or sch.get("type") != "once" or not isinstance(sch.get("next_run"), (int, float)):
+            return 0.0, "", "bad_time"
+        at = float(sch["next_run"])
     if at < now - NOW_S:
         return 0.0, "", "past"
     if at <= now + NOW_S:
@@ -76,10 +85,20 @@ def when(payload: dict | None, now: float | None = None) -> tuple[float, str, st
     return at, time.strftime("%Y-%m-%d %H:%M", time.localtime(at)), ""
 
 
+def _instant(raw: str) -> float | None:
+    """The epoch of an ISO date-time that names its own offset («2026-11-29T09:00+01:00»); None for any other form
+    (a local time, «30m»), which the scheduler reads in this engine's zone. A malformed one raises ValueError."""
+    from datetime import datetime
+    if not (raw[:4].isdigit() and (raw.endswith("Z") or (len(raw) > 6 and raw[-6] in "+-" and raw[-3] == ":"))):
+        return None
+    return datetime.fromisoformat(raw).timestamp()
+
+
 def _refused(raw, bad: str) -> dict:
+    """The model reads `error`; he reads `message`, in his language (a tap on «Programar» shows it under his text)."""
     return {"ok": False, "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead "
                                   "(«2026-11-29 10:12») or «30m» / «2h», within 30 days — call again with one. "
-                                  "Nothing was done."}
+                                  "Nothing was done.", "message": str(getattr(_say(), f"later_refused_{bad}", "") or "")}
 
 
 def lift(action: str, payload: dict | None) -> tuple[dict | None, dict | None]:
@@ -129,7 +148,7 @@ def changed(entry: dict, ex, payload: dict) -> str:
     held = (entry or {}).get(SLOT)
     if not isinstance(held, dict):
         return ""
-    if getattr(ex, "question", "") and held.get("approved") != "asked":
+    if getattr(ex, "question", "") and held.get("approved") not in APPROVED:
         return _say().later_why_unasked
     return "" if _without_lane(payload) == _without_lane(held.get("payload")) else _say().later_why_changed
 
@@ -161,7 +180,7 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
                 "say": _say().later_parked.format(what=str((_ts().task_get(same) or {}).get("title") or action),
                                                   when=said({RUN_AT: display}).strip() or display)}
     prow = (ts.task_get(parent) or {}) if parent else {}
-    title = str(getattr(rec, "title", "") or prow.get("title") or getattr(rec, "goal", "") or action)[:120]
+    title = str(getattr(rec, "title", "") or prow.get("title") or getattr(rec, "goal", "") or _named(action, payload))[:120]
     uid = f"{PREFIX}{secrets.token_hex(5)}"
     ts.task_put({"id": uid, "title": title, "goal": str(getattr(rec, "goal", "") or prow.get("goal") or title),
                  "kind": str(getattr(rec, "kind", "") or "generic"), "mode": "scheduled", "state": "waiting",
@@ -178,6 +197,7 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
         return {"ok": False, "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
     ts.task_patch(uid, schedule={"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
     _event("⏰ a task is kept for later", f"{title} — {display}", uid, job=job["id"], at=int(at), parent=parent)
+    tell_card(action, payload)
     return {"ok": True, "scheduled": True, "result": {"task": uid, "when": display, "at": int(at)},
             "say": _say().later_parked.format(what=title, when=said({RUN_AT: display}).strip() or display)}
 
@@ -224,5 +244,6 @@ def _event(label: str, text: str, uid: str, **extra) -> None:
         logger.debug(f"later: event not emitted ({e!r})")
 
 
+from nucleo.circuit.later_card import _named, card_of, of_card, tell_card  # noqa: E402,F401 — a card's own tasks
 from nucleo.circuit.later_fire import (  # noqa: E402,F401 — moved by concern: the time, the needs-you, the registry
     _job_of, _rows, claim, fire, job_moved, needs_you, on_claimed, on_ended, reconcile, record, subscribe)

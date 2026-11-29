@@ -282,6 +282,8 @@ async def widget_data(wid: str, q: str = ""):
     res = await _run_widget(wid, "view_data", call)
     if res is _MISSING:
         return JSONResponse({"error": "no data module"}, status_code=404)
+    if isinstance(res, dict) and (kept := __import__("nucleo.circuit.later", fromlist=["x"]).of_card(wid)):
+        res = {**res, "_later": kept}       # V2-953 #6: this card's own acts kept for later (the board's rows), any card
     return JSONResponse(state.served(wid, q, res))                 # V2-884: the revision a surface acks
 
 
@@ -467,6 +469,8 @@ async def widget_upload(wid: str, file: UploadFile = File(...), voice_note: str 
 async def widget_action(wid: str, payload: dict):
     wid = _safe(wid)
     action, data = payload.get("action", ""), __import__("connectors.exit", fromlist=["x"]).by("hand", payload.get("payload") or {})
+    if (parked := _later_by_hand(wid, action, data)) is not None:
+        return JSONResponse(parked)
     # V2-039: this route is triggered by the UI (operator presses a card button) → note provenance so the resulting
     # widget/data event (store.save) is attributed to "user". Also emit the action ACT.
     try:
@@ -482,6 +486,21 @@ async def widget_action(wid: str, payload: dict):
         return JSONResponse({"error": "no data module"}, status_code=404)
     __import__("widgets.late_report", fromlist=["x"]).deliver(wid, res)   # the card learnt what the agent started did not happen
     return JSONResponse(res)
+
+
+def _later_by_hand(wid: str, action: str, data: dict) -> dict | None:
+    """His own tap asked for LATER (`run_at`, V2-955 / V2-953 #6): the act is kept as a task for later through THE seam
+    (`circuit.later.parks`, which reads and refuses the time), approved by his hand — the only door that writes `hand`.
+    The card never sees a time. None: no `run_at`, or a time already here (the act runs now, without it)."""
+    from nucleo.circuit import later
+    if later.RUN_AT not in data:
+        return None
+    call = {"widget_id": wid, "action": str(action), "payload": {k: v for k, v in data.items() if k != later.RUN_AT},
+            later.RUN_AT: data[later.RUN_AT]}
+    got, _rest = later.parks(None, "widget_data", call, verdict="hand")
+    if got is None:
+        data.pop(later.RUN_AT, None)
+    return got
 
 
 async def brain_action(wid: str, action: str, payload: dict) -> dict:

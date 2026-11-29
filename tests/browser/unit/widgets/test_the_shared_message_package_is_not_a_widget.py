@@ -27,7 +27,7 @@ def test_the_catalogue_never_lists_the_library():
 
 #: The shared package's size, the row the shape ratchet cannot hold for a folder with no manifest. Only shrinks
 #: unless a later M2 step MOVES code here (and the card it left drops by as much).
-PY_MAX = 2059
+PY_MAX = 2054   # 2026-11-28 (V2-955 «Programar» on V2-953 #6): −21, the card's own time reading went (`held.when`); +16 earlier the same day (V2-955 M5a, 4.718): the exit door refuses a send to a chat he may not write in (`outbound/queue.cannot_write`)
 
 
 def test_the_shape_ratchet_walks_widgets_only_and_the_library_has_its_own_ceiling():

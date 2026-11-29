@@ -80,7 +80,7 @@ async def fire(uid: str, now: float | None = None) -> dict:
             circuit.settle(row=uid, state="done", outcome=str(row.get("title") or "")[:200])
         _l._event("✅ a scheduled task ran", str(row.get("title") or ""), uid)
         return res
-    why = str((res or {}).get("error") or (res or {}).get("message") or "it did not run")
+    why = str((res or {}).get("message") or (res or {}).get("error") or "it did not run")   # his words first
     return needs_you(uid, row, art, why)
 
 
@@ -93,8 +93,10 @@ def needs_you(uid: str, row: dict, art: dict, why: str) -> dict:
     q = _l._say().later_needs_you.format(what=title, when=str(art.get("display") or ""), why=why[:200])
     _row, corr = consent_ask.ask_consent("", str(retained.get("action") or ""), retained.get("payload") or {}, q,
                                          rec=record(uid))
+    _ts().artifact_put(uid, _l.SLOT, {**art, "why": why[:200]})      # what the card says under its row (`of_card`)
     _l._event("🙋 a scheduled task needs him", f"{title} · {why}", uid, ask_id=corr)
     _push(uid, q)
+    _l.tell_card(str(retained.get("action") or ""), retained.get("payload"))   # its strip says it needs him
     return {"ok": False, "needs_you": True, "error": why, "ask_id": corr}
 
 
@@ -136,6 +138,8 @@ def on_ended(ev: dict) -> None:
     from nucleo.pulse import scheduler
     if job and scheduler.is_pending(job):
         scheduler.cancel(job)
+    ret = (_ts().artifact_get(uid, _l.SLOT) or {}).get("retained") or {}
+    _l.tell_card(str(ret.get("action") or ""), ret.get("payload"))   # its card's strip no longer shows it
 
 
 def reconcile(now: float | None = None) -> dict:
