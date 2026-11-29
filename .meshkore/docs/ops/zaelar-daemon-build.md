@@ -278,7 +278,7 @@ It does more than build. On each runner it:
 ### The pipeline, in the order the BYTES go through it
 
 ```
-build → smoke test → identity signing (conditional) → rename → sums → cosign → provenance → manifest → minisign → release
+build → smoke test → identity signing (conditional) → rename → sums → cosign → provenance → manifest → minisign → TRUST GATE → release
 ```
 
 Identity signing changes the bytes, so it runs BEFORE the sums: every later record — sums, Sigstore bundle,
@@ -290,22 +290,37 @@ summed and cosigned, over the PUBLISHED names, and minisign signs it last.
 |---|---|---|---|
 | Smoke test (the binary runs, finds Chrome, its guards hold) | each build job | always | — (the job fails) |
 | Developer ID sign + notarize + staple + `Zaelar.pkg` | macOS jobs, `macos/sign_and_notarize.sh sign` | ALL eight Apple secrets exist | notice «unsigned: identity secrets absent»; the ad hoc zip ships as before |
-| Authenticode (Azure Artifact Signing) | Windows job, `azure/artifact-signing-action` pinned by commit | ALL six Azure secrets exist | the same notice; the unsigned `.exe` ships as before |
+| Authenticode (SSL.com eSigner, key in the CA's cloud HSM) + `signtool verify /pa /tw` | Windows job, `SSLcom/esigner-codesign` pinned by commit | ALL four `ES_*` secrets exist | the same notice; the unsigned build is uploaded as `unsigned-build-windows` and is NEVER a release file |
 | Rename + sums | `release_names.py` | always | — |
 | Sigstore keyless over the sums + provenance | each build job | always | — |
 | `update-manifest.json` | `manifest` job, `update_manifest.py` | always | — |
-| minisign over the manifest | `manifest` job | `MINISIGN_SECRET_KEY` exists | notice: published UNSIGNED — every installed daemon refuses it |
+| minisign over the manifest | `manifest` job | `MINISIGN_SECRET_KEY` exists | notice — and the trust gate is RED: nothing is published |
+| **Trust gate** (`daemon/packaging/trust_gate.py`) | `trust-gate` job, on Linux, macOS and Windows | always | — (red job; the release job does not run) |
 
 **The secret names the workflow reads, and nothing else** (node 7.111 fails on any other `secrets.*`):
 
 | Identity | Secrets |
 |---|---|
 | Apple | `APPLE_DEVID_APP_P12`, `APPLE_DEVID_APP_P12_PASSWORD` (the Developer ID Application `.p12`, base64), `APPLE_DEVID_INSTALLER_P12`, `APPLE_DEVID_INSTALLER_P12_PASSWORD` (Developer ID Installer), `NOTARY_KEY_P8` (an App Store Connect API key, PEM or base64), `NOTARY_KEY_ID`, `NOTARY_ISSUER`, `APPLE_TEAM_ID` |
-| Windows | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `ARTIFACT_SIGNING_ENDPOINT`, `ARTIFACT_SIGNING_ACCOUNT`, `ARTIFACT_SIGNING_PROFILE` |
+| Windows | `ES_USERNAME`, `ES_PASSWORD`, `ES_CREDENTIAL_ID`, `ES_TOTP_SECRET` (SSL.com eSigner) |
 | Update manifest | `MINISIGN_SECRET_KEY` (the whole minisign secret key file), `MINISIGN_PASSWORD` |
 
-A PARTIAL set (some secrets of an identity, not all) is a warning, not a failure, and signs nothing: the workflow
-stays green while secrets are being added one by one.
+A PARTIAL set (some secrets of an identity, not all) is a warning in the build job and signs nothing.
+
+### The trust gate — a release is RED unless all of this holds
+
+Run on the PUBLISHED bytes, on the system that judges them, after every step that could change them; any failure
+is a red job and nothing is attached. `python daemon/packaging/trust_gate.py <release|macos|windows> <dir>`.
+
+| Part | Runner | Required |
+|---|---|---|
+| `release` | Linux | `update-manifest.json` + `.minisig` verify with the daemon's own code and the committed `PUBLIC_KEY` (unsigned = red); every asset the manifest names is there with its size and sha256; every `SHA256SUMS-<suffix>` has its Sigstore bundle and matches the files; both Mac builds and their `.pkg` are listed and `signed`; no `.exe` without Authenticode |
+| `macos` | macOS | each `Zaelar-*.zip` app: valid code signature by *Developer ID Application* with the expected Team ID (`APPLE_TEAM_ID`), hardened runtime, stapled ticket, `spctl` → *Notarized Developer ID*; each `.pkg`: *Developer ID Installer* of that Team ID, stapled, `spctl --type install` accepted |
+| `windows` | Windows | each `.exe`: `signtool verify /pa /tw` (trusted chain AND timestamp). No `.exe` = Windows WITHHELD from the release, printed |
+
+What no script can check, and the gate does not claim: that SmartScreen shows no warning (Microsoft builds that
+reputation over downloads of the same signed file) and a first install on a clean machine — the maintainer's dated
+manual checks for each release.
 
 ```bash
 git tag daemon-v0.2.0 && git push origin daemon-v0.2.0
@@ -451,12 +466,12 @@ hours, `null` until known) into `/api/daemon/status.downloads.platforms.<os>.sig
 "your system will ask you to allow it" line only for a platform marked signed (nodes 7.127, 4.444). The updater never
 trusts this flag; it trusts the minisign signature and the digest.
 
-**Windows**: `azure/artifact-signing-action` (formerly Trusted Signing; the certificate never leaves Azure) signs
-`zaelar-daemon.exe` with SHA-256 and an RFC 3161 timestamp; the job then requires `Get-AuthenticodeSignature` to
-say `Valid` and runs the signed program. No separate installer: the onefile `.exe` plus `install.ps1` stays the
-install path.
+**Windows**: `SSLcom/esigner-codesign` (an Individual-Validated certificate whose key stays in the CA's cloud HSM;
+Azure Artifact Signing accepts individuals only in the US and Canada) signs every `.exe` in `dist/daemon` with a
+timestamp; the job then requires `signtool verify /pa /tw` and runs the signed program. No separate installer yet:
+the onefile `.exe` plus `install.ps1` is the install path, and an installer added later is signed by the same step.
 
-⚠️ **Not verified yet:** none of the signed branches has run against Apple or Azure — no secret is set yet. The
+⚠️ **Verified for Apple** since `daemon-v0.3.0`; the Windows branch has not run yet (no certificate). The
 structure is pinned (nodes 7.111, 7.126), the unsigned package's shape and the signing plan are checked on every macOS
 build, and the entitlements were measured on an ad hoc hardened build; the first run with the secrets is the real
 test, on a CLEAN machine, before a release is announced.
@@ -500,10 +515,9 @@ test, on a CLEAN machine, before a release is announced.
    Then open it by double-click: no "cannot be opened" dialog. Check `update-manifest.json` says `"signed": true` for
    both Mac platforms, and the 🖥 screen's fold shows the signed sentence.
 
-**Windows** is gated on `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `ARTIFACT_SIGNING_ENDPOINT`,
-`ARTIFACT_SIGNING_ACCOUNT`, `ARTIFACT_SIGNING_PROFILE` (Azure Artifact Signing: no certificate file to hold; the
-account and its identity validation come first). Until all six exist the `.exe` ships unsigned with a notice, the
-manifest says `"signed": false` for it, and the screen keeps the SmartScreen line. Even signed, SmartScreen can warn
+**Windows** is gated on `ES_USERNAME`, `ES_PASSWORD`, `ES_CREDENTIAL_ID`, `ES_TOTP_SECRET` (SSL.com eSigner; the
+identity validation of the certificate comes first). Until all four exist the Windows build is not published at all
+(trust gate): no Windows platform in the manifest, so the interface offers no Windows download. Even signed, SmartScreen can warn
 on a new release until the signature builds reputation — the signed Windows sentence says so.
 
 ### The signed update manifest
@@ -567,7 +581,14 @@ key is a DEVELOPMENT key: it is rotated (new pair, new `PUBLIC_KEY`, new secret)
 - **`/health.update`** = `{current: {version, build}, available: {version, build, tag, published_at} | null,
   state, error, last_check}` — read from that file, nothing fetched while answering.
 
-⚠️ **Not verified live:** no release carries a signed manifest yet (no tag cut, no `MINISIGN_SECRET_KEY` stored),
+**The key.** `daemon/update/PUBLIC_KEY` is the production key `A7112703E897A41B` since 2026-11-28. Daemons released
+before it (0.3.0, 0.4.0) pinned a development key whose secret no longer exists, so they can never verify a manifest:
+they are updated once by reinstalling, and every daemon from the first release signed with this key onwards updates
+itself. Every daemon also trusts `daemon/update/SPARE_KEY` (`7573F8B1BFB60A5A`), whose secret never touches CI and
+is kept offline: if the CI key is lost or leaked, a manifest signed with the spare still reaches every install and
+announces the next key through `next_key`.
+
+⚠️ **Not verified live:** the first release signed with the production key is the first real run,
 the macOS swap + `kickstart` was exercised on fake bundles only, and the Windows rename dance only as file
 operations on macOS — never on Windows.
 
@@ -581,9 +602,10 @@ minisign -V -p PUBLIC_KEY -m update-manifest.json      # then compare the sha256
 spctl --assess --type install --verbose=2 Zaelar-macos.pkg        # notarized package (when published)
 ```
 
-`get.sh` / `get.ps1` do all of it when the tools are present: cosign over the sums (bad or missing → refused);
-minisign over the manifest when the release has one AND its signature (bad, or not listing the bytes that arrived
-→ refused; no manifest or unsigned → skipped and said); and on a Mac they prefer `Zaelar-<suffix>.pkg` whenever the
+`get.sh` always verifies the manifest: with `minisign` when installed, otherwise with `verify_manifest.js` under
+`osascript -l JavaScript`, which every Mac has (Ed25519 + BLAKE2b in JavaScriptCore's BigInt). No manifest, unsigned,
+bad, or not listing the bytes that arrived → refused. `get.ps1` still verifies it only when `minisign` is installed.
+Both check cosign over the sums when cosign is present (bad or missing → refused); and on a Mac they prefer `Zaelar-<suffix>.pkg` whenever the
 SIGNED sums list one — `install.sh` then requires `pkgutil --check-signature` and Gatekeeper
 (`spctl --assess --type install`) to accept it before taking the app out of it.
 
@@ -602,6 +624,7 @@ SIGNED sums list one — `install.sh` then requires `pkgutil --check-signature` 
 | The browser: Chrome per OS, the Chromium download job (start → progress → ready / cancelled / failed), `browser.auth` only when launchable, the channel recorded, never a debug port | Node **7.100**, with disarms |
 | The tray is a view of `/health` and off the headless path; «Open Zaelar» local → relay → disabled; the `.app`'s `Info.plist`; the zipped app in the release; installers parse | Node **7.101**, with disarms |
 | The auto-update: minisign-signed manifest verified with the committed key (pure-Python Ed25519); unsigned / other key / tampered / replayed / size or sha256 mismatch / staged file changed → `failed` with the installed bytes unchanged; the state machine; `/health.update`; the swap's rollback; «Install» only when verified | Node **7.110**, with disarms |
+| The trust gate: unsigned manifest / other key / mismatching asset / unsigned `.exe` → red; a complete release green with Windows withheld; `verify_manifest.js` under Node and `osascript` against real minisign signatures and forgeries; `get.sh` without minisign; the release waits for the gate on three systems | Node **7.155**, with disarms |
 | The manifest written after the rename and agreeing with the signed sums; conditional minisign / Developer ID / Authenticode with a visible skip and only the agreed secret names; the installers verify the manifest and prefer a notarized `.pkg`; the `.pkg` is a current-user install | Node **7.111**, with disarms |
 
 The macOS install path (launchd accepts the job, starts it, defers to an already-running instance, and uninstall

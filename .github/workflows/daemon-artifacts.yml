@@ -255,7 +255,7 @@ jobs:
           }
 
       # ── IDENTITY SIGNING (V2-869 §5): CONDITIONAL ON THE SECRETS, AFTER THE SMOKE TEST, BEFORE THE SUMS ──────────
-      # Apple Developer ID + notarization and Windows Authenticode (Azure Artifact Signing) need identities only the
+      # Apple Developer ID + notarization and Windows Authenticode (SSL.com eSigner) need identities only the
       # publisher holds. Until every secret of an identity exists, its steps are SKIPPED with a visible notice and the
       # ad hoc build is published exactly as before — the workflow stays green and signs the day the secrets land.
       # Signing changes the bytes, so it runs BEFORE `release_names.py` computes the sums and before cosign signs
@@ -273,17 +273,15 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          ARTIFACT_SIGNING_ENDPOINT: ${{ secrets.ARTIFACT_SIGNING_ENDPOINT }}
-          ARTIFACT_SIGNING_ACCOUNT: ${{ secrets.ARTIFACT_SIGNING_ACCOUNT }}
-          ARTIFACT_SIGNING_PROFILE: ${{ secrets.ARTIFACT_SIGNING_PROFILE }}
+          ES_USERNAME: ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
+          ES_CREDENTIAL_ID: ${{ secrets.ES_CREDENTIAL_ID }}
+          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
         run: |
           set -euo pipefail
           present() { local n=0; for v in "$@"; do [[ -n "${!v:-}" ]] && n=$((n + 1)); done; echo "$n"; }
           APPLE=(APPLE_DEVID_APP_P12 APPLE_DEVID_APP_P12_PASSWORD NOTARY_KEY_P8 NOTARY_KEY_ID NOTARY_ISSUER APPLE_TEAM_ID)
-          WINDOWS=(AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET ARTIFACT_SIGNING_ENDPOINT ARTIFACT_SIGNING_ACCOUNT ARTIFACT_SIGNING_PROFILE)
+          WINDOWS=(ES_USERNAME ES_PASSWORD ES_CREDENTIAL_ID ES_TOTP_SECRET)
           decide() {   # <os label> <output name> <names…>
             local label="$1" out="$2"; shift 2
             local have; have="$(present "$@")"
@@ -361,30 +359,36 @@ jobs:
           kill -0 %1 || { cat "$RUNNER_TEMP/signed-tray.log"; echo "the signed resident died with its tray"; exit 1; }
           kill %1
 
-      # Azure Artifact Signing (formerly Trusted Signing): the certificate never leaves Azure; the action signs with
-      # a service principal and an RFC 3161 timestamp. Pinned by commit (v2.0.0).
-      - name: Sign zaelar-daemon.exe with Authenticode (Windows)
+      # Authenticode through SSL.com eSigner: an Individual-Validated code-signing certificate whose key lives in the CA's
+      # cloud HSM, so CI signs without a USB token and the key is never on disk. (Azure Artifact Signing is open to
+      # individuals only in the US and Canada — not an option for this publisher.) The action timestamps the
+      # signature, so it stays valid after the certificate expires; `malware_block` has SSL.com scan before signing.
+      # Pinned by commit (v1.3.2). Every `.exe` the job publishes is in `dist/daemon`, so an installer added later
+      # is signed by this same step.
+      - name: Sign the Windows programs with Authenticode (Windows)
         if: runner.os == 'Windows' && steps.identity.outputs.windows == 'true'
-        uses: azure/artifact-signing-action@208f8af4bf26cf2af8597424e3cb5582801523ba
+        uses: SSLcom/esigner-codesign@cf5f6c1d38ad10f47e3ed9aca873f429b1a8d85b
         with:
-          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
-          endpoint: ${{ secrets.ARTIFACT_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ secrets.ARTIFACT_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.ARTIFACT_SIGNING_PROFILE }}
-          files: ${{ github.workspace }}\dist\daemon\zaelar-daemon.exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
+          command: batch_sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          dir_path: ${{ github.workspace }}\dist\daemon
+          output_path: ${{ github.workspace }}\dist\signed
+          malware_block: true
+          environment_name: PROD
 
-      - name: The signed program verifies and still runs (Windows)
+      # The signed copies replace the originals, then Windows' own tool judges them: `signtool verify /pa /tw` = a
+      # chain to a trusted root AND a timestamp. The program must still run once signed.
+      - name: The signed programs pass signtool verify and still run (Windows)
         if: runner.os == 'Windows' && steps.identity.outputs.windows == 'true'
         shell: pwsh
         run: |
-          $sig = Get-AuthenticodeSignature ./dist/daemon/zaelar-daemon.exe
-          if ($sig.Status -ne 'Valid') { throw "Authenticode signature is $($sig.Status)" }
-          Write-Host "signed by: $($sig.SignerCertificate.Subject)"
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem dist/signed/*.exe | ForEach-Object { Copy-Item $_.FullName (Join-Path dist/daemon $_.Name) -Force }
+          python daemon/packaging/trust_gate.py windows dist/daemon
+          if ($LASTEXITCODE -ne 0) { throw "signtool verify failed" }
           & ./dist/daemon/zaelar-daemon.exe version
 
       # ⚠️ PLATFORM-DISTINCT NAMES, and not for tidiness. Both runners produce `zaelar-daemon.pyz`,
@@ -451,9 +455,12 @@ jobs:
           cp "$GITHUB_WORKSPACE/daemon/packaging/get.sh" get.sh
           cp "$GITHUB_WORKSPACE/daemon/packaging/get.ps1" get.ps1
 
+      # ⚠️ AN UNSIGNED WINDOWS PROGRAM IS NEVER A RELEASE FILE (trust gate). Without the Authenticode identity the
+      # Windows build is still built and smoke-tested, and uploaded as `unsigned-build-windows` for anyone to inspect —
+      # a name outside the `zaelar-daemon-*` pattern the manifest and release jobs read, so it cannot be published.
       - uses: actions/upload-artifact@v4
         with:
-          name: zaelar-daemon-${{ matrix.suffix }}
+          name: ${{ (matrix.suffix == 'windows' && steps.identity.outputs.windows != 'true') && 'unsigned-build-windows' || format('zaelar-daemon-{0}', matrix.suffix) }}
           path: |
             dist/daemon/*
           if-no-files-found: error
@@ -532,11 +539,53 @@ jobs:
             release/update-manifest.json.minisig
           if-no-files-found: warn
 
+  # ── THE TRUST GATE (INI-055/056: I-03, D-11, D-13) ─────────────────────────────────────────────────────────
+  # Nothing is published unless the PUBLISHED bytes pass, on the operating system that judges them: the manifest is
+  # signed and verifies like a client; every hash is published with its Sigstore bundle; both Mac builds and their
+  # `.pkg` are Developer ID signed (expected Team ID), hardened, notarized, stapled and accepted by `spctl`; every
+  # `.exe` passes `signtool verify /pa /tw`, and an unsigned one is never among the release files. Any failure is a
+  # red job and the release job does not run. `daemon/packaging/trust_gate.py` holds the checks and says what no
+  # script can check (SmartScreen reputation, the clean-machine install) — those are the playbook's dated checks.
+  trust-gate:
+    needs: [build, manifest]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            part: release
+          - os: macos-latest
+            part: macos
+          - os: windows-latest
+            part: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          pattern: zaelar-daemon-*
+          merge-multiple: true
+
+      - name: Trust gate (${{ matrix.part }})
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: python daemon/packaging/trust_gate.py ${{ matrix.part }} release --tag "${{ github.ref_name }}"
+
   release:
     # Only on a DAEMON tag (an engine tag builds as a check and publishes nothing), and only once every platform built,
-    # its guards held on the real binary, and the manifest exists.
+    # its guards held on the real binary, the manifest exists, and the trust gate is green on all three systems.
     if: startsWith(github.ref, 'refs/tags/daemon-v')
-    needs: [build, manifest]
+    needs: [build, manifest, trust-gate]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -544,6 +593,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: zaelar-daemon-*
       - name: Attach the installers to the release
         uses: softprops/action-gh-release@v2
         with:

@@ -9,8 +9,9 @@ Pinned:
     absent, verified with the CLIENT's code and the COMMITTED key; identity signing conditional on its secrets,
     after the smoke tests and before the sums; the "unsigned: identity secrets absent" notice; and the workflow
     references ONLY the secret names agreed with the operator;
-  · the installers: every shell script parses; `get.sh` verifies the signed manifest with minisign when installed
-    (refusing a bad one, skipping a missing one and saying so) and prefers a notarized `.pkg` the signed sums list;
+  · the installers: every shell script parses; `get.sh` ALWAYS verifies the signed manifest (minisign when installed,
+    else `verify_manifest.js` under `osascript`), REFUSES a release whose manifest is missing or unsigned, and prefers
+    a notarized `.pkg` the signed sums list;
     `install.sh` hands a `.pkg` to Gatekeeper before using it.
 """
 from __future__ import annotations
@@ -37,8 +38,7 @@ PACKAGING = ENGINE / "daemon" / "packaging"
 APPLE_SECRETS = {"APPLE_DEVID_APP_P12", "APPLE_DEVID_APP_P12_PASSWORD", "APPLE_DEVID_INSTALLER_P12",
                  "APPLE_DEVID_INSTALLER_P12_PASSWORD", "NOTARY_KEY_P8", "NOTARY_KEY_ID", "NOTARY_ISSUER",
                  "APPLE_TEAM_ID"}
-WINDOWS_SECRETS = {"AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "ARTIFACT_SIGNING_ENDPOINT",
-                   "ARTIFACT_SIGNING_ACCOUNT", "ARTIFACT_SIGNING_PROFILE"}
+WINDOWS_SECRETS = {"ES_USERNAME", "ES_PASSWORD", "ES_CREDENTIAL_ID", "ES_TOTP_SECRET"}
 MINISIGN_SECRETS = {"MINISIGN_SECRET_KEY", "MINISIGN_PASSWORD"}
 
 
@@ -216,7 +216,7 @@ def test_identity_signing_is_conditional_after_the_smoke_test_and_before_the_sum
     smoke = max(_index(steps, lambda s: str(s.get("name", "")).startswith("The binary actually runs") and
                        os_ in str(s.get("name")), "smoke-tests") for os_ in ("macOS", "Windows"))
     mac = _index(steps, lambda s: "sign_and_notarize.sh sign" in str(s.get("run", "")), "signs with Developer ID")
-    win = _index(steps, lambda s: str(s.get("uses", "")).startswith("azure/artifact-signing-action@"),
+    win = _index(steps, lambda s: str(s.get("uses", "")).startswith("SSLcom/esigner-codesign@"),
                  "signs with Authenticode")
     rename = _index(steps, lambda s: "release_names.py" in str(s.get("run", "")), "renames")
     cosign = _index(steps, lambda s: "cosign sign-blob" in str(s.get("run", "")), "cosigns")
@@ -236,7 +236,9 @@ def test_identity_signing_is_conditional_after_the_smoke_test_and_before_the_sum
         "the Installer certificate is optional: it only signs the .pkg"
     assert steps[win]["if"] == "runner.os == 'Windows' && steps.identity.outputs.windows == 'true'"
     assert set(steps[mac]["env"]) == APPLE_SECRETS
-    assert re.fullmatch(r"azure/artifact-signing-action@[0-9a-f]{40}", steps[win]["uses"]), "pinned by commit"
+    assert re.fullmatch(r"SSLcom/esigner-codesign@[0-9a-f]{40}", steps[win]["uses"]), "pinned by commit"
+    verify = _index(steps, lambda s: "trust_gate.py windows" in str(s.get("run", "")), "runs signtool verify")
+    assert win < verify < rename and steps[verify]["if"] == steps[win]["if"]
     with_ = steps[win]["with"]
     assert {re.search(r"secrets\.(\w+)", str(v)).group(1) for v in with_.values() if "secrets." in str(v)} \
         == WINDOWS_SECRETS
@@ -249,7 +251,7 @@ def test_the_manifest_job_signs_when_it_can_and_verifies_like_a_client():
     jobs = _workflow()["jobs"]
     job = jobs["manifest"]
     assert job["needs"] == "build" and job["permissions"] == {"contents": "read"}
-    assert set(jobs["release"]["needs"]) == {"build", "manifest"}
+    assert set(jobs["release"]["needs"]) == {"build", "manifest", "trust-gate"}
     steps = job["steps"]
     write = _index(steps, lambda s: "update_manifest.py" in str(s.get("run", "")), "writes the manifest")
     sign = _index(steps, lambda s: s.get("id") == "minisign", "signs it")
@@ -346,20 +348,21 @@ def test_get_sh_verifies_a_good_manifest_with_the_key_from_its_own_origin(tmp_pa
     assert called[0] == "-V" and "-p" in called and "-m" in called
 
 
-@pytest.mark.parametrize("manifest,signature,said", [(False, False, "publishes none"),
-                                                     (True, False, "publishes it unsigned")])
-def test_get_sh_says_what_it_skipped_on_an_older_release(tmp_path, manifest, signature, said):
+@pytest.mark.parametrize("manifest,signature,said", [(False, False, "publishes no update manifest"),
+                                                     (True, False, "UNSIGNED")])
+def test_get_sh_refuses_a_release_without_a_signed_manifest(tmp_path, manifest, signature, said):
+    """I-03: «unsigned» is a refusal, never a skip — whoever can replace the binary can delete the signature."""
     out, marker, _ = _get_sh(tmp_path, minisign_exit=0, manifest=manifest, signature=signature)
-    assert out.returncode == 0, out.stderr
-    assert marker.exists() and said in out.stdout
+    assert out.returncode != 0 and not marker.exists()
+    assert said in out.stderr
 
 
 def test_get_sh_prefers_the_notarized_pkg_the_signed_sums_list(tmp_path):
-    out, marker, _ = _get_sh(tmp_path, minisign_exit=None, pkg=True)
+    out, marker, _ = _get_sh(tmp_path, minisign_exit=0, pkg=True)
     assert out.returncode == 0, out.stderr
     assert marker.read_text().strip().endswith("Zaelar-macos.pkg")
     (tmp_path / "zip").mkdir()
-    out2, marker2, _ = _get_sh(tmp_path / "zip", minisign_exit=None)
+    out2, marker2, _ = _get_sh(tmp_path / "zip", minisign_exit=0)
     assert out2.returncode == 0, out2.stderr
     assert marker2.read_text().strip().endswith("Zaelar-macos.zip"), "no pkg listed: the zip, exactly as before"
 

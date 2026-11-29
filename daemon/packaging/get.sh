@@ -22,7 +22,7 @@
 # `daemon-artifacts.yml` workflow of asimovia/zaelar built and signed for a release tag. What it does NOT mean:
 # that anybody reviewed the code. Apple vouches for it only when the release carries a notarized `.pkg` (preferred
 # whenever the signed sums list one; `install.sh` asks Gatekeeper about it). Without `cosign`, only the hash is
-# checked and the script says so. With `minisign`, the signed update manifest must list the same bytes too.
+# checked and the script says so. The signed update manifest must ALWAYS verify and list the same bytes (I-03).
 # A fork that publishes its own releases sets ZAELAR_DAEMON_SIGNER_RE to its own workflow's identity.
 #
 # NO SUDO. Anywhere. If this script ever needs an administrator password, something is wrong with it.
@@ -151,29 +151,31 @@ ACTUAL="$(shasum -a 256 "$WORK/$ASSET" | awk '{print $1}')"
     got      $ACTUAL"
 say "checksum ok"
 
-# ── the signed update manifest, when this Mac can check it ───────────────────────────────────────────────────
-# The release also publishes `update-manifest.json` + `.minisig` — what an INSTALLED daemon updates from, signed with
-# a key that is never in the release. With `minisign` on PATH, the manifest is verified against the PUBLIC key from
-# this script's own origin (the repository's `main`, never the release) and must list the exact bytes that arrived.
-# A release without a manifest (older) or without its signature (cut before the key existed) is skipped and said so;
-# a manifest that does not verify, or does not list this file, is a refusal.
+# ── the signed update manifest: ALWAYS verified (I-03) ──────────────────────────────────────────────────────
+# The release publishes `update-manifest.json` + `.minisig` — what an INSTALLED daemon updates from, signed with a key
+# that is never in the release. It is verified against the PUBLIC key from this script's own origin (the repository's
+# `main`, never the release) and must list the exact bytes that arrived. With `minisign` on PATH the reference tool
+# checks it; otherwise `verify_manifest.js`, from the same origin, checks it with what every Mac ships
+# (`osascript -l JavaScript`). A release with no manifest or no signature is a REFUSAL, never a skip: whoever can
+# replace the binary can also delete the signature, so "unsigned" must never quietly mean "fine".
 KEY_URL="${ZAELAR_DAEMON_UPDATE_KEY_URL:-${RAW_BASE%/packaging}/update/PUBLIC_KEY}"
+curl -fsSL -o "$WORK/update-manifest.json" "$BASE/update-manifest.json" 2>/dev/null \
+  || die "$TAG publishes no update manifest, so the publisher's signature cannot be checked. Nothing was installed."
+curl -fsSL -o "$WORK/update-manifest.json.minisig" "$BASE/update-manifest.json.minisig" 2>/dev/null \
+  || die "$TAG publishes its update manifest UNSIGNED. Nothing was installed — download the signed installer from https://zaelar.com/download."
+curl -fsSL -o "$WORK/update-key.pub" "$KEY_URL" || die "could not download the update public key."
 if command -v minisign >/dev/null 2>&1; then
-  if curl -fsSL -o "$WORK/update-manifest.json" "$BASE/update-manifest.json" 2>/dev/null; then
-    if curl -fsSL -o "$WORK/update-manifest.json.minisig" "$BASE/update-manifest.json.minisig" 2>/dev/null; then
-      curl -fsSL -o "$WORK/update-key.pub" "$KEY_URL" || die "could not download the update public key."
-      minisign -V -q -p "$WORK/update-key.pub" -m "$WORK/update-manifest.json" >/dev/null 2>&1 \
-        || die "the update manifest of $TAG does not verify against the published key. Nothing was installed."
-      grep -q "\"$ACTUAL\"" "$WORK/update-manifest.json" \
-        || die "the signed update manifest of $TAG does not list the file that arrived. Nothing was installed."
-      say "update manifest ok — signed, and it lists this file"
-    else
-      say "update manifest not checked — $TAG publishes it unsigned"
-    fi
-  else
-    say "update manifest not checked — $TAG publishes none"
-  fi
+  minisign -V -q -p "$WORK/update-key.pub" -m "$WORK/update-manifest.json" >/dev/null 2>&1 \
+    || die "the update manifest of $TAG does not verify against the published key. Nothing was installed."
+else
+  curl -fsSL -o "$WORK/verify_manifest.js" "$RAW_BASE/verify_manifest.js" || die "could not download the manifest verifier."
+  osascript -l JavaScript "$WORK/verify_manifest.js" "$WORK/update-key.pub" "$WORK/update-manifest.json" \
+    "$WORK/update-manifest.json.minisig" >/dev/null 2>&1 \
+    || die "the update manifest of $TAG does not verify against the published key. Nothing was installed."
 fi
+grep -q "\"$ACTUAL\"" "$WORK/update-manifest.json" \
+  || die "the signed update manifest of $TAG does not list the file that arrived. Nothing was installed."
+say "update manifest ok — signed by the publisher, and it lists this file"
 
 # ── install with the same script the repository ships ─────────────────────────────────────────────────────
 # Fetched from `main` rather than from the release, deliberately: it then shares this script's origin exactly,

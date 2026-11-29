@@ -34,6 +34,11 @@ _HERE = Path(__file__).resolve().parent
 #: client must never fetch the key it verifies with from the same place as the thing it verifies.
 PUBLIC_KEY_FILE = _HERE / "PUBLIC_KEY"
 
+#: The SPARE public key, trusted beside it. Its secret never touches CI and is kept offline by the publisher: if the
+#: signing key is ever lost or leaked, a manifest signed with the spare still reaches every installed daemon (and
+#: announces the next key through `next_key`). Without it, losing the one key strands every install for good.
+SPARE_KEY_FILE = _HERE / "SPARE_KEY"
+
 #: The oldest engine build this daemon works with, published in the manifest so the engine can say "your daemon is
 #: newer than this engine understands". 0 = any engine. Raise it the day a daemon needs an engine route older engines
 #: lack.
@@ -70,13 +75,14 @@ def current() -> dict:
 
 
 def public_keys(learned: str | None = None) -> list:
-    """The committed key, plus a `next_key` learned from a verified manifest (rotation)."""
+    """The committed key and the offline spare, plus a `next_key` learned from a verified manifest (rotation)."""
     from . import minisign   # noqa: PLC0415
     keys = []
-    try:
-        keys.append(minisign.parse_public_key(PUBLIC_KEY_FILE.read_text(encoding="utf-8")))
-    except Exception:   # noqa: BLE001 — a build without its key verifies nothing, which refuses everything
-        pass
+    for path in (PUBLIC_KEY_FILE, SPARE_KEY_FILE):
+        try:
+            keys.append(minisign.parse_public_key(path.read_text(encoding="utf-8")))
+        except Exception:   # noqa: BLE001 — a build without its keys verifies nothing, which refuses everything
+            pass
     if learned:
         try:
             keys.append(minisign.parse_public_key(learned))
@@ -113,5 +119,5 @@ def health_fields() -> dict:
     }}
 
 
-__all__ = ["PUBLIC_KEY_FILE", "MIN_ENGINE_BUILD", "current", "current_build", "health_fields", "public_keys",
+__all__ = ["PUBLIC_KEY_FILE", "SPARE_KEY_FILE", "MIN_ENGINE_BUILD", "current", "current_build", "health_fields", "public_keys",
            "enabled", "repo"]

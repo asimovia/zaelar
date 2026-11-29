@@ -7358,6 +7358,15 @@ DOMAINS: list[dict] = [
                                  "visible skip, installers that verify more",
             "ch": UNIT,
             "paths": ["tests/infrastructure/unit/daemon/test_the_release_signs_what_it_can_and_says_what_it_skipped.py"]},
+        # INI-055/056 I-03 · D-11 · D-13 — THE TRUST GATE. Nothing is published unless the PUBLISHED bytes pass on the
+        # system that judges them: the manifest signed with the PRODUCTION key and verified like a client; hashes with
+        # their Sigstore bundles; both Mac builds Developer ID (Team ID), hardened, notarized, stapled, spctl; every .exe
+        # `signtool verify /pa /tw`, and an unsigned one never among the release files (Windows withheld until D-13).
+        # `get.sh` always verifies the manifest — without minisign through `verify_manifest.js` under osascript.
+        {"id": "7.155", "title": "Local daemon release: the trust gate — signed manifest, notarized Mac, signed Windows "
+                                 "or withheld; get.sh always verifies",
+            "ch": UNIT,
+            "paths": ["tests/infrastructure/unit/daemon/test_a_daemon_release_passes_the_trust_gate.py"]},
         # V2-869 §5 — THE DEVELOPER ID PATH, TESTABLE WITHOUT APPLE. `sign_and_notarize.sh --dry-run sign` walks a real
         # bundle and prints its plan: import → sign inside-out (files, then nested bundles deepest first, the app last;
         # never --deep to sign) → verify → notarize → staple → assess the PUBLISHED zip extracted → [.pkg]; hardened
