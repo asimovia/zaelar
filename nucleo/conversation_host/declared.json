@@ -779,6 +779,11 @@
      },
      "text": {
       "type": "string"
+     },
+     "is": {
+      "type": "string",
+      "enum": ["yes", "other"],
+      "description": "when his words START with yes to its question: yes only if they are a plain yes to THAT question; other when they hold a condition, a change or answer something else"
      }
     }
    }

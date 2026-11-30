@@ -356,3 +356,76 @@ def test_a_row_following_its_receipt_answers_already_approved(door, monkeypatch)
     monkeypatch.setattr(board, "open_processes", lambda: [])
     r = acts_tasks._say({"task": "#26"})
     assert r.status == "ok" and r.data["already_approved"] is True and r.data["task"] == "#26", r.data
+
+
+# ── INI-042 H2 part 2: his longer yes decides only with the model's `is: yes` beside it (a veto, never a yes-maker) ───
+def _to_held(monkeypatch, door, lang: str) -> dict:
+    _lang(monkeypatch, lang)
+    ask = _held("b0-1")
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
+    return {"key": "b0-1", "dispatch": "", "title": "Group Trip", "state": board.WAITING, "question": "Shall I?",
+            "ask_id": ask, "since": 1}
+
+
+@pytest.mark.parametrize("lang, his", [("es", "Sí, te lo pido a ti"), ("es", "Sí. Adelante."), ("en", "Yes, go ahead")])
+def test_his_longer_yes_with_is_yes_decides_past_a_line_of_ours_that_asked_nothing(door, monkeypatch, lang, his):
+    """30-11: our «that's a yes, then» came after the question and his three yeses were refused. Disarm: `is` not
+    read (no `proven`) or `last(any_line=True)` → nothing runs → red."""
+    p = _to_held(monkeypatch, door, lang)
+    told("")                                               # a line of ours that asked nothing
+    he_speaks()
+    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    assert door.ran == [{"note": "b0-1"}], "his yes, declared plain by the model, was not taken"
+
+
+@pytest.mark.parametrize("his", ["Sí, pero espera", "Sí, pero cámbiale la hora", "Sí, ciérralo"])
+def test_a_yes_with_a_condition_and_is_other_never_runs_the_act(door, monkeypatch, his):
+    """Disarm: `is` ignored (the prefix alone decides) → the original act runs on a conditional yes → red."""
+    p = _to_held(monkeypatch, door, "es")
+    told("")
+    he_speaks()
+    _say_to(p, his, monkeypatch, **{"is": "other"})
+    assert door.ran == [], "a conditional yes ran the original act"
+    assert door.resumed and door.resumed[0][1]["answer"] == his, "the worker reads his words"
+
+
+@pytest.mark.parametrize("his", ["sí, créalo", "Sí, te lo pido a ti"])
+def test_without_is_a_longer_yes_is_todays_strict_path(door, monkeypatch, his):
+    p = _to_held(monkeypatch, door, "es")
+    _say_to(p, his, monkeypatch)
+    assert door.ran == [], "no declaration: a longer yes is the worker's to read, as before"
+
+
+def test_a_longer_yes_after_another_question_of_ours_is_not_this_ones_even_with_is_yes(door, monkeypatch):
+    p = _to_held(monkeypatch, door, "es")
+    _held("b0-2", "Shall I send «On my way» to Wren?")
+    _say_to(p, "Sí, adelante", monkeypatch, **{"is": "yes"})
+    assert door.ran == [], "a newer question of ours displaced it"
+
+
+@pytest.mark.parametrize("declared", [{}, {"is": "other"}, {"is": "yes"}])
+def test_a_bare_yes_after_a_free_line_of_ours_is_still_displaced_whatever_is_says(door, monkeypatch, declared):
+    """C1 stands: a bare «sí» carries nothing the model can check, and after any line of ours it may answer that line
+    (a free question is no row). Whatever `is` says, it is not this question's. Disarm: the exact answer let into
+    `consent_ask.vouched_yes` → the held act runs on `is: yes` → red."""
+    p = _to_held(monkeypatch, door, "es")
+    told("")
+    he_speaks()
+    _say_to(p, "sí", monkeypatch, **declared)
+    assert door.ran == []
+
+
+def test_the_vouched_yes_is_counted_only_when_the_door_took_it(door, monkeypatch):
+    """Disarm: the event emitted before `deliver` returns → a delivery that failed is counted → red."""
+    from nucleo.request import consent_ask
+    seen, fails = [], [True]
+    monkeypatch.setattr(consent_ask, "vouched_taken", lambda a, s: seen.append(a))
+    p = _to_held(monkeypatch, door, "es")
+    real = act.deliver
+    monkeypatch.setattr(act, "deliver", lambda *a, **k: False if fails[0] else real(*a, **k))
+    _say_to(p, "Sí, te lo pido a ti", monkeypatch, **{"is": "yes"})
+    assert seen == [], "a delivery that failed was counted as decided"
+    fails[0] = False
+    _say_to(p, "Sí, te lo pido a ti", monkeypatch, **{"is": "yes"})
+    assert seen == [p["ask_id"]] and door.ran == [{"note": "b0-1"}]
