@@ -131,9 +131,11 @@ async def submit_feedback(
     return await _deliver(body, evidence)
 
 
-def from_agent(message: str, kind: str = "issue") -> dict:
+def from_agent(message: str, kind: str = "issue", amends: str = "") -> dict:
     """The agent's own report (`note_for_support`, his yes given): the form's ONE door, so it lands in the same feedback
-    list, with this session attached. Called from the act's worker thread; never raises."""
+    list, with this session attached. `amends` is the id of the row this report is the fuller version of (INI-042 A1):
+    while that row is unread the receiver makes this its text, keeps the earlier one and says `updated`; otherwise it
+    opens a new row, so an amend never loses a report. Called from the act's worker thread; never raises."""
     import asyncio
     from observability import identity as _identity
     message = str(message or "").strip()
@@ -141,6 +143,8 @@ def from_agent(message: str, kind: str = "issue") -> dict:
         return {"ok": False, "error": "empty_message"}
     import datetime as _dt
     body: dict = {"message": message, "type": kind if kind in ("issue", "idea") else "issue"}
+    if amends:
+        body["amends"] = str(amends)
     sid = _identity.session_info().get("session_id") or ""
     evidence = _build_evidence(sid)
     # The MARKER rides inside the bundle, as the thumbs' does: the Master reads `origin` to show the row as the

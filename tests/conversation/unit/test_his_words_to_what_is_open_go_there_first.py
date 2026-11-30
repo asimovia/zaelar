@@ -75,8 +75,8 @@ def test_a_note_for_support_keeps_his_words_and_sends_the_report(monkeypatch):
     from server import feedback_api
     kept = []
     monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: kept.append((note, kw.get("said"))))
-    monkeypatch.setattr(feedback_api, "from_agent", lambda note, kind="issue": {"ok": True})
-    monkeypatch.setattr(support_note, "_LAST", {})
+    monkeypatch.setattr(feedback_api, "from_agent", lambda note, kind="issue", **kw: {"ok": True})
+    monkeypatch.setattr(support_note, "_SENT", [])
     monkeypatch.setitem(routing._last, "said", "w_the_latency_again")
     assert acts_tasks.run("note", {"note": "w_model_words"}).data == {"sent": True}
     # the note is the model's clean wording of his whole request (one per request, not one per voice fragment —
