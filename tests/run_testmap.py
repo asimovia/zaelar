@@ -5693,6 +5693,10 @@ DOMAINS: list[dict] = [
                                  "newest line in sight over the keyboard; the dock is 44pt targets 8pt apart and a long "
                                  "press says a control's name without toggling it — RENDERED at 393×852", "ch": UNIT,
             "paths": ["tests/browser/unit/mobile/test_the_shell_fits_the_hand.py"]},
+        {"id": "4.719", "title": "Phone: the widget loader is ONE small quiet ring above the orb (INI-042 H11) — about 20px, "
+                                 "theme ink over line, centred just above the dock; a loading card is transparent and lets "
+                                 "touches through so a widget opened over another arrives on top; RENDERED at 375 and 393",
+         "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_the_loader_is_a_quiet_ring_above_the_orb.py"]},
         {"id": "4.470", "title": "Music on the phone at 393x852 (V2-876 P-20…P-23): one bar at the foot (the shell's dock) — the "
                                  "four destinations are segmented tabs on top with the mini-player folded in; artwork never "
                                  "letterboxed (YouTube's barred thumbnail cropped, the slot square with the playing embed cropped "
