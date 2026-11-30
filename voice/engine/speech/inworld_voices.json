@@ -1,0 +1,24 @@
+{
+ "measured": "2026-11-30 GET /tts/v1/voices: 434 voices, 21 languages",
+ "voices": {
+  "ru": "Timofey/m Arkady/m Elena/f Nikolai/m Oksana/f Yulia/f Galina/f Yegor/m Gleb/m Svetlana/f Stepan/m Polina/f Rodion/m Tamara/f Alyona/f Grigory/m Ruslan/m Snezhana/f Lev/m Dmitry/m Vadim/m",
+  "uk": "Ostap/m Bohdan/m Andrii/m Olena/f Kateryna/f Solomiia/f Iryna/f Yaroslav/m Dmytro/m",
+  "pt": "Rodrigo/m Tatiana/f Diogo/m Renata/f Tomas/m Nuno/m Duarte/m Beatriz/f Matilde/f Maitê/f Vanessa/f Madalena/f Tiago/m Adriana/f Patricia/f Davi/m Leonor/f Bruna/f Heitor/m Murilo/m Joaquim/m Mariana/f Larissa/f",
+  "de": "Reinhard/m Josef/m Tobias/m Fabian/m Steffi/f Heidi/f Birgit/f Miriam/f Carina/f Franziska/f Kilian/m Johanna/f Florian/m Bastian/m Annika/f Hendrik/m Sabine/f Jannik/m Heike/f Matthias/m",
+  "fr": "Alain/m Étienne/m Hélène/f Mathieu/m",
+  "it": "Lorenzo/m Orietta/f Giovanna/f Gianni/m",
+  "nl": "Erik/m Lore/f Lennart/m Katrien/f",
+  "pl": "Karolina/f Joanna/f Wojciech/m Dorota/f Paulina/f Natalia/f Zuzanna/f Wiktoria/f Szymon/m Magda/f",
+  "cs": "Tereza/f Barbora/f Eliska/f Klara/f Jakub/m Vojtech/m Ondrej/m",
+  "sk": "Filip/m Matej/m Zuzana/f Lenka/f Martina/f Juraj/m Katarina/f",
+  "ro": "Ioana/f Andreea/f Raluca/f Simona/f Andrei/m Vlad/m Mihai/m",
+  "sv": "Oskar/m Maja/f Viktor/m Ingrid/f Johan/m Lars/m Linnea/f Elsa/f Astrid/f Anders/m",
+  "tr": "Elif/f Merve/f Ecrin/f Serkan/m Defne/f Sevda/f Gizem/f Baran/m Volkan/m Arda/m Kerem/m Efe/m Aylin/f Zeynep/f Nehir/f Ada/f Murat/m",
+  "ar": "Nadine/f Omar/m Nour/ Youssef/m Rania/f Tarek/m Zaid/m Mariam/f Rami/m",
+  "he": "Noa/f Eitan/m Oren/m Amos/m Yael/f",
+  "hi": "Shreya/f Riya/f Meher/f Seema/f Aanya/f Aarav/m Manoj/m",
+  "zh": "Xinyi/f Jing/ Yichen/ Ming/ Mei/f Xiaoyin/f",
+  "ja": "Haruto/m Hina/f Asuka/ Satoshi/m",
+  "ko": "Yoona/f Seojun/m Minji/f Hyunwoo/m"
+ }
+}
