@@ -7516,7 +7516,8 @@ DOMAINS: list[dict] = [
         {"id": "8.19", "title": "Inworld es el TTS titular y cada superficie lo conoce; una voz medida por "
                                 "variante (es-ES, es-419, en-US, en-GB)",
             "ch": UNIT,
-            "paths": ["tests/voice/unit/test_inworld_is_the_default_tts.py"]},
+            "paths": ["tests/voice/unit/test_inworld_is_the_default_tts.py",
+                      "tests/voice/unit/test_an_onboarded_language_has_inworld_voices.py"]},
         # V2-672 — el operador, viendo su instalación recién reseteada: «me pide los idiomas, pero por detrás
         # está hablando ya en un idioma por defecto». Era una DECISIÓN escrita en agent.py, no un despiste. Y
         # la otra mitad: una única voz castellana cableada para TODOS los idiomas, así que el inglés salía con
