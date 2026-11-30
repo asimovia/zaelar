@@ -147,3 +147,20 @@ def test_disarm_a_reader_without_his_previous_sentence_reads_the_answer_alone(mo
     _reader(monkeypatch, asked.REQUESTED, seen)
     asked.read(routing.said(), "start_task")
     assert "HIS PREVIOUS WORDS: «" not in seen[0], "the two-turn test cannot see the answer read alone"
+
+
+@pytest.mark.parametrize("lang", sorted(BEFORE))
+def test_the_reader_sees_the_end_of_a_long_batch_where_his_order_is(monkeypatch, lang):
+    """INI-042 H2: five sentences of 76 s that ended in «Find it for me» were cut to their first 600 characters, the
+    order fell outside and the errand he asked for was parked as an offer. The reader reads the END of his words.
+    Disarm: `said[:600]` again → the order is not in what the reader sees → red."""
+    from nucleo import his_words
+    order = BEFORE[lang][0]
+    batch = " ".join(["I was thinking about the trip and everything we still have to sort out before we go."] * 12
+                     + [order])
+    his_words.note(batch)
+    monkeypatch.setitem(routing._last, "said", batch)
+    seen: list = []
+    _reader(monkeypatch, asked.REQUESTED, seen)
+    assert asked.read(routing.said(), "start_task") == asked.REQUESTED
+    assert order in seen[0], "the order at the end of a long batch never reaches the reader"

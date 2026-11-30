@@ -326,3 +326,33 @@ def test_only_a_question_notice_names_an_ask():
     from nucleo.conversation_host import mouth
     assert mouth.ask_of("ask:q1") == "q1" and mouth.ask_of("owed:ask:q1") == "q1"
     assert mouth.ask_of("task:15:ab12") == "" and mouth.ask_of("still:x") == "" and mouth.ask_of(None) == ""
+
+
+# ── INI-042 H2: a question never said twice in one turn, a row following its receipt ──────────────────────────────────────
+def test_a_refused_answer_never_says_its_question_twice_in_the_turn_that_said_it(door, monkeypatch):
+    """30-11: each refused `task_say` had the gate say the whole question again. Said once in this turn (after his
+    words began) → the refusal carries the question for the model, never `says: door`.
+    Disarm: `told_since_he_began` always False → `says: door` again → red."""
+    ask = _inline()
+    p = {"key": "b0-9", "dispatch": "", "title": "delete the widget Trips", "state": board.WAITING,
+         "question": "Shall I delete the widget Trips?", "ask_id": ask, "since": 1}
+    monkeypatch.setattr(asker, "artefact", lambda uid: {"options": ["Yes", "No"]})    # a worker's row, not our own
+    monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: False)
+    r = _say_to(p, "wait, which one?", monkeypatch)
+    assert r.status == "failed" and r.data["says"] == "door", "not said in this turn yet: the gate says it"
+    told(ask)                                              # the gate said it again, in this very turn
+    r = _say_to(p, "which one?", monkeypatch)
+    assert r.status == "failed" and r.data["asked"] == p["question"] and "says" not in r.data
+    assert r.data["already_asked"] is True
+
+
+def test_a_row_following_its_receipt_answers_already_approved(door, monkeypatch):
+    """30-11: his yes sent the message; «send it» then hit `task_say #26` three times and came back `not_open`.
+    Disarm: no FOLLOWING branch → `not_open` → red."""
+    from nucleo import queue
+    from nucleo.conversation_host import acts_tasks
+    monkeypatch.setattr(acts_tasks, "numbered", lambda w: {"id": "b0-5", "num": 26, "title": "Message", "state":
+                                                            queue.RUNNING, "phase": queue.FOLLOWING, "owner": "worker"})
+    monkeypatch.setattr(board, "open_processes", lambda: [])
+    r = acts_tasks._say({"task": "#26"})
+    assert r.status == "ok" and r.data["already_approved"] is True and r.data["task"] == "#26", r.data

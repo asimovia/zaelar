@@ -35,8 +35,8 @@ def answered(text: str) -> str | None:
     was told last (`asked_last.last`): the host delivers them to that row through the one answer door
     (`switchboard.act.deliver`, as `task_say` would) before any model, and the line said is the acknowledgement
     `task_say` gets — on our own one-step question, the receipt of what it did (P4); on a worker's held act (any consent
-    question, `asker.kind_of`), his no as nothing done, else the acknowledgement (`cover.cover_line`), its worker
-    saying how it ends. None — no such question, other
+    question, `asker.kind_of`), his no as nothing done, else the fixed acknowledgement (`consent_yes_ack`: a cover
+    picked by likeness to his words echoed his «yes»), its worker saying how it ends. None — no such question, other
     words, or the door did not take them — and the model answers, as always (V2-950 P6: a bare «yes» the model
     re-routed into the act asked the same question four times)."""
     from nucleo.circuit import asked_last, asker
@@ -57,5 +57,7 @@ def answered(text: str) -> str | None:
             wid, action, _payload = consent_ask.act_of(entry.get("retained") or {})
             return acts_widget.ran_line({"answered": "no", "done": "cancelled"},
                                         {"retained": {"widget": wid, "action": action}}, text)
-        return cover.cover_line(text, "task_say")                  # his yes: its worker says how it ends
+        from i18n import langs as _l                               # his yes: a fixed ack, never a cover chosen by
+        return str(getattr(_l.current_language(), "consent_yes_ack", "") or "") or cover.cover_line(text, "task_say")
+                                                                   # its likeness to his «yes» (INI-042 H2: the echo)
     return None

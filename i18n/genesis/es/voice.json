@@ -89,6 +89,7 @@
  "ask_refused": "Has dicho que no.",
  "operator_generic": "El operador",
  "asked_again_unconfirmed": "No he podido confirmar si llegó a hacerse. {question}",
+ "consent_yes_ack": "Hecho, va.",
  "send_ready_confirm": "A {who}: «{text}». ¿Se lo mando{when}?",
  "later_parked": "Hecho: «{what}» queda programado para {when}.",
  "later_needs_you": "No he hecho «{what}» ({when}): {why}. ¿Lo hago ahora?",
