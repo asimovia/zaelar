@@ -16,6 +16,8 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     p = dict(payload or {})
     if action in ("clear_list", "delete_list"):
         return _the_list(action, p)
+    if action == "add_reminder":
+        return action, _the_notice(p)
     if action == "update_meeting" and any(str(p.get(k) or "").strip() for k in edit.TIME_KEYS):
         action = "move_meeting"
     for k in ("startTime", "newTime", "endTime", "newEndTime"):     # the act's own fields
@@ -41,3 +43,16 @@ def _the_list(action: str, p: dict) -> tuple[str, dict]:
         return action, p
     p["listId"] = lst["id"]
     return ("clear_list" if action == "delete_list" and lst["id"] == task_read.GENERAL else action), p
+
+
+def _the_notice(p: dict) -> dict:
+    """A loose notice owes its row in the agenda (`reminders`, the card's `systemTasks`): the day, hour and name the act
+    will schedule, read by the act's own readers (`notice.in_the_cards_shape`, `bound`, `entry_name`). «Set» is said
+    from that row re-read, never from the scheduler's ok (H6). A call the act would ask about owes nothing: no keys."""
+    from . import notice
+    shaped = notice.in_the_cards_shape(p)
+    b = notice.bound(shaped)
+    if b["verdict"] != "met" or not notice.entry_name(shaped):
+        return p
+    day, _, hour = b["at"].partition(" ")
+    return {**p, "notice_day": day, "notice_hour": hour, "notice_name": notice.entry_name(shaped)}
