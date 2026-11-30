@@ -143,3 +143,35 @@ def test_a_line_that_never_waited_is_not_reread(store):
     h.settle()
     assert _said(h) == [WRITTEN]
     assert not any(p.get("command") == "reread" for k, lab, p in h.tel.events if k == "conv_run")
+
+
+def test_a_line_said_at_once_over_a_fact_a_later_order_moved_says_nothing(store):
+    """INI-042 H4: an EARLIER run said «it plays» after his later «stop» had paused it. A reply said at once (no grace)
+    still reads whether a later order of his moved what its act did (`relieved`): then nothing is said. Disarm: re-read
+    only lines that waited → the written line is said (red)."""
+    h = Harness(store, grace=False)
+    h.conv.words = PackWords()
+    wid, action = ACTIONS[0]
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"widget": wid, "action": action, "done": "met"})
+    calls = []
+
+    def model(ids):
+        calls.append(ids)
+        if len(calls) == 1:
+            return [ToolCall("c1", "agenda_add", {"widget": wid, "action": action, "payload": {}}), Done()]
+        h.tools.now[h.tools.calls[-1][2]] = RELIEVED      # his later order moved that widget while this run answered
+        return [reply(WRITTEN), Done()]
+    h.model.default = model
+    end = h.utter([(["w1", "w2"], 0)])
+    h.at(end + 20).pump()
+    h.settle()
+    assert _said(h) == []
+    assert any(lab == "stopped" and p.get("reason") == RELIEVED for k, lab, p in h.tel.events if k == "conv_close")
+
+
+def test_a_started_fact_he_changed_since_says_nothing(store):
+    """A `started` fact may only have risen — unless a later order of his moved it: «it is starting» over his stop is
+    never said. Disarm: re-read only done facts → the written line is said (red)."""
+    wid, action = ACTIONS[0]
+    _h, said = _waits_then(store, wid, action, RELIEVED, done="started")
+    assert said == [], said

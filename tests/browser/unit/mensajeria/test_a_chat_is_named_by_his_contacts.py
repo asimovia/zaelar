@@ -81,6 +81,7 @@ def test_every_list_and_the_header_say_the_contact_name(view):
     v = view.view_data()
     assert [c["name"] for c in v["chats"]] == ["mama"]
     assert v["thread_meta"]["name"] == "mama"
+    assert [c["name"] for c in v["inbox"]] == ["mama"], "the one list said another name than its header (H4)"
     assert [r["name"] for r in v["chat_list"]["whatsapp"]["rows"]] == ["mama"]
     assert v["items"][0]["from"] == "mama"
 
@@ -118,3 +119,74 @@ def test_what_he_and_the_model_hear_about_a_message_says_the_card_name(view, mon
     assert sender_of({"platform": "whatsapp", "chatId": "1@g.us", "isGroup": True, "senderId": _MAMA,
                       "from": "Mamá ❤"}) == "mama", "a group's member is named too"
     assert sender_of({"platform": "whatsapp", "chatId": "777@lid", "from": "Stranger"}) == "Stranger"
+
+
+_LID = "88112233445566@lid"
+
+
+@pytest.fixture
+def lid_view(tmp_path, monkeypatch):
+    """A linked-identity chat no contact holds yet: the list paints the chat's own name, its first sender signs with a
+    WhatsApp profile name spelled otherwise."""
+    from widgets import store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    from widgets.mensajeria import data as md
+    db = md.load_db()
+    db["platforms"]["whatsapp"] = {"status": "connected"}
+    db["chat_index"] = {"whatsapp": {"rows": {_LID: {"chatId": _LID, "name": "Lena Ortiz", "kind": "person",
+                                                     "ts": 1761550000}}}}
+    db["threads"] = {f"whatsapp|{_LID}": {"name": "Lenna Ortís", "touched": 1761550000, "complete": False,
+                                          "msgs": [{"id": "L1", "dir": "in", "who": "Lenna Ortís",
+                                                    "body": "¿Quedamos?", "ts": 1761550000, "read": False}]}}
+    db["active_chat"] = {"platform": "whatsapp", "chatId": _LID}
+    store.save("mensajeria", db)
+    return md
+
+
+def test_the_header_the_list_and_the_state_line_say_one_name(lid_view):
+    """INI-042 H4: the header named the chat by its first sender's profile («Rakel …»), the list by the chat's own
+    name, and the state line with no screen by the thread's raw name — the agent said a name nobody saw. One name now:
+    the resolver over the conversation's own name. Disarm: the sender first in `names.apply` → the header differs (red)."""
+    v = lid_view.view_data()
+    listed = [c["name"] for c in v["inbox"]]
+    assert listed == ["Lena Ortiz"], listed
+    assert v["thread_meta"]["name"] == "Lena Ortiz"
+
+
+def test_the_state_line_with_no_screen_names_the_chat_as_the_header_does(lid_view, tmp_path):
+    """`facts()` (the state line when no screen confirms it) went through no resolver: a chat his contacts hold is
+    said with the contact's name, as the header paints it. Disarm: the thread's raw name in `facts` → red."""
+    from widgets import store
+    from widgets.contactos import data as cd
+    cdb = cd.load_db()
+    cdb["contacts"] = [{"id": "c9", "name": "Lena Ortiz", "kind": "person",
+                        "channels": [{"platform": "whatsapp", "chatId": _LID}]}]
+    store.save("contactos", cdb)
+    db = lid_view.load_db()
+    got = lid_view.facts({"platform": "whatsapp", "chat": {"platform": "whatsapp", "chatId": _LID}}, {}, db)
+    assert got["thread_open"] == "Lena Ortiz (whatsapp)", got
+    v = lid_view.view_data()
+    assert v["thread_meta"]["name"] == "Lena Ortiz"
+    assert [(c["key"], c["name"]) for c in v["inbox"]] == [("p:c9", "Lena Ortiz")], "a person's conversation: the contact"
+
+
+def test_a_group_keeps_its_own_subject_never_a_member_name(tmp_path, monkeypatch):
+    """A group is named by its subject in the header, the list and the state line — never by the member who wrote."""
+    from widgets import store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    from widgets.mensajeria import data as md
+    gid = "120363000000000001@g.us"
+    db = md.load_db()
+    db["platforms"]["whatsapp"] = {"status": "connected"}
+    db["chat_index"] = {"whatsapp": {"rows": {gid: {"chatId": gid, "name": "Book club", "kind": "group",
+                                                    "isGroup": True, "ts": 1761550000}}}}
+    db["threads"] = {f"whatsapp|{gid}": {"name": "Book club", "isGroup": True, "touched": 1761550000,
+                                         "msgs": [{"id": "G1", "dir": "in", "who": "Ivo Marsh", "body": "Chapter 3?",
+                                                   "ts": 1761550000, "read": False}]}}
+    db["active_chat"] = {"platform": "whatsapp", "chatId": gid}
+    store.save("mensajeria", db)
+    v = md.view_data()
+    assert v["thread_meta"]["name"] == "Book club", v["thread_meta"]
+    assert [c["name"] for c in v["inbox"]] == ["Book club"]
+    got = md.facts({"platform": "whatsapp", "chat": {"platform": "whatsapp", "chatId": gid}}, {}, md.load_db())
+    assert got["thread_open"] == "Book club (whatsapp)" and got["screen"] == "group", got

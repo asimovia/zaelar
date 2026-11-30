@@ -464,6 +464,8 @@ def still_owed(e: dict, verdict: str = "unmet", *, by_the_app: bool = False) -> 
 
 def still_owed_by(asserts: dict | None) -> bool:
     """`still_owed` for what a notice asserts (`spec.asserting`): its end state found by id; gone or none → owed."""
+    if (asserts or {}).get("widget"):   # an app's late tell with no end state: owed until its card reports the contrary
+        return not __import__("widgets.late_report", fromlist=["_"]).contradicted(asserts["widget"], asserts.get("at"))
     from nucleo.circuit import spec as _spec
     e = _spec.by_id(str((asserts or {}).get("spec") or ""))
     return True if e is None else still_owed(e, str(asserts.get("is") or "unmet"), by_the_app=bool(asserts.get("tell")))

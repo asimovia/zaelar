@@ -113,28 +113,31 @@ def _typed_only(r: "Running") -> bool:
 UNWORDED = "unworded"
 
 
-async def _reread(conv: "Conversation", r: "Running", text: str) -> tuple[str | None, str]:
+async def _reread(conv: "Conversation", r: "Running", text: str, *, waited: bool = True) -> tuple[str | None, str]:
     """The facts a line asserts as DONE (`r.facts` whose receipt said `met`, each with its reservation), re-read NOW
     where they live (`Tools.attest`) — only a done fact can have fallen since; one that was still `started` may only
     have risen, and its line stays. All as they were → the line as it is; some changed by a later order of his
     (`RELIEVED`) and none otherwise → nothing to say; one that reads otherwise now → the line redone from the facts as
     they read now (`_acted`), in the language of his words — and with no words for it, nothing (`UNWORDED`), never the
-    line that is no longer true. Never a word of the line is read: only its facts. (line or None, why not)"""
+    line that is no longer true. Never a word of the line is read: only its facts. A line that did NOT wait reads only
+    whether a later order of his moved what an act of it started or did (`RELIEVED`): an earlier run never says «it
+    plays» over his «stop» (H4). (line or None, why not)"""
     attest = getattr(conv.tools, "attest", None)
     if attest is None:
         return text, ""
     facts, moved, relieved = [], [], False
     for f in r.facts:
         was = (f.get("data") or {}).get("done")
-        now = await asyncio.to_thread(attest, f["effect"]) if f.get("effect") and was == "met" else None
-        if now == RELIEVED:
+        now = await asyncio.to_thread(attest, f["effect"]) if f.get("effect") else None
+        if now == RELIEVED:                     # a later order of his moved it: whether it was done or started
             relieved = True
             continue
-        if now is not None and now != was:
+        if now is not None and now != was and was == "met" and waited:
             moved.append({"act": f.get("act"), "was": was, "now": now})
             f = {**f, "data": {**(f.get("data") or {}), "done": now}}
         facts.append(f)
-    _emit(conv, "command", r, command="reread", facts=len(r.facts), moved=moved, relieved=relieved)
+    if waited or relieved:                      # a line said at once that nothing moved: no re-read to tell
+        _emit(conv, "command", r, command="reread", facts=len(r.facts), moved=moved, relieved=relieved)
     if not moved:
         return (None, RELIEVED) if relieved else (text, "")
     return (await _acted(conv, r, facts) or None), UNWORDED
@@ -161,8 +164,8 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
     if due is None and hold.floor_his(conv, r, voice="voice" in reply.channels):
         hold.park(conv, r, batch, text, steps)  # his voice is open, or he said more since: it waits for those words
         return
-    if waited and r.facts:
-        text, why = await _reread(conv, r, text)
+    if r.facts:                                 # waited: every fact re-read; not: only a later order of his on it
+        text, why = await _reread(conv, r, text, waited=waited)
         if text is None:
             hold.drop(conv, why, r)             # he changed what it was about since, or it has no true words: unsaid
             return

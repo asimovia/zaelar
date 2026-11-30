@@ -314,7 +314,8 @@ def attest(e: dict | None, *, now: float | None = None) -> bool | None:
     heard = out is not False or not _reported.unheard(e, now)   # a report older than the act is no verdict on it
     e["last"] = out = out if heard else None
     if out is True:
-        _emit("✅ spec: cumplida", e)   # what it READ; whoever acts on it settles (`circuit.settle`)
+        if e.get("last_seen") != "met":     # what it READ, said once: a re-read that changes nothing says nothing (H4)
+            _emit("✅ spec: cumplida", e)   # whoever acts on it settles (`circuit.settle`)
     elif out is False:
         # said when what is missing CHANGES, never at every read (V2-852 T10: 325 identical events in one flow)
         missing = "; ".join(_verify.missing(e.get("done_when"), now))[:300]

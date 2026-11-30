@@ -304,7 +304,9 @@ def facts(order: dict, report: dict, store: dict) -> dict:
     out = {"platform": plat or "all", "folder": str(order.get("folder") or "INBOX")[:40] if plat == "email" else ""}
     if chat.get("chatId"):
         th = ((store or {}).get("threads") or {}).get(f"{chat.get('platform')}|{chat.get('chatId')}") or {}
-        out["thread_open"] = f"{str(th.get('name') or chat['chatId']).strip()[:48]} ({chat.get('platform')})"
+        from widgets.chat_names import name_of      # the header's resolver: contact first, then the thread's name
+        said = th.get("name") if th.get("isGroup") else name_of(chat.get("platform"), chat["chatId"], th.get("name") or "")
+        out["thread_open"] = f"{str(said or chat['chatId']).strip()[:48]} ({chat.get('platform')})"
         out["screen"] = "group" if th.get("isGroup") else "thread"
     elif order.get("mail"):
         out["screen"] = "letter"

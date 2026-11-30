@@ -178,3 +178,15 @@ def test_the_widget_door_keeps_what_attest_reads(monkeypatch, tmp_path):
         assert HostTools().attest("eff_door") == "unmet"
     finally:
         state._reset_for_tests(); screens._reset_for_tests(); screen_orders._reset_for_tests()
+
+
+def test_a_reread_that_changes_nothing_says_nothing(monkeypatch):
+    """INI-042 H4: the mouth re-reads every reply's facts before it is said. «✅ spec: cumplida» is said when the end
+    state turns met, never again at each read that finds it met still — the timeline keeps meaning «met now». Disarm:
+    emit at every met read → two events (red)."""
+    said: list = []
+    monkeypatch.setattr(spec, "_emit", lambda label, e, **kw: said.append(label))
+    monkeypatch.setattr(verify, "current_value", lambda clause: "Ixora")
+    eid = _kept({"widget": "probe", "field": "here.title", "is": "Ixora"})
+    assert HostTools().attest(eid) == "met" and HostTools().attest(eid) == "met"
+    assert said.count("✅ spec: cumplida") == 1, said
