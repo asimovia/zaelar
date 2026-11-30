@@ -11,6 +11,8 @@
   webcredentials: iOS offers, and fills with Face ID, the password saved for that host when the app's sign-in page
   asks for it — the host's apple-app-site-association must list this app under "webcredentials".
   No aps-environment yet: native push comes with its own step.
+  appattest-environment: App Attest (AttestPlugin.swift) certifies the app's keys against Apple's production root —
+  the App ID needs the App Attest capability, and the store profile must include it.
 -->
 <plist version="1.0">
 <dict>
@@ -18,5 +20,7 @@
 	<array>
 		<!--ASSOCIATED_DOMAINS-->
 	</array>
+	<key>com.apple.developer.devicecheck.appattest-environment</key>
+	<string>production</string>
 </dict>
 </plist>
