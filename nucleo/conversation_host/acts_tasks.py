@@ -234,7 +234,9 @@ def _say_one(which: str, args: dict) -> ToolResult:
         return _reopen_it(row, routing.said() or str(args.get("text") or ""))
     keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}
     p = next((p for p in board.open_processes() if keys & {p.get("key"), p.get("dispatch"), p.get("ask_id")}), None)
-    if p is None:
+    if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
+        if row is not None and row.get("phase") == __import__("nucleo.queue", fromlist=["x"]).FOLLOWING:
+            return ToolResult("ok", {"task": f"#{row['num']}", "title": row.get("title"), "already_approved": True})
         return _not_open(which)
     from nucleo.circuit import asker
     from nucleo.conversation_host import acts_widget
@@ -247,8 +249,10 @@ def _say_one(which: str, args: dict) -> ToolResult:
         return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
-    from nucleo.circuit import asker                       # said again by its gate: the mouth notes it then
-    return ToolResult("failed", {**out, "asked": p["question"], "ask_id": str(p.get("ask_id") or ""), "says": "door",
+    from nucleo.circuit import asked_last, asker           # said again by its gate: the mouth notes it then — never
+    ask_id = str(p.get("ask_id") or "")                    # twice in the turn that already said it (INI-042 H2)
+    return ToolResult("failed", {**out, "asked": p["question"], "ask_id": ask_id,
+                                 **({"already_asked": True} if asked_last.told_since_he_began(ask_id) else {"says": "door"}),
                                  "answers": list(asker.artefact(str(p.get("key") or "")).get("options") or [])})
     # still open: the gate says its question again, tied to its row — never an instruction to the model to say it
 

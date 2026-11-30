@@ -68,7 +68,7 @@ def read(words: str, act: str, widget: str = "") -> str:
     try:
         prior = _before(said)
         got = _ask(INSTRUCTION, (f"HIS PREVIOUS WORDS: «{prior[:300]}»\n" if prior else "")
-                   + f"HIS WORDS (this turn): «{said[:600]}»\nTHE WORK: {WORK[act].format(widget=widget or '?')}")
+                   + f"HIS WORDS (this turn): «{said[-600:]}»\nTHE WORK: {WORK[act].format(widget=widget or '?')}")
     except Exception as e:  # noqa: BLE001 — a reader that fails decides nothing: the work is offered, never started
         note(e)
     verdict = next((v for v in VERDICTS if v == got.strip().strip(".").lower()), UNCLEAR)

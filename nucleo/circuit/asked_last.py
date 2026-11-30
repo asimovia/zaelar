@@ -45,6 +45,14 @@ def last(ask_id: str) -> bool:
     return bool(ask_id) and bool(told) and told[-1][1] == ask_id and began_at >= told[-1][2]
 
 
+def told_since_he_began(ask_id: str) -> bool:
+    """Was `ask_id` delivered after his latest entry began — said already in the turn now answering him? Then a refused
+    answer never has it said a second time (INI-042 H2)."""
+    ask_id = str(ask_id or "")
+    with _LOCK:
+        return bool(ask_id) and any(t[1] == ask_id and t[2] >= _BEGAN[0] for t in _TOLD)
+
+
 def reset() -> None:   # tests
     with _LOCK:
         _TOLD.clear()

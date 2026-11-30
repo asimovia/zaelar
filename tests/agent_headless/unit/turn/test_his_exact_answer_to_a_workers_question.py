@@ -145,3 +145,18 @@ def test_another_line_of_ours_after_the_question_displaces_it(lang, worker):
     asked_last.ours(now, now, True, "")                   # we said something else after it (C13c)
     he_speaks()
     assert routing.answered(SAID[lang][0]) is None and worker.ran == []
+
+
+def test_his_yes_is_acknowledged_with_a_fixed_line_never_an_echo_of_it(lang, worker):
+    """INI-042 H2: the cover picked by likeness to his words answered his «Sí.» with «Sí…». His yes to a held act is
+    acknowledged with the fixed `consent_yes_ack`. Disarm: `cover.cover_line` again → red."""
+    from i18n import langs
+    from nucleo.conversation_host import cover
+    _held(worker, *ASKED[0])
+    cover_said = []
+    real = cover.cover_line
+    import unittest.mock as um
+    with um.patch.object(cover, "cover_line", lambda *a, **k: cover_said.append(a) or real(*a, **k)):
+        line = routing.answered(SAID[lang][0])
+    assert line == langs.spec(lang).consent_yes_ack and line, line
+    assert cover_said == [], "the ack was chosen by its likeness to his words"
