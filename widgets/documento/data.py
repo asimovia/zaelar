@@ -126,6 +126,8 @@ def view_data(q: str = "") -> dict:
         "focus": db.get("focus") if isinstance(db.get("focus"), dict) else {"text": "", "at": 0},
         # V2-776 L2 — the headings as rows: «go to the part about proof of work» has a section to be attested.
         "sections": _sections(body),
+        # INI-042 H3 — the reading aloud: whether it sounds (`runtime.active_when`) and the paragraph it stands at.
+        "reading": {"on": bool((db.get("reading") or {}).get("on")), "at": int((db.get("reading") or {}).get("at") or 0)},
     }
 
 
@@ -246,7 +248,7 @@ def _stamp(db: dict) -> dict:
 
 
 from .actions import (  # noqa: E402 — the handlers read the helpers above back through this module
-    _a_append, _a_clear, _a_goto, _a_save_to_library, _a_show)
+    _a_append, _a_clear, _a_goto, _a_read, _a_save_to_library, _a_show, _a_stop_reading)
 
 # The table is read off the `_a_<action>` names bound here, so no list of action words is written twice.
 ACTIONS = {name[3:]: fn for name, fn in list(globals().items()) if name.startswith("_a_")}

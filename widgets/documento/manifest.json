@@ -90,6 +90,22 @@
         "expect": "changed"
       }
     },
+    "read": {
+      "direct": true,
+      "desc": "LEE EN VOZ ALTA el documento, desde una sección o pasaje (o el principio) HASTA EL FINAL, párrafo a párrafo («léeme el capítulo», «lee desde donde dice…»): la hoja suena como suena la música — no repitas su texto en la respuesta. «Sigue» / «continúa» después de pararla = `resume: true`",
+      "payload": {
+        "from": "título de la sección o una frase del pasaje donde empezar, si no es el principio (opcional)",
+        "resume": "true para seguir desde el último párrafo que oyó"
+      },
+      "done_when": {"widget": "documento", "field": "reading.on", "is": true}
+    },
+    "stop_reading": {
+      "desc": "interno: para la lectura en voz alta (el paro de lo que suena) — nunca una orden de voz, no invocar",
+      "instant": "internal: the card's own suspend, never an act he is told is done",
+      "internal": true,
+      "direct": true,
+      "payload": {}
+    },
     "clear": {
       "direct": true,
       "desc": "quita lo que haya y deja la hoja en blanco",
@@ -132,6 +148,11 @@
     "w": 400,
     "h": 400
   },
+  "runtime": {
+    "produce": ["read"],
+    "suspend": "stop_reading",
+    "active_when": {"reading.on": true}
+  },
   "live_title": true,
   "fullscreen": "native",
   "security": "standard",
@@ -157,7 +178,9 @@
     "acts": {
       "show": {"class": "control", "by": "as", "to": {"new": "show", "appended": "append"}},
       "clear": {"class": "control", "to": "clear"},
+      "read": {"class": "control", "to": "read"},
       "save": {"class": "add", "collection": "library", "to": "save_to_library"}
-    }
+    },
+    "internal": ["stop_reading"]
   }
 }

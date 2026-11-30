@@ -105,6 +105,45 @@ def speak(order, ack) -> bool:
     return True
 
 
+def live() -> bool:
+    """Is there a live voice session of the manager to say something on?"""
+    return _live() is not None
+
+
+async def passage(text: str) -> str | None:
+    """Say one passage of a text a CARD reads aloud (a document, INI-042 H3 — never a line of ours: no `says` row) on the
+    live voice, as our lines are said: never begun over his voice, fed to the echo guard, cut by his voice or a stop.
+    «played», «cut», «his_voice» (he is speaking: not begun), or None (no voice, or its end never heard)."""
+    from voice import attention
+    cl = _live()
+    if cl is None:
+        return None
+    if attention._speaking(time.time()):
+        return "his_voice"
+    return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(_passage(cl, text), cl._loop))
+
+
+async def _passage(cl, text: str) -> str | None:
+    from nucleo.conversation_host import guards
+    guards.said(text)                          # what the echo guard compares his next words against
+    heard = None
+    try:
+        async for line in cl.say_stream({"text": text, "conv": True, "allow_interruptions": True,
+                                         "env": cl.env_diff()}):
+            if line.get("done"):
+                if line.get("error"):
+                    return None
+                from conversation.mouth.say import heard_words
+                heard = heard_words(text, int(line.get("spoken_chars") or 0))
+                return "cut" if line.get("interrupted") else "played"
+    except Exception as e:  # noqa: BLE001 — a passage whose end was never heard is None, logged, never «played»
+        from loguru import logger
+        logger.warning(f"voice mouth: a passage read aloud ended unheard ({e!r})")
+    finally:
+        guards.ended(heard=heard)              # the echo window counts from its end
+    return None
+
+
 def stop() -> bool:
     """Our voice stops now: the same door, `cut` and no text. With the voice on the old path (text only) it is that
     voice that stops — his «stop» typed to the manager never leaves it talking. False: no voice at all."""
