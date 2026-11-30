@@ -44,7 +44,7 @@ def player(monkeypatch, tmp_path):
     db.update(videoId=VID, title="Never Gonna", channel="Rick", paused=False, muted=False)
     store.save("youtube", db)
     state.note_save("youtube", db)
-    for _seam in ("_last_agent_order", "_order_row", "_settling", "_falsified"):   # every map the seam writes is given back
+    for _seam in ("_last_agent_order", "_order_row", "_settling", "_falsified", "_contrary"):   # every map it writes
         monkeypatch.setattr(late_report, _seam, {})
     yield
     state._reset_for_tests()
@@ -142,6 +142,31 @@ def test_a_muted_start_that_sounds_is_never_said_and_a_blocked_one_is_said_once(
     state._reset_for_tests()
     asyncio.run(run(False))
     assert len(told) == 1 and "silencio" in told[0]
+
+
+def test_a_tell_queued_past_its_window_is_reread_against_the_report_before_it_is_said(player, monkeypatch):
+    """INI-042 H4: «no se oye» was said 8 s after the player had reported sound — the tell had left its settling window
+    and waited in the mouth's queue. It carries what it asserts (the card's report since it was armed), and the mouth's
+    re-read (`circuit.still_owed_by`, read by `notice_ask.no_longer_so` right before it is said) finds the contrary.
+    Disarm: no assertion for a tell with no end state, or `retract` not noting the contrary → still owed (red)."""
+    from nucleo import circuit
+    from nucleo.pulse import notices
+    handed: list = []
+
+    async def _notify(title, text, **kw):
+        handed.append((kw.get("detail") or {}).get("asserts"))
+        return True
+    monkeypatch.setattr(notices, "notify", _notify)
+    monkeypatch.setattr(late_report, "SETTLE_S", 0.01)
+
+    async def run():
+        late_report.note_agent_order("youtube")
+        await _route(1, {"playing": True, "playing_id": VID, "muted": True})
+        await asyncio.sleep(0.1)                      # past the window: handed to the mouth, queued
+        assert handed and handed[0] and circuit.still_owed_by(handed[0]), "the queued tell asserts nothing to re-read"
+        await _route(2, {"muted": False})             # the player sounds while the line waits in the queue
+    asyncio.run(run())
+    assert not circuit.still_owed_by(handed[0]), "a tell the card contradicted would still be said"
 
 
 def test_two_desktops_and_two_tabs_report_where_the_player_lives(player):

@@ -50,6 +50,10 @@ def apply(view: dict) -> dict:
             return view
         rows(view.get("chats") or [], name)
         rows(view.get("activity_chats") or [], name)
+        for c in view.get("inbox") or []:        # the one list: a chat no contact folded is named like its header
+            chats = c.get("chats") if isinstance(c, dict) and str(c.get("key") or "").startswith("c:") else None
+            if chats and c.get("kind", "person") == "person":
+                _apply(name, chats[0].get("platform"), chats[0].get("chatId"), c.get("name") or "", c)
         for platform, lst in (view.get("chat_list") or {}).items():
             for r in (lst or {}).get("rows") or []:
                 if isinstance(r, dict):
@@ -60,7 +64,9 @@ def apply(view: dict) -> dict:
             items = view.get("active_items") or []
             said = next((it.get("from") for it in items
                          if it.get("dir") != "out" and str(it.get("from") or "").strip() not in ("", "?")), "")
-            _apply(name, active.get("platform"), active.get("chatId"), said or meta.get("name") or "", meta)
+            # the conversation's own name first (what its row in the list is named from), its sender only with none:
+            # a chat no contact holds then reads the same in the header, the list, the card's report and `facts`
+            _apply(name, active.get("platform"), active.get("chatId"), meta.get("name") or said or "", meta)
         # A message's sender in a ONE-TO-ONE chat is the conversation itself: the «completo» profile and the
         # brain's digest read `from`, and it must say the same name as the list above it.
         for it in view.get("items") or []:

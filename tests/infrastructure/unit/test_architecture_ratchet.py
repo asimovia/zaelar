@@ -1538,7 +1538,7 @@ _TOTAL_MAX += 7      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 18       # 2026-11-25 (2.1809, live pass): an order to a person is named when it is ACCEPTED — the messaging card's read-only answer carries its `ref` (`answers._named`, for send_to · forward · reply · send_draft) and the backed route queues it to the owner under that name (`server_api._route_backed`), so the `ref` the caller follows is the outbox row's own
 _TOTAL_MAX += 18     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 13       # 2026-11-25 (2.1809, the review): the name of an accepted order reaches its owner in the route's OWN field (`contract.ORDER_REF`, read by `outbound.ref_for`) — never the payload's `ref`, which the messaging card reads as its composer's Send — and the group acts are named the same way
-_TOTAL_MAX += 13     # same, measured
+_TOTAL_MAX += 15     # same, measured (and «spec met» said once per entry, never at every re-read)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2              # 2026-11-25 (13.170, live pass): a task that comes back is told the confirmation step in the one wording its method has (`worker_brief.confirm_step`), and reopening by his words is acknowledged like any hand-over (`says: cover`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1    # same cause
 _PACKAGE_CEILINGS["conversation"] += 1                # 2026-11-25 (13.171, live pass): an answer that only handed his words on always has its acknowledgement — a choice that came late is asked again (`cover.handed`)
@@ -1825,3 +1825,6 @@ _TOTAL_MAX += 14
 _PACKAGE_CEILINGS["nucleo/input"] += 11     # 2026-11-30 (INI-042 A1, one up-to-date feedback row per thing): `support_note._SENT` remembers every row sent lately and `_same` finds the one a re-worded report is about, so it amends that row (`amends`) instead of opening another
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # same cause: the act's receipt says `updated` when the door amended a row
 _TOTAL_MAX += 11       # same cause (INI-042 A1), measured on main after the 2026-11-30 merges
+_PACKAGE_CEILINGS["conversation"] += 3    # 2026-12-01 (INI-042 H4, «sees the screen»): a reply said at once still reads whether a later order of his moved what its act did (`say._reread(waited=False)`, `RELIEVED` only)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 3  # same: an app's late tell with no end state asserts its card's report, re-read before it is said (`still_owed_by` → `late_report.contradicted`)
+_TOTAL_MAX += 24     # same, measured on main after A1 (with the one name of a chat in `messages/names.apply` and `mensajeria/data.facts`, and «spec met» said once)

@@ -32,6 +32,10 @@ _settling: dict = {}
 #: When the card last reported that an agent order did NOT happen (V2-791). The anti-drag guard reads it: an op
 #: the card itself falsified left no effect, so its re-emit is a retry, never a drag.
 _falsified: dict[str, float] = {}
+#: When the card last reported the CONTRARY of a told fact (`retract`): a tell already handed to the mouth is re-read
+#: against it right before it is said (`contradicted`), however long it queued — the settling window only covers 2 s.
+#: Process memory, like its neighbours: a restart forgets it, and a tell queued across one is said (as before).
+_contrary: dict[str, float] = {}
 
 
 def _base(wid: str) -> str:
@@ -70,12 +74,13 @@ def deliver(wid: str, res) -> bool:
              extra={"id": _base(wid), "is_error": True})
         row = _order_row.get(_base(wid)) or ""
         key = "" if row else f"late:{_base(wid)}:{_last_agent_order.get(_base(wid))}"
+        armed = time.time()
 
         async def _after_settle():
             await asyncio.sleep(SETTLE_S)
-            from nucleo.circuit import spec           # the app's own tell: re-read before it is said
-            await notices.notify(_base(wid), said, task_id=row, key=key, kind="info",
-                                 detail={"asserts": spec.asserting(row, "unmet", tell=True)})
+            from nucleo.circuit import spec           # the app's own tell: re-read before it is said — its end state,
+            asserts = spec.asserting(row, "unmet", tell=True) or {"widget": _base(wid), "at": armed}   # or its report
+            await notices.notify(_base(wid), said, task_id=row, key=key, kind="info", detail={"asserts": asserts})
         task = asyncio.get_running_loop().create_task(_after_settle())
         _pending.add(task)                       # a bare task can be collected before it runs
         _settling[_base(wid)] = task
@@ -87,7 +92,8 @@ def deliver(wid: str, res) -> bool:
 
 def retract(wid: str) -> bool:
     """The card reported the CONTRARY before its late tell was spoken (V2-886 fila 6): the tell is withdrawn, said by
-    its own event. True when one was withdrawn."""
+    its own event. True when one was withdrawn. A tell past its window is already queued: it reads this (`contradicted`)."""
+    _contrary[_base(wid)] = time.time()
     task = _settling.pop(_base(wid), None)
     if task is None or task.done():
         return False
@@ -107,3 +113,9 @@ def falsified_since(wid: str, ts: float) -> bool:
     """Did the card report, at or after `ts`, that what an agent order started did not happen? (V2-791)"""
     t = _falsified.get(_base(wid))
     return t is not None and t >= float(ts or 0)
+
+
+def contradicted(wid: str, since: float) -> bool:
+    """Did the card report the contrary of its tell at or after `since` (the moment the tell was armed)?"""
+    t = _contrary.get(_base(wid))
+    return t is not None and t >= float(since or 0)
