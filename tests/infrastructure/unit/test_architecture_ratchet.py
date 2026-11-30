@@ -1822,3 +1822,5 @@ _PACKAGE_CEILINGS["voice"] += 13    # 2026-11-30 (a language other than es/en ha
 _PACKAGE_CEILINGS["nucleo/circuit"] += 8
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6
 _TOTAL_MAX += 14
+_PACKAGE_CEILINGS["nucleo/input"] += 11     # 2026-11-30 (INI-042 A1, one up-to-date feedback row per thing): `support_note._SENT` remembers every row sent lately and `_same` finds the one a re-worded report is about, so it amends that row (`amends`) instead of opening another
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # same cause: the act's receipt says `updated` when the door amended a row

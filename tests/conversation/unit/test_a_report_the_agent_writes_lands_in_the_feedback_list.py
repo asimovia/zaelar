@@ -23,12 +23,17 @@ def _capture(monkeypatch, status=200):
     class _Resp:
         status_code = status
 
+        def __init__(self, payload):
+            self.payload = payload
+
         def json(self):
-            return {"id": "w_row"}
+            if self.payload.get("amends"):
+                return {"id": self.payload["amends"], "updated": True}
+            return {"id": f"w_row{len(sent)}"}
 
     async def _post(payload):
         sent.append(payload)
-        return _Resp()
+        return _Resp(payload)
     monkeypatch.setattr(feedback_api, "_post", _post)
     monkeypatch.setattr(feedback_api, "_build_evidence", lambda sid: None)
     return sent
@@ -51,14 +56,14 @@ def test_an_unknown_kind_is_a_bug_report(monkeypatch):
 def test_the_act_says_sent_only_when_the_door_took_it(monkeypatch):
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.input import support_note
-    monkeypatch.setattr(support_note, "_LAST", {})
+    monkeypatch.setattr(support_note, "_SENT", [])
     monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
     monkeypatch.setitem(routing._last, "said", "")
     _capture(monkeypatch)
     ok = acts_tasks.run("note", {"note": EXAMPLE, "kind": "idea"})
     assert (ok.status, ok.data) == ("ok", {"sent": True})
     _capture(monkeypatch, status=503)
-    monkeypatch.setattr(support_note, "_LAST", {})
+    monkeypatch.setattr(support_note, "_SENT", [])
     held = acts_tasks.run("note", {"note": EXAMPLE})
     assert isinstance(held, ToolResult) and held.status == "failed"
     assert held.data["kept"] is True and held.data["sent"] is False
@@ -76,12 +81,12 @@ def test_the_same_report_said_again_is_not_sent_twice(monkeypatch):
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.input import support_note
     monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
-    monkeypatch.setattr(support_note, "_LAST", {})
+    monkeypatch.setattr(support_note, "_SENT", [])
     monkeypatch.setitem(routing._last, "said", "")
     sent = _capture(monkeypatch)
     first = "[ZAELAR-PRUEBA] Al arrancar tarda mucho en decir las primeras palabras: pide un saludo fijo e instantáneo."
     again = "[ZAELAR-PRUEBA] Sugerencia: al arrancar tarda demasiado en las primeras palabras; un saludo instantáneo fijo."
-    other = "[ZAELAR-PRUEBA] La agenda tarda mucho en abrirse en el móvil."
+    other = "[ZAELAR-PRUEBA] La agenda no se abre en el móvil."
     assert acts_tasks.run("note", {"note": first}).data == {"sent": True}
     assert acts_tasks.run("note", {"note": again}).data == {"sent": True, "already": True}
     assert acts_tasks.run("note", {"note": other}).data == {"sent": True}
@@ -94,7 +99,7 @@ def test_his_addition_to_the_report_is_sent(monkeypatch):
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.input import support_note
     monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
-    monkeypatch.setattr(support_note, "_LAST", {})
+    monkeypatch.setattr(support_note, "_SENT", [])
     sent = _capture(monkeypatch)
     first = "[ZAELAR-PRUEBA] La agenda tarda mucho en abrirse en el móvil por la mañana."
     monkeypatch.setitem(routing._last, "said", "apunta para el equipo que la agenda tarda mucho en abrirse en el móvil por la mañana")
@@ -103,5 +108,42 @@ def test_his_addition_to_the_report_is_sent(monkeypatch):
     assert acts_tasks.run("note", {"note": first.replace("tarda mucho", "tarda bastante")}).data["already"] is True
     added = "[ZAELAR-PRUEBA] La agenda tarda mucho en abrirse en el móvil por la mañana y también por la tarde."
     monkeypatch.setitem(routing._last, "said", "y añade que también pasa por la tarde")
-    assert acts_tasks.run("note", {"note": added}).data == {"sent": True}
+    assert acts_tasks.run("note", {"note": added}).data == {"sent": True, "updated": True}
     assert [p["message"] for p in sent] == [first, added]
+    assert "amends" not in sent[0] and sent[1]["amends"] == "w_row1", "the addition updates the row, never opens one"
+
+
+# INI-042 A1 (2026-11-30, «one up-to-date row per thing»). Measured 2026-11-26, one session: a WhatsApp complaint, then
+# «the chat list is not in sync» re-worded four times, then «open the email opened WhatsApp», then the sync one again
+# — ten rows for four things. Paraphrased from those rows: each thing keeps ONE row, the newest wording in it.
+_BURST = [
+    ("sync", "[ZAELAR-PRUEBA] El widget de mensajería no se ve actualizado: al entrar en el chat sí aparecen los últimos mensajes, pero en la lista general de chats sigue mostrando mensajes de ayer."),
+    ("sync", "[ZAELAR-PRUEBA] En el widget de mensajería la lista de chats no se actualiza: sigue mostrando mensajes de ayer como últimos recibidos, aunque al entrar en el chat sí aparecen los últimos mensajes. Además todos salen como no leídos."),
+    ("email", "[ZAELAR-PRUEBA] Al pedir «ábreme el email» se abrió el widget de mensajería en WhatsApp, no en el apartado de email."),
+    ("sync", "[ZAELAR-PRUEBA] Problema de sincronización en el widget de mensajería: la lista de chats no se actualiza, en la lista general siguen como último mensaje los de ayer y todos salen como no leídos."),
+]
+
+
+def test_each_thing_keeps_one_row_with_its_newest_words(monkeypatch):
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.input import support_note
+    monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
+    monkeypatch.setattr(support_note, "_SENT", [])
+    sent = _capture(monkeypatch)
+    rows: dict = {}
+    for thing, note in _BURST:
+        monkeypatch.setitem(routing._last, "said", note)      # his words this turn: each version adds some
+        acts_tasks.run("note", {"note": note})
+        rows[sent[-1].get("amends") or f"w_row{len(sent)}"] = (thing, note)
+    assert sorted(t for t, _ in rows.values()) == ["email", "sync"], rows
+    assert rows["w_row1"] == _BURST[3], "the sync row now says its newest wording"
+    assert [bool(p.get("amends")) for p in sent] == [False, True, False, True]
+
+
+def test_the_door_carries_the_row_it_amends(monkeypatch):
+    from server import feedback_api
+    sent = _capture(monkeypatch)
+    assert feedback_api.from_agent(EXAMPLE, "issue", amends="w_old")["updated"] is True
+    assert sent[0]["amends"] == "w_old"
+    feedback_api.from_agent(EXAMPLE, "issue")
+    assert "amends" not in sent[1], "a new report names no row"
