@@ -201,6 +201,8 @@ def _note(args: dict) -> ToolResult:
         return ToolResult("failed", {"reason": "no_note"})
     if sent.get("already"):
         return ToolResult("ok", {"sent": True, "already": True})   # the same report, sent before: said as sent once
+    if sent.get("ok") and sent.get("updated"):
+        return ToolResult("ok", {"sent": True, "updated": True})   # INI-042 A1: the same thing, its row now says this
     return ToolResult("ok" if sent.get("ok") else "failed", {"sent": True} if sent.get("ok") else
                       {"kept": True, "sent": False, "reason": sent.get("error") or "send_failed"})
 
