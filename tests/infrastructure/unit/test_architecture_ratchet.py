@@ -1860,3 +1860,8 @@ _TOTAL_MAX += 52       # same, measured
 _PACKAGE_CEILINGS["widgets"] += 43
 _PACKAGE_CEILINGS["conversation"] += 2
 _TOTAL_MAX += 45
+# 2026-12-01 (INI-042 H9): a question about his ABILITY is a doubt for the «did he ask?» reader (one offer, never a
+# start), and a late research brief yields to what he told the task after it (`prepare.LATE_BRIEF`)
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 4
+_PACKAGE_CEILINGS["nucleo/request"] += 4
+_TOTAL_MAX += 9

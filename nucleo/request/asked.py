@@ -19,7 +19,8 @@ from nucleo.request import note
 SEAT = "asked"
 REQUESTED, NOT_REQUESTED, UNCLEAR = "requested", "not_requested", "unclear"
 VERDICTS = (REQUESTED, NOT_REQUESTED, UNCLEAR)
-#: frozen before the bench (V2-950, encargo 44; his previous sentence added before re-measuring, follow-up (a)):
+#: frozen before the bench (V2-950, encargo 44; his previous sentence added before re-measuring, follow-up (a); a
+#: question about the ABILITY added after a «can you book…?» started a booking he had only asked about, re-measured):
 #: changing it means measuring it again
 INSTRUCTION = (
     "You read ONE thing: whether the person, in HIS WORDS below, asked the assistant to do THE WORK described.\n"
@@ -28,7 +29,10 @@ INSTRUCTION = (
     "PREVIOUS WORDS (how many, where, when, which one).\n"
     "- not_requested: he only remarks, complains, wonders aloud, or says how he feels or how something looks; "
     "nothing in his words asks the assistant to act. His previous words never turn a remark into a request.\n"
-    "- unclear: you cannot tell.\n"
+    "- unclear: you cannot tell; or he only asks whether the assistant CAN do that kind of work or whether it is "
+    "POSSIBLE («¿tienes posibilidad de…?», «¿eres capaz de…?», «¿se puede…?», «is it possible for you to…?»), or "
+    "asks «can you…?» about the work in general without saying what exactly to do now: that asks about the ability, "
+    "it does not order the work.\n"
     "Judge only his words, in any language. Answer with exactly one word: requested, not_requested or unclear.")
 #: how far back his previous sentence still belongs to this exchange
 BEFORE_S = 180.0
