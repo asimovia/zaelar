@@ -489,10 +489,13 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   exception for ONE person is a `subject:<id>` row of the cascade (C12), read by every door that resolves her. An
   irreversible act of a card waits for his yes on its ROW through the one asker, its two answers declared. Whoever
   drives the act reads the answer to its question (C13): his words reach the manager's own one-step (inline) question
-  by `task_say` as he said them — no `is`, no pick — and the turn says what ran; a worker's row takes his words unread and its answer door decides — the screen's pick
+  by `task_say` as he said them — its `is` is a veto, never a yes-maker; a longer yes decides only when vouched (C13b) — and the turn says what ran; a worker's row takes his words unread and its answer door decides — the screen's pick
   or a reply that IS a declared answer, else the worker reads them; never a word list. An errand's class is the model's `start_task(class)`, only a
   critical one asks at birth, and a send is asked once, at its exit (C14). A task is opened only by the model's call
   (`start_task`), never by his words (C16).
+- **Nothing of ours over what sounds (§1, V24):** owed lines wait behind a producer (music, a video, a document read aloud);
+  a reminder or rule of his, or an urgent message of one of his people, pauses it and puts it back; a claim needs its receipt
+  (CT18–CT20).
 - **Two paths only: the manager's ONE declared call, or the worker (§T, T2b, T2e, T3, C16):** who runs a widget action
   is read from its manifest. By default an action is WORK; only one declared `"direct": true` — one call that ends in
   itself, never an act that leaves (`widgets/actions.direct`) — is the manager's. Work — a message, written or sent (`draft`, `reply`, `send_to`,
