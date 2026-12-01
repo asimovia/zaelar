@@ -43,13 +43,13 @@ import * as health from "./device-health.js?v=1";
 import { MIC_MODES as _MIC_MODES, defaultMicMode, captureConstraints } from "./mic-profile.js?v=1";
 import * as micDenial from "./mic-denial.js?v=1";
 import * as arrival from "./voice-arrival.js?v=1";   // V2-873: «ready» only with the agent in the room
-import { createMicDevice, inputAttributes } from "./mic-device.js?v=1";   // 2026-11-11: a closed mic hands the device back
+import { createMicDevice, inputAttributes, declaredAec } from "./mic-device.js?v=1";   // 2026-11-11: a closed mic hands the device back
 import { createMicRecover } from "./mic-recover.js?v=1";   // V2-910: the red mic's tap
 
 let room = null, stream = null, videoEl = null, botAudioEl = null;
 // Does the browser cancel our own voice on this mic? Its track's own setting — undefined before a mic exists.
 function micAec() {
-  try { const tr = stream && stream.getAudioTracks()[0]; const v = tr && tr.getSettings().echoCancellation; return typeof v === "boolean" ? v : undefined; }
+  try { const tr = stream && stream.getAudioTracks()[0]; const v = tr && tr.getSettings().echoCancellation; return typeof v === "boolean" ? declaredAec(v, _nativeRoute) : undefined; }
   catch (_) { return undefined; }
 }
 let started = false, starting = false;

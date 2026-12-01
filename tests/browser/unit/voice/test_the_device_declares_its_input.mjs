@@ -4,7 +4,7 @@
 // Run: node tests/browser/unit/voice/test_the_device_declares_its_input.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { inputAttributes, inputRoute } = await import("../../../../frontend/app/services/mic-device.js?v=1");
+const { inputAttributes, inputRoute, declaredAec } = await import("../../../../frontend/app/services/mic-device.js?v=1");
 const LK = readFileSync(new URL("../../../../frontend/app/services/session-lk.js", import.meta.url), "utf8");
 
 const track = (label, sampleRate) => ({ label, getSettings: () => (sampleRate ? { sampleRate } : {}) });
@@ -40,4 +40,15 @@ assert.equal(sent.length, 0);
 assert.ok(/publishTrack\(lt\) \}\);\s*_declareInput\(\);/.test(LK), "after the mic is published");
 assert.ok(/mic\.readWire\(\);[^\n]*\n\s*_declareInput\(\);/.test(LK), "after a new capture is adopted");
 assert.ok(LK.includes("nb.onRouteChange((r) => { _nativeRoute = r; _declareInput(); });"), "on every route change the app reports");
+// a Bluetooth or car output declares no echo cancellation (our voice comes back through the room); any other keeps the track's
+assert.equal(declaredAec(true, { output: "bluetooth" }), false);
+assert.equal(declaredAec(true, { output: "car" }), false);
+assert.equal(declaredAec(true, { output: "speaker" }), true);
+assert.equal(declaredAec(true, null), true, "a browser: the track's own setting");
+assert.equal(declaredAec(false, { output: "earpiece" }), false);
+const aec = LK.slice(LK.indexOf("function micAec()"), LK.indexOf("\n}\n", LK.indexOf("function micAec()")) + 2);
+const said = (_nativeRoute) => new Function("stream", "declaredAec", "_nativeRoute", `${aec}\nreturn micAec();`)(
+  { getAudioTracks: () => [{ getSettings: () => ({ echoCancellation: true }) }] }, declaredAec, _nativeRoute);
+assert.equal(said({ output: "bluetooth", input: "bluetooth" }), false, "what the session sends on acquire, steal and the beat");
+assert.equal(said({ output: "speaker" }), true);
 console.log("ok");

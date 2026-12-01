@@ -144,3 +144,10 @@ export function inputAttributes(track, native = null) {
   return { "zaelar.mic": String(track.label || "").slice(0, 60) || "unknown", "zaelar.rate": rate ? String(rate) : "unknown",
            "zaelar.route": inputRoute(native, track.label) };
 }
+
+// A Bluetooth or car output plays our voice in the room, far from the capture, and the device's echo cancellation
+// does not remove it: there the device declares none, whatever the track's own setting says.
+export function declaredAec(trackAec, native = null) {
+  const out = native && native.output;
+  return out === "bluetooth" || out === "car" ? false : trackAec;
+}

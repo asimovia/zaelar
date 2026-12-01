@@ -146,3 +146,4 @@ JS_TOTAL_MAX += 247  # 2026-12-01 (V2-955 M5c-2, 4.727): the Info face of a grou
 JS_TOTAL_MAX += 30   # 2026-12-01 (V2-955 M5c-2b, 4.728): a member's «Quitar del grupo» behind the act's own question, «Añadir personas» on the Info face, a new group's limit shown as the platform's declared value (`mensajeria/js/groupinfo.js`, `chats.js`)
 JS_TOTAL_MAX += 8    # 2026-12-01 (V2-955 M5c-2c-1, 4.729): «Enviar mensaje» from a member's ⋮ and a refused act of the screen shown on one sheet (`mensajeria/js/groupinfo.js`)
 JS_TOTAL_MAX += 93   # 2026-12-01 (V2-955 M5c-2c-2, 4.730): «Nuevo chat» on the client — the contacts face in the list's place, its search asked once per pause and painted in place, the row that opens a person (`mensajeria/js/newchat.js`, new)
+JS_TOTAL_MAX += 7    # 2026-12-01 (3.254): a Bluetooth or car output declares no echo cancellation, so only words cut our voice there (`mic-device.declaredAec`, read by session-lk.js `micAec`)
