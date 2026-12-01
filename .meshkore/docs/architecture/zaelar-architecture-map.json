@@ -3122,6 +3122,14 @@
       "f_self"
      ],
      "side": "out"
+    },
+    {
+     "id": "v_feedback",
+     "label": "Feedback — one door for a report",
+     "stands_for": [
+      "s_feedback"
+     ],
+     "side": "out"
     }
    ],
    "edges": [
@@ -3272,7 +3280,7 @@
     {
      "from": "v_notices",
      "to": "c_manager",
-     "label": "said when free · settled once said",
+     "label": "said when free and nothing sounds — music, a video, a reading; his reminder or an urgent message pauses it · settled once said",
      "dir": "both"
     },
     {
@@ -3322,6 +3330,12 @@
      "to": "v_models",
      "label": "Jev chooses from the catalog",
      "dir": "both"
+    },
+    {
+     "from": "c_acts",
+     "to": "v_feedback",
+     "label": "a note for support · the same complaint again amends its one report",
+     "dir": "a>b"
     }
    ]
   },
@@ -3593,13 +3607,14 @@
    "outside": [
     {
      "id": "w_manifest",
-     "label": "manifest.json — its name, aliases, the state it shows, its declared actions and their mode",
+     "label": "manifest.json — its name, aliases, the state it shows, its declared actions and their mode; one that sounds declares how it starts, stops and comes back",
      "stands_for": [],
      "side": "both",
      "paths": [
       "widgets/actions.py",
       "widgets/effects.py",
-      "widgets/contract.py"
+      "widgets/contract.py",
+      "widgets/producers.py"
      ],
      "in_frame": true
     },
