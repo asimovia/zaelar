@@ -102,7 +102,10 @@ def view_data(q: str = "") -> dict:
     # group he entered (2026-11-25, «entra en el grupo» — it closed itself after 45 s). Only a conversation that is
     # nowhere any more (not held, not on its platform's list, nothing pending) closes by itself.
     known = bool(active_key) and (f"{active_key[0]}|{active_key[1]}" in (db.get("threads") or {})
-                                  or _chatlist.row(db, active_key[0], active_key[1]) is not None)
+                                  or _chatlist.row(db, active_key[0], active_key[1]) is not None
+                                  or bool(active.get("fresh")))      # opened empty with a person: his until he leaves
+    if thread_meta is not None and active and active.get("fresh") and not thread_meta.get("name"):
+        thread_meta = {**thread_meta, "name": str(active["fresh"].get("name") or "")}
     if active and not active_items and not writing_here and not still_opening and not known:
         # Auto-close only when there is nothing at all — no pending item, no history, no row: nothing to come back to.
         db["active_chat"] = None

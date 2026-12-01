@@ -211,7 +211,7 @@ def test_an_admin_renames_sees_the_link_on_request_and_is_asked_before_what_cann
     assert "«Lighthouse trip»" in out["leave_sheet"]["sheet"] and not [n for n, _p in acts if n == "leave_group"]
 
 
-def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_the_role_by_id(group):
+def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_the_role_by_id(group, capsys):
     data.apply_action("open", {"platform": TG, "chatId": CID})
     _members("")
     data.apply_action("open", {"tab": "info"})
@@ -220,20 +220,23 @@ def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_th
         out = {"member": await _seen(pg)}
         data.apply_action("open", {"tab": "members"})
         await pg.evaluate("() => window.__draw()")
-        out["member_menus"] = await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2').length")
+        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[1].click()")
+        await pg.wait_for_timeout(100)
+        out["member_items"] = await pg.evaluate("() => [...document.querySelectorAll('.mxpop .mxmi')].map(b => b.textContent)")
+        await pg.evaluate("() => document.querySelector('.mxdim').click()")
         _members("admin")
         data.apply_action("open", {"tab": "members"})
         await pg.evaluate("() => window.__draw()")
         out["menus"] = await pg.evaluate("() => [...document.querySelectorAll('.gmem')].map(r => [r.querySelector('.gname').textContent,"
                                          " (r.querySelector('.gmore2') || {getAttribute: () => ''}).getAttribute('aria-label')])")
-        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[0].click()")
+        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[1].click()")
         await pg.wait_for_timeout(100)
         out["items"] = await pg.evaluate("() => [...document.querySelectorAll('.mxpop .mxmi')].map(b => b.textContent)")
-        await pg.evaluate("() => document.querySelector('.mxpop .mxmi').click()")
+        await pg.evaluate("() => [...document.querySelectorAll('.mxpop .mxmi')][1].click()")
         await pg.wait_for_timeout(150)
         # «remove from the group» asks first, with the act's own question naming who and where
         await pg.evaluate("() => window.__draw()")
-        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[0].click()")
+        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[1].click()")
         await pg.wait_for_timeout(100)
         await pg.evaluate("() => [...document.querySelectorAll('.mxpop .mxmi')].pop().click()")
         await pg.wait_for_timeout(200)
@@ -249,15 +252,43 @@ def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_th
         await pg.wait_for_timeout(200)
         out["add"] = await pg.evaluate("() => ({alerts: [...document.querySelectorAll('.ginfo [role=alert]')].map(a => a.textContent).filter(Boolean),"
                                        " hint: [...document.querySelectorAll('.ginfo .gisub')].map(a => a.textContent)})")
+        # «send a message» from a member: his conversation with that person opens, empty, and nothing else is written
+        data.apply_action("open", {"tab": "members"})
+        await pg.evaluate("() => window.__draw()")
+        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[1].click()")
+        await pg.wait_for_timeout(100)
+        out["person_ms"] = await pg.evaluate("""async () => { const t0 = performance.now();
+            document.querySelector('.mxpop .mxmi').click();
+            while (performance.now() - t0 < 3000 && (document.querySelector('.thdname') || {}).textContent !== 'Tavi Roca')
+              await new Promise(r => requestAnimationFrame(r));
+            return performance.now() - t0; }""")
+        out["person"] = {"header": await pg.evaluate("() => (document.querySelector('.thdname') || {}).textContent"),
+                         "active": data.load_db().get("active_chat"), "threads": list((data.load_db().get("threads") or {}))}
+        # one whose row the page no longer holds is refused, and he is told
+        data.apply_action("open", {"platform": TG, "chatId": CID})
+        data.apply_action("open", {"tab": "members"})
+        await pg.evaluate("() => window.__draw()")
+        msgstore.add_chats(TG, {"chats": [{"chatId": CID, "kind": "group", "members": [{"id": "5550001", "name": "Quinn Ferrer", "admin": "owner"}]}], "chatId": CID})
+        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[1].click()")
+        await pg.wait_for_timeout(100)
+        await pg.evaluate("() => document.querySelector('.mxpop .mxmi').click()")
+        await pg.wait_for_timeout(250)
+        out["refused"] = await pg.evaluate("() => (document.querySelector('.gisheet .giq') || {}).textContent || ''")
         return out
 
     out, acts, _views = _run(steps)
     assert not out["errors"], out["errors"]
     m = out["member"]
     assert m["pen"] and "Revocar…" not in m["buttons"], f"a name is not admin-only: the pen stays, the platform answers: {m}"
-    assert out["member_menus"] == 0, "a role and a removal are admin-only: who is known not to be an admin is offered neither"
-    assert dict(out["menus"]) == {"Quinn Ferrer": "", "Tavi Roca": "Acciones para Tavi Roca", "Me": ""}, out["menus"]
-    assert out["items"] == ["Hacer admin del grupo", "Quitar del grupo"]
+    assert out["member_items"] == ["Enviar mensaje"], "a role and a removal are admin-only: who is known not to be an admin is offered neither"
+    assert dict(out["menus"]) == {"Quinn Ferrer": "Acciones para Quinn Ferrer", "Tavi Roca": "Acciones para Tavi Roca", "Me": ""}, out["menus"]
+    assert out["items"] == ["Enviar mensaje", "Hacer admin del grupo", "Quitar del grupo"]
+    assert ("open", {"_memberId": "5550002"}) in acts and out["person"]["header"] == "Tavi Roca", out["person"]
+    assert out["person"]["active"]["chatId"] == "5550002" and not [k for k in out["person"]["threads"] if "5550002" in k]
+    assert out["refused"], "a refused act of the screen is shown to him"
+    with capsys.disabled():
+        print(f"\nMEASURED tap-to-paint, «Enviar mensaje» → the person's empty conversation at 375 px: {out['person_ms']:.0f} ms")
+    assert out["person_ms"] < 400, f"opening a person's conversation took {out['person_ms']:.0f} ms"
     assert "Tavi Roca" in out["remove_sheet"] and "Lighthouse trip" in out["remove_sheet"] and out["removes_before_yes"] == 0
     assert ("remove_from_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "_member_ids": ["5550002"]}) in acts
     assert [o["op"] for o in data.load_db()["pending_group"]] == ["edit", "remove"]

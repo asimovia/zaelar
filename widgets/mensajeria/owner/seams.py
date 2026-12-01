@@ -52,6 +52,26 @@ def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False) -> None:
         logger.info(f"mensajeria: outbox row {ref} not settled ({type(e).__name__}: {e})")
 
 
+def _repoint_fresh(ev: dict) -> None:
+    """He wrote from a conversation opened EMPTY (`active_chat.fresh`) whose key was an address; the platform's
+    receipt of that send names the chat by its own id. The pointer follows it — the same conversation, now by its
+    real key — so what he sent and what comes back are in front of him, and the list has ONE row. Only while that
+    empty conversation is STILL the one open: if he left before the receipt came there is nothing to re-point, on
+    purpose — the message then shows in its own row of the list, by the real key. Never raises."""
+    try:
+        with msgstore.mutating():
+            db = msgstore.load()
+            active = db.get("active_chat") or {}
+            row = next((r for r in db.get("outbox") or [] if isinstance(r, dict) and r.get("ref") == ev.get("ref")), None)
+            if not (active.get("fresh") and row and ev.get("chatId") is not None and active.get("platform") == ev.get("platform")
+                    and str(row.get("chatId")) == str(active.get("chatId"))):
+                return
+            db["active_chat"] = {"platform": active["platform"], "chatId": ev["chatId"]}
+            msgstore.save(db)
+    except Exception as e:  # noqa: BLE001
+        logger.info(f"mensajeria: the open conversation did not follow its receipt ({type(e).__name__})")
+
+
 def _settle_gone(ref, platform: str, chat_ids) -> None:
     """Cross the chats a connector says are gone off the outbox row of the order `ref`. Never raises."""
     try:

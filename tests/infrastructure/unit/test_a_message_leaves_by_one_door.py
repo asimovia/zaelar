@@ -58,7 +58,7 @@ QUEUE = {
     "widgets/mensajeria/actions/send.py::_a_reply": 2,
     "widgets/mensajeria/actions/send.py::_a_send_draft": 2,
     "widgets/mensajeria/actions/send.py::_a_send_to": 1,
-    "widgets/mensajeria/card_send.py::send": 1,                    # his hand on the card
+    "widgets/mensajeria/card_send.py::send": 2,                    # his hand on the card: a reply, or — 2026-12-01 (V2-955 M5c-2c) — a FIRST message from a conversation opened empty (the road that opens one)
     "widgets/mensajeria/actions/groups.py::_a_create_group": 1,
     "widgets/mensajeria/actions/groups.py::_a_group_members": 1,   # 2026-11-21: who is in one of his groups — the group queue's own order
     "widgets/mensajeria/actions/leave.py::_a_leave_group": 1,

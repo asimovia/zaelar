@@ -655,6 +655,15 @@ below is the first kind, or it names the mechanism that replaced the second.
  the directory, the memory or the archive; the brain reads the count, the admins and at most ten names of the page on
  screen. — since 2026-12-01 (V2-955 M5b) · nodes 4.725 · `widgets/mensajeria/groups.py`,
  `connectors/messaging/store/members.py`.
+- **CRIT-K63 · A conversation that does not exist yet opens empty and leaves nothing.** Opening a person is the same
+ act whether or not he has ever written to them; who it is and by which channel is read by the door every send uses.
+ An empty conversation is only what he is looking at: it makes no thread, no row of his list and no archive entry
+ until something is sent or typed, and leaving it leaves the store as it was. A person is named by an id only by his
+ own hand, from a row the screen holds; an act of the screen that is refused is shown to him. Looking someone up
+ invents no message and leaves no question of a send behind. What he writes there is a first message to that person,
+ and when its receipt names the chat by the platform's own id the conversation in front of him follows it: one
+ conversation, one row. — since 2026-12-01
+ (V2-955 M5c-2c-1) · nodes 4.729 · `widgets/mensajeria/person.py`.
 - **CRIT-K62 · What a platform limits is a declared fact with its source.** How many people a group holds is a value
  of the platform's catalogue entry, for the kind of group the connector creates, with the page's own sentence, its URL
  and the date it was read — a search result is not a source. A group that would pass it is refused before anything is

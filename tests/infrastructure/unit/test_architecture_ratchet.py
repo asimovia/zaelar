@@ -1892,3 +1892,7 @@ _PACKAGE_CEILINGS["widgets"] += 38       # 2026-12-01 (V2-955 M5c-2b, 4.728): ho
 _TOTAL_MAX += 38       # same, measured
 _PACKAGE_CEILINGS["bus"] += 7            # 2026-12-01: an attempt to write the event log never waits inside SQLite (its busy wait adds up the sleeps it asked for, not the time that passed, and overran the lock budget on a loaded machine): the wait is the batch's one monotonic clock, the connection's own busy wait put back after (`log._insert`)
 _TOTAL_MAX += 7        # same, measured
+_PACKAGE_CEILINGS["widgets"] += 85       # 2026-12-01 (V2-955 M5c-2c-1, 4.729): the conversation with a person opens whether or not one exists yet, empty and leaving nothing (`mensajeria/person.py`, new), the view keeps it open until he leaves
+_TOTAL_MAX += 85       # same, measured
+_PACKAGE_CEILINGS["widgets"] += 134       # 2026-12-01 (V2-955 M5c-2c-1, 4.729): the conversation with a person opens whether or not one exists yet, empty and leaving nothing (`mensajeria/person.py`, new), the view keeps it open until he leaves
+_TOTAL_MAX += 134      # same, measured (the resolver's read half in `messages/outbound/targets.py`, a first message from an empty conversation and the pointer following its receipt)
