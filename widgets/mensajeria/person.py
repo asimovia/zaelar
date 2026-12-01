@@ -41,12 +41,26 @@ def _member(db: dict, member_id: str) -> tuple[dict | None, dict | None]:
             "name": rows[0]["name"], "contactId": ""}, None
 
 
+def _address(db: dict, platform: str, address: str) -> tuple[dict | None, dict | None]:
+    """An address he chose on the «Nuevo chat» screen for a platform that declares its shape: his hand only, a
+    platform whose link is up, and the text must BE that shape. Whether anyone answers there is the send's answer."""
+    from connectors import exit as door
+    from widgets.messages.outbound import lane
+    from . import picker
+    if lane.current() != door.HAND or platform not in picker._up(db) or not picker._is_address(platform, address):
+        return None, {"ok": False, "error": "that address cannot be opened from here",
+                      "message": _say("person_not_here", "I can't open that conversation from here.")}
+    return {"platform": platform, "chatId": address, "to": address, "known": False, "name": address, "contactId": ""}, None
+
+
 def target(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
     """`({platform, chatId, name, contactId}, None)`: the chat his words (or his hand) mean — or the refusal, as the
     send's own door words it."""
     d, p = _data(), dict(payload or {})
     if p.get("_memberId"):
         return _member(db, str(p["_memberId"]))
+    if p.get("_address"):
+        return _address(db, str(p.get("platform") or ""), " ".join(str(p["_address"]).split()))
     t = d._outbound.resolve_target({"contact": p.get("contact") or p.get("_contactId"),      # `_contactId`: the row he chose
                                     "channel": p.get("platform") or p.get("channel") or "",   # in «Nuevo chat», never a name read again
                                     **({"contact_id": str(p["_contactId"])} if p.get("_contactId") else {})},

@@ -14,6 +14,11 @@
     "chats"
   ],
   "abilities": {
+    "address": {
+      "pattern": "^\\+?[0-9][0-9 ().-]{6,18}[0-9]$",
+      "by_hand_only": true
+    },
+    "_address": "the shape of a complete address of this platform. `by_hand_only`: it is offered to his HAND choosing it on the screen (which names the channel) and is NOT enough for a send ordered by voice or by a worker — a number heard is too easily a wrong number, and a message to a stranger cannot be taken back",
     "kinds": [
       "person",
       "group"

@@ -55,6 +55,13 @@ def _up(db: dict) -> set:
     return chat if known is None else chat & set(known)
 
 
+def _is_address(platform: str, text: str) -> bool:
+    import re
+    from widgets.messages import abilities
+    pattern = abilities.address(platform)[0]
+    return bool(pattern and re.match(pattern, text))
+
+
 def face(db: dict) -> dict | None:
     """The face as the screen draws it: one page of the people he can write to now, with the honest counts."""
     from widgets import directory as book
@@ -74,7 +81,11 @@ def face(db: dict) -> dict | None:
     q = _norm_txt(s.get("q") or "")
     hits = [r for r in rows if not q or any(q in _norm_txt(n) for n in r["names"])]
     shown = hits[:max(1, int(s.get("pages") or 1)) * PAGE]
+    typed = " ".join(str(s.get("q") or "").split())
     return {"mode": s["mode"], "q": s.get("q") or "", "total": len(rows), "matched": len(hits) if q else None,
+            # nobody of his has that name, and what he typed has the SHAPE of an address a connected platform declares:
+            # one row per such platform offers to write to it (his hand choosing it names the channel)
+            "addresses": [{"platform": p, "address": typed} for p in sorted(up) if typed and not hits and _is_address(p, typed)],
             "rows": [{k: r[k] for k in ("id", "name", "platforms", "sub")} for r in shown],
             "more": len(hits) > len(shown), "unreachable": out}
 

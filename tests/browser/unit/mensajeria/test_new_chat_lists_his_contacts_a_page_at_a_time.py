@@ -111,3 +111,92 @@ def test_the_act_declares_the_face_and_what_the_screen_sends_passes_the_contract
     for act, payload in (("show_view", {"new": "chat"}), ("show_view", {"search": "an"}), ("show_view", {"more": True}),
                          ("show_view", {"new": ""}), ("open", {"_contactId": "c7"})):
         assert contract.guard("mensajeria", act, payload) is None, (act, payload)
+
+
+# ── what he typed is an address that is no contact ──────────────────────────────────────────────────────────────
+
+def test_an_address_nobody_of_his_has_is_offered_once_per_connected_platform_whose_shape_it_is(box, monkeypatch):
+    from widgets.messages.outbound import targets
+    monkeypatch.setattr(targets, "connected_platforms", lambda db=None: {"telegram", "whatsapp"})
+    box.apply_action("show_view", {"new": "chat"})
+    f = box.apply_action("show_view", {"search": "600 111 222"})["new_chat"]
+    assert f["rows"] == [] and f["addresses"] == [{"platform": "telegram", "address": "600 111 222"},
+                                                  {"platform": "whatsapp", "address": "600 111 222"}]
+    handle = box.apply_action("show_view", {"search": "@w_someone"})["new_chat"]
+    assert handle["addresses"] == [{"platform": "telegram", "address": "@w_someone"}], "a handle is one platform's shape"
+    assert box.apply_action("show_view", {"search": "person 01"})["new_chat"]["addresses"] == [], "a name is a name"
+    assert box.apply_action("show_view", {"search": "zzzz"})["new_chat"]["addresses"] == []
+    monkeypatch.setattr(targets, "connected_platforms", lambda db=None: {"telegram"})
+    assert [a["platform"] for a in box.apply_action("show_view", {"search": "600 111 222"})["new_chat"]["addresses"]] == ["telegram"]
+
+
+def test_his_hand_opens_the_empty_conversation_by_that_address_and_its_first_message_opens_one(box):
+    box.apply_action("show_view", {"new": "chat"})
+    r = box.apply_action("open", {"_address": "600 111 222", "platform": "telegram"})
+    assert r.get("ok") is not False and r["active_chat"]["chatId"] == "600 111 222" and r["thread_meta"]["name"] == "600 111 222"
+    db = box.load_db()
+    db.setdefault("platforms", {})["telegram"] = {"status": "connected"}
+    box.store.save(box.WIDGET_ID, db)
+    sent = box.apply_action("send_draft", {"chat": {"platform": "telegram", "chatId": "600 111 222"}, "text": "hola", "ref": "r1"})
+    assert sent.get("ok") is not False
+    db = box.load_db()
+    assert [(o["to"], o["chatId"]) for o in db["pending_send"]] == [("600 111 222", "")] and not db.get("pending_reply")
+
+
+@pytest.mark.parametrize("payload", [{"_address": "600 111 222", "platform": "whatsapp"},      # that link is not up
+                                     {"_address": "w_not an address", "platform": "telegram"},  # not that platform's shape
+                                     {"_address": "600 111 222", "platform": ""}])
+def test_an_address_that_is_not_that_platforms_shape_or_whose_link_is_down_is_refused(box, payload):
+    r = box.apply_action("open", payload)
+    assert r["ok"] is False and r["message"] and box.load_db().get("active_chat") is None
+
+
+def test_no_other_road_opens_a_conversation_by_an_address(box):
+    from connectors import exit as door
+    from widgets.messages.outbound import lane
+    token = lane._lane.set(door.WORKER)
+    try:
+        r = box.apply_action("open", {"_address": "600 111 222", "platform": "telegram"})
+    finally:
+        lane._lane.reset(token)
+    assert r["ok"] is False and box.load_db().get("active_chat") is None
+
+
+def test_the_voices_sends_are_exactly_as_before_the_shapes_were_declared(monkeypatch):
+    """Measured before declaring them, and pinned: a number or a handle that is no contact is refused as unknown
+    whether or not the channel is named; a mail address is still enough by itself. A shape declared `by_hand_only`
+    is never taken from words — so no platform is ever «the first that matches» for one."""
+    from widgets import directory
+    from widgets.messages import abilities
+    from widgets.messages.outbound import targets
+    monkeypatch.setattr(directory, "_contacts", lambda: [])
+    monkeypatch.setattr(targets, "connected_platforms", lambda db=None: {"whatsapp", "telegram", "email"})
+    for payload in ({"contact": "600111222", "text": "llego tarde"}, {"contact": "600111222", "channel": "whatsapp", "text": "llego tarde"},
+                    {"contact": "+34 600 111 222", "channel": "telegram", "text": "hola"}, {"contact": "@w_someone", "channel": "telegram", "text": "hola"},
+                    {"contact": "@w_someone", "text": "hola"}):
+        r = targets.resolve_target(payload)
+        assert r["ok"] is False and r["say"] == "widgets.messages.refusal_unknown_person", payload
+    mail = targets.resolve_target({"contact": "w_x@example.org", "text": "hola"})
+    assert mail["ok"] is True and mail["platform"] == "email"
+    assert targets._address_platform("600111222") == "" and targets._address_platform("@w_someone") == ""
+    assert abilities.address("whatsapp")[1] is True and abilities.address("telegram")[1] is True and abilities.address("email")[1] is False
+
+
+def test_disarmed_reading_the_shape_without_its_flag_a_spoken_number_would_leave(monkeypatch):
+    from widgets import directory
+    from widgets.messages import abilities
+    from widgets.messages.outbound import targets
+    monkeypatch.setattr(directory, "_contacts", lambda: [])
+    monkeypatch.setattr(targets, "connected_platforms", lambda db=None: {"whatsapp", "telegram", "email"})
+    real = abilities.address
+    monkeypatch.setattr(abilities, "address", lambda p: (real(p)[0], False))
+    assert targets.resolve_target({"contact": "600111222", "text": "llego tarde"})["ok"] is True
+
+
+def test_the_rule_names_no_platform_in_the_widget_or_in_the_send_door():
+    for f in ("widgets/mensajeria/picker.py", "widgets/mensajeria/person.py", "widgets/messages/abilities.py", "widgets/mensajeria/js/newchat.js"):
+        src = (ROOT / f).read_text().lower()
+        assert "whatsapp" not in src and "telegram" not in src, f
+    door = (ROOT / "widgets" / "messages" / "outbound" / "targets.py").read_text()
+    fn = door[door.index("def _address_platform("):door.index("def _directory(")]
+    assert "whatsapp" not in fn.lower() and "telegram" not in fn.lower() and "by_hand_only" in fn

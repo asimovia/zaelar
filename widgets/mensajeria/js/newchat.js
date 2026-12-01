@@ -28,7 +28,16 @@ function fill(list, f, ctx){
     l2.appendChild(el("p", null, r.sub || ""));
     b.onclick = () => { ctx.top && ctx.top(); ctx.action("open", {_contactId: r.id}); };
   }
-  if(!f.rows.length) list.appendChild(el("div", "mxnone", f.q ? tt("new_no_match", {q: f.q}, "Nadie coincide con «{q}»")
+  for(const a of f.addresses || []){          // what he typed has the shape of an address there: his choice names the channel
+    const b = list.appendChild(el("button", "mxrow"));
+    b.dataset.rowKey = "address:" + a.platform;
+    b.appendChild(avatar(a.address, null, "person"));
+    const body = b.appendChild(el("div", "mxrb"));
+    body.appendChild(el("div", "mxr1")).appendChild(el("b", null, tt("new_write_to", {address: a.address}, "Escribir a {address}")));
+    body.appendChild(el("div", "mxr2")).appendChild(brand(a.platform));
+    b.onclick = () => { ctx.top && ctx.top(); ctx.action("open", {_address: a.address, platform: a.platform}); };
+  }
+  if(!f.rows.length && !(f.addresses || []).length) list.appendChild(el("div", "mxnone", f.q ? tt("new_no_match", {q: f.q}, "Nadie coincide con «{q}»")
     : tt("new_nobody", null, "Ningún contacto con un canal conectado")));
   if(f.more){
     const m = list.appendChild(el("button", "mxolder mxmore"));

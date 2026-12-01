@@ -1896,5 +1896,5 @@ _PACKAGE_CEILINGS["widgets"] += 85       # 2026-12-01 (V2-955 M5c-2c-1, 4.729): 
 _TOTAL_MAX += 85       # same, measured
 _PACKAGE_CEILINGS["widgets"] += 134       # 2026-12-01 (V2-955 M5c-2c-1, 4.729): the conversation with a person opens whether or not one exists yet, empty and leaving nothing (`mensajeria/person.py`, new), the view keeps it open until he leaves
 _TOTAL_MAX += 134      # same, measured (the resolver's read half in `messages/outbound/targets.py`, a first message from an empty conversation and the pointer following its receipt)
-_PACKAGE_CEILINGS["widgets"] += 42       # 2026-12-01 (V2-955 M5c-2c-2, 4.730): «Nuevo chat» lists his contacts as a face of the list, a page at a time, searched on the server (`mensajeria/picker.py`, new; `directory.people`, the directory's own list for a caller that offers people)
-_TOTAL_MAX += 42       # same, measured
+_PACKAGE_CEILINGS["widgets"] += 79       # 2026-12-01 (V2-955 M5c-2c-2, 4.730): «Nuevo chat» lists his contacts as a face of the list, a page at a time, searched on the server (`mensajeria/picker.py`, new; `directory.people`, the directory's own list for a caller that offers people)
+_TOTAL_MAX += 79       # same, measured (an address he typed that is no contact, offered to his hand by the platform's declared shape: `abilities.address`, `picker._is_address`, `person._address`)
