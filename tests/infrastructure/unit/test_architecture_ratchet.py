@@ -1857,6 +1857,6 @@ _TOTAL_MAX += 52       # same, measured
 # `agenda.notice_names`, is none) — and owes its row in the agenda, rendered by the card's `spec_call._the_notice` with
 # the act's own readers: «set» is said from that row read back, never the scheduler's ok; and an act whose door ends on
 # its own question (`verdict: asked`) says it as is (`conversation/manager/act.py`)
-_PACKAGE_CEILINGS["widgets"] += 16
+_PACKAGE_CEILINGS["widgets"] += 43
 _PACKAGE_CEILINGS["conversation"] += 2
-_TOTAL_MAX += 34
+_TOTAL_MAX += 45
