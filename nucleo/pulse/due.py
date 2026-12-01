@@ -127,7 +127,8 @@ class DuePulse:
             from nucleo.pulse import notices
             await notices.notify(name.removeprefix("aviso: ") or "zaelar", prompt, kind="reminder",
                                  key=f"job:{job.get('id')}:{fired_for}", covered_by=covered,
-                                 detail={"job": job.get("id"), "origin": d.get("origin") or "cron"})
+                                 detail={"job": job.get("id"), "origin": d.get("origin") or "cron",
+                                         "interrupts": "rule"})    # his own rule: said over what sounds (INI-042 H5)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"loop: notice delivery failed, falling back to voice: {e!r}")
             await self._deliver(name, prompt)

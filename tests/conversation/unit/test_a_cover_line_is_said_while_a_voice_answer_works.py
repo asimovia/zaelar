@@ -259,3 +259,30 @@ def test_a_tool_the_host_declares_never_covered_before_it_runs_has_no_cover(stor
     h.utter([(["w1", "w2"], 0)])
     h.settle()
     assert _texts(h) == ["w_answer"], _texts(h)
+
+
+def test_an_act_that_starts_what_he_hears_has_no_cover(store):
+    """INI-042 H5 (live 2026-11-30, «Vale…» said as the music went on): an act that STARTS what he hears
+    (`Tools.sounds`, read from the producer's declaration) is never covered — the sound is the answer. Any other
+    act is covered as before. Disarm: drop the check in `cover.say` → «w_cover» is said before the music."""
+    play = ToolCall("t1", "widget_action", {"widget": "musica", "action": "play"})
+    h = _harness(store, [[play], [reply("w_answer")]])
+    h.tools.sounds = lambda name, args: (name, args.get("action")) == ("widget_action", "play")
+    h.utter([(["w1"], 0)])
+    h.settle()
+    assert "w_cover" not in _texts(h)
+    h2 = _harness(store, [[ToolCall("t1", "widget_action", {"widget": "agenda", "action": "add"})],
+                          [reply("w_answer")]])
+    h2.tools.sounds = lambda name, args: args.get("action") == "play"
+    h2.utter([(["w1"], 0)])
+    h2.settle()
+    assert _texts(h2)[0] == "w_cover"
+
+
+def test_the_host_knows_which_acts_start_what_he_hears():
+    from nucleo.conversation_host.acts import HostTools
+    t = HostTools.__new__(HostTools)
+    assert t.sounds("widget_action", {"widget": "musica", "action": "play"})
+    assert t.sounds("widget_action", {"widget": "documento", "action": "read"})
+    assert not t.sounds("widget_action", {"widget": "musica", "action": "pause"})
+    assert not t.sounds("search", {"q": "w"})

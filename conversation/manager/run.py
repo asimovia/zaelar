@@ -227,7 +227,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                 elif isinstance(ev, ToolCall):
                     called = True
                     if not text:                         # work before any word of the answer: the cover, once
-                        await cover.say(conv, r, ev.name)
+                        await cover.say(conv, r, ev.name, ev.args)
                     over = last or (_is_read(conv, ev) and _read_budget(conv, r, steps))   # never made past either
                     steps.append((ev, ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
                                    if over else await _tool(conv, r, ev)))
