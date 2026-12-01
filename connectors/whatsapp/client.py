@@ -74,9 +74,21 @@ async def create_group(subject: str, participants: list[str]) -> dict:
 
 
 async def group_participants(chat_id: str, action: str, participants: list[str]) -> dict:
-    """Add these JIDs to a WhatsApp group of his, or remove them (`action`: add | remove): {id, done}."""
+    """Add these JIDs to a WhatsApp group of his, remove them, or change their role (`action`: add | remove |
+    promote | demote): {id, done}."""
     return await _request("POST", "/group/participants",
                           body={"chatId": chat_id, "action": action, "participants": participants}, timeout=60.0)
+
+
+async def group_update(chat_id: str, *, subject: str | None = None, description: str | None = None) -> dict:
+    """Change ONE thing of a group of his, as its administrator: its name (`subject`) or its description."""
+    body = {"chatId": chat_id, **({"subject": subject} if subject is not None else {"description": description or ""})}
+    return await _request("POST", "/group/update", body=body, timeout=60.0)
+
+
+async def group_revoke_invite(chat_id: str) -> dict:
+    """Revoke a group's invite link (the old one stops working): {id, revoked}. The new link is not read here."""
+    return await _request("POST", "/group/invite/revoke", body={"chatId": chat_id}, timeout=60.0)
 
 
 async def leave_group(chat_id: str) -> dict:

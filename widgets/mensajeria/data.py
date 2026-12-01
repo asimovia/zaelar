@@ -182,6 +182,7 @@ from .actions import (  # noqa: E402,F401
     _a_open, _a_close, _a_load_more, _a_readchat, _a_archive, _a_chats_more,
     _a_set_media_days, _a_create_group, _a_group_members, _a_leave_group, _a_cancel_send, _a_unsend, would_refuse,
     confirm_values, bound)
+from .group_edit import _a_edit_group  # noqa: E402,F401 — a group's name, description, roles, link revoked (V2-955 M5c)
 from .mail_actions import (  # noqa: E402,F401
     _a_mail_folder, _a_mail_more, _a_mail_open, _a_mail_back, _a_open_draft, _a_save_draft, _a_discard_draft,
     _a_compose, _a_mail_sort)
@@ -219,6 +220,7 @@ ACTIONS = {
     "create_group": _a_create_group,
     "add_to_group": _a_group_members,
     "remove_from_group": _a_group_members,
+    "edit_group": _a_edit_group,
     "leave_group": _a_leave_group,
     "unsend": _a_unsend,
     "readchat": _a_readchat,

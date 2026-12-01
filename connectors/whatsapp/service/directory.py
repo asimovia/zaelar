@@ -257,6 +257,10 @@ async def _drain_groups() -> None:
         members = [m for m in (str((x or {}).get("chatId") or "").strip() or _svc._jid((x or {}).get("to"))
                                for x in order.get("members") or []) if m]
         name = str(order.get("name") or "").strip()
+        if order.get("op") == "edit":                    # its name, description, a role, its link revoked (V2-955 M5c)
+            from connectors.whatsapp.service import group_edit
+            await group_edit.edit(order, _svc._jid, _chat_info)
+            continue
         if order.get("op") in ("add", "remove"):         # who is in one of his groups: the same order, its group named
             await _members(order, members, name)
             continue

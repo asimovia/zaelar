@@ -115,7 +115,7 @@ def rights_refused(platform: str, chat_id) -> dict:
 CHAT_INDEX_MAX = 600
 _CHAT_FIELDS = ("name", "kind", "unread", "ts", "preview", "mediaType", "fromMe", "archived", "pinned", "muted",
                 "forum", "lastId", "members", "created",   # `created`: when an order of his made this chat (its echo)
-                "can_write", "can_write_at")   # V2-955 M5a: may HE write here, as the platform reported it, and when
+                "can_write", "can_write_at", "description")   # V2-955 M5a: may HE write here, as the platform reported it, and when
 
 
 @locked
@@ -154,7 +154,7 @@ def add_chats(platform: str, ev: dict) -> dict:
         row = dict(rows.get(cid) or {})
         newer = float(c.get("ts") or 0) >= float(row.get("ts") or 0)
         for k in _CHAT_FIELDS:
-            if k not in c or c[k] is None or c[k] == "":
+            if k not in c or c[k] is None or (c[k] == "" and k != "description"):   # a description is cleared by ""
                 continue
             if k in ("ts", "preview", "mediaType", "fromMe", "lastId") and not newer:
                 continue                     # the last message only moves forward

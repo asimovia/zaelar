@@ -108,13 +108,11 @@ def _a_create_group(action, payload) -> dict:
 def _members_target(payload: dict) -> tuple[dict | None, list[dict], dict | None]:
     """`(his group, its people as the platform reaches them, None)`, or a refusal naming what is missing: the group by
     the same search leaving one uses (one group, found in his list), the people by the same search creating one uses."""
-    from .leave import resolve
+    from ..group_edit import his_group
     p = dict(payload or {})
-    found, no = resolve(_d.load_db(), {"groups": [p.get("group") or p.get("name") or ""],
-                                      "platform": p.get("platform") or p.get("channel") or ""})
+    group, no = his_group(_d.load_db(), {**p, "group": p.get("group") or p.get("name") or ""})
     if no:
         return None, [], no
-    group = found[0]
     members = _members_said(p)
     if not members:
         return None, [], {"ok": False, "error": "necesito `members`: los nombres de las personas", "missing": "members"}

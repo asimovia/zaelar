@@ -24,6 +24,28 @@
       "search": "platform",
       "total": true
     },
-    "_members": "the platform lists participants by offset and limit, answers the count with each page, and searches a group's participants by name on its side"
+    "_members": "the platform lists participants by offset and limit, answers the count with each page, and searches a group's participants by name on its side",
+    "group": {
+      "rename": true,
+      "describe": true,
+      "link": true,
+      "roles": [
+        "admin",
+        "member"
+      ],
+      "admin_only": [
+        "roles",
+        "revoke_link"
+      ],
+      "admin_rights": [
+        "change_info",
+        "delete_messages",
+        "ban_users",
+        "invite_users",
+        "pin_messages",
+        "manage_call"
+      ]
+    },
+    "_group": "what an admin of a group may change through this connector, each one call of the platform: its name, its description, its invite link (read, revoked), and a member's role from this list; `admin_only`: the changes only an admin may make whatever the group's settings (a name or a description is every member's by default, and the platform answers where a group restricts it); `admin_rights`: what a member made admin of a supergroup is given: the set WE give, each right named, chosen to leave out «add new admins» and «remain anonymous» (the library's own switch would grant every right)"
   }
 }

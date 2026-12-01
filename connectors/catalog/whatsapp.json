@@ -25,6 +25,20 @@
       "search": "local",
       "total": false
     },
-    "_members": "the linked device gets the whole participant list of a group in one answer (its group metadata): the page is cut and searched here"
+    "_members": "the linked device gets the whole participant list of a group in one answer (its group metadata): the page is cut and searched here",
+    "group": {
+      "rename": true,
+      "describe": true,
+      "link": true,
+      "roles": [
+        "admin",
+        "member"
+      ],
+      "admin_only": [
+        "roles",
+        "revoke_link"
+      ]
+    },
+    "_group": "what an admin of a group may change through this connector, each one call of the platform: its name, its description, its invite link (read, revoked), and a member's role from this list; `admin_only`: the changes only an admin may make whatever the group's settings (a name or a description is every member's by default, and the platform answers where a group restricts it)"
   }
 }

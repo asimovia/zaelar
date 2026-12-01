@@ -170,7 +170,8 @@ def test_the_prefix_never_tells_the_model_a_widgets_task_is_held():
     type is not held; one no widget action declares still is."""
     from nucleo.conversation_host import acts, prefix
     held = prefix.held_acts(acts.HostTools().catalog())
-    for t in ("messaging.create_group", "messaging.group_members", "messaging.leave_group", "messaging.send_new"):
+    for t in ("messaging.create_group", "messaging.group_members", "messaging.leave_group", "messaging.send_new",
+              "messaging.group_edit", "messaging.group_link_revoke"):
         assert t not in held, t
     assert "payment.authorize" in held
 

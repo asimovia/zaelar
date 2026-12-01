@@ -160,6 +160,9 @@ def would_refuse(action: str, payload: dict) -> dict | None:
     if action in ("add_to_group", "remove_from_group"):     # the group found, and every person reached
         from .groups import members_refusal
         return members_refusal(p)
+    if action == "edit_group":             # the group found, what its platform declares, his people reached
+        from ..group_edit import refusal as edit_refusal
+        return edit_refusal(p)
     if action == "send_draft" and not _card_send_of(p):
         return draft_named(_d.load_db(), p)[4]
     if action == "unsend":                 # the message of ours it names is found before he is asked
@@ -187,6 +190,9 @@ def confirm_values(action: str, payload: dict) -> dict:
     if action in ("add_to_group", "remove_from_group"):
         from .groups import members_shown
         return members_shown(dict(payload or {}))
+    if action == "edit_group":
+        from ..group_edit import shown as edit_shown
+        return edit_shown(dict(payload or {}))
     if action == "send_to":                # the person it resolves to and the channel it leaves by, as the send reads them
         t = _sent_to(dict(payload or {}))
         return {"who": str(t.get("name") or ""), "channel": _d._outbound.label(str(t.get("platform") or ""))} \

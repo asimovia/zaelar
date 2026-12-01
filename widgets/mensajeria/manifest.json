@@ -420,6 +420,38 @@
       ],
       "done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"name": "{group}", "kind": "group", "state": "sent"}, "expect": "added"}
     },
+    "edit_group": {
+      "always_leaves": true,
+      "desc": "CAMBIA un grupo SUYO como administrador: `name`, `description`, `roles` [{member, role: admin|member}] o `revoke_link` (mata el enlace actual). Solo lo que diga. Personas: add_to_group/remove_from_group.",
+      "payload": {
+        "group": "el nombre ACTUAL del grupo tal como lo dijo",
+        "name": "opcional: el nombre NUEVO",
+        "description": "opcional: la descripción nueva (vacía = quitarla)",
+        "roles": "opcional: lista de {member: nombre del contacto, role: 'admin' | 'member'}",
+        "revoke_link": "opcional: true = revocar el enlace de invitación",
+        "platform": "opcional: 'whatsapp' | 'telegram'"
+      },
+      "types": {
+        "roles": "list",
+        "revoke_link": "bool"
+      },
+      "confirm_q": "¿Revoco el enlace de invitación del grupo «{group}»? El enlace actual dejará de funcionar.",
+      "consent_class": "messaging.group_edit",
+      "consent_refines": ["messaging.group_link_revoke"],
+      "effects": [
+        "external.send"
+      ],
+      "done_when": {
+        "widget": "mensajeria",
+        "collection": "outbox",
+        "where": {
+          "name": "{group}",
+          "kind": "group",
+          "state": "sent"
+        },
+        "expect": "added"
+      }
+    },
     "leave_group": {
       "always_leaves": true,
       "desc": "SALE de uno o varios grupos de WhatsApp o Telegram y los BORRA de sus chats. No se puede deshacer. Para «elimina / borra / sal del grupo X», «delete the groups X and Y»",
@@ -699,7 +731,9 @@
     "_comment_members": "A group's members on its chat row (V2-955 M5b): how many rows one group keeps, how many are kept over every group (the group answered longest ago loses its rows first and is asked again when opened), and how often a refused send may ask the platform to read that chat's rights again (seconds).",
     "members_kept_per_chat": 1200,
     "members_kept_total": 2400,
-    "rights_reread_s": 300
+    "rights_reread_s": 300,
+    "_comment_group_roles": "How many role changes one `edit_group` call may carry (V2-955 M5c): a slip of the voice never fires fifty admin changes at a platform.",
+    "group_roles_max": 5
   },
   "name": "Mensajería",
   "aliases": [
@@ -810,7 +844,11 @@
       "add_message": {"class": "add", "collection": "messages", "by": "as",
                       "to": {"new": "send_to", "reply": "reply", "forward": "forward", "draft": "draft", "from_draft": "send_draft"}},
       "add_group": {"class": "add", "collection": "groups", "to": "create_group"},
-      "edit_group": {"class": "edit", "collection": "groups", "by": "change", "to": {"add": "add_to_group", "remove": "remove_from_group"}},
+      "edit_group": {"class": "edit", "collection": "groups", "by": "change", "to": {"add": "add_to_group", "remove": "remove_from_group",
+          "rename": "edit_group",
+          "describe": "edit_group",
+          "roles": "edit_group",
+          "revoke_link": "edit_group"}},
       "remove_group": {"class": "remove", "collection": "groups", "to": "leave_group"},
       "set": {"class": "set", "by": "what",
               "to": {"notify": "set_notify", "media_days": "set_media_days", "signature": "set_signature",
