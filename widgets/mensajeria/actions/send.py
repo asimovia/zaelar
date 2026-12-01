@@ -270,18 +270,18 @@ def _a_send_draft(action, payload, typed: bool = False) -> dict:
         cc = _d._drafts.cc_for(draft)
         _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed)
     except _d._outbound.Held as held:          # held at the exit: nothing left, the draft stays with his text
-        return _held(db, ref, stored, text, held.why)
+        return _held(db, ref, stored, text, held.why, held.fact)
     _d._drafts.forget(db, draft.get("key") or key)
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "to": target.get("senderId") or target.get("chatId"), "text": text,
             "cc": list(cc), "attachments": len(files)}
 
 
-def _held(db: dict, ref: str, target: dict, text: str, why: str) -> dict:
+def _held(db: dict, ref: str, target: dict, text: str, why: str, fact: dict | None = None) -> dict:
     """A send the exit held: the order its ref names is settled with the reason (as the card's own Send does), so
     whoever follows that ref reads «not sent» at once — never a receipt that cannot come."""
     from widgets.messages import sent as _sent
-    refusal = _d._outbound.lane.refusal(why)
+    refusal = _d._outbound.lane.refusal(why, fact)
     if ref:
         _sent.outbox_queue(db, ref, str(target.get("platform") or ""), target.get("chatId") or target.get("to") or "",
                            "", text)

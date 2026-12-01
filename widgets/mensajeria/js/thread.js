@@ -56,7 +56,7 @@ export function threadView(active, items, data, ctx, rerender, meta){
   const group = data.group || null;
   if(group){
     wrap.appendChild(groupTabs(group, ctx));
-    if(group.tab === "members"){ wrap.appendChild(membersPane(group)); return wrap; }
+    if(group.tab === "members"){ wrap.appendChild(membersPane(group, ctx)); return wrap; }
     if(group.tab === "files"){ wrap.appendChild(filesPane(group)); return wrap; }
   }
   wrap.appendChild(threadStart(meta, ctx));

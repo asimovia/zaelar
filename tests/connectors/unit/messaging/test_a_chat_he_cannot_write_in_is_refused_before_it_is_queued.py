@@ -141,3 +141,46 @@ def test_a_new_message_to_that_chat_is_refused_at_the_same_door(card):
         outbound.enqueue(db, {"platform": "telegram", "chatId": CH, "name": "Noticias Tech"}, "hola",
                          lane="hand")
     assert held.value.why == "cannot_write" and not db.get("pending_send")
+
+
+# ── V2-955 M5b: a «no» that went stale is read again, and a platform's refusal for rights is recorded ───────────────
+
+def _asks(msgs) -> list:
+    return [o for o in msgs.load_db().get("pending_chats") or [] if o.get("chatId") and not o.get("members")]
+
+
+def test_a_refused_send_says_since_when_and_asks_the_platform_once_to_read_the_rights_again(card):
+    """The refusal still answers NOW, with since when the platform's «no» is known; and it asks that chat's rights
+    again through the chat-info door — once per chat per interval, so a refused send can never loop on it.
+    Disarm: `rights_refused` asking on every refusal → the second assert on the queue goes red."""
+    at = time.time() - 3600
+    _report("telegram", CH, False, at)
+    card.apply_action("open", {"platform": "telegram", "chatId": CH})
+    before = len(_asks(card))
+    out = card.apply_action("reply", {"text": "me apunto"})
+    assert out["error"] == "cannot_write" and out["since"] == at, f"the fact says since when: {out}"
+    assert len(_asks(card)) == before + 1 and _asks(card)[-1] == {"platform": "telegram", "chatId": CH}
+    again = card.apply_action("reply", {"text": "me apunto"})
+    assert again["error"] == "cannot_write" and len(_asks(card)) == before + 1, "asked twice inside its interval"
+    assert not _queued(card)
+    _report("telegram", CH, True)                    # the re-read answers: he may write now
+    assert card.apply_action("reply", {"text": "me apunto"}).get("ok") is not False
+
+
+def test_a_send_the_platform_refuses_for_rights_makes_the_chat_known_as_one_he_cannot_write_in(card):
+    """The connector reports the refusal as a DECLARED reason on the failed order (`code`); the card records it with
+    its date and never reads the platform's sentence. Disarm: the owner ignoring `code` → the next send is queued."""
+    import queue
+    from connectors.messaging import ingest
+    from widgets.mensajeria import owner
+    card.apply_action("open", {"platform": "whatsapp", "chatId": GR})
+    o = owner._Owner()
+    o._failed_sub = type("S", (), {"queue": queue.Queue()})()
+    o._failed_sub.queue.put({"platform": "whatsapp", "chatId": GR, "reason": "some words of the platform"})
+    o._apply_send_failures()
+    assert card.apply_action("reply", {"text": "hola"}).get("ok") is not False, "a failure with no declared reason bans nothing"
+    o._failed_sub.queue.put({"platform": "whatsapp", "chatId": GR, "reason": "other words", "code": ingest.NO_RIGHTS})
+    o._apply_send_failures()
+    row = card.load_db()["chat_index"]["whatsapp"]["rows"][GR]
+    assert row["can_write"] is False and time.time() - row["can_write_at"] < 5
+    assert card.apply_action("reply", {"text": "otra vez"})["error"] == "cannot_write"

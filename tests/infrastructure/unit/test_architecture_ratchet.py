@@ -1878,3 +1878,6 @@ _PACKAGE_CEILINGS["conversation"] += 1      # same: the manager says a refused a
 _TOTAL_MAX += 3        # same, measured
 _PACKAGE_CEILINGS["voice"] += 22            # 2026-12-01 (INI-042 #42, 13.253): each provider stream hands its messages under its own epoch, and one that arrives after the next stream began is the ended stream's (`ear_tap.Tap._late`, `on_message(epoch=)`, `install_stt`)
 _TOTAL_MAX += 24       # same, measured
+_PACKAGE_CEILINGS["widgets"] += 175      # 2026-12-01 (V2-955 M5b, 4.725): a group's members are ONE page, searched on the server, with honest counts and states (`mensajeria/groups.py`: `members_view`, `turn`, `ask_further`; the open act's members branch) and a send refused for rights says since when and asks its rights again once (`messages/outbound/queue.rights_refused`)
+_PACKAGE_CEILINGS["connectors"] += 130   # same: the bounded members store (`messaging/store/members.py`, new: pages, search answers, total, cap, hidden, both bounds), Telegram answers a page with its total, a search and the hidden state (`account_ops._chat_info`), a failed order's declared reason (`ingest.NO_RIGHTS`, `store.rights_refused`)
+_TOTAL_MAX += 307      # same, measured

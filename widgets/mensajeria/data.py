@@ -249,7 +249,7 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
             try:
                 return handler(action, {k: v for k, v in payload.items() if k != _outbound.lane.KEY})
             except _outbound.Held as held:        # an order that may not leave: nothing was queued, and it says so
-                return _outbound.lane.refusal(held.why)
+                return _outbound.lane.refusal(held.why, held.fact)
     db = load_db()
     items = _renumber(db.get("items", []))   # align n with what the widget displayed; view_data numbers by order
     pending = db.get("pending_read", [])

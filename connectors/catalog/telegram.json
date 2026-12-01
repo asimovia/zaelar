@@ -18,6 +18,12 @@
       "group",
       "channel"
     ],
-    "voice_note": "ogg/opus"
+    "voice_note": "ogg/opus",
+    "members": {
+      "page": 50,
+      "search": "platform",
+      "total": true
+    },
+    "_members": "the platform lists participants by offset and limit, answers the count with each page, and searches a group's participants by name on its side"
   }
 }

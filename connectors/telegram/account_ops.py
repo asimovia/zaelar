@@ -163,35 +163,63 @@ def _dialog_row(dialog) -> dict:
             "lastId": str(getattr(msg, "id", "") or ""), **_writable(dialog.entity)}
 
 
-_MEMBERS_MAX = 500     # a group's info screen, bounded: a supergroup can hold far more than a card can show
+def _page() -> int:
+    """A page of a group's members, as this platform's catalogue entry declares it (`abilities.members.page`)."""
+    from connectors import catalog
+    try:
+        return max(1, int((catalog.abilities("telegram").get("members") or {}).get("page") or 50))
+    except (TypeError, ValueError):
+        return 50
 
 
-async def _chat_info(cid: str) -> None:
-    """One group's members as Telegram lists them, answered as its chat-list row (`members`) — the admin mark read
-    off each participant's own class (creator / admin), the same door a page answers through."""
-    members, entity = [], None
+def _member(u) -> dict:
+    role = type(getattr(u, "participant", None)).__name__
+    name = " ".join(x for x in (getattr(u, "first_name", "") or "", getattr(u, "last_name", "") or "") if x)
+    return {"id": str(u.id), "phone": str(getattr(u, "phone", "") or ""), "handle": str(getattr(u, "username", "") or ""),
+            "name": name, "admin": "owner" if "Creator" in role else ("admin" if "Admin" in role else ""),
+            **({"me": True} if getattr(u, "is_self", False) else {})}
+
+
+async def _chat_info(cid: str, ask: dict | None = None) -> None:
+    """One PAGE of a group's members as Telegram lists them, answered as its chat-list row (`members`) through the door
+    a page of chats answers by, with what the page is (`ingest.publish_chats(members=)`): the group's total, the
+    offset it continues from, or the search it answers (Telegram searches a group's participants on its side). A
+    group whose members Telegram does not let him list — a broadcast channel he does not administer, a group that
+    hides them — answers `hidden`, never an empty list; fewer rows than asked short of the total is the platform's
+    cap, said with its number. The library pages only from the start, so a later page is read from 0 and its tail
+    kept — bounded by what one chat may keep."""
+    ask = ask if isinstance(ask, dict) else {}
+    q, offset, size = str(ask.get("q") or "").strip(), max(0, int(ask.get("offset") or 0)), _page()
+    info, members, entity = {**({"q": q} if q else {}), **({"offset": offset} if offset else {})}, [], None
     try:
         group = await _svc._client.get_input_entity(int(cid) if cid.lstrip("-").isdigit() else cid)
         try:
             entity = await _svc._client.get_entity(group)      # who may write, read fresh as the chat is opened
         except Exception as e:  # noqa: BLE001 — the members still answer; who may write stays as it was
             logger.debug(f"Telegram chat info: entity unreadable: {type(e).__name__}")
-        if getattr(entity, "broadcast", False):
-            ingest.publish_chats("telegram", [{"chatId": cid, "kind": "channel", "members": [], **_writable(entity)}],
-                                 chat_id=cid)
-            return                                             # a channel lists no members to its readers
-        async for u in _svc._client.iter_participants(group, limit=_MEMBERS_MAX):
-            role = type(getattr(u, "participant", None)).__name__
-            name = " ".join(x for x in (getattr(u, "first_name", "") or "", getattr(u, "last_name", "") or "") if x)
-            members.append({"id": str(u.id), "phone": str(getattr(u, "phone", "") or ""),
-                            "handle": str(getattr(u, "username", "") or ""), "name": name,
-                            "admin": "owner" if "Creator" in role else ("admin" if "Admin" in role else "")})
+        kind = "channel" if getattr(entity, "broadcast", False) else "group"
+        runs_it = bool(getattr(entity, "creator", False) or getattr(entity, "admin_rights", None))
+        if kind == "channel" and not runs_it:                  # a channel lists its readers only to who runs it
+            ingest.publish_chats("telegram", [{"chatId": cid, "kind": kind, "members": [], **_writable(entity)}],
+                                 chat_id=cid, members={**info, "hidden": True})
+            return
+        got = await _svc._client.get_participants(group, limit=offset + size, **({"search": q} if q else {}))
+        members = [_member(u) for u in list(got)[offset:]]
+        total = getattr(got, "total", None)
+        if isinstance(total, int) and not q:
+            info["total"] = total
+            if len(members) < size and offset + len(members) < total:
+                info["cap"] = offset + len(members)            # the platform stopped listing short of the total
     except Exception as e:  # noqa: BLE001
+        if type(e).__name__ == "ChatAdminRequiredError":       # Telegram's own «only its admins may list them»
+            ingest.publish_chats("telegram", [{"chatId": cid, "members": [], **_writable(entity)}], chat_id=cid,
+                                 members={**info, "hidden": True})
+            return
         logger.warning(f"Telegram chat info: {e}")
-        ingest.publish_chats("telegram", [], chat_id=cid, error=str(e))
+        ingest.publish_chats("telegram", [], chat_id=cid, error=str(e), members=info or None)
         return
-    ingest.publish_chats("telegram", [{"chatId": cid, "kind": "group", "members": members, **_writable(entity)}],
-                         chat_id=cid)
+    ingest.publish_chats("telegram", [{"chatId": cid, "kind": kind, "members": members, **_writable(entity)}],
+                         chat_id=cid, members=info or None)
 
 
 async def _drain_chats() -> None:
@@ -204,7 +232,7 @@ async def _drain_chats() -> None:
     import datetime as _dt
     for order in _svc._chats_inbox.drain():
         if order.get("chatId"):                    # one chat's info screen (its members), not a page of the list
-            await _chat_info(str(order["chatId"]))
+            await _chat_info(str(order["chatId"]), order.get("members"))
             continue
         before = order.get("before")
         try:

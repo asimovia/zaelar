@@ -292,7 +292,8 @@ async def _chat_info(cid: str) -> None:
         ingest.publish_chats(PLATFORM, [], chat_id=cid, error=str(e))
         return
     members = [{"id": str(m.get("id") or ""), "phone": str(m.get("phone") or ""), "name": str(m.get("name") or ""),
-                "admin": str(m.get("admin") or "")} for m in got.get("members") or [] if isinstance(m, dict)]
+                "admin": str(m.get("admin") or ""), **({"me": True} if m.get("me") else {})}
+               for m in got.get("members") or [] if isinstance(m, dict)]
     row = {"chatId": cid, "kind": "group" if got.get("isGroup") else "person", "members": members}
     if isinstance(got.get("canWrite"), bool):     # V2-955 M5a: an admins-only group says whether HE may write
         row.update(can_write=got["canWrite"], can_write_at=time.time())

@@ -6,6 +6,7 @@
 # Same door for the pages he asks for afterwards: older messages of a chat and the chat list itself.
 import time
 
+from . import members as _members
 from .door import locked
 
 
@@ -98,6 +99,18 @@ def add_history(platform: str, chat_id, msgs: list[dict], complete: bool = False
     return _svc.save(db) if (added or complete or name or is_group is not None) else db
 
 
+@locked
+def rights_refused(platform: str, chat_id) -> dict:
+    """The platform refused a send because he may not write in this chat (the connector's declared reason on the
+    failed order): the chat's row says so from now, with its date — the next send is refused before it is queued."""
+    db = _svc.load()
+    rows = db.setdefault("chat_index", {}).setdefault(str(platform or ""), {}).setdefault("rows", {})
+    row = rows.setdefault(str(chat_id), {"chatId": str(chat_id)})
+    row.update(can_write=False, can_write_at=time.time())
+    db["updated"] = _svc._now()
+    return _svc.save(db)
+
+
 #: Rows kept per platform in the chat index. Enough for months of an active account; the oldest go first.
 CHAT_INDEX_MAX = 600
 _CHAT_FIELDS = ("name", "kind", "unread", "ts", "preview", "mediaType", "fromMe", "archived", "pinned", "muted",
@@ -114,15 +127,16 @@ def add_chats(platform: str, ev: dict) -> dict:
     db = _svc.load()
     idx = db.setdefault("chat_index", {}).setdefault(platform, {})
     rows = idx.setdefault("rows", {})
-    incoming = list(ev.get("chats") or [])
+    incoming = [dict(c) if isinstance(c, dict) else c for c in ev.get("chats") or []]
     one = str(ev.get("chatId") or "")         # ONE chat's info answer (its members): rows only, the list stays put
     if one:
         row = rows.get(one)
         if row is not None or incoming:
             row = dict(row or {"chatId": one})
-            row["membersAt"] = time.time()
             row["membersError"] = str(ev.get("error") or "")
             rows[one] = row
+            page = next((c.pop("members", None) for c in incoming if isinstance(c, dict) and str(c.get("chatId")) == one), None)
+            _members.fold(rows, row, page, ev.get("members"), time.time())    # its page, its counts, both bounds
     if not one and ev.get("before") is None and not idx.get("archive_seeded"):
         # Once per platform: what the archive already holds fills in what the connector can no longer list.
         # Connector rows go AFTER, so a name or counter the app sent wins over the archive's.
@@ -147,6 +161,7 @@ def add_chats(platform: str, ev: dict) -> dict:
             row[k] = c[k]
         row["chatId"] = cid
         rows[cid] = row
+    _members.bound(rows)                      # a list page that carried members is under the same bound
     if one:
         db["updated"] = _svc._now()
         return _svc.save(db)

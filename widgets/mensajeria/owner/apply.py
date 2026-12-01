@@ -51,6 +51,8 @@ class _Apply:
             logger.warning(f"mensajeria: a {ev.get('platform')} send did not leave ({ev.get('ref')}): {reason[:120]}")
             if ev.get("ref"):
                 _f._settle(ev.get("ref"), False, reason)
+            if ev.get("code") == ingest.NO_RIGHTS and ev.get("platform") and ev.get("chatId") is not None:
+                msgstore.rights_refused(ev["platform"], ev["chatId"])   # the platform said it: known from now, dated
             # The contact's other connected channels, OFFERED — never a resend through one of them on his behalf.
             if ev.get("kind") != "unsend":      # a message that could not be taken back offers no other channel
                 _f._offer_after_failure(ev)

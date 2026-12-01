@@ -25,9 +25,9 @@ _lane: ContextVar[str] = ContextVar("messages_lane", default="")
 class Held(Exception):
     """An order that may not be queued: `why` is the exit door's reason."""
 
-    def __init__(self, why: str) -> None:
+    def __init__(self, why: str, fact: dict | None = None) -> None:
         super().__init__(why)
-        self.why = why
+        self.why, self.fact = why, dict(fact or {})
 
 
 @contextmanager
@@ -56,12 +56,12 @@ def passes(kind: str, lane: str = "", order: dict | None = None) -> str:
     return lane
 
 
-def refusal(why: str) -> dict:
+def refusal(why: str, fact: dict | None = None) -> dict:
     """What a held act answers: nothing was sent, and why. `cannot_write` (V2-955 M5a) is the platform's own fact —
     he may not write in that chat — answered as that fact; the words are the example the wording model starts from."""
     from ..words import say
     if why == "cannot_write":
-        return {"ok": False, "error": "cannot_write", "held": why,
+        return {"ok": False, "error": "cannot_write", "held": why, **dict(fact or {}),   # `since`: when it was known
                 "message": say("cannot_write", "Only the admins can write in that chat, so nothing was sent.")}
     return {"ok": False, "error": "held", "held": why,
             "message": say("held_outbound", "This send came by no declared road, so nothing was sent.")}
