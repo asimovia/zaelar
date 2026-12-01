@@ -216,9 +216,22 @@ async def suspend(wid: str, sp: dict | None = None, *, reason: str = "") -> bool
     return True
 
 
+#: how many times what sounds was changed by anyone but a notice's own pause (a stop, a start): a pause that sees it
+#: moved never brings back what he himself just stopped or replaced (INI-042 H5)
+_MOVES = [0]
+#: the reason a notice's own pause carries: it is no change of his
+NOTICE = "notice:"
+
+
+def moves() -> int:
+    return _MOVES[0]
+
+
 async def suspend_all(*, reason: str = "", channel: str | None = None, keep: str = "") -> list[str]:
     """Suspend EVERY widget that is producing (or only those on `channel`), except `keep`. Return ids that were truly
     suspended — this is shown in the operator log, so it cannot be a list of intentions."""
+    if not str(reason).startswith(NOTICE):
+        _MOVES[0] += 1
     specs = all_specs()
     todo = [w for w in await producing(channel=channel) if w != keep]
     if not todo:
@@ -260,6 +273,7 @@ async def enforce_exclusive(wid: str, action: str) -> list[str]:
     thought the action would do. Returns who was silenced."""
     if not starts_production(wid, action):
         return []
+    _MOVES[0] += 1                               # something he started: a notice's pause never brings back the old one
     sp = spec(wid)
     channel = (sp or {}).get("output") or _NO_CHANNEL
     if not channel:

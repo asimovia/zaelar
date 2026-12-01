@@ -1849,3 +1849,6 @@ _PACKAGE_CEILINGS["conversation"] += 4      # same: no cover line before an act 
 _PACKAGE_CEILINGS["nucleo/pulse"] += 1      # same: a reminder of his is marked to interrupt
 _PACKAGE_CEILINGS["widgets"] += 13          # same: what was suspended comes back by its declared `resume` (`producers.resume`, shared with `hand_back`)
 _TOTAL_MAX += 124      # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 38   # same (13.251, Advisor review): what he stops or starts while a rule is said is never brought back, and two rules in a row pause once and return once (`owed._carry`)
+_PACKAGE_CEILINGS["widgets"] += 14          # same: what sounds counts the changes of his (`producers.moves`), never a notice's own pause
+_TOTAL_MAX += 52       # same, measured
