@@ -604,7 +604,7 @@ spctl --assess --type install --verbose=2 Zaelar-macos.pkg        # notarized pa
 
 `get.sh` always verifies the manifest: with `minisign` when installed, otherwise with `verify_manifest.js` under
 `osascript -l JavaScript`, which every Mac has (Ed25519 + BLAKE2b in JavaScriptCore's BigInt). No manifest, unsigned,
-bad, or not listing the bytes that arrived → refused. `get.ps1` still verifies it only when `minisign` is installed.
+bad, or not listing the bytes that arrived → refused. `get.ps1` follows the same rule: a PC with no `minisign` (Windows ships nothing that verifies Ed25519), a release with no manifest, no signature or no key, a signature that does not verify or a manifest that does not list the file each stop the install with «Nothing was installed» (node 7.156).
 Both check cosign over the sums when cosign is present (bad or missing → refused); and on a Mac they prefer `Zaelar-<suffix>.pkg` whenever the
 SIGNED sums list one — `install.sh` then requires `pkgutil --check-signature` and Gatekeeper
 (`spctl --assess --type install`) to accept it before taking the app out of it.
