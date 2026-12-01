@@ -22,7 +22,7 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
     ref = str(ref or "") or new_ref()       # every order names itself, so OUR send is attestable (its outbox row)
     lane = _lane.passes("reply", lane, {"ref": ref, "platform": target.get("platform")})   # held → nothing is queued
     if cannot_write(db, target.get("platform"), target.get("chatId")):
-        raise _lane.Held("cannot_write")
+        raise _lane.Held("cannot_write", rights_refused(db, target.get("platform"), target.get("chatId")))
     if (dup := _same(db, typed, ref, target, text, attachments)):
         return dup
     _sent.outbox_open(db, ref, target, text, not_before=not_before)
@@ -69,7 +69,7 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
     ref = ref or new_ref()
     lane = _lane.passes("send", lane, {"ref": ref, "platform": target.get("platform")})   # held → not queued
     if cannot_write(db, target.get("platform"), target.get("chatId")):
-        raise _lane.Held("cannot_write")
+        raise _lane.Held("cannot_write", rights_refused(db, target.get("platform"), target.get("chatId")))
     if (dup := _same(db, typed, ref, target, text, attachments)):
         return dup
     order = {
@@ -109,6 +109,34 @@ def can_write_s() -> float:
         return float(rules.value(rules.path(widget="mensajeria"), "can_write_s", 86400.0) or 0)
     except Exception:  # noqa: BLE001 — unread: the declared default
         return 86400.0
+
+
+def rights_reread_s() -> float:
+    """How often a refused send may ask the platform to read that chat's rights again (seconds): this card's rule."""
+    try:
+        import rules
+        return float(rules.value(rules.path(widget="mensajeria"), "rights_reread_s", 300.0) or 0)
+    except Exception:  # noqa: BLE001 — unread: the declared default
+        return 300.0
+
+
+def rights_refused(db: dict, platform, chat_id) -> dict:
+    """A send refused because he may not write there: the fact the refusal carries — since when the platform's «no»
+    is known — and, at most once per chat every `rights_reread_s`, an ask to the platform to read that chat's rights
+    again through the chat-info door (a «no» that went stale is corrected by the next answer; a refused send can
+    never loop on it). The ask is saved here: nothing else of a refused send is."""
+    row = (((db.get("chat_index") or {}).get(str(platform or "")) or {}).get("rows") or {}).get(str(chat_id)) or {}
+    now = time.time()
+    try:
+        due = now - float(row.get("rightsAskedAt") or 0) >= rights_reread_s()
+    except (TypeError, ValueError):
+        due = True
+    if due and row:
+        row["rightsAskedAt"] = now
+        db.setdefault("pending_chats", []).append({"platform": str(platform), "chatId": str(chat_id)})
+        from .. import shape as _d
+        _d.store.save(_d.WIDGET_ID, db)
+    return {"since": row.get("can_write_at"), "rights_asked_again": bool(due and row)}
 
 
 def cannot_write(db: dict, platform, chat_id) -> bool:

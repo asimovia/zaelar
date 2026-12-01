@@ -644,6 +644,24 @@ below is the first kind, or it names the mechanism that replaced the second.
  (INI-042 H3) · nodes 4.720, 13.90 · `widgets/documento/aloud.py`, `nucleo/conversation_host/voice_mouth.py`.
 - **CRIT-K57 · On a phone a loading card is one small quiet ring above the orb.** The loader is a ring in the theme's ink above the dock; the card under
  it is transparent and lets touches through, and no card rule deforms it. — since 2026-11-30 (INI-042 H11) · nodes 4.719.
+- **CRIT-K58 · A group's members are a page, and what is said of them is what is known.** The members face holds ONE page of
+ the rows the platform gave (its declared `abilities.members.page`), searched on the server by name, phone and handle;
+ its search and its pages are the screen's state, so the box and the voice are the same act (`open {tab: members,
+ search, more}`); an act that changes nothing writes nothing, and a search answers with the face alone. Its counts are
+ the honest ones — how many the group has, how many match, how many are on screen, what the platform caps, and members it
+ does not let him see as a reported fact with its date, never an empty list. What a platform does (paging with a total,
+ searching on its side) is a declared ability read by the one reader, never a platform's name in the card. What the
+ store keeps is bounded per chat and in total, the group answered longest ago first; a member list is never written to
+ the directory, the memory or the archive; the brain reads the count, the admins and at most ten names of the page on
+ screen. — since 2026-12-01 (V2-955 M5b) · nodes 4.725 · `widgets/mensajeria/groups.py`,
+ `connectors/messaging/store/members.py`.
+- **CRIT-K59 · A chat he may not write in is known from the platform, with its date.** Only a reported, recent `false`
+ refuses a send before it is queued (unknown never blocks); the refusal says since when and asks the platform to read
+ that chat's rights again, at most once per chat per interval, so a «no» that went stale is corrected and a refused send
+ never loops. A send the PLATFORM refuses for rights carries the connector's declared reason on the failed order, and
+ the chat is known as such from then: a card never reads a platform's error text. — since 2026-11-28 (V2-955 M5a), the
+ re-read and the declared reason since 2026-12-01 (M5b) · nodes 4.718, 4.725 · `widgets/messages/outbound/queue.py`,
+ `connectors/messaging/ingest.py`.
 
 ## 4 · Errands and workers
 

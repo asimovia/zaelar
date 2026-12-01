@@ -87,7 +87,7 @@ def send(payload: dict) -> dict:
     try:
         _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=True)
     except _d._outbound.Held as held:       # held at the exit: the row is settled with the reason, his text stays
-        refusal = _d._outbound.lane.refusal(held.why)
+        refusal = _d._outbound.lane.refusal(held.why, held.fact)
         _sent.outbox_settle(db, ref, False, refusal["message"])
         _d.store.save(_d.WIDGET_ID, db)
         logger.info(f"app send {ref} held: {held.why}")

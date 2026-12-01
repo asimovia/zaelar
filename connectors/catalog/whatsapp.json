@@ -19,6 +19,12 @@
       "group"
     ],
     "unsend": true,
-    "voice_note": "ogg/opus"
+    "voice_note": "ogg/opus",
+    "members": {
+      "page": 50,
+      "search": "local",
+      "total": false
+    },
+    "_members": "the linked device gets the whole participant list of a group in one answer (its group metadata): the page is cut and searched here"
   }
 }

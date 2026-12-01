@@ -146,20 +146,39 @@ def _a_open(action, payload) -> dict:
     active = db.get("active_chat")
     if tab and active and n is None and not name and payload.get("chatId") is None:
         # A tab of the group already open (Chat · Members · Files): the same chat, another screen of it.
+        if tab == "members":                 # its page and his search are that screen's state (V2-955 M5b)
+            was = active.get("tab")
+            if not _gr.turn(db, active, payload):
+                return {"ok": True, **_members_answer(db, active)}     # nothing changed: nothing written, nothing emitted
+            _d.store.save(_d.WIDGET_ID, db)
+            # a search or one more page of the members face answers with THAT page, never the whole card again
+            return {"ok": True, **_members_answer(db, active)} if was == "members" else _d.view_data()
+        changed = active.get("tab") != tab
         active["tab"] = tab
-        if tab == "members":
-            _gr.ask_members(db, active.get("platform"), active.get("chatId"))
-        _d.store.save(_d.WIDGET_ID, db)
+        for k in ("members_q", "members_pages"):
+            changed = active.pop(k, None) is not None or changed
+        if changed:
+            _d.store.save(_d.WIDGET_ID, db)
         return _d.view_data()
     result = _open(db, n, name, payload)
     db = _d.load_db()
     active = db.get("active_chat")
     if result.get("ok") is not False and active and _gr.is_group(db, active):
-        active["tab"] = tab or "chat"
-        _gr.ask_members(db, active.get("platform"), active.get("chatId"))   # who is in it, fresh from the app
+        if (tab or "chat") == "members":
+            _gr.turn(db, active, payload)
+        else:
+            active["tab"] = tab or "chat"
+            _gr.ask_members(db, active.get("platform"), active.get("chatId"))   # who is in it, fresh from the app
         _d.store.save(_d.WIDGET_ID, db)
         return {**result, **_d.view_data()}
     return result
+
+
+def _members_answer(db: dict, active: dict) -> dict:
+    """The members face alone: the answer to a search or to «more», as the card's `group` carries it."""
+    platform, cid = str(active.get("platform") or ""), str(active.get("chatId") or "")
+    return {"group_members": {"id": cid, "platform": platform,
+                              **_gr.members_view(_gr._cl.row(db, platform, cid) or {}, active, platform)}}
 
 
 def _open(db: dict, n, name, payload: dict) -> dict:

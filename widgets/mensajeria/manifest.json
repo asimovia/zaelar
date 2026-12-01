@@ -118,7 +118,9 @@
         "name": "string opcional (nombre del chat/persona tal como aparece)",
         "n": "int opcional (número del chat en la lista)",
         "platform": "whatsapp | telegram | email — SOLO si él nombra el canal",
-        "tab": "opcional, solo en un GRUPO: chat | members | files («enséñame los miembros del grupo» = members; sin `name` ni `n`, cambia la pestaña del grupo abierto)"
+        "tab": "opcional, solo en un GRUPO: chat | members | files («enséñame los miembros del grupo» = members; sin `name` ni `n`, cambia la pestaña del grupo abierto)",
+        "search": "opcional, con tab members: busca un miembro por nombre, teléfono o usuario («busca a Marta en el grupo»); vacío quita la búsqueda",
+        "more": "opcional, con tab members: true = enseña la página siguiente de miembros"
       },
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},
                             {"widget": "mensajeria", "field": "report.thread_open", "has": "{platform?}"}]},
@@ -693,7 +695,11 @@
     "_comment": "How long the same message — the same words, or the same files — to the same chat is ONE send (seconds): a second order inside it is not queued again and answers with the first one's ref, and a second task of his is told it was already sent. Later, the same words are a new message. A rule row of his at widget:mensajeria, key same_send_s, wins.",
     "same_send_s": 180,
     "_comment_can_write": "How long a «he may not write here» the platform reported still holds (seconds, V2-955 M5a): inside it a send to that chat is refused before it is queued and the composer shows the admins-only bar; past it the answer is unknown again and nothing is blocked. A rule row of his at widget:mensajeria, key can_write_s, wins.",
-    "can_write_s": 86400
+    "can_write_s": 86400,
+    "_comment_members": "A group's members on its chat row (V2-955 M5b): how many rows one group keeps, how many are kept over every group (the group answered longest ago loses its rows first and is asked again when opened), and how often a refused send may ask the platform to read that chat's rights again (seconds).",
+    "members_kept_per_chat": 1200,
+    "members_kept_total": 2400,
+    "rights_reread_s": 300
   },
   "name": "Mensajería",
   "aliases": [

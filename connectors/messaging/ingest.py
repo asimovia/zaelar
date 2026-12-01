@@ -153,11 +153,18 @@ def publish_send(order: dict) -> None:
         pass
 
 
-def publish_send_failed(order: dict, reason: str) -> None:
+#: The declared reasons a connector may put on a failed order (`code`): what the platform's refusal MEANS, read by
+#: the connector off its own platform's error — a card never matches a platform's error text.
+NO_RIGHTS = "cannot_write"          # the platform refused the send because he may not write in that chat
+
+
+def publish_send_failed(order: dict, reason: str, code: str = "") -> None:
     """The send did not happen. A failure that only logs reads, from the outside, exactly like a success —
-    and the order is NOT requeued: one honest «no pude» beats a message retried forever at somebody."""
+    and the order is NOT requeued: one honest «no pude» beats a message retried forever at somebody. `code`: the
+    declared reason, when the connector knows what the refusal means (`NO_RIGHTS`)."""
     try:
-        bus.emit_sync(TOPIC_SEND_FAILED, {**dict(order or {}), "reason": str(reason or "")[:300]})
+        bus.emit_sync(TOPIC_SEND_FAILED, {**dict(order or {}), "reason": str(reason or "")[:300],
+                                          **({"code": str(code)} if code else {})})
     except Exception:
         pass
 
@@ -380,17 +387,19 @@ def publish_chats_ask(order: dict) -> None:
 
 
 def publish_chats(platform: str, chats: list, *, before=None, next_before=None, complete: bool = False,
-                  error: str = "", chat_id: str = "") -> None:
+                  error: str = "", chat_id: str = "", members: dict | None = None) -> None:
     """A connector answering with one page of its chat list. Each row:
     {chatId, name, kind: person|group|channel, unread, ts, preview, mediaType, fromMe, archived, pinned, muted,
     forum, lastId, members}. `next_before` is the cursor for the next page (the connector knows it: Telegram floats
     pinned chats to the top, so «the oldest row of this page» is not it); `complete` = nothing older exists.
-    `chat_id` set = the answer to ONE chat's info ask (its `members`), which never moves the list's cursor."""
+    `chat_id` set = the answer to ONE chat's info ask (its `members`), which never moves the list's cursor; `members`
+    says what that page is (`offset`, `q`, `total`, `cap`, `hidden`: `store/members.py`)."""
     try:
         chats = [c for c in chats or [] if not (isinstance(c, dict) and is_feed(c.get("chatId")))]
         bus.emit_sync(TOPIC_CHATS, {"platform": platform, "chats": chats, "before": before,
                                     "nextBefore": next_before, "complete": bool(complete),
-                                    "error": str(error or ""), **({"chatId": str(chat_id)} if chat_id else {})})
+                                    "error": str(error or ""), **({"chatId": str(chat_id)} if chat_id else {}),
+                                    **({"members": dict(members)} if members else {})})
     except Exception as e:  # noqa: BLE001
         _log.warning(f"chat list page not published: {type(e).__name__}")
 

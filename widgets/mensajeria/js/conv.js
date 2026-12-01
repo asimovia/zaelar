@@ -127,7 +127,7 @@ export function convPane(pane, data, ctx, conv){
   pane.textContent = "";
   pane.appendChild(header(data, ctx, pane, meta, active, conv));
   const g = data.group;
-  if(g && g.tab === "members"){ pane.appendChild(membersPane(g)); return; }
+  if(g && g.tab === "members"){ pane.appendChild(membersPane(g, ctx)); return; }
   if(g && g.tab === "files"){ pane.appendChild(filesPane(g)); return; }
   const list = pane.appendChild(el("div", "mxmsgs"));
   list.dataset.scrollKey = "thread:" + (meta.key || active.platform + ":" + active.chatId); list.dataset.open = "bottom";

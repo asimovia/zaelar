@@ -8,6 +8,16 @@ from connectors.messaging import ingest, store
 from connectors.telegram import service as _svc
 
 
+#: Telegram's own errors that mean «he may not write in this chat» (its error classes, by name): the declared reason
+#: the failed order carries, so the card learns it without reading a platform's sentence.
+_NO_RIGHTS = ("ChatWriteForbiddenError", "ChatAdminRequiredError", "UserBannedInChannelError", "ChatRestrictedError",
+              "ChatSendPlainForbiddenError", "ChatGuestSendForbiddenError")
+
+
+def _code_of(e: BaseException) -> str:
+    return ingest.NO_RIGHTS if type(e).__name__ in _NO_RIGHTS else ""
+
+
 async def _drain_replies() -> None:
     """Drain dictated replies (V2-521 — same seam the email connector has had since V2-051; Telegram only
     ever read). The widget already enqueued mark-read for the original, so this only SENDS. A failure is
@@ -35,7 +45,7 @@ async def _drain_replies() -> None:
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Telegram: fallo al enviar a {chat_id}: {e}")
             # V2-819 — the card that sent it hears it too: its row keeps his text and says why.
-            ingest.publish_send_failed({**r, "platform": "telegram"}, str(e))
+            ingest.publish_send_failed({**r, "platform": "telegram"}, str(e), _code_of(e))
             _svc._note(f"[SISTEMA] No se pudo enviar el Telegram a {r.get('to') or chat_id} ({e}). Avísale al operador.")
             continue
         logger.info(f"Telegram: respuesta enviada a {chat_id}")
@@ -80,7 +90,7 @@ async def _drain_sends() -> None:
             sent = await _svc._send(peer, text, files)   # parse_mode=None: see the reply drain
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Telegram: fallo al escribir a {to}: {e}")
-            ingest.publish_send_failed(r, str(e))
+            ingest.publish_send_failed(r, str(e), _code_of(e))
             _svc._note(f"[SISTEMA] No pude escribir a {r.get('name') or to} por Telegram ({e}). Puede que ese "
                        f"usuario no exista o que ese teléfono no esté en sus contactos de Telegram. Díselo al "
                        f"operador; no lo he reintentado.")
