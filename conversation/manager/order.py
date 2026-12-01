@@ -90,8 +90,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         _emit(conv, "command", r, command="offer_unasked")
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": OFFER})))
         return False
-    if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and ("started" in x.data or x.data.get("done") == "started") for _, x in steps):
-        _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act whose receipt says `started` is)
+    if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and ("started" in x.data or x.data.get("done") in ("started", "met")) for _, x in steps):
+        _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act whose receipt says `started` or `met` is)
         if not last_try:
             steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
             return False

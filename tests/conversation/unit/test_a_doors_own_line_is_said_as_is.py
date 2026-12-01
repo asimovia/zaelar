@@ -103,7 +103,8 @@ def test_an_act_whose_door_asks_says_its_question_as_is(store):
     asked`, its question in `why`) and the model said «Monday at five is set. What should I remind you about?» — a set
     reminder that did not exist. The door's question ends the run as it is; the model is not asked to word it."""
     h = Harness(store, grace=False)
-    h.tools.answers["agenda_add"] = ToolResult("rejected", data={"verdict": "asked", "why": ASK, "done": "unmet"})
+    h.tools.answers["agenda_add"] = ToolResult("rejected", data={"verdict": "asked", "why": ASK, "says": "door",
+                                                                 "done": "unmet"})
     h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": ""}), Done()]
                                    if len(h.model.calls) == 1 else [reply("w_monday at five is set. " + ASK), Done()])
     h.typed("w_set a reminder for monday at five", 0)
@@ -119,3 +120,18 @@ def test_a_refused_act_that_does_not_ask_is_still_the_models_to_tell(store):
     h.typed("w_x", 0)
     h.settle(3000)
     assert [o.text for o in h.mouth.orders] == ["w_it did not take it"]
+
+
+def test_an_asked_refusal_with_no_sentence_of_the_card_is_never_said_raw(store):
+    """Sandbox bench 2026-12-01: the notice's gate refused with `verdict: asked` and only its reason for the model
+    («no moment to ring at») — no sentence of the card's — and that reason was his whole answer, in English, in a
+    Spanish conversation. Only the card's own sentence (`says: door`) is said as it is. Disarm: drop the `says` test
+    in `act._one` → the raw reason is what the mouth says."""
+    h = Harness(store, grace=False)
+    h.tools.answers["agenda_add"] = ToolResult("rejected", data={"verdict": "asked", "why": "w_raw reason",
+                                                                 "error": "w_raw reason", "done": "unmet"})
+    h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": ""}), Done()]
+                                   if len(h.model.calls) == 1 else [reply("w_when should it ring?"), Done()])
+    h.typed("w_x", 0)
+    h.settle(3000)
+    assert [o.text for o in h.mouth.orders] == ["w_when should it ring?"]

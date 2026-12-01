@@ -1873,3 +1873,6 @@ _PACKAGE_CEILINGS["conversation"] += 1      # same: an owed line carries the que
 _TOTAL_MAX += 199      # same, measured
 _PACKAGE_CEILINGS["nucleo/pulse"] += 9      # 2026-12-01 (V2-956 T9, 3.198): a suspended host is not a dead voice — the unanswered ask counts from the last resume (`voice_recycle._unanswered_since`)
 _TOTAL_MAX += 9        # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # 2026-12-01 (INI-042 H6): only the card's own sentence is its door's line — a refusal's receipt marks it (`acts_widget.receipt`, `says: door`), and a card's question keeps the mark (`acts._unsaid`)
+_PACKAGE_CEILINGS["conversation"] += 1      # same: the manager says a refused act's question as is only with that mark (`act._one`)
+_TOTAL_MAX += 3        # same, measured
