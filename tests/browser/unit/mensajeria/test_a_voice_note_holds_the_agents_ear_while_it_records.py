@@ -91,9 +91,25 @@ def _held(page):
     return page.evaluate("() => [window.__holds, window.__released]")
 
 
+def _tap(page, busy_ms: int = 0) -> None:
+    """A tap on the microphone as the INPUT says it: press and release 60 ms apart by their own timestamps, however
+    long the runner (or a busy page, `busy_ms`) takes between sending the two. A plain `.click()` leaves that gap to
+    the machine's load, and past the tap window it is honestly a hold."""
+    import time
+    box = page.locator(".mxgo.mic").bounding_box()
+    at = {"x": box["x"] + 20, "y": box["y"] + 20, "button": "left", "clickCount": 1}
+    cdp = page.context.new_cdp_session(page)
+    t = time.time()
+    cdp.send("Input.dispatchMouseEvent", {"type": "mousePressed", "timestamp": t, **at})
+    if busy_ms:
+        page.evaluate("ms => { const end = performance.now() + ms; while (performance.now() < end) {} }", busy_ms)
+    cdp.send("Input.dispatchMouseEvent", {"type": "mouseReleased", "timestamp": t + 0.06, **at})
+    cdp.detach()
+
+
 def test_a_tap_records_locked_with_the_ear_held_before_the_mic_opens_and_send_gives_it_back(_page):
     _mount(_page)
-    _page.locator(".mxgo.mic").click()
+    _tap(_page)
     _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
     assert _page.evaluate("() => window.__order") == ["hold:voice-note", "mic"], "the ear is held BEFORE the mic opens"
     assert _held(_page) == [1, 0]
@@ -105,6 +121,20 @@ def test_a_tap_records_locked_with_the_ear_held_before_the_mic_opens_and_send_gi
     assert _held(_page) == [1, 1]
     assert _page.evaluate("() => window.__uploads") == [["voice-note.weba", "audio/webm", "telegram"]]
     assert _calls(_page, "send_draft")[-1]["files"] == ["up_1_voice-note.ogg"]
+
+
+def test_a_quick_tap_handled_late_is_still_a_tap(_page):
+    """How long he pressed is read off the EVENTS' own times, not off the clock when the page got round to them.
+    Seen once in a loaded run: the release of a tap was handled more than the tap window after its press, the tap was
+    read as a hold, and the note left as he lifted his finger — a voice note of nothing, sent. Here the press and the
+    release are 60 ms apart by their own timestamps, and the page is kept busy for 600 ms in between."""
+    _mount(_page)
+    _tap(_page, busy_ms=600)
+    _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
+    _page.wait_for_timeout(300)
+    assert _page.locator(".mxpill .mxrec .lk").get_attribute("aria-label") == "Bloqueada", "a tap records locked"
+    assert not _calls(_page, "send_draft") and _held(_page) == [1, 0], "nothing left: it waits for his Send"
+    _page.locator(".mxbar .mxib[aria-label='Descartar']").click()
 
 
 def test_holding_the_mic_records_while_held_and_sends_on_release(_page):
@@ -121,7 +151,7 @@ def test_holding_the_mic_records_while_held_and_sends_on_release(_page):
 
 def test_discarding_gives_the_ear_back_and_sends_nothing(_page):
     _mount(_page)
-    _page.locator(".mxgo.mic").click()
+    _tap(_page)
     _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
     _page.locator(".mxbar .mxib[aria-label='Descartar']").click()
     assert _held(_page) == [1, 1] and not _calls(_page, "send_draft") and not _page.evaluate("() => window.__uploads")
@@ -130,14 +160,14 @@ def test_discarding_gives_the_ear_back_and_sends_nothing(_page):
 
 def test_a_microphone_that_refuses_gives_the_ear_back_and_says_so(_page):
     _mount(_page, mic="denied")
-    _page.locator(".mxgo.mic").click()
+    _tap(_page)
     _page.wait_for_selector(".mxcmp .mxerr", timeout=5000)
     assert _held(_page) == [1, 1] and "micrófono" in _page.locator(".mxcmp .mxerr").inner_text()
 
 
 def test_the_card_leaving_the_page_gives_the_ear_back(_page):
     _mount(_page)
-    _page.locator(".mxgo.mic").click()
+    _tap(_page)
     _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
     _page.evaluate("() => document.getElementById('w').replaceChildren()")
     _page.wait_for_function("() => window.__released === 1", timeout=3000)
@@ -145,7 +175,7 @@ def test_the_card_leaving_the_page_gives_the_ear_back(_page):
 
 def test_the_page_hidden_gives_the_ear_back(_page):
     _mount(_page)
-    _page.locator(".mxgo.mic").click()
+    _tap(_page)
     _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
     _page.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
     assert _held(_page) == [1, 1] and not _calls(_page, "send_draft")
@@ -153,7 +183,7 @@ def test_the_page_hidden_gives_the_ear_back(_page):
 
 def test_a_note_that_could_not_be_converted_leaves_as_audio_and_says_so(_page):
     _mount(_page, upload={"name": "up_1_voice-note.weba", "url": "/x", "type": "audio", "voice_note": False})
-    _page.locator(".mxgo.mic").click()
+    _tap(_page)
     _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
     _page.locator(".mxgo").click()
     _page.wait_for_function("() => window.__calls.some(c => c[0] === 'send_draft')", timeout=5000)
@@ -173,7 +203,7 @@ def test_a_host_with_no_voice_hold_offers_no_microphone(_page):
 def test_a_browser_that_records_mp4_and_webm_records_mp4(_page):
     """With no conversion the original leaves as an audio file: an .m4a phones play, before a .weba they may not."""
     _mount(_page, types=("audio/mp4", "audio/webm"))
-    _page.locator(".mxgo.mic").click()
+    _tap(_page)
     _page.wait_for_selector(".mxpill .mxrec", timeout=5000)
     _page.locator(".mxgo").click()
     _page.wait_for_function("() => window.__uploads.length === 1", timeout=5000)
