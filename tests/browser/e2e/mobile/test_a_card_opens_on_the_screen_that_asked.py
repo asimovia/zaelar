@@ -7,7 +7,9 @@ test cannot see the one regression this initiative exists for: «both of them pl
 
   · a card asked for on the desktop opens ON THE DESKTOP, and the phone paints a chip naming the computer — and
     does not open the card;
-  · the conversation reaches both: the transcript line lands on both walls;
+  · the conversation reaches both: his line, written by the engine's one wall writer
+    (`nucleo/conversation_host/wall.py` → a `wall` event), lands on both walls. A `transcript` event alone draws
+    nothing: the page writes no line of its own;
   · a line typed on the phone, which holds no voice room, reaches the live session through `POST /api/chat` with the
     phone's device;
   · `screens/moved` takes a one-screen card away from the screen that had it;
@@ -30,9 +32,10 @@ ENGINE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..
 DESK, PHONE = "desktop:deskaaaa", "mobile:phonebbb"
 
 # The engine's own routers: the voice lock (it serves the LiveKit session module), pages, i18n, the event stream,
-# the canvas, the screens and the widget index. Plus two
-# routes that exist ONLY in this preview — one to push an event into the real stream, one to read what the typed
-# door received — so the test drives the product's channel instead of a double of it.
+# the canvas, the screens and the widget index. Plus three
+# routes that exist ONLY in this preview — one to push an event into the real stream, one to hand the wall's writer
+# an utterance the inbox accepted, one to read what the typed door received — so the test drives the product's
+# channel instead of a double of it.
 PREVIEW = '''
 import sys; sys.path.insert(0, %r)
 import uvicorn
@@ -41,6 +44,7 @@ from fastapi.staticfiles import StaticFiles
 from server import pages, i18n_api, voice_api, canvas_api, screens_api, livekit_api
 from widgets import server_api as widgets_api
 from voice import observer, screens
+from nucleo.conversation_host import wall
 app = FastAPI()
 for r in (livekit_api.router, pages.router, i18n_api.router, voice_api.router, canvas_api.router, screens_api.router,
           widgets_api.router):
@@ -51,6 +55,11 @@ screens.register_typed(_door)
 @app.post("/__emit")
 def _emit(ev: dict = Body(...)):
     observer.emit(ev.pop("kind"), ev.pop("label", ""), text=ev.pop("text", ""), role=ev.pop("role", ""), extra=ev)
+    return {"ok": True}
+@app.post("/__heard")
+def _heard(b: dict = Body(...)):
+    wall.listen("conv_inbox", "accepted", {"refs": {"iv": b["iv"], "endpoint": b["dev"]}, "kind": "user.utterance",
+                                           "text": b["text"]})
     return {"ok": True}
 @app.get("/__typed")
 def _typed(): return TYPED
@@ -161,6 +170,7 @@ def seen(base):
         # 1 · the desktop asks for a document: a desktop turn, then the card
         _post(base, "/__emit", {"kind": "transcript", "label": "final", "text": "open the document", "role": "user",
                                 "dev": DESK, "trace": "e2e-1"})
+        _post(base, "/__heard", {"iv": "iv-e2e-1", "dev": DESK, "text": "open the document"})
         _post(base, "/__emit", {"kind": "widget", "label": "show", "id": "documento", "src": "flash", "trace": "e2e-1"})
         _wait(lambda: pages["phone"].evaluate(READ)["chips"])
         out["desk_1"] = pages["desk"].evaluate(READ)
