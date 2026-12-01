@@ -32,4 +32,4 @@ def listen(kind: str, label: str, p: dict) -> None:
     except Exception:  # noqa: BLE001 — the window is a hint for the ring; the verdict goes without it
         window = {}
     observer.emit("ambient", VERDICT, extra={"directed": True, "reason": "conversation", "trace": trace, **window},
-                  piece="f_gate")
+                  piece="c_ear")

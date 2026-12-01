@@ -8,7 +8,7 @@
   "views": "Top-level map of named diagrams over the same ids: a frame (the big block), the pieces inside it (`inside`), aggregate boxes (`outside`; `in_frame: true` draws one inside the frame as a summarised part of it) and directed edges. An aggregate box names what it summarises: `stands_for` (zones or pieces of this map) and/or `paths` (code that exists). A view adds no piece: every id it names is a piece, an external, a planned item, a zone or one of its own boxes."
  },
  "version": 1,
- "measured": "2026-11-24",
+ "measured": "2026-12-01",
  "blocks": [
   {
    "id": "origins",
@@ -143,7 +143,11 @@
     "mic",
     "ui",
     "transcript",
-    "run"
+    "run",
+    "session",
+    "error",
+    "provider",
+    "alert"
    ]
   },
   {
@@ -155,7 +159,10 @@
     "nucleo/cli/api.py"
    ],
    "emits": [
-    "transcript"
+    "transcript",
+    "artifact",
+    "screens",
+    "brain"
    ]
   },
   {
@@ -169,11 +176,17 @@
     "widgets/state_api.py",
     "widgets/state_adopt.py",
     "widgets/state_decl.py",
-    "widgets/brief.py"
+    "widgets/brief.py",
+    "widgets/producers.py"
    ],
    "emits": [
     "widget",
-    "client"
+    "client",
+    "screen",
+    "panel",
+    "brain",
+    "background",
+    "backed"
    ],
    "_doc": "What a screen SHOWS is its own document, sent through one door (`POST /api/screen/report`) and read by ONE reader every other reader goes through (`widgets/screen_doc.canvas`: the apps open by layer, the one in front, the one at full screen, the ones out of view, the panel over them; unknown is never an empty screen); the legacy canvas report is kept for the geometry and the audit of his hand. Every app declares the state its face shows and REPORTS it through one door (`POST /widgets/{id}/state`, `widgets/state.py`): a store per mounted screen, the order ledger (an order is pending until that screen acks its revision), host facts only the body may write (`by: host`), a `static` face for an app no order can move. A move under his hand is adopted as his order through the app's own action (`state_adopt`). Players share one reporter protocol. What every widget can do is ONE index generated from the manifests (`widgets/brief.py`, `index()`): per widget its mission and EVERY action it offers, names whole, never written by hand; the conversation's prefix and the worker's widgets family read the same index, and a test fails if an offered action is missing from it."
   },
@@ -198,7 +211,9 @@
     "voice/engine/pipeline/body_link.py",
     "voice/engine/pipeline/remote_brain.py"
    ],
-   "emits": [],
+   "emits": [
+    "alert"
+   ],
    "_doc": "`python -m voice.engine`, started and supervised by the body (V2-891): the LiveKit session (ear, VAD, STT, TTS) lives here; its brain is the body, reached over loopback. `ZAELAR_VOICE_EMBEDDED=1` keeps it a thread of the body."
   },
   {
@@ -222,7 +237,12 @@
    "emits": [
     "pulse",
     "background",
-    "tick"
+    "tick",
+    "flow",
+    "task",
+    "alert",
+    "homeostasis",
+    "session"
    ]
   },
   {
@@ -233,7 +253,9 @@
     "nucleo/pulse/scheduler.py",
     "nucleo/pulse/due.py"
    ],
-   "emits": []
+   "emits": [
+    "alert"
+   ]
   },
   {
    "id": "b_home",
@@ -261,7 +283,9 @@
    ],
    "emits": [
     "notify",
-    "notice"
+    "notice",
+    "device",
+    "error"
    ]
   },
   {
@@ -317,7 +341,9 @@
     "connectors/meshkore/client.py"
    ],
    "emits": [
-    "cluster"
+    "cluster",
+    "flow",
+    "memory"
    ]
   },
   {
@@ -344,7 +370,8 @@
     "server/a2a_wiring.py"
    ],
    "emits": [
-    "a2a"
+    "a2a",
+    "brain"
    ],
    "_doc": "Your agent reaches your friends' agents (V2-866): a mailbox pulled on a cadence or on a signed wake push, discovery by hash with a mutual match, relationships, grants as rules rows, queries and live shares. All code, no model call; off until switched on."
   },
@@ -360,7 +387,8 @@
     "vad",
     "interim",
     "stt",
-    "state"
+    "state",
+    "alert"
    ],
    "_doc": "The ear runs behind a relay (`voice/engine/speech/relay.py`): the titular, then an OpenAI stand-in when it fails; a hung titular is watched by `relay_bound.py` (shadow by default — it says what it would do). Each metric is billed to the provider that produced it."
   },
@@ -404,7 +432,9 @@
     "nucleo/llm/fast_client.py"
    ],
    "emits": [
-    "perf"
+    "perf",
+    "session",
+    "tool_dropped"
    ],
    "_doc": "The model client (`nucleo/llm/fast_client.py`) behind the manager's model port and the cluster connector's composer: the titular, then the one stand-in, through egress."
   },
@@ -446,7 +476,10 @@
    ],
    "emits": [
     "tts",
-    "bot_speech"
+    "bot_speech",
+    "brain",
+    "transcript",
+    "alert"
    ],
    "_doc": "The speech gate (`voice/speech.py`): every string that reaches the speaker is sanitised here first. The voice runs behind the same relay: titular, then the OpenAI stand-in; `relay_bound.py` bounds a titular that hangs (armed: switches the voice, with a cooldown; shadow: says so)."
   },
@@ -470,7 +503,8 @@
     "memory/slots.py"
    ],
    "emits": [
-    "memory"
+    "memory",
+    "ui"
    ]
   },
   {
@@ -583,7 +617,10 @@
     "nucleo/workers/envelope.py"
    ],
    "emits": [
-    "worker_start"
+    "worker_start",
+    "task",
+    "flow",
+    "route"
    ],
    "_doc": "At most `lane_width.worker` Brain Workers run at once (2), and of them at most `browser_width` on a site, in the one browser (1) — the queue's lanes (`nucleo/queue/lanes.py`, `config/resources.default.json`). Each is admitted under the memory floor its declared pieces need (`workers/envelope.py`) — held with its reason (`waiting_room`, `waiting_host`, `waiting_voice`) otherwise."
   },
@@ -608,7 +645,9 @@
     "queue",
     "ask",
     "ask_resolved",
-    "task"
+    "task",
+    "widget",
+    "brain"
    ],
    "_doc": "The order's row (`nucleo/request/`): one row per intention. His real tasks are one queue in the same table (`nucleo/queue`), whose one writer applies the signals of the pulse, the owner and him (`queue/<what>`). A send is one Brain Worker task with one confirmation at its exit door (`request/send_errand`); its final line is the connector's receipt (`request/send_receipt.py`), said through the out-of-turn notices. An errand with a third party is one more lane of the queue (`owner='errand'`), waiting for the other side's word until its `lives_until`. A task that ends is ARCHIVED in its row (no «done» row in the queue's order); OPEN lists the ones that ended within `recent_window_min`, and his words to one of them reopen the SAME task (`circuit/reopen.py`), never a new one."
   },
@@ -623,7 +662,10 @@
    ],
    "emits": [
     "spec",
-    "verdict"
+    "verdict",
+    "task",
+    "widget",
+    "brain"
    ],
    "_doc": "An act on a card is done when the app REPORTS it (`circuit/reported.py`): an order the app has not confirmed waits, then settles unverifiable — never «done»."
   },
@@ -636,7 +678,9 @@
    ],
    "emits": [
     "task",
-    "phase"
+    "phase",
+    "brain",
+    "worker_start"
    ]
   },
   {
@@ -648,7 +692,11 @@
     "nucleo/workers/providers/claude.py"
    ],
    "emits": [
-    "model_call"
+    "model_call",
+    "alert",
+    "task",
+    "widget",
+    "perf"
    ]
   },
   {
@@ -684,7 +732,8 @@
     "nucleo/cli/worker_api_retained.py"
    ],
    "emits": [
-    "worker_act"
+    "worker_act",
+    "task"
    ]
   },
   {
@@ -694,7 +743,9 @@
    "paths": [
     "nucleo/workers/exit_gate.py"
    ],
-   "emits": []
+   "emits": [
+    "task"
+   ]
   },
   {
    "id": "r_rules",
@@ -716,7 +767,10 @@
     "i18n/genesis",
     "genome"
    ],
-   "emits": []
+   "emits": [
+    "alert",
+    "language"
+   ]
   },
   {
    "id": "g_route",
@@ -756,7 +810,9 @@
    ],
    "emits": [
     "navegador",
-    "perf"
+    "perf",
+    "tool_dropped",
+    "widget"
    ],
    "_doc": "Every consumer of a browser (the navigator widget, the search's browser) asks `nucleo/remote_browser.py` first: with nothing configured it launches a Chromium on this host; with `ZAELAR_BROWSER_CDP_URL` or `ZAELAR_BROWSER_LEASE` it launches none and reaches one over CDP — a fixed endpoint, or one leased for 10 minutes (lease · renew only when used · release) — whose contexts start blank (V2-918)."
   },
@@ -772,7 +828,10 @@
    ],
    "emits": [
     "connector",
-    "provider"
+    "provider",
+    "consequence",
+    "widget",
+    "spec"
    ],
    "_doc": "A message is a worker's task (CRIT-T2b): one question at its exit door, or his Send on the box; it leaves through the connectors' one exit and ends on the connector's receipt. Each step is seen in the flow of the order that opened it. A group act — create a group, leave one, add people to one or remove them — declares `external.send` too, so it is a task (CRIT-T2e) whose worker asks once at its exit door, acts and verifies its `done_when`; it leaves by the messaging widget's group queue (`pending_group` with its `op`, `pending_group_leave`) through the same exit, on the worker's lane. WhatsApp reaches each person by the phone the session maps to them; Telegram invites or removes. A failure is said once, in the receipt, naming who."
   },
@@ -821,7 +880,8 @@
     "nucleo/cli/mesh_converse.py"
    ],
    "emits": [
-    "mesh"
+    "mesh",
+    "widget"
    ],
    "_doc": "Asking a live agent of the MeshKore network for an errand: find (the Oracle) and ask; a declared skill is CALLED by its id (`mesh_call`) — one order, one thread, one engine-made key; the agent's questions reach him through the asker and his answers go back; a job it opens is followed by the pulse (`mesh_jobs`) under a `remote_job` row until its final; a step it hands back (a page to open) is done only on his yes. Free agents only by default; a priced skill is a deposit the account settles."
   },
@@ -852,7 +912,11 @@
     "memory/journal.py",
     "memory/kv_store.py"
    ],
-   "emits": []
+   "emits": [
+    "homeostasis",
+    "brain",
+    "session"
+   ]
   },
   {
    "id": "st_rules",
@@ -944,7 +1008,9 @@
    ],
    "emits": [
     "conv_ear",
-    "secret"
+    "secret",
+    "alert",
+    "ambient"
    ],
    "_doc": "His voice (the speech-to-text's words and end of turn, through the voice process's lossless lane) and his typed lines and buttons, each through the guards in front of the ear: a closed microphone, our own echo, «only my voice», the attention mode and the vault, which takes a secret out before anything reads it."
   },
@@ -1013,9 +1079,11 @@
    ],
    "emits": [
     "conv_mouth",
-    "wall"
+    "wall",
+    "brain",
+    "alert"
    ],
-   "_doc": "Says a reply by voice and on the chat wall, never over his open voice, and records what was heard of it; says the lines owed to him (the notices ledger) when it is free."
+   "_doc": "Says a reply by voice and on the chat wall, never over his open voice, and records what was heard of it; says the lines owed to him (the notices ledger) when it is free and nothing sounds: while music, a video or a document read aloud plays they wait, and only a reminder of his or an urgent message of one of his people pauses it — and puts it back."
   },
   {
    "id": "c_manager",
@@ -1040,7 +1108,9 @@
     "conv_run",
     "conv_close",
     "trace",
-    "flow"
+    "flow",
+    "alert",
+    "rail"
    ],
    "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay. Its last step refuses every call with the reason to answer now (STEPS_DONE), as the reads' budget does: a run that spends its steps ends with the model's answer, never a line that offers to go on. A run of his words that a new sentence supersedes, or that his resumed voice holds, is cut WHERE IT WAITS (the model, a read, the memory) and its batch goes back to join his new words (`cut_waiting`) — never while an effect is in flight (an act submitted, his words at a door, a publication sealed, a stop), never an event's run, never our voice."
   },
@@ -1087,7 +1157,12 @@
     "nucleo/conversation_host/acts_memory.py"
    ],
    "emits": [
-    "panel"
+    "panel",
+    "arbiter",
+    "brain",
+    "widget",
+    "task",
+    "owner"
    ],
    "_doc": "Every tool the model sees is declared data (`declared.json`): its schema, what it is for and the door it goes to. Reads pass the gateway (web search, a widget's content and actions, a state topic, memory, the agent itself); a local act is reserved and carried to the door that already does it (the canvas, a widget's declared action, a task, the agent's own settings, a widget's life); a message is a task like any act that leaves, and leaves only through the connectors' exit door. A task is never started in two places (C16): by default an action is WORK — only one its manifest declares `direct` (one call that ends in itself) is the manager's (`actions.direct`) — and work is named to the model without fields, marked `(task)`, and opens the task with his words and no payload — the worker locates, asks once, acts and ends; a run at its step cap opens no task, it says what it did and what is still to do. A process of his is answered by its id (`task_answer`); a memory is forgotten or corrected by its id after a recall gave it."
   },
@@ -1111,7 +1186,8 @@
     "connectors/video"
    ],
    "emits": [
-    "music"
+    "music",
+    "widget"
    ]
   },
   {
@@ -1178,6 +1254,19 @@
    ],
    "emits": [],
    "_doc": "The `recall` read through the memory's ONE door (`memory.api.recall`, the same the workers' route reads): his memory, his tasks (the errand kinds), the literal dialogue and his messages, lanes never fused, by WHERE and WHEN — a window filters for real, a fact with a slot is read as it was then (`as_of`), with no window only today's value. Each line with its date, lane and who said it (or its id, to forget or correct by id); only his words and his memory are evidence for a figure, ours come back apart. Its embedding waits `recall_embed_ms`, then the lexical channel answers alone. Three reads per run (`max_reads`)."
+  },
+  {
+   "id": "s_feedback",
+   "zone": "services",
+   "name": "Feedback — one door for a report to the developers",
+   "paths": [
+    "server/feedback_api.py",
+    "nucleo/input/support_note.py"
+   ],
+   "emits": [
+    "feedback"
+   ],
+   "_doc": "The button's report and the agent's own note (`note_for_support`) leave by this one door, scrubbed; the same complaint worded again amends its one report."
   }
  ],
  "planned": [
@@ -1279,7 +1368,32 @@
   "connectors/exit.py": "s_conn",
   "connectors/messaging/calls.py": "s_conn",
   "nucleo/energy": "s_egress",
-  "search": "s_search"
+  "search": "s_search",
+  "connectors/oauth_callback.py": "s_conn",
+  "connectors/reach.py": "s_conn",
+  "i18n/init/detect.py": "g_factory",
+  "i18n/spoken_lang.py": "c_mouth",
+  "memory/lock_watch.py": "st_state",
+  "memory/state_cache.py": "m_state",
+  "nucleo/agent_api.py": "w_bridge",
+  "nucleo/chat_refs.py": "u_chat",
+  "nucleo/cli/worker_api_answer.py": "w_bridge",
+  "nucleo/cli/worker_api_schedule.py": "w_bridge",
+  "nucleo/network_rows_gate.py": "s_mesh",
+  "nucleo/process_view.py": "t_row",
+  "nucleo/reset.py": "st_state",
+  "server/reset_api.py": "st_state",
+  "nucleo/sheets.py": "t_row",
+  "nucleo/suspend.py": "b_pulse",
+  "server/a2a_cards.py": "a_mail",
+  "server/livekit_api.py": "u_voice",
+  "server/memory_recall.py": "m_api",
+  "server/memory_viewer_apps.py": "m_api",
+  "server/notices_api.py": "b_notices",
+  "server/tasks_api.py": "t_row",
+  "voice/engine/speech/relay_bound.py": "u_voice",
+  "voice/lag.py": "u_child",
+  "voice/screens.py": "u_chat"
  },
  "external": [
   {
@@ -2540,6 +2654,34 @@
    "b": "s_mesh",
    "dir": "both",
    "label": "torrent search: a network agent is asked"
+  },
+  {
+   "id": "note_support",
+   "a": "c_acts",
+   "b": "s_feedback",
+   "dir": "a>b",
+   "label": "note_for_support: his complaint, as he said it"
+  },
+  {
+   "id": "feedback_button",
+   "a": "u_chat",
+   "b": "s_feedback",
+   "dir": "a>b",
+   "label": "the feedback button's report"
+  },
+  {
+   "id": "c_mouth_sounds",
+   "a": "c_mouth",
+   "b": "u_canvas",
+   "dir": "both",
+   "label": "what sounds holds the owed lines · his reminder or an urgent message pauses it and puts it back"
+  },
+  {
+   "id": "read_aloud",
+   "a": "u_canvas",
+   "b": "c_mouth",
+   "dir": "a>b",
+   "label": "a document read aloud, one paragraph at a time"
   }
  ],
  "_flows": "Who talks to whom. `a`/`b` alone carry no direction; `dir` (see `_schema`) says it where it is stated. `uncaptured` = the flow exists in the code but leaves no event (e.g. the rules read into every prompt).",
