@@ -27,10 +27,11 @@ import { _captureWhere, _restoreWhere } from "./js/where.js";
 import { _paintHeader } from "./js/header.js";
 import { GROUP_CSS } from "./js/group.js";
 import { INFO_CSS } from "./js/groupinfo.js";
+import { NEWCHAT_CSS } from "./js/newchat.js";
 
 function injectStyles(){
   if(document.getElementById("hb-msg-css"))return;
-  const s=document.createElement("style"); s.id="hb-msg-css"; s.textContent=CSS+GROUP_CSS+INFO_CSS+LOOK;
+  const s=document.createElement("style"); s.id="hb-msg-css"; s.textContent=CSS+GROUP_CSS+INFO_CSS+NEWCHAT_CSS+LOOK;
   document.head.appendChild(s);
 }
 
@@ -199,7 +200,7 @@ function _panes(root, data, ctx){
   const open = !!(data.active_chat || pend);
   root.className = "hb-msg mx" + (two ? " two" : "") + (open ? " open" : "");
   S.screen = S.settingsOpen ? "settings" : open ? (data.group ? "group" : "thread") : "list";
-  const ls = JSON.stringify([data.inbox, data.platforms, S.platFilter, S.inboxKind, S.searchOpen, S.inboxQuery, conv && conv.key, S.settingsOpen, two]);
+  const ls = JSON.stringify([data.inbox, data.platforms, S.platFilter, S.inboxKind, S.searchOpen, S.inboxQuery, conv && conv.key, S.settingsOpen, two, data.new_chat]);
   if(ls !== mx.ls){
     mx.ls = ls;
     const b = band(data, cx, repaint, two); mx.top.replaceWith(b); mx.top = b;

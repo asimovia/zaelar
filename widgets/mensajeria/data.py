@@ -19,6 +19,7 @@ from .. import store
 from . import chatlist as _chatlist
 from .views import inbox as _inbox
 from widgets.messages import abilities as _abilities
+from . import picker as _picker
 from widgets.messages import media as _media
 from widgets.messages import drafts as _drafts
 from widgets.messages import held as _held
@@ -122,6 +123,7 @@ def view_data(q: str = "") -> dict:
         "inbox": inbox,
         # What each chat platform can do, as its catalogue declares it (one reader, `messages/abilities`).
         "abilities": {p: _abilities.of(p) for p in _chatlist.LIST_PLATFORMS},
+        "new_chat": _picker.face(db) if not active else None,     # «Nuevo chat»: his contacts as a face of the list
         "active_chat": active,
         "active_items": active_items,
         "muted_channels": [

@@ -30,11 +30,12 @@ def label(platform: str) -> str:
 
 def _address_platform(who: str, card=None) -> str:
     """The platform whose DECLARED address pattern this text is (`abilities.address`): a complete way to reach
-    somebody said out loud. '' when it is none."""
+    somebody said out loud. '' when it is none — and a shape declared `by_hand_only` is never one here: it is his
+    hand's to choose on the screen, not a send's to take from words."""
     from .. import abilities
     for p in platforms(card):
-        pat = abilities.of(p).get("address")
-        if pat and re.match(str(pat), who):
+        pat, by_hand_only = abilities.address(p)
+        if pat and not by_hand_only and re.match(pat, who):
             return p
     return ""
 

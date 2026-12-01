@@ -285,6 +285,9 @@ def _list_answer(question: str) -> str:
         logger.info(f"chat list unreadable for a read: {e}")
         return ""
     head = [_gr.describe(g)] if g else []
+    from . import picker
+    if (new := picker.describe(picker.face(db))):       # «Nuevo chat» open: that it is, how many — never its rows
+        head.append(new)
     if lines:
         head.append("EN SU LISTA DE CHATS (lo que WhatsApp o Telegram dicen que tiene la cuenta):")
     return "\n".join(head + lines)
