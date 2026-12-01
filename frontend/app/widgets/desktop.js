@@ -327,7 +327,7 @@ export class Desktop {
     // card) it announces the new footprint and any card left under it gets shoved out. Widgets never overlap
     // the bar; they simply have less horizontal room while it is open (operator, 2026-09-01).
     this._watchCanvas(); this._screen = desktopScreen(this);   // V2-907: the screen's one document (adapter)
-    this.restore();                                        // bring back the user's desktop (open widgets + positions)
+    this._restored = this.restore();                       // bring back the user's desktop (open widgets + positions)
   }
 
   // V2-623 — the system bar owns the BOTTOM edge now (it was a left column, V2-538..V2-619): this returns the
@@ -1284,9 +1284,9 @@ export class Desktop {
 
   _unwatchSize(card){ try{ if(card && card._ro){ card._ro.disconnect(); card._ro=null; } }catch(_){} }
 
-  /* After a reconnect the screen adopts the engine's list of cards (V2-825 F5): `core/reconcile.js`. */
+  /* After a reconnect the screen adopts the engine's list of cards (V2-825 F5): `core/reconcile.js` — once its own restore in flight has ended: that one is opening cards the registry lacks, and adopting the list meanwhile opened them twice. */
   async reconcile(){
-    const { reconcileScreen } = await import("../core/reconcile.js?v=1");
+    try{ await this._restored; }catch(_){} const { reconcileScreen } = await import("../core/reconcile.js?v=1");
     return reconcileScreen(this, { registry: this.wins, selector: ".hb-win[data-wid]", device: await _device() });
   }
 
