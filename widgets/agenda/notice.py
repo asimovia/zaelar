@@ -5,7 +5,7 @@ The model fills the notice's slots when it asks for one; this module never reads
   · `notice_at` — the absolute instant it rings, `YYYY-MM-DD HH:MM` or ISO 8601;
   · `before`    — or an ISO 8601 offset from the thing it announces (`-PT30M`, `-P1D`), which needs `commitment_at`;
   · `commitment_at` — when the thing itself happens (optional);
-  · `commitment` — what it is, in his words (optional; it is what the notice says).
+  · `commitment` — what it is, in his words: what the notice says. A notice with nothing to say is `asked` (H6).
 
 What it bounds, and only that:
   · a notice that would ring AFTER the thing it announces is not scheduled there (V2-167: «remind me on Wednesday»
@@ -181,16 +181,43 @@ def in_the_cards_shape(payload: dict, now: _dt.datetime | None = None) -> dict:
     return p
 
 
+#: The two slots a notice cannot be without, and the card's question when one is missing (H6). A missing one is asked,
+#: never filled: «remind me on Monday at five» rang nothing he could name, and a reminder that says nothing is not one.
+_ASKS = {(True, True): "widgets.agenda.notice_what_when", (True, False): "widgets.agenda.notice_what",
+         (False, True): "widgets.agenda.notice_when"}
+
+
+#: What a notice is CALLED in each language (`agenda.notice_names`, the pack's line): a «what» that is only that says
+#: nothing — measured 3 of 4: «set a reminder on Monday at five» became `title: "Reminder"`, a row that told him nothing.
+_NAMES = "agenda.notice_names"
+
+
+def _what(p: dict) -> str:
+    """What the notice says, or "" when it is missing or is only the notice's own name, in any language."""
+    from i18n import langs
+    what = str(p.get("commitment") or p.get("prompt") or "").strip()
+    folded = " ".join(what.casefold().strip(" .,;:!¡?¿«»\"'").split())
+    names = {str(n).casefold() for code in langs.LANGUAGES for n in (langs.words(_NAMES, code) or ())}
+    return "" if folded in names else what
+
+
+def entry_name(p: dict) -> str:
+    """The name its scheduler entry (and the agenda's row) carries: what he asked (V2-950 B3)."""
+    return str(p.get("name") or _what(p)).strip()[:80]
+
+
 def _a_add_reminder(action, payload, db, _extra) -> dict:
-    """The agenda's `add_reminder`: a notice with no appointment, its moment in `notice_at` (or `before` +
-    `commitment_at`, or the card's own `date` + `time`). No moment → `asked`, never guessed from words."""
+    """The agenda's `add_reminder`: a notice with no appointment — WHAT it says (`commitment`, or the card's `title`) and
+    its moment in `notice_at` (or `before` + `commitment_at`, or the card's own `date` + `time`). A missing one →
+    `asked`, never guessed from words nor filled with a placeholder."""
     p = in_the_cards_shape(payload)
-    if not (p.get("notice_at") or p.get("before")):
-        return {"ok": False, "verdict": "asked", "say": "widgets.agenda.notice_when",     # the question is the card's
-                "error": "no moment to ring at: give notice_at (or a date and a time that are a day and an hour)"}
+    no_what, no_when = not _what(p), not (p.get("notice_at") or p.get("before"))
+    if no_what or no_when:
+        return {"ok": False, "verdict": "asked", "say": _ASKS[(no_what, no_when)],     # the question is the card's
+                "error": "missing " + " and ".join(n for n, m in (("what to say (commitment)", no_what),
+                         ("a moment to ring at (notice_at, or a date and a time)", no_when)) if m)}
     from nucleo.pulse import scheduler as _sched
-    what = str(p.get("commitment") or p.get("prompt") or "")
-    name = str(p.get("name") or what).strip()[:80]       # its entry is named by what he asked (V2-950 B3)
+    what, name = _what(p), entry_name(p)
     def once(prompt, when, name="", repeat=""):    # the same thing at the same instant asked again is that notice
         return _sched.create(prompt, when, name=name, repeat=repeat) if repeat else \
             _sched.once(prompt, when, name, key=_sched.key_for(name))

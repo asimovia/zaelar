@@ -983,6 +983,8 @@
  "voice.spk_you": "🔊 tú",
  "widgets.agenda.notice_when": "¿Cuándo te aviso? Dime el día y la hora.",
  "widgets.agenda.notice_already": "Ese aviso ya lo tenías puesto a esa hora.",
+ "widgets.agenda.notice_what": "¿De qué quieres que te avise?",
+ "widgets.agenda.notice_what_when": "¿De qué te aviso, y qué día y a qué hora?",
  "widgets.agenda.add_at": "Nueva cita a las {at}",
  "widgets.agenda.repeat_weekly": "Se repite cada semana: {days}",
  "widgets.agenda.repeat_daily": "Se repite cada día",

@@ -177,18 +177,19 @@
         ]
       }
     },
-    "add_reminder": {"done_when_unreadable": "the notice lives in the engine's scheduler, which no clause of the card reads",
+    "add_reminder": {"done_when": {"widget": "agenda", "collection": "reminders",
+        "where": {"date": "{notice_day}", "startTime": "{notice_hour}", "title~": "{notice_name}"}},
       "text_field": "title",
-      "hint": "a notice with no appointment: what + when",
+      "hint": "a notice with no appointment: what + when, both required",
       "direct": true,
       "desc": "un AVISO suelto, sin cita («recuérdame el miércoles renovar el seguro», «avísame en una hora»): el instante lo das tú en `notice_at`; si es para una CITA, va en `remind` de add_meeting",
       "payload": {
-        "title": "string — what to remind him of, in his words (the same as commitment)",
+        "title": "string — REQUIRED: what to remind him of, in his own words (the same as commitment). Never a placeholder («reminder», «aviso»): if he did not say what, leave it out and the card asks him",
         "date": "the day it rings, as add_task takes it (with time, instead of notice_at)",
         "time": "HH:MM — the hour it rings (with date)",
         "when": "YYYY-MM-DD HH:MM — the whole instant, instead of date + time (optional)",
-        "notice_at": "YYYY-MM-DD HH:MM — when the notice rings (or date + time, or when)",
-        "commitment": "string — qué hay que recordarle, con sus palabras (opcional)",
+        "notice_at": "YYYY-MM-DD HH:MM — REQUIRED: when the notice rings (or date + time, or when). Never guessed: if he did not say when, leave it out and the card asks him",
+        "commitment": "string — what to remind him of, in his words, instead of title (optional)",
         "commitment_at": "YYYY-MM-DD HH:MM — cuándo ocurre lo que se recuerda, si lo dijo (opcional): el aviso nunca cae después"
       }
     },
@@ -696,6 +697,7 @@
         "put": "add_list"
       }
     },
+    "reminders": {"id": "id", "label": "title", "from": "view", "key": "systemTasks", "ops": ["list"]},
     "occurrences": {
       "id": "title",
       "label": "title",

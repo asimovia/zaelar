@@ -60,6 +60,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
         r.door_line, r.door_asks = str(data["asked"]).strip(), str(data.get("ask_id") or "")   # row — never the model
     if result.status != "ok":
         r.acts_refused.append(call.name)
+        if data.get("verdict") == "asked" and str(data.get("why") or "").strip():   # its door ends on ITS question:
+            r.door_line = str(data["why"]).strip()  # as is (H6: the model's rewording added «it is set» over nothing)
         if isinstance(result.data, dict) and result.data.get(ASKS[0]) == ASKS[1]:
             r.actions_held = ASKED_WHICH     # a refusal that asks him which: no other act this answer, only reads
     elif data.get("says") == DOOR and not data.get("asked") and met(data):   # its door's own (never over a question)

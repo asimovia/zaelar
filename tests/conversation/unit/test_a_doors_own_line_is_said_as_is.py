@@ -93,3 +93,29 @@ def test_a_doors_line_whose_effect_is_not_read_back_is_the_models_to_tell(store)
     h.typed("w0", 100)
     h.settle(3000)
     assert [o.text for o in h.mouth.orders] == ["w_said by the model"]
+
+
+ASK = "W_what should I remind you about?"
+
+
+def test_an_act_whose_door_asks_says_its_question_as_is(store):
+    """INI-042 H6, measured on a sandbox with the real model: the card refused a reminder with no «what» (`verdict:
+    asked`, its question in `why`) and the model said «Monday at five is set. What should I remind you about?» — a set
+    reminder that did not exist. The door's question ends the run as it is; the model is not asked to word it."""
+    h = Harness(store, grace=False)
+    h.tools.answers["agenda_add"] = ToolResult("rejected", data={"verdict": "asked", "why": ASK, "done": "unmet"})
+    h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": ""}), Done()]
+                                   if len(h.model.calls) == 1 else [reply("w_monday at five is set. " + ASK), Done()])
+    h.typed("w_set a reminder for monday at five", 0)
+    h.settle(3000)
+    assert [o.text for o in h.mouth.orders] == [ASK] and len(h.model.calls) == 1
+
+
+def test_a_refused_act_that_does_not_ask_is_still_the_models_to_tell(store):
+    h = Harness(store, grace=False)
+    h.tools.answers["agenda_add"] = ToolResult("rejected", data={"verdict": "unmet", "why": "w_it refused"})
+    h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": ""}), Done()]
+                                   if len(h.model.calls) == 1 else [reply("w_it did not take it"), Done()])
+    h.typed("w_x", 0)
+    h.settle(3000)
+    assert [o.text for o in h.mouth.orders] == ["w_it did not take it"]
