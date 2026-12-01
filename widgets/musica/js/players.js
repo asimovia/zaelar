@@ -10,7 +10,7 @@ export function ytPost(iframe, func, args){
 // Ensure the player is audible (unmute + set volume): on mount and every command, so "no audio" actually wakes up.
 export function ytEnsureAudible(iframe, vol){
   ytPost(iframe, "unMute");
-  ytPost(iframe, "setVolume", [Math.max(0, Math.min(100, vol||70))]);
+  // never a level: the music plays at its own volume, the device's buttons are the only control (operator 2026-11-28)
 }
 
 // YouTube player events (V2-047 F4/F10): `listening` handshake -> onReady/onStateChange(ENDED).

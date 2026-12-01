@@ -26,6 +26,7 @@
      "covers": ["tool:play_music", "tool:play_video", "tool:show_images", "settings:music", "widget:musica", "widget:youtube",
                 "widget:imagenes", "widget:fotos", "connector:spotify", "connector:youtube-audio", "connector:youtube",
                 "connector:google-photos", "connector:torrent"]},
+    {"id": "mic_during_media", "needs": ["listen_during_media"], "covers": []},
     {"id": "settings", "needs": ["host"],
      "covers": ["surface:config", "surface:debug", "surface:wizard", "settings:settings", "settings:fast",
                 "settings:code", "settings:memory", "settings:search", "settings:apis", "settings:notices"]},

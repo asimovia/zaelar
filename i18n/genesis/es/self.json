@@ -123,6 +123,12 @@
       "button": "Los widgets de música, vídeo e imágenes; Ajustes ⚙ ▸ Música elige la fuente.",
       "not": "No te describe una foto con palabras cuando pediste verla: te la enseña."
     },
+    "mic_during_media": {
+      "what": "En la app del teléfono, cuando suena música o un vídeo por auriculares Bluetooth o el coche, te apago el micro yo sola y lo enseño tachado y parpadeando («suena un vídeo, te he silenciado»): así la música suena en estéreo y a su volumen. Si tocas el micro (o el orbe) te escucho y la música sigue, pero baja a calidad de llamada; lo recuerdo para los siguientes vídeos de esta sesión, y si lo vuelves a silenciar vuelvo a apagarlo con la música. Al acabar, el micro vuelve a como estaba. Si lo silencias tú fuera de la música, eso es tuyo y no lo toco. En el ordenador y con el altavoz del teléfono no apago nada.",
+      "voice": "«Escúchame siempre aunque suene música» lo deja fijo; «vuelve a silenciarme con la música» lo quita.",
+      "button": "El micro del teléfono: tachado y parpadeando mientras suena algo; tócalo para hablar.",
+      "not": "No puedo oírte y dejar la música en estéreo a la vez: con auriculares Bluetooth, escucharte pone todo en calidad de llamada. Con «escúchame siempre» y el altavoz del coche, el micro también oye la música."
+    },
     "settings": {
       "what": "Ajustes ⚙: los modelos de cada pieza, voz, memoria, búsqueda web, música, avisos, reglas, permisos, apariencia, forma física, conectores y widgets; además el panel de estado, la línea de tiempo de depuración y el asistente de configuración.",
       "voice": "Cada sección se abre por voz: «abre los ajustes», «abre los ajustes de voz», «abre el panel de estado».",

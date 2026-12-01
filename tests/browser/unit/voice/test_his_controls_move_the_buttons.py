@@ -112,6 +112,10 @@ def test_a_voice_control_moves_the_shells_buttons(shell):
         _apply(pg, {"act": "unmute"})
         s = st()
         assert not s["muted"] and s["spk"] == ES["orb.speaker_unmuted"] and not s["audioMuted"], s
+        if shell == "phone":
+            # operator 2026-11-28: no level of ours on the phone — its own buttons are the only volume, no slider
+            assert not s["popShown"] and s["popValue"] is None, s
+            return
         _apply(pg, {"act": "volume_set", "value": 30})
         s = st()
         assert s["popShown"] and s["popValue"] == "30" and s["stored"] == "30", s

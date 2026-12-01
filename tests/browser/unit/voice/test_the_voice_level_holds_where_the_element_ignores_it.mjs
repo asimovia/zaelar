@@ -72,6 +72,13 @@ assert.equal(volume.settable(), true, "and the level CAN be honoured: the screen
 audio.initMic(new MediaStream());
 const el = { muted: false, volume: 1 };
 volume.bind(el);
+// binding inside the app (this stub is its bridge) bypasses the gain for good: the voice is the element's there, never
+// a level of ours (operator 2026-11-28). The rest of this section is the gain's own behaviour, as on iOS Safari.
+audio.attachBot(new MediaStream(), volume.routesOut());
+audio.context().go("running");
+assert.equal(audio.botOutRouted(), false, "inside the app the gain is never the way out, even running");
+assert.equal(el.muted, false, "the element carries the voice");
+audio.reset("in_app_checked"); audio.initMic(new MediaStream()); audio.bypassGain(false);
 audio.attachBot(new MediaStream(), volume.routesOut());
 assert.equal(audio.context().state, "suspended");
 assert.equal(audio.botOutRouted(), false, "a gain in a context that does not run is not a way out");
@@ -112,7 +119,7 @@ assert.equal(resumed, 3, "the end of an interruption resumes the context the voi
 assert.equal(el.muted, true, "running again → the element goes quiet, one voice");
 // a route change (AirPods out) leaves the context interrupted and nobody ends it: the route itself resumes it
 audio.context().go("interrupted");
-fire.route({ output: "bluetooth", name: "AirPods", reason: "device_added" });
+fire.route({ output: "speaker", name: "Altavoz", reason: "device_removed" });   // AirPods out: the phone speaks
 assert.equal(resumed, 4, "a route change resumes the context");
 assert.equal(el.muted, true);
 near(gainOut(), 0.6, "a route change leaves his level alone");
@@ -128,6 +135,15 @@ assert.equal(old.state, "closed", "the stuck one is closed, not left hanging");
 assert.equal(audio.context().state, "running");
 assert.equal(audio.botOutRouted(), true, "the rebuilt context routes the voice as before");
 assert.equal(el.muted, true);
+near(gainOut(), 0.6, "at his level");
+// a Bluetooth output in the app: the element carries the voice (WebKit's voice path), the gain falls silent —
+// iOS ducks the gain's output while the voice listens, and the volume must never drop by itself (2026-11-28)
+audio.bypassGain(true);
+assert.equal(audio.botOutRouted(), false, "on Bluetooth the gain is not the way out");
+assert.equal(el.muted, false, "the element carries the voice");
+near(gainOut(), 0, "and the gain says nothing: one voice, never two");
+audio.bypassGain(false);
+assert.equal(el.muted, true, "back on the phone: the gain again");
 near(gainOut(), 0.6, "at his level");
 // R1 — ENTERING an interruption with no other event (47 s measured): device-health revives it by itself
 await import("../../../../frontend/app/services/device-health.js?v=1");   // it watches every context audio.js opens

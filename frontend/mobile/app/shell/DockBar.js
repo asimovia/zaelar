@@ -21,6 +21,7 @@ import * as mic from "../../../app/services/mic.js?v=1";
 import { t } from "../../../app/core/i18n.js?v=1";
 import { OrbMini } from "./OrbMini.js?v=3";
 import * as power from "../../../app/services/power.js?v=1";
+import * as mediaHold from "../../../app/services/media-hold.js?v=1";
 import { ProcessCount } from "../../../app/components/ProcessCount.js?v=1";
 import * as consent from "./ai-consent.js?v=1";   // V2-870: in the app the voice asks first
 import { appsOpen, setAppsOpen } from "./AppsPane.js?v=2";
@@ -29,7 +30,6 @@ import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } 
 import { voiceLock, lockWaits, pressVoiceLock, lockTitleKey, voiceEnrolled, voiceTraining } from "../../../app/services/voice-lock.js?v=1";
 import { createSignal } from "../../../app/core/reactive.js?v=2";
 import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
-import { VolumeSlider } from "../../../app/components/VolumeSlider.js?v=1";
 import * as wake from "./wake.js?v=1";
 import { connectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { accountOpen } from "./AccountSheet.js?v=1";
@@ -169,7 +169,8 @@ export function DockBar() {
           + (store.screenState() === "off" ? " zm-hide" : "")
           + (store.audioBlocked() ? " zm-blocked" : ""),
         // What a tap DOES on this screen: bring the voice here, or stop the agent (V2-792 §9).
-        "aria-label": () => (store.screenState() === "secondary" ? t("orb.centre_secondary") : t("mobile.orb_stop")),
+        "aria-label": () => (store.screenState() === "secondary" ? t("orb.centre_secondary")
+          : store.screenState() === "held" ? t("orb.centre_held") : t("mobile.orb_stop")),
         onClick: () => consent.gate(() => power.centreTap("dock")),
       }, ORB),
     ),
@@ -181,7 +182,8 @@ export function DockBar() {
         // slashed, never the grey of his own mute; a tap recovers it (`session.recoverMic`) instead of toggling.
         // 2026-11-18 — the mirror (services/mic.js::iconOpen): the glyph, class and tap read the WIRE, never the
         // switch alone — a sending mic is drawn open even under a closed switch or a fault.
-        class: () => cls(store.agentLive() && micOn()) + (store.micHealth().ok ? "" : " problem"),
+        // V2-956 B: the media switched it off — crossed and blinking; a tap turns it on (it listens, the media goes on).
+        class: () => cls(store.agentLive() && micOn()) + (store.mediaHeld() ? " held" : store.micHealth().ok ? "" : " problem"),
         // `data-ctl="mic"` is what the CAPTURE GLOW is scoped to, the same marker the desktop orb bar uses.
         // Without it the glow rule could only key off `.zm-ic.on`, which is ALSO the chat and dashboards
         // buttons — three buttons carrying a filter meant for one (2026-09-20 review).
@@ -194,6 +196,7 @@ export function DockBar() {
                              : micOn() ? t("camera.mic_mute") : t("camera.mic_unmute")),
         // Opening the mic by hand brings the voice to this surface (session.openMicHere); closing it is local.
         onClick: () => {
+          if (store.mediaHeld()) { consent.gate(() => mediaHold.listen("dock-mic")); api.uiEvent("mobile:mic", { state: "listen_during_media" }); return; }
           if (micOn()) { mic.setMuted(true, "dock"); api.uiEvent("mobile:mic", { state: "muted" }); return; }   // off wins
           if (!store.micHealth().ok && session.recoverMic) {
             api.uiEvent("mobile:mic", { state: "recover", reason: store.micHealth().reason });
@@ -207,11 +210,8 @@ export function DockBar() {
       // What the red mic means, in one line over the dock: the desktop draws `micBlocked` under its orb, the phone
       // drew it nowhere — «the agent is not available» and «allow the microphone in Settings» never reached the person.
       // The same line carries the voice training's sentence and its outcome (voz a tope R3).
-      h("div", { class: () => "zm-micnote" + (store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
-        () => (store.micBlocked().show ? store.micBlocked().msg : lockNote())),
-      // His voice's level on this phone (V2-930), one line over the dock while a voice order moves it; the hand's
-      // slider is the row under «Speaks out loud» in Settings. The same door (services/volume.js) for both.
-      VolumeSlider("zm-volnote"),
+      h("div", { class: () => "zm-micnote" + (store.mediaHeld() || store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
+        () => (store.mediaHeld() ? t("mobile.mic_held_by_media") : store.micBlocked().show ? store.micBlocked().msg : lockNote())),
 
       // THE SPEAKER, back in the dock (operator, 2026-10-24). Opening it by hand brings the voice here, like the mic.
       h("button", {

@@ -40,6 +40,13 @@ def wake_mode() -> str:
     return str(settings.get("attention_mode") or "always")
 
 
+def listen_during_media() -> bool:
+    """His standing choice for the phone app's mic while media plays over Bluetooth (V2-956): the `listen_during_media`
+    style knob through the rules cascade — False = the media switches the mic off (the default)."""
+    from nucleo import style_policy
+    return bool(style_policy.policy().get("listen_during_media", False))
+
+
 def presence() -> dict:
     from config import settings
     p = settings.presence()

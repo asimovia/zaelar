@@ -504,9 +504,9 @@ export const recoverMic = createMicRecover({
 function _applyMicTransport(want) {
   const off = want || _tapParked;
   if (want) _micDevice.release(stream);
-  else if (_micDevice.released()) { const g = _gen; _micDevice.reacquire(() => g !== _gen || mic.muted()); }
+  else if (_micDevice.released() && (started || starting)) { const g = _gen; _micDevice.reacquire(() => g !== _gen || mic.muted()); }
   if (stream) stream.getAudioTracks().forEach(t => t.enabled = !off);
-  if (room && room.localParticipant) {
+  if (room && room.localParticipant && (started || starting)) {   // no session: LiveKit would open a capture of its own
     try { Promise.resolve(room.localParticipant.setMicrophoneEnabled(!off)).catch(() => {}).then(() => mic.readWire()); } catch (_) {}
   }
 }
@@ -658,6 +658,7 @@ function _abortedStartup(gen, captured) {
 
 export async function start() {
   if (started || starting) return;
+  if (store.mediaHeld()) return;   // held by media: EVERY road that restarts the voice comes here; only its tap lifts it
   _want = true;
   // Another tab holds the session and the 3 s retry below is armed: only that timer retries. main.js's
   // `ensureVoice` effect re-runs the moment `starting` drops, so without this line a tab that lost the lock
@@ -1105,7 +1106,7 @@ async function _down() {
   // V2-749 — a stopped session never leaves the tap parked. A park that outlives its session is an agent
   // that comes back deaf, and from the outside that looks like a broken microphone, not like a bug.
   wake.stop();
-  setTapParked(false);
+  _tapParked = false; _setParkedSig(false);   // not through the transport: a reacquire mid-teardown leaked a capture (measured)
   const a = botAudioEl;
   try { if (a) { a.pause(); a.srcObject = null; a.removeAttribute("src"); a.load(); } } catch (_) {}
   _stopHeartbeat();   // stop renewing the lock; the server TTL releases it, or `pagehide` does when the tab closes

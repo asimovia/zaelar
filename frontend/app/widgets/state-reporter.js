@@ -27,6 +27,44 @@ import { DEVICE } from "../services/api.js?v=2";
 const COALESCE_MS = 100;
 const _live = new Set();
 
+// What SOUNDS on this screen (music, video) — audio that is not our voice, the reading that switches his mic off
+// during media (services/media-hold.js). It is the engine's declaration read the engine's way: a reported field whose
+// manifest declares a stop (`state.report.<field>.stop = {act, when}`, `state_decl.stop_of`) is at its `when`, on an
+// app whose production contract takes the audio output (`runtime.output`, with its `suspend`: `producers.spec`).
+// `tests/browser/unit/mobile/what_sounds_cases.json` pins both readers to the same cases.
+// THREE questions, kept apart on purpose — merging them would mute his mic while the agent reads him a document:
+//   · what sounds that is not our voice (this one) → holds the phone's mic;
+//   · what PRODUCES (`producers.producing`, H5's owed lines) → includes the document read aloud by our own voice;
+//   · what he ORDERED to sound (`active_when`, the phone deck's marker, `shell/Deck.js`).
+// The manifest is read once per app; a failed read is logged and retried (1 s, doubling to 30 s) — until it lands the
+// app does not sound, so a read that never landed would bring back the agent hearing the video.
+const _soundCbs = new Set();
+const _soundChanged = () => { for (const cb of _soundCbs) { try { cb(); } catch (_) {} } };
+export function onSounding(cb) { _soundCbs.add(cb); return () => _soundCbs.delete(cb); }
+export function soundingNow() { return [..._live].filter((r) => r.sounding); }
+// {field: when} of a manifest's declared stops, on the audio output; {} when nothing of it sounds. PURE (pinned).
+export function stopsOf(man) {
+  const rt = man && man.runtime, rep = man && man.state && man.state.report, out = {};
+  if (!rt || rt.output !== "audio" || !String(rt.suspend || "").trim() || !rep || typeof rep !== "object") return out;
+  for (const [f, sp] of Object.entries(rep)) if (sp && sp.stop && typeof sp.stop === "object" && sp.stop.act) out[f] = sp.stop.when;
+  return out;
+}
+export const soundsBy = (stops, report) => Object.entries(stops || {}).some(([f, when]) => report[f] !== undefined && report[f] === when);
+const _stops = new Map();                                 // app → {field: when} | "…" while it is read
+function _stopsOf(base, wait = 1000) {
+  if (_stops.has(base) && wait === 1000) return _stops.get(base);
+  _stops.set(base, "…");
+  Promise.resolve().then(() => fetch(`/widgets/${base}/manifest`))
+    .then((r) => { if (!r || !r.ok) throw new Error(`HTTP ${r && r.status}`); return r.json(); })
+    .then((man) => { const out = stopsOf(man); _stops.set(base, out); if (Object.keys(out).length) _soundChanged(); })
+    .catch((e) => {
+      console.warn(`[state-reporter] ${base}: manifest not read (${e && e.message}) — again in ${wait} ms`);
+      const t = setTimeout(() => _stopsOf(base, Math.min(wait * 2, 30000)), wait); if (t && t.unref) t.unref();   // never keeps a process alive
+    });
+  return "…";
+}
+const _sounds = (base, last) => { const st = _stopsOf(base); return typeof st === "object" && soundsBy(st, last); };
+
 function _onVisibility() {
   const hidden = document.visibilityState === "hidden";
   for (const r of _live) r._snapshot(hidden, !hidden);
@@ -49,7 +87,7 @@ export function stateReporter(baseId, instance, opts = {}) {
   const post = opts.fetch || ((u, init) => fetch(u, init));
   const url = `/widgets/${baseId}/state`;
   let mount = _newMount(), n = 0, full = true, timer = null, seen = null, ack = null, waiters = [];
-  let dead = false, flying = false, again = false, lastFacts = null, retaken = false, hand = false;
+  let dead = false, flying = false, again = false, lastFacts = null, retaken = false, hand = false, revs = 0;
   const last = {}, pending = {}, forgot = new Set(), hostKeys = new Set();
   let drawn = null;                                      // the data object the host last handed the card
 
@@ -107,6 +145,7 @@ export function stateReporter(baseId, instance, opts = {}) {
       // screen no longer shows, and must not land acked at the new revision (V2-884 step-5 audit P1-1)
       if (o.of && drawn && o.of !== drawn) return Promise.resolve(lastFacts);
       let changed = false;
+      const wasSounding = _sounds(baseId, last);
       for (const k of o.forget || []) {
         if (!o.host && hostKeys.has(k)) continue;         // nor can the card make the host's fact forgotten
         if (k in last) { delete last[k]; delete pending[k]; forgot.add(k); changed = true; }
@@ -116,6 +155,7 @@ export function stateReporter(baseId, instance, opts = {}) {
         if (v === undefined || v === null || last[k] === v) continue;
         last[k] = v; pending[k] = v; changed = true;
       }
+      if (_sounds(baseId, last) !== wasSounding) _soundChanged();
       // an applied revision is acked ONCE: a repaint over the revision already acked sends only what changed
       if (o.applied && seen && !(ack && ack.epoch === seen.epoch && ack.rev === seen.rev)) { ack = seen; full = true; changed = true; }
       if (o.hand && changed) hand = true;
@@ -127,7 +167,17 @@ export function stateReporter(baseId, instance, opts = {}) {
     // The host: a data push carried revision `rev` ({epoch, rev}); the card has not applied it yet. `host` = the
     // fields the HOST shows from that data (`_host`, C7: a third-party page's address and title, every declared key
     // present): said by the host itself, never acking a revision for the card.
+    get sounding() { return !dead && _sounds(baseId, last); },
+    get app() { return baseId; },
+    // How many revisions this mount has been pushed: a card his turn changed is one that moved past a count kept.
+    get revs() { return revs; },
+    // The card's own action door, the one its buttons use: an order like his hand's (services/media-hold.js).
+    act(name) {
+      return post(`/widgets/${baseId}/action`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: name, payload: {} }) }).then((r) => r.json()).catch(() => null);
+    },
     seen(rev, host, data) {
+      if (rev && rev.epoch && Number.isInteger(rev.rev) && !(seen && seen.epoch === rev.epoch && seen.rev === rev.rev)) revs += 1;
       if (rev && rev.epoch && Number.isInteger(rev.rev)) seen = rev;
       if (data && typeof data === "object") drawn = data;
       if (host && typeof host === "object") {
@@ -141,7 +191,7 @@ export function stateReporter(baseId, instance, opts = {}) {
       full = true;
       if (beacon) send(true); else schedule();
     },
-    dispose() { dead = true; clearTimeout(timer); _live.delete(rep); settle(null); },
+    dispose() { const was = !dead && _sounds(baseId, last); dead = true; clearTimeout(timer); _live.delete(rep); settle(null); if (was) _soundChanged(); },
   };
   _live.add(rep);
   return rep;

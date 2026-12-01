@@ -94,6 +94,20 @@
     };
   })();
 
+  // Every capture the page opens, so the held voice can leave none alive (`audio.releaseCaptures`).
+  var captures = [];
+  (function () {
+    var proto = window.MediaDevices && window.MediaDevices.prototype;
+    if (platform !== 'ios' || !proto || typeof proto.getUserMedia !== 'function') return;
+    var gum = proto.getUserMedia;
+    proto.getUserMedia = function (c) {
+      return gum.call(this, c).then(function (s) {
+        try { s.getTracks().forEach(function (t) { captures.push(t); }); } catch (_) {}
+        return s;
+      });
+    };
+  })();
+
   native.audio = (function () {
     function plugin() {
       try {
@@ -115,9 +129,27 @@
     return {
       available: function () { return call('available').then(function (r) { return !!(r && r.available); }); },
       route: function () { return call('route'); },
-      setSpeaker: function (on) { return call('setSpeaker', { on: on !== false }); },
+      setSpeaker: function (on, by) { return call('setSpeaker', { on: on !== false, by: String(by || 'page') }); },
       onRouteChange: function (cb) { return listen('audioRoute', cb); },
       onInterruption: function (cb) { return listen('audioInterruption', cb); },
+      // iOS: the app's own ear for the wake word while the page's voice is closed (on-device, no voice processing);
+      // `listen(lang)` → Promise<{ok, why}>, `heard {text, final}` events, `earStopped {why}` when it stops by itself.
+      listen: function (lang) { return call('listen', { lang: String(lang || 'en-US') }); },
+      stopListening: function () { return call('stopListening'); },
+      onHeard: function (cb) { return listen('heard', cb); },
+      onEarStopped: function (cb) { return listen('earStopped', cb); },
+      // Stop every audio capture this page still holds: the page's voice held for music must leave none alive (any live
+      // capture keeps WebKit in call mode). Returns the labels it stopped.
+      releaseCaptures: function () {
+        var stopped = [];
+        captures = captures.filter(function (t) {
+          if (t.readyState !== 'live') return false;
+          if (t.kind === 'audio') { try { t.stop(); stopped.push(t.label || 'audio'); } catch (_) {} return false; }
+          return true;
+        });
+        return stopped;
+      },
     };
   })();
 })();
+

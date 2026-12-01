@@ -70,7 +70,7 @@ export function paintPlayer(E, data, ctx, id, PL){
   // and tells the store, as YouTube's own buttons do; a stopped agent moves no player (V2-092).
   const on = playingNow(), muted = mutedNow(data);
   const act = (n) => { if(ctx && ctx.action) ctx.action(n); };
-  const sound = () => { if(!halted(ctx)){ post(PL, "unMute", []); post(PL, "setVolume", [vol0 > 0 ? vol0 : 70]); } };
+  const sound = () => { if(!halted(ctx)){ post(PL, "unMute", []); } };
   if(E.playBtn){
     // ONE toggle, like the music bar: face shows what a click will DO (not playing -> play triangle).
     E.playBtn.textContent = "";

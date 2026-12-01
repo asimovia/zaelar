@@ -123,6 +123,12 @@
       "button": "The music, video and image widgets; Settings ⚙ ▸ Music chooses the source.",
       "not": "It does not describe a photo in words when you asked to see it: it shows it."
     },
+    "mic_during_media": {
+      "what": "In the phone app, when music or a video plays over Bluetooth headphones or the car, I switch your mic off myself and show it crossed and blinking («media is playing, I muted you»): that way the music plays in stereo at its own volume. Tap the mic (or the orb) and I listen while the music goes on, at call quality; I keep that for the next videos of this session, and if you mute it again I go back to switching it off with the music. When it ends, the mic is back as it was. A mute of yours outside the music is yours and I never undo it. On the computer and on the phone's speaker I switch nothing off.",
+      "voice": "«Always listen to me even when music plays» makes it standing; «mute me again with music» takes it back.",
+      "button": "The phone's mic: crossed and blinking while something plays; tap it to talk.",
+      "not": "I cannot hear you and keep the music in stereo at once: over Bluetooth headphones, listening turns everything into call quality. With «always listen» and the car's speaker the mic also hears the music."
+    },
     "settings": {
       "what": "Settings ⚙: the models of each piece, voice, memory, web search, music, notices, rules, permissions, appearance, physical form, connectors and widgets; plus the status panel, the debug timeline and the setup wizard.",
       "voice": "Every section opens by voice: «open the settings», «open the voice settings», «open the status panel».",

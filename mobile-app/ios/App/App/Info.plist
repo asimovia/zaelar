@@ -37,7 +37,9 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Zaelar listens only while voice is on, when you talk to it or during a video call you start.</string>
+	<string>Zaelar listens only while voice is on, when you talk to it or during a video call you start. With the wake word on, while music plays it listens for its name on the phone itself.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>With the wake word on, while music or a video plays Zaelar hears its name on the phone itself: recognition runs on the device and nothing is sent.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Zaelar uses the camera only when you turn it on: so its face can look at you, to take a photo you share with your agent, or for a video call. For the face, the images are processed on your iPhone and never leave it.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

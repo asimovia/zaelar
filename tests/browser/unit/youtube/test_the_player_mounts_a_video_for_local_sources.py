@@ -147,12 +147,14 @@ def test_going_from_a_local_file_to_a_youtube_video_swaps_the_element(_page):
 
 # ── the control funnel reaches a media element ─────────────────────────────────────────────────────────────
 
-def test_a_volume_command_reaches_the_video_element(_page):
-    """`post` translates the IFrame API vocabulary into media-element operations. Without it every control
-    silently postMessaged into a null iframe and nothing moved."""
-    _mount(_page, _local(muted=False, volume=70))
+def test_a_volume_command_turns_the_sound_on_and_never_sets_a_level(_page):
+    """`post` translates the IFrame API vocabulary into media-element operations. A volume order turns the sound on
+    (a muted element unmutes) but never writes a level: the device's buttons are the only volume (operator
+    2026-11-28, V2-956 — a level of ours pumped his AirPods). Disarm: post `setVolume` again → the level moves → red."""
+    _mount(_page, _local(muted=True, volume=70))
     _remount(_page, _local(muted=False, volume=30, last_cmd="set_volume", cmd_seq=1))
-    assert _page.evaluate("() => document.querySelector('.hb-yt-video').volume") == pytest.approx(0.30, abs=0.01)
+    assert _page.evaluate("() => document.querySelector('.hb-yt-video').muted") is False
+    assert _page.evaluate("() => document.querySelector('.hb-yt-video').volume") == pytest.approx(1.0, abs=0.01)
 
 
 def test_a_mute_command_reaches_the_video_element(_page):

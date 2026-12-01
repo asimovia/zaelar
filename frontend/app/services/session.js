@@ -174,6 +174,7 @@ function iceDone(pc) {
 
 export async function start() {
   if (started || starting) return;
+  if (store.mediaHeld()) return;   // held by media (services/media-hold.js): only its tap lifts it — as in session-lk.js
   if (micDenial.waitingForGesture()) return;   // a refused mic waits for the person (mic-denial.js), never a loop
   starting = true; store.setStarting(true); store.setConnState(t("voice.conn_requesting"));
   audit.silent = false; store.setMicBlocked({ show: false, msg: "" });   // clear any prior mic-blocked state
