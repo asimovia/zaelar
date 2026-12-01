@@ -170,8 +170,7 @@ def in_the_cards_shape(payload: dict, now: _dt.datetime | None = None) -> dict:
     and so does one whose day or hour is not one (`instant_of`)."""
     p = dict(payload) if isinstance(payload, dict) else {}
     if not (p.get("notice_at") or p.get("before")):
-        whole = str(p.get("when") or "").strip()            # the manifest's whole instant, when it IS one
-        at = instant_of(str(p.get("date") or p.get("day") or (whole if _instant(whole) else "")).strip(),
+        at = instant_of(str(p.get("date") or p.get("day") or "").strip(),
                         str(p.get("time") or p.get("startTime") or p.get("at") or "").strip(), now)
         if at:
             p["notice_at"] = at
@@ -188,8 +187,18 @@ _ASKS = {(True, True): "widgets.agenda.notice_what_when", (True, False): "widget
          (False, True): "widgets.agenda.notice_when"}
 
 
+#: What a notice is CALLED in each language (`agenda.notice_names`, the pack's line): a «what» that is only that says
+#: nothing — measured 3 of 4: «set a reminder on Monday at five» became `title: "Reminder"`, a row that told him nothing.
+_NAMES = "agenda.notice_names"
+
+
 def _what(p: dict) -> str:
-    return str(p.get("commitment") or p.get("prompt") or "").strip()
+    """What the notice says, or "" when it is missing or is only the notice's own name, in any language."""
+    from i18n import langs
+    what = str(p.get("commitment") or p.get("prompt") or "").strip()
+    folded = " ".join(what.casefold().strip(" .,;:!¡?¿«»\"'").split())
+    names = {str(n).casefold() for code in langs.LANGUAGES for n in (langs.words(_NAMES, code) or ())}
+    return "" if folded in names else what
 
 
 def entry_name(p: dict) -> str:

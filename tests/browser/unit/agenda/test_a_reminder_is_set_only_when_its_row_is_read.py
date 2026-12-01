@@ -37,15 +37,27 @@ def test_a_reminder_with_no_what_asks_what_and_schedules_nothing(_scheduler_neve
     assert r.get("say") == "widgets.agenda.notice_what" and not jobs, (r, jobs)
 
 
+@pytest.mark.parametrize("what", ["Recordatorio", "reminder", "  Aviso. ", "Reminder!"])
+def test_a_what_that_is_only_the_notices_own_name_is_asked(what, _scheduler_never_touches_the_live_journal):
+    """Measured 3 of 4 on the sandbox (es, en): with no what said, the model wrote the notice's own name as its title."""
+    r, jobs = _door({"title": what, "date": FAR, "time": "17:00"}, _scheduler_never_touches_the_live_journal)
+    assert r.get("verdict") == "asked" and r.get("say") == "widgets.agenda.notice_what" and not jobs, r
+
+
+def test_a_what_that_names_more_than_the_notice_is_kept(_scheduler_never_touches_the_live_journal):
+    r, jobs = _door({"title": "recordatorio de la ITV", "date": FAR, "time": "17:00"}, _scheduler_never_touches_the_live_journal)
+    assert r.get("ok") and jobs, r
+
+
+def test_disarmed_the_notices_own_name_is_scheduled_again(monkeypatch, _scheduler_never_touches_the_live_journal):
+    monkeypatch.setattr(notice, "_NAMES", "agenda.no_such_line")
+    r, jobs = _door({"title": "Recordatorio", "date": FAR, "time": "17:00"}, _scheduler_never_touches_the_live_journal)
+    assert r.get("ok") and jobs, "the mutation did not land"
+
+
 def test_a_reminder_with_neither_asks_both_at_once(_scheduler_never_touches_the_live_journal):
     r, jobs = _door({}, _scheduler_never_touches_the_live_journal)
     assert r.get("verdict") == "asked" and r.get("say") == "widgets.agenda.notice_what_when" and not jobs, r
-
-
-def test_its_whole_instant_in_when_is_the_moment(_scheduler_never_touches_the_live_journal):
-    """The manifest declares `when` as the whole instant; measured: `{text, when: "…T17:00"}` was refused for no moment."""
-    r, jobs = _door({"text": "call the plumber", "when": f"{FAR}T17:00"}, _scheduler_never_touches_the_live_journal)
-    assert r.get("ok") and jobs and jobs[-1]["schedule"] == f"{FAR} 17:00", (r, jobs)
 
 
 def test_every_question_is_in_both_languages():
@@ -80,6 +92,15 @@ ROW = {"id": "j9", "title": "ask the bookshop about my book", "date": FAR, "star
 def test_its_receipt_is_met_when_the_agendas_row_is_there(agenda_rows):
     agenda_rows.append(dict(ROW))
     assert _receipt(PAYLOAD).get("done") == "met"
+
+
+@pytest.mark.parametrize("when, day, hour", [("mañana 10:00", 1, "10:00"), (f"{FAR}T17:00:00", None, "17:00")])
+def test_a_when_owes_the_row_the_card_reads_it_as(when, day, hour, agenda_rows):
+    """Measured on the sandbox: `{text, when: "mañana 10:00"}` landed (the card reads `when` as its day and hour,
+    `series.normalize`) and its receipt was `unverifiable`: the end state read `when` another way, so nothing was read."""
+    date = (dt.date.today() + dt.timedelta(days=day)).isoformat() if day else FAR
+    agenda_rows.append({"id": "j7", "title": "call the plumber", "date": date, "startTime": hour})
+    assert _receipt({"text": "call the plumber", "when": when}).get("done") == "met"
 
 
 def test_its_receipt_is_not_met_when_the_row_is_not_in_the_agenda(agenda_rows):

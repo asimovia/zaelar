@@ -1853,7 +1853,10 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 38   # same (13.251, Advisor re
 _PACKAGE_CEILINGS["widgets"] += 14          # same: what sounds counts the changes of his (`producers.moves`), never a notice's own pause
 _TOTAL_MAX += 52       # same, measured
 # 2026-12-01 (INI-042 H6, 4.724): a loose reminder asks for what it lacks — what, when or both, its two questions in the
-# language packs (`agenda/notice._ASKS`), never a placeholder — and owes its row in the agenda, rendered by the card's
-# `spec_call._the_notice` with the act's own readers: «set» is said from that row read back, never the scheduler's ok
-_PACKAGE_CEILINGS["widgets"] += 6
-_TOTAL_MAX += 22
+# language packs (`agenda/notice._ASKS`), never a placeholder (a «what» that is only the notice's own name, the pack's
+# `agenda.notice_names`, is none) — and owes its row in the agenda, rendered by the card's `spec_call._the_notice` with
+# the act's own readers: «set» is said from that row read back, never the scheduler's ok; and an act whose door ends on
+# its own question (`verdict: asked`) says it as is (`conversation/manager/act.py`)
+_PACKAGE_CEILINGS["widgets"] += 16
+_PACKAGE_CEILINGS["conversation"] += 2
+_TOTAL_MAX += 34

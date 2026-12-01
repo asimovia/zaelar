@@ -517,6 +517,7 @@
   "remind_prompt": "Recuérdale al operador: «{title}» el {date}.",
   "remind_prompt_at": "Recuérdale al operador: «{title}» el {date} a las {time}.",
   "notice_prompt": "Avisa al operador, es el recordatorio que te pidió: {what}",
+  "notice_names": ["recordatorio", "recordatorios", "aviso", "avisos", "alarma", "alerta", "nota", "recuerda", "recuérdame", "avísame"],
   "when": {
    "months": [
     "enero",
