@@ -110,6 +110,10 @@ def resolve(db: dict, payload: dict) -> tuple[list[dict], dict | None]:
         return [], {"ok": False, "error": "leave_group solo sale de grupos de 'whatsapp' o 'telegram'",
                     "missing": "platform"}
     pool = _group_chats(db, platform)
+    ids = [str(i) for i in payload.get("_chatIds") or []]     # the caller's own key: the screen leaves THE group in
+    if ids:                                                   # front of him, never every group that shares its name
+        found = [r for r in pool if str(r["chatId"]) in ids]
+        return (found, None) if len(found) == len(ids) else ([], {"ok": False, "error": "that chat is not one of his groups", "missing": "groups"})
     said = _names(payload.get("groups") or payload.get("group") or payload.get("name"), pool)
     if not said:
         return [], {"ok": False, "error": "leave_group necesita `groups`: los nombres de los grupos", "missing": "groups"}

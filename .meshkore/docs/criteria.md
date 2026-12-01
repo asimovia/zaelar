@@ -655,6 +655,13 @@ below is the first kind, or it names the mechanism that replaced the second.
  the directory, the memory or the archive; the brain reads the count, the admins and at most ten names of the page on
  screen. — since 2026-12-01 (V2-955 M5b) · nodes 4.725 · `widgets/mensajeria/groups.py`,
  `connectors/messaging/store/members.py`.
+- **CRIT-K61 · A group's invite link is a key.** It is read from the platform only when he asks to see it, and made
+ only where there is none and he asked. What is read waits in memory for the screen that asked and is answered only to
+ his own hand; the store, the view the widget is painted with, what the brain reads, the bus and the log learn that a
+ link exists, never the link, and it is never spoken. Ordering its revoke takes it off the screen at once. A question
+ the screen asks before what cannot be taken back is the act's own, built by the one builder. — since 2026-12-01
+ (V2-955 M5c-2) · nodes 4.727 · `widgets/mensajeria/group_info.py`, `connectors/messaging/link_box.py`,
+ `connectors/telegram/group_link.py`.
 - **CRIT-K60 · A group of his is changed by one act, and only what cannot be taken back asks.** Its name, its
  description, a member's role and its invite link revoked are ONE declared act for the screen and the voice. What is
  offered is what the platform declares (a role is a value of its list, never a field of the act), read by the one

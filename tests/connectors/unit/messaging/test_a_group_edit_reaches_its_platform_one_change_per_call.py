@@ -151,12 +151,14 @@ def test_the_bridge_opens_exactly_this_surface_of_a_group():
     assert "/group/invite/revoke" in pathlib.Path("connectors/whatsapp/bridge/VENDORED_FROM.md").read_text(encoding="utf-8")
     src = re.sub(r"//[^\n]*", "", raw)
     routes = set(re.findall(r"app\.(?:post|get)\('(/group[^']*)'", src))
-    assert routes == {"/group", "/group/participants", "/group/update", "/group/invite/revoke", "/group/leave"}, routes
+    assert routes == {"/group", "/group/participants", "/group/update", "/group/invite/:id", "/group/invite/revoke",
+                      "/group/leave"}, routes
     for closed in ("groupAcceptInvite", "groupGetInviteInfo", "groupAcceptInviteV4", "groupJoinApprovalMode",
-                   "groupRequestParticipants", "communityCreate", "groupInviteCode"):
+                   "groupRequestParticipants", "communityCreate"):
         assert closed not in src, closed                 # join by link, another group's link, communities: not opened
-    upd = src[src.index("app.post('/group/update'"):src.index("app.post('/group/invite/revoke'")]
+    upd = src[src.index("app.post('/group/update'"):src.index("app.get('/group/invite/:id'")]
     assert "given !== 1" in upd and "refusedStatus(err) === 403 ? 'not_admin'" in upd
+    assert src.count("groupInviteCode") == 1, "the code is read by ONE route, for one group of his"
     rev = src[src.index("app.post('/group/invite/revoke'"):src.index("app.post('/group/leave'")]
     assert "sock.groupRevokeInvite(jid)" in rev and "res.json({ id: jid, revoked: true })" in rev, "the new code is not returned"
     part = src[src.index("app.post('/group/participants'"):src.index("function refusedStatus")]

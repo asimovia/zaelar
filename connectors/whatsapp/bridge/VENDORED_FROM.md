@@ -56,6 +56,8 @@ y reaplicarlos tras un re-vendor. Parches actuales (INI-014):
    WhatsApp's «only admins» refusal is answered `403 {error: not_admin}` (`refusedStatus`). `GET /chat/:id` marks his
    own row among `members` (`me`, by his phone or LID: `isMine`, shared with `mayWrite`). Deliberately NOT added:
    joining by link or code, reading another group's link, anything in bulk, community endpoints.
+9. **A group's invite link, read** (V2-955 M5c) — `GET /group/invite/:id` (`sock.groupInviteCode`), asked only when
+   he asks to see the link of ONE group of his. No lookup by code, no join.
 
 ## Re-vendoring (adoptar mejoras de upstream)
 

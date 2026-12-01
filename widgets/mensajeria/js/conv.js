@@ -10,6 +10,7 @@ import { linkify, mediaBlock, isBareMediaLabel, displayBody } from "./media.js";
 import { carry, composer, dispatch, editAgain } from "./composer.js";
 import { bubbles } from "./pending.js";
 import { filesPane, membersPane } from "./group.js";
+import { infoPane } from "./groupinfo.js";
 
 // What each conversation last showed, kept for the next tap on its row: it paints at once from here, the card's
 // answer only fills in what is new (V2-955 M3, «a tap never waits for the server»).
@@ -103,6 +104,7 @@ function header(data, ctx, pane, meta, active, conv){
   hd.appendChild(avatar(name, meta && meta.photo, conv ? conv.kind : (meta && meta.isGroup ? "group" : "person")));
   const t = hd.appendChild(el("div", "t"));
   t.appendChild(el("b", "thdname", name || (PLAT[active.platform] || {}).label || tt("chat", null, "Chat")));
+  if(data.group){ t.style.cursor = "pointer"; t.onclick = () => ctx.action("open", {tab: data.group.tab === "info" ? "chat" : "info"}); }   // the header opens its Info
   const sub = t.appendChild(el("small"));
   const plats = (meta && meta.platforms) || [active.platform];
   plats.forEach((p, i) => { if(i) sub.appendChild(document.createTextNode(" · ")); sub.appendChild(brand(p));
@@ -114,7 +116,8 @@ function header(data, ctx, pane, meta, active, conv){
     const items = [["checks", tt("mark_read", null, "Marcar como leído"), () => ctx.action("readchat", {})],
                    ["mailOpen", tt("mark_unread", null, "Marcar como no leído"), () => ctx.action("unread", {})],
                    ["bellOff", tt("hide_chat", null, "Silenciar este chat"), () => ctx.action("hide", {})]];
-    if(data.group) items.unshift(["users", tt("tab_members", null, "Miembros"), () => ctx.action("open", {tab: "members"})],
+    if(data.group) items.unshift(["gear", tt("tab_info", null, "Info del grupo"), () => ctx.action("open", {tab: "info"})],
+                                 ["users", tt("tab_members", null, "Miembros"), () => ctx.action("open", {tab: "members"})],
                                  ["file", tt("tab_files", null, "Archivos"), () => ctx.action("open", {tab: "files"})]);
     menu(pane, {x: e.clientX - 200, y: e.clientY + 10}, items);
   };
@@ -127,7 +130,10 @@ export function convPane(pane, data, ctx, conv){
   pane.textContent = "";
   pane.appendChild(header(data, ctx, pane, meta, active, conv));
   const g = data.group;
-  if(g && g.tab === "members"){ pane.appendChild(membersPane(g, ctx)); return; }
+  if(g && g.tab === "members"){
+    pane.appendChild(membersPane(g, {...ctx, menu: (e, items) => menu(pane, {x: e.clientX - 200, y: e.clientY + 10}, items)})); return;
+  }
+  if(g && g.tab === "info"){ pane.appendChild(infoPane(g, ctx, pane)); return; }
   if(g && g.tab === "files"){ pane.appendChild(filesPane(g)); return; }
   const list = pane.appendChild(el("div", "mxmsgs"));
   list.dataset.scrollKey = "thread:" + (meta.key || active.platform + ":" + active.chatId); list.dataset.open = "bottom";

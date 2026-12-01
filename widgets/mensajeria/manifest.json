@@ -118,9 +118,10 @@
         "name": "string opcional (nombre del chat/persona tal como aparece)",
         "n": "int opcional (número del chat en la lista)",
         "platform": "whatsapp | telegram | email — SOLO si él nombra el canal",
-        "tab": "opcional, solo en un GRUPO: chat | members | files («enséñame los miembros del grupo» = members; sin `name` ni `n`, cambia la pestaña del grupo abierto)",
+        "tab": "opcional, solo en un GRUPO: chat | members | files | info («enséñame los miembros del grupo» = members; «la info del grupo» = info; sin `name` ni `n`, cambia la pestaña del grupo abierto)",
         "search": "opcional, con tab members: busca un miembro por nombre, teléfono o usuario («busca a Marta en el grupo»); vacío quita la búsqueda",
-        "more": "opcional, con tab members: true = enseña la página siguiente de miembros"
+        "more": "opcional, con tab members: true = enseña la página siguiente de miembros",
+        "link": "opcional, con tab info: 'show' = enseña EN SU PANTALLA el enlace de invitación del grupo (nunca se dice en voz ni se escribe); 'create' = crea uno si no tiene"
       },
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},
                             {"widget": "mensajeria", "field": "report.thread_open", "has": "{platform?}"}]},

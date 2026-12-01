@@ -12,6 +12,7 @@
 import time
 
 from . import chatlist as _cl
+from . import group_info as _info
 
 #: Members are asked again at most this often while the group is open (an add or a leave shows within it).
 MEMBERS_REFRESH_S = 120
@@ -21,7 +22,7 @@ PAGE = 50
 SAID = 10
 #: A file is a message carrying media that is not a voice note (a voice note is talk, not a file).
 _NOT_FILES = ("ptt",)
-TABS = ("chat", "members", "files")
+TABS = ("chat", "members", "files", "info")      # `info`: what it is and what he may change (`group_info`)
 
 
 def tab_of(active: dict | None) -> str:
@@ -188,7 +189,7 @@ def model(db: dict, active: dict | None, messages: list, meta: dict | None = Non
     row = _cl.row(db, platform, cid) or {}
     th = (db.get("threads") or {}).get(f"{platform}|{cid}") or {}
     return {"id": cid, "platform": platform, "name": row.get("name") or th.get("name") or cid.split("@")[0],
-            "tab": tab_of(active), **members_view(row, active, platform),
+            "tab": tab_of(active), **members_view(row, active, platform), **_info.view(row, platform, cid), "edit": _info.last_edit(db, platform, cid),
             "messages": messages, "files": _files(messages)}
 
 
@@ -215,5 +216,7 @@ def describe(g: dict) -> str:
                    + f": {', '.join(_who(m) for m in admins + rest)}{cap}; se puede buscar un miembro (`open` con `search`)")
     else:
         members = (f"miembros: pidiéndoselos a {g['platform']}" if g.get("members_loading") else "miembros: aún no los tengo")
+    members += {True: "; él es admin", False: "; él NO es admin"}.get(g.get("me_admin"), "")
+    members += "; tiene enlace de invitación (se ve en su pantalla Info, nunca se dice)" if g.get("has_link") or g.get("link_ready") else ""
     return (f"EN PANTALLA está el GRUPO «{g['name']}» de {g['platform']} (pestaña {g['tab']}); {members}; "
             f"{len(g['messages'])} mensajes guardados, {len(g['files'])} archivos.")

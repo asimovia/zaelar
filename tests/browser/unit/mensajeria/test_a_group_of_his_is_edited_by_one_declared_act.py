@@ -301,10 +301,13 @@ def test_the_echo_settles_the_order_and_the_row_shows_the_change(box):
     assert next(r for r in db["outbox"] if r["ref"] == ref)["state"] == "sent"
 
 
-def test_a_description_is_cleared_by_an_empty_one():
+def test_a_description_is_cleared_by_an_empty_one(box):
     from connectors.messaging.store import sync
-    src = pathlib.Path(sync.__file__).read_text()
-    assert '"description")' in src and 'k != "description"' in src
+    sync.add_chats("whatsapp", {"chats": [{"chatId": WA_TRIP, "kind": "group", "description": "plans"}]})
+    assert box.load_db()["chat_index"]["whatsapp"]["rows"][WA_TRIP]["description"] == "plans"
+    sync.add_chats("whatsapp", {"chats": [{"chatId": WA_TRIP, "kind": "group", "description": "", "name": ""}]})
+    row = box.load_db()["chat_index"]["whatsapp"]["rows"][WA_TRIP]
+    assert row["description"] == "" and row["name"] == "w_trip", "an empty name is no name; an empty description clears"
 
 
 def test_the_words_he_hears_are_in_both_language_packs():

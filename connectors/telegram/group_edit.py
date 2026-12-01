@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from loguru import logger
 
-from connectors.messaging import ingest
+from connectors.messaging import ingest, link_box
 
 #: Telegram's own errors that mean «only its admins may do this» (its error classes, by name).
 NOT_ADMIN = ("ChatAdminRequiredError", "RightForbiddenError")
@@ -87,6 +87,7 @@ async def edit(order: dict, client, refresh=None) -> None:
                 ingest.publish_send_failed(order, "that group has no invite link", ingest.NO_LINK)
                 return
             await _do(client(messages.EditExportedChatInviteRequest(peer=group, link=link, revoked=True)))
+            link_box.drop("telegram", cid)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Telegram: the group {name} was not changed: {type(e).__name__}")
         kind = type(e).__name__

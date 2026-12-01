@@ -1885,3 +1885,6 @@ _PACKAGE_CEILINGS["widgets"] += 182      # 2026-12-01 (V2-955 M5c-1, 4.726): a g
 _PACKAGE_CEILINGS["connectors"] += 172   # same: each connector applies one change per call and echoes the row (`telegram/group_edit.py`, `whatsapp/service/group_edit.py`, new), the client's two calls, the declared reasons
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 3   # same: the prefix reads the classes an act's call may be instead (`consent_refines`), so a refined class is not told held
 _TOTAL_MAX += 361      # same, measured (nucleo +7: the two event types, the prefix)
+_PACKAGE_CEILINGS["widgets"] += 139      # 2026-12-01 (V2-955 M5c-2, 4.727): a group's Info face (`mensajeria/group_info.py`, new: what the platform declares, the dated admin fact, his last change's outcome, the link asked on request and answered to his hand, the act's own question); a member named by its page id (`group_edit._held`)
+_PACKAGE_CEILINGS["connectors"] += 99    # same: the link is READ for the screen that asked (`telegram/group_link.py`, new; WhatsApp `group_edit.link` + the client's call) and held in memory only (`messaging/link_box.py`, new)
+_TOTAL_MAX += 238      # same, measured

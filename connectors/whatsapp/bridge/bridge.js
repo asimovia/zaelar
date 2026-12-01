@@ -1088,6 +1088,23 @@ app.post('/group/update', async (req, res) => {
   }
 });
 
+// ZAELAR-PATCH (group link, V2-955 M5c): the invite code of ONE group of his, read only when he asks to see it.
+// Nothing else reads or follows a link: no lookup by code, no join.
+app.get('/group/invite/:id', async (req, res) => {
+  if (!sock || connectionState !== 'connected') {
+    return res.status(503).json({ error: 'Not connected to WhatsApp' });
+  }
+  const jid = String(req.params.id || '');
+  if (!jid.endsWith('@g.us')) {
+    return res.status(400).json({ error: 'a group id (…@g.us) is required' });
+  }
+  try {
+    res.json({ id: jid, code: await sock.groupInviteCode(jid) });
+  } catch (err) {
+    res.status(refusedStatus(err)).json({ error: refusedStatus(err) === 403 ? 'not_admin' : err.message });
+  }
+});
+
 // The old link stops working. The new code WhatsApp answers with is not returned: a link is read only when asked for.
 app.post('/group/invite/revoke', async (req, res) => {
   if (!sock || connectionState !== 'connected') {

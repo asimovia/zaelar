@@ -5,6 +5,8 @@
 import { tt } from "./state.js";
 import { el } from "./dom.js";
 import { fmtWhen, mediaBlock } from "./media.js";
+import { icon } from "./glyph.js";
+import { memberActions } from "./groupinfo.js";
 
 // One entry per platform screen: adding a platform's group screen is one entry here.
 const SCREEN = {
@@ -19,7 +21,7 @@ const SCREEN = {
 };
 const screenOf = p => SCREEN[p] || SCREEN.whatsapp;
 
-export const TABS = [["chat", "Chat"], ["members", "Miembros"], ["files", "Archivos"]];
+export const TABS = [["chat", "Chat"], ["members", "Miembros"], ["files", "Archivos"], ["info", "Info"]];
 
 // The tab strip: a click is the same `open {tab}` a voice order sends, so both land on one server state.
 export function groupTabs(group, ctx){
@@ -62,6 +64,12 @@ function memberRow(m, sc){
   if(m.me) row.appendChild(el("span", "gadm gme", tt("member_you", null, "tú")));
   const adm = sc.admin(m.admin);
   if(adm) row.appendChild(el("span", "gadm", adm));
+  const items = sc.more ? sc.more(m) : [];        // what he may do to this member (`groupinfo.memberActions`)
+  if(items.length){
+    const b = row.appendChild(el("button", "gmore2")); b.appendChild(icon("more"));
+    b.setAttribute("aria-label", tt("member_actions", {name}, "Acciones para {name}"));
+    b.onclick = e => sc.menu(e, items);
+  }
   return row;
 }
 
@@ -106,7 +114,8 @@ function paintMembers(body, g, ctx){
   if(g.members_cap) say("ghead", tt("members_cap", {platform: label(g.platform), cap: count(g.members_cap), total: count(total)},
     "{platform} solo deja listar {cap} de {total}"));
   if(g.members_beyond) say("ghead", tt("members_beyond", {n: count(g.members_beyond)}, "{n} más no están en esta lista"));
-  drawRows(body, g.members, screenOf(g.platform));
+  const more = memberActions(g, ctx);
+  drawRows(body, g.members, more && ctx.menu ? {...screenOf(g.platform), more, menu: ctx.menu} : screenOf(g.platform));
   if(g.members_state === "loading") say("ghead", tt("members_loading", null, "Pidiendo los miembros…"));
   if(g.members_more){
     const b = body.appendChild(el("button", "gmore", tt("members_more", null, "Cargar más")));

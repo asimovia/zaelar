@@ -235,6 +235,10 @@ async def _drain_chats() -> None:
         return
     import datetime as _dt
     for order in _svc._chats_inbox.drain():
+        if order.get("link"):                      # the group's invite link, asked for by his Info screen
+            from connectors.telegram import group_link
+            await group_link.read(order, _svc._client)
+            continue
         if order.get("chatId"):                    # one chat's info screen (its members), not a page of the list
             await _chat_info(str(order["chatId"]), order.get("members"))
             continue
