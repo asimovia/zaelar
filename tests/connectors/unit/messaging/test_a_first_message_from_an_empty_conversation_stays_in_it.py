@@ -130,6 +130,25 @@ def test_disarmed_without_the_pointer_following_its_receipt_he_is_left_looking_a
     assert str(view["active_chat"]["chatId"]) == "@w_ana" and view["active_items"] == []
 
 
+def test_left_before_the_receipt_came_the_message_is_one_row_of_his_list_and_nothing_is_reopened(card, monkeypatch):
+    pytest.importorskip("telethon")
+    from connectors.telegram import service as tg
+    orders = _open_and_send(card, monkeypatch, "telegram", "@w_ana")
+    card.apply_action("close", {})
+
+    class _Client:
+        async def send_message(self, peer, text, **kw):
+            return type("S", (), {"id": 7, "chat_id": 5550001, "date": None})()
+    monkeypatch.setattr(tg, "_client", _Client())
+    monkeypatch.setattr(tg, "_send_inbox", _Inbox(orders))
+    asyncio.run(tg._drain_sends())
+    view = card.view_data()
+    assert view.get("active_chat") is None, "he left: nothing is opened for him"
+    assert len(view["inbox"]) == 1 and any(str(h["chatId"]) == "5550001" for h in view["inbox"][0]["chats"]), view["inbox"]
+    th = card.load_db()["threads"]["telegram|5550001"]
+    assert [m.get("body") for m in th["msgs"]] == ["hola w_ana"] and [r["state"] for r in card.load_db()["outbox"]] == ["sent"]
+
+
 def test_a_person_whose_chat_id_is_known_is_written_by_that_id(card, monkeypatch):
     monkeypatch.setattr(card._outbound, "resolve_target", lambda p, **k: {
         "ok": True, "platform": "telegram", "to": "@w_ana", "chatId": "5550001", "name": "w_ana", "contactId": "c1"})

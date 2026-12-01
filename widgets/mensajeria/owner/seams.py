@@ -55,7 +55,9 @@ def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False) -> None:
 def _repoint_fresh(ev: dict) -> None:
     """He wrote from a conversation opened EMPTY (`active_chat.fresh`) whose key was an address; the platform's
     receipt of that send names the chat by its own id. The pointer follows it — the same conversation, now by its
-    real key — so what he sent and what comes back are in front of him, and the list has ONE row. Never raises."""
+    real key — so what he sent and what comes back are in front of him, and the list has ONE row. Only while that
+    empty conversation is STILL the one open: if he left before the receipt came there is nothing to re-point, on
+    purpose — the message then shows in its own row of the list, by the real key. Never raises."""
     try:
         with msgstore.mutating():
             db = msgstore.load()
