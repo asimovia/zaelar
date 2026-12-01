@@ -164,8 +164,11 @@ def seen(base):
             pg.wait_for_timeout(2500)
             pg.evaluate("() => document.querySelectorAll('.boot-ovl, .lang-onb, .lang-onb-veil, .zv').forEach(e=>e.remove())")
             assert pg.evaluate(SPY)
+        # Nothing is pushed before BOTH screens hold their stream: an event emitted earlier reaches no screen (the
+        # stream carries no history here), and every later read would be of a screen that never heard it.
         out["registered"] = _wait(lambda: sum(1 for x in _get(base, "/__screens") if x["streams"]) >= 2
-                                  and _get(base, "/__screens")) or _get(base, "/__screens")
+                                  and _get(base, "/__screens"), budget_s=40.0)
+        assert out["registered"], f"a screen never opened its event stream: {_get(base, '/__screens')}"
 
         # 1 · the desktop asks for a document: a desktop turn, then the card
         _post(base, "/__emit", {"kind": "transcript", "label": "final", "text": "open the document", "role": "user",
