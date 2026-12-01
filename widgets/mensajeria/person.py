@@ -47,7 +47,9 @@ def target(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
     d, p = _data(), dict(payload or {})
     if p.get("_memberId"):
         return _member(db, str(p["_memberId"]))
-    t = d._outbound.resolve_target({"contact": p.get("contact"), "channel": p.get("platform") or p.get("channel") or ""},
+    t = d._outbound.resolve_target({"contact": p.get("contact") or p.get("_contactId"),      # `_contactId`: the row he chose
+                                    "channel": p.get("platform") or p.get("channel") or "",   # in «Nuevo chat», never a name read again
+                                    **({"contact_id": str(p["_contactId"])} if p.get("_contactId") else {})},
                                    sending=False)       # the read half: no message, and no ask of a send left behind
     if not t.get("ok"):
         return None, {**t, "ok": False, "message": str(t.get("message") or t.get("error") or "")}

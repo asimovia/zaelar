@@ -195,6 +195,12 @@ def closest_first(people: list[dict]) -> list[dict]:
     return [c for lv, _t, c in sorted((r for r in ranked if r[0]), key=lambda r: (-r[0], -r[1]))]
 
 
+def people() -> list[dict]:
+    """Everyone who may be a candidate, closest first — the directory's own list, for a caller that offers him his
+    people to choose from (never-candidates out, as everywhere)."""
+    return closest_first(_contacts())
+
+
 def channels(contact: dict) -> list[dict]:
     """Every channel this contact has, stored ones first and the derived email last (see the module note)."""
     out = [dict(ch) for ch in (contact.get("channels") or []) if str(ch.get("platform") or "").strip()]

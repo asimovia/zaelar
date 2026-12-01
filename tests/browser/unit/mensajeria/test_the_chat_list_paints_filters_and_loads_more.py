@@ -125,27 +125,32 @@ def _mount_with_upload(page, data):
                               upload: async (file) => ({name: 'up_x1_' + file.name, url: '/widgets/mensajeria/asset/up_x1_' + file.name,
                                                         type: 'image', original: file.name}),
                               top: () => {}, openConnector: () => {}, running: true };
-             mod.render(document.getElementById('w'), data, window.__ctx);
+             window.__paint = d => mod.render(document.getElementById('w'), d, window.__ctx);
+             window.__paint(data);
            }""",
         [page._hb_url, data])
 
 
 def test_new_chat_and_new_group_use_the_same_doors_as_the_voice(page):
+    """The pencil opens «Nuevo chat» by the declared act (`show_view {new}`, V2-955 M5c-2c-2); a row of the face it is
+    then painted with opens that person (`open`, by the row); «Nuevo grupo» leaves the face for the group form."""
     _mount_with_upload(page, _data(_ROWS))
     page.locator("[aria-label='Nuevo chat']:visible").first.click()   # the new-chat pencil (V2-955 M3)
-    page.locator(".newform input").first.fill("Marta")
-    page.locator(".newform textarea").fill("¿comemos?")
-    page.locator(".newform .bt-primary").click()
     page.wait_for_function("window.__calls.length >= 1")
-    assert page.evaluate("window.__calls")[-1] == ["send_to", {"contact": "Marta", "channel": "telegram",
-                                                               "text": "¿comemos?", "files": []}]
-    page.locator("[aria-label='Nuevo chat']:visible").first.click()     # the sent form closed: the pencil again
-    page.locator(".mxtab[aria-label='Nuevo grupo']").click()
+    assert page.evaluate("window.__calls")[-1] == ["show_view", {"new": "chat"}]
+    face = {"mode": "chat", "q": "", "total": 1, "matched": None, "more": False, "unreachable": 0,
+            "rows": [{"id": "c1", "name": "Marta", "platforms": ["telegram"], "sub": "@w_marta"}]}
+    page.evaluate("d => window.__paint(d)", {**_data(_ROWS), "new_chat": face})
+    page.locator(".mxrows .mxrow").first.click()
+    assert page.evaluate("window.__calls")[-1] == ["open", {"_contactId": "c1"}]
+    page.locator(".mxnewgrp").click()
+    assert page.evaluate("window.__calls")[-1] == ["show_view", {"new": ""}]
+    page.evaluate("d => window.__paint(d)", _data(_ROWS))             # the face is left: the list again, on the group form
     inputs = page.locator(".newform input")
     inputs.nth(0).fill("Viaje")
     inputs.nth(1).fill("Ana, Luis")
     page.locator(".newform .bt-primary").click()
-    page.wait_for_function("window.__calls.length >= 2")
+    page.wait_for_function("window.__calls.some(c => c[0] === 'create_group')")
     assert page.evaluate("window.__calls")[-1] == ["create_group", {"platform": "telegram", "name": "Viaje",
                                                                     "members": ["Ana", "Luis"], "text": "", "files": []}]
 

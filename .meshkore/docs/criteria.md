@@ -655,6 +655,12 @@ below is the first kind, or it names the mechanism that replaced the second.
  the directory, the memory or the archive; the brain reads the count, the admins and at most ten names of the page on
  screen. — since 2026-12-01 (V2-955 M5b) · nodes 4.725 · `widgets/mensajeria/groups.py`,
  `connectors/messaging/store/members.py`.
+- **CRIT-K64 · His people are offered from the directory, a page at a time.** A list he chooses a person from is the
+ directory's own, closest first, searched on the server; it shows who he can be written to now and says how many he
+ cannot, as a number. Choosing is the act that already opens a conversation, by the row chosen. What tells two
+ namesakes apart may be on his screen; what the brain reads of that list is that it is open, how many and what he
+ searches — never a person's row. — since 2026-12-01 (V2-955 M5c-2c-2) · nodes 4.730 · `widgets/mensajeria/picker.py`,
+ `widgets/directory.py`.
 - **CRIT-K63 · A conversation that does not exist yet opens empty and leaves nothing.** Opening a person is the same
  act whether or not he has ever written to them; who it is and by which channel is read by the door every send uses.
  An empty conversation is only what he is looking at: it makes no thread, no row of his list and no archive entry

@@ -34,6 +34,10 @@ def view_of(payload: dict, db: dict) -> tuple[str, str | None, str | None]:
 
 def _a_show_view(action, payload) -> dict:
     db = _d.load_db()
+    from .. import picker
+    if "new" in payload or (picker.state(db) and ("search" in payload or payload.get("more") is True)):
+        return picker.act(db, payload)          # «Nuevo chat»: his contacts as a face of the list
+    db.pop("picker", None)                       # any other list view leaves it
     platform, kind, why = view_of(payload, db)
     if why:
         return {"ok": False, "error": why}
@@ -141,8 +145,9 @@ def row_at(db: dict, n):
 def _a_open(action, payload) -> dict:
     n, name = _d._open_ref(payload)
     db = _d.load_db()
-    if payload.get("contact") or payload.get("_memberId"):      # a PERSON, with or without a conversation yet
+    if payload.get("contact") or payload.get("_memberId") or payload.get("_contactId"):   # a PERSON, with or without a conversation yet
         from .. import person
+        db.pop("picker", None)              # chosen from «Nuevo chat», or by name: the list's face is left
         return person.open_person(db, payload, _open_chat)
     tab = str(payload.get("tab") or "").strip().lower()
     if tab and tab not in _gr.TABS:
