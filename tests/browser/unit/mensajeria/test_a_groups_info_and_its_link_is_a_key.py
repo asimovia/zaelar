@@ -62,7 +62,8 @@ def _answered(md, **fields):
 def test_info_is_a_face_of_the_open_group_with_what_the_platform_declares(box):
     r = box.apply_action("open", {"tab": "info"})
     g = r["group"]
-    assert g["tab"] == "info" and g["can"] == {"rename": True, "describe": True, "link": True, "roles": ["admin", "member"]}
+    from widgets.messages import abilities
+    assert g["tab"] == "info" and g["can"] == abilities.of("telegram")["group"] and g["can"]["admin_only"] == ["roles", "revoke_link"]
     assert g["me_admin"] is None and g["has_link"] is None and g["link_ready"] is False and "link" not in g
     assert box.load_db()["pending_chats"][-1] == {"platform": "telegram", "chatId": TG}, "who he is in it, asked fresh"
     db = box.load_db()
@@ -236,6 +237,20 @@ def test_leaving_from_the_screen_leaves_the_group_in_front_of_him_and_not_its_na
     mine, no = leave.resolve(box.load_db(), {"groups": ["t_trip"], "_chatIds": [TG]})
     assert no is None and [r["chatId"] for r in mine] == [TG]
     assert leave.resolve(box.load_db(), {"groups": ["t_trip"], "_chatIds": ["5550001"]})[1]["ok"] is False
+
+
+def test_what_the_widget_reports_it_shows_cannot_carry_the_link():
+    """The card tells the server what it shows (the state line, the session replay) through DECLARED fields only: a
+    face, two tabs, a folder and the open chat's name — none is the link, and the client fills them from the header."""
+    man = json.loads((pathlib.Path(__file__).parents[4] / "widgets" / "mensajeria" / "manifest.json").read_text())
+    assert set(man["state"]["report"]) == {"thread_open", "screen", "kind", "platform", "folder"}
+    js = (pathlib.Path(__file__).parents[4] / "widgets" / "mensajeria" / "widget.js").read_text()
+    assert "ctx.state({thread_open, screen, kind, platform, folder}" in js and "gilnk" not in js
+    from widgets.mensajeria import data as md
+    link_box.put("telegram", TG, SECRET)
+    said = md.facts({"platform": "telegram", "chat": {"platform": "telegram", "chatId": TG}}, {}, {"threads": {}})
+    assert "secretKey" not in json.dumps(said)
+    link_box.drop("telegram", TG)
 
 
 # ── the question the screen asks is the act's own ───────────────────────────────────────────────────────────────

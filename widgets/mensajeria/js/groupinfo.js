@@ -13,11 +13,13 @@ import { tt } from "./state.js";
 import { el } from "./dom.js";
 import { icon } from "./glyph.js";
 
-const POLL_MS = 900, POLL_MAX = 12;
+const LINK_WAIT_MS = 45000;           // ONE wait for the platform's answer; past it: «could not read» and a retry
 const HOLD = {};          // per group: what he just changed, until the server's `edit` settles it
 const LINK = {};          // per group: {state, link, code} — memory of this page only
 const keyOf = g => g.platform + ":" + g.id;
-const mayAdmin = g => g.me_admin !== false;                 // not known is not «no»
+// A control is withheld only for a change the platform DECLARES admin-only (`can.admin_only`) when he is KNOWN not to
+// be an admin. Not known is not «no», and a name or a description is every member's unless the platform says otherwise.
+const may = (g, change) => !(g.me_admin === false && ((g.can && g.can.admin_only) || []).includes(change));
 const label = p => p ? p[0].toUpperCase() + p.slice(1) : "";
 const again = ctx => { if(ctx.action) ctx.action("open", {tab: "info"}); };
 
@@ -48,7 +50,7 @@ export function askThen(run, pane, ctx, name, payload, yes){
 // What a member's ⋮ offers on the Members face: the role the platform declares he can be given, for who is not himself.
 export function memberActions(g, ctx){
   const roles = (g.can && g.can.roles) || [];
-  if(!roles.length || !mayAdmin(g) || !ctx || !ctx.action) return null;
+  if(!roles.length || !may(g, "roles") || !ctx || !ctx.action) return null;
   return m => {
     if(m.me || m.admin === "owner") return [];
     const to = m.admin ? "member" : "admin";
@@ -96,22 +98,30 @@ function settle(g){
 
 function linkBox(sec, g, ctx, pane){
   const k = keyOf(g), st = LINK[k] || {};
-  sec.textContent = "";
+  sec.textContent = ""; sec.dataset.link = k;
   sec.appendChild(el("h4", "gih", tt("group_link", null, "Enlace de invitación")));
-  const ask = (want, n) => act(ctx, "open", {tab: "info", link: want}).then(res => {
-    const f = res && res.group_link; if(!f || f.id !== g.id) return;
-    LINK[k] = f;
-    if(f.state === "asking" && (n || 0) < POLL_MAX) setTimeout(() => { if(sec.isConnected) ask(want, (n || 0) + 1); }, POLL_MS);
-    else if(f.state === "asking") LINK[k] = {state: "failed", code: "timeout"};
-    if(sec.isConnected) linkBox(sec, g, ctx, pane);
+  const paint = () => { const live = document.querySelector('.gisec[data-link="' + CSS.escape(k) + '"]'); if(live) linkBox(live, g, ctx, pane); };
+  // One ask is one act; its answer is the link's face. No timer asks again: the connector's answer moves the row's
+  // `link_at`, the card is painted with it, and THAT notice asks once more (below).
+  const ask = want => act(ctx, "open", {tab: "info", link: want}).then(res => {
+    const f = res && res.group_link, was = LINK[k] || {};
+    if(!f || f.id !== g.id) return;
+    if(f.state !== "asking") clearTimeout(was.timer);
+    LINK[k] = f.state === "asking" ? {...was, state: "asking", want} : f;
+    paint();
   });
-  const start = want => { LINK[k] = {state: "asking"}; linkBox(sec, g, ctx, pane); ask(want); };
+  const start = want => {
+    clearTimeout(st.timer);
+    const timer = setTimeout(() => { if((LINK[k] || {}).state === "asking"){ LINK[k] = {state: "failed", code: "timeout", want}; paint(); } }, LINK_WAIT_MS);
+    LINK[k] = {state: "asking", want, at: g.link_at || 0, timer};
+    linkBox(sec, g, ctx, pane); ask(want);
+  };
   if(st.state === "ready" && st.link){
     const a = sec.appendChild(el("div", "gilnk", st.link)); a.setAttribute("aria-label", tt("group_link", null, "Enlace de invitación"));
     const row = sec.appendChild(el("div", "girow"));
     const copy = row.appendChild(el("button", "gibtn", tt("copy", null, "Copiar")));
     copy.onclick = () => { try{ navigator.clipboard.writeText(st.link); copy.textContent = tt("copied", null, "Copiado"); }catch(_){} };
-    if(mayAdmin(g)){
+    if(may(g, "revoke_link")){
       const rv = row.appendChild(el("button", "gibtn red", tt("link_revoke", null, "Revocar…")));
       const payload = {group: g.name, _chatId: g.id, platform: g.platform, revoke_link: true};
       // his yes: the link leaves this page's memory first, then the act (whose answer paints the face again)
@@ -119,18 +129,22 @@ function linkBox(sec, g, ctx, pane){
     }
     return;
   }
-  if(st.state === "asking"){ sec.appendChild(el("p", "gisub", tt("link_asking", {platform: label(g.platform)}, "Pidiéndoselo a {platform}…"))); return; }
+  if(st.state === "asking"){
+    sec.appendChild(el("p", "gisub", tt("link_asking", {platform: label(g.platform)}, "Pidiéndoselo a {platform}…")));
+    if((g.link_at || 0) !== st.at && !st.again){ st.again = true; ask(st.want); }      // the row's notice: once
+    return;
+  }
   if(st.state === "none" || (g.has_link === false && !st.state)){
     sec.appendChild(el("p", "gisub", tt("link_none", null, "Este grupo no tiene enlace de invitación")));
-    if(mayAdmin(g)) sec.appendChild(el("button", "gibtn", tt("link_create", null, "Crear enlace"))).onclick = () => start("create");
+    if(may(g, "revoke_link")) sec.appendChild(el("button", "gibtn", tt("link_create", null, "Crear enlace"))).onclick = () => start("create");
     return;
   }
   if(st.state === "failed"){
     const why = sec.appendChild(el("p", "gisub girisk", st.code === "not_admin" ? tt("link_only_admins", null, "Solo los admins del grupo pueden ver su enlace")
-      : tt("link_failed", {platform: label(g.platform)}, "{platform} no ha dado el enlace")));
+      : tt("link_unread", null, "No se pudo leer el enlace")));
     why.setAttribute("role", "alert");
   }
-  sec.appendChild(el("button", "gibtn", tt("link_show", null, "Ver enlace"))).onclick = () => start("show");
+  sec.appendChild(el("button", "gibtn", st.state === "failed" ? tt("retry", null, "Reintentar") : tt("link_show", null, "Ver enlace"))).onclick = () => start(st.want || "show");
   if(g.link_ready && !st.state) start("show");        // asked for by voice: it is his own screen that shows it
 }
 
@@ -146,7 +160,7 @@ export function infoPane(group, ctx, pane){
   top.appendChild(el("span", "gava gibig", (name || "?").trim().slice(0, 1).toUpperCase()));
   const title = top.appendChild(el("div", "giname"));
   title.appendChild(el("b", null, name));
-  if(can.rename && mayAdmin(g)){
+  if(can.rename && may(g, "name")){
     const pen = title.appendChild(el("button", "mxib")); pen.appendChild(icon("pen"));
     pen.title = tt("group_rename", null, "Cambiar el nombre"); pen.setAttribute("aria-label", pen.title);
     pen.onclick = () => editable(title, g, ctx, "name", name, tt("group_name", null, "Nombre del grupo"), false);
@@ -161,13 +175,12 @@ export function infoPane(group, ctx, pane){
     const sec = box.appendChild(el("div", "gisec"));
     sec.appendChild(el("h4", "gih", tt("group_description", null, "Descripción")));
     const text = held.description != null ? held.description : (g.description || "");
-    const mine = can.describe && mayAdmin(g);
+    const mine = can.describe && may(g, "description");
     const d = sec.appendChild(el(mine ? "button" : "p", "gidesc" + (text ? "" : " none"),
       text || (mine ? tt("group_description_add", null, "Añadir una descripción") : "")));
     if(mine) d.onclick = () => editable(d, g, ctx, "description", text, tt("group_description", null, "Descripción"), true);
   }
   if(can.link) linkBox(box.appendChild(el("div", "gisec")), g, ctx, pane || box);
-  if(g.me_admin === false) box.appendChild(el("p", "gisub", tt("group_not_admin_note", null, "Solo sus admins pueden cambiar este grupo")));
 
   const end = box.appendChild(el("div", "gisec"));
   const mute = end.appendChild(el("button", "giact")); mute.append(icon("bellOff"), document.createTextNode(tt("hide_chat", null, "Silenciar este chat")));

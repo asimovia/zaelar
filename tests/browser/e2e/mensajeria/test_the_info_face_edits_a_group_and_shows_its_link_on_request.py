@@ -25,7 +25,7 @@ SECRET = "https://t.me/+w_Zq9secretKey"
 _HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>body{margin:0}#host{width:100%}</style></head><body><div id="host"></div></body></html>"""
 _DRAW = """async () => {
-  const ctx = {top: () => {}, action: async (n, p) => {
+  const ctx = {top: () => {}, state: async s => window.__state(JSON.stringify(s)), action: async (n, p) => {
     const r = await window.__act(n, p);
     if (!(r && (r.group_link || r.group_ask || r.group_members)) || r.group) await window.__draw();
     return r; }};
@@ -70,7 +70,7 @@ def _members(me_admin: str):
     msgstore.add_chats(TG, {"chats": [{"chatId": CID, "kind": "group", "members": people}], "chatId": CID})
 
 
-def _run(steps, width=375, height=812):
+def _run(steps, width=375, height=812, clock=False):
     acts: list = []
     refusals: list = []
 
@@ -91,6 +91,7 @@ def _run(steps, width=375, height=812):
             lane._lane.reset(token)
 
     views: list = []
+    reports: list = []
 
     def view():
         views.append(json.dumps(data.view_data(), default=str))
@@ -108,15 +109,20 @@ def _run(steps, width=375, height=812):
                 await route.fulfill(status=200, content_type="text/html", body=_HTML)
             await pg.route("http://zaelar.test/", _page)
             await pg.goto("http://zaelar.test/")
+            if clock:
+                await pg.clock.install()
             await widget_client.mount(pg, "mensajeria")
             await pg.expose_function("__act", act)
             await pg.expose_function("__view", view)
+            await pg.expose_function("__state", lambda s: reports.append(s))
             await pg.evaluate(_DRAW)
             out = await steps(pg, acts)
             out["errors"] = errors + [f"refused at the door: {r}" for r in refusals]
             await b.close()
             return out
-    return asyncio.run(go()), acts, views
+    out = asyncio.run(go())
+    out["reports"] = reports
+    return out, acts, views
 
 
 async def _seen(pg):
@@ -155,8 +161,14 @@ def test_an_admin_renames_sees_the_link_on_request_and_is_asked_before_what_cann
         out["asking"] = await _seen(pg)
         link_box.put(TG, CID, SECRET)
         msgstore.add_chats(TG, {"chats": [{"chatId": CID, "kind": "group", "has_link": True, "link_at": time.time(), "link_error": ""}]})
-        await pg.wait_for_timeout(1300)
+        await pg.wait_for_timeout(1500)
+        out["asks_before_the_notice"] = len([p for n, p in acts if n == "open" and p.get("link")])
+        await pg.evaluate("() => window.__draw()")              # the row moved: the card is painted again, as its host does
+        await pg.wait_for_timeout(200)
         out["shown"] = await _seen(pg)
+        await pg.evaluate("() => window.__draw()")
+        await pg.wait_for_timeout(300)
+        out["asks_after"] = len([p for n, p in acts if n == "open" and p.get("link")])
         await _click(pg, "Revocar…")
         await pg.wait_for_timeout(150)
         out["revoke_sheet"] = await _seen(pg)
@@ -186,7 +198,10 @@ def test_an_admin_renames_sees_the_link_on_request_and_is_asked_before_what_cann
     assert out["refused"]["alerts"] == ["only the admins of that group can change it"], out["refused"]
     assert out["asking"]["link"] == "" and any("Telegram" in s for s in out["asking"]["subs"]), out["asking"]
     assert [p for n, p in acts if n == "open" and p.get("link")][0] == {"tab": "info", "link": "show"}
+    assert out["asks_before_the_notice"] == 1, "no timer asks again: one ask until the row's notice"
     assert out["shown"]["link"] == SECRET and {"Copiar", "Revocar…"} <= set(out["shown"]["buttons"]), out["shown"]
+    assert out["asks_after"] == 2, "the notice asks ONCE more, and a later repaint asks nothing"
+    assert out["reports"] and all("secretKey" not in r for r in out["reports"]), "what the card reports it shows never carries the link"
     assert all("secretKey" not in v for v in views), "the link is in no view the card was painted with"
     q = confirm_gate.own_question("mensajeria", "edit_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "revoke_link": True})
     assert q and out["revoke_sheet"]["sheet"] == q, "the sheet says the act's own question"
@@ -203,6 +218,9 @@ def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_th
 
     async def steps(pg, acts):
         out = {"member": await _seen(pg)}
+        data.apply_action("open", {"tab": "members"})
+        await pg.evaluate("() => window.__draw()")
+        out["member_menus"] = await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2').length")
         _members("admin")
         data.apply_action("open", {"tab": "members"})
         await pg.evaluate("() => window.__draw()")
@@ -218,8 +236,32 @@ def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_th
     out, acts, _views = _run(steps)
     assert not out["errors"], out["errors"]
     m = out["member"]
-    assert not m["pen"] and "Revocar…" not in m["buttons"] and any("admins" in s for s in m["subs"]), m
+    assert m["pen"] and "Revocar…" not in m["buttons"], f"a name is not admin-only: the pen stays, the platform answers: {m}"
+    assert out["member_menus"] == 0, "a role is admin-only: who is known not to be an admin gets no ⋮"
     assert dict(out["menus"]) == {"Quinn Ferrer": "", "Tavi Roca": "Acciones para Tavi Roca", "Me": ""}, out["menus"]
     assert out["items"] == ["Hacer admin del grupo"]
     assert ("edit_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "roles": [{"id": "5550002", "role": "admin"}]}) in acts
     assert data.load_db()["pending_group"][-1]["set_roles"][0]["chatId"] == "5550002"
+
+
+def test_a_link_the_platform_never_answers_ends_in_one_message_and_a_retry(group):
+    data.apply_action("open", {"platform": TG, "chatId": CID})
+    _members("admin")
+    data.apply_action("open", {"tab": "info"})
+
+    async def steps(pg, acts):
+        await _click(pg, "Ver enlace")
+        await pg.clock.fast_forward(44_000)
+        out = {"waiting": await _seen(pg), "asks_waiting": len([p for n, p in acts if n == "open" and p.get("link")])}
+        await pg.clock.fast_forward(2_000)
+        await pg.wait_for_timeout(100)
+        out["timed_out"] = await _seen(pg)
+        await _click(pg, "Reintentar")
+        out["asks_after_retry"] = len([p for n, p in acts if n == "open" and p.get("link")])
+        return out
+
+    out, _acts, _views = _run(steps, clock=True)
+    assert not out["errors"], out["errors"]
+    assert out["asks_waiting"] == 1 and out["waiting"]["alerts"] == [], "forty-four seconds of waiting ask nothing more"
+    assert out["timed_out"]["alerts"] == ["No se pudo leer el enlace"] and "Reintentar" in out["timed_out"]["buttons"], out["timed_out"]
+    assert out["asks_after_retry"] == 2
