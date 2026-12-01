@@ -35,7 +35,8 @@ def box(tmp_path, monkeypatch):
         "5550009": {"chatId": "5550009", "name": "w_old friend", "kind": "person", "ts": 1}}}}
     md.store.save(md.WIDGET_ID, db)
 
-    def resolve(p):
+    def resolve(p, **how):
+        assert how == {"sending": False} and "text" not in p, "the READ half of the send's door: no message invented"
         who = str(p.get("contact") or "")
         if who == "w_ana":
             return {"ok": True, "platform": "telegram", "to": "5550001", "chatId": "5550001", "name": "w_ana", "contactId": "c1"}
@@ -100,11 +101,46 @@ def test_a_name_that_fits_several_or_nobody_is_said_as_a_send_says_it_and_nothin
     assert box.load_db().get("active_chat") is None and _kept(box) == whole
 
 
-def test_what_he_then_sends_goes_to_that_chat(box):
-    from widgets.mensajeria import card_send
+def test_two_namesakes_then_his_answer_opens_that_one_and_no_question_of_a_send_is_left(box, monkeypatch):
+    """Through the REAL resolver: `open` asks «which one?» as its own refusal. The send flow's note of who was asked
+    about is not left, so his next words can never answer a send nobody ordered — and nothing is queued."""
+    from widgets import directory
+    from widgets.messages.outbound import targets
+    people = [{"id": "c7", "name": "w_two a"}, {"id": "c8", "name": "w_two b"}]
+    asked: list = []
+    monkeypatch.setattr(box._outbound, "resolve_target", targets.resolve_target)
+    monkeypatch.setattr(targets, "_resolve_recipient", lambda who, want="": [c for c in people if who in c["name"]])
+    monkeypatch.setattr(targets, "connected_platforms", lambda *a, **k: {"telegram"})
+    monkeypatch.setattr(directory, "asked", lambda *a, **k: asked.append(a))
+    channel = lambda c, *a, **k: {"platform": "telegram", "handle": "@" + c["id"], "chatId": ""}   # noqa: E731
+    monkeypatch.setattr(directory, "channel_for", channel)
+    monkeypatch.setattr(directory, "channels", lambda c: [channel(c)])
+    whole = _kept(box)
+    r = box.apply_action("open", {"contact": "w_two"})
+    assert r["ok"] is False and r["say"].endswith("refusal_which_person") and r["candidates"] == ["w_two a", "w_two b"]
+    assert asked == [], "an `open` leaves no ask of a send"
+    assert box.load_db().get("active_chat") is None and _kept(box) == whole
+    opened = box.apply_action("open", {"contact": "w_two b"})
+    assert opened.get("ok") is not False and opened["active_chat"]["chatId"] == "@c8" and opened["thread_meta"]["name"] == "w_two b"
+    db = box.load_db()
+    assert not db.get("pending_send") and not db.get("pending_reply") and not db.get("outbox") and asked == []
+    targets.resolve_target({"contact": "w_two", "text": "hola"})
+    assert len(asked) == 1, "a SEND still leaves its question: the read half is the only one that does not"
+
+
+def test_no_message_is_invented_to_look_someone_up():
+    src = (ROOT / "widgets" / "mensajeria" / "person.py").read_text()
+    assert "sending=False" in src and '"text"' not in src and "·" not in src.split('"""', 2)[2]
+
+
+def test_what_he_then_sends_is_a_first_message_to_that_person(box):
+    from widgets.mensajeria import card_send, person
     box.apply_action("open", {"contact": "w_ana"})
-    target, refusal = card_send.check(box.load_db(), {"chat": {"platform": "telegram", "chatId": "5550001"}, "text": "hola"})
+    db = box.load_db()
+    target, refusal = card_send.check(db, {"chat": {"platform": "telegram", "chatId": "5550001"}, "text": "hola"})
     assert refusal is None and (target["platform"], str(target["chatId"])) == ("telegram", "5550001")
+    assert person.first_send(db, target) == {"platform": "telegram", "to": "5550001", "chatId": "5550001", "name": "w_ana", "contactId": "c1"}
+    assert person.first_send(db, {"platform": "telegram", "chatId": "5550009"}) is None, "another chat is an ordinary reply"
 
 
 # ── a member's row, by his hand only ────────────────────────────────────────────────────────────────────────────

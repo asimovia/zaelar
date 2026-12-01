@@ -84,8 +84,12 @@ def send(payload: dict) -> dict:
     files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
     reply_all = bool(payload.get("reply_all"))
     cc = [str(a) for a in (target.get("recipients") or []) if str(a).strip()] if reply_all else []
+    from . import person
     try:
-        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=True)
+        if (first := person.first_send(db, target)):      # a conversation opened empty: a first message to that person
+            _d._outbound.enqueue(db, first, text, ref=ref, attachments=files, typed=True)
+        else:
+            _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=True)
     except _d._outbound.Held as held:       # held at the exit: the row is settled with the reason, his text stays
         refusal = _d._outbound.lane.refusal(held.why, held.fact)
         _sent.outbox_settle(db, ref, False, refusal["message"])

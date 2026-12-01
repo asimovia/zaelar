@@ -1,10 +1,13 @@
 """Opening the conversation with a PERSON, whether or not one exists yet (V2-955 M5c-2c).
 
-`open {contact}` — a name as he says it, the same for the voice and the screen — is resolved by the door every send
-uses (`outbound.resolve_target`: the directory's own reading of who and by which channel, «which one?» when his word
-fits several, the channel's link when it is down). A conversation that exists is opened as any other. One that does
+`open {contact}` — a name as he says it, the same for the voice and the screen — is resolved by the READ half of the
+door every send uses (`outbound.resolve_target(sending=False)`: the directory's own reading of who and by which
+channel, «which one?» when his word fits several, the channel's link when it is down). It invents no message and
+leaves no question of a send behind: the «which one?» it answers with is this act's own refusal. A conversation that exists is opened as any other. One that does
 not is opened EMPTY and leaves nothing behind: no thread, no row of the list, no archive entry — only the pointer to
-what he is looking at, which goes when he leaves. It becomes a conversation when something is sent or typed.
+what he is looking at, which goes when he leaves. It becomes a conversation when something is sent or typed; when
+the resolver could only give an address, the send's receipt names the chat by the platform's own id and the pointer
+follows it (`owner/seams._repoint_fresh`), so what he sent and what comes back are the conversation in front of him.
 
 From a group's members page his hand may name a row by its id (`_memberId`, the caller's own key): accepted only on
 the hand's road and only for a row held on the page of the group he has open. The voice names people, never ids.
@@ -34,7 +37,8 @@ def _member(db: dict, member_id: str) -> tuple[dict | None, dict | None]:
     if not rows:
         return None, {"ok": False, "error": "that person is not on the members page of the group he has open",
                       "message": _say("person_not_here", "I can't open that conversation from here.")}
-    return {"platform": str(active["platform"]), "chatId": member_id, "name": rows[0]["name"], "contactId": ""}, None
+    return {"platform": str(active["platform"]), "chatId": member_id, "to": rows[0]["to"], "known": True,
+            "name": rows[0]["name"], "contactId": ""}, None
 
 
 def target(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
@@ -43,12 +47,12 @@ def target(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
     d, p = _data(), dict(payload or {})
     if p.get("_memberId"):
         return _member(db, str(p["_memberId"]))
-    t = d._outbound.resolve_target({"contact": p.get("contact"), "channel": p.get("platform") or p.get("channel") or "",
-                                    "text": "·"})
+    t = d._outbound.resolve_target({"contact": p.get("contact"), "channel": p.get("platform") or p.get("channel") or ""},
+                                   sending=False)       # the read half: no message, and no ask of a send left behind
     if not t.get("ok"):
         return None, {**t, "ok": False, "message": str(t.get("message") or t.get("error") or "")}
-    return {"platform": str(t.get("platform") or ""), "chatId": t.get("chatId") or t.get("to"),
-            "name": str(t.get("name") or ""), "contactId": str(t.get("contactId") or "")}, None
+    return {"platform": str(t.get("platform") or ""), "chatId": t.get("chatId") or t.get("to"), "to": str(t.get("to") or ""),
+            "known": bool(t.get("chatId")), "name": str(t.get("name") or ""), "contactId": str(t.get("contactId") or "")}, None
 
 
 def held(db: dict, platform: str, chat_id) -> bool:
@@ -73,6 +77,19 @@ def open_person(db: dict, payload: dict, open_chat) -> dict:
     if held(db, t["platform"], t["chatId"]):
         return open_chat(db, t["platform"], t["chatId"])
     db["active_chat"] = {"platform": t["platform"], "chatId": t["chatId"],
-                         "fresh": {"name": t["name"], "contactId": t["contactId"]}}
+                         "fresh": {"name": t["name"], "contactId": t["contactId"], "to": t["to"], "known": t["known"]}}
     d.store.save(d.WIDGET_ID, db)
     return d.view_data()
+
+
+def first_send(db: dict, target: dict) -> dict | None:
+    """The order for what he writes in a conversation opened empty: a FIRST message to that person, which leaves by
+    the road that opens a conversation (the connector resolves the address and its receipt names the real chat) —
+    never as a reply to a chat that does not exist yet. None when the target is not that conversation."""
+    active = db.get("active_chat") or {}
+    fresh = active.get("fresh")
+    if not fresh or (active.get("platform"), str(active.get("chatId"))) != (target.get("platform"), str(target.get("chatId"))):
+        return None
+    return {"platform": active["platform"], "to": fresh.get("to") or str(active["chatId"]),
+            "chatId": str(active["chatId"]) if fresh.get("known") else "",
+            "name": fresh.get("name") or "", "contactId": fresh.get("contactId") or ""}

@@ -192,7 +192,16 @@ def _apart(c: dict, d) -> str:
     return str(c.get("city") or "")
 
 
-def resolve_target(payload: dict | None = None, card=None) -> dict:
+class _ReadOnly:
+    """The directory as an act that only LOOKS someone up reads it (`resolve_target(sending=False)`: opening a
+    conversation): everything it answers, and the send flow's «who did you mean?» note is NOT left — his next words
+    must never answer a send that nobody ordered."""
+
+    def __getattr__(self, name):
+        return (lambda *a, **k: None) if name == "asked" else getattr(_directory(), name)
+
+
+def resolve_target(payload: dict | None = None, card=None, *, sending: bool = True) -> dict:
     """WHO this is going to and HOW. Returns `{"ok": True, ...}` with the target, or `{"ok": False, "error"}`
     carrying a sentence that says what is missing — never a guess, never the first of several matches."""
     payload = payload or {}
@@ -201,7 +210,7 @@ def resolve_target(payload: dict | None = None, card=None) -> dict:
     want = str(payload.get("channel") or payload.get("platform") or "").strip().lower()
     if want and want not in platforms(card):
         return {"ok": False, "error": f"no reconozco el canal «{want}» — send_to admite {', '.join(platforms(card))}"}
-    if not text and not payload.get("files") and "attach_from" not in payload:   # a photo alone is a message
+    if sending and not text and not payload.get("files") and "attach_from" not in payload:   # a photo alone is a message
         return {"ok": False, "error": "no me ha llegado el mensaje — vuelve a llamar a send_to con `text` "
                                       "(lo que hay que decirle), sin volver a preguntárselo al operador si "
                                       "ya te lo dijo"}
@@ -212,7 +221,7 @@ def resolve_target(payload: dict | None = None, card=None) -> dict:
                 "error": "no me ha llegado a quién — vuelve a llamar a send_to con `contact` "
                          "(el nombre tal y como lo dijo el operador)"}
 
-    d = _directory()
+    d = _directory() if sending else _ReadOnly()       # the read half needs no message and leaves no ask
     # V2-849 — named by WHO they are to him («mamá» → mother): only the people he said are that; never a name that
     # carries the word as a label. Nobody yet → the question, and his answer becomes the relation (`d.answered`).
     rel = str(payload.get("relation") or "").strip().lower()

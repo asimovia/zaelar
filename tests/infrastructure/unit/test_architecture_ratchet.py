@@ -1894,3 +1894,5 @@ _PACKAGE_CEILINGS["bus"] += 7            # 2026-12-01: an attempt to write the e
 _TOTAL_MAX += 7        # same, measured
 _PACKAGE_CEILINGS["widgets"] += 85       # 2026-12-01 (V2-955 M5c-2c-1, 4.729): the conversation with a person opens whether or not one exists yet, empty and leaving nothing (`mensajeria/person.py`, new), the view keeps it open until he leaves
 _TOTAL_MAX += 85       # same, measured
+_PACKAGE_CEILINGS["widgets"] += 134       # 2026-12-01 (V2-955 M5c-2c-1, 4.729): the conversation with a person opens whether or not one exists yet, empty and leaving nothing (`mensajeria/person.py`, new), the view keeps it open until he leaves
+_TOTAL_MAX += 134      # same, measured (the resolver's read half in `messages/outbound/targets.py`, a first message from an empty conversation and the pointer following its receipt)
