@@ -655,6 +655,15 @@ below is the first kind, or it names the mechanism that replaced the second.
  the directory, the memory or the archive; the brain reads the count, the admins and at most ten names of the page on
  screen. — since 2026-12-01 (V2-955 M5b) · nodes 4.725 · `widgets/mensajeria/groups.py`,
  `connectors/messaging/store/members.py`.
+- **CRIT-K60 · A group of his is changed by one act, and only what cannot be taken back asks.** Its name, its
+ description, a member's role and its invite link revoked are ONE declared act for the screen and the voice. What is
+ offered is what the platform declares (a role is a value of its list, never a field of the act), read by the one
+ reader; a change it does not declare is refused as a fact, never tried. A revoked link asks once — the old one dies —
+ and the rest run on his order. «He is not an admin» refuses only on a known, dated fact; unknown, the order leaves and
+ the platform's refusal comes back as a declared reason, never its sentence. A connector makes no link by itself:
+ revoking reads the one that exists. The group's row echoed with the order's reference is what confirms the change. —
+ since 2026-12-01 (V2-955 M5c-1) · nodes 4.726 · `widgets/mensajeria/group_edit.py`,
+ `connectors/telegram/group_edit.py`, `connectors/whatsapp/service/group_edit.py`.
 - **CRIT-K59 · A chat he may not write in is known from the platform, with its date.** Only a reported, recent `false`
  refuses a send before it is queued (unknown never blocks); the refusal says since when and asks the platform to read
  that chat's rights again, at most once per chat per interval, so a «no» that went stale is corrected and a refused send

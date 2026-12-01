@@ -103,10 +103,13 @@ def held_acts(catalog: list[ToolSpec] = ()) -> tuple[str, ...]:
 
 
 def _widget_tasks() -> set:
-    """The event types the widgets' leaving actions declare, read from their manifests."""
+    """The event types the widgets' leaving actions declare, read from their manifests — the act's own, and the
+    ones its call may be instead (`consent_refines`: a revoked link is not an edit)."""
     from widgets import effects, runtime
-    return {str(sp.get("event") or sp.get("consent_class") or "") for w in runtime.catalog()
-            for sp in (w.get("actions") or {}).values() if isinstance(sp, dict) and effects.spec_leaves(sp)} - {""}
+    specs = [sp for w in runtime.catalog() for sp in (w.get("actions") or {}).values()
+             if isinstance(sp, dict) and effects.spec_leaves(sp)]
+    return {str(c) for sp in specs for c in (sp.get("event") or sp.get("consent_class") or "",
+                                             *(sp.get("consent_refines") or ()))} - {""}
 
 
 def current(catalog: list[ToolSpec]) -> str:

@@ -3450,6 +3450,9 @@
  "widgets.mensajeria.voice_as_audio": "No se ha podido convertir en nota de voz: saldrá como archivo de audio.",
  "widgets.mensajeria.attach_cancel": "Cancelar subida",
  "widgets.messages.cannot_write": "Solo los administradores pueden escribir en ese chat, así que no se ha enviado nada.",
+ "widgets.mensajeria.group_edit_not_possible": "Eso no se puede cambiar en un grupo de ahí, así que no se ha cambiado nada.",
+ "widgets.mensajeria.group_roles_too_many": "Son demasiados cambios de rol de una vez: como mucho {n}.",
+ "widgets.mensajeria.group_not_admin": "Solo los administradores de ese grupo pueden cambiarlo, así que no se ha cambiado nada.",
  "widgets.mensajeria.later_needs_you": "No salió: {why}",
  "widgets.mensajeria.later_not_sent": "No salió.",
  "widgets.mensajeria.later_reload": "Esta pantalla está desactualizada: recárgala para programar el mensaje."

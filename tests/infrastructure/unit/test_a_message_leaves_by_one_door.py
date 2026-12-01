@@ -62,6 +62,7 @@ QUEUE = {
     "widgets/mensajeria/actions/groups.py::_a_create_group": 1,
     "widgets/mensajeria/actions/groups.py::_a_group_members": 1,   # 2026-11-21: who is in one of his groups — the group queue's own order
     "widgets/mensajeria/actions/leave.py::_a_leave_group": 1,
+    "widgets/mensajeria/group_edit.py::_a_edit_group": 1,   # 2026-12-01 (V2-955 M5c): a group's name, description, roles, link revoked — the group queue's own order
 }
 CLIENT = {
     "connectors/whatsapp/service/outbound.py": 3,

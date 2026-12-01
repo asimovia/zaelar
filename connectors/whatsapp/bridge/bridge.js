@@ -1029,8 +1029,9 @@ app.post('/group/participants', async (req, res) => {
   }
   const { chatId, action, participants } = req.body || {};
   const jid = String(chatId || '');
-  if (!jid.endsWith('@g.us') || !['add', 'remove'].includes(action)) {
-    return res.status(400).json({ error: 'chatId (…@g.us) and action add | remove are required' });
+  // ZAELAR-PATCH (group edit, V2-955 M5c): a participant's ROLE too — `promote` | `demote`, the same call.
+  if (!jid.endsWith('@g.us') || !['add', 'remove', 'promote', 'demote'].includes(action)) {
+    return res.status(400).json({ error: 'chatId (…@g.us) and action add | remove | promote | demote are required' });
   }
   const people = (participants || []).filter((p) => typeof p === 'string' && p.includes('@'));
   const phones = [];
@@ -1051,7 +1052,53 @@ app.post('/group/participants', async (req, res) => {
     }
     res.json({ id: jid, done: phones.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(refusedStatus(err)).json({ error: refusedStatus(err) === 403 ? 'not_admin' : err.message });
+  }
+});
+
+// ZAELAR-PATCH (group edit, V2-955 M5c): what an admin of a group changes, ONE act per call — its subject OR its
+// description here, its invite link revoked below, a participant's role on the participants endpoint above. Nothing
+// else of a group's surface is opened: no join by link or code, no lookup of another group's link, nothing in bulk,
+// no community endpoint. WhatsApp's «only admins» refusal is answered 403 `not_admin` (`refusedStatus`), so the
+// connector reports it as a declared reason and never reads a sentence.
+function refusedStatus(err) {
+  const code = Number((err && err.output && err.output.statusCode) || (err && err.data) || 0);
+  return code === 403 || String((err && err.message) || '').toLowerCase() === 'forbidden' ? 403 : 500;
+}
+
+app.post('/group/update', async (req, res) => {
+  if (!sock || connectionState !== 'connected') {
+    return res.status(503).json({ error: 'Not connected to WhatsApp' });
+  }
+  const { chatId, subject, description } = req.body || {};
+  const jid = String(chatId || '');
+  const given = [subject, description].filter((v) => typeof v === 'string').length;
+  if (!jid.endsWith('@g.us') || given !== 1) {
+    return res.status(400).json({ error: 'chatId (…@g.us) and ONE of subject | description are required' });
+  }
+  try {
+    if (typeof subject === 'string') await sock.groupUpdateSubject(jid, subject);
+    else await sock.groupUpdateDescription(jid, description || undefined);
+    res.json({ id: jid, done: true });
+  } catch (err) {
+    res.status(refusedStatus(err)).json({ error: refusedStatus(err) === 403 ? 'not_admin' : err.message });
+  }
+});
+
+// The old link stops working. The new code WhatsApp answers with is not returned: a link is read only when asked for.
+app.post('/group/invite/revoke', async (req, res) => {
+  if (!sock || connectionState !== 'connected') {
+    return res.status(503).json({ error: 'Not connected to WhatsApp' });
+  }
+  const jid = String((req.body || {}).chatId || '');
+  if (!jid.endsWith('@g.us')) {
+    return res.status(400).json({ error: 'chatId (…@g.us) is required' });
+  }
+  try {
+    await sock.groupRevokeInvite(jid);
+    res.json({ id: jid, revoked: true });
+  } catch (err) {
+    res.status(refusedStatus(err)).json({ error: refusedStatus(err) === 403 ? 'not_admin' : err.message });
   }
 });
 
@@ -1408,11 +1455,17 @@ app.post('/mark-unread', async (req, res) => {
 // ZAELAR-PATCH (who may write, V2-955 M5a): an «only admins can send» group (`announce`) is writable only by its
 // admins. His own row is found by his phone or his LID, the device suffix dropped; when neither is known the answer is
 // unknown (null), never a guess.
-function mayWrite(metadata, user) {
-  if (!metadata || !metadata.announce) return true;
+// ZAELAR-PATCH (group edit, V2-955 M5c): `isMine` — is this participant HIM, by his phone or his LID; the members a
+// group's info lists carry it as `me`, so his own row (and his role in it) is known and never guessed.
+function isMine(p, user) {
   const bare = (j) => String(j || '').replace(/:.*@/, '@').replace(/@.*/, '');
   const mine = new Set([bare(user?.id), bare(user?.lid)].filter(Boolean));
-  const me = (metadata.participants || []).find(p => mine.has(bare(p.id)) || (p.phoneNumber && mine.has(bare(p.phoneNumber))));
+  return !!p && (mine.has(bare(p.id)) || (!!p.phoneNumber && mine.has(bare(p.phoneNumber))));
+}
+
+function mayWrite(metadata, user) {
+  if (!metadata || !metadata.announce) return true;
+  const me = (metadata.participants || []).find(p => isMine(p, user));
   return me ? !!me.admin : null;
 }
 
@@ -1431,7 +1484,8 @@ app.get('/chat/:id', async (req, res) => {
         const pj = p.phoneNumber || (await phoneJid(p.id));
         const c = contactBook.get(p.id) || (pj && contactBook.get(pj)) || {};
         members.push({ id: p.id, phone: pj ? jidUser(pj) : '', name: c.name || c.notify || c.verifiedName || '',
-                       admin: p.admin === 'superadmin' ? 'owner' : (p.admin ? 'admin' : '') });
+                       admin: p.admin === 'superadmin' ? 'owner' : (p.admin ? 'admin' : ''),
+                       ...(isMine(p, sock.user) ? { me: true } : {}) });
       }
       const canWrite = mayWrite(metadata, sock.user);
       return res.json({

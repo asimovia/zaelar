@@ -50,6 +50,13 @@ y reaplicarlos tras un re-vendor. Parches actuales (INI-014):
    is «only admins can send» (`announce`), then his own participant's admin mark, found by his phone or LID
    (`mayWrite`); `null` when his row cannot be found, never a guess.
 
+8. **A group's admin acts** (V2-955 M5c), one act per call — `POST /group/update` (`{chatId, subject}` OR
+   `{chatId, description}`: `sock.groupUpdateSubject` / `groupUpdateDescription`), `POST /group/invite/revoke`
+   (`sock.groupRevokeInvite`; the new code is NOT returned), and `promote` | `demote` on `POST /group/participants`.
+   WhatsApp's «only admins» refusal is answered `403 {error: not_admin}` (`refusedStatus`). `GET /chat/:id` marks his
+   own row among `members` (`me`, by his phone or LID: `isMine`, shared with `mayWrite`). Deliberately NOT added:
+   joining by link or code, reading another group's link, anything in bulk, community endpoints.
+
 ## Re-vendoring (adoptar mejoras de upstream)
 
 1. `make wa-bridge-check` — diff contra `~/.hermes/hermes-agent/scripts/whatsapp-bridge/bridge.js`.

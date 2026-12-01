@@ -47,6 +47,8 @@
       "messaging.leave_group": "ask",
       "messaging.unsend": "ask",
       "messaging.group_members": "ask",
+      "messaging.group_edit": "allow",
+      "messaging.group_link_revoke": "ask",
       "account.disconnect": "allow",
       "payment.authorize": "ask",
       "web.commit": "ask",

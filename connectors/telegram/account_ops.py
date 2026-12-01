@@ -57,6 +57,10 @@ async def _drain_groups() -> None:
     from telethon.tl.functions.channels import CreateChannelRequest, InviteToChannelRequest
     for order in _svc._group_inbox.drain():
         name = str(order.get("name") or "").strip()[:128]
+        if order.get("op") == "edit":                  # its name, description, a role, its link revoked (V2-955 M5c)
+            from connectors.telegram import group_edit
+            await group_edit.edit(order, _svc._client, _chat_info)
+            continue
         peers, unknown = [], []
         for m in order.get("members") or []:         # each one on its own: one Telegram cannot reach is NAMED
             cid = str((m or {}).get("chatId") or "").strip()

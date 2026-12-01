@@ -30,6 +30,8 @@ def consent_scope(action: str, payload: dict | None = None) -> dict:
             plat = str(p.get("platform") or p.get("channel") or "").strip().lower()
             cls = "messaging.send_new" if str(p.get("text") or "").strip() or p.get("files") else "messaging.create_group"
             return {"class": f"{cls}@{plat}" if plat else cls}
+        if action == "edit_group":      # a name, a description, a role are undone by the same act; a revoked link is not
+            return {"class": "messaging.group_link_revoke"} if p.get("revoke_link") is True else {}
         if action not in ("send_draft", "send_to", "reply", "forward"):
             return {}
         plat = ""

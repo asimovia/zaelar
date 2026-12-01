@@ -116,7 +116,8 @@ def test_telegram_says_who_may_write_from_its_own_entity(entity, expect):
 def test_whatsapp_says_who_may_write_in_an_admins_only_group():
     src = pathlib.Path("connectors/whatsapp/bridge/bridge.js").read_text(encoding="utf-8")
     start = src.index("function mayWrite(")
-    fn = src[start:src.index("\n}\n", start) + 2]
+    mine = src.index("function isMine(")             # shared with the members' `me` mark (V2-955 M5c)
+    fn = src[mine:src.index("\n}\n", mine) + 3] + src[start:src.index("\n}\n", start) + 2]
     cases = [
         ({"announce": False, "participants": []}, {"id": "34600111222:7@s.whatsapp.net"}, True),
         ({"announce": True, "participants": [{"id": "34600111222@s.whatsapp.net", "admin": None}]},
