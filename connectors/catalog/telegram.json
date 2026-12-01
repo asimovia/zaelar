@@ -46,6 +46,6 @@
         "manage_call"
       ]
     },
-    "_group": "what an admin of a group may change through this connector, each one call of the platform: its name, its description, its invite link (read, revoked), and a member's role from this list; `admin_only`: the changes only an admin may make whatever the group's settings (a name or a description is every member's by default, and the platform answers where a group restricts it); `admin_rights`: what a member made admin of a supergroup is given — the rights the platform's own app ticks by default, never «add new admins» nor «remain anonymous»"
+    "_group": "what an admin of a group may change through this connector, each one call of the platform: its name, its description, its invite link (read, revoked), and a member's role from this list; `admin_only`: the changes only an admin may make whatever the group's settings (a name or a description is every member's by default, and the platform answers where a group restricts it); `admin_rights`: what a member made admin of a supergroup is given: the set WE give, each right named, chosen to leave out «add new admins» and «remain anonymous» (the library's own switch would grant every right)"
   }
 }
