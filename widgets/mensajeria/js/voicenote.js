@@ -23,7 +23,7 @@ function clock(ms){ const t = Math.floor(ms / 1000); return Math.floor(t / 60) +
 export async function voiceNote({ctx, key, wrap, pill, att, send, route, sync, go, startedBy}){
   if(send.dataset.rec) return;
   send.dataset.rec = "1";
-  const t0 = Date.now(), y0 = startedBy ? startedBy.clientY : null;
+  const t0 = startedBy ? startedBy.timeStamp : performance.now(), y0 = startedBy ? startedBy.clientY : null;   // the press timed by the EVENTS' own times, never by when a busy page handled them (a late-handled tap read as a hold sent the note)
   let rec = null, locked = false, finished = false, holding = true, sendOnReady = false, lockSpot = null;
   const lock = () => {
     if(locked) return;
@@ -34,7 +34,7 @@ export async function voiceNote({ctx, key, wrap, pill, att, send, route, sync, g
   const up = e => {
     holding = false;
     window.removeEventListener("pointerup", up); window.removeEventListener("pointermove", move);
-    if(Date.now() - t0 < TAP_MS || (y0 != null && y0 - e.clientY > LOCK_PX)) lock();
+    if(e.timeStamp - t0 < TAP_MS || (y0 != null && y0 - e.clientY > LOCK_PX)) lock();
     else if(rec) finish(true);
     else sendOnReady = true;
     setTimeout(() => send.addEventListener("click", onSend), 0);   // after the click this release itself makes
