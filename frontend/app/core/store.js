@@ -87,6 +87,7 @@ export const [micBlocked, setMicBlocked]   = createSignal({ show: false, msg: ""
 // Another tab or a remote driver holds the single voice session (V2-776, 2026-09-27): this tab is not broken,
 // it is being CONTROLLED FROM ELSEWHERE, and the ⏻ says so in blue instead of the amber of a fault.
 export const [remoteHeld, setRemoteHeld] = createSignal(false);  // 🚫 ring over the orb
+export const [mediaHeld, setMediaHeld] = createSignal(false);   // screen «held»: voice closed for music on Bluetooth (services/media-hold.js); a tap talks
 // The engine went to sleep (`engine.sleep`, services/presence.js): `face` "sleep" darkens the whole screen
 // (components/Veil.js) and `waking` says a gesture asked it back and the stream has not answered yet.
 export const [dormant, setDormant] = createSignal({ face: "", waking: false });
@@ -134,7 +135,7 @@ export const agentState = () => {
   if (pausing()) return "pausing";
   if (powerOff()) return "off";
   if (started()) return "live";
-  if (remoteHeld()) return "remote";
+  if (remoteHeld()) return "remote"; if (mediaHeld()) return "held";
   // `!bootReady()` covers the STARTUP gap: between the page loading and `session.start()` setting
   // `starting`, nothing has been set yet — without this, every load would open in «stalled» (everything in alarm)
   // for a few moments. `bootReady` is false only on the first startup, so a session that goes down AFTERWARD does

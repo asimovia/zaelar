@@ -5515,6 +5515,19 @@ DOMAINS: list[dict] = [
                                  "(ZaelarNative.audio); elsewhere the element's own volume stays the way "
                                  "out. Disarms: the platform test off, the element left unmuted while routed",
             "ch": UNIT, "paths": ["tests/browser/unit/voice/test_the_voice_level_holds_where_the_element_ignores_it.py"]},
+        {"id": "4.735", "title": "Music on a Bluetooth output closes the phone app's voice (measured 2026-11-28: a live "
+                                 "voice makes the headset a mono call for every sound): held while a card plays and the "
+                                 "conversation is over, no road restarts it (start() refuses while held), a tap on the orb "
+                                 "pauses through the card's door, brings the voice back and opens the ring; when it is over "
+                                 "what the tap paused resumes, never what his turn changed; the speaker keeps the voice. The phone's "
+                                 "own ear stays off while media plays (it broke the stereo when measured with real media). "
+                                 "What sounds is ONE notion, the engine's (`state_render.sounding`): a declared stop field at its `when` on an "
+                                 "app that takes the audio output — a running countdown never holds. "
+                                 "Both readers (engine and phone) are pinned by one fixture, `what_sounds_cases.json`; a failed manifest read is "
+                                 "logged and retried. Disarms: the guard in start() off; a field named `playing` read instead "
+                                 "of the declaration; no retry; the engine's half without its audio-output condition",
+            "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_music_on_bluetooth_closes_the_voice.py",
+                                 "tests/browser/unit/mobile/test_what_sounds_is_one_rule.py"]},
         {"id": "4.595", "title": "The phone's home draws NOTHING, whatever the face's switch (V2-928, operator 2026-11-19): "
                                  "no greeting, today, hint or tiles, with apps open or not, face on or off; the agenda is never "
                                  "read for it; the screen document says it holds nothing; no empty page row with no app open. "

@@ -2,7 +2,8 @@
 // target a few dozen times a second. The camera runs ONLY while all of these hold, and stops the moment one does not:
 //   the switch is on · the face is on (this exists only while PresenceLayer has a face) · the tab is visible ·
 //   the face is not covered (the phone's card or page in front of it) for more than a moment ·
-//   no black face is up (the engine asleep, the voice held by another screen: Veil.js covers everything, the badge too).
+//   no black face is up (the engine asleep, the voice held by another screen: Veil.js covers everything, the badge too),
+//   and the voice is not held for music (services/media-hold.js: any live capture, the camera too, keeps WebKit in call mode).
 // While the camera runs a small camera badge stays on screen above everything; tapping it turns the switch off.
 // The AirPods source (iPhone app only) follows the same rules, without a badge: it reads no image.
 // While the camera runs the face also ANSWERS him (T12, humanity/): imported only when the camera starts, it reads his
@@ -44,7 +45,7 @@ export function LookAtMe(face, { covered = null, speech = () => ({}) } = {}) {
       clearTimeout(coverTimer);
       if (!c) setHiddenLong(false); else coverTimer = setTimeout(() => setHiddenLong(true), COVER_GRACE_MS);
     }));
-    const black = () => { const d = store.dormant(); return !!(d && d.face === "sleep") || !!store.remoteHeld(); };
+    const black = () => { const d = store.dormant(); return !!(d && d.face === "sleep") || !!store.remoteHeld() || !!store.mediaHeld(); };
     const wants = (on) => !disposed && on && visible() && !hiddenLong() && !black();
 
     // The face PULLS its target on its own animation frame (no timer of ours on the main thread); while he or the agent

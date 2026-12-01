@@ -12,6 +12,7 @@ import * as store from "../core/store.js?v=2";
 import * as api from "./api.js?v=2";
 import * as mic from "./mic.js?v=1";
 import * as session from "./session.js?v=3";
+import * as mediaHold from "./media-hold.js?v=1";
 
 /** Switch the agent off (`off` true) or on. `where` names the control, for the audit. Returns a promise that settles
  *  once the server has answered (and, switching on, the voice session was asked for) — the veil chains on it (V2-881). */
@@ -64,6 +65,7 @@ export function centreTap(where = "bar") {
     return Promise.resolve(session.openMicHere && session.openMicHere(where))
       .then(() => { if (store.botMuted()) session.toggleBotMute(); });
   }
+  if (s === "held") return mediaHold.talk(where);   // the voice closed for the music: a tap talks
   if (s === "stalled") { try { session.start(); } catch (_) {} return; }
   if (s === "holder" || s === "speaking") return setPower(true, where);
   // starting / pausing: in transit — a tap must not fire a second command into it

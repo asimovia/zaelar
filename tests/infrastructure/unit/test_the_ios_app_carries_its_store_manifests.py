@@ -23,7 +23,7 @@ PBXPROJ = APP / "App.xcodeproj" / "project.pbxproj"
 # string App Store Connect flags the upload (ITMS-90683).
 PURPOSE_KEYS = ("NSMicrophoneUsageDescription", "NSLocationWhenInUseUsageDescription",
                 "NSLocationAlwaysAndWhenInUseUsageDescription", "NSBluetoothAlwaysUsageDescription",
-                "NSMotionUsageDescription", "NSCameraUsageDescription")
+                "NSMotionUsageDescription", "NSCameraUsageDescription", "NSSpeechRecognitionUsageDescription")
 
 
 def _plist(p: Path) -> dict:
@@ -75,7 +75,7 @@ def test_the_audio_bridge_reads_the_route_and_never_sets_a_level() -> None:
     """`window.ZaelarNative.audio`: route, speaker, route changes and interruptions from the app's own plugin, built
     into the target and registered; it never touches a level or the session's category (WebKit owns the session)."""
     swift = (APP / "App" / "AudioPlugin.swift").read_text()
-    for name in ("available", "route", "setSpeaker"):
+    for name in ("available", "route", "setSpeaker", "listen", "stopListening"):
         assert f'CAPPluginMethod(name: "{name}"' in swift and f"@objc func {name}(" in swift, name
     assert 'jsName = "ZaelarAudio"' in swift
     assert 'notifyListeners("audioRoute"' in swift and 'notifyListeners("audioInterruption"' in swift
@@ -83,10 +83,13 @@ def test_the_audio_bridge_reads_the_route_and_never_sets_a_level() -> None:
     code = "\n".join(l for l in swift.splitlines() if not l.strip().startswith("///") and not l.strip().startswith("//"))
     for banned in ("setCategory", "setActive", "outputVolume", "MPVolumeView"):
         assert banned not in code, f"the audio bridge must not {banned}: the session is WebKit's, the volume the person's"
+    assert "requiresOnDeviceRecognition = true" in code, "the wake-word ear recognizes on the phone or not at all"
+    assert "setVoiceProcessingEnabled" not in code, "no voice processing on the ear: it would duck the music"
     assert "AudioPlugin.swift in Sources" in PBXPROJ.read_text(), "the plugin must be compiled into the app"
     assert "registerPluginInstance(AudioPlugin())" in (APP / "App" / "MainViewController.swift").read_text()
     glue = (APP.parent.parent / "www" / "in-app.js").read_text()
-    for name in ("available:", "route:", "setSpeaker:", "onRouteChange:", "onInterruption:"):
+    for name in ("available:", "route:", "setSpeaker:", "onRouteChange:", "onInterruption:", "listen:",
+                 "stopListening:", "onHeard:", "onEarStopped:"):
         assert name in glue.split("native.audio")[1], name
 
 

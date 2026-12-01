@@ -81,7 +81,10 @@ def test_a_stopped_session_leaves_the_tap_open():
     # voz a tope V3: his `stop()` clears the intention and runs the teardown, `_down()` — every stop passes there
     assert "return _down();" in s.split("export async function stop() {", 1)[1][:200]
     head = s.split("async function _down() {", 1)[1][:400]
-    assert "wake.stop()" in head and "setTapParked(false)" in head
+    # 2026-11-28: the tap opens WITHOUT the transport — through it, the teardown reacquired the mic and LiveKit opened a
+    # capture nobody stopped (the headset stayed a hands-free call with the voice closed)
+    assert "wake.stop()" in head and "_tapParked = false; _setParkedSig(false);" in head
+    assert "setTapParked(false)" not in head
 
 
 def test_the_tap_never_writes_the_microphone_switch():

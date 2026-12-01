@@ -84,7 +84,7 @@ export function attachBot(stream, routeOut = false) {
     const src = ac.createMediaStreamSource(stream);
     botAn = ac.createAnalyser(); botAn.fftSize = 512; src.connect(botAn);
     if (routeOut) {
-      outGain = ac.createGain(); outGain.gain.value = outLevel;
+      outGain = ac.createGain(); outGain.gain.value = _bypass ? 0 : outLevel;
       src.connect(outGain); outGain.connect(ac.destination); outSrc = src;
     }
     api.uiState("audio:out", { state: "attached", route: outGain ? "gain" : "element" });
@@ -97,12 +97,22 @@ export function attachBot(stream, routeOut = false) {
  *  2026-11-24 (V2, D1a): a gain in a context that does not RUN plays nothing — iOS leaves it `interrupted` after a
  *  route change, a call or Siri, and it never came back without a tap (measured, iOS 18.7). Routed therefore means the
  *  gain AND a running context; otherwise the element carries the voice at the system volume until the context runs. */
-export function botOutRouted() { return !!outGain && !!ac && ac.state === "running"; }
+export function botOutRouted() { return !_bypass && !!outGain && !!ac && ac.state === "running"; }
+// In the phone app the voice leaves through the ELEMENT (WebKit's voice path), never this gain: while the voice listens
+// iOS lowers and raises any other audio — the gain's output included — on its own, and the operator's rule is that the
+// volume is never ours and never drops by itself (2026-11-28). Set once by services/native-audio.js.
+let _bypass = false;
+export function bypassGain(on) {
+  if (_bypass === !!on) return;
+  _bypass = !!on;
+  if (outGain) { try { outGain.gain.value = _bypass ? 0 : outLevel; } catch (_) {} }
+  _outChanged();
+}
 
 /** The gain's level, 0–1. Kept even with nothing routed, so the next route starts at it. */
 export function setBotGain(v) {
   outLevel = Math.max(0, Math.min(1, Number(v) || 0));
-  if (outGain) { try { outGain.gain.value = outLevel; } catch (_) {} }
+  if (outGain) { try { outGain.gain.value = _bypass ? 0 : outLevel; } catch (_) {} }
 }
 
 function _unrouteOut() {

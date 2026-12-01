@@ -133,6 +133,8 @@ body {
   padding: 8px 12px; border-radius: 12px; background: var(--hb-risk); color: #fff; font: 600 13px/1.35 var(--sans);
   text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .zm-micnote.show { opacity: 1; }
+/* V2-956 B — the media switched the mic off: it blinks until his tap turns it on */
+.zm-ic[data-ctl="mic"].held { animation: zmpulse 1.2s ease-in-out infinite; }
 /* V2-930 — his voice's level: one line over the dock while a voice order moves it (`components/VolumeSlider.js`), and
    a row in Settings under «Speaks out loud» for the hand. */
 .zm-volnote { position: fixed; left: 16px; right: 16px; bottom: calc(var(--dock-h, 76px) + var(--zm-safe-b, 0px) + 8px);

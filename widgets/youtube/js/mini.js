@@ -60,12 +60,11 @@ export function paintMini(M, data, ctx, PL){
     if(ctx && ctx.action) ctx.action(on ? "pause" : "play");
   };
   M.bar.classList.toggle("muted", muted);               // the sound toggle shows only while it plays muted
-  const vol0 = Number(data.volume != null ? data.volume : 70);
   M.mute.onclick = (e) => {
     e.stopPropagation();
     // the same door as the player's own speaker: the REAL touch gives the player sound, gated on a stopped agent
     if(!mutedNow(data)) return;
-    if(!halted(ctx)){ post(PL, "unMute", []); post(PL, "setVolume", [vol0 > 0 ? vol0 : 70]); }
+    if(!halted(ctx)){ post(PL, "unMute", []); }
     if(ctx && ctx.action) ctx.action("unmute");
   };
 }

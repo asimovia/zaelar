@@ -22,7 +22,7 @@ export function armSoundUnlock(vol, near){
     Y.unlockArmed = false;
     card.removeEventListener("pointerdown", go, true);
     card.removeEventListener("keydown", go, true);
-    if(Y.plNow){ post(Y.plNow, "unMute", []); post(Y.plNow, "setVolume", [vol]); }
+    if(Y.plNow) post(Y.plNow, "unMute", []);   // never a level: the video plays at its own volume (operator 2026-11-28)
   };
   card.addEventListener("pointerdown", go, true);
   card.addEventListener("keydown", go, true);
@@ -103,7 +103,6 @@ export function post(target, func, args){
       else if(func === "pauseVideo") target.pause();
       else if(func === "mute") target.muted = true;
       else if(func === "unMute") target.muted = false;
-      else if(func === "setVolume") target.volume = Math.max(0, Math.min(100, Number(a[0]) || 0)) / 100;
       else if(func === "seekTo") target.currentTime = Math.max(0, Number(a[0]) || 0);
       // loadModule/unloadModule are captions: a local file carries no track list we can switch, so there is
       // nothing honest to do — silently ignored rather than faked.
@@ -128,7 +127,7 @@ export function holdSilent(iframe, data){
 export function applyState(iframe, data, ctx){
   if(data.muted){ post(iframe, "mute", []); }
   else if(holdSilent(iframe, data)){ post(iframe, "mute", []); }      // V2-791: no gesture yet (see holdSilent)
-  else { post(iframe, "unMute", []); post(iframe, "setVolume", [Number(data.volume != null ? data.volume : 70)]); }
+  else post(iframe, "unMute", []);   // never a level: the phone's buttons are the only volume (operator 2026-11-28)
   // Captions re-asserted HERE, not only in applyCmd, or the choice silently drops on the next `load` (V2-590).
   applyCaptions(iframe, data);
   // With the agent stopped, ALWAYS pause, whatever saved state says: this is the last line of defense in case the
@@ -157,14 +156,13 @@ export function applyCmd(iframe, data, ctx){
     post(iframe, "pauseVideo", []);
     return;
   }
-  const vol = Number(data.volume != null ? data.volume : 70);
   if(c === "play") post(iframe, "playVideo", []);
   else if(c === "pause") post(iframe, "pauseVideo", []);
   else if(c === "mute") post(iframe, "mute", []);
   // V2-791 — a voice order is no gesture: on a page that has had none, the block is REPORTED (holdSilent) rather
   // than the store left claiming a sound the player cannot have; the next gesture on the page completes it.
   else if(c === "unmute" || c === "volume_up" || c === "volume_down" || c === "set_volume"){
-    if(data.muted || !holdSilent(iframe, data)){ post(iframe, "unMute", []); post(iframe, "setVolume", [vol]); }
+    if(data.muted || !holdSilent(iframe, data)) post(iframe, "unMute", []);   // sound on; its level is the device's
   }
   else if(c === "captions_on" || c === "captions_off"){ applyCaptions(iframe, data); }
   else if(c === "restart"){ post(iframe, "seekTo", [0, true]); post(iframe, "playVideo", []); }
