@@ -3452,6 +3452,7 @@
  "widgets.messages.cannot_write": "Only the admins can write in that chat, so nothing was sent.",
  "widgets.mensajeria.group_edit_not_possible": "That cannot be changed in a group there, so nothing was changed.",
  "widgets.mensajeria.group_roles_too_many": "That is too many role changes at once: at most {n}.",
+ "widgets.mensajeria.group_members_too_many": "A group there holds at most {n} people, so nothing was changed.",
  "widgets.mensajeria.group_not_admin": "Only the admins of that group can change it, so nothing was changed.",
  "widgets.mensajeria.later_needs_you": "It did not leave: {why}",
  "widgets.mensajeria.later_not_sent": "It did not leave.",

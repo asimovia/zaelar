@@ -39,7 +39,7 @@ _SEEN = """() => ({
   link: (document.querySelector('.gilnk') || {}).textContent || '',
   buttons: [...document.querySelectorAll('.ginfo .gibtn')].map(b => b.textContent),
   subs: [...document.querySelectorAll('.ginfo .gisub')].map(b => b.textContent),
-  alerts: [...document.querySelectorAll('.ginfo [role=alert]')].map(b => b.textContent),
+  alerts: [...document.querySelectorAll('.ginfo [role=alert]')].map(b => b.textContent).filter(Boolean),
   sheet: (document.querySelector('.gisheet .giq') || {}).textContent || '',
   last: (() => { const a = [...document.querySelectorAll('.ginfo .giact')].pop(); return a ? [a.textContent, a.classList.contains('red'), getComputedStyle(a).color] : null; })(),
   small: [...document.querySelectorAll('.ginfo button')].filter(b => b.getBoundingClientRect().height < 44).map(b => b.className),
@@ -231,17 +231,40 @@ def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_th
         out["items"] = await pg.evaluate("() => [...document.querySelectorAll('.mxpop .mxmi')].map(b => b.textContent)")
         await pg.evaluate("() => document.querySelector('.mxpop .mxmi').click()")
         await pg.wait_for_timeout(150)
+        # «remove from the group» asks first, with the act's own question naming who and where
+        await pg.evaluate("() => window.__draw()")
+        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[0].click()")
+        await pg.wait_for_timeout(100)
+        await pg.evaluate("() => [...document.querySelectorAll('.mxpop .mxmi')].pop().click()")
+        await pg.wait_for_timeout(200)
+        out["remove_sheet"] = await pg.evaluate("() => (document.querySelector('.gisheet .giq') || {}).textContent || ''")
+        out["removes_before_yes"] = len([n for n, _p in acts if n == "remove_from_group"])
+        await _click(pg, "Quitar", ".gisheet")
+        await pg.wait_for_timeout(200)
+        # «add people» on Info: someone nobody knows is refused under the box, nothing queued
+        data.apply_action("open", {"tab": "info"})
+        await pg.evaluate("() => window.__draw()")
+        await pg.evaluate("() => { const i = document.querySelector('.ginfo input.giinp'); i.value = 'w_nobody at all'; }")
+        await _click(pg, "Añadir")
+        await pg.wait_for_timeout(200)
+        out["add"] = await pg.evaluate("() => ({alerts: [...document.querySelectorAll('.ginfo [role=alert]')].map(a => a.textContent).filter(Boolean),"
+                                       " hint: [...document.querySelectorAll('.ginfo .gisub')].map(a => a.textContent)})")
         return out
 
     out, acts, _views = _run(steps)
     assert not out["errors"], out["errors"]
     m = out["member"]
     assert m["pen"] and "Revocar…" not in m["buttons"], f"a name is not admin-only: the pen stays, the platform answers: {m}"
-    assert out["member_menus"] == 0, "a role is admin-only: who is known not to be an admin gets no ⋮"
+    assert out["member_menus"] == 0, "a role and a removal are admin-only: who is known not to be an admin is offered neither"
     assert dict(out["menus"]) == {"Quinn Ferrer": "", "Tavi Roca": "Acciones para Tavi Roca", "Me": ""}, out["menus"]
-    assert out["items"] == ["Hacer admin del grupo"]
+    assert out["items"] == ["Hacer admin del grupo", "Quitar del grupo"]
+    assert "Tavi Roca" in out["remove_sheet"] and "Lighthouse trip" in out["remove_sheet"] and out["removes_before_yes"] == 0
+    assert ("remove_from_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "_member_ids": ["5550002"]}) in acts
+    assert [o["op"] for o in data.load_db()["pending_group"]] == ["edit", "remove"]
+    assert ("add_to_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "members": ["w_nobody at all"]}) in acts
+    assert out["add"]["alerts"] and any("200" in h for h in out["add"]["hint"]), f"the refusal under the box, the limit as data: {out['add']}"
     assert ("edit_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "roles": [{"id": "5550002", "role": "admin"}]}) in acts
-    assert data.load_db()["pending_group"][-1]["set_roles"][0]["chatId"] == "5550002"
+    assert data.load_db()["pending_group"][0]["set_roles"][0]["chatId"] == "5550002"
 
 
 def test_a_link_the_platform_never_answers_ends_in_one_message_and_a_retry(group):

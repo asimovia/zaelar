@@ -47,6 +47,21 @@ def _abil(platform: str) -> dict:
     return block if isinstance(block, dict) else {}
 
 
+def over_limit(platform: str, would_be: int) -> dict | None:
+    """The refusal when a group of `would_be` people is more than its platform DECLARES a group holds
+    (`abilities.group.max_members`, sourced in the catalogue) — a fact with its number, said before anything is
+    queued. A platform that declares no limit refuses nothing here: it answers."""
+    from widgets.messages import abilities
+    from widgets.say import say
+    block = abilities.of(platform).get("group")
+    top = block.get("max_members") if isinstance(block, dict) else None
+    if not isinstance(top, int) or isinstance(top, bool) or would_be <= top:
+        return None
+    return {"ok": False, "error": "too_many_members", "max": top, "would_be": would_be,
+            "message": say("mensajeria", "group_members_too_many",
+                           "A group there holds at most {n} people, so nothing was changed.", n=top)}
+
+
 def page_size(platform: str) -> int:
     try:
         return max(1, int(_abil(platform).get("page") or PAGE))

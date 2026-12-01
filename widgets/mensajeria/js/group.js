@@ -114,7 +114,7 @@ function paintMembers(body, g, ctx){
   if(g.members_cap) say("ghead", tt("members_cap", {platform: label(g.platform), cap: count(g.members_cap), total: count(total)},
     "{platform} solo deja listar {cap} de {total}"));
   if(g.members_beyond) say("ghead", tt("members_beyond", {n: count(g.members_beyond)}, "{n} más no están en esta lista"));
-  const more = memberActions(g, ctx);
+  const more = memberActions(g, ctx, ctx.pane);
   drawRows(body, g.members, more && ctx.menu ? {...screenOf(g.platform), more, menu: ctx.menu} : screenOf(g.platform));
   if(g.members_state === "loading") say("ghead", tt("members_loading", null, "Pidiendo los miembros…"));
   if(g.members_more){

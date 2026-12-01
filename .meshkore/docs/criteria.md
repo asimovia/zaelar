@@ -655,6 +655,13 @@ below is the first kind, or it names the mechanism that replaced the second.
  the directory, the memory or the archive; the brain reads the count, the admins and at most ten names of the page on
  screen. — since 2026-12-01 (V2-955 M5b) · nodes 4.725 · `widgets/mensajeria/groups.py`,
  `connectors/messaging/store/members.py`.
+- **CRIT-K62 · What a platform limits is a declared fact with its source.** How many people a group holds is a value
+ of the platform's catalogue entry, for the kind of group the connector creates, with the page's own sentence, its URL
+ and the date it was read — a search result is not a source. A group that would pass it is refused before anything is
+ queued, with the number; where nothing is declared or the size is not known, the platform answers. The screen names
+ what it acts on by the act's declared fields and pins WHICH by an id of its own — the group in front of him, a member's
+ row — so a namesake is never touched. — since 2026-12-01 (V2-955 M5c-2b) · nodes 4.728 · `widgets/mensajeria/groups.py`,
+ `connectors/catalog/whatsapp.json`, `connectors/catalog/telegram.json`.
 - **CRIT-K61 · A group's invite link is a key.** It is read from the platform only when he asks to see it, and made
  only where there is none and he asked. What is read waits in memory for the screen that asked and is answered only to
  his own hand; the store, the view the widget is painted with, what the brain reads, the bus and the log learn that a

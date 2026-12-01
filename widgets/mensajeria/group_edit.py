@@ -106,6 +106,19 @@ def _held(db: dict, group: dict, member_id: str) -> tuple[list[dict], list[str]]
             [] if rows else [f"{member_id}: not on this group's members page"])
 
 
+def refused_to_him(db: dict, group: dict, changes) -> dict | None:
+    """The refusal when one of `changes` is what the platform DECLARES admin-only (`abilities.group.admin_only`) and
+    he is KNOWN, by a dated fact, not to be an admin of that group. None otherwise: the platform answers."""
+    from widgets.messages import abilities
+    can = abilities.of(group["platform"]).get("group")
+    only = (can.get("admin_only") if isinstance(can, dict) else None) or []
+    since = not_admin_since(db, group["platform"], group["chatId"]) if set(changes) & set(only) else None
+    if since is None:
+        return None
+    return {"ok": False, "error": "not_admin", "since": since,
+            "message": _say("group_not_admin", "Only the admins of that group can change it, so nothing was changed.")}
+
+
 def target(payload: dict) -> tuple[dict | None, dict, dict | None]:
     """`(his group, what changes — its people resolved —, None)`, or a refusal that names what is missing or what
     the platform does not do. Read before any question is asked and again when the act runs."""
@@ -144,10 +157,8 @@ def target(payload: dict) -> tuple[dict | None, dict, dict | None]:
         want["roles"] = [{**m, "role": r["role"]} for m, r in zip(resolved, want["roles"])]
     # Only what the platform declares admin-only is refused on HIS role (a name or a description is every member's
     # by default: the platform answers where a group restricts it) — and only on a known, dated fact.
-    since = not_admin_since(db, group["platform"], group["chatId"]) if set(want) & set(can.get("admin_only") or []) else None
-    if since is not None:
-        return None, {}, {"ok": False, "error": "not_admin", "since": since,
-                          "message": _say("group_not_admin", "Only the admins of that group can change it, so nothing was changed.")}
+    if (no := refused_to_him(db, group, want)):
+        return None, {}, no
     return group, want, None
 
 

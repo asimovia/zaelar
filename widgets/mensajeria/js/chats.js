@@ -48,7 +48,7 @@ export function activityList(rows, ctx){
 
 // «Nuevo chat» / «Nuevo grupo»: the same doors the voice uses (`send_to`, `create_group`), with the same
 // resolution of who is who — an unknown or ambiguous name comes back as the action's own sentence, shown here.
-export function newForm(platform, mode, ctx, close){
+export function newForm(platform, mode, ctx, close, can){
   const f = el("div","newform");
   const err = el("div","newerr");
   const files = [];
@@ -59,7 +59,8 @@ export function newForm(platform, mode, ctx, close){
     name.placeholder = tt("group_name", null, "Nombre del grupo");
     who.placeholder = tt("group_members", null, "Personas (separadas por comas)");
     text.placeholder = tt("group_first", null, "Primer mensaje (opcional)");
-    f.append(name, who, text);
+    f.append(name, who, text);                 // what the platform declares of a group: its limit is data, never a number here
+    if(can && can.max_members) f.appendChild(el("div", "newhint", tt("group_max", {n: Number(can.max_members).toLocaleString()}, "Hasta {n} personas")));
   } else {
     who.placeholder = tt("new_to", null, "Para: nombre del contacto");
     text.placeholder = tt("new_text", null, "Mensaje");

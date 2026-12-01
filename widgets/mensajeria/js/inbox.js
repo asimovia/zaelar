@@ -178,7 +178,7 @@ export function listPane(pane, data, ctx, open, paint, selKey){
       const t = tabs.appendChild(el("button", "mxtab" + ((S.newMode || "chat") === mode ? " on" : ""), tt(key, null, fb)));
       t.setAttribute("aria-label", t.textContent); t.onclick = () => { S.newMode = mode; paint(); };
     }
-    pane.appendChild(newForm(p, S.newMode || "chat", ctx, () => { S.newChat = false; S.newMode = null; paint(); }));
+    pane.appendChild(newForm(p, S.newMode || "chat", ctx, () => { S.newChat = false; S.newMode = null; paint(); }, ((data.abilities || {})[p] || {}).group));
   }
   // His activity window for this platform (`show_view {window_h}`), a chip with ✕ over the SAME list.
   const crit = S.platFilter ? (data.lens_criteria || {})[S.platFilter] : null;
