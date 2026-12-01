@@ -125,8 +125,9 @@ def offered_by_screen(acts: dict, *, hints: bool = False) -> dict[str, list[str]
 INDEX_MISSION = 70
 #: what the whole index may cost (est. tokens, `fast_client.est_tokens`). Measured 2026-11-21 on the shipped catalogue:
 #: 17 widgets, 288 offered actions, 1,218 with the names folded by their first word (1,312 written out). A widget or an
-#: action that pushes it past is a defect of size: fold more, never cut a name — raise it only with the cause beside it
-INDEX_MAX_TOKENS = 1_300
+#: action that pushes it past is a defect of size: fold more, never cut a name — raise it only with the cause beside it.
+#: +10 2026-12-01 (INI-042 H3, 4.720): the document's `read`, the one act that says a sheet aloud to its end
+INDEX_MAX_TOKENS = 1_310
 
 
 def index(mission_chars: int = INDEX_MISSION) -> list[str]:

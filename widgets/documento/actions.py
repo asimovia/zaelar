@@ -31,6 +31,7 @@ def _a_show(action: str, p: dict) -> dict:
                 "error": "no llegó ningún contenido para la hoja ('body' vacío): esta hoja no busca — "
                          "escribe TÚ el documento entero en 'body' (markdown) y vuelve a llamar a 'show'"}
     db.pop("focus", None)
+    db.pop("reading", None)                            # another document: the reading of the old one is over
     if _d._text(p.get("title"), 120) != db.get("title"):
         db.pop("saved_rel", None)                      # another document: it gets its own file
     db.update({"kind": kind, "body": "" if kind == "pdf" else body, "src": resolved,
@@ -64,6 +65,16 @@ def _a_append(action: str, p: dict) -> dict:
     return {"ok": True, "added": len(body) - len(old), "chars": len(body)}
 
 
+#: the marks of markdown a reader never sees: a link's target, emphasis, headings, quotes, tables — an underscore inside
+#: a word is the word's
+_MARKS = re.compile(r"\]\([^)]*\)|[*`~>#\[\]|]+|(?<!\w)_+|_+(?!\w)")
+
+
+def _spoken(block: str) -> str:
+    """A block as it is SEEN and SAID: its words, without markdown marks, a link as its text, html without tags."""
+    return " ".join(_MARKS.sub(" ", _d._TAG_RE.sub(" ", block)).split())
+
+
 def _a_goto(action: str, p: dict) -> dict:
     db = _d._load()
     # The best-matching heading or passage becomes the FOCUS; the card scrolls to it and marks it.
@@ -76,11 +87,57 @@ def _a_goto(action: str, p: dict) -> dict:
         return {"ok": False, "say": "widgets.documento.goto_not_found",
                 "error": "no encuentro ese pasaje — pásame un título o una frase suya", "headings": heads}
     # As the reader SEES it: the card matches against rendered text, without markdown marks or wraps (V2-773).
-    plain = " ".join(re.sub(r"[*_`~>#\[\]]+", "", hit).split())
+    plain = _spoken(hit)
     db["focus"] = {"text": plain[:160], "at": time.time()}
     store.save(_d.WIDGET_ID, _d._stamp(db))
     # `title` names where the sheet now stands, so the turn's words follow the act that ran (`turn/reply.object_of`).
     return {"ok": True, "found": plain[:200], "title": lead(hit)}
+
+
+def _paragraphs(body: str) -> list[str]:
+    """The document's blocks as they are said, in order, each one a paragraph of the reading (a heading too)."""
+    return [_spoken(b) for b in _blocks(body)]
+
+
+def _a_read(action: str, p: dict) -> dict:
+    """Read the sheet ALOUD from a section or passage (or the focus, or the start) to the END (INI-042 H3): the sheet
+    produces on the audio channel, paragraph by paragraph (`aloud`), never a reply of the model's. `resume` goes on from
+    the place the last reading stopped at."""
+    from . import aloud
+    db = _d._load()
+    body = str(db.get("body") or "")
+    if _d._kind(db.get("kind")) == "pdf" or not body.strip():
+        return {"ok": False, "error": "there is no text on the sheet to read"}
+    if not aloud.voice():
+        return {"ok": False, "error": "no voice session: nothing can be read aloud now"}
+    paras = _paragraphs(body)
+    reading = db.get("reading") if isinstance(db.get("reading"), dict) else {}
+    want = str(p.get("from") or p.get("text") or p.get("section") or "").strip()
+    start = 0
+    if p.get("resume") and not want and reading.get("rev") == int(db.get("rev") or 0):
+        start = int(reading.get("at") or 0)
+    elif want or (db.get("focus") or {}).get("text"):
+        hit = _best_block(body, want or str(db["focus"]["text"]))
+        if not hit and want:
+            return {"ok": False, "say": "widgets.documento.goto_not_found",
+                    "error": "no such passage: give a heading or a sentence of it"}
+        start = paras.index(_spoken(hit)) if _spoken(hit) in paras else 0
+    rest = [x for x in paras[start:] if x]
+    if not rest:
+        return {"ok": False, "say": "widgets.documento.read_finished",
+                "error": "it was already read to the end: nothing is left to read"}
+    walk = f"{time.time():.6f}"
+    db["reading"] = {"on": True, "at": start, "walk": walk, "rev": int(db.get("rev") or 0)}
+    db["focus"] = {"text": rest[0][:160], "at": time.time()}    # the card goes where the reading begins
+    store.save(_d.WIDGET_ID, _d._stamp(db))
+    aloud.start(walk)
+    return {"ok": True, "reading": True, "from": lead(rest[0]), "paragraphs": len(rest)}
+
+
+def _a_stop_reading(action: str, p: dict) -> dict:
+    from . import aloud
+    aloud.stop()
+    return {"ok": True, "reading": False}
 
 
 def _a_clear(action: str, p: dict) -> dict:

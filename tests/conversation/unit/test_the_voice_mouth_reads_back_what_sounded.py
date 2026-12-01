@@ -321,3 +321,33 @@ def test_an_annotated_line_stays_in_what_the_model_reads_and_in_the_record(store
     view = view_from(h.store.view(h.conv.account), prefix="RULES", now_ms=1000)
     said = [t.text for t in timeline.layer([], 0, list(view.turns), [], 1000, Config(), 0) if t.role == "agent"]
     assert LINE in said, f"what the model reads must still hold the line it said: {said}"
+
+
+# INI-042 H3 — `passage`: a card reading a text aloud (the document) hands it one passage at a time to the live voice,
+# through the same door as our lines, never as a line of ours. Never begun over his voice; fed to the echo guard;
+# «played» / «cut» from the voice's own `done`; with no voice, or an end never heard, None. Disarm: drop the «is he
+# speaking» check → it begins over him; read `interrupted` as played → a cut passage counts as heard; skip
+# `guards.said` → the echo guard does not know the passage.
+@pytest.mark.parametrize("lines,want", [([{"id": "sp1"}, {"done": True, "interrupted": False, "spoken_chars": 8}],
+                                         "played"),
+                                        ([{"id": "sp1"}, {"done": True, "interrupted": True, "spoken_chars": 2}], "cut"),
+                                        ([{"id": "sp1"}], None)])
+def test_a_passage_says_what_happened_to_it(live, monkeypatch, lines, want):
+    from nucleo.conversation_host import guards, voice_mouth
+    from voice import attention
+    monkeypatch.setattr(attention, "_speaking", lambda now: False)
+    monkeypatch.setattr(guards, "_lines", [])
+    client = live(_Client(lines))
+    assert asyncio.run(voice_mouth.passage("w1 w2 w3")) == want
+    assert client.payloads[0]["text"] == "w1 w2 w3" and "alias" not in client.payloads[0]   # never a line of ours
+    assert guards._lines[-1][0] == "w1 w2 w3" and guards._lines[-1][2] is not None        # the echo guard knew it
+
+
+def test_a_passage_never_begins_over_his_voice_nor_without_a_voice(live, monkeypatch):
+    from nucleo.conversation_host import voice_mouth
+    from voice import attention, remote_session as rs
+    monkeypatch.setattr(attention, "_speaking", lambda now: True)
+    client = live(_Client([{"id": "sp1"}, {"done": True, "spoken_chars": 2}]))
+    assert asyncio.run(voice_mouth.passage("w1 w2")) == "his_voice" and client.payloads == []
+    monkeypatch.setitem(rs._M, "session", None)
+    assert asyncio.run(voice_mouth.passage("w1 w2")) is None and not voice_mouth.live()

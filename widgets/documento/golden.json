@@ -6,6 +6,7 @@
     "focus": "dict",
     "kind": "str",
     "process": "dict",
+    "reading": "dict",
     "rev": "int",
     "saved_at": "float",
     "saved_rel": "str",
