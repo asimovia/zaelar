@@ -18,9 +18,11 @@ from loguru import logger
 from connectors.messaging import ingest
 
 #: Telegram's own errors that mean «only its admins may do this» (its error classes, by name).
-NOT_ADMIN = ("ChatAdminRequiredError", "RightForbiddenError", "ChatWriteForbiddenError", "UserCreatorError")
+NOT_ADMIN = ("ChatAdminRequiredError", "RightForbiddenError")
+OWNER = "UserCreatorError"                 # «that is the owner»: another fact, with its own reason
 ALREADY = "ChatNotModifiedError"
 ONLY_ADMINS = "only the admins of that group can change it"
+THE_OWNER = "that person is the group's owner, whose role cannot be changed"
 
 
 def _basic(entity) -> bool:
@@ -36,6 +38,19 @@ def _title(entity, group, title: str):
 def _full(entity, group):
     from telethon.tl.functions import channels, messages
     return messages.GetFullChatRequest(chat_id=entity.id) if _basic(entity) else channels.GetFullChannelRequest(channel=group)
+
+
+def _role(client, entity, group, peer, admin: bool):
+    """A member made admin, or no longer one. A basic group has ONE admin switch. A supergroup's admin is a set of
+    rights, and the library's `is_admin=True` would grant every one of them («add new admins», «remain anonymous»):
+    what he is given is the set the catalogue DECLARES (`abilities.group.admin_rights`), each right named."""
+    if _basic(entity):
+        return client.edit_admin(group, peer, is_admin=admin)
+    from connectors import catalog
+    declared = (catalog.abilities("telegram").get("group") or {}).get("admin_rights") or []
+    if admin and not declared:
+        raise RuntimeError("no admin rights are declared for this platform")
+    return client.edit_admin(group, peer, is_admin=False, **({str(r): True for r in declared} if admin else {}))
 
 
 async def _do(coro) -> None:
@@ -60,11 +75,11 @@ async def edit(order: dict, client, refresh=None) -> None:
         group = await client.get_input_entity(int(cid) if cid.lstrip("-").isdigit() else cid)
         entity = await client.get_entity(group)
         if title:
-            await _do(client(_title(entity, group, str(title)[:128])))
+            await _do(client(_title(entity, group, str(title))))        # as he said it: the platform refuses what it will not take
         if about is not None:
             await _do(client(messages.EditChatAboutRequest(peer=group, about=str(about))))
         for r in order.get("set_roles") or []:
-            await _do(client.edit_admin(group, await _peer(client, r), is_admin=str(r.get("role")) == "admin"))
+            await _do(_role(client, entity, group, await _peer(client, r), str(r.get("role")) == "admin"))
         if order.get("set_revoke_link"):
             full = await client(_full(entity, group))
             link = getattr(getattr(getattr(full, "full_chat", None), "exported_invite", None), "link", "")
@@ -74,10 +89,12 @@ async def edit(order: dict, client, refresh=None) -> None:
             await _do(client(messages.EditExportedChatInviteRequest(peer=group, link=link, revoked=True)))
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Telegram: the group {name} was not changed: {type(e).__name__}")
-        code = ingest.NOT_ADMIN if type(e).__name__ in NOT_ADMIN else ""
-        ingest.publish_send_failed(order, ONLY_ADMINS if code else "Telegram refused to change the group", code)
+        kind = type(e).__name__
+        code = ingest.NOT_ADMIN if kind in NOT_ADMIN else ingest.IS_OWNER if kind == OWNER else ""
+        why = ONLY_ADMINS if code == ingest.NOT_ADMIN else THE_OWNER if code else "Telegram refused that change"
+        ingest.publish_send_failed(order, f"{why} ({order.get('change') or 'edit'})", code)
         return
-    ingest.publish_chats("telegram", [{"chatId": cid, "name": str(title or name), "kind": "group",
+    ingest.publish_chats("telegram", [{"chatId": cid, **({"name": str(title)} if title else {}), "kind": "group",
                                         "ref": str(order.get("ref") or ""),
                                         **({"description": str(about)} if about is not None else {})}])   # the echo
     if order.get("set_roles") and refresh is not None:

@@ -76,26 +76,37 @@ def not_admin_since(db: dict, platform: str, chat_id) -> float | None:
     return float(at) if time.time() - float(at) <= _d._outbound.can_write_s() else None
 
 
+def his_group(db: dict, p: dict) -> tuple[dict | None, dict | None]:
+    """`(ONE group of his, None)` or `(None, refusal)` — the one way every group act names its group: by the name he
+    said, and several groups bearing that very name are asked «which», never guessed. A caller that holds the row
+    (the screen) pins WHICH with its own key `_chatId` beside the declared `group`: it must be one of HIS groups and
+    agree with that name — an underscore key is outside the contract, so this is where a wrong one is refused."""
+    from .actions.leave import _group_chats, _match, resolve
+    said = str(p.get("group") or "").strip()
+    if p.get("_chatId"):
+        found = [r for r in _group_chats(db, "") if str(r["chatId"]) == str(p["_chatId"])]
+        if not found or (said and not _match(found, said)):
+            return None, {"ok": False, "error": "that chat is not the group named: nothing was changed", "missing": "group"}
+        return found[0], None
+    found, no = resolve(db, {"groups": [said], "platform": p.get("platform") or p.get("channel") or ""})
+    if not no and len(found) != 1:
+        from widgets.contract import ASKS_WHICH
+        no = {"ok": False, **ASKS_WHICH, "error": f"{len(found)} of his groups are named «{found[0]['name']}»: which one?",
+              "missing": "group", "candidates": [f"{r['name']} ({r['platform']})" for r in found[:6]]}
+    return (None, no) if no else (found[0], None)
+
+
 def target(payload: dict) -> tuple[dict | None, dict, dict | None]:
     """`(his group, what changes — its people resolved —, None)`, or a refusal that names what is missing or what
     the platform does not do. Read before any question is asked and again when the act runs."""
     from widgets.messages import abilities
     from .actions.groups import _resolve_members
-    from .actions.leave import _group_chats, resolve
     p = dict(payload or {})
     db = _d.load_db()
-    if p.get("chatId"):                    # the group in front of him, by its id (the screen): never a twin by name
-        found = [r for r in _group_chats(db, "") if str(r["chatId"]) == str(p["chatId"])]
-        no = None if found else {"ok": False, "error": "edit_group: that chat is not one of his groups", "missing": "group"}
-    else:
-        found, no = resolve(db, {"groups": [p.get("group") or ""], "platform": p.get("platform") or p.get("channel") or ""})
-    if not no and len(found) != 1:         # several groups bear that very name: ONE is edited, so which is asked
-        from widgets.contract import ASKS_WHICH
-        no = {"ok": False, **ASKS_WHICH, "error": f"{len(found)} of his groups are named «{found[0]['name']}»: which one?",
-              "missing": "group", "candidates": [f"{r['name']} ({r['platform']})" for r in found[:6]]}
+    group, no = his_group(db, p)
     if no:
         return None, {}, no
-    group, want = found[0], _wanted(p)
+    want = _wanted(p)
     if not want:
         return None, {}, {"ok": False, "error": "edit_group needs what to change: `name`, `description`, `roles` or "
                                                 "`revoke_link`", "missing": "name"}
@@ -117,8 +128,10 @@ def target(payload: dict) -> tuple[dict | None, dict, dict | None]:
         if problems or len(resolved) != len(want["roles"]):
             return None, {}, {"ok": False, "error": "the group is not changed until everyone is found: " + " | ".join(problems or ["?"])}
         want["roles"] = [{**m, "role": r["role"]} for m, r in zip(resolved, want["roles"])]
-    since = not_admin_since(db, group["platform"], group["chatId"])
-    if since is not None:                  # a known, dated fact: refused before it is queued, as that fact
+    # Only what the platform declares admin-only is refused on HIS role (a name or a description is every member's
+    # by default: the platform answers where a group restricts it) — and only on a known, dated fact.
+    since = not_admin_since(db, group["platform"], group["chatId"]) if set(want) & set(can.get("admin_only") or []) else None
+    if since is not None:
         return None, {}, {"ok": False, "error": "not_admin", "since": since,
                           "message": _say("group_not_admin", "Only the admins of that group can change it, so nothing was changed.")}
     return group, want, None
@@ -140,13 +153,21 @@ def _a_edit_group(action, payload) -> dict:
     if no:
         return no
     db = _d.load_db()
-    order = {"platform": group["platform"], "ref": _d._outbound.ref_for(payload) or _d._outbound.new_ref(), "op": "edit",
-             "chatId": group["chatId"], "name": group["name"], "members": [], **{f"set_{k}": v for k, v in want.items()}}
-    order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
+    # ONE order per change, each with its own receipt: what the platform took is confirmed and what it refused is
+    # said as exactly that, never «the group was not changed» over a name that did change.
+    changes = [(k, v) for k, v in want.items() if k != "roles"] + [("roles", [r]) for r in want.get("roles") or []]
+    first, orders = _d._outbound.ref_for(payload), []
+    for k, v in changes:
+        order = {"platform": group["platform"], "ref": (first if not orders and first else _d._outbound.new_ref()), "op": "edit",
+                 "chatId": group["chatId"], "name": group["name"], "members": [], "change": k, f"set_{k}": v}
+        order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
+        orders.append(order)
     from widgets.messages import sent as _sent
-    _sent.outbox_open(db, order["ref"], {"platform": group["platform"], "name": group["name"]}, "", kind="group")
-    db.setdefault("pending_group", []).append(order)
+    for order in orders:
+        _sent.outbox_open(db, order["ref"], {"platform": group["platform"], "chatId": group["chatId"], "name": group["name"]}, "", kind="group")
+        db.setdefault("pending_group", []).append(order)
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "result": {"platform": group["platform"], "group": group["name"], "op": "edit",
-                                   "changes": sorted(want), "ref": order["ref"], "detail": "asked of the app"},
+                                   "changes": [o["change"] for o in orders], "ref": orders[0]["ref"],
+                                   "refs": [o["ref"] for o in orders], "detail": "asked of the app, one order per change"},
             **_d.view_data()}

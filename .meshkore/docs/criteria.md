@@ -659,7 +659,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  description, a member's role and its invite link revoked are ONE declared act for the screen and the voice. What is
  offered is what the platform declares (a role is a value of its list, never a field of the act), read by the one
  reader; a change it does not declare is refused as a fact, never tried. A revoked link asks once — the old one dies —
- and the rest run on his order. «He is not an admin» refuses only on a known, dated fact; unknown, the order leaves and
+ and the rest run on his order. Each change of a call is its own order with its own receipt, so what the platform took
+ is confirmed and what it refused is said as only that. «He is not an admin» refuses only what the platform declares
+ admin-only, and only on a known, dated fact (a name or a description is every member's by default); unknown, the order leaves and
  the platform's refusal comes back as a declared reason, never its sentence. A connector makes no link by itself:
  revoking reads the one that exists. The group's row echoed with the order's reference is what confirms the change. —
  since 2026-12-01 (V2-955 M5c-1) · nodes 4.726 · `widgets/mensajeria/group_edit.py`,

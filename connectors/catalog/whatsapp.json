@@ -33,8 +33,12 @@
       "roles": [
         "admin",
         "member"
+      ],
+      "admin_only": [
+        "roles",
+        "revoke_link"
       ]
     },
-    "_group": "what an admin of a group may change through this connector, each one call of the platform: its name, its description, its invite link (read, revoked), and a member's role from this list"
+    "_group": "what an admin of a group may change through this connector, each one call of the platform: its name, its description, its invite link (read, revoked), and a member's role from this list; `admin_only`: the changes only an admin may make whatever the group's settings (a name or a description is every member's by default, and the platform answers where a group restricts it)"
   }
 }

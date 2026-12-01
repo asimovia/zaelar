@@ -42,7 +42,7 @@ def heard(monkeypatch):
 
 def _order(platform, cid, **sets):
     return {"platform": platform, "ref": "r1", "op": "edit", "chatId": cid, "name": "w_trip", "members": [],
-            **{f"set_{k}": v for k, v in sets.items()}}
+            "change": next(iter(sets), ""), **{f"set_{k}": v for k, v in sets.items()}}
 
 
 # ── WhatsApp ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -109,7 +109,24 @@ def test_whatsapp_any_other_failure_carries_no_declared_reason(monkeypatch, hear
         raise client.BridgeError("POST /group/invite/revoke → 500", status=500, error="timed out")
     monkeypatch.setattr(client, "group_revoke_invite", broke)
     _wa(monkeypatch, heard, _order("whatsapp", GID, revoke_link=True))
-    assert heard["failed"] == [("r1", "WhatsApp refused to change the group", "")] and heard["chats"] == []
+    assert heard["failed"] == [("r1", "WhatsApp refused that change (revoke_link)", "")] and heard["chats"] == []
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node is not on PATH")
+def test_the_bridge_reads_only_admins_off_what_the_library_throws():
+    """WhatsApp's error node reaches the bridge as an error whose `data` is the node's code and whose message is its
+    text (the library's `assertNodeErrorFree`): 403 «forbidden» and 401 «not-authorized» both mean it. Unproven live."""
+    import json
+    import subprocess
+    src = BRIDGE.read_text(encoding="utf-8")
+    start = src.index("function refusedStatus(")
+    fn = src[start:src.index("\n}\n", start) + 2]
+    cases = [({"data": 403, "message": "forbidden"}, 403), ({"data": 401, "message": "not-authorized"}, 403),
+             ({"message": "not-authorized"}, 403), ({"message": "Forbidden"}, 403), ({"output": {"statusCode": 403}}, 403),
+             ({"data": 500, "message": "internal-server-error"}, 500), ({"message": "timed out"}, 500), (None, 500)]
+    got = json.loads(subprocess.run(["node", "-e", fn + f"\nconsole.log(JSON.stringify({json.dumps([c[0] for c in cases])}"
+                                     ".map(e => refusedStatus(e))))"], capture_output=True, text=True, check=True).stdout)
+    assert got == [c[1] for c in cases]
 
 
 def test_the_client_posts_one_thing_per_call(monkeypatch):
@@ -176,8 +193,8 @@ class _Tg:
     async def get_entity(self, peer):
         return self.entity
 
-    async def edit_admin(self, group, peer, is_admin):
-        self.calls.append(("edit_admin", peer, is_admin))
+    async def edit_admin(self, group, peer, is_admin=None, **rights):
+        self.calls.append(("edit_admin", peer, is_admin, rights))
 
     async def __call__(self, request):
         name = type(request).__name__
@@ -205,12 +222,67 @@ def test_telegram_maps_a_basic_group_and_a_supergroup_to_their_own_calls(heard, 
                                    roles=[{"chatId": "5550001", "name": "w_ana", "role": "admin"},
                                           {"chatId": "5550002", "name": "w_luis", "role": "member"}]))
     assert names == [title, "EditChatAboutRequest", "edit_admin", "edit_admin", full, "EditExportedChatInviteRequest"]
-    assert [c[2] for c in cli.calls if c[0] == "edit_admin"] == [True, False]
+    roles = [(c[2], c[3]) for c in cli.calls if c[0] == "edit_admin"]
+    if isinstance(entity, Chat):                   # a basic group has ONE admin switch
+        assert roles == [(True, {}), (False, {})]
+    else:                                          # a supergroup's admin is the DECLARED set of rights, each named
+        from connectors import catalog
+        declared = catalog.abilities("telegram")["group"]["admin_rights"]
+        assert roles == [(False, {r: True for r in declared}), (False, {})]
+        assert declared and "add_admins" not in declared and "anonymous" not in declared
     last = cli.calls[-1][1]
     assert (last["link"], last["revoked"]) == ("https://t.me/+w_old", True), "the EXISTING link, read, is the one revoked"
     assert heard["failed"] == [] and heard["refreshed"] == ["-100600000311"]
     assert heard["chats"] == [("telegram", [{"chatId": "-100600000311", "name": "t_trip 2026", "kind": "group",
                                              "ref": "r1", "description": "plans"}])]
+
+
+def test_the_rights_declared_for_an_admin_are_rights_the_library_knows():
+    pytest.importorskip("telethon")
+    import inspect
+    from telethon.client.chats import ChatMethods
+    from connectors import catalog
+    known = set(inspect.signature(ChatMethods.edit_admin).parameters)
+    assert set(catalog.abilities("telegram")["group"]["admin_rights"]) <= known - {"is_admin", "title"}
+
+
+def test_disarmed_with_the_librarys_own_switch_a_supergroup_admin_would_get_every_right(heard, monkeypatch):
+    pytest.importorskip("telethon")
+    from connectors.telegram import group_edit
+    monkeypatch.setattr(group_edit, "_basic", lambda entity: True)
+    cli = _Tg(Channel())
+    _tg(heard, cli, _order("telegram", "-100600000311", roles=[{"chatId": "5550001", "name": "w_ana", "role": "admin"}]))
+    assert [(c[2], c[3]) for c in cli.calls if c[0] == "edit_admin"] == [(True, {})]
+
+
+def test_telegram_sends_his_name_as_he_said_it_and_an_echo_names_the_group_only_when_renamed(heard):
+    long = "t_" + "x" * 300
+    cli = _Tg(Channel())
+    _tg(heard, cli, _order("telegram", "-100600000311", name=long))
+    assert cli.calls[0][1]["title"] == long, "never cut in silence: the platform refuses what it will not take"
+    assert heard["chats"][-1][1][0]["name"] == long
+    _tg(heard, _Tg(Channel()), _order("telegram", "-100600000311", description="plans"))
+    assert "name" not in heard["chats"][-1][1][0], "an order that changed no name must not write the old one back"
+
+
+def test_a_rename_that_lands_and_a_revoke_that_is_refused_are_one_receipt_and_one_failure(heard):
+    _tg(heard, _Tg(Channel()), {**_order("telegram", "-100600000311", name="t_trip 2026"), "ref": "r1"})
+    _tg(heard, _Tg(Channel(), fail=(("GetFullChannelRequest",), "ChatAdminRequiredError")),
+        {**_order("telegram", "-100600000311", revoke_link=True), "ref": "r2"})
+    assert [(rows[0]["ref"], rows[0].get("name")) for _p, rows in heard["chats"]] == [("r1", "t_trip 2026")]
+    assert [(ref, code) for ref, _why, code in heard["failed"]] == [("r2", "not_admin")]
+    assert "revoke_link" in heard["failed"][0][1] and "name" not in heard["failed"][0][1], "the failure names only the link"
+
+
+def test_changing_the_owners_role_is_its_own_fact(heard):
+    cli = _Tg(Channel())
+
+    async def owner(group, peer, is_admin=None, **rights):
+        raise type("UserCreatorError", (Exception,), {})("x")
+    cli.edit_admin = owner
+    _tg(heard, cli, _order("telegram", "-100600000311", roles=[{"chatId": "5550001", "name": "w_quinn", "role": "member"}]))
+    (_ref, why, code), = heard["failed"]
+    assert code == ingest.IS_OWNER == "is_owner" and "owner" in why
 
 
 def test_telegram_never_makes_a_link_and_a_group_with_none_has_nothing_to_revoke(heard):
@@ -229,7 +301,7 @@ def test_telegram_not_modified_already_is_so(heard):
 
 
 @pytest.mark.parametrize("error, code", [("ChatAdminRequiredError", "not_admin"), ("RightForbiddenError", "not_admin"),
-                                         ("FloodWaitError", "")])
+                                         ("ChatWriteForbiddenError", ""), ("FloodWaitError", "")])
 def test_telegram_a_refusal_is_read_off_the_errors_class(heard, error, code):
     cli = _Tg(Chat(), fail=(("EditChatTitleRequest",), error))
     _tg(heard, cli, _order("telegram", "-600000311", name="x", description="y"))
@@ -241,7 +313,7 @@ def test_telegram_a_refusal_is_read_off_the_errors_class(heard, error, code):
 def test_the_error_names_read_exist_in_the_library():
     errors = pytest.importorskip("telethon.errors")
     from connectors.telegram import group_edit
-    for name in group_edit.NOT_ADMIN + (group_edit.ALREADY,):
+    for name in group_edit.NOT_ADMIN + (group_edit.ALREADY, group_edit.OWNER):
         assert hasattr(errors, name), name
 
 

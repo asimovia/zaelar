@@ -37,9 +37,9 @@ async def edit(order: dict, jid_of, refresh=None) -> None:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"WhatsApp: the group {name} was not changed: {type(e).__name__}")
         code = _reason(e)
-        ingest.publish_send_failed(order, ONLY_ADMINS if code else "WhatsApp refused to change the group", code)
+        ingest.publish_send_failed(order, f"{ONLY_ADMINS if code else 'WhatsApp refused that change'} ({order.get('change') or 'edit'})", code)
         return
-    ingest.publish_chats(PLATFORM, [{"chatId": gid, "name": str(title or name), "kind": "group",
+    ingest.publish_chats(PLATFORM, [{"chatId": gid, **({"name": str(title)} if title else {}), "kind": "group",
                                      "ref": str(order.get("ref") or ""),
                                      **({"description": str(about)} if about is not None else {})}])   # the echo
     if order.get("set_roles") and refresh is not None:

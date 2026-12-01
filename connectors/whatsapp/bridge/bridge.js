@@ -1062,8 +1062,11 @@ app.post('/group/participants', async (req, res) => {
 // no community endpoint. WhatsApp's «only admins» refusal is answered 403 `not_admin` (`refusedStatus`), so the
 // connector reports it as a declared reason and never reads a sentence.
 function refusedStatus(err) {
-  const code = Number((err && err.output && err.output.statusCode) || (err && err.data) || 0);
-  return code === 403 || String((err && err.message) || '').toLowerCase() === 'forbidden' ? 403 : 500;
+  // WhatsApp's error node reaches here as a Boom whose `data` is the node's code and whose message is its text:
+  // 403 «forbidden» and 401 «not-authorized» are both «you are not one of its admins» on a group call.
+  const code = Number((err && err.data) || (err && err.output && err.output.statusCode) || 0);
+  const text = String((err && err.message) || '').toLowerCase();
+  return code === 403 || code === 401 || text === 'forbidden' || text === 'not-authorized' ? 403 : 500;
 }
 
 app.post('/group/update', async (req, res) => {

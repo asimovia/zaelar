@@ -92,15 +92,38 @@ def test_the_voice_reaches_it_by_the_protocols_own_act():
 
 # ── the order ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_one_call_is_one_order_on_the_groups_queue_with_one_outbox_row(box):
+def test_each_change_of_a_call_is_its_own_order_with_its_own_receipt(box):
     r = box.apply_action("edit_group", {"group": "w_trip", "name": " w_trip   2026 ", "description": "",
-                                        "roles": [{"member": "w_ana", "role": "Admin"}], "revoke_link": True})
-    assert r["ok"] is True and r["result"]["changes"] == ["description", "name", "revoke_link", "roles"], r
-    order = box.load_db()["pending_group"][-1]
-    assert order["op"] == "edit" and order["chatId"] == WA_TRIP and order["platform"] == "whatsapp"
-    assert order["set_name"] == "w_trip 2026" and order["set_description"] == "" and order["set_revoke_link"] is True
-    assert order["set_roles"] == [{"to": LID, "chatId": LID, "name": "w_ana", "contactId": "c1", "role": "admin"}]
-    assert [(o["ref"], o["kind"]) for o in box.load_db()["outbox"]] == [(order["ref"], "group")]
+                                        "roles": [{"member": "w_ana", "role": "Admin"}, {"member": "w_abel", "role": "member"}],
+                                        "revoke_link": True})
+    assert r["ok"] is True and r["result"]["changes"] == ["name", "description", "revoke_link", "roles", "roles"], r
+    orders = box.load_db()["pending_group"]
+    assert [sorted(k for k in o if k.startswith("set_")) for o in orders] == [["set_name"], ["set_description"],
+                                                                              ["set_revoke_link"], ["set_roles"], ["set_roles"]]
+    assert all(o["op"] == "edit" and o["chatId"] == WA_TRIP and o["platform"] == "whatsapp" for o in orders)
+    assert orders[0]["set_name"] == "w_trip 2026" and orders[1]["set_description"] == "" and orders[2]["set_revoke_link"] is True
+    assert orders[3]["set_roles"] == [{"to": LID, "chatId": LID, "name": "w_ana", "contactId": "c1", "role": "admin"}]
+    refs = [o["ref"] for o in orders]
+    assert len(set(refs)) == 5 and refs == r["result"]["refs"] and r["result"]["ref"] == refs[0]
+    assert [(o["ref"], o["kind"], o["chatId"]) for o in box.load_db()["outbox"]] == [(x, "group", WA_TRIP) for x in refs]
+
+
+def test_what_the_platform_took_is_confirmed_and_what_it_refused_is_said_as_only_that(box):
+    """A rename that lands and a revoke that is refused: the row shows the new name, one receipt is sent, one failed."""
+    from widgets.mensajeria import owner
+    from widgets.messages import sent
+    refs = box.apply_action("edit_group", {"group": "w_trip", "name": "w_trip 2026", "revoke_link": True})["result"]["refs"]
+    o = owner._Owner.__new__(owner._Owner)
+    o._drain = lambda sub: [{"platform": "whatsapp", "chats": [{"chatId": WA_TRIP, "name": "w_trip 2026", "kind": "group", "ref": refs[0]}]}]
+    o._chats_sub = object()
+    o._apply_chats()
+    db = box.load_db()
+    sent.outbox_settle(db, refs[1], False, "only the admins of that group can change it (revoke_link)")
+    box.store.save(box.WIDGET_ID, db)
+    db = box.load_db()
+    assert db["chat_index"]["whatsapp"]["rows"][WA_TRIP]["name"] == "w_trip 2026"
+    rows = {r["ref"]: r for r in db["outbox"]}
+    assert rows[refs[0]]["state"] == "sent" and rows[refs[1]]["state"] == "failed" and "revoke_link" in rows[refs[1]]["reason"]
 
 
 def test_only_what_the_call_carries_changes(box):
@@ -122,7 +145,7 @@ def test_a_refusal_is_said_before_anything_is_queued_or_asked(box, payload, why)
     assert no and why in no["error"]
 
 
-def test_twins_by_name_are_never_guessed_and_the_screen_names_its_group_by_id(box):
+def test_twins_by_name_are_never_guessed_and_a_caller_that_holds_the_row_pins_which(box):
     db = box.load_db()
     twin = "120363700000002@g.us"
     db["chat_index"]["whatsapp"]["rows"][twin] = {"chatId": twin, "name": "w_trip", "kind": "group", "ts": 2}
@@ -130,9 +153,34 @@ def test_twins_by_name_are_never_guessed_and_the_screen_names_its_group_by_id(bo
     r = box.apply_action("edit_group", {"group": "w_trip", "name": "x"})
     assert r["ok"] is False and r["missing"] == "group" and r.get("asks") == "which" and len(r["candidates"]) == 2
     assert not box.load_db().get("pending_group")
-    assert box.apply_action("edit_group", {"chatId": twin, "name": "x"})["ok"] is True
+    assert box.apply_action("edit_group", {"group": "w_trip", "_chatId": twin, "name": "x"})["ok"] is True
     assert box.load_db()["pending_group"][-1]["chatId"] == twin
-    assert box.apply_action("edit_group", {"chatId": "5550001@s.whatsapp.net", "name": "x"})["ok"] is False
+
+
+@pytest.mark.parametrize("pin, said", [("5550001@s.whatsapp.net", "w_trip"),      # not one of his groups
+                                       (TG_TRIP, "w_trip"),                       # one of his, and not the one named
+                                       ("120363999999999@g.us", "")])             # an id he does not hold, no name
+def test_a_pin_that_is_not_his_group_or_disagrees_with_the_name_is_refused_by_the_act_whoever_calls(box, pin, said):
+    """An underscore key is outside the contract: the act itself refuses a wrong one — his hand or any other road."""
+    from connectors import exit as door
+    from widgets import contract
+    from widgets.messages.outbound import lane
+    payload = {"group": said, "_chatId": pin, "name": "x"}
+    for road in (door.HAND, door.WORKER):
+        token = lane._lane.set(road)
+        try:
+            r = box.apply_action("edit_group", payload)
+        finally:
+            lane._lane.reset(token)
+        assert r["ok"] is False and r["missing"] == "group", (road, r)
+    assert not box.load_db().get("pending_group")
+    assert contract.would_refuse("mensajeria", "edit_group", payload)["ok"] is False
+
+
+def test_what_a_caller_sends_with_its_pin_passes_the_servers_contract():
+    from widgets import contract
+    assert contract.guard("mensajeria", "edit_group", {"group": "w_trip", "_chatId": WA_TRIP, "name": "x"}) is None
+    assert contract.guard("mensajeria", "edit_group", {"chatId": WA_TRIP, "name": "x"})["error"] == "field_unknown"
 
 
 def test_the_question_names_the_group_as_found(box):
@@ -194,11 +242,34 @@ def test_role_changes_in_one_call_are_capped_by_a_value(box, monkeypatch):
 
 # ── «not an admin» refuses only on a known, dated fact ──────────────────────────────────────────────────────────
 
-def test_known_now_that_he_is_not_an_admin_it_is_refused_as_that_fact(box):
-    _members(box, {"id": "1", "name": "w_ana", "admin": "admin"}, {"id": "2", "name": "me", "admin": "", "me": True})
-    r = box.apply_action("edit_group", {"group": "w_trip", "name": "x"})
+MEMBER = [{"id": "1", "name": "w_ana", "admin": "admin"}, {"id": "2", "name": "me", "admin": "", "me": True}]
+
+
+@pytest.mark.parametrize("change", [{"revoke_link": True}, {"roles": [{"member": "w_ana", "role": "member"}]}])
+def test_known_now_that_he_is_not_an_admin_what_only_admins_may_do_is_refused_as_that_fact(box, change):
+    _members(box, *MEMBER)
+    r = box.apply_action("edit_group", {"group": "w_trip", **change})
     assert r["ok"] is False and r["error"] == "not_admin" and r["since"] and r["message"]
     assert not box.load_db().get("pending_group")
+
+
+@pytest.mark.parametrize("change", [{"name": "x"}, {"description": "plans"}])
+def test_a_member_who_is_not_an_admin_may_still_ask_for_what_is_not_admin_only(box, change):
+    """A name and a description are every member's by default on both platforms: the platform answers, not us."""
+    _members(box, *MEMBER)
+    assert box.apply_action("edit_group", {"group": "w_trip", **change})["ok"] is True
+    assert len(box.load_db()["pending_group"]) == 1
+
+
+def test_what_needs_an_admin_is_declared_by_the_platform_not_written_in_the_act(box, monkeypatch):
+    from widgets.messages import abilities
+    for platform in ("whatsapp", "telegram"):
+        assert abilities.of(platform)["group"]["admin_only"] == ["roles", "revoke_link"], platform
+    _members(box, *MEMBER)
+    real = abilities.of("whatsapp")
+    monkeypatch.setattr(abilities, "of", lambda platform: {**real, "group": {**real["group"], "admin_only": ["name"]}})
+    assert box.apply_action("edit_group", {"group": "w_trip", "name": "x"})["error"] == "not_admin"
+    assert box.apply_action("edit_group", {"group": "w_trip", "revoke_link": True})["ok"] is True
 
 
 @pytest.mark.parametrize("rows, age", [
@@ -209,8 +280,8 @@ def test_known_now_that_he_is_not_an_admin_it_is_refused_as_that_fact(box):
 ])
 def test_unknown_or_stale_the_order_leaves_and_the_platform_answers(box, rows, age):
     _members(box, *rows, at=time.time() - age)
-    assert box.apply_action("edit_group", {"group": "w_trip", "name": "x"})["ok"] is True
-    assert box.load_db()["pending_group"][-1]["set_name"] == "x"
+    assert box.apply_action("edit_group", {"group": "w_trip", "revoke_link": True})["ok"] is True
+    assert box.load_db()["pending_group"][-1]["set_revoke_link"] is True
 
 
 # ── the echo confirms the change on the row ─────────────────────────────────────────────────────────────────────
