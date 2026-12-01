@@ -122,6 +122,19 @@ def test_a_refusal_is_said_before_anything_is_queued_or_asked(box, payload, why)
     assert no and why in no["error"]
 
 
+def test_twins_by_name_are_never_guessed_and_the_screen_names_its_group_by_id(box):
+    db = box.load_db()
+    twin = "120363700000002@g.us"
+    db["chat_index"]["whatsapp"]["rows"][twin] = {"chatId": twin, "name": "w_trip", "kind": "group", "ts": 2}
+    box.store.save(box.WIDGET_ID, db)
+    r = box.apply_action("edit_group", {"group": "w_trip", "name": "x"})
+    assert r["ok"] is False and r["missing"] == "group" and r.get("asks") == "which" and len(r["candidates"]) == 2
+    assert not box.load_db().get("pending_group")
+    assert box.apply_action("edit_group", {"chatId": twin, "name": "x"})["ok"] is True
+    assert box.load_db()["pending_group"][-1]["chatId"] == twin
+    assert box.apply_action("edit_group", {"chatId": "5550001@s.whatsapp.net", "name": "x"})["ok"] is False
+
+
 def test_the_question_names_the_group_as_found(box):
     from nucleo.workers import exit_risk
     q = exit_risk.ready_question("mensajeria", "edit_group", {"group": "W_TRIP", "revoke_link": True})

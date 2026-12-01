@@ -81,10 +81,18 @@ def target(payload: dict) -> tuple[dict | None, dict, dict | None]:
     the platform does not do. Read before any question is asked and again when the act runs."""
     from widgets.messages import abilities
     from .actions.groups import _resolve_members
-    from .actions.leave import resolve
+    from .actions.leave import _group_chats, resolve
     p = dict(payload or {})
     db = _d.load_db()
-    found, no = resolve(db, {"groups": [p.get("group") or ""], "platform": p.get("platform") or p.get("channel") or ""})
+    if p.get("chatId"):                    # the group in front of him, by its id (the screen): never a twin by name
+        found = [r for r in _group_chats(db, "") if str(r["chatId"]) == str(p["chatId"])]
+        no = None if found else {"ok": False, "error": "edit_group: that chat is not one of his groups", "missing": "group"}
+    else:
+        found, no = resolve(db, {"groups": [p.get("group") or ""], "platform": p.get("platform") or p.get("channel") or ""})
+    if not no and len(found) != 1:         # several groups bear that very name: ONE is edited, so which is asked
+        from widgets.contract import ASKS_WHICH
+        no = {"ok": False, **ASKS_WHICH, "error": f"{len(found)} of his groups are named «{found[0]['name']}»: which one?",
+              "missing": "group", "candidates": [f"{r['name']} ({r['platform']})" for r in found[:6]]}
     if no:
         return None, {}, no
     group, want = found[0], _wanted(p)
