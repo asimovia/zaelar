@@ -1,6 +1,7 @@
 // js/groupinfo.js — A group's INFO face (V2-955 M5c): what the group is and what he may change in it, over the one
 // model `data.group` (groups.py + group_info.py). Every control is a DECLARED act, the one the voice sends
-// (`edit_group`, `leave_group`, `open {tab: info, link}`); what is offered is what the platform declares (`group.can`)
+// (`edit_group`, `leave_group`, `open {tab: info, link}`) with its DECLARED fields — the group by its name, and the
+// caller's own `_chatId` beside it so a group that shares its name is never touched; what is offered is what the platform declares (`group.can`)
 // — no platform is named here. A control only its admins may use is hidden when he is KNOWN not to be one, and drawn
 // when that is not known: the platform answers.
 // A change shows at once and is reconciled by the server's `group.edit` (queued → the echoed row, or failed with its
@@ -53,7 +54,7 @@ export function memberActions(g, ctx){
     const to = m.admin ? "member" : "admin";
     if(!roles.includes(to)) return [];
     const text = to === "admin" ? tt("member_make_admin", null, "Hacer admin del grupo") : tt("member_drop_admin", null, "Quitar como admin");
-    return [["users", text, () => act(ctx, "edit_group", {chatId: g.id, platform: g.platform, roles: [{id: m.id, role: to}]})]];
+    return [["users", text, () => act(ctx, "edit_group", {group: g.name, _chatId: g.id, platform: g.platform, roles: [{id: m.id, role: to}]})]];
   };
 }
 
@@ -72,7 +73,7 @@ function editable(box, g, ctx, field, value, placeholder, multi){
     if(v === value || (!multi && !v)){ wrap.replaceWith(box); return; }
     HOLD[k] = {[field]: v, ref: "", fail: ""};                 // shown at once
     ok.disabled = no.disabled = true;
-    act(ctx, "edit_group", {chatId: g.id, platform: g.platform, [field]: v}).then(res => {
+    act(ctx, "edit_group", {group: g.name, _chatId: g.id, platform: g.platform, [field]: v}).then(res => {
       if(res && res.ok !== false && res.result) HOLD[k].ref = res.result.ref || "";
       else HOLD[k] = {fail: (res && (res.message || res.error)) || tt("edit_failed", null, "No se ha podido cambiar")};
       again(ctx);
@@ -112,7 +113,7 @@ function linkBox(sec, g, ctx, pane){
     copy.onclick = () => { try{ navigator.clipboard.writeText(st.link); copy.textContent = tt("copied", null, "Copiado"); }catch(_){} };
     if(mayAdmin(g)){
       const rv = row.appendChild(el("button", "gibtn red", tt("link_revoke", null, "Revocar…")));
-      const payload = {chatId: g.id, platform: g.platform, revoke_link: true};
+      const payload = {group: g.name, _chatId: g.id, platform: g.platform, revoke_link: true};
       // his yes: the link leaves this page's memory first, then the act (whose answer paints the face again)
       rv.onclick = () => askThen(() => (delete LINK[k], act(ctx, "edit_group", payload)), pane, ctx, "edit_group", payload, tt("link_revoke_yes", null, "Revocar"));
     }
@@ -172,7 +173,7 @@ export function infoPane(group, ctx, pane){
   const mute = end.appendChild(el("button", "giact")); mute.append(icon("bellOff"), document.createTextNode(tt("hide_chat", null, "Silenciar este chat")));
   mute.onclick = () => ctx.action("hide", {});
   const leave = end.appendChild(el("button", "giact red")); leave.append(icon("back"), document.createTextNode(tt("group_leave", null, "Salir del grupo")));
-  const payload = {groups: [g.name], platform: g.platform};
+  const payload = {groups: [g.name], _chatIds: [g.id], platform: g.platform};
   leave.onclick = () => askThen(() => ctx.action("leave_group", payload), pane || box, ctx, "leave_group", payload, tt("group_leave_yes", null, "Salir"));
   return box;
 }

@@ -72,11 +72,18 @@ def _members(me_admin: str):
 
 def _run(steps, width=375, height=812):
     acts: list = []
+    refusals: list = []
 
     def act(name, payload):
         from connectors import exit as door
         from widgets.messages.outbound import lane
         acts.append((name, dict(payload or {})))
+        from widgets import contract, field_types
+        payload = field_types.coerce("mensajeria", name, contract.fold_aliases("mensajeria", name, payload or {}))
+        refused = contract.guard("mensajeria", name, payload)    # the server's own door (`server_api._dispatch`, step 0)
+        if refused is not None:
+            refusals.append((name, refused.get("error"), refused.get("field")))
+            return refused
         token = lane._lane.set(door.HAND)                     # his hand on the card
         try:
             return data.apply_action(name, payload or {})
@@ -106,7 +113,7 @@ def _run(steps, width=375, height=812):
             await pg.expose_function("__view", view)
             await pg.evaluate(_DRAW)
             out = await steps(pg, acts)
-            out["errors"] = errors
+            out["errors"] = errors + [f"refused at the door: {r}" for r in refusals]
             await b.close()
             return out
     return asyncio.run(go()), acts, views
@@ -173,7 +180,7 @@ def test_an_admin_renames_sees_the_link_on_request_and_is_asked_before_what_cann
     assert first["link"] == "" and "Ver enlace" in first["buttons"], "no link until he asks"
     assert first["last"][0] == "Salir del grupo" and first["last"][1], f"red and last: {first['last']}"
     assert not first["wide"] and not first["small"], f"no overflow, every control 44 px: {first}"
-    assert ("edit_group", {"chatId": CID, "platform": TG, "name": "Lighthouse 2027"}) in acts
+    assert ("edit_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "name": "Lighthouse 2027"}) in acts
     assert out["renamed"]["name"] == "Lighthouse 2027" and "Guardando…" in out["renamed"]["subs"], out["renamed"]
     assert out["refused"]["name"] == "Lighthouse trip", "the old name comes back"
     assert out["refused"]["alerts"] == ["only the admins of that group can change it"], out["refused"]
@@ -181,10 +188,10 @@ def test_an_admin_renames_sees_the_link_on_request_and_is_asked_before_what_cann
     assert [p for n, p in acts if n == "open" and p.get("link")][0] == {"tab": "info", "link": "show"}
     assert out["shown"]["link"] == SECRET and {"Copiar", "Revocar…"} <= set(out["shown"]["buttons"]), out["shown"]
     assert all("secretKey" not in v for v in views), "the link is in no view the card was painted with"
-    q = confirm_gate.own_question("mensajeria", "edit_group", {"chatId": CID, "platform": TG, "revoke_link": True})
+    q = confirm_gate.own_question("mensajeria", "edit_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "revoke_link": True})
     assert q and out["revoke_sheet"]["sheet"] == q, "the sheet says the act's own question"
     assert out["cancelled"]["sheet"] == "" and out["cancelled"]["revokes"] == 0, "«Cancelar» runs nothing"
-    assert [p for n, p in acts if n == "edit_group" and p.get("revoke_link")] == [{"chatId": CID, "platform": TG, "revoke_link": True}]
+    assert [p for n, p in acts if n == "edit_group" and p.get("revoke_link")] == [{"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "revoke_link": True}]
     assert out["revoked"]["link"] == "", "a revoked link leaves the screen"
     assert "«Lighthouse trip»" in out["leave_sheet"]["sheet"] and not [n for n, _p in acts if n == "leave_group"]
 
@@ -214,5 +221,5 @@ def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_th
     assert not m["pen"] and "Revocar…" not in m["buttons"] and any("admins" in s for s in m["subs"]), m
     assert dict(out["menus"]) == {"Quinn Ferrer": "", "Tavi Roca": "Acciones para Tavi Roca", "Me": ""}, out["menus"]
     assert out["items"] == ["Hacer admin del grupo"]
-    assert ("edit_group", {"chatId": CID, "platform": TG, "roles": [{"id": "5550002", "role": "admin"}]}) in acts
+    assert ("edit_group", {"group": "Lighthouse trip", "_chatId": CID, "platform": TG, "roles": [{"id": "5550002", "role": "admin"}]}) in acts
     assert data.load_db()["pending_group"][-1]["set_roles"][0]["chatId"] == "5550002"

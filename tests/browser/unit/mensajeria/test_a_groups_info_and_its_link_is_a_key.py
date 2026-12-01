@@ -88,18 +88,18 @@ def test_the_brain_reads_that_a_link_exists_and_whether_he_is_admin(box):
 
 def test_a_member_of_the_page_is_named_by_its_id_and_no_other_id_is_taken(box):
     _row(box, members=[{"id": "5550001", "name": "w_ana", "handle": "w_ana"}], membersAt=time.time())
-    r = box.apply_action("edit_group", {"chatId": TG, "roles": [{"id": "5550001", "role": "admin"}]})
+    r = box.apply_action("edit_group", {"group": "t_trip", "_chatId": TG, "roles": [{"id": "5550001", "role": "admin"}]})
     assert r["ok"] is True, r
     assert box.load_db()["pending_group"][-1]["set_roles"] == [{"to": "w_ana", "chatId": "5550001", "name": "w_ana",
                                                                 "contactId": "", "role": "admin"}]
-    no = box.apply_action("edit_group", {"chatId": TG, "roles": [{"id": "5559999", "role": "admin"}]})
+    no = box.apply_action("edit_group", {"group": "t_trip", "_chatId": TG, "roles": [{"id": "5559999", "role": "admin"}]})
     assert no["ok"] is False and "5559999" in no["error"] and len(box.load_db()["pending_group"]) == 1
 
 
 def test_the_face_follows_his_last_change_queued_then_done_or_failed_with_its_reason(box):
     from widgets.messages import sent
     assert box.view_data()["group"]["edit"] is None
-    ref = box.apply_action("edit_group", {"chatId": TG, "name": "t_trip 2026"})["result"]["ref"]
+    ref = box.apply_action("edit_group", {"group": "t_trip", "_chatId": TG, "name": "t_trip 2026"})["result"]["ref"]
     assert box.view_data()["group"]["edit"] == {"ref": ref, "state": "queued", "reason": ""}
     db = box.load_db()
     sent.outbox_settle(db, ref, False, "only the admins of that group can change it")
@@ -212,13 +212,39 @@ def test_a_link_held_is_dropped_after_its_time(monkeypatch):
     assert link_box.get("telegram", TG) == "" and link_box._BOX == {}
 
 
+def test_what_the_screen_sends_passes_the_servers_own_contract(box):
+    """The server's door refuses an act that leaves when it carries a field it does not declare: the screen names the
+    group by its declared field, and pins WHICH by the caller's own key."""
+    from widgets import contract
+    for act, payload in (("edit_group", {"group": "t_trip", "_chatId": TG, "platform": "telegram", "name": "x"}),
+                         ("edit_group", {"group": "t_trip", "_chatId": TG, "platform": "telegram", "roles": [{"id": "1", "role": "admin"}]}),
+                         ("edit_group", {"group": "t_trip", "_chatId": TG, "platform": "telegram", "revoke_link": True}),
+                         ("leave_group", {"groups": ["t_trip"], "_chatIds": [TG], "platform": "telegram"}),
+                         ("open", {"tab": "info", "link": "show"})):
+        assert contract.guard("mensajeria", act, payload) is None, (act, contract.guard("mensajeria", act, payload))
+    assert contract.guard("mensajeria", "edit_group", {"chatId": TG, "name": "x"})["error"] == "field_unknown"
+
+
+def test_leaving_from_the_screen_leaves_the_group_in_front_of_him_and_not_its_namesakes(box):
+    from widgets.mensajeria.actions import leave
+    db = box.load_db()
+    twin = "-100600000999"
+    db["chat_index"]["telegram"]["rows"][twin] = {"chatId": twin, "name": "t_trip", "kind": "group", "ts": 2}
+    box.store.save(box.WIDGET_ID, db)
+    by_name, _no = leave.resolve(box.load_db(), {"groups": ["t_trip"]})
+    assert len(by_name) == 2, "by name, each group bearing it"
+    mine, no = leave.resolve(box.load_db(), {"groups": ["t_trip"], "_chatIds": [TG]})
+    assert no is None and [r["chatId"] for r in mine] == [TG]
+    assert leave.resolve(box.load_db(), {"groups": ["t_trip"], "_chatIds": ["5550001"]})[1]["ok"] is False
+
+
 # ── the question the screen asks is the act's own ───────────────────────────────────────────────────────────────
 
 def test_the_screen_asks_with_the_acts_own_question(box):
     from widgets import confirm_gate
-    r = box.apply_action("open", {"tab": "info", "ask": {"act": "edit_group", "payload": {"chatId": TG, "revoke_link": True}}})
+    r = box.apply_action("open", {"tab": "info", "ask": {"act": "edit_group", "payload": {"group": "t_trip", "_chatId": TG, "revoke_link": True}}})
     q = r["group_ask"]["question"]
-    assert q and "«t_trip»" in q and q == confirm_gate.own_question("mensajeria", "edit_group", {"chatId": TG, "revoke_link": True,
+    assert q and "«t_trip»" in q and q == confirm_gate.own_question("mensajeria", "edit_group", {"group": "t_trip", "_chatId": TG, "revoke_link": True,
                                                                                                 "platform": "telegram"})
     leave = box.apply_action("open", {"tab": "info", "ask": {"act": "leave_group", "payload": {"groups": ["t_trip"]}}})
     assert "«t_trip»" in leave["group_ask"]["question"]
@@ -344,7 +370,7 @@ def test_whatsapp_only_admins_is_a_declared_reason(wire, monkeypatch):
 
 def test_ordering_a_revoke_takes_the_link_off_the_screen_at_once(box):
     link_box.put("telegram", TG, SECRET)
-    assert box.apply_action("edit_group", {"chatId": TG, "revoke_link": True})["ok"] is True
+    assert box.apply_action("edit_group", {"group": "t_trip", "_chatId": TG, "revoke_link": True})["ok"] is True
     assert link_box.get("telegram", TG) == "" and box.view_data()["group"]["link_ready"] is False
 
 
