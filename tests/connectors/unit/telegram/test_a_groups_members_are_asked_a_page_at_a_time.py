@@ -101,3 +101,10 @@ def test_a_send_refused_for_rights_carries_the_declared_reason():
     refused = type("ChatWriteForbiddenError", (Exception,), {})("you can't write in this chat")
     assert outbound._code_of(refused) == ingest.NO_RIGHTS
     assert outbound._code_of(RuntimeError("the peer id is invalid")) == "", "any other failure names no reason"
+
+
+def test_every_rights_error_named_exists_in_the_installed_library():
+    """The reasons are read off Telegram's error CLASSES by name: a library upgrade that renames one goes red here
+    instead of silently unlearning that refusal."""
+    from telethon import errors
+    assert not [n for n in outbound._NO_RIGHTS if not hasattr(errors, n)]
