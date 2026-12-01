@@ -330,12 +330,12 @@ def _unsaid(got: ToolResult) -> ToolResult:
     """An act whose effect was not read back met carries no line of its own: its door's `say` speaks for a done act, and
     beside `done: unmet` the model copied it («I'm turning the volume up» over a volume that never moved). The receipt
     keeps the verdict and its `why`; the model words what happened. An act that only handed his words on (`says:
-    cover`) carries no line: the mark stays."""
+    cover`) carries no line: the mark stays. So does a card's own question (`verdict: asked`): it claims nothing done."""
     from dataclasses import replace
     data = getattr(got, "data", None)
     if not isinstance(data, dict) or data.get("done") in (None, "met") or data.get("says") in (COVER, SOUND) \
-            or data.get("asked") or not ({"say", "says"} & set(data)):   # a question of his yes: the gate says it
-        return got
+            or data.get("asked") or data.get("verdict") == "asked" or not ({"say", "says"} & set(data)):
+        return got                          # a question (his yes, or what the card lacks): its door says it
     return replace(got, data={k: v for k, v in data.items() if k not in ("say", "says")})
 
 

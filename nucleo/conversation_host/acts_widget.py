@@ -216,7 +216,8 @@ def _fit(out: dict, k: str, raw):
 def receipt(card: str, res: dict, ok: bool) -> dict:
     """What the card's door answered, back to the model (C4): what it did — its answer's fields first (`receipt_answer`),
     then the rest, each bounded and the whole under `RECEIPT_MAX`, `…` naming how many fields were cut — and, refused,
-    WHY, whole: the card's own sentence when it has one (`refusal_line.speakable`), else its reason as the door gave it.
+    WHY, whole: the card's own sentence when it has one (`refusal_line.speakable`, marked `says: door`: only that one
+    may be said to him as it is), else its reason as the door gave it.
     Acting blind, the model repeated a refused act to its step cap."""
     fields = {k: v for k, v in res.items() if k not in ("ok", "say", "say_args")}
     out: dict = {}
@@ -230,7 +231,8 @@ def receipt(card: str, res: dict, ok: bool) -> dict:
         out[k] = v
     if not ok:
         from nucleo.request import refusal_line
-        out["why"] = refusal_line.speakable(card, res) or str(res.get("error") or res.get("message") or "refused")
+        line = refusal_line.speakable(card, res)     # the card's own sentence; its `error` is written for the model
+        out |= {"why": line, "says": "door"} if line else {"why": str(res.get("error") or res.get("message") or "refused")}
         if res.get("asks"):
             out["asks"] = res["asks"]          # a question to him holds the answer's acts: never cut with the fields
     return out

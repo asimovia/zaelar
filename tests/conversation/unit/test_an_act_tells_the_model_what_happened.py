@@ -22,9 +22,9 @@ def test_the_receipt_carries_the_result_and_why_it_was_refused(monkeypatch):
     ok = acts_widget.receipt("w_agenda", {"ok": True, "id": 7, "rows": list(range(20))}, True)
     assert ok["id"] == 7 and len(ok["rows"]) == acts_widget.RECEIPT_ITEMS + 1 and "why" not in ok
     said = acts_widget.receipt("w_agenda", {"ok": False, "say": "w_key", "error": "w_bad_day"}, False)
-    assert said["why"] == "w_no such day" and said["error"] == "w_bad_day"
+    assert said["why"] == "w_no such day" and said["error"] == "w_bad_day" and said["says"] == "door"
     bare = acts_widget.receipt("w_agenda", {"ok": False, "error": "w_bad_day"}, False)
-    assert bare["why"] == "w_bad_day"
+    assert bare["why"] == "w_bad_day" and "says" not in bare, "a reason written for the model is never the door's line"
 
 
 def test_a_large_answer_is_cut_to_the_cap_keeping_what_it_said_and_why(monkeypatch):
@@ -96,3 +96,16 @@ def test_a_run_at_its_step_cap_says_what_it_did_and_opens_no_task(store, tool):
     assert said == (["w_acted agenda_add:?"] if tool == "agenda_add" else ["w_lost"]) and opened == [], said
     assert last and "what you did and what is still to do" in str(last[0][1].data), "the last step says so"
     assert act.STEPS_DONE.endswith("what is still to do")
+
+
+def test_a_cards_own_question_keeps_its_mark_as_the_host_hands_it_over():
+    """A refused act whose card asks for what it lacks (`verdict: asked`, its sentence marked `says: door`) reaches the
+    manager with the mark: the question claims nothing done, so the host's `_unsaid` leaves it. Any other line of an
+    act not read back met still goes. Disarm: drop the `verdict` test in `acts._unsaid` → the question is reworded
+    by the model («Monday at five is set — but what should it say?», sandbox bench 2026-12-01)."""
+    from conversation.ports import ToolResult
+    from nucleo.conversation_host import acts
+    asks = acts._unsaid(ToolResult("refused", data={"verdict": "asked", "why": "w_what?", "says": "door", "done": "unmet"}))
+    assert asks.data.get("says") == "door"
+    done_line = acts._unsaid(ToolResult("refused", data={"why": "w", "say": "w_set", "says": "door", "done": "unmet"}))
+    assert "says" not in done_line.data and "say" not in done_line.data

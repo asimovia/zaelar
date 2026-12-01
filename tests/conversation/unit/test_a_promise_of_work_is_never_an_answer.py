@@ -11,6 +11,10 @@ Disarm: drop the `cmd.later` branch in `conversation/manager/order._command` →
 A promise of a task this answer DID start is no promise (RJJ 2026-11-23, «se me ha ido» after `start_task` landed): an act
 that landed (`ok`) and says it `started` work is the proof; refused, or claimed with no receipt, it still blocks.
 Disarm: drop the `started` test from that branch → the first case below goes red.
+
+Nor is a promise the act of this answer already keeps (sandbox bench 2026-12-01, INI-042 H6): «tonight at eight I'll
+tell you» said with `later: true` AFTER the reminder landed `done: met` ended the run as lost, the reminder set.
+Disarm: read only `started` as the verdict → `test_an_act_that_landed_met_keeps_the_promise` goes red.
 """
 from __future__ import annotations
 
@@ -78,6 +82,12 @@ def test_an_act_whose_receipt_says_started_is_no_unstarted_promise(store):
     said = _after_a_start(store, ToolResult("ok", data={"task": "#3", "resumed": True, "done": "started"}))
     assert "w8 on it" in said and "w_lost" not in said
     assert "w8 on it" not in _after_a_start(store, ToolResult("ok", data={"task": "#3", "done": "unverifiable"}))
+
+
+def test_an_act_that_landed_met_keeps_the_promise(store):
+    """A notice set in this answer (`done: met`) is what «I'll tell you at eight» promises: nothing is left unstarted."""
+    said = _after_a_start(store, ToolResult("ok", data={"widget": "w", "done": "met"}))
+    assert "w8 on it" in said and "w_lost" not in said
 
 
 def test_a_start_that_did_not_land_still_blocks_the_promise(store):
