@@ -236,6 +236,18 @@ def test_token_is_granted_while_running():
     assert body["token"] and body["room"].startswith(livekit_api.SETTINGS.room_name)
 
 
+def test_the_token_lets_the_device_declare_its_input():
+    """The page declares its mic, rate and route as participant attributes; LiveKit refuses that write without the
+    grant, and every turn then reads `route: unknown`."""
+    import base64
+
+    from server import livekit_api
+
+    claims = json.loads(livekit_api.token().body)["token"].split(".")[1]
+    video = json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))["video"]
+    assert video.get("canUpdateOwnMetadata") is True
+
+
 # ── DEFERRED stop: a turn in flight doesn't get cut mid-way, and no clock is needed for it (2026-08-15) ────────
 # The operator was explicit: the stop's completion must be triggered by a CONCRETE ACTION (the turn genuinely
 # ending), not a timer — a clock only applies to the case, already covered elsewhere
