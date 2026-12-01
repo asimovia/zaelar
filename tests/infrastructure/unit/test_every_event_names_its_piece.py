@@ -9,7 +9,10 @@ stack against the map's `paths` + `emitters`), or from an explicit `piece=` wher
   · `observer.emit` stamps the derived piece on the event (and the explicit one when passed);
   · an event from a module the map does not draw says `piece="unmapped"` and its path — never a guess;
   · a hand-built dict published on the bus is stamped too, and the event log stores the piece as a column;
-  · the emitters table names only pieces that exist and paths that exist.
+  · the emitters table names only pieces that exist and paths that exist;
+  · the other way round: every kind a module emits through the observer is declared by the piece it resolves to, and
+    no module that emits is left out of the map — a new event family, or a new module that emits, changes the map in
+    the same commit. Disarm: drop a kind from a piece's `emits`, or a module from `emitters` → red.
 """
 from __future__ import annotations
 
@@ -120,6 +123,58 @@ def emit_sites() -> dict[str, set[str]]:
             got = _override(node, tables) or [pieces.piece_for(rel, kind)]
             sites.setdefault(kind, set()).update(got)
     return sites
+
+
+def _observer_names(tree: ast.Module) -> tuple[set[str], set[str]]:
+    """The names this module binds to the observer: its `emit` imported by name, and the module itself."""
+    direct, mods = set(), set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module == "voice.observer":
+            direct |= {a.asname or a.name for a in n.names if a.name == "emit"}
+        elif isinstance(n, ast.ImportFrom) and n.module == "voice":
+            mods |= {a.asname or a.name for a in n.names if a.name == "observer"}
+    return direct, mods
+
+
+def observer_sites() -> set[tuple[str, str, str]]:
+    """(module, kind, piece) for every call of the observer's own `emit` with a literal kind — never another
+    function that happens to be called `emit`."""
+    out: set[tuple[str, str, str]] = set()
+    for path in _engine_files():
+        rel = path.relative_to(ROOT).as_posix()
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        direct, mods = _observer_names(tree)
+        strs, tables = _module_constants(tree) if direct or mods else ({}, {})
+        for node in ast.walk(tree) if direct or mods else ():
+            fn = getattr(node, "func", None)
+            ours = (isinstance(fn, ast.Name) and fn.id in direct) or (
+                isinstance(fn, ast.Attribute) and fn.attr == "emit" and getattr(fn.value, "id", "") in mods)
+            if not (ours and node.args):
+                continue
+            a0 = node.args[0]
+            kind = (a0.value if isinstance(a0, ast.Constant) and isinstance(a0.value, str)
+                    else strs.get(a0.id) if isinstance(a0, ast.Name) else None)
+            if kind:
+                kind = TOPIC_AS_KIND.get(kind, kind)
+                out |= {(rel, kind, str(p)) for p in _override(node, tables) or [pieces.piece_for(rel, kind)]}
+    return out
+
+
+def test_every_kind_a_module_emits_is_declared_by_its_piece():
+    known = {p["id"]: set(p.get("emits") or []) for p in MAP["pieces"]}
+    undeclared = sorted({f"{pid} · {kind} ({rel})" for rel, kind, pid in observer_sites()
+                         if pid in known and kind not in known[pid]})
+    assert not undeclared, ("these modules emit a kind their piece does not declare — add it to the piece's `emits` "
+                            "in the map:\n  " + "\n  ".join(undeclared))
+
+
+def test_no_module_that_emits_is_left_out_of_the_map():
+    loose = sorted({f"{rel} · {kind} → {pid}" for rel, kind, pid in observer_sites() if pid not in PIECE_IDS})
+    assert not loose, ("these modules emit and no piece of the map owns them (or they name a piece that is not "
+                       "there) — add the module to a piece's `paths` or to `emitters`:\n  " + "\n  ".join(loose))
 
 
 def test_every_kind_a_piece_emits_is_emitted_with_that_piece():
