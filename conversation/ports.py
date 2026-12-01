@@ -262,6 +262,7 @@ class OwedLine:
     key: str
     text: str
     task_id: str | None = None
+    asks: str = ""                    # the ask_id of the question this line voices, if any: his yes/no is read against it
 
 
 #: the title of the host's state block that shows the lines owed by voice (`Owed.arrived`), its `ref` their keys, one per

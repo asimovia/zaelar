@@ -484,9 +484,10 @@
         "platform": "string (whatsapp|telegram|email)",
         "notify": "string opcional (never|direct|important|all) — qué te AVISA",
         "highlight": "string opcional (direct|important|all) — qué sale en el RESUMEN",
-        "speak": "bool opcional (false = avisos solo por nota/pantalla, nunca por voz)"
+        "speak": "bool opcional (false = avisos solo por nota/pantalla, nunca por voz)",
+        "interrupt_min": "entero: mientras suena música, un vídeo o una lectura, cada cuántos minutos como mucho puede pararla un mismo contacto con un mensaje importante y urgente; 0 = nadie (opcional)"
       },
-      "types": {"speak": "bool"},
+      "types": {"speak": "bool", "interrupt_min": "int"},
       "safe": true,
       "usage": "«Avísame cada vez que llegue un mensaje» → set_notify {platform:'email', notify:'all'}. «De Telegram avísame solo de mensajes directos» → {platform:'telegram', notify:'direct'}. «Que WhatsApp no me interrumpa hablando» → {platform:'whatsapp', speak:false}. «Enséñame también lo importante en la lista principal» → {platform:'email', highlight:'important'}. Para silenciar UN chat concreto usa hide, no esto.",
       "worker": false

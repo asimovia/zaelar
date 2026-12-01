@@ -46,7 +46,7 @@ def _verdict(**kw):
 def test_by_default_nothing_interrupts_him():
     """V2-607, his direction. Not «less noise» — none, until he asks for it."""
     pol = policy.normalize(None)
-    assert pol == {"notify": "never", "speak": True, "highlight": "direct"}
+    assert pol == {"notify": "never", "speak": True, "highlight": "direct", "interrupt_min": 30}   # INI-042 H5
     assert not policy.wants_notice(pol, _verdict(importante=True, urgencia="alta"))
     assert not policy.wants_notice(pol, _verdict(importante=True, dirigido_a_mi=True))
 
@@ -137,7 +137,7 @@ def test_view_data_always_exposes_the_full_effective_policy():
     v = data.view_data()
     pols = v["notify_policy"]
     assert set(pols) == {"whatsapp", "telegram", "email"}
-    assert pols["email"] == {"notify": "never", "speak": False, "highlight": "direct"}
+    assert pols["email"] == {"notify": "never", "speak": False, "highlight": "direct", "interrupt_min": 30}
     assert pols["whatsapp"] == policy.DEFAULT
 
 

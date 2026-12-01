@@ -1008,6 +1008,7 @@
     "nucleo/conversation_host/wall.py",
     "nucleo/conversation_host/wall_lines.py",
     "nucleo/conversation_host/owed.py",
+    "nucleo/conversation_host/look_now.py",
     "nucleo/conversation_host/words.py"
    ],
    "emits": [

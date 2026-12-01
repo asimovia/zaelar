@@ -23,6 +23,9 @@
 #   · highlight — which messages the SUMMARY tab (the unified list, no lens) puts in front of him. DEFAULT:
 #       direct. Same vocabulary minus "never" (a summary that shows nothing is a broken screen, not a policy).
 #       The per-platform lenses ignore it entirely: there, everything unread is listed.
+#   · interrupt_min — while something SOUNDS (music, a video, a reading), how often ONE person may stop it with an
+#       important and urgent message: at most once in this many minutes per sender. 0 = nobody stops it. DEFAULT
+#       30 (INI-042 H5). Only a person of his contacts, in a one-to-one chat, ever can; anyone else waits.
 #   · speak — whether a notice may also be SPOKEN (through voice/proactive, which serializes deliveries,
 #       V2-527). speak=False still leaves the [SYSTEM] brain note: silencing the voice must not blind the brain,
 #       or follow-up questions get invented answers — the same reason announce() always leaves the note.
@@ -48,7 +51,7 @@
 LEVELS = ("never", "direct", "important", "all")
 #: The summary criterion has no "never": an empty main tab is a broken screen, not a configuration.
 HIGHLIGHT_LEVELS = ("direct", "important", "all")
-DEFAULT = {"notify": "never", "speak": True, "highlight": "direct"}
+DEFAULT = {"notify": "never", "speak": True, "highlight": "direct", "interrupt_min": 30}
 
 
 def normalize(raw) -> dict:
@@ -64,7 +67,10 @@ def normalize(raw) -> dict:
     speak = raw.get("speak")
     if not isinstance(speak, bool):
         speak = DEFAULT["speak"]
-    return {"notify": notify, "speak": speak, "highlight": highlight}
+    every = raw.get("interrupt_min")
+    if isinstance(every, bool) or not isinstance(every, int) or every < 0:
+        every = DEFAULT["interrupt_min"]
+    return {"notify": notify, "speak": speak, "highlight": highlight, "interrupt_min": every}
 
 
 def policy_for(db: dict, platform: str) -> dict:
@@ -116,7 +122,7 @@ def wants_voice(policy: dict, items: list) -> bool:
     return any(i.get("urgencia") == "alta" or i.get("dirigido_a_mi") for i in items)
 
 
-def set_policy(db: dict, platform: str, notify=None, speak=None, highlight=None) -> dict:
+def set_policy(db: dict, platform: str, notify=None, speak=None, highlight=None, interrupt_min=None) -> dict:
     """Mutate `db` (the loaded store) with a partial update and return the resulting effective policy.
     Unknown values raise ValueError — a voice-set policy must fail loudly, not save garbage that later reads as
     DEFAULT and makes the operator think his change took."""
@@ -126,6 +132,9 @@ def set_policy(db: dict, platform: str, notify=None, speak=None, highlight=None)
         raise ValueError(f"highlight must be one of {HIGHLIGHT_LEVELS}")
     if speak is not None and not isinstance(speak, bool):
         raise ValueError("speak must be a bool")
+    if interrupt_min is not None and (isinstance(interrupt_min, bool) or not isinstance(interrupt_min, int)
+                                      or interrupt_min < 0):
+        raise ValueError("interrupt_min must be a whole number of minutes, 0 = never")
     pol = dict(policy_for(db, platform))
     if notify is not None:
         pol["notify"] = notify
@@ -133,5 +142,7 @@ def set_policy(db: dict, platform: str, notify=None, speak=None, highlight=None)
         pol["speak"] = speak
     if highlight is not None:
         pol["highlight"] = highlight
+    if interrupt_min is not None:
+        pol["interrupt_min"] = interrupt_min
     db.setdefault("notify_policy", {})[platform] = pol
     return pol

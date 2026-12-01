@@ -19,6 +19,8 @@ class HostRoute:
 
     async def take(self, account: str, text: str) -> str | None:
         _last["said"] = text
+        from nucleo.conversation_host import look_now
+        look_now.heard_him()                  # a look-now question waits no more on its clock: the turn decides (INI-042 H5)
         import asyncio
         return await asyncio.to_thread(answered, text)
 
@@ -50,6 +52,8 @@ def answered(text: str) -> str | None:
         inline = bool(entry.get("inline"))
         if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S if inline else 0):
             return None
+        if (entry.get("retained") or {}).get("resumes"):
+            return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
         from nucleo.conversation_host import acts_widget, cover   # its own one-step act: what it did, as task_say says it
         if inline:
             return acts_widget.ran_line(acts_widget.ran(str(p["key"]), entry, verdict), entry, text)

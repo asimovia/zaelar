@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 
 from conversation.ports import OwedLine
 
@@ -39,21 +40,19 @@ def _answered(r: dict) -> bool:
 SOUNDING_WAIT_S = 0.5
 #: the lines held behind what sounds, each noted once (its card painted, its event sent)
 _held: set[str] = set()
-
-
 #: how long an interrupting line waits for what sounds to be suspended before it is said anyway
 SUSPEND_WAIT_S = 2.0
-#: what an interrupting line suspended, by its key, with how what sounds stood then (`producers.moves`): brought back
-#: when the line ends, said or not — unless he changed it meanwhile
+#: what an interrupting line suspended and how what sounds stood then (`producers.moves`), back when it ends
 _paused: dict[str, tuple[list[str], int]] = {}
-#: what a line that ended left suspended for the next interrupting line already waiting, and how what sounds stood:
-#: one pause, one return
+#: what a line left suspended for the next interrupting line already waiting: one pause, one return
 _carry: dict = {}
+#: when each source last stopped what sounds (`detail.from`): its line's bound (`detail.every_s`) counts from here.
+#: Process memory: a restart forgets it, and the worst then is one pause too many
+_stopped_by: dict[str, float] = {}
 
 
 def _on_engine(coro, wait_s: float | None):
-    """`coro` on the engine's loop: its result within `wait_s`, or only started (`wait_s` None). None when there is no
-    loop or it did not answer in time."""
+    """`coro` on the engine's loop: its result within `wait_s`, or only started (None); None with no loop or late."""
     from nucleo import dispatch
     loop = dispatch._LOOP
     if loop is None or not loop.is_running():
@@ -64,9 +63,8 @@ def _on_engine(coro, wait_s: float | None):
 
 
 def sounding() -> list[str]:
-    """What produces sound now — the reader the stop uses (`producers.producing`: what a screen reports sounding, else
-    what the store orders, a document read aloud included), asked on the engine's loop. [] when it cannot be read in
-    time or at all: a stuck or failing reader never mutes the agent (INI-042 H5)."""
+    """What sounds now — the stop's own reader (`producers.producing`: a screen's report, else the store's order), on the
+    engine's loop. [] when it cannot be read in time: a stuck or failing reader never mutes the agent (INI-042 H5)."""
     try:
         from widgets import producers
         return list(_on_engine(producers.producing(), SOUNDING_WAIT_S) or [])
@@ -74,6 +72,24 @@ def sounding() -> list[str]:
         import logging
         logging.getLogger("zaelar.conversation_host").debug(f"owed: what sounds could not be read ({e!r})")
         return []
+
+
+def kind_of(r: dict) -> str:   # why it may stop what sounds (`detail.interrupts`): «rule», «message», or ""
+    from nucleo.pulse import notices
+    return str((notices._row(r).get("detail") or {}).get("interrupts") or "")
+
+
+def _may_stop(r: dict) -> bool:
+    """A line that may stop what sounds, within its source's bound (`detail.every_s` from `detail.from`): the turn is
+    spent here, when it really pauses — never when nothing sounded."""
+    from nucleo.pulse import notices
+    d = notices._row(r).get("detail") or {}
+    who, every, now = str(d.get("from") or ""), float(d.get("every_s") or 0), time.time()
+    if who and now - _stopped_by.get(who, float("-inf")) < every:
+        return False
+    if who:
+        _stopped_by[who] = now
+    return True
 
 
 def interrupts(r: dict) -> bool:
@@ -128,8 +144,7 @@ def _return_carried() -> None:
         _on_engine(producers.resume(ids, reason="notice_done"), None)
 
 
-def _more(account: str = "") -> bool:
-    """Another interrupting line is waiting for the voice."""
+def _more(account: str = "") -> bool:   # another interrupting line is waiting for the voice
     from memory.api import notices as store
     return any(interrupts(r) for r in store.claimed() if r["dedupe_key"] not in _handed and not _answered(r))
 
@@ -151,6 +166,9 @@ class NoticesOwed:
         """The next line owed for the voice — none while something sounds (INI-042 H5: while music, a video or a
         reading plays, the agent says nothing of its own; his own words are answered as ever, they never come here)."""
         from memory.api import notices as store
+        from nucleo.conversation_host import look_now
+        if look_now._after_turn:
+            look_now.turn_over()
         with _lock:
             lines = [r for r in store.claimed() if r["dedupe_key"] not in _handed and not _answered(r)]
         if _carry and not any(interrupts(r) for r in lines):
@@ -163,14 +181,17 @@ class NoticesOwed:
                 key = r["dedupe_key"]
                 if key in _handed:
                     continue
-                if playing and not interrupts(r):
+                if playing and not (interrupts(r) and _may_stop(r)):
                     _hold(r, playing)
                     continue
+                text, asks = str(r.get("body") or ""), ""
                 if interrupts(r) and (playing or _carry.get("ids")):
                     _pause(key, playing)
+                    if kind_of(r) == "message" and key in _paused:
+                        text, asks = look_now.question(r)   # an urgent message asks whether he looks at it now
                 _handed.add(key)
                 _held.discard(key)
-                return OwedLine(key, r.get("body") or "")
+                return OwedLine(key, text, asks=asks)
         return None
 
     def arrived(self, account: str) -> list[OwedLine]:
@@ -186,6 +207,10 @@ class NoticesOwed:
         notice_claim.spoken(key)
         with _lock:
             _handed.discard(key)
+        from nucleo.conversation_host import look_now
+        if key in look_now._asking:
+            look_now.clock(key)             # its question waits for his answer: what it stopped stays stopped for now
+            return
         _back(key, _more())
 
     def release(self, key: str) -> None:
@@ -193,6 +218,7 @@ class NoticesOwed:
         notice_claim.release(key)
         with _lock:
             _handed.discard(key)
+        __import__("nucleo.conversation_host.look_now", fromlist=["x"]).close(key, "its line never sounded")
         _back(key, _more())
 
     def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None:

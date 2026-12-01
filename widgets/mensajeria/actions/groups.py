@@ -259,7 +259,7 @@ def _a_set_notify(action, payload) -> dict:
     db = _d.load_db()
     try:
         pol = set_policy(db, platform, notify=payload.get("notify"), speak=payload.get("speak"),
-                         highlight=payload.get("highlight"))
+                         highlight=payload.get("highlight"), interrupt_min=payload.get("interrupt_min"))
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     _d.store.save(_d.WIDGET_ID, db)

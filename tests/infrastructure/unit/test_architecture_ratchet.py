@@ -1865,3 +1865,9 @@ _TOTAL_MAX += 45
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 4
 _PACKAGE_CEILINGS["nucleo/request"] += 4
 _TOTAL_MAX += 9
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 115  # 2026-12-01 (INI-042 H5 step 2, 13.252): a person stops what sounds once in its bound, spent when it really pauses (`owed._may_stop`); an urgent message said over a pause asks «look at it now?» (the pack's yes/no, read by the one reader); unanswered 20 s after it sounded, or his words after it, and what it stopped comes back — never over our reply
+_PACKAGE_CEILINGS["nucleo/pulse"] += 45     # same: the look-now question on its own row through the notice door, and his declared answer to it
+_PACKAGE_CEILINGS["connectors"] += 29       # same: who may stop his music — the triage's important AND urgent, a one-to-one chat, one of his contacts, once in `interrupt_min` per person
+_PACKAGE_CEILINGS["widgets"] += 11          # same: `interrupt_min`, his card's setting (0 = nobody)
+_PACKAGE_CEILINGS["conversation"] += 1      # same: an owed line carries the question it voices (`OwedLine.asks`)
+_TOTAL_MAX += 199      # same, measured

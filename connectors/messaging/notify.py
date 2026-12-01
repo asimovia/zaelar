@@ -44,6 +44,31 @@ def deserving(verdicts: list[dict]) -> list[dict]:
 
 
 
+def may_interrupt(item: dict, pol: dict) -> dict | None:
+    """May THIS message stop what sounds (music, a video, a reading) to be said? Never the text alone — a stranger may
+    write «URGENT»: the triage's important AND urgent, a ONE-TO-ONE chat (never a group or a channel), and a person of
+    his CONTACTS (for email that is as strong as a From address, which can be forged: the worst case is a paused song
+    and a question, accepted). The mark it returns names the person and his card's bound (`interrupt_min`, 0 =
+    nobody): the gate spends that person's turn only when it really pauses (`owed`), so a message with nothing
+    sounding uses nothing up. None: it waits behind what sounds like any line."""
+    if not (item.get("importante") and item.get("urgencia") == "alta"):
+        return None
+    if item.get("isGroup") or item.get("kind") in ("group", "channel"):
+        return None
+    every = int(pol.get("interrupt_min", 0) or 0)
+    who = (str(item.get("platform") or ""), str(item.get("chatId") or ""))
+    if every <= 0 or not who[1]:
+        return None
+    try:
+        from widgets.chat_names import namer
+        if not namer()(who[0], who[1]).get("contactId"):
+            return None
+    except Exception as e:  # noqa: BLE001 — who it is cannot be read: it waits like any other line
+        logger.debug(f"announce: the sender could not be read ({e!r})")
+        return None
+    return {"interrupts": "message", "from": ":".join(who), "every_s": every * 60}
+
+
 async def announce(platform_label: str, new_items: list[dict]) -> None:
     """Proactive notice, keyed `msg:<platform>:<newest message>`. Throttle: at most once every _ANNOUNCE_GAP.
     `platform_label` = "WhatsApp" | "Telegram" (for spoken/note text). Filters muted channels
@@ -91,7 +116,9 @@ async def announce(platform_label: str, new_items: list[dict]) -> None:
                 sender=sender_of(new_items[0]) or L.someone)
         newest = new_items[-1]
         mark = newest.get("id") or newest.get("ts") or int(now)
+        stops = next((m for i in new_items if (m := may_interrupt(i, _pol))), None)
         await notices.notify(platform_label, spoken, kind="info",
-                             key=f"msg:{str(platform_label).lower()}:{newest.get('chatId') or ''}:{mark}")
+                             key=f"msg:{str(platform_label).lower()}:{newest.get('chatId') or ''}:{mark}",
+                             **({"detail": stops} if stops else {}))
     except Exception as e:
         logger.debug(f"{platform_label} announce falló: {e}")
