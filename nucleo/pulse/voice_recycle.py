@@ -12,7 +12,8 @@ The mechanism, every number declared in `config/resources.default.json`:
     cancelled, its fixed health port released) and the new server is made anyway; the new one must be REGISTERED with
     LiveKit within `recycle_verify_s`, else it is retried with a doubling `recycle_backoff_s`, up to
     `recycle_attempts`. Every step is an event (`cat: voice`, `kind_diag` recycle_start|ok|failed|gave_up).
-  * `check_dead()` — a recycle that gave up, or no live worker `voice_dead_s` after a voice session was asked for:
+  * `check_dead()` — a recycle that gave up, or no live worker `voice_dead_s` after a voice session was asked for
+    (counted from the last resume when the process was suspended since: a freeze is not a dead voice):
     an alert (the timeline attaches the memory `pressure` block) and, under a supervisor (`ZAELAR_SUPERVISED=1`), the
     process exits the way the self watchdog does so it is started again; without one, it keeps retrying every
     `recycle_retry_s` and says it once through the out-of-turn mouth.
@@ -182,6 +183,14 @@ def _tell(supervised: bool) -> None:
         log.warning("voice_recycle: voice_dead notice not delivered (%r)", e)
 
 
+def _unanswered_since() -> float:
+    """When the unanswered ask started to count: the ask itself, or the last resume if the process was suspended
+    since (`nucleo/suspend.py`). Frozen time is not time the worker failed to answer, and the worker that wakes
+    without its connection gets `voice_dead_s` to register again, counted from the resume."""
+    from nucleo import suspend
+    return max(_state["requested"], (suspend.resumed_at_ms() or 0) / 1000.0)
+
+
 async def check_dead(app, recycle_fn, now: float | None = None) -> str:
     """One reading: `ok` · `exit` (supervised: restart the process) · `retry` · `wait` (unsupervised, between tries)."""
     now = time.time() if now is None else now
@@ -190,7 +199,7 @@ async def check_dead(app, recycle_fn, now: float | None = None) -> str:
         _state.update(gave_up=False, told=False, retry_at=0.0, alive_at=now)
         return "ok"
     pol = policy()
-    asked = _state["requested"] and now - _state["requested"] >= pol["voice_dead_s"] and not in_boot_grace(now)
+    asked = _state["requested"] and now - _unanswered_since() >= pol["voice_dead_s"] and not in_boot_grace(now)
     if not (_state["gave_up"] or asked):
         return "ok"
     from nucleo.pulse import self_watchdog
