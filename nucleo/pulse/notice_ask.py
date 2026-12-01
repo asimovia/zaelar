@@ -45,13 +45,58 @@ def open_question(title: str, text: str, detail: dict | None) -> str:
         return ""
 
 
+def open_resume_question(question: str, key: str) -> tuple[str, str]:
+    """The yes/no a line asks after stopping what sounds (INI-042 H5): «look at it now?» on its own row through the one
+    asker, a CONSENT question with the pack's own yes/no as its declared answers, so the one reader of a yes/no takes
+    his answer (`routing.answered`). (ask_id, row) — ("", "") when no row could be written: the line is still said."""
+    try:
+        from nucleo.circuit import asker
+        from nucleo.request.consent_ask import yes_no
+        from nucleo.runtime_ids import next_seq
+        uid = asker.open_row(question, kind="notice", origin="notice", visible=False)
+        if not uid:
+            return "", ""
+        ask_id = f"{uid}-n{next_seq('notice.ask')}"
+        got = asker.ask(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "", "inline": True,
+                              "kind": asker.KIND_CONSENT, "options": yes_no(), "question": question[:600],
+                              "title": question[:80], "answer": "", "result": None, "said": True,
+                              "retained": {"kind": "notice", "resumes": str(key)}})
+        return (got, uid) if got else ("", "")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"notice_ask: the look-now question is not on a row ({e!r})")
+        return "", ""
+
+
+def close_quietly(ask_id: str, uid: str, why: str) -> None:
+    """A look-now question nobody answers any more: taken (a late answer does nothing) and its row ended, unsaid."""
+    try:
+        from nucleo import circuit
+        from nucleo.request.inline_ask import take
+        if take(str(ask_id or "")) and uid:
+            circuit.settle(row=uid, state="done", outcome=why)
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"notice_ask: the look-now question did not close ({e!r})")
+
+
 def opened(title: str, text: str, kind: str, detail: dict | None, asks_: bool | None) -> str:
     """The `ask_id` of the notice's question when it asks (`asks_`, or by default `asks`), else ""."""
     return open_question(title, text, detail) if (asks(text, kind) if asks_ is None else asks_) else ""
 
 
-def answered(uid: str, entry: dict, text: str) -> dict:
-    """His answer, bound to the notice's question (`inline_ask.rerun`): the row ends with it, once."""
+def answered(uid: str, entry: dict, text: str, choice: int | None = None) -> dict:
+    """His answer, bound to the notice's question (`inline_ask.rerun`): the row ends with it, once. A look-now question
+    (`retained.resumes`, INI-042 H5) takes only one of its two declared answers — yes: what it stopped stays stopped;
+    no: it comes back once the turn is over — anything else leaves it open, his words the model's."""
+    resumes = str((entry.get("retained") or {}).get("resumes") or "")
+    if resumes:
+        from nucleo.cli.worker_api_answer import decision
+        said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))
+        if said is None:
+            return {"ok": False, "row": uid, "unclear": True}
+        from nucleo.conversation_host import look_now
+        close_quietly(str(entry.get("ask_id") or ""), uid, f"he answered {said}")
+        look_now.look_answered(resumes, said == "yes")
+        return {"ok": True, "row": uid, "answered": True}
     from nucleo.request.inline_ask import take
     if take(str(entry.get("ask_id") or "")):
         from nucleo import circuit

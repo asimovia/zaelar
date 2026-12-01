@@ -461,7 +461,7 @@ class Conversation:
         try:
             await self.speaker.say(run_id=f"owed:{line.key}", request_id=line.key, text=line.text,
                                    channels=frozenset({"voice"}), endpoint=device.endpoint, notice_key=line.key,
-                                   trace=line.task_id or line.key)
+                                   trace=line.task_id or line.key, asks=getattr(line, "asks", ""))
         except (StaleEpoch, asyncio.CancelledError):
             raise
         except Exception as e:  # noqa: BLE001 — a mouth that raises never keeps the line: back to its ledger

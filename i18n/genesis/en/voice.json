@@ -90,6 +90,7 @@
  "operator_generic": "The operator",
  "asked_again_unconfirmed": "I couldn't confirm whether it was done. {question}",
  "consent_yes_ack": "Done, on it.",
+ "media_look_now": "Do you want to look at it now?",
  "send_ready_confirm": "To {who}: «{text}». Shall I send it{when}?",
  "later_parked": "Done: «{what}» is scheduled for {when}.",
  "later_needs_you": "I haven't done «{what}» ({when}): {why}. Shall I do it now?",
