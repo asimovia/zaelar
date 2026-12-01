@@ -141,6 +141,9 @@ def row_at(db: dict, n):
 def _a_open(action, payload) -> dict:
     n, name = _d._open_ref(payload)
     db = _d.load_db()
+    if payload.get("contact") or payload.get("_memberId"):      # a PERSON, with or without a conversation yet
+        from .. import person
+        return person.open_person(db, payload, _open_chat)
     tab = str(payload.get("tab") or "").strip().lower()
     if tab and tab not in _gr.TABS:
         return {"ok": False, "error": f"`tab` es uno de {', '.join(_gr.TABS)}", **_d.view_data()}

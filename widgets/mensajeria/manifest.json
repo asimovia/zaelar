@@ -116,6 +116,7 @@
       "desc": "Abre UN chat por `name` o `n`. «Ábrelo / open it» tras hablar de un correo o mensaje es ESE, no la bandeja; sin `name` ni `n` = lo último encontrado; `name` nunca lleva la frase de la orden",
       "payload": {
         "name": "string opcional (nombre del chat/persona tal como aparece)",
+        "contact": "opcional: el nombre de un CONTACTO, para abrir su conversación aunque todavía no exista («abre el chat con Ana»); con `platform` si nombra el canal",
         "n": "int opcional (número del chat en la lista)",
         "platform": "whatsapp | telegram | email — SOLO si él nombra el canal",
         "tab": "opcional, solo en un GRUPO: chat | members | files | info («enséñame los miembros del grupo» = members; «la info del grupo» = info; sin `name` ni `n`, cambia la pestaña del grupo abierto)",

@@ -27,25 +27,30 @@ function act(ctx, name, payload){
   return Promise.resolve(ctx.action(name, payload)).catch(() => ({ok: false}));
 }
 
-// The sheet that asks the act's own question before it runs. No question → no act (it could not name its facts).
+// ONE sheet over the pane: a line he must see, with its way out — and, when the line is a question, its yes.
+function sheet(pane, text, yes, run){
+  pane.querySelectorAll(".gidim,.gisheet").forEach(n => n.remove());
+  const dim = pane.appendChild(el("div", "mxdim gidim")), sh = pane.appendChild(el("div", "gisheet"));
+  sh.setAttribute("role", "alertdialog"); sh.setAttribute("aria-label", text);
+  sh.appendChild(el("p", "giq", text));
+  const row = sh.appendChild(el("div", "girow"));
+  const no = row.appendChild(el("button", "gibtn", yes ? tt("cancel", null, "Cancelar") : tt("close", null, "Cerrar")));
+  const close = () => { dim.remove(); sh.remove(); };
+  dim.onclick = no.onclick = close;
+  if(yes) row.appendChild(el("button", "gibtn red", yes)).onclick = () => { close(); run(); };
+  no.focus();
+}
+
+// The act's own question before it runs, asked of the server. No question → no act (it could not name its facts).
 export function askThen(run, pane, ctx, name, payload, yes){
   act(ctx, "open", {tab: "info", ask: {act: name, payload}}).then(res => {
     const q = res && res.group_ask && res.group_ask.question;
-    if(!q || !pane.isConnected) return;
-    pane.querySelectorAll(".gidim,.gisheet").forEach(n => n.remove());
-    const dim = pane.appendChild(el("div", "mxdim gidim"));
-    const sh = pane.appendChild(el("div", "gisheet"));
-    sh.setAttribute("role", "alertdialog"); sh.setAttribute("aria-label", q);
-    sh.appendChild(el("p", "giq", q));
-    const row = sh.appendChild(el("div", "girow"));
-    const no = row.appendChild(el("button", "gibtn", tt("cancel", null, "Cancelar")));
-    const ok = row.appendChild(el("button", "gibtn red", yes));
-    const close = () => { dim.remove(); sh.remove(); };
-    dim.onclick = no.onclick = close;
-    ok.onclick = () => { close(); run(); };
-    no.focus();
+    if(q && pane.isConnected) sheet(pane, q, yes, run);
   });
 }
+
+// An act of the screen that was refused is shown, never swallowed.
+export const notice = (pane, text) => sheet(pane, text);
 
 // What a member's ⋮ offers on the Members face: the role the platform declares he can be given, for who is not himself.
 export function memberActions(g, ctx, pane){
@@ -54,7 +59,10 @@ export function memberActions(g, ctx, pane){
   return m => {
     if(m.me) return [];
     const to = m.admin ? "member" : "admin", who = {group: g.name, _chatId: g.id, platform: g.platform};
-    const items = [];
+    // his conversation with that person — the one that exists or an empty one (`open`, the row named by its id);
+    // a refusal is shown, never swallowed
+    const items = [["send", tt("member_message", null, "Enviar mensaje"), () => act(ctx, "open", {_memberId: m.id}).then(res => {
+      if(res && res.ok === false && pane) notice(pane, res.message || tt("edit_failed", null, "No se ha podido cambiar")); })]];
     if(m.admin === "owner") return items;
     if(roles.includes(to) && may(g, "roles")) items.push(["users", to === "admin" ? tt("member_make_admin", null, "Hacer admin del grupo") : tt("member_drop_admin", null, "Quitar como admin"),
       () => act(ctx, "edit_group", {...who, roles: [{id: m.id, role: to}]})]);
