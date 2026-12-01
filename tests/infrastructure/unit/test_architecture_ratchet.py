@@ -1888,3 +1888,5 @@ _TOTAL_MAX += 361      # same, measured (nucleo +7: the two event types, the pre
 _PACKAGE_CEILINGS["widgets"] += 139      # 2026-12-01 (V2-955 M5c-2, 4.727): a group's Info face (`mensajeria/group_info.py`, new: what the platform declares, the dated admin fact, his last change's outcome, the link asked on request and answered to his hand, the act's own question); a member named by its page id (`group_edit._held`)
 _PACKAGE_CEILINGS["connectors"] += 99    # same: the link is READ for the screen that asked (`telegram/group_link.py`, new; WhatsApp `group_edit.link` + the client's call) and held in memory only (`messaging/link_box.py`, new)
 _TOTAL_MAX += 238      # same, measured
+_PACKAGE_CEILINGS["widgets"] += 38       # 2026-12-01 (V2-955 M5c-2b, 4.728): how many a group holds is the platform's declared value (`mensajeria/groups.over_limit`), what only admins may do is read in one place for every group act (`group_edit.refused_to_him`), the people acts name a member's row by id
+_TOTAL_MAX += 38       # same, measured

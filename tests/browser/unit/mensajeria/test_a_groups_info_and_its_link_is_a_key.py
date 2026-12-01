@@ -63,7 +63,7 @@ def test_info_is_a_face_of_the_open_group_with_what_the_platform_declares(box):
     r = box.apply_action("open", {"tab": "info"})
     g = r["group"]
     from widgets.messages import abilities
-    assert g["tab"] == "info" and g["can"] == abilities.of("telegram")["group"] and g["can"]["admin_only"] == ["roles", "revoke_link"]
+    assert g["tab"] == "info" and g["can"] == abilities.of("telegram")["group"] and "revoke_link" in g["can"]["admin_only"]
     assert g["me_admin"] is None and g["has_link"] is None and g["link_ready"] is False and "link" not in g
     assert box.load_db()["pending_chats"][-1] == {"platform": "telegram", "chatId": TG}, "who he is in it, asked fresh"
     db = box.load_db()

@@ -91,6 +91,9 @@ def _a_create_group(action, payload) -> dict:
     resolved, problems = _resolve_members(platform, members, payload)
     if problems:
         return {"ok": False, "error": "no creo el grupo hasta tener a todos: " + " | ".join(problems)}
+    from .. import groups as _model
+    if (over := _model.over_limit(platform, len(resolved) + 1)):        # he is one of them
+        return over
     db = _d.load_db()
     files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
     order = {"platform": platform, "ref": _d._outbound.ref_for(payload) or _d._outbound.new_ref(), "name": name, "members": resolved,
@@ -108,16 +111,20 @@ def _a_create_group(action, payload) -> dict:
 def _members_target(payload: dict) -> tuple[dict | None, list[dict], dict | None]:
     """`(his group, its people as the platform reaches them, None)`, or a refusal naming what is missing: the group by
     the same search leaving one uses (one group, found in his list), the people by the same search creating one uses."""
-    from ..group_edit import his_group
+    from ..group_edit import _held, his_group
     p = dict(payload or {})
-    group, no = his_group(_d.load_db(), {**p, "group": p.get("group") or p.get("name") or ""})
+    db = _d.load_db()
+    group, no = his_group(db, {**p, "group": p.get("group") or p.get("name") or ""})
     if no:
         return None, [], no
-    members = _members_said(p)
-    if not members:
+    members, ids = _members_said(p), [str(i) for i in p.get("_member_ids") or []]     # the caller's own key
+    if not members and not ids:
         return None, [], {"ok": False, "error": "necesito `members`: los nombres de las personas", "missing": "members"}
     people = {k: v for k, v in p.items() if k != "group"}   # here `group` is HIS group, never a directory group
-    resolved, problems = _resolve_members(group["platform"], members, people)
+    resolved, problems = _resolve_members(group["platform"], members, people) if members else ([], [])
+    for i in ids:                          # rows of the group's own members page, by their id (the screen)
+        got, no_one = _held(db, group, i)
+        resolved, problems = resolved + got, problems + no_one
     if problems:
         return None, [], {"ok": False, "error": "no cambio el grupo hasta tener a todos: " + " | ".join(problems)}
     return group, resolved, None
@@ -141,11 +148,16 @@ def _a_group_members(action, payload) -> dict:
     if no:
         return no
     db = _d.load_db()
-    order = {"platform": group["platform"], "ref": _d._outbound.ref_for(payload) or _d._outbound.new_ref(), "op": str(action).split("_", 1)[0],    # add_to_group → add
+    from .. import group_edit, groups as _model
+    op = str(action).split("_", 1)[0]                  # add_to_group → add
+    if (no := group_edit.refused_to_him(db, group, [op])) or (op == "add" and (no := _model.over_limit(
+            group["platform"], ((_model._row(db, group["platform"], group["chatId"]) or {}).get("membersTotal") or 0) + len(resolved)))):
+        return no
+    order = {"platform": group["platform"], "ref": _d._outbound.ref_for(payload) or _d._outbound.new_ref(), "op": op,
              "chatId": group["chatId"], "name": group["name"], "members": resolved}
     order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
     from widgets.messages import sent as _sent
-    _sent.outbox_open(db, order["ref"], {"platform": group["platform"], "name": group["name"]}, "", kind="group")
+    _sent.outbox_open(db, order["ref"], {"platform": group["platform"], "chatId": group["chatId"], "name": group["name"]}, "", kind="group")
     db.setdefault("pending_group", []).append(order)
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "result": {"platform": group["platform"], "group": group["name"], "op": order["op"],

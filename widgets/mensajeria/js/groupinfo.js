@@ -48,15 +48,43 @@ export function askThen(run, pane, ctx, name, payload, yes){
 }
 
 // What a member's ⋮ offers on the Members face: the role the platform declares he can be given, for who is not himself.
-export function memberActions(g, ctx){
+export function memberActions(g, ctx, pane){
   const roles = (g.can && g.can.roles) || [];
-  if(!roles.length || !may(g, "roles") || !ctx || !ctx.action) return null;
+  if(!ctx || !ctx.action) return null;
   return m => {
-    if(m.me || m.admin === "owner") return [];
-    const to = m.admin ? "member" : "admin";
-    if(!roles.includes(to)) return [];
-    const text = to === "admin" ? tt("member_make_admin", null, "Hacer admin del grupo") : tt("member_drop_admin", null, "Quitar como admin");
-    return [["users", text, () => act(ctx, "edit_group", {group: g.name, _chatId: g.id, platform: g.platform, roles: [{id: m.id, role: to}]})]];
+    if(m.me) return [];
+    const to = m.admin ? "member" : "admin", who = {group: g.name, _chatId: g.id, platform: g.platform};
+    const items = [];
+    if(m.admin === "owner") return items;
+    if(roles.includes(to) && may(g, "roles")) items.push(["users", to === "admin" ? tt("member_make_admin", null, "Hacer admin del grupo") : tt("member_drop_admin", null, "Quitar como admin"),
+      () => act(ctx, "edit_group", {...who, roles: [{id: m.id, role: to}]})]);
+    const out = {...who, _member_ids: [m.id]};
+    if(pane && may(g, "remove")) items.push(["trash", tt("member_remove", null, "Quitar del grupo"),
+      () => askThen(() => ctx.action("remove_from_group", out), pane, ctx, "remove_from_group", out, tt("member_remove_yes", null, "Quitar")), true]);
+    return items;
+  };
+}
+
+// «Add people»: names as he would say them (the one contact search finds each); a refusal is said under the box.
+function addPeople(sec, g, ctx){
+  sec.appendChild(el("h4", "gih", tt("group_add", null, "Añadir personas")));
+  const inp = sec.appendChild(el("input", "giinp"));
+  inp.placeholder = tt("group_members", null, "Personas (separadas por comas)"); inp.setAttribute("aria-label", inp.placeholder);
+  inp.dataset.keep = "group:add:" + keyOf(g);
+  if(g.can.max_members) sec.appendChild(el("p", "gisub", tt("group_max", {n: Number(g.can.max_members).toLocaleString()}, "Hasta {n} personas")));
+  const err = sec.appendChild(el("p", "gisub girisk")); err.setAttribute("role", "alert");
+  const row = sec.appendChild(el("div", "girow"));
+  const go = row.appendChild(el("button", "gibtn on", tt("group_add_go", null, "Añadir")));
+  go.onclick = () => {
+    const members = inp.value.split(",").map(x => x.trim()).filter(Boolean);
+    if(!members.length) return;
+    go.disabled = true; err.textContent = "";
+    act(ctx, "add_to_group", {group: g.name, _chatId: g.id, platform: g.platform, members}).then(res => {
+      if(!go.isConnected) return;
+      go.disabled = false;
+      if(res && res.ok === false) err.textContent = res.message || res.error || tt("edit_failed", null, "No se ha podido cambiar");
+      else inp.value = "";
+    });
   };
 }
 
@@ -180,6 +208,7 @@ export function infoPane(group, ctx, pane){
       text || (mine ? tt("group_description_add", null, "Añadir una descripción") : "")));
     if(mine) d.onclick = () => editable(d, g, ctx, "description", text, tt("group_description", null, "Descripción"), true);
   }
+  addPeople(box.appendChild(el("div", "gisec")), g, ctx);
   if(can.link) linkBox(box.appendChild(el("div", "gisec")), g, ctx, pane || box);
 
   const end = box.appendChild(el("div", "gisec"));

@@ -131,7 +131,7 @@ export function convPane(pane, data, ctx, conv){
   pane.appendChild(header(data, ctx, pane, meta, active, conv));
   const g = data.group;
   if(g && g.tab === "members"){
-    pane.appendChild(membersPane(g, {...ctx, menu: (e, items) => menu(pane, {x: e.clientX - 200, y: e.clientY + 10}, items)})); return;
+    pane.appendChild(membersPane(g, {...ctx, pane, menu: (e, items) => menu(pane, {x: e.clientX - 200, y: e.clientY + 10}, items)})); return;
   }
   if(g && g.tab === "info"){ pane.appendChild(infoPane(g, ctx, pane)); return; }
   if(g && g.tab === "files"){ pane.appendChild(filesPane(g)); return; }
