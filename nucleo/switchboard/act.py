@@ -20,8 +20,8 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "") -> bool:
     (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held, and
     anything else resumes its worker with his words), a step parked on his OK takes its declared answer the same way,
     and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
-    reading — only his words, when they ARE one of the row's two declared answers (V2-950 P4: `task_say` lost `is`).
-    Accepted cost until the ear reads a longer answer (system B): «sí, bórrala» does not count. `wait`: the turn that
+    reading — only his words, when they ARE one of the row's two declared answers (V2-950 P4), or START with its yes and
+    the model's `is: yes` agrees (`consent_ask.vouched_yes`, INI-042 H2: `is` only vetoes). `wait`: the turn that
     answers waits that long for what ran, to say it (P4). `proven`: the ONE proof path — the host already proved this
     question the last he heard and his words its declared answer (`routing.answered`, P6), handed on as that answer's
     pick, so the answer door never re-reads «last said» after the acknowledgement is noted."""

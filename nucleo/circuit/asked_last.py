@@ -34,13 +34,14 @@ def began(at: float) -> None:
         _BEGAN[0] = float(at or 0)
 
 
-def last(ask_id: str) -> bool:
+def last(ask_id: str, *, any_line: bool = True) -> bool:
     """Is `ask_id` the last thing we delivered, and did his words begin after it ended? False when it was never
     delivered in this process (created only, or a restart: fail closed), when any line of ours came after it, or when
-    his words were already on their way when it sounded."""
+    his words were already on their way when it sounded. `any_line=False` (his longer yes the model declared, INI-042
+    H2): only another QUESTION of ours after it displaces it."""
     ask_id = str(ask_id or "")
     with _LOCK:
-        told = sorted(_TOLD, key=lambda t: t[0])
+        told = sorted((t for t in _TOLD if any_line or t[1]), key=lambda t: t[0])
         began_at = _BEGAN[0]
     return bool(ask_id) and bool(told) and told[-1][1] == ask_id and began_at >= told[-1][2]
 

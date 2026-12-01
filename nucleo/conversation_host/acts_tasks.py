@@ -244,7 +244,12 @@ def _say_one(which: str, args: dict) -> ToolResult:
     from nucleo.conversation_host import acts_widget
     art = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
     own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
-    ok = act.deliver(p, routing.said(), **({"wait": act.ANSWER_S} if own else {}))   # HIS words, never read
+    from nucleo.request import consent_ask
+    proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""))
+    ok = act.deliver(p, routing.said(), **({"proven": proven} if proven else {}),   # HIS words, never read
+                     **({"wait": act.ANSWER_S} if own else {}))
+    if ok and proven:                    # counted only once the answer door took it
+        consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
     if ok and own:                       # what ran, said by the reply: no cover; no decision or asked again → its question
         got = acts_widget.ran(str(p.get("key") or ""), art)

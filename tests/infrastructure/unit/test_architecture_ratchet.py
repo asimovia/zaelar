@@ -1828,3 +1828,11 @@ _TOTAL_MAX += 11       # same cause (INI-042 A1), measured on main after the 202
 _PACKAGE_CEILINGS["conversation"] += 3    # 2026-12-01 (INI-042 H4, «sees the screen»): a reply said at once still reads whether a later order of his moved what its act did (`say._reread(waited=False)`, `RELIEVED` only)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 3  # same: an app's late tell with no end state asserts its card's report, re-read before it is said (`still_owed_by` → `late_report.contradicted`)
 _TOTAL_MAX += 24     # same, measured on main after A1 (with the one name of a chat in `messages/names.apply` and `mensajeria/data.facts`, and «spec met» said once)
+# 2026-12-01 (INI-042 H2 part 2, Architect's option A): his longer yes («Sí, adelante») decides a consent question only
+# when his words START with its declared yes AND the model's `is: yes` on `task_say` agrees — `is` is a veto, never a
+# yes-maker (`consent_ask.vouched_yes`, `consent_ask.declared_answer(lead=)`); only another QUESTION of ours displaces it
+# (`asked_last.last(any_line=)`); one event counts each one the answer door took, in the Master (`vouched_taken`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_PACKAGE_CEILINGS["nucleo/request"] += 30
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
+_TOTAL_MAX += 36

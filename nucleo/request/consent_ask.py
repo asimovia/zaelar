@@ -28,17 +28,47 @@ def _flat(text) -> str:
     return " ".join("".join(c for c in n if not unicodedata.combining(c)).casefold().split())
 
 
-def declared_answer(text: str, options=None) -> str | None:
+def _words(text: str) -> list[str]:
+    import re
+    return re.findall(r"\w+", text)
+
+
+def declared_answer(text: str, options=None, *, lead: bool = False) -> str | None:
     """'yes' | 'no' | None — his reply IS one of the question's two DECLARED answers (`options`, default `yes_no()` in
     his language): the whole reply, accents, case and punctuation aside. The one reader of a yes/no that is not the
-    screen's pick (V2-878 §4b) — a declared datum of the row, never a word table; anything longer is read by whoever drives the act."""
-    import re
+    screen's pick (V2-878 §4b) — a declared datum of the row, never a word table; anything longer is read by whoever drives the act.
+    `lead`: his words only START with the declared yes, accents kept («Sí, adelante», never «Si quieres…») — the proof
+    half of a longer yes; it decides only with the model's `is: yes` beside it (`vouched_yes`, INI-042 H2)."""
     opts = [str(o) for o in (options or yes_no())][:2]
-    said = " ".join(re.findall(r"\w+", _flat(text)))
+    said = _words(_flat(text))
     for verdict, opt in zip(("yes", "no"), opts):
-        if said and said == " ".join(re.findall(r"\w+", _flat(opt))):
+        if said and said == _words(_flat(opt)):
             return verdict
-    return None
+    words, yes = _words(str(text or "").casefold()), _words(opts[0].casefold())
+    return "yes" if lead and yes and words[:len(yes)] == yes else None
+
+
+def vouched_yes(p: dict, art: dict, said: str, declared: str) -> str:
+    """'yes' when his LONGER words (`said`, routed by `task_say` to process `p`) START with the declared yes of its
+    consent question (`art`), heard last but for lines of ours that asked nothing (`asked_last.last(any_line=False)`),
+    AND the model that read them whole declares them a plain yes to it (`is`): his words are the proof, `is` only the
+    veto — it never makes a yes (INI-042 H2). A bare answer is not: it carries nothing the model can check, and after
+    a line of ours it may answer that line (C1). '' otherwise, and the answer door reads his words as always."""
+    from nucleo.circuit import asked_last, asker
+    ask, opts = str(p.get("ask_id") or ""), art.get("options") or None
+    if declared != "yes" or not ask or asker.kind_of(art) != asker.KIND_CONSENT or declared_answer(said, opts) \
+            or declared_answer(said, opts, lead=True) != "yes" or not asked_last.last(ask, any_line=False):
+        return ""
+    return "yes"
+
+
+def vouched_taken(ask_id: str, said: str) -> None:
+    """The answer door TOOK a yes `vouched_yes` proved: counted in the Master, with whether it decided past a line of
+    ours — what tells whether the rule misfires. Never for a delivery that failed."""
+    from nucleo.circuit import asked_last
+    from voice.observer import emit
+    emit("task", "👍 his yes, vouched by the model, decided its question", text=said[:160], role="system",
+         extra={"cat": "conversation", "ask_id": ask_id, "past_our_line": not asked_last.last(ask_id)})
 
 
 async def _delete(ret: dict) -> dict:
