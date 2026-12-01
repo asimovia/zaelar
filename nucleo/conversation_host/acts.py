@@ -358,6 +358,20 @@ class HostTools:
             return "rejected"
         return "provider_accepted" if got and all(g == "confirmed" or g.startswith("noop:") for g in got) else None
 
+    def sounds(self, name: str, args: dict) -> bool:
+        """Does this call START what he hears — a widget action its manifest declares a producer's (`runtime.produce`)?
+        Then nothing of ours is said before it (INI-042 H5): the sound is the answer. Read from the declaration only."""
+        if name != "widget_action" or not isinstance(args, dict):
+            return False
+        try:
+            from widgets import producers, read as widget_read
+            wid = widget_read.resolve(str(args.get("widget") or "").strip())
+            return bool(wid) and producers.starts_production(wid.split("::", 1)[0], str(args.get("action") or ""))
+        except Exception as e:  # noqa: BLE001 — unreadable: the cover goes as before, said in the log
+            import logging
+            logging.getLogger("zaelar.conversation_host").debug(f"sounds: the producer could not be read ({e!r})")
+            return False
+
     def attest(self, effect_id: str) -> str | None:
         """The verdict of the act this reservation took out, read NOW where its end state lives, without waiting:
         `relieved` when a later order of his, in another turn, changed it (`circuit.relieved`); else `met`, `unmet`, or

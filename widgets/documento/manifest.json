@@ -151,6 +151,7 @@
   "runtime": {
     "produce": ["read"],
     "suspend": "stop_reading",
+    "resume": "read",
     "active_when": {"reading.on": true}
   },
   "live_title": true,

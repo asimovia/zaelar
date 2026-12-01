@@ -37,12 +37,16 @@ def start(conv: "Conversation", r: "Running") -> None:
     r.cover = asyncio.ensure_future(asyncio.to_thread(conv.words.cover, _his_text(r), ""))
 
 
-async def say(conv: "Conversation", r: "Running", hint: str) -> None:
+async def say(conv: "Conversation", r: "Running", hint: str, args: dict | None = None) -> None:
     """Say the cover line once per request, only where there IS work: before the first tool of a step with no word of
     the answer before it (`hint`: that tool). By voice only, on a device the reply would speak on, never over his open
     voice, never in a run being stopped. A turn with no tool has none — a late first token is not work (2026-11-21: «Vaya.»
     heard «Vale…» and then nothing). The host's choice waits at most `cover_pick_ms`: late, nothing is said."""
     if r.covered or r.interrupt is not None or r.cover is None or hint in conv.cfg.cover_never_before:
+        return
+    sounds = getattr(conv.tools, "sounds", None)
+    if sounds is not None and sounds(hint, args or {}):
+        r.covered = True                    # it starts what he hears: the sound is the answer, never a line before it
         return
     r.covered = True
     device = conv.devices.get(r.ctx.endpoint or "", Device(r.ctx.endpoint))

@@ -294,6 +294,27 @@ def _forget(wid: str) -> None:
             _HELD.pop(holder, None)
 
 
+async def resume(ids: list[str], *, reason: str) -> list[str]:
+    """Bring back what was suspended, each through its declared `resume` — unless its channel already plays something
+    else. One without a `resume` stays suspended, said in the log. Returns who came back. Never raises."""
+    from . import server_api
+    out = []
+    for other in ids:
+        try:
+            osp = spec(other)
+            if not osp or not osp["resume"]:
+                logger.info(f"producers[{other}]: no declared `resume` — it stays suspended ({reason})")
+                continue
+            if osp["output"] and await producing(channel=osp["output"]):
+                continue
+            res = await server_api.dispatch_raw(other, osp["resume"], {"reason": reason})
+            if not (isinstance(res, dict) and (res.get("error") or res.get("ok") is False)):
+                out.append(other)
+        except Exception as e:  # noqa: BLE001 — one that cannot come back never keeps the others down
+            logger.warning(f"producers[{other}]: resume failed: {e!r}")
+    return out
+
+
 async def hand_back(wid: str, *, stop: bool = True) -> list[str]:
     """`wid` leaves its channel: stop it (when `stop`) and resume what it silenced, through each one's declared
     `resume`. Returns who was resumed. Never raises."""
@@ -306,15 +327,7 @@ async def hand_back(wid: str, *, stop: bool = True) -> list[str]:
                 await suspend(wid, sp, reason="card_closed")
         if not held:
             return []
-        from . import server_api
-        out = []
-        for other in held:
-            osp = spec(other)
-            if not osp or not osp["resume"] or await producing(channel=osp["output"]):
-                continue
-            res = await server_api.dispatch_raw(other, osp["resume"], {"reason": f"handed_back:{wid}"})
-            if not (isinstance(res, dict) and (res.get("error") or res.get("ok") is False)):
-                out.append(other)
+        out = await resume(held, reason=f"handed_back:{wid}")
         if out:
             try:
                 from voice.observer import emit

@@ -9,6 +9,7 @@ claimed, and a notice goes its usual ways.
 """
 from __future__ import annotations
 
+import asyncio
 import threading
 
 from conversation.ports import OwedLine
@@ -34,15 +35,104 @@ def _answered(r: dict) -> bool:
     return notice_ask.moot(notices._row(r))
 
 
+#: how long the gate waits to learn whether something sounds — past it, nothing does: a reader that hangs never mutes us
+SOUNDING_WAIT_S = 0.5
+#: the lines held behind what sounds, each noted once (its card painted, its event sent)
+_held: set[str] = set()
+
+
+#: how long an interrupting line waits for what sounds to be suspended before it is said anyway
+SUSPEND_WAIT_S = 2.0
+#: what an interrupting line suspended, by its key: brought back when the line ends, said or not
+_paused: dict[str, list[str]] = {}
+
+
+def _on_engine(coro, wait_s: float | None):
+    """`coro` on the engine's loop: its result within `wait_s`, or only started (`wait_s` None). None when there is no
+    loop or it did not answer in time."""
+    from nucleo import dispatch
+    loop = dispatch._LOOP
+    if loop is None or not loop.is_running():
+        coro.close()
+        return None
+    fut = asyncio.run_coroutine_threadsafe(coro, loop)
+    return None if wait_s is None else fut.result(wait_s)
+
+
+def sounding() -> list[str]:
+    """What produces sound now — the reader the stop uses (`producers.producing`: what a screen reports sounding, else
+    what the store orders, a document read aloud included), asked on the engine's loop. [] when it cannot be read in
+    time or at all: a stuck or failing reader never mutes the agent (INI-042 H5)."""
+    try:
+        from widgets import producers
+        return list(_on_engine(producers.producing(), SOUNDING_WAIT_S) or [])
+    except Exception as e:  # noqa: BLE001 — unknown is «nothing sounds»: the line is said
+        import logging
+        logging.getLogger("zaelar.conversation_host").debug(f"owed: what sounds could not be read ({e!r})")
+        return []
+
+
+def interrupts(r: dict) -> bool:
+    """Does this line stop what sounds to be said (`detail.interrupts`, set by who owes it: a reminder or rule of his
+    firing)? Data on the row, never its words."""
+    from nucleo.pulse import notices
+    return bool((notices._row(r).get("detail") or {}).get("interrupts"))
+
+
+def _pause(key: str) -> None:
+    """An interrupting line: what sounds is suspended FIRST (the stop's own door), then the line is said; what was
+    suspended comes back when it ends (`_back`). A suspension that fails or hangs never mutes the line."""
+    try:
+        from widgets import producers
+        _paused[key] = list(_on_engine(producers.suspend_all(reason=f"notice:{key}"), SUSPEND_WAIT_S) or [])
+    except Exception as e:  # noqa: BLE001
+        import logging
+        logging.getLogger("zaelar.conversation_host").warning(f"owed: what sounds was not suspended ({e!r})")
+
+
+def _back(key: str) -> None:
+    """The interrupting line `key` ended: what it suspended resumes through each one's declared `resume`."""
+    ids = _paused.pop(key, None)
+    if ids:
+        from widgets import producers
+        _on_engine(producers.resume(ids, reason=f"notice_done:{key}"), None)
+
+
+def _hold(r: dict, playing: list[str]) -> None:
+    """A line held behind what sounds (INI-042 H5): its VOICE waits, never the line — its card is written at once where
+    he reads, its claim keeps its deadline (past it the line goes its written ways), and the hold is told once."""
+    key = r["dedupe_key"]
+    if key in _held:
+        return
+    _held.add(key)
+    from nucleo.pulse import notice_claim, notices
+    notice_claim.paint(key)
+    notices._observe(notices._row(r), "held", ",".join(playing))
+
+
 class NoticesOwed:
     def next(self, account: str) -> OwedLine | None:
+        """The next line owed for the voice — none while something sounds (INI-042 H5: while music, a video or a
+        reading plays, the agent says nothing of its own; his own words are answered as ever, they never come here)."""
         from memory.api import notices as store
         with _lock:
-            for r in store.claimed():
+            lines = [r for r in store.claimed() if r["dedupe_key"] not in _handed and not _answered(r)]
+        if not lines:
+            return None
+        playing = sounding()
+        with _lock:
+            for r in lines:
                 key = r["dedupe_key"]
-                if key not in _handed and not _answered(r):
-                    _handed.add(key)
-                    return OwedLine(key, r.get("body") or "")
+                if key in _handed:
+                    continue
+                if playing and not interrupts(r):
+                    _hold(r, playing)
+                    continue
+                if playing:
+                    _pause(key)
+                _handed.add(key)
+                _held.discard(key)
+                return OwedLine(key, r.get("body") or "")
         return None
 
     def arrived(self, account: str) -> list[OwedLine]:
@@ -58,12 +148,14 @@ class NoticesOwed:
         notice_claim.spoken(key)
         with _lock:
             _handed.discard(key)
+        _back(key)
 
     def release(self, key: str) -> None:
         from nucleo.pulse import notice_claim
         notice_claim.release(key)
         with _lock:
             _handed.discard(key)
+        _back(key)
 
     def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None:
         """A run of the manager failed: the line that says so, in his language, through the one ledger, under the key
