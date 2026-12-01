@@ -16,6 +16,9 @@ from __future__ import annotations
 #: Rows per page when the widget's rule says nothing.
 PAGE = 50
 MODES = ("chat", "group")
+#: This run of the engine. The face is where he was a moment ago, not a place to come back to: one left open by a
+#: run that ended is not standing where his inbox should be after a restart.
+RUN = f"{__import__('os').getpid()}.{__import__('time').time():.0f}"
 
 
 def _data():
@@ -25,7 +28,7 @@ def _data():
 
 def state(db: dict) -> dict | None:
     s = db.get("picker")
-    return s if isinstance(s, dict) and s.get("mode") in MODES else None
+    return s if isinstance(s, dict) and s.get("mode") in MODES and s.get("run") == RUN else None
 
 
 def turn(db: dict, payload: dict) -> bool:
@@ -33,7 +36,7 @@ def turn(db: dict, payload: dict) -> bool:
     p, was = dict(payload or {}), state(db)
     if "new" in p and str(p.get("new") or "") not in MODES:
         return db.pop("picker", None) is not None
-    now = dict(was or {"mode": str(p.get("new") or "chat"), "q": "", "pages": 1})
+    now = dict(was or {"mode": str(p.get("new") or "chat"), "q": "", "pages": 1, "run": RUN})
     if "new" in p:
         now["mode"] = str(p["new"])
     if "search" in p:

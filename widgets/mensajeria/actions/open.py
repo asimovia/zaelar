@@ -234,6 +234,7 @@ def _carry_draft(db: dict, was: dict | None, now: dict) -> None:
 
 def _open_chat(db: dict, platform, chat_id, known: dict | None = None) -> dict:
     """Open one conversation by identity; a bare one (no `known` row) must be held or listed, never arbitrary."""
+    db.pop("picker", None)              # any conversation opened leaves «Nuevo chat»: back is his inbox
     from widgets.messages import thread as _th
     key_, at = (platform, chat_id), (platform, str(chat_id))
     _carry_draft(db, db.get("active_chat"), {"platform": platform, "chatId": chat_id})

@@ -79,6 +79,27 @@ def test_choosing_a_person_is_the_existing_open_by_the_row_he_chose(box):
     assert r["active_chat"]["chatId"] == "@w_handle07" and r["new_chat"] is None and "picker" not in box.load_db()
 
 
+def test_opening_any_conversation_leaves_it_and_back_is_his_inbox(box):
+    db = box.load_db()
+    db["chat_index"] = {"telegram": {"rows": {"5550009": {"chatId": "5550009", "name": "w_old friend", "kind": "person", "ts": 1}}}}
+    box.store.save(box.WIDGET_ID, db)
+    box.apply_action("show_view", {"new": "chat"})
+    box.apply_action("open", {"platform": "telegram", "chatId": "5550009"})
+    assert "picker" not in box.load_db()
+    back = box.apply_action("close", {})
+    assert back.get("new_chat") is None and back.get("active_chat") is None
+
+
+def test_a_restart_of_the_engine_does_not_leave_it_standing_where_his_inbox_should_be(box, monkeypatch):
+    from widgets.mensajeria import picker
+    box.apply_action("show_view", {"new": "chat"})
+    assert box.view_data()["new_chat"] is not None and box.load_db()["picker"]["run"] == picker.RUN
+    monkeypatch.setattr(picker, "RUN", "another run of the engine")
+    assert box.view_data()["new_chat"] is None, "the face left open by a run that ended is not shown"
+    fresh = box.apply_action("show_view", {"new": "chat"})
+    assert fresh["new_chat"]["q"] == "" and box.load_db()["picker"]["run"] == "another run of the engine"
+
+
 @pytest.mark.parametrize("leave", [{"new": ""}, {"platform": "all"}])
 def test_closing_it_or_any_other_list_view_leaves_it(box, leave):
     box.apply_action("show_view", {"new": "chat"})
@@ -87,9 +108,19 @@ def test_closing_it_or_any_other_list_view_leaves_it(box, leave):
 
 
 def test_what_the_brain_reads_is_that_it_is_open_and_how_many_never_a_row(box):
+    from loguru import logger
     from widgets.mensajeria import picker
-    box.apply_action("show_view", {"new": "chat"})
-    box.apply_action("show_view", {"search": "anna"})
+    lines: list = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="DEBUG")
+    try:
+        box.apply_action("show_view", {"new": "chat"})
+        box.apply_action("show_view", {"search": "anna"})
+        box.apply_action("show_view", {"more": True})
+        box.read_query("¿qué hay en pantalla?")
+    finally:
+        logger.remove(sink)
+    said_in_logs = "".join(lines)
+    assert "w_handle" not in said_in_logs and "Roca" not in said_in_logs and "w_person" not in said_in_logs, "no log line carries a row"
     face = picker.face(box.load_db())
     assert face["rows"][0]["sub"] == "@w_handle07", "on HIS screen: what tells two namesakes apart"
     said = picker.describe(face)
