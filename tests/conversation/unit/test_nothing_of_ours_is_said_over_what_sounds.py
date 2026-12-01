@@ -151,3 +151,80 @@ def test_what_was_suspended_comes_back_by_its_declared_resume(monkeypatch):
 def test_the_document_read_aloud_declares_how_it_comes_back():
     from widgets import producers
     assert producers.spec("documento")["resume"] == "read"
+
+
+def _engine(monkeypatch, playing):
+    """`_on_engine` stand-in: suspend_all returns what plays (and silences it), resume is recorded."""
+    calls = []
+
+    def run(coro, wait):
+        name = coro.__name__
+        coro.close()
+        calls.append(name)
+        if name == "suspend_all":
+            got = list(playing)
+            playing.clear()
+            return got
+        return None
+    monkeypatch.setattr(owed, "_on_engine", run)
+    monkeypatch.setattr(owed, "sounding", lambda: list(playing))
+    owed._carry.clear()
+    owed._paused.clear()
+    return calls
+
+
+def _rule(key):
+    asyncio.run(notices.notify("t", f"w_{key}", key=key, kind="reminder", detail={"interrupts": "rule"}))
+
+
+def test_what_he_stops_or_starts_meanwhile_is_never_brought_back(claimed, monkeypatch):
+    from widgets import producers
+    calls = _engine(monkeypatch, ["musica"])
+    _rule("r2")
+    port = owed.NoticesOwed()
+    assert port.next("acct").key == "r2" and calls == ["suspend_all"]
+    producers._MOVES[0] += 1                     # he said «para», or put something else on, while it was said
+    port.settle("r2")
+    assert calls == ["suspend_all"]              # nothing brought back over his own change
+
+
+def test_two_rules_in_a_row_pause_once_and_return_once_after_the_last(claimed, monkeypatch):
+    calls = _engine(monkeypatch, ["musica"])
+    _rule("r3")
+    _rule("r4")
+    port = owed.NoticesOwed()
+    first = port.next("acct").key
+    port.settle(first)
+    second = port.next("acct").key
+    assert {first, second} == {"r3", "r4"} and calls == ["suspend_all"]     # suspended once, not back in between
+    port.settle(second)
+    assert calls == ["suspend_all", "resume"]                               # back once, after the last
+
+
+def test_what_a_line_carried_comes_back_when_no_next_line_takes_it(claimed, monkeypatch):
+    calls = _engine(monkeypatch, ["musica"])
+    _rule("r5")
+    _rule("r6")
+    port = owed.NoticesOwed()
+    first = port.next("acct").key
+    port.settle(first)
+    other = "r6" if first == "r5" else "r5"
+    store.move(store.by_key(other)["id"], "claimed", "spoken")                # the next one went another way
+    assert port.next("acct") is None and calls == ["suspend_all", "resume"]
+
+
+def test_his_stop_and_his_start_move_what_sounds_a_notices_pause_does_not(monkeypatch):
+    from widgets import producers
+
+    async def nothing(**kw):
+        return []
+    monkeypatch.setattr(producers, "producing", nothing)
+    monkeypatch.setattr(producers, "starts_production", lambda wid, action: action == "play")
+    monkeypatch.setattr(producers, "spec", lambda w, *a: {"id": w, "output": ""})
+    monkeypatch.setattr(producers, "all_specs", lambda: {})
+    n = producers.moves()
+    asyncio.run(producers.suspend_all(reason=f"{producers.NOTICE}w_k"))
+    assert producers.moves() == n                                    # our own pause
+    asyncio.run(producers.suspend_all(reason="w_his_stop"))
+    asyncio.run(producers.enforce_exclusive("musica", "play"))
+    assert producers.moves() == n + 2                                # his stop, his start

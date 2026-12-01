@@ -43,8 +43,12 @@ _held: set[str] = set()
 
 #: how long an interrupting line waits for what sounds to be suspended before it is said anyway
 SUSPEND_WAIT_S = 2.0
-#: what an interrupting line suspended, by its key: brought back when the line ends, said or not
-_paused: dict[str, list[str]] = {}
+#: what an interrupting line suspended, by its key, with how what sounds stood then (`producers.moves`): brought back
+#: when the line ends, said or not — unless he changed it meanwhile
+_paused: dict[str, tuple[list[str], int]] = {}
+#: what a line that ended left suspended for the next interrupting line already waiting, and how what sounds stood:
+#: one pause, one return
+_carry: dict = {}
 
 
 def _on_engine(coro, wait_s: float | None):
@@ -79,23 +83,55 @@ def interrupts(r: dict) -> bool:
     return bool((notices._row(r).get("detail") or {}).get("interrupts"))
 
 
-def _pause(key: str) -> None:
+def _pause(key: str, playing: list[str]) -> None:
     """An interrupting line: what sounds is suspended FIRST (the stop's own door), then the line is said; what was
-    suspended comes back when it ends (`_back`). A suspension that fails or hangs never mutes the line."""
-    try:
-        from widgets import producers
-        _paused[key] = list(_on_engine(producers.suspend_all(reason=f"notice:{key}"), SUSPEND_WAIT_S) or [])
-    except Exception as e:  # noqa: BLE001
-        import logging
-        logging.getLogger("zaelar.conversation_host").warning(f"owed: what sounds was not suspended ({e!r})")
-
-
-def _back(key: str) -> None:
-    """The interrupting line `key` ended: what it suspended resumes through each one's declared `resume`."""
-    ids = _paused.pop(key, None)
+    suspended comes back when it ends (`_back`). A suspension that fails or hangs never mutes the line. What a line
+    before it already holds suspended is carried over: suspended once."""
+    from widgets import producers
+    carried = _carry.pop("ids", [])
+    if carried and _carry.pop("stood", None) != producers.moves():
+        carried = []                                    # he changed what sounds since: nothing of it is ours to return
+    _carry.clear()
+    ids = list(carried)
+    if playing:
+        try:
+            ids += list(_on_engine(producers.suspend_all(reason=f"{producers.NOTICE}{key}"), SUSPEND_WAIT_S) or [])
+        except Exception as e:  # noqa: BLE001
+            import logging
+            logging.getLogger("zaelar.conversation_host").warning(f"owed: what sounds was not suspended ({e!r})")
     if ids:
-        from widgets import producers
-        _on_engine(producers.resume(ids, reason=f"notice_done:{key}"), None)
+        _paused[key] = (ids, producers.moves())
+
+
+def _back(key: str, more: bool = False) -> None:
+    """The interrupting line `key` ended: what it suspended resumes through each one's declared `resume` — never when he
+    stopped or started something meanwhile (`producers.moves` moved), and not yet while another interrupting line
+    waits (`more`): it carries what is suspended, and the last one brings it back. One pause, one return."""
+    got = _paused.pop(key, None)
+    if not got:
+        return
+    from widgets import producers
+    ids, stood = got
+    if producers.moves() != stood:
+        return                                          # he changed what sounds: his change stands
+    if more:
+        _carry.update(ids=ids, stood=stood)
+        return
+    _on_engine(producers.resume(ids, reason=f"notice_done:{key}"), None)
+
+
+def _return_carried() -> None:
+    """What a line left suspended for a next one that will not come (answered, gone): brought back now."""
+    from widgets import producers
+    ids, stood = _carry.pop("ids", []), _carry.pop("stood", None)
+    if ids and stood == producers.moves():
+        _on_engine(producers.resume(ids, reason="notice_done"), None)
+
+
+def _more(account: str = "") -> bool:
+    """Another interrupting line is waiting for the voice."""
+    from memory.api import notices as store
+    return any(interrupts(r) for r in store.claimed() if r["dedupe_key"] not in _handed and not _answered(r))
 
 
 def _hold(r: dict, playing: list[str]) -> None:
@@ -117,6 +153,8 @@ class NoticesOwed:
         from memory.api import notices as store
         with _lock:
             lines = [r for r in store.claimed() if r["dedupe_key"] not in _handed and not _answered(r)]
+        if _carry and not any(interrupts(r) for r in lines):
+            _return_carried()
         if not lines:
             return None
         playing = sounding()
@@ -128,8 +166,8 @@ class NoticesOwed:
                 if playing and not interrupts(r):
                     _hold(r, playing)
                     continue
-                if playing:
-                    _pause(key)
+                if interrupts(r) and (playing or _carry.get("ids")):
+                    _pause(key, playing)
                 _handed.add(key)
                 _held.discard(key)
                 return OwedLine(key, r.get("body") or "")
@@ -148,14 +186,14 @@ class NoticesOwed:
         notice_claim.spoken(key)
         with _lock:
             _handed.discard(key)
-        _back(key)
+        _back(key, _more())
 
     def release(self, key: str) -> None:
         from nucleo.pulse import notice_claim
         notice_claim.release(key)
         with _lock:
             _handed.discard(key)
-        _back(key)
+        _back(key, _more())
 
     def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None:
         """A run of the manager failed: the line that says so, in his language, through the one ledger, under the key
