@@ -1540,8 +1540,10 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  ARRIVE, never by the audio time they cover; while his voice is up the voice process's gap is the stall, with it
  fallen no message for `stall_ms` (= the voice process's `PROVIDER_STALL_MS`). A local act (a write; an act that
  leaves is held anyway) may rest on the whole entries of its batch and skip an incomplete one he went on from; when
- his newest entry is the incomplete one, it is refused `unsealed` — since 2026-11-19 (stall by arrival and the skip:
- 2026-11-22) · nodes 13.3, 13.4, 13.27 · `conversation/ear/arbiter.py`, `conversation/gateway/authority.whole`.
+ his newest entry is the incomplete one, it is refused `unsealed` A provider stream that ended keeps its late words: each stream hands its messages under its own epoch, and one
+ that arrives after the next stream began is the ended stream's — its words only, never its end — so a sentence the
+ released mic cut is one entry with one gap, never the same words accepted twice — since 2026-11-19 (stall by arrival and the skip:
+ 2026-11-22) · nodes 13.3, 13.4, 13.27, 13.253 · `conversation/ear/arbiter.py`, `conversation/gateway/authority.whole`.
 - **CRIT-CT2 · A closed intervention reopens only within `reopen_window_ms` of its close, never once sealed or once
  its request is final**; later voice is a new intervention (amending the previous one when we have not spoken since).
  — since 2026-11-19 · nodes 13.5, 13.27 · `conversation/gateway/seal.py`.
