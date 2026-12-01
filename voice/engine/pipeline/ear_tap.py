@@ -95,6 +95,7 @@ class Tap:
         self.paused_at: int | None = None              # the device said its capture stopped delivering (`capture`)
         self.held: list[dict] = []                     # the provider's ends held while it revives
         self.back_until: int | None = None             # the capture is back: the held end waits for his words until then
+        self._ended: tuple | None = None               # the stream before this one: (epoch, clock, turns), for its late words
 
     def capture(self, paused: bool, now_ms: int | None = None) -> None:
         """The device's capture stopped delivering (being revived) or delivers again. Paused, the provider's end of
@@ -175,6 +176,8 @@ class Tap:
         """A stream begins: its own clock, its own turns and its own epoch. The one before it ended: if it was hearing a
         turn of his not yet ended, that ends incomplete — a declared gap, never words lost under a turn number used
         again. A stream that ended clean (its last turn closed, or none begun) leaves nothing to declare."""
+        if self.epoch:
+            self._ended = (self.epoch, self.clock, self.turns)
         self.clock, self.turns = ear_feed.StreamClock(), ear_feed.Turns()
         if self.epoch and self.heard:
             self.send({"t": "gap", "streams": [self.endpoint], "t_ms": _now_ms()})
@@ -217,13 +220,31 @@ class Tap:
                    "terminal": str(text).rstrip().endswith(TERMINAL_MARKS), "arrived": now})
         self.send({"t": "mark", "stream": self.endpoint, "through": t, "arrived": now})
 
-    def on_message(self, msg: dict) -> None:
-        if not isinstance(msg, dict):
+    def _late(self, msg: dict, epoch: int) -> None:
+        """A message of a stream that already ENDED, flushed by its socket after the next stream began (he released the
+        mic mid-sentence). Its words are that stream's turn's: sent under ITS epoch, clock and turn numbers, so the ear
+        reads them as the turn it already has — nothing new, or only the words past it. Read as the new stream's, the
+        same sentence was a second turn and the new stream's first message a reconnect, a second gap. Its end and its
+        mark are dropped: that stream is over, and its end would close whatever this device has open now."""
+        ended = self._ended
+        if msg.get("type") != "TurnInfo" or ended is None or ended[0] != epoch:
             return
+        for fact in ear_feed.from_turninfo(msg, stream=self.endpoint, clock=ended[1], turns=ended[2], now_ms=_now_ms()):
+            if fact.get("t") == "words":
+                self._out({**fact, "epoch": epoch})
+
+    def on_message(self, msg: dict, epoch: int | None = None) -> int:
+        """One message of the provider. `epoch`: the stream it came from (each stream hands its own; None = the current
+        one). Returns the epoch that stream is read under from now on."""
+        if not isinstance(msg, dict):
+            return self.epoch if epoch is None else epoch
+        if epoch is not None and epoch != self.epoch:
+            self._late(msg, epoch)
+            return epoch
         if self._reconnected(msg):
             self.new_stream()                    # the provider reconnected inside this stream: its turns from 0 again
         if msg.get("type") != "TurnInfo":
-            return
+            return self.epoch
         self.seen += 1
         now = _now_ms()                          # ONE arrival per message: its audio is mapped against it
         self.last_msg_ms, self.stall_said = now, False
@@ -248,6 +269,7 @@ class Tap:
                 self.held.append(fact)                 # only the end: its words and its mark go on
             else:
                 self.send(fact)
+        return self.epoch
 
     def playback(self, speaking: bool, now_ms: int | None = None) -> None:
         if speaking != self.speaking:
@@ -353,9 +375,11 @@ def install_stt(stt, tap: Tap):
         else:
             tap.new_stream()
 
+        mine = [tap.epoch]                       # this stream's own epoch: a message after the next one began is LATE
+
         def process(data):
             try:
-                tap.on_message(data)
+                mine[0] = tap.on_message(data, mine[0])
             except Exception as e:  # noqa: BLE001 — the ear's report never breaks the plugin's own path
                 logger.warning(f"ear tap: a message was not handed over ({e!r})")
             out = original(data)

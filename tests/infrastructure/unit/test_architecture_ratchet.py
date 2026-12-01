@@ -1876,3 +1876,5 @@ _TOTAL_MAX += 9        # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # 2026-12-01 (INI-042 H6): only the card's own sentence is its door's line — a refusal's receipt marks it (`acts_widget.receipt`, `says: door`), and a card's question keeps the mark (`acts._unsaid`)
 _PACKAGE_CEILINGS["conversation"] += 1      # same: the manager says a refused act's question as is only with that mark (`act._one`)
 _TOTAL_MAX += 3        # same, measured
+_PACKAGE_CEILINGS["voice"] += 22            # 2026-12-01 (INI-042 #42, 13.253): each provider stream hands its messages under its own epoch, and one that arrives after the next stream began is the ended stream's (`ear_tap.Tap._late`, `on_message(epoch=)`, `install_stt`)
+_TOTAL_MAX += 24       # same, measured
