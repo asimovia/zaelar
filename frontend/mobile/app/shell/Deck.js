@@ -131,12 +131,12 @@ function injectStyles() {
      widgets that style themselves, which is most of them: verified live, querySelector('.zm-body') found nothing
      once the clock had rendered, so this padding was already dead. The bottom padding is breathing room above the dock. */
   .zm-scroll > *{padding:12px 12px 40px;margin-block:0;min-height:100%;box-sizing:border-box}
-  .zm-load{margin:auto;width:64px;height:64px;border-radius:50%;
-    background:conic-gradient(from 0deg,var(--hb-accent),var(--hb-accent2),rgba(61,111,224,0) 78%);
-    -webkit-mask:radial-gradient(farthest-side,transparent 58%,#000 60%);mask:radial-gradient(farthest-side,transparent 58%,#000 60%);
-    animation:zmspin 1.05s linear infinite}
-  @keyframes zmspin{to{transform:rotate(360deg)}}
-  .zm-card.loading .zm-scroll{display:flex;align-items:center;justify-content:center}
+  /* THE LOADER (INI-042 H11): one quiet 20px ring above the dock/orb, theme ink; a loading card is transparent and
+     touch-through, so a widget opened over another arrives on top. Outranks .zm-scroll > * (padding, height). */
+  .zm-scroll > .zm-load{padding:0;min-height:0;position:absolute;left:50%;bottom:14px;width:20px;height:20px;margin:0 0 0 -10px;
+    border-radius:50%;box-sizing:border-box;border:2px solid color-mix(in srgb,var(--hb-ink) 16%,transparent);
+    border-top-color:color-mix(in srgb,var(--hb-ink) 60%,transparent);animation:zmspin 1.1s linear infinite;pointer-events:none} @keyframes zmspin{to{transform:rotate(360deg)}}
+  .zm-card.loading{background:transparent;pointer-events:none} .zm-card.loading .zm-head{visibility:hidden}
   /* PAGE PIPS — the deck's position indicator, and a CONTROL: the first pip is the home, then one per card, each a
      26px button that jumps there. They sit ABOVE the dock on purpose: at bottom:6px they were 100% hidden UNDER the
      fixed dock — the only always-visible "there are more cards" signal did not exist on screen. Found by measuring
