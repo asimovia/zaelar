@@ -20,7 +20,8 @@
 # identity and REFUSES to install on a bad or missing signature. A passing install then means: these bytes are
 # the ones the `daemon-artifacts.yml` workflow of asimovia/zaelar built and signed for a release tag. It does
 # NOT mean anybody reviewed the code, nor that Microsoft vouches for it — the .exe carries no Authenticode
-# signature (a later step). Without `cosign`, only the hash is checked and the script says so. A fork that
+# signature (a later step). Without `cosign` that check is skipped and the script says so; the publisher's own
+# signature over the update manifest is checked ALWAYS, and an install that cannot check it stops. A fork that
 # publishes its own releases sets ZAELAR_DAEMON_SIGNER_RE to its own workflow's identity.
 #
 # NO ADMINISTRATOR. Anywhere.
@@ -136,38 +137,37 @@ try {
   }
   Say 'checksum ok'
 
-  # ── the signed update manifest, when this PC can check it ───────────────────────────────────────────────
+  # ── the signed update manifest: ALWAYS, or nothing is installed ─────────────────────────────────────────
   # `update-manifest.json` + `.minisig` is what an INSTALLED daemon updates from, signed with a key that is never in
-  # the release. With `minisign` on PATH it is verified against the PUBLIC key from this script's own origin (the
-  # repository's `main`) and must list the bytes that arrived. No manifest (older release) or no signature (cut
-  # before the key existed) is skipped and said; a manifest that does not verify or does not list them is a refusal.
+  # the release. It is verified against the PUBLIC key from this script's own origin (the repository's `main`, never
+  # the release) and must list the exact bytes that arrived — the same rule as get.sh. Every way of NOT being able to
+  # check it is a refusal, never a skip: no `minisign` on this PC (Windows ships nothing that verifies Ed25519), no
+  # manifest, no signature, no key, a signature that does not verify, a manifest that does not list the file. Whoever
+  # can replace the binary and its sums can also delete the manifest, so "could not check" must never mean "fine".
   $KeyUrl = if ($env:ZAELAR_DAEMON_UPDATE_KEY_URL) { $env:ZAELAR_DAEMON_UPDATE_KEY_URL } else { ($RawBase -replace '/packaging$', '') + '/update/PUBLIC_KEY' }
-  if (Get-Command minisign -ErrorAction SilentlyContinue) {
-    $manifestPath = Join-Path $Work 'update-manifest.json'
-    $haveManifest = $true
-    try { Invoke-WebRequest -Uri "$Base/update-manifest.json" -OutFile $manifestPath -UseBasicParsing } catch { $haveManifest = $false }
-    if (-not $haveManifest) {
-      Say "update manifest not checked - $Tag publishes none"
-    } else {
-      $haveSig = $true
-      try { Invoke-WebRequest -Uri "$Base/update-manifest.json.minisig" -OutFile "$manifestPath.minisig" -UseBasicParsing } catch { $haveSig = $false }
-      if (-not $haveSig) {
-        Say "update manifest not checked - $Tag publishes it unsigned"
-      } else {
-        $keyPath = Join-Path $Work 'update-key.pub'
-        Invoke-WebRequest -Uri $KeyUrl -OutFile $keyPath -UseBasicParsing
-        $previousPreference = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        try { & minisign -V -q -p $keyPath -m $manifestPath 2>&1 | Out-Null; $minisignCode = $LASTEXITCODE }
-        finally { $ErrorActionPreference = $previousPreference }
-        if ($minisignCode -ne 0) { Die "the update manifest of $Tag does not verify against the published key. Nothing was installed." }
-        if (-not (Select-String -Path $manifestPath -SimpleMatch "`"$actual`"" -Quiet)) {
-          Die "the signed update manifest of $Tag does not list the file that arrived. Nothing was installed."
-        }
-        Say 'update manifest ok - signed, and it lists this file'
-      }
-    }
+  Say "checking the publisher's signature…"
+  if (-not (Get-Command minisign -ErrorAction SilentlyContinue)) {
+    Die "this PC cannot check the publisher's signature: minisign is not installed. Nothing was installed.`n    Install minisign (https://jedisct1.github.io/minisign/) and run this line again."
   }
+  $manifestPath = Join-Path $Work 'update-manifest.json'
+  try { Invoke-WebRequest -Uri "$Base/update-manifest.json" -OutFile $manifestPath -UseBasicParsing }
+  catch { Die "$Tag publishes no update manifest, so the publisher's signature cannot be checked. Nothing was installed." }
+  try { Invoke-WebRequest -Uri "$Base/update-manifest.json.minisig" -OutFile "$manifestPath.minisig" -UseBasicParsing }
+  catch { Die "$Tag publishes its update manifest UNSIGNED. Nothing was installed." }
+  $keyPath = Join-Path $Work 'update-key.pub'
+  try { Invoke-WebRequest -Uri $KeyUrl -OutFile $keyPath -UseBasicParsing }
+  catch { Die 'could not download the update public key. Nothing was installed.' }
+  $previousPreference = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  $minisignCode = 1                                # a verifier that could not even run is a refusal
+  try { & minisign -V -q -p $keyPath -m $manifestPath 2>&1 | Out-Null; $minisignCode = $LASTEXITCODE }
+  catch { $minisignCode = 1 }
+  finally { $ErrorActionPreference = $previousPreference }
+  if ($minisignCode -ne 0) { Die "the update manifest of $Tag does not verify against the published key. Nothing was installed." }
+  if (-not (Select-String -Path $manifestPath -SimpleMatch "`"$actual`"" -Quiet)) {
+    Die "the signed update manifest of $Tag does not list the file that arrived. Nothing was installed."
+  }
+  Say 'signature ok - signed by its publisher, and it lists this file'
 
   # ── install with the same script the repository ships ───────────────────────────────────────────────────
   # Fetched from `main` rather than from the release, deliberately: it then shares this script's origin
