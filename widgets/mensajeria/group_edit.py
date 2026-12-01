@@ -58,7 +58,7 @@ def _wanted(p: dict) -> dict:
     if isinstance(roles, dict):
         roles = [roles]
     if isinstance(roles, list) and roles:
-        out["roles"] = [{"member": r.get("member"), "role": str(r.get("role") or "").strip().lower()}
+        out["roles"] = [{"member": r.get("member"), "id": str(r.get("id") or ""), "role": str(r.get("role") or "").strip().lower()}
                         for r in roles if isinstance(r, dict)]
     if p.get("revoke_link") is True:
         out["revoke_link"] = True
@@ -96,6 +96,16 @@ def his_group(db: dict, p: dict) -> tuple[dict | None, dict | None]:
     return (None, no) if no else (found[0], None)
 
 
+def _held(db: dict, group: dict, member_id: str) -> tuple[list[dict], list[str]]:
+    """A member of THIS group as its members page holds them — never an id the page did not carry."""
+    row = (((db.get("chat_index") or {}).get(group["platform"]) or {}).get("rows") or {}).get(str(group["chatId"])) or {}
+    rows = [m for m in (row.get("members") or []) + ((row.get("membersFound") or {}).get("rows") or [])
+            if isinstance(m, dict) and str(m.get("id")) == member_id]
+    return ([{"to": str(m.get("phone") or m.get("handle") or member_id), "chatId": member_id,
+              "name": str(m.get("name") or ""), "contactId": ""} for m in rows[:1]],
+            [] if rows else [f"{member_id}: not on this group's members page"])
+
+
 def target(payload: dict) -> tuple[dict | None, dict, dict | None]:
     """`(his group, what changes — its people resolved —, None)`, or a refusal that names what is missing or what
     the platform does not do. Read before any question is asked and again when the act runs."""
@@ -124,9 +134,13 @@ def target(payload: dict) -> tuple[dict | None, dict, dict | None]:
             return None, {}, {"ok": False, "error": "too_many_roles", "max": _roles_max(),
                               "message": _say("group_roles_too_many", "That is too many role changes at once: at most {n}.", n=_roles_max())}
         people = {k: v for k, v in p.items() if k not in ("group", "name")}   # `group`/`name` are the GROUP's here
-        resolved, problems = _resolve_members(group["platform"], [r["member"] for r in want["roles"]], people)
-        if problems or len(resolved) != len(want["roles"]):
-            return None, {}, {"ok": False, "error": "the group is not changed until everyone is found: " + " | ".join(problems or ["?"])}
+        resolved, problems = [], []
+        for r in want["roles"]:            # a row of the group's own members page by its id (the screen), else by name
+            got, no_one = _held(db, group, r["id"]) if r["id"] else _resolve_members(group["platform"], [r["member"]], people)
+            resolved += got[:1]
+            problems += no_one or ([] if got else [str(r["member"] or r["id"])])
+        if problems:
+            return None, {}, {"ok": False, "error": "the group is not changed until everyone is found: " + " | ".join(problems)}
         want["roles"] = [{**m, "role": r["role"]} for m, r in zip(resolved, want["roles"])]
     # Only what the platform declares admin-only is refused on HIS role (a name or a description is every member's
     # by default: the platform answers where a group restricts it) — and only on a known, dated fact.
@@ -166,6 +180,9 @@ def _a_edit_group(action, payload) -> dict:
     for order in orders:
         _sent.outbox_open(db, order["ref"], {"platform": group["platform"], "chatId": group["chatId"], "name": group["name"]}, "", kind="group")
         db.setdefault("pending_group", []).append(order)
+    if want.get("revoke_link"):            # the link he was shown is dead from his order on: it leaves the screen now
+        from connectors.messaging import link_box
+        link_box.drop(group["platform"], group["chatId"])
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "result": {"platform": group["platform"], "group": group["name"], "op": "edit",
                                    "changes": [o["change"] for o in orders], "ref": orders[0]["ref"],

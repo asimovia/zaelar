@@ -312,6 +312,10 @@ async def _drain_chats() -> None:
     if _svc._chats_inbox is None:
         return
     for order in _svc._chats_inbox.drain():
+        if order.get("link"):                      # the group's invite link, asked for by his Info screen
+            from connectors.whatsapp.service import group_edit
+            await group_edit.link(order)
+            continue
         if order.get("chatId"):                    # one chat's info screen (its members), not a page of the list
             await _chat_info(str(order["chatId"]))
             continue

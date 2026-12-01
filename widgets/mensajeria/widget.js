@@ -26,10 +26,11 @@ import { draftEditor, mailClient, mailMessage } from "./js/mailclient.js";
 import { _captureWhere, _restoreWhere } from "./js/where.js";
 import { _paintHeader } from "./js/header.js";
 import { GROUP_CSS } from "./js/group.js";
+import { INFO_CSS } from "./js/groupinfo.js";
 
 function injectStyles(){
   if(document.getElementById("hb-msg-css"))return;
-  const s=document.createElement("style"); s.id="hb-msg-css"; s.textContent=CSS+GROUP_CSS+LOOK;
+  const s=document.createElement("style"); s.id="hb-msg-css"; s.textContent=CSS+GROUP_CSS+INFO_CSS+LOOK;
   document.head.appendChild(s);
 }
 

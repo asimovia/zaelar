@@ -1,0 +1,218 @@
+"""A group's Info face RENDERED at phone and desktop width (V2-955 M5c-2).
+
+The card is the real one; its acts go to the real `data.apply_action` as his hand, and the card is painted again with
+`view_data()` after each act that answers the card, as its host does. What only a render shows: a rename is on screen
+at once and comes BACK with the reason when the platform refuses it; the link appears only after his press, and is
+in no view the card was painted with; the sheet before a revoke or leaving says the act's own question; «Salir del
+grupo» is red and last; a member's ⋮ sends the role by the row's id; who is known not to be an admin gets no pen.
+Invented people; the connector's answers are folded in by hand.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+
+import pytest
+from tests.browser import widget_client
+
+from connectors.messaging import link_box, store as msgstore
+from widgets import store as wstore
+from widgets.mensajeria import data
+
+TG, CID = "telegram", "-100600000311"
+SECRET = "https://t.me/+w_Zq9secretKey"
+_HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>body{margin:0}#host{width:100%}</style></head><body><div id="host"></div></body></html>"""
+_DRAW = """async () => {
+  const ctx = {top: () => {}, action: async (n, p) => {
+    const r = await window.__act(n, p);
+    if (!(r && (r.group_link || r.group_ask || r.group_members)) || r.group) await window.__draw();
+    return r; }};
+  window.__draw = async () => window.render(document.getElementById('host'), JSON.parse(await window.__view()), ctx);
+  await window.__draw();
+}"""
+_SEEN = """() => ({
+  name: (document.querySelector('.giname b') || {}).textContent,
+  pen: !!document.querySelector('.giname .mxib'),
+  desc: (document.querySelector('.gidesc') || {}).textContent,
+  link: (document.querySelector('.gilnk') || {}).textContent || '',
+  buttons: [...document.querySelectorAll('.ginfo .gibtn')].map(b => b.textContent),
+  subs: [...document.querySelectorAll('.ginfo .gisub')].map(b => b.textContent),
+  alerts: [...document.querySelectorAll('.ginfo [role=alert]')].map(b => b.textContent),
+  sheet: (document.querySelector('.gisheet .giq') || {}).textContent || '',
+  last: (() => { const a = [...document.querySelectorAll('.ginfo .giact')].pop(); return a ? [a.textContent, a.classList.contains('red'), getComputedStyle(a).color] : null; })(),
+  small: [...document.querySelectorAll('.ginfo button')].filter(b => b.getBoundingClientRect().height < 44).map(b => b.className),
+  wide: document.documentElement.scrollWidth > window.innerWidth,
+})"""
+
+
+@pytest.fixture
+def group(tmp_path, monkeypatch):
+    from nucleo import consent
+    monkeypatch.setattr(wstore, "DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.setattr(link_box, "_BOX", {})
+    consent._reset_for_tests()
+    db = data.load_db()
+    db.setdefault("platforms", {})[TG] = {"status": "connected"}
+    wstore.save("mensajeria", db)
+    msgstore.add_chats(TG, {"chats": [{"chatId": CID, "name": "Lighthouse trip", "kind": "group", "ts": time.time(),
+                                       "description": "Plans for June"}], "before": None})
+    yield
+    consent._reset_for_tests()
+
+
+def _members(me_admin: str):
+    people = [{"id": "5550001", "name": "Quinn Ferrer", "handle": "w_quinn", "admin": "owner"},
+              {"id": "5550002", "name": "Tavi Roca", "handle": "w_tavi", "admin": ""},
+              {"id": "5550009", "name": "Me", "admin": me_admin, "me": True}]
+    msgstore.add_chats(TG, {"chats": [{"chatId": CID, "kind": "group", "members": people}], "chatId": CID})
+
+
+def _run(steps, width=375, height=812):
+    acts: list = []
+
+    def act(name, payload):
+        from connectors import exit as door
+        from widgets.messages.outbound import lane
+        acts.append((name, dict(payload or {})))
+        token = lane._lane.set(door.HAND)                     # his hand on the card
+        try:
+            return data.apply_action(name, payload or {})
+        finally:
+            lane._lane.reset(token)
+
+    views: list = []
+
+    def view():
+        views.append(json.dumps(data.view_data(), default=str))
+        return views[-1]
+
+    async def go():
+        from playwright.async_api import async_playwright
+        async with async_playwright() as pw:
+            b = await pw.chromium.launch(headless=True, args=["--no-sandbox"])
+            pg = await b.new_page(viewport={"width": width, "height": height})
+            errors = []
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+
+            async def _page(route):
+                await route.fulfill(status=200, content_type="text/html", body=_HTML)
+            await pg.route("http://zaelar.test/", _page)
+            await pg.goto("http://zaelar.test/")
+            await widget_client.mount(pg, "mensajeria")
+            await pg.expose_function("__act", act)
+            await pg.expose_function("__view", view)
+            await pg.evaluate(_DRAW)
+            out = await steps(pg, acts)
+            out["errors"] = errors
+            await b.close()
+            return out
+    return asyncio.run(go()), acts, views
+
+
+async def _seen(pg):
+    return await pg.evaluate(_SEEN)
+
+
+async def _click(pg, text, scope=".ginfo"):
+    await pg.evaluate("""([scope, text]) => [...document.querySelectorAll(scope + ' button, .gisheet button')]
+        .find(b => b.textContent.trim() === text).click()""", [scope, text])
+    await pg.wait_for_timeout(120)
+
+
+@pytest.mark.parametrize("width, height", [(375, 812), (1180, 800)])
+def test_an_admin_renames_sees_the_link_on_request_and_is_asked_before_what_cannot_be_undone(group, width, height):
+    from widgets import confirm_gate
+    from widgets.messages import sent
+    data.apply_action("open", {"platform": TG, "chatId": CID})
+    _members("admin")
+    data.apply_action("open", {"tab": "info"})
+
+    async def steps(pg, acts):
+        out = {"first": await _seen(pg)}
+        # a rename shows at once, and comes back with the reason when the platform refuses it
+        await pg.evaluate("() => document.querySelector('.giname .mxib').click()")
+        await pg.evaluate("() => { const i = document.querySelector('.giinp'); i.value = 'Lighthouse 2027'; }")
+        await _click(pg, "Guardar")
+        await pg.wait_for_timeout(150)
+        out["renamed"] = await _seen(pg)
+        db = data.load_db()
+        sent.outbox_settle(db, db["pending_group"][-1]["ref"], False, "only the admins of that group can change it")
+        wstore.save("mensajeria", db)
+        await pg.evaluate("() => window.__draw()")
+        out["refused"] = await _seen(pg)
+        # the link: nothing until he presses, then asked of the platform, shown when it answers
+        await _click(pg, "Ver enlace")
+        out["asking"] = await _seen(pg)
+        link_box.put(TG, CID, SECRET)
+        msgstore.add_chats(TG, {"chats": [{"chatId": CID, "kind": "group", "has_link": True, "link_at": time.time(), "link_error": ""}]})
+        await pg.wait_for_timeout(1300)
+        out["shown"] = await _seen(pg)
+        await _click(pg, "Revocar…")
+        await pg.wait_for_timeout(150)
+        out["revoke_sheet"] = await _seen(pg)
+        await _click(pg, "Cancelar", ".gisheet")
+        out["cancelled"] = {**await _seen(pg), "revokes": len([p for n, p in acts if n == "edit_group" and p.get("revoke_link")])}
+        await _click(pg, "Revocar…")
+        await pg.wait_for_timeout(150)
+        await _click(pg, "Revocar", ".gisheet")
+        await pg.wait_for_timeout(200)
+        out["revoked"] = await _seen(pg)
+        await _click(pg, "Salir del grupo")
+        await pg.wait_for_timeout(150)
+        out["leave_sheet"] = await _seen(pg)
+        await _click(pg, "Cancelar", ".gisheet")
+        return out
+
+    out, acts, views = _run(steps, width, height)
+    assert not out["errors"], out["errors"]
+    first = out["first"]
+    assert first["name"] == "Lighthouse trip" and first["pen"] and first["desc"] == "Plans for June", first
+    assert first["link"] == "" and "Ver enlace" in first["buttons"], "no link until he asks"
+    assert first["last"][0] == "Salir del grupo" and first["last"][1], f"red and last: {first['last']}"
+    assert not first["wide"] and not first["small"], f"no overflow, every control 44 px: {first}"
+    assert ("edit_group", {"chatId": CID, "platform": TG, "name": "Lighthouse 2027"}) in acts
+    assert out["renamed"]["name"] == "Lighthouse 2027" and "Guardando…" in out["renamed"]["subs"], out["renamed"]
+    assert out["refused"]["name"] == "Lighthouse trip", "the old name comes back"
+    assert out["refused"]["alerts"] == ["only the admins of that group can change it"], out["refused"]
+    assert out["asking"]["link"] == "" and any("Telegram" in s for s in out["asking"]["subs"]), out["asking"]
+    assert [p for n, p in acts if n == "open" and p.get("link")][0] == {"tab": "info", "link": "show"}
+    assert out["shown"]["link"] == SECRET and {"Copiar", "Revocar…"} <= set(out["shown"]["buttons"]), out["shown"]
+    assert all("secretKey" not in v for v in views), "the link is in no view the card was painted with"
+    q = confirm_gate.own_question("mensajeria", "edit_group", {"chatId": CID, "platform": TG, "revoke_link": True})
+    assert q and out["revoke_sheet"]["sheet"] == q, "the sheet says the act's own question"
+    assert out["cancelled"]["sheet"] == "" and out["cancelled"]["revokes"] == 0, "«Cancelar» runs nothing"
+    assert [p for n, p in acts if n == "edit_group" and p.get("revoke_link")] == [{"chatId": CID, "platform": TG, "revoke_link": True}]
+    assert out["revoked"]["link"] == "", "a revoked link leaves the screen"
+    assert "«Lighthouse trip»" in out["leave_sheet"]["sheet"] and not [n for n, _p in acts if n == "leave_group"]
+
+
+def test_who_is_known_not_to_be_an_admin_gets_no_pen_and_a_members_menu_sends_the_role_by_id(group):
+    data.apply_action("open", {"platform": TG, "chatId": CID})
+    _members("")
+    data.apply_action("open", {"tab": "info"})
+
+    async def steps(pg, acts):
+        out = {"member": await _seen(pg)}
+        _members("admin")
+        data.apply_action("open", {"tab": "members"})
+        await pg.evaluate("() => window.__draw()")
+        out["menus"] = await pg.evaluate("() => [...document.querySelectorAll('.gmem')].map(r => [r.querySelector('.gname').textContent,"
+                                         " (r.querySelector('.gmore2') || {getAttribute: () => ''}).getAttribute('aria-label')])")
+        await pg.evaluate("() => document.querySelectorAll('.gmem .gmore2')[0].click()")
+        await pg.wait_for_timeout(100)
+        out["items"] = await pg.evaluate("() => [...document.querySelectorAll('.mxpop .mxmi')].map(b => b.textContent)")
+        await pg.evaluate("() => document.querySelector('.mxpop .mxmi').click()")
+        await pg.wait_for_timeout(150)
+        return out
+
+    out, acts, _views = _run(steps)
+    assert not out["errors"], out["errors"]
+    m = out["member"]
+    assert not m["pen"] and "Revocar…" not in m["buttons"] and any("admins" in s for s in m["subs"]), m
+    assert dict(out["menus"]) == {"Quinn Ferrer": "", "Tavi Roca": "Acciones para Tavi Roca", "Me": ""}, out["menus"]
+    assert out["items"] == ["Hacer admin del grupo"]
+    assert ("edit_group", {"chatId": CID, "platform": TG, "roles": [{"id": "5550002", "role": "admin"}]}) in acts
+    assert data.load_db()["pending_group"][-1]["set_roles"][0]["chatId"] == "5550002"

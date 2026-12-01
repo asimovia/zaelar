@@ -5,6 +5,7 @@ import { el, platformChip } from "./dom.js";
 import { composeBar } from "./compose.js";
 import { mailLetter } from "./mail.js";
 import { filesPane, groupTabs, membersPane } from "./group.js";
+import { infoPane } from "./groupinfo.js";
 
 // Open thread: header (back + platform + name) and its messages one by one. `close` returns to the chat list,
 // is also addressable by voice ([[msg.close]]), and converges on the same ctx.action.
@@ -58,6 +59,7 @@ export function threadView(active, items, data, ctx, rerender, meta){
     wrap.appendChild(groupTabs(group, ctx));
     if(group.tab === "members"){ wrap.appendChild(membersPane(group, ctx)); return wrap; }
     if(group.tab === "files"){ wrap.appendChild(filesPane(group)); return wrap; }
+    if(group.tab === "info"){ wrap.appendChild(infoPane(group, ctx, wrap)); return wrap; }
   }
   wrap.appendChild(threadStart(meta, ctx));
   // V2-680 — EMAIL is read like a mail client, not like a chat. A bubble timeline is the right shape for

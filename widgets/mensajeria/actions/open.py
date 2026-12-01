@@ -10,6 +10,7 @@ from loguru import logger
 from .. import chatlist as _cl
 from .. import data as _d
 from .. import groups as _gr
+from .. import group_info as _gi
 
 
 # CHANGE WHAT IS SHOWN and ANSWER (V2-543): «vuelve a la lista principal» / «muéstrame solo el WhatsApp» are THIS
@@ -153,12 +154,22 @@ def _a_open(action, payload) -> dict:
             _d.store.save(_d.WIDGET_ID, db)
             # a search or one more page of the members face answers with THAT page, never the whole card again
             return {"ok": True, **_members_answer(db, active)} if was == "members" else _d.view_data()
+        if tab == "info" and payload.get("ask"):          # the act's own question, for the sheet that asks it
+            return {"ok": True, "group_ask": _gi.question(active, payload.get("ask"))}
         changed = active.get("tab") != tab
         active["tab"] = tab
         for k in ("members_q", "members_pages"):
             changed = active.pop(k, None) is not None or changed
+        if tab == "info":                                  # who he is in it, fresh: what he may change follows
+            changed = _gr.ask_members(db, active.get("platform"), active.get("chatId")) or changed
+        face = None
+        if tab == "info" and payload.get("link") in ("show", "create"):      # a key: asked of the platform only now
+            face, wrote = _gi.link(db, active, payload["link"], _gr._cl.ASK_TIMEOUT_S)
+            was_here, changed = not changed, changed or wrote
         if changed:
             _d.store.save(_d.WIDGET_ID, db)
+        if face is not None:                # on the Info face already: the link's face alone, never the card again
+            return {"ok": True, "group_link": face, **({} if was_here else _d.view_data())}
         return _d.view_data()
     result = _open(db, n, name, payload)
     db = _d.load_db()

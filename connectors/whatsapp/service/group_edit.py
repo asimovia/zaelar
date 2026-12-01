@@ -5,9 +5,11 @@ answers WhatsApp's «only admins» as 403 `not_admin`, and that status — never
 """
 from __future__ import annotations
 
+import time
+
 from loguru import logger
 
-from connectors.messaging import ingest
+from connectors.messaging import ingest, link_box
 from connectors.whatsapp import client
 
 PLATFORM = "whatsapp"
@@ -17,6 +19,21 @@ _ACTION = {"admin": "promote", "member": "demote"}
 
 def _reason(e: BaseException) -> str:
     return ingest.NOT_ADMIN if int(getattr(e, "status", 0) or 0) == 403 else ""
+
+
+async def link(order: dict) -> None:
+    """Read the group's invite link for the screen that asked. WhatsApp keeps one per group, so «make one» reads it
+    too. The link waits in memory (`link_box`); the chat row says only THAT there is one, and when."""
+    gid = str(order.get("chatId") or "")
+    row = {"chatId": gid, "kind": "group", "link_at": time.time(), "link_error": ""}
+    try:
+        code = str((await client.group_invite_code(gid) or {}).get("code") or "")
+        link_box.put(PLATFORM, gid, f"https://chat.whatsapp.com/{code}" if code else "")
+        row["has_link"] = bool(code)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"WhatsApp: a group's link was not read: {type(e).__name__}")
+        row["link_error"] = _reason(e) or "failed"
+    ingest.publish_chats(PLATFORM, [row])
 
 
 async def edit(order: dict, jid_of, refresh=None) -> None:
@@ -34,6 +51,7 @@ async def edit(order: dict, jid_of, refresh=None) -> None:
             await client.group_participants(gid, _ACTION[str(r.get("role"))], [who])
         if order.get("set_revoke_link"):
             await client.group_revoke_invite(gid)
+            link_box.drop(PLATFORM, gid)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"WhatsApp: the group {name} was not changed: {type(e).__name__}")
         code = _reason(e)

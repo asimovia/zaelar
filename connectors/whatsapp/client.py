@@ -91,6 +91,12 @@ async def group_revoke_invite(chat_id: str) -> dict:
     return await _request("POST", "/group/invite/revoke", body={"chatId": chat_id}, timeout=60.0)
 
 
+async def group_invite_code(chat_id: str) -> dict:
+    """The invite code of a group of his: {id, code}. Asked only when he asks to see the link."""
+    from urllib.parse import quote
+    return await _request("GET", f"/group/invite/{quote(chat_id, safe='')}", timeout=30.0)
+
+
 async def leave_group(chat_id: str) -> dict:
     """Leave a WhatsApp group and remove its chat from his list: {left, deleted}. `deleted` is False when the bridge
     left the group but could not delete the chat on the phone (it still drops it from its own book)."""
