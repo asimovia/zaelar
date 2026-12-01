@@ -6,6 +6,10 @@ each answer re-stamped `note_session_requested` — so `check_dead` always read 
 never reached `voice_dead_s`: the guard that exists to recycle that worker was held off by the very person trying to
 talk to it. Now the clock starts at the first ask the worker has not been seen alive since, and an ask made while
 the worker is alive does not arm it.
+
+A suspended host is not a dead voice either (measured on a hosted engine: `engine.resumed`, then exit 75 eighteen
+seconds later). The wait was measured from the ask on the wall clock, so the frozen time counted as time the worker
+failed to answer. Now it counts from the resume. Disarm (seen red): `_unanswered_since` returns `_state["requested"]`.
 """
 from __future__ import annotations
 
@@ -35,7 +39,7 @@ def _app(alive: bool):
 
 
 @pytest.fixture
-def recycles(monkeypatch):
+def recycles(monkeypatch, request):
     from voice import observer
     monkeypatch.setattr(observer, "emit", lambda *a, **k: None)
     monkeypatch.setattr(VR, "_tell", lambda supervised: None)
@@ -45,6 +49,9 @@ def recycles(monkeypatch):
                                        "retry_at": 0.0})
     monkeypatch.delenv("ZAELAR_SUPERVISED", raising=False)
     monkeypatch.setitem(self_watchdog._state, "exiting", False)
+    from nucleo import suspend
+    suspend._reset_for_tests()
+    request.addfinalizer(suspend._reset_for_tests)
     done = []
 
     async def again(app):
@@ -82,3 +89,22 @@ def test_the_clock_starts_again_after_the_worker_was_seen_alive(recycles):
     early, late = asyncio.run(go())
     assert early == "ok", "a fresh ask after a live reading is the start of the clock, not an old debt"
     assert late == "retry" and len(done) == 1
+
+
+def test_a_suspended_host_is_not_a_dead_voice(recycles):
+    """An ask left unanswered, then the host freezes for over an hour: after the resume the worker has
+    `voice_dead_s` again to register, and one that still has not by then is recycled."""
+    from nucleo import suspend
+    done, again = recycles
+    dead = _app(False)
+
+    async def go():
+        VR.note_session_requested(now=1000.0)
+        suspend.note_tick(wall=1001.0, mono=10.0)
+        assert suspend.note_tick(wall=5000.0, mono=11.0), "the pulse reads the freeze as a resume"
+        woke = await VR.check_dead(dead, again, now=5018.0)
+        late = await VR.check_dead(dead, again, now=5000.0 + POL["voice_dead_s"])
+        return woke, late
+    woke, late = asyncio.run(go())
+    assert woke == "ok", "eighteen seconds after waking is not a dead voice"
+    assert late == "retry" and len(done) == 1, "still dead `voice_dead_s` after the resume: recycled"

@@ -1871,3 +1871,5 @@ _PACKAGE_CEILINGS["connectors"] += 29       # same: who may stop his music — t
 _PACKAGE_CEILINGS["widgets"] += 11          # same: `interrupt_min`, his card's setting (0 = nobody)
 _PACKAGE_CEILINGS["conversation"] += 1      # same: an owed line carries the question it voices (`OwedLine.asks`)
 _TOTAL_MAX += 199      # same, measured
+_PACKAGE_CEILINGS["nucleo/pulse"] += 9      # 2026-12-01 (V2-956 T9, 3.198): a suspended host is not a dead voice — the unanswered ask counts from the last resume (`voice_recycle._unanswered_since`)
+_TOTAL_MAX += 9        # same, measured
