@@ -285,8 +285,13 @@ def _row(rec: dict) -> tuple:
 
 
 def _insert(rows: list) -> None:
+    """One attempt, that never waits on a lock by itself. SQLite's busy wait counts the sleeps it ASKED for, not the
+    time that passed: on a loaded machine its «N ms» lasts several times N, and the budget below was overrun by it.
+    The waiting is `_write_batch`'s, on one monotonic clock; the connection's own busy wait is put back after."""
     with _lock:
         conn = _connect()
+        wait = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+        conn.execute("PRAGMA busy_timeout=0")
         try:
             conn.executemany(f"INSERT INTO events (ts_ms, topic, payload, {', '.join(c[0] for c in _COLUMNS)}) VALUES "
                              f"(?, ?, ?, {', '.join('?' for _ in _COLUMNS)})", rows)
@@ -294,6 +299,8 @@ def _insert(rows: list) -> None:
         except Exception:
             conn.rollback()
             raise
+        finally:
+            conn.execute(f"PRAGMA busy_timeout={int(wait)}")
 
 
 def _lost(n: int, why: str) -> None:

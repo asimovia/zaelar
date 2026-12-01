@@ -98,6 +98,37 @@ def test_a_bad_row_does_not_take_its_batch_with_it(own_db):
     assert len(_probe_rows()) == 2 and blog._insert_failed["n"] == 1
 
 
+def test_an_attempt_never_waits_inside_sqlite_and_the_connections_own_wait_is_put_back(own_db):
+    """The cause of a red seen once on a loaded machine (the 0.5 s budget lasted 1.76 s): SQLite's busy wait adds up
+    the sleeps it asked for, not the time that passed. So an attempt asks SQLite to wait NOTHING — the waiting is the
+    batch's own clock — and the connection's busy wait is back as it was for every other reader of it. No clock is
+    read here: the statements the connection ran are."""
+    own = blog._connect()
+    own.execute("PRAGMA busy_timeout=400")
+    ran: list = []
+    own.set_trace_callback(ran.append)
+    try:
+        blog._write_batch([{"topic": "observer", "ts_ms": time.time() * 1000.0, "payload": {"kind": "brain", "label": "probe one"}}])
+    finally:
+        own.set_trace_callback(None)
+    zero, insert = ran.index("PRAGMA busy_timeout=0"), next(i for i, s in enumerate(ran) if s.startswith("INSERT INTO events"))
+    assert zero < insert < ran.index("PRAGMA busy_timeout=400"), ran
+    assert own.execute("PRAGMA busy_timeout").fetchone()[0] == 400 and len(_probe_rows()) == 1
+
+
+def test_the_wait_is_put_back_when_the_attempt_fails_on_a_lock(own_db):
+    own = blog._connect()
+    own.execute("PRAGMA busy_timeout=400")
+    held = threading.Event()
+    t = threading.Thread(target=_hold_lock, args=(own_db, 1.0, held), daemon=True)
+    t.start()
+    assert held.wait(5)
+    with pytest.raises(sqlite3.OperationalError):
+        blog._insert([blog._row({"topic": "observer", "ts_ms": time.time() * 1000.0, "payload": {"kind": "brain", "label": "probe one"}})])
+    assert own.execute("PRAGMA busy_timeout").fetchone()[0] == 400
+    t.join(5)
+
+
 @pytest.mark.parametrize("n_rows", [1, 3])
 def test_the_budget_is_a_clock_not_a_sum_of_sleeps(own_db, monkeypatch, n_rows):
     """V2-831 audit A3/A4: each attempt blocks for sqlite's own busy wait, and that time counts. Summing only the

@@ -1890,3 +1890,5 @@ _PACKAGE_CEILINGS["connectors"] += 99    # same: the link is READ for the screen
 _TOTAL_MAX += 238      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 38       # 2026-12-01 (V2-955 M5c-2b, 4.728): how many a group holds is the platform's declared value (`mensajeria/groups.over_limit`), what only admins may do is read in one place for every group act (`group_edit.refused_to_him`), the people acts name a member's row by id
 _TOTAL_MAX += 38       # same, measured
+_PACKAGE_CEILINGS["bus"] += 7            # 2026-12-01: an attempt to write the event log never waits inside SQLite (its busy wait adds up the sleeps it asked for, not the time that passed, and overran the lock budget on a loaded machine): the wait is the batch's one monotonic clock, the connection's own busy wait put back after (`log._insert`)
+_TOTAL_MAX += 7        # same, measured
