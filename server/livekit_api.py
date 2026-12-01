@@ -268,8 +268,8 @@ def token(identity: str = "operator", name: str = "You") -> JSONResponse:
         return _token_from_egress(identity, name)
 
     room = f"{SETTINGS.room_name}-{uuid.uuid4().hex[:8]}"
-    grant = api.VideoGrants(
-        room_join=True, room=room, can_publish=True, can_subscribe=True
+    grant = api.VideoGrants(     # own metadata: the device declares its input there (`zaelar.route`), refused without it
+        room_join=True, room=room, can_publish=True, can_subscribe=True, can_update_own_metadata=True
     )
     tok = (
         api.AccessToken(SETTINGS.livekit_api_key, SETTINGS.livekit_api_secret)
