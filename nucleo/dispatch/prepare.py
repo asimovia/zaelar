@@ -76,6 +76,12 @@ def _name_errand(rec) -> None:
 _BRIEF_BG_TASKS: set = set()
 
 
+#: a late brief was composed from the request as it first arrived: what he told the task since outranks it (INI-042 H9)
+LATE_BRIEF = ("Ya está compuesta la DIRECCIÓN de tu investigación — aplícala DESDE AHORA a lo que estás haciendo, sin "
+              "reempezar lo ya andado. Se compuso con su encargo tal como llegó: lo que él te haya dicho DESPUÉS (un "
+              "sitio, un día, cuántos…) manda sobre ella; donde choquen, sigue lo suyo:\n\n")
+
+
 def _attach_brief_followup(task: "_d.asyncio.Task", *, key: str, rec: "_d.SessionRecord", req: str,
                            kind0: str) -> None:
     """V2-301 — the second half of the parallel brief. When the composer finishes AFTER the worker already
@@ -107,8 +113,7 @@ def _attach_brief_followup(task: "_d.asyncio.Task", *, key: str, rec: "_d.Sessio
                     _d.asyncio.ensure_future(_d._seed_research_criteria(b, rec))
                 block = _d.research.to_prompt_block(b)
                 if block and rec.status in _d.LIVE_SESSION_STATES:
-                    _d.inject_soon(key, ("Ya está compuesta la DIRECCIÓN de tu investigación — aplícala DESDE "
-                                      "AHORA a lo que estás haciendo, sin reempezar lo ya andado:\n\n" + block))
+                    _d.inject_soon(key, LATE_BRIEF + block)
             # La promocion of budget va with brief O with compositor caido (same two ramas that the camino
             # serial); a compose that returns None a secas said «esto no es a research» and no promociona.
             if (b or unavailable) and kind0 == "generic" and rec.kind == "generic":

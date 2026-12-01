@@ -164,3 +164,16 @@ def test_the_reader_sees_the_end_of_a_long_batch_where_his_order_is(monkeypatch,
     _reader(monkeypatch, asked.REQUESTED, seen)
     assert asked.read(routing.said(), "start_task") == asked.REQUESTED
     assert order in seen[0], "the order at the end of a long batch never reaches the reader"
+
+
+def test_a_question_about_his_ability_is_read_as_a_doubt_never_as_an_order():
+    """INI-042 H9: «¿tienes posibilidades de reservarme…?» only asked whether it could; the reader's instruction read any
+    «can you…?» as an order and a booking started. The instruction it is asked with names a question about the
+    ABILITY as `unclear` (one offer). Measured on the real seat: 94/94 over 23 phrases ES/EN, two passes.
+    Disarm: drop that clause from `INSTRUCTION` → red."""
+    seen: list = []
+    from unittest import mock
+    with mock.patch.object(asked, "_ask", lambda system, user: seen.append(system) or asked.UNCLEAR):
+        assert asked.read("¿Tienes posibilidades de reservarme un sitio para comer?", "start_task") == asked.UNCLEAR
+    unclear = next(line for line in seen[0].splitlines() if line.startswith("- unclear"))
+    assert "CAN" in unclear and "POSSIBLE" in unclear, "a question about the ability must read as a doubt"

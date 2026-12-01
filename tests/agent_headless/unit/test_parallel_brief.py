@@ -131,3 +131,16 @@ def test_the_spawn_path_actually_wires_the_followup():
     assert "ZAELAR_BRIEF_HEAD_START_S" in src, "el head start desapareció del camino real"
     assert "_attach_brief_followup(_brief_bg" in src, "el brief tardío no llega a nadie sin este enganche"
     assert "NO la esperes parado" in src, "el prompt tiene que avisar de que la dirección viene en camino"
+
+
+def test_a_late_brief_never_outranks_what_he_said_after_it():
+    """INI-042 H9: the brief was composed from «…on Monday in», he named the city a second later, and the brief —
+    injected last, «apply it from now» — sent the worker to a city he never said. A late brief says his later
+    words win."""
+    mp = pytest.MonkeyPatch()
+    try:
+        calls = asyncio.run(_run_followup({"round": 1}, _Rec(), mp))
+        head = calls["injected"][0][1].split("== BRIEF ==")[0]
+        assert "DESPUÉS" in head and "sigue lo suyo" in head, "a late brief must yield to what he said after it"
+    finally:
+        mp.undo()
