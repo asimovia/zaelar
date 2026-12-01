@@ -62,9 +62,24 @@ as it is when it is free and nobody speaks: said, it is `spoken`; not, it goes b
 A claim past its deadline goes back by itself on the retry pulse; every move compares the state. A run that fails
 owes the language's own «I lost that» line through the same ledger.
 
+Nothing of ours is said over what sounds. The door the manager asks for its next owed line (`NoticesOwed.next`,
+`nucleo/conversation_host/owed.py`) reads what is producing — music, a video, a document read aloud — with the reader
+the stop already uses (`widgets/producers.producing`, bounded; a reader that fails counts as nothing sounding). A line
+that finds something sounding waits for the VOICE only: its card is written at once, the hold is told once, and its
+claim deadline still sends it to the written fallback. A reply to his own words is never held. Two kinds of line may
+stop what sounds: a reminder or rule of his (`detail.interrupts`) suspends it (`producers.suspend_all`), is said, and
+puts back through each producer's declared `runtime.resume` only what still stands as it paused it (`producers.moves`
+counts his own stops and starts; two such lines in a row pause once and return once); and an urgent message of one of
+his people (`connectors/messaging/notify.may_interrupt`: important AND urgent, a one-to-one chat, one of his contacts,
+once per person inside his card's `interrupt_min`) pauses it, is said, and asks whether he looks now on a row of its
+own (`look_now.py`, opened through the notice door): yes leaves it stopped, no or twenty seconds with no answer brings
+it back.
+
 The model is the voice's model from the routing table, called through the engine's fast client (`model.py`); its
-two orders, `reply(text, claims, complete)` and `no_reply(reason, complete)`, are tools of its own beside the
-catalogue. Its prefix (`prefix.py`) only declares: who is who (the assistant by its name, never the person's; the person by his,
+two orders, `reply(text, claims, complete, later, offers)` and `no_reply(reason, complete)`, are tools of its own beside
+the catalogue. `later` and `offers` are the model's reading of its OWN text: a reply that promises work this answer
+neither did nor started is refused once and never closes as his answer (an act that landed `started` or `met` keeps the
+promise), and an offer of work is handed back to be made by its call. Nothing else checks a promise. Its prefix (`prefix.py`) only declares: who is who (the assistant by its name, never the person's; the person by his,
 if known), the language of each reply (that of the person's entries it answers), what each read is for, the acts that
 exist and are held in this phase (the event vocabulary's names, refused if called), and the fields of its orders —
 one line each, byte-identical between turns, under 600 tokens. Every answer is an order: the provider is told a tool
@@ -136,10 +151,15 @@ in. Before the model is called, his words pass the host's `Route` (`routing.py`)
 only a verbatim shortcut acts there, as the declared call the model would make; an open process gets his words only by
 the model's `task_say(#n)`. A message is a worker's task like any act that leaves (`widget_action` or `start_task`,
 named without fields and opened with his words): nothing leaves before his yes to the exit door's one question, and
-that yes is decided at the question's answer door alone — the model hands his words over and acknowledges, no more. What leaves goes by a declared lane (`connectors/exit.LANES`: his hand on a card, a task's
+that yes is decided at the question's answer door alone — the model hands his words over and acknowledges, no more; a
+yes longer than the declared answer decides only when his words start with it AND the model's `is: yes` on `task_say`
+agrees (`consent_ask.vouched_yes`: a veto, never a yes-maker). An act a card refuses asking for what it lacks ends the
+run on the card's own question, said as it is — only its own sentence (`says: door` on the receipt); a reason written
+for the model is the model's to tell. What leaves goes by a declared lane (`connectors/exit.LANES`: his hand on a card, a task's
 worker's act, an errand's mandate, a calendar invitation); an order by no declared lane is held. His words of every answered batch are filed by the
 memory agent (`record.py`, typed or voice as they came; a batch closed silent is never filed), and a note he leaves for
-support is an act of its own (`note_for_support`): his words kept on the timeline, nothing else done. The agent
+support is an act of its own (`note_for_support`): his words kept on the timeline, nothing else done; the same
+complaint worded again updates its one report (`amends`), never a second one. The agent
 itself is changed by its own doors (`acts_self.py`): its name, how it listens, the rules and the style he dictates
 (shaped once into the one rules table) and its own controls — and the live conversation's prefix is built again, so
 STYLE, whose one source is the language pack's `speech_style` and the turn's shape as genesis and his rows set it,
@@ -191,7 +211,8 @@ cover line (`Words.cover`, in a thread, beside the model) — the host's `cover.
 language pack's catalog (short, act, look, search, recall, long, wait) the line that fits his words, narrowed by the
 class of the tool the model called (`declared.json` → `cover`), else the pack's picker for that class. It is said by
 voice, once per request, only where there is work: before the first tool of a step with no word of the answer before
-it — a late first token alone is no work; a choice later than `cover_pick_ms`, or a typed question, says nothing.
+it — a late first token alone is no work; a choice later than `cover_pick_ms`, a typed question, or an act that starts
+what he hears (a producer's declared `runtime.produce`) says nothing.
 Its `says` row has `origin: cover`: it answers nothing, so it is never the line his next words or his yes are read
 against, and its end is not the answer's. One answer IS the cover alone: when every act of a run only handed his
 words on (its receipt `says: cover` — `task_say`), the model's reply is not said — the cover that sounded at the

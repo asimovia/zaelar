@@ -121,6 +121,9 @@ Test: node 4.419.
 
 ## Design rules specific to this shell
 
+- **A loading card is one small quiet ring above the orb** (`shell/Deck.js`). The ring takes the theme's ink and sits
+  above the dock; the card under it is transparent and lets touches through, and no card rule reaches the ring to
+  deform it. Rendered test at two phone widths (node 4.719).
 - **Paging is one finger, anywhere — and still two or three** (V2-815, operator: «tiene que ser fácil movernos con
   un dedo a derecha e izquierda»). One finger pages when the swipe is clearly sideways (48px, twice as much sideways
   as down) and did not start on something that scrolls or drags sideways on its own — a tab strip, a thumbnail rail,

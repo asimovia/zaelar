@@ -107,7 +107,8 @@ env-first); `BRAIN=direct`/`local` are plain-model baselines (no memory, no tool
   `entrypoint did not exit`) and, only when SAFE (voice off + channel idle ≥120s), recycles the worker through
   `nucleo/pulse/voice_recycle.py` (V2-871): the old worker's close is waited `recycle_close_s` then abandoned, the new
   one counts only once REGISTERED within `recycle_verify_s`, `recycle_attempts` tries with doubling
-  `recycle_backoff_s`; a voice still dead `voice_dead_s` after a session was asked alerts and, under
+  `recycle_backoff_s`; a voice still dead `voice_dead_s` after a session was asked (counted from the last resume when the
+  process was suspended since) alerts and, under
   `ZAELAR_SUPERVISED=1`, exits for a restart (`self_watchdog.exit_for_restart`). Marks inside `boot_grace_s` are
   warm-up. Unsafe → it alerts once and touches nothing; (2) **logs** — rotates `timeline-latest.jsonl` /
   `meshkore.jsonl` over a size cap + prunes old archives; (3) **capsules** — evicts concluded+old per-peer capsules

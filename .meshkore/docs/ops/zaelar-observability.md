@@ -417,7 +417,7 @@ kept on the session record, but does not duplicate the row. Source:
     `recycle_verify_s`; the next one waits `recycle_backoff_s`, doubling) · `recycle_gave_up` (all `recycle_attempts`
     failed); `extra` carries `old_close: closed|abandoned` (the old worker's close finished, or was abandoned past
     `recycle_close_s` with its health port released). A voice still without a live worker `voice_dead_s` after a room
-    token was minted is an **`alert`** `voice_dead` (unsupervised: retried every `recycle_retry_s`, said ONCE through
+    token was minted (or after the last resume, when the process was suspended since) is an **`alert`** `voice_dead` (unsupervised: retried every `recycle_retry_s`, said ONCE through
     `notices.notify`) or `voice_dead_exit` (`ZAELAR_SUPERVISED=1`: `self_watchdog.exit_for_restart`, exit 75); the
     timeline attaches `pressure`. Degraded marks and the audio lag inside `boot_grace_s` (from the process start,
     `runtime_ids.boot_wall`) are warm-up and emit nothing. These values are new: every viewer that filters by

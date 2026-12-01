@@ -118,7 +118,7 @@
       "not": "Deleting one asks first, and a deleted widget can be restored."
     },
     "media": {
-      "what": "Music, video and pictures: it plays music (a connected Spotify, or free audio with no account), plays videos, shows real photos of anything, and your own photo libraries when connected.",
+      "what": "Music, video and pictures: it plays music (a connected Spotify, or free audio with no account), plays videos, shows real photos of anything, and your own photo libraries when connected. It also reads a document aloud to its end («read it to me», «go on»). While something plays it does not talk over it: only your reminders pause it, and an urgent message from one of your contacts, which asks whether you look at it now.",
       "voice": "«Play …», «pause», «next», «put on a video of …», «show me a photo of …».",
       "button": "The music, video and image widgets; Settings ⚙ ▸ Music chooses the source.",
       "not": "It does not describe a photo in words when you asked to see it: it shows it."

@@ -118,7 +118,7 @@
       "not": "Borrar uno pregunta antes, y un widget borrado se puede recuperar."
     },
     "media": {
-      "what": "Música, vídeo e imágenes: pone música (un Spotify conectado, o audio gratis sin cuenta), pone vídeos, enseña fotos reales de cualquier cosa, y tus bibliotecas de fotos si están conectadas.",
+      "what": "Música, vídeo e imágenes: pone música (un Spotify conectado, o audio gratis sin cuenta), pone vídeos, enseña fotos reales de cualquier cosa, y tus bibliotecas de fotos si están conectadas. También lee un documento en voz alta hasta el final («léemelo», «sigue»). Mientras suena algo no habla por encima: solo lo pausan tus recordatorios y un mensaje urgente de uno de tus contactos, que pregunta si lo miras ahora.",
       "voice": "«Pon …», «pausa», «la siguiente», «ponme un vídeo de …», «enséñame una foto de …».",
       "button": "Los widgets de música, vídeo e imágenes; Ajustes ⚙ ▸ Música elige la fuente.",
       "not": "No te describe una foto con palabras cuando pediste verla: te la enseña."
