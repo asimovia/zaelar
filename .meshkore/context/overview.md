@@ -20,7 +20,8 @@ external agent in the loop.
 
 **What it does today**: voice in English and Spanish with barge-in and corrections; agenda with spoken reminders
 that fire; WhatsApp / Telegram / email / Google connectors; a canvas of built-in widgets (agenda, lists, video, music,
-maps, markets, timers…) driven by voice; **generated widgets** — describe one and it is written and kept in your Apps;
+maps, markets, timers…) driven by voice — a document is read aloud to its end, and nothing of the agent's own is said
+over what is playing; any act can be left for later as one task; **generated widgets** — describe one and it is written and kept in your Apps;
 its own **browser** for errands; and **external services**: the agents available on the MeshKore network, external
 MCP servers and third-party APIs, which give it access to bookings and thousands of other external services. Those
 are external services Zaelar orchestrates, not part of this repository. Network detail:
