@@ -31,8 +31,10 @@ DERIVED = {**declared()["derived"],
            "properties": {**declared()["derived"]["properties"], "op": {"type": "string", "enum": sorted(OPS)}}}
 #: the manager's orders, as the model sees them
 ORDERS = {
-    "reply": {"type": "object", "required": ["text"], "properties": {
-        "text": {"type": "string"},
+    "reply": {"type": "object", "required": ["lang", "text"], "properties": {
+        "lang": {"type": "string", "description": "the language the entry you answer is WRITTEN in, as its code (en, es, "
+                                                  "fr…) — read off his words, never off the widgets' names"},
+        "text": {"type": "string", "description": "in `lang`"},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"}}},
     "no_reply": {"type": "object", "required": ["reason"], "properties": {

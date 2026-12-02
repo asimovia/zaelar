@@ -15,7 +15,7 @@
   "licence": "SUL-1.0",
   "title": "Documento",
   "description": "Una hoja en blanco donde cabe UNA cosa para leer: una receta, un informe, unas instrucciones, un texto con formato o un PDF. No busca ni calcula; alguien la rellena y esto la presenta bien, con su título, su fuente y sitio de sobra para leer.",
-  "whenToUse": "Cuando la respuesta es UNA cosa que se LEE, no una lista que se compara: una receta, un informe, unas instrucciones, un texto largo o un PDF. Si pidió UNA (una receta, no recetas), se elige la mejor y va aquí. FRONTERA: varias opciones → `results`; fotos → `imagenes`; web en vivo → `navegador`.",
+  "whenToUse": "When the answer is ONE thing to READ, not a list to compare: a recipe, a report, instructions, a long text or a PDF. If he asked for ONE (a recipe, not recipes), the best is chosen and goes here. BORDER: several options → `results`; photos → `imagenes`; a live site → `navegador`.",
   "keywords": [
     "documento",
     "pdf",

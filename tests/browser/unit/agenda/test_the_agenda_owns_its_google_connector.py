@@ -95,8 +95,8 @@ def test_the_routing_line_names_the_connector_and_SURVIVES_the_cap():
     purpose = brief._purpose(MANIFEST["whenToUse"])
     assert purpose == MANIFEST["whenToUse"], "the routing line is being truncated"
     low = purpose.lower()
-    assert "google calendar" in low and "conect" in low
-    assert "mensajería" in low, "the frontier with messaging is the half that resolved T12"
+    assert "google calendar" in low and "connect" in low
+    assert "messaging" in low, "the frontier with messaging is the half that resolved T12"
 
 
 # -- 2. no widget connects anything: ONE door --------------------------------------------------------------

@@ -8,7 +8,7 @@
   "licence": "SUL-1.0",
   "title": "Búsqueda / Tiempo",
   "description": "Widget transitorio estilo Jarvis: muestra en vivo qué fuentes consulta (cilindro giratorio), pasa a la siguiente si una falla, va mostrando resultados y llega a una conclusión; luego se desvanece. Primera capacidad: el tiempo.",
-  "whenToUse": "Cuando el usuario pregunta por el tiempo/clima/temperatura. FRONTERA con `results`: esto es solo el CARTEL DE PROGRESO mientras se busca (las fuentes que se consultan, y se desvanece); los resultados, propuestas o el informe se ENSEÑAN en `results`, nunca aquí.",
+  "whenToUse": "When the user asks about the weather/temperature. BORDER with `results`: this is only the PROGRESS SIGN while a search runs (the sources being consulted, then it fades); results, proposals or the report are SHOWN in `results`, never here.",
   "keywords": [
     "tiempo",
     "clima",

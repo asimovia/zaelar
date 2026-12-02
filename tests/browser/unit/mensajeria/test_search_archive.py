@@ -108,4 +108,4 @@ def test_the_manifest_declares_it_and_the_routing_line_fits():
     assert "search_archive" in m["actions"], "an undeclared capability is one the model narrates (V2-540)"
     assert m["actions"]["search_archive"].get("safe") is True
     assert "PASADOS" in m["actions"]["search_archive"]["desc"]
-    assert "archivo" in m["whenToUse"] and len(m["whenToUse"]) <= 300, "the routing line is written to FIT (V2-549)"
+    assert "archive" in m["whenToUse"] and len(m["whenToUse"]) <= 300, "the routing line is written to FIT (V2-549)"

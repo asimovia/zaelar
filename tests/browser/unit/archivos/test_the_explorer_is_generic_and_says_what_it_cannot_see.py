@@ -166,7 +166,7 @@ def test_the_routing_line_fits_the_budget_it_is_measured_against():
     m = _manifest()
     assert len(m["whenToUse"]) <= brief._PURPOSE_CAP, len(m["whenToUse"])
     assert brief._purpose(m["whenToUse"]) == m["whenToUse"]
-    assert "FRONTERA" in m["whenToUse"]
+    assert "BORDER" in m["whenToUse"]
 
 
 # ── local is the default, and needs nothing connected ─────────────────────────────────────────────────────
