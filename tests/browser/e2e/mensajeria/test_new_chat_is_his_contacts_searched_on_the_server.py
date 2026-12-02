@@ -4,8 +4,9 @@ The real card, its acts through the server's own contract and then the real `dat
 card painted again with `view_data()` after each act that answers it. What only a render shows: the pen opens his
 contacts in the list's place, one page with a way to more; typing asks once per pause and its answer is painted in
 place; a row shows what tells namesakes apart; the ones he cannot write to now are one line; choosing a row opens
-the conversation with that person; nothing overflows and every control is a thumb wide. Tap-to-paint of the face
-and of a search are printed (`MEASURED`) and bounded. Invented people.
+the conversation with that person; nothing overflows and every control is a thumb wide. What makes it fast is pinned
+as a mechanism — one ask per pause, ONE paint of the rows for its answer (counted) — and the times are printed
+(`MEASURED`) as information for M6 only: a wall-clock limit in a test fails by the machine's load. Invented people.
 """
 from __future__ import annotations
 
@@ -120,10 +121,13 @@ def test_the_pen_opens_his_contacts_a_search_asks_once_and_a_row_opens_that_pers
             wide: document.documentElement.scrollWidth > window.innerWidth})""")
         if os.environ.get("ZAELAR_SHOTS"):
             await pg.screenshot(path=os.path.join(os.environ["ZAELAR_SHOTS"], f"newchat-{width}.png"))
+        await pg.evaluate("""() => { window.__paints = 0;
+            new MutationObserver(() => { window.__paints++; }).observe(document.querySelector('.mxrows'), {childList: true}); }""")
         await pg.evaluate("""async () => { const i = document.querySelector('.mxsearch input'); i.focus();
             for (const ch of 'ferrer 0') { i.value += ch; i.dispatchEvent(new Event('input', {bubbles: true})); await new Promise(r => setTimeout(r, 30)); } }""")
         await pg.wait_for_timeout(320)
         out["search_ms"] = await pg.evaluate(_UNTIL, [".mxrows .mxrow", 25])
+        out["paints"] = await pg.evaluate("() => new Promise(r => setTimeout(() => r(window.__paints), 0))")
         out["searched"] = await pg.evaluate("""() => ({names: [...document.querySelectorAll('.mxrows .mxrow b')].map(b => b.textContent),
             head: document.querySelector('.mxsech').textContent, value: document.querySelector('.mxsearch input').value})""")
         await pg.evaluate("() => document.querySelector('.mxnewrest').click()")
@@ -148,8 +152,8 @@ def test_the_pen_opens_his_contacts_a_search_asks_once_and_a_row_opens_that_pers
     assert out["opened"]["header"].startswith("Quinn Ferrer 0") and out["opened"]["picker"] is None, out["opened"]
     assert [p for n, p in acts if n == "open"][0].keys() == {"_contactId"}
     with capsys.disabled():
-        print(f"\nMEASURED «Nuevo chat» at {width} px, 1,000 contacts: tap-to-paint {out['open_ms']:.0f} ms, search-to-paint {out['search_ms']:.0f} ms")
-    assert out["open_ms"] < 400 and out["search_ms"] < 400, out
+        print(f"\nMEASURED (information for M6, not a bound) «Nuevo chat» at {width} px, 1,000 contacts: tap-to-paint {out['open_ms']:.0f} ms, search-to-paint {out['search_ms']:.0f} ms")
+    assert out["paints"] == 1, f"a search's answer is painted ONCE: {out['paints']}"
 
 
 @pytest.mark.parametrize("width, height", [(375, 812), (1180, 800)])
