@@ -14,6 +14,7 @@ from conversation.manager import commands
 from conversation.ports import ToolCall, ToolResult
 
 STOP_NOT_FIRST = "a stop is your first order, before any read: this one stops nothing — reply or no_reply"
+STOP_TOOK = "your stop took: it is done, never order it again — tell him what else you did in this answer"
 #: a stop whose scope held nothing running: none of our voice, nothing playing, no declared stop, no errand of his
 NOTHING_TO_STOP = ("this stop ended nothing: nothing of ours was speaking and nothing in its scope was running — "
                    "do what he asked of what he named (its declared act), or reply")
@@ -54,7 +55,8 @@ async def take(conv, r, order: commands.Stop, steps: list) -> bool:
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": NOTHING_TO_STOP})))
         return False
     _emit(conv, "command", r, command="stop", scope=order.scope.value, ended=ended, cut=cut)
-    return True
+    steps.append((ToolCall("orders", "orders_check", {}), ToolResult("ok", data={"stopped": order.scope.value, "note": STOP_TOOK})))
+    return True                                 # read only by a run that goes on (it also ran an act): never ordered twice
 
 
 async def stopped(conv, r) -> None:

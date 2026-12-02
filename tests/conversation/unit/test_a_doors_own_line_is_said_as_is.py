@@ -5,6 +5,11 @@ so the confirmation that sounded never ended in the draft's `confirm_line` and h
 RESULT says it (`{"say": line, "says": "door"}`): whatever act reached the owner — the message act or a widget's
 message act — the run publishes that line as is, with origin `door`, asks the model nothing more, and names any call
 of the same answer it therefore never ran.
+
+A door that only REPORTS what its act did (the bulk close's receipt: no question waits on him) is said as is too when
+it is all the answer held; when the same answer holds another call, his sentence asked for more than that act, and the
+run goes on (INI-042, mobile session of 2026-12-01: «close everything and send a message to …» closed, said «nothing
+is left on screen» and dropped the message).
 """
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ LINE = "W_Ana: «w_goodnight». w_send it?"
 
 def test_a_doors_line_is_published_as_is_and_the_model_is_not_asked_again(store):
     h = Harness(store, grace=False)
-    h.tools.answers["task.start"] = ToolResult("ok", data={"say": LINE, "says": "door"})   # a write act with a door
+    h.tools.answers["task.start"] = ToolResult("ok", data={"asked": LINE, "ask_id": "w_a1", "says": "door"})   # its door ASKS
     h.model.default = lambda ids: ([ToolCall("c1", "task.start", {"to": "w_ana"}), ToolCall("c2", "agenda_add", {}),
                                     Done()] if len(h.model.calls) == 1 else [reply("w_shall I send it?"), Done()])
     h.typed("w_tell ana goodnight", 0)
@@ -135,3 +140,40 @@ def test_an_asked_refusal_with_no_sentence_of_the_card_is_never_said_raw(store):
     h.typed("w_x", 0)
     h.settle(3000)
     assert [o.text for o in h.mouth.orders] == ["w_when should it ring?"]
+
+
+RECEIPT = "W_youtube closed. w_nothing is left on screen."
+
+
+def _closes_and_more(h, first_answer):
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"op": "close", "say": RECEIPT, "says": "door", "done": "met"})
+    h.tools.answers["task.start"] = ToolResult("ok", data={"task": "#1"})
+    h.model.default = lambda ids: (first_answer if len(h.model.calls) == 1 else [reply("w_closed, and the message is on its way"), Done()])
+    h.typed("w_close everything and send a message to w_ana", 0)
+    h.settle(3000)
+    return {p.get("command") for k, _lab, p in h.tel.events if k == "conv_run" and isinstance(p, dict)}
+
+
+def test_a_door_that_only_reports_does_not_end_an_answer_that_holds_another_call(store):
+    """Disarm: end the run on any door line (`run._steps`, drop the `more()` look) → the second act never runs and the
+    receipt is all he hears."""
+    h = Harness(store, grace=False)
+    commands = _closes_and_more(h, [ToolCall("c1", "agenda_add", {"title": "w_x"}), ToolCall("c2", "task.start", {"to": "w_ana"}), Done()])
+    assert [c[0] for c in h.tools.calls] == ["agenda_add", "task.start"], "both acts of his sentence ran"
+    assert [o.text for o in h.mouth.orders] == ["w_closed, and the message is on its way"] and len(h.model.calls) == 2
+    assert "door_goes_on" in commands and "door" not in commands and "door_skipped" not in commands
+
+
+def test_a_door_that_only_reports_and_is_all_the_answer_held_is_still_said_as_is(store):
+    h = Harness(store, grace=False)
+    commands = _closes_and_more(h, [ToolCall("c1", "agenda_add", {"title": "w_x"}), Done()])
+    assert [o.text for o in h.mouth.orders] == [RECEIPT] and len(h.model.calls) == 1 and "door" in commands
+
+
+def test_the_usage_read_during_the_look_is_still_counted(store):
+    """The look ahead reads past the stream's `Done` to find the next call: what it read is handed on, in order."""
+    h = Harness(store, grace=False)
+    _closes_and_more(h, [ToolCall("c1", "agenda_add", {"title": "w_x"}), Done(), ToolCall("c2", "task.start", {"to": "w_ana"})])
+    done = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "model_done"]
+    assert len(done) == 1, "the first answer's own (the second answer's order ends the run before its)"
+    assert [c[0] for c in h.tools.calls] == ["agenda_add", "task.start"]

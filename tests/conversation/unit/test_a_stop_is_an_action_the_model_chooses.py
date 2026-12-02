@@ -74,6 +74,20 @@ def test_a_stop_and_a_question_is_answered(store):
     assert [o.text for o in h.mouth.orders] == ["w9"] and h.conv.stops.calls == [("voice", "d1")]
 
 
+def test_a_stop_and_an_act_in_the_same_answer_is_told_never_closed_unsaid(store):
+    """Sandbox, real model, 2026-12-02: «stop the music and note down bread for tomorrow» stopped, added the note and
+    said nothing of it. A stop that came with an act is not «a stop, and nothing more»: the model is asked for its
+    order with the act's receipt. Disarm: close stopped whenever a stop took → no line, one model call."""
+    from conversation.ports import ToolCall, ToolResult
+    h = _h(store, [[Command("stop_media", {}), ToolCall("c1", "agenda_add", {"title": "w_bread"}), Done()],
+                   [reply("w_noted"), Done()]])
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    h.utter([(["w1", "w2"], 0)])
+    h.settle(3000)
+    assert h.conv.stops.calls == [("media", "d1")] and [c[0] for c in h.tools.calls] == ["agenda_add"]
+    assert [o.text for o in h.mouth.orders] == ["w_noted"] and len(h.model.calls) == 2 and _closes(h) == ["answered"]
+
+
 def test_a_stop_then_no_reply_is_stopped_never_asked_again(store):
     h = _h(store, [[Command("stop_media", {}), Command("no_reply", {"reason": "w0"}), Done()]])
     h.utter([(["w1"], 0)])

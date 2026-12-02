@@ -213,7 +213,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
         t_step = conv.clock.mono_ms()
         events = conv.model.stream(dataclasses.replace(prompt, steps=tuple(steps), channel=channel), tools, run_id=r.run_id,
                                    model_id=model_id)      # the whole catalog always (I7): past the budget, refused
-        stream = guard.stream(conv.em, conv.cfg, events, refs)
+        stream = before_model.Rest(guard.stream(conv.em, conv.cfg, events, refs))
         try:
             async for ev in stream:
                 _checkpoint(conv, r)
@@ -232,8 +232,12 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     steps.append((ev, ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
                                    if over else await _tool(conv, r, ev)))
                     _checkpoint(conv, r)
-                    if r.door_line:                      # the act's door answered him: its line, as is, ends the run
-                        return await before_model.door(conv, r, batch, _real(steps), stream)
+                    if r.door_line:                      # the act's door answered him: its line, as is, ends the run —
+                        asks = r.door_asks or steps[-1][1].status != "ok"    # unless it only REPORTED and this same
+                        if asks or not await stream.more():                  # answer holds another call: his sentence
+                            return await before_model.door(conv, r, batch, _real(steps), stream)   # asked for more,
+                        r.door_line = ""                 # so the receipt is a step and the model tells the whole
+                        _emit(conv, "command", r, command="door_goes_on", tool=ev.name)
                 elif isinstance(ev, Command):
                     order = commands.parse(ev)
                     r.reading = getattr(order, "complete", r.reading)     # its last reading of his thought
@@ -279,7 +283,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
         finally:                                    # a stop, a deadline, a command: the provider's stream is closed now
             await stream.aclose()                   # never left to the garbage collector
         _checkpoint(conv, r)
-        if r.stopped and called and not r.ordered:  # a stop, and nothing more: the batch closes stopped, unsaid
+        if r.stopped and called and not r.ordered and _real(steps) <= len(r.inherited):   # a stop, and nothing more:
+            # the batch closes stopped, unsaid — an act it also ran in this answer is told, by the model's next order
             await stop.stopped(conv, r)
             return
         if not called:                              # no order came: text instead, or one the client could not read

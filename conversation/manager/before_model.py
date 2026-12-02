@@ -101,6 +101,41 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
     return True
 
 
+class Rest:
+    """A model's answer as the run reads it, with a look ahead: after an act whose door only REPORTED what it did (no
+    question waits on him), is there another call in this same answer? Then his sentence held more than that act and
+    the run goes on. The look is short (`DRAIN_S`); what it read is handed on in order, nothing is lost."""
+
+    def __init__(self, stream) -> None:
+        self._it, self._buf, self.late = stream, [], False
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        return self._buf.pop(0) if self._buf else await self._it.__anext__()
+
+    async def aclose(self) -> None:
+        await self._it.aclose()
+
+    async def more(self) -> bool:
+        from conversation.ports import Command, Failed, ToolCall
+
+        async def look() -> bool:
+            while True:
+                ev = await anext(self._it, None)
+                if ev is None:                           # the answer ended there
+                    return False
+                self._buf.append(ev)
+                if isinstance(ev, (ToolCall, Command, Failed)):
+                    return isinstance(ev, ToolCall)
+        try:
+            return await asyncio.wait_for(look(), DRAIN_S)
+        except Exception:  # noqa: BLE001 — the provider is late or failed after its act: what it would ask is unknown
+            self.late = True
+            return False
+
+
 async def door(conv: "Conversation", r: "Running", batch: Batch, steps: int, stream) -> None:
     """An act's door answered him in its own words (its result `says: door`): that line, as is, ends the run —
     the model is asked nothing more, and the calls of the same answer it therefore never ran are named."""
@@ -109,7 +144,7 @@ async def door(conv: "Conversation", r: "Running", batch: Batch, steps: int, str
     ending._emit(conv, "command", r, command=ending.DOOR)
     r.origin = ending.DOOR
     await say._publish(conv, r, batch, r.door_line, steps)
-    skipped, unread = [], False
+    skipped, unread = [], bool(getattr(stream, "late", False))
 
     async def drain() -> None:
         async for e in stream:
