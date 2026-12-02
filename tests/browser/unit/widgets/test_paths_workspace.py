@@ -37,13 +37,15 @@ def workspace(tmp_path, monkeypatch):
     before = _widget_modules()
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
     yield tmp_path
-    for name in set(_widget_modules()) - set(before):
-        sys.modules.pop(name, None)                        # what a test imported from its own workspace
-    for name, mod in before.items():
-        sys.modules[name] = mod                            # what it evicted: the same objects, back
-        parent, _, child = name.rpartition(".")
-        if parent in sys.modules:
-            setattr(sys.modules[parent], child, mod)
+    for name, mod in _widget_modules().items():
+        if str(tmp_path) in str(getattr(mod, "__file__", "") or ""):
+            sys.modules.pop(name, None)                    # what a test imported from its OWN workspace — and only that:
+    for name, mod in before.items():                       # a built-in module first imported meanwhile stays (dropping
+        if sys.modules.get(name) is not mod:               # it would make its next import a second copy, the same leak)
+            sys.modules[name] = mod                        # what it evicted: the same objects, back
+            parent, _, child = name.rpartition(".")
+            if parent in sys.modules:
+                setattr(sys.modules[parent], child, mod)
     assert widgets is sys.modules["widgets"]
 
 
