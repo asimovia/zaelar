@@ -1907,3 +1907,5 @@ _PACKAGE_CEILINGS["widgets"] += 2        # same: the link's face says it (`group
 _TOTAL_MAX += 8        # same, measured
 _PACKAGE_CEILINGS["connectors"] += 28    # 2026-12-02 (V2-955 M6): a later page of a Telegram group's members is read from where the last ended, with the platform's own offset (`telegram/group_members.py`, new; the page reader left `account_ops`)
 _TOTAL_MAX += 28       # same, measured
+_PACKAGE_CEILINGS["widgets"] += 8        # 2026-12-02 (V2-955 M6, 4.736): an act's answer carries the revision it was built at, as a data read does (`state.revision_of`, the action route) — how a card or a host knows which of two views is the later one
+_TOTAL_MAX += 8        # same, measured

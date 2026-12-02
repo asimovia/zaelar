@@ -29,6 +29,7 @@ import { GROUP_CSS } from "./js/group.js";
 import { INFO_CSS } from "./js/groupinfo.js";
 import { NEWCHAT_CSS } from "./js/newchat.js";
 import { offer } from "./js/composer.js";
+import { nav, LOADING_AFTER_MS } from "./js/going.js";
 
 function injectStyles(){
   if(document.getElementById("hb-msg-css"))return;
@@ -194,11 +195,17 @@ function _panes(root, data, ctx){
   }
   const mx = root._mx, two = (root.clientWidth || window.innerWidth) >= TWO_PANES_PX;
   const repaint = () => { mx.ls = mx.ts = ""; const l = root._last; render(root, l.data, l.ctx); };
-  S.repaint = repaint;
+  S.repaint = repaint; S.root = root;
+  S.soft = () => { const l = root._last; render(root, l.data, l.ctx); };     // each pane repaints only if its slice moved
+  S.paintWith = d => render(root, d, root._last.ctx);
   const cx = ctx;
-  const pend = S.opening && !data.active_chat ? S.opening : null;
-  const conv = _conv(data) || pend;
-  const open = !!(data.active_chat || pend);
+  // The place his hand asked for, while its answer is on the road (`going.js`): his conversation, or the list.
+  const g = S.going || null, at = data.active_chat, toList = !!(g && g.place === "list");
+  const there = g && g.conv && at && (g.conv.chats || []).some(h => h.platform === at.platform && String(h.chatId) === String(at.chatId));
+  const pend = g && g.conv && !there ? g.conv : null;
+  const late = !!(pend && performance.now() - g.at >= LOADING_AFTER_MS);
+  const conv = toList ? null : (pend || _conv(data));
+  const open = !toList && !!(at || pend);
   root.className = "hb-msg mx" + (two ? " two" : "") + (open ? " open" : "");
   S.screen = S.settingsOpen ? "settings" : open ? (data.group ? "group" : "thread") : "list";
   if(S.offering && S.screen === "settings") offer("");       // he left the list: a link he was about to send is withdrawn
@@ -210,29 +217,29 @@ function _panes(root, data, ctx){
     if(S.settingsOpen) mx.list.appendChild(settingsPanel(data.platforms || {}, data, cx, repaint));
   }
   const ts = JSON.stringify([data.active_chat, data.active_items, data.thread_meta, data.group, data.opening, data.outbox,
-                             S.quote && S.quote.id, pend && pend.key, two]);
+                             S.quote && S.quote.id, pend && pend.key, late, toList, two]);
   if(ts !== mx.ts){
     mx.ts = ts;
-    mx.thread.className = "mxthread thread" + (data.active_chat ? " plat-" + data.active_chat.platform : "");
-    if(data.active_chat) convPane(mx.thread, data, cx, conv);
-    else if(pend) _pending(mx.thread, pend, cx);
+    const plat = pend ? (pend.last || {}).platform : (at && !toList ? at.platform : "");
+    mx.thread.className = "mxthread thread" + (plat ? " plat-" + plat : "");
+    if(pend) _pending(mx.thread, pend, cx, late);
+    else if(at && !toList) convPane(mx.thread, data, cx, conv);
     else { mx.thread.textContent = ""; if(two) mx.thread.appendChild(el("div", "mxempty", tt("pick_chat", null, "Elige una conversación"))); }
   }
 }
 
-// What a tap on a row paints before the card answers: the conversation's own header and «opening».
-function _pending(pane, conv, ctx){
+// What a tap on a row paints before the card answers: what this page last showed of it, or its own header — with
+// «opening» only once the answer is slower than `LOADING_AFTER_MS` (a fast answer never shows a loading line).
+function _pending(pane, conv, ctx, late){
   const seen = _seen[conv.key];
   const data = {active_chat: {platform: conv.last.platform, chatId: conv.last.chatId}, active_items: seen ? seen.items : [],
-                opening: !seen, group: seen ? seen.group : null,
+                opening: !seen, quiet: !seen && !late, group: seen ? seen.group : null,
                 thread_meta: seen ? seen.meta : {key: conv.key, name: conv.name, platforms: conv.platforms, chats: conv.chats}};
   convPane(pane, data, ctx, conv);
 }
 
 function _openConv(root, conv, ctx){
-  S.opening = conv; S.quote = null;
-  ctx.top && ctx.top();                     // a new screen starts at its top, never at the list's old scroll
-  S.repaint();
+  S.quote = null;
   const last = conv.last || {};
-  Promise.resolve(ctx.action("open", {platform: last.platform, chatId: last.chatId})).finally(() => { S.opening = null; });
+  nav(ctx, {place: "conv", conv}, "open", {platform: last.platform, chatId: last.chatId});
 }

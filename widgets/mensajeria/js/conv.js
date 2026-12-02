@@ -11,6 +11,7 @@ import { carry, composer, dispatch, editAgain } from "./composer.js";
 import { bubbles } from "./pending.js";
 import { filesPane, membersPane } from "./group.js";
 import { infoPane } from "./groupinfo.js";
+import { nav } from "./going.js";
 
 // What each conversation last showed, kept for the next tap on its row: it paints at once from here, the card's
 // answer only fills in what is new (V2-955 M3, «a tap never waits for the server»).
@@ -97,7 +98,7 @@ function bubble(m, ctx, pane, ctxAll){
 function header(data, ctx, pane, meta, active, conv){
   const hd = el("div", "mxhd");
   const back = hd.appendChild(el("button", "mxib mxback")); back.title = tt("back", null, "Volver"); back.setAttribute("aria-label", back.title);
-  back.appendChild(icon("back")); back.onclick = () => { ctx.top && ctx.top(); S.openKey = null; ctx.action("close"); S.repaint(); };
+  back.appendChild(icon("back")); back.onclick = () => nav(ctx, {place: "list"}, "close", {});
   const inbound = (data.active_items || []).filter(m => m.dir !== "out");   // named by the other side, never by himself
   const name = (data.group && data.group.name) || (meta && meta.name) || (conv && conv.name)
     || (inbound.find(m => m.group) || {}).group || (inbound.find(m => m.from) || {}).from || "";
@@ -169,7 +170,7 @@ export function convPane(pane, data, ctx, conv){
       list.appendChild(b); sentHere++;
     }
   }
-  if(!items.length && !sentHere) list.appendChild(el("div", "mxnone", data.opening ? tt("loading_chat", null, "Abriendo la conversación…")
+  if(!items.length && !sentHere && !data.quiet) list.appendChild(el("div", "mxnone", data.opening ? tt("loading_chat", null, "Abriendo la conversación…")
                                                                          : tt("no_messages", null, "Todavía no hay mensajes")));
   const ro = meta.read_only || meta.can_write === false;     // a channel he reads, a group where only admins write
   if(ro){
