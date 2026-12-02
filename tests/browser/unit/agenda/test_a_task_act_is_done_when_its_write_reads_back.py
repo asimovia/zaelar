@@ -44,6 +44,18 @@ def test_the_model_reads_the_task_it_added_and_the_list_it_shows(ag, title, othe
         i for i in done["list_items"] if i["title"] == title).items(), done
 
 
+def test_a_task_with_a_day_and_an_hour_reads_them_back(ag):
+    """Sandbox, real model, 2026-12-02: «add buying bread to my agenda tomorrow at six» stored the task with its day
+    and hour, but the receipt's row said only its title — the model could not see the hour, changed the task again
+    (a receipt that could not be verified) and told him «I couldn't confirm the time». The row reads back what was
+    written; a task with no day says none."""
+    added = receipt("agenda", ag.apply_action("add_task", {"title": "w_bread", "date": "2026-12-03", "time": "18:00"}), True)
+    row = next(i for i in added["list_items"] if i["title"] == "w_bread")
+    assert (row.get("date"), row.get("time")) == ("2026-12-03", "18:00"), row
+    plain = receipt("agenda", ag.apply_action("add_task", {"title": "w_milk"}), True)
+    assert not {"date", "time"} & set(next(i for i in plain["list_items"] if i["title"] == "w_milk")), plain
+
+
 def test_the_view_never_shadows_the_acts_answer(ag):
     res = ag.apply_action("add_task", {"title": "regar las plantas"})
     keys = list(res)

@@ -140,7 +140,7 @@ def read_back(act: str, res: dict, saved: dict) -> dict:
     if tid and (any(r["id"] == tid for r in rows) == (act in _GONE)):
         return {"ok": False, "error": f"«{act}» did not reach the agenda's store: reading it back, task {tid} is "
                                       f"{'still' if act in _GONE else 'not'} in its list"}
-    return {**res, "list_items": [{"no": r["no"], "title": r["title"], "status": r["status"]} for r in rows]}
+    return {**res, "list_items": [{k: r[k] for k in ("no", "title", "status", "date", "time") if r.get(k)} for r in rows]}   # its day and hour too
 
 
 def apply(action: str, payload: dict, db: dict) -> dict:
