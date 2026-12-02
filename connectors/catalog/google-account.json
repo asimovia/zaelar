@@ -1,6 +1,6 @@
 {
   "id": "google-account",
-  "label": "Google (cuenta)",
+  "label": "Google (account)",
   "kind": "connector",
   "family": "infra",
   "transport": "native",

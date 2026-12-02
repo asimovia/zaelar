@@ -9,9 +9,14 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from functools import partial
 from loguru import logger
 
 from connectors import outcome as _outcome   # every provider call reports what happened (V2-833)
+from i18n import runtime as _rt
+from widgets.say import say
+
+_s = partial(say, "search")   # the card's own lines, in the UI language
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 WEATHER_KW = ("tiempo", "clima", "temperatura", "grados", "calor", "frío", "frio", "llueve", "lluvia", "weather", "sol")
@@ -46,38 +51,42 @@ def _location_from(q: str) -> str:
     return (m.group(1).strip(" .?").title() if m else _his_place())
 
 
-# ---------- weather sources (each returns lines for the on-screen card) ----------
+# ---------- weather sources (each returns lines for the on-screen card, in the UI language) ----------
 def _src_wttr(loc: str) -> dict:
-    raw = json.loads(_get(f"https://wttr.in/{urllib.parse.quote(loc)}?format=j1", timeout=5))
-    cur = raw["current_condition"][0]
-    w = {"temp": float(cur["temp_C"]), "feels": float(cur["FeelsLikeC"]), "desc": cur["weatherDesc"][0]["value"],
-         "humidity": int(cur["humidity"]), "wind": float(cur["windspeedKmph"])}
-    return {"w": w, "lines": ["leyendo condiciones actuales…",
-                              f"{round(w['temp'])}°, {w['desc'].lower()}, humedad {w['humidity']}%"]}
+    code = _rt.active_code()
+    cur = json.loads(_get(f"https://wttr.in/{urllib.parse.quote(loc)}?format=j1&lang={code}", timeout=5))["current_condition"][0]
+    w = {"temp": float(cur["temp_C"]), "feels": float(cur["FeelsLikeC"]), "humidity": int(cur["humidity"]),
+         "desc": (cur.get(f"lang_{code}") or cur["weatherDesc"])[0]["value"], "wind": float(cur["windspeedKmph"])}
+    return {"w": w, "lines": [_s("src_reading", "reading current conditions…"), _s("src_now_humidity",
+            "{temp}°, {desc}, humidity {humidity}%", temp=round(w["temp"]), desc=w["desc"].lower(), humidity=w["humidity"])]}
 
 
 def _src_open_meteo(loc: str) -> dict:
     g = json.loads(_get(f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(loc)}&count=1&language=es"))
     if not g.get("results"):
-        raise RuntimeError("ubicación no encontrada")
+        raise RuntimeError("place not found")
     r0 = g["results"][0]
     f = json.loads(_get(f"https://api.open-meteo.com/v1/forecast?latitude={r0['latitude']}&longitude={r0['longitude']}"
                         "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code"))
-    c = f["current"]
-    codes = {0: "despejado", 1: "casi despejado", 2: "parcialmente nublado", 3: "nublado", 45: "niebla",
-             51: "llovizna", 61: "lluvia", 63: "lluvia", 65: "lluvia fuerte", 80: "chubascos", 95: "tormenta"}
+    c, wc = f["current"], f["current"].get("weather_code")
     w = {"temp": c["temperature_2m"], "feels": c.get("apparent_temperature", c["temperature_2m"]),
-         "desc": codes.get(c.get("weather_code"), "—"), "humidity": c.get("relative_humidity_2m", 0),
+         "desc": _s(f"wx_{wc}", _WX[wc]) if wc in _WX else "—", "humidity": c.get("relative_humidity_2m", 0),
          "wind": c.get("wind_speed_10m", 0)}
-    return {"w": w, "lines": [f"geocodificando {loc}…", f"{round(w['temp'])}°, {w['desc']}, viento {round(w['wind'])} km/h"]}
+    return {"w": w, "lines": [_s("src_geocoding", "geocoding {place}…", place=loc), _s("src_now_wind",
+            "{temp}°, {desc}, wind {wind} km/h", temp=round(w["temp"]), desc=w["desc"], wind=round(w["wind"]))]}
+
+
+_WX = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "cloudy", 45: "fog", 51: "drizzle", 61: "rain", 63: "rain",
+       65: "heavy rain", 80: "showers", 95: "thunderstorm"}
+_TIPS = ((32, "tip_hot", "it's quite hot — go out late and take water."),
+         (24, "tip_warm", "a good time to go out; drink water if you move around."),
+         (12, "tip_mild", "pleasant temperature, ideal for going out."), (-99, "tip_cool", "it's chilly — wrap up if you go out."))
 
 
 def _conclusion(loc: str, w: dict) -> str:
-    t = w["temp"]
-    tip = ("hace bastante calor — sal a última hora y lleva agua." if t >= 32 else
-           "buen momento para salir; hidrátate si te mueves." if t >= 24 else
-           "temperatura agradable, ideal para salir." if t >= 12 else "está fresco — abrígate si sales.")
-    return f"En {loc} hay {round(t)}° ({w['desc']}), sensación {round(w['feels'])}°. {tip}"
+    tip = next(_s(k, d) for lim, k, d in _TIPS if w["temp"] >= lim)
+    return _s("weather_conclusion", "In {place} it's {temp}° ({desc}), feels like {feels}°. {tip}",
+              place=loc, temp=round(w["temp"]), desc=w["desc"], feels=round(w["feels"]), tip=tip)
 
 
 def _weather(q: str) -> dict:
@@ -96,11 +105,16 @@ def _weather(q: str) -> dict:
             if not result:
                 result = {"location": loc, **r["w"]}; conclusion = _conclusion(loc, r["w"])
         except Exception as e:
-            sources.append({"url": url, "title": url.split("//")[1].split("/")[0], "status": "fail",
-                            "lines": ["no responde / no se carga", str(e)[:70]], "ms": round((time.time() - t0) * 1000)})
+            sources.append({"url": url, "title": url.split("//")[1].split("/")[0], "status": "fail", "ms": round((time.time() - t0) * 1000),
+                            "lines": [_s("src_no_answer", "not responding / not loading"), str(e)[:70]]})
     if not result:
-        conclusion = f"No he podido leer el tiempo de {loc} en ninguna fuente ahora mismo."
+        conclusion = _s("weather_none", "I couldn't read the weather for {place} from any source right now.", place=loc)
     return {"kind": "weather", "location": loc, "sources": sources, "result": result, "conclusion": conclusion}
+
+
+def _failed(t0: float, lines: list, concl: str) -> dict:
+    return {"kind": "web", "result": None, "conclusion": concl, "sources": [{"url": "duckduckgo.com", "status": "fail",
+            "title": _s("src_title", "search"), "lines": lines, "ms": round((time.time() - t0) * 1000)}]}
 
 
 # ---------- general web search (real, keyless, best-effort) ----------
@@ -109,9 +123,8 @@ def _web_search(q: str, n: int = 3) -> dict:
     try:
         raw = _get("https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(q), timeout=7)
     except Exception as e:
-        return {"kind": "web", "sources": [{"url": "duckduckgo.com", "title": "búsqueda", "status": "fail",
-                "lines": ["no he podido lanzar la búsqueda", str(e)[:70]], "ms": 0}],
-                "result": None, "conclusion": f"No he podido buscar «{q}» ahora mismo."}
+        return _failed(t0, [_s("web_failed_line", "couldn't start the search"), str(e)[:70]],
+                       _s("web_failed", "I couldn't search «{q}» right now.", q=q))
     items = re.findall(r'result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>.*?result__snippet"[^>]*>(.*?)</a>', raw, re.S)
     sources = []
     for href, title, snip in items[:n]:
@@ -119,12 +132,11 @@ def _web_search(q: str, n: int = 3) -> dict:
         title = html.unescape(re.sub("<.*?>", "", title)).strip()
         snip = html.unescape(re.sub("<.*?>", "", snip)).strip()
         sources.append({"url": url, "title": (urllib.parse.urlparse(url).netloc or title)[:60], "status": "ok",
-                        "lines": ["analizando la web…", (snip[:170] + "…") if len(snip) > 170 else snip],
+                        "lines": [_s("web_analyzing", "analyzing the web…"), (snip[:170] + "…") if len(snip) > 170 else snip],
                         "ms": round((time.time() - t0) * 1000)})
     if not sources:
-        return {"kind": "web", "sources": [{"url": "duckduckgo.com", "title": "búsqueda", "status": "fail",
-                "lines": ["sin resultados claros"], "ms": round((time.time() - t0) * 1000)}],
-                "result": None, "conclusion": f"No encontré nada claro sobre «{q}»."}
+        return _failed(t0, [_s("web_nothing_line", "no clear results")],
+                       _s("web_nothing", "I found nothing clear about «{q}».", q=q))
     concl = sources[0]["lines"][1]
     return {"kind": "web", "sources": sources, "result": {"query": q}, "conclusion": concl}
 

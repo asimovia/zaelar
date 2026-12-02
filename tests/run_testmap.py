@@ -3254,6 +3254,11 @@ DOMAINS: list[dict] = [
         {"id": "4.172", "title": "El nombre de un widget se lee en el idioma del operador, y la voz sigue "
                                  "respondiendo al que traía de fábrica (incluido un idioma GENERADO)",
             "ch": UNIT, "paths": ["tests/browser/unit/i18n/test_a_widget_is_named_in_the_operators_language.py"]},
+        # A connector's name on a widget follows the UI language: the video source shelf printed the catalog's raw
+        # `label` («YouTube (cuenta)») on an English screen. The manifest label is the English base, keyed in both bundles.
+        {"id": "4.738", "title": "A connector's name on a widget is the English base, keyed in both bundles, and the "
+                                 "video source shelf names it in the UI language",
+            "ch": UNIT, "paths": ["tests/browser/unit/i18n/test_a_connector_label_is_an_english_base_with_a_key.py"]},
         # …y la mitad que solo se ve PINTANDO: la cabecera de la app no la dibuja el widget, la dibuja el
         # canvas desde un registro que cacheó al arrancar. Con el nombre convertido en cadena traducida, esa
         # caché deja cada app titulada en el idioma que el operador acaba de abandonar.

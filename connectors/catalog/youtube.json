@@ -1,6 +1,6 @@
 {
   "id": "youtube",
-  "label": "YouTube (cuenta)",
+  "label": "YouTube (account)",
   "kind": "connector",
   "family": "video",
   "transport": "native",

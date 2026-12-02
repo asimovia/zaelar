@@ -57,10 +57,10 @@ def connector_shelf(db: dict) -> list:
                 continue
             pid = str(m.get("id") or "")
             lv = live.get(pid) or {}
-            rows.append({"id": pid, "label": str(m.get("label") or pid),
+            rows.append({"id": pid, "label": _cat.label(m),
                          "state": str(m.get("state") or "planned"),
                          "connected": bool(lv.get("connected")),
-                         "note": str(m.get("why-not") or m.get("notes") or m.get("note") or "")[:220]})
+                         "note": _cat.why_not(m)[:220]})
     except Exception:  # noqa: BLE001
         return []
     # YouTube first (the one people ask about), then buildable, then shut doors.
