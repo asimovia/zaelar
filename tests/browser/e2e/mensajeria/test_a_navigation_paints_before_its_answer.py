@@ -9,7 +9,10 @@ header), with a loading line only once the answer is slower than the declared va
 shows the list at once; the acts travel one at a time in his order and one he superseded is never sent, so the screen
 and the server end on the same place; a refusal, a disagreeing answer and an answer that never comes each leave him
 where the server says, with the reason, and nothing is asked again by itself; and an answer never paints over a view the page holds that is later than it
-(a message that came in while the act was on its road stays on screen). Invented people.
+(a message that came in while the act was on its road stays on screen). The same queue carries a group's tabs (Info,
+Members: painted from the group the page holds), the contacts face (its frame at once, «loading» only when slow) and a
+person chosen there (the conversation's header with the name); a search says it is searching only when slow.
+Invented people.
 """
 from __future__ import annotations
 
@@ -31,18 +34,26 @@ _BOOT = """async view => {
   window.__ctx = {top(){}, openConnector(){}, state: async () => {}, action: (n, p) => window.__act(n, p || {})};
   window.__loading = 0;                                       // every loading line ever put on screen, counted
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
-    if (n.nodeType === 1 && (n.matches('.mxnone') ? [n] : [...n.querySelectorAll('.mxnone')]).some(x => x.textContent.includes('Abriendo'))) window.__loading++; })))
+    if (n.nodeType === 1 && (n.matches('.mxnone') ? [n] : [...n.querySelectorAll('.mxnone')]).some(x => /Abriendo|Cargando contactos/.test(x.textContent))) window.__loading++; })))
     .observe(host, {childList: true, subtree: true});
   window.render(host, view, window.__ctx);
 }"""
 _ROW = "n => [...document.querySelectorAll('.mxrows .mxrow')].find(r => (r.querySelector('b') || {}).textContent === n).click()"
 _SEEN = """() => ({open: !!document.querySelector('.hb-msg.open'), name: (document.querySelector('.thdname') || {}).textContent || '',
   bubbles: document.querySelectorAll('.mxmsgs .mxb').length, line: (document.querySelector('.mxnone') || {}).textContent || '',
-  loading: window.__loading, sheet: (document.querySelector('.gisheet .giq') || {}).textContent || ''})"""
+  loading: window.__loading, info: !!document.querySelector('.ginfo'), members: document.querySelectorAll('.gmem').length,
+  face: (document.querySelector('.mxnewhd b') || {}).textContent || '', people: document.querySelectorAll('.mxrows .mxrow[data-row-key^="contact:"]').length,
+  busy: !!document.querySelector('.busy'), sheet: (document.querySelector('.gisheet .giq') || {}).textContent || ''})"""
 
 
 @pytest.fixture
 def chats(tmp_path, monkeypatch):
+    from widgets import directory
+    from widgets.messages.outbound import targets
+    people = [{"id": f"c{i}", "name": f"w_Orla Quist {i:02d}", "channels": [{"platform": TG, "handle": f"@w_orla{i:02d}", "chatId": ""}]}
+              for i in range(12)]
+    monkeypatch.setattr(directory, "_contacts", lambda: people)
+    monkeypatch.setattr(targets, "connected_platforms", lambda db=None: {TG})
     monkeypatch.setattr(wstore, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(wstore, "_last_hash", {})
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path / "ws"))
@@ -59,6 +70,9 @@ def chats(tmp_path, monkeypatch):
                                        for i in range(6)], name=who)
     msgstore.add_history(TG, GROUP, [{"id": "g1", "dir": "in", "from": "w_Quinn Ferrer", "body": "w_plans", "ts": now - 9}],
                          name="w_Lighthouse trip", is_group=True)
+    msgstore.add_chats(TG, {"chats": [{"chatId": GROUP, "kind": "group", "members": [
+        {"id": f"55{i:03d}", "name": f"w_member {i:02d}", "handle": f"w_m{i:02d}", "admin": "owner" if i == 0 else ""} for i in range(9)]}],
+        "chatId": GROUP})
 
 
 def _hand(name, payload):
@@ -255,3 +269,94 @@ def test_an_answer_never_paints_over_a_later_view_the_page_already_holds(chats):
     pushed, after = _play(scene)
     assert pushed["bubbles"] == 7, f"the message that came in is painted by the host: {pushed}"
     assert after["bubbles"] == 7 and after["name"] == "w_Tavi Roca", f"the older answer did not take it off the screen: {after}"
+
+
+async def _click(pg, selector):
+    await pg.evaluate("s => document.querySelector(s).click()", selector)
+    await pg.clock.run_for(5)
+
+
+def test_a_groups_info_and_members_are_painted_from_the_group_the_page_holds_in_his_order(chats):
+    async def scene(pg, road):
+        await _tap(pg, "w_Lighthouse trip")
+        await road.answer(pg)
+        await _click(pg, ".mxhd .t")                       # its header: Info, held on the road
+        info = await pg.evaluate(_SEEN)
+        await _click(pg, ".gicount")                       # and on to its members before Info was answered
+        members = await pg.evaluate(_SEEN)
+        on_road = len(road.sent)
+        await road.answer(pg)
+        between = await pg.evaluate(_SEEN)
+        await road.answer(pg)
+        return info, members, on_road, between, await pg.evaluate(_SEEN), list(road.sent)
+    info, members, on_road, between, end, sent = _play(scene)
+    assert info["info"] and info["name"] == "w_Lighthouse trip", f"Info with no answer yet: {info}"
+    assert members["members"] == 9 and not members["info"], f"its members from the group held: {members}"
+    assert on_road == 2, "the open, and Info: the members wait their turn"
+    assert between["members"] == 9, f"Info's answer does not take him back: {between}"
+    assert [s[1].get("tab") for s in sent[1:]] == ["info", "members"]
+    assert end["members"] == 9 and (data.load_db().get("active_chat") or {}).get("tab") == "members", "screen and server on the same tab"
+
+
+def test_the_contacts_face_is_a_frame_at_once_and_loading_only_when_slow(chats):
+    async def scene(pg, road):
+        await _click(pg, ".mxfab")
+        at_once = await pg.evaluate(_SEEN)
+        await pg.clock.run_for(130)
+        slow = await pg.evaluate(_SEEN)
+        await road.answer(pg)
+        return at_once, slow, await pg.evaluate(_SEEN)
+    at_once, slow, answered = _play(scene)
+    assert at_once["face"] == "Nuevo chat" and at_once["people"] == 0 and at_once["line"] == "", f"the face, no rows, no line: {at_once}"
+    assert "Cargando contactos" in slow["line"], slow
+    assert answered["people"] == 12 and "Cargando" not in answered["line"], answered
+
+
+def test_a_fast_contacts_face_never_shows_loading_and_leaving_it_before_its_answer_ends_on_the_list(chats):
+    async def scene(pg, road):
+        await _click(pg, ".mxfab")
+        await road.answer(pg)
+        fast = await pg.evaluate(_SEEN)
+        await _click(pg, ".mxnewhd .mxib")                 # back to the list, answered
+        await road.answer(pg)
+        await _click(pg, ".mxfab")                         # the pen again, held…
+        await _click(pg, ".mxnewhd .mxib")                 # …and back before it answered
+        left = await pg.evaluate(_SEEN)
+        await road.answer(pg)
+        await road.answer(pg)
+        return fast, left, await pg.evaluate(_SEEN), [s[1].get("new") for s in road.sent]
+    fast, left, end, sent = _play(scene)
+    assert fast["people"] == 12 and fast["loading"] == 0, f"zero loading paints on a fast answer: {fast}"
+    assert left["face"] == "" and end["face"] == "", f"the list, before and after the answers: {left} {end}"
+    assert sent == ["chat", "", "chat", ""] and data.load_db().get("picker") is None, "the server left the face too"
+
+
+def test_a_person_chosen_shows_the_conversation_with_the_name_before_the_answer(chats):
+    async def scene(pg, road):
+        await _click(pg, ".mxfab")
+        await road.answer(pg)
+        await _click(pg, '.mxrows .mxrow[data-row-key="contact:c3"]')
+        at_once = await pg.evaluate(_SEEN)
+        await road.answer(pg)
+        return at_once, await pg.evaluate(_SEEN), road.sent[-1]
+    at_once, answered, sent = _play(scene)
+    assert at_once["open"] and at_once["name"] == "w_Orla Quist 03" and at_once["loading"] == 0, f"her conversation's place: {at_once}"
+    assert answered["open"] and answered["name"] == "w_Orla Quist 03" and answered["face"] == "", answered
+    assert sent == ("open", {"_contactId": "c3"})
+
+
+def test_a_search_says_it_is_searching_only_when_its_rows_are_slow(chats):
+    async def scene(pg, road):
+        await _click(pg, ".mxfab")
+        await road.answer(pg)
+        await pg.evaluate("() => { const i = document.querySelector('.mxsearch input'); i.value = 'quist 07'; i.dispatchEvent(new Event('input', {bubbles: true})); }")
+        await pg.clock.run_for(260)                        # his pause: the ask leaves
+        asked = await pg.evaluate(_SEEN)
+        await pg.clock.run_for(130)
+        slow = await pg.evaluate(_SEEN)
+        await road.answer(pg)
+        return asked, slow, await pg.evaluate(_SEEN), road.sent[-1]
+    asked, slow, answered, sent = _play(scene)
+    assert sent == ("show_view", {"search": "quist 07"})
+    assert not asked["busy"] and slow["busy"], f"said only once slow: {asked} {slow}"
+    assert not answered["busy"] and answered["people"] == 1, answered

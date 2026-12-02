@@ -3420,6 +3420,7 @@
  "widgets.mensajeria.tab_files": "Files",
  "widgets.mensajeria.n_unread": "{n} unread",
  "widgets.mensajeria.no_answer": "No connection with your agent. Try again.",
+ "widgets.mensajeria.loading_contacts": "Loading contacts…",
  "widgets.mensajeria.loading_chat": "Opening the conversation…",
  "widgets.mensajeria.no_messages": "No messages yet",
  "widgets.mensajeria.read_only": "Only admins can write here",

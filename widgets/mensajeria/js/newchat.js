@@ -13,6 +13,7 @@ import { el } from "./dom.js";
 import { brand, icon } from "./glyph.js";
 import { avatar } from "./inbox.js";
 import { accept } from "./composer.js";
+import { nav, searching, toNew } from "./going.js";
 
 const SEARCH_MS = 250;
 let timer = 0;
@@ -31,6 +32,10 @@ function platformsFor(){
 
 function fill(list, f, ctx, again){
   list.textContent = "";
+  if(f.waiting){                // the face he asked for, its rows not given yet: said only when they are slow
+    if(f.waiting === "late") list.appendChild(el("div", "mxnone", tt("loading_contacts", null, "Cargando contactos…")));
+    return;
+  }
   const group = f.mode === "group";
   list.appendChild(el("div", "mxsech", f.q ? tt("new_matched", {n: count(f.matched), q: f.q}, "{n} coinciden con «{q}»")
     : tt("new_contacts", {n: count(f.total)}, "Contactos · {n}")));
@@ -48,7 +53,7 @@ function fill(list, f, ctx, again){
       const box = b.appendChild(el("span", "mxcbx" + (on ? " on" : ""))); if(on) box.appendChild(icon("check"));
       b.setAttribute("role", "checkbox"); b.setAttribute("aria-checked", String(on));
       b.onclick = () => { if(G.rows[r.id]) delete G.rows[r.id]; else G.rows[r.id] = {id: r.id, name: r.name, platforms: r.platforms}; again(); };
-    } else b.onclick = () => { accept(); ctx.top && ctx.top(); ctx.action("open", {_contactId: r.id}); };
+    } else b.onclick = () => { accept(); nav(ctx, {place: "conv", conv: {key: "new:" + r.id, name: r.name, platforms: r.platforms, chats: [], last: {platform: r.platforms[0]}}}, "open", {_contactId: r.id}); };
   }
   for(const a of group ? [] : f.addresses || []){          // what he typed has the shape of an address there: his choice names the channel
     const b = list.appendChild(el("button", "mxrow"));
@@ -57,7 +62,7 @@ function fill(list, f, ctx, again){
     const body = b.appendChild(el("div", "mxrb"));
     body.appendChild(el("div", "mxr1")).appendChild(el("b", null, tt("new_write_to", {address: a.address}, "Escribir a {address}")));
     body.appendChild(el("div", "mxr2")).appendChild(brand(a.platform));
-    b.onclick = () => { accept(); ctx.top && ctx.top(); ctx.action("open", {_address: a.address, platform: a.platform}); };
+    b.onclick = () => { accept(); nav(ctx, {place: "conv", conv: {key: "new:" + a.address, name: a.address, platforms: [a.platform], chats: [], last: {platform: a.platform}}}, "open", {_address: a.address, platform: a.platform}); };
   }
   if(!f.rows.length && (group || !(f.addresses || []).length)) list.appendChild(el("div", "mxnone", f.q ? tt("new_no_match", {q: f.q}, "Nadie coincide con «{q}»")
     : tt("new_nobody", null, "Ningún contacto con un canal conectado")));
@@ -139,7 +144,7 @@ export function newChatPane(pane, data, ctx){
   const hd = pane.appendChild(el("div", "mxnewhd"));
   const back = hd.appendChild(el("button", "mxib")); back.appendChild(icon("back"));
   back.title = tt("back_plain", null, "Volver"); back.setAttribute("aria-label", back.title);
-  back.onclick = () => ctx.action("show_view", {new: group ? "chat" : ""});
+  back.onclick = () => toNew(ctx, group ? "chat" : "");
   hd.appendChild(el("b", null, group ? tt("new_group", null, "Nuevo grupo") : tt("new_chat", null, "Nuevo chat")));
   const top = group ? pane.appendChild(el("div", "mxnewtop")) : null;
   const s = pane.appendChild(el("label", "mxsearch"));
@@ -151,12 +156,12 @@ export function newChatPane(pane, data, ctx){
   const list = el("div", "mxrows");
   let shown = f;
   const again = () => { if(top) groupHead(top, data, ctx, again); fill(list, shown, ctx, again); };
-  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => Promise.resolve(ctx.action("show_view", {search: q.value})).then(res => {
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => searching(s, ctx.action("show_view", {search: q.value})).then(res => {
     if(res && res.new_chat && list.isConnected){ shown = res.new_chat; fill(list, shown, ctx, again); } }), SEARCH_MS); };
   if(!group){
     const grp = pane.appendChild(el("button", "mxrow mxnewgrp"));
     grp.append(icon("users"), document.createTextNode(tt("new_group", null, "Nuevo grupo")));
-    grp.onclick = () => ctx.action("show_view", {new: "group"});
+    grp.onclick = () => toNew(ctx, "group");
   }
   pane.appendChild(list);
   list.dataset.scrollKey = "newchat";
@@ -164,6 +169,8 @@ export function newChatPane(pane, data, ctx){
 }
 
 export const NEWCHAT_CSS = `
+  .hb-msg .busy{animation:mxbusy 1s ease-in-out infinite}
+  @keyframes mxbusy{50%{opacity:.45}}
   .hb-msg .mxnewhd{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:17px;color:var(--hb-ink,#0d1622);flex:0 0 auto}
   .hb-msg .mxnewhd .mxib{min-width:44px;min-height:44px}
   .hb-msg .mxrow.mxnewgrp{color:var(--hb-accent,#3D6FE0);font-size:15px;min-height:52px;padding-left:22px;gap:16px;flex:0 0 auto}
