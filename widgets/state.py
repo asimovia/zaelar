@@ -95,13 +95,19 @@ def stamp(cid) -> dict:
     return {"epoch": boot_id(), "rev": store.revision(str(cid or ""))}
 
 
+def revision_of(app, q="") -> dict:
+    """The revision a view of `app` (or of its instance `q`) is built at: what a data read and an act's answer carry."""
+    inst, store = f"{app}::{str(q).removeprefix(app + '::')}", __import__("widgets.store", fromlist=["x"])
+    return stamp(inst if q and store.has_state(disk_id(inst)) else app)
+
+
 def served(app, q, data):
     """`data` stamped with the revision a surface acks (`_rev`) for an app that declares a state; an instance acks ITS."""
     inst, store = f"{app}::{str(q).removeprefix(app + '::')}", __import__("widgets.store", fromlist=["x"])
     if not (isinstance(data, dict) and decl.report_fields(decl.of(app))):   # a static face has nothing to ack
         return data
     host = [f for f, sp in decl.report_fields(decl.of(app)).items() if isinstance(sp, dict) and sp.get("by") == "host"]
-    out = {**data, "_rev": stamp(inst if q and store.has_state(disk_id(inst)) else app)}
+    out = {**data, "_rev": revision_of(app, q)}
     if host:                                # every host fact the app declares, so the reporter knows them all
         out["_host"] = {f: ((data.get("_host") or {}) if isinstance(data.get("_host"), dict) else {}).get(f) for f in host}
     return out

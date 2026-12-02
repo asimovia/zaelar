@@ -8,7 +8,10 @@ import { S, tt } from "./state.js";
 import { notice } from "./groupinfo.js";
 
 export const LOADING_AFTER_MS = 120;    // a loading body is shown only when the answer is slower than this
-export const ANSWER_WAIT_MS = 10000;    // an answer that has not come by then is said; nothing is asked again by itself
+// An answer that has not come by then is said, and he is back on the last view the server gave. Nothing is asked
+// again by itself — and the act may still land on the server later: that is right, the server owns the place and the
+// next read puts him there. A retry here would send the same act twice.
+export const ANSWER_WAIT_MS = 10000;
 const Q = [];
 let busy = false, turn = 0;
 
@@ -36,8 +39,13 @@ async function pump(){
   let res = {};
   while(Q.length) res = await answered(Q.shift()());
   busy = false; S.going = null;
-  if("inbox" in res && S.paintWith) S.paintWith(res); else if(S.soft) S.soft();
-  const why = res.lost ? tt("no_answer", null, "No ha llegado respuesta. Vuelve a intentarlo.")
+  // Never backwards: the host paints this card too (what it reads after a notice), so the page may already hold a
+  // view LATER than this answer — a message that came in while the act was on its road. Then the answer only ends
+  // the wait and the held view stays (it was built after the act, so it is already in his place).
+  const held = (((S.root || {})._last || {}).data || {})._rev, got = res._rev;
+  const older = !!(held && got && held.epoch === got.epoch && got.rev < held.rev);
+  if("inbox" in res && !older && S.paintWith) S.paintWith(res); else if(S.soft) S.soft();
+  const why = res.lost ? tt("no_answer", null, "No hay conexión con tu agente. Vuelve a intentarlo.")
             : (res.ok === false || res.error) ? String(res.message || res.error) : "";
   if(why && S.root && S.root.isConnected) notice(S.root, why);
 }

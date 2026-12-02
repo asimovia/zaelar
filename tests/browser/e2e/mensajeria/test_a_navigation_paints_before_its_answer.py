@@ -8,7 +8,8 @@ What is pinned: a tap on a row shows that conversation's place at once (what the
 header), with a loading line only once the answer is slower than the declared value — never on a fast answer; back
 shows the list at once; the acts travel one at a time in his order and one he superseded is never sent, so the screen
 and the server end on the same place; a refusal, a disagreeing answer and an answer that never comes each leave him
-where the server says, with the reason, and nothing is asked again by itself. Invented people.
+where the server says, with the reason, and nothing is asked again by itself; and an answer never paints over a view the page holds that is later than it
+(a message that came in while the act was on its road stays on screen). Invented people.
 """
 from __future__ import annotations
 
@@ -70,9 +71,15 @@ def _hand(name, payload):
         return refused
     token = lane._lane.set(door.HAND)
     try:
-        return data.apply_action(name, payload)
+        return _served(data.apply_action(name, payload))
     finally:
         lane._lane.reset(token)
+
+
+def _served(view):
+    """As the server hands a view out: with the revision it was built at (`server_api`, data read and act alike)."""
+    from widgets import state
+    return {**view, "_rev": state.revision_of("mensajeria")}
 
 
 def _play(scene):
@@ -81,14 +88,17 @@ def _play(scene):
     did instead) — or never, when the scene does not call it."""
     class Road:
         def __init__(self):
-            self.sent, self.waiting = [], []
+            self.sent, self.waiting, self.returning = [], [], None
 
         async def act(self, name, payload):
             self.sent.append((name, {k: v for k, v in payload.items() if k != "q"}))
             fut = asyncio.get_event_loop().create_future()
             self.waiting.append(fut)
             name, payload = await fut or (name, payload)
-            return _hand(name, payload)
+            res = _hand(name, payload)                   # the server did it; its answer may still be on the way back
+            if self.returning is not None:
+                await self.returning
+            return res
 
         async def answer(self, pg, instead=None):
             self.waiting.pop(0).set_result(instead)
@@ -112,7 +122,7 @@ def _play(scene):
             await widget_client.mount(pg, "mensajeria")
             road = Road()
             await pg.expose_function("__act", road.act)
-            await pg.evaluate(_BOOT, data.view_data())
+            await pg.evaluate(_BOOT, _served(data.view_data()))
             await pg.clock.run_for(5)
             out = await scene(pg, road)
             await b.close()
@@ -224,5 +234,24 @@ def test_an_answer_that_never_comes_ends_said_and_nothing_is_asked_again(chats):
         return waiting, await pg.evaluate(_SEEN), len(road.sent)
     waiting, ended, sent = _play(scene)
     assert waiting["open"] and waiting["sheet"] == ""
-    assert not ended["open"] and "No ha llegado respuesta" in ended["sheet"], f"back on the last view the server gave, said: {ended}"
+    assert not ended["open"] and "No hay conexión con tu agente" in ended["sheet"], f"back on the last view the server gave, said: {ended}"
     assert sent == 1, "nothing is asked again by itself"
+
+
+def test_an_answer_never_paints_over_a_later_view_the_page_already_holds(chats):
+    async def scene(pg, road):
+        await _tap(pg, "w_Tavi Roca")
+        road.returning = asyncio.get_event_loop().create_future()      # the answer is built, and held on its way back
+        road.waiting.pop(0).set_result(None)
+        await pg.clock.run_for(5)
+        msgstore.add_history(TG, PERSON, [{"id": "late1", "dir": "in", "from": "w_Tavi Roca", "body": "w_just now", "ts": time.time()}])
+        await pg.evaluate("v => window.render(document.getElementById('host'), v, window.__ctx)", _served(data.view_data()))   # the host's own paint
+        await pg.clock.run_for(5)
+        pushed = await pg.evaluate(_SEEN)
+        road.returning.set_result(None)                                # the older answer lands after it
+        for _ in range(3):
+            await pg.clock.run_for(5)
+        return pushed, await pg.evaluate(_SEEN)
+    pushed, after = _play(scene)
+    assert pushed["bubbles"] == 7, f"the message that came in is painted by the host: {pushed}"
+    assert after["bubbles"] == 7 and after["name"] == "w_Tavi Roca", f"the older answer did not take it off the screen: {after}"

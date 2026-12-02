@@ -485,6 +485,8 @@ async def widget_action(wid: str, payload: dict):
     if res is _MISSING:
         return JSONResponse({"error": "no data module"}, status_code=404)
     __import__("widgets.late_report", fromlist=["x"]).deliver(wid, res)   # the card learnt what the agent started did not happen
+    if isinstance(res, dict) and "_rev" not in res:    # an answer says the revision it was built at, as a data read does:
+        res = {**res, "_rev": state.revision_of(wid, data.get("q") or "")}   # a card never paints it over a later view
     return JSONResponse(res)
 
 

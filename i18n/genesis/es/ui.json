@@ -3419,7 +3419,7 @@
  "widgets.mensajeria.tab_members": "Miembros",
  "widgets.mensajeria.tab_files": "Archivos",
  "widgets.mensajeria.n_unread": "{n} sin leer",
- "widgets.mensajeria.no_answer": "No ha llegado respuesta. Vuelve a intentarlo.",
+ "widgets.mensajeria.no_answer": "No hay conexión con tu agente. Vuelve a intentarlo.",
  "widgets.mensajeria.loading_chat": "Abriendo la conversación…",
  "widgets.mensajeria.no_messages": "Todavía no hay mensajes",
  "widgets.mensajeria.read_only": "Solo los administradores pueden escribir aquí",

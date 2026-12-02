@@ -659,8 +659,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  what the page was last given — never from a store of its own — and the acts that move him travel one at a time, in his
  order, so the server sees what he did in the order he did it. When the road is empty the server's answer is what is
  on screen: it owns where he is, and a refusal, a different place or no answer at all end with him there and the
- reason said. A loading state appears only when the answer is slow. — since 2026-12-02 (V2-955 M6) · nodes 4.736 ·
- `widgets/mensajeria/js/going.js`.
+ reason said. A loading state appears only when the answer is slow. A view never goes
+ backwards on screen: an act's answer says the revision it was built at, and it is not painted over a later one. — since 2026-12-02 (V2-955 M6) · nodes 4.736 ·
+ `widgets/mensajeria/js/going.js`, `widgets/state.py`.
 - **CRIT-K64 · His people are offered from the directory, a page at a time.** A list he chooses a person from is the
  directory's own, closest first, searched on the server; it shows who he can be written to now and says how many he
  cannot, as a number. Choosing is the act that already opens a conversation, by the row chosen. What tells two
