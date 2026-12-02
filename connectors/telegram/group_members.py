@@ -3,7 +3,8 @@
 A supergroup or a channel is asked with Telegram's own offset: the page costs the same whether it is the first or
 the fortieth. A basic group has no pages on Telegram's side — it answers whole, a couple of hundred at most — so
 its page is cut here from that one answer. Either way: the rows, and the total Telegram counts (None when it gives
-none).
+none). Telegram stops listing past a point (large groups, and sooner for who is not an admin): an offset past what
+it will list answers no rows — that is the platform's cap, reported with its number by the caller, not an error.
 """
 from __future__ import annotations
 
