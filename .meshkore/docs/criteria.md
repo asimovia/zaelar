@@ -655,6 +655,12 @@ below is the first kind, or it names the mechanism that replaced the second.
  the directory, the memory or the archive; the brain reads the count, the admins and at most ten names of the page on
  screen. — since 2026-12-01 (V2-955 M5b) · nodes 4.725 · `widgets/mensajeria/groups.py`,
  `connectors/messaging/store/members.py`.
+- **CRIT-K65 · His hand is answered by the screen before the server.** A navigation he taps is painted at once from
+ what the page was last given — never from a store of its own — and the acts that move him travel one at a time, in his
+ order, so the server sees what he did in the order he did it. When the road is empty the server's answer is what is
+ on screen: it owns where he is, and a refusal, a different place or no answer at all end with him there and the
+ reason said. A loading state appears only when the answer is slow. — since 2026-12-02 (V2-955 M6) · nodes 4.736 ·
+ `widgets/mensajeria/js/going.js`.
 - **CRIT-K64 · His people are offered from the directory, a page at a time.** A list he chooses a person from is the
  directory's own, closest first, searched on the server; it shows who he can be written to now and says how many he
  cannot, as a number. Choosing is the act that already opens a conversation, by the row chosen. What tells two
