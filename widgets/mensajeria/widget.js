@@ -28,6 +28,7 @@ import { _paintHeader } from "./js/header.js";
 import { GROUP_CSS } from "./js/group.js";
 import { INFO_CSS } from "./js/groupinfo.js";
 import { NEWCHAT_CSS } from "./js/newchat.js";
+import { offer } from "./js/composer.js";
 
 function injectStyles(){
   if(document.getElementById("hb-msg-css"))return;
@@ -200,6 +201,7 @@ function _panes(root, data, ctx){
   const open = !!(data.active_chat || pend);
   root.className = "hb-msg mx" + (two ? " two" : "") + (open ? " open" : "");
   S.screen = S.settingsOpen ? "settings" : open ? (data.group ? "group" : "thread") : "list";
+  if(S.offering && S.screen === "settings") offer("");       // he left the list: a link he was about to send is withdrawn
   const ls = JSON.stringify([data.inbox, data.platforms, S.platFilter, S.inboxKind, S.searchOpen, S.inboxQuery, conv && conv.key, S.settingsOpen, two, data.new_chat, S.offering]);
   if(ls !== mx.ls){
     mx.ls = ls;

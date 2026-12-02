@@ -160,12 +160,12 @@ function linkBox(sec, g, ctx, pane){
     copy.onclick = () => { try{ navigator.clipboard.writeText(st.link); copy.textContent = tt("copied", null, "Copiado"); }catch(_){} };
     // «Enviar a…»: the normal send. He chooses the chat in his list; the link waits in that chat's box, written by nobody but him.
     const to = row.appendChild(el("button", "gibtn", tt("link_send_to", null, "Enviar a…")));
-    to.onclick = () => { offer(st.link); ctx.top && ctx.top(); ctx.action("show_view", {platform: "all"}); };
+    to.onclick = () => { offer(st.link, st.expires_in); ctx.top && ctx.top(); ctx.action("show_view", {platform: "all"}); };
     if(may(g, "revoke_link")){
       const rv = row.appendChild(el("button", "gibtn red", tt("link_revoke", null, "Revocar…")));
       const payload = {group: g.name, _chatId: g.id, platform: g.platform, revoke_link: true};
       // his yes: the link leaves this page's memory first, then the act (whose answer paints the face again)
-      rv.onclick = () => askThen(() => (delete LINK[k], act(ctx, "edit_group", payload)), pane, ctx, "edit_group", payload, tt("link_revoke_yes", null, "Revocar"));
+      rv.onclick = () => askThen(() => (delete LINK[k], offer(""), act(ctx, "edit_group", payload)), pane, ctx, "edit_group", payload, tt("link_revoke_yes", null, "Revocar"));
     }
     return;
   }

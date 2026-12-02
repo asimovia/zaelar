@@ -8,7 +8,7 @@ import { brand, icon } from "./glyph.js";
 import { fmtWhen, displayBody } from "./media.js";
 import { criteriaBar } from "./chats.js";
 import { newChatPane } from "./newchat.js";
-import { offer } from "./composer.js";
+import { accept, offer } from "./composer.js";
 
 export const CHAT_PLATFORMS = ["whatsapp", "telegram"];
 const KINDS = () => [["all", tt("kind_all", null, "Todos")], ["for_you", tt("kind_for_you", null, "Para ti")], ["unread", tt("kind_unread", null, "No leídos")],
@@ -158,7 +158,7 @@ function row(c, ctx, open, sel){
   }
   if(c.muted){ const m = l2.appendChild(icon("bellOff")); m.style.color = "var(--hb-muted-2)"; }
   if(c.unread) l2.appendChild(el("span", "mxbd", String(c.unread)));
-  r.onclick = () => c.draftKey ? ctx.action("open_draft", {key: c.draftKey}) : open(c);
+  r.onclick = () => { accept(); return c.draftKey ? ctx.action("open_draft", {key: c.draftKey}) : open(c); };   // his tap: an offered link may land here
   return r;
 }
 

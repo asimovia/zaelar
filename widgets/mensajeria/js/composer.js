@@ -107,11 +107,20 @@ export function editAgain(key, e){
   _draftLocal[key] = e.text || ""; _draftFiles[key] = e.files || []; delete _cache[key]; S.repaint();
 }
 
-// A text put in the box of the NEXT conversation he opens («Enviar a…» from a group's invite link): page memory
-// only. Choosing the chat writes nothing to the store; it is his text — autosave and all — from his first keystroke
-// or his Send, like anything he types. '' withdraws it.
-let _offered = "";
-export function offer(text){ _offered = String(text || ""); S.offering = !!_offered; }
+// A text offered to the box of a conversation («Enviar a…» from a group's invite link): page memory only. It lands
+// ONLY where he pointed while he was being asked — a conversation opened by his own tap on the list (`accept`, a
+// moment before it opens). Any other conversation that opens (by the voice, a notice, another card, or him later)
+// DROPS it and places nothing. It ends with the link's own life (`lifeS`, the holder's), with ✕, and when he leaves
+// the list. Choosing the chat writes nothing to the store; from his first keystroke or his Send it is his text.
+const TAP_MS = 5000;                 // how long after his tap the conversation it opens may take to arrive
+let _offered = null;
+export function offer(text, lifeS){
+  if(_offered) clearTimeout(_offered.timer);
+  _offered = text ? {text: String(text), tapped: 0, timer: 0} : null;
+  if(_offered && lifeS > 0) _offered.timer = setTimeout(() => { offer(""); if(S.repaint) S.repaint(); }, lifeS * 1000);
+  S.offering = !!_offered;
+}
+export function accept(){ if(_offered) _offered.tapped = Date.now(); }
 
 export function composer(data, ctx, active, meta){
   const key = "c:" + active.platform + ":" + active.chatId;     // the open chat's draft, as the server keys it
@@ -154,7 +163,11 @@ export function composer(data, ctx, active, meta){
   }
   const box = pill.appendChild(document.createElement("textarea"));
   box.rows = 1; box.placeholder = tt("message_ph", null, "Mensaje"); box.dataset.keep = "compose:" + key;
-  if(_offered){ _draftLocal[key] = _offered; _offered = ""; S.offering = false; }      // «Enviar a…»: in the box, his to send
+  if(_offered){                        // a conversation opened: the one he tapped takes it, any other drops it
+    if(Date.now() - _offered.tapped < TAP_MS) _draftLocal[key] = _offered.text;
+    offer("");
+    if(S.repaint) setTimeout(S.repaint, 0);           // the line over his list goes with it (the list may be on screen too)
+  }
   box.value = (key in _draftLocal) ? _draftLocal[key] : String(((data.drafts || {})[key] || {}).text || "");
   const send = bar.appendChild(el("button", "mxgo")); send.title = tt("send", null, "Enviar"); send.setAttribute("aria-label", send.title);
   send.appendChild(icon("send"));

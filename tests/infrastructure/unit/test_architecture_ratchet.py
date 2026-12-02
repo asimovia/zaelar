@@ -1902,3 +1902,6 @@ _PACKAGE_CEILINGS["nucleo/self"] += 7   # 2026-11-28 (V2-956 T6, 4.735): the liv
 _TOTAL_MAX += 7      # same
 _PACKAGE_CEILINGS["widgets"] += 48       # 2026-12-02 (V2-955 M5c-2c-3, 4.730): a group ordered from «Nuevo grupo» lands him IN its conversation on the platform's echo, and a refusal brings the face back with its reason (`mensajeria/picker.py`: `creating`, `created`; the owner's seam `_land_in_created`)
 _TOTAL_MAX += 48       # same, measured (the wait for the new group has one end, said as unconfirmed)
+_PACKAGE_CEILINGS["connectors"] += 6     # 2026-12-02 (V2-955 M5c-2c-4, 4.727): how long the holder still keeps a link (`messaging/link_box.left`) — the life of an offer of it
+_PACKAGE_CEILINGS["widgets"] += 2        # same: the link's face says it (`group_info.link` `expires_in`)
+_TOTAL_MAX += 8        # same, measured

@@ -25,5 +25,11 @@ def get(platform: str, chat_id) -> str:
     return link
 
 
+def left(platform: str, chat_id) -> float:
+    """Seconds this link is still held for (0 when it is not)."""
+    link, at = _BOX.get((str(platform), str(chat_id)), ("", 0.0))
+    return max(0.0, TTL_S - (time.time() - at)) if link else 0.0
+
+
 def drop(platform: str, chat_id) -> None:
     _BOX.pop((str(platform), str(chat_id)), None)
