@@ -12,6 +12,7 @@ import { S, PLAT, tt } from "./state.js";
 import { el } from "./dom.js";
 import { brand, icon } from "./glyph.js";
 import { avatar } from "./inbox.js";
+import { accept } from "./composer.js";
 
 const SEARCH_MS = 250;
 let timer = 0;
@@ -47,7 +48,7 @@ function fill(list, f, ctx, again){
       const box = b.appendChild(el("span", "mxcbx" + (on ? " on" : ""))); if(on) box.appendChild(icon("check"));
       b.setAttribute("role", "checkbox"); b.setAttribute("aria-checked", String(on));
       b.onclick = () => { if(G.rows[r.id]) delete G.rows[r.id]; else G.rows[r.id] = {id: r.id, name: r.name, platforms: r.platforms}; again(); };
-    } else b.onclick = () => { ctx.top && ctx.top(); ctx.action("open", {_contactId: r.id}); };
+    } else b.onclick = () => { accept(); ctx.top && ctx.top(); ctx.action("open", {_contactId: r.id}); };
   }
   for(const a of group ? [] : f.addresses || []){          // what he typed has the shape of an address there: his choice names the channel
     const b = list.appendChild(el("button", "mxrow"));
@@ -56,7 +57,7 @@ function fill(list, f, ctx, again){
     const body = b.appendChild(el("div", "mxrb"));
     body.appendChild(el("div", "mxr1")).appendChild(el("b", null, tt("new_write_to", {address: a.address}, "Escribir a {address}")));
     body.appendChild(el("div", "mxr2")).appendChild(brand(a.platform));
-    b.onclick = () => { ctx.top && ctx.top(); ctx.action("open", {_address: a.address, platform: a.platform}); };
+    b.onclick = () => { accept(); ctx.top && ctx.top(); ctx.action("open", {_address: a.address, platform: a.platform}); };
   }
   if(!f.rows.length && (group || !(f.addresses || []).length)) list.appendChild(el("div", "mxnone", f.q ? tt("new_no_match", {q: f.q}, "Nadie coincide con «{q}»")
     : tt("new_nobody", null, "Ningún contacto con un canal conectado")));
@@ -171,6 +172,9 @@ export const NEWCHAT_CSS = `
   .hb-msg .mxnewrest{display:block;width:100%;min-height:48px;padding:8px 16px;border:0;background:none;text-align:left;cursor:pointer;
     font-size:13px;color:var(--hb-accent,#3D6FE0)}
   .hb-msg .mxnewtop{padding:0 12px;flex:0 0 auto}
+  .hb-msg .mxoffer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 16px;flex:0 0 auto;
+    background:var(--chip,#eef3f9);color:var(--hb-ink,#0d1622);font-size:14px}
+  .hb-msg .mxoffer .mxib{min-width:44px;min-height:44px}
   .hb-msg .mxnewname{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;font:inherit;font-size:16px;border:0;
     border-bottom:1px solid var(--hb-line,#e3e8f0);background:none;color:var(--hb-ink,#0d1622)}
   .hb-msg .mxpick{margin:8px 0 0}

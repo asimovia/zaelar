@@ -76,7 +76,9 @@ def link(db: dict, active: dict, want: str, timeout_s: float) -> tuple[dict, boo
         return {**face, "state": "not_declared"}, False
     held = link_box.get(platform, cid)
     if held:
-        return {**face, "state": "ready", **({"link": held} if _by_hand() else {"on_screen": True})}, False
+        # `expires_in`: how long the holder still keeps it — the life of the link on his screen and of an offer of it
+        return {**face, "state": "ready", "expires_in": round(link_box.left(platform, cid), 1),
+                **({"link": held} if _by_hand() else {"on_screen": True})}, False
     asked, answered = float(row.get("linkAskedAt") or 0), float(row.get("link_at") or 0)
     same = row.get("linkAsked") == want or want == "show"
     if answered >= asked > 0 and same:

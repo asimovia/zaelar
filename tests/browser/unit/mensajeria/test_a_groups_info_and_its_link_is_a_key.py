@@ -142,13 +142,13 @@ def test_the_link_is_answered_to_his_hand_and_to_no_one_else(box):
     link_box.put("telegram", TG, SECRET)
     _answered(box, has_link=True)
     mine = box.apply_action("open", {"tab": "info", "link": "show"})["group_link"]
-    assert mine["state"] == "ready" and mine["link"] == SECRET
+    assert mine["state"] == "ready" and mine["link"] == SECRET and 0 < mine["expires_in"] <= link_box.TTL_S
     token = lane._lane.set(door.WORKER)
     try:
         theirs = box.apply_action("open", {"tab": "info", "link": "show"})["group_link"]
     finally:
         lane._lane.reset(token)
-    assert theirs == {"id": TG, "platform": "telegram", "state": "ready", "on_screen": True}
+    assert {k: v for k, v in theirs.items() if k != "expires_in"} == {"id": TG, "platform": "telegram", "state": "ready", "on_screen": True}
 
 
 def test_disarmed_without_the_hand_check_anyone_is_answered_the_link(box, monkeypatch):
