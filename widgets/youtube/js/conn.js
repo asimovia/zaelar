@@ -78,7 +78,7 @@ export function renderConn(E, root, data, ctx){
           : tt("st_soon", null, "No disponible aún")));
       bx.addEventListener("click", () => {
         if(usable){ ctx.openConnector(rw.id); return; }
-        // `rw.note` is the catalog's own wording (Castilian): the reason is said in HIS language, the note is the tooltip
+        // the reason is said in HIS language; `rw.note` (already in his language, server-side) is the tooltip
         Y.connErr = (rw.label || rw.id) + ": " + (rw.id === "youtube"
             ? tt("why_impossible", null, "de momento no es posible conectar la cuenta — falta registrar el cliente OAuth.")
             : rw.state === "not-possible" ? tt("st_impossible", null, "No es posible")

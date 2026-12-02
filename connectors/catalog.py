@@ -18,6 +18,8 @@ from pathlib import Path
 
 from loguru import logger
 
+from i18n import runtime as _rt
+
 _DIR = Path(__file__).resolve().parent / "catalog"
 
 
@@ -35,6 +37,16 @@ def load_manifests() -> list[dict]:
         except Exception as e:  # noqa: BLE001
             logger.debug(f"connectors.catalog: skipping bad manifest {p.name}: {e}")
     return out
+
+
+def label(m: dict) -> str:
+    """A manifest's name on screen, in the UI language (`connectors.<id>.label`); its `label` is the English base."""
+    return _rt.text(f"connectors.{m.get('id')}.label", default=str(m.get("label") or m.get("id") or ""))
+
+
+def why_not(m: dict) -> str:
+    """Why a door is shut, in the UI language — never the manifest's `notes`, which are maintainers' prose."""
+    return _rt.text(f"connectors.{m.get('id')}.why_not", default="")
 
 
 _ABILITIES: dict = {}
@@ -71,7 +83,7 @@ def wishlist() -> list[dict]:
     """The NOT-live half of the catalog: `planned` + `not-possible` entries only. A `built` entry's
     manifest exists purely so `search()` can find a connected connector by capability words too — it never
     renders here, `registry.descriptors()` already owns rendering what is actually connected."""
-    return [m for m in load_manifests() if m.get("state") in ("planned", "not-possible")]
+    return [{**m, "label": label(m)} for m in load_manifests() if m.get("state") in ("planned", "not-possible")]
 
 
 def _tokens(text: str) -> set[str]:

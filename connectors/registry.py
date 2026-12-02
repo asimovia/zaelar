@@ -218,7 +218,7 @@ def _architect() -> list[dict]:
         from connectors.architect import client
         pub = cfg.public("architect")
         connected = client.configured()
-        return [{"id": "architect", "label": "Architect (code daemon)", "family": "infra", "auth": "token",
+        return [{"id": "architect", "label": _label("architect", "Architect (code daemon)"), "family": "infra", "auth": "token",
                  "connected": connected, "status": "connected" if connected else "off",
                  "detail": "Code projects/agents on the MeshKore daemon. Dynamic token (revocable).",
                  "config": pub}]
@@ -240,7 +240,7 @@ def _meshkore() -> list[dict]:
                              "connected": bool(c.get("connected", True))})
             else:
                 norm.append({"name": str(c), "connected": True})
-        return [{"id": "meshkore", "label": "MeshKore (cluster / team)", "family": "infra", "auth": "cluster",
+        return [{"id": "meshkore", "label": _label("meshkore", "MeshKore (cluster / team)"), "family": "infra", "auth": "cluster",
                  "connected": bool(norm), "status": "connected" if norm else "off",
                  "detail": "Access to the team/cluster via cluster_id + token (dynamic, revocable).",
                  "clusters": norm, "config": {}}]

@@ -1,6 +1,6 @@
 {
   "id": "youtube-audio",
-  "label": "YouTube (audio gratis)",
+  "label": "YouTube (free audio)",
   "kind": "connector",
   "family": "musica",
   "transport": "native",

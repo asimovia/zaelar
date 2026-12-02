@@ -1,6 +1,6 @@
 {
   "id": "torrent",
-  "label": "Torrent (descargas)",
+  "label": "Torrent (downloads)",
   "kind": "connector",
   "family": "video",
   "transport": "native",

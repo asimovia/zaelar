@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import os
 
-from .. import store
+from .. import say as _say, store
 from . import held as _held
 
 WIDGET_ID = "imagenes"
@@ -228,7 +228,7 @@ def apply_action(action: str, payload: dict = None) -> dict:
         rows = _rows(_local_files())
         if not rows:
             return _refused("no_local", "no hay imágenes guardadas en este equipo", len(items))
-        db.update({"items": rows, "i": 0, "title": "Imágenes guardadas", "query": "", "source": "local",
+        db.update({"items": rows, "i": 0, "title": _say.say("imagenes", "saved_title", "Saved images"), "query": "", "source": "local",
                    "set_seq": int(db.get("set_seq") or 0) + 1})
         store.save(WIDGET_ID, _clamp(db))
         return {"ok": True, "n": len(rows), "source": "local"}
