@@ -145,19 +145,30 @@ export const CSS_PANELS = `\
     flex:1 1 auto;max-height:none;min-height:0}
   .hb-win.hb-cinema .hb-yt .hb-yt-stage > .hb-yt-frame,.hb-win:fullscreen .hb-yt .hb-yt-stage > .hb-yt-frame{display:block;
     aspect-ratio:auto;flex:1 1 auto;height:auto;min-height:0;border-radius:0}
-  .hb-win.hb-cinema .hb-yt-seek,.hb-win:fullscreen .hb-yt-seek,.hb-win.hb-cinema .hb-yt-wchips,
+  .hb-win.hb-cinema .hb-yt-wchips,
   .hb-win:fullscreen .hb-yt-wchips,.hb-win.hb-cinema .hb-yt-upnext,.hb-win:fullscreen .hb-yt-upnext,
   .hb-win.hb-cinema .hb-yt-recent,.hb-win:fullscreen .hb-yt-recent,.hb-win.hb-cinema .hb-yt-sheet,
   .hb-win:fullscreen .hb-yt-sheet,.hb-win.hb-cinema .hb-yt-scrim,.hb-win:fullscreen .hb-yt-scrim{display:none}
-  .hb-win.hb-cinema .hb-yt-tline,.hb-win.hb-cinema .hb-yt-ctrls,
+  .hb-win.hb-cinema .hb-yt-tline,
   .hb-win.hb-cinema .hb-yt-hint,.hb-win.hb-cinema .hb-yt-list,.hb-win.hb-cinema .hb-yt-addrow,
   .hb-win.hb-cinema .hb-yt-nav,.hb-win.hb-cinema .hb-yt-home,.hb-win.hb-cinema .hb-yt-blocked,
   .hb-win.hb-cinema .hb-yt-blockmsg,.hb-win:fullscreen .hb-yt-blockmsg,
   .hb-win.hb-cinema .hb-yt-conn,.hb-win.hb-cinema .hb-yt-subs,.hb-win.hb-cinema .hb-yt-mylists,
-  .hb-win:fullscreen .hb-yt-tline,.hb-win:fullscreen .hb-yt-ctrls,
+  .hb-win:fullscreen .hb-yt-tline,
   .hb-win:fullscreen .hb-yt-hint,.hb-win:fullscreen .hb-yt-list,.hb-win:fullscreen .hb-yt-addrow,
   .hb-win:fullscreen .hb-yt-nav,.hb-win:fullscreen .hb-yt-home,.hb-win:fullscreen .hb-yt-blocked,
   .hb-win:fullscreen .hb-yt-conn,.hb-win:fullscreen .hb-yt-subs,.hb-win:fullscreen .hb-yt-mylists{display:none}
+  /* ONE set of controls (2026-12-02): the embed carries none of its own (controls=0), so the seek bar and the buttons
+     stay under the video in every full screen — the maximized card, the window's, and the stage's own (our corner
+     button) — light on the black the video sits on. Where the player keeps its controls (.hb-yt-theirs: a page that
+     cannot put an element in full screen) the card's seek bar goes instead. */
+  .hb-yt .hb-yt-stage:fullscreen{display:flex!important;flex-direction:column;width:100%;height:100%;max-height:none;background:#000}
+  .hb-yt .hb-yt-stage:fullscreen > .hb-yt-frame{flex:1 1 auto!important;height:auto!important;min-height:0;aspect-ratio:auto;border-radius:0}
+  .hb-yt .hb-yt-stage:fullscreen > .hb-yt-blockmsg{display:none}
+  .hb-yt .hb-yt-stage:fullscreen .hb-yt-cbtn,.hb-yt .hb-yt-stage:fullscreen .hb-yt-vol,.hb-yt .hb-yt-stage:fullscreen .hb-yt-stime,
+  .hb-win.hb-cinema .hb-yt-cbtn,.hb-win.hb-cinema .hb-yt-vol,.hb-win.hb-cinema .hb-yt-stime,
+  .hb-win:fullscreen .hb-yt-cbtn,.hb-win:fullscreen .hb-yt-vol,.hb-win:fullscreen .hb-yt-stime{color:#fff}
+  .hb-yt .hb-yt-stage.hb-yt-theirs > .hb-yt-seek{display:none!important}
   /* Cinema: the video is the screen — the frame must show whatever tab was active. */
   .hb-win.hb-cinema .hb-yt-frame,.hb-win:fullscreen .hb-yt-frame{display:block}
   /* THE PHONE (V2-876 P-24), inside the shell's scroller: 16:9, 44 px controls (the bar and the rest: style_phone.js) */

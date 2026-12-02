@@ -6,6 +6,13 @@ import { reportState } from "./report.js";
 import { resumeAt, watchOf } from "./watched.js";
 
 export const _SOUND_GRACE_MS = 1500;
+// ONE set of controls (2026-12-02): the card's own seek bar and buttons are the player's only ones wherever the page
+// can put the STAGE in full screen — the embed is built with `controls=0`, our <video> without its native bar. Where
+// it cannot (an iPhone: only the player's own button goes full screen there) the player keeps ITS controls and the
+// card hides its seek bar instead (`.hb-yt-theirs`). Either way he sees one progress bar, never two.
+export function ownControls(){
+  try{ return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }catch(_){ return false; }
+}
 // The page may give a cross-origin player sound only after a real gesture (sticky user activation). Without one,
 // trying to unmute an autoplaying video can pause it — so the card keeps it playing muted and says so instead.
 export function pageMayPlaySound(){
@@ -193,7 +200,7 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
     // key above is what changes it, by rebuilding the card.
     video = document.createElement("video");
     video.className = "hb-yt-video";
-    video.controls = true;
+    video.controls = !ownControls();
     video.playsInline = true;
     video.preload = "metadata";
     video.title = data.title || "";
@@ -229,7 +236,9 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
     // loaded before the player is ready can be ignored); the live toggle goes through applyCaptions.
     const cc = data.captions ? "&cc_load_policy=1" : "";
     const at = resumeAt(watchOf(data, id));            // V2-952: a half-watched video goes on where he left it
-    const params = "enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=" + auto + "&mute=1" + cc + (at ? "&start=" + at : "")
+    // its own bar, keyboard and end-of-video overlays off when the card's are the controls; annotations off always
+    const theirs = ownControls() ? "&controls=0&disablekb=1&fs=0" : "&controls=1";
+    const params = "enablejsapi=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3" + theirs + "&autoplay=" + auto + "&mute=1" + cc + (at ? "&start=" + at : "")
                    + "&origin=" + encodeURIComponent(location.origin)
                    + (ctx && ctx.lang ? "&hl=" + encodeURIComponent(ctx.lang) : "");   // its own labels in his language
     iframe.src = "https://www.youtube.com/embed/" + encodeURIComponent(id) + "?" + params;
