@@ -21,10 +21,30 @@ import pytest
 from widgets import paths
 
 
+def _widget_modules() -> dict:
+    import sys
+    return {n: m for n, m in sys.modules.items() if n.startswith("widgets.") and n.count(".") >= 1}
+
+
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
+    """A workspace of its own — and the process as it found it afterwards. These tests evict a built-in widget's
+    modules (`forget_modules("agenda")`) to prove a fork is imported instead; left evicted, every test module that
+    had already imported `widgets.agenda` kept the OLD module objects while the product imported NEW ones, and what
+    a later test patched was not what the code ran (19 agenda tests failed after this file, and only after it)."""
+    import sys
+    import widgets
+    before = _widget_modules()
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
-    return tmp_path
+    yield tmp_path
+    for name in set(_widget_modules()) - set(before):
+        sys.modules.pop(name, None)                        # what a test imported from its own workspace
+    for name, mod in before.items():
+        sys.modules[name] = mod                            # what it evicted: the same objects, back
+        parent, _, child = name.rpartition(".")
+        if parent in sys.modules:
+            setattr(sys.modules[parent], child, mod)
+    assert widgets is sys.modules["widgets"]
 
 
 def test_without_a_workspace_generated_widgets_get_their_own_yard(monkeypatch):
