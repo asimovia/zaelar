@@ -125,7 +125,7 @@ def test_the_two_surfaces_declare_their_frontier():
     assert "search" in results["whenToUse"], "results debe decir que search es solo el progreso"
     # and results must warn that opening it produces nothing
     low = results["whenToUse"].lower()
-    assert "no produce" in low or "en blanco" in low
+    assert "searches nothing" in low or "no produce" in low  # whenToUse is English since #469
 
 
 # ── 7. FlashBrain NEVER gets stuck ────────────────────────────────────────────────────────────────────────────────
