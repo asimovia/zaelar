@@ -1913,3 +1913,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2    # 2026-12-02 (reply langua
 _TOTAL_MAX += 1        # same, measured
 _PACKAGE_CEILINGS["widgets"] += 18       # 2026-12-02 (INI-042): the agenda's `update_task` owes what it CHANGED, each field as the row keeps it (`agenda/spec_call._the_task_change`, `tasklists.status_of`) — it owed a rename only, and a change of day, hour, status or list read `unverifiable`
 _TOTAL_MAX += 18       # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 6    # 2026-12-02 (reply language, second half): the entry he just wrote decides the reply's language, entry by entry (`prefix` LANGUAGE), and the model reads the STYLE line of the prompt's own language (`prefix.PROMPT_LANG`), whatever the engine's
+_TOTAL_MAX += 6        # same, measured
