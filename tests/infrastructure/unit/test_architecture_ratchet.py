@@ -1905,3 +1905,5 @@ _TOTAL_MAX += 48       # same, measured (the wait for the new group has one end,
 _PACKAGE_CEILINGS["connectors"] += 6     # 2026-12-02 (V2-955 M5c-2c-4, 4.727): how long the holder still keeps a link (`messaging/link_box.left`) — the life of an offer of it
 _PACKAGE_CEILINGS["widgets"] += 2        # same: the link's face says it (`group_info.link` `expires_in`)
 _TOTAL_MAX += 8        # same, measured
+_PACKAGE_CEILINGS["connectors"] += 26    # 2026-12-02 (V2-955 M6): a later page of a Telegram group's members is read from where the last ended, with the platform's own offset (`telegram/group_members.py`, new; the page reader left `account_ops`)
+_TOTAL_MAX += 26       # same, measured

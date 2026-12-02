@@ -4,6 +4,7 @@ The info screen walked up to 500 participants before answering anything. Now the
 catalogue's `abilities.members.page`) with the group's total; a later page continues from the rows held; a search is
 run by Telegram on its side; a group whose members Telegram does not let him list answers `hidden`, never an empty
 list or an error; and fewer rows than asked short of the total is the platform's cap, said with its number.
+A supergroup's later page is asked with Telegram's own offset — the fortieth page asks for fifty rows, as the first.
 A send Telegram refuses for rights carries the declared reason (`ingest.NO_RIGHTS`), read off the error's class.
 Invented people; a fake client, nothing leaves the process.
 """
@@ -25,13 +26,22 @@ class _Got(list):
 
 
 class _Client:
-    def __init__(self, n: int, *, broadcast=False, admin=False, refuses=False, listable=None):
-        self.n, self.asked, self.refuses, self.listable = n, [], refuses, listable
+    def __init__(self, n: int, *, broadcast=False, admin=False, refuses=False, listable=None, peer=None):
+        self.n, self.asked, self.refuses, self.listable, self.peer = n, [], refuses, listable, peer
         self.entity = types.SimpleNamespace(broadcast=broadcast, creator=admin, admin_rights=None,
                                             default_banned_rights=None, banned_rights=None, left=False, deactivated=False)
 
     async def get_input_entity(self, cid):
-        return cid
+        return self.peer or cid
+
+    async def __call__(self, request):                     # the raw request a supergroup's page is read by
+        self.asked.append({"offset": request.offset, "limit": request.limit, "search": request.filter.q})
+        ids = [i for i in range(self.n) if not request.filter.q or request.filter.q.lower() in f"orla{i}"]
+        page = ids[request.offset:request.offset + request.limit]
+        role = lambda i: type("ChannelParticipantCreator" if i == 0 else "ChannelParticipant", (), {"user_id": i})()  # noqa: E731
+        return types.SimpleNamespace(count=len(ids), participants=[role(i) for i in page] + [role(10 ** 9)],   # one whose user did not come
+                                     users=[types.SimpleNamespace(id=i, phone="", username=f"u{i}", first_name=f"Orla{i}",
+                                                                  last_name="Quist", is_self=i == 2) for i in page])
 
     async def get_entity(self, group):
         return self.entity
@@ -74,6 +84,20 @@ def test_a_later_page_continues_from_the_rows_held(monkeypatch, answers):
     chats, kw = answers[-1]
     assert [m["id"] for m in chats[0]["members"]][:2] == ["50", "51"] and len(chats[0]["members"]) == 50
     assert kw["members"] == {"offset": 50, "total": 1240}
+
+
+def test_a_supergroups_later_page_is_asked_from_where_the_last_ended(monkeypatch, answers):
+    from telethon.tl.types import InputPeerChannel
+    client = _Client(12400, peer=InputPeerChannel(9, 1))
+    _info(monkeypatch, client, {"offset": 2000})
+    chats, kw = answers[-1]
+    assert client.asked == [{"offset": 2000, "limit": 50, "search": ""}], "its own page is asked, never the rows before it again"
+    assert [m["id"] for m in chats[0]["members"]] == [str(i) for i in range(2000, 2050)] and kw["members"] == {"offset": 2000, "total": 12400}
+    _info(monkeypatch, client)
+    first = answers[-1][0][0]["members"]
+    assert (first[0]["admin"], first[1]["admin"], first[2].get("me")) == ("owner", "", True), "roles and himself, read off the page"
+    _info(monkeypatch, client, {"q": "orla77", "offset": 50})
+    assert client.asked[-1] == {"offset": 50, "limit": 50, "search": "orla77"} and answers[-1][1]["members"] == {"q": "orla77", "offset": 50}
 
 
 def test_a_search_is_run_by_the_platform(monkeypatch, answers):
