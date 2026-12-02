@@ -19,8 +19,8 @@ from conversation.ports import ToolSpec
 #: on 2026-11-25 an act is said by its receipt's `done`, a started one never redone (F-A: 1038); a waiting question
 #: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1070, with a 23-letter name); a
 #: search's `answered: false` is pages, not a failure (A1: 1085); 11-27, `offers` and a remark that orders nothing, offered by
-#: `start_task` with `ask` (P2: 1128, measured in a sandbox: unasked work 11 → 7 of 12, asked offers 0 → 2)
-MAX_TOKENS = 1128
+#: `start_task` with `ask` (P2: 1128, measured in a sandbox: unasked work 11 → 7 of 12, asked offers 0 → 2); 12-01, two group acts held (1143)
+MAX_TOKENS = 1143
 
 #: the only lines a prefix carries, in this order
 #: the state field the prefix names him by (PERSON): HIM does not say it again
