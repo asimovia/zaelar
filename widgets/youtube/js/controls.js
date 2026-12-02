@@ -2,7 +2,7 @@
 // Part of the client split out of widget.js (refactor2710-12 T-03); widget.js stays the entry with render().
 import { ICON_PREV, ICON_NEXT, ICON_PLAY, ICON_PAUSE, ICON_VOL_DOWN, ICON_VOL_UP, ICON_MUTED, ICON_FULL, svgEl, el,
   halted, tt } from "./shared.js";
-import { post, playingNow, mutedNow } from "./player.js";
+import { post, playingNow, mutedNow, ownControls } from "./player.js";
 import { Y } from "./state.js";
 
 export function buildControls(ctx){
@@ -27,7 +27,7 @@ export function buildControls(ctx){
   ctrls.appendChild(muteBtn);
   const vol = el("div", "hb-yt-vol", "");
   ctrls.appendChild(vol);
-  // Full screen, as YouTube's corner button: the frame itself (the embed keeps its own control inside, too).
+  // Full screen, as YouTube's corner button: the STAGE — the video with the card's seek bar and buttons under it.
   const fsBtn = icbtn("", ICON_FULL, tt("fullscreen", null, "Pantalla completa"));
   ctrls.appendChild(fsBtn);
   const hint = el("div", "hb-yt-hint", tt("voice_hint", null,
@@ -106,8 +106,12 @@ export function paintPlayer(E, data, ctx, id, PL){
   if(E.vol) E.vol.textContent = muted ? "—" : ((Y.pvol != null ? Y.pvol : vol0) + "%");
   if(E.fsBtn){
     // a phone that cannot put an element in full screen (iPhone) keeps the embed's own button; our <video> has its own
-    const box = PL && PL.parentNode, go = box && (box.requestFullscreen || box.webkitRequestFullscreen);
+    const box = PL && (PL.closest(".hb-yt-stage") || PL.parentNode), go = ownControls() && box && (box.requestFullscreen || box.webkitRequestFullscreen);
+    if(box && box.classList) box.classList.toggle("hb-yt-theirs", !ownControls());
     E.fsBtn.style.display = go || (PL && PL.webkitEnterFullscreen) ? "" : "none";
-    E.fsBtn.onclick = () => { try{ if(go) go.call(box); else PL.webkitEnterFullscreen(); }catch(_){} };
+    E.fsBtn.onclick = () => { try{
+      const out = document.exitFullscreen || document.webkitExitFullscreen;
+      if((document.fullscreenElement || document.webkitFullscreenElement) && out) out.call(document);   // the same button leaves it
+      else if(go) go.call(box); else PL.webkitEnterFullscreen(); }catch(_){} };
   }
 }
