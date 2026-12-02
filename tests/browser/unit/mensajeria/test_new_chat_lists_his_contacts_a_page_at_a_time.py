@@ -231,3 +231,67 @@ def test_the_rule_names_no_platform_in_the_widget_or_in_the_send_door():
     door = (ROOT / "widgets" / "messages" / "outbound" / "targets.py").read_text()
     fn = door[door.index("def _address_platform("):door.index("def _directory(")]
     assert "whatsapp" not in fn.lower() and "telegram" not in fn.lower() and "by_hand_only" in fn
+
+
+# ── «Nuevo grupo»: after «Crear» he lands in the group, or is back on the face with the reason ──────────────────
+
+def _echo(md, chats=None, failed=None):
+    from widgets.mensajeria import owner
+    o = owner._Owner.__new__(owner._Owner)
+    o._chats_sub = o._failed_sub = object()
+    o._drain = lambda sub: [chats] if chats is not None else [failed]
+    (o._apply_chats if chats is not None else o._apply_send_failures)()
+
+
+def _ordered(md, monkeypatch):
+    from widgets.mensajeria.actions import groups
+    monkeypatch.setattr(groups, "_resolve_members", lambda platform, members, payload: (
+        [{"to": f"@w_{m}", "chatId": "", "name": str(m), "contactId": str(m)} for m in members], []))
+    md.apply_action("show_view", {"new": "group"})
+    r = md.apply_action("create_group", {"platform": "telegram", "name": "w_trip", "members": ["c1", "c2"], "_open": True})
+    assert r["ok"] is True, r
+    return r["result"]["ref"]
+
+
+def test_the_echo_of_a_group_made_from_the_face_lands_him_in_its_conversation(box, monkeypatch):
+    ref = _ordered(box, monkeypatch)
+    waiting = box.view_data()["new_chat"]["creating"]
+    assert waiting == {"ref": ref, "state": "queued", "reason": ""}, "he waits on the face, told it was asked"
+    _echo(box, chats={"platform": "telegram", "chats": [{"chatId": "-100777", "name": "w_trip", "kind": "group", "ts": 9, "ref": ref}]})
+    view = box.view_data()
+    assert view["active_chat"]["chatId"] == "-100777" and view["new_chat"] is None and "picker" not in box.load_db()
+    assert view["group"]["name"] == "w_trip" and view["group"]["tab"] == "chat", "in the new group, on its conversation"
+
+
+def test_a_group_the_platform_refuses_brings_the_face_back_with_the_reason(box, monkeypatch):
+    ref = _ordered(box, monkeypatch)
+    _echo(box, failed={"platform": "telegram", "ref": ref, "reason": "Telegram refused to create it"})
+    view = box.view_data()
+    assert view.get("active_chat") is None and view["new_chat"]["mode"] == "group"
+    assert view["new_chat"]["creating"] == {"ref": ref, "state": "failed", "reason": "Telegram refused to create it"}
+    again = box.apply_action("show_view", {"new": "group"})
+    assert again["new_chat"]["creating"] is None, "opened anew, the face carries no order of before"
+
+
+def test_an_echo_that_is_not_this_faces_order_opens_nothing(box, monkeypatch):
+    _ordered(box, monkeypatch)
+    _echo(box, chats={"platform": "telegram", "chats": [{"chatId": "-100888", "name": "w_other", "kind": "group", "ts": 9, "ref": "r-else"}]})
+    assert box.load_db().get("active_chat") is None and box.view_data()["new_chat"] is not None
+    box.apply_action("show_view", {"new": ""})          # he left the face before the echo
+    r = box.apply_action("create_group", {"platform": "telegram", "name": "w_voice", "members": ["c1"]})
+    _echo(box, chats={"platform": "telegram", "chats": [{"chatId": "-100999", "name": "w_voice", "kind": "group", "ts": 9, "ref": r["result"]["ref"]}]})
+    assert box.load_db().get("active_chat") is None, "a group made by voice opens nothing by itself"
+
+
+def test_the_last_person_the_platform_takes_is_accepted_and_one_more_is_refused(box, monkeypatch):
+    """The declared limit counts him: with a limit of three, two people are a group of three (accepted) and three
+    are four (refused) — the number the face withholds «Crear» at."""
+    from widgets.mensajeria.actions import groups
+    from widgets.messages import abilities
+    real = abilities.of("telegram")
+    monkeypatch.setattr(abilities, "of", lambda platform: {**real, "group": {**real["group"], "max_members": 3}})
+    monkeypatch.setattr(groups, "_resolve_members", lambda platform, members, payload: (
+        [{"to": f"@w_{m}", "chatId": "", "name": str(m), "contactId": str(m)} for m in members], []))
+    ok = box.apply_action("create_group", {"platform": "telegram", "name": "w_three", "members": ["c1", "c2"]})
+    no = box.apply_action("create_group", {"platform": "telegram", "name": "w_four", "members": ["c1", "c2", "c3"]})
+    assert ok["ok"] is True and no["ok"] is False and no["error"] == "too_many_members" and (no["max"], no["would_be"]) == (3, 4)

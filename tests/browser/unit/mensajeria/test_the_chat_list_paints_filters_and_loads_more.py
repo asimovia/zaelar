@@ -194,8 +194,17 @@ def test_a_new_group_is_made_where_all_the_chosen_can_be_and_whoever_cannot_is_n
     page.locator(".mxnewgo").click()
     page.wait_for_function("window.__calls.some(c => c[0] === 'create_group')")
     calls = page.evaluate("window.__calls")
-    assert ["create_group", {"platform": "telegram", "name": "Viaje", "members": ["c1", "c2"]}] in calls, "the people by their ids"
-    page.wait_for_function("window.__calls.some(c => c[0] === 'show_view' && c[1].new === '')")
+    assert ["create_group", {"platform": "telegram", "name": "Viaje", "members": ["c1", "c2"], "_open": True}] in calls, "the people by their ids"
+    assert not [c for c in calls if c[0] == "show_view"], "he stays on the face until the platform answers"
+    # asked of the platform: he waits here; refused: the face is as he left it, with the reason
+    face = data["new_chat"]
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "queued", "reason": ""}}})
+    waiting = page.evaluate("() => [document.querySelector('.mxnewgo').textContent, document.querySelector('.mxnewgo').disabled]")
+    assert waiting == ["Creando el grupo…", True], waiting
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "failed", "reason": "Telegram refused to create it"}}})
+    back = _seen_group(page)
+    assert back["warn"] == ["Telegram refused to create it"] and back["chips"] == ["Ana", "Luis"] and back["ready"], f"his ticks and the reason: {back}"
+    assert page.locator(".mxnewname").input_value() == "Viaje"
 
 
 def test_a_file_attached_in_a_conversation_rides_in_its_draft(page):

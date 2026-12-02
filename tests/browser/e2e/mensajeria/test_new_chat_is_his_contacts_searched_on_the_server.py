@@ -173,8 +173,21 @@ def test_a_new_group_is_the_people_ticked_created_by_the_declared_act(contacts, 
             await pg.screenshot(path=os.path.join(os.environ["ZAELAR_SHOTS"], f"newgroup-{width}.png"))
         await pg.evaluate("() => document.querySelector('.mxnewgo').click()")
         await pg.wait_for_timeout(400)
-        out["after"] = {"picker": data.load_db().get("picker"), "orders": data.load_db().get("pending_group") or [],
-                        "face": await pg.evaluate("() => !!document.querySelector('.mxnewhd')")}
+        orders = data.load_db().get("pending_group") or []
+        out["waiting"] = await pg.evaluate("() => [(document.querySelector('.mxnewgo') || {}).textContent, !!document.querySelector('.mxnewhd')]")
+        # the platform's echo of that order, through the owner's real applier: he lands IN the new group
+        from widgets.mensajeria import owner
+        o = owner._Owner.__new__(owner._Owner)
+        o._chats_sub = object()
+        o._drain = lambda sub: [{"platform": "telegram", "chats": [{"chatId": "-100777", "name": "Lighthouse trip", "kind": "group",
+                                                                    "ts": 2_000_000_000, "ref": orders[0]["ref"]}]}]
+        o._apply_chats()
+        await pg.evaluate("() => window.__draw()")
+        await pg.wait_for_timeout(200)
+        out["after"] = {"picker": data.load_db().get("picker"), "orders": orders, "active": data.load_db().get("active_chat"),
+                        "face": await pg.evaluate("() => !!document.querySelector('.mxnewhd')"),
+                        "header": await pg.evaluate("() => (document.querySelector('.thdname') || {}).textContent"),
+                        "composer": await pg.evaluate("() => !!document.querySelector('.mxcmp textarea, .mxpill textarea')")}
         return out
 
     out, acts = _run(steps, width, height)
@@ -182,7 +195,10 @@ def test_a_new_group_is_the_people_ticked_created_by_the_declared_act(contacts, 
     head = out["head"]
     assert head["chips"] == ["Quinn Ferrer 000", "Tavi Roca 001"] and "Telegram" in head["where"] and head["ready"], head
     assert head["max"].startswith("3 de 200") and not head["small"] and not head["wide"], head
-    assert ("create_group", {"platform": "telegram", "name": "Lighthouse trip", "members": ["c0", "c1"]}) in acts
+    assert ("create_group", {"platform": "telegram", "name": "Lighthouse trip", "members": ["c0", "c1"], "_open": True}) in acts
+    assert out["waiting"] == ["Creando el grupo…", True], "asked of the platform: he waits on the face"
     (order,) = out["after"]["orders"]
     assert order["name"] == "Lighthouse trip" and [m["to"] for m in order["members"]] == ["@w_handle000", "@w_handle001"]
-    assert out["after"]["picker"] is None and not out["after"]["face"], "created: the face is left"
+    after = out["after"]
+    assert after["picker"] is None and not after["face"] and str(after["active"]["chatId"]) == "-100777", after
+    assert after["header"] == "Lighthouse trip" and after["composer"], f"he is IN the new group, its composer ready: {after}"

@@ -15,7 +15,7 @@ import { avatar } from "./inbox.js";
 
 const SEARCH_MS = 250;
 let timer = 0;
-const G = {rows: {}, name: "", platform: ""};          // the group being made: who is ticked, its name, its platform
+const G = {rows: {}, name: "", platform: "", ref: ""};  // the group being made: who is ticked, its name, its platform, its order
 const count = n => { try{ return Number(n).toLocaleString(S.LANG); }catch(_){ return String(n); } };
 const label = p => (PLAT[p] || {}).label || p;
 const chosen = () => Object.values(G.rows);
@@ -75,6 +75,13 @@ function fill(list, f, ctx, again){
 // The head of «Nuevo grupo»: its name, who is in it, where it is made and how many it holds, and what stops «Crear».
 function groupHead(top, data, ctx, repaint){
   top.textContent = "";
+  // The server's word on the order he gave from here: asked of the platform (he waits here, and lands in the group
+  // on its echo), or refused — the face is back as he left it, with the reason.
+  const made = (data.new_chat || {}).creating;
+  if(made && !G.ref) G.ref = made.ref;                  // the card was painted with the order before its answer came back
+  const mine = made && made.ref === G.ref ? made : null;
+  if(G.ref && !mine){ G.rows = {}; G.name = ""; G.platform = ""; G.ref = ""; }       // an order of before, long settled
+  const waiting = !!(mine && mine.state === "queued"), failed = mine && mine.state === "failed" ? (mine.reason || tt("new_failed", null, "No se ha podido")) : "";
   const rows = chosen(), fits = platformsFor();
   if(!fits.includes(G.platform)) G.platform = fits[0] || "";
   const lacking = rows.filter(r => !r.platforms.includes(G.platform));
@@ -101,24 +108,24 @@ function groupHead(top, data, ctx, repaint){
     const no = top.appendChild(el("p", "mxnewwarn", tt("group_lacking", {platform: label(G.platform), names: lacking.map(r => r.name).join(", ")},
       "Sin {platform}: {names}"))); no.setAttribute("role", "alert");
   }
-  const err = top.appendChild(el("p", "mxnewwarn")); err.setAttribute("role", "alert");
-  const go = top.appendChild(el("button", "mxnewgo", tt("group_create", null, "Crear grupo")));
-  const ready = () => !!(G.name.trim() && rows.length && G.platform && !lacking.length && !(max && rows.length + 1 > max));
+  const err = top.appendChild(el("p", "mxnewwarn", failed)); err.setAttribute("role", "alert");
+  const go = top.appendChild(el("button", "mxnewgo", waiting ? tt("group_creating", null, "Creando el grupo…") : tt("group_create", null, "Crear grupo")));
+  // he is one of the group: the count the platform's limit is read against includes him, as the server counts it
+  const ready = () => !!(!waiting && G.name.trim() && rows.length && G.platform && !lacking.length && !(max && rows.length + 1 > max));
   go.disabled = !ready();
   name.oninput = () => { G.name = name.value; go.disabled = !ready(); };
   go.onclick = () => {
     go.disabled = true; err.textContent = "";
-    Promise.resolve(ctx.action("create_group", {platform: G.platform, name: G.name.trim(), members: rows.map(r => r.id)})).then(res => {
+    Promise.resolve(ctx.action("create_group", {platform: G.platform, name: G.name.trim(), members: rows.map(r => r.id), _open: true})).then(res => {
       if(res && res.ok === false){ if(err.isConnected){ err.textContent = res.message || res.error || tt("new_failed", null, "No se ha podido"); go.disabled = false; } return; }
-      G.rows = {}; G.name = ""; G.platform = "";
-      ctx.action("show_view", {new: ""});
+      G.ref = (res && res.result && res.result.ref) || "";      // he waits on this face: its echo lands him in the group
     });
   };
 }
 
 export function newChatPane(pane, data, ctx){
   const f = data.new_chat, group = f.mode === "group";
-  if(!group){ G.rows = {}; G.name = ""; G.platform = ""; }
+  if(!group){ G.rows = {}; G.name = ""; G.platform = ""; G.ref = ""; }
   pane.textContent = "";
   const hd = pane.appendChild(el("div", "mxnewhd"));
   const back = hd.appendChild(el("button", "mxib")); back.appendChild(icon("back"));

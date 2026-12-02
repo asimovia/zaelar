@@ -1900,3 +1900,5 @@ _PACKAGE_CEILINGS["widgets"] += 83       # 2026-12-01 (V2-955 M5c-2c-2, 4.730): 
 _TOTAL_MAX += 83       # same, measured (an address he typed that is no contact, offered to his hand by the platform's declared shape: `abilities.address`, `picker._is_address`, `person._address`)
 _PACKAGE_CEILINGS["nucleo/self"] += 7   # 2026-11-28 (V2-956 T6, 4.735): the live fact `listen_during_media` — his standing choice for the phone's mic while media plays, read through the rules cascade
 _TOTAL_MAX += 7      # same
+_PACKAGE_CEILINGS["widgets"] += 38       # 2026-12-02 (V2-955 M5c-2c-3, 4.730): a group ordered from «Nuevo grupo» lands him IN its conversation on the platform's echo, and a refusal brings the face back with its reason (`mensajeria/picker.py`: `creating`, `created`; the owner's seam `_land_in_created`)
+_TOTAL_MAX += 38       # same, measured

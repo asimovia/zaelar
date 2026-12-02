@@ -101,6 +101,9 @@ def _a_create_group(action, payload) -> dict:
     order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
     from widgets.messages import sent as _sent    # the order's receipt: its outbox row, settled by the connector (V2-919 M3)
     _sent.outbox_open(db, order["ref"], {"platform": platform, "name": name}, order["text"], kind="group")
+    from .. import picker
+    if payload.get("_open") and picker.state(db):     # ordered from «Nuevo grupo»: its echo lands him in the group
+        db["picker"]["creating"] = order["ref"]
     db.setdefault("pending_group", []).append(order)
     _d.store.save(_d.WIDGET_ID, db)
     return {"ok": True, "result": {"platform": platform, "name": name, "members": [m["name"] for m in resolved],

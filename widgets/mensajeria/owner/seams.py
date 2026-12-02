@@ -72,6 +72,19 @@ def _repoint_fresh(ev: dict) -> None:
         logger.info(f"mensajeria: the open conversation did not follow its receipt ({type(e).__name__})")
 
 
+def _land_in_created(platform: str, row: dict) -> None:
+    """The echo of a group he ordered from «Nuevo grupo»: the conversation of that group opens (`picker.created`).
+    Never raises."""
+    try:
+        from widgets.mensajeria import picker
+        with msgstore.mutating():
+            db = msgstore.load()
+            if picker.created(db, platform, row):
+                msgstore.save(db)
+    except Exception as e:  # noqa: BLE001
+        logger.info(f"mensajeria: the new group was not opened on its echo ({type(e).__name__})")
+
+
 def _settle_gone(ref, platform: str, chat_ids) -> None:
     """Cross the chats a connector says are gone off the outbox row of the order `ref`. Never raises."""
     try:
