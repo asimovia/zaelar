@@ -103,7 +103,7 @@
       "payload": {
         "platform": "string ('all' = lista principal | whatsapp | telegram | email)",
         "window_h": "number opcional (horas de la ventana de actividad; 72 = 3 días; 0 = quitar el criterio)",
-        "new": "opcional: 'chat' = abre la lista de sus CONTACTOS para empezar un chat nuevo («nuevo chat»); '' la cierra",
+        "new": "opcional: 'chat' = abre la lista de sus CONTACTOS para empezar un chat nuevo («nuevo chat»); 'group' = la misma lista para elegir a quién meter en un grupo nuevo; '' la cierra",
         "search": "opcional, con la lista de chat nuevo abierta: busca un contacto por su nombre; vacío quita la búsqueda",
         "more": "opcional, con la lista de chat nuevo abierta: true = la página siguiente",
         "kind": "all (chats, todos, todas, conversaciones, everything) | for_you (para ti, para mí, lo mío, dirigidos a mí, for me) | unread (no leídos, sin leer, nuevos) | person (personas, people, contactos) | group (grupos, groups) | channel (canales, channels)"

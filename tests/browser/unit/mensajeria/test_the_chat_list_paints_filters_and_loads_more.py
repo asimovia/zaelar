@@ -144,15 +144,75 @@ def test_new_chat_and_new_group_use_the_same_doors_as_the_voice(page):
     page.locator(".mxrows .mxrow").first.click()
     assert page.evaluate("window.__calls")[-1] == ["open", {"_contactId": "c1"}]
     page.locator(".mxnewgrp").click()
-    assert page.evaluate("window.__calls")[-1] == ["show_view", {"new": ""}]
-    page.evaluate("d => window.__paint(d)", _data(_ROWS))             # the face is left: the list again, on the group form
-    inputs = page.locator(".newform input")
-    inputs.nth(0).fill("Viaje")
-    inputs.nth(1).fill("Ana, Luis")
-    page.locator(".newform .bt-primary").click()
+    assert page.evaluate("window.__calls")[-1] == ["show_view", {"new": "group"}]
+
+
+def _group_face(*rows):
+    return {"mode": "group", "q": "", "total": len(rows), "matched": None, "more": False, "unreachable": 0,
+            "rows": [{"id": i, "name": n, "platforms": list(p), "sub": ""} for i, n, p in rows]}
+
+
+def _seen_group(page):
+    return page.evaluate("""() => ({
+        chips: [...document.querySelectorAll('.mxpickc')].map(c => c.textContent),
+        where: (document.querySelector('.mxnewplat') || {}).textContent || '', choice: !!document.querySelector('button.mxnewplat'),
+        max: (document.querySelector('.mxnewmax') || {}).textContent || '', over: !!document.querySelector('.mxnewmax.over'),
+        warn: [...document.querySelectorAll('.mxnewwarn')].map(w => w.textContent).filter(Boolean),
+        ready: !document.querySelector('.mxnewgo').disabled,
+        ticked: [...document.querySelectorAll('.mxrows .mxrow[aria-checked=true] b')].map(b => b.textContent)})""")
+
+
+def test_a_new_group_is_made_where_all_the_chosen_can_be_and_whoever_cannot_is_named(page):
+    """The platform is DERIVED from what the people ticked share (a choice only when more than one fits), whoever
+    lacks it is named before «Crear», and how many it holds is the platform's declared value (V2-955 M5c-2c-3)."""
+    data = {**_data(_ROWS), "new_chat": _group_face(("c1", "Ana", ["telegram", "whatsapp"]), ("c2", "Luis", ["telegram"]),
+                                                    ("c3", "Mar", ["whatsapp"]), ("c4", "Noa", ["telegram"])),
+            "abilities": {"telegram": {"group": {"max_members": 3}}, "whatsapp": {"group": {"max_members": 1025}}}}
+    _mount_with_upload(page, data)
+    rows = page.locator(".mxrows .mxrow")
+    assert not _seen_group(page)["ready"], "nobody chosen, no name: nothing to create"
+    rows.nth(0).click()
+    one = _seen_group(page)
+    assert one["chips"] == ["Ana"] and one["choice"] and "Telegram" in one["where"] and one["ticked"] == ["Ana"], one
+    page.locator("button.mxnewplat").click()
+    assert "WhatsApp" in _seen_group(page)["where"], "two platforms fit Ana alone: his choice"
+    page.locator(".mxrows .mxrow").nth(1).click()
+    two = _seen_group(page)
+    assert two["chips"] == ["Ana", "Luis"] and not two["choice"] and "Telegram" in two["where"], f"only one fits both: {two}"
+    assert two["max"] == "3 de 3 personas" and not two["over"] and not two["ready"], "a name is still missing"
+    page.locator(".mxnewname").fill("Viaje")
+    assert _seen_group(page)["ready"]
+    page.locator(".mxrows .mxrow").nth(2).click()
+    three = _seen_group(page)
+    assert three["warn"] == ["Sin Telegram: Mar"] and not three["ready"], f"whoever lacks it is named, and it is not created: {three}"
+    page.locator(".mxpickc", has_text="Mar").click()
+    page.locator(".mxrows .mxrow").nth(3).click()
+    over = _seen_group(page)
+    assert over["over"] and over["max"] == "4 de 3 personas" and not over["ready"], f"past what the platform declares it holds: {over}"
+    page.locator(".mxpickc", has_text="Noa").click()
+    assert page.locator(".mxnewname").input_value() == "Viaje", "his typing survives every tick"
+    page.locator(".mxnewgo").click()
     page.wait_for_function("window.__calls.some(c => c[0] === 'create_group')")
-    assert page.evaluate("window.__calls")[-1] == ["create_group", {"platform": "telegram", "name": "Viaje",
-                                                                    "members": ["Ana", "Luis"], "text": "", "files": []}]
+    calls = page.evaluate("window.__calls")
+    assert ["create_group", {"platform": "telegram", "name": "Viaje", "members": ["c1", "c2"], "_open": True}] in calls, "the people by their ids"
+    assert not [c for c in calls if c[0] == "show_view"], "he stays on the face until the platform answers"
+    # asked of the platform: he waits here; refused: the face is as he left it, with the reason
+    face = data["new_chat"]
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "queued", "reason": ""}}})
+    waiting = page.evaluate("() => [document.querySelector('.mxnewgo').textContent, document.querySelector('.mxnewgo').disabled]")
+    assert waiting == ["Creando el grupo…", True], waiting
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "failed", "reason": "Telegram refused to create it"}}})
+    back = _seen_group(page)
+    assert back["warn"] == ["Telegram refused to create it"] and back["chips"] == ["Ana", "Luis"] and back["ready"], f"his ticks and the reason: {back}"
+    assert page.locator(".mxnewname").input_value() == "Viaje"
+    # nothing ever answers: the wait has ONE end, after which he is told and may try again
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "queued", "reason": "", "wait_s": 0.2}}})
+    page.wait_for_function("() => !document.querySelector('.mxnewgo').disabled", timeout=5000)
+    over = _seen_group(page)
+    assert page.evaluate("() => document.querySelector('.mxnewgo').textContent") == "Reintentar"
+    assert len(over["warn"]) == 1 and "no ha confirmado" in over["warn"][0] and over["chips"] == ["Ana", "Luis"], over
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "unconfirmed", "reason": ""}}})
+    assert "no ha confirmado" in _seen_group(page)["warn"][0], "and the server says the same once its own wait has passed"
 
 
 def test_a_file_attached_in_a_conversation_rides_in_its_draft(page):

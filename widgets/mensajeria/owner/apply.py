@@ -116,6 +116,7 @@ class _Apply:
                 for row in ev.get("chats") or []:
                     if isinstance(row, dict) and row.get("ref"):
                         _f._settle(row["ref"], True)
+                        _f._land_in_created(platform, row)       # ordered from «Nuevo grupo»: he lands in it
 
     def _follow_lists(self) -> None:
         """The chat lists follow the platforms on the owner's own beat, not only when the card is read: a chat whose

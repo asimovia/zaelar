@@ -39,6 +39,7 @@ def turn(db: dict, payload: dict) -> bool:
     now = dict(was or {"mode": str(p.get("new") or "chat"), "q": "", "pages": 1, "run": RUN})
     if "new" in p:
         now["mode"] = str(p["new"])
+        now.pop("creating", None)           # the face opened anew: an order of before is not this face's
     if "search" in p:
         q = " ".join(str(p.get("search") or "").split())
         now.update(q=q, pages=1) if q != now.get("q") else None
@@ -56,6 +57,35 @@ def _up(db: dict) -> set:
     known = targets.connected_platforms(db)
     chat = set(_data()._chatlist.LIST_PLATFORMS)
     return chat if known is None else chat & set(known)
+
+
+def creating(db: dict, s: dict) -> dict | None:
+    """The outcome so far of the group he ordered from this face (`create_group` with the caller's `_open`): its
+    order's own outbox row — queued (with how long the wait still is), failed with the reason, or UNCONFIRMED: nothing
+    said it was made within the outbox's own wait (`sent.OUTBOX_STALE_S`, a connector that is down never answers).
+    The wait has an end: he is never left on a face that waits for ever. Done is not a state here: the face is gone."""
+    import time
+    from widgets.messages import sent
+    ref = str((s or {}).get("creating") or "")
+    row = next((r for r in db.get("outbox") or [] if isinstance(r, dict) and r.get("ref") == ref), None) if ref else None
+    if not row:
+        return None
+    state, left = str(row.get("state") or ""), sent.OUTBOX_STALE_S - (time.time() - float(row.get("at") or 0))
+    if state == "queued" and left <= 0:
+        state = "unconfirmed"
+    return {"ref": ref, "state": state, "reason": str(row.get("reason") or ""),
+            **({"wait_s": round(left, 1)} if state == "queued" else {})}
+
+
+def created(db: dict, platform: str, row: dict) -> bool:
+    """The platform's echo of a group ordered from this face: he lands IN it — the conversation open, its composer
+    ready — and the face is left. Only while the face is still the one waiting for that order; True when it opened."""
+    s = state(db)
+    if not s or not row.get("ref") or s.get("creating") != row.get("ref") or row.get("chatId") in (None, ""):
+        return False
+    db.pop("picker", None)
+    db["active_chat"] = {"platform": platform, "chatId": row["chatId"], "tab": "chat"}
+    return True
 
 
 def _is_address(platform: str, text: str) -> bool:
@@ -86,6 +116,7 @@ def face(db: dict) -> dict | None:
     shown = hits[:max(1, int(s.get("pages") or 1)) * PAGE]
     typed = " ".join(str(s.get("q") or "").split())
     return {"mode": s["mode"], "q": s.get("q") or "", "total": len(rows), "matched": len(hits) if q else None,
+            "creating": creating(db, s),      # the group he just ordered from this face: asked, or refused with its reason
             # nobody of his has that name, and what he typed has the SHAPE of an address a connected platform declares:
             # one row per such platform offers to write to it (his hand choosing it names the channel)
             "addresses": [{"platform": p, "address": typed} for p in sorted(up) if typed and not hits and _is_address(p, typed)],

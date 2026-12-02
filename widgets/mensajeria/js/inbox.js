@@ -6,7 +6,7 @@ import { S, PLAT, selectPlatform, tt } from "./state.js";
 import { el } from "./dom.js";
 import { brand, icon } from "./glyph.js";
 import { fmtWhen, displayBody } from "./media.js";
-import { criteriaBar, newForm } from "./chats.js";
+import { criteriaBar } from "./chats.js";
 import { newChatPane } from "./newchat.js";
 
 export const CHAT_PLATFORMS = ["whatsapp", "telegram"];
@@ -165,7 +165,7 @@ function row(c, ctx, open, sel){
 export function listPane(pane, data, ctx, open, paint, selKey){
   if(data.new_chat){            // «Nuevo chat»: his contacts take the list's place (`newchat.js`)
     pane._rows = new Map();
-    return newChatPane(pane, data, ctx, () => { S.newChat = true; S.newMode = "group"; });
+    return newChatPane(pane, data, ctx);
   }
   const keep = pane._rows || new Map();
   pane.textContent = "";
@@ -175,15 +175,6 @@ export function listPane(pane, data, ctx, open, paint, selKey){
     const q = s.appendChild(document.createElement("input"));
     q.placeholder = tt("search_chats", null, "Buscar chats y mensajes"); q.value = S.inboxQuery || ""; q.dataset.keep = "inbox:q";
     q.oninput = () => { S.inboxQuery = q.value; paint(); };
-  }
-  const p = S.platFilter || CHAT_PLATFORMS.find(x => ((data.platforms || {})[x] || {}).status === "connected") || "";
-  if(S.newChat && p){
-    const tabs = pane.appendChild(el("div", "mxtabs")); tabs.style.padding = "8px 12px 0";
-    for(const [mode, key, fb] of [["chat", "new_chat", "Nuevo chat"], ["group", "new_group", "Nuevo grupo"]]){
-      const t = tabs.appendChild(el("button", "mxtab" + ((S.newMode || "chat") === mode ? " on" : ""), tt(key, null, fb)));
-      t.setAttribute("aria-label", t.textContent); t.onclick = () => { S.newMode = mode; paint(); };
-    }
-    pane.appendChild(newForm(p, S.newMode || "chat", ctx, () => { S.newChat = false; S.newMode = null; paint(); }, ((data.abilities || {})[p] || {}).group));
   }
   // His activity window for this platform (`show_view {window_h}`), a chip with ✕ over the SAME list.
   const crit = S.platFilter ? (data.lens_criteria || {})[S.platFilter] : null;

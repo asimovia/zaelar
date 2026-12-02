@@ -150,3 +150,55 @@ def test_the_pen_opens_his_contacts_a_search_asks_once_and_a_row_opens_that_pers
     with capsys.disabled():
         print(f"\nMEASURED «Nuevo chat» at {width} px, 1,000 contacts: tap-to-paint {out['open_ms']:.0f} ms, search-to-paint {out['search_ms']:.0f} ms")
     assert out["open_ms"] < 400 and out["search_ms"] < 400, out
+
+
+@pytest.mark.parametrize("width, height", [(375, 812), (1180, 800)])
+def test_a_new_group_is_the_people_ticked_created_by_the_declared_act(contacts, width, height):
+    """«Nuevo grupo» from the face: two people ticked, a name, «Crear» — the real `create_group` through the server's
+    contract, the people by their directory ids, one order on the group's queue, and the face is left."""
+    async def steps(pg, acts=None, errors=None):
+        await pg.evaluate("() => (document.querySelector('.mxfab') || [...document.querySelectorAll('.mxmark')].find(b => b.title === 'Nuevo chat')).click()")
+        await pg.evaluate(_UNTIL, [".mxrows .mxrow", 50])
+        await pg.evaluate("() => document.querySelector('.mxnewgrp').click()")
+        await pg.wait_for_function("() => (document.querySelector('.mxnewhd b') || {}).textContent === 'Nuevo grupo'")
+        await pg.evaluate("() => { const r = document.querySelectorAll('.mxrows .mxrow'); r[0].click(); }")
+        await pg.evaluate("() => { const r = document.querySelectorAll('.mxrows .mxrow'); r[1].click(); }")
+        await pg.evaluate("() => { const n = document.querySelector('.mxnewname'); n.value = 'Lighthouse trip'; n.dispatchEvent(new Event('input', {bubbles: true})); }")
+        out = {"head": await pg.evaluate("""() => ({chips: [...document.querySelectorAll('.mxpickc')].map(c => c.textContent),
+            where: document.querySelector('.mxnewplat').textContent, max: document.querySelector('.mxnewmax').textContent,
+            ready: !document.querySelector('.mxnewgo').disabled,
+            small: [...document.querySelectorAll('.mxnewtop button, .mxnewtop input, .mxnewhd button')].filter(b => b.getBoundingClientRect().height < 44).map(b => b.className),
+            wide: document.documentElement.scrollWidth > window.innerWidth})""")}
+        if os.environ.get("ZAELAR_SHOTS"):
+            await pg.screenshot(path=os.path.join(os.environ["ZAELAR_SHOTS"], f"newgroup-{width}.png"))
+        await pg.evaluate("() => document.querySelector('.mxnewgo').click()")
+        await pg.wait_for_timeout(400)
+        orders = data.load_db().get("pending_group") or []
+        out["waiting"] = await pg.evaluate("() => [(document.querySelector('.mxnewgo') || {}).textContent, !!document.querySelector('.mxnewhd')]")
+        # the platform's echo of that order, through the owner's real applier: he lands IN the new group
+        from widgets.mensajeria import owner
+        o = owner._Owner.__new__(owner._Owner)
+        o._chats_sub = object()
+        o._drain = lambda sub: [{"platform": "telegram", "chats": [{"chatId": "-100777", "name": "Lighthouse trip", "kind": "group",
+                                                                    "ts": 2_000_000_000, "ref": orders[0]["ref"]}]}]
+        o._apply_chats()
+        await pg.evaluate("() => window.__draw()")
+        await pg.wait_for_timeout(200)
+        out["after"] = {"picker": data.load_db().get("picker"), "orders": orders, "active": data.load_db().get("active_chat"),
+                        "face": await pg.evaluate("() => !!document.querySelector('.mxnewhd')"),
+                        "header": await pg.evaluate("() => (document.querySelector('.thdname') || {}).textContent"),
+                        "composer": await pg.evaluate("() => !!document.querySelector('.mxcmp textarea, .mxpill textarea')")}
+        return out
+
+    out, acts = _run(steps, width, height)
+    assert not out["errors"], out["errors"]
+    head = out["head"]
+    assert head["chips"] == ["Quinn Ferrer 000", "Tavi Roca 001"] and "Telegram" in head["where"] and head["ready"], head
+    assert head["max"].startswith("3 de 200") and not head["small"] and not head["wide"], head
+    assert ("create_group", {"platform": "telegram", "name": "Lighthouse trip", "members": ["c0", "c1"], "_open": True}) in acts
+    assert out["waiting"] == ["Creando el grupo…", True], "asked of the platform: he waits on the face"
+    (order,) = out["after"]["orders"]
+    assert order["name"] == "Lighthouse trip" and [m["to"] for m in order["members"]] == ["@w_handle000", "@w_handle001"]
+    after = out["after"]
+    assert after["picker"] is None and not after["face"] and str(after["active"]["chatId"]) == "-100777", after
+    assert after["header"] == "Lighthouse trip" and after["composer"], f"he is IN the new group, its composer ready: {after}"

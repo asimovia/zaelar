@@ -92,12 +92,6 @@ export const READING_CSS = `  /* V2-680 retired .mdsubj/.mdmeta/.mdfrom/.mdwhen/
     background:rgba(0,0,0,.55);color:#fff;font-size:11px;line-height:20px}
   .hb-msg .attbtn.busy{opacity:.5}
   .hb-msg .cxtag svg{vertical-align:-2px}
-  .hb-msg .newform{display:flex;flex-direction:column;gap:6px;border:1px solid var(--hb-line,#e3e8f0);
-    border-radius:10px;padding:10px;margin:0 0 8px}
-  .hb-msg .newform input,.hb-msg .newform textarea{box-sizing:border-box;width:100%;border:1px solid var(--hb-line,#e3e8f0);
-    border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;background:var(--hb-bg,#fff);color:var(--hb-ink,#26313d)}
-  .hb-msg .newform .row{display:flex;gap:6px;justify-content:flex-end;align-items:center}
-  .hb-msg .newerr{color:var(--hb-risk,#e5484d);font-size:12px}
   /* The reply / reply-all selector, ABOVE the box (email only — the other platforms have no second
      recipient to include). A segmented control, the same .seg language the settings panel already uses. */
   .hb-msg .composetop{display:flex;align-items:center;gap:9px;margin-bottom:7px;flex-wrap:wrap}
