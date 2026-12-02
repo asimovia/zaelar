@@ -18,6 +18,8 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         return _the_list(action, p)
     if action == "add_reminder":
         return action, _the_notice(p)
+    if action == "update_task":
+        p = _the_task_change(p)
     if action == "update_meeting" and any(str(p.get(k) or "").strip() for k in edit.TIME_KEYS):
         action = "move_meeting"
     for k in ("startTime", "newTime", "endTime", "newEndTime"):     # the act's own fields
@@ -43,6 +45,19 @@ def _the_list(action: str, p: dict) -> tuple[str, dict]:
         return action, p
     p["listId"] = lst["id"]
     return ("clear_list" if action == "delete_list" and lst["id"] == task_read.GENERAL else action), p
+
+
+def _the_task_change(p: dict) -> dict:
+    """What an `update_task` owes is what it CHANGED, as the row keeps it: its hour by the act's own reader, its status
+    in the row's two words, the list it moved to by its id (the day is resolved below, as every act's). A change the
+    call does not carry owes nothing — its key is left out of the clause."""
+    from . import data, task_read, tasklists
+    raw = str(p.get("time") or p.get("startTime") or p.get("at") or "").strip()
+    p["time"] = _resolve_time(raw) if raw else ""
+    p["status"] = tasklists.status_of(p.get("status"), "")
+    moved = p.get("newList") or p.get("new_list") or p.get("toList")
+    dest = task_read.pick_list(data.load_db(), moved)[0] if str(moved or "").strip() else None
+    return {**p, **({"newListId": dest["id"]} if dest else {})}
 
 
 def _the_notice(p: dict) -> dict:

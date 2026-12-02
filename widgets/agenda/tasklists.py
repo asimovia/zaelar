@@ -128,6 +128,13 @@ def _add_list(p: dict, db: dict) -> dict:
 _GONE = ("delete_task", "drop")
 
 
+def status_of(raw, kept: str) -> str:
+    """The row's status his word names (done / todo); a word that names neither, or none, keeps what it had."""
+    st = _task_read._norm(raw)
+    return ("done" if ("hech" in st or "done" in st or "complet" in st)
+            else "todo" if ("pend" in st or "todo" in st or "sin" in st) else kept) if st else kept
+
+
 def read_back(act: str, res: dict, saved: dict) -> dict:
     """An act's answer read back from the SAVED store: its list as it now stands (`list_items`, numbered as the screen
     numbers them), and refused when the store does not show what the act claims — a task added or changed missing
@@ -251,11 +258,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
                 if not dest:
                     return {"ok": False, "error": why}
                 t["listId"] = dest["id"]
-            st = _task_read._norm(p.get("status"))
-            if st:
-                t["status"] = ("done" if ("hech" in st or "done" in st or "complet" in st)
-                               else "todo" if ("pend" in st or "todo" in st or "sin" in st)
-                               else t.get("status", "todo"))
+            t["status"] = status_of(p.get("status"), t.get("status", "todo"))
             _task_read._details(t, p)
         return {"ok": True, "task": t["id"], "list": str(t.get("listId") or _task_read.GENERAL)}
 

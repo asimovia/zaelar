@@ -56,6 +56,35 @@ def test_a_task_with_a_day_and_an_hour_reads_them_back(ag):
     assert not {"date", "time"} & set(next(i for i in plain["list_items"] if i["title"] == "w_milk")), plain
 
 
+def _verdict(payload: dict) -> str:
+    """What the circuit says of an `update_task` with this call: its declared end state, read from the saved store."""
+    from nucleo import circuit
+    from nucleo.circuit import spec
+    dw = spec.render("agenda", "update_task", payload)
+    return str(circuit.receipt_done({"done_when": dw} if dw else None, True, wait_s=0.0).get("done"))
+
+
+@pytest.mark.parametrize("change", [{"date": "2026-12-03", "time": "18:00"}, {"time": "6 de la tarde"}, {"status": "hecha"},
+                                    {"newTitle": "w_loaf"}, {"newList": "w_shop"}],
+                         ids=["its_day_and_hour", "its_hour_in_his_words", "its_status", "its_name", "its_list"])
+def test_an_update_is_verified_by_what_it_changed(ag, change):
+    """`update_task` declared its end state as a rename only (`title~: {newTitle}`): a change of its day, hour, status
+    or list rendered no clause and its receipt said `unverifiable` — «I couldn't confirm the time» over a task that
+    had it. Each change now owes its own field, as the row keeps it (`spec_call`); what the call does not change owes
+    nothing. Disarm: the old declaration → every case but the rename is `unverifiable` again."""
+    ag.apply_action("add_list", {"name": "w_shop"})
+    ag.apply_action("add_task", {"title": "w_bread"})
+    payload = {"task": "w_bread", **change}
+    assert _verdict(payload) != "met", "nothing changed yet"
+    assert ag.apply_action("update_task", payload)["ok"] is True
+    assert _verdict(payload) == "met", (change, _verdict(payload))
+
+
+def test_an_update_that_did_not_land_is_not_said_done(ag):
+    ag.apply_action("add_task", {"title": "w_bread"})
+    assert _verdict({"task": "w_bread", "date": "2026-12-03", "time": "18:00"}) in ("unmet", "started"), "its row has no such day"
+
+
 def test_the_view_never_shadows_the_acts_answer(ag):
     res = ag.apply_action("add_task", {"title": "regar las plantas"})
     keys = list(res)
