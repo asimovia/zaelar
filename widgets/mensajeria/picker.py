@@ -61,10 +61,20 @@ def _up(db: dict) -> set:
 
 def creating(db: dict, s: dict) -> dict | None:
     """The outcome so far of the group he ordered from this face (`create_group` with the caller's `_open`): its
-    order's own outbox row — queued, or failed with the reason. Done is not a state here: the face is gone then."""
+    order's own outbox row — queued (with how long the wait still is), failed with the reason, or UNCONFIRMED: nothing
+    said it was made within the outbox's own wait (`sent.OUTBOX_STALE_S`, a connector that is down never answers).
+    The wait has an end: he is never left on a face that waits for ever. Done is not a state here: the face is gone."""
+    import time
+    from widgets.messages import sent
     ref = str((s or {}).get("creating") or "")
     row = next((r for r in db.get("outbox") or [] if isinstance(r, dict) and r.get("ref") == ref), None) if ref else None
-    return {"ref": ref, "state": str(row.get("state") or ""), "reason": str(row.get("reason") or "")} if row else None
+    if not row:
+        return None
+    state, left = str(row.get("state") or ""), sent.OUTBOX_STALE_S - (time.time() - float(row.get("at") or 0))
+    if state == "queued" and left <= 0:
+        state = "unconfirmed"
+    return {"ref": ref, "state": state, "reason": str(row.get("reason") or ""),
+            **({"wait_s": round(left, 1)} if state == "queued" else {})}
 
 
 def created(db: dict, platform: str, row: dict) -> bool:

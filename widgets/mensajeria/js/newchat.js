@@ -15,7 +15,7 @@ import { avatar } from "./inbox.js";
 
 const SEARCH_MS = 250;
 let timer = 0;
-const G = {rows: {}, name: "", platform: "", ref: ""};  // the group being made: who is ticked, its name, its platform, its order
+const G = {rows: {}, name: "", platform: "", ref: "", gaveUp: "", timer: 0};  // the group being made: who is ticked, its name, its platform, its order
 const count = n => { try{ return Number(n).toLocaleString(S.LANG); }catch(_){ return String(n); } };
 const label = p => (PLAT[p] || {}).label || p;
 const chosen = () => Object.values(G.rows);
@@ -81,7 +81,14 @@ function groupHead(top, data, ctx, repaint){
   if(made && !G.ref) G.ref = made.ref;                  // the card was painted with the order before its answer came back
   const mine = made && made.ref === G.ref ? made : null;
   if(G.ref && !mine){ G.rows = {}; G.name = ""; G.platform = ""; G.ref = ""; }       // an order of before, long settled
-  const waiting = !!(mine && mine.state === "queued"), failed = mine && mine.state === "failed" ? (mine.reason || tt("new_failed", null, "No se ha podido")) : "";
+  // The wait has ONE end (the server's value, `wait_s`): past it nothing confirmed the group — he is told so, with his
+  // ticks, and may try again. It may have been made: that is said, never «it failed».
+  const unsure = !!mine && (mine.state === "unconfirmed" || G.gaveUp === mine.ref);
+  const waiting = !!(mine && mine.state === "queued") && !unsure;
+  clearTimeout(G.timer);
+  if(waiting && mine.wait_s > 0) G.timer = setTimeout(() => { G.gaveUp = mine.ref; if(top.isConnected) repaint(); }, mine.wait_s * 1000);
+  const failed = mine && mine.state === "failed" ? (mine.reason || tt("new_failed", null, "No se ha podido"))
+    : unsure ? tt("group_unconfirmed", {platform: label(G.platform)}, "{platform} no ha confirmado el grupo: puede que se haya creado. Míralo en tu lista antes de reintentar.") : "";
   const rows = chosen(), fits = platformsFor();
   if(!fits.includes(G.platform)) G.platform = fits[0] || "";
   const lacking = rows.filter(r => !r.platforms.includes(G.platform));
@@ -109,13 +116,14 @@ function groupHead(top, data, ctx, repaint){
       "Sin {platform}: {names}"))); no.setAttribute("role", "alert");
   }
   const err = top.appendChild(el("p", "mxnewwarn", failed)); err.setAttribute("role", "alert");
-  const go = top.appendChild(el("button", "mxnewgo", waiting ? tt("group_creating", null, "Creando el grupo…") : tt("group_create", null, "Crear grupo")));
+  const go = top.appendChild(el("button", "mxnewgo", waiting ? tt("group_creating", null, "Creando el grupo…")
+    : unsure ? tt("retry", null, "Reintentar") : tt("group_create", null, "Crear grupo")));
   // he is one of the group: the count the platform's limit is read against includes him, as the server counts it
   const ready = () => !!(!waiting && G.name.trim() && rows.length && G.platform && !lacking.length && !(max && rows.length + 1 > max));
   go.disabled = !ready();
   name.oninput = () => { G.name = name.value; go.disabled = !ready(); };
   go.onclick = () => {
-    go.disabled = true; err.textContent = "";
+    go.disabled = true; err.textContent = ""; G.gaveUp = "";
     Promise.resolve(ctx.action("create_group", {platform: G.platform, name: G.name.trim(), members: rows.map(r => r.id), _open: true})).then(res => {
       if(res && res.ok === false){ if(err.isConnected){ err.textContent = res.message || res.error || tt("new_failed", null, "No se ha podido"); go.disabled = false; } return; }
       G.ref = (res && res.result && res.result.ref) || "";      // he waits on this face: its echo lands him in the group

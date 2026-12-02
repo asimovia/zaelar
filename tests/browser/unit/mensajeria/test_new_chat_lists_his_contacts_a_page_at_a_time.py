@@ -256,7 +256,7 @@ def _ordered(md, monkeypatch):
 def test_the_echo_of_a_group_made_from_the_face_lands_him_in_its_conversation(box, monkeypatch):
     ref = _ordered(box, monkeypatch)
     waiting = box.view_data()["new_chat"]["creating"]
-    assert waiting == {"ref": ref, "state": "queued", "reason": ""}, "he waits on the face, told it was asked"
+    assert (waiting["ref"], waiting["state"]) == (ref, "queued") and 0 < waiting["wait_s"] <= 120, "he waits on the face, told for how long at most"
     _echo(box, chats={"platform": "telegram", "chats": [{"chatId": "-100777", "name": "w_trip", "kind": "group", "ts": 9, "ref": ref}]})
     view = box.view_data()
     assert view["active_chat"]["chatId"] == "-100777" and view["new_chat"] is None and "picker" not in box.load_db()
@@ -271,6 +271,20 @@ def test_a_group_the_platform_refuses_brings_the_face_back_with_the_reason(box, 
     assert view["new_chat"]["creating"] == {"ref": ref, "state": "failed", "reason": "Telegram refused to create it"}
     again = box.apply_action("show_view", {"new": "group"})
     assert again["new_chat"]["creating"] is None, "opened anew, the face carries no order of before"
+
+
+def test_the_wait_for_the_group_has_an_end_and_it_is_said_as_unconfirmed_not_as_failed(box, monkeypatch):
+    """No echo and no refusal ever comes (the connector down, the order lost): past the outbox's own wait the face
+    says nothing confirmed it — a group that may exist is never called a failure — and he is not left waiting."""
+    from widgets.messages import sent
+    ref = _ordered(box, monkeypatch)
+    db = box.load_db()
+    next(r for r in db["outbox"] if r["ref"] == ref)["at"] -= sent.OUTBOX_STALE_S + 1
+    box.store.save(box.WIDGET_ID, db)
+    got = box.view_data()["new_chat"]["creating"]
+    assert got == {"ref": ref, "state": "unconfirmed", "reason": ""}
+    _echo(box, chats={"platform": "telegram", "chats": [{"chatId": "-100777", "name": "w_trip", "kind": "group", "ts": 9, "ref": ref}]})
+    assert box.view_data()["active_chat"]["chatId"] == "-100777", "an echo that comes late still lands him in it"
 
 
 def test_an_echo_that_is_not_this_faces_order_opens_nothing(box, monkeypatch):

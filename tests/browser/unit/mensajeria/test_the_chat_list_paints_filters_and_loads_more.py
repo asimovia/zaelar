@@ -205,6 +205,14 @@ def test_a_new_group_is_made_where_all_the_chosen_can_be_and_whoever_cannot_is_n
     back = _seen_group(page)
     assert back["warn"] == ["Telegram refused to create it"] and back["chips"] == ["Ana", "Luis"] and back["ready"], f"his ticks and the reason: {back}"
     assert page.locator(".mxnewname").input_value() == "Viaje"
+    # nothing ever answers: the wait has ONE end, after which he is told and may try again
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "queued", "reason": "", "wait_s": 0.2}}})
+    page.wait_for_function("() => !document.querySelector('.mxnewgo').disabled", timeout=5000)
+    over = _seen_group(page)
+    assert page.evaluate("() => document.querySelector('.mxnewgo').textContent") == "Reintentar"
+    assert len(over["warn"]) == 1 and "no ha confirmado" in over["warn"][0] and over["chips"] == ["Ana", "Luis"], over
+    page.evaluate("d => window.__paint(d)", {**data, "new_chat": {**face, "creating": {"ref": "r1", "state": "unconfirmed", "reason": ""}}})
+    assert "no ha confirmado" in _seen_group(page)["warn"][0], "and the server says the same once its own wait has passed"
 
 
 def test_a_file_attached_in_a_conversation_rides_in_its_draft(page):
