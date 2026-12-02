@@ -19,8 +19,9 @@ from conversation.ports import ToolSpec
 #: on 2026-11-25 an act is said by its receipt's `done`, a started one never redone (F-A: 1038); a waiting question
 #: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1070, with a 23-letter name); a
 #: search's `answered: false` is pages, not a failure (A1: 1085); 11-27, `offers` and a remark that orders nothing, offered by
-#: `start_task` with `ask` (P2: 1128, measured in a sandbox: unasked work 11 → 7 of 12, asked offers 0 → 2); 12-01, two group acts held (1143); 12-02, the entry decides the reply's language (1191)
-MAX_TOKENS = 1191
+#: `start_task` with `ask` (P2: 1128, measured in a sandbox: unasked work 11 → 7 of 12, asked offers 0 → 2); 12-01, two group acts held (1143); 12-02, the entry decides the reply's language (1191);
+#: 12-02, what else an entry asks goes in the same answer as its stop or close (measured in a sandbox: «stop the music and note down …» ran the second act 0 → 2 of 2)
+MAX_TOKENS = 1227
 
 #: the pack whose STYLE line the model reads: the prompt's own language, whatever the engine's. The engine's pack says the
 #: same in its language, with its own example words («vale, ahora mismo») — and those pulled a reply to an English entry

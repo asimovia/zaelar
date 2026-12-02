@@ -1915,3 +1915,6 @@ _PACKAGE_CEILINGS["widgets"] += 18       # 2026-12-02 (INI-042): the agenda's `u
 _TOTAL_MAX += 18       # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6    # 2026-12-02 (reply language, second half): the entry he just wrote decides the reply's language, entry by entry (`prefix` LANGUAGE), and the model reads the STYLE line of the prompt's own language (`prefix.PROMPT_LANG`), whatever the engine's
 _TOTAL_MAX += 6        # same, measured
+_PACKAGE_CEILINGS["conversation"] += 42   # 2026-12-02 (INI-042, a sentence with two acts; node 13.151): a door that only REPORTS does not end an answer that holds another call (`before_model.Rest`, the look ahead at the same answer), and a stop that came with an act is told — the run goes on, told its stop took (`stop.STOP_TOOK`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 3    # same: the prefix ceiling's own history says its two causes (`prefix.MAX_TOKENS`)
+_TOTAL_MAX += 44       # same, measured
