@@ -538,7 +538,7 @@
         "calendarId": "string — el id del calendario elegido"
       }
     },
-    "update_task": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"title~": "{newTitle}"}},
+    "update_task": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId?}", "title~": "{newTitle?}", "date": "{date?}", "startTime": "{time?}", "status": "{status?}", "listId": "{newListId?}"}},
       "hint": "changes an existing task",
       "direct": true,
       "positional": true,

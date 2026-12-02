@@ -1911,3 +1911,5 @@ _PACKAGE_CEILINGS["widgets"] += 8        # 2026-12-02 (V2-955 M6, 4.736): an act
 _TOTAL_MAX += 8        # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2    # 2026-12-02 (reply language): the reply order names the language of the entry it answers BEFORE its text (`model.ORDERS` `lang`) — an English entry was answered in Spanish
 _TOTAL_MAX += 1        # same, measured
+_PACKAGE_CEILINGS["widgets"] += 18       # 2026-12-02 (INI-042): the agenda's `update_task` owes what it CHANGED, each field as the row keeps it (`agenda/spec_call._the_task_change`, `tasklists.status_of`) — it owed a rename only, and a change of day, hour, status or list read `unverifiable`
+_TOTAL_MAX += 18       # same, measured
