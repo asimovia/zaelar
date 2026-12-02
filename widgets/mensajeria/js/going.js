@@ -1,5 +1,5 @@
 // js/going.js — The place his hand asked for is on screen before the answer (V2-955 M6).
-// ONE queue for the acts that move him (open a conversation, back to the list): one on its road at a time, in his
+// ONE queue for the acts that move him (a conversation, back to the list, a tab of the group, the contacts face): one on its road at a time, in his
 // order, so the server sees them in that order too; an act he superseded before it was sent is never sent. While the
 // queue has anything, the card paints HIS place from what the page was last given (`widget.js` `_panes` reads
 // `S.going`). When it empties, the last answer — the server's own view — is what is painted, and its reason is shown
@@ -32,6 +32,16 @@ export function nav(ctx, place, name, payload){
   ctx.top && ctx.top();                       // a new screen starts at its top, never at the old one's scroll
   shown(++turn);
   if(!busy) pump();
+}
+
+// A tab of the open group, a face of the list: the same door, the place named.
+export const toTab = (ctx, tab) => nav(ctx, {place: "tab", tab}, "open", {tab});
+export const toNew = (ctx, kind) => nav(ctx, {place: "new", kind}, "show_view", {new: kind});
+
+// A search says it is searching only when its rows are slower than the same delay.
+export function searching(box, answer){
+  const t = setTimeout(() => { if(box && box.isConnected){ box.classList.add("busy"); box.setAttribute("aria-busy", "true"); } }, LOADING_AFTER_MS);
+  return Promise.resolve(answer).finally(() => { clearTimeout(t); if(box){ box.classList.remove("busy"); box.removeAttribute("aria-busy"); } });
 }
 
 async function pump(){

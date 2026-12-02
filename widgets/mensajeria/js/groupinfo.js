@@ -13,6 +13,7 @@ import { tt } from "./state.js";
 import { el } from "./dom.js";
 import { icon } from "./glyph.js";
 import { offer } from "./composer.js";
+import { toTab } from "./going.js";
 
 const LINK_WAIT_MS = 45000;           // ONE wait for the platform's answer; past it: «could not read» and a retry
 const HOLD = {};          // per group: what he just changed, until the server's `edit` settles it
@@ -194,7 +195,7 @@ export function infoPane(group, ctx, pane){
   box.dataset.scrollKey = "group:info:" + k;
   const shut = box.appendChild(el("button", "mxib gishut")); shut.appendChild(icon("x"));
   shut.title = tt("close", null, "Cerrar"); shut.setAttribute("aria-label", shut.title);
-  shut.onclick = () => ctx.action("open", {tab: "chat"});
+  shut.onclick = () => toTab(ctx, "chat");
   const top = box.appendChild(el("div", "gitop"));
   const name = held.name || g.name;
   top.appendChild(el("span", "gava gibig", (name || "?").trim().slice(0, 1).toUpperCase()));
@@ -207,7 +208,7 @@ export function infoPane(group, ctx, pane){
   }
   const n = g.members_total == null ? (g.members || []).length : g.members_total;
   const count = top.appendChild(el("button", "gicount", tt("n_members", {n}, "{n} miembros")));
-  count.onclick = () => { ctx.top && ctx.top(); ctx.action("open", {tab: "members"}); };
+  count.onclick = () => toTab(ctx, "members");
   if(held.name != null || held.description != null) top.appendChild(el("p", "gisub", tt("edit_saving", null, "Guardando…")));
   if(held.fail) top.appendChild(el("p", "gisub girisk", held.fail)).setAttribute("role", "alert");
 

@@ -7,6 +7,7 @@ import { el } from "./dom.js";
 import { fmtWhen, mediaBlock } from "./media.js";
 import { icon } from "./glyph.js";
 import { memberActions } from "./groupinfo.js";
+import { searching, toTab } from "./going.js";
 
 // One entry per platform screen: adding a platform's group screen is one entry here.
 const SCREEN = {
@@ -30,7 +31,7 @@ export function groupTabs(group, ctx){
     const n = id === "members" ? (group.members_total == null ? group.members.length : group.members_total)
       : (id === "files" ? group.files.length : 0);
     const b = el("button", "gtab" + (group.tab === id ? " on" : ""), tt("group_tab_" + id, null, label) + (n ? " · " + n : ""));
-    b.onclick = ()=>{ if(group.tab !== id){ ctx.top && ctx.top(); ctx.action("open", {tab: id}); } };
+    b.onclick = ()=>{ if(group.tab !== id) toTab(ctx, id); };
     bar.appendChild(b);
   });
   return bar;
@@ -127,7 +128,8 @@ function paintMembers(body, g, ctx){
 // One act of the face: its answer is the face itself, painted here; the card's own repaint follows with the same rows.
 function ask(body, g, ctx, extra){
   if(!ctx || !ctx.action) return;
-  Promise.resolve(ctx.action("open", {tab: "members", ...extra})).then(res=>{
+  const box = "search" in extra && body.parentNode ? body.parentNode.querySelector(".gsearch") : null;
+  searching(box, ctx.action("open", {tab: "members", ...extra})).then(res=>{
     const gm = res && res.group_members;
     if(gm && body.isConnected && gm.id === g.id) paintMembers(body, {...g, ...gm}, ctx);
   });

@@ -9,6 +9,7 @@ import { fmtWhen, displayBody } from "./media.js";
 import { criteriaBar } from "./chats.js";
 import { newChatPane } from "./newchat.js";
 import { accept, offer } from "./composer.js";
+import { toNew } from "./going.js";
 
 export const CHAT_PLATFORMS = ["whatsapp", "telegram"];
 const KINDS = () => [["all", tt("kind_all", null, "Todos")], ["for_you", tt("kind_for_you", null, "Para ti")], ["unread", tt("kind_unread", null, "No leídos")],
@@ -94,7 +95,7 @@ export function band(data, ctx, paint, two){
   }
   if(two){
     const pen = el("button", "mxmark"); pen.title = tt("new_chat", null, "Nuevo chat"); pen.setAttribute("aria-label", pen.title);
-    pen.appendChild(icon("pen")); pen.onclick = () => ctx.action("show_view", {new: "chat"});
+    pen.appendChild(icon("pen")); pen.onclick = () => toNew(ctx, "chat");
     right.appendChild(pen);
   }
   const more = el("button", "mxmark"); more.title = tt("more", null, "Más"); more.setAttribute("aria-label", more.title);
@@ -212,6 +213,6 @@ export function listPane(pane, data, ctx, open, paint, selKey){
     m.onclick = () => { m.disabled = true; ctx.action("chats_more", {platform: S.platFilter || "all"}); };
   }
   const fab = el("button", "mxfab"); fab.title = tt("new_chat", null, "Nuevo chat"); fab.setAttribute("aria-label", fab.title);
-  fab.appendChild(icon("pen")); fab.onclick = () => ctx.action("show_view", {new: "chat"});
+  fab.appendChild(icon("pen")); fab.onclick = () => toNew(ctx, "chat");
   pane.appendChild(fab);
 }

@@ -203,7 +203,12 @@ function _panes(root, data, ctx){
   const g = S.going || null, at = data.active_chat, toList = !!(g && g.place === "list");
   const there = g && g.conv && at && (g.conv.chats || []).some(h => h.platform === at.platform && String(h.chatId) === String(at.chatId));
   const pend = g && g.conv && !there ? g.conv : null;
-  const late = !!(pend && performance.now() - g.at >= LOADING_AFTER_MS);
+  const slow = !!(g && performance.now() - g.at >= LOADING_AFTER_MS), late = !!(pend && slow);
+  // What he is shown: the last view given, moved to the place he asked for while its answer is on the road — a tab
+  // of the open group (the group comes whole on every tab), a face of the list (its rows, or the frame until they come).
+  if(g && g.place === "tab" && data.group) data = {...data, group: {...data.group, tab: g.tab}};
+  if(g && g.place === "new") data = {...data, new_chat: !g.kind ? null : data.new_chat ? {...data.new_chat, mode: g.kind}
+                                                       : {mode: g.kind, q: "", rows: [], waiting: slow ? "late" : "soon"}};
   const conv = toList ? null : (pend || _conv(data));
   const open = !toList && !!(at || pend);
   root.className = "hb-msg mx" + (two ? " two" : "") + (open ? " open" : "");
