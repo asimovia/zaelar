@@ -333,7 +333,7 @@ def test_the_routing_line_names_the_library_and_survives_the_prompt_trim(sandbox
     from widgets import brief
     man = json.loads((pathlib.Path(yt.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
     seen = brief._purpose(man["whenToUse"])
-    for word in ("HISTORIAL", "CANALES", "LISTAS", "PREFERENCIAS"):
+    for word in ("HISTORY", "CHANNELS", "LISTS", "PREFERENCES"):
         assert word in seen, f"«{word}» no sobrevive al recorte de la línea de enrutado"
 
 

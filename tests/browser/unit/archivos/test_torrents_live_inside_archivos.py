@@ -195,6 +195,6 @@ def test_there_is_one_file_widget():
 def test_the_manifest_draws_the_frontier_with_the_generic_search():
     m = json.loads((ENGINE / "widgets/archivos/manifest.json").read_text(encoding="utf-8"))
     assert "torrent_search" in m["actions"] and "search" in m["whenToUse"]
-    assert "SIEMPRE aquí" in m["whenToUse"], "the frontier «torrent search → here, never search/results» is gone"
+    assert "ALWAYS goes here" in m["whenToUse"], "the frontier «torrent search → here, never search/results» is gone"
     for name, spec in m["actions"].items():
         assert len(spec.get("desc", "")) <= 200, f"{name}: a descriptor over the brief's cut routes nothing"

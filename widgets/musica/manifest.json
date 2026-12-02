@@ -25,7 +25,7 @@
   ],
   "title": "Música",
   "description": "Tu música por voz y a mano, como un reproductor de verdad: la canción que suena ocupa el widget (portada, título, artista, barra de progreso), tu biblioteca guarda listas, favoritas, más escuchadas y recientes, hay cola, aleatorio y repetir, y un buscador de canciones, artistas y álbumes. Conecta tu Spotify o suena gratis desde YouTube-audio.",
-  "whenToUse": "Tema o artista: play+query; lista de X: search; parar: stop_media. Spotify o YouTube-audio. Buscar, listas, cola, aleatorio y repetir. Conectar Spotify es de aquí (nunca authenticate_web).",
+  "whenToUse": "Song or artist: play+query; a list of X: search; stop: stop_media. Spotify or YouTube-audio. Search, lists, queue, shuffle and repeat. Connecting Spotify belongs here (never authenticate_web).",
   "keywords": [
     "música",
     "musica",

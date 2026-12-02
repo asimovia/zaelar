@@ -17,7 +17,7 @@
   "connector_families": ["fotos"],
   "title": "Fotos",
   "description": "Galería de fotos importadas de Google Photos: navega por año, pide una tanda nueva desde el selector de Google y busca por fecha o por la etiqueta que le hayas puesto a un viaje.",
-  "whenToUse": "Cuando el usuario pide VER sus fotos, importar/elegir fotos de Google Photos, o buscar fotos por fecha o por un viaje/etiqueta que ya nombró. FRONTERA: buscar imágenes en internet → `imagenes`; un vídeo → `youtube`.",
+  "whenToUse": "When the user asks to SEE his photos, import/choose photos from Google Photos, or find photos by date or by a trip/tag he already named. BORDER: finding images on the internet → `imagenes`; a video → `youtube`.",
   "keywords": [
     "fotos",
     "mis fotos",

@@ -14,7 +14,7 @@
   "licence": "SUL-1.0",
   "title": "Temporizador / Horno",
   "description": "Cronómetro de cuenta atrás grande y clarísimo. Muestra segundos/minutos restantes, se puede pausar/reanudar/reiniciar desde el widget o por voz.",
-  "whenToUse": "Cuando el usuario pide un temporizador, cronómetro, cuenta atrás, horno, o quiere poner un tiempo en pantalla.",
+  "whenToUse": "When the user asks for a timer, stopwatch, countdown, oven timer, or wants a time on screen.",
   "keywords": [
     "temporizador",
     "cronómetro",

@@ -71,7 +71,10 @@ def test_a_failure_says_whose_it_is():
 
 
 def test_the_orders_declare_their_fields():
-    assert set(ORDERS["reply"]["properties"]) == {"text", "claims", "complete", "later", "offers"}   # later: a promise it did not start; offers: an offer in prose
+    assert set(ORDERS["reply"]["properties"]) == {"lang", "text", "claims", "complete", "later", "offers"}   # later: a promise it did not start; offers: an offer in prose
+    # the language of the entry it answers is named BEFORE the text is written (the model fills a call in its schema's
+    # order): an English entry on an English engine was answered in Spanish 14 times of 16, and 0 of 16 with this
+    assert list(ORDERS["reply"]["properties"])[:2] == ["lang", "text"] and ORDERS["reply"]["required"] == ["lang", "text"]
     assert set(ORDERS["no_reply"]["properties"]) == {"reason", "complete", "not_his"}   # not his ≠ nothing to add (R3-A)
     assert all(t["type"] == "function" for t in tools_for([ToolSpec("search", {"type": "object"})]))
 
