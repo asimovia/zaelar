@@ -51,16 +51,19 @@ _BOOT = """async () => {
   const host = document.getElementById('host');
   window.__ctx = {top(){}, openConnector(){}, state: async () => {}, action: async (n, p) => {
     const r = JSON.parse(await window.__act(n, JSON.stringify(p || {})));
-    if (r && 'inbox' in r) window.__paint(r);          // the host paints with the act's own answer
+    if (window.__second) window.__view().then(v => window.__paint(JSON.parse(v)));   // the desktop's road (`desktop.js`
+    else if (r && 'inbox' in r) window.__paint(r);     // `refreshData`): the answer is not painted, the data is read again
     return r; }};
   window.__paint = d => window.render(host, d, window.__ctx);
   window.__work = () => { const t = performance.now(); let x = 0; for (let i = 0; i < 3e6; i++) x += i % 7; return performance.now() - t; };
-  window.__tap = async ([trigger, done]) => {
-    const T = new Function(trigger), D = new Function('return (' + done + ')');
+  window.__tap = async ([trigger, place, done]) => {            // → [tap → the place he asked for, tap → its content]
+    const T = new Function(trigger), P = new Function('return (' + place + ')'), D = new Function('return (' + done + ')');
     await new Promise(r => requestAnimationFrame(r));
-    const t0 = performance.now(); T();
-    while (performance.now() - t0 < 8000) { await new Promise(r => requestAnimationFrame(r)); if (D()) return performance.now() - t0; }
-    return -1; };
+    const t0 = performance.now(); let at = -1; T();
+    while (performance.now() - t0 < 8000) { await new Promise(r => requestAnimationFrame(r));
+      if (at < 0 && P()) at = performance.now() - t0;
+      if (D()) return [at < 0 ? performance.now() - t0 : at, performance.now() - t0]; }
+    return [at, -1]; };
   window.__scroll = async sel => {
     const box = document.querySelector(sel); if (!box) return null;
     const frames = []; let last = performance.now(); box.scrollTop = box.scrollHeight;
@@ -155,9 +158,9 @@ def acts():
     in_group = [("open", {"platform": TG, "chatId": GROUP})]
     return [
         dict(id="open a conversation, first time on this page (500 messages)", prep=[("close", {})], fresh=True,
-             tap=f"{row('w_Tavi Roca')}.click()", done="(document.querySelector('.thdname')||{}).textContent==='w_Tavi Roca' && document.querySelectorAll('.mxmsgs .mxb').length>0"),
+             tap=f"{row('w_Tavi Roca')}.click()", place="(document.querySelector('.thdname')||{}).textContent==='w_Tavi Roca'", done="(document.querySelector('.thdname')||{}).textContent==='w_Tavi Roca' && document.querySelectorAll('.mxmsgs .mxb').length>0"),
         dict(id="open that conversation again (the page has seen it)", prep=[("close", {})],
-             tap=f"{row('w_Tavi Roca')}.click()", done="(document.querySelector('.thdname')||{}).textContent==='w_Tavi Roca' && document.querySelectorAll('.mxmsgs .mxb').length>0"),
+             tap=f"{row('w_Tavi Roca')}.click()", place="(document.querySelector('.thdname')||{}).textContent==='w_Tavi Roca'", done="(document.querySelector('.thdname')||{}).textContent==='w_Tavi Roca' && document.querySelectorAll('.mxmsgs .mxb').length>0"),
         dict(id="open a group", prep=[("close", {})],
              tap=f"{row('w_Lighthouse trip')}.click()", done="(document.querySelector('.thdname')||{}).textContent==='w_Lighthouse trip'"),
         dict(id="back to the list", prep=open_person,
@@ -251,6 +254,15 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
             await pg.goto("http://zaelar.test/")
             await widget_client.mount(pg, "mensajeria")
             await pg.expose_function("__act", act)
+
+            async def view():
+                if state["latency"]:
+                    await asyncio.sleep(state["latency"] / 1000)
+                out = json.dumps(data.view_data(), default=str)
+                if state["latency"]:
+                    await asyncio.sleep(state["latency"] / 1000)
+                return out
+            await pg.expose_function("__view", view)
             await pg.evaluate(_BOOT)
             cdp = await pg.context.new_cdp_session(pg)
             if throttle:
@@ -285,14 +297,16 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
                     await pg.evaluate(a["before"])
                 await pg.wait_for_timeout(30)
 
-            async def series(a, n, latency):
+            async def series(a, n, latency, second=False):
                 state["latency"] = latency
-                times, server = [], []
+                times, places, server = [], [], []
                 for i in range(WARMUPS + n):
                     await scene(a)
+                    await pg.evaluate("s => { window.__second = s; }", second)
                     state["server"] = []
+                    at = -1
                     try:
-                        ms = await pg.evaluate("a => window.__tap(a)", [a["tap"], a["done"]])
+                        at, ms = await pg.evaluate("a => window.__tap(a)", [a["tap"], a.get("place") or a["done"], a["done"]])
                     except Exception as e:  # noqa: BLE001 — a control that is not there: said for that act, the rest go on
                         seen = await pg.evaluate("() => { const w = document.querySelector('.hb-msg'); const b = document.querySelector('.mxbar');"
                                                  " return (w ? w.className : 'no widget') + ' | bar: ' + (b ? [...b.children].map(c => c.className).join(',') : 'none'); }")
@@ -302,13 +316,16 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
                         await pg.evaluate(a["after"])
                     if i >= WARMUPS:
                         times.append(ms - a.get("debounce", 0) if ms >= 0 else ms)
+                        places.append(at - a.get("debounce", 0) if at >= 0 else at)
                         tot = {}
                         for part in state["server"]:
                             for k, v in part.items():
                                 tot[k] = tot.get(k, 0.0) + v
                         server.append(tot)
                 state["latency"] = 0.0
-                return times, server
+                await scene(a)                          # the last answers land before the road is changed back
+                await pg.evaluate("() => { window.__second = false; }")
+                return times, places, server
 
             for a in acts():
                 if only and only not in a["id"]:
@@ -316,16 +333,18 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
                 noisy = True
                 for _try in range(3):
                     w0 = await pg.evaluate("() => window.__work()")
-                    times, server = await series(a, runs, 0.0)
+                    times, places, server = await series(a, runs, 0.0)
                     w1 = await pg.evaluate("() => window.__work()")
                     noisy = max(w0, w1) / max(1e-6, min(w0, w1)) > NOISY
                     if not noisy:
                         break
-                row = {"loopback": _stats(times), "noisy": noisy,
+                row = {"loopback": _stats(times), "place": _stats(places), "noisy": noisy,
                        "server": {k: statistics.median([s.get(k, 0.0) for s in server]) for k in ("total", "load", "act", "save", "view")} if server else {}}
                 if lat_runs:
-                    lt, _s = await series(a, lat_runs, float(ADDED_LATENCY_MS))
-                    row["with_latency"] = _stats(lt)
+                    lt, lp, _s = await series(a, lat_runs, float(ADDED_LATENCY_MS))
+                    row["with_latency"], row["place_with_latency"] = _stats(lt), _stats(lp)
+                    st, sp, _s = await series(a, lat_runs, float(ADDED_LATENCY_MS), second=True)
+                    row["second_read"], row["place_second_read"] = _stats(st), _stats(sp)
                 results[a["id"]] = row
 
             # the widget's own first paint, cold, and an incoming message in the open conversation
@@ -375,24 +394,28 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
 
 
 def table(all_results: dict) -> str:
+    """Two moments per act: tap → the PLACE he asked for (the target is on this one) and tap → its CONTENT. With the
+    declared latency, twice: the answer painted as it arrives, and the desktop's road (a second read after the act)."""
     base, thr, small = all_results["account"], all_results.get("account ×%d" % THROTTLE, {}), all_results.get("small", {})
     f = lambda s, k="median": "—" if not s else f"{s[k]:.0f}"   # noqa: E731
-    out = ["| act | median | p90 | server (load · act · save · view) | waits for the server? | +%d ms each way | ×%d CPU median | small store median | |" % (ADDED_LATENCY_MS, THROTTLE),
-           "|---|---|---|---|---|---|---|---|---|"]
+    L = ADDED_LATENCY_MS
+    out = [f"| act | place: median | p90 | content: median | p90 | server (load · act · save · view) | +{L} ms each way: place | content | "
+           f"+{L} ms, a second read: place | content | ×{THROTTLE} CPU place | small store place | |", "|" + "---|" * 13]
     for name, r in base.items():
         if "frames" in r:
             fr = r["frames"]
-            out.append(f"| {name} | frame median {fr['median']:.0f} | p90 {fr['p90']:.0f} | longest {fr['max']:.0f} ms, {fr['over_50ms']} of {fr['n']} over 50 ms | — | — | "
+            out.append(f"| {name} | frame median {fr['median']:.0f} | p90 {fr['p90']:.0f} | longest {fr['max']:.0f} ms | {fr['over_50ms']} of {fr['n']} over 50 ms | — | — | — | — | — | "
                        f"{'longest %.0f' % thr[name]['frames']['max'] if name in thr and 'frames' in thr[name] else '—'} | — | |")
             continue
-        s, lo, la = r.get("server") or {}, r.get("loopback"), r.get("with_latency")
+        s, lo, pl = r.get("server") or {}, r.get("loopback"), r.get("place") or r.get("loopback")
         srv = f"{s.get('total', 0):.0f} ({s.get('load', 0):.0f} · {s.get('act', 0):.0f} · {s.get('save', 0):.0f} · {s.get('view', 0):.0f})" if s else "—"
-        waits = "—" if not (lo and la) else ("yes" if la["median"] - lo["median"] > ADDED_LATENCY_MS else "no")
-        miss = lo and (lo["median"] > TARGET["median"] or lo["p90"] > TARGET["p90"])
-        miss_lat = la and la["median"] > TARGET["median"]
-        flag = " ".join(x for x in ("OVER" if miss else "", "over with latency" if miss_lat and not miss else "", "~noisy" if r.get("noisy") else "") if x)
-        out.append(f"| {name} | {f(lo)} | {f(lo, 'p90')} | {srv} | {waits} | {f(la)} | {f((thr.get(name) or {}).get('loopback'))} | "
-                   f"{f((small.get(name) or {}).get('loopback'))} | {flag} |")
+        pla, sec = r.get("place_with_latency"), r.get("place_second_read")
+        miss = pl and (pl["median"] > TARGET["median"] or pl["p90"] > TARGET["p90"])
+        far = [w for w, x in (("answer", pla), ("second read", sec)) if x and x["median"] > TARGET["median"]]
+        flag = " ".join(x for x in ("OVER" if miss else "", ("place waits: " + ", ".join(far)) if far and not miss else "", "~noisy" if r.get("noisy") else "") if x)
+        t, sm = thr.get(name) or {}, small.get(name) or {}
+        out.append(f"| {name} | {f(pl)} | {f(pl, 'p90')} | {f(lo)} | {f(lo, 'p90')} | {srv} | {f(pla)} | {f(r.get('with_latency'))} | {f(sec)} | {f(r.get('second_read'))} | "
+                   f"{f(t.get('place') or t.get('loopback'))} | {f(sm.get('place') or sm.get('loopback'))} | {flag} |")
     return "\n".join(out)
 
 
