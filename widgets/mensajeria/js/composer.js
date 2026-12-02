@@ -107,6 +107,12 @@ export function editAgain(key, e){
   _draftLocal[key] = e.text || ""; _draftFiles[key] = e.files || []; delete _cache[key]; S.repaint();
 }
 
+// A text put in the box of the NEXT conversation he opens («Enviar a…» from a group's invite link): page memory
+// only. Choosing the chat writes nothing to the store; it is his text — autosave and all — from his first keystroke
+// or his Send, like anything he types. '' withdraws it.
+let _offered = "";
+export function offer(text){ _offered = String(text || ""); S.offering = !!_offered; }
+
 export function composer(data, ctx, active, meta){
   const key = "c:" + active.platform + ":" + active.chatId;     // the open chat's draft, as the server keys it
   const route = routeOf(meta || {}, active);
@@ -148,6 +154,7 @@ export function composer(data, ctx, active, meta){
   }
   const box = pill.appendChild(document.createElement("textarea"));
   box.rows = 1; box.placeholder = tt("message_ph", null, "Mensaje"); box.dataset.keep = "compose:" + key;
+  if(_offered){ _draftLocal[key] = _offered; _offered = ""; S.offering = false; }      // «Enviar a…»: in the box, his to send
   box.value = (key in _draftLocal) ? _draftLocal[key] : String(((data.drafts || {})[key] || {}).text || "");
   const send = bar.appendChild(el("button", "mxgo")); send.title = tt("send", null, "Enviar"); send.setAttribute("aria-label", send.title);
   send.appendChild(icon("send"));

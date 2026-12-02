@@ -171,6 +171,9 @@ export const NEWCHAT_CSS = `
   .hb-msg .mxnewrest{display:block;width:100%;min-height:48px;padding:8px 16px;border:0;background:none;text-align:left;cursor:pointer;
     font-size:13px;color:var(--hb-accent,#3D6FE0)}
   .hb-msg .mxnewtop{padding:0 12px;flex:0 0 auto}
+  .hb-msg .mxoffer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 16px;flex:0 0 auto;
+    background:var(--chip,#eef3f9);color:var(--hb-ink,#0d1622);font-size:14px}
+  .hb-msg .mxoffer .mxib{min-width:44px;min-height:44px}
   .hb-msg .mxnewname{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;font:inherit;font-size:16px;border:0;
     border-bottom:1px solid var(--hb-line,#e3e8f0);background:none;color:var(--hb-ink,#0d1622)}
   .hb-msg .mxpick{margin:8px 0 0}

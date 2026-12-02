@@ -12,6 +12,7 @@
 import { tt } from "./state.js";
 import { el } from "./dom.js";
 import { icon } from "./glyph.js";
+import { offer } from "./composer.js";
 
 const LINK_WAIT_MS = 45000;           // ONE wait for the platform's answer; past it: «could not read» and a retry
 const HOLD = {};          // per group: what he just changed, until the server's `edit` settles it
@@ -157,6 +158,9 @@ function linkBox(sec, g, ctx, pane){
     const row = sec.appendChild(el("div", "girow"));
     const copy = row.appendChild(el("button", "gibtn", tt("copy", null, "Copiar")));
     copy.onclick = () => { try{ navigator.clipboard.writeText(st.link); copy.textContent = tt("copied", null, "Copiado"); }catch(_){} };
+    // «Enviar a…»: the normal send. He chooses the chat in his list; the link waits in that chat's box, written by nobody but him.
+    const to = row.appendChild(el("button", "gibtn", tt("link_send_to", null, "Enviar a…")));
+    to.onclick = () => { offer(st.link); ctx.top && ctx.top(); ctx.action("show_view", {platform: "all"}); };
     if(may(g, "revoke_link")){
       const rv = row.appendChild(el("button", "gibtn red", tt("link_revoke", null, "Revocar…")));
       const payload = {group: g.name, _chatId: g.id, platform: g.platform, revoke_link: true};

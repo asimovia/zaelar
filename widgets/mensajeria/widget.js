@@ -200,7 +200,7 @@ function _panes(root, data, ctx){
   const open = !!(data.active_chat || pend);
   root.className = "hb-msg mx" + (two ? " two" : "") + (open ? " open" : "");
   S.screen = S.settingsOpen ? "settings" : open ? (data.group ? "group" : "thread") : "list";
-  const ls = JSON.stringify([data.inbox, data.platforms, S.platFilter, S.inboxKind, S.searchOpen, S.inboxQuery, conv && conv.key, S.settingsOpen, two, data.new_chat]);
+  const ls = JSON.stringify([data.inbox, data.platforms, S.platFilter, S.inboxKind, S.searchOpen, S.inboxQuery, conv && conv.key, S.settingsOpen, two, data.new_chat, S.offering]);
   if(ls !== mx.ls){
     mx.ls = ls;
     const b = band(data, cx, repaint, two); mx.top.replaceWith(b); mx.top = b;

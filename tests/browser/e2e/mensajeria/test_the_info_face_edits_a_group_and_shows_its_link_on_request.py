@@ -319,3 +319,47 @@ def test_a_link_the_platform_never_answers_ends_in_one_message_and_a_retry(group
     assert out["asks_waiting"] == 1 and out["waiting"]["alerts"] == [], "forty-four seconds of waiting ask nothing more"
     assert out["timed_out"]["alerts"] == ["No se pudo leer el enlace"] and "Reintentar" in out["timed_out"]["buttons"], out["timed_out"]
     assert out["asks_after_retry"] == 2
+
+
+def test_the_link_is_sent_as_his_own_message_and_choosing_the_chat_writes_nothing(group, tmp_path):
+    """«Enviar a…» (V2-955 M5c-2c-4) is the normal send: he chooses a chat of his list and the link waits in that
+    chat's box, written by nobody but him. Choosing the chat writes NOTHING to the store and no view carries the link;
+    from his first keystroke it is his text like any other — the composer's autosave included."""
+    data.apply_action("open", {"platform": TG, "chatId": CID})
+    _members("admin")
+    data.apply_action("open", {"tab": "info"})
+
+    def _stored():
+        return b"".join(f.read_bytes() for f in sorted(tmp_path.rglob("*")) if f.is_file())
+
+    async def steps(pg, acts):
+        await _click(pg, "Ver enlace")
+        link_box.put(TG, CID, SECRET)
+        msgstore.add_chats(TG, {"chats": [{"chatId": CID, "kind": "group", "has_link": True, "link_at": time.time(), "link_error": ""}]})
+        await pg.evaluate("() => window.__draw()")
+        await pg.wait_for_timeout(200)
+        await _click(pg, "Enviar a…")
+        await pg.wait_for_timeout(200)
+        out = {"banner": await pg.evaluate("() => (document.querySelector('.mxoffer span') || {}).textContent || ''"),
+               "listed": await pg.evaluate("() => document.querySelectorAll('.mxrows .mxrow').length")}
+        await pg.evaluate("() => document.querySelector('.mxrows .mxrow').click()")
+        await pg.wait_for_timeout(300)
+        out["box"] = await pg.evaluate("() => (document.querySelector('.mxpill textarea') || {}).value")
+        out["banner_after"] = await pg.evaluate("() => !!document.querySelector('.mxoffer')")
+        out["send_ready"] = await pg.evaluate("() => !document.querySelector('.mxgo').disabled")
+        out["drafts_before"] = len([n for n, _p in acts if n == "draft"])
+        out["stored_before"] = b"secretKey" in _stored()
+        # his first keystroke: from here it is his text, autosave and all
+        await pg.evaluate("() => { const b = document.querySelector('.mxpill textarea'); b.value += ' 👋'; b.dispatchEvent(new Event('input', {bubbles: true})); }")
+        await pg.wait_for_timeout(900)
+        out["drafts_after"] = [p.get("text") for n, p in acts if n == "draft"]
+        out["stored_after"] = b"secretKey" in _stored()
+        return out
+
+    out, acts, _views = _run(steps)
+    assert not out["errors"], out["errors"]
+    assert ("show_view", {"platform": "all"}) in acts and out["banner"] and out["listed"] >= 1, out
+    assert out["box"] == SECRET and out["send_ready"] and not out["banner_after"], f"the link waits in that chat's box: {out}"
+    assert out["drafts_before"] == 0 and out["stored_before"] is False, "choosing the chat wrote nothing to the store"
+    assert out["drafts_after"] and out["drafts_after"][-1].startswith(SECRET), "from his keystroke it is his text: the composer's own autosave"
+    assert out["stored_after"] is True, "…and only then is it in the store (the same reading that found nothing before)"
