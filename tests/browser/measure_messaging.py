@@ -210,10 +210,17 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
     with contextlib.ExitStack() as stack:
         data = build(SIZES[size_name], stack)
         split = Split(data)
-        state = {"latency": 0.0, "server": []}
+        state = {"latency": 0.0, "server": [], "flying": 0}
 
         async def act(name, payload):
             payload = json.loads(payload)
+            state["flying"] += 1
+            try:
+                return await _act(name, payload)
+            finally:
+                state["flying"] -= 1
+
+        async def _act(name, payload):
             if state["latency"]:
                 await asyncio.sleep(state["latency"] / 1000)
 
@@ -257,6 +264,8 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
                     lane._lane.reset(token)
 
             async def scene(a):
+                while state["flying"]:              # an answer still on its road belongs to the run before: it lands first,
+                    await pg.wait_for_timeout(10)   # or it would paint that run's place over this one's
                 for name, payload in a["prep"]:
                     hand(name, payload)
                 if a.get("link"):                   # the link never asked: the row as before his press
@@ -285,7 +294,9 @@ async def measure(size_name: str, runs: int, lat_runs: int, throttle: bool, only
                     try:
                         ms = await pg.evaluate("a => window.__tap(a)", [a["tap"], a["done"]])
                     except Exception as e:  # noqa: BLE001 — a control that is not there: said for that act, the rest go on
-                        broken[a["id"]] = str(e).splitlines()[0][:160]
+                        seen = await pg.evaluate("() => { const w = document.querySelector('.hb-msg'); const b = document.querySelector('.mxbar');"
+                                                 " return (w ? w.className : 'no widget') + ' | bar: ' + (b ? [...b.children].map(c => c.className).join(',') : 'none'); }")
+                        broken[a["id"]] = f"run {i - WARMUPS + 1} of {n}{' (+%d ms)' % latency if latency else ''}: {str(e).splitlines()[0][:120]} — on screen: {seen}"
                         ms = -1
                     if a.get("after"):
                         await pg.evaluate(a["after"])
