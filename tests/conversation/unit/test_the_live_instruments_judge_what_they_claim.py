@@ -128,7 +128,7 @@ def test_the_bench_reads_the_orders_field_and_a_missing_one_counts_against():
     assert asyncio.run(cb.read(_Reads(lambda i: False), "w", "es")) is False
     assert asyncio.run(cb.read(_Reads(lambda i: True), "w", "es")) is True
     assert asyncio.run(cb.read(_Reads(lambda i: None), "w", "es")) is None
-    assert "LANGUAGE: each reply" in cb.prompt("w", "es").prefix and "«w»" in cb.prompt("w", "es").input
+    assert "LANGUAGE: the entry you answer decides" in cb.prompt("w", "es").prefix and "«w»" in cb.prompt("w", "es").input
 
 
 def test_a_provider_that_never_answers_is_infra_never_a_silent_fail():

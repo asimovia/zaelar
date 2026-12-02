@@ -66,12 +66,14 @@ def test_it_says_who_is_who_what_each_read_is_for_and_what_exists_but_is_held():
 
 def test_the_current_prefix_reads_the_operators_language(monkeypatch):
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
-    assert "LANGUAGE: each reply in the language of the person's entries" in prefix.current(CATALOG)
+    assert "LANGUAGE: the entry you answer decides, entry by entry" in prefix.current(CATALOG)
 
 
 def test_the_style_line_is_the_language_packs_own(monkeypatch):
     """How the agent speaks (short, like a person, never reading back a number or a message's text) is the language
-    pack's `speech_style` — DNA the genome owns and a generated language translates — never a sentence of the host."""
+    pack's `speech_style` — DNA the genome owns and a generated language translates — never a sentence of the host.
+    The model reads the pack's line in the PROMPT's language (`prefix.PROMPT_LANG`), whatever the engine's: the Spanish
+    line's own example words pulled a reply to an English entry into Spanish (real model: 13 of 16 → 16 of 16)."""
     import inspect
 
     from i18n import langs
@@ -79,8 +81,9 @@ def test_the_style_line_is_the_language_packs_own(monkeypatch):
     style = langs.words("speech_style", "es")
     assert style and style != langs.words("speech_style", "en")
     lines = dict(line.split(": ", 1) for line in prefix.current(CATALOG).splitlines())
-    assert lines["STYLE"].startswith(style) and "; shape: " in lines["STYLE"]   # the DNA, then the turn's shape (step 6)
-    assert style[:30] not in inspect.getsource(prefix)
+    read = langs.words("speech_style", prefix.PROMPT_LANG)
+    assert lines["STYLE"].startswith(read) and "; shape: " in lines["STYLE"]    # the DNA, then the turn's shape (step 6)
+    assert read[:30] not in inspect.getsource(prefix) and style[:30] not in inspect.getsource(prefix)
 
 
 def test_the_stop_wording_is_declared_data():

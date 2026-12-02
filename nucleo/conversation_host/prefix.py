@@ -19,8 +19,13 @@ from conversation.ports import ToolSpec
 #: on 2026-11-25 an act is said by its receipt's `done`, a started one never redone (F-A: 1038); a waiting question
 #: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1070, with a 23-letter name); a
 #: search's `answered: false` is pages, not a failure (A1: 1085); 11-27, `offers` and a remark that orders nothing, offered by
-#: `start_task` with `ask` (P2: 1128, measured in a sandbox: unasked work 11 → 7 of 12, asked offers 0 → 2); 12-01, two group acts held (1143)
-MAX_TOKENS = 1143
+#: `start_task` with `ask` (P2: 1128, measured in a sandbox: unasked work 11 → 7 of 12, asked offers 0 → 2); 12-01, two group acts held (1143); 12-02, the entry decides the reply's language (1191)
+MAX_TOKENS = 1191
+
+#: the pack whose STYLE line the model reads: the prompt's own language, whatever the engine's. The engine's pack says the
+#: same in its language, with its own example words («vale, ahora mismo») — and those pulled a reply to an English entry
+#: into Spanish (measured: 13 of 16 in English with the engine's line, 16 of 16 with this one; Spanish entries 16 of 16)
+PROMPT_LANG = "en"
 
 #: the only lines a prefix carries, in this order
 #: the state field the prefix names him by (PERSON): HIM does not say it again
@@ -41,8 +46,9 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
         "YOU": f"the assistant{f', named {agent}' if agent else ''} — the name others call you, never the person's; "
                f"speak in the first person",
         "PERSON": f"named {person}" if person else "name not known yet",
-        "LANGUAGE": f"each reply in the language of the person's entries it answers; when that is not clear, {native} "
-                    f"({name})",
+        "LANGUAGE": f"the entry you answer decides, entry by entry: one written in English is answered in English "
+                    f"even after a whole conversation in another language, and the other way round; {native} ({name}) "
+                    f"only for an entry with no words of any language (a name, a number, «ok»)",
         "STYLE": style or "none declared",
         "INPUT": "the entries to answer now, each on its own whatever TIMELINE holds, with its id, channel and "
                  "time; an entry cut off says so; TIMELINE: today, folded, then said (ours as heard) and what ended, "
@@ -123,7 +129,7 @@ def current(catalog: list[ToolSpec]) -> str:
     budget = (genome.genesis().get("conversation") or {}).get("reply_budget") or {}
     from widgets import brief
     return build(catalog, native=spec.native, name=spec.name, agent=snapshot.name(), person=person, held=held_acts(catalog),
-                 budget=budget, style=style_line(str(langs.words("speech_style", spec.code) or "")),
+                 budget=budget, style=style_line(str(langs.words("speech_style", PROMPT_LANG) or "")),
                  widgets=brief.index())
 
 
