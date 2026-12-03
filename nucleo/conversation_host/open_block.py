@@ -113,9 +113,12 @@ def text(now: float | None = None) -> str:
     now = time.time() if now is None else now
     view, live = queue.view(), _live()
     lines, pending_left = [], 0
-    for lane in queue.OWNERS:
+    #: every lane but the conversation's own: an order that outlived its run is in the run's own input and steps —
+    #: listed here too, the model would read it three times and take it for a task to hand on
+    LANES = [o for o in queue.OWNERS if o != queue.CONVERSATION]
+    for lane in LANES:
         lines += [line(r, now, live=live.get(str(r.get("id") or ""))) for r in view[lane]["running"] + view[lane]["waiting"]]
-    for lane in queue.OWNERS:
+    for lane in LANES:
         for i, r in enumerate(view[lane]["pending"], 1):
             if len(lines) < MAX_LINES:
                 lines.append(line(r, now, place=i))

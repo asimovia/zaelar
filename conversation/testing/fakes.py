@@ -89,9 +89,15 @@ class FakeTasks:
     """The host's tasks, by id: records what a button cancelled."""
     cancelled: list = field(default_factory=list)
 
+    orders: list = field(default_factory=list)
+
     def cancel(self, account: str, task_id: str) -> bool:
         self.cancelled.append(task_id)
         return True
+
+    def order(self, account: str, key: str, state: str, **fields) -> None:
+        """The row of an order that outlived its run: (key, state) in the order they came."""
+        self.orders.append((key, state))
 
 
 def evidence(eid: str, entity: str, period: str, metric: str, direction: str, value: float) -> Evidence:

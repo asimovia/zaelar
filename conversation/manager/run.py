@@ -97,7 +97,10 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
           entries=[{k: v for k, v in f.items() if k != "text"}
                    for f in entry_facts(batch.envelopes, _zone(conv, conv.clock.now_ms())[0])])
     try:
-        if content and await before_model.taken(conv, r, batch, content):
+        order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did
+        if order:                               # is read from the book — and its words are the model's, never a door's
+            hold.resume(conv, r, order)
+        if content and not order and await before_model.taken(conv, r, batch, content):
             return                              # his words went to what is open: its door answered, no model
         if any(str(getattr(e.body, "text", "") or "").strip() for e in content) or not content:
             await _steps(conv, r, batch)
@@ -130,6 +133,9 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
 def _checkpoint(conv: "Conversation", r: "Running") -> None:
     if r.interrupt is None:
         return
+    if r.interrupt == "held":                      # his voice held an act: the order goes back, with its row (Q2)
+        hold.give_back(conv, r)
+        raise _Stop()
     if r.interrupt in ("resumed", "superseded") and r.claimed:
         r.interrupt = None                         # asked to stop before its act landed: it landed — the run goes on
         return                                     # to its answer, and what he said meanwhile is the next batch

@@ -94,7 +94,7 @@
       "not": "It does NOT see you: it does not recognise who you are and cannot describe what is in front of it. No frame, no image and no number about your face leaves the device — only the names of the last gestures (yours and the face's answers), for half a minute, so the agent can talk about them. It only runs while the face is shown and the screen is visible."
     },
     "voice": {
-      "what": "Its spoken voice, its volume on each screen, the speaker, the microphone and the power button.",
+      "what": "Its spoken voice, its volume on each screen, the speaker, the microphone and the power button. If you speak while I am doing something you asked for, what was left is not lost: I wait until you finish, do it together with what you just said, without repeating what was already done, and while it waits it shows in your task list, where you can cancel it.",
       "voice": "«Use a male / female voice», «what voices are there?», «louder / quieter / volume 40», «mute» / «speak again», «close the mic», «switch off».",
       "button": "Settings ⚙ ▸ Voice chooses the voice; on the computer the 🔊, the mic and the ⏻ are under the orb; on the phone the mic is in the centre of the bottom bar and, when you mute it, a ⏻ rises over it for five seconds to switch me off. «Stick to my voice» (beside the orb, and Settings ⚙ ▸ Voice recognition, where «Train my voice» learns it again) lets only your learned voice through.",
       "not": "Its volume is its own voice on that screen, never the device's system volume. Once the mic is closed or it is switched off, it cannot hear you: the way back is the button."

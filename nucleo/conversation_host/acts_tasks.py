@@ -108,10 +108,11 @@ def numbered(which) -> dict | None:
     """The task of the queue a `#n` names (also `n`, or its row id): a number names its row for good — open, or ended
     whenever (OPEN lists the ones that ended a moment ago, TIMELINE the rest); None when no task has it (S3: never a
     guess)."""
+    from nucleo import queue
     from nucleo.circuit import ledger
     w = str(which or "").strip().lstrip("#")
     row = (ledger.store().task_by_num(w) or ledger.store().task_get(w)) if w else None
-    return row if row and row.get("owner") else None
+    return row if row and row.get("owner") and row.get("owner") != queue.CONVERSATION else None   # his order: his words
 
 
 def _not_open(which) -> ToolResult:

@@ -39,7 +39,7 @@ def test_an_open_task_past_its_time_is_archived_and_a_running_one_lives_on():
     waiting = queue.add("send", "w_waiting", lives_until=int(now - 1))
     queue.signal(waiting, "start", by="owner")
     queue.signal(waiting, "wait", by="owner", ask="w_which?")
-    running = queue.add("processor", "w_running", lives_until=int(now - 1))
+    running = queue.add("worker", "w_running", lives_until=int(now - 1))     # a lane a session beats: its beat keeps it
     queue.signal(running, "start", by="pulse")
     later = queue.add("worker", "w_later", lives_until=int(now + 600))
     gone = queue.expired(now)

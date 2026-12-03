@@ -94,7 +94,7 @@
       "not": "NO te ve: no reconoce quién eres y no puede describir lo que tiene delante. Ningún fotograma, ninguna imagen y ningún número sobre tu cara sale del dispositivo — solo los nombres de los últimos gestos (los tuyos y las respuestas de la cara), durante medio minuto, para que el agente pueda hablar de ellos. Solo funciona mientras la cara se ve y la pantalla está visible."
     },
     "voice": {
-      "what": "Su voz al hablar, su volumen en cada pantalla, el altavoz, el micrófono y el botón de apagado.",
+      "what": "Su voz al hablar, su volumen en cada pantalla, el altavoz, el micrófono y el botón de apagado. Si hablas mientras estoy haciendo algo que me pediste, lo que faltaba no se pierde: espero a que termines, lo hago junto con lo que acabas de decir, sin repetir lo que ya estaba hecho, y mientras espera aparece en tu lista de tareas, desde donde puedes cancelarlo.",
       "voice": "«Ponte voz de hombre / de mujer», «¿qué voces hay?», «más alto / más bajo / volumen 40», «silencio» / «vuelve a hablar», «cierra el micro», «apágate».",
       "button": "Ajustes ⚙ ▸ Voz elige la voz; en el ordenador el 🔊, el micro y el ⏻ están debajo del orbe; en el móvil el micro está en el centro de la barra de abajo y, al silenciarlo, sale encima un ⏻ cinco segundos para apagarme. «Solo mi voz» (junto al orbe, y Ajustes ⚙ ▸ Reconocimiento de voz, donde «Entrenar mi voz» la aprende otra vez) deja pasar solo tu voz aprendida.",
       "not": "Su volumen es el de su propia voz en esa pantalla, nunca el volumen del sistema del dispositivo. Con el micro cerrado o apagado ya no te oye: para volver, el botón."

@@ -43,6 +43,8 @@ def make(listeners: tuple = (), said: Callable | None = None) -> Callable:
         from nucleo.conversation_host.store import ZaelarStore
         from nucleo.conversation_host.telemetry import ObserverTelemetry
         from nucleo.conversation_host.acts import HostTools
+        from nucleo.conversation_host import tasks as host_tasks
+        host_tasks.subscribe()                           # his cancel of an order's row reaches the conversation
         clock = SystemClock()
         cfg, _problems = config.build()                  # the switch refused a session whose config does not pass
         from nucleo.conversation_host import guards
@@ -54,7 +56,7 @@ def make(listeners: tuple = (), said: Callable | None = None) -> Callable:
                      store=ZaelarStore(_memory.database()), memory=MemoryRead(), clock=clock, mouth=mouth,
                      telemetry=proof.Counting(ObserverTelemetry(listeners), account()), config=cfg, prefix=prefix.current(tools.catalog()),
                      prefs=config.prefs, record=record.MemoryRecord(), owed=NoticesOwed(), stops=HostStops(),
-                     route=HostRoute(), events=HostEvents(),
+                     route=HostRoute(), events=HostEvents(), tasks=host_tasks.HostTasks(),
                      **readers())
         mouth.ack = conv.ack
         conv.recover()

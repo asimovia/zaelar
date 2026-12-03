@@ -1,8 +1,9 @@
 """The pulse's sweep of the queue: what ends an open row that nobody ends (V2-941 plan v2, Q1).
 
 Two readings, one sweep, one writer of the ending (`circuit.settle`, whose `task.ended` cleans what the row left):
-  · its LIFE ran out — `lives_until` past, on a pending or waiting row or one whose receipt is followed (a running one
-    lives by its beat): `cancelled`, with its owner's `ON_EXPIRY` line;
+  · its LIFE ran out — `lives_until` past, on a pending or waiting row, one whose receipt is followed, or a running row
+    of a lane no session beats (`manager`: if the conversation never closes its order, a crash) — a running row of a
+    carried lane lives by its beat: `cancelled`, with its owner's `ON_EXPIRY` line;
   · its CARRIER is gone — a row of a lane a live session carries (`CARRIED`), running or pending, that no session holds
     and no owner waits a turn for, with no sign of life (its beat `heartbeat_at`, its start, its birth, this process's
     boot) within `orphan_after_s`: an ORPHAN. Said once (`queue/orphaned`); ended only while the rule `orphans_end`
@@ -42,8 +43,9 @@ def expired(now: float | None = None, carried: set | None = None) -> list[dict]:
     """End every open row whose life ran out, and — given the ids the live sessions carry — every orphan the rule lets
     end. Returns the rows that ended; an orphan is marked `ORPHANED`."""
     now = time.time() if now is None else now
-    out = [r for lane in _q.view().values()
-           for r in lane[_q.PENDING] + lane[_q.WAITING] + [r for r in lane[_q.RUNNING] if r.get("phase") == _q.FOLLOWING]
+    out = [r for owner, lane in _q.view().items()
+           for r in lane[_q.PENDING] + lane[_q.WAITING] + [r for r in lane[_q.RUNNING] if r.get("phase") == _q.FOLLOWING
+                                                           or owner not in CARRIED]
            if r.get("lives_until") and now >= float(r["lives_until"]) and _ends(
                r, "cancelled", (r.get("progress") or {}).get(_q.ON_EXPIRY) or "expired: its time ran out")]
     return out + (orphans(now, carried) if carried is not None else [])

@@ -302,13 +302,15 @@ class Inbox:
         """Is there a batch of the person's waiting — queued or held, not yet in a run?"""
         return any(r["kind"] in WORDS for _k, r in self.store.view(self.acct).scan(T, ("queued", "held")))
 
-    def drop_pending(self, now: int) -> list[dict]:
+    def drop_pending(self, now: int, ids: tuple | None = None, reason: str = "stopped") -> list[dict]:
         """A stop while a batch waits (held for a voice, or in the collect window): what waits is accounted `silent`
-        (reason `stopped`), as a stop does to a run in course. Returns the rows."""
+        (reason `stopped`), as a stop does to a run in course — or only the entries `ids` (his cancel of a held
+        order's row, reason `cancelled`). Returns the rows."""
         with self.store.tx(self.lease()) as tx:
-            rows = [r for _k, r in tx.scan(T, states=("queued", "held")) if r["kind"] in WORDS]
+            rows = [r for _k, r in tx.scan(T, states=("queued", "held")) if r["kind"] in WORDS
+                    and (ids is None or r["id"] in ids)]
             for r in rows:
-                self._final(tx, r["id"], Outcome.SILENT.value, now, reason="stopped")
+                self._final(tx, r["id"], Outcome.SILENT.value, now, reason=reason)
         return rows
 
     @staticmethod

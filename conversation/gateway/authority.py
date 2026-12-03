@@ -46,3 +46,10 @@ def floor(ctx: RunCtx) -> list[E.Envelope] | None:
     if not content or any(not e.is_user for e in content):
         return None
     return sorted(content, key=lambda e: (e.onset_ms, e.accepted_ms, e.id))
+
+
+def trigger(ctx: RunCtx) -> E.Envelope | None:
+    """The entry an effect of this batch is keyed to: his FIRST whole entry (a cut one he went on from is skipped).
+    A batch given back to the inbox and run again with his newer words keeps it, so its effects keep their ids."""
+    users = [e for e in floor(ctx) or () if whole(e)]
+    return users[0] if users else None

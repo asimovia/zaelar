@@ -220,6 +220,28 @@ seam stands, or the same line goes out as the reply when it did not sound (`cove
 (`Owed.arrived`, their keys in the block's ref): the model's answer published with them in view settles them (`Owed.settle`);
 a free moment still says them as they are.
 
+## An order his voice held is never lost (V2-941 Q2)
+
+An act the gateway refuses because he is speaking (`PERSON_SPEAKING`: his voice opened with words mid-run, or a run
+that acted finds words of his it has not read) ends the run at its checkpoint, and its reply is never written — the
+model never reads the hold as a result. Its batch goes back to the inbox with its requests OPEN, each marked with the
+order's key (`hold.ORDER`, `Book.attach`): his first whole entry (`authority.trigger`), so the same order is the same
+key and its effects keep their ids. The inbox already holds a batch while his voice is open; when it runs again it
+carries the old order and his new words as one batch, and what the order already did comes back as steps read from
+the BOOK (`Gateway.done_for`: the effects of its trigger, indexed in the same write that reserves each one) — never
+from a run's memory, so a restart reads the same, and an act the model repeats is the same effect row, a repeat. Its
+words are the model's, never a door's shortcut.
+
+For him the order is ONE row of the queue's `manager` lane, through the `Tasks` port (`Tasks.order`: `held` when born or
+held again, `start` when its batch runs, its end when the LAST request it marks closes — `ending.close`, the one place:
+answered → done, silent → cancelled, failed → failed). The lane has no gate: its carrier is the inbox. The model's OPEN
+never lists it (the run has it in its input). His cancel of the row drops the order's waiting entries and closes its
+requests (`hold.cancel_order`, reached by `task.ended`); a running row the conversation never closed (a crash) ends by
+its `lives_until` (the conversation's liveness plus the monologue's ceiling). Without the port the order still waits
+and is done: the row is his view, never its life. Only an order with an ACT held becomes a row; a run superseded before
+it asked for any act is requeued as before, with no row. A batch made only of an order's requests held again (the
+monologue's ceiling ran it while he still speaks) is told the hold as it was (`outbox.WHY`), never sent back in a loop.
+
 ## In front of the ear
 
 The host's guards are asked by the ear at every close with words (`Ear.guard`): a closed microphone; our own line

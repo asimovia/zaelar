@@ -264,3 +264,109 @@ async def publish_parked(conv) -> bool:
         if conv.state is MgrState.RUNNING:
             conv.state = MgrState.IDLE
     return True
+
+
+# ── an order his voice held (V2-941 Q2): it goes back to the inbox, keeps a row, and runs again with his words ──────
+
+#: the mark each request of an order that outlived its run carries (`Book.attach`), with the order's key after it
+ORDER = "order:"
+
+
+def holds_order(conv, r) -> bool:
+    """His voice held an act of this run: may its order go back to the inbox, to run again with his words? When it
+    brings a request no order carries yet. A batch made only of an order's requests that is held again — the
+    monologue's ceiling ran it while he still speaks — is told the hold as it was (`outbox.WHY`), never a loop."""
+    marked = _orders(conv, r.requests)
+    return any(req not in marked for req in r.requests)
+
+
+def give_back(conv, r) -> None:
+    """The run ends at its checkpoint and its reply is never written: its batch goes back to the inbox with its
+    requests open, each marked with the order's key — his first whole entry, so the same order is the same row and
+    its effects keep their ids — and the host keeps the order's row (`Tasks.order`, `held`)."""
+    from conversation.manager.ending import _emit
+    key = order_key(r)
+    with conv.book.tx() as b:
+        for req in r.requests:
+            if b.get(req) is not None:
+                b.attach(req, ORDER + key, decided_by="id")
+    conv.inbox.requeue(list(r.batch_ids))
+    r.requeued = True
+    _tasks(conv, key, "held", words=" ".join(_his(r))[:2000], env_ids=tuple(r.batch_ids),
+           lives_ms=conv.cfg.liveness_ms + conv.cfg.monologue_max_ms)
+    _emit(conv, "held", r, waits_for="his_words", order=key)
+
+
+def order_key(r) -> str:
+    from conversation.gateway import authority as A
+    first = A.trigger(r.ctx)
+    return first.id if first is not None else (r.requests[0] if r.requests else r.run_id)
+
+
+def order_of(conv, r) -> str:
+    """The order this batch carries again (one of its requests is marked), or ""."""
+    return next(iter(_orders(conv, r.requests).values()), "")
+
+
+def resume(conv, r, key: str) -> None:
+    """The order runs again: its row starts, and what it already did is read from the BOOK (the effects of its trigger,
+    `done_for`) as steps it took — never redone, a repeat is the same row."""
+    from conversation.gateway import authority as A, dispatch
+    from conversation.ports import ToolCall, ToolResult
+    _tasks(conv, key, "start", lives_ms=conv.cfg.liveness_ms + conv.cfg.monologue_max_ms)
+    first = A.trigger(r.ctx)
+    for i, e in enumerate(conv.gw.done_for(first.id if first is not None else None)):
+        r.inherited.append((ToolCall(f"done_{i}", str(e["tool"]), dict(e["args"] or {})),
+                            ToolResult(dispatch.status_of(e["state"]), data={**{k: v for k, v in e.items() if k not in (
+                                "id", "tool", "args")}, "repeat": True})))
+
+
+def closed(conv, row: dict, to: str, reason: str | None) -> None:
+    """The ONE place an order's row ends: when the last open request it marks closes. Told → `done`; silent (his
+    stop, a cancel, not his) → `cancelled`; failed or recovered (stalled, a provider) → `failed`."""
+    key = next((a[len(ORDER):] for a in row.get("attached") or () if str(a).startswith(ORDER)), "")
+    if not key or any(k == key for k in _orders(conv, None).values()):
+        return
+    end = {"answered": "done", "silent": "cancelled"}.get(to, "failed")
+    _tasks(conv, key, end, why=str(reason or to))
+
+
+def cancel_order(conv, key: str, env_ids: tuple = ()) -> int:
+    """His cancel of an order's row: its entries still waiting are accounted silent and its requests close
+    `cancelled`; a run carrying it now is cancelled at its next checkpoint. Returns how many entries were dropped."""
+    from conversation.manager.ending import close
+    dropped = conv.inbox.drop_pending(conv.clock.now_ms(), ids=tuple(env_ids), reason="cancelled")
+    mine = [req for req, k in _orders(conv, None).items() if k == key]
+    cur = conv.current
+    if cur is not None and set(cur.requests) & set(mine):
+        cur.interrupt = "cancelled"
+        return len(dropped)
+    for req in mine:
+        close(conv, req, "silent", "stopped", None, reason="cancelled")
+    return len(dropped)
+
+
+def _orders(conv, requests) -> dict:
+    """Open requests (of `requests`, or all) → the key of the order each is marked with."""
+    want = None if requests is None else set(requests)
+    out = {}
+    for _k, row in conv.store.view(conv.account).scan("items", ("open",)):
+        if want is not None and row["id"] not in want:
+            continue
+        key = next((a[len(ORDER):] for a in row.get("attached") or () if str(a).startswith(ORDER)), "")
+        if key:
+            out[row["id"]] = key
+    return out
+
+
+def _tasks(conv, key: str, state: str, **kw) -> None:
+    """The host's row of the order, through its port. Without the port the order still waits and is done."""
+    port = getattr(getattr(conv, "tasks", None), "order", None)
+    if port is None:
+        return
+    from conversation import guard
+    try:
+        guard.sync(conv.em, conv.cfg, "tasks", lambda: port(conv.account, key, state, **kw))
+    except Exception as e:  # noqa: BLE001 — the row is his view of the order; its life is the inbox's, said
+        from conversation.manager.ending import _emit
+        _emit(conv, "command", None, command="order_row_unwritten", order=key, state=state, error=repr(e)[:160])
