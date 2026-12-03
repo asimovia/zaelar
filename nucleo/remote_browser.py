@@ -56,16 +56,25 @@ async def _post(path: str, body: dict, timeout: float) -> tuple[int, dict]:
     return r.status_code, data if isinstance(data, dict) else {}
 
 
+async def _renewed(now: float) -> bool:
+    """Is the lease live now — renewed first when less than `RENEW_AT` of it is left and it was used since the last
+    renewal? False when there is none, it lapsed, or the renewal was refused."""
+    if not _lease.get("cdp_url") or now >= float(_lease.get("expires_at") or 0) - 5:
+        return False
+    used_since = float(_lease.get("used_at") or 0) > float(_lease.get("renewed_at") or 0)
+    if float(_lease["expires_at"]) - now >= LEASE_TTL_S * RENEW_AT or not used_since:
+        return True
+    status, data = await _post(RENEW_PATH, {"machine_id": _lease["machine_id"], "ttl_s": LEASE_TTL_S}, 10)
+    if status != 200 or not data.get("ok"):
+        return False
+    _lease.update(expires_at=float(data.get("expires_at") or _lease["expires_at"]), renewed_at=now)
+    return True
+
+
 async def _lease_endpoint() -> str:
     now = time.time()
-    if _lease.get("cdp_url") and now < float(_lease.get("expires_at") or 0) - 5:
-        used_since = float(_lease.get("used_at") or 0) > float(_lease.get("renewed_at") or 0)
-        if float(_lease["expires_at"]) - now >= LEASE_TTL_S * RENEW_AT or not used_since:
-            return _lease["cdp_url"]
-        status, data = await _post(RENEW_PATH, {"machine_id": _lease["machine_id"], "ttl_s": LEASE_TTL_S}, 10)
-        if status == 200 and data.get("ok"):
-            _lease.update(expires_at=float(data.get("expires_at") or _lease["expires_at"]), renewed_at=now)
-            return _lease["cdp_url"]
+    if await _renewed(now):
+        return _lease["cdp_url"]
     status, data = await _post(LEASE_PATH, {"ttl_s": LEASE_TTL_S}, 90)
     if status != 200 or not data.get("ok") or not data.get("cdp_url"):
         raise RemoteBrowserUnavailable(f"remote browser: lease refused ({status} {data.get('error') or 'no_answer'})")
@@ -91,6 +100,21 @@ def touch() -> None:
     """A consumer used the browser: the lease may be renewed at its next check."""
     if _lease:
         _lease["used_at"] = time.time()
+
+
+async def keep() -> None:
+    """A consumer is USING a browser it already holds: the use is noted and the lease renewed when due. A browser in
+    use never asks for an endpoint again, so without this its lease lapsed at its first term with the task running
+    on it. Never leases a new one and never raises: a browser that ended is found by `alive()`."""
+    touch()
+    if _env("ZAELAR_BROWSER_CDP_URL") or not _lease.get("cdp_url"):
+        return
+    try:
+        lock = _locks.setdefault(asyncio.get_running_loop(), asyncio.Lock())
+        async with lock:
+            await _renewed(time.time())
+    except Exception as e:  # noqa: BLE001 — a renewal that could not be asked is retried at the next use
+        logger.debug(f"remote browser: lease not renewed ({type(e).__name__})")
 
 
 async def connect(pw):

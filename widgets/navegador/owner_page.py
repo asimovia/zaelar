@@ -40,7 +40,7 @@ async def _ensure_page():
     not left dead. Lazy Playwright import: if the dependency is missing, only this widget degrades."""
     from nucleo import remote_browser as _remote
     if _remote.is_remote():
-        _remote.touch()
+        await _remote.keep()
         if _o._context is not None and not _remote.alive(_o._browser):   # it ended: its context and tabs went with it
             _o._context = _o._page = _o._browser = None
     if _o._page is not None and not _o._page.is_closed():

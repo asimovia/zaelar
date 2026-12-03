@@ -215,3 +215,31 @@ def test_the_lease_is_reused_renewed_only_when_used_and_a_refusal_is_named(monke
     monkeypatch.setattr(rb, "_post", refuse)
     with pytest.raises(rb.RemoteBrowserUnavailable, match="no_browser"):
         asyncio.run(rb.endpoint())
+
+
+def test_a_browser_in_use_keeps_its_lease_without_asking_for_an_endpoint(monkeypatch):
+    """Measured 2026-12-03 with a leased browser: a worker drove one tab for ten minutes and its browser ended under it
+    at the lease's first term — the renewal was only looked at when somebody asked for an ENDPOINT, and a consumer that
+    already holds its browser never asks again. `keep()` is what a use calls. Disarm: `keep` only touching → red."""
+    monkeypatch.setenv("ZAELAR_BROWSER_LEASE", "1")
+    calls: list = []
+    now = [1000.0]
+    monkeypatch.setattr(rb.time, "time", lambda: now[0])
+
+    async def post(path, body, timeout):
+        calls.append(path)
+        return 200, {"ok": True, "machine_id": "m1", "cdp_url": "http://[fdaa::2]:9223/abc",
+                     "expires_at": now[0] + rb.LEASE_TTL_S}
+
+    monkeypatch.setattr(rb, "_lease", {})
+    monkeypatch.setattr(rb, "_post", post)
+    asyncio.run(rb.endpoint())
+    for _ in range(4):                                  # four terms of use, never another endpoint asked
+        now[0] += rb.LEASE_TTL_S * 0.6
+        asyncio.run(rb.keep())
+        assert rb._lease["expires_at"] > now[0], "the browser in use lost its lease"
+    assert calls == [rb.LEASE_PATH] + [rb.RENEW_PATH] * 4
+    monkeypatch.setattr(rb, "_lease", {})
+    asyncio.run(rb.keep())                              # nothing leased: a use leases nothing by itself
+    assert calls.count(rb.LEASE_PATH) == 1
+
