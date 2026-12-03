@@ -788,6 +788,26 @@
     }
    }
   },
+  "task_pause": {
+   "act": "errand.pause", "done_when": {"door": "task", "reads": "the task row the door re-reads"},
+   "door": "task",
+   "op": "pause",
+   "about": "he pauses ONE task he names by its #number in OPEN («pause task 2») so he can talk about something else — it waits for him, nothing of it is lost — or tells a paused one to go on (go_on true: «go on with 2»). Only when HIS words in this entry name the task (its number, or what it is): a bare «stop»/«para»/«pause» — even right after you talked about a task — is never this, it is the stop",
+   "schema": {
+    "type": "object",
+    "required": [
+     "task"
+    ],
+    "properties": {
+     "task": {
+      "type": "string"
+     },
+     "go_on": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
   "task_priority": {
    "act": "errand.priority", "done_when": {"door": "task", "reads": "the task row the door re-reads"},
    "door": "task",
@@ -927,7 +947,7 @@
   "_comment": "INI-078 segregation S1: what the one decider's acts say about his batch — B a new task, C words to a task already open, D a change to the queue; an act in none of them (or no act) is A, the conversation (`route.class_of`)",
   "B": ["start_task", "build_widget"],
   "C": ["task_say", "reopen_task"],
-  "D": ["stop_task", "task_priority", "task_move"]
+  "D": ["stop_task", "task_priority", "task_move", "task_pause"]
  },
  "task_acts": [
   "start_task",

@@ -798,6 +798,7 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `task_say` | act · task:say | his words to an open task, by its #number in OPEN — several numbers, or all for every task that waits on a question; or to one that ended, by the #number OPEN or TIMELINE gives it — only when they are about what that task DOES; you only hand them over … | `errand.answer` |
 | `task_priority` | act · task:priority | he says a pending task is urgent (urgent true: it goes first in its line) or no longer is (urgent false), by its #number in OPEN | `errand.priority` |
 | `task_move` | act · task:move | he reorders his pending tasks: the task #number goes before another #number, or first, or last | `errand.move` |
+| `task_pause` | act · task:pause | he pauses ONE task his words name — by its #number or what it is (it waits for him, nothing of it lost) — or tells a paused one to go on (`go_on`); a bare «stop»/«para», even right after a task was talked about, is never this | `errand.pause` |
 
 > **Brain Workers:** one worker session per task (`nucleo/workers/`, agent-agnostic backend: Claude Code
 > stream-json today; the `CodeAgent` interface admits Codex and others that resume by id). Three channels: ↓ inject

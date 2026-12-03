@@ -9,7 +9,7 @@ key. Then the tasks that ENDED a moment ago (`queue.recent`, INI-078 #5), by the
 to one («not these, others») reopen the same task. Last, our own last question to him: a bare «yes» answers THAT
 before any task.
 
-The model refers to a task by its `#n` (`task_say`, `task_priority`, `task_move`, `stop_task`); a number that is not
+The model refers to a task by its `#n` (`task_say`, `task_priority`, `task_move`, `task_pause`, `stop_task`); a number that is not
 here fails and gives this block back. Its words: the labels below are protocol for the model, not his language.
 """
 from __future__ import annotations

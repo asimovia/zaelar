@@ -504,6 +504,10 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   the queue's `manager` lane through the `Tasks` port, ended only where its last request closes. This replaces «what is
   conversation is never a task»: an order that ends in its run is still never a row. Why: on 2026-12-03 «mark them all
   done except the police one» was held while he spoke, handed to the model as a refusal, and lost without a word.
+- **His pause of a task is the wait for him (§T, CRIT-T13e, V2-941 Q5):** «pause task 2» (`task_pause`, only with a
+  named task) is a signal of his on its row: the wait for his answer with no question, its live session ending as the
+  host's stop ends one (`ended.PAUSED`); «go on» is `back` and a resume by id. No process is frozen and no second kind of
+  waiting task exists. Why: the operator asked to «pause to keep chatting» without losing the task.
 - **Nothing of ours over what sounds (§1, V24):** owed lines wait behind a producer (music, a video, a document read aloud);
   a reminder or rule of his, or an urgent message of one of his people, pauses it and puts it back; a claim needs its receipt
   (CT18–CT20).
