@@ -36,6 +36,8 @@ _lines: list = []
 KEEP = 3
 #: an echo still arrives this long after our line ended (the room and the provider's lag)
 ECHO_AFTER_S = 2.0
+#: a line WE cut still sounds on his side (device buffers, a car's Bluetooth): this many words past what sounded can echo
+CUT_TAIL_WORDS = 3
 
 
 def said(text: str, at: float | None = None) -> None:
@@ -58,14 +60,16 @@ def _echo(text: str, rose: float) -> bool:
     for line, start, end, heard in reversed(_lines):
         if rose < start or (end is not None and rose > end + ECHO_AFTER_S):
             continue
+        more = []                               # a line we CUT: the words past what sounded, still playing there
         if end is not None and rose > end:      # our line had ENDED: only its TAIL can still echo — the middle of a
             said = str(heard if heard is not None else line).split()   # finished line in his mouth is him quoting us
-            line = " ".join(said[-(len(text.split()) + 2):])
+            more = echo_text.tokens(line)[len(echo_text.tokens(said)):][:CUT_TAIL_WORDS]
+            line = " ".join(said[-(len(text.split()) + 2):] + more)
         if end is not None and rose > end and line.rstrip().endswith("?"):
             continue                        # his answer to our question may repeat it: never an echo
         if text.rstrip().endswith("?") and not line.rstrip().endswith("?"):
             continue                        # a question back on our statement («¿A las cinco?») is his, not its echo
-        if echo_text.contained(text, line):
+        if echo_text.contained(text, line) or (len(echo_text.tokens(text)) == 1 and echo_text.tokens(text)[0] in more):
             return True
     return False
 

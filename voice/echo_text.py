@@ -20,10 +20,11 @@ def tokens(text) -> list[str]:
     return "".join(c.casefold() if c.isalnum() else " " for c in raw).split()
 
 
-def contained(heard, line) -> bool:
+def contained(heard, line, slack: int = 0) -> bool:
     """The heard words are, in order, words of `line` (at least `SHARE` of them, and at least `MIN_WORDS`). The LAST
     heard word may be cut short — a provider's interim writes «La bolsa e» for «La bolsa es»: it matches a word of the
-    line it begins."""
+    line it begins. `slack`: heard words that may be missing whatever their count — an interim over our echo through a
+    car mishears one («tienes toda» for «tienes cuatro»), and with 2–3 heard `SHARE` alone calls that one his."""
     h, s = tokens(heard), tokens(line)
     if len(h) < MIN_WORDS or not s:
         return False
@@ -35,4 +36,4 @@ def contained(heard, line) -> bool:
             j += 1
         if j < len(s):
             found, i = found + 1, j + 1
-    return found >= SHARE * len(h)
+    return found >= min(SHARE * len(h), len(h) - slack)

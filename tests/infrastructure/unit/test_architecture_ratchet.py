@@ -1921,3 +1921,6 @@ _TOTAL_MAX += 44       # same, measured
 _PACKAGE_CEILINGS["connectors"] += 11   # 2026-12-02 (widget i18n): a connector's screen name and «why not» read from pack `ui` (`catalog.label`, `catalog.why_not`) — the video source shelf showed «YouTube (cuenta)» on an English screen
 _PACKAGE_CEILINGS["widgets"] += 11      # same: the search card's source lines and conclusions read from pack `ui` (`widgets.search.*`), not Castilian literals
 _TOTAL_MAX += 22       # same, measured
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # 2026-12-03 V2-956 §2.12 (13.254): after a line we cut, its next words still playing in a car are our echo, even one alone (`guards.CUT_TAIL_WORDS`)
+_PACKAGE_CEILINGS["voice"] += 1                      # same: the barge allows one misheard word of our echo (`echo_text.contained(slack)`)
+_TOTAL_MAX += 5        # same, measured
