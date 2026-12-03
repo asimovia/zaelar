@@ -22,6 +22,17 @@ def _note_screen(key: str, ctx: dict, rec) -> None:
         logger.debug(f"dispatch: no screen origin for {key}: {e!r}")
 
 
+def _unrowed(key: str, request: str, e: Exception) -> None:
+    """A task row that could not be written: the worker runs anyway, and the console's alert says what has no row."""
+    logger.warning(f"dispatch: the task row of {key} was not written ({e!r}) — the worker runs without one")
+    try:
+        from voice.observer import emit
+        emit("alert", f"a task runs without its row: {request[:80]}", role="system",
+             extra={"cat": "task", "kind_diag": "row_not_written", "id": key, "error": repr(e)[:160]})
+    except Exception as e2:  # noqa: BLE001
+        logger.debug(f"dispatch: alert not emitted ({e2!r})")
+
+
 async def run_listener(stop: "asyncio.Event | None" = None) -> None:
     import bus
 
@@ -47,16 +58,10 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             # VISIBLY (`task/blocked`), never silently.
             from nucleo import runstate
             _halted = runstate.blocks_new_work(who="dispatch")   # V2-655: falla CERRADO, ver ese docstring
-            if _halted:
-                try:
-                    from voice.observer import emit
-                    emit("task", "blocked", role="system", text=request[:120],
-                         extra={"id": key, "reason": "el agente está parado (⏻): no se abre trabajo nuevo"})
-                except Exception:
-                    pass
-                _d._close_escalated_flow(ctx, ok=False, status="rejected_halted")
+            if _halted:                         # the portal's own refusal (`refuse_stopped`): one row, one line
+                from nucleo.acts.errand_refusals import refuse_stopped
+                refuse_stopped(request, ctx)
                 _unborn(ctx)
-                logger.info(f"dispatch: escalada RECHAZADA (agente parado): {request[:80]}")
                 continue
             # NOTHING IS FOLDED (INI-078 segregation S2): the model of the conversation decided this is a NEW task, and a
             # new task it is — the one decider. A word table that folded it into a live or a parked one undid that
@@ -129,8 +134,8 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             # Best-effort: a failed store must not lose the worker.
             try:
                 _tasks.opened(rec, ctx)
-            except Exception:  # noqa: BLE001
-                logger.debug("dispatch: no pude registrar la tarea durable", exc_info=True)
+            except Exception as e:  # noqa: BLE001 — W14a: the worker still runs (it carries the order and says its
+                _unrowed(key, request, e)           # end); its row is missing, said where the console shows it
             __import__("nucleo.chat_refs", fromlist=["x"]).opened(rec, ctx)   # V2-862: its box on his chat wall, or why not
             _d._name_errand(rec)          # V2-530 — asynchronous; the sheet is already open under its brief
 

@@ -19,9 +19,14 @@ def notify_soon(text: str, *, key: str, title: str = "zaelar", **voice_kw) -> bo
     from nucleo.pulse import notices
     try:
         task = asyncio.get_running_loop().create_task(notices.notify(title or "zaelar", text, key=key, **voice_kw))
-    except RuntimeError:
-        logger.debug(f"notices: no loop for an out-of-turn line — {text[:80]}")
-        return False
+    except RuntimeError:                # a thread with no loop (a door the manager's act ran in): the server's loop
+        from nucleo import dispatch     # says it — never dropped there (V2-941 Q4b)
+        loop = getattr(dispatch, "_LOOP", None)
+        if loop is None or not loop.is_running():
+            logger.warning(f"notices: no loop for an out-of-turn line — {text[:80]}")
+            return False
+        asyncio.run_coroutine_threadsafe(notices.notify(title or "zaelar", text, key=key, **voice_kw), loop)
+        return True
     _SOON.add(task)
     task.add_done_callback(_SOON.discard)
     return True

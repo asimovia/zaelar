@@ -44,18 +44,8 @@ def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
     plan = {"adopted": [], "back": [], "relaunched": [], "ended": []}
     try:
         plan["adopted"] = adopted()
-        for r in _q._store().queue_rows("send"):     # the old message lane: a message is a worker's task now (T2b)
-            if r.get("state") not in _q.ARCHIVED and _q.signal(str(r["id"]), "cancelled", by="pulse",
-                                                              outcome=SEND_LANE_GONE):
-                plan["ended"].append(str(r["id"]))
-        from nucleo.request import send_receipt
-        for r in _q._store().queue_rows("worker"):
-            if r.get("state") != _q.RUNNING:
-                continue
-            if r.get("phase") == _q.FOLLOWING and send_receipt.follow_again(str(r["id"])):
-                plan.setdefault("followed", []).append(str(r["id"]))   # its act went: its receipt is followed again
-            elif _q.signal(str(r["id"]), "back", by="pulse"):
-                plan["back"].append(str(r["id"]))
+        _per_row(plan, _q._store().queue_rows("send"), _old_send)   # the old message lane: a worker's task now (T2b)
+        _per_row(plan, [r for r in _q._store().queue_rows("worker") if r.get("state") == _q.RUNNING], _put_back)
         pending = [r for r in _q._store().queue_rows("worker") if r.get("state") == _q.PENDING]
         plan["relaunched"] = [str(r["id"]) for r in pending]
         if schedule and pending:
@@ -69,6 +59,30 @@ def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
         logger.info(f"queue at boot: {len(plan['adopted'])} adopted, {len(plan['back'])} back, "
                     f"{len(plan['relaunched'])} relaunched")
     return plan
+
+
+def _per_row(plan: dict, rows: list[dict], step) -> None:
+    """One row's recovery at a time (W8): a row that fails is said with its id and left as it was — a running one is
+    then the sweep's (`queue/sweep`) — and never stops the others'."""
+    for r in rows:
+        try:
+            step(plan, r)
+        except Exception as e:  # noqa: BLE001
+            plan.setdefault("failed", []).append(str(r.get("id") or ""))
+            logger.warning(f"queue: the boot could not take back {r.get('id')} ({e!r}) — the sweep reads it")
+
+
+def _old_send(plan: dict, r: dict) -> None:
+    if r.get("state") not in _q.ARCHIVED and _q.signal(str(r["id"]), "cancelled", by="pulse", outcome=SEND_LANE_GONE):
+        plan["ended"].append(str(r["id"]))
+
+
+def _put_back(plan: dict, r: dict) -> None:
+    from nucleo.request import send_receipt
+    if r.get("phase") == _q.FOLLOWING and send_receipt.follow_again(str(r["id"])):
+        plan.setdefault("followed", []).append(str(r["id"]))   # its act went: its receipt is followed again
+    elif _q.signal(str(r["id"]), "back", by="pulse"):
+        plan["back"].append(str(r["id"]))
 
 
 def _store():

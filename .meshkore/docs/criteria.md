@@ -1146,6 +1146,12 @@ of its ending. The manager keeps the conversation; the row is what both read.
  fast pass fails goes on as its worker. — since 2026-12-03 (V2-941 Q4a) · nodes 13.259 · `nucleo/dispatch/control.py`,
  `nucleo/dispatch/session.py`.
 
+- **CRIT-T13d · An error around a state write is said, and never stops the rest; no end is left untold.** The boot's
+ recovery and the rehydration take their rows one at a time, a failure said with its row; a task row that could not be
+ written raises the console's alert while its worker still runs; the stopped agent's refusal is one door whose line is
+ never dropped for want of a loop, and the reply is told it was not started; an orphan the sweep archives `done` says its done line once. — since 2026-12-03 (V2-941 Q4b) · nodes
+ 13.260 · `nucleo/queue/boot.py`, `nucleo/pulse/rehydrate.py`, `nucleo/dispatch/listener.py`, `nucleo/pulse/workers.py`.
+
 - **CRIT-T16 · A task for later is a task row with its act held, approved now, run then — any act.** An act cleared to
  run (no question, or his yes) whose call carries `run_at` is parked, never run now: ONE door writes a `mode=scheduled`
  row with the act on its artefact (every input resolved: the words written, the person named, his yes given) and ONE

@@ -620,7 +620,8 @@
     "worker_start",
     "task",
     "flow",
-    "route"
+    "route",
+    "alert"
    ],
    "_doc": "At most `lane_width.worker` Brain Workers run at once (2), and of them at most `browser_width` on a site, in the one browser (1) — the queue's lanes (`nucleo/queue/lanes.py`, `config/resources.default.json`). Each is admitted under the memory floor its declared pieces need (`workers/envelope.py`) — held with its reason (`waiting_room`, `waiting_host`, `waiting_voice`) otherwise."
   },
