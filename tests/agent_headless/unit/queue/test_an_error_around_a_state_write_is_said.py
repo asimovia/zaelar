@@ -124,3 +124,15 @@ def test_an_orphan_archived_done_says_its_done_line_once(monkeypatch):
         {"id": "w-2", "title": "w_flat", "state": "failed", sweep.ORPHANED: True}])
     asyncio.run(workers.lives_over(time.time(), lambda g: "w_life", "w_task", lambda g: f"w_orphaned:{g}"))
     assert said == [("w_done:w_tickets", "task:w-1:orphaned"), ("w_orphaned:w_flat", "task:w-2:orphaned")]
+
+
+def test_a_refusals_notice_goes_to_the_wall_only_the_reply_says_it(monkeypatch):
+    """Q4b review: the turn's reply already says the refusal by voice; its out-of-turn notice is the wall's — never a
+    second telling by voice, never a push."""
+    from nucleo.acts import errand_refusals
+    from nucleo.pulse import say_soon
+    got = []
+    monkeypatch.setattr(say_soon, "notify_soon", lambda text, *, key, **kw: got.append((key.split(":")[2], kw)) or True)
+    errand_refusals.refuse_stopped("w_flat")
+    errand_refusals.refuse_engine("w_change the core", "w_no")
+    assert got == [("stopped", {"speak": False, "push_": False}), ("engine", {"speak": False, "push_": False})]

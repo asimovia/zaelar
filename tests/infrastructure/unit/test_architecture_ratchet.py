@@ -1967,3 +1967,5 @@ _PACKAGE_CEILINGS["nucleo/queue"] += 14    # same: the boot takes its rows back 
 _TOTAL_MAX += 44   # same cause, measured
 _PACKAGE_CEILINGS["nucleo/pulse"] += 3     # same, measured on the sandbox: an out-of-turn line raised in a thread with no loop reaches the server's loop (`say_soon.notify_soon`), never dropped
 _TOTAL_MAX += 3    # same
+_PACKAGE_CEILINGS["nucleo/acts"] += 5      # same, its review: a refusal's notice is the wall's only (`errand_refusals.WALL`) — the turn's reply says it by voice
+_TOTAL_MAX += 5    # same
