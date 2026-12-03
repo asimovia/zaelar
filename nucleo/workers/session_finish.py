@@ -66,6 +66,11 @@ def _kept_for_restart(rec) -> bool:
     his = str(getattr(rec, "stop_reason", "") or "") == ended.PAUSED
     try:
         now = time.time()
+        if his and (ledger.store().task_get(uid) or {}).get("state") != "waiting":   # he said go on while it ended:
+            rec.waiting_on, rec.parked = "", True                                       # it comes back now, by id
+            ledger.kept_result(rec)
+            __import__("nucleo.cli.worker_api_resume", fromlist=["x"]).resume_soon(uid, {"paused": True}, src="his_go_on")
+            return True
         if not uid or not ledger.waiting(uid, ledger.USER_ANSWER if his else ledger.WORKER, now=now, quiet=True):
             return False
         kept = {"deadline": int(now + ledger.WORKER_RESUME_AFTER_S), "phase": str(getattr(rec, "phase", "") or "")[:160]}
