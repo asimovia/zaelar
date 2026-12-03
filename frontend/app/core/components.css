@@ -261,9 +261,9 @@
    (report, results, pictures, a card it built) lives in its own card; this box keeps it reachable from the thread
    after that card is closed. Layout-neutral: the host row class (`cw-msg` / `zm-msg`) places it like a bubble.
    States: started (in progress) · done · partial (ended unfinished, what it wrote is kept) · cancelled · gone. */
-.hb-ref{align-self:flex-start;display:flex;align-items:center;gap:var(--sp-3);width:min(100%,340px);max-width:85%;
+.hb-ref{align-self:flex-start;display:flex;align-items:center;gap:var(--sp-3);width:min(100%,400px);max-width:100%;
   padding:var(--sp-3) var(--sp-4);border:1px solid var(--hb-line);border-left:3px solid var(--hb-accent);
-  border-radius:var(--hb-r-m);background:var(--hb-bg-soft);color:var(--hb-ink);font:inherit;text-align:left;
+  border-radius:14px;background:var(--hb-bg-soft);color:var(--hb-ink);font:inherit;text-align:left;
   cursor:pointer;white-space:normal;transition:background var(--hb-t-fast),border-color var(--hb-t-fast)}
 .hb-ref:hover{background:var(--hb-hover);border-color:var(--hb-line-strong)}
 .hb-ref:focus-visible{outline:none;box-shadow:var(--hb-shadow-focus)}

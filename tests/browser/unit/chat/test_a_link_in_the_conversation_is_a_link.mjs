@@ -104,4 +104,10 @@ assert.ok(html("`code`").includes("<code>code</code>"));
 assert.ok(html("- uno\n- dos").includes("<ul>"));
 assert.ok(html("1. uno").includes("<ol>"));
 
+// ── 6. V2-959: a «# Title» line is a heading line, still a <strong>, and still escaped ─────────────────────
+assert.ok(html("## Mañana\n1. uno").includes('<strong class="md-h">Mañana</strong>'));
+{ const out = html("# <img src=x onerror=1>"); assert.ok(out.includes("&lt;img"), out);
+  assert.deepEqual(tagsIn(out).filter(t => !OURS.has(t)), [], out); }
+assert.ok(!html("#hashtag").includes("md-h"), "a hashtag is not a heading");
+
 console.log("ok: a link in the conversation is a link, and nothing else is");
