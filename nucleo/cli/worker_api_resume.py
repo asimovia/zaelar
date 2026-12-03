@@ -25,7 +25,10 @@ def rebrief(row: dict, entry: dict) -> str:
                   "Tell him the outcome in his language, as the agent states it; what it calls uncertain (a booking that MAY "
                   "exist, a cancel that MAY have happened) is said so — never as done or as not done. Then go on."]
         return "\n".join(lines)
-    if str(row.get("waiting_for") or "") == "worker" or not entry:
+    if entry.get("paused"):              # HE paused it, and now said go on (V2-941 Q5)
+        lines.append("He PAUSED this task and has now told you to go on. Continue from where it was — what you produced "
+                     "is on the task; anything he said to it meanwhile reaches you with your first bridge call.")
+    elif str(row.get("waiting_for") or "") == "worker" or not entry:
         lines.append("Your process stopped before finishing; nothing was asked or answered. What you produced so far "
                      "is on the task.")
     else:

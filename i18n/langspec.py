@@ -356,6 +356,7 @@ class LangSpec:
     task_wait_expired: str = ("")
     task_wait_expired_minutes: str = ""   # the same close of a wait shorter than a day (a message's). `{goal}`, `{minutes}`
     task_life_over: str = ("")      # INI-078 #5 — an open task whose `lives_until` passed: archived, said once. `{goal}`
+    task_pause_expired: str = ("")  # V2-941 Q5 — a task he paused and never told to go on, closed at the wait's end. `{goal}` `{days}`
     task_orphaned: str = ("")       # V2-941 Q1 — a task nothing carries any more (its process ended unsignalled): ended, said once. `{goal}`
     voice_lag_notice: str = ("")   # T-30: the voice fell behind real time; background work was paused
     worker_stuck_stop: str = ("")    # the same silence when the restart was already spent: the watchdog only stops it

@@ -118,3 +118,50 @@ def test_the_act_reaches_it_by_its_number(resumed):
     assert out.status == "ok" and out.data == {"task": f"#{num}", "paused": True}
     out = acts_tasks.run("pause", {"task": f"#{num}", "go_on": True})
     assert out.status == "ok" and out.data["paused"] is False and resumed == [(tid, "his_go_on")]
+
+
+def test_a_pause_is_never_taken_for_a_question_and_his_words_leave_it_paused(resumed, monkeypatch):
+    """P1: a pause waits for him but asks nothing. No door lists it as a question (his next words are never its
+    answer, a boot never shows it again as one), OPEN says it is paused by him, and words to it by its number are
+    written on it — it stays paused until his «go on»."""
+    import asyncio
+    from nucleo.conversation_host import open_block
+    from nucleo.switchboard import board
+    tid = _running()
+    control.pause_row(tid)
+    assert all(p.get("key") != tid for p in board.open_processes()), "nothing takes his next words as its answer"
+    assert "PAUSED by him" in open_block.line(ledger.store().task_get(tid), time.time())
+    asyncio.run(control.inject(tid, "w_and_a_balcony", his=True))
+    assert ledger.store().task_get(tid)["state"] == "waiting" and resumed == []
+
+
+def test_a_pause_that_expires_is_closed_saying_it_was_paused_never_that_he_was_asked(resumed, monkeypatch):
+    """P2: the wait's own closing line assumes a question («it waited for your answer»): a pause closes with its own."""
+    import asyncio
+    from nucleo.pulse import notices
+    from nucleo.pulse.loop import OrchestratorLoop
+    from voice.engine.core import langs
+    said = []
+
+    async def notify(title, text, *, key="", **k):
+        said.append(text)
+        return {}
+    monkeypatch.setattr(notices, "notify", notify)
+    tid = _running("w_tickets")
+    control.pause_row(tid)
+    row = ledger.store().task_get(tid)
+    monkeypatch.setattr(ledger, "expired_waits", lambda now=None: [{**row, "days": 7.0, "minutes": 10080}])
+    monkeypatch.setattr(queue, "expired", lambda now, carried=None: [])
+
+    async def _noop(*a, **k):
+        return None
+    asyncio.run(OrchestratorLoop(deliver=_noop)._close_expired_waits(time.time()))
+    assert said == [langs.current_language().task_pause_expired.format(goal="w_tickets", days="7")]
+
+
+def test_go_on_tells_the_worker_he_paused_it_never_that_its_process_died():
+    """P3: the resumed session's re-brief says he paused it and said go on, and that his lines reach it."""
+    from nucleo.cli import worker_api_resume
+    row = {"id": "w-1", "title": "w_flat", "phase": "w_step", "waiting_for": waits.USER_ANSWER}
+    text = worker_api_resume.rebrief(row, {"paused": True})
+    assert "He PAUSED this task" in text and "stopped before finishing" not in text

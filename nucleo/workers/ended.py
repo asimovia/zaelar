@@ -37,6 +37,14 @@ PAUSED = "paused"
 NOT_HIS_CANCEL = frozenset({SHUTDOWN, PAUSED})
 
 
+def paused(row: dict | None) -> bool:
+    """Is this row HIS pause — the wait for him with no question? The one reading: OPEN says it, its expiry says it, a
+    resume tells the worker it, and no door takes his next words as its answer (it asks nothing)."""
+    from nucleo.circuit.waits import USER_ANSWER
+    return bool(row) and row.get("state") == "waiting" and row.get("waiting_for") == USER_ANSWER \
+        and not row.get("ask_id") and not row.get("ask")
+
+
 def his_cancel(reason: str) -> bool:
     """Is a stop for `reason` HIS cancellation (terminal)? Every reason is, except the declared host stops."""
     return str(reason or OPERATOR) not in NOT_HIS_CANCEL

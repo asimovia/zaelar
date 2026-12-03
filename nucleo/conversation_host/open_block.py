@@ -63,6 +63,8 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str
     elif row.get("state") == "waiting" and row.get("ask"):
         asked = f"ASKED ({_age(row.get('waiting_since'), now)}): «{str(row['ask'])[:240]}»"
         bits.append(asked + (f" · answers: {a}" if (a := _answers(row)) else ""))
+    elif __import__("nucleo.workers.ended", fromlist=["x"]).paused(row):   # his pause: no question, nothing to answer
+        bits.append("PAUSED by him: only his «go on» (task_pause, go_on) resumes it")
     elif row.get("state") == "pending" and place:
         bits.append(f"{place}{('st', 'nd', 'rd')[place - 1] if place < 4 else 'th'} in line")
     return " · ".join(b for b in bits if b)
