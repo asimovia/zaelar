@@ -463,7 +463,6 @@ PER_FILE: dict[str, int] = {
     'widgets/navegador/data.py': 2,
     'widgets/navegador/dom/describe.py': 1,
     'widgets/navegador/dom/human.py': 2,
-    'widgets/navegador/form_facts.py': 1,
     'widgets/navegador/lazy.py': 1,
     'widgets/navegador/owner/__init__.py': 1,
     'widgets/navegador/owner/browser.py': 10,

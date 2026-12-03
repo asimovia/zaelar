@@ -103,10 +103,10 @@ def test_an_email_a_whatsapp_a_cluster_message_and_a_booking_submit_share_one_de
 def test_a_payment_click_stays_its_own_class_and_an_undeclared_type_never_runs():
     from widgets.navegador import click_gate
     consent.set_class("web.commit", "allow")
-    assert click_gate.may_act("t1", BOOKING) == (True, "")
-    ok, why = click_gate.may_act("t1", {"commits": "payment.authorize"})
+    assert asyncio.run(click_gate.may_act("t1", BOOKING)) == (True, "")
+    ok, why = asyncio.run(click_gate.may_act("t1", {"commits": "payment.authorize"}))
     assert not ok and "payment.authorize" in why, "allowing bookings does not allow money to move"
-    ok, why = click_gate.may_act("t1", {"commits": "anything.else"})
+    ok, why = asyncio.run(click_gate.may_act("t1", {"commits": "anything.else"}))
     assert not ok and "web.commit" in why, "a type the vocabulary does not declare is refused, with the ones it takes"
 
 
@@ -301,10 +301,10 @@ def test_a_workers_booking_click_goes_back_to_it_by_default_and_his_rule_decides
     """The door is WIRED where the worker's mouse goes (`click_gate.may_act`): the declared type decides, his rule
     wins, and nothing waits for him or speaks to him — the act goes back to the worker, who asks."""
     from widgets.navegador import click_gate
-    ok, why = click_gate.may_act("t1", BOOKING)
+    ok, why = asyncio.run(click_gate.may_act("t1", BOOKING))
     assert not ok and "needs his yes" in why, "a booking the worker declares is not run on the engine's own say"
     consent.set_class("web.commit", "allow")
-    assert click_gate.may_act("t1", BOOKING) == (True, ""), "his «no confirmation for bookings» lets it through"
+    assert asyncio.run(click_gate.may_act("t1", BOOKING)) == (True, ""), "his «no confirmation for bookings» lets it through"
     consent.set_class("web.commit", "never")
-    ok, why = click_gate.may_act("t1", BOOKING)
+    ok, why = asyncio.run(click_gate.may_act("t1", BOOKING))
     assert not ok and "forbids" in why, "his «never» refuses"

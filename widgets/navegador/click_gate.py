@@ -1,40 +1,154 @@
 """widgets/navegador/click_gate.py — a browser act that COMMITS him crosses the worker's one consent rule.
 
-A browser act says what it IS. Whoever drives the tab — the worker's model — declares the event type of the act that
-commits him (`commits`: one of `COMMITS`, types of `nucleo/events/vocabulary`); an act that declares nothing is a step
-of the browsing and runs. Nothing here reads the page to guess what a click is, waits for him or speaks to him.
+The browser is a hand: it never decides, waits for him or speaks to him. Before an act that can SEND something (a
+click, an Enter, a `--submit`) it returns the FACTS of what is about to be acted on, and this door reads them:
 
-A declared act is decided as every act that leaves is, by the same readers:
+  1. WHAT THE ACT IS. Its driver may declare it (`commits`: one of `COMMITS`, types of `nucleo/events/vocabulary`).
+     Declared or not, an act that is not a plain link is read by the decision model (`nucleo/jev.decide`, a bounded
+     choice among the vocabulary's own types and «a step of the browsing») over the page's facts — the element, its
+     form and where it sends, the page. No table of words of ours: the candidates are declared types. Only a PROVEN
+     step runs as a step; anything else is a commit, the stricter class when the reading is not sure. So a worker
+     that presses «pay» without declaring it is stopped by the facts, not by its own word.
+  2. WHO DECIDES. The ONE consent rule for that type, with his rules (`consent.decide_act`): `never` refuses it,
+     `allow` runs it. When the rule asks, a sentence of his on the task's row that the call cites (`confirmed_by`,
+     read by `exit_risk.his_own_words`: no model, only provenance) is his yes.
+  3. ELSE THE ACT GOES BACK to its driver at once, with the fact and what to do: ask him one question through its own
+     bridge and end its turn. He answers the task, the worker is resumed with his words and repeats the act citing
+     them. A tab no task owns has no one to ask through: its commit is refused.
 
-  · the ONE consent rule for its type, with his rules (`consent.decide_act`): `never` refuses it, `allow` runs it;
-  · when the rule asks, a sentence of his on the task's row that the call cites (`confirmed_by`, read by
-    `exit_risk.his_own_words`: no model, only provenance) is his yes and runs it;
-  · else the act is handed BACK to the driver at once, with what to do — ask him one question through its own bridge
-    and end its turn. He answers the task, the worker is resumed with his words and repeats the act citing them.
-
-So the question is the worker's own, said once, and his answer reaches the worker that asked. A driver with no task
-row (a tab nobody's task owns) has no one to ask through: its declared act is refused.
+When the decision model cannot be asked (off, no key, slow), nobody read the act: it goes back to its driver to be
+declared in so many words (`--commits step` included) — an explicit choice, on the record.
 """
 from __future__ import annotations
 
-#: The event types a browser act may declare — the vocabulary's own web types, never a list of words of a page.
+import asyncio
+
+#: The event types a browser act may be — the vocabulary's own web types, never a list of words of a page.
 COMMITS = ("web.commit", "payment.authorize")
+#: What its driver calls an act that commits nothing.
+STEP = "step"
 #: The fields of a browser call that carry the declaration and the sentence of his it cites.
 DECLARED, CONFIRMED_BY = "commits", "confirmed_by"
+#: How long the reading of one act may take before the act goes back to be declared.
+READ_S = 3.0
 
-ASK = ("NOT DONE — «{cls}» needs his yes and nothing on this task's row says it. Ask him ONE question that says what "
-       "you are about to do, on which site and why (`python -m nucleo.cli.bridge ask \"<question>\"`), and END YOUR "
-       "TURN: you are resumed with his answer. If it is a yes, repeat this same act adding "
-       "`--confirmed-by \"<his words>\"`.")
+ASK = ("NOT DONE — this act is «{cls}»{seen} and needs his yes; nothing on this task's row says it. Ask him ONE "
+       "question that says what you are about to do, on which site and why (`python -m nucleo.cli.bridge ask "
+       "\"<question>\"`), and END YOUR TURN: you are resumed with his answer. If it is a yes, repeat this same act "
+       "adding `--commits {cls} --confirmed-by \"<his words>\"`.")
+UNREAD = ("NOT DONE — nobody could read what this act does{seen}. Say it yourself and repeat it: `--commits step` when "
+          "it only opens, searches, filters or looks something up; `--commits web.commit` when it books, orders, "
+          "signs him up or hands his details to the site; `--commits payment.authorize` when it pays.")
+
+#: Read by the page: the FACTS of the element an act is about. Never throws; an unreadable branch stays empty.
+JS_FACTS = r"""
+(el) => {
+  const out = {tag: "", role: "", label: "", submit: false, form: false, method: "", target: "", fields: "",
+               title: "", page: ""};
+  try { out.page = location.host + location.pathname; out.title = (document.title || "").slice(0, 120); } catch (e) {}
+  if (!el || !el.tagName) return out;
+  try {
+    const attr = (n) => (el.getAttribute && el.getAttribute(n)) || "";
+    out.tag = el.tagName.toLowerCase();
+    out.role = attr("role") || out.tag;
+    out.label = (attr("aria-label") || attr("title") || el.value || el.innerText || el.textContent || "")
+      .trim().replace(/\s+/g, " ").slice(0, 120);
+    const type = attr("type").toLowerCase();
+    out.submit = (out.tag === "button" && (type === "submit" || type === "")) ||
+                 (out.tag === "input" && (type === "submit" || type === "image"));
+    const form = el.closest ? el.closest("form") : null;
+    out.form = !!form;
+    if (form) {
+      out.method = (form.getAttribute("method") || "get").toLowerCase();
+      out.target = form.getAttribute("action") || "";
+      out.fields = Array.from(form.querySelectorAll("input, select, textarea"))
+        .map((f) => f.getAttribute("autocomplete") || f.getAttribute("name") || f.getAttribute("id") || "")
+        .filter(Boolean).join(", ").slice(0, 400);
+    }
+    if (!out.target) out.target = attr("href");
+  } catch (e) {}
+  return out;
+}
+"""
 
 
-def may_act(task_id: str, args: dict | None) -> tuple[bool, str]:
-    """(may this act run?, what the driver is told when not). An undeclared act runs: it is a step, not a commit."""
+async def facts(page, handle=None, at=None) -> dict | None:
+    """The facts of what this act is about: the element (`handle`), the one under a pixel (`at`), else the focused
+    one (what an Enter acts on). None when the page could not be read."""
+    try:
+        if handle is not None:
+            return await handle.evaluate(JS_FACTS)
+        if at is not None:
+            return await page.evaluate("([x, y]) => (" + JS_FACTS + ")(document.elementFromPoint(x, y))",
+                                       [at[0], at[1]])
+        return await page.evaluate("() => (" + JS_FACTS + ")(document.activeElement)")
+    except Exception as e:  # noqa: BLE001 — unread: nobody saw the act, and it goes back to be declared
+        from loguru import logger
+        logger.debug(f"click_gate: the act's facts unread ({e!r})")
+        return None
+
+
+def _a_link(f: dict | None) -> bool:
+    """A plain link sends nothing: it opens an address. A structural fact of the page, no word of it."""
+    return bool(f) and f.get("tag") == "a" and bool(f.get("target")) and not f.get("form") and not f.get("submit")
+
+
+def _seen(f: dict | None) -> str:
+    """The fact as its driver is told it: what the act is on."""
+    if not f or not (f.get("label") or f.get("role")):
+        return ""
+    return f" ({f.get('role') or 'element'} «{f.get('label') or '?'}» on {f.get('page') or 'this page'})"
+
+
+def read(f: dict | None, task_id: str = "") -> str:
+    """What this act IS, read by the decision model over the page's facts: `step` · one of `COMMITS` · "" when nobody
+    could read it. Blocking (one round trip): call it off the loop. Only a proven step is a step; a reading that is
+    not sure between the two commits takes the stricter one."""
+    if not f:
+        return ""
+    from nucleo import jev
+    from nucleo.events import vocabulary
+    sends = (f"inside a form sent by {str(f.get('method') or 'get').upper()} to {f.get('target') or 'this page'}"
+             if f.get("form") else f"not inside a form{'; it leads to ' + f['target'] if f.get('target') else ''}")
+    evidence = (f"the element acted on: {f.get('role') or f.get('tag') or 'element'} «{f.get('label') or ''}»\n{sends}\n"
+                f"the form's fields: {f.get('fields') or '(none)'}\nthe page: {f.get('title') or ''} — {f.get('page') or ''}")
+    cands = {STEP: "a step of the browsing: it opens, searches, filters, pages, looks something up, puts something in a "
+                   "basket or closes a notice — nothing is committed in his name and nothing is paid",
+             COMMITS[0]: f"{vocabulary.of(COMMITS[0]).what} — it commits him WITHOUT paying: a booking, a sign-up, a "
+                         "request or a form with his details sent to the site",
+             COMMITS[1]: f"{vocabulary.of(COMMITS[1]).what} — it pays, or places an order that is paid"}
+    d = jev.decide("What does this act on a web page do, for the person in whose name it is done?", evidence, cands,
+                   abstain=False, source="browser", task_id=str(task_id), deadline_s=READ_S, effect_class="external",
+                   background=False)
+    if d.get("status") not in ("selected", "no_match", "abstained"):
+        return ""                                     # nobody chose: off, no key, slow
+    chosen = (d.get("chosen") or [""])[0] if d.get("status") == "selected" else ""
+    return chosen if chosen in (STEP, COMMITS[0]) else COMMITS[1]
+
+
+async def may_act(task_id: str, args: dict | None, page=None, handle=None, at=None) -> tuple[bool, str]:
+    """(may this act run?, what its driver is told when not)."""
     cls = str((args or {}).get(DECLARED) or "").strip()
-    if not cls:
-        return True, ""
-    if cls not in COMMITS:
-        return False, f"NOT DONE — unknown act type «{cls}»: `--commits` takes one of {', '.join(COMMITS)}."
+    if cls and cls != STEP and cls not in COMMITS:
+        return False, f"NOT DONE — unknown act type «{cls}»: `--commits` takes {STEP} or one of {', '.join(COMMITS)}."
+    f = None
+    if cls not in COMMITS:                            # a declared commit is already the stricter reading
+        f = await facts(page, handle, at) if page is not None or handle is not None else None
+        if _a_link(f):
+            return True, ""
+        was = await asyncio.to_thread(read, f, task_id)
+        if was == STEP:
+            return True, ""
+        if not was and cls == STEP:
+            return _said(task_id, STEP, "declared by its driver, unread", True, "")
+        if not was:
+            return _said(task_id, "", "unread: handed back to be declared", False, UNREAD.format(seen=_seen(f)))
+        cls = was
+    return _decided(task_id, cls, args, _seen(f))
+
+
+def _decided(task_id: str, cls: str, args: dict | None, seen: str) -> tuple[bool, str]:
+    """The one consent rule over a commit of type `cls`, then his own words on the task, else back to its driver."""
     from nucleo import consent
     from nucleo.workers import exit_risk
     v = consent.decide_act(cls)                       # the ONE rule, with his rules; its own `consent` event
@@ -48,8 +162,9 @@ def may_act(task_id: str, args: dict | None) -> tuple[bool, str]:
         return _said(task_id, cls, "his own words on this task", True, "")
     if not uid:
         return _said(task_id, cls, "no task to ask through", False,
-                     f"NOT DONE — «{cls}» needs his yes and this tab belongs to no task of his. End and say so.")
-    return _said(task_id, cls, "handed back: ask him", False, ASK.format(cls=cls))
+                     f"NOT DONE — this act is «{cls}»{seen}, it needs his yes and this tab belongs to no task of "
+                     "his. End and say so.")
+    return _said(task_id, cls, "handed back: ask him", False, ASK.format(cls=cls, seen=seen))
 
 
 def _row_of(task_id: str) -> str:
@@ -58,17 +173,17 @@ def _row_of(task_id: str) -> str:
         from nucleo import dispatch
         rec = dispatch.record_by_nav_task(str(task_id))
         return str(getattr(rec, "uid", "") or "") if rec is not None else ""
-    except Exception as e:  # noqa: BLE001 — unread: no row, and a declared act with no row is refused
+    except Exception as e:  # noqa: BLE001 — unread: no row, and a commit with no row is refused
         from loguru import logger
         logger.debug(f"click_gate: the tab's task unread ({e!r})")
         return ""
 
 
 def _said(task_id: str, cls: str, why: str, ok: bool, told: str) -> tuple[bool, str]:
-    """The door's one record of a declared act: its type, the verdict and why."""
+    """The door's one record of an act it read or decided: its type, the verdict and why."""
     try:
         from voice.observer import emit
-        emit("widget", "browser_commit", text=f"{cls} → {'run' if ok else 'not done'} ({why})",
+        emit("widget", "browser_commit", text=f"{cls or 'unread'} → {'run' if ok else 'not done'} ({why})",
              extra={"id": "navegador", "task": str(task_id), "class": cls, "verdict": "run" if ok else "refused",
                     "why": why})
     except Exception as e:  # noqa: BLE001 — the record never decides the act

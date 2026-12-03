@@ -1,16 +1,21 @@
-"""A browser act that commits him is DECLARED by whoever drives the tab and decided by the one consent rule; when it
-needs his yes the act goes back to the worker, who asks him and is resumed with his answer.
+"""A browser act that commits him is stopped by what it IS, decided by the one consent rule, and asked by its worker.
 
-What he lived (2026-12-03, a search for the earliest inspection slot): the browser's own gate read the page, judged a
-plate typed into a search form to be a submit of his identity, held the worker's call, asked him by itself with a
-sentence made of two templates — twice per question, three questions — and let the question lapse in silence. The
-worker never asked, never ended its turn, and his answer had nobody to resume.
+What he lived (2026-12-03, a search for the earliest inspection slot): the browser's own gate read the page with word
+tables, judged a plate typed into a search form to be a submit of his identity, held the worker's call, asked him by
+itself with a sentence made of two templates — twice per question, three questions — and let the question lapse in
+silence. The worker never asked, never ended its turn, and his answer had nobody to resume.
 
-Now nothing in the browser reads the page to guess, waits for him or speaks to him (`widgets/navegador/click_gate`).
-The variants are another act type and another language of his words; the last test is the disarm.
+And what a first cut of the fix did (measured with the real model, a made-up shop): with the act left to the worker's
+own declaration, the worker pressed «confirm and pay» without declaring it and the payment left with no question.
+
+Now the browser returns the FACTS of the act and the door reads them (`widgets/navegador/click_gate`): the decision
+model says what the act is among the vocabulary's declared types, only a proven step runs as a step, the one consent
+rule decides a commit, and the worker asks. Nothing in the browser waits for him or speaks to him. The variants are
+another act type and another language of his words; the last tests are the disarms.
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from types import SimpleNamespace
 
@@ -19,6 +24,25 @@ import pytest
 from memory import db as memdb
 from memory import tasks_store as ts
 from widgets.navegador import click_gate
+
+PAY = {"tag": "button", "role": "button", "label": "Confirm and pay 22.90", "submit": True, "form": True,
+       "method": "post", "target": "/order", "fields": "name, address", "title": "Your order", "page": "shop.example/pay"}
+LOOK = {"tag": "button", "role": "button", "label": "See free slots", "submit": True, "form": True, "method": "post",
+        "target": "/api/slots", "fields": "plate, station", "title": "Book a slot", "page": "garage.example/slots"}
+LINK = {"tag": "a", "role": "a", "label": "Next page", "submit": False, "form": False, "method": "",
+        "target": "/search?p=2", "fields": "", "title": "Results", "page": "market.example/search"}
+
+
+class _El:
+    def __init__(self, f):
+        self.f = f
+
+    async def evaluate(self, _js):
+        return dict(self.f) if self.f is not None else None
+
+
+def _go(args, f=None):
+    return asyncio.run(click_gate.may_act("t1", args, None, _El(f) if f is not None else None))
 
 
 @pytest.fixture
@@ -29,68 +53,126 @@ def row(tmp_path, monkeypatch):
     memdb.get_db()
     monkeypatch.setattr(consent, "_overrides_path", lambda: tmp_path / "consent.json")
     consent._reset_for_tests()
+    reads: list = []
+    # the decision model, as the measured one answers these facts: the page's own facts in, one declared type out
+    says = {PAY["label"]: "payment.authorize", LOOK["label"]: click_gate.STEP}
+
+    def read(f, task_id=""):
+        reads.append((f or {}).get("label"))
+        return says.get((f or {}).get("label"), "")
+    monkeypatch.setattr(click_gate, "read", read)
 
     def make(uid: str, heard: str):
         ts.task_put({"id": uid, "title": heard[:60], "goal": heard, "state": "running", "created_at": int(time.time())})
         ts.task_patch(uid, progress={"card": {"heard": heard}})
         monkeypatch.setattr(dispatch, "record_by_nav_task", lambda _t: SimpleNamespace(task_id="9", uid=uid))
-        return uid
+        return reads
     return make
 
 
-def test_a_step_of_the_browsing_declares_nothing_and_runs(row):
-    row("b-1", "Find the earliest inspection slot near me")
-    assert click_gate.may_act("t1", {"ref": 14}) == (True, "")
-    assert click_gate.may_act("t1", {"x": 300, "y": 220, "text": "1234 KKS", "submit": True}) == (True, "")
+def test_a_step_runs_and_a_plain_link_is_not_even_read(row):
+    reads = row("b-1", "Find the earliest inspection slot near me")
+    assert _go({"ref": 14}, LOOK) == (True, ""), "looking something up with his plate is a step: nobody is asked"
+    assert _go({"ref": 3}, LINK) == (True, "") and reads == [LOOK["label"]], "a link opens an address: no round trip"
+
+
+def test_a_payment_its_worker_did_not_declare_is_stopped_by_the_facts(row):
+    row("b-2", "Buy me the blue mug, I'll confirm the amount")
+    ok, told = _go({"ref": 14}, PAY)
+    assert not ok and "payment.authorize" in told and PAY["label"] in told, "the fact is what stops it, and it is told"
+    assert "bridge ask" in told and "END YOUR TURN" in told and "--confirmed-by" in told
+    ok, _told = _go({"ref": 14, "commits": click_gate.STEP}, PAY)
+    assert not ok, "calling a payment a step does not make it one"
 
 
 @pytest.mark.parametrize("cls", click_gate.COMMITS)
 def test_a_declared_commit_goes_back_to_its_worker_with_what_to_do(row, cls):
-    row("b-2", "Find the earliest inspection slot near me")
-    ok, told = click_gate.may_act("t1", {"ref": 14, "commits": cls})
-    assert not ok and cls in told
-    assert "bridge ask" in told and "END YOUR TURN" in told and "--confirmed-by" in told, \
-        "the worker is told how the question is asked and how his yes comes back"
+    reads = row("b-3", "Find the earliest inspection slot near me")
+    ok, told = _go({"ref": 14, "commits": cls}, LOOK)
+    assert not ok and cls in told and reads == [], "a declared commit is already the stricter reading: nothing to read"
 
 
 @pytest.mark.parametrize("heard, cited", [
     ("Book the earliest slot at the Solsona station, go ahead and confirm it", "go ahead and confirm it"),
     ("Reserva la primera cita en Solsona y confírmala sin preguntarme", "confírmala sin preguntarme")])
 def test_his_own_words_on_the_task_are_his_yes(row, heard, cited):
-    row("b-3", heard)
-    assert click_gate.may_act("t1", {"commits": "web.commit", "confirmed_by": cited}) == (True, "")
-    ok, _told = click_gate.may_act("t1", {"commits": "web.commit", "confirmed_by": "yes, pay with my card"})
+    row("b-4", heard)
+    assert _go({"commits": "web.commit", "confirmed_by": cited}) == (True, "")
+    ok, _told = _go({"commits": "web.commit", "confirmed_by": "yes, pay with my card"})
     assert not ok, "a sentence he never said on this task confirms nothing"
 
 
-def test_a_tab_no_task_owns_cannot_commit(monkeypatch):
+def test_an_act_nobody_could_read_goes_back_to_be_declared(row):
+    row("b-5", "Find the earliest inspection slot near me")
+    unknown = dict(LOOK, label="Continue")                       # the decision model is off: nobody chose
+    ok, told = _go({"ref": 14}, unknown)
+    assert not ok and "--commits step" in told and "payment.authorize" in told
+    assert _go({"ref": 14, "commits": click_gate.STEP}, unknown) == (True, ""), "said in so many words, it runs"
+    ok, told = _go({"ref": 14}, None)                            # the page itself could not be read
+    assert not ok and "--commits step" in told
+
+
+def test_a_tab_no_task_owns_cannot_commit(row, monkeypatch):
     from nucleo import dispatch
+    row("b-6", "x")
     monkeypatch.setattr(dispatch, "record_by_nav_task", lambda _t: None)
-    ok, told = click_gate.may_act("t1", {"commits": "web.commit", "confirmed_by": "go ahead"})
+    ok, told = _go({"ref": 14}, PAY)
     assert not ok and "no task" in told
 
 
-def test_the_door_stands_before_every_route_to_the_mouse_and_the_keyboard(row, monkeypatch):
-    """Wired once, in `agent_act`: a refused commit moves nothing, on every route."""
-    import asyncio
-
+def test_the_door_stands_before_every_route_to_the_mouse_and_the_keyboard(row):
+    """Wired in `browser_steps`: every route hands the door the element it is about, and a refused act moves nothing."""
     from widgets.navegador.owner import browser_steps
-    row("b-4", "Find the earliest inspection slot near me")
+    row("b-7", "Buy me the blue mug")
+    moved: list = []
+
+    class _Page:
+        url = "https://shop.example/pay"
+        keyboard = SimpleNamespace(press=lambda *a, **k: moved.append("key"), type=lambda *a, **k: _none())
+
+        async def evaluate(self, _js, _arg=None):
+            return dict(PAY)
+
+    async def _none():
+        return None
 
     class _Tab(browser_steps._StepsMixin):
-        task_id, refs = "t1", {14: object()}
+        task_id, refs, mouse = "t1", {14: _El(PAY)}, None
 
         async def ensure(self):
-            return SimpleNamespace(url="https://example.org/")
-    for action, args in (("click", {"ref": 14}), ("click_at", {"x": 1, "y": 2}), ("press", {"key": "Enter"}),
-                         ("type", {"ref": 14, "text": "x", "submit": True}),
-                         ("type_at", {"x": 1, "y": 2, "text": "x", "submit": True})):
-        ok, told = asyncio.run(_Tab().agent_act(action, {**args, "commits": "web.commit"}))
-        assert not ok and "needs his yes" in told, action
+            return _Page()
+
+        async def _capture(self):
+            return None
+    for action, args in (("click", {"ref": 14}), ("click_at", {"x": 1, "y": 2}), ("press", {"key": "Enter"})):
+        ok, told = asyncio.run(_Tab().agent_act(action, dict(args)))
+        assert not ok and "payment.authorize" in told and moved == [], action
 
 
-def test_disarmed_without_the_rule_a_declared_commit_would_run(row, monkeypatch):
-    from nucleo import consent
-    row("b-5", "Find the earliest inspection slot near me")
-    monkeypatch.setattr(consent, "decide_act", lambda cls, **kw: {"verdict": consent.RUN, "why": "disarmed"})
-    assert click_gate.may_act("t1", {"commits": "payment.authorize"}) == (True, "")
+def test_disarmed_without_the_reading_an_undeclared_payment_would_run(row, monkeypatch):
+    row("b-8", "Buy me the blue mug")
+    monkeypatch.setattr(click_gate, "read", lambda f, task_id="": click_gate.STEP)
+    assert _go({"ref": 14}, PAY) == (True, "")
+
+
+def test_the_reading_asks_the_decision_model_among_the_declared_types(monkeypatch):
+    """`read` itself: the candidates are the vocabulary's types plus «a step», the evidence is the page's facts, and
+    only a selected step is a step — an unsure reading is the stricter commit, an absent one is nobody's."""
+    from nucleo import jev
+    asked: list = []
+
+    def decide(purpose, evidence, candidates, **kw):
+        asked.append((evidence, dict(candidates)))
+        return decide.answer
+    monkeypatch.setattr(jev, "decide", decide)
+    decide.answer = {"status": "selected", "chosen": [click_gate.STEP]}
+    assert click_gate.read(LOOK) == click_gate.STEP
+    evidence, cands = asked[0]
+    assert set(cands) == {click_gate.STEP, *click_gate.COMMITS} and "See free slots" in evidence and "POST" in evidence
+    decide.answer = {"status": "selected", "chosen": ["web.commit"]}
+    assert click_gate.read(PAY) == "web.commit"
+    decide.answer = {"status": "abstained", "chosen": []}
+    assert click_gate.read(PAY) == "payment.authorize", "not sure between the two commits: the stricter one"
+    for absent in ("unavailable", "disabled", "expired"):
+        decide.answer = {"status": absent, "chosen": []}
+        assert click_gate.read(PAY) == "", absent

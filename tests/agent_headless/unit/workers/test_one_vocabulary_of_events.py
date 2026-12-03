@@ -120,6 +120,7 @@ def test_the_click_gate_reads_its_level_off_the_type(monkeypatch):
     from widgets.navegador import click_gate
     seen = []
     monkeypatch.setattr(consent, "decide_act", lambda cls, **kw: seen.append((cls, kw.get("level"))) or {"verdict": "run"})
-    click_gate.may_act("t1", {"commits": "payment.authorize"})
+    import asyncio
+    asyncio.run(click_gate.may_act("t1", {"commits": "payment.authorize"}))
     assert seen == [("payment.authorize", None)]
     assert voc.level_of("payment.authorize") == "critical"

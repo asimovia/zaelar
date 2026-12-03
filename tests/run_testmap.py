@@ -4711,7 +4711,7 @@ DOMAINS: list[dict] = [
         # escribía en la tarea y nada la sacaba de ahí, y `waiting_id()` no tenía ni un llamador en producción,
         # así que el «sí» del operador tampoco tenía dónde aterrizar. Este nodo cubre las dos mitades: que la
         # pregunta llega al estado que lee el cerebro, y que la respuesta vuelve al clic que está esperando.
-        {"id": "4.21", "title": "A browser act that commits him is DECLARED by its worker and decided by the one consent rule — the worker asks and is resumed with his answer; nothing in the browser reads the page to guess, waits for him or speaks to him",
+        {"id": "4.21", "title": "A browser act that commits him is stopped by what it IS — the browser returns the act's facts, the decision model reads them among the declared types, only a proven step runs — decided by the one consent rule and asked by its worker, resumed with his answer; the browser never waits for him nor speaks to him",
             "ch": UNIT,
             "paths": ["tests/browser/unit/navegador/test_a_commit_in_the_browser_is_declared_and_asked_by_its_worker.py"]},
         # V2-215 — la OTRA mitad de 4.21, y la que faltaba: 4.21 cubre que la pregunta llegue al estado que el
@@ -6594,9 +6594,9 @@ DOMAINS: list[dict] = [
         {"id": "3.181", "title": "A turn the gate discarded leaves no words behind in the speech engine (2026-11-06): the session installs its «clear the uncommitted user turn» beside the input door and uninstalls it on close, every early exit of the gate (`_release_acc_trace_if_fresh`) asks `mic_input.discard_pending_turn()`, a clearer that raises never stops the gate — measured: an ambient line the tap parked on came back 15 s later as a new turn behind the agent's own question",
             "ch": UNIT, "paths": ["tests/voice/unit/test_a_discarded_turn_leaves_no_words_behind.py"]},
         {"id": "2.1301", "title": "One identity per task (V2-852 T03, I1): a line about a worker's step (a browser tab's OK) is "
-                                  "named by the ROW's title and keyed by its uid, never the step's own number; while a step "
-                                  "waits for his OK the stop verdict offers `decline_step`, and a sure one answers that step NO "
-                                  "and cancels no row; his words resolve against ROWS (uid, the row's own number, its title), never a worker's number",
+                                  "named by the ROW's title and keyed by its uid, never the step's own number; a step never "
+                                  "waits for his OK by itself (an act that needs his yes goes back to its worker); "
+                                  "his words resolve against ROWS (uid, the row's own number, its title), never a worker's number",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_a_stop_names_the_row_and_a_step_is_its_own.py"]},
         {"id": "2.1450", "title": "One app per task (V2-852 T11, I1/I7): a task is named by its row whatever numbering signs the show (worker:<n> = task_uid(n), a confirmation parked under its number too), so its own first show is its own; an app a LIVE task owns is refused at the canvas door to another task (`non-owner`); an ended task's app is taken over by the next task of the widget, never refused; his hands, the turn and the lifecycle are never refused by the rule; a cancelled task's empty app closes with it, an app with rows, a finished task's and one another live task holds stay",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_one_card_per_task.py"]},

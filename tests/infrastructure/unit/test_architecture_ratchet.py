@@ -2005,3 +2005,9 @@ _TOTAL_MAX -= 723    # measured
 # same day, INI-042 E13 — a browser in USE keeps its lease (`remote_browser.keep`, +24 of the 75 above; +3 in widgets:
 # a tab's `ensure` calls it): the renewal was only looked at when an endpoint was asked, and a consumer that already
 # holds its browser never asks again — a worker's browser ended under it at the lease's first term.
+# same day, the review of that change with a real model — a worker pressed «confirm and pay» without declaring it and the
+# payment left: what an act IS is now read from the page's facts by the decision model among the declared types (`click_gate.read`,
+# `facts`), and every route to the mouse or the keyboard hands the door the element it is about (`browser_steps._may_act`).
+_PACKAGE_CEILINGS["widgets"] += 136
+_TOTAL_MAX += 135    # measured
+

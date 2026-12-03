@@ -152,7 +152,7 @@ def _commits(parser) -> None:
     """The two fields of an act that reaches the mouse or the keyboard: what it IS when it commits him, and the
     sentence of his that confirms it (`widgets/navegador/click_gate.py`)."""
     parser.add_argument("--commits", default="", metavar="TYPE",
-                        help="this act commits him: web.commit (a booking, an order) or payment.authorize (money)")
+                        help="what this act is: web.commit (a booking, an order), payment.authorize (money) or step")
     parser.add_argument("--confirmed-by", default="", dest="confirmed_by", metavar="HIS_WORDS",
                         help="his own words on this task that say yes to it")
 

@@ -19,12 +19,6 @@ class _StepsMixin:
     async def agent_act(self, action: str, args: dict) -> tuple[bool, str]:
         page = await self.ensure()
         try:
-            # A step that reaches the mouse or the keyboard and that its driver DECLARED as a commit crosses the one
-            # door BEFORE anything moves; an undeclared step is a step of the browsing and runs.
-            if action in ("click", "click_at", "type", "type_at", "press"):
-                ok, why = _click_gate.may_act(self.task_id, args)
-                if not ok:
-                    return False, why
             if action == "navigate":
                 await self._goto(_o._normalize_url(str(args.get("url", ""))))
                 # V2-152: reaching a page is a MILESTONE (what the task DID, not every click); in the worker-driven
@@ -41,7 +35,12 @@ class _StepsMixin:
                 await self._capture()
                 return True, "desplazado"
             if action == "press":
+                # An Enter sends what has the focus: the door reads that element BEFORE the key goes down.
                 key = str(args.get("key", "Enter")) or "Enter"
+                if key.lower() in ("enter", "numpadenter", "return"):
+                    ok, why = await self._may_act(page, args)
+                    if not ok:
+                        return False, why
                 try:
                     await page.keyboard.press(key)
                     await asyncio.sleep(0.5)
@@ -59,6 +58,9 @@ class _StepsMixin:
                 return False, _o._stale_ref_reason(ref, self.refs, getattr(self, "refs_url", ""),
                                                 getattr(page, "url", "") or "")
             if action == "click":
+                ok, why = await self._may_act(page, args, handle=h)
+                if not ok:
+                    return False, why
                 await _o._human_click_handle(page, h, self.mouse)
                 await asyncio.sleep(0.7)
                 await self._reap_popups()                     # TASK 3: absorb/close popups → no accumulated tabs
@@ -66,6 +68,12 @@ class _StepsMixin:
                 return True, "clic hecho"
             if action == "type":
                 _submit = bool(args.get("submit"))
+                if _submit:                       # `--submit` is an Enter: the text is typed, the send waits
+                    ok, why = await self._may_act(page, args, handle=h)
+                    if not ok:
+                        await _o._human_type_handle(page, h, str(args.get("text", "")), False, self.mouse)
+                        await self._capture()
+                        return False, "text typed, NOT sent. " + why
                 await _o._human_type_handle(page, h, str(args.get("text", "")), _submit, self.mouse)
                 await asyncio.sleep(0.6)
                 await self._capture()
@@ -94,17 +102,30 @@ class _StepsMixin:
         return False, f"acción desconocida: {action}"
 
     async def _act_by_vision(self, page, action: str, args: dict) -> tuple[bool, str]:
-        """`click_at`/`type_at`: act on a point of the screenshot (the VISION route); `agent_act` already asked the
-        door, as for every route that reaches the mouse or the keyboard."""
+        """`click_at`/`type_at`: act on a point of the screenshot (the VISION route), behind the same door as every
+        route that reaches the mouse or the keyboard: the element under the pixel is read BEFORE the mouse moves."""
         x, y = float(args.get("x", 0)), float(args.get("y", 0))
+        if action == "click_at":
+            ok, why = await self._may_act(page, args, at=(x, y))
+            if not ok:
+                return False, why
         self._emit("vision_" + ("click" if action == "click_at" else "type"), f"{int(x)},{int(y)}")
         await _o._human_click_at(page, x, y, self.mouse)
         if action == "type_at":
             await page.keyboard.type(str(args.get("text", "")), delay=random.randint(40, 120))
             if bool(args.get("submit")):
+                ok, why = await self._may_act(page, args)      # the Enter acts on what now has the focus
+                if not ok:
+                    await self._capture()
+                    return False, "text typed, NOT sent. " + why
                 await asyncio.sleep(random.uniform(0.2, 0.5))
                 await page.keyboard.press("Enter")
         await asyncio.sleep(0.7)
         await self._reap_popups()
         await self._capture()
         return True, ("clic" if action == "click_at" else "texto") + " (visión) hecho"
+
+    async def _may_act(self, page, args: dict, handle=None, at=None) -> tuple[bool, str]:
+        """THE ONE DOOR in front of an act that can send (`click_gate.may_act`): every route to the mouse or the
+        keyboard asks it BEFORE anything moves, with the element the act is about."""
+        return await _click_gate.may_act(self.task_id, args, page, handle, at)
