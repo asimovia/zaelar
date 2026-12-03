@@ -29,29 +29,68 @@ def _schedule_auto_resume(req: str) -> None:
 
 
 # ── inyeccion (↓) ────────────────────────────────────────────────────────────────────────────────────────
-async def inject(which: str, message: str) -> list[str]:
-    """Inject `message` into the session(s) `which` resolves to; returns the injected tids (V2-029, §v3·G)."""
-    tids = _d.resolve_sessions(which)
+async def inject(which: str, message: str, *, his: bool = False) -> list[str]:
+    """Inject `message` into the session(s) `which` resolves to; returns the injected tids (V2-029, §v3·G). `which`
+    an id that names an open task ROW goes to that row (`to_row`), never through the phrase match over sessions.
+    `his`: they are HIS words (`relay_his_words`); our own note is written as the engine's (`system`)."""
     message = str(message or "").strip()     # one spelling for the RAM queue and the row (their dedupe compares it)
+    row = _open_row(which)
+    if row is not None:
+        return await to_row(row, message, his=his)
+    source = "operator" if his else "system"
     done = []
-    for tid in tids:
+    for tid in _d.resolve_sessions(which):
         r = _d._SESSIONS.get(tid)
-        if not r:
-            continue
-        try:
-            from nucleo.workers import task_record     # his line on the ROW first: the RAM queue may be served while
-            task_record.said(str(getattr(r, "uid", "") or ""), message)   # we yield, and the row must know it then
-            if r.session:
-                await r.session.inject(message)
-            else:
-                # still QUEUED (no process): pending on the record, piggybacked on the worker's first contact (§v3·H)
-                from nucleo.workers.session import Inject
-                r.injects.append(Inject(text=message, ts=_d.time.time()))
+        if r and await _push(tid, r, message, source, write=True):
             done.append(tid)
-            _d._sheets.recheck_rows(getattr(r, "sheet", ""), message, relayed=True)   # V2-782 T3.3: our words, not his
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"dispatch: inject a {tid} falló: {e}")
     return done
+
+
+async def _push(tid, r, message: str, source: str, *, write: bool) -> bool:
+    """One session record takes the line: on its ROW first (the RAM queue may be served while we yield, and the row must
+    know it then), then its process — or, still QUEUED (no process), pending on the record, piggybacked on the worker's
+    first contact (§v3·H)."""
+    try:
+        from nucleo.workers import task_record
+        if write:
+            task_record.said(str(getattr(r, "uid", "") or ""), message, source)
+        if r.session:
+            await r.session.inject(message)
+        else:
+            from nucleo.workers.session import Inject
+            r.injects.append(Inject(text=message, ts=_d.time.time(), source=source))
+        _d._sheets.recheck_rows(getattr(r, "sheet", ""), message, relayed=True)   # V2-782 T3.3: our words, not his
+        return True
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"dispatch: inject a {tid} falló: {e}")
+        return False
+
+
+def _open_row(which) -> dict | None:
+    """The open task `which` names by its id (a uid, or the `#n` the caller resolved to one) in a lane a session carries
+    (`sweep.CARRIED`), or None: an errand or the conversation's own order is not reached by this door."""
+    from nucleo import queue
+    from nucleo.circuit import ledger
+    from nucleo.queue import sweep
+    row = ledger.store().task_get(str(which or "").strip()) if which else None
+    return row if row and row.get("owner") in sweep.CARRIED and row.get("state") not in queue.ARCHIVED else None
+
+
+async def to_row(row: dict, message: str, *, his: bool) -> list[str]:
+    """Words to a task by its ROW (V2-941 Q4): written on the row first, always (`said_mid_task`, with their author).
+    A session of the row takes them as before; none, and nothing else carries it — HIS words bring it back by id
+    (`queue/sweep.bring_back`: one rule, here at once and in the sweep for words written inside the carrier's grace),
+    and the new worker reads them from the row. A waiting row (its died-worker pause, a time, a reply) only gets them
+    written: what it waits for resumes it. Our own note never relaunches a row. Returns the session ids that took them
+    (`resumed` when it was brought back)."""
+    from nucleo.queue import sweep
+    from nucleo.workers import task_record
+    uid, source = str(row["id"]), "operator" if his else "system"
+    task_record.said(uid, message, source)
+    keys = [k for k, r in list(_d._SESSIONS.items()) if str(getattr(r, "uid", "") or "") == uid]
+    if keys:
+        return [k for k in keys if await _push(k, _d._SESSIONS[k], message, source, write=False)]
+    return ["resumed"] if his and sweep.bring_back(row, _d.unclosed_uids()) else []   # the one rule, at once
 
 
 def take_pending_injects(tid) -> list[dict]:

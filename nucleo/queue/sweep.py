@@ -30,6 +30,8 @@ ORPHANED, ORPHAN_OUTCOME = "orphaned", "ended: nothing was carrying it any more"
 _BORN = time.time()
 #: the orphans already said, so each is said once per process
 _said: set[str] = set()
+#: row → his newest waiting line it was brought back for: once per line, never a second relaunch for the same words
+_brought: dict[str, float] = {}
 
 
 def lives_for(words: str, now: float | None = None) -> int | None:
@@ -59,14 +61,14 @@ def _ends(row: dict, state: str, outcome: str) -> bool:
 
 def orphans(now: float, carried: set) -> list[dict]:
     """Say each row nobody carries (once), and end it when `orphans_end` holds. Returns the ones that ended."""
-    from nucleo.queue import lanes
     budget, ends = float(_q.rule(ORPHAN_KEY, ORPHAN_S)), _q.rule(ORPHANS_END, False) in (True, 1, "true")
     out, view = [], _q.view()
     for r in (r for lane in CARRIED for r in view[lane][_q.RUNNING] + view[lane][_q.PENDING]):
-        tid = str(r["id"])
-        last = max([_BORN] + [float(r.get(k) or 0) for k in ("heartbeat_at", "started_at", "created_at")])
-        if r.get("phase") == _q.FOLLOWING or tid in carried or lanes.waiting(tid) or now - last < budget:
+        tid, last = str(r["id"]), _last_sign(r)
+        if carries(r, carried, now, budget):
             continue
+        if bring_back(r, carried, now, budget):   # his words wait on it: it comes back for them, flag or no flag —
+            continue                              # resumed now, never also said an orphan and ended in the same pass
         if tid not in _said:
             _said.add(tid)
             logger.info(f"queue: #{r.get('num')} {tid} has no carrier for {int(now - last)}s ({'ends' if ends else 'said'})")
@@ -78,6 +80,39 @@ def orphans(now: float, carried: set) -> list[dict]:
             if row.get("state") in _q.ARCHIVED:
                 out.append({**row, ORPHANED: True})
     return out
+
+
+def _last_sign(r: dict) -> float:
+    return max([_BORN] + [float(r.get(k) or 0) for k in ("heartbeat_at", "started_at", "created_at")])
+
+
+def carries(r: dict, carried: set, now: float | None = None, budget: float | None = None) -> bool:
+    """Does something carry this row — a session holds it, an owner waits its turn, its receipt is followed, or it
+    showed a sign of life (or this process booted) within the budget? The ONE reading of a carrier: the sweep's orphans
+    and his words to a row (`dispatch.control.to_row`) both ask it."""
+    from nucleo.queue import lanes
+    now = time.time() if now is None else now
+    budget = float(_q.rule(ORPHAN_KEY, ORPHAN_S)) if budget is None else budget
+    tid = str(r.get("id") or "")
+    return (r.get("phase") == _q.FOLLOWING or tid in carried or lanes.waiting(tid)
+            or now - _last_sign(r) < budget)
+
+
+def bring_back(r: dict, carried: set, now: float | None = None, budget: float | None = None) -> bool:
+    """HIS words wait on a row nothing carries: it is resumed by id (`resume_soon`, the died-worker path — one
+    relauncher), once per line. The one rule `dispatch.control.to_row` applies at once and the sweep applies late, for
+    words written inside the carrier's grace. Only a running or pending row of a lane a session carries comes back: a
+    waiting one is resumed by what it waits for, and reads them then. True when it was."""
+    tid = str(r.get("id") or "")
+    if r.get("owner") not in CARRIED or r.get("state") not in (_q.RUNNING, _q.PENDING) or carries(r, carried, now, budget):
+        return False
+    from nucleo.workers import task_record
+    line = task_record.waiting_his(tid, now=now)
+    if not line or _brought.get(tid) == line:
+        return False
+    _brought[tid] = line
+    from nucleo.cli import worker_api_resume
+    return bool(worker_api_resume.resume_soon(tid, {}, src="his_words"))
 
 
 def next_expiry(now: float | None = None) -> float | None:

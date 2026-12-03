@@ -75,6 +75,19 @@ def take(uid: str, served: list[dict], *, now: float | None = None) -> list[dict
         return []
 
 
+def waiting_his(uid: str, *, now: float | None = None) -> float:
+    """When his newest line still waiting on the row was written (not delivered, younger than `SAID_MAX_AGE_S`), or
+    0.0: what a row nobody carries is brought back for."""
+    try:
+        cut = (time.time() if now is None else now) - SAID_MAX_AGE_S
+        return max([float(r.get("at") or 0) for r in _store().artifact_get(uid, SAID_SLOT) or []
+                    if r.get("source", "operator") == "operator" and not r.get("delivered")
+                    and float(r.get("at") or 0) >= cut] or [0.0])
+    except Exception as e:  # noqa: BLE001
+        _note("his waiting lines", e)
+        return 0.0
+
+
 def heard(rec, ev) -> None:
     """One worker event into the record's transcript buffer; written every `FLUSH_EVERY`."""
     try:
@@ -139,3 +152,19 @@ def tell_death(rec) -> None:
                         ask=True)
     except Exception as e:  # noqa: BLE001 — the row still holds the failure
         _note("the death's notice", e)
+
+
+def left_second(uid: str, rec, brings: str) -> None:
+    """A second session for a task already waiting its turn (V2-941 Q4): what it brought of HIS — his answer, his lines
+    queued on it — is written on the row, where the waiting session reads it; nothing of his, nothing written. Said
+    once (`queue/left`), never a silent cancel. Never raises."""
+    try:
+        from nucleo import queue
+        his = [t for t in [str(brings or "")] + [i.text for i in getattr(rec, "injects", []) if i.state == "pending"
+                                      and getattr(i, "source", "operator") == "operator"] if str(t or "").strip()]
+        for t in his:
+            said(uid, t, "operator")
+        queue._say("left", queue._store().task_get(uid) or {"id": uid}, "owner", carried=len(his),
+                   why="another session of this task already waits its turn")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"dispatch: a second session of {uid} could not leave its words on the row ({e!r})")

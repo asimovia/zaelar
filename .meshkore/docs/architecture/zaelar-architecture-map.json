@@ -649,7 +649,7 @@
     "widget",
     "brain"
    ],
-   "_doc": "The order's row (`nucleo/request/`): one row per intention. His real tasks are one queue in the same table (`nucleo/queue`), whose one writer applies the signals of the pulse, the owner and him (`queue/<what>`). A send is one Brain Worker task with one confirmation at its exit door (`request/send_errand`); its final line is the connector's receipt (`request/send_receipt.py`), said through the out-of-turn notices. An errand with a third party is one more lane of the queue (`owner='errand'`), waiting for the other side's word until its `lives_until`. The pulse's one sweep of the queue (`queue/sweep.py`) ends what nobody ends, through `circuit.settle`: a row whose `lives_until` passed, and a row no live session carries and that showed no sign of life (its beat `heartbeat_at`) within `orphan_after_s` — an orphan, said once (`queue/orphaned`), ended only while `tasks.orphans_end` holds. A task that ends is ARCHIVED in its row (no «done» row in the queue's order); OPEN lists the ones that ended within `recent_window_min`, and his words to one of them reopen the SAME task (`circuit/reopen.py`), never a new one. The `manager` lane holds the conversation's orders that outlived their run: its carrier is the conversation's inbox, which holds a batch while he speaks — the lane has no gate of its own; a running row of a lane no session beats ends by its `lives_until` (the crash backstop), and his cancel of one reaches the conversation by `task.ended` with the order's entries."
+   "_doc": "The order's row (`nucleo/request/`): one row per intention. His real tasks are one queue in the same table (`nucleo/queue`), whose one writer applies the signals of the pulse, the owner and him (`queue/<what>`). A send is one Brain Worker task with one confirmation at its exit door (`request/send_errand`); its final line is the connector's receipt (`request/send_receipt.py`), said through the out-of-turn notices. An errand with a third party is one more lane of the queue (`owner='errand'`), waiting for the other side's word until its `lives_until`. The pulse's one sweep of the queue (`queue/sweep.py`) ends what nobody ends, through `circuit.settle`: a row whose `lives_until` passed, and a row no live session carries and that showed no sign of life (its beat `heartbeat_at`) within `orphan_after_s` — an orphan, said once (`queue/orphaned`), ended only while `tasks.orphans_end` holds. A task that ends is ARCHIVED in its row (no «done» row in the queue's order); OPEN lists the ones that ended within `recent_window_min`, and his words to one of them reopen the SAME task (`circuit/reopen.py`), never a new one. The `manager` lane holds the conversation's orders that outlived their run: its carrier is the conversation's inbox, which holds a batch while he speaks — the lane has no gate of its own; a running row of a lane no session beats ends by its `lives_until` (the crash backstop), and his cancel of one reaches the conversation by `task.ended` with the order's entries. His words to a task go to its ROW first, always (`dispatch.control.to_row`, the `said_mid_task` artefact with their author): a session of it takes them; with nothing carrying it (`queue/sweep.carries`, the one reading of a carrier) his words resume it by id (`worker_api_resume.resume_soon`) and the new worker reads them; a second session for a task already waiting leaves his words on the row and says so (`queue/left`)."
   },
   {
    "id": "t_circuit",
@@ -2697,6 +2697,20 @@
    "a": "t_row",
    "b": "c_manager",
    "label": "his cancel of that row: its waiting entries dropped",
+   "dir": "a>b"
+  },
+  {
+   "id": "his_words_row",
+   "a": "c_acts",
+   "b": "t_row",
+   "label": "his words to a task: on its row first (said_mid_task)",
+   "dir": "a>b"
+  },
+  {
+   "id": "row_resume",
+   "a": "t_row",
+   "b": "t_dispatch",
+   "label": "no carrier: his words resume it by id",
    "dir": "a>b"
   }
  ],

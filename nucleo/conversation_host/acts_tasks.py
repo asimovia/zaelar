@@ -115,6 +115,10 @@ def numbered(which) -> dict | None:
     return row if row and row.get("owner") and row.get("owner") != queue.CONVERSATION else None   # his order: his words
 
 
+#: his words to a task no process runs now: noted on it, read by the worker brought back for them (never «passed on»)
+NOTED = "noted on the task: it is brought back to read his words — never say they were passed on to a worker"
+
+
 def _not_open(which) -> ToolResult:
     """A number that is not open: the act fails and gives OPEN back, so the model corrects itself in the next step."""
     from nucleo.conversation_host import open_block
@@ -240,7 +244,12 @@ def _say_one(which: str, args: dict) -> ToolResult:
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
         if row is not None and row.get("phase") == __import__("nucleo.queue", fromlist=["x"]).FOLLOWING:
             return ToolResult("ok", {"task": f"#{row['num']}", "title": row.get("title"), "already_approved": True})
-        return _not_open(which)
+        from nucleo import dispatch      # an open task no process carries right now: his words go to its ROW (Q4) —
+        if row is None or row.get("owner") not in __import__("nucleo.queue.sweep", fromlist=["x"]).CARRIED:
+            return _not_open(which)
+        ok = dispatch.relay_his_words(str(row["id"]), routing.said() or str(args.get("text") or ""))   # not yet to
+        out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
+        return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
     from nucleo.circuit import asker
     from nucleo.conversation_host import acts_widget
     art = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}

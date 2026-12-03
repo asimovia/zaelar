@@ -115,6 +115,17 @@ place to the next.
   `circuit.settle` (never a bare signal, so `task.ended` cleans what it left), its end state judged first
   (`ledger.settle_unclaimed`: a job done before its carrier died ends `done`), and the pulse says one line keyed to it
   (`task_orphaned`). A waiting row is not read here: its wait has its own deadline.
+- **His words to a task reach its row (V2-941 Q4a).** They are written on the row first, always (`said_mid_task`, with
+  their author: `operator` for his, `system` for the engine's own note), by the one door `dispatch.control.inject` —
+  which goes to `to_row` when it is given an open row's id (never a phrase matched over rows). A session of the row takes
+  them as before. With nothing carrying it (`queue/sweep.carries`, the same reading the sweep's orphans use: a session,
+  an owner waiting its turn, a followed receipt, a sign of life within `orphan_after_s` or this boot's own relaunch),
+  HIS words bring it back by id (`worker_api_resume.resume_soon`, the died-worker path — one relauncher) and the new
+  worker reads them from the row; a row in its died-worker pause only gets them written, its resume carries them; the
+  engine's own note never relaunches a row. His `task_say(#n)` to an open task no process lists takes that door. A
+  second session for a task already waiting its turn leaves what it brought of his on the row and says so
+  (`queue/left`), never a silent cancel. A follow-up redirected to a refined fast pass that fails goes on as the worker
+  it would have been, in the same box.
 - **A pending task whose work is already done ends `done`** (operator, 2026-12-03): `done` is a jump from `pending`, so
   an orphan whose end state holds (its worker did the job, its relaunch never came) is archived once, never refused and
   settled again at every sweep.

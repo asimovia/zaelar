@@ -1138,6 +1138,14 @@ of its ending. The manager keeps the conversation; the row is what both read.
  already holds ends `done` with no run (`done` is a jump from `pending`, the operator's yes of 2026-12-03, F1), once. — since 2026-12-03 (V2-941 Q1) ·
  nodes 13.255 · `nucleo/queue/sweep.py`, `nucleo/pulse/workers.py`.
 
+- **CRIT-T13c · His words to a task reach its row, whatever carries it.** They are written on the task's row first,
+ always, with their author; a session of it takes them; with nothing carrying it (the sweep's own reading of a
+ carrier) his words resume it by id and the new worker reads them — one relauncher: a row in its died-worker pause only
+ gets them written; the engine's own note never relaunches a row; the row door is by id, never a phrase. A second
+ session for a task already waiting leaves his words on the row and says so (`queue/left`). A redirected follow-up whose
+ fast pass fails goes on as its worker. — since 2026-12-03 (V2-941 Q4a) · nodes 13.259 · `nucleo/dispatch/control.py`,
+ `nucleo/dispatch/session.py`.
+
 - **CRIT-T16 · A task for later is a task row with its act held, approved now, run then — any act.** An act cleared to
  run (no question, or his yes) whose call carries `run_at` is parked, never run now: ONE door writes a `mode=scheduled`
  row with the act on its artefact (every input resolved: the words written, the person named, his yes given) and ONE
