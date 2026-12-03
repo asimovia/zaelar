@@ -12,7 +12,12 @@
 //   3. His choice is kept for this app session: on stays on for the next tracks; HIS mute during media brings the
 //      default back. The standing preference is his rule row `listen_during_media` (set by voice), never a constant.
 //   4. Media ends (or the output leaves Bluetooth) → the voice comes back with his mic as it was before the media.
-//   5. His mute outside media is his: nothing here ever writes the mic switch.
+//   5. His mute outside media is his: nothing here ever undoes it. The switch is written only by HIS tap (it opens the
+//      mic he asked to talk with) and at the media's end (his pre-media switch, back as it was).
+// EVERY CYCLE IS THE SAME (V2-956, «only the first time», 2026-12-03): his mute during media leaves the switch closed,
+// so a tap that only reopened the voice came up muted, read as «his mute during media» again and was held at once —
+// the mic could be opened once per media. The tap now opens the switch it needs; the media's end puts back the one
+// he had before the media, so neither his tap nor his mute inside the media outlives it.
 //
 // The phone app's own wake-word ear stays OFF while media plays (measured: started under WebKit's playback it put the
 // headset back in the call profile, V2-956 §2.8); `earStart` waits for a design measured with real media.
@@ -22,6 +27,7 @@
 import * as store from "../core/store.js?v=2";
 import * as api from "./api.js?v=2";
 import * as session from "./session.js?v=3";
+import * as mic from "./mic.js?v=1";
 import { createEffect, createSignal } from "../core/reactive.js?v=2";
 import { onSounding, soundingNow } from "../widgets/state-reporter.js?v=1";
 import { externalOut } from "./native-audio.js?v=1";
@@ -50,6 +56,9 @@ let _listenSession = false;
 let _ruleListen = false; // his rule `listen_during_media` (rules table), read at install and when the page returns
 let _replay = null;
 let _installed = false;
+// His mic switch when this media began (null: no media episode): what the media's end puts back (rule 4).
+let _pre = null;
+let _endT = null;
 
 let _spoken = null;      // {done, now}: what the phone's ear heard from the name on, while the voice comes up
 let _earOn = false, _earWired = false, _earT = null, _earHeard = false;
@@ -104,7 +113,17 @@ export function spokenSoFar() { return _spoken ? (_spoken.done + " " + _spoken.n
 
 const _log = (text, state) => { try { api.clientLog("🎵 voice and media", { text, state }); } catch (_) {} };
 
+function _begin() { if (_pre === null) _pre = !!store.micMuted(); }
+// The media is over (stopped for STOPPED_MS, or the output left Bluetooth): his pre-media switch comes back.
+function _end(why) {
+  clearTimeout(_endT); _endT = null;
+  if (_pre === null) return;
+  const was = _pre; _pre = null;
+  if (!!store.micMuted() !== was) { mic.setMuted(was, "media-ended"); _log("media over (" + why + "): the mic as before it", "restored"); }
+}
+
 function hold() {
+  _begin();
   store.setMediaHeld(true);
   // The phone's ear stays OFF while media plays (measured 2026-11-28 on his iPhone: its capture, started while WebKit
   // plays, put the headset back in the call profile for minutes). To talk during music, a tap on the orb; the wake word
@@ -121,9 +140,10 @@ function hold() {
   }, RELEASE_AFTER_MS);
 }
 
-function release(why) {
+function release(why, ended = false) {
   earStop(); _spoken = null;
   store.setMediaHeld(false);
+  if (ended) _end(why);
   _log("voice back: " + why, "released");
   try { Promise.resolve(session.start()).catch(() => {}); } catch (_) {}
 }
@@ -131,7 +151,11 @@ function release(why) {
 /** The mic (or the orb) tapped while the media holds it: it listens, the media KEEPS PLAYING (in call mode — his
  *  choice, shown), and the choice holds for the next tracks of this app session. Exported for the test. */
 export function listen(where = "dock") {
+  _begin();
   _listenSession = true;
+  // His tap is the one to talk: the switch opens with it. His mute in an earlier cycle closed it, and a voice that came
+  // up muted read as «his mute during media» and was held again at once (disarm: drop this and the 2nd cycle is red).
+  if (store.micMuted()) mic.setMuted(false, "media-listen");
   _ring = true;
   _replay = { reps: soundingNow(), until: Date.now() + REPLAY_MS };   // a new capture may pause WebKit's player (measured)
   if (where !== "wake") { earStop(); _spoken = null; }
@@ -175,12 +199,19 @@ function _trace() {
 /** One decision, re-read on every change of what it reads. Exported for the test. */
 export function decide() {
   _trace();
-  if (store.powerOff()) { earStop(); _spoken = null; if (store.mediaHeld()) store.setMediaHeld(false); return; }
+  if (store.powerOff()) { earStop(); _spoken = null; _pre = null; clearTimeout(_endT); _endT = null; if (store.mediaHeld()) store.setMediaHeld(false); return; }
   if (store.mediaHeld()) {
-    if (!externalOut() || listening()) { clearTimeout(_stopT); _stopT = null; release(listening() ? "his rule: listen" : "output changed"); return; }
+    if (!externalOut()) { clearTimeout(_stopT); _stopT = null; release("output changed", true); return; }
+    if (listening()) { clearTimeout(_stopT); _stopT = null; release("his rule: listen"); return; }
     if (sounding()) { clearTimeout(_stopT); _stopT = null; }
-    else if (!_stopT) _stopT = setTimeout(() => { _stopT = null; if (store.mediaHeld() && !sounding()) release("media stopped"); }, STOPPED_MS);
+    else if (!_stopT) _stopT = setTimeout(() => { _stopT = null; if (store.mediaHeld() && !sounding()) release("media stopped", true); }, STOPPED_MS);
     return;
+  }
+  // Listening through the media (his tap): its end is read the same way, and puts his switch back the same way.
+  if (_pre !== null) {
+    if (sounding() && externalOut()) { clearTimeout(_endT); _endT = null; }
+    else if (!externalOut()) _end("output changed");
+    else if (!_endT) _endT = setTimeout(() => { _endT = null; if (!store.mediaHeld() && !sounding()) _end("media stopped"); }, STOPPED_MS);
   }
   if (!store.started()) return;
   // HIS mute during media turns the default back on: the next moment of media holds the voice again. A mute outside
