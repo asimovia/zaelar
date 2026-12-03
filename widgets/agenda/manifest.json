@@ -194,10 +194,10 @@
       }
     },
     "dedupe_meetings": {"done_when_unreadable": "which copy of each appointment stays is the card's choice, so no clause names it beforehand",
-      "hint": "keeps one of each repeated appointment",
+      "hint": "KEEPS one copy of each repeated one; never removes them all",
       "fans_out": true,
       "direct": true,
-      "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias. Con title/date solo toca esas; sin nada, colapsa todos los duplicados del calendario",
+      "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias («borra todas las de gimnasio», «quítalas todas», «son falsas» → cancel_meeting, nunca esta). Con title/date solo toca esas; sin nada, colapsa todos los duplicados del calendario",
       "ref": "title",
       "payload": {
         "title": "string (título de la cita repetida, aunque sea parcial — OPCIONAL: sin él, todos los duplicados)",
@@ -207,9 +207,9 @@
       "confirm_q": "¿Dejo una de cada cita repetida{named} y borro las copias?"
     },
     "cancel_meeting": {
-      "hint": "cancels an appointment (one day of a series)",
+      "hint": "removes it with ALL its copies; or one day of a series",
       "direct": true,
-      "desc": "cancela/elimina una cita. Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»);",
+      "desc": "cancela/elimina una cita, con TODAS sus copias si está duplicada (mismo título, día y hora: «borra todas las de gimnasio del viernes» es esta, sin dejar ninguna). Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»);",
       "ref": "title",
       "payload": {
         "title": "string",
