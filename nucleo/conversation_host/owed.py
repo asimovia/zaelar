@@ -221,22 +221,37 @@ class NoticesOwed:
         __import__("nucleo.conversation_host.look_now", fromlist=["x"]).close(key, "its line never sounded")
         _back(key, _more())
 
-    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None:
+    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "", acts: tuple = (),
+            rest: str = "not_done") -> None:
         """A run of the manager failed: the line that says so, in his language, through the one ledger, under the key
         the manager gave it (`conv:failed:<request>`): the claim and its `spoken` read the same key. `unknown`: an act
-        whose outcome we do not know (`what` names it) — said as not knowing, never as not done."""
+        whose outcome we do not know (`what` names it) — said as not knowing, never as not done. With `acts` (V2-941
+        Q3: an automatic end after acts landed, or his stop): what landed and what did not or was let go, worded from
+        their receipts (`Words.acted`, a model: off this thread); `stopped` with none: the order he let go, named."""
         import asyncio
 
         from i18n import langs
+        from nucleo.conversation_host.words import PackWords
         from nucleo.pulse import notices
         spec = langs.current_language()
-        if reason == "unknown":
-            tpl = str(getattr(spec, "effect_unknown", "") or "") or "I don't know whether {what} went through."
-            text = tpl.format(what=what or "it")
+
+        async def worded():
+            text = await asyncio.to_thread(PackWords().acted, list(acts), what, rest)
+            await notices.notify("zaelar", text, key=key, speak=voice)
+        if acts:
+            coro = worded()
         else:
-            lines = getattr(spec, "mute_lines", ()) or ()     # the pack's «I did not answer you»
-            text = lines[0] if lines else "Sorry, I lost that. Could you say it again?"
+            if reason == "unknown":
+                tpl = str(getattr(spec, "effect_unknown", "") or "") or "I don't know whether {what} went through."
+                text = tpl.format(what=what or "it")
+            elif reason == "stopped":
+                tpl = PackWords().line("order_let_go", what) or "I let «{what}» go."
+                text = tpl.replace("{what}", " ".join(str(what or "").split())[:140] or "it")
+            else:
+                lines = getattr(spec, "mute_lines", ()) or ()     # the pack's «I did not answer you»
+                text = lines[0] if lines else "Sorry, I lost that. Could you say it again?"
+            coro = notices.notify("zaelar", text, key=key, speak=voice)
         try:
-            asyncio.get_running_loop().create_task(notices.notify("zaelar", text, key=key, speak=voice))
+            asyncio.get_running_loop().create_task(coro)
         except RuntimeError:
-            asyncio.run(notices.notify("zaelar", text, key=key, speak=voice))
+            asyncio.run(coro)

@@ -41,8 +41,9 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
         return result                               # restarted, and his next words FOLLOW it
     r.acts_refused.append(call.name)
     if decision.reason == PERSON_SPEAKING and r.interrupt is None and hold.holds_order(conv, r):
-        r.interrupt = "held"            # (never over a stop or the liveness that landed while it waited: they win)                        # his voice held an ACT: the order goes back to the inbox at the
-        return ToolResult("refused", data={"reason": decision.reason})     # checkpoint — the model never reads this
+        r.interrupt = "held"            # his voice held an ACT: the order goes back to the inbox at the checkpoint —
+        return ToolResult("refused", data={"reason": decision.reason})    # never over a stop or the liveness that
+    #                                                                       landed first; the model never reads this
     why = WHY.get(decision.reason)                  # a bare reason was repeated to the step cap: say what it means
     return ToolResult("refused", data={"reason": decision.reason, **({"why": why} if why else {})})
 

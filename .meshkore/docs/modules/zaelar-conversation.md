@@ -242,6 +242,19 @@ and is done: the row is his view, never its life. Only an order with an ACT held
 it asked for any act is requeued as before, with no row. A batch made only of an order's requests held again (the
 monologue's ceiling ran it while he still speaks) is told the hold as it was (`outbox.WHY`), never sent back in a loop.
 
+## An automatic end says what landed and what did not (V2-941 Q3)
+
+An end nobody ordered — the liveness closing a run that acted (`failed.lost`) or a request with no run in course
+(`run._owe_stalled`: the order it is marked with, or the reply that waited for his voice), a failed run, a reply that
+waited whose facts moved and has no words now (`UNWORDED`) — never says «I lost that» over acts that landed, nor nothing.
+What went out is read from the BOOK by the batch's trigger (`failed.in_book`, `by_key`: accepted, or sent with no answer),
+and the ONE line he is owed is worded by the host from those receipts with what they do not cover said as not done
+(`Words.acted`, `rest: not_done`), through the one ledger of what is owed (`Owed.owe` with its `acts`); with nothing
+landed it is «I lost that», as before. A stop stays silence, but what it let go is named on the SCREEN, never by voice
+(`failed.let_go`, `rest: let_go`): a stop the model ordered, a run cancelled at its checkpoint, his stop before a held
+order ran again — what landed and that the rest was let go, or, with nothing landed, the order he dropped
+(`order_let_go`). A plain stop with nothing landed and no order names nothing.
+
 ## In front of the ear
 
 The host's guards are asked by the ear at every close with words (`Ear.guard`): a closed microphone; our own line

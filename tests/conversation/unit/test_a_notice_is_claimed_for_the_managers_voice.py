@@ -104,3 +104,32 @@ def test_a_failed_runs_line_is_owed_under_the_key_the_manager_gave_it(channels):
     assert store.by_key("conv:failed:conv:failed:r_iv_000007") is None
     line = owed.NoticesOwed().next("acct")
     assert line is not None and line.key == "conv:failed:r_iv_000007"
+
+
+def test_an_end_after_acts_landed_owes_what_landed_and_a_stop_names_the_order(channels, monkeypatch):
+    """V2-941 Q3: with `acts` the owed line is the host's wording of what landed and what did not (`Words.acted`, its
+    `rest`), never «I lost that»; a stop that let an order go with nothing landed names it, on the screen only."""
+    from nucleo.conversation_host import words
+    worded = []
+    monkeypatch.setattr(words.PackWords, "acted",
+                        lambda self, acts, near="", rest="not_done": worded.append((acts[0]["act"], near, rest)) or "w_acted")
+    owed.set_voice_live(True)
+    owed.NoticesOwed().owe("acct", "conv:failed:r_iv_000008", "failed:stalled", what="w_order",
+                           acts=({"act": "agenda_add", "args": {}, "data": {"done": "met"}},))
+    assert worded == [("agenda_add", "w_order", "not_done")]
+    assert store.by_key("conv:failed:r_iv_000008")["body"] == "w_acted"
+    owed.NoticesOwed().owe("acct", "conv:stopped:r_iv_000009", "stopped", voice=False, what="w_mark w_all", rest="let_go")
+    row = store.by_key("conv:stopped:r_iv_000009")
+    assert "w_mark w_all" in row["body"] and row["state"] != "claimed"
+
+
+def test_with_the_wording_model_down_the_fallback_still_says_it_did_not_finish(monkeypatch):
+    """V2-941 Q3 review: the model that words what landed is likeliest down when a run failed or stalled — its pack
+    fallback still says the run did not reach its end (`acted_not_done`), and a stop's says it stopped there."""
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    monkeypatch.setattr(wording, "word", lambda *a, fallback="", **k: fallback)
+    w, acts = PackWords(), [{"act": "agenda_add", "args": {}, "data": {"done": "met"}}]
+    assert w.line("acted_not_done") and w.acted(acts).endswith(w.line("acted_not_done"))
+    assert w.line("acted_let_go") and w.acted(acts, rest="let_go").endswith(w.line("acted_let_go"))
+    assert not w.acted(acts, rest="").endswith((w.line("acted_not_done"), w.line("acted_let_go")))

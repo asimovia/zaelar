@@ -213,9 +213,12 @@ class Words(Protocol):
     def cover(self, near: str, hint: str = "") -> str: ...
     #: a reply in its sentences (the host's marks of a sentence's end): a sentence can be taken out alone
     def sentences(self, text: str) -> list[str]: ...
-    #: the line for a run that acted and lost its answer: `acts` what landed (`act`, `args`, `data` with its `done`),
-    #: worded from declared data only, never «say it again»; "" for none. It may block: called in a thread.
-    def acted(self, acts: list[dict], near: str = "") -> str: ...
+    #: the line for a run that acted and lost its answer — or any automatic end of an order that acted: `acts` what
+    #: landed (`act`, `args`, `data` with its `done`), worded from declared data only, never «say it again»; and what
+    #: those acts do not cover is said too (`rest`: `not_done` — it did not reach its end; `let_go` — his stop let it go;
+    #: "" — nothing about it: a finished line whose facts were re-read).
+    #: "" for none. It may block: called in a thread.
+    def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str: ...
 
 
 class Record(Protocol):
@@ -296,9 +299,12 @@ class Owed(Protocol):
     def arrived(self, account: str) -> list[OwedLine]: ...        # the lines held for the voice, none taken: the state
     def settle(self, key: str) -> None: ...                      # it sounded: spoken
     def release(self, key: str) -> None: ...                     # it did not: back to owed, for its other ways
-    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None: ...
+    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "", acts: tuple = (),
+            rest: str = "not_done") -> None: ...
     # the manager owes a line (a failure; `unknown`: an act whose outcome we do not know, `what` naming it): the host
-    # words it in the person's language; `voice` False: on the screen only, never said
+    # words it in the person's language; `voice` False: on the screen only, never said. With `acts` (an automatic end
+    # after acts landed, or a stop that let an order go), the line says what landed and what not (`Words.acted`, `what`
+    # his words); a stop with nothing landed and `what` names the order it let go
 
 
 class Mouth(Protocol):

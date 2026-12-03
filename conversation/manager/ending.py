@@ -44,12 +44,13 @@ def close(conv: "Conversation", req: str, to: str, label: str, run: "Running | N
         iv = row["data"].get("iv")
         if iv:
             SEAL.finish(b.tx, iv, b.now)
-    from conversation.manager import hold         # an order that outlived its run ends with its last request
-    hold.closed(conv, row, to, metrics.get("reason"))
+    from conversation.manager import hold
+    hold.closed(conv, row, to, metrics.get("reason"))   # an order that outlived its run ends with its last request
     answered_by = {"model": run.model[0], "provider": run.model[1]} if run and run.model[0] else {}
+    order = next((str(a)[len(hold.ORDER):] for a in row.get("attached") or () if str(a).startswith(hold.ORDER)), "")
     conv.em.emit("conv_close", label, owner="manager", cause={"kind": "request", "ref": req},
                  refs={"req": req, "run": run.run_id if run else None}, trace=run.trace if run else None,
-                 total_ms=conv.clock.now_ms() - opened, **answered_by, **metrics)
+                 total_ms=conv.clock.now_ms() - opened, **answered_by, **({"order": order} if order else {}), **metrics)
     return True
 
 
