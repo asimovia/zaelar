@@ -38,7 +38,8 @@ FOLLOWING = "following its receipt"  #: the phase of a row his yes ran (`follow`
 JUMPS = {
     PENDING: {"start": RUNNING, "priority": PENDING, "move": PENDING, "progress": PENDING, "cancelled": ARCHIVE,
               "wait": WAITING,       # its start gate asks him first (the confirmation): it waits, never started
-              "failed": ARCHIVE},    # it could not start (a provider asleep, a gate that refused it)
+              "failed": ARCHIVE,     # it could not start (a provider asleep, a gate that refused it)
+              "done": ARCHIVE},      # its end state already holds (its work was done before it ran again): no run
     RUNNING: {"wait": WAITING, "progress": RUNNING, "back": PENDING,
               "done": ARCHIVE, "failed": ARCHIVE, "cancelled": ARCHIVE},
     WAITING: {"back": PENDING, "progress": WAITING, "cancelled": ARCHIVE, "wait": WAITING,   # still beats; a new question
