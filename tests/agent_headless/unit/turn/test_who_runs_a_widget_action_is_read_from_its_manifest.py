@@ -323,12 +323,11 @@ def test_a_task_whose_act_his_yes_ran_is_ended_by_its_receipt(monkeypatch, verdi
     circuit.settle(row=tid, verdict=verdict, outcome="w_receipt")
     state = ts.task_get(tid)["state"]
     assert (state == ended) if ended else state in queue.ARCHIVED, state
-    tid2 = queue.add("worker", "w_group2", goal="w_group2")            # disarmed: back to the head of its lane, where
-    queue.signal(tid2, "start", by="pulse")                            # the receipt cannot end it
-    queue.signal(tid2, "wait", by="owner", waiting_for="user_answer", ask_id="a-2", ask="w_q?")
-    waits.resumed(tid2)
-    circuit.settle(row=tid2, verdict="met", outcome="w_receipt")
-    assert ts.task_get(tid2)["state"] == queue.PENDING
+    tid2 = queue.add("worker", "w_group2", goal="w_group2")            # disarmed: back to the head of its lane, to be
+    queue.signal(tid2, "start", by="pulse")                            # run again by a worker — not followed (since
+    queue.signal(tid2, "wait", by="owner", waiting_for="user_answer", ask_id="a-2", ask="w_q?")    # F1 a met receipt
+    waits.resumed(tid2)                                                # ends a pending row too, so the receipt is not
+    assert ts.task_get(tid2)["state"] == queue.PENDING                 # what tells them apart)
 
 
 def test_a_row_that_follows_its_receipt_is_not_ended_by_its_sessions_end(monkeypatch):
