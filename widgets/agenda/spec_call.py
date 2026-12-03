@@ -20,6 +20,10 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         return action, _the_notice(p)
     if action == "update_task":
         p = _the_task_change(p)
+    if action == "done" and p.get("all") is True:      # a whole list: what it owes is read in THAT list
+        from . import data, task_read
+        lst = task_read.pick_list(data.load_db(), p.get("list") or p.get("listId"))[0]
+        p = {**p, **({"doneListId": lst["id"]} if lst else {})}
     if action == "update_meeting" and any(str(p.get(k) or "").strip() for k in edit.TIME_KEYS):
         action = "move_meeting"
     for k in ("startTime", "newTime", "endTime", "newEndTime"):     # the act's own fields
