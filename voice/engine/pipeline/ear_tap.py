@@ -330,8 +330,8 @@ def _barge_due(edges: "VadEdges", now: int) -> bool:
             and edges.rose_at >= tap.playing_since and now - edges.rose_at >= tap.min_barge_ms):
         return False
     from voice import echo_text, mic_input
-    if len(echo_text.tokens(tap.heard)) >= echo_text.MIN_WORDS:
-        return not any(echo_text.contained(tap.heard, line) for line in tap.lines)
+    if len(echo_text.tokens(tap.heard)) >= echo_text.MIN_WORDS:    # one misheard word of our echo is still our echo:
+        return not any(echo_text.contained(tap.heard, line, slack=1) for line in tap.lines)   # a wrong cut costs the line
     return mic_input.device_aec()
 
 
