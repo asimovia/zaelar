@@ -193,8 +193,9 @@ def expired_waits(now: float | None = None) -> list[dict]:
         if now < since + period:
             continue
         waited = f"{period / 86400:g} days" if period >= 86400 else f"{round(period / 60)} minutes"
-        _settle(row=row["id"], state="cancelled", now=now,
-                outcome=f"closed: no answer in {waited}" + (f" to «{row['ask'][:160]}»" if row.get("ask") else ""))
+        paused = __import__("nucleo.workers.ended", fromlist=["x"]).paused(row)    # his pause asked nothing
+        _settle(row=row["id"], state="cancelled", now=now, outcome=f"closed: paused for {waited}" if paused else
+                f"closed: no answer in {waited}" + (f" to «{row['ask'][:160]}»" if row.get("ask") else ""))
         out.append({**row, "days": round(period / 86400.0, 1), "minutes": round(period / 60.0)})
     return out
 

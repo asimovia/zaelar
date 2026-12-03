@@ -1983,3 +1983,5 @@ _PACKAGE_CEILINGS["nucleo/workers"] += 5   # same review: «go on» said while t
 _TOTAL_MAX += 5    # same
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 1  # same: his pause writes the answer wait's deadline with its signal
 _TOTAL_MAX += 1    # same
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: a pause that runs out is recorded as paused for that long, never «no answer»
+_TOTAL_MAX += 1    # same
