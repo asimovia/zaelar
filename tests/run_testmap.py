@@ -5856,6 +5856,9 @@ DOMAINS: list[dict] = [
         # Disarmed 2026-11-27 (no case-folding in `coerce`, no refusal in `unknown_value`) → 14 red.
         {"id": "4.671", "title": "A field that declares its values takes one of them (`types: {field: [values]}`, no list of other words): a declared value in any case or spacing runs, an undeclared one is refused naming the field and its values (es/en), an empty one is absent; YouTube `order: LATEST` on search and load-by-name sorts by upload date, `newest` is refused before any search",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_value_the_action_does_not_declare_is_refused.py"]},
+        # Disarmed 2026-12-03 (the manifest of origin/main, `criteria` declaring {changes, excluded}) → 6 red.
+        {"id": "4.740", "title": "A `criteria` call the results sheet accepts is one its manifest declares: the payload lists every field the handler keeps, the seed of a brief (housing en, a vet es, a bare goal) and the worker's `{hard}` fill declared slots, and the funnel keeps the answer of a seed whose view did not move; a call in another vocabulary is still `slots_unfilled`",
+            "ch": UNIT, "paths": ["tests/browser/unit/results/test_a_criteria_call_the_sheet_accepts_is_one_it_declares.py"]},
         {"id": "4.513", "title": "The timer's phase is what each screen's countdown shows (V2-884 C8 step 5): the card says `phase` (idle · running · paused · finished) and `label` after every paint — finished the second its own count reaches zero, while the store still says running; `set`/`pause`/`start`/`reset` are `?ordered` on each screen until it acks (the phase follows both `running` and the target); two screen pairs; disarmed → red",
             "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_reports_its_phase.py"]},
         {"id": "4.474", "title": "The empty act is a class (V2-879): `imagenes.add {images}` (declared `items`) answered "
