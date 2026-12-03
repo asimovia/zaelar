@@ -1129,6 +1129,14 @@ of its ending. The manager keeps the conversation; the row is what both read.
  at the head of its lane. — since 2026-11-21 (INI-078 #5) · nodes 13.164, 13.169, 13.170 · `nucleo/queue/__init__.py`,
  `nucleo/circuit/reopen.py`, `nucleo/conversation_host/open_block.py`.
 
+- **CRIT-T13b · A row nobody carries is an orphan, read by the same sweep.** The pulse's sweep of the queue
+ (`queue/sweep`) reads, beside a row's life, its carrier: a running or pending row of a lane a live session carries,
+ held by no session, with no owner waiting its turn and no sign of life within `orphan_after_s` (genesis), is said
+ once (`queue/orphaned`). Every end the sweep makes goes through `circuit.settle` (never a bare signal), so what the
+ row left is cleaned; an orphan is ended only while `tasks.orphans_end` holds — off for its first release (log only),
+ then the flag goes — judged by its end state first and said once (`task_orphaned`). — since 2026-12-03 (V2-941 Q1) ·
+ nodes 13.255 · `nucleo/queue/sweep.py`, `nucleo/pulse/workers.py`.
+
 - **CRIT-T16 · A task for later is a task row with its act held, approved now, run then — any act.** An act cleared to
  run (no question, or his yes) whose call carries `run_at` is parked, never run now: ONE door writes a `mode=scheduled`
  row with the act on its artefact (every input resolved: the words written, the person named, his yes given) and ONE

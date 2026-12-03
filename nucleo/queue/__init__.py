@@ -6,7 +6,8 @@ mirror, an event flow, an inline row). A task of the queue is `pending`, `runnin
 ARCHIVED — its row stays, in the state it ended in (`done` · `failed` · `cancelled`) with its outcome, out of the
 queue's view and readable by its id, and his memory keeps one short pill of it; the REM prunes both later. How long
 an open task lives is its own field, `lives_until` (from his order, or set by its owner): past it, the pulse archives
-it and says so once (`expired`).
+it and says so once (`sweep.expired`); a row no live session carries is an orphan
+(`sweep.orphans`).
 
 Every change is a SIGNAL (`signal(task_id, what, by=…)`) from the pulse, its owner or him. Each one is applied whole
 under one lock, in the order they take it, so when two touch the same field the last one wins; a jump `JUMPS` does not
@@ -225,36 +226,23 @@ def _remember(row: dict, what: str, outcome: str) -> None:
         logger.debug(f"queue: the pill of {tid} not written ({e!r})")
 
 
-def lives_for(words: str, now: float | None = None) -> int | None:
-    """When an open task stops living if his order bounds it («within 3 hours»), else None (its owner may set it)."""
-    from nucleo.errands import window_from
-    span = window_from(str(words or ""), 0.0)
-    return int((time.time() if now is None else now) + span) if span > 0 else None
-
-
-def expired(now: float | None = None) -> list[dict]:
-    """Archive every open task whose life ran out (`lives_until` past) — pending, waiting, or a row whose receipt is
-    followed (a running one is alive by its own beat) — as `cancelled`, said with its owner's `ON_EXPIRY` line."""
-    now = time.time() if now is None else now
-    return [r for lane in view().values()
-            for r in lane[PENDING] + lane[WAITING] + [r for r in lane[RUNNING] if r.get("phase") == FOLLOWING]
-            if r.get("lives_until") and now >= float(r["lives_until"]) and signal(
-                str(r["id"]), "cancelled", by="pulse",
-                outcome=(r.get("progress") or {}).get(ON_EXPIRY) or "expired: its time ran out")]
-
-
 #: how long an archived task is still listed with what is open, so his next words can bring it back: a rule with
 #: readers (genesis `tasks.recent_window_min`, his own `global` row wins), never a constant
 RECENT_KEY, RECENT_MIN = "recent_window_min", 60.0
 
 
-def recent_window_s(now: float | None = None) -> float:
+def rule(key: str, default, now: float | None = None):
+    """A global rule with readers (genesis `tasks.<key>`, his own `global` row wins); its default when unreadable."""
     try:
         import rules
-        return max(0.0, float(rules.value([(0, rules.GLOBAL)], RECENT_KEY, RECENT_MIN, now=now))) * 60.0
-    except Exception as e:  # noqa: BLE001 — an unreadable rule: the factory window stands
-        logger.debug(f"queue: {RECENT_KEY} unreadable ({e!r})")
-        return RECENT_MIN * 60.0
+        return rules.value([(0, rules.GLOBAL)], key, default, now=now)
+    except Exception as e:  # noqa: BLE001 — an unreadable rule: the factory value stands
+        logger.debug(f"queue: {key} unreadable ({e!r})")
+        return default
+
+
+def recent_window_s(now: float | None = None) -> float:
+    return max(0.0, float(rule(RECENT_KEY, RECENT_MIN, now))) * 60.0
 
 
 def recent(now: float | None = None, *, since: float | None = None) -> list[dict]:
@@ -262,14 +250,6 @@ def recent(now: float | None = None, *, since: float | None = None) -> list[dict
     cut = (now := now or time.time()) - recent_window_s(now) if since is None else since
     rows = [r for r in _store().queue_rows() if r.get("state") in ARCHIVED and float(r.get("finished_at") or 0) >= cut]
     return sorted(rows, key=lambda r: -float(r.get("finished_at") or 0))
-
-
-def next_expiry(now: float | None = None) -> float | None:
-    """The next instant an open task stops living, ahead of `now` (the pulse wakes for it), or None."""
-    now = now or time.time()
-    ahead = [float(r["lives_until"]) for lane in view().values() for r in lane[PENDING] + lane[WAITING]
-             if r.get("lives_until") and float(r["lives_until"]) > now]
-    return min(ahead) if ahead else None
 
 
 def _next() -> None:
@@ -297,3 +277,6 @@ def view() -> dict:
         if lane is not None and r.get("state") in lane:
             lane[r["state"]].append(r)
     return out
+
+
+from nucleo.queue.sweep import expired, lives_for, next_expiry  # noqa: E402,F401 — the pulse's sweep, read as the queue's

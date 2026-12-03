@@ -497,6 +497,11 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   or a reply that IS a declared answer, else the worker reads them; never a word list. An errand's class is the model's `start_task(class)`, only a
   critical one asks at birth, and a send is asked once, at its exit (C14). A task is opened only by the model's call
   (`start_task`), never by his words (C16).
+- **Nothing open dies unswept (§T, CRIT-T13b, V2-941 Q1):** the pulse's ONE sweep of the queue (`nucleo/queue/sweep.py`)
+  ends what nobody ends — a row past its `lives_until`, and a row no live session carries with no beat within
+  `orphan_after_s` (an orphan, `queue/orphaned`; ended only while genesis `tasks.orphans_end` holds, off for its first
+  release) — always through `circuit.settle`, said once. Why: a worker that died unsignalled left its row `running`
+  for good, and the expiry archived with a bare signal, so the row's question and card were never cleaned.
 - **Nothing of ours over what sounds (§1, V24):** owed lines wait behind a producer (music, a video, a document read aloud);
   a reminder or rule of his, or an urgent message of one of his people, pauses it and puts it back; a claim needs its receipt
   (CT18–CT20).

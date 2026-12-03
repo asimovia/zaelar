@@ -348,7 +348,7 @@ def reconciled(live_uids, *, now: float | None = None, grace_s: float = 60.0) ->
         mi = _INLINE_UID.match(uid)    # …and one a worker carries is alive, whatever its id says (an answered inline row)
         if mi:
             if mi.group(1) != _boot_id():
-                n += _settle_unclaimed(uid, "interrumpido por un reinicio del motor", now)
+                n += settle_unclaimed(uid, "interrumpido por un reinicio del motor", now)
             continue                # this boot's inline rows are the circuit's: its pulse holds their spec
         m = _WORKER_UID.match(uid)
         if not m:
@@ -364,16 +364,17 @@ def reconciled(live_uids, *, now: float | None = None, grace_s: float = 60.0) ->
                 continue
         else:
             outcome = "interrumpido por un reinicio del motor"
-        n += _settle_unclaimed(uid, outcome, now)
+        n += settle_unclaimed(uid, outcome, now)
     return n
 
 
-def _settle_unclaimed(uid: str, outcome: str, now: float) -> int:
+def settle_unclaimed(uid: str, outcome: str, now: float) -> int:
     """A live row nobody carries any more — an inline row of a previous boot (V2-778 F3-26), or a worker row whose
     worker is gone — is judged ONCE from the spec copy on the row before it is failed: met if the end state holds
     now, otherwise closed with `outcome`. A worker that died after doing the job is not a failed job (2026-11-18:
     a sent message closed as `failed` because its worker's process was gone, its spec met half an hour earlier).
-    No voice: whatever this was about, the operator is in a different moment now."""
+    No voice here: whatever this was about, the operator is in a different moment now — the queue's sweep, which
+    finds an orphan of its own lanes the same way (`queue/sweep.orphans`), has the pulse say its line."""
     try:
         from nucleo.circuit import spec as _spec
         e = _spec.of_task(uid)

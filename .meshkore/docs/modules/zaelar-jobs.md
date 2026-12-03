@@ -107,6 +107,14 @@ place to the next.
   pending or waiting is archived (`cancelled`, «expired») by the pulse's sweep and said in ONE line keyed to it; a
   running one lives by its own beat. The pulse wakes a sleeping engine for the next such instant
   (`pulse/deadlines`). NULL: it lives until it ends.
+- **A row nobody carries is an orphan (V2-941 Q1).** The same sweep (`nucleo/queue/sweep.py`) reads who carries each
+  running or pending row of a lane a live session carries (`worker`): no session holds it (`dispatch.unclosed_uids`),
+  no owner waits its turn (`lanes.waiting`), and no sign of life — its beat `heartbeat_at`, its start, its birth, this
+  process's boot — within `orphan_after_s` (genesis `tasks`). It is said once, `queue/orphaned`. While
+  `tasks.orphans_end` is false (its first release) that is all; true, the sweep ends it like any automatic end: through
+  `circuit.settle` (never a bare signal, so `task.ended` cleans what it left), its end state judged first
+  (`ledger.settle_unclaimed`: a job done before its carrier died ends `done`), and the pulse says one line keyed to it
+  (`task_orphaned`). A waiting row is not read here: its wait has its own deadline.
 - **An ended task is archived in place, never deleted.** Its row stays in the state it ended in with its outcome and
   `finished_at`, out of the queue's view, readable by its id and found by the same search; its artifacts stay; his
   memory keeps one short pill of it (what it was, how it ended), so plain recall reaches it. The REM prunes the rows

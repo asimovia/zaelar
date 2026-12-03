@@ -1930,3 +1930,7 @@ _PACKAGE_CEILINGS["conversation"] += 4    # 2026-12-03 (INI-042 D1): an act held
 _TOTAL_MAX += 4        # same, measured
 _PACKAGE_CEILINGS["widgets"] += 45       # 2026-12-03 (INI-042 D1): «mark them all done except the police one» is ONE act of the agenda — `done {all: true, keep}` (`agenda/task_bulk.py`, new); it was an act per task, and between two acts he spoke on and the rest was held
 _TOTAL_MAX += 45       # same, measured
+_PACKAGE_CEILINGS["nucleo/queue"] += 69    # 2026-12-03 V2-941 Q1: the pulse's sweep of the queue is one file (`queue/sweep.py`: life + carrier), every automatic end through `circuit.settle`, an orphan said once (`queue/orphaned`) and ended behind `tasks.orphans_end`
+_PACKAGE_CEILINGS["nucleo/pulse"] += 7     # same: the sweep reads who carries each row (`dispatch.unclosed_uids`) and an ended orphan says its one line (`task_orphaned`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: `ledger.settle_unclaimed` is the one judge of a row nobody carries, the queue's orphans too
+_TOTAL_MAX += 78   # same cause, measured

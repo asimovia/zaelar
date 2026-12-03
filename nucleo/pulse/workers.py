@@ -18,14 +18,20 @@ def _row_beat(s: dict, now: float) -> None:
         pass
 
 
-async def lives_over(now: float, line, generic: str = "") -> list[dict]:
+async def lives_over(now: float, line, generic: str = "", orphan=None) -> list[dict]:
     """INI-078 #5 — each open task whose life ran out is archived by the queue and said ONCE: with its owner's line for
-    that end (`queue.ON_EXPIRY`, a matter of its row), else the generic `line(goal)` by the out-of-turn mouth."""
-    from nucleo import queue
+    that end (`queue.ON_EXPIRY`, a matter of its row), else the generic `line(goal)` by the out-of-turn mouth. V2-941
+    Q1 — the same sweep reads who carries each row (the live sessions); an orphan it ended failed says `orphan(goal)`."""
+    from nucleo import dispatch, queue
     from nucleo.events import task_event
     from nucleo.pulse import notices
-    for row in (out := queue.expired(now)):
+    from nucleo.queue import sweep
+    for row in (out := queue.expired(now, dispatch.unclosed_uids())):
         goal = _errand_title.provisional(row.get("title") or row.get("goal") or generic, 48)
+        if row.get(sweep.ORPHANED):
+            if row.get("state") == "failed" and orphan is not None:
+                await notices.notify("zaelar", orphan(goal), key=f"task:{row['id']}:orphaned", kind="info")
+            continue
         why = str((row.get("progress") or {}).get(queue.ON_EXPIRY) or "")
         if why:
             task_event.told(f"The time for «{goal}» is over: {why}. What does he want to do?",
@@ -63,7 +69,8 @@ class WorkersPulse:
                 key = "task_wait_expired" if row["days"] >= 1 else "task_wait_expired_minutes"
                 await notices.notify("zaelar", self._say(key, goal=goal, days=f"{row['days']:g}", minutes=row["minutes"]),
                                      key=f"task:{row['id']}:expired", kind="info")
-            await lives_over(now, lambda goal: self._say("task_life_over", goal=goal), self._lang().generic_task)
+            await lives_over(now, lambda goal: self._say("task_life_over", goal=goal), self._lang().generic_task,
+                             lambda goal: self._say("task_orphaned", goal=goal))
         except Exception as e:  # noqa: BLE001 — the pulse never breaks on a sweep; it says it
             _emit("task.expired_waits_failed", {"error": repr(e)[:160]})
 

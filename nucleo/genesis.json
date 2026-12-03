@@ -122,6 +122,10 @@
     "_answer_wait_days": "The same rule by the act the question holds — a scope of the rules table, read over that act's path (its domain, its channel, the act): the question of a messaging act holds words that go stale, so it waits 10 minutes (0.006944 days) and is then closed and said the same way. A row of his at the same scope and key wins.",
     "done_line": "When one of his tasks ends, tell him in ONE short sentence what happened: done, it opens with his language's word for done and a colon («Listo:», «Done:») and says what was done; not done, it never opens with «done» — it says what could not be done and with whom. Never a technical detail (a code, a path, a status, JSON); the detail only if he asks.",
     "recent_window_min": 60,
+    "orphan_after_s": 120,
+    "_orphan_after_s": "V2-941 Q1 — how long an open row of a lane a live session carries (running or pending) may go with no session holding it, no owner waiting its turn and no sign of life (its beat, start, birth, or this boot) before the pulse's sweep calls it an orphan (`queue/sweep.orphans`, `queue/orphaned`).",
+    "orphans_end": false,
+    "_orphans_end": "V2-941 Q1 — whether the sweep ENDS an orphan (through `circuit.settle`, its end state judged first, said once with `task_orphaned`) or only says it. false for the first release (log only); the flag is removed once a release of logs shows no live task taken for an orphan.",
     "_recent_window_min": "INI-078 #5 — how long a task that ended is still listed in OPEN beside what is open, so his next words («not these, others») bring the SAME task back (`queue.recent`). A rule with readers: his own `global` row wins.",
     "_done_line": "INI-078 Q-8 — the factory rule of the one line a task that leaves the queue owes him (`workers/spoken_delivery`); his own rules may change it later."
   },
