@@ -801,7 +801,7 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 
 > **Brain Workers:** one worker session per task (`nucleo/workers/`, agent-agnostic backend: Claude Code
 > stream-json today; the `CodeAgent` interface admits Codex and others that resume by id). Three channels: ↓ inject
-> (the switchboard, `nucleo/switchboard` → `dispatch.relay_his_words` → piggyback queue), ↑ report-to-state (phase auto-derived + `hbnote`), ↑ ask/act with response
+> (the switchboard, `nucleo/switchboard` → `dispatch.relay_his_words` → the task's ROW first, `said_mid_task`, then its session's piggyback queue — or, with nothing carrying it, a resume by id that reads them from the row, V2-941 Q4a), ↑ report-to-state (phase auto-derived + `hbnote`), ↑ ask/act with response
 > (`hbask`/`hbact` → `/api/worker/act`, policy ALLOW/CONFIRM/DENY, the engine lends its tools e.g.
 > `web_search`). The task's ROW is the truth (§5h); `dispatch._SESSIONS` only registers the live processes, and
 > the pulse supervises them (stuck/timeout/death → resumed by id once, or said on the row).

@@ -123,7 +123,7 @@ async def _run_session(task: "Task") -> None:
         _d.sync_state()
         return
 
-    async with _a_slot(_d, key, rec, answered=bool(((task.context or {}).get("resume") or {}).get("rebrief"))):
+    async with _a_slot(_d, key, rec, (task.context or {}).get("resume") or {}):
         if rec.status == "cancelled":         # cancelada mientras esperaba el pool (its surface: `_a_slot`)
             _d._SESSIONS.pop(key, None)
             _d._task_row("ended_early", rec, state="cancelled")
@@ -216,7 +216,7 @@ from nucleo.dispatch import session_steps as _dss  # noqa: E402 — V2-778 F1, r
 
 
 @contextlib.asynccontextmanager
-async def _a_slot(_d, key, rec, answered: bool = False):
+async def _a_slot(_d, key, rec, resume: dict | None = None):
     """Where a commission waits until it may RUN, said the way the operator should see it, and its silence counted only
     from when it runs (the loop's stuck clock reads it). HIS commission is a task of the queue: it waits for its TURN —
     as many at a time as its lane is wide, in the queue's order (`nucleo/queue/lanes`). An internal one (memory, dev) is
@@ -231,11 +231,14 @@ async def _a_slot(_d, key, rec, answered: bool = False):
             await lanes.my_turn(uid, held=told)
             rec.queued = True                # a task of the queue: its one «done» line is keyed by its row
         else:
-            await _env.wait_for_room(told, key=key, runs=lambda: _runs(rec), answered=answered)
+            await _env.wait_for_room(told, key=key, runs=lambda: _runs(rec), answered=bool((resume or {}).get("rebrief")))
         rec.held = ""                       # its turn came: it is no longer waiting
     except (asyncio.CancelledError, lanes.Left) as e:   # stopped, or its task left the queue, while it waited:
         _env.released(key)                              # it never ran, so its finally never will
-        _settle_unrun(_d, rec, key)
+        if isinstance(e, lanes.Left) and e.second:      # the task waits already: what HE brought goes on its row (Q4)
+            __import__("nucleo.workers.task_record", fromlist=["x"]).left_second(uid, rec, (resume or {}).get("answer"))
+        else:
+            _settle_unrun(_d, rec, key)
         if isinstance(e, lanes.Left):
             _d._SESSIONS.pop(key, None)
             raise asyncio.CancelledError(f"task {e} left the queue before its turn") from e

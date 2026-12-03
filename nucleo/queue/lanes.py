@@ -54,7 +54,12 @@ def gate(lane: str, why_not: Callable[[], str]) -> None:
 
 
 class Left(Exception):
-    """The task left the queue while its owner waited for its turn (cancelled, or archived): it never runs."""
+    """The task left the queue while its owner waited for its turn (cancelled, or archived): it never runs. `second`: it
+    did not leave — another session of the same task already waits its turn, and that one runs it."""
+
+    def __init__(self, task_id: str, second: bool = False) -> None:
+        super().__init__(task_id)
+        self.second = second
 
 
 async def my_turn(task_id: str, held: Callable[[str], None] | None = None) -> None:
@@ -71,7 +76,7 @@ async def my_turn(task_id: str, held: Callable[[str], None] | None = None) -> No
     ev = asyncio.Event()
     with _lock:
         if task_id in _waiters:                   # a second session for a task already waiting: it never runs beside
-            raise Left(task_id)                   # the first, nor takes its place (the first would never wake)
+            raise Left(task_id, second=True)      # the first, nor takes its place — what it brought goes on the row
         _waiters[task_id] = (asyncio.get_running_loop(), ev, held)
     try:
         tick()

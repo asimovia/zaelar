@@ -94,7 +94,7 @@ def _listen(monkeypatch, request, ctx, *, live=None):
     monkeypatch.setattr(dispatch, "_run_session", lambda task: asyncio.sleep(0))
     monkeypatch.setattr(dispatch, "_name_errand", lambda rec: None)
 
-    async def _inject(which, msg):
+    async def _inject(which, msg, **k):
         return [which]
     monkeypatch.setattr(dispatch, "inject", _inject)
 

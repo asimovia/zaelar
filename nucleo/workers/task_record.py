@@ -139,3 +139,19 @@ def tell_death(rec) -> None:
                         ask=True)
     except Exception as e:  # noqa: BLE001 — the row still holds the failure
         _note("the death's notice", e)
+
+
+def left_second(uid: str, rec, brings: str) -> None:
+    """A second session for a task already waiting its turn (V2-941 Q4): what it brought of HIS — his answer, his lines
+    queued on it — is written on the row, where the waiting session reads it; nothing of his, nothing written. Said
+    once (`queue/left`), never a silent cancel. Never raises."""
+    try:
+        from nucleo import queue
+        his = [t for t in [str(brings or "")] + [i.text for i in getattr(rec, "injects", []) if i.state == "pending"
+                                      and getattr(i, "source", "operator") == "operator"] if str(t or "").strip()]
+        for t in his:
+            said(uid, t, "operator")
+        queue._say("left", queue._store().task_get(uid) or {"id": uid}, "owner", carried=len(his),
+                   why="another session of this task already waits its turn")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"dispatch: a second session of {uid} could not leave its words on the row ({e!r})")

@@ -240,7 +240,12 @@ def _say_one(which: str, args: dict) -> ToolResult:
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
         if row is not None and row.get("phase") == __import__("nucleo.queue", fromlist=["x"]).FOLLOWING:
             return ToolResult("ok", {"task": f"#{row['num']}", "title": row.get("title"), "already_approved": True})
-        return _not_open(which)
+        if row is None:
+            return _not_open(which)
+        from nucleo import dispatch      # an open task no process carries right now: his words go to its ROW (Q4), and
+        ok = dispatch.relay_his_words(str(row["id"]), routing.said() or str(args.get("text") or ""))   # bring it back
+        out = {"task": f"#{row['num']}", "title": row.get("title"), "delivered": ok}
+        return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
     from nucleo.circuit import asker
     from nucleo.conversation_host import acts_widget
     art = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}

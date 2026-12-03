@@ -196,11 +196,16 @@ def test_with_the_question_open_his_words_go_to_that_task_and_none_is_born(row, 
     assert delivered == [(row, "w_how is the group going?"), (row, "w_create the group with w_ana")] and not started
 
 
-def test_disarmed_a_task_open_question_is_not_found(row, monkeypatch):
+def test_with_no_process_listed_his_words_go_to_the_tasks_row_never_a_new_task(row, monkeypatch):
+    """V2-941 Q4a: an open task no process lists (its question gone, its worker between sessions) takes his words on
+    its ROW — never `not_open`, never a second task."""
+    from nucleo import dispatch
     from nucleo.conversation_host import acts_tasks
     from nucleo.switchboard import board
+    relayed = []
     monkeypatch.setattr(board, "open_processes", lambda: [])
-    assert acts_tasks.run("say", {"task": "#1"}).status == "failed"
+    monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: relayed.append(which) or True)
+    assert acts_tasks.run("say", {"task": "#1"}).status == "ok" and relayed == [row]
 
 
 

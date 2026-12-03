@@ -243,14 +243,14 @@ def inherit_and_maybe_rerun(request: str, kind: str, ctx: dict, key: str) -> tup
                                       "caja en vez de abrir un worker en paralelo (doctrina lineal)"})
             except Exception:  # noqa: BLE001
                 pass
-            asyncio.create_task(_rerun(request, sheet_prev), name=f"linear-rerun-{key}")
+            asyncio.create_task(_rerun(request, sheet_prev, ctx), name=f"linear-rerun-{key}")
             return ctx, True
     except Exception as e:  # noqa: BLE001 — continuity must never drop an escalation
         logger.warning(f"errand_continuity: la decisión de continuidad falló, la escalada sigue ({e!r})")
     return ctx, False
 
 
-async def _rerun(request: str, sheet: str) -> None:
+async def _rerun(request: str, sheet: str, ctx: dict | None = None) -> None:
     """The gate's refined fast re-run: same hunt, the escalation's FULL request as the query, SAME box.
 
     The verdict stays with the module (V2-556's principle, extended to cover the model's stray escalation):
@@ -261,7 +261,12 @@ async def _rerun(request: str, sheet: str) -> None:
         from nucleo.acts import search_sheet as _search
         res = await asyncio.to_thread(_search.fast_pass, request, operator_text=request, sheet=sheet)
     except Exception as e:  # noqa: BLE001
-        logger.warning(f"errand_continuity: la re-pasada rápida falló ({e!r})")
+        logger.warning(f"errand_continuity: the refined fast pass failed ({e!r}) — the order goes on as its worker")
+        try:                            # its escalation was closed and its row unborn for this pass: never lost with it
+            from nucleo.acts import errand as _esc       # (V2-941 Q4) — the worker it would have been, in the same box
+            _esc.escalate_to_slowbrain(request, context={**dict(ctx or {}), "sheet": sheet})
+        except Exception as e2:  # noqa: BLE001
+            logger.warning(f"errand_continuity: the order «{request[:60]}» could not go on as a worker ({e2!r})")
         return
     try:
         if res.get("delivered"):

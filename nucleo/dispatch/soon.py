@@ -19,14 +19,16 @@ def _resolve(which: str, *_a, **_k) -> list[str]:
 
 
 @consequence.door("worker.inject")
-def inject_soon(which: str, message: str) -> None:
-    """Fire-and-forget: inject into the session(s) of `which`, on the owning loop. NEVER awaited in the turn."""
+def inject_soon(which: str, message: str, *, his: bool = False) -> None:
+    """Fire-and-forget: inject into the session(s) — or the task row — of `which`, on the owning loop. NEVER awaited in
+    the turn. `his`: his words (`relay_his_words`), which may bring a row nobody carries back; ours never do."""
     from nucleo import dispatch
     if dispatch._LOOP is None:
         return
     try:
         # in OUR context (its trace): the injection keeps whose turn sent it — run_coroutine_threadsafe would drop it
-        dispatch._LOOP.call_soon_threadsafe(dispatch._LOOP.create_task, dispatch.inject(which, message), context=contextvars.copy_context())
+        dispatch._LOOP.call_soon_threadsafe(dispatch._LOOP.create_task, dispatch.inject(which, message, his=his),
+                                            context=contextvars.copy_context())
     except Exception as e:  # noqa: BLE001 — fire-and-forget, but never in silence
         logger.warning(f"inject_soon({which!r}): could not reach the registry loop: {e!r}")
 
@@ -47,7 +49,7 @@ def relay_his_words(which: str, words: str) -> bool:
             "brain", "🃏 his words stay with the app that owns the turn — not relayed to the errand", role="system",
             text=f"{which}: {words}"[:160], extra={"cat": "flash", "kind_diag": "relay_refused", "to": which})
         return False
-    dispatch.inject_soon(which, words)
+    dispatch.inject_soon(which, words, his=True)
     return True
 
 

@@ -1949,3 +1949,9 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1    # same: the pack's own lin
 _TOTAL_MAX += 10   # same cause, measured
 _PACKAGE_CEILINGS["nucleo/queue"] += 1     # 2026-12-03 F1 (the operator's yes): `done` is a jump from `pending` — a pending row whose end state already holds ends done with no run
 _TOTAL_MAX += 1    # same
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 46   # 2026-12-03 V2-941 Q4a: his words to a task reach its ROW — `control.to_row` (written first, a session takes them, none and nothing carrying it → his words resume it by id), the row door by id only, one push for both, `inject(his=)`; a second session leaves its words (`_a_slot` `resume`)
+_PACKAGE_CEILINGS["nucleo/queue"] += 19    # same: the ONE reading of a carrier (`sweep.carries`), shared by the orphans and the row door; `Left.second`
+_PACKAGE_CEILINGS["nucleo/workers"] += 4   # same: `task_record.left_second` (what a second session brought of his, on the row)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 5   # same: `task_say` to an open task no process lists goes to its row
+_PACKAGE_CEILINGS["nucleo/request"] += 5   # same: a redirect whose fast pass fails goes on as its worker
+_TOTAL_MAX += 91   # same cause, measured

@@ -59,7 +59,7 @@ def _second_escalation(monkeypatch, run_of_live: str, run_of_new: str, new: str 
         return real_emit(kind, label, *a, **kw)
     monkeypatch.setattr(observer, "emit", emit)
 
-    async def _inject(which, msg):
+    async def _inject(which, msg, **k):
         injected.append(which)
         return [which]
     monkeypatch.setattr(dispatch, "inject", _inject)

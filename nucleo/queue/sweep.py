@@ -59,13 +59,11 @@ def _ends(row: dict, state: str, outcome: str) -> bool:
 
 def orphans(now: float, carried: set) -> list[dict]:
     """Say each row nobody carries (once), and end it when `orphans_end` holds. Returns the ones that ended."""
-    from nucleo.queue import lanes
     budget, ends = float(_q.rule(ORPHAN_KEY, ORPHAN_S)), _q.rule(ORPHANS_END, False) in (True, 1, "true")
     out, view = [], _q.view()
     for r in (r for lane in CARRIED for r in view[lane][_q.RUNNING] + view[lane][_q.PENDING]):
-        tid = str(r["id"])
-        last = max([_BORN] + [float(r.get(k) or 0) for k in ("heartbeat_at", "started_at", "created_at")])
-        if r.get("phase") == _q.FOLLOWING or tid in carried or lanes.waiting(tid) or now - last < budget:
+        tid, last = str(r["id"]), _last_sign(r)
+        if carries(r, carried, now, budget):
             continue
         if tid not in _said:
             _said.add(tid)
@@ -78,6 +76,22 @@ def orphans(now: float, carried: set) -> list[dict]:
             if row.get("state") in _q.ARCHIVED:
                 out.append({**row, ORPHANED: True})
     return out
+
+
+def _last_sign(r: dict) -> float:
+    return max([_BORN] + [float(r.get(k) or 0) for k in ("heartbeat_at", "started_at", "created_at")])
+
+
+def carries(r: dict, carried: set, now: float | None = None, budget: float | None = None) -> bool:
+    """Does something carry this row — a session holds it, an owner waits its turn, its receipt is followed, or it
+    showed a sign of life (or this process booted) within the budget? The ONE reading of a carrier: the sweep's orphans
+    and his words to a row (`dispatch.control.to_row`) both ask it."""
+    from nucleo.queue import lanes
+    now = time.time() if now is None else now
+    budget = float(_q.rule(ORPHAN_KEY, ORPHAN_S)) if budget is None else budget
+    tid = str(r.get("id") or "")
+    return (r.get("phase") == _q.FOLLOWING or tid in carried or lanes.waiting(tid)
+            or now - _last_sign(r) < budget)
 
 
 def next_expiry(now: float | None = None) -> float | None:

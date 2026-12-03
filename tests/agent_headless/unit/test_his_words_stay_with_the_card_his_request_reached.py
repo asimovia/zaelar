@@ -16,7 +16,7 @@ from voice import trace
 @pytest.fixture
 def sent(monkeypatch):
     got = []
-    monkeypatch.setattr(dispatch, "inject_soon", lambda which, words: got.append((which, words)))
+    monkeypatch.setattr(dispatch, "inject_soon", lambda which, words, **k: got.append((which, words)))
     monkeypatch.setattr(consequence, "_REACHED", {})
     yield got
     trace.adopt("")
