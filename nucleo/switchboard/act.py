@@ -24,8 +24,7 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "") -> bool:
     the model's `is: yes` agrees (`consent_ask.vouched_yes`, INI-042 H2: `is` only vetoes). `wait`: the turn that
     answers waits that long for what ran, to say it (P4). `proven`: the ONE proof path — the host already proved this
     question the last he heard and his words its declared answer (`routing.answered`, P6), handed on as that answer's
-    pick, so the answer door never re-reads «last said» after the acknowledgement is noted; `no` also for words that
-    are not his yes to a one-step act of ours (`consent_ask.unconfirmed`): nothing it held runs."""
+    pick, so the answer door never re-reads «last said» after the acknowledgement is noted."""
     if str(p.get("ask_id") or "").startswith(_board.STEP):      # a parked step: its declared answer goes to THAT step
         from nucleo.request.consent_ask import declared_answer
         if declared_answer(text):
