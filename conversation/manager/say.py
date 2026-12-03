@@ -140,6 +140,7 @@ async def _reread(conv: "Conversation", r: "Running", text: str, *, waited: bool
         _emit(conv, "command", r, command="reread", facts=len(r.facts), moved=moved, relieved=relieved)
     if not moved:
         return (None, RELIEVED) if relieved else (text, "")
+    r.facts = facts                             # as they read now: what an unworded line still owes him
     return (await _acted(conv, r, facts) or None), UNWORDED
 
 
@@ -167,6 +168,10 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
     if r.facts:                                 # waited: every fact re-read; not: only a later order of his on it
         text, why = await _reread(conv, r, text, waited=waited)
         if text is None:
+            if why == UNWORDED:                 # facts moved and nothing words them now: what still landed is owed
+                from conversation.manager.failed import landed_facts, owe
+                if acts := landed_facts(r):
+                    owe(conv, r, why, acts=acts)
             hold.drop(conv, why, r)             # he changed what it was about since, or it has no true words: unsaid
             return
     if due == "wall":

@@ -24,39 +24,81 @@ async def fail(conv: "Conversation", r: "Running", reason: str) -> None:
     pushed, or shown."""
     now = conv.clock.now_ms()
     conv.inbox.account(list(r.batch_ids), "failed", now)            # accounted first: whatever the mouth does next
-    said, screen = False, say._barge_cut(conv, r)    # a batch that cut our voice and fails says so on screen only
+    said, screen, acts = False, say._barge_cut(conv, r), in_book(conv, r.ctx)    # what of it landed, from the book
     try:                                    # said BEFORE the close: whoever waits on the close finds the line there
-        said = await _say_failed_safely(conv, r, screen_only=screen)
+        said = await _say_failed_safely(conv, r, screen_only=screen, acts=acts)
     finally:                                # …and closed whatever the mouth did, a cancel included
         closed = [req for req in r.requests if ending.close(conv, req, "recovered", "recovered", r, reason=reason)]
     if not said:                            # never silence: unsaid, it is owed — on the screen only when it cut us
-        owe(conv, r, reason, closed, voice=not screen)
+        owe(conv, r, reason, closed, voice=not screen, acts=acts)
     ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
 
 
 async def lost(conv: "Conversation", r: "Running", reason: str) -> None:
     """A run whose requests the liveness closed: its batch accounted, and the line said in place or owed."""
     conv.inbox.account(list(r.batch_ids), "failed", conv.clock.now_ms())
-    screen = say._barge_cut(conv, r)
-    said = await _say_failed_safely(conv, r, screen_only=screen)
+    screen, acts = say._barge_cut(conv, r), in_book(conv, r.ctx)     # never «I lost that» over what landed
+    said = await _say_failed_safely(conv, r, screen_only=screen, acts=acts)
     if not said:
-        owe(conv, r, reason, voice=not screen)
+        owe(conv, r, reason, voice=not screen, acts=acts)
     ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
 
 
-def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice: bool = True) -> None:
+def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice: bool = True, acts=()) -> None:
+    """The line a failed or lost run owes him — what landed and what did not when acts landed (the host words it), else
+    «I lost that». `voice` False: a batch that cut our voice — its line never goes back to the voice."""
     if conv.owed is not None:
+        more = {"acts": tuple(acts), "what": say._his_text(r)} if acts else {}
         for req in (r.requests if requests is None else requests):
-            if voice:
-                conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}")
-            else:                               # a batch that cut our voice: its line never goes back to the voice
-                conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}", voice=False)
+            conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}", voice=voice, **more)
 
 
-async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bool = False) -> bool:
+def landed_facts(r: "Running") -> list[dict]:
+    """A run's facts (what its reply asserted), as they read now, minus any not done: the acts its owed line words."""
+    return [{k: f[k] for k in ("act", "args", "data") if k in f} for f in r.facts
+            if (f.get("data") or {}).get("done") != "unmet"]
+
+
+def in_book(conv: "Conversation", ctx) -> list[dict]:
+    """What of a batch went out, read from the BOOK by its trigger — never a run's memory: the acts an automatic end
+    tells (`act`, `args`, `data` with its `done`). An act refused, rejected, withdrawn or read back `unmet` is not one."""
+    from conversation.gateway import authority as A
+    first = A.trigger(ctx) if ctx is not None else None
+    return by_key(conv, first.id if first is not None else None)
+
+
+def by_key(conv: "Conversation", trigger: str | None) -> list[dict]:
+    return [{"act": e["tool"], "args": dict(e["args"] or {}), "data": {k: e[k] for k in ("done", "why") if k in e}}
+            for e in conv.gw.done_for(trigger) if e["state"] in WENT and e.get("done") != "unmet"]
+
+
+#: the states of an effect that may have happened: accepted, or sent with no answer (never read as done: `status_of`)
+WENT = ("provider_accepted", "submission_unknown")
+
+
+def let_go(conv: "Conversation", r: "Running | None", key: str = "", *, requests=(), words: str = "") -> bool:
+    """His stop let an order go (a stop the model ordered, his cancel of a run, a stop before a run started): ONE line on
+    the screen, never by voice, naming what landed and that the rest was let go — or, with nothing landed, the order
+    he dropped. Nothing landed and no order: nothing to name (a plain stop is silence). True when it named something."""
+    if conv.owed is None:
+        return False
+    from conversation.manager import hold
+    reqs = tuple(requests) or (r.requests if r is not None else ())
+    orders = hold._orders(conv, None) if not key else {}
+    key = key or next((k for q, k in orders.items() if q in reqs), "")
+    acts = in_book(conv, r.ctx) if r is not None else by_key(conv, key)
+    words = say._his_text(r) if r is not None else words
+    if not acts and not key or not reqs:
+        return False
+    conv.owed.owe(conv.account, f"conv:stopped:{reqs[0]}", "stopped", voice=False, what=words, acts=tuple(acts),
+                  rest="let_go")
+    return True
+
+
+async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bool = False, acts=()) -> bool:
     """`_say_failed`, and a mouth that raises is a line not said: it is owed instead, never an escape from the run."""
     try:
-        return await _say_failed(conv, r, screen_only)
+        return await _say_failed(conv, r, screen_only, acts)
     except (StaleEpoch, asyncio.CancelledError):
         raise
     except Exception as e:  # noqa: BLE001 — the mouth's failure is counted; the person is owed the line
@@ -64,13 +106,13 @@ async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bo
         return False
 
 
-async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = False) -> bool:
+async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = False, acts=()) -> bool:
     """The failure line as the answer to a batch of typed entries: sealed and said on the text channel. False when the
     batch holds his voice, there is no line, or the publication is fenced. `screen_only`: the batch cut our voice (a
     stop may be what he said): its line goes on the screen, whatever the batch held, and never on the voice."""
     envs = tuple(r.ctx.batch.values())
     users = [e for e in envs if e.is_user]
-    line = say._line(conv, "mute_lines", r)
+    line = (await say._acted(conv, r, list(acts)) if acts else "") or say._line(conv, "mute_lines", r)
     if not line or not users or (not screen_only and any(e.kind is not EnvelopeKind.USER_TEXT for e in users)):
         return False
     from conversation.manager import hold

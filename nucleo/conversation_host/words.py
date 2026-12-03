@@ -22,7 +22,12 @@ def _of(spec, key: str) -> str:
 ACTED = ("Your answer to him was lost, but some of what he asked for was acted on. Tell him what landed, exactly as the "
          "facts say: confirmed is done (a removal said as removed), a question waiting for his yes is asked again as it is, "
          "the rest asked but not confirmed — never done. "
-         "Never ask him to say it again. The facts: {facts}")
+         "{rest} Never ask him to say it again. The facts: {facts}")
+#: what those facts do not cover (`Words.acted` `rest`): an automatic end — not done; his stop — let go
+REST = {"not_done": "Whatever else he asked that these facts do not cover was NOT done: say so in a few words, and that "
+                    "he can ask for it again.",
+        "let_go": "He stopped it: whatever else he asked that these facts do not cover was let go, not done — say so "
+                  "in a few words."}
 #: a receipt's verdict, in the pack's three pieces: confirmed, confirmed removal, not confirmed
 #: `started` (an act still running or handed on) is said under way; `cancelled` (his no) as not done; `already` (P5: nothing
 #: was left to go) as it already was so. No receipt outside his answer carries `cancelled`.
@@ -41,7 +46,7 @@ class PackWords:
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
         return next((got for got in (_of(p, key) for p in packs) if got), "")
 
-    def acted(self, acts: list[dict], near: str = "") -> str:
+    def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str:
         """What landed, from declared data only: each act's card (`card_name`), whether its action is of the `remove`
         class its manifest declares, its receipt's verdict (`done`: only `met` is done); «it can be undone» only when
         every confirmed act's receipt carries `undo`; an act that only asked his yes (`asked`) is said as its question.
@@ -67,7 +72,10 @@ class PackWords:
             said.append(self.line("acted_undo", near))
             facts.append("what was done can be undone")
         plain = " ".join(p for p in said if p)
-        return wording.word(ACTED.format(facts="; ".join(facts)), examples=(plain,), about=near, fallback=plain)
+        tail = self.line("acted_let_go", near) if rest == "let_go" else ""     # the pack's own: he let the rest go
+        plain = " ".join(p for p in (plain, tail) if p)
+        return wording.word(ACTED.format(facts="; ".join(facts), rest=REST.get(rest, "")), examples=(plain,), about=near,
+                            fallback=plain)
 
     def sentences(self, text: str) -> list[str]:
         """A reply in its sentences, by the marks the ear reads as a sentence's end (`figures.sentences`)."""

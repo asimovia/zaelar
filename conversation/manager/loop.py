@@ -28,7 +28,7 @@ from conversation.inbox import Inbox
 from conversation.ledger import Book
 from conversation.ledger.book import BookTx
 from conversation import guard
-from conversation.manager import ending, focus, hold, policy, run, say
+from conversation.manager import ending, failed, focus, hold, policy, run, say
 from conversation.manager import record as records
 from conversation.mouth import Device, SayEnded, SayStarted, Speaker
 from conversation.ports import (Clock, Events, Memory, Model, Mouth, Owed, Prefs, Record, Route, StaleEpoch, Stops, Store, Tasks,
@@ -330,10 +330,12 @@ class Conversation:
                 hold.drop(self, "cancelled")            # a reply waiting for his voice goes with the run
             elif op is Op.CANCEL_RUN:                   # the run had not started: what waits for it is dropped
                 hold.drop(self, "cancelled")
-                for row in self.inbox.drop_pending(self.clock.now_ms()):
-                    iv = row["env"]["refs"].get("intervention_id")
-                    if iv:
-                        ending.close(self, f"r_{iv}", "silent", "silent", reason="stopped")
+                rows = self.inbox.drop_pending(self.clock.now_ms())
+                reqs = [f"r_{iv}" for row in rows if (iv := row["env"]["refs"].get("intervention_id"))]
+                failed.let_go(self, None, requests=reqs, words=" ".join(   # an order it dropped is named on screen
+                    str(row["env"]["body"].get("text") or "") for row in rows).strip())
+                for req in reqs:
+                    ending.close(self, req, "silent", "silent", reason="stopped")
             elif op is Op.BY_ID:
                 self._by_id(env)
             # RUN, FOLLOW_UP: the queue keeps it; the next pump with the manager free runs it.

@@ -1723,6 +1723,13 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  Without the host's port it is still done. — since 2026-12-03 (V2-941 Q2) · nodes 13.256, 13.257 ·
  `conversation/manager/hold.py`, `nucleo/conversation_host/tasks.py`.
 
+- **CRIT-CT22 · An automatic end says what landed and what did not; a stop names what it let go.** The liveness, a
+ failure or a reply with no words left never answer «I lost that» or nothing over acts that went out: what went out is
+ read from the book by the batch's trigger and the one owed line is worded from those receipts, with the rest said as
+ not done. A stop is silence, but what it let go — what landed and that the rest was let go, or the order he dropped —
+ is named once on the screen, never by voice; a plain stop with nothing landed names nothing. — since 2026-12-03
+ (V2-941 Q3) · nodes 13.258 · `conversation/manager/failed.py`, `nucleo/conversation_host/owed.py`.
+
 ## Contradicciones (contradictions — this table must stay empty)
 
 | topic | rule A | rule B | winner |

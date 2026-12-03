@@ -68,8 +68,9 @@ async def stopped(conv, r) -> None:
     if commands.Scope(r.stopped) in commands.SILENCES:
         hold.drop(conv, r.stopped)              # a reply waiting for his voice is never said after his stop
     now, said = conv.clock.now_ms(), False
-    users = [e for e in r.ctx.batch.values() if e.is_user]
-    line = _line(conv, STOPPED, r) if users and _typed_only(r) else ""
+    users = [e for e in r.ctx.batch.values() if e.is_user]   # what it let go, named first (its requests still open):
+    named = __import__("conversation.manager.failed", fromlist=["x"]).let_go(conv, r)    # then no fixed line beside it
+    line = _line(conv, STOPPED, r) if users and _typed_only(r) and not named else ""
     if line and conv.gw.seal_publication(r.ctx, [e.refs.intervention_id for e in users]):
         await conv.speaker.say(run_id=r.run_id, request_id=r.ctx.request_id, text=line, channels=frozenset({"text"}),
                                endpoint=r.ctx.endpoint, trace=r.trace, iv=users[0].refs.intervention_id,

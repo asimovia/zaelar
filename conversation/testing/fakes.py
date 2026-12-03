@@ -173,8 +173,11 @@ class FakeOwed:
         if self.rows.get(key, {}).get("state") == "claimed":
             self.rows[key].update(state="owed", out=False)
 
-    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "") -> None:
-        self.add(key, f"{reason}:{what}" if what else reason)
+    def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "", acts: tuple = (),
+            rest: str = "not_done") -> None:
+        landed = " ".join(f"{a['act']}:{(a.get('data') or {}).get('done', '?')}" for a in acts)
+        self.add(key, " ".join(x for x in (reason if not what else f"{reason}:{what}", landed,
+                                          f"rest:{rest}" if acts else "") if x))
         self.rows[key]["voice"] = voice
         if not voice:                               # the host shows it and never claims it for the voice
             self.rows[key]["state"] = "shown"
@@ -194,9 +197,9 @@ class FixedWords:
     def line(self, key: str, near: str = "") -> str:
         return next((text for k, text in self.LINES if k == key), "")
 
-    def acted(self, acts: list[dict], near: str = "") -> str:
-        """What landed, as tokens: each act's name and its verdict (`w_acted act:done`)."""
-        return "w_acted " + " ".join(f"{a['act']}:{a['data'].get('done', '?')}" for a in acts)
+    def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str:
+        """What landed, as tokens: each act's name and its verdict, and what the rest was (`w_acted act:done rest:…`)."""
+        return "w_acted " + " ".join(f"{a['act']}:{a['data'].get('done', '?')}" for a in acts) + f" rest:{rest}"
 
     def sentences(self, text: str) -> list[str]:
         """A test's sentences end with a full stop and a space."""
