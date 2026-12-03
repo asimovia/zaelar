@@ -135,7 +135,16 @@ async def _verify(server, task, verify_s: float, step_s: float = 0.25) -> str:
 
 
 async def recycle(app, make_server, devmode: bool) -> bool:
-    """Replace the embedded worker: bounded close, new server, verified registration, retried with backoff."""
+    """Replace the embedded worker: bounded close, new server, verified registration, retried with backoff. While it
+    runs, `check_dead` reads no dead voice: the worker is closed on purpose, and this is what says how it ended."""
+    _state["recycling"] = True
+    try:
+        return await _recycle(app, make_server, devmode)
+    finally:
+        _state["recycling"] = False
+
+
+async def _recycle(app, make_server, devmode: bool) -> bool:
     pol = policy()
     attempts = max(1, int(pol["recycle_attempts"]))
     for n in range(1, attempts + 1):
@@ -197,6 +206,8 @@ async def check_dead(app, recycle_fn, now: float | None = None) -> str:
     st = app.state
     if worker_alive(getattr(st, "lk_server", None), getattr(st, "lk_task", None)):
         _state.update(gave_up=False, told=False, retry_at=0.0, alive_at=now)
+        return "ok"
+    if _state.get("recycling"):             # a recycle in course closed it on purpose: bounded, it ends `ok` or gave up
         return "ok"
     pol = policy()
     asked = _state["requested"] and now - _unanswered_since() >= pol["voice_dead_s"] and not in_boot_grace(now)
