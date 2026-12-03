@@ -57,9 +57,13 @@ def test_an_order_the_liveness_closes_while_it_waits_owes_what_of_it_landed(stor
     assert marked
     req = next(iter(marked))
     row = next(r for _k, r in h.conv.store.view(h.conv.account).scan("items", ("open",)) if r["id"] == req)
-    run._owe_stalled(h.conv, row)
+    told: set = set()
+    run._owe_stalled(h.conv, row, told)
     text = h.owed.rows[f"conv:failed:{req}"]["text"]
     assert "agenda_add" in text and "rest:not_done" in text, text
+    other = {**row, "id": "r_other"}               # another request of the same order, closed in the same sweep
+    run._owe_stalled(h.conv, other, told)
+    assert "conv:failed:r_other" not in h.owed.rows, "one end of an order owes ONE line"
 
 
 def test_his_stop_before_the_order_runs_again_names_it_on_the_screen_only(store):
@@ -101,3 +105,23 @@ def test_a_run_cancelled_after_an_act_landed_names_it_and_lets_the_rest_go(store
     named = _owed(h, "conv:stopped:")
     assert [(r["voice"], "agenda_add" in r["text"], "rest:let_go" in r["text"]) for r in named.values()] == [
         (False, True, True)], h.owed.rows
+
+
+def test_an_end_of_a_batch_of_two_requests_owes_one_line_not_two(store):
+    """One end, one line: a batch of two of his entries (two requests) the liveness closes after an act landed owes
+    ONE line of what landed — never the same receipts told twice, in two wordings."""
+    h = Harness(store)
+
+    def stalls():
+        h.at(h.clock.mono + h.conv.cfg.liveness_ms + 1000)
+        h.conv.sweep()
+    h.model.default = lambda ids: [ToolCall("a1", "agenda_add", {"what": "w1"}), stalls,
+                                   ToolCall("a2", "delete_all", {"what": "w2"}), Done()]
+    h.live = False
+    h.typed("w1 w2", 10, ep="d2")
+    h.typed("w3 w4", 20, ep="d2")
+    h.live = True
+    h.settle(4000)
+    assert len(h.model.calls[0].key.split("+")) == 2, h.model.calls[0].key      # ONE batch, two requests
+    owed = _owed(h, "conv:failed:")
+    assert len(owed) == 1 and "agenda_add" in next(iter(owed.values()))["text"], owed

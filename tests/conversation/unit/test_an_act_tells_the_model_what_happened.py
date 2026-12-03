@@ -93,7 +93,7 @@ def test_a_run_at_its_step_cap_says_what_it_did_and_opens_no_task(store, tool):
     went out → the host's line of its receipts (`Words.acted`), never «say it again» over an act already done."""
     from conversation.manager import act
     said, opened, last = _cap(store, tool)
-    assert said == (["w_acted agenda_add:? rest:not_done"] if tool == "agenda_add" else ["w_lost"]) and opened == [], said
+    assert said == (["w_acted agenda_add:?"] if tool == "agenda_add" else ["w_lost"]) and opened == [], said
     assert last and "what you did and what is still to do" in str(last[0][1].data), "the last step says so"
     assert act.STEPS_DONE.endswith("what is still to do")
 

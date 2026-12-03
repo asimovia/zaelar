@@ -215,7 +215,8 @@ class Words(Protocol):
     def sentences(self, text: str) -> list[str]: ...
     #: the line for a run that acted and lost its answer — or any automatic end of an order that acted: `acts` what
     #: landed (`act`, `args`, `data` with its `done`), worded from declared data only, never «say it again»; and what
-    #: those acts do not cover is said too (`rest`: `not_done` — it was not done; `let_go` — his stop let it go).
+    #: those acts do not cover is said too (`rest`: `not_done` — it did not reach its end; `let_go` — his stop let it go;
+    #: "" — nothing about it: a finished line whose facts were re-read).
     #: "" for none. It may block: called in a thread.
     def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str: ...
 

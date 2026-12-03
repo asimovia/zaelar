@@ -199,7 +199,8 @@ class FixedWords:
 
     def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str:
         """What landed, as tokens: each act's name and its verdict, and what the rest was (`w_acted act:done rest:…`)."""
-        return "w_acted " + " ".join(f"{a['act']}:{a['data'].get('done', '?')}" for a in acts) + f" rest:{rest}"
+        return "w_acted " + " ".join(f"{a['act']}:{a['data'].get('done', '?')}" for a in acts) + (f" rest:{rest}"
+                                                                                                if rest else "")
 
     def sentences(self, text: str) -> list[str]:
         """A test's sentences end with a full stop and a space."""

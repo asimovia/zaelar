@@ -121,3 +121,15 @@ def test_an_end_after_acts_landed_owes_what_landed_and_a_stop_names_the_order(ch
     owed.NoticesOwed().owe("acct", "conv:stopped:r_iv_000009", "stopped", voice=False, what="w_mark w_all", rest="let_go")
     row = store.by_key("conv:stopped:r_iv_000009")
     assert "w_mark w_all" in row["body"] and row["state"] != "claimed"
+
+
+def test_with_the_wording_model_down_the_fallback_still_says_it_did_not_finish(monkeypatch):
+    """V2-941 Q3 review: the model that words what landed is likeliest down when a run failed or stalled — its pack
+    fallback still says the run did not reach its end (`acted_not_done`), and a stop's says it stopped there."""
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    monkeypatch.setattr(wording, "word", lambda *a, fallback="", **k: fallback)
+    w, acts = PackWords(), [{"act": "agenda_add", "args": {}, "data": {"done": "met"}}]
+    assert w.line("acted_not_done") and w.acted(acts).endswith(w.line("acted_not_done"))
+    assert w.line("acted_let_go") and w.acted(acts, rest="let_go").endswith(w.line("acted_let_go"))
+    assert not w.acted(acts, rest="").endswith((w.line("acted_not_done"), w.line("acted_let_go")))

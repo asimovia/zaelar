@@ -613,13 +613,12 @@ def _never_silent(case) -> list[str]:
     his stop, never the manager's."""
     said = {o.run_id for o in case.mouth.orders}
     owed = set(getattr(getattr(case, "owed", None), "rows", {}) or {})
-    out = []
-    for k, lab, p in case.tel.events:
-        if k == "conv_close" and lab in ("stalled", "recovered"):
-            req, run_id = p["refs"].get("req"), p["refs"].get("run")
-            if run_id not in said and f"conv:failed:{req}" not in owed:
-                out.append(f"silence: {req} closed {lab} with nothing heard and nothing owed")
-    return out
+    ends = [(lab, p["refs"].get("req"), p["refs"].get("run"), p.get("order"))
+            for k, lab, p in case.tel.events if k == "conv_close" and lab in ("stalled", "recovered")]
+    # one end owes ONE line: a request is covered by the line owed under any request of its run or of its order
+    covered = {x for _lab, req, run_id, order in ends if f"conv:failed:{req}" in owed for x in (run_id, order) if x}
+    return [f"silence: {req} closed {lab} with nothing heard and nothing owed" for lab, req, run_id, order in ends
+            if run_id not in said and f"conv:failed:{req}" not in owed and not ({run_id, order} & covered)]
 
 
 def _half_thought_heard(case) -> list[str]:

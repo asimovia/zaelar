@@ -141,13 +141,14 @@ async def _reread(conv: "Conversation", r: "Running", text: str, *, waited: bool
     if not moved:
         return (None, RELIEVED) if relieved else (text, "")
     r.facts = facts                             # as they read now: what an unworded line still owes him
-    return (await _acted(conv, r, facts) or None), UNWORDED
+    return (await _acted(conv, r, facts, rest="") or None), UNWORDED
 
 
-async def _acted(conv: "Conversation", r: "Running", acts: list[dict]) -> str:
-    """The host's line for what landed, in the language of his words; it may block (a model words it): in a thread."""
+async def _acted(conv: "Conversation", r: "Running", acts: list[dict], rest: str = "not_done") -> str:
+    """The host's line for what landed, in the language of his words; it may block (a model words it): in a thread.
+    `rest`: what those acts do not cover — `not_done` (the run did not reach its end), "" (a finished line re-read)."""
     acted = getattr(conv.words, "acted", None)
-    return str(await asyncio.to_thread(acted, acts, _his_text(r)) or "") if acted is not None else ""
+    return str(await asyncio.to_thread(acted, acts, _his_text(r), rest) or "") if acted is not None else ""
 
 
 async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, steps: int, *,

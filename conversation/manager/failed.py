@@ -49,7 +49,8 @@ def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice
     «I lost that». `voice` False: a batch that cut our voice — its line never goes back to the voice."""
     if conv.owed is not None:
         more = {"acts": tuple(acts), "what": say._his_text(r)} if acts else {}
-        for req in (r.requests if requests is None else requests):
+        reqs = list(r.requests if requests is None else requests)
+        for req in reqs[:1] if acts else reqs:      # what landed is ONE line for the end, keyed by its first request
             conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}", voice=voice, **more)
 
 
@@ -134,7 +135,7 @@ async def say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list
     to do, `STEPS_DONE`) ends here too. Nothing landed: the language's own «I lost that» line (`mute_lines`). Something
     landed: never «say it again» — the host's line of what its receipts say (`Words.acted`). False with no line."""
     acts = landed(conv, steps)
-    line = await say._acted(conv, r, acts) if acts else say._line(conv, "mute_lines", r)
+    line = await say._acted(conv, r, acts, rest="") if acts else say._line(conv, "mute_lines", r)
     if not line:
         return False
     ending._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))

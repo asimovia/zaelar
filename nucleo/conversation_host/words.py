@@ -72,7 +72,8 @@ class PackWords:
             said.append(self.line("acted_undo", near))
             facts.append("what was done can be undone")
         plain = " ".join(p for p in said if p)
-        tail = self.line("acted_let_go", near) if rest == "let_go" else ""     # the pack's own: he let the rest go
+        tail = self.line({"let_go": "acted_let_go", "not_done": "acted_not_done"}[rest], near) if rest in (
+            "let_go", "not_done") else ""            # the pack's own, true whatever is left: it stopped, or did not finish
         plain = " ".join(p for p in (plain, tail) if p)
         return wording.word(ACTED.format(facts="; ".join(facts), rest=REST.get(rest, "")), examples=(plain,), about=near,
                             fallback=plain)

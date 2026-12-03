@@ -52,6 +52,7 @@ def sweep_liveness(conv: "Conversation", now: int) -> None:
     waiting = set(w.requests) if w is not None and hold.open_on(conv, *hold.devices_of(w)) is not None else set()
     rows = [r for _k, r in conv.store.view(conv.account).scan("items", ("open",))      # a read, outside any transaction
             if r["kind"] == str(ItemKind.REQUEST)]
+    told: set = set()                           # an order (or a waiting reply) owes ONE line, however many requests
     if not rows:
         return
     carried, last = conv.inbox.in_course()
@@ -70,16 +71,21 @@ def sweep_liveness(conv: "Conversation", now: int) -> None:
                 if mine is not None:
                     conv.current.interrupt = "stalled"     # its run says the line, or owes it, when it stops
                 elif conv.owed is not None:                # no run in course: he is owed the line — what landed and
-                    _owe_stalled(conv, row)                # what did not, when an act of it went out
+                    _owe_stalled(conv, row, told)          # what did not, when an act of it went out
 
 
-def _owe_stalled(conv: "Conversation", row: dict) -> None:
+def _owe_stalled(conv: "Conversation", row: dict, told: set | None = None) -> None:
     """The line a request the liveness closed with no run in course owes: what of it landed — the order it belongs to
     (its mark), or the reply that waited for his voice — and what did not; with nothing landed, «I lost that»."""
     from conversation.manager.failed import by_key, in_book
     key = next((str(a)[len(hold.ORDER):] for a in row.get("attached") or () if str(a).startswith(hold.ORDER)), "")
     w = conv.waiting if conv.waiting is not None and row["id"] in conv.waiting.requests else None
     acts = by_key(conv, key) if key else in_book(conv, w.ctx) if w is not None else []
+    whose = key or (w.run_id if w is not None else "")
+    if acts and told is not None:
+        if whose in told:
+            return                                 # its line is owed already, under its first request's key
+        told.add(whose)
     more = {"acts": tuple(acts), "what": " ".join(hold._his(w)) if w is not None else ""} if acts else {}
     conv.owed.owe(conv.account, f"conv:failed:{row['id']}", "failed:stalled", **more)
 

@@ -328,7 +328,8 @@ class LangSpec:
     acted_already: str = ""        # P5: nothing was left to go — it already was so
     acted_undo: str = ""
     acted_what: str = ""
-    acted_let_go: str = ""       # V2-941 Q3 — after what landed, his stop let the rest go
+    acted_let_go: str = ""       # V2-941 Q3 — after what landed, his stop: it stopped there (true whatever is left)
+    acted_not_done: str = ""     # V2-941 Q3 — after what landed, an automatic end: it did not reach its end
     order_let_go: str = ""       # V2-941 Q3 — his stop dropped an order with nothing done yet: `{what}` its words
     # PROACTIVE DELIVERY (finding 2026-07-23: nucleo/pulse/loop.py, nucleo/pulse/sparks.py, and connectors/messaging/notify.py
     # spoke with fixed Spanish f-strings without going through this catalog — deaf to a language change). These are

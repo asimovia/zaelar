@@ -1944,3 +1944,6 @@ _TOTAL_MAX += 6    # same cause, measured
 _PACKAGE_CEILINGS["conversation"] += 72    # 2026-12-03 V2-941 Q3: every automatic end says what landed and what did not — what went out read from the book by trigger (`failed.in_book`, `by_key`), the owed line carries its acts (`Owed.owe` `acts`, `Words.acted` `rest`), the liveness with no run (`run._owe_stalled`), an unworded reply, and a stop names what it let go on the screen (`failed.let_go`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 21   # same: the host words an owed line from its acts (off the conversation's thread) and names the order a stop let go (`order_let_go`), the rest said by `REST`
 _TOTAL_MAX += 95   # same cause, measured (+2 the language spec's two lines)
+_PACKAGE_CEILINGS["conversation"] += 9     # same, its review: one end owes ONE line (the first request of a run, of an order in one sweep; its close names the order), and what an act line says of the rest is chosen per caller (`rest`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1    # same: the pack's own line for a run that did not finish (`acted_not_done`)
+_TOTAL_MAX += 10   # same cause, measured
