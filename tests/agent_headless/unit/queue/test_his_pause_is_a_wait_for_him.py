@@ -108,7 +108,8 @@ def test_the_sweep_never_takes_a_paused_row_for_an_orphan_and_its_period_closes_
     assert queue.expired(time.time(), set()) == [] and resumed == []
     later = time.time() + waits.answer_wait_s() + 60
     assert [r["id"] for r in ledger.expired_waits(later)] == [tid]
-    assert ledger.store().task_get(tid)["state"] == "cancelled"
+    row = ledger.store().task_get(tid)
+    assert row["state"] == "cancelled" and row["outcome"].startswith("closed: paused for"), "never «no answer»"
 
 
 def test_the_act_reaches_it_by_its_number(resumed):
