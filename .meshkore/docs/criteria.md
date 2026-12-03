@@ -1152,6 +1152,12 @@ of its ending. The manager keeps the conversation; the row is what both read.
  never dropped for want of a loop, and the reply is told it was not started; an orphan the sweep archives `done` says its done line once. — since 2026-12-03 (V2-941 Q4b) · nodes
  13.260 · `nucleo/queue/boot.py`, `nucleo/pulse/rehydrate.py`, `nucleo/dispatch/listener.py`, `nucleo/pulse/workers.py`.
 
+- **CRIT-T13e · His pause of one task is the wait for him; his «go on» resumes it by id.** A pause is reached only by a
+ named task (`task_pause`, never a bare stop): its row waits for his answer with no question (that wait's period, line
+ and sweep), its live session ends as the host's stop ends one (what it produced kept, nothing of an ending run). «Go
+ on» puts it back and resumes it by id. Only a task of a lane a session carries, and never one that waits for something
+ else. — since 2026-12-03 (V2-941 Q5) · nodes 13.261 · `nucleo/dispatch/control.py`, `nucleo/workers/session_finish.py`.
+
 - **CRIT-T16 · A task for later is a task row with its act held, approved now, run then — any act.** An act cleared to
  run (no question, or his yes) whose call carries `run_at` is parked, never run now: ONE door writes a `mode=scheduled`
  row with the act on its artefact (every input resolved: the words written, the person named, his yes given) and ONE

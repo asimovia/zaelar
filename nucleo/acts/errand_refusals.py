@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from loguru import logger
 
-#: a refusal's notice goes to the wall only: the turn that asked says it by voice (its reply reads the refusal), never
-#: a second telling by voice or a push beside it (V2-941 Q4b review)
+#: a refusal's notice is never said by voice nor pushed as it is raised: the turn that asked says it by voice (its reply
+#: reads the refusal). Its row stays `owed` in the ledger — painted when a screen connects (`drain_to_screen`) and
+#: retried by `retry_owed`, which does not read `push_` (V2-941 Q4b review)
 WALL = {"speak": False, "push_": False}
 
 

@@ -178,6 +178,55 @@ def cancel_row(uid: str, outcome: str = "stopped by him") -> str:
     return "cancelled"
 
 
+def pause_row(uid: str, *, go_on: bool = False) -> str:
+    """HIS pause of one task and his «go on» (V2-941 Q5): signals of his on its ROW, the process following the row. A
+    pause is the wait for HIM — the wait for his answer, with no question (its period, its closing line, its sweep) —
+    and a live session of the row ends the way the host's stop ends one (`ended.PAUSED`: nothing of an ending runs,
+    what it produced is kept). «Go on» is `back`, and with no session of the row it is resumed by id (`resume_soon`), as
+    an answer resumes it. Only a task of a lane a session carries; a row that waits for something else is refused.
+    Returns "" when done, else why not (`not_open` · `not_paused` · `waits_for:<what>`)."""
+    from nucleo import queue
+    from nucleo.circuit import ledger, waits
+    from nucleo.queue import sweep
+    from nucleo.workers import ended
+    row = ledger.store().task_get(str(uid or ""))
+    if not row or row.get("owner") not in sweep.CARRIED or row.get("state") in queue.ARCHIVED:
+        return "not_open"
+    uid = str(row["id"])
+    recs = [r for r in list(_d._SESSIONS.values()) if str(getattr(r, "uid", "") or "") == uid]
+    paused = ended.paused(row)
+    if go_on:
+        if not paused:
+            return "not_paused"
+        queue.signal(uid, "back", by="him")
+        if not recs:
+            _on_loop(lambda: __import__("nucleo.cli.worker_api_resume", fromlist=["x"]).resume_soon(
+                uid, {"paused": True}, src="his_go_on"))
+        return ""
+    if row.get("state") == queue.WAITING:
+        return f"waits_for:{row.get('waiting_for') or 'something'}"
+    queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER)
+    for r in recs:
+        if r.session:                       # its process ends the way the host's stop ends one; the row waits for him
+            _on_loop(lambda s=r.session: s.stop(reason=ended.PAUSED))
+    return ""
+
+
+def _on_loop(fn) -> None:
+    """Run `fn` on the registry's loop (a session stops there; a resume is born there), from whatever thread asks; a
+    coroutine it returns is run there too. With no loop running (a test, the boot), here and now."""
+    loop = getattr(_d, "_LOOP", None)
+
+    def run():
+        out = fn()
+        if asyncio.iscoroutine(out):
+            asyncio.ensure_future(out)
+    if loop is not None and loop.is_running():
+        loop.call_soon_threadsafe(run)
+    elif asyncio.iscoroutine(out := fn()):
+        asyncio.run(out)
+
+
 def cancel_all(*, reason: str = "reset") -> int:
     n = 0
     for k in list(_d._SESSIONS.keys()):

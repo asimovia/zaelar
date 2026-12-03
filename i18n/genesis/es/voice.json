@@ -217,6 +217,7 @@
  "task_wait_expired": "He cerrado «{goal}»: llevaba {days} días esperando tu respuesta y no ha llegado. Si aún lo quieres, dime que siga y lo retomo.",
  "task_wait_expired_minutes": "He cerrado «{goal}»: llevaba {minutes} minutos esperando tu respuesta y no ha llegado. Si aún lo quieres, basta con que me digas que lo mande.",
  "task_life_over": "He cerrado «{goal}»: se le acabó el tiempo que tenía. Si aún lo quieres, pídemelo otra vez.",
+ "task_pause_expired": "He cerrado «{goal}»: llevaba {days} días en pausa. Si aún lo quieres, pídemelo otra vez.",
  "task_orphaned": "«{goal}» se ha quedado a medias: lo que lo llevaba se cerró sin terminarlo. Si aún lo quieres, pídemelo otra vez.",
  "worker_stuck_stop": "El proceso «{goal}» lleva {minutes} minutos sin dar señales. Ya lo reinicié una vez: si sigue así {left} minutos más, lo paro y te lo digo.",
  "worker_stuck_watch": "El proceso «{goal}» lleva {minutes} minutos sin dar señales. Lo sigo vigilando.",

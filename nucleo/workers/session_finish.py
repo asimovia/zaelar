@@ -56,18 +56,22 @@ def _kept_for_restart(rec) -> bool:
     """A worker the host stopped mid-task: its row WAITS on the worker with a deadline, its phase and what it produced
     kept — the state a died worker leaves (`ledger.worker_died`), so the pulse resumes it BY ID when the engine is
     back. Not a death: no `attempts` is spent and no session id is required (a build resumes from its row's goal).
-    False when the row cannot wait (gone, or already ended): the ending then runs as before."""
+    False when the row cannot wait (gone, or already ended): the ending then runs as before. HIS pause (`ended.PAUSED`,
+    V2-941 Q5) leaves it the same way, but waiting for HIM — the wait for his answer, with no question: its period,
+    its closing line and its sweep; his «go on» resumes it by id, as an answer does."""
     import time
     from nucleo.circuit import ledger
+    from nucleo.workers import ended
     uid = str(getattr(rec, "uid", "") or "")
+    his = str(getattr(rec, "stop_reason", "") or "") == ended.PAUSED
     try:
         now = time.time()
-        if not uid or not ledger.waiting(uid, ledger.WORKER, now=now, quiet=True):
+        if not uid or not ledger.waiting(uid, ledger.USER_ANSWER if his else ledger.WORKER, now=now, quiet=True):
             return False
         kept = {"deadline": int(now + ledger.WORKER_RESUME_AFTER_S), "phase": str(getattr(rec, "phase", "") or "")[:160]}
-        if not __import__("nucleo.queue", fromlist=["x"]).wrote(uid, "progress", **kept):   # a task of the queue: a signal
+        if not his and not __import__("nucleo.queue", fromlist=["x"]).wrote(uid, "progress", **kept):   # a signal
             ledger.store().task_patch(uid, deadline=kept["deadline"], phase=kept["phase"])
-        rec.waiting_on, rec.parked = ledger.WORKER, True
+        rec.waiting_on, rec.parked = ledger.USER_ANSWER if his else ledger.WORKER, True
         ledger.kept_result(rec)
         return True
     except Exception as e:  # noqa: BLE001 — a row that could not wait ends as before

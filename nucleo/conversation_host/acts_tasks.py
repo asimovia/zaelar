@@ -150,33 +150,6 @@ def _stop(args: dict) -> ToolResult:
     return ToolResult("ok" if tids else "failed", {"stopped": tids} if tids else {"reason": "no_such_task"})
 
 
-def _priority(args: dict) -> ToolResult:
-    from nucleo import queue
-    row = numbered(args.get("task"))
-    if row is None:
-        return _not_open(args.get("task"))
-    urgent = str(args.get("urgent", True)).lower() not in ("false", "0", "no")
-    ok = queue.signal(str(row["id"]), "priority", by="him", urgent=urgent)
-    return ToolResult("ok" if ok else "failed", {"task": f"#{row['num']}", "urgent": urgent} if ok
-                      else {"reason": "only a pending task changes its place"})
-
-
-def _move(args: dict) -> ToolResult:
-    from nucleo import queue
-    row = numbered(args.get("task"))
-    if row is None:
-        return _not_open(args.get("task"))
-    before = str(args.get("before") or "").strip()
-    if before not in ("first", "last"):
-        other = numbered(before)
-        if other is None:
-            return _not_open(before)
-        before = str(other["id"])
-    ok = queue.signal(str(row["id"]), "move", by="him", before=before)
-    return ToolResult("ok" if ok else "failed", {"task": f"#{row['num']}", "moved": True} if ok
-                      else {"reason": "only a pending task of the same lane moves"})
-
-
 def _unschedule(args: dict) -> ToolResult:
     from nucleo.pulse import scheduler
     r = scheduler.unschedule(str(args.get("job") or "").strip())
@@ -288,7 +261,9 @@ def _reopen_it(row: dict, words: str) -> ToolResult:
                       if tid else {"reason": "the errand door did not reopen it", "task": tag})
 
 
-DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _start, _reopen, _stop,
+from nucleo.conversation_host.acts_queue import _move, _pause, _priority  # noqa: E402 — the queue's own order doors
+
+DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _pause, _start, _reopen, _stop,
                                              _unschedule, _sign_in, _note)}
 
 

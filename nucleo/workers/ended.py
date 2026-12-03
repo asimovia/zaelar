@@ -31,7 +31,18 @@ ENDED_SESSION_STATES = frozenset({"done", "error", "cancelled", "relevada"})
 # box said «Nothing was kept to open». Such a worker is left the way a crash leaves it — its row waits on the
 # worker with a deadline, resumable by id — and only his cancel (or the deadline) ends it.
 OPERATOR, SHUTDOWN = "operator", "shutdown"
-NOT_HIS_CANCEL = frozenset({SHUTDOWN})
+#: HIS pause of one task (V2-941 Q5): not a cancel — its row waits for him (`USER_ANSWER`, no question), resumable by
+#: id when he says go on; the host's stop leaves it waiting on the worker instead (`session_finish._kept_for_restart`)
+PAUSED = "paused"
+NOT_HIS_CANCEL = frozenset({SHUTDOWN, PAUSED})
+
+
+def paused(row: dict | None) -> bool:
+    """Is this row HIS pause — the wait for him with no question? The one reading: OPEN says it, its expiry says it, a
+    resume tells the worker it, and no door takes his next words as its answer (it asks nothing)."""
+    from nucleo.circuit.waits import USER_ANSWER
+    return bool(row) and row.get("state") == "waiting" and row.get("waiting_for") == USER_ANSWER \
+        and not row.get("ask_id") and not row.get("ask")
 
 
 def his_cancel(reason: str) -> bool:

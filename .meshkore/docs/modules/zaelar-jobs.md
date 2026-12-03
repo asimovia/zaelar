@@ -132,6 +132,13 @@ place to the next.
   console. With the agent stopped (⏻), the portal's refusal (`errand_refusals.refuse_stopped`) is the one door — the
   listener's late check goes through it too — and its line, raised in a thread with no loop, reaches the server's loop
   (`say_soon.notify_soon`) instead of being dropped; `start_task` tells the model it was NOT started. An orphan archived `done` says its ordinary done line once, under `task:<id>:orphaned`.
+- **His pause of one task is the wait for him (V2-941 Q5).** «Pause task 2» (the act `task_pause`, always with a named
+  task — a bare «stop» stays the stop) is a signal of his on its row: `wait` for his answer with no question — the wait
+  that already has a period, a closing line and a sweep — and its live session ends the way the host's stop ends one
+  (`workers/ended.PAUSED`, beside `SHUTDOWN`: nothing of an ending runs, what it produced is kept on its row). «Go on
+  with 2» is `back` by him and, with no session of the row, a resume by id (`resume_soon`), as an answer resumes it. Only
+  a task of a lane a session carries; a row that waits for something else is refused, saying what for. Nothing is frozen:
+  no process waits stopped, and the sweep never reads a waiting row as an orphan (`dispatch.control.pause_row`).
 - **A pending task whose work is already done ends `done`** (operator, 2026-12-03): `done` is a jump from `pending`, so
   an orphan whose end state holds (its worker did the job, its relaunch never came) is archived once, never refused and
   settled again at every sweep.

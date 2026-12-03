@@ -71,7 +71,8 @@ class WorkersPulse:
             clarify_end.expired(now)
             for row in _tasks.expired_waits(now):
                 goal = _errand_title.provisional(row.get("title") or row.get("goal") or self._lang().generic_task, 48)
-                key = "task_wait_expired" if row["days"] >= 1 else "task_wait_expired_minutes"
+                key = ("task_pause_expired" if __import__("nucleo.workers.ended", fromlist=["x"]).paused(row) else
+                       "task_wait_expired" if row["days"] >= 1 else "task_wait_expired_minutes")   # his pause asked nothing
                 await notices.notify("zaelar", self._say(key, goal=goal, days=f"{row['days']:g}", minutes=row["minutes"]),
                                      key=f"task:{row['id']}:expired", kind="info")
             await lives_over(now, lambda goal: self._say("task_life_over", goal=goal), self._lang().generic_task,

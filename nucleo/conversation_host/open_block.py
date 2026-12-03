@@ -9,7 +9,7 @@ key. Then the tasks that ENDED a moment ago (`queue.recent`, INI-078 #5), by the
 to one («not these, others») reopen the same task. Last, our own last question to him: a bare «yes» answers THAT
 before any task.
 
-The model refers to a task by its `#n` (`task_say`, `task_priority`, `task_move`, `stop_task`); a number that is not
+The model refers to a task by its `#n` (`task_say`, `task_priority`, `task_move`, `task_pause`, `stop_task`); a number that is not
 here fails and gives this block back. Its words: the labels below are protocol for the model, not his language.
 """
 from __future__ import annotations
@@ -63,6 +63,8 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str
     elif row.get("state") == "waiting" and row.get("ask"):
         asked = f"ASKED ({_age(row.get('waiting_since'), now)}): «{str(row['ask'])[:240]}»"
         bits.append(asked + (f" · answers: {a}" if (a := _answers(row)) else ""))
+    elif __import__("nucleo.workers.ended", fromlist=["x"]).paused(row):   # his pause: no question, nothing to answer
+        bits.append("PAUSED by him: only his «go on» (task_pause, go_on) resumes it")
     elif row.get("state") == "pending" and place:
         bits.append(f"{place}{('st', 'nd', 'rd')[place - 1] if place < 4 else 'th'} in line")
     return " · ".join(b for b in bits if b)
