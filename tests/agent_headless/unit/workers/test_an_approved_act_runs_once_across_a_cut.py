@@ -66,7 +66,7 @@ def _voiced_then_yes(monkeypatch, a: dict, lang: str):
     mouth._ours(time.monotonic(), True, f"ask:{a['ask_id']}", SimpleNamespace(text="q", request_id="r"))
     monkeypatch.setattr(turns, "current", lambda: "t-his-yes")
     he_speaks()                                                      # his «Sí» begins after it sounded (P3)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
     p = {"key": a["task_id"], "dispatch": "", "title": "q", "state": board.WAITING, "question": a["question"],
          "ask_id": a["ask_id"], "since": 1}
     return _say_to(p, f"{YES[lang]}.", monkeypatch, **{"is": "yes"})

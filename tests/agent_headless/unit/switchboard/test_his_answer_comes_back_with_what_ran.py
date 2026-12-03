@@ -4,8 +4,8 @@
 later, out of sight, and what it did never reached the reply — and the cover was said even before a «no». Now, on a
 consent question of the manager's own (an inline row), `task_say` waits for the answer door (`deliver(wait=)`) and
 its receipt carries what happened: his yes — the act's receipt (what went, whether it can be undone) and its `done`;
-his no — `done: cancelled`, nothing ran; anything else — the question again, said by its gate. No cover: the reply
-says it. And the model's `is` is gone: only his words, as he said them, reach the door.
+his no — `done: cancelled`, nothing ran; anything else — the same, with the act that did not run handed back to the
+model (`not_done`, INI-042 E1) and never the question again. No cover: the reply says it. And the model's `is` is gone: only his words, as he said them, reach the door.
 
 Over every action a manifest declares `confirm` or `fans_out`, ES and EN.
 
@@ -46,7 +46,7 @@ def ran(door, monkeypatch):
     from nucleo.request import inline_ask
     monkeypatch.setattr(inline_ask, "rerun", _rerun)
     monkeypatch.setattr(worker_api, "answer_soon",
-                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
     return got
 
 
@@ -72,11 +72,13 @@ def test_his_no_comes_back_as_nothing_done_with_no_cover(ran, monkeypatch, wid, 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
 @pytest.mark.parametrize("wid, action", ASKED[:3])
-def test_anything_else_is_the_question_again(ran, monkeypatch, wid, action, lang):
+def test_anything_else_is_not_done_never_the_question_again(ran, monkeypatch, wid, action, lang):
+    """INI-042 E1: it was «the question again, said by its gate» — a loop when his words asked for something else."""
     _lang(monkeypatch, lang)
     p = _question(wid, action)
     r = _say_to(p, NOT_IT[lang], monkeypatch)
-    assert r.status == "failed" and ran == [] and r.data["asked"] == p["question"] and r.data["says"] == "door"
+    assert r.status == "ok" and (r.data["answered"], r.data["done"]) == ("no", "cancelled"), r.data
+    assert r.data["not_done"]["action"] == action and "asked" not in r.data and "says" not in r.data, r.data
 
 
 def test_task_say_is_is_a_veto_never_a_yes_maker():
@@ -177,7 +179,7 @@ def _door_returns(monkeypatch, result, *, decide=True, then=None):
     from nucleo.request import inline_ask
     monkeypatch.setattr(inline_ask, "rerun", _rerun)
     monkeypatch.setattr(worker_api, "answer_soon",
-                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])

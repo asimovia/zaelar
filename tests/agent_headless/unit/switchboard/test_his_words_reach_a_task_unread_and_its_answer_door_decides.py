@@ -4,7 +4,8 @@ The conversation routes: `task_say #n` hands his words to the task as he said th
 with a reading of them. The answer door bounds the consequence: the act a question retained runs on the screen's
 pick, or on a reply that IS one of the question's two declared answers while that question is the last one he was
 told and its row is inside its deadline. Anything else runs nothing: it resumes the worker that asked with his
-words, or — on a consent question no worker stands behind — leaves the question open and says so to the caller.
+words, or — on a consent question no worker stands behind — leaves the question open at the door itself (the screen's
+path); routed by `task_say` they close it as not confirmed and the model that drives the act reads them (INI-042 E1).
 """
 from __future__ import annotations
 
@@ -187,7 +188,7 @@ def test_yes_to_all_is_the_same_act_with_more_than_one_destination(door, monkeyp
              {"key": "k3", "dispatch": "d3", "title": "w3", "state": board.RUNNING, "question": "", "ask_id": ""}]
     got = []
     monkeypatch.setattr(board, "open_processes", lambda: procs)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, **_k: got.append(a) or True)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: got.append(a) or True)
     monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: got.append(which) or True)
     monkeypatch.setitem(routing._last, "said", "yes to all of them")
     r = acts_tasks._say({"task": task})
@@ -200,6 +201,8 @@ def test_yes_to_all_is_the_same_act_with_more_than_one_destination(door, monkeyp
 
 
 def test_words_a_question_did_not_take_come_back_with_the_question(door, monkeypatch):
+    """The door refused them (a spent or expired question): the question comes back, as it stands."""
+    monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: False)
     ask = _inline()
     p = {"key": "b0-9", "dispatch": "", "title": "delete the widget Trips", "state": board.WAITING,
          "question": "Shall I delete the widget Trips?", "ask_id": ask, "since": 1}
@@ -215,7 +218,7 @@ def test_a_stray_is_on_a_row_a_worker_drives_runs_nothing(door, monkeypatch):
     p = {"key": "b0-1", "dispatch": "", "title": "Group Trip", "state": board.WAITING, "question": "Shall I?",
          "ask_id": ask, "since": 1}
     monkeypatch.setattr(worker_api, "answer_soon",
-                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
     r = _say_to(p, "how is the group thing going?", monkeypatch, **{"is": "yes"})   # a stray `is`: read by nobody
     assert r.status == "ok" and door.ran == [], "a task reads its own answer"
     assert door.resumed and door.resumed[0][1]["answer"] == "how is the group thing going?"
@@ -227,9 +230,9 @@ def test_only_his_words_decide_its_own_one_step_question_under_the_same_bounds(d
          "question": "Shall I delete the widget Trips?", "ask_id": ask, "since": 1}
     taken = []
     real = worker_api_answer.refusal
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, **_k: taken.append(t) or not real(a, t, c))
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: taken.append(t) or not real(a, t, choice))
     r = _say_to(p, "ok, delete it", monkeypatch, **{"is": "yes"})   # a stray `is`: there is no pick to stand in (P4)
-    assert r.status == "failed" and r.data["asked"] == p["question"], "his words are not a declared answer"
+    assert r.status == "ok" and r.data["done"] == "cancelled" and "asked" not in r.data, "not a declared answer: not done (E1)"
     assert _say_to(p, "Yes.", monkeypatch).data["delivered"] is True
     assert taken[-1] == "Yes.", "his words, as he said them: the door reads them"
     _held("b0-2", "Shall I send «On my way» to Wren?")               # another question of ours came after it

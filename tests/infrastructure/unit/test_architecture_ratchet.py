@@ -1086,6 +1086,10 @@ _TOTAL_MAX += 23     # same, measured
 _PACKAGE_CEILINGS["widgets"] += 303      # 2026-11-28 V2-952 (4.702): the video widget's calm feed — `youtube/home_feed.py` (one bounded refresh over the per-channel cache for his and the account's channels, the related channels his channels feature, the watched state), its faces (`js/faces.js`, `js/watched.js`, `js/style_feed.js`) and the «hace 1 m» month parse; the old catalogue shelves went
 _PACKAGE_CEILINGS["connectors"] += 18    # same: the account says WHICH channels it subscribes to (`video/service.subscriptions`), its uploads ride the widget's cache
 _TOTAL_MAX += 321    # same, measured
+_PACKAGE_CEILINGS["nucleo/request"] += 14    # 2026-12-04 INI-042 E1 (node 2.1898): words that are not his yes to a one-step act of ours are delivered as not confirmed — `consent_ask.unconfirmed`, the structural rule (no reader stood behind an inline row: its question was said again turn after turn)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 8    # same: `task_say` hands them over as the declared no and returns the act that did not run (`not_done`), never the question
+_TOTAL_MAX += 23     # same, measured
+
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())
