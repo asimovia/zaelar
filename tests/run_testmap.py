@@ -2806,6 +2806,10 @@ DOMAINS: list[dict] = [
                                  "reconcilian por los dos ids — la barra no cuenta gemelos",
             "ch": UNIT,
             "paths": ["tests/browser/unit/widgets/test_one_task_is_one_chip.py"]},
+        {"id": "4.741", "title": "A relayed task keeps its chip: a session ending «relevada» does not put it out and "
+                                 "the row's next round inherits it — one chip per row",
+            "ch": UNIT,
+            "paths": ["tests/browser/unit/widgets/test_a_relayed_task_keeps_its_chip.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde
