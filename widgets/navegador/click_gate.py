@@ -11,7 +11,9 @@ click, an Enter, a `--submit`) it returns the FACTS of what is about to be acted
      that presses «pay» without declaring it is stopped by the facts, not by its own word.
   2. WHO DECIDES. The ONE consent rule for that type, with his rules (`consent.decide_act`): `never` refuses it,
      `allow` runs it. When the rule asks, a sentence of his on the task's row that the call cites (`confirmed_by`,
-     read by `exit_risk.his_own_words`: no model, only provenance) is his yes.
+     read by `exit_risk.his_own_words`: no model, only provenance) is his yes — and for a type at or above the level
+     that asks even with a clear order (`consent.ask_at`: money), only what he said AFTER he was asked about this act.
+     What each type IS, the policy of each and that level are the ADN's (`nucleo/genesis.json`), never this file's.
   3. ELSE THE ACT GOES BACK to its driver at once, with the fact and what to do: ask him one question through its own
      bridge and end its turn. He answers the task, the worker is resumed with his words and repeats the act citing
      them. A tab no task owns has no one to ask through: its commit is refused.
@@ -33,7 +35,7 @@ DECLARED, CONFIRMED_BY = "commits", "confirmed_by"
 READ_S = 3.0
 
 ASK = ("NOT DONE — this act is «{cls}»{seen} and needs his yes; nothing on this task's row says it. Ask him ONE "
-       "question that says what you are about to do, on which site and why (`python -m nucleo.cli.bridge ask "
+       "question that says what you are about to do, on which site, for how much and why (`python -m nucleo.cli.bridge ask "
        "\"<question>\"`), and END YOUR TURN: you are resumed with his answer. If it is a yes, repeat this same act "
        "adding `--commits {cls} --confirmed-by \"<his words>\"`.")
 UNREAD = ("NOT DONE — nobody could read what this act does{seen}. Say it yourself and repeat it: `--commits step` when "
@@ -107,16 +109,13 @@ def read(f: dict | None, task_id: str = "") -> str:
     if not f:
         return ""
     from nucleo import jev
-    from nucleo.events import vocabulary
     sends = (f"inside a form sent by {str(f.get('method') or 'get').upper()} to {f.get('target') or 'this page'}"
              if f.get("form") else f"not inside a form{'; it leads to ' + f['target'] if f.get('target') else ''}")
     evidence = (f"the element acted on: {f.get('role') or f.get('tag') or 'element'} «{f.get('label') or ''}»\n{sends}\n"
                 f"the form's fields: {f.get('fields') or '(none)'}\nthe page: {f.get('title') or ''} — {f.get('page') or ''}")
-    cands = {STEP: "a step of the browsing: it opens, searches, filters, pages, looks something up, puts something in a "
-                   "basket or closes a notice — nothing is committed in his name and nothing is paid",
-             COMMITS[0]: f"{vocabulary.of(COMMITS[0]).what} — it commits him WITHOUT paying: a booking, a sign-up, a "
-                         "request or a form with his details sent to the site",
-             COMMITS[1]: f"{vocabulary.of(COMMITS[1]).what} — it pays, or places an order that is paid"}
+    cands = _web_acts()                               # the ADN's own words for each type: declared data
+    if not cands:
+        return ""
     d = jev.decide("What does this act on a web page do, for the person in whose name it is done?", evidence, cands,
                    abstain=False, source="browser", task_id=str(task_id), deadline_s=READ_S, effect_class="external",
                    background=False)
@@ -158,13 +157,64 @@ def _decided(task_id: str, cls: str, args: dict | None, seen: str) -> tuple[bool
         return _said(task_id, cls, str(v.get("why") or "his rule allows it"), True, "")
     uid = _row_of(task_id)
     cited = " ".join(str((args or {}).get(CONFIRMED_BY) or "").split())
-    if cited and uid and exit_risk.his_own_words(uid, cited):
+    since = _asked_since(uid, cls)
+    if cited and uid and since is not None and exit_risk.his_own_words(uid, cited, since):
         return _said(task_id, cls, "his own words on this task", True, "")
     if not uid:
         return _said(task_id, cls, "no task to ask through", False,
                      f"NOT DONE — this act is «{cls}»{seen}, it needs his yes and this tab belongs to no task of "
                      "his. End and say so.")
+    _handed_back(uid, cls)
     return _said(task_id, cls, "handed back: ask him", False, ASK.format(cls=cls, seen=seen))
+
+
+#: The row slot of a commit the door handed back: `{type: when}` — when he was about to be asked about it.
+SLOT = "browser_commit"
+
+
+def _web_acts() -> dict:
+    """`{type: what it is}` for the reading — the ADN's (`genesis.consent.web_acts`): `step` and every type of `COMMITS`."""
+    try:
+        import genome
+        acts = dict((genome.genesis().get("consent") or {}).get("web_acts") or {})
+        return {k: str(acts[k]) for k in (STEP, *COMMITS)} if all(acts.get(k) for k in (STEP, *COMMITS)) else {}
+    except Exception as e:  # noqa: BLE001 — unread: nobody reads the act, and it goes back to be declared
+        from loguru import logger
+        logger.debug(f"click_gate: the web acts of the genesis unread ({e!r})")
+        return {}
+
+
+def _asked_since(uid: str, cls: str) -> float | None:
+    """From when his words count as his yes to a commit of type `cls`. A type below the level that asks even with a
+    clear order (`consent.ask_at`) takes any sentence of his on the task (0.0). A type at or above it — money —
+    takes only what he said AFTER this door handed that act back to be asked about: None until it has."""
+    from nucleo import consent
+    from nucleo.events import vocabulary
+    if consent.LEVELS.index(vocabulary.level_of(cls)) < consent.LEVELS.index(consent.ask_at(cls)):
+        return 0.0
+    try:
+        from nucleo.circuit import ledger
+        at = float((ledger.store().artifact_get(uid, SLOT) or {}).get(cls) or 0) if uid else 0.0
+        return at or None
+    except Exception as e:  # noqa: BLE001 — unread: he is asked
+        from loguru import logger
+        logger.debug(f"click_gate: the handed-back mark unread ({e!r})")
+        return None
+
+
+def _handed_back(uid: str, cls: str) -> None:
+    """Note on the row WHEN this commit was first handed back: his answer after it is his yes to it."""
+    try:
+        import time
+
+        from nucleo.circuit import ledger
+        st = ledger.store()
+        was = dict(st.artifact_get(uid, SLOT) or {})
+        if not was.get(cls):
+            st.artifact_put(uid, SLOT, {**was, cls: time.time()})
+    except Exception as e:  # noqa: BLE001 — unmarked: his yes to a strict type is asked again
+        from loguru import logger
+        logger.debug(f"click_gate: the handed-back mark not written ({e!r})")
 
 
 def _row_of(task_id: str) -> str:

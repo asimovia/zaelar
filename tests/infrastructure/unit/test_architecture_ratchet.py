@@ -2010,4 +2010,10 @@ _TOTAL_MAX -= 723    # measured
 # `facts`), and every route to the mouse or the keyboard hands the door the element it is about (`browser_steps._may_act`).
 _PACKAGE_CEILINGS["widgets"] += 136
 _TOTAL_MAX += 135    # measured
+# same review: the policy is the genesis's — what each web act is (`consent.web_acts`) is read from it, and a type at or
+# above the level that asks even with a clear order (money) takes his yes only as what he said AFTER he was asked about
+# that very act (`click_gate._asked_since`, `_handed_back`; `exit_risk.his_own_words(since=)`).
+_PACKAGE_CEILINGS["widgets"] += 50
+_PACKAGE_CEILINGS["nucleo/workers"] += 1
+_TOTAL_MAX += 52    # measured
 

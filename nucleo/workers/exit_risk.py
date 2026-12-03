@@ -56,10 +56,11 @@ def his_rule(cls: str) -> str:
 CONFIRMED_BY = "confirmed_by"
 
 
-def his_own_words(uid: str, phrase: str) -> bool:
+def his_own_words(uid: str, phrase: str, since: float = 0.0) -> bool:
     """Is `phrase` something HE said on this row — whole words in a row, accents and case aside — among what the engine
     recorded as his: the sentence that commissioned it, what he added while it ran, what he answered? The one reader
-    of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance."""
+    of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance.
+    `since`: only what he said or answered after that instant (his answer to a question asked then) counts."""
     try:
         import re
         from nucleo import matching
@@ -68,8 +69,9 @@ def his_own_words(uid: str, phrase: str) -> bool:
         st, flat = ledger.store(), lambda t: " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
         said = flat(phrase)
         row = (st.task_get(uid) or {}) if uid and said else {}
-        his = [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")] + [
+        his = ([] if since else [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")]) + [
             r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
+            if float(r.get("at") or 0) >= since
         ] if row else []
         return any(f" {said} " in f" {flat(h)} " for h in his)
     except Exception as e:  # noqa: BLE001 — unread: not his, he is asked

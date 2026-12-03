@@ -102,6 +102,21 @@ def test_his_own_words_on_the_task_are_his_yes(row, heard, cited):
     assert not ok, "a sentence he never said on this task confirms nothing"
 
 
+def test_his_go_ahead_to_start_is_not_his_go_ahead_to_pay(row):
+    """Money asks even with a clear order (the ADN's `ask_at`): his yes to a payment is his ANSWER to the question about
+    that very act, never a sentence from before it. Measured: he said «yes» to «I'll look at the exact amount and tell
+    you», and the worker went on to pay."""
+    from nucleo.circuit import ask_trace
+    row("b-9", "Buy me the blue mug")
+    ask_trace.keep_answer({"uid": "b-9"}, "Yes")                 # his go-ahead to START the errand
+    pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
+    ok, told = _go(pay)
+    assert not ok and "needs his yes" in told, "an earlier yes is not his yes to this payment"
+    time.sleep(0.01)
+    ask_trace.keep_answer({"uid": "b-9"}, "Yes, pay the 22.90")  # …and his answer once he was asked about it
+    assert _go({**pay, "confirmed_by": "Yes, pay the 22.90"}) == (True, "")
+
+
 def test_an_act_nobody_could_read_goes_back_to_be_declared(row):
     row("b-5", "Find the earliest inspection slot near me")
     unknown = dict(LOOK, label="Continue")                       # the decision model is off: nobody chose
