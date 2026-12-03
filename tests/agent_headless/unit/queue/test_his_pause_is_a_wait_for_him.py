@@ -66,6 +66,7 @@ def test_the_paused_session_ends_leaving_its_row_waiting_for_him_not_for_the_wor
     from nucleo.workers.session_record import SessionRecord
     monkeypatch.setattr(ledger, "kept_result", lambda rec: None)
     tid = _running()
+    control.pause_row(tid)                       # his pause writes the wait (and its deadline) before it stops
     rec = SessionRecord(task_id="6", goal="w_flat")
     rec.uid, rec.stop_reason = tid, ended.PAUSED
     assert session_finish.interrupted(rec) and session_finish._kept_for_restart(rec)
@@ -165,3 +166,19 @@ def test_go_on_tells_the_worker_he_paused_it_never_that_its_process_died():
     row = {"id": "w-1", "title": "w_flat", "phase": "w_step", "waiting_for": waits.USER_ANSWER}
     text = worker_api_resume.rebrief(row, {"paused": True})
     assert "He PAUSED this task" in text and "stopped before finishing" not in text
+
+
+def test_go_on_said_while_the_paused_session_ends_brings_it_back_once(resumed, monkeypatch):
+    """The race: «go on» lands while the paused session is still ending (its record still there, so only `back`). The
+    ending finds the row no longer waiting and resumes it by id — never writes the wait again over his «go on»."""
+    from nucleo.workers import session_finish
+    from nucleo.workers.session_record import SessionRecord
+    monkeypatch.setattr(ledger, "kept_result", lambda rec: None)
+    tid = _running()
+    _with_session(monkeypatch, tid)
+    control.pause_row(tid)
+    assert control.pause_row(tid, go_on=True) == "" and resumed == [], "a record still there: only `back`"
+    rec = SessionRecord(task_id="7", goal="w_flat")
+    rec.uid, rec.stop_reason = tid, ended.PAUSED
+    assert session_finish._kept_for_restart(rec)
+    assert ledger.store().task_get(tid)["state"] == "pending" and resumed == [(tid, "his_go_on")]
