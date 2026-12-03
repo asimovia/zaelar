@@ -56,7 +56,7 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
         _may_write = _ds._d.protected_core.writes_are_confined(kind, req)   # V2-655: el ENCARGO, no el kind
         _wd = None
         if not (_may_write and _ds._d.workdir.needs_repo(kind)):
-            _wd = _ds._d.workdir.for_task(key)
+            _wd = _ds._d.workdir.for_task(getattr(rec, "uid", "") or key)   # the ROW's: every round of a task finds its files
             env.update(_ds._d.workdir.env_for_task(env))
             # V2-851 §15e — a harness resumes by id but not its cwd: an answer relaunches it where it ran
             if _answered and resume.get("cwd") and _ds._d.os.path.isdir(str(resume["cwd"])):

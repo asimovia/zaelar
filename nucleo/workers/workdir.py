@@ -93,9 +93,12 @@ def for_task(task_id: str) -> str:
     Same class and same remedy as V2-259's addendum on the results sheet (`dispatch.sheet_id_for`): anything that
     must not collide across a restart is composed with `boot_id()`, which also ROLLS on a reset (V2-287), so
     «empezamos de cero» gets a genuinely empty directory. Resuming inside one process is untouched — same stamp,
-    same id, same directory."""
+    same id, same directory.
+
+    The caller passes the ROW's id when the session has one (`rec.uid`, already stamped by `ledger.task_uid`), so a
+    relay — a new session, a new session id — lands where the first round wrote. A stamped id is not stamped twice."""
     _reap()
-    raw = f"{boot_id()}-{task_id or 'task'}"
+    raw = (stamp := f"{boot_id()}-") + str(task_id or "task").removeprefix(stamp)
     safe = "".join(c if (c.isalnum() or c in "-_") else "-" for c in raw)[:64] or "task"
     path = os.path.join(_ROOT, safe)
     try:

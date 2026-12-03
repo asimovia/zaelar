@@ -1985,3 +1985,6 @@ _PACKAGE_CEILINGS["nucleo/dispatch"] += 1  # same: his pause writes the answer w
 _TOTAL_MAX += 1    # same
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: a pause that runs out is recorded as paused for that long, never «no answer»
 _TOTAL_MAX += 1    # same
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 11  # 2026-12-03 (3.255): a later round of a task wears its row's name — `prepare._row_name` reads it, `_name_errand` composes none over it
+_PACKAGE_CEILINGS["nucleo/workers"] += 3    # same: the worker's folder is keyed by its row — `workdir.for_task` takes the row id, stamped once
+_TOTAL_MAX += 14   # same, measured
