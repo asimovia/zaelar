@@ -297,8 +297,11 @@ button.zm-page-btn:active { background: var(--hb-bubble); }
   overscroll-behavior: contain; padding: 12px; display: flex; flex-direction: column; gap: 9px;
 }
 .zm-msg { max-width: min(84%, 32em); padding: 10px 13px; border-radius: 15px; font: 16px/1.45 var(--sans); word-wrap: break-word; }
-.zm-msg.you { align-self: flex-end; background: var(--hb-accent); color: #fff; border-bottom-right-radius: 5px; }
-.zm-msg.agent { align-self: flex-start; background: var(--hb-bubble); color: var(--hb-ink); border-bottom-left-radius: 5px; }
+.zm-msg.you { align-self: flex-end; background: var(--hb-accent); color: #fff; border-radius: 18px 18px 5px 18px; }
+/* V2-959 — the agent's words go straight on the wall, no box (the desktop wall does the same); his stay a bubble. */
+.zm-msg.agent { align-self: stretch; max-width: none; padding: 0 2px; background: transparent; color: var(--hb-ink); border-radius: 0; }
+.zm-msg.agent a { color: var(--hb-accent); text-underline-offset: 2px; word-break: break-all; }
+.zm-msg .md-h { display: inline-block; width: 100%; font-size: 1.07em; font-weight: 700; letter-spacing: -.01em; }
 .zm-msg.sys { align-self: center; background: transparent; color: var(--hb-muted-2); font-size: 13px; text-align: center; }
 .zm-msg p { margin: 0 0 .5em } .zm-msg p:last-child { margin: 0 }
 .zm-msg pre { overflow-x: auto; margin: .5em 0; padding: 9px; border-radius: 9px; background: var(--hb-console-bg); color: var(--hb-console-ink); font: 12px/1.45 var(--mono); }

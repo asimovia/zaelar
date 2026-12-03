@@ -61,17 +61,15 @@ export function renderMarkdownLite(text) {
   let list = null; // "ol" | "ul" | null while inside a list run
   const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
   for (const line of lines) {
+    const head = line.match(/^\s*#{1,3}\s+(.+)$/);   // V2-959: «# Title» is a heading line, still a <strong> + class
+    if (head) { closeList(); out.push(`<strong class="md-h">${inline(head[1])}</strong>`); continue; }
     const num = line.match(/^\s*\d+[.)]\s+(.*)$/);
     const bul = !num && line.match(/^\s*[-*•]\s+(.*)$/);
     if (num || bul) {
       const type = num ? "ol" : "ul";
       if (list !== type) { closeList(); out.push(`<${type}>`); list = type; }
       out.push(`<li>${inline((num || bul)[1])}</li>`);
-    } else {
-      closeList();
-      out.push(inline(line));
-    }
+    } else { closeList(); out.push(inline(line)); }
   }
-  closeList();
-  return out.join("\n");
+  closeList(); return out.join("\n");
 }

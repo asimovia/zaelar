@@ -294,8 +294,8 @@ body:has(.zv.on.off,.zv.on.pausing,.zv.on.starting) .zv-box{
   border:1px solid var(--hb-accent);border-left:3px solid var(--hb-accent);border-radius:var(--hb-r-m);
   background:color-mix(in srgb,var(--hb-accent) 14%,var(--hb-bg-soft));color:var(--hb-ink);font-size:var(--fs-ui);
   font-weight:600;font-style:normal}
-.tq{display:flex;flex-direction:column;gap:var(--sp-1);margin-top:var(--sp-2);padding:var(--sp-2) var(--sp-3);
-  border:1px solid var(--hb-line);border-left:3px solid var(--hb-accent);border-radius:var(--hb-r-m);
+.tq{display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-2);padding:var(--sp-3) var(--sp-4);
+  border:1px solid var(--hb-line);border-radius:14px;
   background:var(--hb-bg-soft);min-width:0;flex:none}
 .tq-task{font-size:var(--fs-caption);font-weight:600;color:var(--hb-accent);overflow-wrap:anywhere;display:flex;align-items:flex-start;gap:var(--sp-2)}
 .tq-close{margin-left:auto;flex:none}

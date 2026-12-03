@@ -29,7 +29,7 @@ export const [bootReady, setBootReady] = createSignal(false);
 export const BOOT_PHASES = ["encendiendo", "voz", "memoria", "reflejo", "listo"];
 export const [bootPhase, setBootPhase] = createSignal("encendiendo");
 
-export const [theme, setTheme]         = createSignal(localStorage.getItem("hb_theme") || "dark");  // "dark" | "light" — dark by default (night-friendly)
+export const [theme, setTheme]         = createSignal(localStorage.getItem("hb_theme") || (globalThis.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark"));  // V2-959: unset → the device's own setting
 
 export const [micMuted, setMicMuted]   = createSignal(localStorage.getItem("hb_mic_muted") === "1");
 // What the mic's WIRE is doing (2026-11-18): true = a published capture is sending, false = nothing leaves the page,
