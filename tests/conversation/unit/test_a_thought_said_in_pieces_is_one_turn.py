@@ -210,6 +210,32 @@ def test_a_run_that_acted_acts_no_more_once_he_has_said_something_it_has_not_rea
     assert held == ["person_speaking"]
 
 
+def test_an_act_held_by_his_words_tells_the_model_it_was_held_never_refused_by_the_widget(store):
+    """Cloud session of 2026-12-03: «mark them all done except the police one», the list was shown, he spoke on, and
+    the three acts that followed came back `refused: person_speaking` with nothing beside the reason. The model tried
+    again twice and then told him «the agenda refused the action» — the agenda had been asked nothing. The hold now
+    says what it is: held, by words of his not read yet; not to be called again in this answer; never a widget's
+    refusal. Disarm: drop `person_speaking` from `outbox.WHY` → the step carries the bare reason."""
+    h = Harness(store)
+
+    def says_a_sentence():
+        t = h.clock.mono + 50
+        _open(h, t)
+        _words(h, ["w5"], t, t + 300)
+        h.at(_close(h, ["w5", "w6"], t))
+
+    calls = iter([[ToolCall("a1", "agenda_add", {"what": "w1"}), says_a_sentence,
+                   ToolCall("a2", "delete_all", {"what": "w2"}), Done()],
+                  [reply("w8", complete=True), Done()], [reply("w9", complete=True), Done()]])
+    h.model.default = lambda ids: next(calls)
+    h.utter([(["w1", "w2"], 0)], terminal=True)
+    h.settle(8000)
+    told = [res for call in h.model.calls for c, res in call.prompt.steps if c.name == "delete_all"]
+    assert told and told[0].status == "refused" and told[0].data["reason"] == "person_speaking"
+    why = told[0].data.get("why", "")
+    assert "HELD, not refused by the widget" in why and "Do not call this act again" in why, told[0].data
+
+
 def test_the_tail_of_a_voice_that_closed_is_not_evidence_that_nothing_is_his(store):
     """The ear opens a voice at every close with his voice still up and throws it away at once when it was the tail
     (`no_voice`). That is no sign of a background: with him speaking on, the waiting reply is never said for it."""

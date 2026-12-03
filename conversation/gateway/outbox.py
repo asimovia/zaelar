@@ -60,6 +60,10 @@ WHY = {"unsealed": "his newest entry was cut off before he finished it, so nothi
 #: or an act of this answer was refused asking him which (`ASKS` in its result) — held until his next words, which
 #: are another run.
 PERSON_SPEAKING, ASKED_WHICH = "person_speaking", "asked_which"
+#: a hold by his voice said for what it is: the bare reason was called again twice and then told him «the agenda refused»
+WHY[PERSON_SPEAKING] = ("HELD, not refused by the widget: he said something more while you were acting, and you have "
+                        "not read it yet. Do not call this act again in this answer. Reply only what you did do, and "
+                        "that this one waits for what he just said — never that it failed or that a widget refused it")
 #: the mark a refused act's result carries when what he named is not there or is several: the refusal is a question
 ASKS = ("asks", "which")
 

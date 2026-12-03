@@ -1926,3 +1926,5 @@ _PACKAGE_CEILINGS["voice"] += 1                      # same: the barge allows on
 _TOTAL_MAX += 5        # same, measured
 _PACKAGE_CEILINGS["nucleo/pulse"] += 11   # 2026-12-03 (INI-042 D3): a voice recycle in course is not a dead voice — `voice_recycle.recycle` says it runs and `check_dead` reads `ok` meanwhile (the heartbeat exited the engine 2 s into a recycle between sessions)
 _TOTAL_MAX += 11       # same, measured
+_PACKAGE_CEILINGS["conversation"] += 4    # 2026-12-03 (INI-042 D1): an act held because he spoke on says what the hold is (`gateway/outbox.WHY[PERSON_SPEAKING]`) — the bare reason was called again twice and then blamed on the widget
+_TOTAL_MAX += 4        # same, measured
