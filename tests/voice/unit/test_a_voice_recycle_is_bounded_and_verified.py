@@ -102,6 +102,34 @@ def test_a_recycle_that_never_registers_gives_up_says_so_and_restarts_under_a_su
     assert what == "exit" and len(seen["exits"]) == 1 and seen["alerts"] == ["voice_dead_exit", "self_watchdog"]
 
 
+def test_a_recycle_in_course_is_not_a_dead_voice(seen, monkeypatch):
+    """Cloud session of 2026-12-03: the voice process went over its ceiling and was recycled when the session ended.
+    The heartbeat read the voice 2.2 s later — the old process being closed on purpose, a session asked for long
+    before — called it dead and, supervised, exited the whole engine; the new voice process started 3 s after that,
+    under an engine already leaving. While a recycle runs its reading is `ok`; a recycle that gives up is still dead.
+    Disarm: drop the `recycling` reading in `check_dead` → `exit` in the middle of the recycle."""
+    monkeypatch.setenv("ZAELAR_SUPERVISED", "1")
+
+    class _Slow(_Server):
+        async def aclose(self) -> None:                      # as the voice's own process: closed at once, gone a moment later
+            self._closed = True
+            await asyncio.sleep(0.15)
+
+    async def go():
+        old = _Slow()
+        app = _app(old, asyncio.create_task(old.run()))
+        await asyncio.sleep(0.05)
+        VR.note_session_requested(now=time.time() - 600)     # a session was asked for ten minutes ago
+        running = asyncio.create_task(VR.recycle(app, _Server, devmode=True))
+        await asyncio.sleep(0.05)                            # the heartbeat ticks while the old one is being closed
+        during = await VR.check_dead(app, lambda a: None)
+        ok = await running
+        after = await VR.check_dead(app, lambda a: None)
+        return during, ok, after
+    during, ok, after = asyncio.run(go())
+    assert (during, ok, after) == ("ok", True, "ok") and seen["exits"] == [] and seen["alerts"] == [], (during, seen)
+
+
 def test_unsupervised_a_dead_voice_is_said_once_and_retried_on_its_clock(seen, monkeypatch):
     monkeypatch.delenv("ZAELAR_SUPERVISED", raising=False)
     tries = []

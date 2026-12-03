@@ -1924,3 +1924,5 @@ _TOTAL_MAX += 22       # same, measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # 2026-12-03 V2-956 §2.12 (13.254): after a line we cut, its next words still playing in a car are our echo, even one alone (`guards.CUT_TAIL_WORDS`)
 _PACKAGE_CEILINGS["voice"] += 1                      # same: the barge allows one misheard word of our echo (`echo_text.contained(slack)`)
 _TOTAL_MAX += 5        # same, measured
+_PACKAGE_CEILINGS["nucleo/pulse"] += 11   # 2026-12-03 (INI-042 D3): a voice recycle in course is not a dead voice — `voice_recycle.recycle` says it runs and `check_dead` reads `ok` meanwhile (the heartbeat exited the engine 2 s into a recycle between sessions)
+_TOTAL_MAX += 11       # same, measured
