@@ -26,6 +26,8 @@ const session = await import(join(ROOT, "frontend/app/services/session.js") + "?
 const native = await import(join(ROOT, "frontend/app/services/native-audio.js") + "?v=1");
 const rep = await import(join(ROOT, "frontend/app/widgets/state-reporter.js") + "?v=1");
 const hold = await import(join(ROOT, "frontend/app/services/media-hold.js") + "?v=1");
+const mic = await import(join(ROOT, "frontend/app/services/mic.js") + "?v=1");
+const { createEffect } = await import(join(ROOT, "frontend/app/core/reactive.js") + "?v=2");
 
 // ONE rule, two readers: the engine's half reads the same cases (test_what_sounds_is_one_rule.py)
 const CASES = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "what_sounds_cases.json"), "utf8")).cases;
@@ -89,14 +91,58 @@ assert.equal(store.mediaHeld(), false, "a tap during media never ends held (disa
 card.report({ playing: false }); await tick(); card.report({ playing: true }); live(); await tick();
 assert.equal(store.mediaHeld(), false, "the next video keeps listening (disarm: drop the remembered choice)");
 assert.equal(hold.listening(), true);
-// HIS mute during media brings the default back
-store.setMicMuted(true); await tick();
+// HIS mute during media brings the default back (the dock's mute: services/mic.js, the one write)
+mic.setMuted(true, "dock"); await tick();
 assert.equal(hold.listening(), false, "his mute during media: the default again");
 assert.equal(store.mediaHeld(), true, "…and the media switches the voice off again");
-store.setMicMuted(false); await tick();
 
-// RULE 5 — the hold never writes his mic switch (his mute outside media is his)
-assert.equal(store.micMuted(), micBefore, "the hold never wrote the mic switch");
+// EVERY CYCLE THE SAME (V2-956, «it works only the first time», 2026-12-03): tap → call mode, his mute → stereo, five
+// times in a row, read from the route log the app writes (`🔈 audio route`). The OS here is the measured physics
+// (§2.3): the headset is a call while the voice's connection is open, stereo 48 kHz once it is closed. Disarm: a tap
+// that does not open his switch comes up muted, reads as «his mute during media» and is held again — cycle 2 is red.
+const routes = [];
+const fetch1 = globalThis.fetch;
+globalThis.fetch = async (u, o) => {
+  if (String(u).endsWith("/api/client-log")) { const b = JSON.parse(o.body); if (b.label === "🔈 audio route") routes.push(b.text); }
+  return fetch1(u, o);
+};
+const AIRPODS = { output: "bluetooth", name: "AirPods Pro" };
+const osRoute = () => (store.started()
+  ? { ...AIRPODS, outputPort: "BluetoothHFP", sampleRate: 24000, inputPort: "BluetoothHFP" }
+  : { ...AIRPODS, outputPort: "BluetoothA2DPOutput", sampleRate: 48000, inputPort: "MicrophoneBuiltIn" });
+let onRoute = null;
+globalThis.ZaelarNative = { audio: {
+  route: async () => osRoute(), onRouteChange: async (cb) => { onRoute = cb; return () => {}; }, onInterruption: async () => () => {},
+} };
+assert.equal(native.watch(), true);
+let was = store.started();
+createEffect(() => { const now = store.started(); if (now !== was) { was = now; onRoute && onRoute({ ...osRoute(), reason: "categoryChange" }); } });
+const lastRoute = () => routes[routes.length - 1] || "";
+for (let i = 1; i <= 5; i++) {
+  hold.listen("dock-mic"); await tick();                // his tap on the held mic
+  live(); await tick();                                 // the voice comes up (the room, in a real engine)
+  assert.equal(store.mediaHeld(), false, `cycle ${i}: his tap is not undone by his earlier mute`);
+  assert.equal(store.micMuted(), false, `cycle ${i}: his tap opened the mic`);
+  assert.match(lastRoute(), /BluetoothHFP 24000Hz/, `cycle ${i}: call mode while he talks`);
+  mic.setMuted(true, "dock"); await tick();             // his mute
+  assert.equal(store.mediaHeld(), true, `cycle ${i}: his mute holds the voice again`);
+  assert.equal(store.started(), false, `cycle ${i}: the voice is closed`);
+  assert.match(lastRoute(), /BluetoothA2DPOutput 48000Hz/, `cycle ${i}: stereo again`);
+}
+assert.equal(routes.filter((r) => /A2DP/.test(r)).length, 5, "five times stereo, one per mute: " + routes.join(" | "));
+
+// RULE 4 — the media's end puts back his pre-media switch: open before the media → open after (his mute inside the
+// media does not outlive it); and RULE 5 — closed before the media → closed after (his mute outside media is his)
+native.setExternalOut(false); await tick();
+assert.equal(store.mediaHeld(), false);
+assert.equal(store.micMuted(), micBefore, "the media is over: the mic as it was before it");
+mic.setMuted(true, "dock"); native.setExternalOut(true); store.setStarted(false); live(); await tick();
+assert.equal(store.mediaHeld(), true, "his own mute, then media: held");
+hold.listen("dock-mic"); live(); await tick();
+assert.equal(store.micMuted(), false, "his tap opens it to talk");
+native.setExternalOut(false); await tick();
+assert.equal(store.micMuted(), true, "the media is over: his mute from before it is back");
+mic.setMuted(false, "dock"); native.setExternalOut(true); live(); await tick();
 
 // RULE C — his standing rule «listen» (a rules row): the media never switches the mic off
 assert.equal(hold.ruleFrom({ groups: [{ rows: [
