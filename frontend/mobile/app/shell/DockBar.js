@@ -1,17 +1,18 @@
-// DockBar.js — every control, at the bottom, around the orb (the mobile counterpart of the desktop's «eye» and TopBar).
+// DockBar.js — every control, at the bottom, around the MICROPHONE (the mobile counterpart of the desktop's bar).
 // The thumb reaches the bottom third, so this bar is the ONLY fixed chrome and --dock-h the one geometry the shell
 // knows: every card and page ends at its top edge; on iOS it pads itself with the safe area (styles.css).
-// COMPOSITION (2026-11-18, operator: four a side — the voice's activation on one, the device's tools on the other):
-// ≡ menu · 💬 chat · «Stick to my voice» · 🤖 wake word | ORB | 🎤 mic · 🔊 speaker · 📷 camera · ▦ widgets.
-// Before (V2-876 D-C, 2026-11-11; 2026-11-16 the wake word came back): ≡ · 💬 · ▦ | ORB | 🎤 · 🔊 · 🤖 — three a side, the orb centred on the screen by the grid (styles.css). The wake
-// word is the desktop orb bar's 🤖, same glyph and same seam (wake.js): the App Review recording showed a phone with
-// no way to say «only when I call you» short of digging into Settings. Feedback is a row of the ☰ page. Mic and speaker stay here because the voice belongs to ONE device and the hand
-// that opens them takes it there, and muting your mic is a privacy gesture that must take one tap. The mic button is
-// the ONE mic indicator; the orb's colour is the agent's state (P-19). A long press on any control says its name (P-13).
-// THE ORB IS ALSO THE SWITCH (2026-08-18): stopped → a ⏻ and nothing else; running → the orb, and a tap stops it — the
-// same `!store.powerOff()` seam and the same `services/power.js` door as the desktop ⏻ (V2-092: the switch is the
-// SERVER's state; a local-only switch would paint «stopped» over a working agent). Glyphs are the desktop Orb.js's,
-// byte for byte (the host-contract test derives the check from Orb.js); MIC_OFF and MENU are drawn in the same style.
+// COMPOSITION (V2-956 T7, operator 2026-12-02/03, artifact v4): ☰ menu · 💬 chat · 🤖 wake word | 🎤 MIC | 🔊 speaker ·
+// «only my voice» · ▦ widgets — three a side sharing the full width. The mic is in the centre because it is what he
+// controls; there is NO orb and NO fixed ⏻ in the dock:
+//   · the agent's voice is the BAR on the dock's top edge (a short stub at rest, its two lines open from the centre
+//     with the level the visualiser already computes — services/visualizer.js `barEl`), never his own level;
+//   · stopping: when HE mutes the mic a ⏻ rises over it for 5 s (two taps to stop, his cost); with the agent stopped
+//     the centre is the big ⏻. Both faces are built ONCE and swapped by visibility (V2-124's lesson, node 4.19);
+//   · the camera is a quick switch at the foot of the ☰ page (MenuSheet.js).
+// Before: ≡ · 💬 · «Stick to my voice» · 🤖 | ORB | 🎤 · 🔊 · 📷 · ▦ (2026-11-18), the orb being the switch (2026-08-18).
+// Mic and speaker stay here because the voice belongs to ONE device and the hand that opens them takes it there, and
+// muting your mic is a privacy gesture that must take one tap. The mic is the ONE mic indicator (P-19). A long press on
+// any control says its name (P-13). Glyphs are the desktop Orb.js's, byte for byte (the host-contract test).
 
 import { h, raw } from "../../../app/core/dom.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
@@ -19,14 +20,14 @@ import * as session from "../../../app/services/session.js?v=3";
 import * as api from "../../../app/services/api.js?v=2";
 import * as mic from "../../../app/services/mic.js?v=1";
 import { t } from "../../../app/core/i18n.js?v=1";
-import { OrbMini } from "./OrbMini.js?v=3";
 import * as power from "../../../app/services/power.js?v=1";
 import * as mediaHold from "../../../app/services/media-hold.js?v=1";
 import { ProcessCount } from "../../../app/components/ProcessCount.js?v=1";
 import * as consent from "./ai-consent.js?v=1";   // V2-870: in the app the voice asks first
 import { appsOpen, setAppsOpen } from "./AppsPane.js?v=2";
-import { APPS_ICON, CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../../../app/lib/icons.js?v=2";
-import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../../../app/presence/look-state.js?v=1";
+import { APPS_ICON, VOICE_LOCK_ICON } from "../../../app/lib/icons.js?v=2";
+import { onSounding, soundingNow } from "../../../app/widgets/state-reporter.js?v=1";
+import { externalOut } from "../../../app/services/native-audio.js?v=1";
 import { voiceLock, lockWaits, pressVoiceLock, lockTitleKey, voiceEnrolled, voiceTraining } from "../../../app/services/voice-lock.js?v=1";
 import { createSignal } from "../../../app/core/reactive.js?v=2";
 import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
@@ -46,17 +47,22 @@ const SPK_OFF = `<svg ${SW}><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6
 const MENU    = `<svg ${SW}><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>`;
 const PWR     = `<svg ${SW}><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>`;
 // The desktop orb bar's 🤖 (Orb.js BOT_ICON), drawn here at the dock's size: blue = wake-word mode, grey = always on.
+const PHONE   = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>`;
 const BOT     = `<svg ${SW}><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M9 13v2"/><path d="M15 13v2"/></svg>`;
 
 // BLUE = on/live, pale GREY = off/closed. Same language as the desktop's lid icons.
 const cls = (on) => "zm-ic" + (on ? " on" : " off");
 
-// The switch, shared by BOTH faces of the centre slot (the ⏻ button and the orb) so the two can never drift apart.
-// Identical to Orb.js's power handler, down to stamping the command BEFORE applying it: without that, a server
-// reconciliation that went to fetch the state before this instant tears down the session just asked for (main.js).
-// V2-792 §9 — switching the agent on/off and the centre tap live in ONE door both shells use
-// (`app/services/power.js`). This file used to start the voice session BEFORE the server had the switch on, so the
-// server refused it and the phone sat «off» over a running agent (2026-10-25 22:40:17).
+// THE STOP AFTER HIS MUTE (T7): a ⏻ over the mic for STOP_MS after HE mutes it, then hidden; opening the mic hides it.
+const STOP_MS = 5000;
+const [stopShown, setStopShown] = createSignal(false);
+let _stopT = 0;
+function offerStop(on) { clearTimeout(_stopT); setStopShown(on); if (on) _stopT = setTimeout(() => setStopShown(false), STOP_MS); }
+
+// Something sounds on a Bluetooth output while he listens (V2-956 B): the audio is a call, and the mic says so.
+const [_sounding, _setSounding] = createSignal(false);
+onSounding(() => _setSounding(soundingNow().length > 0));
+const inCall = () => !store.mediaHeld() && _sounding() && externalOut() && store.started() && mediaHold.listening();
 
 // What the voice training says over the dock (voz a tope R3): «one moment» until the listener is ready, then the
 // sentence to read with its step; after it, the outcome for a few seconds.
@@ -84,8 +90,6 @@ export function DockBar() {
     if (knob) store.setAttentionMode(knob.value === "wakeword" ? "smart" : knob.value);
     if (cfg.assistant_name) store.setAssistantName(cfg.assistant_name);
   }).catch(() => {});
-  // Built ONCE, outside the reactive tree, because the visualiser holds this canvas by reference.
-  const ORB = OrbMini();
   // A LONG PRESS says the control's name (P-13: a phone has no hover); the tap it ends in is swallowed.
   let lp = 0, said = false;
   const tip = h("div", { class: "zm-tip", role: "status" });
@@ -93,11 +97,13 @@ export function DockBar() {
     if (b) lp = setTimeout(() => { const r = b.getBoundingClientRect(); tip.textContent = b.getAttribute("aria-label") || "";
       tip.style.left = r.left + r.width / 2 + "px"; document.body.append(tip); tip.classList.add("show"); said = true; }, 450); };
   const let_go = () => { clearTimeout(lp); setTimeout(() => tip.classList.remove("show"), 900); };
-  return h("nav", { class: "zm-dock", "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerup: let_go,
+  // the stop by his mute, and the mic that opens again hides it
+  const mute = () => { mic.setMuted(true, "dock"); offerStop(true); api.uiEvent("mobile:mic", { state: "muted" }); };
+  return h("nav", { class: () => "zm-dock st-" + store.screenState(), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerup: let_go,
     onPointercancel: let_go, onContextmenu: (e) => e.preventDefault(),
     ref: (el) => el.addEventListener("click", (e) => { if (said) { said = false; e.stopPropagation(); e.preventDefault(); } }, true) },
 
-    // ── LEFT of the orb: the menu, the conversation, and the voice's activation (stick to my voice · wake word) ──
+    // ── LEFT of the mic: the menu, the conversation, and the wake word ──
     h("div", { class: "zm-side" },
       // The ☰ is the person and the setup (account, settings, voice, connectors — MenuSheet.js), never the agent's work.
       h("button", {
@@ -121,21 +127,8 @@ export function DockBar() {
         },
       }, raw(CHAT), ProcessCount({ as: "span" })),
 
-      // «STICK TO MY VOICE» (V2-651 F1): only the voice enrolled on this device reaches the brain. On with nothing
-      // enrolled filters nothing, so it is grey (`wait`) and says «learn your voice»; the tap TEACHES it (voz a tope
-      // R3): the mic opens if closed, and the line over the dock gives each sentence to read (`lockNote`).
-      h("button", {
-        class: () => (lockWaits() ? "zm-ic wait" : cls(voiceLock())), "data-ctl": "lock",
-        "aria-label": () => t(lockTitleKey({ teaches: true })),
-        onClick: () => consent.gate(() => {
-          if (!voiceEnrolled() && !voiceTraining() && store.micMuted() && session.openMicHere) session.openMicHere("voice-train");
-          return pressVoiceLock("dock").then(sayLockResult);
-        }),
-      }, raw(VOICE_LOCK_ICON)),
-
       // THE WAKE WORD (2026-11-16). ON (blue) = he says the name once and keeps talking; OFF (grey) = always listening.
-      // The long press says the word itself, with today's name — the one question this button raises. Beside the orb,
-      // on the voice side (2026-11-18), as on the desktop's bar.
+      // The long press says the word itself, with today's name — the one question this button raises.
       h("button", {
         class: () => cls(wake.on()), "data-ctl": "bot",
         "aria-label": () => (wake.on() ? t("mobile.wake_on", { name: store.assistantName() })
@@ -144,60 +137,50 @@ export function DockBar() {
       }, raw(BOT)),
     ),
 
-    // ── CENTRE: the orb, which is also the switch. Stopped → a ⏻ and nothing else; running → zaelar's face. ──
-    //
-    // BOTH faces are built ONCE and swapped by VISIBILITY — deliberately not `() => cond ? a : b`, which is the
-    // obvious way to write this and is wrong. A reactive child function re-runs on every agentState change and
-    // returns a NEW element tree, so each transition would mint a fresh OrbMini with a fresh <canvas>. main.js
-    // hands `$("#orb")` to the visualiser exactly once at boot; after one re-render that reference is a DETACHED
-    // node, whose clientWidth is 0, so the render loop keeps running (measured: 741 frames) and paints nothing
-    // into a canvas nobody can see, while the canvas actually on screen is never drawn to. Symptom: an empty hole
-    // in the middle of the dock, with no error anywhere. Measured 0 painted pixels of 9216 (2026-08-18).
+    // ── THE BAR: the agent's voice on the dock's top edge (visualizer.js writes --lv). Hidden with the agent off. ──
+    h("span", { class: "zm-vbar", "aria-hidden": "true" }, h("i", { class: "a" }), h("i", { class: "b" })),
+
+    // ── CENTRE: the MIC (V2-956 T7). Stopped → the big ⏻ and nothing else. BOTH faces are built ONCE and swapped by
+    //    VISIBILITY — never `() => cond ? a : b`, which mints new nodes on every change (V2-124, node 4.19). ──
     h("div", { class: "zm-centre" },
+      // The transient "🗣 <voice>" flash after cycling the voice from the menu — the only feedback that it took.
+      h("div", { class: () => "zm-vflash" + (store.voiceFlash().show ? " show" : "") }, () => store.voiceFlash().text),
+      // ⏻ over the mic for 5 s after HIS mute — the one stop of a running agent on the phone (two taps, his cost).
+      h("button", {
+        class: () => "zm-popoff" + (stopShown() && store.screenState() !== "off" ? " show" : ""),
+        "aria-label": () => t("mobile.orb_stop"), "aria-hidden": () => String(!stopShown()),
+        onClick: () => { offerStop(false); power.setPower(true, "dock"); },
+      }, raw(PWR)),
       h("button", {
         class: () => "zm-ic zm-pwr pwr-off off" + (store.screenState() === "off" ? "" : " zm-hide"),
         "aria-label": () => t("orb.power_off"),
         onClick: () => consent.gate(() => power.centreTap("dock")),
       }, raw(PWR)),
       h("button", {
-        // The orb itself. `aria-label` says what a tap DOES, not what the orb is — the state is already
-        // announced by OrbMini's own label, and a screen-reader user needs to know this is the stop button.
-        // `zm-blocked` is V2-573: the browser is refusing to play audio, so the operator hears nothing while
-        // everything else looks healthy. It rides the ORB because that is where someone who cannot hear the
-        // agent looks, and tapping it (a gesture) is exactly what the unlock needs.
-        class: () => "zm-orb-btn pwr-" + store.agentState() + " st-" + store.screenState()
-          + (store.screenState() === "off" ? " zm-hide" : "")
-          + (store.audioBlocked() ? " zm-blocked" : ""),
-        // What a tap DOES on this screen: bring the voice here, or stop the agent (V2-792 §9).
-        "aria-label": () => (store.screenState() === "secondary" ? t("orb.centre_secondary")
-          : store.screenState() === "held" ? t("orb.centre_held") : t("mobile.orb_stop")),
-        onClick: () => consent.gate(() => power.centreTap("dock")),
-      }, ORB),
-    ),
-
-    // ── RIGHT of the orb: the device's tools — the microphone (privacy, one tap), the speaker, the camera — and the widgets ──
-    h("div", { class: "zm-side" },
-      h("button", {
         // 2026-11-16 — `problem`: no usable microphone (permission, device, a dead track, no agent in the room). RED and
         // slashed, never the grey of his own mute; a tap recovers it (`session.recoverMic`) instead of toggling.
         // 2026-11-18 — the mirror (services/mic.js::iconOpen): the glyph, class and tap read the WIRE, never the
         // switch alone — a sending mic is drawn open even under a closed switch or a fault.
-        // V2-956 B: the media switched it off — crossed and blinking; a tap turns it on (it listens, the media goes on).
-        class: () => cls(store.agentLive() && micOn()) + (store.mediaHeld() ? " held" : store.micHealth().ok ? "" : " problem"),
+        // V2-956 B: the media switched it off — amber and crossed, it blinks three times; a tap turns it on (call
+        // quality: the lilac mic wears the cyan phone). The agent's transit states and V2-573's blocked audio ride it
+        // too: it is the centre now, where the orb wore them.
+        class: () => cls(store.agentLive() && micOn()) + " zm-mic pwr-" + store.agentState()
+          + (store.mediaHeld() ? " held" : store.micHealth().ok ? "" : " problem")
+          + (inCall() ? " callq" : "") + (store.audioBlocked() ? " zm-blocked" : "")
+          + (store.screenState() === "off" ? " zm-hide" : ""),
         // `data-ctl="mic"` is what the CAPTURE GLOW is scoped to, the same marker the desktop orb bar uses.
-        // Without it the glow rule could only key off `.zm-ic.on`, which is ALSO the chat and dashboards
-        // buttons — three buttons carrying a filter meant for one (2026-09-20 review).
         "data-ctl": "mic",
-        // The icon IS the level meter (2026-08-10, same request that put the VU on the desktop mic): it scales with
-        // the REAL mic RMS through a CSS custom property, so it costs no re-render. With the mic muted or the agent
-        // stopped there is no effect, because there is no level — the meter can only move when we are truly hearing.
+        // The icon IS the level meter (2026-08-10): it scales with the REAL mic RMS through a CSS custom property, so
+        // it costs no re-render; with the mic muted or the agent stopped there is no level, so nothing moves.
         style: { "--vu": () => (store.agentLive() && mic.shownOpen() ? String(Math.min(1, store.micLevel() * 6)) : "0") },
-        "aria-label": () => (!store.micHealth().ok && !micOn() ? t(problemTitleKey("mic", store.micHealth().reason))
+        "aria-label": () => (store.mediaHeld() ? t("orb.centre_held")
+                             : !store.micHealth().ok && !micOn() ? t(problemTitleKey("mic", store.micHealth().reason))
                              : micOn() ? t("camera.mic_mute") : t("camera.mic_unmute")),
         // Opening the mic by hand brings the voice to this surface (session.openMicHere); closing it is local.
         onClick: () => {
-          if (store.mediaHeld()) { consent.gate(() => mediaHold.listen("dock-mic")); api.uiEvent("mobile:mic", { state: "listen_during_media" }); return; }
-          if (micOn()) { mic.setMuted(true, "dock"); api.uiEvent("mobile:mic", { state: "muted" }); return; }   // off wins
+          if (store.mediaHeld()) { offerStop(false); consent.gate(() => mediaHold.listen("dock-mic")); api.uiEvent("mobile:mic", { state: "listen_during_media" }); return; }
+          if (micOn()) return mute();   // off wins
+          offerStop(false);
           if (!store.micHealth().ok && session.recoverMic) {
             api.uiEvent("mobile:mic", { state: "recover", reason: store.micHealth().reason });
             consent.gate(() => session.recoverMic("dock")); return;
@@ -206,13 +189,18 @@ export function DockBar() {
           else mic.setMuted(false, "dock");
           api.uiEvent("mobile:mic", { state: store.micMuted() ? "muted" : "unmuted" });
         },
-      }, () => raw(micOn() ? MIC_ON : MIC_OFF)),
-      // What the red mic means, in one line over the dock: the desktop draws `micBlocked` under its orb, the phone
-      // drew it nowhere — «the agent is not available» and «allow the microphone in Settings» never reached the person.
-      // The same line carries the voice training's sentence and its outcome (voz a tope R3).
-      h("div", { class: () => "zm-micnote" + (store.mediaHeld() || store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
-        () => (store.mediaHeld() ? t("mobile.mic_held_by_media") : store.micBlocked().show ? store.micBlocked().msg : lockNote())),
+      }, () => raw(micOn() && !store.mediaHeld() ? MIC_ON : MIC_OFF), h("span", { class: "zm-callq", "aria-hidden": "true" }, raw(PHONE))),
+      // What the mic's state means, in one line over the dock: held by media (and what a tap does), in call quality,
+      // the red mic's reason, and the voice training's sentence and its outcome (voz a tope R3).
+      h("div", { class: () => "zm-micnote" + (store.mediaHeld() ? " held show" : inCall() ? " callq show"
+          : store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
+        () => (store.mediaHeld() ? t("mobile.mic_held_by_media") : inCall() ? t("mobile.mic_call")
+          : store.micBlocked().show ? store.micBlocked().msg : lockNote()),
+        h("small", null, () => (store.mediaHeld() ? t("mobile.mic_held_sub") : inCall() ? t("mobile.mic_call_sub") : ""))),
+    ),
 
+    // ── RIGHT of the mic: the speaker, «only my voice», and the widgets ──
+    h("div", { class: "zm-side" },
       // THE SPEAKER, back in the dock (operator, 2026-10-24). Opening it by hand brings the voice here, like the mic.
       h("button", {
         // Lilac only while the agent's voice really comes out of THIS screen (V2-792 §9): with the agent stopped or
@@ -226,13 +214,17 @@ export function DockBar() {
         },
       }, () => raw(store.botMuted() ? SPK_OFF : SPK_ON)),
 
-      // 📷 THE CAMERA (2026-11-18): the switch the face reads and the floating «● Camera» badge turns off — one signal.
+      // «STICK TO MY VOICE» (V2-651 F1): only the voice enrolled on this device reaches the brain. On with nothing
+      // enrolled filters nothing, so it is grey (`wait`) and says «learn your voice»; the tap TEACHES it (voz a tope
+      // R3): the mic opens if closed, and the line over the dock gives each sentence to read (`lockNote`).
       h("button", {
-        class: () => cls(lookCamera()) + (lookCamera() && cameraProblem() ? " problem" : ""), "data-ctl": "cam",
-        "aria-label": () => (cameraProblem() && CAMERA_PROBLEM[cameraProblem()] ? t(CAMERA_PROBLEM[cameraProblem()])
-                             : !lookCamera() ? t("orb.camera_off") : cameraLive() ? t("orb.camera_live") : t("orb.camera_on")),
-        onClick: () => setLookCamera(!lookCamera(), "dock"),
-      }, () => raw(lookCamera() ? CAMERA_ICON : CAMERA_OFF_ICON)),
+        class: () => (lockWaits() ? "zm-ic wait" : cls(voiceLock())), "data-ctl": "lock",
+        "aria-label": () => t(lockTitleKey({ teaches: true })),
+        onClick: () => consent.gate(() => {
+          if (!voiceEnrolled() && !voiceTraining() && store.micMuted() && session.openMicHere) session.openMicHere("voice-train");
+          return pressVoiceLock("dock").then(sayLockResult);
+        }),
+      }, raw(VOICE_LOCK_ICON)),
 
       h("button", {
         class: () => cls(appsOpen()), "data-ctl": "apps",

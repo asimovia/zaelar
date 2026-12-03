@@ -5706,7 +5706,7 @@ DOMAINS: list[dict] = [
                 "tests/browser/unit/fotos/test_the_gallery_answers_and_never_touches_the_network_to_read.py",
                 "tests/browser/e2e/widgets/test_fotos_render.py"]},
         # 4.105 (the preboot's progress arc) was folded into 4.480 by V2-881: one loader, one rendered test.
-        {"id": "4.19", "title": "Shell MÓVIL RENDERIZADO: el orbe centrado y PINTADO, la barra alcanzable",
+        {"id": "4.19", "title": "Phone shell RENDERED (V2-956 T7): the mic centred, three a side over the full width, the voice bar moves, a ⏻ over the mic after his mute and the big ⏻ when stopped",
             "ch": UNIT, "live": True,
             "cmd": "./.venv/bin/python tests/browser/e2e/mobile/render_dock.py"},
         # The deck's NAVIGATION measured in a phone-sized Chromium with three fake widgets served by route

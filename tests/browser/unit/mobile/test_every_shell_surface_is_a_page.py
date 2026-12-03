@@ -166,27 +166,28 @@ def test_an_account_is_never_asked_its_email_in_feedback(phone):
     phone.evaluate("() => window.__store.setCloudProfile(true)")
 
 
-def test_the_dock_is_four_a_side_44_tall(phone):
-    """2026-11-18 (operator): four controls each side of the orb — menu · chat · stick to my voice · wake word | mic ·
-    speaker · camera · widgets — nine visible targets with the orb. Four a side no longer fit 44pt wide on a phone
-    (4 × 44 + 3 × 8 = 200 of the ~150 a side has), so the targets stay 44pt TALL and share the width (≈35 at 393)."""
+def test_the_dock_is_three_a_side_over_the_full_width(phone):
+    """V2-956 T7 (operator, 2026-12-03): ☰ · chat · wake word | MIC | speaker · «only my voice» · widgets — seven visible
+    targets with the mic, the six side buttons sharing the full width (a third of a side each, ≥ 48pt) and 48pt tall.
+    Before: four a side around the orb (2026-11-18), ≈35pt wide at 393."""
     _only(phone, "chat")
     phone.evaluate("() => window.__store.setChatOpen(false)")
     d = phone.evaluate("""() => { const d = document.querySelector('.zm-dock');
-        const vis = [...d.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0);
+        const vis = [...d.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0
+          && getComputedStyle(b).visibility !== 'hidden');
         return {n: vis.length, sizes: vis.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }),
                 sides: [...d.querySelectorAll('.zm-side')].map(s => s.querySelectorAll('button').length),
                 apps: !!d.querySelector('[data-ctl="apps"]')}; }""")
-    assert d["n"] == 9, d
-    assert all(w >= 32 and h >= 44 for w, h in d["sizes"]), d
-    assert d["sides"] == [4, 4] and d["apps"], d
+    assert d["n"] == 7, d
+    assert all(w >= 48 and h >= 48 for w, h in d["sizes"]), d
+    assert d["sides"] == [3, 3] and d["apps"], d
 
 
 def test_every_dock_glyph_is_drawn_at_its_size(phone):
     """A glyph with no width/height of its own has no size inside the flex button: iOS paints it at nothing."""
     _only(phone, "chat")
     phone.evaluate("() => window.__store.setChatOpen(false)")
-    sizes = phone.evaluate("""() => [...document.querySelectorAll('.zm-dock .zm-ic')]
+    sizes = phone.evaluate("""() => [...document.querySelectorAll('.zm-dock .zm-side .zm-ic')]
         .filter(b => b.getBoundingClientRect().width > 0)
         .map(b => { const g = b.querySelector('svg'), r = g ? g.getBoundingClientRect() : null;
                     return [b.getAttribute('data-ctl') || b.className, r ? r.width : 0, r ? r.height : 0,

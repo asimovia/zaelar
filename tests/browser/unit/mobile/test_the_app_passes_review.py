@@ -28,7 +28,7 @@ PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="wi
   window.__opened = [];
   window.open = (u) => { window.__opened.push(String(u)); return null; };
 </script>
-<button class="zm-orb-btn" id="orb">orb</button>
+<button class="zm-mic">mic</button>
 <script>
   // `?boot=1`: the page still shows the real loader (its stylesheet and its host), as the shell does at load.
   window.__boot = new URLSearchParams(location.search).get("boot") === "1";
@@ -125,12 +125,12 @@ def test_nothing_reaches_the_ai_services_before_a_yes_and_the_yes_survives_a_rel
     pg = open_(True)
     assert pg.locator(".zm-consent").get_attribute("class").endswith(" open"), "asked on load, before any turn"
     assert pg.evaluate("document.documentElement.classList.contains('zm-consent-pending')")
-    assert pg.evaluate("getComputedStyle(document.getElementById('orb')).opacity") == "0.45"
+    assert pg.evaluate("getComputedStyle(document.querySelector('.zm-mic')).opacity") == "0.45"   # the centre (V2-956 T7)
     assert pg.evaluate("(() => { let ran = false; window.__consent.gate(() => { ran = true; }); return ran; })()") is False
 
     pg.locator(".zm-consent .zm-ghost").click()          # «Not now»: the sheet closes, the gate still refuses
     assert not pg.locator(".zm-consent").get_attribute("class").endswith(" open")
-    pg.evaluate("window.__consent.gate(() => {})")       # a tap on the orb asks again
+    pg.evaluate("window.__consent.gate(() => {})")       # a tap on the mic asks again
     assert pg.locator(".zm-consent").get_attribute("class").endswith(" open")
 
     pg.locator(".zm-consent .zm-primary").click()        # Accept

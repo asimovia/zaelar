@@ -21,7 +21,7 @@
 // Run: node tests/browser/unit/mobile/test_mobile_host_contract.mjs
 // ============================================================================
 
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -42,7 +42,6 @@ const SW = read("frontend", "mobile", "sw.js");
 const INGRESS = read("server", "ingress.py");
 const DOCKBAR = read("frontend", "mobile", "app", "shell", "DockBar.js");
 const DECK_CSS = null; // (Deck.js is already read above as DECK)
-const ORBMINI = read("frontend", "mobile", "app", "shell", "OrbMini.js");
 const ORB_JS = read("frontend", "app", "components", "Orb.js");
 
 let failures = 0;
@@ -160,9 +159,9 @@ for (const path of ["/m", "/manifest.webmanifest", "/sw.js"]) {
 }
 
 
-// ── THE DOCK: the orb is the CENTRE, and it is also the switch ─────────────────────────────────────────────────
-// Operator's design (2026-08-18): «an orb in the centre of the footer… and, on either side of the orb, the rest of
-// the buttons», with the orb doubling as stop. Three assertions, because three different things can quietly break it.
+// ── THE DOCK: the MIC is the CENTRE (V2-956 T7, 2026-12-03; the orb was, 2026-08-18 → 2026-12-03) ──────────────────
+// Operator's design: the mic in the centre, three controls a side, no orb and no fixed ⏻ in the dock; the stop rises
+// over the mic after his mute, and with the agent stopped the centre is the ⏻.
 const zones = [...DOCKBAR.matchAll(/class:\s*"(zm-side|zm-centre)"/g)].map((m) => m[1]);
 check("the dock is side / centre / side, in that order",
   zones.join(",") === "zm-side,zm-centre,zm-side",
@@ -181,8 +180,10 @@ check("the CSS centres the orb on the SCREEN, not between its neighbours",
 // the same door the desktop ⏻ and the desktop bar slot use.
 // V2-870: inside the native app the call is wrapped in the AI-consent gate — still the ONE centre rule.
 const onClicks = [...DOCKBAR.matchAll(/onClick:\s*\(\)\s*=>\s*(?:consent\.gate\(\(\)\s*=>\s*)?power\.centreTap\(/g)].length;
-check("the ⏻ and the orb share ONE handler: the centre rule", onClicks === 2,
-  `found ${onClicks} onClick → power.centreTap — both the stopped-state ⏻ and the running orb must call it`);
+check("the stopped ⏻ goes through the ONE centre rule", onClicks === 1,
+  `found ${onClicks} onClick → power.centreTap — the stopped-state ⏻ must call it, once`);
+check("the stop over the mic goes through the power door",
+  /power\.setPower\(true,\s*"dock"\)/.test(DOCKBAR), "the ⏻ that rises after his mute must stop through services/power.js");
 check("the dock has no power path of its own", !/api\.runSt(op|art)\s*\(/.test(DOCKBAR),
   "DockBar.js calls the run switch directly; it must go through services/power.js");
 const POWER = read("frontend", "app", "services", "power.js");
@@ -196,24 +197,13 @@ check("the session starts only AFTER the server has the switch on",
   /api\.runStart\([^)]*\)\.then\(\(\)\s*=>\s*\{[\s\S]{0,200}session\.start\(\)/.test(POWER),   // V2-837: the call carries its cause
   "power.js must call session.start() inside runStart().then — the 2026-10-25 refusal");
 
-// The orb is wrapped in a <button> by the dock, so OrbMini must not be one itself. Nested buttons are invalid
-// HTML and browsers disagree about which tap wins — one honours the outer, another the inner.
-check("OrbMini is purely visual (no nested button inside the dock's orb button)",
-  !/role:\s*["']button["']/.test(ORBMINI) && !/onClick/.test(ORBMINI),
-  "OrbMini declares a role=button or an onClick; the dock already wraps it in a real <button>");
-
-// The orb must be built ONCE, OUTSIDE the reactive tree. main.js hands its <canvas> to the visualiser a single
-// time at boot, so anything that RE-CREATES the orb leaves the visualiser drawing into a detached node: the render
-// loop keeps running (measured: 741 frames) and the dock shows an empty hole where zaelar's face should be, with no
-// error anywhere. Written `() => cond ? h(...) : h(..., OrbMini())` this is the natural, wrong shape (2026-08-18).
-const orbCalls = [...DOCKBAR.matchAll(/OrbMini\s*\(\)/g)].length;
-check("the orb is constructed exactly once", orbCalls === 1,
-  `OrbMini() appears ${orbCalls} times in DockBar.js — it must be built once and held`);
-check("the orb is built outside the reactive tree", /const\s+ORB\s*=\s*OrbMini\(\)/.test(DOCKBAR),
-  "OrbMini() must be assigned to a const in DockBar's body, not called inside a reactive child function");
-check("no reactive branch re-creates the orb",
-  !/=>[^\n]*OrbMini\s*\(\)/.test(DOCKBAR),
-  "OrbMini() is called inside an arrow function; every state change would mint a new canvas and detach the live one");
+// NO ORB in the dock (T7), and the centre's two faces are each built ONCE: a reactive child function that returns a
+// button mints a new node on every change (V2-124's lesson: the detached canvas, 2026-08-18).
+check("no orb in the dock", !/OrbMini/.test(DOCKBAR) && !existsSync(join(HERE, "../../../../frontend/mobile/app/shell/OrbMini.js")),
+  "the dock has no orb since V2-956 T7: the agent's voice is the bar on its edge");
+check("the centre's faces are built once each",
+  [...DOCKBAR.matchAll(/"zm-ic zm-pwr /g)].length === 1 && [...DOCKBAR.matchAll(/" zm-mic pwr-"/g)].length === 1
+  && !/=>\s*h\("button"/.test(DOCKBAR), "a centre face is built inside an arrow function, or twice");
 // Both faces of the centre slot are therefore always mounted, and swapped by VISIBILITY.
 check("the centre slot swaps its two faces by visibility, not by rebuilding",
   /zm-hide/.test(DOCKBAR) && /\.zm-hide\s*\{[^}]*display:\s*none/.test(MOBILE_CSS),

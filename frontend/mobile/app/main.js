@@ -140,8 +140,8 @@ createEffect(() => { t(""); deck.relanguage(); });
 openSSE(deck);
 deck.restore();
 
-// ---- the orb's two canvases are inside the dock; startVisuals only needs the elements ----
-session.startVisuals({ orbCanvas: $("#orb"), vizCanvas: $("#viz") });
+// ---- the dock has no orb (V2-956 T7): the agent's voice is the bar on its top edge ----
+session.startVisuals({ orbCanvas: null, vizCanvas: null, barEl: $(".zm-vbar") });
 
 // ---- ALWAYS-ON voice. Identical to the desktop's: browsers require a user gesture for the mic, so we also
 // (re)connect on any pointer interaction while the session is down. Idempotent, and it respects the ONE exception —

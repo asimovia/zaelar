@@ -90,13 +90,13 @@
     "camera": {
       "what": "«Mírame»: con la cámara encendida, la cara gira los ojos hacia donde estás y contesta tus gestos con los suyos — un guiño, una sonrisa, una risa, sacar la lengua, asentir, un bostezo —, a veces, y no como un espejo: alguno lo deja pasar. Unos detectores dentro del dispositivo leen dónde está tu cara y su expresión, unas diez veces por segundo; el agente sabe luego, en palabras, lo que hiciste y lo que su cara te contestó en los últimos segundos.",
       "voice": "«Mírame» / «deja de mirarme» (encender la cámara también enseña la cara).",
-      "button": "Ajustes ⚙ ▸ Forma física ▸ interruptor de la cámara; mientras funciona hay una insignia «● Cámara» en pantalla, y tocarla la apaga.",
+      "button": "Ajustes ⚙ ▸ Forma física ▸ interruptor de la cámara (en el móvil también al pie del menu ☰, «Acceso rápido»); mientras funciona hay una insignia «● Cámara» en pantalla, y tocarla la apaga.",
       "not": "NO te ve: no reconoce quién eres y no puede describir lo que tiene delante. Ningún fotograma, ninguna imagen y ningún número sobre tu cara sale del dispositivo — solo los nombres de los últimos gestos (los tuyos y las respuestas de la cara), durante medio minuto, para que el agente pueda hablar de ellos. Solo funciona mientras la cara se ve y la pantalla está visible."
     },
     "voice": {
       "what": "Su voz al hablar, su volumen en cada pantalla, el altavoz, el micrófono y el botón de apagado.",
       "voice": "«Ponte voz de hombre / de mujer», «¿qué voces hay?», «más alto / más bajo / volumen 40», «silencio» / «vuelve a hablar», «cierra el micro», «apágate».",
-      "button": "Ajustes ⚙ ▸ Voz elige la voz; el 🔊, el micro y el ⏻ están debajo del orbe. «Solo mi voz» (junto al orbe, y Ajustes ⚙ ▸ Reconocimiento de voz, donde «Entrenar mi voz» la aprende otra vez) deja pasar solo tu voz aprendida.",
+      "button": "Ajustes ⚙ ▸ Voz elige la voz; en el ordenador el 🔊, el micro y el ⏻ están debajo del orbe; en el móvil el micro está en el centro de la barra de abajo y, al silenciarlo, sale encima un ⏻ cinco segundos para apagarme. «Solo mi voz» (junto al orbe, y Ajustes ⚙ ▸ Reconocimiento de voz, donde «Entrenar mi voz» la aprende otra vez) deja pasar solo tu voz aprendida.",
       "not": "Su volumen es el de su propia voz en esa pantalla, nunca el volumen del sistema del dispositivo. Con el micro cerrado o apagado ya no te oye: para volver, el botón."
     },
     "language": {
@@ -124,7 +124,7 @@
       "not": "No te describe una foto con palabras cuando pediste verla: te la enseña."
     },
     "mic_during_media": {
-      "what": "En la app del teléfono, cuando suena música o un vídeo por auriculares Bluetooth o el coche, te apago el micro yo sola y lo enseño tachado y parpadeando («suena un vídeo, te he silenciado»): así la música suena en estéreo y a su volumen. Si tocas el micro (o el orbe) te escucho y la música sigue, pero baja a calidad de llamada; lo recuerdo para los siguientes vídeos de esta sesión, y si lo vuelves a silenciar vuelvo a apagarlo con la música. Al acabar, el micro vuelve a como estaba. Si lo silencias tú fuera de la música, eso es tuyo y no lo toco. En el ordenador y con el altavoz del teléfono no apago nada.",
+      "what": "En la app del teléfono, cuando suena música o un vídeo por auriculares Bluetooth o el coche, te apago el micro yo sola y lo enseño tachado en ámbar («suena un vídeo, te he silenciado»): así la música suena en estéreo y a su volumen. Si tocas el micro te escucho y la música sigue, pero baja a calidad de llamada; lo recuerdo para los siguientes vídeos de esta sesión, y si lo vuelves a silenciar vuelvo a apagarlo con la música. Al acabar, el micro vuelve a como estaba. Si lo silencias tú fuera de la música, eso es tuyo y no lo toco. En el ordenador y con el altavoz del teléfono no apago nada.",
       "voice": "«Escúchame siempre aunque suene música» lo deja fijo; «vuelve a silenciarme con la música» lo quita.",
       "button": "El micro del teléfono: tachado y parpadeando mientras suena algo; tócalo para hablar.",
       "not": "No puedo oírte y dejar la música en estéreo a la vez: con auriculares Bluetooth, escucharte pone todo en calidad de llamada. Con «escúchame siempre» y el altavoz del coche, el micro también oye la música."

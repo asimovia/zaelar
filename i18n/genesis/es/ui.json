@@ -2277,7 +2277,7 @@
  "config.sec.notices": "Avisos",
  "orb.centre_secondary": "La voz está en otro dispositivo — toca para traerla aquí",
  "orb.centre_held": "Toca para hablar (el vídeo sigue sonando)",
- "mobile.mic_held_by_media": "Suena un vídeo: te he silenciado el micro. Tócalo para hablar.",
+ "mobile.mic_held_by_media": "Suena un vídeo, te he silenciado el micro",
  "widgets.mensajeria.held_to": "Borrador para {to}",
  "widgets.mensajeria.scheduled_to": "Programado · {to} · {when}",
  "widgets.mensajeria.cancel_send": "Cancelar envío",
@@ -3541,5 +3541,11 @@
  "widgets.mensajeria.group_not_admin": "Solo los administradores de ese grupo pueden cambiarlo, así que no se ha cambiado nada.",
  "widgets.mensajeria.later_needs_you": "No salió: {why}",
  "widgets.mensajeria.later_not_sent": "No salió.",
- "widgets.mensajeria.later_reload": "Esta pantalla está desactualizada: recárgala para programar el mensaje."
+ "widgets.mensajeria.later_reload": "Esta pantalla está desactualizada: recárgala para programar el mensaje.",
+ "mobile.quick_access": "Acceso rápido",
+ "mobile.camera_switch": "Cámara",
+ "mobile.camera_switch_sub": "Sabe dónde estás y te mira",
+ "mobile.mic_held_sub": "Tócalo para hablar · el audio pasa a calidad de llamada",
+ "mobile.mic_call": "Te escucho",
+ "mobile.mic_call_sub": "El audio está en calidad de llamada · tócalo otra vez para volver al vídeo limpio"
 }

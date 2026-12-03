@@ -106,7 +106,10 @@ function drawOrbFriendly(x, W, H, buf, lvl) {
 }
 
 // audit.silent is shared with the session (auditMicCapture sets it; the loop clears it when sound returns).
-export function startVisualizer({ orbCanvas, vizCanvas, getStream, getGate, audit }) {
+// `barEl` (the phone dock's voice bar, V2-956 T7) takes the same level of the agent's voice as a CSS `--lv` (0–1), and
+// `orbCanvas` is null on a shell with no orb: the bar is the agent's voice there.
+let _lv = -1;
+export function startVisualizer({ orbCanvas, vizCanvas, barEl, getStream, getGate, audit }) {
   cancelAnimationFrame(raf);
   function draw() {
     const gate = getGate && getGate();
@@ -148,7 +151,8 @@ export function startVisualizer({ orbCanvas, vizCanvas, getStream, getGate, audi
     // ORB = the AGENT's voice — exactly like the interviewer spectrum (moves when zaelar speaks)
     let bbuf = null, blvl = 0; const botAn = botAnalyser();
     if (botAn) { bbuf = new Uint8Array(botAn.frequencyBinCount); botAn.getByteFrequencyData(bbuf); blvl = level(botAn); }
-    const oc = orbCanvas, W = oc.clientWidth, H = oc.clientHeight;
+    if (barEl) { const v = live ? Math.min(1, blvl * 3) : 0; if (Math.abs(v - _lv) > 0.02) { _lv = v; barEl.style.setProperty("--lv", v.toFixed(2)); } }
+    const oc = orbCanvas, W = oc ? oc.clientWidth : 0, H = oc ? oc.clientHeight : 0;
     // With the agent STOPPED the orb is drawn ONCE and stays still: `frozen` (styles.css) dims its color, and
     // skipping redraw also freezes its ripple (the phase advances inside drawOrb*). A gray orb that
     // keeps moving would still say «I am here». Paint the first frame after the change so it remains in its

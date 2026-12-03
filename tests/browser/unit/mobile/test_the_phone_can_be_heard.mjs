@@ -69,9 +69,9 @@ check("the room's playback status is subscribed",
   + "learns that playback was RESTORED");
 check("the blocked state is a store signal, not only a banner",
   /export const \[audioBlocked, setAudioBlocked\]/.test(STORE));
-check("the orb wears the blocked state", /audioBlocked\(\)/.test(DOCK) && /zm-blocked/.test(DOCK),
-  "an operator who cannot hear the agent looks at the ORB; the ring must ride it");
-check("the blocked ring is actually drawn", /\.zm-orb-btn\.zm-blocked\s*\{/.test(CSS));
+check("the centre (the mic, V2-956 T7) wears the blocked state", /audioBlocked\(\)/.test(DOCK) && /zm-blocked/.test(DOCK),
+  "an operator who cannot hear the agent looks at the centre; the ring must ride it");
+check("the blocked ring is actually drawn", /\.zm-mic\.zm-blocked\s*\{/.test(CSS));
 
 // ── 3 · the first touch anywhere unlocks it ────────────────────────────────────────────────────────────────
 // `ensureVoice()` had solved the browser's rule about the MICROPHONE with exactly this listener since V2-124;

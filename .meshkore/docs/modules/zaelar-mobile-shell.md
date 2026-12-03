@@ -22,7 +22,7 @@ The two hosts have different subjects:
 |---|---|---|
 | stylesheet | `app/styles.css`, a 3-column desk, docking chat, draggable chrome | `mobile/app/styles.css`, a fraction of the size |
 | widget host | `app/widgets/desktop.js`, whose subject is a pointer: drag by the grip, 8 resize handles, free-space tiling, z-order on click | `mobile/app/shell/Deck.js`: one ordered deck, one card at a time, full screen |
-| controls | an arc of icons above the orb + a top bar | one bottom dock, three controls a side of the orb in the CENTRE, every control within thumb reach |
+| controls | an arc of icons above the orb + a top bar | one bottom dock, three controls a side of the MIC in the CENTRE (no orb), every control within thumb reach |
 | panels | several open at once, floating and dockable | mutually exclusive bottom sheets |
 
 Retrofitting the first host would put every mobile regression inside the desktop's blast radius permanently. The
@@ -82,8 +82,7 @@ frontend/mobile/
    └─ shell/
       ├─ mobile-surfaces.js canonical list of native mobile surfaces (the pattern of core/system-surfaces.js)
       ├─ Deck.js            ★ the host: full-screen cards, two-finger paging
-      ├─ DockBar.js         the bottom bar: ☰ menu · chat (+ process count) · widgets | ORB | mic · speaker · wake word
-      ├─ OrbMini.js         the orb
+      ├─ DockBar.js         the bottom bar: ☰ menu · chat (+ process count) · wake word | MIC | speaker · «only my voice» · widgets
       ├─ ChatSheet.js       the chat page: Chat · Processes (the desktop wall's first two tabs)
       ├─ MenuSheet.js       ☰ (the desktop's top bar): Energy · account · settings · voice · connectors · feedback · computer · log out
       ├─ AccountSheet.js    ☰ → My account: account area · profile · plans + invoices (browser only) · delete account
@@ -202,53 +201,44 @@ would resurrect an empty sheet over the full one); live errands coming back even
 (start on the computer, follow on the phone); and a `navegador::tN` with no live task filtered out (process state,
 nothing to reload).
 
-### The dock, and why the orb is in the middle of it
+### The dock: the MIC in the middle (V2-956 T7, 2026-12-03)
 
-Since 2026-11-16 the bar is `☰ · chat · widgets` | **ORB** | `mic · speaker · wake word` — three a side (V2-923). The ☰
-is the PERSON and the setup (the desktop's top bar), the chat page is the AGENT (Chat · Processes, the desktop wall's
-first two tabs, the live process count riding 💬). A card brought to the front (`app/widgets/card-front.js`) closes
-every page over the deck, so «open activity» from the full-screen chat shows the widget. What follows is the earlier
-rationale, which still holds for the orb and the zones:
+The bar is `☰ · chat · wake word` | **MIC** | `speaker · «only my voice» · widgets` — three a side sharing the full
+width (each a third of its side, ~51pt at 375pt, 48 tall), and 5pt lower than before (`--zm-safe-b` gives back 17px of
+the inset, still clear of the home indicator and Android's gesture bar). The mic is in the centre because it is what
+he controls. There is **no orb and no fixed ⏻** in the dock:
 
-- **chat / dashboards** are the WHOLE footer navigation, however many cards are open. Which card you are on is
-  the deck's business — its pips and its `k/n` switcher — never the bar's. *Dashboards* is not a sheet: it is
-  what sits UNDER every sheet, so the button closes chat, menu and settings.
-- **the ORB is 74px and carries the mic glyph INSIDE it.** The inner mic is STATE (level while listening,
-  slashed and red while muted); the mic BUTTON on the right is the control. Same relationship the desktop has
-  between its orb and its arc.
-- **No captions in this shell** — neither button nor band. `store.captionsOn` / `captionSeg` are untouched and
-  still drive the desktop.
-- **the SPEAKER lives in the config sheet.** There must always be a way to silence the agent from the phone, so a
-  structural check asserts the control exists somewhere in the shell.
-- **the MIC is the fifth slot**, and the reason is the rule: muting your own microphone is a privacy gesture,
-  and a privacy gesture that takes two taps and a sheet is not one.
+- **the agent's voice is the BAR** on the dock's top edge (`.zm-vbar`): a short centred stub at rest whose two halves
+  open from the centre with the agent's level — the level `services/visualizer.js` already computes, written as `--lv`
+  on the bar it is handed (`startVisuals({ barEl })`). It never shows his own level; orange while the agent talks on
+  THIS screen (`st-speaking`), gone with the agent off.
+- **the mic disc** is the ONE mic indicator and control: lilac open, grey closed, red `problem` (a tap recovers it),
+  amber and crossed `held` when media holds it (V2-956 B — three blinks, then still, and the line over the dock says
+  what a tap does), the cyan phone badge `callq` while he talks over media in call quality. The agent's transit
+  rings (`pwr-starting/stalled/pausing`) and V2-573's blocked-audio ring ride it, as they rode the orb.
+- **stopping** costs two taps (his choice): when HE mutes the mic a ⏻ rises over it for 5 s (a ring counts it down)
+  and goes through `services/power.js`; unmuting hides it. With the agent stopped the centre is the big ⏻, the ONE
+  centre rule (`power.centreTap`).
+- **the camera** is a quick switch at the foot of the ☰ page (`MenuSheet.js`, «Quick access»), the same
+  `look-state` switch the face reads.
 
 The dock grid is laid out `minmax(0, 1fr) auto minmax(0, 1fr)`. The `minmax` floor is load-bearing: a bare `1fr`
-means `minmax(AUTO, 1fr)`, so a side with more buttons grows its own track past its fair share and shoves the orb
-off centre. Icons are 48px, above the 44px minimum; each side carries two (98px of ~144 available on a 390px
-screen), which is the slack that lets the orb be 74px.
+means `minmax(AUTO, 1fr)`, so a side with more buttons grows its own track past its fair share and shoves the centre
+off the screen's middle.
 
-**The orb IS the switch.** Stopped, the centre slot is a ⏻ and nothing else — nothing else is true about a
-stopped agent. Running, it is zaelar's face, and tapping it stops (or, mid-`pausing`, cancels the stop). Both
-faces go through ONE handler, the same `api.runStop()`/`runStart()` + `markPowerCommand()` seam the desktop ⏻
-uses: the switch is the SERVER's state, so a mobile-only path that flipped a local signal would show "stopped" on
-the phone while the agent kept working.
-
-⚠️ **Both faces are built ONCE and swapped by visibility — never `() => cond ? a : b`.** That reactive shape is
-the natural way to write it and it is wrong: the child function re-runs on every `agentState` change and returns
-a NEW tree, so each transition mints a fresh `OrbMini` with a fresh `<canvas>`. `main.js` hands `$("#orb")` to
-the visualiser exactly once at boot, so after one re-render that reference is a DETACHED node — the render loop
-keeps painting into a canvas nobody can see, while the one on screen is never drawn to. The symptom is an empty
-hole in the middle of the bar with no error anywhere. Guarded by test nodes 4.18 (structural) and 4.19 (rendered,
-counting painted pixels).
+⚠️ **The centre's two faces (the ⏻ and the mic) are built ONCE and swapped by visibility — never
+`() => cond ? a : b`.** That reactive shape mints new nodes on every change; with the orb it left the visualiser
+painting a DETACHED canvas — an empty hole in the bar with no error (2026-08-18). Guarded by nodes 4.18 (structural)
+and 4.19 (rendered: the centred mic, the side widths, the bar moving with `--lv`, the ⏻ over the mic after a mute,
+the big ⏻ when stopped).
 
 The glyphs are the desktop's byte for byte, copied from `app/components/Orb.js`, and node 4.18 DERIVES its
 assertion from that file: if the desktop redraws its mic, the mobile shell goes red and somebody decides,
 instead of the two drifting apart unnoticed.
 
 - **`--dock-h` is the only geometry, and it is 64px** (V2-815 — operator, iPhone 14 screenshots: the bar was wasting
-  the bottom of the screen). The bar is exactly its row of 44px icons plus the safe area ONCE; the 72px orb hangs from
-  the bar's top edge and rises 8px above it, the raised centre of a tab bar. Every other surface is flow layout in a
+  the bottom of the screen). The bar is exactly its row of 44px icons plus the safe area ONCE; the centre (the 60pt mic since V2-956 T7,
+  the orb before) hangs from the bar's top edge and rises above it, the raised centre of a tab bar. Every other surface is flow layout in a
   full-bleed box. Cards end exactly at the dock's top edge; sheets stop ON TOP of it rather than over it, so the mic
   and ⏻ are never more than one tap away.
 - **The phone must be able to HEAR.** Two browser rules govern a voice app, not one: the MICROPHONE needs a user
@@ -257,7 +247,7 @@ instead of the two drifting apart unnoticed.
   reports that as `room.canPlaybackAudio` and clears it with `room.startAudio()` — call it from inside the
   gesture's own call stack (awaiting anything first spends the user activation), and never rely on a bare
   `element.play()`, which a suspended audio context rejects again. The block is painted as an amber ring on the
-  ORB, because that is what an operator who cannot hear the agent is looking at.
+  centre (the mic since V2-956 T7), because that is what an operator who cannot hear the agent is looking at.
 - **A phone does not inherit silence.** `hb_bot_muted` is persisted by the power switch too, so a mute decided
   in one session would otherwise come back invisibly in the next one. This shell clears it at boot; the desktop
   deliberately keeps its preference.

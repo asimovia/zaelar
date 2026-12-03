@@ -350,6 +350,6 @@ export function retrain() { if (gate) { gate.retrain(); spkState({ enrolled: fal
 export function setOrb(s) { const v = s === "friendly" ? "friendly" : "pro"; store.setOrbStyle(v); localStorage.setItem("zaelar_orb", v); return "orb: " + v; }
 
 // start the always-on render loop (orb + spectrum). Canvases come from the mounted components.
-export function startVisuals({ orbCanvas, vizCanvas }) {
-  startVisualizer({ orbCanvas, vizCanvas, getStream, getGate, audit });
+export function startVisuals({ orbCanvas, vizCanvas, barEl }) {
+  startVisualizer({ orbCanvas, vizCanvas, barEl, getStream, getGate, audit });
 }
