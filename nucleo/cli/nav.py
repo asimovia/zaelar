@@ -14,6 +14,10 @@ elements with their refs) so the agent can reason about the next step:
     python -m nucleo.cli.nav scroll 800
     python -m nucleo.cli.nav extract                       # listings/results from the current page (JSON)
 
+An act that COMMITS him (a booking, an order, a payment) says so: add `--commits web.commit` (or
+`payment.authorize`) to the click, the Enter or the `--submit` that does it. His rule for that type decides; when it
+needs his yes, ask him yourself (`cli.bridge ask`), end your turn, and repeat the act with `--confirmed-by "<his words>"`.
+
 VISION flow (robust for forms): `look` → Read the PNG → `click_at`/`type_at` by coordinates → `look` again.
 DOM flow: `snapshot` → choose a ref → `click`/`type` → new snapshot → repeat → `extract` at the end.
 It communicates over HTTP with the live server (ZAELAR_BASE, default localhost:43917). Fail-soft.
@@ -144,6 +148,20 @@ def _ref(v: str) -> int:
     return int(str(v).strip().strip("[]"))
 
 
+def _commits(parser) -> None:
+    """The two fields of an act that reaches the mouse or the keyboard: what it IS when it commits him, and the
+    sentence of his that confirms it (`widgets/navegador/click_gate.py`)."""
+    parser.add_argument("--commits", default="", metavar="TYPE",
+                        help="this act commits him: web.commit (a booking, an order) or payment.authorize (money)")
+    parser.add_argument("--confirmed-by", default="", dest="confirmed_by", metavar="HIS_WORDS",
+                        help="his own words on this task that say yes to it")
+
+
+def _declared(a) -> dict:
+    out = {"commits": getattr(a, "commits", ""), "confirmed_by": getattr(a, "confirmed_by", "")}
+    return {k: v for k, v in out.items() if v}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cli.nav", description="Conduce el navegador de zaelar (worker Claude Code)")
     sub = ap.add_subparsers(dest="cmd", required=True, parser_class=_GuidedParser)
@@ -156,19 +174,21 @@ def main(argv: list[str] | None = None) -> int:
     # sheet. An alias keeps the semantics identical; a hint on the error would still cost the failed call.
     n = sub.add_parser("navigate", aliases=["open", "goto"], help="ir a una URL"); n.add_argument("url")
     c = sub.add_parser("click", help="click en un [ref] del último snapshot"); c.add_argument("ref", type=_ref)
+    _commits(c)
     t = sub.add_parser("type", help="escribir en un [ref]"); t.add_argument("ref", type=_ref)
-    t.add_argument("text"); t.add_argument("--submit", action="store_true")
+    t.add_argument("text"); t.add_argument("--submit", action="store_true"); _commits(t)
     so = sub.add_parser("select_option", help="elegir opción de un <select> [ref] por texto/valor o --index")
     so.add_argument("ref", type=_ref); so.add_argument("value", nargs="?", default="")
     so.add_argument("--index", type=int, default=None)
     ca = sub.add_parser("click_at", help="VISIÓN: click en coordenadas (x y) de la captura")
-    ca.add_argument("x", type=int); ca.add_argument("y", type=int)
+    ca.add_argument("x", type=int); ca.add_argument("y", type=int); _commits(ca)
     ta = sub.add_parser("type_at", help="VISIÓN: click en (x y) y escribir texto")
     ta.add_argument("x", type=int); ta.add_argument("y", type=int)
-    ta.add_argument("text"); ta.add_argument("--submit", action="store_true")
+    ta.add_argument("text"); ta.add_argument("--submit", action="store_true"); _commits(ta)
     s = sub.add_parser("scroll", help="desplazar (píxeles, o `down`/`up`)")
     s.add_argument("dy", type=_scroll_amount, nargs="?", default=_SCROLL_STEP)
     p = sub.add_parser("press", help="pulsar una tecla"); p.add_argument("key", nargs="?", default="Enter")
+    _commits(p)
     e = sub.add_parser("extract", help="raspar anuncios/resultados"); e.add_argument("--limit", type=int, default=14)
     v = sub.add_parser("visit", help="abrir UNA ficha en otra pestaña, leerla y cerrarla (NO pierdes el listado)")
     v.add_argument("url"); v.add_argument("--chars", type=int, default=2500)
@@ -194,24 +214,24 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "navigate":
         res = _act("navigate", {"url": a.url})
     elif a.cmd == "click":
-        res = _act("click", {"ref": a.ref})
+        res = _act("click", {"ref": a.ref, **_declared(a)})
     elif a.cmd == "type":
-        res = _act("type", {"ref": a.ref, "text": a.text, "submit": bool(a.submit)})
+        res = _act("type", {"ref": a.ref, "text": a.text, "submit": bool(a.submit), **_declared(a)})
     elif a.cmd == "select_option":
         args = {"ref": a.ref, "value": a.value}
         if a.index is not None:
             args["index"] = a.index
         res = _act("select_option", args)
     elif a.cmd == "click_at":
-        res = _act("click_at", {"x": a.x, "y": a.y})
+        res = _act("click_at", {"x": a.x, "y": a.y, **_declared(a)})
     elif a.cmd == "type_at":
-        res = _act("type_at", {"x": a.x, "y": a.y, "text": a.text, "submit": bool(a.submit)})
+        res = _act("type_at", {"x": a.x, "y": a.y, "text": a.text, "submit": bool(a.submit), **_declared(a)})
     elif a.cmd == "visit":
         res = _act("visit", {"url": a.url, "chars": a.chars})
     elif a.cmd == "scroll":
         res = _act("scroll", {"dy": a.dy})
     elif a.cmd == "press":
-        res = _act("press", {"key": a.key})
+        res = _act("press", {"key": a.key, **_declared(a)})
     elif a.cmd == "extract":
         res = _act("extract", {"limit": a.limit})
     else:

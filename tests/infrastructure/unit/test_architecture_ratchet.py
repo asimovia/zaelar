@@ -1992,3 +1992,16 @@ _TOTAL_MAX += 1    # same
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 11  # 2026-12-03 (3.255): a later round of a task wears its row's name — `prepare._row_name` reads it, `_name_errand` composes none over it
 _PACKAGE_CEILINGS["nucleo/workers"] += 3    # same: the worker's folder is keyed by its row — `workdir.for_task` takes the row id, stamped once
 _TOTAL_MAX += 14   # same, measured
+# 2026-12-03 INI-042 E14 — the browser's own consent circuit is deleted: its page-reading tables, the wait for his OK
+# inside the worker's call, its two mouths and the parked-step readers. A browser act that commits him is declared by
+# its worker and decided by the one consent rule (`widgets/navegador/click_gate.py`); the worker asks and is resumed.
+_PACKAGE_CEILINGS["widgets"] -= 652             # click_gate 359 → 77, click_reason / buy_held / form_facts gone, the task's own question and its answer plumbing gone
+_PACKAGE_CEILINGS["nucleo (top)"] -= 75         # `on_his_behalf`: the browser form rule and its identity regexes
+_PACKAGE_CEILINGS["nucleo/request"] -= 39       # `stop_row`: the parked step and its decline
+_PACKAGE_CEILINGS["nucleo/switchboard"] -= 28   # the board's and the delivery's STEP branch
+_PACKAGE_CEILINGS["nucleo/cli"] += 20           # `cli.nav`: the two fields of an act that commits him (`--commits`, `--confirmed-by`) on every route to the mouse and the keyboard
+_PACKAGE_CEILINGS["nucleo/workers"] += 8        # the web brief tells the worker that the commit is its to declare and its to ask about
+_TOTAL_MAX -= 723    # measured
+# same day, INI-042 E13 — a browser in USE keeps its lease (`remote_browser.keep`, +24 of the 75 above; +3 in widgets:
+# a tab's `ensure` calls it): the renewal was only looked at when an endpoint was asked, and a consumer that already
+# holds its browser never asks again — a worker's browser ended under it at the lease's first term.

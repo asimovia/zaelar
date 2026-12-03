@@ -22,7 +22,7 @@ from urllib.parse import quote_plus
 from loguru import logger
 
 from widgets import store
-from widgets.navegador import click_gate as _click_gate, click_reason as _click_reason
+from widgets.navegador import click_gate as _click_gate
 from nucleo.errors import brief as _brief
 
 
@@ -157,9 +157,6 @@ _shot_lock = asyncio.Lock()  # serialize bring_to_front+capture across parallel 
 # AUTHENTICATION — control state (one window → one login at a time; resume after auth_done).
 _LOGIN_TIMEOUT = float(os.environ.get("NAVEGADOR_LOGIN_TIMEOUT", "600"))  # 10 min unfinished → the login wait ENDS (V2-835)
 
-# CONFIRM-GATE deadline: the answer often comes through the CONVERSATION (the brain asks on its next turn, the operator
-# answers on the one after), so it is five minutes, not a button's 60 s.
-_CONFIRM_TIMEOUT = float(os.environ.get("NAVEGADOR_CONFIRM_TIMEOUT", "300"))
 _LOGIN_POLL = float(os.environ.get("NAVEGADOR_LOGIN_POLL", "2.5"))        # how often to watch the login window
 _auth_resume: dict = {}     # task_id -> {"goal","plan","site"} for tasks to RESUME after login (requester + paused tasks)
 _auth_active: str = ""      # site of the login IN PROGRESS ("" = none) — serializes: never open two login windows
@@ -194,7 +191,7 @@ _REGISTER_TEXT_RE = re.compile(r"(regist|reg[ií]strate|sign ?up|crear cuenta|cr
 # DOM/accessibility snapshot + human-like input primitives live in dom/ (page-parametric); re-exported here because
 # TaskBrowser's methods reference them as bare names.
 from widgets.navegador.dom import (  # noqa: F401 — re-export
-    _DANGER_RE, _INTERACTIVE, _JS_EXTRACT, _describe_el, _JS_DESCRIBE, _bulk_metas, _snapshot_lines,
+    _INTERACTIVE, _JS_EXTRACT, _describe_el, _JS_DESCRIBE, _bulk_metas, _snapshot_lines,
     _human_move, _human_click_handle, _human_type_handle, _human_click_at,
 )
 

@@ -70,7 +70,6 @@ def _task_view(t: dict) -> dict:
         "url": t.get("url", ""), "page_title": t.get("page_title", ""),
         "shot": f"shot-{t.get('id', '')}.png", "shot_rev": t.get("shot_rev", 0),
         "state": _state(t),
-        "question": t.get("question", ""),
         # V2-207 — the WALLS this task got stuck on. `active_progress()` builds them from V2-176 and they are what
         # reaches the prompt, but this view did not expose them, so from outside the process “the wall was not
         # recorded” and “it was recorded and the turn ignored it” looked IDENTICAL. They are opposite diagnoses —

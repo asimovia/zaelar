@@ -92,31 +92,9 @@ def test_the_SAME_wall_is_announced_ONCE():
     assert task_event.drain() == []
 
 
-def test_a_question_reaches_the_conversation():
-    tid = tasks.create("compra dos entradas para El Rey León")
-    tasks.ask(tid, "Voy a pulsar «COMPRAR ENTRADAS». ¿Lo confirmo? (dime sí o no)")
-    notes = task_event.drain()
-    assert len(notes) == 1, "a question nobody is asked is not a question"
-    n = notes[0]
-    assert "COMPRAR ENTRADAS" in n, "the question has to travel VERBATIM — the operator answers THIS, not a summary"
-    assert "El Rey León" in n, "with several tasks alive, a question that does not name its own is unanswerable"
-
-
-
-def test_answering_announces_NOTHING():
-    """The answer is the operator's own turn — telling him what he just said is noise."""
-    tid = tasks.create("compra dos entradas")
-    tasks.ask(tid, "¿Lo confirmo?")
-    task_event.drain()
-    tasks.answer(tid, "sí")
-    assert task_event.drain() == []
-
-
-def test_neither_announcement_can_break_the_task(monkeypatch):
-    """Both live inside the registry, which is on the browser's own path. A task-event door that raises must not
+def test_the_announcement_cannot_break_the_task(monkeypatch):
+    """It lives inside the registry, which is on the browser's own path. A task-event door that raises must not
     take a running task with it — same fail-open contract as every other emit here."""
     monkeypatch.setattr(task_event, "told", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     tid = _wall()
-    tasks.ask(tid, "¿sigo?")
-    assert tasks.get(tid)["status"] == "needs_input"   # the task is intact
-    assert tasks.get(tid)["question"] == "¿sigo?"
+    assert tasks.get(tid) is not None                  # the task is intact

@@ -118,6 +118,14 @@ def method_block(py: str, *, vision: bool = True, brief: bool = False) -> str:
     "bucle.\n"
     "   c. EJECUTA hasta el FINAL: rellena TODOS los campos con visión, elige opciones, avanza el calendario, "
     "acepta condiciones y ENVÍA/CONFIRMA. Es una acción a TERMINAR, no algo que se le explique al operador.\n"
+    # The act that commits him is the worker's to name (`widgets/navegador/click_gate.py`): nothing reads the page to
+    # guess it. His rule decides; when it needs his yes the worker asks him itself and is resumed with his answer.
+    "   d. EL ACTO QUE LE COMPROMETE lo declaras TÚ: el clic, el Enter o el `--submit` que cierra una reserva, un "
+    "pedido o un alta —o entrega sus datos personales a un sitio que él no nombró— lleva `--commits web.commit`, y "
+    "el que mueve dinero `--commits payment.authorize`. Consultar, filtrar o ver huecos NO es comprometer y va sin "
+    "nada. Si la puerta contesta que hace falta su sí: UNA "
+    "`cli.bridge ask` que diga qué vas a hacer, en qué sitio y para qué, TERMINA tu turno, y al reanudarte con su "
+    "sí repite el acto con `--confirmed-by \"<sus palabras>\"`. Si él ya lo dijo en esta tarea, cítalo de entrada.\n"
     + ("   (Si el objetivo es BUSCAR/COMPARAR: llega a la página de RESULTADOS con los filtros exactos "
        "—categoría excluyente, ubicación/orden— y `extract`. NO cierres con los primeros que salgan: esta tarea "
        "trae un BRIEF DE INVESTIGACIÓN al final del prompt que fija cuántos candidatos hay que reunir ANTES de "

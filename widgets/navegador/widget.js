@@ -69,8 +69,6 @@ function injectStyles(){
   .hb-navt-login-btn{border:0;background:var(--hb-accent,#3D6FE0);color:var(--canvas,#101216);border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;width:100%}
   .hb-navt-login-btn:hover{filter:brightness(1.06)}
   .hb-navt-urlline{font-size:10.5px;color:var(--hb-muted-2,#7d8a9c);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hb-navt-q{margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4)}
-  .hb-navt-q-t{font-size:12.5px;color:var(--hb-ink,#0d1622)} .hb-navt-q-h{font-size:11px;color:var(--hb-muted,#5b6b82);margin-top:2px}
   /* STATE box: the two or three lines that say where this browser is. Bounded on purpose — it cannot grow
      into the log it replaced. */
   .hb-navt-state{margin-top:6px;padding-left:22px;display:flex;flex-direction:column;gap:3px}
@@ -165,14 +163,6 @@ function renderTask(root, data, ctx){
     btn.onclick = () => ctx.action("auth_done", {task_id: data.id});
     box.appendChild(btn);
     root.appendChild(box);
-  }
-
-  // Pending question for the operator (answered BY VOICE; the orchestrator routes it to this task).
-  if(data.question){
-    const q = el("div", "hb-navt-q");
-    q.appendChild(el("div", "hb-navt-q-t", "❓ " + data.question));
-    q.appendChild(el("div", "hb-navt-q-h", tt("answer_voice", null, "Responde por voz.")));
-    root.appendChild(q);
   }
 
 }

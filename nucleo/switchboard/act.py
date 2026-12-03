@@ -18,21 +18,12 @@ ANSWER_S = 8.0
 def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "") -> bool:
     """Hand `text` to process `p` as he said it, unread: its open question takes it at the answer door
     (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held, and
-    anything else resumes its worker with his words), a step parked on his OK takes its declared answer the same way,
-    and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
+    anything else resumes its worker with his words), and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
     reading — only his words, when they ARE one of the row's two declared answers (V2-950 P4), or START with its yes and
     the model's `is: yes` agrees (`consent_ask.vouched_yes`, INI-042 H2: `is` only vetoes). `wait`: the turn that
     answers waits that long for what ran, to say it (P4). `proven`: the ONE proof path — the host already proved this
     question the last he heard and his words its declared answer (`routing.answered`, P6), handed on as that answer's
     pick, so the answer door never re-reads «last said» after the acknowledgement is noted."""
-    if str(p.get("ask_id") or "").startswith(_board.STEP):      # a parked step: its declared answer goes to THAT step
-        from nucleo.request.consent_ask import declared_answer
-        if declared_answer(text):
-            from widgets.navegador import tasks as _nav
-            _nav.answer(str(p["ask_id"])[len(_board.STEP):], text)
-            return True
-        from nucleo import dispatch as _d      # anything else is for the process that runs it
-        return bool(p.get("dispatch")) and bool(_d.relay_his_words(p["dispatch"], text))
     if p["state"] == _board.WAITING and p.get("ask_id"):
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}

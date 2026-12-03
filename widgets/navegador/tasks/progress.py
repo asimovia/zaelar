@@ -44,8 +44,6 @@ def active_progress(limit: int = 3) -> list[dict]:
                  "walls_hit": len(t.get("walls") or []),
                  "last_wall": ((t.get("walls") or [{}])[-1] if t.get("walls") else {}),
                  "awaiting_login": bool(t.get("awaiting_login")),
-                 # V2-202: the confirm-gate's QUESTION — the only route a live task has into the prompt.
-                 "question": (t.get("question") or "").strip(),
                 # V2-192: a task that HAS ALREADY BROUGHT something back outweighs any measure of being stuck.
                  "has_results": bool(t.get("results"))}
                 for tid, t in _f._tasks.items() if t.get("status") in ("queued", "working", "needs_input")]

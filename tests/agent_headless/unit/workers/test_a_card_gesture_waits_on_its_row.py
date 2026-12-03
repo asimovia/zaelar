@@ -74,7 +74,10 @@ def test_disarmed_a_gesture_with_no_act_runs_nothing(doors, monkeypatch):
     assert not ran
 
 
-def test_the_browser_click_reads_his_yes_through_the_one_reader():
+def test_the_browser_reads_no_yes_of_his_at_all():
+    """The browser never waits for him or reads his answer: an act that needs his yes goes back to its worker
+    (`widgets/navegador/click_gate`), and his answer is read where every answer is — on the task's row."""
+    from widgets.navegador import click_gate
     from widgets.navegador.owner import browser_steps
-    src = inspect.getsource(browser_steps)
-    assert "says_yes(" in src and '"adelante", "hazlo"' not in src
+    src = inspect.getsource(browser_steps) + inspect.getsource(click_gate)
+    assert "says_yes(" not in src and "take_answer" not in src and "his_own_words(" in src

@@ -10,13 +10,6 @@ import asyncio
 import random
 import re
 
-# IRREVERSIBLE actions that require operator OK before execution (confirm-gate). Intentionally conservative
-# (do not gate normal navigation): only explicit purchase/payment/publishing/deletion.
-_DANGER_RE = re.compile(
-    r"\b(comprar|pagar|pagó|finalizar compra|realizar pedido|tramitar pedido|confirmar pedido|confirmar compra|"
-    r"proceder al pago|publicar|eliminar cuenta|borrar cuenta|eliminar|borrar|checkout|buy now|buy|pay|purchase|"
-    r"place order|confirm order|complete purchase|publish|delete account|delete)\b", re.I)
-
 # ── Automator: accessibility snapshot + human input + action executor (agent.py) ────────────────────────────
 _INTERACTIVE = ("a, button, input, textarea, select, [role=button], [role=link], [role=textbox], "
                 "[role=checkbox], [role=radio], [role=tab], [role=menuitem], [role=combobox], [role=option]")

@@ -10,7 +10,7 @@ from __future__ import annotations
 from widgets.navegador import live_sheet as _lb
 
 
-def read_the_browser_tasks(*, _asked, _bits, _blocked, _has_results, _hit_walls, _login, _orphan, _prog, act) -> dict:
+def read_the_browser_tasks(*, _bits, _blocked, _has_results, _hit_walls, _login, _orphan, _prog, act) -> dict:
     for _tid, _g in act:
         _b = f"«{(_g or 'tarea')[:70]}»"
         _p = _prog.get(_tid) or {}
@@ -43,13 +43,8 @@ def read_the_browser_tasks(*, _asked, _bits, _blocked, _has_results, _hit_walls,
             # found (results beat any stall measure), and WHICH task the face is about when several run.
             _who = f"«{(_g or 'la tarea')[:50]}»"
             # V2-200: a live task never has `has_results`; the live sign of found results is the worker's own breadth
-            # (`hbnote considered --kept N`, read via `dispatch.record_by_nav_task`). V2-202: an unanswered QUESTION
-            # beats every other face — the task waits on a word from him.
-            if _p.get("question"):
-                _b += f" · TE ESTÁ PREGUNTANDO: {_p['question'][:120]}"
-                _blocked = True
-                _asked = _asked or (_who, _p["question"])
-            elif _p.get("has_results") or _lb._found_candidates(_tid):
+            # (`hbnote considered --kept N`, read via `dispatch.record_by_nav_task`).
+            if _p.get("has_results") or _lb._found_candidates(_tid):
                 _b += " · YA HA ENCONTRADO ALGO"
                 if not _has_results:
                     _has_results = _who
@@ -94,21 +89,11 @@ def read_the_browser_tasks(*, _asked, _bits, _blocked, _has_results, _hit_walls,
                 _hit_walls = _hit_walls or _who
         _bits.append(_b)
     _out = locals()
-    return {k: _out[k] for k in ('_asked', '_blocked', '_has_results', '_hit_walls', '_login', '_orphan', '_rows', ) if k in _out}
+    return {k: _out[k] for k in ('_blocked', '_has_results', '_hit_walls', '_login', '_orphan', '_rows', ) if k in _out}
 
 
-def say_the_browser_state(*, _asked, _blocked, _has_results, _head, _login, _orphan, _rows, _shared, _walls_note, lines) -> dict:
-    if _asked:
-        # V2-202 — la cara MÁS urgente y la única que el operador puede resolver en una palabra. Va
-        # primero a propósito: una tarea parada en el confirm-gate no está lenta, está esperándole a
-        # él, y él no lo sabe porque nadie se lo ha preguntado.
-        lines.append(
-            _head + f" {_asked[0]} ESTÁ PARADA ESPERANDO TU OK y el operador NO LO SABE: nadie le ha "
-            f"preguntado todavía. PREGÚNTASELO EN ESTE TURNO, literalmente: «{_asked[1][:140]}». No es "
-            "charla ni un trámite que puedas dar por hecho — sin su sí no se pulsa nada, y sin su "
-            "respuesta la tarea se cae sola dentro de unos minutos. Cuando conteste, su sí o su no ES "
-            "la respuesta a esto: no lo trates como una petición nueva." + _shared)
-    elif _has_results:
+def say_the_browser_state(*, _blocked, _has_results, _head, _login, _orphan, _rows, _shared, _walls_note, lines) -> dict:
+    if _has_results:
         # V2-278 — «results ON THE SHEET» is a claim about the SCREEN; `kept` only says the worker FOUND them. Say what
         # was found, not where. And the ROWS go here, or the order below cannot be kept (a note lasts one turn).
         _rows_bit = ""

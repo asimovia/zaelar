@@ -16,7 +16,7 @@ def create(goal: str, title: str = "", *, trace: str = "", sheet: str = "") -> s
         _f._tasks[tid] = {
             "id": tid, "goal": goal, "goal_summary": "", "title": (title or goal)[:60] or "Tarea",
             "status": "queued", "phase": "", "phase_active": False, "events": [], "results": None,
-            "question": "", "answer": "", "url": "", "page_title": "", "shot_rev": 0,
+            "url": "", "page_title": "", "shot_rev": 0,
             "awaiting_login": False, "created": time.time(),
             # V2-167: when this task last MOVED (new page or milestone) and whether its page is a wall, so the brain
             # tells "no news yet" from "eleven minutes on the same page".
@@ -45,7 +45,7 @@ def ensure(task_id: str, goal: str = "", title: str = "") -> str:
             "id": task_id, "goal": (goal or "").strip(), "goal_summary": "",
             "title": (title or goal or task_id)[:60] or "Tarea",
             "status": "queued", "phase": "", "phase_active": False, "events": [], "results": None,
-            "question": "", "answer": "", "url": "", "page_title": "", "shot_rev": 0,
+            "url": "", "page_title": "", "shot_rev": 0,
             "awaiting_login": False, "created": time.time(),
             "last_progress": time.time(), "wall": "",     # V2-167
             "trace": _f._current_trace(),     # V2-044
@@ -68,13 +68,6 @@ def active_ids() -> list[str]:
     """Tasks that have not finished yet (for routing answers / cancelling / listing)."""
     with _f._lock:
         return [tid for tid, t in _f._tasks.items() if t["status"] in _f.LIVE_STATES]
-
-
-def waiting_id() -> str | None:
-    """The task waiting for an operator answer (most recent if several exist)."""
-    with _f._lock:
-        w = [tid for tid, t in _f._tasks.items() if t["status"] == "needs_input"]
-        return w[-1] if w else None
 
 
 def login_waiting_id() -> str | None:

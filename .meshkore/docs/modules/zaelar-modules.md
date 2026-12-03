@@ -640,10 +640,13 @@ Then **results** (photos 84px + price + link + conclusion). The card grows downw
 scrolls). Closing the card closes its tab (`cancel_task`).
 
 **Governance & safety.** `automate` declares `escalate` (the DECISION to automate is a task; the mechanical loop
-runs cheap off-path). **Confirm-gate**: before clicking an IRREVERSIBLE control
-(`_DANGER_RE`: comprar/pagar/publicar/borrar…) the task PAUSES, asks the operator (feed + voice) and WAITS for OK
-(timeout → doesn't act). **Q&A by voice**: a task can ask (`tasks.ask` → status `needs_input`); the conversation manager
-sees the waiting task in what is open, and his answer reaches it (`tasks.answer`).
+runs cheap off-path). **An act that commits him** (a booking, an order, a payment) is DECLARED by whoever drives
+the tab — `cli.nav … --commits web.commit | payment.authorize` — and decided by the one consent rule with his rules
+(`widgets/navegador/click_gate.py`): `allow` runs it, `never` refuses it, and when the rule asks, the act goes back
+to the worker at once; the worker asks him one question through its own bridge (`cli.bridge ask`), ends its turn, is
+resumed with his answer and repeats the act citing his words (`--confirmed-by`). The browser never reads a page to
+guess what a click is, never waits for him inside a call and never speaks to him; an undeclared act is a step of the
+browsing. A tab no task owns (the `automate` pilot) cannot commit: a commit it declares is refused.
 
 **AUTHENTICATION — logging into the operator's own accounts (approach = open a REAL browser).**
 To use the operator's account (Wallapop, Google, LinkedIn…) we do **NOT** inherit cookies from the operator's system

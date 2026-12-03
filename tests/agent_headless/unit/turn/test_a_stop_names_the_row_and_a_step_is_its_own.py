@@ -6,9 +6,9 @@ OK to click «Eliminar Toyota 4Runner»». He answered «yes, close task 2»; th
 resolved it against the only live errand, and the whole search row was cancelled while the reply said «I've stopped
 task 2 — the Toyota job». Two numberings of one work, and a stop of a step that ended the task.
 
-Now (1) every line a step says is named by its row's title and keyed by its row's uid (`tasks.row_of`), so there is
-no second number to say; (2) while a step waits for his OK the stop question offers `decline_step`, and a sure one
-answers that step NO and cancels nothing. The variants are another domain (a flat, a booking) and another language.
+Now every line about a tab is named by its row's title and keyed by its row's uid (`tasks.row_of`), so there is no
+second number to say; and a step never waits for his OK by itself — an act that needs his yes goes back to its worker,
+who asks on the row (`widgets/navegador/click_gate`). The variants are another domain and another language.
 """
 from __future__ import annotations
 
@@ -46,9 +46,6 @@ def test_a_line_about_a_step_carries_the_rows_identity(nav, goal, row):
     who = tasks.row_of(tid)
     assert who["title"] == row, "the step was named by its own registry, not by the task he commissioned"
     assert who["uid"] == ledger.task_uid("7") and who["step"] == tid
-    from widgets.navegador import click_reason
-    line = click_reason.needs_ok(who["title"], "Remove filter")
-    assert row in line and f" {tid} " not in f" {line} ", f"the tab's own number reached the line: {line!r}"
 
 
 def test_a_tab_he_drives_himself_is_its_own_task(nav):

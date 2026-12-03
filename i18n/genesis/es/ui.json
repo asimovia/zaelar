@@ -1531,7 +1531,6 @@
  "widgets.musica.repeat_off": "Repetir: no",
  "widgets.musica.repeat_all": "Repetir la cola",
  "widgets.musica.repeat_one": "Repetir la canción",
- "widgets.navegador.answer_voice": "Responde por voz.",
  "widgets.navegador.login_done": "Ya he iniciado sesión",
  "widgets.navegador.login_hint": "🔓 Inicia sesión en la ventana de Chrome que se abrió. Tu sesión se guardará para los próximos procesos.",
  "widgets.navegador.name": "Navegador",
