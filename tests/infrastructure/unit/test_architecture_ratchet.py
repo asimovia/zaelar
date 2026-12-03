@@ -1979,3 +1979,7 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 3       # same: a resume after his pause tell
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 2   # same: OPEN says a paused task is paused by him, never a question
 _PACKAGE_CEILINGS["nucleo/pulse"] += 1     # same: a pause that expires closes with its own line (`task_pause_expired`)
 _TOTAL_MAX += 14   # same cause, measured
+_PACKAGE_CEILINGS["nucleo/workers"] += 5   # same review: «go on» said while the paused session ends brings it back by id, never the wait written again
+_TOTAL_MAX += 5    # same
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 1  # same: his pause writes the answer wait's deadline with its signal
+_TOTAL_MAX += 1    # same

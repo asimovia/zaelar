@@ -205,7 +205,8 @@ def pause_row(uid: str, *, go_on: bool = False) -> str:
         return ""
     if row.get("state") == queue.WAITING:
         return f"waits_for:{row.get('waiting_for') or 'something'}"
-    queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER)
+    queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER,   # until when: the answer's own period
+                 deadline=int(_d.time.time() + waits.answer_wait_s()))
     for r in recs:
         if r.session:                       # its process ends the way the host's stop ends one; the row waits for him
             _on_loop(lambda s=r.session: s.stop(reason=ended.PAUSED))
