@@ -128,7 +128,7 @@ Zaelar brings no model of its own and holds no key of yours in the repo. Every p
 | Piece | What it does | Default | Stand-in | Key |
 |---|---|---|---|---|
 | **FlashBrain** | the voice and chat turn | DeepSeek `deepseek-flash` | OpenAI `gpt-4.1-mini` | `DEEPSEEK_API_KEY` |
-| **Brain Worker** | browses and executes, via Claude Code | Z.AI `glm-5.3` | DeepSeek | `Z_AI_API_KEY` |
+| **Brain Worker** | browses and executes, via Claude Code | Z.AI `glm-5.4` | DeepSeek | `Z_AI_API_KEY` |
 | **Memory** | distils every turn; nightly consolidation | DeepSeek | OpenAI | `DEEPSEEK_API_KEY` |
 | **Embeddings** | the semantic space of the memory | OpenAI `text-embedding-3-small` | — | `OPENAI_API_KEY` |
 | **Speech-to-text** | streaming transcription | Deepgram | Mistral Voxtral | `DEEPGRAM_API_KEY` |

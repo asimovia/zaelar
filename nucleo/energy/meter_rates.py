@@ -41,10 +41,10 @@ _MODEL_RATES: dict[str, tuple[float, float]] = {
     "grok-4.5": (2.00, 6.00),
     "grok-4.6": (2.00, 6.00),
     "grok-4.3": (3.00, 15.00),
-    # Worker relay models, by name too (the base_url row stays as backup). `glm-5.3` is the worker titular;
-    # docs.z.ai pricing 2026-09-25, same as 5.2 — Z.AI's pay-per-token price.
+    # Worker relay models, by name too (the base_url row stays as backup). docs.z.ai pricing 2026-09-25 for 5.2 and
+    # 5.3, Z.AI's pay-per-token price; `glm-5.4` (the worker titular, 2026-12-04) inherits it until it has its own.
     "glm-5.3": (1.40, 4.40),
-    "glm-5.2": (1.40, 4.40),
+    "glm-5.2": (1.40, 4.40), "glm-5.4": (1.40, 4.40),
     "kimi-k2.6": (0.95, 4.00),
     # The Brain Worker's optional Claude-subscription rung (`brain_worker.lead`). A subscription has no per-token
     # price; the lease estimate rates it like the plan rung it precedes, so a relay does not change its scale.
@@ -62,7 +62,7 @@ _FALLBACK_RATE_USD: tuple[float, float] = (1.00, 5.00)
 _CACHED_READ_RATES_USD: dict[str, float] = {
     "grok-4.5": 0.30,          # measured, not published
     "grok-4.6": 0.30,
-    "glm-5.2": 0.26,           # Z.AI's published cached-input price
+    "glm-5.2": 0.26, "glm-5.4": 0.26,   # Z.AI's published cached-input price (5.4 inherits it, 2026-12-04)
     "glm-5.3": 0.26,           # 2026-08-14: inherits 5.2's until Z.AI publishes its own
     "claude-opus-5-5": 0.26,   # the subscription rung, rated like the plan rung (see _MODEL_RATES)
     "claude-sonnet-5-5": 0.26,

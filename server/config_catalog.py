@@ -50,7 +50,7 @@ _PROVIDER_CATALOG = {
              # name (an invented model gets error 1214), so this is an alias, not a free-for-all. `glm-5.2` stays
              # listed because it is still accepted. NOTE: 5.3 is a REASONER (its first content block is `thinking`)
              # — fine for workers, never for the voice layer.
-             "models": ["opus", "sonnet", "sonnet[1m]", "opus[1m]",
+             "models": ["opus", "sonnet", "sonnet[1m]", "opus[1m]", "glm-5.4",
                         "glm-5.3", "glm-5.2", "glm-4.6", "kimi-k2.6"],
              # It can restrict Bash to our bridges only (single-writer invariant) → the only backend valid for
              # untrusted input (deny_tools) and cluster dev workers; glm-*/kimi-* are the relay tiers' models
