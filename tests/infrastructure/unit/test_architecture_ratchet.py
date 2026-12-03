@@ -1955,3 +1955,7 @@ _PACKAGE_CEILINGS["nucleo/workers"] += 4   # same: `task_record.left_second` (wh
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 5   # same: `task_say` to an open task no process lists goes to its row
 _PACKAGE_CEILINGS["nucleo/request"] += 5   # same: a redirect whose fast pass fails goes on as its worker
 _TOTAL_MAX += 91   # same cause, measured
+_PACKAGE_CEILINGS["nucleo/queue"] += 20    # same, its review: ONE rule brings a row back for his words (`sweep.bring_back`, once per line, only a running or pending row of a carried lane), applied at once by the row door and late by the sweep
+_PACKAGE_CEILINGS["nucleo/workers"] += 13  # same: when his newest line still waits on a row (`task_record.waiting_his`)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 6   # same: `task_say` to an unlisted open task says what is true (`NOTED`), and only for a carried lane
+_TOTAL_MAX += 37   # same cause, measured

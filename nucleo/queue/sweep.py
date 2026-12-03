@@ -30,6 +30,8 @@ ORPHANED, ORPHAN_OUTCOME = "orphaned", "ended: nothing was carrying it any more"
 _BORN = time.time()
 #: the orphans already said, so each is said once per process
 _said: set[str] = set()
+#: row → his newest waiting line it was brought back for: once per line, never a second relaunch for the same words
+_brought: dict[str, float] = {}
 
 
 def lives_for(words: str, now: float | None = None) -> int | None:
@@ -65,6 +67,7 @@ def orphans(now: float, carried: set) -> list[dict]:
         tid, last = str(r["id"]), _last_sign(r)
         if carries(r, carried, now, budget):
             continue
+        bring_back(r, carried, now, budget)       # his words wait on it: it comes back for them, flag or no flag
         if tid not in _said:
             _said.add(tid)
             logger.info(f"queue: #{r.get('num')} {tid} has no carrier for {int(now - last)}s ({'ends' if ends else 'said'})")
@@ -92,6 +95,23 @@ def carries(r: dict, carried: set, now: float | None = None, budget: float | Non
     tid = str(r.get("id") or "")
     return (r.get("phase") == _q.FOLLOWING or tid in carried or lanes.waiting(tid)
             or now - _last_sign(r) < budget)
+
+
+def bring_back(r: dict, carried: set, now: float | None = None, budget: float | None = None) -> bool:
+    """HIS words wait on a row nothing carries: it is resumed by id (`resume_soon`, the died-worker path — one
+    relauncher), once per line. The one rule `dispatch.control.to_row` applies at once and the sweep applies late, for
+    words written inside the carrier's grace. Only a running or pending row of a lane a session carries comes back: a
+    waiting one is resumed by what it waits for, and reads them then. True when it was."""
+    tid = str(r.get("id") or "")
+    if r.get("owner") not in CARRIED or r.get("state") not in (_q.RUNNING, _q.PENDING) or carries(r, carried, now, budget):
+        return False
+    from nucleo.workers import task_record
+    line = task_record.waiting_his(tid, now=now)
+    if not line or _brought.get(tid) == line:
+        return False
+    _brought[tid] = line
+    from nucleo.cli import worker_api_resume
+    return bool(worker_api_resume.resume_soon(tid, {}, src="his_words"))
 
 
 def next_expiry(now: float | None = None) -> float | None:

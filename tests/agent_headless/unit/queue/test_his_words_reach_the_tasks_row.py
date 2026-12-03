@@ -32,6 +32,7 @@ def resumed(monkeypatch):
     monkeypatch.setattr(dispatch, "unclosed_uids", lambda: set())
     from nucleo.queue import sweep
     monkeypatch.setattr(sweep, "_BORN", 0.0)      # past the boot's own relaunch window
+    monkeypatch.setattr(sweep, "_brought", {})
     return got
 
 
@@ -49,7 +50,7 @@ def _said(uid: str) -> list[tuple[str, str]]:
 
 def test_his_words_to_a_row_nobody_carries_are_written_and_bring_it_back_once(resumed):
     tid = _running("w_flat")
-    assert asyncio.run(control.inject(tid, "w_and_a_balcony", his=True)) == ["77"]
+    assert asyncio.run(control.inject(tid, "w_and_a_balcony", his=True)) == ["resumed"]
     assert _said(tid) == [("w_and_a_balcony", "operator")] and resumed == [(tid, "his_words")]
 
 
@@ -123,6 +124,7 @@ def test_his_task_say_to_an_open_task_no_process_lists_goes_to_its_row(monkeypat
     monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: relayed.append((which, words)) or True)
     out = acts_tasks._say_one(f"#{num}", {})
     assert out.status == "ok" and relayed == [(tid, "w_and_a_balcony")]
+    assert "delivered" not in out.data and out.data["note"] == acts_tasks.NOTED, "noted on it, never «passed on»"
 
 
 def test_a_redirect_whose_fast_pass_fails_goes_on_as_its_worker(monkeypatch):
@@ -136,3 +138,29 @@ def test_a_redirect_whose_fast_pass_fails_goes_on_as_its_worker(monkeypatch):
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: sent.append((request, context)))
     asyncio.run(append._rerun("w_cheaper ones", "w_sheet", {"trace": "w_t"}))
     assert sent == [("w_cheaper ones", {"trace": "w_t", "sheet": "w_sheet"})]
+
+
+def test_words_written_inside_the_grace_are_come_back_for_by_the_sweep_once(resumed):
+    """R1: inside the carrier's grace (a relay or the boot's relaunch may be on its way) his words are only written; if
+    no carrier ever shows, the sweep comes back for them — the same rule, late — once per line, flag or no flag."""
+    tid = _running("w_flat")
+    fresh = int(time.time())
+    queue._store().queue_patch(tid, heartbeat_at=fresh)
+    assert asyncio.run(control.inject(tid, "w_and_a_balcony", his=True)) == [] and resumed == []
+    later = time.time() + 600
+    queue.expired(later, set())
+    queue.expired(later + 60, set())
+    assert resumed == [(tid, "his_words")], "one relaunch for his line, never two"
+
+
+def test_an_errand_and_a_row_waiting_for_a_time_are_not_brought_back(resumed):
+    """R3: the row door is the carried lanes' — an errand's row is not reached by it; a row that waits (for a time, a
+    reply, its died worker) gets his words written and is resumed by what it waits for, never relaunched now."""
+    from nucleo.conversation_host import acts_tasks
+    errand = queue.add("errand", "w_errand")
+    assert asyncio.run(control.inject(errand, "w_more", his=True)) == [] and _said(errand) == []
+    assert acts_tasks._say_one(errand, {}).data.get("reason") == "not_open"
+    timed = _running("w_timed")
+    queue.signal(timed, "wait", by="owner", waiting_for="time")
+    asyncio.run(control.inject(timed, "w_more", his=True))
+    assert _said(timed) == [("w_more", "operator")] and resumed == []

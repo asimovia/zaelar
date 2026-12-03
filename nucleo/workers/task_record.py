@@ -75,6 +75,19 @@ def take(uid: str, served: list[dict], *, now: float | None = None) -> list[dict
         return []
 
 
+def waiting_his(uid: str, *, now: float | None = None) -> float:
+    """When his newest line still waiting on the row was written (not delivered, younger than `SAID_MAX_AGE_S`), or
+    0.0: what a row nobody carries is brought back for."""
+    try:
+        cut = (time.time() if now is None else now) - SAID_MAX_AGE_S
+        return max([float(r.get("at") or 0) for r in _store().artifact_get(uid, SAID_SLOT) or []
+                    if r.get("source", "operator") == "operator" and not r.get("delivered")
+                    and float(r.get("at") or 0) >= cut] or [0.0])
+    except Exception as e:  # noqa: BLE001
+        _note("his waiting lines", e)
+        return 0.0
+
+
 def heard(rec, ev) -> None:
     """One worker event into the record's transcript buffer; written every `FLUSH_EVERY`."""
     try:

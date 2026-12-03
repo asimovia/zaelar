@@ -67,20 +67,22 @@ async def _push(tid, r, message: str, source: str, *, write: bool) -> bool:
 
 
 def _open_row(which) -> dict | None:
-    """The open task of the queue `which` names by its id (a uid, or the `#n` the caller resolved to one), or None."""
+    """The open task `which` names by its id (a uid, or the `#n` the caller resolved to one) in a lane a session carries
+    (`sweep.CARRIED`), or None: an errand or the conversation's own order is not reached by this door."""
     from nucleo import queue
     from nucleo.circuit import ledger
+    from nucleo.queue import sweep
     row = ledger.store().task_get(str(which or "").strip()) if which else None
-    return row if row and row.get("owner") and row.get("state") not in queue.ARCHIVED else None
+    return row if row and row.get("owner") in sweep.CARRIED and row.get("state") not in queue.ARCHIVED else None
 
 
 async def to_row(row: dict, message: str, *, his: bool) -> list[str]:
     """Words to a task by its ROW (V2-941 Q4): written on the row first, always (`said_mid_task`, with their author).
-    A session of the row takes them as before; none, and nothing else carries it (`sweep.carries`: its turn awaited,
-    a relaunch due) — HIS words bring it back by id (`resume_soon`, the died-worker path: one relauncher), and the new
-    worker reads them from the row. A row in its died-worker pause only gets them written: its resume carries them.
-    Our own note to a row nobody carries never relaunches it. Returns the session ids that took them."""
-    from nucleo.circuit import waits
+    A session of the row takes them as before; none, and nothing else carries it — HIS words bring it back by id
+    (`queue/sweep.bring_back`: one rule, here at once and in the sweep for words written inside the carrier's grace),
+    and the new worker reads them from the row. A waiting row (its died-worker pause, a time, a reply) only gets them
+    written: what it waits for resumes it. Our own note never relaunches a row. Returns the session ids that took them
+    (`resumed` when it was brought back)."""
     from nucleo.queue import sweep
     from nucleo.workers import task_record
     uid, source = str(row["id"]), "operator" if his else "system"
@@ -88,11 +90,7 @@ async def to_row(row: dict, message: str, *, his: bool) -> list[str]:
     keys = [k for k, r in list(_d._SESSIONS.items()) if str(getattr(r, "uid", "") or "") == uid]
     if keys:
         return [k for k in keys if await _push(k, _d._SESSIONS[k], message, source, write=False)]
-    if not his or row.get("waiting_for") == waits.WORKER or sweep.carries(row, _d.unclosed_uids()):
-        return []
-    from nucleo.cli import worker_api_resume
-    tid = worker_api_resume.resume_soon(uid, {}, src="his_words")
-    return [str(tid)] if tid else []
+    return ["resumed"] if his and sweep.bring_back(row, _d.unclosed_uids()) else []   # the one rule, at once
 
 
 def take_pending_injects(tid) -> list[dict]:
