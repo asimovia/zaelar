@@ -153,6 +153,24 @@ def test_words_written_inside_the_grace_are_come_back_for_by_the_sweep_once(resu
     assert resumed == [(tid, "his_words")], "one relaunch for his line, never two"
 
 
+def test_with_orphans_ending_on_a_row_brought_back_is_not_ended_in_the_same_pass(resumed, monkeypatch):
+    """R4: the sweep that resumes a row for his words never also says it an orphan and ends it in that pass — the
+    session it launched would find it archived."""
+    from nucleo.queue import sweep
+    real = queue.rule
+    monkeypatch.setattr(queue, "rule", lambda key, default, now=None: True if key == sweep.ORPHANS_END
+                        else real(key, default, now))
+    said = []
+    real_say = queue._say
+    monkeypatch.setattr(queue, "_say", lambda what, row, by, **x: (said.append(what), real_say(what, row, by, **x)))
+    tid = _running("w_flat")
+    from nucleo.workers import task_record
+    task_record.said(tid, "w_and_a_balcony", "operator")
+    assert queue.expired(time.time(), set()) == []
+    assert resumed == [(tid, "his_words")] and ledger.store().task_get(tid)["state"] == "running"
+    assert "orphaned" not in said
+
+
 def test_an_errand_and_a_row_waiting_for_a_time_are_not_brought_back(resumed):
     """R3: the row door is the carried lanes' — an errand's row is not reached by it; a row that waits (for a time, a
     reply, its died worker) gets his words written and is resumed by what it waits for, never relaunched now."""

@@ -67,7 +67,8 @@ def orphans(now: float, carried: set) -> list[dict]:
         tid, last = str(r["id"]), _last_sign(r)
         if carries(r, carried, now, budget):
             continue
-        bring_back(r, carried, now, budget)       # his words wait on it: it comes back for them, flag or no flag
+        if bring_back(r, carried, now, budget):   # his words wait on it: it comes back for them, flag or no flag —
+            continue                              # resumed now, never also said an orphan and ended in the same pass
         if tid not in _said:
             _said.add(tid)
             logger.info(f"queue: #{r.get('num')} {tid} has no carrier for {int(now - last)}s ({'ends' if ends else 'said'})")

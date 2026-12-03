@@ -1959,3 +1959,5 @@ _PACKAGE_CEILINGS["nucleo/queue"] += 20    # same, its review: ONE rule brings a
 _PACKAGE_CEILINGS["nucleo/workers"] += 13  # same: when his newest line still waits on a row (`task_record.waiting_his`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6   # same: `task_say` to an unlisted open task says what is true (`NOTED`), and only for a carried lane
 _TOTAL_MAX += 37   # same cause, measured
+_PACKAGE_CEILINGS["nucleo/queue"] += 1     # same review (R4): a row the sweep brings back for his words is skipped, never also ended in that pass
+_TOTAL_MAX += 1    # same
