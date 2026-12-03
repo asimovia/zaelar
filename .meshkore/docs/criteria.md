@@ -1134,7 +1134,8 @@ of its ending. The manager keeps the conversation; the row is what both read.
  held by no session, with no owner waiting its turn and no sign of life within `orphan_after_s` (genesis), is said
  once (`queue/orphaned`). Every end the sweep makes goes through `circuit.settle` (never a bare signal), so what the
  row left is cleaned; an orphan is ended only while `tasks.orphans_end` holds — off for its first release (log only),
- then the flag goes — judged by its end state first and said once (`task_orphaned`). — since 2026-12-03 (V2-941 Q1) ·
+ then the flag goes — judged by its end state first and said once (`task_orphaned`); a pending one whose end state
+ already holds ends `done` with no run (`done` is a jump from `pending`, the operator's yes of 2026-12-03, F1), once. — since 2026-12-03 (V2-941 Q1) ·
  nodes 13.255 · `nucleo/queue/sweep.py`, `nucleo/pulse/workers.py`.
 
 - **CRIT-T16 · A task for later is a task row with its act held, approved now, run then — any act.** An act cleared to

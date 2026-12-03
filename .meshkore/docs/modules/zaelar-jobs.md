@@ -115,6 +115,9 @@ place to the next.
   `circuit.settle` (never a bare signal, so `task.ended` cleans what it left), its end state judged first
   (`ledger.settle_unclaimed`: a job done before its carrier died ends `done`), and the pulse says one line keyed to it
   (`task_orphaned`). A waiting row is not read here: its wait has its own deadline.
+- **A pending task whose work is already done ends `done`** (operator, 2026-12-03): `done` is a jump from `pending`, so
+  an orphan whose end state holds (its worker did the job, its relaunch never came) is archived once, never refused and
+  settled again at every sweep.
 - **An ended task is archived in place, never deleted.** Its row stays in the state it ended in with its outcome and
   `finished_at`, out of the queue's view, readable by its id and found by the same search; its artifacts stay; his
   memory keeps one short pill of it (what it was, how it ended), so plain recall reaches it. The REM prunes the rows

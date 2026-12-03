@@ -107,3 +107,21 @@ def test_the_pulse_says_one_line_for_an_orphan_it_ended(monkeypatch):
     asyncio.run(OrchestratorLoop(deliver=_noop)._supervise_workers(now))
     assert ts.task_get(dead)["state"] == "failed"
     assert said == [(langs.current_language().task_orphaned.format(goal="w_tickets"), f"task:{dead}:orphaned")]
+
+
+def test_a_pending_orphan_whose_work_is_already_done_is_archived_done_once(monkeypatch):
+    """F1 (operator, 2026-12-03, «Sí»): a pending row whose end state already holds — its worker did the job, then the
+    relaunch never came — is archived `done` by the sweep, once. Disarm (`done` out of PENDING's jumps): refused, and
+    settled again at every sweep."""
+    _rule(monkeypatch, True)
+    from nucleo.circuit import spec as _spec
+    monkeypatch.setattr(_spec, "of_task", lambda uid: {"row": uid, "task_id": uid})
+    monkeypatch.setattr(_spec, "attest", lambda e, now=None: True)
+    events = _said(monkeypatch)
+    now = time.time()
+    tid = queue.add("worker", "w_done_before")
+    queue._store().queue_patch(tid, created_at=int(now - OLD))
+    got = queue.expired(now, set())
+    assert [(r["id"], r["state"]) for r in got] == [(tid, "done")]
+    assert queue.expired(now + 60, set()) == [] and ts.task_get(tid)["state"] == "done"
+    assert [e for e in events if e["what"] == "refused"] == []

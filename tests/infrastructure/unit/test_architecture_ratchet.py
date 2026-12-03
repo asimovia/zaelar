@@ -1947,3 +1947,5 @@ _TOTAL_MAX += 95   # same cause, measured (+2 the language spec's two lines)
 _PACKAGE_CEILINGS["conversation"] += 9     # same, its review: one end owes ONE line (the first request of a run, of an order in one sweep; its close names the order), and what an act line says of the rest is chosen per caller (`rest`)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1    # same: the pack's own line for a run that did not finish (`acted_not_done`)
 _TOTAL_MAX += 10   # same cause, measured
+_PACKAGE_CEILINGS["nucleo/queue"] += 1     # 2026-12-03 F1 (the operator's yes): `done` is a jump from `pending` — a pending row whose end state already holds ends done with no run
+_TOTAL_MAX += 1    # same
