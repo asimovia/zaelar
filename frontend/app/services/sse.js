@@ -300,13 +300,13 @@ export function routeEvent(desktop, d) {
       if (d.kind === "ask_resolved") store.reconcileTasksSoon();   // his answer moved the row: «waiting» → «running»
     } else if (d.kind === "task" && d.runner !== "send") {   // SlowBrain background task lifecycle (a send's steps: its flow, no chip)
       // A deep-brain task started/finished — surface it as a liquid chip flanking the orb so the operator SEES
-      // zaelar is working (widget build/modify, web task, …) and how many at once. Removed when it ends.
+      // zaelar is working, and how many at once. Removed when it ends; a baton passed (`relevada`) keeps the chip.
       // V2-608 F7 — the TITLE and the ACTIVITY are different fields now. `phase` and `plan` used to route
       // through startTask and overwrite the row's one text, so the operator watched the process TITLE mutate
       // through every phase and progress report. What names the row is `start` (the brief) and the one-time
       // naming event below (V2-530); everything else is the note underneath it.
       if (d.label === "start") store.startTask(d.id, d.text);
-      else if (d.label === "end" || d.label === "cancel") store.endTask(d.id);   // V2-038: killing also clears the chip
+      else if (d.label === "end" || d.label === "cancel") (d.status === "relevada" ? store.relayTask : store.endTask)(d.id);
       else if (d.label === "phase" && d.id) store.noteTask(d.id, d.text);
       else if (d.label === "progress" && d.id) store.setTaskProgress(d.id, d.text, d.pct, d.done, d.total);  // V2-059: real step/%
       else if (d.label === "plan" && d.id) store.noteTask(d.id, d.text);
