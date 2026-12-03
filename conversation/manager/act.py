@@ -40,8 +40,8 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
             r.claimed = True                        # it went out — landed, or we cannot tell: the run is never
         return result                               # restarted, and his next words FOLLOW it
     r.acts_refused.append(call.name)
-    if decision.reason == PERSON_SPEAKING and hold.holds_order(conv, r):
-        r.interrupt = "held"                        # his voice held an ACT: the order goes back to the inbox at the
+    if decision.reason == PERSON_SPEAKING and r.interrupt is None and hold.holds_order(conv, r):
+        r.interrupt = "held"            # (never over a stop or the liveness that landed while it waited: they win)                        # his voice held an ACT: the order goes back to the inbox at the
         return ToolResult("refused", data={"reason": decision.reason})     # checkpoint — the model never reads this
     why = WHY.get(decision.reason)                  # a bare reason was repeated to the step cap: say what it means
     return ToolResult("refused", data={"reason": decision.reason, **({"why": why} if why else {})})
@@ -57,7 +57,7 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     r.stages["acts_ms"] = r.stages.get("acts_ms", 0) + conv.clock.mono_ms() - t_tool     # never the reads' budget
     if result is None:
         standing = conv.gw.standing(claimed.effect_id)        # a repeat: where it stands, with its verdict
-        result = ToolResult("ok" if standing["state"] == "provider_accepted" else "refused",
+        result = ToolResult(dispatch.status_of(standing["state"]),
                             data={**standing, "repeat": claimed.repeat})
     data = result.data if isinstance(result.data, dict) else {}
     if data.get("says") == DOOR and data.get("asked"):   # it waits for his yes: the gate says ITS question, tied to its

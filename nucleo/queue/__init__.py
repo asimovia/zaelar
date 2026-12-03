@@ -24,6 +24,8 @@ from loguru import logger
 
 #: who runs a task of the queue; each one is a lane
 OWNERS = ("worker", "send", "processor", "errand", "manager")
+#: the conversation's own orders: reached only through the conversation (his words go to it), never by a `#n` or OPEN
+CONVERSATION = "manager"
 #: who may send a signal
 SENDERS = ("pulse", "owner", "him")
 PENDING, RUNNING, WAITING = "pending", "running", "waiting"
@@ -250,7 +252,8 @@ def recent_window_s(now: float | None = None) -> float:
 def recent(now: float | None = None, *, since: float | None = None) -> list[dict]:
     """The tasks archived in the recent window (or since `since`, s), newest first: OPEN's, and TIMELINE's today."""
     cut = (now := now or time.time()) - recent_window_s(now) if since is None else since
-    rows = [r for r in _store().queue_rows() if r.get("state") in ARCHIVED and float(r.get("finished_at") or 0) >= cut]
+    rows = [r for r in _store().queue_rows() if r.get("state") in ARCHIVED and float(r.get("finished_at") or 0) >= cut
+            and r.get("owner") != CONVERSATION]
     return sorted(rows, key=lambda r: -float(r.get("finished_at") or 0))
 
 

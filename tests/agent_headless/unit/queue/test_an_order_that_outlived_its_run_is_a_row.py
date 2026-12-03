@@ -76,3 +76,17 @@ def test_his_cancel_of_the_row_reaches_the_conversation_with_its_entries(monkeyp
     t.order("a", "e_4", "held", words="w_order", env_ids=("n1", "n2"), lives_ms=60_000)
     assert t.cancel("a", "m-e_4") is True
     assert _row("e_4")["state"] == "cancelled" and handed == [("e_4", ("n1", "n2"))]
+
+
+def test_an_ended_order_is_never_reopened_by_a_number_or_listed_as_recent():
+    """His words reach the conversation's own order through the conversation: no `#n` names it and `recent` never
+    returns it, so no door can reopen it into a pending row nothing carries."""
+    from nucleo.conversation_host import acts_tasks
+    t = host.HostTasks()
+    t.order("a", "e_5", "held", words="w_order", env_ids=("n1",), lives_ms=60_000)
+    t.order("a", "e_5", "start", lives_ms=60_000)
+    t.order("a", "e_5", "done", why="answered")
+    row = _row("e_5")
+    assert row["state"] == "done"
+    assert acts_tasks.numbered(f"#{row['num']}") is None and acts_tasks.numbered(row["id"]) is None
+    assert all(r["id"] != row["id"] for r in queue.recent())

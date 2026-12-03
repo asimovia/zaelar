@@ -143,3 +143,26 @@ def test_a_hold_that_cannot_go_back_is_told_as_held_never_as_the_widgets_refusal
     assert told and told[0].status == "refused"
     why = told[0].data.get("why", "")
     assert "HELD, not refused by the widget" in why and "Do not call this act again" in why, told[0].data
+
+
+def test_a_stop_that_lands_while_the_act_waits_wins_over_the_hold(store, monkeypatch):
+    """His stop (or the liveness) lands in the await before the act (the cover line): the act is then held by his voice
+    too, but the stop wins — the order is never sent back, nothing of it runs again, its requests close stopped."""
+    from conversation.manager import cover
+    tasks = FakeTasks()
+    h = Harness(store, tasks=tasks)
+    seen = {"n": 0}
+
+    async def stop_on_second(conv, r, name, args):
+        seen["n"] += 1
+        if seen["n"] == 2:
+            r.interrupt = "cancelled"
+    monkeypatch.setattr(cover, "say", stop_on_second)
+    calls = iter([[ToolCall("a1", "agenda_add", {"what": "w1"}), _says_a_sentence(h),
+                   ToolCall("a2", "delete_all", {"what": "w2"}), Done()],
+                  [reply("w9", complete=True), Done()]])
+    h.model.default = lambda ids: next(calls)
+    h.utter([(["w1", "w2"], 0)], terminal=True)
+    h.settle(8000)
+    assert _acts(h) == ["agenda_add"] and tasks.orders == [], "the stopped order went back and ran"
+    assert all(h.model.calls[0].key not in c.key.split("+") for c in h.model.calls[1:])

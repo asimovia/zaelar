@@ -111,12 +111,11 @@ def text(now: float | None = None) -> str:
     """The block, or "" when nothing is open."""
     from nucleo import queue
     now = time.time() if now is None else now
-    from nucleo.conversation_host.tasks import LANE
     view, live = queue.view(), _live()
     lines, pending_left = [], 0
     #: every lane but the conversation's own: an order that outlived its run is in the run's own input and steps —
     #: listed here too, the model would read it three times and take it for a task to hand on
-    LANES = [o for o in queue.OWNERS if o != LANE]
+    LANES = [o for o in queue.OWNERS if o != queue.CONVERSATION]
     for lane in LANES:
         lines += [line(r, now, live=live.get(str(r.get("id") or ""))) for r in view[lane]["running"] + view[lane]["waiting"]]
     for lane in LANES:
@@ -130,7 +129,7 @@ def text(now: float | None = None) -> str:
     lines = lines[:MAX_LINES] + extra[:max(0, MAX_LINES - len(lines))]
     if pending_left:
         lines.append(f"… and {pending_left} more pending")
-    lines += [ended(r, now) for r in queue.recent(now) if r.get("owner") in LANES][:max(0, MAX_LINES - len(lines))]
+    lines += [ended(r, now) for r in queue.recent(now)][:max(0, MAX_LINES - len(lines))]
     if asked := _asked_last(now):
         lines.append(asked)
     return "\n".join(lines)

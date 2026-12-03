@@ -311,14 +311,13 @@ def order_of(conv, r) -> str:
 def resume(conv, r, key: str) -> None:
     """The order runs again: its row starts, and what it already did is read from the BOOK (the effects of its trigger,
     `done_for`) as steps it took — never redone, a repeat is the same row."""
-    from conversation.gateway import authority as A
+    from conversation.gateway import authority as A, dispatch
     from conversation.ports import ToolCall, ToolResult
     _tasks(conv, key, "start", lives_ms=conv.cfg.liveness_ms + conv.cfg.monologue_max_ms)
     first = A.trigger(r.ctx)
     for i, e in enumerate(conv.gw.done_for(first.id if first is not None else None)):
-        ok = e["state"] not in ("rejected", "withdrawn")
         r.inherited.append((ToolCall(f"done_{i}", str(e["tool"]), dict(e["args"] or {})),
-                            ToolResult("ok" if ok else "refused", data={**{k: v for k, v in e.items() if k not in (
+                            ToolResult(dispatch.status_of(e["state"]), data={**{k: v for k, v in e.items() if k not in (
                                 "id", "tool", "args")}, "repeat": True})))
 
 

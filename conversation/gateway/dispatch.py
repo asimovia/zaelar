@@ -33,6 +33,12 @@ def _settled(status: str) -> str:
     return "submission_unknown"
 
 
+def status_of(state: str) -> str:
+    """A reserved effect's state as a step's status: `ok` only when the provider accepted it — an unknown submission is
+    never read as done. One mapping for a repeat and for what an order that ran again inherits."""
+    return "ok" if state == "provider_accepted" else "refused"
+
+
 def went(status: str) -> bool:
     """May the act have happened? Yes unless it was refused before it left, or the provider itself said no: accepted
     and unknown both mean the world may hold it, and nothing that read «it never happened» may order it again."""

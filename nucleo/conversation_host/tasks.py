@@ -16,8 +16,6 @@ import time
 
 from loguru import logger
 
-#: the lane of an order that outlived its run
-LANE = "manager"
 #: a row's id from its order's key (the trigger's envelope id): one row per order
 PREFIX = "m-"
 
@@ -36,7 +34,7 @@ class HostTasks:
         if state == "held":
             words = str(words or "").strip()
             if row is None or row.get("state") in queue.ARCHIVED:
-                queue.add(LANE, words[:120], goal=words, kind="order", task_id=tid, lives_until=lives, surface="voz",
+                queue.add(queue.CONVERSATION, words[:120], goal=words, kind="order", task_id=tid, lives_until=lives, surface="voz",
                           visible=True, progress={"env_ids": list(env_ids)})
             else:
                 if row.get("state") == queue.RUNNING:
@@ -63,7 +61,7 @@ def _on_bus(ev: dict) -> None:
         from nucleo.conversation_host import boot, sessions
         row = queue._store().task_get(tid) or {}
         rt = sessions.get(boot.account())
-        if row.get("owner") != LANE or rt is None:
+        if row.get("owner") != queue.CONVERSATION or rt is None:
             return
         from conversation.manager import hold
         env_ids = tuple((row.get("progress") or {}).get("env_ids") or ())

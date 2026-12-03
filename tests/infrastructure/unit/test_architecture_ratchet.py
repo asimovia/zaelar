@@ -1938,3 +1938,6 @@ _PACKAGE_CEILINGS["conversation"] += 156   # 2026-12-03 V2-941 Q2: an order his 
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 88   # same: the host's `Tasks` port (`tasks.py`: the order's row in the `manager` lane, the screen's cancel, his cancel back to the conversation by `task.ended`) and OPEN without the conversation's own lane
 _PACKAGE_CEILINGS["nucleo/queue"] += 4     # same: the `manager` lane, and a running row of a lane no session beats ends by its life (the crash backstop)
 _TOTAL_MAX += 248  # same cause, measured
+_PACKAGE_CEILINGS["conversation"] += 5     # same, its review: one mapping of an effect's state to a step (`dispatch.status_of`), and a stop that landed first wins over the hold
+_PACKAGE_CEILINGS["nucleo/queue"] += 3     # same review: the conversation's own lane is named once (`queue.CONVERSATION`) and `recent` never returns it
+_TOTAL_MAX += 6    # same cause, measured
