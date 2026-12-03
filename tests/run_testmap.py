@@ -3256,6 +3256,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/i18n/test_a_widget_is_named_in_the_operators_language.py"]},
         # A connector's name on a widget follows the UI language: the video source shelf printed the catalog's raw
         # `label` («YouTube (cuenta)») on an English screen. The manifest label is the English base, keyed in both bundles.
+        {"id": "4.739", "title": "Agenda: «mark them all done except the police one» is ONE act — `done {all: true, keep}`, a variant of the verb that exists, never a second verb beside it: every pending task of the list he names is marked and the ones in `keep` stay, each named by its number in the list or its name; a keeper that names nothing refuses the act and asks which (never «all of them», V2-720); nothing left to mark is said, never an ok; one task is still marked and verified by its id, and the whole list's end state is read in THAT list",
+            "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_a_whole_list_is_marked_done_in_one_act.py"]},
         {"id": "4.738", "title": "A connector's name on a widget is the English base, keyed in both bundles, and the "
                                  "video source shelf names it in the UI language",
             "ch": UNIT, "paths": ["tests/browser/unit/i18n/test_a_connector_label_is_an_english_base_with_a_key.py"]},

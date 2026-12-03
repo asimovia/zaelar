@@ -1928,3 +1928,5 @@ _PACKAGE_CEILINGS["nucleo/pulse"] += 11   # 2026-12-03 (INI-042 D3): a voice rec
 _TOTAL_MAX += 11       # same, measured
 _PACKAGE_CEILINGS["conversation"] += 4    # 2026-12-03 (INI-042 D1): an act held because he spoke on says what the hold is (`gateway/outbox.WHY[PERSON_SPEAKING]`) — the bare reason was called again twice and then blamed on the widget
 _TOTAL_MAX += 4        # same, measured
+_PACKAGE_CEILINGS["widgets"] += 45       # 2026-12-03 (INI-042 D1): «mark them all done except the police one» is ONE act of the agenda — `done {all: true, keep}` (`agenda/task_bulk.py`, new); it was an act per task, and between two acts he spoke on and the rest was held
+_TOTAL_MAX += 45       # same, measured

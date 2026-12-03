@@ -272,15 +272,17 @@
       "view": true,
       "payload": {}
     },
-    "done": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "status": "done"}},
-      "hint": "marks a task done",
+    "done": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId?}", "listId": "{doneListId?}", "status": "done"}},
+      "hint": "marks a task done, or a whole list but some",
       "direct": true,
       "positional": true,
-      "desc": "marca una tarea como HECHA. Identifícala por su número en la lista («la 2 de la compra»), por su nombre, o por taskId si lo tienes",
+      "desc": "marca una tarea como HECHA. Identifícala por su número en la lista («la 2 de la compra»), por su nombre, o por taskId si lo tienes. UNA LISTA ENTERA en UNA sola llamada — «márcalas todas», y sobre todo cualquier orden con «menos» o «excepto»: `all: true` y en `keep` las que se quedan pendientes; nunca una llamada por tarea para eso. Una de `keep` que no está en la lista rechaza el acto y pregunta cuál",
       "payload": {
         "taskId": "string — lo que `refs` resuelve de un nombre hablado; si lo tienes, úsalo",
         "task": "su número en la lista («2») o su nombre, cuando no tengas el id",
-        "list": "en qué lista está (opcional)"
+        "list": "en qué lista está (opcional). Con `all`, la lista que se marca; sin él, General",
+        "all": "true — todas las tareas pendientes de la lista, en esta misma llamada",
+        "keep": "list — con `all`: las que se quedan como están, cada una por su número en la lista o su nombre"
       }
     },
     "drop": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "status": "dropped"}},

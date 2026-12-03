@@ -222,6 +222,9 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         return {"ok": True, "task": tid, "list": lst["id"], "no": len(_task_read.items(db, lst["id"])),
                 "revert": {"action": "delete_task", "payload": {"taskId": tid}}}
 
+    if act == "done" and p.get("all") is True:        # every pending task of a list but the ones he keeps: ONE act
+        from . import task_bulk
+        return task_bulk.done_all(db, p, _which, _today(), _rows_named)
     if act in ("update_task", "delete_task", "done", "drop", "snooze", "not_now"):
         lst, why = _task_read.pick_list(db, p.get("list") or p.get("listId"))
         if not lst:                                   # a question to him, as every edit's not-found (V2-950 B1)
