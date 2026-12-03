@@ -5,7 +5,8 @@ wired to the right seams — it cannot tell you that the orb is a black hole in 
 On 2026-08-18 that is exactly what shipped: 0 painted pixels of 9216, with the render loop running
 741 frames into a DETACHED canvas, no error anywhere, and a green source-level test that counted the
 canvases and was satisfied that they existed. Everything asserted below is something only a browser
-can answer.
+can answer. Since V2-956 T7 (2026-12-03) the centre is the MIC (no orb in the dock) and the agent's voice is the
+bar on the dock's top edge; the lesson stands for the centre's two faces, built once and swapped by visibility.
 
 SELF-CONTAINED AND NON-DESTRUCTIVE. It starts its OWN preview server (server.pages + /static +
 server.i18n_api) on a free port instead of driving the operator's engine, for one specific reason:
@@ -32,7 +33,6 @@ from playwright.sync_api import sync_playwright
 ENGINE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
 W, H = 390, 844          # iPhone 14/15 logical viewport
 MIN_TAP = 44             # the platform minimum for a touch target
-MIN_PAINT = 200          # painted pixels that mean "something is really drawn", not an anti-aliasing fringe
 
 PREVIEW = '''
 import sys
@@ -52,14 +52,15 @@ uvicorn.run(app, host="127.0.0.1", port=%d, log_level="critical")
 # backend, permanent. Removing it lets the shell underneath be measured.
 LIFT_VEIL = """() => document.querySelectorAll('.boot-ovl, .lang-onb, .lang-onb-veil').forEach(e => e.remove())"""
 
-PAINT = """() => {
-  const c = document.querySelector('#orb');
-  if (!c) return { found: false };
-  const g = c.getContext('2d'); let painted = 0;
-  const d = g.getImageData(0, 0, c.width, c.height).data;
-  for (let i = 3; i < d.length; i += 4) if (d[i] > 8) painted++;
-  return { found: true, painted, total: c.width * c.height, attached: c.isConnected,
-           resized: c.width === Math.round(c.clientWidth * (devicePixelRatio || 1)) };
+# The bar: its two halves on screen, a stub at rest, and they open with --lv (what visualizer.js writes).
+BAR = """async (lv) => {
+  const b = document.querySelector('.zm-dock .zm-vbar');
+  if (!b) return { found: false };
+  if (lv !== null) { b.style.setProperty('--lv', String(lv)); await new Promise(r => setTimeout(r, 200)); }
+  const [a, z] = [...b.querySelectorAll('i')].map(e => e.getBoundingClientRect());
+  const d = document.querySelector('.zm-dock').getBoundingClientRect();
+  return { found: true, shown: getComputedStyle(b).display !== 'none', left: a && a.width, right: z && z.width,
+           onEdge: a && Math.abs(a.y - d.y) <= 2, meets: a && z && Math.abs(a.right - z.left) <= 1 };
 }"""
 
 fails = []
@@ -123,12 +124,12 @@ def run(url):
           const dockEl = document.querySelector('.zm-dock');
           const r = dockEl && dockEl.getBoundingClientRect();
           const btns = [...document.querySelectorAll('.zm-dock button')]
-            .filter(e => e.offsetParent !== null)     // the hidden centre face is mounted but is not a control
+            .filter(e => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden')   // hidden faces are mounted, not controls
             .map(e => { const q = e.getBoundingClientRect();
               return { label: e.getAttribute('aria-label'), x: q.x, y: q.y, w: q.width, h: q.height }; });
           // Both centre faces are always mounted, the ⏻ first in DOM order — so querySelector would hand back
           // the HIDDEN one (a 0x0 box at 0,0). Ask for the VISIBLE face.
-          const centre = [...document.querySelectorAll('.zm-orb-btn, .zm-pwr')]
+          const centre = [...document.querySelectorAll('.zm-mic, .zm-pwr')]
             .find(e => e.offsetParent !== null);
           const c = centre && centre.getBoundingClientRect();
           const labels = [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label'));
@@ -150,7 +151,7 @@ def run(url):
 
         # The orb centred on the SCREEN, not merely between its neighbours: the side groups hold a
         # different number of buttons, and a bare `1fr` track let the wider one shove it 8px off.
-        check("the orb is centred on the screen",
+        check("the mic is centred on the screen",
               box["centre"] and abs(box["centre"]["cx"] - W / 2) <= 1.5,
               f"centre x={box['centre'] and round(box['centre']['cx'], 1)}, screen centre={W / 2}")
         # V2-876 D-C (2026-11-11): ☰ menu · chat · apps | ORB | mic · speaker. Measured on the RENDERED bar rather than trusted from the source, because "the icon is
@@ -158,9 +159,13 @@ def run(url):
         # already paid for the difference once (the unpainted orb).
         left = [x["label"] for x in box["btns"] if x["x"] + x["w"] / 2 < box["centre"]["cx"] - 5]
         right = [x["label"] for x in box["btns"] if x["x"] + x["w"] / 2 > box["centre"]["cx"] + 5]
-        check("three controls each side of the orb (2026-11-16: the wake word is back, right of the speaker)",
+        check("three controls each side of the mic (V2-956 T7: ☰ chat wake | mic | speaker «only my voice» apps)",
               len(left) == 3 and len(right) == 3,
               f"left={left} right={right}")
+        # They share the full width: each side button is a third of its side (~51pt at 375, 54 at 390), never 33.
+        sides = [x for x in box["btns"] if x["h"] < 60]
+        check("the side buttons share the full width (each ≥ 48px wide)",
+              sides and min(x["w"] for x in sides) >= 48, str([(x["label"], round(x["w"])) for x in sides]))
 
         small = [(x["label"], x["w"], x["h"]) for x in box["btns"] if min(x["w"], x["h"]) < MIN_TAP]
         check(f"every tap target is at least {MIN_TAP}px", not small, str(small))
@@ -168,20 +173,21 @@ def run(url):
         # of a tab bar) — by a few px, never more; everything else stays inside, and nothing goes under the edge.
         out = [x["label"] for x in box["btns"]
                if x["y"] < box["dock"]["y"] - 10 or x["y"] + x["h"] > H + 1]
-        check("no control escapes the dock (the orb may rise a few px above its edge)", not out, str(out))
-        orb = next((x for x in box["btns"] if x["h"] >= 60), None)
-        check("the bar is its row of icons: no taller than 64px plus the safe area, the orb riding above its edge",
-              box["dock"]["h"] <= 64 + 1 and orb and orb["y"] < box["dock"]["y"] + 2,
-              json.dumps({"dock": box["dock"], "orb": orb}))
+        check("no control escapes the dock (the mic may rise a few px above its edge)", not out, str(out))
+        mic = next((x for x in box["btns"] if x["h"] >= 60), None)
+        check("the bar is its row of icons: no taller than 64px plus the safe area, the mic riding above its edge",
+              box["dock"]["h"] <= 64 + 1 and mic and mic["y"] < box["dock"]["y"] + 2,
+              json.dumps({"dock": box["dock"], "mic": mic}))
 
-        # ── the orb is really DRAWN ──
-        check("the orb has its two canvases", box["canvases"] == 2, f"{box['canvases']}")
-        paint = pg.evaluate(PAINT)
-        check("the orb is PAINTED, not just present",
-              paint.get("found") and paint["painted"] > MIN_PAINT,
-              json.dumps(paint) + "  <- empty canvas: the visualiser is drawing into a detached node")
-        check("the visualiser owns the canvas that is ON SCREEN",
-              paint.get("attached") and paint.get("resized"), json.dumps(paint))
+        # ── no orb in the dock; the agent's voice is the BAR, and it really moves ──
+        check("no orb in the dock (no canvas)", box["canvases"] == 0, f"{box['canvases']}")
+        rest = pg.evaluate(BAR, 0)
+        check("the voice bar sits on the dock's top edge, a short stub at rest",
+              rest.get("shown") and rest.get("onEdge") and rest.get("meets") and rest["left"] <= 50, json.dumps(rest))
+        loud = pg.evaluate(BAR, 1)
+        check("the voice bar opens out from the centre with the level",
+              loud.get("left", 0) > rest.get("left", 0) + 60 and abs(loud["left"] - loud["right"]) <= 1, json.dumps(loud))
+        pg.evaluate(BAR, 0)
 
         # ── no label rendered as its own i18n key (t() returns the KEY on a miss, and a key is truthy) ──
         NS = {"mobile", "orb", "camera", "config", "feedback", "energy", "desktop", "chat", "viz"}
@@ -209,37 +215,47 @@ def run(url):
               json.dumps(sheet))
         check("the mic is still tappable with the chat open", sheet["micReachable"], json.dumps(sheet))
 
-        # ── STOPPED: the centre slot becomes a ⏻, and the orb comes BACK painted when restarted ──
+        # ── HIS MUTE: a ⏻ rises over the mic, then hides ──
+        pg.evaluate("() => document.querySelector('.zm-dock .zm-mic').click()")
+        pg.wait_for_timeout(400)
+        pop = pg.evaluate("""() => { const p = document.querySelector('.zm-popoff'), m = document.querySelector('.zm-mic');
+          const r = p.getBoundingClientRect(), q = m.getBoundingClientRect();
+          return { shown: getComputedStyle(p).visibility === 'visible', above: r.bottom <= q.top,
+                   centred: Math.abs((r.x + r.width / 2) - (q.x + q.width / 2)) <= 1.5, w: r.width }; }""")
+        check("his mute raises a ⏻ over the mic", pop["shown"] and pop["above"] and pop["centred"] and pop["w"] >= 44,
+              json.dumps(pop))
+        pg.wait_for_timeout(5300)
+        gone = pg.evaluate("() => getComputedStyle(document.querySelector('.zm-popoff')).visibility")
+        check("…and it hides after 5 s", gone == "hidden", gone)
+
+        # ── STOPPED: the centre slot becomes a ⏻, and the mic comes BACK when restarted ──
         pg2 = ctx.new_page()
         pg2.add_init_script("localStorage.setItem('hb_power_off','1')")
         pg2.goto(url, wait_until="domcontentloaded")
         pg2.wait_for_timeout(2000)
         pg2.evaluate(LIFT_VEIL)
         st = pg2.evaluate("""() => {
-          const p = document.querySelector('.zm-pwr'), o = document.querySelector('.zm-orb-btn');
+          const p = document.querySelector('.zm-pwr'), o = document.querySelector('.zm-mic');
           const r = p && p.getBoundingClientRect();
           // both faces are mounted for the life of the page, so ask which is VISIBLE
           return { pwr: !!(p && p.offsetParent), orb: !!(o && o.offsetParent),
                    cx: r && r.x + r.width / 2, w: r && r.width };
         }""")
         check("stopped: the centre slot is a ⏻", st["pwr"], json.dumps(st))
-        check("stopped: the orb is not visible as well", not st["orb"],
+        check("stopped: the mic is not visible as well", not st["orb"],
               "both faces are showing — the centre slot must present one at a time")
         check("stopped: the ⏻ is centred and big",
               st["cx"] is not None and abs(st["cx"] - W / 2) <= 1.5 and st["w"] >= 52, json.dumps(st))
 
-        # This is the path the frozen-orb latch broke: while hidden the orb's width is 0, and recording
-        # "already frozen" on those frames left it permanently blank once it came back.
+        bar = pg2.evaluate(BAR, None)
+        check("stopped: no voice bar", bar.get("found") and not bar.get("shown"), json.dumps(bar))
         pg2.evaluate("() => document.querySelector('.zm-dock .zm-pwr').click()")
         pg2.wait_for_timeout(1800)
         back = pg2.evaluate("""() => {
-          const o = document.querySelector('.zm-orb-btn'), p = document.querySelector('.zm-pwr');
+          const o = document.querySelector('.zm-mic'), p = document.querySelector('.zm-pwr');
           return { orb: !!(o && o.offsetParent), pwr: !!(p && p.offsetParent) };
         }""")
-        check("restarted: the orb replaces the switch", back["orb"] and not back["pwr"], json.dumps(back))
-        rp = pg2.evaluate(PAINT)
-        check("restarted: the orb PAINTS again", rp.get("painted", 0) > MIN_PAINT,
-              json.dumps(rp) + "  <- the frozen-orb latch is holding it blank")
+        check("restarted: the mic replaces the switch", back["orb"] and not back["pwr"], json.dumps(back))
 
         b.close()
 

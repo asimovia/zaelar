@@ -1292,6 +1292,6 @@ export function setGate(on) { store.setGateOn(on !== false); return "voice filte
 export function retrain() {}
 export function setOrb(s) { const v = s === "friendly" ? "friendly" : "pro"; store.setOrbStyle(v); localStorage.setItem("zaelar_orb", v); return "orb: " + v; }
 
-export function startVisuals({ orbCanvas, vizCanvas }) {
-  startVisualizer({ orbCanvas, vizCanvas, getStream, getGate, audit });
+export function startVisuals({ orbCanvas, vizCanvas, barEl }) {
+  startVisualizer({ orbCanvas, vizCanvas, barEl, getStream, getGate, audit });
 }

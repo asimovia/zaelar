@@ -145,18 +145,19 @@ def test_beyond_five_apps_the_home_row_collapses_with_a_counter_and_takes_no_hei
     phone.wait_for_timeout(300)
 
 
-def test_the_orb_is_never_clipped_and_the_mic_button_is_the_one_mic_indicator(phone):
+def test_the_centre_mic_is_never_clipped_and_is_the_one_mic_indicator(phone):
+    # V2-956 T7: the mic IS the centre (no orb in the dock), so there is one mic indicator by construction.
     phone.evaluate("() => window.__mic.setMuted(true, 'dock')")
     phone.wait_for_timeout(100)
-    g = phone.evaluate("""() => { const o = document.querySelector('.zm-orb-btn').getBoundingClientRect();
+    g = phone.evaluate("""() => { const o = document.querySelector('.zm-dock .zm-mic').getBoundingClientRect();
         const d = document.querySelector('.zm-dock').getBoundingClientRect();
-        const glyph = document.querySelector('.zm-orb-mic');
         return {top: o.top, bottom: o.bottom, dockTop: d.top, H: innerHeight,
-                orbMic: getComputedStyle(glyph).display,
+                orb: document.querySelectorAll('.zm-dock canvas, .zm-orb').length,
+                mics: document.querySelectorAll('.zm-dock [data-ctl="mic"]').length,
                 micBtn: document.querySelector('.zm-dock [data-ctl="mic"]').getAttribute('aria-label')}; }""")
     phone.evaluate("() => window.__mic.setMuted(false, 'dock')")
-    assert g["bottom"] <= g["H"] and g["top"] >= g["dockTop"] - 10, f"the orb stays inside the screen and the bar: {g}"
-    assert g["orbMic"] == "none", "the orb does not repeat the mic's state"
+    assert g["bottom"] <= g["H"] and g["top"] >= g["dockTop"] - 10, f"the mic stays inside the screen and the bar: {g}"
+    assert g["orb"] == 0 and g["mics"] == 1, "one mic indicator, no orb"
     assert g["micBtn"] == ES["camera.mic_unmute"], g
 
 
@@ -190,14 +191,14 @@ def test_the_chat_composer_is_44pt_and_the_newest_line_stays_in_sight_over_the_k
 
 
 def test_the_dock_is_44pt_tall_targets_apart_and_a_long_press_says_the_name(phone):
-    # 2026-11-18 (operator): FOUR a side — 44pt wide and 8pt apart no longer fit (4 × 44 + 3 × 8 = 200 of the ~150 a side
-    # has at 393pt), so the targets keep 44pt of height, share the width (≥32) and stay 4pt apart, never overlapping.
+    # V2-956 T7 (operator, 2026-12-03): THREE a side sharing the full width — each a third of its side (≥ 48pt) and 48pt
+    # tall, touching but never overlapping (before: four a side, ≥32 wide, 4pt apart).
     g = phone.evaluate("""() => [...document.querySelectorAll('.zm-dock .zm-side')].map(s =>
         [...s.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.height]; }))""")
     for side in g:
-        assert len(side) == 4, g
-        assert all(r - l >= 32 and h >= 44 for l, r, h in side), g
-        assert all(side[i + 1][0] - side[i][1] >= 4 for i in range(len(side) - 1)), f"4pt apart: {g}"
+        assert len(side) == 3, g
+        assert all(r - l >= 48 and h >= 48 for l, r, h in side), g
+        assert all(side[i + 1][0] - side[i][1] >= -0.5 for i in range(len(side) - 1)), f"never overlapping: {g}"
     chat_open = "() => window.__store.chatOpen()"
     before = phone.evaluate(chat_open)
     box = phone.evaluate("""() => { const b = document.querySelector('.zm-dock .zm-side button:nth-child(2)');

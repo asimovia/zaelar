@@ -1,10 +1,12 @@
-"""Four controls a side around the orb, phone and desktop, RENDERED (operator, 2026-11-18).
+"""The controls around the centre, phone and desktop, RENDERED (operator, 2026-11-18; the phone since V2-956 T7).
 
-One side holds the device's tools (🎤 mic · 🔊 speaker · 📷 camera), the other the voice's activation (🤖 wake word ·
-«Stick to my voice»). Mounted in Chromium from the real DockBar (375 px, the narrowest phone we fit) and the real Orb
-docked into the real WidgetRail (1280 px), with the real store, i18n bundle, presence switch and voice-lock module:
-  · each side carries four buttons, none overflows a 375 px screen, none overlaps its neighbour, all 44 px tall;
-  · the camera button IS the presence camera switch (`hb_presence_look`), both ways, and says its state;
+Desktop: four a side around the orb — the device's tools (🎤 mic · 🔊 speaker · 📷 camera) and the voice's activation
+(🤖 wake word · «Stick to my voice»). Phone (V2-956 T7, 2026-12-03): ☰ · chat · 🤖 | 🎤 | 🔊 · «only my voice» · ▦, three
+a side sharing the full width, and the camera is a quick switch at the ☰ page's foot. Mounted in Chromium from the real
+DockBar and MenuSheet (375 px, the narrowest phone we fit) and the real Orb docked into the real WidgetRail (1280 px),
+with the real store, i18n bundle, presence switch and voice-lock module:
+  · each phone side carries three buttons, none overflows 375 px, none overlaps its neighbour, all ≥ 48 px wide/tall;
+  · the camera switch IS the presence camera switch (`hb_presence_look`), both ways, and says its state;
   · «Stick to my voice» is ON by default, toggles, persists (`hb_voice_lock`), and says «nothing is filtered» until a
     voice is enrolled;
   · the desktop's eye keeps ⏻ at the apex of nine slots.
@@ -26,6 +28,8 @@ PHONE = """
   localStorage.removeItem('hb_presence_look');
   const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=4');
   document.body.append(DockBar());
+  const { MenuSheet } = await import('/frontend/mobile/app/shell/MenuSheet.js?v=2');
+  document.body.append(MenuSheet());
   window.__look = await import('/frontend/app/presence/look-state.js?v=1');
   window.__lock = await import('/frontend/app/services/voice-lock.js?v=1');
 """
@@ -44,7 +48,7 @@ DESK = """
 
 _SIDES = """() => [...document.querySelectorAll('.zm-dock .zm-side')].map(s =>
   [...s.querySelectorAll(':scope > button')].map(b => { const r = b.getBoundingClientRect();
-    return {ctl: b.dataset.ctl || '', l: r.left, r: r.right, h: r.height}; }))"""
+    return {ctl: b.dataset.ctl || '', l: r.left, r: r.right, w: r.width, h: r.height}; }))"""
 _BTN = """(sel) => { const b = document.querySelector(sel);
   return b && {label: b.getAttribute('aria-label') || b.getAttribute('title'), cls: b.className,
                svg: b.querySelector('svg') ? b.querySelector('svg').outerHTML.length : 0}; }"""
@@ -66,31 +70,34 @@ def _phone_checks(tab) -> dict:
     sides = tab.evaluate(_SIDES)
     width = tab.evaluate("() => document.documentElement.scrollWidth")
     cam0 = tab.evaluate("() => window.__look.lookCamera()")
-    tab.click(".zm-dock [data-ctl='cam']")
+    tab.evaluate("() => document.querySelector('.zm-quick [data-ctl=\"cam\"]').click()")   # the ☰ page's quick switch
     tab.wait_for_timeout(100)
     cam1 = tab.evaluate("() => ({on: window.__look.lookCamera(), kept: localStorage.getItem('hb_presence_look')})")
     return {"sides": sides, "width": width, "cam0": cam0, "cam1": cam1,
-            "camBtn": tab.evaluate(_BTN, ".zm-dock [data-ctl='cam']")}
+            "camBtn": tab.evaluate("""() => { const b = document.querySelector('.zm-quick [data-ctl="cam"]');
+              return {checked: b.getAttribute('aria-checked'), title: b.querySelector('b').textContent,
+                      svg: b.querySelector('svg') ? 1 : 0}; }"""),
+            "inDock": tab.evaluate("() => !!document.querySelector('.zm-dock [data-ctl=\"cam\"]')")}
 
 
-def test_the_phone_dock_is_four_a_side_and_fits_375():
+def test_the_phone_dock_is_three_a_side_over_the_full_width_and_fits_375():
     with open_phone(PHONE, width=375, height=812) as tab:
         tab.wait_for_timeout(300)
         g = _phone_checks(tab)
         left, right = g["sides"]
-        assert [b["ctl"] for b in left][-2:] == ["lock", "bot"], f"the voice's activation beside the orb: {left}"
-        assert [b["ctl"] for b in right] == ["mic", "", "cam", "apps"], f"the device's tools (🔊 carries no id): {right}"
-        assert len(left) == 4 and len(right) == 4, g["sides"]
+        assert [b["ctl"] for b in left] == ["", "", "bot"], f"☰ · chat (no id) · the wake word beside the mic: {left}"
+        assert [b["ctl"] for b in right] == ["", "lock", "apps"], f"🔊 (no id) · «only my voice» · widgets: {right}"
         assert g["width"] <= 375, f"the dock overflows a 375 px phone: {g['width']}"
         for side in g["sides"]:
-            assert all(b["l"] >= 0 and b["r"] <= 375 and b["h"] >= 44 for b in side), side
-            assert all(side[i + 1]["l"] >= side[i]["r"] for i in range(3)), f"neighbours overlap: {side}"
-        # the camera button IS the presence switch, both ways
+            assert all(b["l"] >= 0 and b["r"] <= 375 and b["h"] >= 48 and b["w"] >= 48 for b in side), side
+            assert all(side[i + 1]["l"] >= side[i]["r"] - 0.5 for i in range(2)), f"neighbours overlap: {side}"
+        # the camera left the dock: the ☰ page's quick switch IS the presence switch, both ways
+        assert g["inDock"] is False, "the camera is no longer a dock button (V2-956 T7)"
         assert g["cam0"] is True and g["cam1"]["on"] is False and '"camera":false' in (g["cam1"]["kept"] or ""), g
-        assert g["camBtn"]["label"] == ES["orb.camera_off"] and g["camBtn"]["svg"], g["camBtn"]
+        assert g["camBtn"] == {"checked": "false", "title": ES["mobile.camera_switch"], "svg": 1}, g["camBtn"]
         tab.evaluate("() => window.__look.setLookCamera(true, 'badge')")   # another door (Settings, the badge) moves it
         tab.wait_for_timeout(50)
-        assert tab.evaluate(_BTN, ".zm-dock [data-ctl='cam']")["label"] == ES["orb.camera_on"]
+        assert tab.evaluate("() => document.querySelector('.zm-quick [data-ctl=\"cam\"]').getAttribute('aria-checked')") == "true"
         # «Stick to my voice»: ON by default (2026-11-21), saying «learn your voice» until one is enrolled; the tap
         # teaches it (voz a tope R3) — with no session here the training cannot start, and the switch stays on
         lock = lambda: tab.evaluate(_BTN, ".zm-dock [data-ctl='lock']")   # noqa: E731
@@ -110,8 +117,8 @@ def test_the_phone_dock_is_four_a_side_and_fits_375():
 
 
 def test_the_disarm_a_camera_button_wired_to_nothing_is_red():
-    route = _served("frontend/mobile/app/shell/DockBar.js",
-                    lambda s: s.replace('onClick: () => setLookCamera(!lookCamera(), "dock")', "onClick: () => {}"))
+    route = _served("frontend/mobile/app/shell/MenuSheet.js",
+                    lambda s: s.replace('onClick: () => setLookCamera(!lookCamera(), "menu")', "onClick: () => {}"))
     with open_phone(PHONE, width=375, height=812, routes=[route]) as tab:
         tab.wait_for_timeout(300)
         g = _phone_checks(tab)
@@ -154,7 +161,7 @@ def test_the_disarm_three_a_side_on_the_desktop_bar_is_red():
 def test_every_new_label_is_in_both_bundles():
     keys = set()
     for rel in ("frontend/app/components/Orb.js", "frontend/mobile/app/shell/DockBar.js",
-                "frontend/app/services/voice-lock.js"):
+                "frontend/mobile/app/shell/MenuSheet.js", "frontend/app/services/voice-lock.js"):
         keys |= set(re.findall(r'"(orb\.(?:camera|voice_lock)_[a-z]+)"', (ROOT / rel).read_text(encoding="utf-8")))
     assert len(keys) == 10, keys  # +2 voz a tope R3: «learn your voice», «learning your voice»; +2 4.704: «not trained», «train it»
     for lang in ("es", "en"):

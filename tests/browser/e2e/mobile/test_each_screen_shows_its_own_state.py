@@ -10,6 +10,9 @@ agent, phone included (measured on his Machine: three `run stop` from the deskto
   secondary  → the orb, grey, the slashed mic over it, never orange;   a tap BRINGS THE VOICE HERE
   icons      → grey off/closed, lilac on/open; the mic and the speaker lilac only while really live on THIS screen.
 
+The PHONE since V2-956 T7 (2026-12-03) has no orb: its centre is the mic, its stop is the ⏻ that rises over the mic
+after his mute, and «the agent talks here» is the voice bar on the dock's edge turning orange.
+
 Two real browsers (a 1280 desktop with the orb in the bar, a 390 phone) on one preview of the engine; every state is
 set on the page's own store and READ from the rendered page — classes, computed colours, the orb canvas's own
 pixels, and which request a tap sends. A source check cannot see a ⏻ face showing over the orb.
@@ -59,10 +62,11 @@ DESK_READ = """() => { const slot = document.querySelector('#wrail .wr-orbslot')
            eyeSec: (document.querySelector('.orbsec') || {}).className || '' }; }"""
 
 PHONE_READ = """() => { const vis = (e) => !!e && !e.classList.contains('zm-hide') && getComputedStyle(e).display !== 'none';
-  const orb = document.querySelector('.zm-orb');
-  return { pwrFace: vis(document.querySelector('.zm-pwr')), orbBtn: vis(document.querySelector('.zm-orb-btn')),
-           orbCls: orb ? orb.className : '', micSlash: !!document.querySelector('.zm-orb-mic.muted'),
-           btnCls: (document.querySelector('.zm-orb-btn') || {}).className || '' }; }"""
+  const bar = document.querySelector('.zm-dock .zm-vbar i');
+  const m = bar ? getComputedStyle(bar).backgroundColor.match(/\\d+/g) : null;
+  return { pwrFace: vis(document.querySelector('.zm-pwr')), orbBtn: vis(document.querySelector('.zm-dock .zm-mic')),
+           barShown: vis(document.querySelector('.zm-dock .zm-vbar')),
+           barWarm: m && vis(document.querySelector('.zm-dock .zm-vbar')) ? (+m[0]) - (+m[2]) : null }; }"""
 
 TAP = """async (sel) => { window.__sent = []; const f = window.fetch;
   window.fetch = (u, o) => { window.__sent.push(String(u)); return f(u, o); };
@@ -83,7 +87,7 @@ def seen():
                 got = pg.evaluate(SET, code)
                 r = pg.evaluate(read)
                 r["screenState"] = got
-                r["warm"] = pg.evaluate(WARM)
+                r["warm"] = pg.evaluate(WARM) if side == "desk" else r.get("barWarm")
                 r["icons"] = pg.evaluate(COLOURS, {"mic": '[data-ctl="mic"]', "chat": '[data-ctl="chat"]',
                                                    "spk": '[data-ctl="spk"]'} if side == "desk"
                                          else {"mic": '.zm-ic[data-ctl="mic"]'})
@@ -93,7 +97,12 @@ def seen():
             ts.desk.evaluate(SET, STATES[name])
             out["tap"][("desk", name)] = ts.desk.evaluate(TAP, "#wrail .wr-orbslot")
             ts.phone.evaluate(SET, STATES[name])
-            out["tap"][("phone", name)] = ts.phone.evaluate(TAP, ".zm-pwr" if name == "off" else ".zm-orb-btn")
+            if name == "holder":   # the phone's stop: his mute raises the ⏻ over the mic (V2-956 T7)
+                ts.phone.evaluate("""async () => { const s = await import('/static/app/core/store.js?v=2');
+                    s.setMicWire(true);   // a live capture, as on a phone that holds the voice (no room in a preview)
+                    document.querySelector('.zm-dock .zm-mic').click(); await new Promise(r => setTimeout(r, 300)); }""")
+            out["tap"][("phone", name)] = ts.phone.evaluate(
+                TAP, {"off": ".zm-pwr", "holder": ".zm-popoff.show", "secondary": ".zm-dock .zm-mic"}[name])
         out["errors"] = list(ts.errors)
     return out
 
@@ -121,13 +130,12 @@ def test_a_running_agent_never_wears_the_power_symbol(seen, name):
 def test_the_secondary_screen_wears_the_slashed_mic_and_is_never_orange(seen):
     d, p = seen["desk"]["secondary"], seen["phone"]["secondary"]
     assert d["secMark"] and "show" in d["eyeSec"].split(), d
-    assert p["micSlash"] and "talking" not in p["orbCls"].split(), p
     for side in (d, p):
         assert side["warm"] is None or side["warm"] < 30, f"the agent is speaking elsewhere; this orb stays grey: {side}"
 
 
 def test_the_orb_is_orange_only_while_the_agent_talks_on_the_screen_that_holds_the_voice(seen):
-    for side in ("desk", "phone"):
+    for side in ("phone", "desk"):   # the phone's «orb» is the voice bar on the dock's edge (V2-956 T7)
         hold, talk = seen[side]["holder"]["warm"], seen[side]["speaking"]["warm"]
         assert hold is not None and talk is not None, (side, hold, talk)
         assert talk > 40 and hold < 30, f"{side}: grey while quiet ({hold:.0f}), orange while talking ({talk:.0f})"

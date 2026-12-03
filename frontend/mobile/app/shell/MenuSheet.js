@@ -8,7 +8,8 @@
 // Feedback · Log out · the build number, last and readable (operator, 2026-11-17). Every row carries an
 // outline icon from app/lib/icons.js. The «desktop version» row moved off this page: the escape hatch stays in
 // Settings (SettingsSheet.js) and index.html's `?desktop=1`. The RUNNING PROCESSES live in the chat's Processes tab (ChatSheet.js); the widgets launcher is the
-// dock's (AppsPane.js).
+// dock's (AppsPane.js). QUICK ACCESS (V2-956 T7, operator 2026-12-02): the camera left the dock and is a switch at the
+// page's foot, above the build number.
 import { h, raw } from "../../../app/core/dom.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
 import * as session from "../../../app/services/session.js?v=3";
@@ -27,6 +28,8 @@ import { VersionLabel } from "../../../app/update/VersionLabel.js?v=1";
 import { presenceOn, togglePresence } from "../../../app/presence/state.js?v=1";
 import { currentEntry } from "../../../app/presence/PresenceLayer.js?v=1";
 import { faceName } from "../../../app/presence/catalog-api.js?v=1";
+import { CAMERA_ICON, CAMERA_OFF_ICON } from "../../../app/lib/icons.js?v=2";
+import { lookCamera, setLookCamera, cameraProblem, CAMERA_PROBLEM } from "../../../app/presence/look-state.js?v=1";
 
 // The daemon poll runs here too: the desktop starts it from the setup surface, which this shell does not
 // mount. Without this the row would always read "not connected", which is a wrong answer rather than a
@@ -104,6 +107,17 @@ export function MenuSheet() {
         ? Row(LOG_OUT_ICON, () => t("mobile.logout"), null, logOut)
         : null,
     ),
+    // ── QUICK ACCESS: the camera, the switch the face reads and the floating «● Camera» badge turns off — one signal.
+    h("div", { class: "zm-quick" },
+      h("p", { class: "zm-quick-h" }, () => t("mobile.quick_access")),
+      h("button", { class: () => "zm-row zm-toggle" + (lookCamera() ? " on" : "") + (lookCamera() && cameraProblem() ? " problem" : ""),
+        role: "switch", "aria-checked": () => String(lookCamera()), "data-ctl": "cam",
+        onClick: () => setLookCamera(!lookCamera(), "menu") },
+        h("span", { class: "zm-row-i", "aria-hidden": "true" }, () => raw(lookCamera() ? CAMERA_ICON : CAMERA_OFF_ICON)),
+        h("span", { class: "zm-row-t" }, h("b", null, () => t("mobile.camera_switch")),
+          h("small", null, () => (cameraProblem() && CAMERA_PROBLEM[cameraProblem()] ? t(CAMERA_PROBLEM[cameraProblem()])
+            : t("mobile.camera_switch_sub")))),
+        h("span", { class: "zm-sw", "aria-hidden": "true" }))),
     // The build number, the very last line — the same live element as the desktop's badge, at a size he can read.
     VersionLabel({ cls: "zm-ver" }),
   );

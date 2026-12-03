@@ -90,13 +90,13 @@
     "camera": {
       "what": "«Look at me»: with the camera on, the face turns its eyes towards where you are and answers your gestures with its own — a wink, a smile, a laugh, a tongue out, a nod, a yawn — sometimes, and not as a mirror: it may let one go. Detectors inside the device read where your face is and its expression, about ten times a second; the agent then knows, in words, what you did and what its face answered in the last seconds.",
       "voice": "«Look at me» / «stop looking at me» (turning the camera on also shows the face).",
-      "button": "Settings ⚙ ▸ Physical form ▸ camera switch; while it runs a «● Camera» badge stays on screen and tapping it turns it off.",
+      "button": "Settings ⚙ ▸ Physical form ▸ camera switch (on the phone also at the foot of the ☰ menu, «Quick access»); while it runs a «● Camera» badge stays on screen and tapping it turns it off.",
       "not": "It does NOT see you: it does not recognise who you are and cannot describe what is in front of it. No frame, no image and no number about your face leaves the device — only the names of the last gestures (yours and the face's answers), for half a minute, so the agent can talk about them. It only runs while the face is shown and the screen is visible."
     },
     "voice": {
       "what": "Its spoken voice, its volume on each screen, the speaker, the microphone and the power button.",
       "voice": "«Use a male / female voice», «what voices are there?», «louder / quieter / volume 40», «mute» / «speak again», «close the mic», «switch off».",
-      "button": "Settings ⚙ ▸ Voice chooses the voice; the 🔊, the mic and the ⏻ are under the orb. «Stick to my voice» (beside the orb, and Settings ⚙ ▸ Voice recognition, where «Train my voice» learns it again) lets only your learned voice through.",
+      "button": "Settings ⚙ ▸ Voice chooses the voice; on the computer the 🔊, the mic and the ⏻ are under the orb; on the phone the mic is in the centre of the bottom bar and, when you mute it, a ⏻ rises over it for five seconds to switch me off. «Stick to my voice» (beside the orb, and Settings ⚙ ▸ Voice recognition, where «Train my voice» learns it again) lets only your learned voice through.",
       "not": "Its volume is its own voice on that screen, never the device's system volume. Once the mic is closed or it is switched off, it cannot hear you: the way back is the button."
     },
     "language": {
@@ -124,7 +124,7 @@
       "not": "It does not describe a photo in words when you asked to see it: it shows it."
     },
     "mic_during_media": {
-      "what": "In the phone app, when music or a video plays over Bluetooth headphones or the car, I switch your mic off myself and show it crossed and blinking («media is playing, I muted you»): that way the music plays in stereo at its own volume. Tap the mic (or the orb) and I listen while the music goes on, at call quality; I keep that for the next videos of this session, and if you mute it again I go back to switching it off with the music. When it ends, the mic is back as it was. A mute of yours outside the music is yours and I never undo it. On the computer and on the phone's speaker I switch nothing off.",
+      "what": "In the phone app, when music or a video plays over Bluetooth headphones or the car, I switch your mic off myself and show it crossed in amber («media is playing, I muted you»): that way the music plays in stereo at its own volume. Tap the mic and I listen while the music goes on, at call quality; I keep that for the next videos of this session, and if you mute it again I go back to switching it off with the music. When it ends, the mic is back as it was. A mute of yours outside the music is yours and I never undo it. On the computer and on the phone's speaker I switch nothing off.",
       "voice": "«Always listen to me even when music plays» makes it standing; «mute me again with music» takes it back.",
       "button": "The phone's mic: crossed and blinking while something plays; tap it to talk.",
       "not": "I cannot hear you and keep the music in stereo at once: over Bluetooth headphones, listening turns everything into call quality. With «always listen» and the car's speaker the mic also hears the music."
