@@ -158,8 +158,16 @@ class Tools(Protocol):
 
 class Tasks(Protocol):
     """The host's tasks, by id. A button that cancels one is handled here; the task's row and its writer are the
-    host's. Without this port a `cancel_task` control has no handler and is refused when accepted."""
+    host's. Without this port a `cancel_task` control has no handler and is refused when accepted.
+
+    `order` is the row of an ORDER that outlived its run (V2-941 Q2): an act of it was held by his voice, so its
+    batch went back to the inbox. `key` is its trigger (the same trigger is the same row); `state` is `held` (born,
+    or back to waiting), `start` (its batch runs again), or its end — `done` · `failed` · `cancelled`, with `why`.
+    Without this port the order still waits in the inbox and is done: the row is its state for him, never its life."""
     def cancel(self, account: str, task_id: str) -> bool: ...
+
+    def order(self, account: str, key: str, state: str, *, words: str = "", env_ids: tuple = (),
+              lives_ms: int = 0, why: str = "") -> None: ...
 
 
 class Events(Protocol):

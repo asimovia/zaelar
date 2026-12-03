@@ -1,7 +1,9 @@
 """nucleo/queue — the orchestrator: his real tasks are ONE queue in the task table, and this is its ONE writer (INI-078).
 
-A row of the queue is a row of `tasks` with an `owner` (`worker` · `send` · `processor` · `errand`): only work of
-several steps one of them runs. What is conversation is never a task; a row without an owner is not in the queue (a cron's
+A row of the queue is a row of `tasks` with an `owner` (`worker` · `send` · `processor` · `errand` · `manager`): only
+work of several steps one of them runs — or an ORDER of the conversation that outlived its run (`manager`: an act of it
+was held by his voice; its carrier is the conversation's inbox, which holds it while he speaks — that lane has no gate
+of its own). An order that ends in its run is never a row; a row without an owner is not in the queue (a cron's
 mirror, an event flow, an inline row). A task of the queue is `pending`, `running` or `waiting`: when it ends it is
 ARCHIVED — its row stays, in the state it ended in (`done` · `failed` · `cancelled`) with its outcome, out of the
 queue's view and readable by its id, and his memory keeps one short pill of it; the REM prunes both later. How long
@@ -21,7 +23,7 @@ import time
 from loguru import logger
 
 #: who runs a task of the queue; each one is a lane
-OWNERS = ("worker", "send", "processor", "errand")
+OWNERS = ("worker", "send", "processor", "errand", "manager")
 #: who may send a signal
 SENDERS = ("pulse", "owner", "him")
 PENDING, RUNNING, WAITING = "pending", "running", "waiting"

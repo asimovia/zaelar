@@ -171,7 +171,7 @@ class Gateway:
             return self._refuse(ctx, tool, "unsealed", iv=users[-1].refs.intervention_id)
         users = [e for e in users if A.whole(e)]
         op = A.op_key(tool, args)
-        trigger = users[0]
+        trigger = A.trigger(ctx)
         existing = self._existing(b, trigger.id, op)
         if existing is not None and existing["state"] in ("rejected", "withdrawn"):
             return self._refuse(ctx, tool, f"repeat_of_{existing['state']}", effect=existing["id"])
@@ -201,6 +201,8 @@ class Gateway:
             "req": ctx.request_id, "endpoint": ctx.endpoint, "ivs": ivs,
             "summary": act_summary(tool, args)})      # written when it is reserved: OPEN names the act
         b.tx.put(OPS, f"{trigger}|{op}", {"effect": row["id"]})
+        mine = (b.tx.get(OPS, trigger) or {}).get("effects") or []      # …and by its trigger alone, in the same write:
+        b.tx.put(OPS, trigger, {"effects": list(dict.fromkeys(mine + [row["id"]]))})   # what it did, read back (`done_for`)
         self._note("claimed", ctx, tool=tool, effect=row["id"], mandate=mandate, repeat=not new, args=_shown(args))
         return Claimed(row["id"], repeat=not new)
 
@@ -211,6 +213,17 @@ class Gateway:
             row = b.get(effect_id) or {}
             data = row.get("data") or {}
             return {"state": row.get("state"), **{k: data[k] for k in ("done", "why") if isinstance(data.get(k), str)}}
+        return self._decide(fn)
+
+    def done_for(self, trigger: str | None) -> list[dict]:
+        """The effects reserved on this trigger, in order, each with where it stands: what an order that went back to the
+        inbox already did, read from the book — never from a run's memory, so a restart reads the same."""
+        def fn(b):
+            ids = (b.tx.get(OPS, trigger) or {}).get("effects") or [] if trigger else []
+            rows = [b.get(i) for i in ids]
+            return [{"id": r["id"], "state": r["state"], "tool": r["data"].get("tool"), "args": r["data"].get("args"),
+                     **{k: r["data"][k] for k in ("done", "why", "said") if isinstance(r["data"].get(k), str)}}
+                    for r in rows if r]
         return self._decide(fn)
 
     def disable_writes(self, reason: str) -> None:

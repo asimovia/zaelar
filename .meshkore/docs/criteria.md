@@ -1714,6 +1714,15 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  promise. The reading is the model's own; nothing else checks a promise. — since 2026-11-22, a landed `met` since 2026-12-01 · nodes 13.186 ·
  `conversation/manager/order.py`.
 
+- **CRIT-CT21 · An order his voice held is never lost.** An act refused because he is speaking ends its run at the
+ checkpoint (no reply, the hold never read as a result); its batch goes back to the inbox with its requests open and
+ marked with the order's key — his first whole entry — and runs again with his new words as one batch, what it already
+ did read from the gateway's book by that trigger (a repeat is the same effect row). The order is ONE row of the
+ queue's `manager` lane (held · start · its end when its last request closes, in `ending.close` only); the model's
+ OPEN never lists it, his cancel of the row drops its waiting entries, a running row never closed ends by its life.
+ Without the host's port it is still done. — since 2026-12-03 (V2-941 Q2) · nodes 13.256, 13.257 ·
+ `conversation/manager/hold.py`, `nucleo/conversation_host/tasks.py`.
+
 ## Contradicciones (contradictions — this table must stay empty)
 
 | topic | rule A | rule B | winner |

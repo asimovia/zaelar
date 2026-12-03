@@ -502,6 +502,12 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   `orphan_after_s` (an orphan, `queue/orphaned`; ended only while genesis `tasks.orphans_end` holds, off for its first
   release) — always through `circuit.settle`, said once. Why: a worker that died unsignalled left its row `running`
   for good, and the expiry archived with a bare signal, so the row's question and card were never cleaned.
+- **An order his voice held is never lost (§CT, CRIT-CT21, V2-941 Q2):** an act refused because he is speaking ends
+  its run at the checkpoint; the order goes back to the inbox (requests open, marked with its key — his first whole
+  entry) and runs again with his new words, what it did read from the gateway's book by that trigger. It is ONE row of
+  the queue's `manager` lane through the `Tasks` port, ended only where its last request closes. This replaces «what is
+  conversation is never a task»: an order that ends in its run is still never a row. Why: on 2026-12-03 «mark them all
+  done except the police one» was held while he spoke, handed to the model as a refusal, and lost without a word.
 - **Nothing of ours over what sounds (§1, V24):** owed lines wait behind a producer (music, a video, a document read aloud);
   a reminder or rule of his, or an urgent message of one of his people, pauses it and puts it back; a claim needs its receipt
   (CT18–CT20).

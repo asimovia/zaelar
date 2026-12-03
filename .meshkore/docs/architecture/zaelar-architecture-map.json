@@ -649,7 +649,7 @@
     "widget",
     "brain"
    ],
-   "_doc": "The order's row (`nucleo/request/`): one row per intention. His real tasks are one queue in the same table (`nucleo/queue`), whose one writer applies the signals of the pulse, the owner and him (`queue/<what>`). A send is one Brain Worker task with one confirmation at its exit door (`request/send_errand`); its final line is the connector's receipt (`request/send_receipt.py`), said through the out-of-turn notices. An errand with a third party is one more lane of the queue (`owner='errand'`), waiting for the other side's word until its `lives_until`. The pulse's one sweep of the queue (`queue/sweep.py`) ends what nobody ends, through `circuit.settle`: a row whose `lives_until` passed, and a row no live session carries and that showed no sign of life (its beat `heartbeat_at`) within `orphan_after_s` — an orphan, said once (`queue/orphaned`), ended only while `tasks.orphans_end` holds. A task that ends is ARCHIVED in its row (no «done» row in the queue's order); OPEN lists the ones that ended within `recent_window_min`, and his words to one of them reopen the SAME task (`circuit/reopen.py`), never a new one."
+   "_doc": "The order's row (`nucleo/request/`): one row per intention. His real tasks are one queue in the same table (`nucleo/queue`), whose one writer applies the signals of the pulse, the owner and him (`queue/<what>`). A send is one Brain Worker task with one confirmation at its exit door (`request/send_errand`); its final line is the connector's receipt (`request/send_receipt.py`), said through the out-of-turn notices. An errand with a third party is one more lane of the queue (`owner='errand'`), waiting for the other side's word until its `lives_until`. The pulse's one sweep of the queue (`queue/sweep.py`) ends what nobody ends, through `circuit.settle`: a row whose `lives_until` passed, and a row no live session carries and that showed no sign of life (its beat `heartbeat_at`) within `orphan_after_s` — an orphan, said once (`queue/orphaned`), ended only while `tasks.orphans_end` holds. A task that ends is ARCHIVED in its row (no «done» row in the queue's order); OPEN lists the ones that ended within `recent_window_min`, and his words to one of them reopen the SAME task (`circuit/reopen.py`), never a new one. The `manager` lane holds the conversation's orders that outlived their run: its carrier is the conversation's inbox, which holds a batch while he speaks — the lane has no gate of its own; a running row of a lane no session beats ends by its `lives_until` (the crash backstop), and his cancel of one reaches the conversation by `task.ended` with the order's entries."
   },
   {
    "id": "t_circuit",
@@ -824,7 +824,8 @@
     "connectors/whatsapp",
     "connectors/telegram",
     "connectors/email/mailbox/smtp.py",
-    "connectors/calendar/service.py", "connectors/messaging/link_box.py"
+    "connectors/calendar/service.py",
+    "connectors/messaging/link_box.py"
    ],
    "emits": [
     "connector",
@@ -1102,7 +1103,8 @@
     "nucleo/conversation_host/record.py",
     "nucleo/conversation_host/stops.py",
     "nucleo/conversation_host/figures.py",
-    "nucleo/conversation_host/clock.py"
+    "nucleo/conversation_host/clock.py",
+    "nucleo/conversation_host/tasks.py"
    ],
    "emits": [
     "conv_run",
@@ -1112,7 +1114,7 @@
     "alert",
     "rail"
    ],
-   "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay. Its last step refuses every call with the reason to answer now (STEPS_DONE), as the reads' budget does: a run that spends its steps ends with the model's answer, never a line that offers to go on. A run of his words that a new sentence supersedes, or that his resumed voice holds, is cut WHERE IT WAITS (the model, a read, the memory) and its batch goes back to join his new words (`cut_waiting`) — never while an effect is in flight (an act submitted, his words at a door, a publication sealed, a stop), never an event's run, never our voice."
+   "_doc": "One run at a time per account: the policy table by kind of input, the batch to the model with the whole declared catalogue, its orders (reply, no_reply, the four stops), a repair round for a figure its evidence does not back, and every request closed exactly once. Its model is the fast model behind a relay. Its last step refuses every call with the reason to answer now (STEPS_DONE), as the reads' budget does: a run that spends its steps ends with the model's answer, never a line that offers to go on. A run of his words that a new sentence supersedes, or that his resumed voice holds, is cut WHERE IT WAITS (the model, a read, the memory) and its batch goes back to join his new words (`cut_waiting`) — never while an effect is in flight (an act submitted, his words at a door, a publication sealed, a stop), never an event's run, never our voice. An ORDER whose act his voice held is never lost (V2-941 Q2): the run ends at its checkpoint, its batch goes back to the inbox with its requests open and marked with the order's key (his first whole entry), and the next run reads the old order with his new words as one batch, with what it already did read from the gateway's book by that trigger (a repeat is the same effect row). The order is ONE row of the queue's `manager` lane through the `Tasks` port (held · start · its end when its last request closes); the model's OPEN never lists it."
   },
   {
    "id": "c_route",
@@ -2682,6 +2684,20 @@
    "b": "c_mouth",
    "dir": "a>b",
    "label": "a document read aloud, one paragraph at a time"
+  },
+  {
+   "id": "c_manager_order",
+   "a": "c_manager",
+   "b": "t_row",
+   "label": "an order that outlives its run: its row (held · start · its end)",
+   "dir": "a>b"
+  },
+  {
+   "id": "c_order_cancel",
+   "a": "t_row",
+   "b": "c_manager",
+   "label": "his cancel of that row: its waiting entries dropped",
+   "dir": "a>b"
   }
  ],
  "_flows": "Who talks to whom. `a`/`b` alone carry no direction; `dir` (see `_schema`) says it where it is stated. `uncaptured` = the flow exists in the code but leaves no event (e.g. the rules read into every prompt).",

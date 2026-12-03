@@ -90,7 +90,8 @@ async def submit(gw: Gateway, tools: Tools, effect_id: str, deadline_mono_ms: in
     to = _settled(result.status)
 
     def settle(b):
-        b.move(effect_id, to, data={"receipt": result.receipt,     # a repeat reads its verdict back
+        b.move(effect_id, to, data={"receipt": result.receipt,     # a repeat reads its verdict back — and what it
+                                    "said": _shown(result.data),  # said, which an order run again reads as its step
                                     **_verdict(result.data, gw.cfg.verdicts)})
         gw._note("unknown" if to == "submission_unknown" else "receipt", None, effect=effect_id, state=to,
                  req=row["data"].get("req"), run=row["data"].get("run"), status=result.status,

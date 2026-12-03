@@ -8,6 +8,7 @@ from conversation import guard
 from conversation.gateway import dispatch
 from conversation.gateway.outbox import ASKED_WHICH, ASKS, PERSON_SPEAKING, WHY, Claimed, Read
 from conversation.manager import claims as CL
+from conversation.manager import hold
 from conversation.ports import SOUND, ToolCall, ToolResult
 from conversation.types import EffectClass
 from conversation.manager.ending import COVER, DOOR, _emit
@@ -39,6 +40,9 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
             r.claimed = True                        # it went out — landed, or we cannot tell: the run is never
         return result                               # restarted, and his next words FOLLOW it
     r.acts_refused.append(call.name)
+    if decision.reason == PERSON_SPEAKING and hold.holds_order(conv, r):
+        r.interrupt = "held"                        # his voice held an ACT: the order goes back to the inbox at the
+        return ToolResult("refused", data={"reason": decision.reason})     # checkpoint — the model never reads this
     why = WHY.get(decision.reason)                  # a bare reason was repeated to the step cap: say what it means
     return ToolResult("refused", data={"reason": decision.reason, **({"why": why} if why else {})})
 
