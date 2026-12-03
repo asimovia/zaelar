@@ -86,8 +86,8 @@ def _start(args: dict) -> ToolResult:
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
     from nucleo.request import kind as _kind      # read as his order: a widget's work starts unasked too (C4)
     tid = errand.escalate_to_slowbrain(request, context={**errand_context(args), _kind.SURE: True})
-    if not tid:
-        return ToolResult("rejected", {"reason": "the errand door did not start it (refused, parked or stopped)"})
+    if not tid:                                    # stopped (⏻): its door says so; the reply never says it is on it
+        return ToolResult("rejected", {"reason": STOPPED if _stopped() else "the errand door did not start it"})
     return ToolResult("ok", {"task": tid, "started": request[:160], "says": COVER})   # handed over: the cover answers
 
 
@@ -105,9 +105,8 @@ def _reopen(args: dict) -> ToolResult:
 
 
 def numbered(which) -> dict | None:
-    """The task of the queue a `#n` names (also `n`, or its row id): a number names its row for good — open, or ended
-    whenever (OPEN lists the ones that ended a moment ago, TIMELINE the rest); None when no task has it (S3: never a
-    guess)."""
+    """The task of the queue a `#n` (also `n`, or its row id) names for good — open, or ended whenever (OPEN lists the
+    ones that ended a moment ago, TIMELINE the rest); None when no task has it (S3: never a guess)."""
     from nucleo import queue
     from nucleo.circuit import ledger
     w = str(which or "").strip().lstrip("#")
@@ -115,8 +114,9 @@ def numbered(which) -> dict | None:
     return row if row and row.get("owner") and row.get("owner") != queue.CONVERSATION else None   # his order: his words
 
 
-#: his words to a task no process runs now: noted on it, read by the worker brought back for them (never «passed on»)
+STOPPED = "the agent is stopped (⏻): it was NOT started — never say you are on it; it starts once he switches it on"
 NOTED = "noted on the task: it is brought back to read his words — never say they were passed on to a worker"
+_stopped = lambda: __import__("nucleo.runstate", fromlist=["x"]).stopped()   # noqa: E731
 
 
 def _not_open(which) -> ToolResult:

@@ -8,6 +8,10 @@ from __future__ import annotations
 
 from loguru import logger
 
+#: a refusal's notice goes to the wall only: the turn that asked says it by voice (its reply reads the refusal), never
+#: a second telling by voice or a push beside it (V2-941 Q4b review)
+WALL = {"speak": False, "push_": False}
+
 
 def refuse_engine(req: str, reason: str) -> None:
     """The refusal TRAVELS: to him out of turn (`pulse/say_soon`) and to
@@ -20,7 +24,7 @@ def refuse_engine(req: str, reason: str) -> None:
         logger.debug(f"escalate: the engine refusal left no timeline row — {e!r}")
     try:
         from nucleo.pulse import say_soon
-        say_soon.notify_soon(reason, key="errand:refused:engine")
+        say_soon.notify_soon(reason, key="errand:refused:engine", **WALL)
     except Exception as e:  # noqa: BLE001 — the timeline row above already records it
         logger.debug(f"escalate: the engine refusal was not said — {e!r}")
     logger.info(f"escalate: RECHAZADA — pide modificar el motor: {req[:80]}")
@@ -48,7 +52,8 @@ def refuse_stopped(req: str, ctx: dict | None = None) -> None:
         from i18n import langs
         from nucleo.pulse import say_soon
         line = str(getattr(langs.current_language(), "errand_not_started_stopped", "") or "")
-        say_soon.notify_soon(line.format(request=req[:120]), key=f"errand:refused:stopped:{abs(hash(req)) % 10**8}")
+        say_soon.notify_soon(line.format(request=req[:120]), key=f"errand:refused:stopped:{abs(hash(req)) % 10**8}",
+                             **WALL)
     except Exception as e:  # noqa: BLE001 — the timeline row above already records it
         logger.debug(f"escalate: the stopped line was not said — {e!r}")
     logger.info(f"escalate: REFUSED — the agent is stopped: {req[:80]}")

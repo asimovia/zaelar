@@ -126,6 +126,12 @@ place to the next.
   second session for a task already waiting its turn leaves what it brought of his on the row and says so
   (`queue/left`), never a silent cancel. A follow-up redirected to a refined fast pass that fails goes on as the worker
   it would have been, in the same box.
+- **An error around a state write is said, and an end is never left untold (V2-941 Q4b).** The queue's boot takes its
+  rows back one at a time (a row that fails is said with its id and left to the sweep), and the rehydration writes each
+  row it found one at a time. A task row that could not be written does not stop its worker: an `alert` names it in the
+  console. With the agent stopped (⏻), the portal's refusal (`errand_refusals.refuse_stopped`) is the one door — the
+  listener's late check goes through it too — and its line, raised in a thread with no loop, reaches the server's loop
+  (`say_soon.notify_soon`) instead of being dropped; `start_task` tells the model it was NOT started. An orphan archived `done` says its ordinary done line once, under `task:<id>:orphaned`.
 - **A pending task whose work is already done ends `done`** (operator, 2026-12-03): `done` is a jump from `pending`, so
   an orphan whose end state holds (its worker did the job, its relaunch never came) is archived once, never refused and
   settled again at every sweep.

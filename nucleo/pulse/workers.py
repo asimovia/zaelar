@@ -31,6 +31,11 @@ async def lives_over(now: float, line, generic: str = "", orphan=None) -> list[d
         if row.get(sweep.ORPHANED):
             if row.get("state") == "failed" and orphan is not None:
                 await notices.notify("zaelar", orphan(goal), key=f"task:{row['id']}:orphaned", kind="info")
+            elif row.get("state") == "done":        # its worker did the job and died before telling him: its done line
+                from nucleo.workers import spoken_delivery                    # (the queue's done rule), once, same key
+                said = await spoken_delivery.line(goal, str(row.get("outcome") or row.get("title") or goal), verdict="met")
+                if said:
+                    await notices.notify("zaelar", said, key=f"task:{row['id']}:orphaned", kind="info")
             continue
         why = str((row.get("progress") or {}).get(queue.ON_EXPIRY) or "")
         if why:

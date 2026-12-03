@@ -22,7 +22,7 @@ ROOTS = ("nucleo/dispatch", "nucleo/workers", "nucleo/errands", "nucleo/circuit"
 
 FROZEN = {
     ("alert", "🕶️ worker CIEGO — sin herramientas de búsqueda"), ("alert", "🧯 worker sin proveedor en contenedor"),
-    ("task", "alive"), ("task", "blocked"), ("task", "cancel"), ("task", "considered"),
+    ("task", "alive"), ("task", "cancel"), ("task", "considered"),
     ("task", "end"), ("task", "phase"), ("task", "plan"),
     ("task", "progress"), ("task", "provider_asleep"), ("task", "resume"), ("task", "⏳ rate limit — waiting it out"),
     ("task", "⚠️ contexto casi lleno"), ("task", "⚠️ el worker chocó con una puerta de permiso"),
@@ -34,6 +34,8 @@ FROZEN = {
 #: Retired on purpose: `("task", "dedup")` / `("task", "dedup_miss")` — INI-078 S2: nothing is folded any more, a new
 #: task like an open one is recorded as `route/near`. And `("task", "🔔 entrega dicha en voz — su aviso al cerebro se retira")` — V2-851 F2 made a
 #: delivery ONE line of the out-of-turn mouth with no brain note beside it, so there is no note left to retire.
+#: And `("task", "blocked")` — V2-941 Q4b: the stopped agent's refusal is ONE door, `acts/errand_refusals.refuse_stopped`
+#: (it emits it), and the listener's late check goes through that door instead of emitting its own copy.
 #: Kinds emitted at all (many with a computed label), and the phases the session's chips paint.
 FROZEN_KINDS = {"alert", "errand", "perf", "spec", "task", "widget", "worker_start", "↩️ encargo reabierto",
                 "🎯 encargo abierto", "comando no permitido", "contexto agotado", "contexto casi lleno", "done", "end",

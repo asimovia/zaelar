@@ -223,16 +223,16 @@ def at_boot(*, now: float | None = None, schedule: bool = True, delay: float | N
     # (1) VISIBLE, sin excepción: todo lo que estaba en vuelo queda registrado como interrumpido → el operador
     # lo ve en «Tareas · Hechas» en vez de encontrarse un hueco donde había una tarea. V2-728: la fila es la de
     # `tasks`, no el blob del ledger, así que sobrevive al siguiente reinicio igual que a este.
-    try:
-        from nucleo.circuit import ledger as _tasks
-        for ent in plan["buried"] + plan["resume"]:
-            _tasks.interrupted({"id": ent["id"], "uid": ent.get("uid", ""), "kind": ent.get("kind", ""),
-                                "goal": ent.get("goal", ""), "why": ent.get("why", ""),
-                                "started_at": float(snap.get("at") or now)})
-        for ent in plan["waiting"]:      # the question outlives the process: the row keeps waiting, with its clock
-            _tasks.waiting(ent.get("uid") or _tasks.task_uid(ent["id"]), _tasks.USER_ANSWER, ask=ent.get("ask", ""), now=now)
-    except Exception:  # noqa: BLE001
-        pass
+    from nucleo.circuit import ledger as _tasks
+    for ent in plan["buried"] + plan["resume"] + plan["waiting"]:
+        try:                             # one entry at a time (W10): a write that fails is said, the others go on;
+            if ent in plan["waiting"]:   # the question outlives the process: the row keeps waiting, with its clock
+                _tasks.waiting(ent.get("uid") or _tasks.task_uid(ent["id"]), _tasks.USER_ANSWER, ask=ent.get("ask", ""), now=now)
+                continue
+            _tasks.interrupted({"id": ent["id"], "uid": ent.get("uid", ""), "kind": ent.get("kind", ""), "goal": ent.get(
+                "goal", ""), "why": ent.get("why", ""), "started_at": float(snap.get("at") or now)})
+        except Exception as e:  # noqa: BLE001 — its row is left as it was: the pulse's sweep reads it
+            logger.warning(f"rehidratación: the row of «{str(ent.get('goal') or ent.get('id'))[:40]}» not written ({e!r})")
 
     # (2) one event per decision — the operator reads WHAT is resumed and WHY the rest is not (`rehydrate_said`).
     from nucleo.pulse import rehydrate_said
