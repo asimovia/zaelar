@@ -2022,4 +2022,9 @@ _TOTAL_MAX += 52    # measured
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 12
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 3
 _TOTAL_MAX += 15    # measured
+# 2026-12-04 INI-042 E2 — the sheet read from its beginning is a declared value (`read.from: "start"`, `actions.START`),
+# and a piece of the document already on the sheet is never a new document (`actions._part_of`: `show` refuses it, the
+# sheet stays whole and the caller goes to it with `goto`).
+_PACKAGE_CEILINGS["widgets"] += 20
+_TOTAL_MAX += 19    # measured
 

@@ -37,7 +37,7 @@
     "show": {
       "effects": ["present.mount"],
       "direct": true,
-      "desc": "pone un documento NUEVO en la hoja (reemplaza lo que hubiera; exige body o src). IR a una parte del que ya está NO es esto: es goto",
+      "desc": "pone un documento NUEVO en la hoja (reemplaza lo que hubiera; exige body o src). IR a una parte del que ya está NO es esto: es goto — un trozo del documento que ya está en la hoja se rechaza, la hoja sigue entera",
       "payload": {
         "kind": "markdown | html | pdf",
         "title": "título del documento",
@@ -78,7 +78,7 @@
     },
     "goto": {
       "direct": true,
-      "desc": "LLEVA la hoja a una SECCIÓN o pasaje y lo resalta («show me the section about…», «ve a la parte de…», «where it says…»): un título o una frase suya",
+      "desc": "LLEVA la hoja a una SECCIÓN o pasaje y lo resalta («show me the section about…», «ve a la parte de…», «where it says…»): un título o una frase suya. El documento sigue ENTERO en la hoja: nunca lo acompañes de `show`",
       "payload": {
         "text": "título de la sección o una frase del pasaje"
       },
@@ -94,7 +94,7 @@
       "direct": true,
       "desc": "LEE EN VOZ ALTA el documento, desde una sección o pasaje (o el principio) HASTA EL FINAL, párrafo a párrafo («léeme el capítulo», «lee desde donde dice…»): la hoja suena como suena la música — no repitas su texto en la respuesta: va ESCRITA mientras suena y dice solo lo que hay, según `paragraphs` del recibo («el primer párrafo», no «el capítulo» si no está entero). «Sigue» / «continúa» después de pararla = `resume: true`",
       "payload": {
-        "from": "TEXTO DEL DOCUMENTO donde empezar: el título de una sección o una frase del pasaje — nunca una palabra de posición («start», «inicio», «principio»). Sin él lee desde donde está la hoja (el principio en un documento recién puesto); para volver al principio, su primer título o su primera frase (opcional)",
+        "from": "dónde empezar: `start` = desde el PRINCIPIO del documento («léelo desde el principio», «from the start») — el único valor que no es texto suyo; si no, TEXTO DEL DOCUMENTO: el título de una sección o una frase del pasaje. Sin él lee desde donde está la hoja (opcional)",
         "resume": "true para seguir desde el último párrafo que oyó"
       },
       "done_when": {"widget": "documento", "field": "reading.on", "is": true}
