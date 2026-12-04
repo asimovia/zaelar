@@ -112,8 +112,8 @@ def _cap_memory() -> None:
         import resource
         from widgets.check import budgets
         resource.setrlimit(resource.RLIMIT_AS, (budgets.CHILD_MEMORY_BYTES, budgets.CHILD_MEMORY_BYTES))
-    except Exception:  # noqa: BLE001 — a platform that cannot cap address space still has the time limit
-        pass
+    except Exception as e:  # noqa: BLE001 — a platform that cannot cap address space still has the time limit
+        sys.stderr.write(f"widget check: no memory cap on this platform ({type(e).__name__})\n")
 
 
 if __name__ == "__main__":
