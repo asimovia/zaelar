@@ -528,7 +528,7 @@ Each is one line in `.meshkore/docs/criteria.md`, with its node; read the sectio
   done task of his) is never run twice. Nothing routes his words before the model: it reads what is open (the board,
   `nucleo/switchboard`) and his words about a process go to it only by its `task_say(#n)`, as he said them — the
   manager then only acknowledges, and a bare yes answers the question it was said to (the last one he was told, inside
-  its deadline); a stop ends its row through the ONE cancel door. A remark commissions nothing; a
+  its deadline) and starts no task; words that are not his yes close a one-step question of ours, the act handed back (C13b); a stop ends its row through the ONE cancel door. A remark commissions nothing; a
   SURE order to build or change a card starts with no question, only doubt asks, once (§C, C4).
 - **Nothing he hears is a fixed sentence (§C, C4w):** the engine decides the FACT and `nucleo/wording.py` has a model
   word it — short, different every time, about what he asked for and never about «tasks», «processes» or «flows»; the

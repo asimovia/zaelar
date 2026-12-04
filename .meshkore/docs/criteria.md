@@ -233,7 +233,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  (`request/asked`: the table's fast model, no conversation, no tools, the act's fixed description and the host's fields,
  never the model's text) reads them as asking for it; anything else, or no answer, asks ONE question, worded for him
  (`kind.asked`). The same reader gates `start_task`: work he did not ask for is ONE offer on its row
- (`confirm.remember_offer`), asked once, and his yes starts it (nodes 13.212, 13.250). The reader sees the END of his words (their last 600 characters), and a question about the ABILITY — whether the assistant can, with nothing concrete to do now — reads `unclear`: one offer, never a start; a polite order stays an order. A brief composed in parallel that arrives after he added to the task says that what he told the task since outranks it (`dispatch/prepare.LATE_BRIEF`). The cluster
+ (`confirm.remember_offer`), asked once, and his yes starts it (nodes 13.212, 13.250). The reader sees the END of his words (their last 600 characters), and a question about the ABILITY — whether the assistant can, with nothing concrete to do now — reads `unclear`: one offer, never a start; a polite order stays an order. Words of his that ARE a bare declared yes or no while a task waits on a question are an answer, never an order: `start_task` starts nothing (`no_task`) and they go to the task they answer (`task_say`); with no question waiting they are read as any other words (node 2.1899). A brief composed in parallel that arrives after he added to the task says that what he told the task since outranks it (`dispatch/prepare.LATE_BRIEF`). The cluster
  dev-worker is exempt. A start gate's question is on its row BEFORE it is said (`confirm.park`): his answer has
  somewhere to go from the instant the gate decides to ask. ONE act, ONE question: a send asks once, at its exit door,
  never also at its start (CRIT-C14). Whether it asks at all: the confirmation is a step the worker drives, in one order: HIS rule for that type and channel (`exit_risk.his_rule`: `allow` runs it, `never` refuses, `ask` asks — a row he wrote, never the factory's); then a sentence of HIS on this task the call cites (`confirmed_by`), which the door lets through only when the engine recorded those whole words as his on that row (the order, what he added, what he answered: `exit_risk.his_own_words`, no model; the sentence is kept on the door's event); else ONE question (operator, 2026-11-25:
@@ -396,7 +396,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  the turn waits for what ran and says it, from the answer door's ONE recorded decision (yes: the act's receipt and
  the `done` the act attests — its receipt's, else its row's verdict; still running or handed on, under way, and its
  receipt is owed once when it ends; never «done» deduced from ok; the same row asking again, its new question; nothing
- left to go, it already was so; no: nothing done; no decision: the question again), never a cover (node 2.1885). A row a worker drives is the worker's: no reader of his yes exists. What reaches the row is
+ left to go, it already was so; no: nothing done; words that are not his yes to a one-step act of ours: nothing done and the act handed back, CRIT-C13b; no decision: the question again), never a cover (node 2.1885). A row a worker drives is the worker's: no reader of his yes exists. What reaches the row is
  his batch as he said it, never the model's `text`, through the one delivery door (`switchboard/act.deliver` →
  `worker_api.answer_soon`), and the ANSWER DOOR alone decides what the question held (`worker_api_answer.decision`,
  `refusal`): the screen's pick, or a reply that IS one of the two declared answers — while that question is the LAST
@@ -426,10 +426,15 @@ below is the first kind, or it names the mechanism that replaced the second.
  (`consent_ask.declared_answer` over the row's two answers, no word table) is decided by the answer door. A LONGER yes decides only when three things hold
  (`consent_ask.vouched_yes`): his words START with the question's declared yes, the model's `is: yes` on `task_say` says they are a plain yes to that
  question, and no other QUESTION of ours came since. `is` (`yes` | `other`, never `no`) is a veto, never a yes-maker: with `other`, or with no `is`,
- nothing runs and the question is handed back by its gate, so the mouth never says it went ahead (CRIT-CT18). A bare answer after a line of ours is not
+ nothing runs and the mouth never says it went ahead (CRIT-CT18). What happens to the question depends on who stands behind its row. A one-step act of OURS
+ (an inline consent row holding a card's own act, or a card's delete, restore or cluster act) has no worker to read his words, so anything that is not
+ his proven yes is delivered as not confirmed (`consent_ask.unconfirmed` → `act.deliver(proven="no")`): the row ends `cancelled`, the receipt carries
+ the act as `not_done` and no question, and the same turn acts on his words — structural, whatever `is` says; among several rows it is `not_taken`.
+ An errand's start, a matter, a notice, a worker's row and an act that leaves keep their own readers: there the question is handed back by its gate,
+ and free text at the screen's answer door stays undecided. A bare answer after a line of ours is not
  vouched: it may answer that line. Each yes taken this way is one event (`vouched_taken`). Accepted cost: a «yes, but…» the model reads as a plain yes
- runs the act. — since 2026-11-30 (INI-042 H2; `is` as a yes-maker retired 2026-11-27, V2-950 P4) · nodes 2.1827, 2.1826, 2.1885 ·
- `nucleo/switchboard/act.py::deliver`, `nucleo/request/consent_ask.py`.
+ runs the act. — since 2026-12-03 (INI-042 H2, E1; `is` as a yes-maker retired 2026-11-27, V2-950 P4) · nodes 2.1827, 2.1826, 2.1885, 2.1898 ·
+ `nucleo/switchboard/act.py::deliver`, `nucleo/request/consent_ask.py`, `nucleo/conversation_host/acts_tasks.py`.
 - **CRIT-C13c · A yes answers only the last question he was told — and heard before he spoke.** A bare declared answer decides a row's question only while it is the LAST line we delivered and his words BEGAN after it ended (`circuit.asked_last.last`): only the mouth notes a line, when it is delivered — a question created on a row, or reused, tells him nothing until its gate says it; ANY line of ours delivered after it displaces it — nothing reads whether a line asks (a mark misses an offer and fails open); words of his already on their way when it sounded are not its answer (the ear's onset, `asked_last.began`), whatever the turn (V2-950 P3: the same-turn rule went, the causality stays); accepted cost: the question is asked again; after a restart nothing is known and no question is the last one — it fails closed: his yes runs nothing, the question is handed back and said by its gate, and the screen's pick still names its question. — since 2026-11-27 (V2-950 C1, P3) · nodes 2.1828, 2.1826 · `nucleo/circuit/asked_last.py`, `nucleo/conversation_host/mouth.py::_ours`, `nucleo/conversation_host/turns.py::listen`.
 - **CRIT-C13d · The same act asked again is one question.** An irreversible act of a card whose consent question already waits — same card, same action, the same fields its manifest DECLARES, compared without case (a loose key the model adds is not another act) — opens no second row: it reuses that question and notes it said in this turn (`acts_widget._ask` over `consent_ask.open_for_widget(wid, action, payload)`); another selector value is another question. C13c holds: a yes after a line of ours of another turn runs nothing, and a question said (reused or handed back) in the very turn now answering is not the last one — his words of that batch came before it, so a yes the model chains in the same batch runs nothing; the next turn's yes runs it once. — since 2026-11-27 (V2-950 C2) · nodes 2.1829 · `nucleo/conversation_host/acts_widget.py::_ask`, `nucleo/request/consent_ask.py::open_for_widget`.
 - **CRIT-C13e · What he authorises is what runs.** The widget's own count of what an act takes (`radius`, read by
@@ -454,11 +459,14 @@ below is the first kind, or it names the mechanism that replaced the second.
  model's own argument (`start_task(class)`, carried at full confidence by `acts_tasks.errand_context`; read by
  `errand.class_of` at the licence, else «none» — the money vocabulary no longer fills it), said once as a `task`
  event; only a CRITICAL class (money leaving, one of his accounts) read SURE (≥ `jev.VETO`) asks before it starts
- (`errand.asks_first`), on its row through the asker, and its question is chosen by the class — a critical class read
+ (`errand.asks_first`), and it is asked IN THE TURN THAT ORDERS IT: the start door decides before launching, parks the
+ errand on its row (`confirm.remember_offer(offered=False)`) and its question — chosen by the class — is that turn's
+ line, said by the gate; his yes relaunches it confirmed, once, and is said as the fixed «under way», his no starts
+ nothing (node 2.1899). A critical class read
  unsure starts, and its exit asks (V2-873, node 2.884; every critical event keeps a door that emits it, node 2.1663).
  A send is asked ONCE, at its exit (`messaging.send_new@<channel>`, with his channel and person rules) — never also at
- birth. — since 2026-11-06 (rewritten 2026-11-21, INI-078 L1) · nodes 2.1614 · `nucleo/acts/errand.py`,
- `nucleo/danger.py`, `nucleo/dispatch/session.py`.
+ birth. — since 2026-11-06 (rewritten 2026-11-21, INI-078 L1; the start's question in its turn 2026-12-04) · nodes 2.1614, 2.1899 · `nucleo/acts/errand.py`,
+ `nucleo/danger.py`, `nucleo/dispatch/session.py`, `nucleo/dispatch/confirm.py`, `nucleo/conversation_host/acts_tasks.py`.
 - **CRIT-C21 · Leaving a messaging group is ONE declared act: found first, asked once, verified by its receipt.**
  `mensajeria:leave_group` (event type `messaging.leave_group`, sensitive; genesis `ask`) leaves each named group and
  removes its chat from his list — it cannot be undone. It leaves, so it is a TASK (CRIT-T2e): its worker finds,
@@ -654,8 +662,11 @@ below is the first kind, or it names the mechanism that replaced the second.
  (`widgets/documento/aloud.py`) hands the voice one paragraph at a time through one door (`voice_mouth.passage`): it never starts over his voice, the
  echo guard compares against the paragraph sounding, and it is never a line of ours (no row in the conversation window). The place moves only when a
  paragraph ends whole; a cut, his voice or a stop ends the reading and keeps the place, and `resume` goes on from there. A new document ends it; with
- no voice session `read` refuses. The act's receipt says `sound`: the reply is written, never spoken over the reading. — since 2026-11-30
- (INI-042 H3) · nodes 4.720, 13.90 · `widgets/documento/aloud.py`, `nucleo/conversation_host/voice_mouth.py`.
+ no voice session `read` refuses. `read.from` is TEXT OF THE DOCUMENT (a section's title, a phrase of the passage) or its one declared value `start`
+ (the beginning); with none the reading goes on from where the sheet is. A `show` whose body is a PART of the document already on the sheet is
+ refused and the sheet stays whole (the way is `goto` or `read`); an outline of its headings alone is a new document. The act's receipt says
+ `sound` and how many `paragraphs` there are to read: the reply is written, never spoken over the reading, and names only what is there. — since 2026-11-30
+ (INI-042 H3; `from` and the part of the sheet 2026-12-04) · nodes 4.720, 13.90 · `widgets/documento/aloud.py`, `nucleo/conversation_host/voice_mouth.py`.
 - **CRIT-K57 · On a phone a loading card is one small quiet ring above the orb.** The loader is a ring in the theme's ink above the dock; the card under
  it is transparent and lets touches through, and no card rule deforms it. — since 2026-11-30 (INI-042 H11) · nodes 4.719.
 - **CRIT-K58 · A group's members are a page, and what is said of them is what is known.** The members face holds ONE page of
@@ -941,8 +952,14 @@ of its ending. The manager keeps the conversation; the row is what both read.
  stored cwd with a re-brief built from the row (`nucleo/cli/worker_api_resume.rebrief`). «How is it going?» is read
  from the row; the worker does not wake. A worker that dies without finishing leaves its place and is resumed by id
  once. A worker is named by its row from birth: the dispatcher stamps the row id and registers the record before its
- first act, and every line about it is keyed by the row, never by the boot-local number. — since 2026-11-05 · nodes
- 2.1012, 2.1014, 2.1030, 2.1111, 2.1356 · `nucleo/circuit/ledger.py`,
+ first act, and every line about it is keyed by the row, never by the boot-local number. A later ROUND of a task (a
+ relay: a new session, a new session id) is still that task: it wears the row's name, never a second one
+ (`dispatch/prepare._row_name`), and works in the row's folder (`workdir.for_task(rec.uid)`, boot-stamped once), so
+ it finds the files the first round wrote; two rows never share a folder. The processes panel shows ONE chip per
+ row: a session that ends relayed keeps its chip lit and the row's next round inherits it; with two relays in the
+ air nothing is adopted and the live board settles it by row. — since 2026-11-05 (a row's rounds 2026-12-03) · nodes
+ 2.1012, 2.1014, 2.1030, 2.1111, 2.1356, 3.255, 4.741 · `nucleo/circuit/ledger.py`, `nucleo/workers/workdir.py`,
+ `frontend/app/core/process-chips.js`,
  `memory/tasks_store.py`.
 - **CRIT-T2a · The playbook is the worker's; checkpoint 1 is held by the harness.** The conversation model routes and
  talks: it never picks a playbook. The worker's brief carries the playbook catalogue (each with its end state) and the
@@ -1600,12 +1617,13 @@ of its ending. The manager keeps the conversation; the row is what both read.
  reaches the sheet as `criteria.excluded` (structured, accumulated by the `criteria` op) and rejects every row that
  names it in its title, subtitle, facts or link; a declared exclusion is never a subject. A criteria change is the
  turn's paraphrase: it adds specs, ceilings and ruled-out words, never a subject read from its capitals. A card on
- screen shows the turn the payload keys of its direct actions (`brief._payload_keys`), so the model composing the op sees `excluded`. A STANDING rule that
+ screen shows the turn the payload keys of its direct actions (`brief._payload_keys`), so the model composing the op sees `excluded`. The `criteria` action's payload DECLARES every field its handler keeps (his must-haves, preferences, what was assumed, the extra data per row, the quality bar, the goal, domain and subjects, how many to look at and how many finalists), so a call the sheet accepts is one its manifest declares — the seed of a brief and a worker's own criteria pass the same contract (node 4.740). A STANDING rule that
  rules something out is shaped once, by the shaping model, into a `rules` row `excluded: [names]` at the `search`
  scope (rows add up; anywhere else it stays a note); the sheet's door reads the rules active on its path on every
  present, append and recheck — a rule from an earlier session reaches a clean search, the sheet on screen meets it
  when written — and its rejected rows say «your rule: …». No negation verb is added to a word table for this.
- — since 2026-11-02 · nodes 12.835, 12.838 · `search/category.py`, `widgets/results/category_gate.py`,
+ — since 2026-11-02 (the declared payload 2026-12-03) · nodes 12.835, 12.838, 4.740 · `search/category.py`, `widgets/results/category_gate.py`,
+ `widgets/results/manifest.json`,
  `rules/shape.py`, `widgets/brief.py`.
 
 - **CRIT-S9 · A row's identity is its page, and an amount is a number that ends in a digit.** Two rows are the same

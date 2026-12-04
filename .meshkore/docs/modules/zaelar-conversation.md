@@ -153,7 +153,13 @@ the model's `task_say(#n)`. A message is a worker's task like any act that leave
 named without fields and opened with his words): nothing leaves before his yes to the exit door's one question, and
 that yes is decided at the question's answer door alone — the model hands his words over and acknowledges, no more; a
 yes longer than the declared answer decides only when his words start with it AND the model's `is: yes` on `task_say`
-agrees (`consent_ask.vouched_yes`: a veto, never a yes-maker). An act a card refuses asking for what it lacks ends the
+agrees (`consent_ask.vouched_yes`: a veto, never a yes-maker). Words that are not his yes to a one-step act of ours
+(an inline consent row no worker stands behind) close its question as not confirmed and hand the act back in the
+receipt (`not_done`), so the same run acts on what he said (`consent_ask.unconfirmed`); a row with a reader of its own
+— an errand's start, a worker's, an act that leaves — keeps its question. An errand whose class asks before it starts
+is asked in the run that orders it: `start_task` parks it on its row and returns the question as that run's line
+(`says: door`), his yes relaunches it once and is said as under way. A bare yes or no of his while a task waits on a
+question starts nothing (`no_task`): it is an answer, handed over with `task_say`. An act a card refuses asking for what it lacks ends the
 run on the card's own question, said as it is — only its own sentence (`says: door` on the receipt); a reason written
 for the model is the model's to tell. What leaves goes by a declared lane (`connectors/exit.LANES`: his hand on a card, a task's
 worker's act, an errand's mandate, a calendar invitation); an order by no declared lane is held. His words of every answered batch are filed by the

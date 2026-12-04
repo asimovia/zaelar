@@ -519,7 +519,7 @@ every live worker session and every row waiting on his answer) is the model's nu
 process N only by the model's `task_say(#n)` (`switchboard/act.deliver`, as he said them and unread). The model only
 points and acknowledges: what a question held is decided at its answer door alone (`nucleo/cli/worker_api_answer.py`:
 the screen's pick, or a reply that IS one of its two declared answers while it is the last question he was told and
-its row is inside its deadline); any other words resume the worker that asked, which reads them. A question holds only the act it was asked for, and a question the pulse relays by
+its row is inside its deadline); any other words resume the worker that asked, which reads them — and on a one-step act of ours, which has no worker, they close its question as not confirmed and the act goes back to the model in the receipt (`consent_ask.unconfirmed`). A question holds only the act it was asked for, and a question the pulse relays by
 voice is marked `said` on its durable entry. The worker's process ENDS after asking; the answer resumes THAT session by
 id in its stored cwd, re-briefed from the row (`nucleo/cli/worker_api_resume.py`). An answer about an act that leaves
 and needs composing hands the row to one Brain Worker with the `message` playbook (`nucleo/request/answered_task.py`).
