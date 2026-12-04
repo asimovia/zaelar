@@ -780,9 +780,6 @@ DOMAINS: list[dict] = [
         # copiaba el de las notas. 8 de 40 rondas US, tres de ellas contestando entero en castellano.
         # V2-454 — «dilo la PRIMERA vez y ofrece pararla»: el modelo no puede saber si es la primera, así que
         # la oferta se repetía turno tras turno. 49 de 334 rondas, con el operador ya habiendo contestado.
-        {"id": "4.80", "title": "La oferta de PARAR se hace una vez — el hecho se queda",
-            "ch": UNIT,
-            "paths": ["tests/browser/unit/navegador/test_one_gate_in_front_of_an_irreversible_click.py"]},
         {"id": "4.79", "title": "Las filas de la hoja viajan aunque NO haya navegador",
             "ch": UNIT,
             "paths": ["tests/browser/unit/navegador/test_las_filas_viajan_aunque_no_haya_navegador.py"]},
@@ -3943,8 +3940,6 @@ DOMAINS: list[dict] = [
         {"id": "2.536", "title": "The asleep-chain reason («out of quota, back at HH:MM») is in the session's language, never a Spanish literal in an English round",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_an_asleep_chain_says_it_in_his_language.py"]},
         # rental-car-automatic-airport (2026-10-11): hard criteria, the repeated tail, the datum ask
-        {"id": "2.540", "title": 'A form that needs HIS data asks for the datum once, whole and in his language — never an OK to click through the consent door (rental-car EN: three «needs your OK to click «Para rellenar este formulario me falta t»»)',
-            "ch": UNIT, "paths": ['tests/browser/unit/navegador/test_a_form_needing_his_data_asks_for_the_datum_once.py']},
         {"id": "2.541", "title": 'A bare answer reaches the memory distiller WITH the question it answers — «where are you based?» → «San Francisco» is not a trip, and both distiller calls of the ingest read the framed turn',
             "ch": UNIT, "paths": ['tests/memory/unit/test_a_bare_answer_reaches_the_distiller_with_its_question.py']},
         {"id": "2.543", "title": "Each HARD requirement of his is a column every row carries (yes · no · «?») through every door of the results sheet; a row sent again carries what was verified; a list errand's worker is told to declare them",
@@ -3987,10 +3982,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/browser/unit/results/test_the_sheet_door_files_off_route_rows.py']},
         {"id": "2.653", "title": "A route's places and a date abbreviation are not subjects: the injected «dates Nov 6-8… (NYC-Rome)» moved all twelve fare rows — the €653 one he had been told — to Rejected (find-direct-flight-budget EN); a proper name is still one",
             "ch": UNIT, "paths": ['tests/browser/unit/results/test_a_route_and_a_date_are_not_subjects.py']},
-        {"id": "2.654", "title": "A «Comprar» click on a sheet errand where he only ASKED about rows goes back to the worker with what to do instead, and he is not asked (things-to-do-nearby-weekend ES ended on the Buy ping in place of the jazz price)",
-            "ch": UNIT, "paths": ['tests/browser/unit/navegador/test_a_buy_click_he_never_ordered_goes_back_to_the_worker.py']},
-        {"id": "2.655", "title": "A «Buy» click still asks him whenever he may have ordered it: a chosen row, an order that names the row, no sheet, an unreadable page, or any word of his after a hold",
-            "ch": UNIT, "paths": ['tests/browser/unit/navegador/test_a_buy_he_may_have_ordered_still_asks_him.py']},
         # hard filters at the sheet's door (2026-10-14): rows above his ceiling, rows in another city
         {"id": "2.668", "title": "A price ceiling is read only where he BOUNDED a price («menos de / hasta / no más de / under / up to», a refused «por encima de X»), the last he said wins, his words before the sheet's; «50.000 km», «27 pulgadas», «100 reviews» are no ceiling (search-buy-laptop ES)",
             "ch": UNIT, "paths": ['tests/search/unit/test_a_stated_ceiling_is_read_where_he_bounded_a_price.py']},
@@ -4056,8 +4047,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/agent_headless/unit/workers/test_a_worker_sends_to_whom_he_named_without_asking.py']},
         {"id": "2.612", "title": "A worker never adds to his directory a business he did not name — `add_contact` declares `on_his_behalf`, and `rows.put` over contacts is the same act; one he named is saved without asking",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/workers/test_a_worker_never_adds_a_contact_he_did_not_name.py']},
-        {"id": "2.614", "title": "A browser form that sends his details (two of name/email/phone) goes only to a site his words named; any other asks through the click gate's yes/no door — a search box is not his identity",
-            "ch": UNIT, "paths": ['tests/browser/unit/navegador/test_a_form_with_his_details_goes_only_to_a_site_he_named.py']},
         {"id": "2.615", "title": "A sandbox never reaches his messaging accounts: WhatsApp/Telegram sessions inside the throwaway workspace, its own WA bridge port (his live bridge on :3111 was reusable), every messaging connector off",
             "ch": UNIT, "paths": ['tests/platform/tests/test_a_sandbox_never_reaches_his_messaging_accounts.py']},
         {"id": "2.819", "title": "A voice sandbox never reaches his LiveKit: its engine points at a loopback LiveKit server of its own (never :7880, where it would be a second worker for his sessions), with no engine id",
@@ -4185,8 +4174,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/memory/unit/test_a_past_errand_named_by_its_own_word_is_reopened.py']},
         {"id": "2.639", "title": "His own sentence names the errand when the model's `reopen_task` query («piso») paraphrased the name out — `resolve(heard=)`, `voice_turn(query, heard)`, and the voice lane passes the operator's text",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/flash/test_his_own_sentence_names_the_errand_the_query_lost.py']},
-        {"id": "2.647", "title": "A click the browser gate stops is asked about in HIS language with the reason whole — «Task t1 needs your OK to click «Reload — el destino es una página de com»» reached an English session (find-direct-flight-budget EN): the gate's reasons are the session language's (`click_reason`), the label is clipped on a word and the reason travels apart",
-            "ch": UNIT, "paths": ['tests/browser/unit/navegador/test_a_click_ok_is_asked_in_his_language_and_whole.py']},
         {"id": "2.631", "title": "A correction in the MODEL's words (an injection, a folded escalation) joins the sheet as context, never his ask: its capitalised names are no subject — «(Hostel Trotamundos, …)» rejected every real four-star hotel and «(Wallapop, Milanuncios…)» eight guitars (hotel-under-15-days ES, search-buy-guitar ES)",
             "ch": UNIT, "paths": ['tests/search/unit/test_our_relay_of_a_correction_is_never_his_subject.py']},
         {"id": "2.632", "title": "A word he rules out rejects the row in its singular, its plural and its ES/EN twin, in the first request or a correction — «no hostales ni albergues» left «Hostel Ikigai», «Urban Cube Hostel» as candidates (hotel-under-15-days ES); a word he asked for is never read as ruled out",
@@ -4724,9 +4711,9 @@ DOMAINS: list[dict] = [
         # escribía en la tarea y nada la sacaba de ahí, y `waiting_id()` no tenía ni un llamador en producción,
         # así que el «sí» del operador tampoco tenía dónde aterrizar. Este nodo cubre las dos mitades: que la
         # pregunta llega al estado que lee el cerebro, y que la respuesta vuelve al clic que está esperando.
-        {"id": "4.21", "title": "El confirm-gate PREGUNTA a alguien, y su «sí» vuelve al clic parado",
+        {"id": "4.21", "title": "A browser act that commits him is stopped by what it IS — the browser returns the act's facts, the decision model reads them among the declared types, only a proven step runs — decided by the one consent rule and asked by its worker, resumed with his answer; the browser never waits for him nor speaks to him",
             "ch": UNIT,
-            "paths": ["tests/browser/unit/navegador/test_the_confirm_gate_asks_someone.py"]},
+            "paths": ["tests/browser/unit/navegador/test_a_commit_in_the_browser_is_declared_and_asked_by_its_worker.py"]},
         # V2-215 — la OTRA mitad de 4.21, y la que faltaba: 4.21 cubre que la pregunta llegue al estado que el
         # cerebro lee CUANDO le preguntan cómo va. Esto cubre que el muro y la pregunta lleguen a la conversación
         # SIN que nadie pregunte. Medido con brain-notes=0 en dos rondas mientras la tarea llevaba `wall` y
@@ -5039,9 +5026,6 @@ DOMAINS: list[dict] = [
         {"id": "4.48", "title": "Un importe dentro de la PROSA del enlace no es un precio (y la app real no "
                                 "pierde el suyo)",
             "ch": UNIT, "paths": ["tests/browser/unit/navegador/test_an_amount_in_the_prose_is_not_a_price.py"]},
-        {"id": "4.244", "title": "A pay button outside a form still asks: a role=button on a checkout path, in German, "
-                                "French and Spanish cart words; a Spanish BROWSE section («comprar») is not a checkout",
-            "ch": UNIT, "paths": ["tests/browser/unit/navegador/test_a_pay_button_outside_a_form_still_asks.py"]},
         {"id": "4.245", "title": "The agenda's reference hints (read back after an edit) speak the agent's language — an "
                                 "English agent said «(cita … · todos los miércoles hasta el …)» live",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_the_index_speaks_the_agents_language.py"]},
@@ -6610,9 +6594,9 @@ DOMAINS: list[dict] = [
         {"id": "3.181", "title": "A turn the gate discarded leaves no words behind in the speech engine (2026-11-06): the session installs its «clear the uncommitted user turn» beside the input door and uninstalls it on close, every early exit of the gate (`_release_acc_trace_if_fresh`) asks `mic_input.discard_pending_turn()`, a clearer that raises never stops the gate — measured: an ambient line the tap parked on came back 15 s later as a new turn behind the agent's own question",
             "ch": UNIT, "paths": ["tests/voice/unit/test_a_discarded_turn_leaves_no_words_behind.py"]},
         {"id": "2.1301", "title": "One identity per task (V2-852 T03, I1): a line about a worker's step (a browser tab's OK) is "
-                                  "named by the ROW's title and keyed by its uid, never the step's own number; while a step "
-                                  "waits for his OK the stop verdict offers `decline_step`, and a sure one answers that step NO "
-                                  "and cancels no row; his words resolve against ROWS (uid, the row's own number, its title), never a worker's number",
+                                  "named by the ROW's title and keyed by its uid, never the step's own number; a step never "
+                                  "waits for his OK by itself (an act that needs his yes goes back to its worker); "
+                                  "his words resolve against ROWS (uid, the row's own number, its title), never a worker's number",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_a_stop_names_the_row_and_a_step_is_its_own.py"]},
         {"id": "2.1450", "title": "One app per task (V2-852 T11, I1/I7): a task is named by its row whatever numbering signs the show (worker:<n> = task_uid(n), a confirmation parked under its number too), so its own first show is its own; an app a LIVE task owns is refused at the canvas door to another task (`non-owner`); an ended task's app is taken over by the next task of the widget, never refused; his hands, the turn and the lifecycle are never refused by the rule; a cancelled task's empty app closes with it, an app with rows, a finished task's and one another live task holds stay",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_one_card_per_task.py"]},
@@ -6647,8 +6631,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_the_deliverable_sheet_declares_what_the_end_state_reads.py"]},
         {"id": "2.1351", "title": "«Met» only when the row ends (V2-852 T10, I2): a worker row's end state is attested once at its ending, never by the pulse mid-run; an unreadable clause is dropped, never rewritten into a card's state; the end state the worker states at checkpoint 1 becomes the row's (tries kept); an unmet spec is said when what is missing changes",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_met_only_when_the_row_ends.py"]},
-        {"id": "2.1352", "title": "A browser click that sends nothing never asks (V2-852 T08, I5): a chip removal, «clear all», paging and navigating run — a button's label counts only on a click that sends a form's data; a payment/password form, a checkout page and an identity submit after stranger pages still ask",
-            "ch": UNIT, "paths": ["tests/browser/unit/navegador/test_a_click_that_sends_nothing_never_asks.py"]},
         {"id": "2.1353", "title": "A question reaches him once, and never after he answered it (V2-852 T09, I4): a notice's identity for a question is its ask_id whatever door words it; the pulse relays with it; an owed question whose ask closed is never pushed nor painted later",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_question_reaches_him_once.py"]},
         {"id": "2.1354", "title": "His cancel button ends THAT row (V2-852 T07, R2): POST /api/tasks/<row or session id>/cancel tells its live workers to stop, settles the row cancelled once (task_state by settle), says one line, answers {ok, task_id, state}; a wait with no worker ends too; unknown 404, already ended 409 and silent",

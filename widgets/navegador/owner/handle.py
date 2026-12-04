@@ -115,9 +115,6 @@ async def handle(action: str, payload: dict) -> None:
         await _o._auth_done(str(payload.get("task_id") or ""))
     elif action == "cancel_task":
         await _o._close_task(str(payload.get("task_id") or ""))
-    elif action == "answer_task":
-        from widgets.navegador import tasks
-        tasks.answer(str(payload.get("task_id") or ""), str(payload.get("text") or ""))
     else:
         logger.debug(f"navegador: orden desconocida {action!r}")
 

@@ -19,8 +19,8 @@ La única diferencia con el flujo viejo es QUIÉN planifica: antes Hermes (`_her
 resultado real por `proactive`+`[SISTEMA]` cuando termina. Por eso este agente devuelve `deliver=False`: la tarea
 es async y su app/owner entrega el desenlace; aquí solo confirmamos que arrancó.
 
-El confirm-gate de acciones irreversibles NO se aplica al OBJETIVO (un "buscar y comprar" debe poder empezar a
-navegar): lo aplica el owner por-acción, justo antes del clic de compra/pago (`owner.py::_DANGER_RE`).
+An act that commits him is declared by whoever drives the tab and decided at the browser's one door
+(`widgets/navegador/click_gate.py`); this pilot has no task row, so a commit it declares is refused.
 """
 from __future__ import annotations
 

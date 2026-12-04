@@ -1,4 +1,4 @@
-"""What a task tells the operator and hears back: a wall it hit, the page it is on, a question and its answer.
+"""What a task tells the operator: a wall it hit and the page it is on.
 The registry's state and every name are read through the package (`_f.<name>`), so a patch on `tasks` governs
 every call.
 """
@@ -109,74 +109,3 @@ def update_view(task_id: str, url: str = "", page_title: str = "", shot_rev: int
     _f._notify(task_id)
     if struck:
         _f._announce_wall(task_id, struck)
-
-
-def ask(task_id: str, question: str) -> None:
-    """The task needs data from the operator → needs_input status + question (appears in its feed and by voice)."""
-    with _f._lock:
-        t = _f._tasks.get(task_id)
-        if not t:
-            return
-        t["question"] = str(question or "").strip()
-        t["answer"] = ""
-        t["status"] = "needs_input"
-    _goal = row_of(task_id)["title"]                     # the ROW's name, never the tab's (V2-852 T03)
-    _f.add_event(task_id, f"❓ {question}")
-    # A QUESTION NOBODY IS ASKED IS NOT A QUESTION: the way OUT for the gate's question (V2-202 gave the answer its
-    # way back in, `answer_from_turn`); otherwise the gate waits on a person who does not know he is awaited.
-    try:
-        from nucleo.events import task_event      # the question, said once out of turn (V2-851 F4)
-        task_event.told(f"«{_goal[:70]}» is stopped waiting for his OK: {str(question or '')[:140]}",
-                        key=f"nav:{task_id}:ask:{abs(hash(str(question))) % 10**8}", goal=_goal, ask=True)
-    except Exception as e:  # noqa: BLE001
-        from loguru import logger
-        logger.debug(f"navegador: the question not told — {e!r}")
-
-
-def answer(task_id: str, text: str) -> None:
-    """The operator answered this task's question → the loop will pick it up (`answer` poll)."""
-    with _f._lock:
-        t = _f._tasks.get(task_id)
-        if not t:
-            return
-        t["answer"] = str(text or "").strip()
-        t["question"] = ""
-        if t["status"] == "needs_input":
-            t["status"] = "working"
-    _f.add_event(task_id, f"↩︎ respuesta: {text}")
-
-
-def answer_from_turn(text: str) -> dict | None:
-    """The operator's yes/no IN THE CONVERSATION answers the task parked at the confirm-gate. None if there was
-    nothing waiting or the turn was not an answer.
-
-    V2-202 — a confirm-gate hit during a voice/text errand needs a route back besides the card's button. The
-    decision lives HERE with the state it resolves (like `dispatch.confirm.rerun_start` with the row it reads): both
-    channels call this one function (V2-153). Read as every waiting question is: a reply that IS one of the two declared
-    answers in his language (`consent_ask.declared_answer`, V2-878 §4b) — never a word table, never a model.
-    """
-    tid = _f.waiting_id()
-    if not tid:
-        return None
-    # ⚠️ `needs_input` does NOT mean «there is a question»: the LOGIN handoff and the tasks it PAUSES set it too, with
-    # no question — an «okay» in an unrelated turn must not answer a gate nobody opened. The question is the only
-    # thing distinguishing «waiting for your answer» from «waiting for you to act in another window».
-    if not (_f.get(tid) or {}).get("question"):
-        return None
-    from nucleo.request import consent_ask as _ca
-    verdict = _ca.declared_answer(text or "")
-    if not verdict:
-        return None
-    _f.answer(tid, text or "")
-    return {"task_id": tid, "ok": verdict == "yes"}
-
-
-def take_answer(task_id: str) -> str:
-    """The loop consumes the pending answer (once only)."""
-    with _f._lock:
-        t = _f._tasks.get(task_id)
-        if not t:
-            return ""
-        ans = t.get("answer") or ""
-        t["answer"] = ""
-        return ans

@@ -321,8 +321,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  (`asker.title_of`) — never a raw id, never «a process» (V2-886 D5). —
  nodes 2.730, 2.1691 · `nucleo/acts/message.py` (`asked_if_leaving`), `widgets/messages/outbound/`,
  `nucleo/request/consent_ask.py::declared_answer`.
-- **CRIT-C6 · An action does not manufacture permission for its own side effects**; the confirm gate asks
- SOMEONE, and its «yes» returns to the click it stopped. — since 2026-09-18 · nodes 4.21.
+- **CRIT-C6 · An action does not manufacture permission for its own side effects**; an act that
+ needs his yes is asked by the worker that drives it, on its row, and his answer resumes that worker (the browser no
+ longer asks by itself, 2026-12-03). — since 2026-09-18 · nodes 4.21.
 - **CRIT-C7 · A transactional op never enters the task list** (deleting an item, sending a message); the list is
  for work that takes time and that he may come back to; its row ends only through `circuit.settle`. — since
  2026-09-21 · nodes 3.82, 2.1013, 7.91.
@@ -343,9 +344,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  moves `ask_at`. An act that leaves and runs FAST by its manifest still stops on his `ask`/`never`. An errand
  replies only inside its mandate (`may: message`, its channels) — outside it the reply is a held draft row, inside it
  his channel rule still stops it. A held cluster send is one pending row; voice, chat and the Clusters tab resolve it
- through the same reader. A page that cannot be read keeps asking; the agenda's invitation is decided once, at the
+ through the same reader. A browser act asks nothing by itself (CRIT-C8b); the agenda's invitation is decided once, at the
  door. — since 2026-10-26 · nodes 2.808, 2.806 · `nucleo/consent.py::decide_act`, `nucleo/errands/mandate.py`,
- `connectors/meshkore/send_gate.py`, `widgets/navegador/click_gate.py::consent_verdict`. A worker's
+ `connectors/meshkore/send_gate.py`, `widgets/navegador/click_gate.py::may_act`. A worker's
  `mesh serve` (the request to an agent that serves it) is a query to a provider, not a message: outbound scan, his
  `errand.mesh_serve` rule (never refuses, ask asks), then the taint on what leaves (asked after untrusted reads when
  the scan redacted something of his, unless a mandate names `mesh`); every outcome is a `consequence` event on door `mesh.serve` (V2-852 T14 · nodes 2.1400 ·
@@ -353,11 +354,18 @@ below is the first kind, or it names the mechanism that replaced the second.
 - **CRIT-C8 · A search is never gated as a charge.** No word table reads his request for money: an errand's class is
  the model's verdict (CRIT-C14) and the pay click is where money stops. The core guard reads whole words only. —
  since 2026-09-30 · nodes 3.29 · `nucleo/protected_core.py`.
-- **CRIT-C8b · A browser click that sends nothing never asks.** The click gate judges what the click DOES: a payment
- or password form, a checkout page, a submit that hands his identity to a site (and, while the worker is tainted, a
- submit that leaves) ask; a button's label counts only on a click that sends a form's data (in a form whose method
- is not `get`; unread counts as sending). Removing a filter chip, clearing filters, paging and
- navigating run, tainted worker or not. — since 2026-11-05 · nodes 2.1352 · `widgets/navegador/click_gate.py`.
+- **CRIT-C8b · A browser act that commits him is stopped by what it IS, never by a word table and never by its
+ worker's word alone.** Before an act that can send (a click, an Enter, a `--submit`) the browser returns the FACTS of
+ what it is about — the element, its form and where it sends, the page — and the decision model reads them among the
+ vocabulary's declared types and «a step of the browsing» (`nucleo/jev.decide`); only a proven step runs as a step, an
+ unsure reading is the stricter commit, a plain link is not read at all. The worker may declare the act up front
+ (`--commits web.commit | payment.authorize`). The one consent rule decides a commit with his rules; when it asks, a
+ sentence of his on the task's row that the call cites is his yes, else the act goes back to the worker at once,
+ who asks him one question and is resumed with his answer. When nobody could read the act it goes back to be declared
+ in so many words. What each act is (`consent.web_acts`), the policy of each type and the level that asks even
+ with a clear order are the genesis's; a type at or above that level (money) takes his yes only as what he said AFTER
+ he was asked about that very act. The browser never waits for him and never speaks to him. — since 2026-12-03 · nodes 4.21 ·
+ `widgets/navegador/click_gate.py`.
 - **CRIT-C11 · One vocabulary of events.** What arrives and what leaves is an event type `<family>.<act>` declared ONCE
  (`nucleo/events/vocabulary.py`), its channel and subject on the instance. The topics a rule subscribes to, the scopes a
  rule may name, the grants a mandate holds, the level a leaving class asks at when the caller measured none and the

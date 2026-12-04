@@ -81,16 +81,3 @@ def test_the_goal_a_report_declares_needs_the_owners_token(monkeypatch):
     assert goals == []
     asyncio.run(agent_api.agent_report(tid="r1", token="tok", done_when=dw, **bare))
     assert goals == ["r1"]
-
-
-def test_a_submit_that_leaves_after_reading_pages_is_asked(monkeypatch):
-    from nucleo import dispatch
-    from widgets.navegador import click_gate
-    rec = SimpleNamespace(task_id="b1", playbook_chosen="errand", uid="", mandate={})
-    monkeypatch.setattr(dispatch, "record_by_nav_task", lambda _t: rec)
-    sig = {"isSubmit": True, "pageUrl": "https://www.casalucio.es/reservas"}
-    assert click_gate._tainted_submit("nav-b1", sig) == ""
-    taint.mark(rec, "browser")
-    assert "casalucio" in click_gate._tainted_submit("nav-b1", sig)
-    rec.mandate = {"may": ["browser"]}
-    assert click_gate._tainted_submit("nav-b1", sig) == ""

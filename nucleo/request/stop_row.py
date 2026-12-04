@@ -1,53 +1,14 @@
 """nucleo/request/stop_row.py — a stop told by the ROW, never by the model's account of it (V2-852 T03/T04/T05).
 
-Three facts of one stop, beside the verdict that decides it (`stop.py`): which thing it stops (a STEP parked on his OK is
-not its task: `parked_step`, `decline_step`), what the turn may say about it (only what its door did: `in_play`,
-`say_the_row`), and why the row ended (his words of the stopping turn on the record: `stopped_by_his_turn`).
+Two facts of one stop, beside the verdict that decides it (`stop.py`): what the turn may say about it (only what its
+door did: `in_play`, `say_the_row`), and why the row ended (his words of the stopping turn on the record:
+`stopped_by_his_turn`).
 """
 from __future__ import annotations
 
 import re as _re
 
 from loguru import logger
-
-
-DECLINE_STEP = "decline_step"
-STEP_CHOICE = "he refuses or cancels only the STEP the task is waiting for his OK on; the task itself goes on"
-
-#: Offered only while a step of a running task is parked on his OK (`parked_step`): with none, it names nothing.
-_STEP_INSTRUCTIONS = ("Answer 'decline_step' when what he refuses, cancels or closes is that STEP and not the task: the "
-                      "task goes on without it.")
-
-
-def parked_step() -> dict | None:
-    """V2-852 T03 — a STEP of a running task waiting for his OK: `{"step", "question", "task", "uid"}`, or None.
-
-    One identity per task: a worker drives tools whose own registries number their steps (a browser tab is «2»). A
-    stop said while such a step waits may be about the step — the question then offers that reading, and the stop
-    of a step declines the step, never the row (`repair`). Only a step a LIVE row owns counts: a tab he drives
-    himself is his own task. Never raises."""
-    try:
-        from widgets.navegador import tasks as _nav
-        step = _nav.waiting_id()
-        q = str(((_nav.get(step) or {}).get("question") or "")).strip() if step else ""
-        if not q:
-            return None
-        row = _nav.row_of(step)
-        return {"step": step, "question": q, "task": row["title"], "uid": row["uid"]} if row.get("uid") else None
-    except Exception as e:  # noqa: BLE001
-        return logger.debug(f"stop_decision: parked step unreadable: {e!r}") or None
-
-
-def decline_step(step: dict, acted: dict | None = None) -> bool:
-    """The stop of a STEP: its question is answered NO and the row runs on. True when the answer reached it."""
-    try:
-        from widgets.navegador import tasks as _nav
-        _nav.answer(str(step["step"]), "no")
-        if acted is not None:
-            acted["declined_step"] = str(step["step"])
-        return True
-    except Exception as e:  # noqa: BLE001
-        return logger.debug(f"stop_decision: the step could not be declined: {e!r}") or False
 
 
 # ── V2-852 T05 · an ending carries its cause, so «why did it end» is read, never recalled ──────────────────

@@ -18,8 +18,7 @@ from nucleo import consent
 from widgets import store as wstore
 from tests.outbound_lane import his_hand  # noqa: F401,E402 — these tests run the card's own acts, as his hand
 
-BOOKING = {"name": "Continue", "role": "button", "isSubmit": True, "inForm": True,
-           "pageUrl": "https://tables.example.com/booking/confirm", "targetUrl": "", "signals": ""}
+BOOKING = {"commits": "web.commit"}       # what the tab's driver declares about the click that books
 
 
 @pytest.fixture(autouse=True)
@@ -66,8 +65,7 @@ def _cluster():
 
 
 def _booking():
-    from widgets.navegador import click_gate
-    return click_gate.consent_verdict(BOOKING)
+    return consent.decide_act(BOOKING["commits"])        # the rule the browser's door reads (`click_gate.may_act`)
 
 
 def _drafts():
@@ -102,13 +100,14 @@ def test_an_email_a_whatsapp_a_cluster_message_and_a_booking_submit_share_one_de
     assert _asks(_cluster()), "a rule for bookings never reaches a message"
 
 
-def test_a_payment_click_stays_its_own_class_and_an_unreadable_page_keeps_asking():
+def test_a_payment_click_stays_its_own_class_and_an_undeclared_type_never_runs():
     from widgets.navegador import click_gate
     consent.set_class("web.commit", "allow")
-    pay = dict(BOOKING, signals="cc-number cc-csc")
-    assert _asks(click_gate.consent_verdict(pay)), "allowing bookings does not allow money to move"
-    assert click_gate.consent_verdict(None) is None and click_gate.decide(None)[0], \
-        "a page nobody can read has no class to look up: it asks whatever his rules say"
+    assert asyncio.run(click_gate.may_act("t1", BOOKING)) == (True, "")
+    ok, why = asyncio.run(click_gate.may_act("t1", {"commits": "payment.authorize"}))
+    assert not ok and "payment.authorize" in why, "allowing bookings does not allow money to move"
+    ok, why = asyncio.run(click_gate.may_act("t1", {"commits": "anything.else"}))
+    assert not ok and "web.commit" in why, "a type the vocabulary does not declare is refused, with the ones it takes"
 
 
 # ── a spoken rule names ONE channel ──────────────────────────────────────────────────────────────────────
@@ -298,25 +297,14 @@ def test_the_disarm_an_invitation_that_gates_itself_asks_twice(monkeypatch):
     assert not res["ok"] and outbox == [] and reads, "the mutation did not take"
 
 
-def test_a_workers_booking_click_asks_by_default_and_his_rule_decides_it():
-    """The gate is WIRED where the worker's mouse goes (`click_gate.may_act`): the class decides, his rule wins."""
+def test_a_workers_booking_click_goes_back_to_it_by_default_and_his_rule_decides_it():
+    """The door is WIRED where the worker's mouse goes (`click_gate.may_act`): the declared type decides, his rule
+    wins, and nothing waits for him or speaks to him — the act goes back to the worker, who asks."""
     from widgets.navegador import click_gate
-
-    class _Handle:
-        async def evaluate(self, js):
-            return dict(BOOKING)
-    asked = []
-
-    async def _confirm(q):
-        asked.append(q)
-        return False
-
-    def _click():
-        return asyncio.run(click_gate.may_act(None, _Handle(), confirm=_confirm, task_id="t1"))
-    ok, _why = _click()
-    assert not ok and len(asked) == 1, "a booking submit asks by default, as it always did"
+    ok, why = asyncio.run(click_gate.may_act("t1", BOOKING))
+    assert not ok and "needs his yes" in why, "a booking the worker declares is not run on the engine's own say"
     consent.set_class("web.commit", "allow")
-    assert _click() == (True, "") and len(asked) == 1, "his «no confirmation for bookings» lets it through"
+    assert asyncio.run(click_gate.may_act("t1", BOOKING)) == (True, ""), "his «no confirmation for bookings» lets it through"
     consent.set_class("web.commit", "never")
-    ok, why = _click()
-    assert not ok and len(asked) == 1 and "regla" in why, "his «never» refuses without asking"
+    ok, why = asyncio.run(click_gate.may_act("t1", BOOKING))
+    assert not ok and "forbids" in why, "his «never» refuses"

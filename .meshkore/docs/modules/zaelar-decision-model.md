@@ -70,6 +70,7 @@ one the chooser had narrowed.
 | task recall | `nucleo/errands/task_recall.py` → `select_many_status` | narrows with a lexical index FIRST |
 | a results sheet brought back | `widgets/results/rehydrate.py` → `select_many` | the same chooser over the sheets |
 | a Brain Worker | `worker_bridge decide @file.json` → `/api/worker/act` | ONE allowed action, behind the task token |
+| the browser's door | `widgets/navegador/click_gate.py` → `decide` (in a thread) | what an act on a page IS, among the vocabulary's web types and «a step», over the page's facts; the consent rule decides after |
 
 A worker is a subprocess: it reaches the engine only through that endpoint, which already carries
 the authentication, the policy and the piggyback. The payload goes by FILE, like every other payload

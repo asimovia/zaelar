@@ -103,9 +103,16 @@ def available() -> bool:
 
 # Action vocabulary the model can emit through function-calling: reliable and language-agnostic, like duo
 # escalation. The backend resolves refs against the snapshot from the SAME step.
+#: An act that commits the user says so (`widgets/navegador/click_gate.py`): this pilot drives a tab of no task, so a
+#: commit it declares is refused there — it finds and shows, it never books, orders or pays.
+_COMMITS = {"type": "string", "enum": ["web.commit", "payment.authorize"],
+            "description": "pon web.commit si este clic cierra una reserva, un pedido o un alta; payment.authorize "
+                           "si mueve dinero. Buscar, filtrar o abrir una ficha no lleva nada"}
+
 _TOOLS = [
     {"type": "function", "function": {"name": "click", "description": "Haz clic en el elemento con esa ref del snapshot",
-        "parameters": {"type": "object", "properties": {"ref": {"type": "integer"}}, "required": ["ref"]}}},
+        "parameters": {"type": "object", "properties": {"ref": {"type": "integer"}, "commits": _COMMITS},
+                       "required": ["ref"]}}},
     {"type": "function", "function": {"name": "type", "description": "Escribe texto en el campo con esa ref (lo enfoca antes)",
         "parameters": {"type": "object", "properties": {"ref": {"type": "integer"}, "text": {"type": "string"},
             "submit": {"type": "boolean", "description": "pulsar Enter al terminar"}}, "required": ["ref", "text"]}}},
@@ -174,8 +181,8 @@ _VISION_SYSTEM = (
 # VISION MODE actions: coordinates, not refs. The backend (owner.agent_act) executes them with human-like mouse.
 _VISION_TOOLS = [
     {"type": "function", "function": {"name": "click_at", "description": "Clic en las coordenadas (x,y) de la captura",
-        "parameters": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}},
-            "required": ["x", "y"]}}},
+        "parameters": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"},
+                                                        "commits": _COMMITS}, "required": ["x", "y"]}}},
     {"type": "function", "function": {"name": "type_at", "description": "Clic en (x,y), escribe texto y opcionalmente Enter",
         "parameters": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"},
             "text": {"type": "string"}, "submit": {"type": "boolean"}}, "required": ["x", "y", "text"]}}},

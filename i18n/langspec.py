@@ -285,20 +285,6 @@ class LangSpec:
     # shape the prose ratchet could not see until it learned to join an f-string back together.
     login_left_halfway: str = ("")
     login_already_in: str = ""
-    click_needs_ok: str = ""
-    # …and with the gate's reason apart and whole: «Reload — el destino es una página de com» was read to an
-    # English session, in Spanish and cut mid-word (find-direct-flight-budget EN, 2026-10-14; click_reason.py).
-    click_needs_ok_why: str = ""
-    nav_click_card_question: str = ""
-    nav_click_this_action: str = ""
-    nav_click_why_unreadable: str = ""
-    nav_click_why_button: str = ""
-    nav_click_why_secret: str = ""
-    nav_click_why_payment: str = ""
-    nav_click_why_checkout: str = ""
-    # A form that wants HIS data is a question for the DATUM, never a yes/no to click (widgets/navegador/form_facts.py).
-    form_needs_facts: str = ""
-    form_fact_names: tuple = ()
     # A restart caught a widget half-built — `widgets/server_api.py`.
     widget_build_resumed: str = ""
     data_ack: str = ""       # short "done" when a widget data-op ran with no spoken content of its own (V2-026)
@@ -347,7 +333,6 @@ class LangSpec:
     worker_confirm_tainted: str = ""
     # V2-851 F2 §6 — a worker proposes a standing rule; it is written only on his yes (`nucleo/workers/rules_bridge.py`).
     worker_confirm_rule: str = ""
-    nav_form_on_behalf: str = ""
     # V2-776 D2 — said by the pulse when a worker goes SILENT (no event at all for STUCK_SECS). The stall
     # watchdog stops it a couple of minutes later and it is restarted ONCE (`workers/relay.restart_stalled`).
     worker_stuck: str = ("")

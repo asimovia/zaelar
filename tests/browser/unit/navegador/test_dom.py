@@ -29,7 +29,7 @@ class _FakePage:
 
 
 def test_owner_reexports_are_identical_to_dom_originals():
-    names = ("_DANGER_RE", "_INTERACTIVE", "_JS_EXTRACT", "_describe_el", "_JS_DESCRIBE", "_bulk_metas",
+    names = ("_INTERACTIVE", "_JS_EXTRACT", "_describe_el", "_JS_DESCRIBE", "_bulk_metas",
               "_snapshot_lines", "_human_move", "_human_click_handle", "_human_type_handle", "_human_click_at")
     for name in names:
         assert getattr(owner, name) is getattr(dom, name), f"owner.{name} diverged from dom.{name}"

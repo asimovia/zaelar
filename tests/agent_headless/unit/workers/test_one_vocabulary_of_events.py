@@ -45,7 +45,7 @@ def _classes_named_in_code() -> set[str]:
         if (cls := json.loads(p.read_text()).get("consent_class")):
             out.add(str(cls))
     from widgets.navegador import click_gate
-    out |= set(click_gate.CONSENT_OF.values())
+    out |= set(click_gate.COMMITS)
     from nucleo.acts import errand
     out |= {f"errand.{c}" for c, _w in errand._CLASSES if c != "none"}
     return {c for c in out if "." in c}
@@ -120,6 +120,7 @@ def test_the_click_gate_reads_its_level_off_the_type(monkeypatch):
     from widgets.navegador import click_gate
     seen = []
     monkeypatch.setattr(consent, "decide_act", lambda cls, **kw: seen.append((cls, kw.get("level"))) or {"verdict": "run"})
-    click_gate.consent_verdict({"name": "", "inForm": True, "isSubmit": True, "payment": True, "method": "post"})
+    import asyncio
+    asyncio.run(click_gate.may_act("t1", {"commits": "payment.authorize"}))
     assert seen == [("payment.authorize", None)]
     assert voc.level_of("payment.authorize") == "critical"

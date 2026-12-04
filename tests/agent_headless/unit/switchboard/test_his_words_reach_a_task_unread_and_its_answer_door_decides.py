@@ -251,20 +251,6 @@ def test_a_parked_errand_keeps_words_its_start_question_did_not_take(door, monke
     assert act.deliver(p, "for four people, not two") is True and kept == [("t7", "for four people, not two")]
 
 
-@pytest.mark.parametrize("his, answered, relayed", [("yes", ["yes"], []), ("No.", ["No."], []),
-                                                     ("yes, but the cheaper one", [], ["yes, but the cheaper one"])])
-def test_a_parked_step_takes_its_declared_answer_and_the_worker_anything_else(monkeypatch, his, answered, relayed):
-    from nucleo import dispatch
-    from widgets.navegador import tasks as nav
-    got, sent = [], []
-    monkeypatch.setattr(nav, "answer", lambda step, text: got.append((step, text)))
-    monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: sent.append((which, words)) or True)
-    p = {"key": "b0-4", "dispatch": "d4", "title": "buy the tickets", "state": board.WAITING,
-         "question": "Press «Pay»?", "ask_id": f"{board.STEP}17", "since": 1}
-    assert act.deliver(p, his) is True
-    assert got == [("17", t) for t in answered] and sent == [("d4", t) for t in relayed]
-
-
 # ── which question he was told last ─────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("heard_chars, whole", [(None, True), (4, False)])
 def test_the_mouth_notes_the_question_a_line_of_ours_voiced(monkeypatch, heard_chars, whole):

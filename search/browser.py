@@ -165,7 +165,7 @@ async def _ensure_remote(_remote) -> bool:
     """Remote mode (V2-918): a context on a browser reached over CDP, never a launch. A named failure is logged and the
     chain falls to its next index, as for any start failure."""
     global _pw, _ctx, _remote_browser
-    _remote.touch()
+    await _remote.keep()
     async with _start_lock:
         if _ctx is not None and _remote.alive(_remote_browser):
             return True

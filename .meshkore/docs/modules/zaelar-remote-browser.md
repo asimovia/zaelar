@@ -28,6 +28,9 @@ Nothing set → **local**: exactly the behaviour before this seam. Remote mode i
 
   The engine asks for a 10-minute lease, reuses it while live, and renews it only when it was **used** since the last
   renewal; a lease nobody uses lapses on its own (a host that sleeps holds no browser).
+  A consumer that already holds its browser calls `keep()` at every use (a tab's `ensure`, the search browser's
+  start): the use is noted and the lease renewed when due. Before 2026-12-03 the renewal was only looked at when an
+  endpoint was asked, which a browser in use never does again — it ended under its task at the first term.
 
 ## Rules
 

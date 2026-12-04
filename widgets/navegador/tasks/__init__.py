@@ -148,7 +148,7 @@ TALLY_KEYS = ("pages", "rows", "repeated", "unnamed", "hollow", "kept", "offered
 # The registry's code lives in its concern modules; the STATE above stays here, and they read it (and every other
 # name of this module) through the package.
 from widgets.navegador.tasks.store import (  # noqa: E402,F401 — re-export
-    create, ensure, get, all_ids, active_ids, waiting_id, login_waiting_id, add_event, tally, is_cancelled,
+    create, ensure, get, all_ids, active_ids, login_waiting_id, add_event, tally, is_cancelled,
     cancel, finish)
 from widgets.navegador.tasks.fields import (  # noqa: E402,F401 — re-export
     set_phase, set_login_wait, _raise_for_him, milestone, set_status, set_goal, set_sheet, set_title,
@@ -158,4 +158,4 @@ from widgets.navegador.tasks.continuation import (  # noqa: E402,F401 — re-exp
 from widgets.navegador.tasks.progress import (  # noqa: E402,F401 — re-export
     active_summaries, active_progress, recently_finished)
 from widgets.navegador.tasks.announce import (  # noqa: E402,F401 — re-export
-    _announce_wall, update_view, ask, answer, answer_from_turn, take_answer, row_of)
+    _announce_wall, update_view, row_of)

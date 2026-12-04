@@ -7,8 +7,8 @@
     message needs his yes — unless an errand's mandate covers the channel;
   · `mesh_serve` (`mesh`): the errand text to a third-party agent — outbound scan, the consent class, the taint.
 
-`taint_question` is the rule the browser's submit reads too (`widgets/navegador/click_gate.py`): while the session has
-consumed a stranger's text since its last confirmed act, an exit asks unless a mandate covers it.
+A browser act the worker declares as a commit is decided by the same readers (`widgets/navegador/click_gate.py`): his
+rule for the type, his own words on the row, else the act goes back to the worker, who asks him.
 """
 from __future__ import annotations
 

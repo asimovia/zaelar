@@ -24,6 +24,9 @@ class TaskBrowser(_StepsMixin, _PageMixin):
         self.rev = 0
 
     async def ensure(self):
+        from nucleo import remote_browser as _remote
+        if _remote.is_remote():
+            await _remote.keep()                # a tab in use keeps its browser's lease: every act passes here
         if self.page is not None and not self.page.is_closed():
             return self.page
         await _o._ensure_page()                 # ensure the window (persistent context) + main tab

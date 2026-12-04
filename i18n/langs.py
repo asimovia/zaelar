@@ -53,8 +53,6 @@ def _build(code: str) -> LangSpec:
         from dataclasses import fields as _dc_fields
         _FIELDS = frozenset(f.name for f in _dc_fields(LangSpec))
     voice = {k: v for k, v in _packs.read("voice", code).items() if k in _FIELDS}
-    if isinstance(voice.get("form_fact_names"), dict):
-        voice["form_fact_names"] = tuple(voice["form_fact_names"].items())
     tech = dict(_TECH.get(code) or _TECH[_packs.BASE])
     if code not in _TECH:
         try:

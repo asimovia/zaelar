@@ -40,11 +40,9 @@ def navegador_lines() -> list[str]:
             _blocked = _login = _has_results = ""       # el GOAL de la tarea que disparó cada cara, o ""
             _orphan = ""                                # …y la que se quedó SIN CONDUCTOR (V2-310)
             _rows: list[str] = []                       # …y las FILAS ya entregadas de esa misma tarea
-            _asked: tuple | None = None                 # (goal, pregunta) de la tarea parada en el confirm-gate
             _hit_walls = ""                             # y la que YA se comió un bloqueo, aunque siga en otra página
             # V2-778 F1 — reading each live browser task lives in `live_blocks_nav.py`.
             _blk = _lbn.read_the_browser_tasks(
-                _asked=_asked,
                 _bits=_bits,
                 _blocked=_blocked,
                 _has_results=_has_results,
@@ -54,8 +52,6 @@ def navegador_lines() -> list[str]:
                 _prog=_prog,
                 act=act,
             )
-            if '_asked' in _blk:
-                _asked = _blk['_asked']
             if '_blocked' in _blk:
                 _blocked = _blk['_blocked']
             if '_has_results' in _blk:
@@ -91,7 +87,6 @@ def navegador_lines() -> list[str]:
                        "«rellenando el formulario»). Los segundos que lleva NO son una descripción de lo que hace.")
             # V2-778 F1 — saying what the brain may claim about the browser lives in `live_blocks_nav.py`.
             _blk = _lbn.say_the_browser_state(
-                _asked=_asked,
                 _blocked=_blocked,
                 _has_results=_has_results,
                 _head=_head,
