@@ -135,14 +135,15 @@ def test_his_go_ahead_to_start_is_not_his_go_ahead_to_pay(row):
     assert not ok and "needs his yes" in told, "that yes was to THAT payment: a second one is asked again"
 
 
-def test_an_act_nobody_could_read_goes_back_to_be_declared(row):
+def test_an_act_nobody_could_read_fails_closed(row):
+    """The decision model is off, or the page could not be read: every act that is not a step by structure is a commit
+    and waits for his yes — calling it a step changes nothing. A link and a place to write in still run."""
     row("b-5", "Find the earliest inspection slot near me")
-    unknown = dict(LOOK, label="Continue")                       # the decision model is off: nobody chose
-    ok, told = _go({"ref": 14}, unknown)
-    assert not ok and "--commits step" in told and "payment.authorize" in told
-    assert _go({"ref": 14, "commits": click_gate.STEP}, unknown) == (True, ""), "said in so many words, it runs"
-    ok, told = _go({"ref": 14}, None)                            # the page itself could not be read
-    assert not ok and "--commits step" in told
+    unknown = dict(LOOK, label="Continue")                       # nobody chose
+    for args, f in (({"ref": 14}, unknown), ({"ref": 14, "commits": click_gate.STEP}, unknown), ({"ref": 14}, None)):
+        ok, told = _go(args, f)
+        assert not ok and "web.commit" in told and "needs his yes" in told, (args, f)
+    assert _go({"ref": 3}, LINK) == (True, "") and _go({"ref": 7, "text": "Ana"}, FIELD) == (True, "")
 
 
 def test_a_tab_no_task_owns_cannot_commit(row, monkeypatch):

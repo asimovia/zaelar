@@ -18,8 +18,9 @@ click, an Enter, a `--submit`) it returns the FACTS of what is about to be acted
      bridge and end its turn. He answers the task, the worker is resumed with his words and repeats the act citing
      them. A tab no task owns has no one to ask through: its commit is refused.
 
-When the decision model cannot be asked (off, no key, slow), nobody read the act: it goes back to its driver to be
-declared in so many words (`--commits step` included) — an explicit choice, on the record.
+When the decision model cannot be asked (off, no key, slow) or the page cannot be read, nobody read the act and the
+door fails CLOSED: every act that is not a step by the page's structure is a commit and waits for his yes, whatever its
+driver calls it.
 """
 from __future__ import annotations
 
@@ -42,10 +43,6 @@ ASK = ("NOT DONE — this act is «{cls}»{seen} and needs his yes; nothing on t
 ASK_SAID = "If he ALREADY said so on this task, do not ask: repeat the act now citing those words."
 ASK_STRICT = ("Only his answer to THIS question counts — ask it so that he answers yes or no, and cite his answer "
               "whole; a yes from before it, or one already used for another payment, does not.")
-UNREAD = ("NOT DONE — nobody could read what this act does{seen}. Say it yourself and repeat it: `--commits step` when "
-          "it only opens, searches, filters or looks something up; `--commits web.commit` when it books, orders, "
-          "signs him up or hands his details to the site; `--commits payment.authorize` when it pays.")
-
 #: Read by the page: the FACTS of the element an act is about. Never throws; an unreadable branch stays empty.
 JS_FACTS = r"""
 (el) => {
@@ -162,11 +159,9 @@ async def may_act(task_id: str, args: dict | None, page=None, handle=None, at=No
         was = await asyncio.to_thread(read, f, task_id)
         if was == STEP:
             return True, ""
-        if not was and cls == STEP:
-            return _said(task_id, STEP, "declared by its driver, unread", True, "")
-        if not was:
-            return _said(task_id, "", "unread: handed back to be declared", False, UNREAD.format(seen=_seen(f)))
-        cls = was
+        if not was:                                   # nobody read it: it fails CLOSED — a commit, whatever its
+            _said(task_id, COMMITS[0], "unread: taken as a commit", False, "")   # driver calls it
+        cls = was or COMMITS[0]
     return _decided(task_id, cls, args, _seen(f))
 
 

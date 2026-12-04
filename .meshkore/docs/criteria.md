@@ -363,8 +363,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  focused are steps by the page's structure and are not read. The worker may declare the act up front
  (`--commits web.commit | payment.authorize`). The one consent rule decides a commit with his rules; when it asks, a
  sentence of his on the task's row that the call cites is his yes, else the act goes back to the worker at once,
- who asks him one question and is resumed with his answer. When nobody could read the act it goes back to be declared
- in so many words. What each act is (`consent.web_acts`), the policy of each type and the level that asks even
+ who asks him one question and is resumed with his answer. When nobody could read the act (the decision model off or
+ slow, the page unreadable) the door fails closed: it is a commit, whatever its driver calls it. What each act is (`consent.web_acts`), the policy of each type and the level that asks even
  with a clear order are the genesis's; a type at or above that level (money) takes his yes only as what he said AFTER
  he was asked about that very act — his answer whole, a yes, and spent by the one act it allowed. The browser never waits for him and never speaks to him. — since 2026-12-03 · nodes 4.21 ·
  `widgets/navegador/click_gate.py`.
