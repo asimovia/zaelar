@@ -2069,3 +2069,8 @@ _TOTAL_MAX += 21    # measured
 # among them), and its topic is a closed enum of the catalogue's ids (`tools_read._about`, `_topics`).
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 10
 _TOTAL_MAX += 10    # measured
+
+# 2026-12-04 — «still on it» is said again only when the errand's reported step changed, remembered while its row
+# lives (`pulse/still_on_it.due`, `_key`, `_step`).
+_PACKAGE_CEILINGS["nucleo/pulse"] += 10
+_TOTAL_MAX += 9    # measured

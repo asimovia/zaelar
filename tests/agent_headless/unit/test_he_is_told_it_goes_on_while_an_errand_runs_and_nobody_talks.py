@@ -90,11 +90,33 @@ def test_each_line_doubles_the_silence_before_the_next(world):
     said = []
     for t in range(0, 300):                     # five minutes of one errand, a beat a second, nobody else talking
         now = NOW + t
-        if _beat([RUNS], now):
+        if _beat([{**RUNS, "phase": f"step {len(said)}"}], now):      # it moves on: each line has a new step to name
             said.append(t)
             world["last"] = now                 # the line itself is the last thing said
     assert said == [0, 60, 180], "30 s already quiet, then 60, then 120: three lines in five minutes, not fifteen"
     assert still_on_it._wait(9, still_on_it.FIRST_S, still_on_it.MAX_S) == still_on_it.MAX_S, "never past the cap"
+
+
+def test_a_step_that_has_not_changed_is_not_said_twice(world):
+    """An errand that stayed on one step for twenty minutes, its session started again three times, was announced
+    with the same words seven times. After its first line it is spoken of again only when its step changed — also
+    across a wait on him or a new session of the same row. Disarm: the step compare off → a line a minute or so."""
+    said = []
+
+    def minute(sessions, t0):
+        for t in range(t0, t0 + 400):
+            if _beat(sessions, NOW + t):
+                said.append(t)
+                world["last"] = NOW + t
+    minute([RUNS], 0)
+    assert said == [0], "one line for the step it is at, then nothing while it stays there"
+    minute([{**RUNS, "waiting_on": "user"}], 400)               # it asked him something: nothing runs…
+    minute([{**RUNS, "id": "7"}], 800)                          # …and the same row goes on in a new session
+    assert said == [0], "the same row on the same step, whatever happened to its session"
+    minute([{**RUNS, "id": "7", "phase": "deleting the first group"}], 1200)
+    assert len(said) == 2, "a new step is said once"
+    minute([], 1600)
+    assert still_on_it._said == {}, "a row that is gone is forgotten"
 
 
 def test_an_errand_just_born_is_not_announced_before_its_own_silence(world):
