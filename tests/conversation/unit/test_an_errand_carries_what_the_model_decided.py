@@ -20,9 +20,9 @@ def test_start_tasks_choices_are_the_owners_and_the_errand_carries_the_models_re
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.update(context) or 5)
     monkeypatch.setitem(routing._last, "said", "w_book me a table and pay the deposit")
     monkeypatch.setattr(acts_tasks, "_worker_may", lambda wid, act: True)        # an act its worker may run
-    acts_tasks.run("start", {"request": "w_book", "kind": kind.WEB, "class": "moves_money", "surface": surfaces.ITEM,
-                             "widget": "w_agenda", "action": "w_add"})
-    assert kind.kind_of(born[kind.KEY]) == "web" and born["errand_class"] == {"choice": "moves_money", "confidence": 1.0}
+    acts_tasks.run("start", {"request": "w_book", "kind": kind.WEB, "class": "sends_for_him", "surface": surfaces.ITEM,
+                             "widget": "w_agenda", "action": "w_add"})      # a class that starts unasked: it is born now
+    assert kind.kind_of(born[kind.KEY]) == "web" and born["errand_class"] == {"choice": "sends_for_him", "confidence": 1.0}
     assert born["surface"] == surfaces.ITEM and born["first_act"] == {"widget": "w_agenda", "action": "w_add"}
     assert born["heard"] == "w_book me a table and pay the deposit"
 

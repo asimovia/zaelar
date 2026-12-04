@@ -136,8 +136,10 @@ def remember_code_change(task_id: str, request: str, task: "Task", *, sheet: str
         "sheet": str(sheet or ""), "code_change": change or "modify"}, uid)
 
 
-def remember_offer(request: str, *, context: dict, question: str) -> str:
-    """Park an errand the turn OFFERED instead of starting (V2-655).
+def remember_offer(request: str, *, context: dict, question: str, offered: bool = True) -> str:
+    """Park an errand the turn OFFERED instead of starting (V2-655) — or, `offered=False`, one HE ordered whose class
+    asks before it starts (money): the same parking, asked in the turn that orders it; his yes then relaunches it
+    `confirmed`, where an offer's yes relaunches it `offered` and its start gate still asks.
 
     Measured 2026-09-10: the model asked «shall I go over it and leave that wired?» and in the SAME second the errand
     already existed, with a worker on its way. The question was decoration over a decision already taken, and he read
@@ -149,7 +151,8 @@ def remember_offer(request: str, *, context: dict, question: str) -> str:
     return _ask(f"offer:{int(time.time() * 1000)}", {
         "request": request, "kind": str((context or {}).get("kind") or "generic"), "trusted": True,
         "context": {k: v for k, v in dict(context or {}).items() if k != "asked"},
-        "question": question, "sheet": "", "offered": True}, row_kind="offer")
+        "question": question, "sheet": "", **({"offered": True} if offered else {})},
+        row_kind="offer" if offered else "")
 
 
 def remember_unlicensed(task_id: str, request: str, task: "Task", *, question: str, sheet: str = "",

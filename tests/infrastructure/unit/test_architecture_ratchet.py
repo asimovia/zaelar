@@ -2016,4 +2016,10 @@ _TOTAL_MAX += 135    # measured
 _PACKAGE_CEILINGS["widgets"] += 50
 _PACKAGE_CEILINGS["nucleo/workers"] += 1
 _TOTAL_MAX += 52    # measured
+# 2026-12-04 INI-042 E15 — an errand whose class asks before it starts is asked in the turn that orders it: the start
+# door decides before launching (`acts_tasks._start` with `errand.asks_first`, parked through `confirm.remember_offer`
+# `offered=False`), and a yes that started the errand is said as the fixed acknowledgement (`acts_widget.ran`, `routing.answered`).
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 12
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 3
+_TOTAL_MAX += 15    # measured
 

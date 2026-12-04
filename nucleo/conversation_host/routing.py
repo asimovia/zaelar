@@ -55,8 +55,8 @@ def answered(text: str) -> str | None:
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
         from nucleo.conversation_host import acts_widget, cover   # its own one-step act: what it did, as task_say says it
-        if inline:
-            return acts_widget.ran_line(acts_widget.ran(str(p["key"]), entry, verdict), entry, text)
+        if inline and not (got := acts_widget.ran(str(p["key"]), entry, verdict)).get("errand"):
+            return acts_widget.ran_line(got, entry, text)      # …a yes that STARTED its errand: the fixed ack below
         if verdict == "no":                  # handed on as its pick (`proven`): the door takes it as his no — never covered
             wid, action, _payload = consent_ask.act_of(entry.get("retained") or {})
             return acts_widget.ran_line({"answered": "no", "done": "cancelled"},
