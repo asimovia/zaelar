@@ -148,7 +148,7 @@
    ],
    "core": false,
    "reads": true,
-   "about": "yourself: what you are, what you can do, how something of yours works"
+   "about": "yourself: what you are and can do, how it works, your version"
   },
   "find_tool": {
    "args": [
