@@ -17,6 +17,14 @@ def _errand_name(rec, req: str) -> str:
     return str(getattr(rec, "title", "") or "").strip() or _et.provisional(req)
 
 
+def _row_name(rec) -> str:
+    """The name this record's ROW already carries; "" while its title is only its goal (how `queue.add` bears a row)."""
+    from nucleo.circuit import ledger as _tasks
+    row = _tasks.get(str(getattr(rec, "uid", "") or "")) or {}
+    title = str(row.get("title") or "").strip()
+    return "" if title == str(row.get("goal") or "")[:200].strip() else title
+
+
 #: Live references to the errand NAMERS (V2-530), for the same reason the brief composers below need one: a
 #: bare `Task` can be garbage-collected mid-flight and die in silence.
 _TITLE_BG_TASKS: set = set()
@@ -32,6 +40,9 @@ def _name_errand(rec) -> None:
     try:
         from nucleo.request import title as _et
         if not _et.enabled() or not (rec.goal or "").strip():
+            return
+        rec.title = _row_name(rec) or rec.title   # a later round of a task wears its ROW's name, never a second one
+        if _row_name(rec):
             return
 
         async def _go():
