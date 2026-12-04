@@ -109,6 +109,9 @@ def test_found_empty_refused_and_unreachable_are_told_apart(events):
         outcome.call("p", "op", _down)
     reasons = [(e["reason"], e.get("status")) for k, e in events if k == "provider"]
     assert reasons == [("found", None), ("empty", None), ("unreachable", 429), ("unreachable", 503)], reasons
+    assert [e["ok"] for k, e in events if k == "provider"] == [True, False, False, False]
+    outcome.call("p", "op", lambda: b"", empty=lambda b: not b, empty_ok=True)
+    assert (events[-1][1]["reason"], events[-1][1]["ok"]) == ("empty", True), "a settled empty answer is no failure"
 
 
 def test_a_report_never_breaks_the_call_it_describes(events):
