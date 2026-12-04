@@ -2045,4 +2045,12 @@ _TOTAL_MAX += 36    # measured
 # read is taken by his STRICTER rule of the two commit types, and a «no» of his that is cited confirms nothing.
 _PACKAGE_CEILINGS["widgets"] += 22
 _TOTAL_MAX += 26    # measured
+# same door, the run with a real model — his yes to a payment was refused when the worker had asked BEFORE trying the
+# act: a strict yes is now a plain yes he ANSWERED a question of the task with (an answer row says when it answered the
+# start question: `ask_trace.keep_answer`; `exit_risk.his_own_words(whole=)` reads answers only), one yes one act; a
+# form sent by GET is a step by structure. Net -9 in widgets (the handed-back mark went).
+_PACKAGE_CEILINGS["widgets"] -= 9
+_PACKAGE_CEILINGS["nucleo/workers"] += 1
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX -= 6    # measured
 

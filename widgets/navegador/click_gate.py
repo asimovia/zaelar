@@ -13,7 +13,8 @@ click, an Enter, a `--submit`) it returns the FACTS of what is about to be acted
   2. WHO DECIDES. The ONE consent rule for that type, with his rules (`consent.decide_act`): `never` refuses it,
      `allow` runs it. When the rule asks, a sentence of his on the task's row that the call cites (`confirmed_by`,
      read by `exit_risk.his_own_words`: no model, only provenance) is his yes — and for a type at or above the level
-     that asks even with a clear order (`consent.ask_at`: money), only what he said AFTER he was asked about this act.
+     that asks even with a clear order (`consent.ask_at`: money), only a plain yes he ANSWERED a question of the task
+     with, never his go-ahead to start it, and one yes allows one act.
      What each type IS, the policy of each and that level are the ADN's (`nucleo/genesis.json`), never this file's.
   3. ELSE THE ACT GOES BACK to its driver at once, with the fact and what to do: ask him one question through its own
      bridge and end its turn. He answers the task, the worker is resumed with his words and repeats the act citing
@@ -42,8 +43,9 @@ ASK = ("NOT DONE — this act is «{cls}»{seen} and needs his yes; nothing on t
        "adding `--commits {cls} --confirmed-by \"<his words>\"`. {how}")
 #: …and which words of his count: for most acts any sentence of his on this task; for money, his yes to THIS act.
 ASK_SAID = "If he ALREADY said so on this task, do not ask: repeat the act now citing those words."
-ASK_STRICT = ("Only his answer to THIS question counts — ask it so that he answers yes or no, and cite his answer "
-              "whole; a yes from before it, or one already used for another payment, does not.")
+ASK_STRICT = ("Only a plain yes he ANSWERS you counts — ask a yes/no question and cite his answer as he gave it. "
+              "His go-ahead to start the task does not, nor a yes already used for another payment, nor a yes "
+              "with a condition: then ask again.")
 #: Read by the page: the FACTS of the element an act is about. Never throws; an unreadable branch stays empty.
 JS_FACTS = r"""
 (el) => {
@@ -108,13 +110,15 @@ _ACTS = ("submit", "button", "image", "reset")
 
 def _inert(f: dict | None, enter: bool) -> bool:
     """Acting on it activates nothing, by the page's structure: a plain link opens an address; with nothing focused
-    a key goes to the page itself; and a control that HOLDS a value — a place to write in, a choice in a list, a box
+    a key goes to the page itself; a form sent by GET opens an address too; and a control that HOLDS a value — a place to write in, a choice in a list, a box
     to tick — only takes the value, unless the act presses Enter on it, which sends its form. What is read is the act
     that activates (a button), never a control of the page that only holds what will be sent."""
     if not f:
         return False
     if _a_link(f) or f.get("tag") in ("body", "html"):
         return True
+    if f.get("form") and str(f.get("method") or "get") == "get":
+        return True                                   # a form sent by GET opens an address with a query, like a link
     holds = bool(f.get("edits")) or f.get("tag") == "select" \
         or (f.get("tag") == "input" and str(f.get("type") or "text") not in _ACTS)
     return holds and not enter
@@ -195,27 +199,27 @@ def _decided(task_id: str, cls: str, args: dict | None, seen: str) -> tuple[bool
     uid = _row_of(task_id)
     cited = " ".join(str((args or {}).get(CONFIRMED_BY) or "").split())
     cited = "" if _a_no(cited) else cited             # a «no» of his is his too, and it confirms nothing
-    since = _asked_since(uid, cls)                    # 0.0: any sentence of his · None: not asked yet · else: asked then
-    strict = since != 0.0
-    if cited and uid and since is not None and (not strict or _a_yes(cited)) \
-            and exit_risk.his_own_words(uid, cited, since, whole=strict):
+    strict = _strict(cls)
+    # most acts: any sentence of his on the task. Money: a plain yes he ANSWERED a question of this task with (never
+    # his go-ahead to start it), given after the last act of this type his yes allowed — one yes, one act
+    if cited and uid and (not strict or _plain_yes(cited)) \
+            and exit_risk.his_own_words(uid, cited, _spent_at(uid, cls) if strict else 0.0, whole=strict):
         if strict:
-            _spent(uid, cls)                          # his yes was to THAT act: the next one is asked again
+            _spend(uid, cls)
         return _said(task_id, cls, "his own words on this task", True, "")
     if not uid:
         return _said(task_id, cls, "no task to ask through", False,
                      f"NOT DONE — this act is «{cls}»{seen}, it needs his yes and this tab belongs to no task of "
                      "his. End and say so.")
-    _handed_back(uid, cls)
     return _said(task_id, cls, "handed back: ask him", False,
                  ASK.format(cls=cls, seen=seen, how=ASK_STRICT if strict else ASK_SAID))
 
 
-def _a_yes(cited: str) -> bool:
-    """Do the cited words say YES — the declared yes of his language, alone or opening the sentence
-    (`consent_ask.declared_answer`)? A «no» he answered is his too, and it is never a yes."""
+def _plain_yes(cited: str) -> bool:
+    """Are the cited words the declared yes of his language and nothing else (`consent_ask.declared_answer`)? A yes
+    with a condition, or any other sentence, is not his yes to money: he is asked again."""
     from nucleo.request import consent_ask
-    return "yes" in (consent_ask.declared_answer(cited), consent_ask.declared_answer(cited, lead=True))
+    return consent_ask.declared_answer(cited) == "yes"
 
 
 def _a_no(cited: str) -> bool:
@@ -226,19 +230,39 @@ def _a_no(cited: str) -> bool:
     return bool(no) and words(cited)[:len(no)] == no
 
 
-def _spent(uid: str, cls: str) -> None:
-    """The mark of a strict commit is used once: the act his yes allowed is the only one it allows."""
+#: The row slot of when his yes last allowed a strict commit of each type: `{type: when}`.
+SLOT = "browser_commit"
+
+
+def _strict(cls: str) -> bool:
+    """Is `cls` at or above the level that asks even with a clear order (`consent.ask_at`: money)?"""
+    from nucleo import consent
+    from nucleo.events import vocabulary
+    return consent.LEVELS.index(vocabulary.level_of(cls)) >= consent.LEVELS.index(consent.ask_at(cls))
+
+
+def _spent_at(uid: str, cls: str) -> float:
+    """When his yes last allowed an act of this type on the task (0.0: never): only an answer after it is a new yes."""
     try:
         from nucleo.circuit import ledger
-        st = ledger.store()
-        st.artifact_put(uid, SLOT, {k: v for k, v in dict(st.artifact_get(uid, SLOT) or {}).items() if k != cls})
-    except Exception as e:  # noqa: BLE001 — unspent: his yes still names a moment before the next hand-back
+        return float((ledger.store().artifact_get(uid, SLOT) or {}).get(cls) or 0) if uid else 0.0
+    except Exception as e:  # noqa: BLE001 — unread: no yes is fresh, he is asked
         from loguru import logger
-        logger.debug(f"click_gate: the handed-back mark not spent ({e!r})")
+        logger.debug(f"click_gate: the spent mark unread ({e!r})")
+        return float("inf")
 
 
-#: The row slot of a commit the door handed back: `{type: when}` — when he was about to be asked about it.
-SLOT = "browser_commit"
+def _spend(uid: str, cls: str) -> None:
+    """His yes allowed THIS act: noted, so the same yes never allows another."""
+    try:
+        import time
+
+        from nucleo.circuit import ledger
+        st = ledger.store()
+        st.artifact_put(uid, SLOT, {**dict(st.artifact_get(uid, SLOT) or {}), cls: time.time()})
+    except Exception as e:  # noqa: BLE001
+        from loguru import logger
+        logger.debug(f"click_gate: the spent mark not written ({e!r})")
 
 
 def _web_acts() -> dict:
@@ -251,39 +275,6 @@ def _web_acts() -> dict:
         from loguru import logger
         logger.debug(f"click_gate: the web acts of the genesis unread ({e!r})")
         return {}
-
-
-def _asked_since(uid: str, cls: str) -> float | None:
-    """From when his words count as his yes to a commit of type `cls`. A type below the level that asks even with a
-    clear order (`consent.ask_at`) takes any sentence of his on the task (0.0). A type at or above it — money —
-    takes only what he said AFTER this door handed that act back to be asked about: None until it has."""
-    from nucleo import consent
-    from nucleo.events import vocabulary
-    if consent.LEVELS.index(vocabulary.level_of(cls)) < consent.LEVELS.index(consent.ask_at(cls)):
-        return 0.0
-    try:
-        from nucleo.circuit import ledger
-        at = float((ledger.store().artifact_get(uid, SLOT) or {}).get(cls) or 0) if uid else 0.0
-        return at or None
-    except Exception as e:  # noqa: BLE001 — unread: he is asked
-        from loguru import logger
-        logger.debug(f"click_gate: the handed-back mark unread ({e!r})")
-        return None
-
-
-def _handed_back(uid: str, cls: str) -> None:
-    """Note on the row WHEN this commit was first handed back: his answer after it is his yes to it."""
-    try:
-        import time
-
-        from nucleo.circuit import ledger
-        st = ledger.store()
-        was = dict(st.artifact_get(uid, SLOT) or {})
-        if not was.get(cls):
-            st.artifact_put(uid, SLOT, {**was, cls: time.time()})
-    except Exception as e:  # noqa: BLE001 — unmarked: his yes to a strict type is asked again
-        from loguru import logger
-        logger.debug(f"click_gate: the handed-back mark not written ({e!r})")
 
 
 def _row_of(task_id: str) -> str:

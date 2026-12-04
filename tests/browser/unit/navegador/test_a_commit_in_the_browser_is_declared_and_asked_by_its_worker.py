@@ -88,7 +88,8 @@ def test_a_place_to_write_in_takes_the_text_and_only_its_enter_is_read(row):
     reads = row("b-1b", "Buy me the blue mug")
     assert _go({"ref": 7, "text": "Ana"}, FIELD) == (True, "") and _go({"key": "Tab"}, NOTHING) == (True, "")
     assert _go({"ref": 5, "value": "M"}, SIZE) == (True, "") and _go({"ref": 6}, TICK) == (True, "")
-    assert reads == [], "a control that only HOLDS a value (a text, a size, a tick) activates nothing: nobody is asked"
+    assert _go({"ref": 9}, dict(PAY, method="get", label="Go to checkout")) == (True, "")
+    assert reads == [], "a control that only HOLDS a value, and a form sent by GET, activate nothing: nobody is asked"
     ok, _told = _go({"ref": 7, "text": "Ana", "submit": True}, FIELD, enter=True)
     assert not ok and reads == [""], "the Enter that sends the form is read like any act that can send"
 
@@ -120,23 +121,27 @@ def test_his_own_words_on_the_task_are_his_yes(row, heard, cited):
 
 
 def test_his_go_ahead_to_start_is_not_his_go_ahead_to_pay(row):
-    """Money asks even with a clear order (the ADN's `ask_at`): his yes to a payment is his ANSWER to the question about
-    that very act, never a sentence from before it. Measured: he said «yes» to «I'll look at the exact amount and tell
-    you», and the worker went on to pay."""
+    """Money asks even with a clear order (the ADN's `ask_at`): his yes to a payment is a plain yes he ANSWERED a
+    question of the task with — never his go-ahead to start it, never a no, never a yes with a condition — and one
+    yes allows one act. Measured: he said «yes» to «I'll look at the exact amount and tell you», and the worker went
+    on to pay; and, later, a worker that asked BEFORE trying the act had his yes refused."""
     from nucleo.circuit import ask_trace
     row("b-9", "Buy me the blue mug")
-    ask_trace.keep_answer({"uid": "b-9"}, "Yes")                 # his go-ahead to START the errand
     pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
+    ask_trace.keep_answer({"uid": "b-9", "retained": {"kind": "start"}}, "Yes")      # his go-ahead to START
     ok, told = _go(pay)
-    assert not ok and "needs his yes" in told, "an earlier yes is not his yes to this payment"
-    time.sleep(0.01)
-    ask_trace.keep_answer({"uid": "b-9"}, "No, not that much")   # …he is asked, and says no
+    assert not ok and "needs his yes" in told, "his go-ahead to start the errand is not his yes to this payment"
+    ask_trace.keep_answer({"uid": "b-9"}, "No, not that much")
     assert not _go({**pay, "confirmed_by": "No, not that much"})[0], "his no is his, and it is never a yes"
-    ask_trace.keep_answer({"uid": "b-9"}, "Yes, pay the 22.90")  # …and his answer once he was asked again
-    assert not _go({**pay, "confirmed_by": "pay the 22.90"})[0], "a run of his words is not his answer whole"
-    assert _go({**pay, "confirmed_by": "Yes, pay the 22.90"}) == (True, "")
-    ok, told = _go({**pay, "confirmed_by": "Yes, pay the 22.90"})
+    ask_trace.keep_answer({"uid": "b-9"}, "Yes, but only if shipping is free")
+    assert not _go({**pay, "confirmed_by": "Yes, but only if shipping is free"})[0], "a yes with a condition asks again"
+    ask_trace.keep_answer({"uid": "b-9"}, "Yes")                 # the worker asked on its own, before trying the act
+    assert _go(pay) == (True, ""), "his plain yes to the worker's question is taken at the first try"
+    ok, told = _go(pay)
     assert not ok and "needs his yes" in told, "that yes was to THAT payment: a second one is asked again"
+    time.sleep(0.02)
+    ask_trace.keep_answer({"uid": "b-9"}, "Yes")                 # …and his yes to the second question
+    assert _go(pay) == (True, "")
 
 
 def test_an_act_nobody_could_read_fails_closed(row):

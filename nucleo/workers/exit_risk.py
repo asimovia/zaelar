@@ -61,7 +61,7 @@ def his_own_words(uid: str, phrase: str, since: float = 0.0, whole: bool = False
     recorded as his: the sentence that commissioned it, what he added while it ran, what he answered? The one reader
     of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance.
     `since`: only what he said or answered after that instant (his answer to a question asked then) counts.
-    `whole`: the phrase is one of those sentences entire, not a run of words inside one."""
+    `whole`: the phrase is one of his ANSWERS entire (never his go-ahead to start the task), not a run of words."""
     try:
         import re
         from nucleo import matching
@@ -70,9 +70,10 @@ def his_own_words(uid: str, phrase: str, since: float = 0.0, whole: bool = False
         st, flat = ledger.store(), lambda t: " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
         said = flat(phrase)
         row = (st.task_get(uid) or {}) if uid and said else {}
-        his = ([] if since else [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")]) + [
-            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
-            if float(r.get("at") or 0) >= since
+        his = ([] if since or whole else [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")]) + [
+            r.get("text") for slot in ((ask_trace.ANSWERS,) if whole else (task_record.SAID_SLOT, ask_trace.ANSWERS))
+            for r in (st.artifact_get(uid, slot) or [])
+            if float(r.get("at") or 0) >= since and not (whole and r.get("start"))
         ] if row else []
         return any(said == flat(h) if whole else f" {said} " in f" {flat(h)} " for h in his)
     except Exception as e:  # noqa: BLE001 — unread: not his, he is asked

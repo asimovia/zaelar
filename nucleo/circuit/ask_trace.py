@@ -120,7 +120,8 @@ def keep_answer(entry: dict | None, text: str) -> None:
         if uid and said:
             from nucleo.circuit import ledger
             rows = list(ledger.store().artifact_get(uid, ANSWERS) or [])
-            ledger.store().artifact_put(uid, ANSWERS, (rows + [{"text": said[:400], "at": __import__("time").time()}])[-12:])
+            ledger.store().artifact_put(uid, ANSWERS, (rows + [{"text": said[:400], "at": __import__("time").time(), **(
+                {"start": True} if ((entry or {}).get("retained") or {}).get("kind") == "start" else {})}])[-12:])
     except Exception as e:  # noqa: BLE001
         logger.debug(f"ask_trace: his answer not kept on the row — {e!r}")
 
