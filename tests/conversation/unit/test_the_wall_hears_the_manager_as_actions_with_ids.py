@@ -54,9 +54,9 @@ def test_his_spoken_line_is_pending_then_final(ops):
                                            "refs": {"iv": "iv_1", "endpoint": "holder", "channel": "voice"}})
     assert [(w, o["op"], o.get("state"), o.get("text"), live) for w, o, live in ops] == [
         ("ear:holder", "append", "pending", "", False),           # at his onset: his place is when he STARTS
-        ("ear:holder", "update", None, "w1", True),
-        ("ear:holder", "update", None, "w1 w2", True),
-        ("ear:holder", "update", None, "w1 w2 w3", True),
+        ("ear:holder", "update", "pending", "w1", True),
+        ("ear:holder", "update", "pending", "w1 w2", True),
+        ("ear:holder", "update", "pending", "w1 w2 w3", True),
         ("ear:holder", "update", "final", "w1 w2 w3", False)]
 
 
@@ -69,7 +69,7 @@ def test_a_discarded_line_that_showed_words_stays_unheard_and_one_whose_voice_ne
     wall.listen("conv_inbox", "accepted", {"kind": "user.utterance", "text": "w5",
                                            "refs": {"iv": "iv_2", "endpoint": "holder"}})
     assert [(o["op"], o["id"], o.get("state"), o.get("kind"), o.get("text"), live) for _w, o, live in ops] == [
-        ("append", "iv_1", "pending", None, "", False), ("update", "iv_1", None, None, "w1 w2", True),
+        ("append", "iv_1", "pending", None, "", False), ("update", "iv_1", "pending", None, "w1 w2", True),
         ("update", "iv_1", "final", "unheard", "w1 w2", False),
         ("append", "iv_3", "pending", None, "", False), ("delete", "iv_3", None, None, None, False),
         ("append", "iv_2", "final", None, "w5", False)]
@@ -121,7 +121,9 @@ def test_our_line_answers_his_and_ends_as_it_sounded(ops):
     assert [(w, o) for w, o, _l in ops] == [
         ("mouth", {"op": "append", "id": "s_1", "role": "agent", "re": ["iv_1"], "text": "w1 w2 w3", "state": "live",
                    "heard": 0}),
-        ("mouth", {"op": "update", "id": "s_1", "state": "final", "heard": 2})]   # «w1»: the words that sounded whole
+        # «w1»: the words that sounded whole; the end carries the whole line, for a screen that never had it
+        ("mouth", {"op": "update", "id": "s_1", "role": "agent", "re": ["iv_1"], "text": "w1 w2 w3", "state": "final",
+                   "heard": 2})]
     ops.clear()
     m2 = WallMouth(SimpleNamespace(now_ms=lambda: 5), voice=v, ack_later=lambda s: None)
     asyncio.run(m2.say(_order()))
