@@ -2053,4 +2053,8 @@ _PACKAGE_CEILINGS["widgets"] -= 9
 _PACKAGE_CEILINGS["nucleo/workers"] += 1
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
 _TOTAL_MAX -= 6    # measured
+# 2026-12-04 — a bare yes or no of his is an answer, never an order: `start_task` on it starts nothing (his «yes» to a
+# task's question had opened a twin errand whose start question was then said in place of that task's).
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
+_TOTAL_MAX += 5    # measured
 

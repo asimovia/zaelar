@@ -76,8 +76,13 @@ def _start(args: dict) -> ToolResult:
     # V2-950, a remark started work): parked on its row, asked once, his yes starts it `offered`. Our offer's question
     # is the model's words (no manifest declares an offer, he must recognise it); else the gate's own line.
     from nucleo.conversation_host import routing
-    from nucleo.request import asked
+    from nucleo.request import asked, consent_ask
     ask = str(args.get("ask") or "").strip()
+    if not ask and consent_ask.declared_answer(routing.said()):
+        # his words of this turn ARE a bare yes or no: an answer, never an order — they belong to the task whose
+        # question they answer (`task_say`), and commission nothing (measured: his «yes» to a payment opened a twin)
+        return ToolResult("ok", {"no_task": True, "why": "his words this turn are an answer, not an order: hand them "
+                                 "to the open task they answer (task_say); nothing new is started"})
     if ask or asked.read(routing.said(), "start_task") != asked.REQUESTED:
         from nucleo.dispatch import confirm
         q = ask[:200] or confirm.unlicensed_question(request)

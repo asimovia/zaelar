@@ -68,6 +68,17 @@ def test_an_errand_of_no_such_class_starts_as_before(launched):
     assert got.status == "ok" and got.data.get("started") and len(launched) == 1
 
 
+@pytest.mark.parametrize("answer", [0, 1], ids=["yes", "no"])
+def test_a_bare_answer_of_his_starts_no_task(lang, launched, monkeypatch, answer):
+    """Measured with the real model: his «yes» to a worker's payment question was handed to that task AND the manager
+    started a twin errand for what the question mentioned next — whose start question the voice then said instead of
+    the payment's. A bare yes or no is an answer: it belongs to the task it answers and commissions nothing."""
+    from nucleo.conversation_host import routing
+    monkeypatch.setattr(routing, "said", lambda: ANSWERS[lang][answer])
+    got = acts_tasks._start({**MONEY, "request": ORDER[lang]})
+    assert got.status == "ok" and got.data.get("no_task") and launched == [] and "asked" not in got.data, got.data
+
+
 def test_a_yes_that_started_the_errand_is_said_as_under_way(monkeypatch):
     """`ran` names it (`errand`), and the host that took his exact yes says the fixed acknowledgement for it
     (`routing.answered`), never an act's receipt worded over nothing."""
