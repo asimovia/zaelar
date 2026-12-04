@@ -6,8 +6,10 @@ says «still on it» now and then, and says where it is.
 
 The pulse asks `beat` once per tick. It speaks when ALL hold: an errand RUNS (not waiting on him, not queued, not
 paused); a voice session is live; nobody has said anything for `FIRST_S`, then for silences that double up to `MAX_S`
-(2026-11-22: a random 5–40 s wait said it eight times in three minutes); and his own rule allows it. The line is a
-FACT worded by a model (`nucleo/wording.py`): that it goes on, and the step it is at when the errand reported one.
+(2026-11-22: a random 5–40 s wait said it eight times in three minutes); and his own rule allows it. After its first
+line an errand is spoken of again only when the step it reports has CHANGED: what has not changed is not said twice,
+whatever happened to its session in between (it waited on him, it was started again). The line is a FACT worded by a
+model (`nucleo/wording.py`): that it goes on, and the step it is at when the errand reported one.
 
 An errand that has NOT started — the admission gate holds it while the host has no room — is never told as «still
 on it», and nothing is spoken for it: its row says it waits, on his screen.
@@ -35,7 +37,7 @@ FACT = ("You are still working on what he asked for; it is not finished yet. {st
         "apology, no promise of when, and nothing he has not been told to expect.")
 STEP = "Where it is right now: {phase}. "
 
-_said: dict = {}           # errand → how many times «still on it» was said for it
+_said: dict = {}           # errand → [how many times «still on it» was said for it, the step the last one named]
 
 
 def _wait(n: int, first: float, cap: float) -> float:
@@ -84,14 +86,22 @@ def _floor_free() -> bool:
 def due(sessions: list[dict], now: float) -> dict | None:
     """The errand he has waited longest for, once the silence (never counted from before it started) reaches its
     own doubling wait; or None."""
-    run = running(sessions)
-    for k in set(_said) - {str(s.get("uid") or s.get("id") or "") for s in run}:
+    for k in set(_said) - {_key(s) for s in sessions or []}:      # kept while its row lives, whatever its state
         _said.pop(k)
+    run = [s for s in running(sessions) if _key(s) not in _said or _said[_key(s)][1] != _step(s)]
     s = max(run, key=lambda r: int(r.get("age_s") or 0)) if run else None
     if s is None or now - max(last_said_at(), now - float(s.get("age_s") or 0)) < _wait(
-            _said.get(str(s.get("uid") or s.get("id") or ""), 0), FIRST_S, MAX_S):
+            _said.get(_key(s), [0])[0], FIRST_S, MAX_S):
         return None
     return s if _allowed() and _floor_free() else None
+
+
+def _key(s: dict) -> str:
+    return str(s.get("uid") or s.get("id") or "")
+
+
+def _step(s: dict) -> str:
+    return " ".join(str(s.get("phase") or "").split())[:120]
 
 
 def line(s: dict, say) -> str:
@@ -99,7 +109,7 @@ def line(s: dict, say) -> str:
     call it off the loop."""
     from nucleo import wording
     plain = str(say("still_on_it") or "")
-    phase = " ".join(str(s.get("phase") or "").split())[:120]
+    phase = _step(s)
     fact = FACT.format(step=STEP.format(phase=phase) if phase else "")
     return wording.word(fact, about=str(s.get("title") or s.get("goal") or "")[:160], examples=(plain,),
                         fallback=plain)
@@ -114,8 +124,8 @@ async def beat(sessions: list[dict], now: float, say) -> bool:
         s = due(sessions, now)
         if s is None:
             return False
-        uid = str(s.get("uid") or s.get("id") or "")
-        _said[uid] = _said.get(uid, 0) + 1                       # said or not, the next one waits twice as long
+        uid = _key(s)
+        _said[uid] = [_said.get(uid, [0])[0] + 1, _step(s)]      # said or not, the next one waits twice as long
         text = await asyncio.to_thread(line, s, say)
         if not text:
             return False

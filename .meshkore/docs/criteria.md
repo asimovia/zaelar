@@ -263,9 +263,9 @@ below is the first kind, or it names the mechanism that replaced the second.
  2.1806 · `nucleo/wording.py`, `nucleo/request/send_receipt.py`.
 - **CRIT-C4x · While something he asked for is being worked on and nobody is talking, he is told it goes on — and it
  is his to silence.** The pulse says one short worded line (`nucleo/pulse/still_on_it.py`: that it goes on, and the
- step the errand reported) after a silence drawn at random between 5 and 40 s since the last thing said in the
- conversation (his turn, ours, a filler, a notice — never bare voice activity), a new draw every time somebody
- speaks; only while an errand RUNS (not waiting on him, not queued, not paused), with a live voice session and
+ step the errand reported) after 30 s of silence since the last thing said in the conversation (his turn, ours, a
+ filler, a notice — never bare voice activity), each line doubling the next wait up to 5 min, and after its first
+ line only when the step the errand reports has changed; only while an errand RUNS (not waiting on him, not queued, not paused), with a live voice session and
  nobody speaking. It is a courtesy, never a debt: a line that could not be said is dropped
  (`notices.notify(ephemeral=True)`: not pushed, not owed, state `dropped`). The genesis style knob
  `still_working_lines` is a `voice` row of the rules table: a rule of his («no need to tell me you are still on it»)
