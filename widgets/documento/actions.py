@@ -30,6 +30,9 @@ def _a_show(action: str, p: dict) -> dict:
         return {"ok": False, "say": "widgets.documento.refusal_empty",
                 "error": "no llegó ningún contenido para la hoja ('body' vacío): esta hoja no busca — "
                          "escribe TÚ el documento entero en 'body' (markdown) y vuelve a llamar a 'show'"}
+    if kind != "pdf" and _part_of(body, db):           # a piece of what is there is a place to GO to, never a new sheet
+        return {"ok": False, "error": "this is a part of the document already on the sheet, which stays whole: "
+                                      "go to it with `goto` {text}, or read it aloud with `read` {from}"}
     db.pop("focus", None)
     db.pop("reading", None)                            # another document: the reading of the old one is over
     if _d._text(p.get("title"), 120) != db.get("title"):
@@ -41,6 +44,17 @@ def _a_show(action: str, p: dict) -> dict:
     db["rev"] = int(db.get("rev") or 0) + 1            # the end state of THIS show (manifest `done_when`)
     store.save(_d.WIDGET_ID, _d._stamp(db))
     return {"ok": True, "kind": kind, "title": db["title"], "chars": len(db["body"])}
+
+
+def _part_of(body: str, db: dict) -> bool:
+    """Is `body` a PIECE of the document on the sheet — fewer blocks, a run of its own in their order, with body text
+    among them? An outline of its headings alone is not: a worker lays that first and fills it."""
+    if _d._kind(db.get("kind")) == "pdf":
+        return False
+    old, new = _paragraphs(str(db.get("body") or "")), _paragraphs(body)
+    if not new or len(new) >= len(old) or all(b.startswith("#") for b in _blocks(body)):
+        return False
+    return any(old[i:i + len(new)] == new for i in range(len(old) - len(new) + 1))
 
 
 def _a_append(action: str, p: dict) -> dict:
@@ -99,6 +113,10 @@ def _paragraphs(body: str) -> list[str]:
     return [_spoken(b) for b in _blocks(body)]
 
 
+#: `read.from`'s one declared value that is not text of the document (the manifest says it): its beginning
+START = "start"
+
+
 def _a_read(action: str, p: dict) -> dict:
     """Read the sheet ALOUD from a section or passage (or the focus, or the start) to the END (INI-042 H3): the sheet
     produces on the audio channel, paragraph by paragraph (`aloud`), never a reply of the model's. `resume` goes on from
@@ -114,6 +132,8 @@ def _a_read(action: str, p: dict) -> dict:
     reading = db.get("reading") if isinstance(db.get("reading"), dict) else {}
     want = str(p.get("from") or p.get("text") or p.get("section") or "").strip()
     start = 0
+    if want.lower() == START:
+        want, db = "", {**db, "focus": {}}             # the declared value: the document's first paragraph
     if p.get("resume") and not want and reading.get("rev") == int(db.get("rev") or 0):
         start = int(reading.get("at") or 0)
     elif want or (db.get("focus") or {}).get("text"):
