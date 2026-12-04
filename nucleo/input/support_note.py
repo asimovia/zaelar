@@ -109,6 +109,10 @@ SAME_S = 600
 #: (every wording counts: the model re-words each time, and the newest is not always the closest). Measured on the 17
 #: agent rows of 26–30/11 (one row per thing: 17 → 8): re-wordings scored 0.27–0.67, different complaints ≤0.13.
 SAME_SHARE = 0.25
+#: A report dictated in two breaths (the first went at his pause, the second is the whole thing) shares little of the
+#: two wordings together, yet the short one's words are nearly all INSIDE the long one: that much of the shorter one
+#: is the same thing too (measured: a cut note and its whole 0.86; the test corpus's different complaints ≤0.33).
+SAME_INSIDE = 0.6
 
 
 def _words(text: str) -> set:
@@ -121,8 +125,9 @@ def _same(new: set, now: float) -> dict | None:
     """The row a report is about: the recent one sharing most words with any of its wordings, if it shares enough."""
     _SENT[:] = [r for r in _SENT if now - r["t"] < SAME_S]
     share = lambda r: max(len(new & w) / max(1, len(new | w)) for w in r["said"])  # noqa: E731
-    best = max(_SENT, key=share, default=None)
-    return best if best and new and share(best) >= SAME_SHARE else None
+    inside = lambda r: max(len(new & w) / max(1, min(len(new), len(w))) for w in r["said"])  # noqa: E731
+    best = max(_SENT, key=lambda r: (share(r), inside(r)), default=None)
+    return best if best and new and (share(best) >= SAME_SHARE or inside(best) >= SAME_INSIDE) else None
 
 
 def spoken(note: str, said: str = "", kind: str = "issue") -> dict:
