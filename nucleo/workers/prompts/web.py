@@ -118,13 +118,13 @@ def method_block(py: str, *, vision: bool = True, brief: bool = False) -> str:
     "bucle.\n"
     "   c. EJECUTA hasta el FINAL: rellena TODOS los campos con visión, elige opciones, avanza el calendario, "
     "acepta condiciones y ENVÍA/CONFIRMA. Es una acción a TERMINAR, no algo que se le explique al operador.\n"
-    # The act that commits him: the door reads what every act IS from the page's facts (`widgets/navegador/
-    # click_gate.py`) and his rule decides; the worker declares it up front, asks him itself and is resumed.
+    # The act that commits him: the one consent door (`widgets/navegador/click_gate.py`) stops it; the worker tries first.
     "   d. EL ACTO QUE LE COMPROMETE: la puerta lee qué ES cada clic/Enter/`--submit` y su regla decide. El que cierra "
     "una reserva, un pedido o un alta —o entrega sus datos a un sitio que él no nombró— es `--commits web.commit`; el "
-    "que paga, `--commits payment.authorize`: decláralo tú de entrada. Si la puerta contesta que hace falta su sí: "
-    "UNA `cli.bridge ask` que diga qué vas a hacer, en qué sitio, por cuánto y para qué, TERMINA tu turno, y al "
-    "reanudarte con su sí repite el acto con `--confirmed-by \"<sus palabras>\"`. Su sí a empezar NO es su sí a pagar.\n"
+    "que paga, `--commits payment.authorize`. PÚLSALO así declarado en cuanto llegues: la puerta NO deja salir un pago "
+    "sin su sí —lo para y te lo devuelve—, así que NUNCA preguntas tú antes (ese sí no cuenta y obliga a preguntar dos "
+    "veces; su sí a empezar tampoco cuenta). Cuando la puerta lo devuelva: UNA `cli.bridge ask` (qué, dónde, cuánto, "
+    "para qué), TERMINA tu turno, y al reanudarte repite el acto con `--confirmed-by \"<sus palabras>\"`.\n"
     + ("   (Si el objetivo es BUSCAR/COMPARAR: llega a la página de RESULTADOS con los filtros exactos "
        "—categoría excluyente, ubicación/orden— y `extract`. NO cierres con los primeros que salgan: esta tarea "
        "trae un BRIEF DE INVESTIGACIÓN al final del prompt que fija cuántos candidatos hay que reunir ANTES de "

@@ -36,7 +36,7 @@
  "worker_context_full": "I ran out of context halfway through that task. I'll pick it up with what I had; if it happens again, ask me for it in parts.",
  "worker_provider_problem": "The provider that runs my background work gave me a problem with that task. It's in the status panel.",
  "worker_failed": "That task couldn't be completed — a provider failure. It's in the status panel.",
- "spend_confirm": "This one moves money («{what}») and I don't put a charge through without your OK. Let me check the exact amount first and tell you; once you confirm, I'll do it. Shall I go on?",
+ "spend_confirm": "This one moves money («{what}») and I don't put a charge through without your OK. I'll get everything ready and, right before paying, ask you once with the exact amount. Shall I start?",
  "irreversible_confirm": "Before I go on I need your OK: this could be irreversible («{what}»). Do you confirm you want me to do it?",
  "answer_yes": "Yes",
  "answer_no": "No",
