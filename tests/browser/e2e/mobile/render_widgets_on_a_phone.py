@@ -34,10 +34,10 @@ from playwright.sync_api import sync_playwright
 ENGINE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
 sys.path.insert(0, ENGINE)
 from widgets.client_files import SHARED_CLIENT_MODULES  # noqa: E402  (the shell modules a widget may import)
+from widgets.check.paint import deck_css  # noqa: E402  (the phone card's real stylesheet, one reader)
+from widgets.check.paint_js import MEASURE, MIN_INPUT_FONT, MIN_TAP  # noqa: E402
 
 W, H = 390, 844
-MIN_TAP = 40           # the shell's own rule is 44; 40 leaves room for a border-box rounding, not for a design
-MIN_INPUT_FONT = 16    # below this iOS zooms on focus
 THIN_HTML = 900        # rendered markup under this reads as an empty/near-empty state, not a full layout
 
 fails = []
@@ -72,18 +72,6 @@ def widget_data(wid):
         return fn("") if callable(fn) else {}
     except Exception:
         return {}
-
-
-def deck_css():
-    """The card's REAL stylesheet, lifted out of Deck.js.
-
-    Deck.js injects its CSS from a template literal at runtime, so there is no file to link — and copying those
-    rules in here would be a second source of truth that drifts the first time the card's padding changes. The
-    harness therefore reads the module and extracts the block, which means this measurement always runs against
-    the box the phone actually renders."""
-    src = open(os.path.join(ENGINE, "frontend", "mobile", "app", "shell", "Deck.js"), encoding="utf-8").read()
-    i = src.index("s.textContent = `") + len("s.textContent = `")
-    return src[i:src.index("`;", i)]
 
 
 # ── FILLED FIXTURES ─────────────────────────────────────────────────────────────────────────────────────────
@@ -188,46 +176,7 @@ PAGE = """<!doctype html><meta charset="utf-8">
 <div class="zm-card live"><div class="zm-scroll"></div></div>
 """
 
-MEASURE = """(root) => {
-  const scroll = document.querySelector('.zm-scroll');
-  const vw = window.innerWidth;
-  const over = Math.max(0, scroll.scrollWidth - scroll.clientWidth);
-  // WHO sticks out, and whether it is inside a box that scrolls on its own (which is legitimate: a wide table
-  // in an overflow-x:auto wrapper is the correct answer, a wide table that pushes the page is not).
-  const escapees = [];
-  for (const el of root.querySelectorAll('*')) {
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) continue;
-    if (r.right <= vw + 1 && r.left >= -1) continue;
-    let scrollable = false;
-    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-      const ox = getComputedStyle(p).overflowX;
-      if ((ox === 'auto' || ox === 'scroll') && p.clientWidth <= vw + 1) { scrollable = true; break; }
-    }
-    if (scrollable) continue;
-    escapees.push({ tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 40),
-                    left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width) });
-  }
-  const small = [];
-  for (const el of root.querySelectorAll('button, a[href], input, select, textarea, [role=button], [onclick]')) {
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) continue;          // hidden controls are not tap targets
-    if (Math.min(r.width, r.height) < %(MIN_TAP)d)
-      small.push({ tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 30),
-                   w: Math.round(r.width), h: Math.round(r.height) });
-  }
-  const tinyInputs = [];
-  for (const el of root.querySelectorAll('input, textarea, select')) {
-    const fs = parseFloat(getComputedStyle(el).fontSize) || 0;
-    if (fs && fs < %(MIN_INPUT_FONT)d)
-      tinyInputs.push({ tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 30), fs });
-  }
-  return { over, escapees: escapees.slice(0, 6), nEscapees: escapees.length,
-           small: small.slice(0, 6), nSmall: small.length, tinyInputs: tinyInputs.slice(0, 4),
-           painted: root.getBoundingClientRect().height > 0, html: root.innerHTML.length };
-}"""
-
-
+# The measurement itself is `widgets/check/paint_js.MEASURE`: the paint level of `widgets/check` asks the same.
 def main():
     ids = widget_ids()
     data_by_id = {wid: (FIXTURES[wid] if wid in FIXTURES else widget_data(wid)) for wid in ids}
