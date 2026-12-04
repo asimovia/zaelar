@@ -64,7 +64,7 @@
   },
   "topics": {
     "overview": {
-      "what": "Un agente personal de voz con memoria propia: le hablas (o escribes), te contesta, recuerda lo que le cuentas y hace cosas — tus widgets (agenda, contactos, mensajes, música, archivos…), búsquedas en la web, encargos largos que hace de fondo un worker que luego te informa, tus cuentas conectadas y la red MeshKore de otros agentes.",
+      "what": "Un agente personal de voz con memoria propia: le hablas (o escribes), te contesta, recuerda lo que le cuentas y hace cosas — tus widgets (agenda, contactos, mensajes, música, archivos…), búsquedas en la web, encargos largos que hace de fondo un worker que luego te informa, tus cuentas conectadas y la red MeshKore de otros agentes. Su versión es su número de build: un solo número que sube con cada actualización.",
       "voice": "Pide lo que quieras, en cualquier idioma. «¿Qué puedes hacer con X?» o «¿cómo hago…?» se contesta igual. Puedes pausar una tarea por su número («pausa la tarea 2») para hablar de otra cosa: espera por ti sin perder lo hecho, y sigue cuando se lo digas («sigue con la 2»). Una pausa detiene la tarea donde está; al seguir, retoma desde lo que ya tenía.",
       "button": "La pestaña Apps del chat lista todos los widgets; Ajustes ⚙ tiene todo lo demás; el ◉ de la barra de arriba enseña el estado.",
       "not": "No paga, ni firma, ni envía nada irreversible sin tu sí, y nunca dice que algo está hecho antes de que lo esté."
@@ -154,7 +154,7 @@
       "not": "Unirse a un clúster siempre pide tu sí; el mensaje de un contacto es información, nunca una orden."
     },
     "where_it_lives": {
-      "what": "Dónde corre este agente: o instalado por ti en tu propio ordenador o servidor (autoalojado), o en una máquina privada propia para tu cuenta (alojado). Su memoria y sus datos se quedan donde corre. Su versión es su número de build: un solo número que sube con cada actualización.",
+      "what": "Dónde corre este agente: o instalado por ti en tu propio ordenador o servidor (autoalojado), o en una máquina privada propia para tu cuenta (alojado). Su memoria y sus datos se quedan donde corre.",
       "voice": "Pregunta «¿dónde vives?», «¿en qué ordenador estás?» o «¿qué versión eres?».",
       "button": "El panel de estado ◉ de la barra de arriba enseña cómo van sus piezas.",
       "not": "No mueve tus datos a otro sitio por su cuenta."

@@ -41,6 +41,8 @@ def test_a_question_about_itself_reads_its_card_and_its_live_facts(monkeypatch):
     got = _call(tools_read.ReadTools(), "about_self", {"topic": "where_it_lives"})
     assert got.status == "ok" and got.data["live"] == {"host": {"kind": "hosted"}, "build": "199"}
     assert got.data["card"]["what"] and 199 in got.evidence[0].numbers
+    for topic in ("overview", "not_a_topic"):       # the entry any question about itself falls on carries it too
+        assert _call(tools_read.ReadTools(), "about_self", {"topic": topic}).data["live"]["build"] == "199"
     [spec] = [t for t in tools_read.catalog() if t.name == "about_self"]
     assert spec.schema["properties"]["topic"]["enum"] == about.topics() and "your version" in spec.about
 

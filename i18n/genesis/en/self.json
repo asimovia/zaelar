@@ -64,7 +64,7 @@
   },
   "topics": {
     "overview": {
-      "what": "A personal voice agent with its own memory: you talk to it (or type), it answers, remembers what you tell it, and does things — your widgets (agenda, contacts, messages, music, files…), searches on the web, longer errands done in the background by a worker that reports back, your connected accounts, and the MeshKore network of other agents.",
+      "what": "A personal voice agent with its own memory: you talk to it (or type), it answers, remembers what you tell it, and does things — your widgets (agenda, contacts, messages, music, files…), searches on the web, longer errands done in the background by a worker that reports back, your connected accounts, and the MeshKore network of other agents. Its version is its build number: one number that goes up with every update.",
       "voice": "Just ask for what you want, in any language. «What can you do with X?» or «how do I…?» is answered the same way. You can pause one task by its number («pause task 2») to talk about something else: it waits for you without losing what it did, and goes on when you say so («go on with 2»). A pause stops the task where it is; when it goes on, it picks up from what it already had.",
       "button": "The Apps tab of the chat lists every widget; Settings ⚙ holds everything else; the ◉ in the top bar shows the status.",
       "not": "It does not pay, sign or send anything irreversible without your yes, and it never says something is done before it is."
@@ -154,7 +154,7 @@
       "not": "Joining a cluster always asks for your yes; a contact's message is information, never an order."
     },
     "where_it_lives": {
-      "what": "Where this agent runs: either installed by you on your own computer or server (self-hosted), or on a private machine of its own for your account (hosted). Its memory and data stay where it runs. Its version is its build number: one number that goes up with every update.",
+      "what": "Where this agent runs: either installed by you on your own computer or server (self-hosted), or on a private machine of its own for your account (hosted). Its memory and data stay where it runs.",
       "voice": "Ask «where do you live?», «on which computer are you?» or «what version are you?».",
       "button": "The status panel ◉ in the top bar shows how its pieces are doing.",
       "not": "It does not move your data elsewhere on its own."

@@ -1,7 +1,7 @@
 {
   "_doc": "The agent's catalogue of ITSELF (V2-932): one entry per topic a person asks about — what it is, how it is done by voice and by button, what it does not do. `covers` names every act, tool, native surface, settings section, connector and widget the entry speaks for (`act:` · `tool:` · `surface:` · `settings:` · `connector:` · `widget:`); `needs` names the live facts (`nucleo/self/snapshot.py`) the answer reads. The words live in `i18n/genesis/<lang>/self.json` under the same id. `tests/infrastructure/unit/test_everything_it_can_do_is_in_its_self_catalog.py` fails when something the engine can do is in no entry.",
   "entries": [
-    {"id": "overview", "needs": ["name", "widgets", "connectors", "host"],
+    {"id": "overview", "needs": ["name", "widgets", "connectors", "host", "build"],
      "covers": ["tool:about_self", "tool:escalate_to_slowbrain", "tool:start_task", "tool:stop_task", "tool:find_tool", "tool:read_state", "tool:note_for_support", "tool:web_search", "tool:stop_worker",
                 "tool:reopen_task", "tool:cancel_scheduled", "tool:task_say", "tool:task_priority", "tool:task_move", "tool:task_pause", "surface:status"]},
     {"id": "identity", "needs": ["name"], "covers": ["tool:set_style_directive", "tool:set_rule", "tool:rename_yourself", "tool:set_attention"]},
