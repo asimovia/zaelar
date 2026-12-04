@@ -62,6 +62,20 @@ def vouched_yes(p: dict, art: dict, said: str, declared: str) -> str:
     return "yes"
 
 
+def unconfirmed(art: dict, said: str) -> bool:
+    """His words to a one-step act of OURS waiting on its consent question (`art`: an inline row holding a card's own
+    act or one of `ACTS`) are not its declared yes: no worker stands behind the row to read them, so they are delivered
+    as not confirmed and the model that drives the act gets it back (INI-042 E1). Structural, never the model's `is`;
+    never an errand's start, a matter or a notice (their readers keep his words) nor an act that leaves (its worker's)."""
+    ret = art.get("retained") or {}
+    if not (art.get("inline") and art.get("consent") == "ask_consent" and str(said or "").strip()) \
+            or str(ret.get("kind") or "") not in ("", *ACTS) or declared_answer(said, art.get("options") or None) == "yes":
+        return False
+    from nucleo.request import acts_of
+    from widgets import effects
+    return not (ret.get("widget") and any(effects.leaves(base(ret["widget"]), a) for a in acts_of(ret)))
+
+
 def vouched_taken(ask_id: str, said: str) -> None:
     """The answer door TOOK a yes `vouched_yes` proved: counted in the Master, with whether it decided past a line of
     ours — what tells whether the rule misfires. Never for a delivery that failed."""

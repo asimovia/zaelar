@@ -4,11 +4,11 @@ ARE its declared yes (node 2.1827, CRIT-C13b).
 Measured on a sandbox pass (2026-11-27): a list was deleted with no yes of his. `switchboard.act.deliver` REPLACED his
 words with the declared answer whenever the manager read them as a yes, so the answer door never saw what he said.
 Now `is: yes` counts only when `consent_ask.declared_answer` finds his words to be the row's own yes (its two declared
-answers, no word table); anything else delivers nothing and the receipt says the question is still open. `is: no`
-closes it as before. Accepted cost until the ear reads a longer answer (system B): «sí, bórrala» does not count.
+answers, no word table); anything else runs nothing and closes the question as not confirmed, the held act handed
+back to the model (INI-042 E1, node 2.1898: it was «the question stays open», said again turn after turn).
 
 Over every action a manifest declares `confirm` or `fans_out`: words that are not its answer + `is: yes` → nothing
-runs; «Sí.» / «Yes.» + `is: yes` → it runs; `is: no` → it closes without acting.
+runs; «Sí.» / «Yes.» → it runs; his «no» → it closes without acting.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def ran(door, monkeypatch):
         return {"ok": True}
     from nucleo.request import inline_ask
     monkeypatch.setattr(inline_ask, "rerun", _rerun)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
     return got
 
 
@@ -70,8 +70,10 @@ def test_words_that_are_not_its_answer_and_the_models_yes_run_nothing(ran, monke
     _lang(monkeypatch, lang)
     p = _question(wid, action)
     r = _say_to(p, NOT_IT[lang], monkeypatch, **{"is": "yes"})
-    assert r.status == "failed" and r.data["delivered"] is False and ran == [], (wid, action, r.data)
-    assert r.data["asked"] == p["question"] and r.data["says"] == "door"
+    from nucleo.circuit import asker
+    assert asker.artefact(p["key"])["decision"] == "no", "the model's yes decided it"       # the door read a no
+    assert r.status == "ok" and r.data["done"] == "cancelled" and r.data["not_done"]["action"] == action, r.data
+    assert "asked" not in r.data and "says" not in r.data, "the question is never handed back to be said again"
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])

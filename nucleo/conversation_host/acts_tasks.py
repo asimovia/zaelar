@@ -115,6 +115,8 @@ def numbered(which) -> dict | None:
 
 
 STOPPED = "the agent is stopped (⏻): it was NOT started — never say you are on it; it starts once he switches it on"
+UNCONFIRMED = ("his words were not a yes to it: `not_done` did NOT run and its question is closed — do what his "
+               "words ask now, with the act that does it; never ask that question again")
 NOTED = "noted on the task: it is brought back to read his words — never say they were passed on to a worker"
 _stopped = lambda: __import__("nucleo.runstate", fromlist=["x"]).stopped()   # noqa: E731
 
@@ -189,8 +191,9 @@ def _say(args: dict) -> ToolResult:
     """His words to what open tasks DO — one by its `#n` (or a question's key OPEN lists), several (`#3 #5`), or `all`
     (every task waiting on a question): the same act with more than one destination, each handed over as he said them
     by the one delivery door (R-3). `is` is the model's reading of his answer to a question ITS OWN mouth asked (an
-    inline row); a task a worker drives never takes it. Words a task did not take come back with its open question
-    and its answers, to be asked again."""
+    inline row); a task a worker drives never takes it. Words that are not his yes to a one-step act of OURS close its
+    question as not confirmed and the act comes back (`not_done`): the model that drives it reads them (INI-042 E1).
+    Words a task's door refused come back with its open question and its answers."""
     import re
     from nucleo.switchboard import board
     asked = args.get("task")
@@ -200,9 +203,9 @@ def _say(args: dict) -> ToolResult:
     got = [_say_one(w, args) for w in which] or [_not_open(str(asked or ""))]
     if len(got) == 1:
         return got[0]
-    ok = [g for g in got if g.status == "ok"]
+    ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
     out = {"tasks": [g.data.get("task") for g in ok], "delivered": bool(ok),
-           **({"not_taken": [g.data for g in got if g.status != "ok"]} if len(ok) < len(got) else {})}
+           **({"not_taken": [g.data for g in got if g not in ok]} if len(ok) < len(got) else {})}
     return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
 
 
@@ -229,11 +232,16 @@ def _say_one(which: str, args: dict) -> ToolResult:
     own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
     from nucleo.request import consent_ask
     proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""))
-    ok = act.deliver(p, routing.said(), **({"proven": proven} if proven else {}),   # HIS words, never read
-                     **({"wait": act.ANSWER_S} if own else {}))
+    unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
+    ok = act.deliver(p, routing.said(), **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
+                     **({"wait": act.ANSWER_S} if own else {}))                                       # never read
     if ok and proven:                    # counted only once the answer door took it
         consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
+    if ok and unsure:                    # the act it held comes back to the model that drives it: never its question
+        return ToolResult("ok", {**out, **acts_widget.ran(str(p.get("key") or ""), art, "no"), "note": UNCONFIRMED,
+                                 "not_done": {k: v for k, v in (art.get("retained") or {}).items()
+                                              if k in ("widget", "action", "payload", "kind", "op") and v}})
     if ok and own:                       # what ran, said by the reply: no cover; no decision or asked again → its question
         got = acts_widget.ran(str(p.get("key") or ""), art)
         return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})

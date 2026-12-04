@@ -60,7 +60,7 @@ def card(monkeypatch):
         return {"ok": True}
     monkeypatch.setattr(data_ops, "dispatch_and_report", _door)
     monkeypatch.setattr(worker_api, "answer_soon",
-                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
     return state
 
 

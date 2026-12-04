@@ -64,7 +64,7 @@ def worker(monkeypatch):
         return {"ok": True}
     monkeypatch.setattr(worker_api, "_exec_allow", _exec)
     monkeypatch.setattr(worker_api, "answer_soon",
-                        lambda a, t, c=None, **_k: asyncio.run(worker_api.answer(a, t, choice=c)))
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
 
     def _row():
         tid = queue.add("worker", "w_errand", goal="w_errand")
