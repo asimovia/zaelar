@@ -2079,3 +2079,8 @@ _TOTAL_MAX += 9    # measured
 # are about something else, and the act is redone unchanged (`worker_api_resume.rebrief`).
 _PACKAGE_CEILINGS["nucleo/cli"] += 2
 _TOTAL_MAX += 2    # measured
+
+# 2026-12-04 — a report cut at his pause and its whole are one feedback row: the shorter wording's words inside the
+# other count as the same thing (`support_note.SAME_INSIDE`, `_same`).
+_PACKAGE_CEILINGS["nucleo/input"] += 5
+_TOTAL_MAX += 5    # measured

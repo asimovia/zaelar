@@ -8,6 +8,8 @@ yes. The example text is marked `[ZAELAR-PRUEBA]` so a report that ever leaves f
 """
 from __future__ import annotations
 
+import pytest
+
 import json
 from pathlib import Path
 
@@ -138,6 +140,42 @@ def test_each_thing_keeps_one_row_with_its_newest_words(monkeypatch):
     assert sorted(t for t, _ in rows.values()) == ["email", "sync"], rows
     assert rows["w_row1"] == _BURST[3], "the sync row now says its newest wording"
     assert [bool(p.get("amends")) for p in sent] == [False, True, False, True]
+
+
+# A report dictated in two breaths: the first part went at his pause, the second is the whole thing. One long, one
+# short: they share few words of the two together, yet nearly every word of the short one is in the long one.
+_TWO_BREATHS = [
+    ("[ZAELAR-PRUEBA] Desde el tren: no se ha conectado al altavoz del vagón y además entiende mal los mensajes.",
+     "[ZAELAR-PRUEBA] Va en el tren y no se ha conectado al altavoz del vagón. Además entiende mal los mensajes que "
+     "dicta: cree que el modelo debería ajustarse mejor a su manera de hablar, con algo más de margen entre frases, y "
+     "pide que se estudie si hay opciones para mejorarlo o si es el límite de los modelos actuales. Quiere que lo sepan "
+     "por si alguien puede revisarlo esta semana."),
+    ("[ZAELAR-PRUEBA] From the train: it did not connect to the carriage speaker and it mishears messages.",
+     "[ZAELAR-PRUEBA] He is on the train and it did not connect to the carriage speaker. It also mishears the messages "
+     "he dictates: he thinks the model should adapt better to the way he talks, with some more room between "
+     "sentences, and asks whether there are options to improve it or whether today's models stop there. He wants them "
+     "to know in case somebody can review it this week."),
+]
+
+
+@pytest.mark.parametrize("cut, whole", _TWO_BREATHS, ids=["es", "en"])
+def test_a_report_cut_at_his_pause_and_its_whole_are_one_row(monkeypatch, cut, whole):
+    """One complaint became two rows: the note went at his pause, he went on, and the whole report shared too small a
+    share of the two wordings together to be read as the same thing. Disarm: `SAME_INSIDE` above 1 → two rows."""
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.input import support_note
+    monkeypatch.setattr(support_note, "_write", lambda note, label, **kw: None)
+    monkeypatch.setattr(support_note, "_SENT", [])
+    sent = _capture(monkeypatch)
+    for note in (cut, whole):
+        monkeypatch.setitem(routing._last, "said", note)
+        acts_tasks.run("note", {"note": note})
+    share = len(support_note._words(cut) & support_note._words(whole)) / len(support_note._words(cut) | support_note._words(whole))
+    assert share < support_note.SAME_SHARE, "the case this covers: the shared share alone calls them different"
+    assert [bool(p.get("amends")) for p in sent] == [False, True], "the whole report updates the row the cut one opened"
+    monkeypatch.setitem(routing._last, "said", _BURST[2][1])
+    acts_tasks.run("note", {"note": _BURST[2][1]})
+    assert not sent[-1].get("amends"), "another complaint is still another row"
 
 
 def test_the_door_carries_the_row_it_amends(monkeypatch):
