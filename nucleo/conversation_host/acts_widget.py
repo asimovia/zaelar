@@ -262,8 +262,9 @@ def ran(key: str, asked: dict, verdict: str = "") -> dict:
     res = asker.artefact(key).get("result") if res is None else res      # it ended meanwhile: what it left
     if isinstance(res, dict) and res.get("outcome") == "already":
         return {"answered": "yes", "outcome": "already", "done": "met"}
-    if isinstance(res, dict) and (res.get("worker") or res.get("relayed_to")):
-        return {"answered": "yes", "done": "started"}                      # handed on: it runs there
+    started = (asked.get("retained") or {}).get("kind") == "start" and isinstance(res, dict) and res.get("ok")
+    if started or (isinstance(res, dict) and (res.get("worker") or res.get("relayed_to"))):
+        return {"answered": "yes", "done": "started", **({"errand": True} if started else {})}   # handed on: it runs there
     inner = res.get("result") if isinstance(res, dict) and isinstance(res.get("result"), dict) else res
     inner = inner if isinstance(inner, dict) else {}
     ok = inner.get("ok", True) is not False and not inner.get("error")

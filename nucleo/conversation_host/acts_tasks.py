@@ -84,8 +84,19 @@ def _start(args: dict) -> ToolResult:
         ask_id = confirm.remember_offer(request, context=errand_context(args), question=q)
         return ToolResult("ok", {"asked": q, "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
+    # a class that asks before it starts (money: `errand.asks_first`) is asked HERE, as the line of this turn, tied to
+    # its row — never «on it» now and a notice later that he may not hear (his first yes then found no question)
+    ctx = errand_context(args)
+    cls = errand.class_of(ctx.get("errand_class"), request)
+    if errand.asks_first(cls, confirmed=False, verdict=ctx.get("errand_class")):
+        from nucleo import danger
+        from nucleo.dispatch import confirm
+        q = danger.confirm_question(request, cls=cls)
+        ask_id = confirm.remember_offer(request, context=ctx, question=q, offered=False)
+        return ToolResult("ok", {"asked": q, "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
+            if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
     from nucleo.request import kind as _kind      # read as his order: a widget's work starts unasked too (C4)
-    tid = errand.escalate_to_slowbrain(request, context={**errand_context(args), _kind.SURE: True})
+    tid = errand.escalate_to_slowbrain(request, context={**ctx, _kind.SURE: True})
     if not tid:                                    # stopped (⏻): its door says so; the reply never says it is on it
         return ToolResult("rejected", {"reason": STOPPED if _stopped() else "the errand door did not start it"})
     return ToolResult("ok", {"task": tid, "started": request[:160], "says": COVER})   # handed over: the cover answers

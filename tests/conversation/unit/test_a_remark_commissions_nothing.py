@@ -83,8 +83,13 @@ def test_his_order_starts_the_task_unasked_and_the_reader_never_sees_the_models_
     _say(monkeypatch, lang)
     _reader(monkeypatch, asked.REQUESTED, seen)
     got = acts_tasks._start({"request": "w_SECRET the model's own words", "kind": kind, "class": cls})
-    assert got.status == "ok" and len(started) == 1 and not _offers(), got.data
-    assert _kind.sure_order(started[0]) is (kind in (_kind.BUILD, _kind.CHANGE)), "a widget's work he asked for: unasked"
+    assert got.status == "ok" and not _offers(), got.data
+    if errand.asks_first(cls, confirmed=False, verdict={"choice": cls, "confidence": 1.0}):
+        # a class that asks before it starts (money, his accounts) is asked in THIS turn, by its gate — never an offer
+        assert started == [] and got.data["says"] == "door" and got.data["asked"], got.data
+    else:
+        assert len(started) == 1
+        assert _kind.sure_order(started[0]) is (kind in (_kind.BUILD, _kind.CHANGE)), "a widget's work he asked for: unasked"
     assert seen and SAID[lang] in seen[0] and "w_SECRET" not in seen[0], "the reader reads HIS words, never the model's"
 
 
