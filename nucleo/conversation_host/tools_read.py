@@ -53,7 +53,7 @@ SPECS: dict[str, tuple[dict, bool, bool, str]] = {
 
 
 def _topics(schema: dict) -> dict:
-    """`about_self`'s topic is one of the catalogue's ids (`nucleo/self/catalog.json`), read from it: a closed enum."""
+    """`about_self`'s topic is a closed enum: the ids of the agent's own catalogue (`nucleo/self/catalog.json`)."""
     from nucleo.self import about
     return {**schema, "properties": {**schema["properties"], "topic": {"type": "string", "enum": about.topics()}}}
 
@@ -144,13 +144,11 @@ def _ms(when, *, end: bool = False) -> int:
 
 
 def _about(args: dict) -> ToolResult:
-    """The catalogue entry the topic names: its card in his language (what it is, by voice, on screen, what it does
-    not do) and the live facts it names, read now (`snapshot.fields`) — its build among them."""
+    """The entry's card in his language and the live facts it names, read now — its build among them."""
     from nucleo.self import about, snapshot
     e = about.entry(str(args.get("topic") or ""))
-    card = ((about.words().get("topics") or {}).get(e["id"])
-            or (about.words("en").get("topics") or {}).get(e["id"]) or {})
-    data = {"topic": e["id"], "card": card, "live": snapshot.fields(e.get("needs") or ())}
+    cards = about.words().get("topics") or about.words("en").get("topics") or {}
+    data = {"topic": e["id"], "card": cards.get(e["id"]) or {}, "live": snapshot.fields(e.get("needs") or ())}
     return ToolResult("ok", data, _text_evidence(f"self:{e['id']}", data))
 
 

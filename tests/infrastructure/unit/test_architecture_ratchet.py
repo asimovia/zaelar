@@ -2065,3 +2065,7 @@ _PACKAGE_CEILINGS["widgets"] += 20
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
 _TOTAL_MAX += 21    # measured
 
+# 2026-12-04 — `about_self` in the conversation manager returns the entry's card and the facts it names (the build
+# among them), and its topic is a closed enum of the catalogue's ids (`tools_read._about`, `_topics`).
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 10
+_TOTAL_MAX += 10    # measured
