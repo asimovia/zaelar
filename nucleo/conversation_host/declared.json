@@ -476,7 +476,7 @@
    "act": "self.rule", "done_when": {"door": "self", "reads": "the rule row the door re-reads"},
    "door": "self",
    "op": "rule",
-   "about": "ONLY a standing rule or preference he dictates (how you speak, what to do with a widget, a channel or a person): kept for good; say its line. Never for a fact he asks you to note or remember (who someone is, a name, a date, an address): that is no rule and needs no act, his memory keeps it from his words on its own; just say you have it",
+   "about": "ONLY a standing rule or preference he dictates (how you speak, what to do with a widget, a channel or a person): kept for good; say its line. Never for a fact he asks you to note or remember (who someone is, a name, a date, an address): that is no rule and needs no act, his memory keeps it from his words on its own; just say you have it. Nor for his no to something you offered («no, don't create a list»): that only drops the offer",
    "schema": {
     "type": "object",
     "required": [

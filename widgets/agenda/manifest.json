@@ -580,7 +580,7 @@
     "add_list": {"done_when": {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{name}"}, "expect": "added"},
       "hint": "creates a task list",
       "direct": true,
-      "desc": "CREA una lista de tareas nueva («hazme una lista de la compra», «una lista para el viaje»), CON lo que va dentro si lo dice («una lista de la compra: leche, huevos y pan» → `items`).",
+      "desc": "CREA una lista de tareas nueva («hazme una lista de la compra», «una lista para el viaje»), CON lo que va dentro si lo dice («una lista de la compra: leche, huevos y pan» → `items`). A list holds things to DO or BUY. A fact about him or something he owns that he wants you to know (his car, a plate, a date, a size) is neither a list nor a task, even when he says «add it to my list of …» and no such list exists: his memory keeps it from his words with no act — say you have it, never offer a new list for it.",
       "payload": {
         "name": "cómo la llama él: «la compra», «casa», «viaje a Roma»",
         "items": "[string, …] — lo que va en la lista, un texto por fila, tal como lo dijo, solo si lo nombra (opcional)"
