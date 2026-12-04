@@ -68,7 +68,8 @@ def test_an_unusable_mic_is_red_slashed_and_its_tap_recovers(path):
     assert re.search(r'store\.micHealth\(\)\.ok \? "" : " problem"', btn), "the class must read the mic's health"
     # 2026-11-18 — the glyph is the WIRE (`mic.iconOpen`): a fault with nothing sending is slashed there (its own
     # test, `mic/test_the_mic_icon_mirrors_the_wire.mjs`); a fault over a SENDING mic is drawn open and its tap closes it.
-    assert re.search(r"raw\(micOn\(\) \? MIC_(ICON|ON) : MIC_OFF\)", btn), "a fault with nothing sending is SLASHED"
+    assert re.search(r"raw\(micOn\(\)( && !store\.mediaHeld\(\))? \? MIC_(ICON|ON) : MIC_OFF\)", btn), \
+        "a fault with nothing sending is SLASHED"
     click = btn[btn.index("onClick"):]
     rec = click.index("session.recoverMic")
     assert click.index("if (!store.micHealth().ok") < rec < click.index("mic.setMuted(false"), \
