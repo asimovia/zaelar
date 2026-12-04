@@ -31,6 +31,20 @@ def test_the_catalogue_is_six_reads_and_every_class_is_derived():
     assert tools_read.derive("", False) is EffectClass.WRITE                        # declares more than reading
 
 
+def test_a_question_about_itself_reads_its_card_and_its_live_facts(monkeypatch):
+    """«Which version are you?» (2026-12-03: answered from his memory and the web). The read gives the entry's card in
+    his language and the live facts it names, the build among them; the topic is a closed enum of the catalogue.
+    Disarm: return `{"entry": e}` from `_about` → red."""
+    from nucleo.self import about, snapshot
+    monkeypatch.setattr(snapshot, "build", lambda: "199")
+    monkeypatch.setattr(snapshot, "host", lambda: {"kind": "hosted"})
+    got = _call(tools_read.ReadTools(), "about_self", {"topic": "where_it_lives"})
+    assert got.status == "ok" and got.data["live"] == {"host": {"kind": "hosted"}, "build": "199"}
+    assert got.data["card"]["what"] and 199 in got.evidence[0].numbers
+    [spec] = [t for t in tools_read.catalog() if t.name == "about_self"]
+    assert spec.schema["properties"]["topic"]["enum"] == about.topics() and "your version" in spec.about
+
+
 def test_the_search_door_gets_the_proposal_and_no_judge():
     seen = {}
 

@@ -154,7 +154,7 @@
       "not": "Unirse a un clúster siempre pide tu sí; el mensaje de un contacto es información, nunca una orden."
     },
     "where_it_lives": {
-      "what": "Dónde corre este agente: o instalado por ti en tu propio ordenador o servidor (autoalojado), o en una máquina privada propia para tu cuenta (alojado). Su memoria y sus datos se quedan donde corre.",
+      "what": "Dónde corre este agente: o instalado por ti en tu propio ordenador o servidor (autoalojado), o en una máquina privada propia para tu cuenta (alojado). Su memoria y sus datos se quedan donde corre. Su versión es su número de build: un solo número que sube con cada actualización.",
       "voice": "Pregunta «¿dónde vives?», «¿en qué ordenador estás?» o «¿qué versión eres?».",
       "button": "El panel de estado ◉ de la barra de arriba enseña cómo van sus piezas.",
       "not": "No mueve tus datos a otro sitio por su cuenta."

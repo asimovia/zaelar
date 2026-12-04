@@ -154,7 +154,7 @@
       "not": "Joining a cluster always asks for your yes; a contact's message is information, never an order."
     },
     "where_it_lives": {
-      "what": "Where this agent runs: either installed by you on your own computer or server (self-hosted), or on a private machine of its own for your account (hosted). Its memory and data stay where it runs.",
+      "what": "Where this agent runs: either installed by you on your own computer or server (self-hosted), or on a private machine of its own for your account (hosted). Its memory and data stay where it runs. Its version is its build number: one number that goes up with every update.",
       "voice": "Ask «where do you live?», «on which computer are you?» or «what version are you?».",
       "button": "The status panel ◉ in the top bar shows how its pieces are doing.",
       "not": "It does not move your data elsewhere on its own."

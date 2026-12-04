@@ -52,8 +52,15 @@ SPECS: dict[str, tuple[dict, bool, bool, str]] = {
     for name, r in declared()["reads"].items()}      # declared data (`declared.json`), read once
 
 
+def _topics(schema: dict) -> dict:
+    """`about_self`'s topic is one of the catalogue's ids (`nucleo/self/catalog.json`), read from it: a closed enum."""
+    from nucleo.self import about
+    return {**schema, "properties": {**schema["properties"], "topic": {"type": "string", "enum": about.topics()}}}
+
+
 def catalog() -> list[ToolSpec]:
-    return [ToolSpec(name, schema, act="", effect_class=derive("", reads), core=core, about=about)
+    return [ToolSpec(name, _topics(schema) if name == "about_self" else schema, act="",
+                     effect_class=derive("", reads), core=core, about=about)
             for name, (schema, core, reads, about) in SPECS.items()]
 
 
@@ -137,9 +144,14 @@ def _ms(when, *, end: bool = False) -> int:
 
 
 def _about(args: dict) -> ToolResult:
-    from nucleo.self import about
+    """The catalogue entry the topic names: its card in his language (what it is, by voice, on screen, what it does
+    not do) and the live facts it names, read now (`snapshot.fields`) — its build among them."""
+    from nucleo.self import about, snapshot
     e = about.entry(str(args.get("topic") or ""))
-    return ToolResult("ok", {"entry": e}, _text_evidence(f"self:{e.get('id')}", e))
+    card = ((about.words().get("topics") or {}).get(e["id"])
+            or (about.words("en").get("topics") or {}).get(e["id"]) or {})
+    data = {"topic": e["id"], "card": card, "live": snapshot.fields(e.get("needs") or ())}
+    return ToolResult("ok", data, _text_evidence(f"self:{e['id']}", data))
 
 
 def _find(args: dict) -> ToolResult:
