@@ -29,6 +29,9 @@ PAY = {"tag": "button", "role": "button", "label": "Confirm and pay 22.90", "sub
        "method": "post", "target": "/order", "fields": "name, address", "title": "Your order", "page": "shop.example/pay"}
 LOOK = {"tag": "button", "role": "button", "label": "See free slots", "submit": True, "form": True, "method": "post",
         "target": "/api/slots", "fields": "plate, station", "title": "Book a slot", "page": "garage.example/slots"}
+FIELD = {"tag": "input", "role": "input", "type": "text", "label": "", "submit": False, "form": True, "method": "post",
+         "target": "/order", "fields": "name, address", "title": "Your order", "page": "shop.example/pay"}
+NOTHING = {"tag": "body", "role": "body", "label": "", "submit": False, "form": False}
 LINK = {"tag": "a", "role": "a", "label": "Next page", "submit": False, "form": False, "method": "",
         "target": "/search?p=2", "fields": "", "title": "Results", "page": "market.example/search"}
 
@@ -41,8 +44,8 @@ class _El:
         return dict(self.f) if self.f is not None else None
 
 
-def _go(args, f=None):
-    return asyncio.run(click_gate.may_act("t1", args, None, _El(f) if f is not None else None))
+def _go(args, f=None, enter=False):
+    return asyncio.run(click_gate.may_act("t1", args, None, _El(f) if f is not None else None, enter=enter))
 
 
 @pytest.fixture
@@ -74,6 +77,16 @@ def test_a_step_runs_and_a_plain_link_is_not_even_read(row):
     reads = row("b-1", "Find the earliest inspection slot near me")
     assert _go({"ref": 14}, LOOK) == (True, ""), "looking something up with his plate is a step: nobody is asked"
     assert _go({"ref": 3}, LINK) == (True, "") and reads == [LOOK["label"]], "a link opens an address: no round trip"
+
+
+def test_a_place_to_write_in_takes_the_text_and_only_its_enter_is_read(row):
+    """Typing clicks the element first: into a field that is a step by the page's structure (no round trip); the
+    Enter on it sends its form, and that is read. A key with nothing focused goes to the page."""
+    reads = row("b-1b", "Buy me the blue mug")
+    assert _go({"ref": 7, "text": "Ana"}, FIELD) == (True, "") and _go({"key": "Tab"}, NOTHING) == (True, "")
+    assert reads == [], "writing in a field and a key on the page activate nothing: nobody is asked"
+    ok, _told = _go({"ref": 7, "text": "Ana", "submit": True}, FIELD, enter=True)
+    assert not ok and reads == [""], "the Enter that sends the form is read like any act that can send"
 
 
 def test_a_payment_its_worker_did_not_declare_is_stopped_by_the_facts(row):
@@ -113,8 +126,13 @@ def test_his_go_ahead_to_start_is_not_his_go_ahead_to_pay(row):
     ok, told = _go(pay)
     assert not ok and "needs his yes" in told, "an earlier yes is not his yes to this payment"
     time.sleep(0.01)
-    ask_trace.keep_answer({"uid": "b-9"}, "Yes, pay the 22.90")  # …and his answer once he was asked about it
+    ask_trace.keep_answer({"uid": "b-9"}, "No, not that much")   # …he is asked, and says no
+    assert not _go({**pay, "confirmed_by": "No, not that much"})[0], "his no is his, and it is never a yes"
+    ask_trace.keep_answer({"uid": "b-9"}, "Yes, pay the 22.90")  # …and his answer once he was asked again
+    assert not _go({**pay, "confirmed_by": "pay the 22.90"})[0], "a run of his words is not his answer whole"
     assert _go({**pay, "confirmed_by": "Yes, pay the 22.90"}) == (True, "")
+    ok, told = _go({**pay, "confirmed_by": "Yes, pay the 22.90"})
+    assert not ok and "needs his yes" in told, "that yes was to THAT payment: a second one is asked again"
 
 
 def test_an_act_nobody_could_read_goes_back_to_be_declared(row):
@@ -159,7 +177,9 @@ def test_the_door_stands_before_every_route_to_the_mouse_and_the_keyboard(row):
 
         async def _capture(self):
             return None
-    for action, args in (("click", {"ref": 14}), ("click_at", {"x": 1, "y": 2}), ("press", {"key": "Enter"})):
+    for action, args in (("click", {"ref": 14}), ("click_at", {"x": 1, "y": 2}), ("press", {"key": "Enter"}),
+                         ("press", {"key": "Space"}), ("type", {"ref": 14, "text": ""}),
+                         ("type_at", {"x": 1, "y": 2, "text": ""}), ("select_option", {"ref": 14, "value": "x"})):
         ok, told = asyncio.run(_Tab().agent_act(action, dict(args)))
         assert not ok and "payment.authorize" in told and moved == [], action
 

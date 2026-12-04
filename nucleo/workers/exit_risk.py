@@ -56,11 +56,12 @@ def his_rule(cls: str) -> str:
 CONFIRMED_BY = "confirmed_by"
 
 
-def his_own_words(uid: str, phrase: str, since: float = 0.0) -> bool:
+def his_own_words(uid: str, phrase: str, since: float = 0.0, whole: bool = False) -> bool:
     """Is `phrase` something HE said on this row — whole words in a row, accents and case aside — among what the engine
     recorded as his: the sentence that commissioned it, what he added while it ran, what he answered? The one reader
     of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance.
-    `since`: only what he said or answered after that instant (his answer to a question asked then) counts."""
+    `since`: only what he said or answered after that instant (his answer to a question asked then) counts.
+    `whole`: the phrase is one of those sentences entire, not a run of words inside one."""
     try:
         import re
         from nucleo import matching
@@ -73,7 +74,7 @@ def his_own_words(uid: str, phrase: str, since: float = 0.0) -> bool:
             r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
             if float(r.get("at") or 0) >= since
         ] if row else []
-        return any(f" {said} " in f" {flat(h)} " for h in his)
+        return any(said == flat(h) if whole else f" {said} " in f" {flat(h)} " for h in his)
     except Exception as e:  # noqa: BLE001 — unread: not his, he is asked
         logger.debug(f"exit_risk: his words on {uid} unread ({e!r})")
         return False

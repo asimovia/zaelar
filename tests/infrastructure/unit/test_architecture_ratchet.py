@@ -2027,4 +2027,12 @@ _TOTAL_MAX += 15    # measured
 # sheet stays whole and the caller goes to it with `goto`).
 _PACKAGE_CEILINGS["widgets"] += 20
 _TOTAL_MAX += 19    # measured
+# 2026-12-04, the final review of the browser's door — ONE door before every act that can activate something (typing
+# clicks its element, a key acts on what has the focus, a choice can send its form: `click_gate._inert`, the routes of
+# `browser_steps`), and a strict yes is a yes, his answer whole, spent by the one act it allowed (`_a_yes`, `_spent`,
+# `exit_risk.his_own_words(whole=)`). The shadow reader of an event nobody emits went (`observability/flows.py`).
+_PACKAGE_CEILINGS["widgets"] += 52
+_PACKAGE_CEILINGS["nucleo/workers"] += 1
+_PACKAGE_CEILINGS["observability"] -= 1
+_TOTAL_MAX += 51    # measured
 
