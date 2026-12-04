@@ -98,9 +98,16 @@ def seen():
             out["tap"][("desk", name)] = ts.desk.evaluate(TAP, "#wrail .wr-orbslot")
             ts.phone.evaluate(SET, STATES[name])
             if name == "holder":   # the phone's stop: his mute raises the ⏻ over the mic (V2-956 T7)
-                ts.phone.evaluate("""async () => { const s = await import('/static/app/core/store.js?v=2');
+                # The desktop's tap just stopped the ONE engine both screens share, and this screen heard it while SET
+                # waited: the state is put back in the same breath as the mute, or there is no ⏻ to raise over an off dock.
+                ts.phone.evaluate("""async (code) => { const s = await import('/static/app/core/store.js?v=2');
+                    new Function('s', code)(s);
                     s.setMicWire(true);   // a live capture, as on a phone that holds the voice (no room in a preview)
-                    document.querySelector('.zm-dock .zm-mic').click(); await new Promise(r => setTimeout(r, 300)); }""")
+                    document.querySelector('.zm-dock .zm-mic').click(); await new Promise(r => setTimeout(r, 300)); }""",
+                                  STATES[name])
+            if name == "secondary":   # a screen that gave the voice away closed its own mic (session-lk `_standDown`)
+                ts.phone.evaluate("""async () => { const s = await import('/static/app/core/store.js?v=2');
+                    s.setMicMuted(true); }""")
             out["tap"][("phone", name)] = ts.phone.evaluate(
                 TAP, {"off": ".zm-pwr", "holder": ".zm-popoff.show", "secondary": ".zm-dock .zm-mic"}[name])
         out["errors"] = list(ts.errors)

@@ -89,7 +89,7 @@ def _serve(route):
 
 async def _boot(pw, server_theme=None, posts=None):
     b = await pw.chromium.launch(headless=True, args=["--no-sandbox"])
-    pg = await b.new_page(viewport={"width": 1200, "height": 800})
+    pg = await b.new_page(viewport={"width": 1200, "height": 800}, color_scheme="dark")  # the default theme follows the OS (V2-959)
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
 
@@ -297,7 +297,7 @@ def config_pane(playwright_available):
         port_listening(port, timeout_s=30.0)
         with sync_playwright() as pw:
             b = pw.chromium.launch(headless=True, args=["--no-sandbox"])
-            ctx = b.new_context(viewport={"width": 1280, "height": 800})
+            ctx = b.new_context(viewport={"width": 1280, "height": 800}, color_scheme="dark")
             # This tab already had its first run (`core/first-run.js` wipes and reloads once per tab otherwise).
             ctx.add_init_script("try { sessionStorage.setItem('hb_first_run_takeover', '1'); } catch (_) {}")
             pg = ctx.new_page()

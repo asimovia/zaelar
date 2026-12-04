@@ -265,7 +265,7 @@ def measured():
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch(headless=True, args=["--no-sandbox"])
-            pg = b.new_context(viewport={"width": W, "height": H}).new_page()
+            pg = b.new_context(viewport={"width": W, "height": H}, color_scheme="dark").new_page()  # the default theme follows the OS (V2-959)
             pg.on("pageerror", lambda e: errors.append(str(e)))
             pg.route(ROUTE_RE, _route)
             pg.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
