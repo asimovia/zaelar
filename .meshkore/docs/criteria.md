@@ -355,16 +355,21 @@ below is the first kind, or it names the mechanism that replaced the second.
  the model's verdict (CRIT-C14) and the pay click is where money stops. The core guard reads whole words only. —
  since 2026-09-30 · nodes 3.29 · `nucleo/protected_core.py`.
 - **CRIT-C8b · A browser act that commits him is stopped by what it IS, never by a word table and never by its
- worker's word alone.** Before an act that can send (a click, an Enter, a `--submit`) the browser returns the FACTS of
+ worker's word alone.** Before EVERY act that can activate something (a click, a key, a choice, typing into an element — typing clicks it) the
+ browser returns the FACTS of
  what it is about — the element, its form and where it sends, the page — and the decision model reads them among the
  vocabulary's declared types and «a step of the browsing» (`nucleo/jev.decide`); only a proven step runs as a step, an
- unsure reading is the stricter commit, a plain link is not read at all. The worker may declare the act up front
+ unsure reading is the stricter commit; a plain link, a form sent by GET, a control that only HOLDS a value (a place to write in, a choice
+ in a list, a box to tick — until its Enter) and a key with nothing focused are steps by the page's structure and are
+ not read: what is read is the act that activates. The tab is the task's: a session that continues a row (his answer, a
+ relay) goes on in the row's tab. The worker may declare the act up front
  (`--commits web.commit | payment.authorize`). The one consent rule decides a commit with his rules; when it asks, a
  sentence of his on the task's row that the call cites is his yes, else the act goes back to the worker at once,
- who asks him one question and is resumed with his answer. When nobody could read the act it goes back to be declared
- in so many words. What each act is (`consent.web_acts`), the policy of each type and the level that asks even
+ who asks him one question and is resumed with his answer. When nobody could read the act (the decision model off or
+ slow, the page unreadable) the door fails closed: it is a commit, whatever its driver calls it. What each act is (`consent.web_acts`), the policy of each type and the level that asks even
  with a clear order are the genesis's; a type at or above that level (money) takes his yes only as what he said AFTER
- he was asked about that very act. The browser never waits for him and never speaks to him. — since 2026-12-03 · nodes 4.21 ·
+ the last act of that type his yes allowed: a plain yes he ANSWERED a question of the task with (never his go-ahead
+ to start it, never a yes with a condition), and one yes allows one act. The browser never waits for him and never speaks to him. — since 2026-12-03 · nodes 4.21 ·
  `widgets/navegador/click_gate.py`.
 - **CRIT-C11 · One vocabulary of events.** What arrives and what leaves is an event type `<family>.<act>` declared ONCE
  (`nucleo/events/vocabulary.py`), its channel and subject on the instance. The topics a rule subscribes to, the scopes a

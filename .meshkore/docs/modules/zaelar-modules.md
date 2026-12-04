@@ -641,7 +641,8 @@ scrolls). Closing the card closes its tab (`cancel_task`).
 
 **Governance & safety.** `automate` declares `escalate` (the DECISION to automate is a task; the mechanical loop
 runs cheap off-path). **An act that commits him** (a booking, an order, a payment) is stopped by what it IS
-(`widgets/navegador/click_gate.py`): before a click, an Enter or a `--submit` the browser returns the FACTS of the
+(`widgets/navegador/click_gate.py`): before every act that can activate something — a click, a key, a choice,
+typing into an element — the browser returns the FACTS of the
 element — its label, its form and where it sends, the page — and the decision model reads them among the vocabulary's
 declared types and «a step of the browsing». Only a proven step runs; a plain link is not read. A commit is decided
 by the one consent rule with his rules: `allow` runs it, `never` refuses it, and when the rule asks, the act goes back

@@ -59,7 +59,7 @@
     },
     "_classes_web": "V2-805 — an act on a website that commits him is `web.commit`, and money moving is `payment.authorize`. Both ship as «ask»; his rule may change either one alone. WHAT each act on a page is — `web_acts` below — is read from the page's facts by the decision model (`widgets/navegador/click_gate.py`), never from a table of words and never from its worker's word alone: only a proven `step` runs unasked. A class at or above `ask_at` (money) takes his yes only as his ANSWER to the question about that very act — his go-ahead to start is not his go-ahead to pay. The three lines of `web_acts` are what the decision model reads: measured (12 of 12, twice, payments in two languages, bookings, a sign-up, lookups that carry his data) — measure again when one changes.",
     "web_acts": {
-      "step": "a step of the browsing: it opens, searches, filters, pages, looks something up, puts something in a basket or closes a notice — nothing is committed in his name and nothing is paid",
+      "step": "a step of the browsing: it opens, searches, filters, pages, picks an option (a size, a date, a quantity), looks something up, puts something in a basket or closes a notice — nothing is committed in his name and nothing is paid",
       "web.commit": "a click that commits him on a website (a booking, an order) — it commits him WITHOUT paying: a booking, a sign-up, a signature, a request or a form with his details sent to the site",
       "payment.authorize": "money leaves his accounts — it pays, or places an order that is paid"
     },

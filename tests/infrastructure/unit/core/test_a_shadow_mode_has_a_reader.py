@@ -6,7 +6,6 @@ Two mechanisms in this engine run in SHADOW — they decide, they log a verdict,
 
   · `nucleo/acts/canvas_arbiter.py` (V2-653 F0, `kind="arbiter"`), whose promotion gate is declared in writing as
     *«CERO vetos falsos sobre sus sesiones reales, auditado desde los veredictos en sombra»*;
-  · and, from T1.3, the browser's consequence-side click signal (`kind="gate_shadow"`).
 
 **None of them had a reader.** No `/api/observability` route, no report, no counter. So the condition that
 arms the first one could not be evaluated, and two initiatives sat waiting on a number nobody could produce.
@@ -85,18 +84,11 @@ def test_a_window_with_nothing_in_it_SAYS_SO_instead_of_printing_a_reassuring_ze
     assert out["measured"] is False, "a zero over nothing must not read as a clean bill of health"
 
 
-def test_a_gate_shadow_row_counts_as_a_would_have_stopped_by_construction(seeded):
-    """`gate_shadow` is only emitted when the click would have been held, so it carries no `allow` field."""
-    seeded("gate_shadow", "post-form", text="un formulario que envía por POST")
-    out = flows.shadow(kind="gate_shadow", days=1)
-    assert out["n"] == 1 and out["would_have_stopped"] == 1
-
-
 def test_the_kinds_can_be_narrowed_to_ONE_mechanism(seeded):
     seeded("arbiter", "data-drag", allow=False)
-    seeded("gate_shadow", "post-form")
+    seeded("owner", "data-drag")
     assert flows.shadow(kind="arbiter", days=1)["n"] == 1
-    assert flows.shadow(kind="gate_shadow", days=1)["n"] == 1
+    assert flows.shadow(kind="owner", days=1)["n"] == 1
     assert flows.shadow(days=1)["n"] == 2, "with no kind it reads all three mechanisms"
 
 

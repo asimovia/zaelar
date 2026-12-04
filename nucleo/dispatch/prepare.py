@@ -206,6 +206,7 @@ async def _prepare_web(rec: "_d.SessionRecord", req: str, reuse_tid: str = "") -
         except Exception:
             pass
         rec.nav_task = tid
+        __import__("nucleo.dispatch.row_tab", fromlist=["x"]).keep(rec, tid)   # the tab is the TASK's
         return tid
     except Exception as e:  # noqa: BLE001
         _d.logger.warning(f"dispatch: _prepare_web falló (la tarea corre sin app): {e}")

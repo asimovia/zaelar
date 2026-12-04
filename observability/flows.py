@@ -413,8 +413,8 @@ def shadow(kind: str = "", limit: int = 200, days: float = 7.0) -> dict:
     """WHAT A SHADOW MECHANISM WOULD HAVE DONE, with its rules broken out (V2-711 T1.4).
 
     The mechanisms in this engine that run in SHADOW — they decide, they log, and they change nothing:
-    the canvas arbiter (V2-653 F0, `kind="arbiter"`) and, from T1.3, the browser's consequence-side click signal
-    (`kind="gate_shadow"`); `wake` rows are the retired errand turn's, still read in old records.
+    the canvas arbiter (V2-653 F0, `kind="arbiter"`); `wake` rows are the retired errand turn's, still read in old
+    records.
 
     None of them had a reader. That is not a phase, it is a function that runs and is thrown away: the
     arbiter's own promotion gate is declared as «ZERO false vetoes over his real sessions, audited from the
@@ -424,7 +424,7 @@ def shadow(kind: str = "", limit: int = 200, days: float = 7.0) -> dict:
     """
     import time as _t
     since = (_t.time() - float(days) * 86400.0) * 1000.0
-    kinds = [k.strip() for k in str(kind or "").split(",") if k.strip()] or ["arbiter", "gate_shadow", "wake", "owner"]
+    kinds = [k.strip() for k in str(kind or "").split(",") if k.strip()] or ["arbiter", "wake", "owner"]
     marks = ", ".join("?" for _ in kinds)
     rows = _rows(
         f"""SELECT kind, payload, ts_ms FROM events
@@ -441,9 +441,8 @@ def shadow(kind: str = "", limit: int = 200, days: float = 7.0) -> dict:
             p = {}
         extra = p.get("extra") if isinstance(p.get("extra"), dict) else {}
         rule = str(extra.get("rule") or p.get("rule") or "—")
-        # `allow` is the arbiter's vocabulary; a gate_shadow row is a WOULD-HAVE-STOPPED by construction.
-        allow = extra.get("allow", p.get("allow"))
-        vetoed = (allow is False) or (r.get("kind") == "gate_shadow")
+        allow = extra.get("allow", p.get("allow"))        # the arbiter's vocabulary
+        vetoed = allow is False
         slot = by_rule.setdefault(rule, {"rule": rule, "n": 0, "would_have_stopped": 0})
         slot["n"] += 1
         slot["would_have_stopped"] += 1 if vetoed else 0

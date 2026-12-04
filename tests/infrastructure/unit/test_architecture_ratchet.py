@@ -2027,4 +2027,30 @@ _TOTAL_MAX += 15    # measured
 # sheet stays whole and the caller goes to it with `goto`).
 _PACKAGE_CEILINGS["widgets"] += 20
 _TOTAL_MAX += 19    # measured
+# 2026-12-04, the final review of the browser's door — ONE door before every act that can activate something (typing
+# clicks its element, a key acts on what has the focus, a choice can send its form: `click_gate._inert`, the routes of
+# `browser_steps`), and a strict yes is a yes, his answer whole, spent by the one act it allowed (`_a_yes`, `_spent`,
+# `exit_risk.his_own_words(whole=)`). The shadow reader of an event nobody emits went (`observability/flows.py`).
+_PACKAGE_CEILINGS["widgets"] += 52
+_PACKAGE_CEILINGS["nucleo/workers"] += 1
+_PACKAGE_CEILINGS["observability"] -= 1
+_TOTAL_MAX += 51    # measured
+# same review, the Tester's run — the tab is the TASK's: kept on its row (`dispatch/row_tab.py`) and a session that
+# continues the row (his answer, a relay) starts on it, a session that asked keeps it open; a control that only holds a
+# value is a step by structure; `cli.nav` takes the two fields on every verb and before it.
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 37
+_PACKAGE_CEILINGS["nucleo/cli"] += 3
+_TOTAL_MAX += 36    # measured
+# same door, after a second reading of its design: an anchor dressed as a button is read like one, an act nobody could
+# read is taken by his STRICTER rule of the two commit types, and a «no» of his that is cited confirms nothing.
+_PACKAGE_CEILINGS["widgets"] += 22
+_TOTAL_MAX += 26    # measured
+# same door, the run with a real model — his yes to a payment was refused when the worker had asked BEFORE trying the
+# act: a strict yes is now a plain yes he ANSWERED a question of the task with (an answer row says when it answered the
+# start question: `ask_trace.keep_answer`; `exit_risk.his_own_words(whole=)` reads answers only), one yes one act; a
+# form sent by GET is a step by structure. Net -9 in widgets (the handed-back mark went).
+_PACKAGE_CEILINGS["widgets"] -= 9
+_PACKAGE_CEILINGS["nucleo/workers"] += 1
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX -= 6    # measured
 
