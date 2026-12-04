@@ -359,8 +359,10 @@ below is the first kind, or it names the mechanism that replaced the second.
  browser returns the FACTS of
  what it is about — the element, its form and where it sends, the page — and the decision model reads them among the
  vocabulary's declared types and «a step of the browsing» (`nucleo/jev.decide`); only a proven step runs as a step, an
- unsure reading is the stricter commit; a plain link, a place to write in (until its Enter) and a key with nothing
- focused are steps by the page's structure and are not read. The worker may declare the act up front
+ unsure reading is the stricter commit; a plain link, a control that only HOLDS a value (a place to write in, a choice
+ in a list, a box to tick — until its Enter) and a key with nothing focused are steps by the page's structure and are
+ not read: what is read is the act that activates. The tab is the task's: a session that continues a row (his answer, a
+ relay) goes on in the row's tab. The worker may declare the act up front
  (`--commits web.commit | payment.authorize`). The one consent rule decides a commit with his rules; when it asks, a
  sentence of his on the task's row that the call cites is his yes, else the act goes back to the worker at once,
  who asks him one question and is resumed with his answer. When nobody could read the act (the decision model off or

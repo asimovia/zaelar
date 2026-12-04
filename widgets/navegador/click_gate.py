@@ -98,21 +98,22 @@ def _a_link(f: dict | None) -> bool:
     return bool(f) and f.get("tag") == "a" and bool(f.get("target")) and not f.get("form") and not f.get("submit")
 
 
-#: The `<input>` types that ACTIVATE or pick something when acted on (HTML's own names); every other input is a place
-#: to write in.
-_ACTS = ("submit", "button", "image", "reset", "checkbox", "radio", "file")
+#: The `<input>` types that ACTIVATE something when acted on (HTML's own names); every other input HOLDS a value.
+_ACTS = ("submit", "button", "image", "reset")
 
 
 def _inert(f: dict | None, enter: bool) -> bool:
     """Acting on it activates nothing, by the page's structure: a plain link opens an address; with nothing focused
-    a key goes to the page itself; and a place to write in only takes the text — unless the act presses Enter on it,
-    which sends its form."""
+    a key goes to the page itself; and a control that HOLDS a value — a place to write in, a choice in a list, a box
+    to tick — only takes the value, unless the act presses Enter on it, which sends its form. What is read is the act
+    that activates (a button), never a control of the page that only holds what will be sent."""
     if not f:
         return False
     if _a_link(f) or f.get("tag") in ("body", "html"):
         return True
-    writes = bool(f.get("edits")) or (f.get("tag") == "input" and str(f.get("type") or "text") not in _ACTS)
-    return writes and not enter
+    holds = bool(f.get("edits")) or f.get("tag") == "select" \
+        or (f.get("tag") == "input" and str(f.get("type") or "text") not in _ACTS)
+    return holds and not enter
 
 
 def _seen(f: dict | None) -> str:

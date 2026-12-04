@@ -2035,4 +2035,10 @@ _PACKAGE_CEILINGS["widgets"] += 52
 _PACKAGE_CEILINGS["nucleo/workers"] += 1
 _PACKAGE_CEILINGS["observability"] -= 1
 _TOTAL_MAX += 51    # measured
+# same review, the Tester's run — the tab is the TASK's: kept on its row (`dispatch/row_tab.py`) and a session that
+# continues the row (his answer, a relay) starts on it, a session that asked keeps it open; a control that only holds a
+# value is a step by structure; `cli.nav` takes the two fields on every verb and before it.
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 37
+_PACKAGE_CEILINGS["nucleo/cli"] += 3
+_TOTAL_MAX += 36    # measured
 

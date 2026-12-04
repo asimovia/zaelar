@@ -20,8 +20,10 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
     resume = task.context.get("resume") or {}     # V2-049: {nav_task, native_sid, count} si REANUDA una gestión
     _answered = bool(resume.get("rebrief"))       # V2-851: an answer resumes the session that asked, by id
     resume_sid = str(resume.get("native_sid") or "") if (kind == "web" and trusted) or _answered else ""
-    if kind == "web" and trusted:
-        nav_tid = await _ds._d._prepare_web(rec, req, reuse_tid=str(resume.get("nav_task") or ""))
+    from nucleo.dispatch import row_tab
+    _tab = row_tab.of(rec)                        # a session that continues a row goes on in the row's tab
+    if (kind == "web" or _tab) and trusted:
+        nav_tid = await _ds._d._prepare_web(rec, req, reuse_tid=str(resume.get("nav_task") or _tab))
         if nav_tid:
             env["ZAELAR_NAV_TASK"] = nav_tid       # las capturas/acciones de hbweb casan con ESTA app
     _dev = _ds._d._dev_worker_params(task.context)     # V2-076: escalada de cluster con permiso de código
@@ -141,7 +143,8 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         _prev_count = int((resume or {}).get("count", 0))
         if nav_tid:
             try:
-                await _ds._d._finalize_web(rec, keep_open=_resumable)
+                # a session that ASKED goes on when he answers: its tab and page stay, as for a resumable one
+                await _ds._d._finalize_web(rec, keep_open=_resumable or bool(getattr(rec, "parked", False)))
             except Exception:
                 pass
         if _dev:

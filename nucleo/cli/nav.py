@@ -158,12 +158,15 @@ def _commits(parser) -> None:
 
 
 def _declared(a) -> dict:
-    out = {"commits": getattr(a, "commits", ""), "confirmed_by": getattr(a, "confirmed_by", "")}
+    out = {"commits": getattr(a, "commits", "") or getattr(a, "commits_first", ""),
+           "confirmed_by": getattr(a, "confirmed_by", "") or getattr(a, "confirmed_by_first", "")}
     return {k: v for k, v in out.items() if v}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cli.nav", description="Conduce el navegador de zaelar (worker Claude Code)")
+    ap.add_argument("--commits", default="", dest="commits_first")              # …also accepted BEFORE the verb
+    ap.add_argument("--confirmed-by", default="", dest="confirmed_by_first")
     sub = ap.add_subparsers(dest="cmd", required=True, parser_class=_GuidedParser)
     sub.add_parser("snapshot", help="estado + elementos interactivos de la página actual")
     sub.add_parser("look", help="VISIÓN: captura la página → ruta PNG para Read + coordenadas para click_at/type_at")
@@ -179,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("text"); t.add_argument("--submit", action="store_true"); _commits(t)
     so = sub.add_parser("select_option", help="elegir opción de un <select> [ref] por texto/valor o --index")
     so.add_argument("ref", type=_ref); so.add_argument("value", nargs="?", default="")
-    so.add_argument("--index", type=int, default=None)
+    so.add_argument("--index", type=int, default=None); _commits(so)
     ca = sub.add_parser("click_at", help="VISIÓN: click en coordenadas (x y) de la captura")
     ca.add_argument("x", type=int); ca.add_argument("y", type=int); _commits(ca)
     ta = sub.add_parser("type_at", help="VISIÓN: click en (x y) y escribir texto")
@@ -218,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "type":
         res = _act("type", {"ref": a.ref, "text": a.text, "submit": bool(a.submit), **_declared(a)})
     elif a.cmd == "select_option":
-        args = {"ref": a.ref, "value": a.value}
+        args = {"ref": a.ref, "value": a.value, **_declared(a)}
         if a.index is not None:
             args["index"] = a.index
         res = _act("select_option", args)

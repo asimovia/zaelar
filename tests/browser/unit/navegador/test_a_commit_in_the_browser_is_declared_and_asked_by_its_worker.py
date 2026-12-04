@@ -31,6 +31,9 @@ LOOK = {"tag": "button", "role": "button", "label": "See free slots", "submit": 
         "target": "/api/slots", "fields": "plate, station", "title": "Book a slot", "page": "garage.example/slots"}
 FIELD = {"tag": "input", "role": "input", "type": "text", "label": "", "submit": False, "form": True, "method": "post",
          "target": "/order", "fields": "name, address", "title": "Your order", "page": "shop.example/pay"}
+SIZE = {"tag": "select", "role": "select", "type": "", "label": "S M L XL", "submit": False, "form": True,
+        "method": "post", "target": "/order", "fields": "size", "title": "Blue shirt", "page": "shop.example/shirt"}
+TICK = dict(FIELD, type="checkbox", label="I accept the terms")
 NOTHING = {"tag": "body", "role": "body", "label": "", "submit": False, "form": False}
 LINK = {"tag": "a", "role": "a", "label": "Next page", "submit": False, "form": False, "method": "",
         "target": "/search?p=2", "fields": "", "title": "Results", "page": "market.example/search"}
@@ -84,7 +87,8 @@ def test_a_place_to_write_in_takes_the_text_and_only_its_enter_is_read(row):
     Enter on it sends its form, and that is read. A key with nothing focused goes to the page."""
     reads = row("b-1b", "Buy me the blue mug")
     assert _go({"ref": 7, "text": "Ana"}, FIELD) == (True, "") and _go({"key": "Tab"}, NOTHING) == (True, "")
-    assert reads == [], "writing in a field and a key on the page activate nothing: nobody is asked"
+    assert _go({"ref": 5, "value": "M"}, SIZE) == (True, "") and _go({"ref": 6}, TICK) == (True, "")
+    assert reads == [], "a control that only HOLDS a value (a text, a size, a tick) activates nothing: nobody is asked"
     ok, _told = _go({"ref": 7, "text": "Ana", "submit": True}, FIELD, enter=True)
     assert not ok and reads == [""], "the Enter that sends the form is read like any act that can send"
 
@@ -180,7 +184,7 @@ def test_the_door_stands_before_every_route_to_the_mouse_and_the_keyboard(row):
             return None
     for action, args in (("click", {"ref": 14}), ("click_at", {"x": 1, "y": 2}), ("press", {"key": "Enter"}),
                          ("press", {"key": "Space"}), ("type", {"ref": 14, "text": ""}),
-                         ("type_at", {"x": 1, "y": 2, "text": ""}), ("select_option", {"ref": 14, "value": "x"})):
+                         ("type_at", {"x": 1, "y": 2, "text": ""})):
         ok, told = asyncio.run(_Tab().agent_act(action, dict(args)))
         assert not ok and "payment.authorize" in told and moved == [], action
 
@@ -212,3 +216,29 @@ def test_the_reading_asks_the_decision_model_among_the_declared_types(monkeypatc
     for absent in ("unavailable", "disabled", "expired"):
         decide.answer = {"status": absent, "chosen": []}
         assert click_gate.read(PAY) == "", absent
+
+
+def test_the_cli_takes_the_two_fields_on_every_verb_before_or_after_it(monkeypatch):
+    """Measured: the worker wrote `select_option … --commits …` and got a usage error, then put them before the verb."""
+    from nucleo.cli import nav
+    sent: list = []
+    monkeypatch.setattr(nav, "_act", lambda action, args: sent.append((action, args)) or {"ok": True})
+    monkeypatch.setattr(nav, "_print_state", lambda res: None)
+    monkeypatch.setattr(nav, "_note_source", lambda cmd, res: None)
+    for argv in (["select_option", "5", "M", "--commits", "web.commit", "--confirmed-by", "go ahead"],
+                 ["--commits", "web.commit", "--confirmed-by", "go ahead", "click", "14"],
+                 ["press", "Enter", "--commits", "web.commit", "--confirmed-by", "go ahead"]):
+        assert nav.main(argv) == 0
+        assert sent[-1][1]["commits"] == "web.commit" and sent[-1][1]["confirmed_by"] == "go ahead", argv
+
+
+def test_a_session_that_continues_a_row_goes_on_in_the_rows_tab(row):
+    """Measured: after his yes the resumed session opened a blank tab that belonged to no task, so the act his yes
+    allowed could never run. The tab is the TASK's: kept on its row when a session gets it, read by the next one."""
+    from nucleo.dispatch import row_tab
+    row("b-10", "Buy me the blue shirt")
+    first = SimpleNamespace(uid="b-10", task_id="1")
+    assert row_tab.of(first) == ""
+    row_tab.keep(first, "t7")
+    assert row_tab.of(SimpleNamespace(uid="b-10", task_id="2")) == "t7", "the next session of the row"
+    assert row_tab.of(SimpleNamespace(uid="", task_id="3")) == ""
