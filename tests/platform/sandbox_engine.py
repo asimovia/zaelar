@@ -244,6 +244,7 @@ def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
     lend_decision_key(env)
     if extra_env:
         env.update({k: str(v) for k, v in extra_env.items()})
+    shut_owner_services(env)               # after the caller's own: a non-local address never survives
 
     (workspace / "memory" / "_data").mkdir(parents=True, exist_ok=True)
     lend_credentials(workspace)
@@ -291,6 +292,58 @@ def lend_credentials(workspace: Path) -> Path | None:
     shutil.copyfile(OPERATOR_STORE, dest)
     dest.chmod(0o600)
     return dest
+
+
+#: Where a shut address points: the discard port on this machine — refused at once, nothing leaves.
+NOWHERE = "http://127.0.0.1:9"
+#: The addresses of services that KEEP what an engine sends them — a feedback inbox, the service an account's engine
+#: reports to and is woken, put to sleep and summarised by, a shared memory. A sandbox's notes, usage and test accounts
+#: are not real ones: every one of these is shut, whatever the host's environment or the code's default says (the
+#: feedback inbox has a default, so it is POINTED nowhere; the rest are emptied — present and empty, so a `.env`
+#: loaded later cannot fill them). A test that stands up a local double names it in `extra_env`: a loopback address
+#: is kept.
+OWNER_SERVICES = {
+    "ZAELAR_FEEDBACK_URL": NOWHERE,
+    "CONTROL_PLANE_URL": "", "CONTROL_PLANE_SERVICE_TOKEN": "", "ZAELAR_OAUTH_BROKER_URL": "",
+    "ZAELAR_SLEEP_URL": "", "ZAELAR_WAKE_URL": "", "ZAELAR_SUMMARY_URL": "", "ZAELAR_SUMMARY_TOKEN": "",
+    "ZAELAR_INGRESS_ENTRY_URL": "", "MESHKORE_MEMORY_URL": "",
+}
+#: Every other address the product reads from its environment, and why a sandbox may keep it. A new address read by
+#: the product is in one of the two tables, or `test_a_sandbox_never_reaches_a_service_that_keeps_what_it_is_sent`
+#: fails: nobody adds a door out without deciding whether a sandbox may use it.
+REACHED_ON_PURPOSE = {
+    "LLM_BASE_URL": "a model provider: the sandbox runs the same model map as any engine",
+    "ZAELAR_LOCAL_LLM_URL": "a local model server", "ZAELAR_EMBED_BASE_URL": "the embeddings provider",
+    "ZAELAR_KOKORO_URL": "a local voice server", "MEM_PROCESSOR_URL": "the memory processor's model endpoint",
+    "MSG_TRIAGE_URL": "the triage model endpoint", "WA_TRIAGE_URL": "the triage model endpoint",
+    "NAVEGADOR_AGENT_BASE_URL": "the browser agent's model endpoint",
+    "ZAELAR_BASE": "the engine's own address, for its workers", "ZAELAR_ENGINE_URL": "the engine's own address",
+    "ZAELAR_BODY_URL": "the engine's own body process", "ARCHITECT_URL": "a local daemon, loopback by default",
+    "ZAELAR_DAEMON_BOOTSTRAP_BASE": "read-only downloads", "ZAELAR_DAEMON_DOWNLOAD_BASE": "read-only downloads",
+    "ZAELAR_CONTACTS_API_BASE": "a provider's API, reached only with an account the sandbox does not hold",
+    "MESHKORE_WS_BASE": "clusters: never dialled (`MESHKORE_AUTORECONNECT=0`)",
+    "A2A_API_BASE": "the agents' network: needs an identity the sandbox does not hold",
+}
+
+
+_TOKEN_OF = {"CONTROL_PLANE_SERVICE_TOKEN": "CONTROL_PLANE_URL", "ZAELAR_SUMMARY_TOKEN": "ZAELAR_SUMMARY_URL"}
+
+
+def _local(url: str) -> bool:
+    import urllib.parse
+    try:
+        host = (urllib.parse.urlparse(str(url)).hostname or "").lower()
+    except ValueError:
+        return False
+    return host in ("localhost", "127.0.0.1", "::1") or host.endswith(".localhost")
+
+
+def shut_owner_services(env: dict) -> dict:
+    """Close, in `env`, every address in `OWNER_SERVICES` that is not a loopback one. Returns `env`."""
+    for name, shut in sorted(OWNER_SERVICES.items(), key=lambda kv: kv[0] not in _TOKEN_OF):   # tokens first
+        if not _local(env.get(_TOKEN_OF.get(name, name), "")):     # a token goes with its service's address
+            env[name] = shut
+    return env
 
 
 def lend_decision_key(env: dict) -> None:
