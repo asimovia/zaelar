@@ -2074,3 +2074,8 @@ _TOTAL_MAX += 10    # measured
 # lives (`pulse/still_on_it.due`, `_key`, `_step`).
 _PACKAGE_CEILINGS["nucleo/pulse"] += 10
 _TOTAL_MAX += 9    # measured
+
+# 2026-12-04 — the note a worker resumes with names a fourth reading of words that did not decide its held act: they
+# are about something else, and the act is redone unchanged (`worker_api_resume.rebrief`).
+_PACKAGE_CEILINGS["nucleo/cli"] += 2
+_TOTAL_MAX += 2    # measured

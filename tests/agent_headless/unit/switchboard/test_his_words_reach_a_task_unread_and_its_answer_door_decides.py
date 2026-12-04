@@ -418,3 +418,15 @@ def test_the_vouched_yes_is_counted_only_when_the_door_took_it(door, monkeypatch
     fails[0] = False
     _say_to(p, "Sí, te lo pido a ti", monkeypatch, **{"is": "yes"})
     assert seen == [p["ask_id"]] and door.ran == [{"note": "b0-1"}]
+
+
+def test_words_about_something_else_leave_the_held_act_as_it_was():
+    """An order for another thing, said while a send waited for his yes, reached the send's worker as the answer to
+    its question; the worker rewrote the message with what was on his screen, and it left that way. The note the
+    worker resumes with names that reading and its outcome: the same act, unchanged, asked again."""
+    from nucleo.cli import worker_api_resume
+    note = worker_api_resume.rebrief(
+        {"title": "w1", "waiting_for": "user_answer"},
+        {"question": "Shall I send «w2» to Wren?", "answer": "play a video of the best goals",
+         "retained": {"action": "send_to"}, "result": {"ok": False, "unclear": True}})
+    assert "SOMETHING ELSE" in note and "UNCHANGED" in note and "on his screen" in note
