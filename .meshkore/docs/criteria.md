@@ -359,7 +359,8 @@ below is the first kind, or it names the mechanism that replaced the second.
  browser returns the FACTS of
  what it is about — the element, its form and where it sends, the page — and the decision model reads them among the
  vocabulary's declared types and «a step of the browsing» (`nucleo/jev.decide`); only a proven step runs as a step, an
- unsure reading is the stricter commit; a plain link, a form sent by GET, a control that only HOLDS a value (a place to write in, a choice
+ unsure reading is the stricter commit; a plain link, a form the page DECLARES sent by GET (its method, or with none its address — one with neither is
+ sent by the page's script and is read), a control that only HOLDS a value (a place to write in, a choice
  in a list, a box to tick — until its Enter) and a key with nothing focused are steps by the page's structure and are
  not read: what is read is the act that activates. The tab is the task's: a session that continues a row (his answer, a
  relay) goes on in the row's tab. The worker may declare the act up front
@@ -368,7 +369,7 @@ below is the first kind, or it names the mechanism that replaced the second.
  who asks him one question and is resumed with his answer. When nobody could read the act (the decision model off or
  slow, the page unreadable) the door fails closed: it is a commit, whatever its driver calls it. What each act is (`consent.web_acts`), the policy of each type and the level that asks even
  with a clear order are the genesis's; a type at or above that level (money) takes his yes only as what he said AFTER
- the last act of that type his yes allowed: a plain yes he ANSWERED a question of the task with (never his go-ahead
+ the later of the last act of that type his yes allowed and the door handing that act back: a plain yes he ANSWERED a question of the task with (never his go-ahead
  to start it, never a yes with a condition), and one yes allows one act. The browser never waits for him and never speaks to him. — since 2026-12-03 · nodes 4.21 ·
  `widgets/navegador/click_gate.py`.
 - **CRIT-C11 · One vocabulary of events.** What arrives and what leaves is an event type `<family>.<act>` declared ONCE

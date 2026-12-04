@@ -89,6 +89,7 @@ def test_a_place_to_write_in_takes_the_text_and_only_its_enter_is_read(row):
     assert _go({"ref": 7, "text": "Ana"}, FIELD) == (True, "") and _go({"key": "Tab"}, NOTHING) == (True, "")
     assert _go({"ref": 5, "value": "M"}, SIZE) == (True, "") and _go({"ref": 6}, TICK) == (True, "")
     assert _go({"ref": 9}, dict(PAY, method="get", label="Go to checkout")) == (True, "")
+    assert _go({"ref": 9}, dict(PAY, method="", target="/search", label="Go")) == (True, ""), "no method, an address"
     assert reads == [], "a control that only HOLDS a value, and a form sent by GET, activate nothing: nobody is asked"
     ok, _told = _go({"ref": 7, "text": "Ana", "submit": True}, FIELD, enter=True)
     assert not ok and reads == [""], "the Enter that sends the form is read like any act that can send"
@@ -141,6 +142,28 @@ def test_his_go_ahead_to_start_is_not_his_go_ahead_to_pay(row):
     assert not ok and "needs his yes" in told, "that yes was to THAT payment: a second one is asked again"
     time.sleep(0.02)
     ask_trace.keep_answer({"uid": "b-9"}, "Yes")                 # …and his yes to the second question
+    assert _go(pay) == (True, "")
+
+
+def test_a_form_that_declares_neither_method_nor_address_is_read(row):
+    """The commonest form of a payment sheet or a sign-up today: a `<form>` with no method and no action, sent by the
+    page's script. It is not «a form sent by GET»: its button is read like any button."""
+    reads = row("b-12", "Buy me the blue mug")
+    ok, told = _go({"ref": 14}, dict(PAY, method="", target=""))
+    assert not ok and reads == [PAY["label"]] and "payment.authorize" in told
+
+
+def test_a_yes_from_before_the_act_was_handed_back_answered_another_question(row):
+    """His plain yes to an EARLIER question of the task is not his yes to a payment the door hands back later."""
+    from nucleo.circuit import ask_trace
+    row("b-13", "Buy me the blue mug")
+    ask_trace.keep_answer({"uid": "b-13"}, "Yes")                # «shall I look for the red one too?»
+    time.sleep(0.02)
+    pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
+    assert not _go({"commits": "payment.authorize"})[0]          # the door hands the payment back: now he is asked
+    assert not _go(pay)[0], "the yes he gave before that answered something else"
+    time.sleep(0.02)
+    ask_trace.keep_answer({"uid": "b-13"}, "Yes")
     assert _go(pay) == (True, "")
 
 

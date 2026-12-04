@@ -67,7 +67,7 @@ JS_FACTS = r"""
     const form = el.closest ? el.closest("form") : null;
     out.form = !!form;
     if (form) {
-      out.method = (form.getAttribute("method") || "get").toLowerCase();
+      out.method = (form.getAttribute("method") || "").toLowerCase();       // "" = the page declares none
       out.target = form.getAttribute("action") || "";
       out.fields = Array.from(form.querySelectorAll("input, select, textarea"))
         .map((f) => f.getAttribute("autocomplete") || f.getAttribute("name") || f.getAttribute("id") || "")
@@ -99,8 +99,7 @@ async def facts(page, handle=None, at=None) -> dict | None:
 def _a_link(f: dict | None) -> bool:
     """A plain link sends nothing: it opens an address. A structural fact of the page, no word of it — an anchor that
     is dressed as a button, or whose address is none (`#`, a script), is not one and is read like any button."""
-    to = str((f or {}).get("target") or "").strip().lower()
-    return bool(f) and f.get("tag") == "a" and f.get("role") == "a" and bool(to) and not to.startswith(("#", "javascript:")) \
+    return bool(f) and f.get("tag") == "a" and f.get("role") == "a" and _an_address(f.get("target")) \
         and not f.get("form") and not f.get("submit")
 
 
@@ -108,17 +107,24 @@ def _a_link(f: dict | None) -> bool:
 _ACTS = ("submit", "button", "image", "reset")
 
 
+def _an_address(to) -> bool:
+    """Does it lead somewhere — an address, never none (`#`, a script)?"""
+    to = str(to or "").strip().lower()
+    return bool(to) and not to.startswith(("#", "javascript:"))
+
+
 def _inert(f: dict | None, enter: bool) -> bool:
     """Acting on it activates nothing, by the page's structure: a plain link opens an address; with nothing focused
-    a key goes to the page itself; a form sent by GET opens an address too; and a control that HOLDS a value — a place to write in, a choice in a list, a box
+    a key goes to the page itself; a form the page declares sent by GET opens an address too; and a control that HOLDS a value — a place to write in, a choice in a list, a box
     to tick — only takes the value, unless the act presses Enter on it, which sends its form. What is read is the act
     that activates (a button), never a control of the page that only holds what will be sent."""
     if not f:
         return False
     if _a_link(f) or f.get("tag") in ("body", "html"):
         return True
-    if f.get("form") and str(f.get("method") or "get") == "get":
-        return True                                   # a form sent by GET opens an address with a query, like a link
+    if f.get("form") and (f.get("method") == "get" or (not f.get("method") and _an_address(f.get("target")))):
+        return True      # a form the page DECLARES sent by GET (its method, or with none its address) opens an address
+        # like a link; one with neither is sent by the page's script — a payment sheet, a sign-up — and is read
     holds = bool(f.get("edits")) or f.get("tag") == "select" \
         or (f.get("tag") == "input" and str(f.get("type") or "text") not in _ACTS)
     return holds and not enter
@@ -138,7 +144,8 @@ def read(f: dict | None, task_id: str = "") -> str:
     if not f:
         return ""
     from nucleo import jev
-    sends = (f"inside a form sent by {str(f.get('method') or 'get').upper()} to {f.get('target') or 'this page'}"
+    how = f"sent by {str(f['method']).upper()}" if f.get("method") else "that declares no method (the page's script sends it)"
+    sends = (f"inside a form {how} to {f.get('target') or 'this page'}"
              if f.get("form") else f"not inside a form{'; it leads to ' + f['target'] if f.get('target') else ''}")
     evidence = (f"the element acted on: {f.get('role') or f.get('tag') or 'element'} «{f.get('label') or ''}»\n{sends}\n"
                 f"the form's fields: {f.get('fields') or '(none)'}\nthe page: {f.get('title') or ''} — {f.get('page') or ''}")
@@ -203,14 +210,16 @@ def _decided(task_id: str, cls: str, args: dict | None, seen: str) -> tuple[bool
     # most acts: any sentence of his on the task. Money: a plain yes he ANSWERED a question of this task with (never
     # his go-ahead to start it), given after the last act of this type his yes allowed — one yes, one act
     if cited and uid and (not strict or _plain_yes(cited)) \
-            and exit_risk.his_own_words(uid, cited, _spent_at(uid, cls) if strict else 0.0, whole=strict):
+            and exit_risk.his_own_words(uid, cited, _fresh_since(uid, cls) if strict else 0.0, whole=strict):
         if strict:
-            _spend(uid, cls)
+            _mark(uid, cls)                           # his yes allowed THIS act: it never allows another
         return _said(task_id, cls, "his own words on this task", True, "")
     if not uid:
         return _said(task_id, cls, "no task to ask through", False,
                      f"NOT DONE — this act is «{cls}»{seen}, it needs his yes and this tab belongs to no task of "
                      "his. End and say so.")
+    if strict:
+        _mark(uid, cls + ASKED, keep=True)            # from now on only a yes he gives AFTER this counts for it
     return _said(task_id, cls, "handed back: ask him", False,
                  ASK.format(cls=cls, seen=seen, how=ASK_STRICT if strict else ASK_SAID))
 
@@ -241,28 +250,39 @@ def _strict(cls: str) -> bool:
     return consent.LEVELS.index(vocabulary.level_of(cls)) >= consent.LEVELS.index(consent.ask_at(cls))
 
 
-def _spent_at(uid: str, cls: str) -> float:
-    """When his yes last allowed an act of this type on the task (0.0: never): only an answer after it is a new yes."""
+#: The key, beside a type's, of when the door last handed an act of that type back to be asked about.
+ASKED = ":asked"
+
+
+def _fresh_since(uid: str, cls: str) -> float:
+    """From when an answer of his is a NEW yes to an act of this type: the later of the last act his yes allowed
+    (one yes, one act) and the door handing this act back to be asked about — an earlier yes answered another
+    question. 0.0 when neither happened (the worker asked before trying the act)."""
     try:
         from nucleo.circuit import ledger
-        return float((ledger.store().artifact_get(uid, SLOT) or {}).get(cls) or 0) if uid else 0.0
+        marks = dict(ledger.store().artifact_get(uid, SLOT) or {}) if uid else {}
+        return max(float(marks.get(cls) or 0), float(marks.get(cls + ASKED) or 0))
     except Exception as e:  # noqa: BLE001 — unread: no yes is fresh, he is asked
         from loguru import logger
-        logger.debug(f"click_gate: the spent mark unread ({e!r})")
+        logger.debug(f"click_gate: the marks unread ({e!r})")
         return float("inf")
 
 
-def _spend(uid: str, cls: str) -> None:
-    """His yes allowed THIS act: noted, so the same yes never allows another."""
+def _mark(uid: str, key: str, *, keep: bool = False) -> None:
+    """Note now under `key` on the row's marks. `keep`: only when none is newer than the last spent act — the first
+    hand-back of an act stands, so a yes given after it is not pushed back by a retry."""
     try:
         import time
 
         from nucleo.circuit import ledger
         st = ledger.store()
-        st.artifact_put(uid, SLOT, {**dict(st.artifact_get(uid, SLOT) or {}), cls: time.time()})
+        marks = dict(st.artifact_get(uid, SLOT) or {})
+        if keep and float(marks.get(key) or 0) > float(marks.get(key[:-len(ASKED)]) or 0):
+            return
+        st.artifact_put(uid, SLOT, {**marks, key: time.time()})
     except Exception as e:  # noqa: BLE001
         from loguru import logger
-        logger.debug(f"click_gate: the spent mark not written ({e!r})")
+        logger.debug(f"click_gate: the mark not written ({e!r})")
 
 
 def _web_acts() -> dict:

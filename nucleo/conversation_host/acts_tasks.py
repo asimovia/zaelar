@@ -78,9 +78,10 @@ def _start(args: dict) -> ToolResult:
     from nucleo.conversation_host import routing
     from nucleo.request import asked, consent_ask
     ask = str(args.get("ask") or "").strip()
-    if not ask and consent_ask.declared_answer(routing.said()):
-        # his words of this turn ARE a bare yes or no: an answer, never an order — they belong to the task whose
-        # question they answer (`task_say`), and commission nothing (measured: his «yes» to a payment opened a twin)
+    from nucleo.switchboard import board
+    if not ask and consent_ask.declared_answer(routing.said()) and any(p.get("question") for p in board.open_processes()):
+        # his words of this turn ARE a bare yes or no and a task waits on a question: an answer, never an order —
+        # they belong to that task (`task_say`) and commission nothing (measured: his «yes» to a payment opened a twin)
         return ToolResult("ok", {"no_task": True, "why": "his words this turn are an answer, not an order: hand them "
                                  "to the open task they answer (task_say); nothing new is started"})
     if ask or asked.read(routing.said(), "start_task") != asked.REQUESTED:
