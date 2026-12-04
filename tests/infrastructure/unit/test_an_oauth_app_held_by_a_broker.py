@@ -138,6 +138,8 @@ def test_a_family_the_broker_has_no_client_for_is_an_answer_not_an_outage(monkey
         reasons = [x.get("reason") for k, lbl, x in seen if k == "provider"]
         assert reasons == ["empty"], f"a 404 is the broker's answer, not an outage: {reasons}"
         assert len(asked) == 1
+        told = [(lbl, x.get("ok")) for k, lbl, x in seen if k == "provider"]
+        assert told and told[0][1] is True and "⚠️" not in told[0][0], f"a family never configured is no warning: {told}"
     finally:
         oauth_broker._reset_for_tests()
 

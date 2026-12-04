@@ -54,11 +54,11 @@ def _judged(test, out) -> bool:
         return bool(__import__("logging").getLogger(__name__).debug("outcome test unreadable: %s", e))
 
 
-def call(provider: str, op: str, fn, *, empty=None, refused=None, measure=None, **facts):
+def call(provider: str, op: str, fn, *, empty=None, refused=None, measure=None, empty_ok: bool = False, **facts):
     """Run `fn()` (the network call) and report it: `found`, `empty` when `empty(result)` is true, `unreachable` on
     an exception — which is re-raised for the caller's own fallback. `measure(result)` adds facts read off the answer
     (its size, how many hits it carried). `refused(result)` true = the provider answered with a refusal (an HTTP 4xx/5xx
-    returned rather than raised): reported `unreachable`, the result still handed back."""
+    returned rather than raised): reported `unreachable`, still handed back. `empty_ok`: empty is a settled state, ok."""
     t0 = time.monotonic()
     try:
         out = fn()
@@ -72,6 +72,6 @@ def call(provider: str, op: str, fn, *, empty=None, refused=None, measure=None, 
         facts = {**facts, **(measure(out) if measure is not None else {})}
     except Exception:  # noqa: BLE001 — a fact that cannot be read is left out, the outcome still lands
         facts = dict(facts)
-    report(provider, op, ok=not (is_empty or is_refused), reason=UNREACHABLE if is_refused else EMPTY if is_empty else FOUND,
+    report(provider, op, ok=not is_refused and (empty_ok or not is_empty), reason=UNREACHABLE if is_refused else EMPTY if is_empty else FOUND,
            ms=int((time.monotonic() - t0) * 1000), **facts)
     return out
