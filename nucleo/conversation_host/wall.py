@@ -1,7 +1,7 @@
 """The chat wall's actions from a session of the manager (V2-941, INI-042 #49; the wall plan §3): what the manager
 hears and says, as actions with ids for the wall component (`frontend/chat-wall/`), one `wall` event each.
 
-Every action names its writer — the component sets a line's owner from it and refuses another's hand:
+Every action names its writer (the component sets the owner from it), every `update` its line's role (a late screen appends it):
   · `ear:<device>`      his spoken line, id = its intervention: `append` pending at the instant his voice rises (its
                         onset: a line's place is when it STARTS; empty it shows nothing, with words it is dimmed — the
                         guards have not judged it yet), `update` while he speaks (over the stream only, never stored:
@@ -100,7 +100,7 @@ def heard(device: str, turn: int, text: str) -> None:
     if new:
         _say(f"ear:{device}", {"op": "append", "id": iv, "role": "you", "state": "pending", "text": words})
     else:
-        _say(f"ear:{device}", {"op": "update", "id": iv, "text": words}, live=True)
+        _say(f"ear:{device}", {"op": "update", "id": iv, "role": "you", "state": "pending", "text": words}, live=True)
 
 
 def listen(kind: str, label: str, p: dict) -> None:
@@ -145,7 +145,7 @@ def listen(kind: str, label: str, p: dict) -> None:
 def _close(line: str, words: str) -> dict:
     """The action that closes his line nobody will accept: kept final and unheard if it showed words, else deleted."""
     if words:
-        return {"op": "update", "id": line, "state": "final", "kind": "unheard", "text": words}
+        return {"op": "update", "id": line, "role": "you", "state": "final", "kind": "unheard", "text": words}
     return {"op": "delete", "id": line}
 
 
@@ -168,7 +168,7 @@ def _accepted(kind, iv: str, device: str, text: str) -> None:
             _open.pop(device, None)
             _turns.pop(device, None)
     if live:
-        _say(writer, {"op": "update", "id": iv, "state": "final", "text": text})
+        _say(writer, {"op": "update", "id": iv, "role": "you", "state": "final", "text": text})
     else:
         _say(writer, {"op": "append", "id": iv, "role": "you", "state": "final", "text": text})
 
@@ -188,7 +188,7 @@ def ours(order, event: str, heard_chars: int | None = None) -> None:
         _say("mouth", {"op": "append", "id": order.say_id, "role": "agent", "re": re, "text": order.text,
                        **({"state": "final"} if event == "shown" else {"state": "live", "heard": 0})})
         return
-    op = {"op": "update", "id": order.say_id, "state": "final"}
+    op = {"op": "update", "id": order.say_id, "role": "agent", "re": re, "text": order.text, "state": "final"}
     if heard_chars is not None:
         op["heard"] = max(0, int(heard_chars))
     _say("mouth", op)

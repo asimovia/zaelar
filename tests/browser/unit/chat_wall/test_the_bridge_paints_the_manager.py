@@ -190,3 +190,29 @@ def test_a_replace_that_carries_its_role_appends_on_a_screen_that_lacks_the_line
     assert pg.evaluate("() => __late") == [["ref_R1", "box", "ref", "done"]]
     assert pg.evaluate("() => __after") == [["ref_R1", "partial"]]
     assert pg.evaluate("() => __reports") == []
+
+
+def test_a_line_that_ends_on_a_screen_that_never_had_it_is_written_there(page):
+    """A screen that opened, or came back, while a line was being said never saw its `append`: the line's later
+    actions found nothing and were refused (`no_line`), so his words or ours never showed. Every `update` of the
+    engine carries its line's role (ours, its words too): the screen appends it with what the action brings; a
+    `delete` of a line it never had is already done. Disarm: the bridge's upsert limited to `replace` → no line is
+    written and three `no_line` refusals are reported."""
+    pg = page
+    pg.evaluate("""async () => {
+      document.body.innerHTML = '<div id="m4" style="height:320px;width:420px"></div>';
+      const { createWallBridge } = await import('/frontend/app/services/wall-bridge.js');
+      window.__reports = [];
+      __bridge.destroy();
+      window.__bridge = createWallBridge({ mount: document.getElementById('m4'), device: 'desktop:d1',
+                                           report: (r) => __reports.push(r.reason) });
+      const ev = (writer, op) => __bridge.route({ kind: 'wall', writer, op });
+      ev('ear:holder', { op: 'update', id: 'iv_1', role: 'you', state: 'pending', text: 'w1' });
+      ev('ear:holder', { op: 'update', id: 'iv_1', role: 'you', state: 'final', text: 'w1 w2' });
+      ev('mouth', { op: 'update', id: 's_1', role: 'agent', re: ['iv_1'], text: 'w3 w4 w5', state: 'final', heard: 5 });
+      ev('ear:holder', { op: 'delete', id: 'iv_2' });
+      ev('mouth', { op: 'update', id: 's_9', state: 'final' });      // nothing to write it with: still refused and told
+    }""")
+    assert pg.evaluate("() => __bridge.wall.lines().map(l => [l.id, l.role, l.state, l.text, l.heard ?? null])") == [
+        ["iv_1", "you", "final", "w1 w2", None], ["s_1", "agent", "final", "w3 w4 w5", 5]]
+    assert pg.evaluate("() => __reports") == ["no_line"]

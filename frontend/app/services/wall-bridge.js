@@ -2,7 +2,8 @@
 // (`frontend/chat-wall/`) and Zaelar's stream. It mounts the component, hands it the words, the look, the box renderers
 // and the storage, gives every writer the stream names its own door, and carries the component's notices out:
 //   · a `wall` event of the engine ({ writer, op }) → that writer's `apply(op)` — the component sets the owner; a
-//     `replace` that carries its line's role is an upsert: a screen that has not got the line yet appends it;
+//     `replace` or `update` that carries its line's role is an upsert: a screen that has not got the line yet
+//     (it opened or came back mid-line) appends it; a `delete` of a line it never had is already done;
 //   · a line born on this screen (a file it added, an A2A box) → `writeLine(owner, op)`, by that component's writer;
 //   · `submit` → `send(text, id, extra)`: the line goes out with its own id, so the engine's acknowledgement of it
 //     (written by this screen's keyboard, `keyboard:<device>`) is the same line, here and on every other screen.
@@ -53,8 +54,9 @@ export function createWallBridge({ mount, device, labels = {}, renderers = {}, s
   let saying = null;                    // our line its voice is saying: { id, text, heard } — it grows as it sounds
   const time = interimTimer({ now, frame, measure });   // R6
   function apply(owner, op) {
-    if (op.op === "replace" && op.role && !wall.lines().some((l) => l.id === op.id)) op = { ...op, op: "append" };
-    const r = writer(String(owner)).apply(op);
+    const lacks = op.op !== "append" && !wall.lines().some((l) => l.id === op.id);   // this screen never had the line
+    if (lacks && op.role && op.op !== "delete") op = { ...op, op: "append" };
+    const r = lacks && op.op === "delete" ? { ok: true, ack: true } : writer(String(owner)).apply(op);
     if (owner === "mouth" && r && r.ok && op.op === "append" && op.state === "live") saying = { id: op.id, text: String(op.text || ""), heard: 0 };
     if (owner === "mouth" && saying && op.id === saying.id && op.state === "final") saying = null;   // cut or done: frozen there
     if (String(owner).startsWith("ear:")) {
