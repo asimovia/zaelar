@@ -2084,3 +2084,9 @@ _TOTAL_MAX += 2    # measured
 # other count as the same thing (`support_note.SAME_INSIDE`, `_same`).
 _PACKAGE_CEILINGS["nucleo/input"] += 5
 _TOTAL_MAX += 5    # measured
+# 2026-12-04 — `widgets/check/`, a declared new mechanism: ONE check of a widget folder, a draft included, that a
+# worker runs on what it built and the install door runs again (levels 0-2: the contract read off the files, the
+# data level in a child process over a temporary container, the client syntax). The harness's checks moved in from
+# `tests/`, which does not travel in the image; `validator._validate` split into what reads and what runs.
+_PACKAGE_CEILINGS["widgets"] += 449
+_TOTAL_MAX += 450    # measured

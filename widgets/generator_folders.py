@@ -15,7 +15,7 @@ from nucleo import workspace as _workspace
 from widgets import paths
 
 
-_RESERVED = {"generator", "server_api", "runtime", "store", "brief", "_data", "__pycache__"}
+_RESERVED = {"generator", "server_api", "runtime", "store", "brief", "check", "_data", "__pycache__"}
 
 
 # In-flight generation journal — a server restart kills the headless agent mid-build with no trace. Each job is

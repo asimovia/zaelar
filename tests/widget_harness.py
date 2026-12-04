@@ -4,6 +4,9 @@
 #   ./.venv/bin/python -m tests.widget_harness            # every widget in the catalog
 #   ./.venv/bin/python -m tests.widget_harness agenda …   # just these
 #
+# The checks themselves live in `widgets/check/` (they travel in the image; `tests/` does not), where
+# `python -m widgets.check <folder>` runs them over ANY folder, a draft included. This file walks the catalog.
+#
 # Three checks per widget, all local and fast:
 #   contract — generator._validate(): manifest + `export function render` + data.py compiles + view_data() runs
 #              and returns a dict (the same gate a generated widget must pass to enter the catalog).
@@ -24,7 +27,6 @@
 #
 import json
 import os
-import shutil
 import subprocess
 import sys
 
@@ -33,12 +35,8 @@ from widgets import paths
 HERE = paths.BUILTIN_ROOT
 
 
-def _golden_path(wid: str) -> str:
-    return os.path.join(paths.dir_for(wid) or paths.new_dir(wid), "golden.json")
-
-
-def _shape(d: dict) -> dict:
-    return {k: type(v).__name__ for k, v in sorted(d.items())}
+def _folder(wid: str) -> str:
+    return paths.dir_for(wid) or paths.new_dir(wid)
 
 
 def check_contract(wid: str) -> tuple[bool, str]:
@@ -48,7 +46,9 @@ def check_contract(wid: str) -> tuple[bool, str]:
 
 
 def check_golden(wid: str) -> tuple[bool, str]:
+    """The shape of `view_data()` against the widget's golden (`widgets/check/golden.py`); the first run records it."""
     import importlib
+    from widgets.check import golden
     try:
         mod = importlib.import_module(f"widgets.{wid}.data")
         mod = importlib.reload(mod)
@@ -62,38 +62,22 @@ def check_golden(wid: str) -> tuple[bool, str]:
         out = mod.view_data()
     if not isinstance(out, dict):
         return False, f"view_data() returned {type(out).__name__}, not dict"
-    shape = _shape(out)
-    gp = _golden_path(wid)
-    if not os.path.isfile(gp):
-        json.dump({"view_data_shape": shape}, open(gp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-        return True, "golden recorded (first run)"
+    shape = golden.shape(out)
     try:
-        golden = json.load(open(gp, encoding="utf-8")).get("view_data_shape", {})
+        recorded = golden.read(_folder(wid))
     except Exception as e:
         return False, f"golden.json unreadable: {e}"
-    missing = [k for k in golden if k not in shape]
-    retyped = [f"{k}:{golden[k]}→{shape[k]}" for k in golden if k in shape and shape[k] != golden[k]
-               and "NoneType" not in (golden[k], shape[k])]   # a live field may legitimately be null sometimes
-    if missing or retyped:
-        parts = ([f"missing keys {missing}"] if missing else []) + (["retyped " + ", ".join(retyped)] if retyped else [])
-        return False, "shape drift — " + "; ".join(parts)
-    return True, f"shape stable ({len(golden)} keys)"
+    if recorded is None:
+        json.dump({"view_data_shape": shape}, open(os.path.join(_folder(wid), "golden.json"), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=2)
+        return True, "golden recorded (first run)"
+    moved = golden.drift(recorded, shape)
+    return (False, moved) if moved else (True, f"shape stable ({len(recorded)} keys)")
 
 
 def check_render(wid: str) -> tuple[bool, str]:
-    node = shutil.which("node")
-    if not node:
-        return True, "skipped (no node)"
-    for js in paths.client_files(paths.dir_for(wid) or paths.new_dir(wid)):
-        try:
-            src = open(js, encoding="utf-8").read()
-            r = subprocess.run([node, "--input-type=module", "--check", "-"], input=src,
-                               capture_output=True, text=True, timeout=15)
-        except Exception as e:
-            return False, f"node check failed to run: {e}"
-        if r.returncode != 0:
-            return False, f"{os.path.basename(js)}: " + (r.stderr or "syntax error").strip().splitlines()[-1][:160]
-    return True, "parses as ES module"
+    from widgets.check import syntax
+    return syntax.problem(_folder(wid))
 
 
 def check_screens(wid: str) -> tuple[bool, str]:
