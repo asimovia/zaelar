@@ -75,8 +75,13 @@ def test_a_bare_answer_of_his_starts_no_task(lang, launched, monkeypatch, answer
     the payment's. A bare yes or no is an answer: it belongs to the task it answers and commissions nothing."""
     from nucleo.conversation_host import routing
     monkeypatch.setattr(routing, "said", lambda: ANSWERS[lang][answer])
+    from nucleo.switchboard import board
+    monkeypatch.setattr(board, "open_processes", lambda: [{"key": "r1", "question": "Pay 22.90?"}])   # a task waits
     got = acts_tasks._start({**MONEY, "request": ORDER[lang]})
     assert got.status == "ok" and got.data.get("no_task") and launched == [] and "asked" not in got.data, got.data
+    monkeypatch.setattr(board, "open_processes", lambda: [])                      # …none does: an offer we only SAID
+    got = acts_tasks._start({"request": ORDER[lang]})                            # is answered by his yes, as before
+    assert not got.data.get("no_task") and len(launched) == 1
 
 
 def test_a_yes_that_started_the_errand_is_said_as_under_way(monkeypatch):

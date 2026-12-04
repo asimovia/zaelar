@@ -2057,4 +2057,11 @@ _TOTAL_MAX -= 6    # measured
 # task's question had opened a twin errand whose start question was then said in place of that task's).
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
 _TOTAL_MAX += 5    # measured
+# 2026-12-04, the final review — a form is «sent by GET» only when the page DECLARES it (its method, or with none its
+# address): one with neither is sent by the page's script and its button is read (`click_gate._an_address`, `_inert`); a
+# strict yes counts from the later of «handed back» and «spent» (`_fresh_since`, `_mark`); a bare answer starts no task
+# only while a task waits on a question (`acts_tasks._start`).
+_PACKAGE_CEILINGS["widgets"] += 20
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
+_TOTAL_MAX += 21    # measured
 
