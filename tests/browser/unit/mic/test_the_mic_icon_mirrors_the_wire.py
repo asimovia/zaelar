@@ -52,7 +52,9 @@ def test_the_session_publishes_already_closed_and_hands_over_its_probe():
 @pytest.mark.parametrize("path", [APP / "components" / "Orb.js", DOCK], ids=["desktop-orb", "mobile-dock"])
 def test_every_mic_button_paints_the_wire(path):
     btn = _mic_button(_code(path))
-    assert re.search(r"raw\(micOn\(\) \? MIC_(ICON|ON) : MIC_OFF\)", btn), "the glyph is the wire, not the switch"
+    # the phone dock crosses it out while media holds the mic (V2-956 B): still the wire, never the switch
+    assert re.search(r"raw\(micOn\(\)( && !store\.mediaHeld\(\))? \? MIC_(ICON|ON) : MIC_OFF\)", btn), \
+        "the glyph is the wire, not the switch"
     assert "store.micMuted() ? MIC_OFF" not in btn and "store.micMuted() ? t(" not in btn
     click = btn[btn.index("onClick"):]
     assert click.index("if (micOn())") < click.index("recoverMic"), "an open glyph closes first: off wins"

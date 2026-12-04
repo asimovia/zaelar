@@ -133,7 +133,7 @@ class TwoScreens:
         return False
 
     def _open(self, dev: str, path: str, viewport: dict, extra: str = ""):
-        ctx = self._browser.new_context(viewport=viewport)
+        ctx = self._browser.new_context(viewport=viewport, color_scheme="dark")   # the default theme follows the OS (V2-959)
         did = dev.split(":", 1)[1]
         # The preview has no language chosen; the guard keeps its first-run takeover from wiping and reloading the
         # page the moment a test switches the agent off (that takeover is first-run.js's, tested on its own).

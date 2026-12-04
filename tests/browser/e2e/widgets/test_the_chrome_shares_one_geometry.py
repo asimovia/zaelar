@@ -220,7 +220,7 @@ def measured():
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch(headless=True, args=["--no-sandbox"])
-            pg = b.new_context(viewport={"width": W, "height": H}).new_page()
+            pg = b.new_context(viewport={"width": W, "height": H}, color_scheme="dark").new_page()  # the default theme follows the OS (V2-959)
             pg.on("pageerror", lambda e: out["errors"].append(str(e)))
             pg.route(ROUTE_RE, _route)
             pg.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
@@ -350,10 +350,15 @@ def test_every_conversational_bubble_shares_one_geometry(measured):
     regular.» The system line stays deliberately smaller and wider — it is a note ABOUT the conversation, not
     a turn in it — so the three that are turns are what must agree."""
     b = measured["bubbles"]
-    turns = [k for k in b["kinds"] if k["k"] != "sys"]
-    for prop in ("radius", "padding", "maxWidth", "fontSize"):
-        assert len({k[prop] for k in turns}) == 1, \
-            f"{prop} differs between bubbles: {[(k['k'], k[prop]) for k in turns]}"
+    turns = {k["k"]: k for k in b["kinds"] if k["k"] != "sys"}
+    assert len({k["fontSize"] for k in turns.values()}) == 1, \
+        f"fontSize differs between turns: {[(n, k['fontSize']) for n, k in turns.items()]}"
+    # V2-959: the agent's line is written straight on the wall — no box at all — so the boxes left on its side are
+    # the things he can act on. What still has a box (his own line, a peer's) keeps one width.
+    agent = turns["agent"]
+    assert (agent["radius"], agent["padding"], agent["maxWidth"], agent["bg"]) == ("0px", "0px", "none", "rgba(0, 0, 0, 0)"), \
+        f"the agent's line wears a box again: {agent}"
+    assert turns["you"]["maxWidth"] == turns["peer"]["maxWidth"] != "none", (turns["you"], turns["peer"])
     # Read FROM the scale rather than pinned to a number: the claim is that the rhythm is a STEP of the
     # scale (V2-691 moved it 12 -> 16 for reading comfort and the old literal caught that as a failure,
     # which is the assertion measuring the wrong thing). The 12px floor is the operator's own rule.
