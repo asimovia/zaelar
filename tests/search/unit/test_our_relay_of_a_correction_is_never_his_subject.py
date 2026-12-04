@@ -69,6 +69,7 @@ def test_a_present_keeps_the_relayed_context():
 
 def test_the_injection_relays_never_asks():
     from nucleo import dispatch
-    src = inspect.getsource(dispatch.inject)
-    assert "relayed=True" in src
+    from nucleo.dispatch import control
+    assert "_push(" in inspect.getsource(dispatch.inject), "every injected line goes through the one push"
+    assert "relayed=True" in inspect.getsource(control._push)
     assert asyncio.iscoroutinefunction(dispatch.inject)
