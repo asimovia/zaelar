@@ -92,9 +92,9 @@
     },
     "read": {
       "direct": true,
-      "desc": "LEE EN VOZ ALTA el documento, desde una sección o pasaje (o el principio) HASTA EL FINAL, párrafo a párrafo («léeme el capítulo», «lee desde donde dice…»): la hoja suena como suena la música — no repitas su texto en la respuesta. «Sigue» / «continúa» después de pararla = `resume: true`",
+      "desc": "LEE EN VOZ ALTA el documento, desde una sección o pasaje (o el principio) HASTA EL FINAL, párrafo a párrafo («léeme el capítulo», «lee desde donde dice…»): la hoja suena como suena la música — no repitas su texto en la respuesta: va ESCRITA mientras suena y dice solo lo que hay, según `paragraphs` del recibo («el primer párrafo», no «el capítulo» si no está entero). «Sigue» / «continúa» después de pararla = `resume: true`",
       "payload": {
-        "from": "título de la sección o una frase del pasaje donde empezar, si no es el principio (opcional)",
+        "from": "TEXTO DEL DOCUMENTO donde empezar: el título de una sección o una frase del pasaje — nunca una palabra de posición («start», «inicio», «principio»). Sin él lee desde donde está la hoja (el principio en un documento recién puesto); para volver al principio, su primer título o su primera frase (opcional)",
         "resume": "true para seguir desde el último párrafo que oyó"
       },
       "done_when": {"widget": "documento", "field": "reading.on", "is": true}
