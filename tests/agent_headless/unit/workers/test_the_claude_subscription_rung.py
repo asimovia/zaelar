@@ -74,7 +74,10 @@ def test_the_subscription_goes_first_even_ahead_of_the_configured_head(monkeypat
     _keys(monkeypatch)
     tiers = prov.chain()
     assert [t["name"] for t in tiers] == [SUB, "z.ai", "deepseek", "licencia-claude"]
-    assert [t["model"] for t in tiers[:3]] == ["claude-opus-5-5", "glm-5.3", "deepseek-v4-pro"]
+    from config import models as table                 # each rung's model is the model table's, not a literal here
+    assert [t["model"] for t in tiers[:3]] == [table.lead("brain_worker")["model"],
+                                               table.titular("brain_worker")["model"],
+                                               table.failover("brain_worker")["model"]]
     assert tiers[0]["fast_model"] == "claude-sonnet-5-5", "a cheaper fast slot, never a retired small model"
     assert prov.pick()["name"] == SUB and prov.relayed()
 
