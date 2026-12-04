@@ -110,7 +110,7 @@ def test_a_healthy_folder_is_never_called_hung(tmp_path):
 
 
 def test_a_chunk_killed_by_a_signal_counts_as_a_failure(tmp_path):
-    """A segfault kills pytest before it writes its count: the death is one failure in the totals and the exit code,
+    """A signal (a segfault, an OOM kill) kills pytest before it writes its count: the death is one failure in the totals and the exit code,
     never a sweep that ends «0 failed»."""
     target = tmp_path / "test_generated.py"
     target.write_text(textwrap.dedent("""
@@ -118,7 +118,7 @@ def test_a_chunk_killed_by_a_signal_counts_as_a_failure(tmp_path):
         import signal
 
         def test_this_one_dies():
-            os.kill(os.getpid(), signal.SIGSEGV)
+            os.kill(os.getpid(), signal.SIGKILL)
     """))
     report = tmp_path / "report.json"
     done = subprocess.run([sys.executable, str(ENGINE / "tests" / "watchdog.py"), str(target), "--report", str(report)],
