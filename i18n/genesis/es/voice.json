@@ -36,7 +36,7 @@
  "worker_context_full": "Me he quedado sin espacio de contexto a mitad de esa tarea. La retomo con lo que llevaba; si vuelve a pasar, pídemela por partes.",
  "worker_provider_problem": "El proveedor que mueve mis procesos de fondo me ha dado un problema con esa tarea. Lo tienes en el panel de estado.",
  "worker_failed": "Esa tarea no ha podido completarse por un fallo del proveedor. Lo tienes en el panel de estado.",
- "spend_confirm": "Esto mueve dinero («{what}») y no hago ningún cargo sin tu OK. Primero miro el importe exacto y te lo digo; cuando me lo confirmes, lo hago. ¿Sigo?",
+ "spend_confirm": "Esto mueve dinero («{what}») y no hago ningún cargo sin tu OK. Lo preparo todo y, justo antes de pagar, te pregunto una vez con el importe exacto. ¿Empiezo?",
  "irreversible_confirm": "Antes de seguir necesito tu OK: esto puede ser irreversible («{what}»). ¿Confirmas que quieres que lo haga?",
  "answer_yes": "Sí",
  "answer_no": "No",
