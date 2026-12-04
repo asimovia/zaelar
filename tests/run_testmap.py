@@ -4148,6 +4148,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/agent_headless/unit/flash/test_several_row_numbers_reach_the_plural_key.py']},
         {"id": "2.815", "title": "A use-case sandbox boots beside the operator's running engine: it takes its own one-engine lock inside its throwaway workspace (it owns no voice slot, port or connector the lock guards)",
             "ch": UNIT, "paths": ['tests/platform/tests/test_a_sandbox_boots_beside_the_running_engine.py']},
+        {"id": "2.1900", "title": "A sandbox never reaches a service that keeps what it is sent: the shared harness shuts the feedback inbox and every owner-service address after the caller's own environment, keeps only a loopback double, and every address the product reads is shut or reached on purpose",
+            "ch": UNIT, "paths": ['tests/platform/tests/test_a_sandbox_never_reaches_a_service_that_keeps_what_it_is_sent.py']},
         {"id": "2.816", "title": "A use-case sandbox calls the models with the operator's keys: his credential store is lent into the sandbox's own store (mode 600, same precedence over .env) and taken back when it stops — an empty store made every round measure the relay; the decision layer's key (Jev) is lent from the MAIN checkout, so a sandbox started from a worktree runs with its verdicts on (V2-833 F4a)",
             "ch": UNIT, "paths": ['tests/platform/tests/test_a_sandbox_calls_models_with_the_operators_keys.py']},
         {"id": "2.605", "title": "A power adapter, charger or power supply is an accessory, never a candidate for the thing asked (unless he asked for one; «with/incluye adaptador» stays) — three adapters were offered as 27\" 4K monitors (cheapest-monitor EN)",
