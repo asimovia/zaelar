@@ -2041,4 +2041,8 @@ _TOTAL_MAX += 51    # measured
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 37
 _PACKAGE_CEILINGS["nucleo/cli"] += 3
 _TOTAL_MAX += 36    # measured
+# same door, after a second reading of its design: an anchor dressed as a button is read like one, an act nobody could
+# read is taken by his STRICTER rule of the two commit types, and a «no» of his that is cited confirms nothing.
+_PACKAGE_CEILINGS["widgets"] += 22
+_TOTAL_MAX += 26    # measured
 

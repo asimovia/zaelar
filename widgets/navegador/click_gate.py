@@ -7,7 +7,8 @@ click, an Enter, a `--submit`) it returns the FACTS of what is about to be acted
      Declared or not, an act that is not a plain link is read by the decision model (`nucleo/jev.decide`, a bounded
      choice among the vocabulary's own types and «a step of the browsing») over the page's facts — the element, its
      form and where it sends, the page. No table of words of ours: the candidates are declared types. Only a PROVEN
-     step runs as a step; anything else is a commit, the stricter class when the reading is not sure. So a worker
+     step runs as a step; anything else is a commit — when the reading is not sure which, the one his rules treat
+     more strictly. So a worker
      that presses «pay» without declaring it is stopped by the facts, not by its own word.
   2. WHO DECIDES. The ONE consent rule for that type, with his rules (`consent.decide_act`): `never` refuses it,
      `allow` runs it. When the rule asks, a sentence of his on the task's row that the call cites (`confirmed_by`,
@@ -28,8 +29,8 @@ import asyncio
 
 #: The event types a browser act may be — the vocabulary's own web types, never a list of words of a page.
 COMMITS = ("web.commit", "payment.authorize")
-#: What its driver calls an act that commits nothing.
-STEP = "step"
+#: What its driver calls an act that commits nothing; and a reading that looked and was not sure which commit it is.
+STEP, UNSURE = "step", "?"
 #: The fields of a browser call that carry the declaration and the sentence of his it cites.
 DECLARED, CONFIRMED_BY = "commits", "confirmed_by"
 #: How long the reading of one act may take before the act goes back to be declared.
@@ -94,8 +95,11 @@ async def facts(page, handle=None, at=None) -> dict | None:
 
 
 def _a_link(f: dict | None) -> bool:
-    """A plain link sends nothing: it opens an address. A structural fact of the page, no word of it."""
-    return bool(f) and f.get("tag") == "a" and bool(f.get("target")) and not f.get("form") and not f.get("submit")
+    """A plain link sends nothing: it opens an address. A structural fact of the page, no word of it — an anchor that
+    is dressed as a button, or whose address is none (`#`, a script), is not one and is read like any button."""
+    to = str((f or {}).get("target") or "").strip().lower()
+    return bool(f) and f.get("tag") == "a" and f.get("role") == "a" and bool(to) and not to.startswith(("#", "javascript:")) \
+        and not f.get("form") and not f.get("submit")
 
 
 #: The `<input>` types that ACTIVATE something when acted on (HTML's own names); every other input HOLDS a value.
@@ -143,7 +147,7 @@ def read(f: dict | None, task_id: str = "") -> str:
     if d.get("status") not in ("selected", "no_match", "abstained"):
         return ""                                     # nobody chose: off, no key, slow
     chosen = (d.get("chosen") or [""])[0] if d.get("status") == "selected" else ""
-    return chosen if chosen in (STEP, COMMITS[0]) else COMMITS[1]
+    return chosen if chosen in (STEP, *COMMITS) else UNSURE
 
 
 async def may_act(task_id: str, args: dict | None, page=None, handle=None, at=None, *,
@@ -160,10 +164,23 @@ async def may_act(task_id: str, args: dict | None, page=None, handle=None, at=No
         was = await asyncio.to_thread(read, f, task_id)
         if was == STEP:
             return True, ""
-        if not was:                                   # nobody read it: it fails CLOSED — a commit, whatever its
-            _said(task_id, COMMITS[0], "unread: taken as a commit", False, "")   # driver calls it
-        cls = was or COMMITS[0]
+        if was not in COMMITS:                        # nobody read it, or not surely: it fails CLOSED — a commit,
+            cls = _strictest(prefer=COMMITS[1] if was == UNSURE else COMMITS[0])   # by his strictest rule of the two
+            _said(task_id, cls, f"{'unsure' if was == UNSURE else 'unread'}: taken as a commit", False, "")
+        else:
+            cls = was
     return _decided(task_id, cls, args, _seen(f))
+
+
+def _strictest(prefer: str) -> str:
+    """Which of the two commit types an act of unknown type is taken as: the one his rules treat MORE strictly
+    (`never` over `ask` over `allow`), `prefer` when they treat both alike — so «allow payments, never hand my details»
+    is never opened by an act nobody could read."""
+    from nucleo import consent
+    rank = {"never": 2, "ask": 1}
+    by = {c: rank.get(consent.class_policy(c), 0) for c in COMMITS}
+    other = next(c for c in COMMITS if c != prefer)
+    return other if by[other] > by[prefer] else prefer
 
 
 def _decided(task_id: str, cls: str, args: dict | None, seen: str) -> tuple[bool, str]:
@@ -177,6 +194,7 @@ def _decided(task_id: str, cls: str, args: dict | None, seen: str) -> tuple[bool
         return _said(task_id, cls, str(v.get("why") or "his rule allows it"), True, "")
     uid = _row_of(task_id)
     cited = " ".join(str((args or {}).get(CONFIRMED_BY) or "").split())
+    cited = "" if _a_no(cited) else cited             # a «no» of his is his too, and it confirms nothing
     since = _asked_since(uid, cls)                    # 0.0: any sentence of his · None: not asked yet · else: asked then
     strict = since != 0.0
     if cited and uid and since is not None and (not strict or _a_yes(cited)) \
@@ -198,6 +216,14 @@ def _a_yes(cited: str) -> bool:
     (`consent_ask.declared_answer`)? A «no» he answered is his too, and it is never a yes."""
     from nucleo.request import consent_ask
     return "yes" in (consent_ask.declared_answer(cited), consent_ask.declared_answer(cited, lead=True))
+
+
+def _a_no(cited: str) -> bool:
+    """Do the cited words say NO — the declared no of his language, alone or opening the sentence?"""
+    from nucleo.request import consent_ask
+    words = lambda t: "".join(ch if ch.isalnum() else " " for ch in str(t or "").casefold()).split()   # noqa: E731
+    no = words(consent_ask.yes_no()[1])
+    return bool(no) and words(cited)[:len(no)] == no
 
 
 def _spent(uid: str, cls: str) -> None:

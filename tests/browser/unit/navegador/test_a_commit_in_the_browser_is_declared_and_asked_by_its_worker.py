@@ -212,7 +212,7 @@ def test_the_reading_asks_the_decision_model_among_the_declared_types(monkeypatc
     decide.answer = {"status": "selected", "chosen": ["web.commit"]}
     assert click_gate.read(PAY) == "web.commit"
     decide.answer = {"status": "abstained", "chosen": []}
-    assert click_gate.read(PAY) == "payment.authorize", "not sure between the two commits: the stricter one"
+    assert click_gate.read(PAY) == click_gate.UNSURE, "it looked and was not sure which commit: his stricter rule decides"
     for absent in ("unavailable", "disabled", "expired"):
         decide.answer = {"status": absent, "chosen": []}
         assert click_gate.read(PAY) == "", absent
@@ -242,3 +242,18 @@ def test_a_session_that_continues_a_row_goes_on_in_the_rows_tab(row):
     row_tab.keep(first, "t7")
     assert row_tab.of(SimpleNamespace(uid="b-10", task_id="2")) == "t7", "the next session of the row"
     assert row_tab.of(SimpleNamespace(uid="", task_id="3")) == ""
+
+
+def test_an_anchor_dressed_as_a_button_is_read_and_his_stricter_rule_takes_an_unknown_act(row):
+    """Two holes a second reading of the design found: «a link» whose address is none is a button, and an act nobody
+    could read must never pass through the more permissive of his two rules. And his «no», cited, confirms nothing."""
+    from nucleo import consent
+    reads = row("b-11", "Buy me the blue mug, no, do not send them my details")
+    fake = dict(LINK, target="#", label=PAY["label"])
+    ok, told = _go({"ref": 3}, fake)
+    assert not ok and reads == [PAY["label"]] and "payment.authorize" in told
+    assert not _go({"commits": "web.commit", "confirmed_by": "no, do not send them my details"})[0]
+    consent.set_class("payment.authorize", "allow")
+    consent.set_class("web.commit", "never")
+    ok, told = _go({"ref": 14}, dict(LOOK, label="Continue"))    # unread, and one of the two is forbidden
+    assert not ok and "forbids" in told
