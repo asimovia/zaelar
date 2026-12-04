@@ -1,0 +1,153 @@
+"""widgets/install.py — THE door into the catalog for a widget built in a draft folder.
+
+A worker builds in a draft (`<its task's folder>/widget/<id>/`) and nothing it writes there is a widget yet.
+`install(draft)` is the only way in, and it trusts nothing the builder says:
+
+  1. it runs `widgets/check` ITSELF, on the exact files it is about to install — a draft that fails a level,
+     or carries a criterion that could not be checked, is refused with what failed;
+  2. it compares the BASE the draft was taken from (`.base`, written by `draft()`) with the widget installed
+     now — one that changed underneath is refused, so two builds never write over each other;
+  3. it keeps the PREVIOUS installed copy (`_previous/<id>/`, one back), stages the new folder beside the catalog
+     and switches it in with one rename — a shipped widget is never edited in place: the new folder lands in the
+     generated root and shadows it;
+  4. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
+     installed, and answers what was installed and what this machine could not check.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import threading
+import time
+
+from widgets import acceptance, check, generator_folders, paths
+
+BASE = ".base"
+_PREVIOUS, _STAGING = "_previous", "_staging"
+_lock = threading.Lock()                      # one install at a time: the switch is two renames
+
+
+def _files(folder: str):
+    for base, dirs, names in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__" and not d.startswith("."))
+        for name in sorted(names):
+            if not name.startswith("."):
+                yield os.path.join(base, name)
+
+
+def revision(folder: str) -> str:
+    """What the folder's files ARE, as one hash: "" for no folder. Caches and hidden files are not its files."""
+    if not folder or not os.path.isdir(folder):
+        return ""
+    h = hashlib.sha256()
+    for p in _files(folder):
+        h.update(os.path.relpath(p, folder).encode("utf-8") + b"\0")
+        with open(p, "rb") as fh:
+            h.update(fh.read() + b"\0")
+    return h.hexdigest()[:16]
+
+
+def installed_revision(wid: str) -> str:
+    return revision(paths.dir_for(wid) or "")
+
+
+def draft(wid: str, dest: str) -> dict:
+    """Take a draft of `wid` into `dest/<id>/`: a copy of the widget installed now (nothing, for a new one), with
+    the revision it was taken from. The draft is where a change is built; `install` is how it comes back."""
+    wid = generator_folders.safe_id(wid)
+    if not wid or wid in generator_folders._RESERVED:
+        return {"ok": False, "error": f"«{wid}» cannot be a widget's id"}
+    folder, src = os.path.join(dest, wid), paths.dir_for(wid)
+    if os.path.isdir(folder) and os.listdir(folder):
+        return {"ok": False, "error": f"a draft of «{wid}» is already there: {folder}"}
+    if src:
+        shutil.copytree(src, folder, ignore=shutil.ignore_patterns("__pycache__", ".*"), dirs_exist_ok=True)
+    else:
+        os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, BASE), "w", encoding="utf-8") as fh:
+        fh.write(revision(src or ""))
+    return {"ok": True, "widget": wid, "folder": folder, "new": not src, "base": revision(src or "")}
+
+
+def _refusal(report: dict) -> str:
+    """Why a checked draft may not be installed, or "": a failed level, or a criterion nobody could check."""
+    if not report["ok"]:
+        return "the check failed — nothing was installed"
+    rows = next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
+    if any(r["status"] == acceptance.UNCHECKED for r in rows):
+        return "a criterion could not be checked on this machine — nothing was installed"
+    return ""
+
+
+def _stage(src: str, wid: str, report: dict, shipped: bool) -> str:
+    """The folder exactly as it will be installed, built beside the catalog: the draft's files, its criteria as
+    checked, its recorded shape, and a manifest that says whose it is."""
+    staged = os.path.join(paths.generated_root(), _STAGING, wid)
+    shutil.rmtree(staged, ignore_errors=True)
+    shutil.copytree(src, staged, ignore=shutil.ignore_patterns("__pycache__", ".*"))
+    open(os.path.join(staged, "__init__.py"), "a").close()     # the import shadow needs a regular package
+    by_name = {lv["name"]: lv for lv in report["levels"]}
+    criteria = acceptance.read(src)
+    checked = by_name["accept"]["evidence"].get("criteria") or []
+    if criteria:
+        merged = [{**c, **{k: row[k] for k in ("status", "evidence", "date")}} for c, row in zip(criteria, checked)]
+        json.dump({"criteria": merged}, open(os.path.join(staged, acceptance.FILE), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=2)
+    shape = (by_name["data"]["evidence"].get("view") or {}).get("shape")
+    if shape is not None and not os.path.isfile(os.path.join(staged, "golden.json")):
+        json.dump({"view_data_shape": shape}, open(os.path.join(staged, "golden.json"), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=2)
+    man_p = os.path.join(staged, "manifest.json")
+    man = json.load(open(man_p, encoding="utf-8"))
+    man.update(id=wid, origin="user")
+    if shipped and "forked_from" not in man:
+        man["forked_from"] = {"origin": "builtin", "date": time.strftime("%Y-%m-%d")}
+    json.dump(man, open(man_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return staged
+
+
+def _switch(staged: str, wid: str) -> bool:
+    """Put the staged folder in the catalog with one rename, keeping the copy it replaces. True if one was kept."""
+    dst = paths.new_dir(wid)
+    previous = os.path.join(paths.generated_root(), _PREVIOUS, wid)
+    kept = os.path.isdir(dst)
+    if kept:
+        shutil.rmtree(previous, ignore_errors=True)
+        os.makedirs(os.path.dirname(previous), exist_ok=True)
+        os.replace(dst, previous)
+    os.replace(staged, dst)
+    paths.forget_modules(wid)
+    from widgets import runtime, state_decl
+    runtime.invalidate()
+    state_decl.forget_cache()
+    return kept
+
+
+def install(folder: str, shots: str = "") -> dict:
+    """Install the draft in `folder` as the widget its folder names. Refused with the reason, or done at once."""
+    folder = os.path.abspath(folder)
+    wid = os.path.basename(folder)
+    if wid != generator_folders.safe_id(wid) or wid in generator_folders._RESERVED:
+        return {"ok": False, "error": f"«{wid}» cannot be a widget's id: name the draft's folder after the widget"}
+    if not os.path.isdir(folder):
+        return {"ok": False, "error": f"no draft at {folder}"}
+    with _lock:
+        report = check.run(folder, shots=shots)
+        why = _refusal(report)
+        if why:
+            return {"ok": False, "error": why, "report": check.lines(report)}
+        current = paths.dir_for(wid)
+        base_p = os.path.join(folder, BASE)
+        base = open(base_p, encoding="utf-8").read().strip() if os.path.isfile(base_p) else ""
+        if base != revision(current or ""):
+            return {"ok": False, "error": (f"«{wid}» changed since this draft was taken — nothing was installed. "
+                                           f"Take a new draft of it and carry your change over.")}
+        staged = _stage(folder, wid, report, shipped=bool(current) and paths.is_repo_source(current))
+        kept = _switch(staged, wid)
+        with open(base_p, "w", encoding="utf-8") as fh:        # the draft now stands on what it installed
+            fh.write(installed_revision(wid))
+    criteria = next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
+    return {"ok": True, "widget": wid, "revision": installed_revision(wid), "previous_kept": kept,
+            "criteria_met": len(criteria), "unchecked": report["unchecked"], "report": check.lines(report)}

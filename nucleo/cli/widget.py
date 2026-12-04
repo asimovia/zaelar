@@ -15,6 +15,7 @@ change in the local MIRROR (deletes the appointment from the calendar), and veri
     python -m nucleo.cli.widget rows agenda delete '{"collection":"meetings","where":{"title~":"crypto"}}'
     python -m nucleo.cli.widget show agenda                      # shows the card on the canvas
     python -m nucleo.cli.widget close agenda                     # closes the card
+    python -m nucleo.cli.widget draft|check|install …            # BUILDING a widget: see `nucleo/cli/widget_build.py`
 
 PAYLOAD FROM FILE (`@path.json`, or `-` for stdin): ALWAYS use it when the payload is large or contains quotes,
 accents, URLs, or line breaks—in other words, any real report. Write the JSON to a file and pass it with `@`. Pasting
@@ -47,7 +48,7 @@ def _tid_token() -> tuple[str, str]:
     return os.getenv("ZAELAR_TASK_ID", "").strip(), os.getenv("ZAELAR_TASK_TOKEN", "").strip()
 
 
-def _act(action: str, payload: dict) -> dict:
+def _act(action: str, payload: dict, timeout: float = 30) -> dict:
     tid, tok = _tid_token()
     if not tid:
         return {"ok": False, "error": "ZAELAR_TASK_ID no definido (no soy un worker gestionado)"}
@@ -56,7 +57,7 @@ def _act(action: str, payload: dict) -> dict:
         req = urllib.request.Request(
             _BASE + "/api/worker/act", data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "zaelar-hbwidget/1.0"}, method="POST")
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8") or "{}")
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}
@@ -227,16 +228,14 @@ def main(argv: list[str]) -> int:
     if cmd in _AYUDA or (len(argv) > 2 and argv[2] in _AYUDA):     # `read --help` asks too: never a widget's name
         print(__doc__)
         return 0
-    if cmd == "card":
+    if cmd in ("draft", "check", "install"):                       # BUILDING a widget: `nucleo/cli/widget_build.py`
+        from nucleo.cli import widget_build
+        return widget_build.main(argv)
+    if cmd in ("card", "read"):
         if len(argv) < 3:
-            print("uso: python -m nucleo.cli.widget card <widget_id>")
+            print(f"uso: python -m nucleo.cli.widget {cmd} <widget_id>")
             return 2
-        return _report(_act("card", {"id": argv[2]}))
-    if cmd == "read":
-        if len(argv) < 3:
-            print("uso: python -m nucleo.cli.widget read <widget_id>")
-            return 2
-        return _report(_act("read_widget", {"id": argv[2]}))
+        return _report(_act("card" if cmd == "card" else "read_widget", {"id": argv[2]}))
     if cmd == "rows":
         # V2-707 F1 — the GENERIC data door. `read` tells you the collections and their fields; this operates
         # over them with an EXPRESSION instead of a declared action, for the case nobody wrote an action for.

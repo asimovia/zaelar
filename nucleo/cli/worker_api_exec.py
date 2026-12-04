@@ -61,6 +61,9 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
     payload = payload or {}
     if action == "not_mine":
         return _not_mine(payload, rec)
+    if action == "widget_build":           # a draft checked or installed: the door decides (`worker_api_widget`)
+        from nucleo.cli import worker_api_widget
+        return await worker_api_widget.run(rec, payload)
     if action == "decide":
         # V2-726 A1 — the bounded-decision door for a headless worker, through this already-audited bridge.
         # In a thread: `decide` is a blocking round trip and this is a coroutine (V2-726 F2).
@@ -83,12 +86,9 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
             return {"ok": False, "error": f"decide falló: {type(e).__name__}"}
         # The worker sees only the decision: `decide` returns its own verdict, so the shape holds by construction.
         return {"ok": True, "result": dict(decision)}
-    if action == "use_tool" and payload.get("tool") == "web_search":
-        from nucleo.workers import web_search_bridge
-        return await web_search_bridge.run(payload, rec)
-    if action == "use_tool" and payload.get("tool") == "scrape":
-        from nucleo.workers import web_search_bridge
-        return await web_search_bridge.read(payload, rec)
+    if action == "use_tool" and payload.get("tool") in ("web_search", "scrape"):
+        from nucleo.workers import web_search_bridge as _wsb
+        return await (_wsb.run if payload["tool"] == "web_search" else _wsb.read)(payload, rec)
     if action in ("schedule", "schedules", "unschedule"):    # the scheduler's acts: one helper, below
         from nucleo.cli import worker_api_schedule
         return await worker_api_schedule.run(action, payload, rec)
