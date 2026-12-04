@@ -13,6 +13,7 @@ level 0 reads clean:
     2 syntax   every client module parses as an ES module
     3 paint    the real `widget.js` mounted at three sizes (phone, its card, maximized), measured, one
                screenshot per size in `shots`
+    4 accept   each acceptance criterion the folder carries (`widgets/acceptance.py`), with its evidence
 
 Each level answers `pass`, `fail` or `unchecked`. `unchecked` is said, never counted as good: it means this
 machine could not look (no node, no browser, a widget whose actions drive a connector).
@@ -34,8 +35,9 @@ def level(n: int, name: str, problems: list | None = None, *, unchecked: list | 
 
 
 def _levels() -> list:
-    from widgets.check import data, paint, static, syntax
-    return [(0, "static", static.run), (1, "data", data.run), (2, "syntax", syntax.run), (3, "paint", paint.run)]
+    from widgets.check import accept, data, paint, static, syntax
+    return [(0, "static", static.run), (1, "data", data.run), (2, "syntax", syntax.run), (3, "paint", paint.run),
+            (4, "accept", accept.run)]
 
 
 def run(folder: str, upto: int | None = None, shots: str = "") -> dict:

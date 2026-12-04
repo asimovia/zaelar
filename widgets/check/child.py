@@ -2,13 +2,15 @@
 `widgets/check/data.py` starts it as a child process whose workspace is a temporary folder holding a COPY of
 the widget, so what it writes lands in a data container nobody else has.
 
-    python -m widgets.check.child <id> <result.json> [--actions]
+    python -m widgets.check.child <id> <result.json> [--actions]     what level 1 measures
+    python -m widgets.check.child <id> <result.json> --criteria      its acceptance criteria, on a container of their own
 
 It writes what it measured to `<result.json>`; deciding what that means is the parent's job.
 """
 from __future__ import annotations
 
 import json
+import os
 import socket
 import sys
 import time
@@ -107,6 +109,48 @@ def measure(wid: str, actions: bool) -> dict:
     return out
 
 
+def _criterion(mod, wid: str, check: dict) -> dict:
+    """One criterion's check, as far as python can take it: its action, then the view field it names. A check on
+    what is PAINTED hands back the view to paint."""
+    from nucleo import truth
+    from nucleo.circuit import verify
+    if check.get("action"):
+        row = _action(mod, wid, str(check["action"]), {"payload": check.get("payload")})
+        if row.get("problem") or row.get("ok") is False:
+            return {"status": "unmet", "evidence": row.get("problem") or f"action `{check['action']}` refused"}
+    if "painted" in check or "state" in check:
+        return {"view": json.loads(json.dumps(_view(mod), default=str))}
+    if "field" not in check:
+        return {"status": "met", "evidence": f"action `{check.get('action')}` answered ok"}
+    clause = {"widget": wid, **{k: check[k] for k in ("field", "is", "has", "expect", "absent_is") if k in check}}
+    held = verify.check(clause)
+    now = truth.widget_field(wid, str(check["field"]))
+    return {"status": "unchecked" if held is None else ("met" if held else "unmet"),
+            "evidence": f"{check['field']} = {json.dumps(now, default=str)[:160]}"}
+
+
+def criteria(wid: str) -> dict:
+    """Every criterion of the copy's `acceptance.json`, in order, on one container; the `offline` ones last."""
+    import importlib
+    from widgets import acceptance, paths
+    folder = paths.dir_for(wid)
+    mod = importlib.import_module(f"widgets.{wid}.data") if os.path.isfile(f"{folder}/data.py") else None
+    todo = list(enumerate(acceptance.read(folder)))
+    out: dict = {}
+    for offline in (False, True):
+        if offline:
+            socket.socket.connect = socket.create_connection = socket.getaddrinfo = _closed
+        for n, c in todo:
+            check = c.get("check") or {}
+            if bool(check.get("offline")) != offline:
+                continue
+            try:
+                out[str(n)] = _criterion(mod, wid, check) if mod else {"view": {}}
+            except Exception as e:  # noqa: BLE001
+                out[str(n)] = {"status": "unmet", "evidence": f"raised: {type(e).__name__}: {e}"[:200]}
+    return {"criteria": out}
+
+
 def _cap_memory() -> None:
     try:
         import resource
@@ -120,5 +164,5 @@ if __name__ == "__main__":
     from loguru import logger
     logger.remove()
     _cap_memory()
-    got = measure(sys.argv[1], "--actions" in sys.argv)
+    got = criteria(sys.argv[1]) if "--criteria" in sys.argv else measure(sys.argv[1], "--actions" in sys.argv)
     json.dump(got, open(sys.argv[2], "w", encoding="utf-8"), default=str)
