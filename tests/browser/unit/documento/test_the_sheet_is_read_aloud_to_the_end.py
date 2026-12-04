@@ -82,15 +82,20 @@ def test_it_reads_from_the_passage_to_the_end_a_paragraph_at_a_time(doc, monkeyp
     assert doc.view_data()["focus"]["text"] == "w_The end."                       # the card followed the voice
 
 
-def test_from_the_start_is_a_declared_value_and_a_part_of_the_sheet_is_never_a_new_document(doc):
-    """Live 2026-12-04: «go to chapter three» also re-showed that chapter alone, and «read it from the start» then sent
-    `from: "start"`, refused as a passage. Disarms: drop `START` → refused; drop `_part_of` → the sheet is rewritten."""
+def test_the_start_is_a_flag_and_a_small_part_of_the_sheet_is_never_a_new_document(doc):
+    """Live 2026-12-04: «go to chapter three» also re-showed that chapter alone; «read it from the start» sent a word of
+    position in `from` (`start`, then `beginning`), refused as a passage; «remove the ending» had no way through.
+    Disarms: drop the `start` flag → read from the focus; drop `_part_of` → the sheet is rewritten; drop its half →
+    the trim is refused."""
     part = "\n\n".join(["## w_End", "w_The end."])
     assert doc.apply_action("goto", {"text": "and it left"})["ok"]
     assert not doc.apply_action("show", {"body": part, "title": "w_Tale", "subtitle": "w_End"})["ok"]
     assert doc.view_data()["chars"] == len(BODY)                                  # the sheet stays whole
-    got = doc.apply_action("read", {"from": "Start"})
+    got = doc.apply_action("read", {"start": True})
     assert got["ok"] and got["paragraphs"] == 6 and doc.view_data()["reading"]["at"] == 0
+    assert "start: true" in doc.apply_action("read", {"from": "beginning"})["error"]     # a word of position is no passage
+    assert doc.apply_action("show", {"body": BODY.split("\n\n## ")[0], "title": "w_Tale"})["ok"]   # the ending removed
+    assert doc.view_data()["chars"] < len(BODY)
     assert doc.apply_action("show", {"body": "# w_Chapter three\n\n## w_End", "title": "w_Tale"})["ok"]   # an outline
 
 
