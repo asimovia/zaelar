@@ -22,6 +22,7 @@ sweep when it may not answer any more, or at a reset.
 from __future__ import annotations
 
 import asyncio
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -138,10 +139,12 @@ def test_a_live_update_is_never_stored(monkeypatch):
     published = []
     monkeypatch.setattr(sse, "publish", lambda ev: published.append(dict(ev)))
     wall._reset_for_tests()
+    t0 = time.time() * 1000                           # the record is one per process: only what this test wrote
     _ear("opened", "iv_1")
     wall.heard("holder", 1, "w1")
     wall.heard("holder", 1, "w1 w2")
-    stored = [e for e in observer.debug_events("wall") if e.get("op", {}).get("id") == "iv_1"]
+    stored = [e for e in observer.debug_events("wall")
+              if e.get("op", {}).get("id") == "iv_1" and float(e.get("t_ms") or 0) >= t0 - 1]
     assert [e["op"]["op"] for e in stored] == ["append"]
     assert [e["op"]["op"] for e in published if e.get("kind") == "wall"] == ["append", "update", "update"]
     wall._reset_for_tests()
