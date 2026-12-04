@@ -103,18 +103,17 @@ def _scan_data_py(src: str, wid: str = "") -> str | None:
     return None
 
 
-def _validate(wid: str, *, stamp_origin: bool = False) -> tuple[bool, str]:
-    """The widget must meet the contract before we trust it in the catalog."""
-    d = paths.dir_for(wid) or paths.new_dir(wid)
-    man_p, js_p = os.path.join(d, "manifest.json"), os.path.join(d, "widget.js")
+def _manifest(d: str, wid: str) -> tuple[dict, str | None]:
+    """The folder's manifest and what is wrong with its identity (title, keywords nobody else owns), or None."""
+    man_p = os.path.join(d, "manifest.json")
     if not os.path.isfile(man_p):
-        return False, "no manifest.json produced"
+        return {}, "no manifest.json produced"
     try:
         man = json.load(open(man_p, encoding="utf-8"))
     except Exception as e:
-        return False, f"manifest.json invalid: {e}"
+        return {}, f"manifest.json invalid: {e}"
     if not man.get("title") or not isinstance(man.get("keywords"), list) or not man.get("keywords"):
-        return False, "manifest missing title/keywords"
+        return man, "manifest missing title/keywords"
     # Keyword anti-collision: if EVERY keyword is already owned by other widgets, this one is unidentifiable by
     # voice (or hijacks an existing identity) -> reject. Partial overlaps are allowed but logged; identify()
     # handles them with disambiguation candidates, and stripping them here would regress older widgets' recall.
@@ -122,19 +121,25 @@ def _validate(wid: str, *, stamp_origin: bool = False) -> tuple[bool, str]:
     coll = _keyword_collisions(wid, kws)
     if kws and len(coll) >= len({k.lower() for k in kws}):
         owners = sorted({o for v in coll.values() for o in v})
-        return False, (f"all keywords already belong to other widgets ({', '.join(owners)}) — "
-                       f"the widget would be unidentifiable; use distinctive keywords")
+        return man, (f"all keywords already belong to other widgets ({', '.join(owners)}) — "
+                     f"the widget would be unidentifiable; use distinctive keywords")
     if coll:
         logger.warning(f"widget-agent: '{wid}' keyword collisions (identify() will disambiguate): {coll}")
-    # Folder name is authoritative. `origin:"user"` is stamped ONLY when the caller is the generator, i.e. when
-    # this widget was JUST created by the operator (V2-083) — that is what the Config Widgets tab reads for its
-    # "built-in"/"yours" badge, and built-ins resolve through the curated `registry._BUILTINS` list instead.
-    #
-    # ⚠️ `stamp_origin` exists because this same validator is ALSO the contract check `make test-widgets` runs over
-    # the WHOLE catalog, and there the stamp is plain wrong: measured 2026-08-28, one harness run relabelled 15
-    # SHIPPED widgets — `musica`, `youtube`, `navegador`, `results` among them — as user-created, `results` losing
-    # an explicit `origin:"builtin"` it already had. Nothing failed; the manifests were simply rewritten on disk,
-    # waiting for someone to commit them. A check that MUTATES what it is checking has to be told when it may.
+    return man, None
+
+
+def _stamp(man: dict, d: str, wid: str, stamp_origin: bool) -> None:
+    """Write what the generator owes a manifest it just produced: its id, `origin:"user"`, its `screens`.
+
+    Folder name is authoritative. `origin:"user"` is stamped ONLY when the caller is the generator, i.e. when
+    this widget was JUST created by the operator (V2-083) — that is what the Config Widgets tab reads for its
+    "built-in"/"yours" badge, and built-ins resolve through the curated `registry._BUILTINS` list instead.
+
+    ⚠️ `stamp_origin` exists because this same validator is ALSO the contract check `make test-widgets` runs over
+    the WHOLE catalog, and there the stamp is plain wrong: measured 2026-08-28, one harness run relabelled 15
+    SHIPPED widgets — `musica`, `youtube`, `navegador`, `results` among them — as user-created, `results` losing
+    an explicit `origin:"builtin"` it already had. Nothing failed; the manifests were simply rewritten on disk,
+    waiting for someone to commit them. A check that MUTATES what it is checking has to be told when it may."""
     _dirty = False
     if man.get("id") != wid:
         man["id"] = wid
@@ -150,57 +155,88 @@ def _validate(wid: str, *, stamp_origin: bool = False) -> tuple[bool, str]:
         man["screens"] = screen_policy.of(man)
         _dirty = True
     if _dirty:
-        json.dump(man, open(man_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        json.dump(man, open(os.path.join(d, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+
+
+def _static_rest(man: dict, d: str, wid: str) -> str | None:
+    """Everything the contract says that can be READ off the folder: nothing here runs or writes the widget."""
+    js_p = os.path.join(d, "widget.js")
     js_src = open(js_p, encoding="utf-8").read() if os.path.isfile(js_p) else ""
     if not js_src or "export function render" not in js_src:
-        return False, "widget.js missing or has no `export function render`"
+        return "widget.js missing or has no `export function render`"
     js_bad = _validator_js._scan_widget_js(paths.client_source(d))                        # static house-rules gate (SEC-3): no XSS/network/dynamic code
     if js_bad:
-        return False, js_bad
+        return js_bad
     dp = os.path.join(d, "data.py")
     data_src = ""
     if os.path.isfile(dp):
         data_src = open(dp, encoding="utf-8").read()
         data_bad = _scan_data_py(data_src, wid)          # stdlib-only + no hardcoded secrets
         if data_bad:
-            return False, data_bad
+            return data_bad
         sync_bad = _validator_actions._validate_actions_sync(man, data_src, d)  # declared actions <-> apply_action must match (V2-025)
         if sync_bad:
-            return False, sync_bad
-        import py_compile
-        try:
-            py_compile.compile(dp, doraise=True)
-        except Exception as e:
-            return False, f"data.py does not compile: {e}"
-        # Runtime smoke-test: view_data(q="") must RUN and RETURN a dict — never raise. This is the isolation gate:
-        # a widget that blows up at runtime never reaches the catalog (a friendly {"error": ...} state is fine).
-        try:
-            import importlib
-            paths.forget_modules(wid)                   # a cached import may still point at ANOTHER folder (fork)
-            mod = importlib.import_module(f"widgets.{wid}.data")
-            mod = importlib.reload(mod)                 # test the just-written code, not a cached import (modify)
-            if hasattr(mod, "view_data"):
-                out = mod.view_data(q="")
-                if not isinstance(out, dict):
-                    return False, "view_data() must return a dict"
-        except Exception as e:
-            return False, f"view_data() raised at runtime: {type(e).__name__}: {e}"
+            return sync_bad
     elif (man.get("kind") or "passive") != "backed" and (man.get("actions") or {}):
-        return False, "manifest declares actions but the widget has no data.py to handle them"
+        return "manifest declares actions but the widget has no data.py to handle them"
     bg_bad = _validator_actions._validate_background(man, data_src)         # background cycle valid + passive needs tick() (V2-034)
     if bg_bad:
-        return False, bg_bad
+        return bg_bad
+    from . import screen_policy
     scr_bad = screen_policy.problem(man)                 # V2-792: a value, and never shared with an output channel
     if scr_bad:
-        return False, scr_bad
+        return scr_bad
     from . import state_decl                             # V2-884: a declared state is well-formed, or none
     if (st_bad := state_decl.problem(man)):
-        return False, st_bad
+        return st_bad
     from . import validator_protocol                     # the protocol: targets, collections, acts — or none yet
     if (pr_bad := validator_protocol.problem(man)):
-        return False, pr_bad
-    if (es_bad := _validator_actions._validate_end_states(man)):   # D3: no offered act without an end state
-        return False, es_bad
+        return pr_bad
+    return _validator_actions._validate_end_states(man)   # D3: no offered act without an end state
+
+
+def static_problem(folder: str, wid: str = "") -> str | None:
+    """What is wrong with the widget in `folder`, READ and never run — any folder, a draft included."""
+    wid = wid or os.path.basename(os.path.normpath(folder))
+    man, bad = _manifest(folder, wid)
+    return bad or _static_rest(man, folder, wid)
+
+
+def _runs(d: str, wid: str) -> str | None:
+    """data.py compiles and `view_data(q="")` RUNS and RETURNS a dict — never raises. This is the isolation gate:
+    a widget that blows up at runtime never reaches the catalog (a friendly {"error": ...} state is fine)."""
+    dp = os.path.join(d, "data.py")
+    if not os.path.isfile(dp):
+        return None
+    import py_compile
+    try:
+        py_compile.compile(dp, doraise=True)
+    except Exception as e:
+        return f"data.py does not compile: {e}"
+    try:
+        import importlib
+        paths.forget_modules(wid)                   # a cached import may still point at ANOTHER folder (fork)
+        mod = importlib.import_module(f"widgets.{wid}.data")
+        mod = importlib.reload(mod)                 # test the just-written code, not a cached import (modify)
+        if hasattr(mod, "view_data"):
+            out = mod.view_data(q="")
+            if not isinstance(out, dict):
+                return "view_data() must return a dict"
+    except Exception as e:
+        return f"view_data() raised at runtime: {type(e).__name__}: {e}"
+    return None
+
+
+def _validate(wid: str, *, stamp_origin: bool = False) -> tuple[bool, str]:
+    """The widget must meet the contract before we trust it in the catalog: read first, run only what reads clean."""
+    d = paths.dir_for(wid) or paths.new_dir(wid)
+    man, bad = _manifest(d, wid)
+    if bad:
+        return False, bad
+    _stamp(man, d, wid, stamp_origin)
+    bad = _static_rest(man, d, wid) or _runs(d, wid)
+    if bad:
+        return False, bad
     init_p = os.path.join(d, "__init__.py")
     if not os.path.isfile(init_p):
         open(init_p, "w").close()

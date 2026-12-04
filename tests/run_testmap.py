@@ -1933,6 +1933,9 @@ DOMAINS: list[dict] = [
             # incident this guards: a delete rmtree'd widgets/clock and widgets/musica out of the git tree.
             "tests/browser/unit/widgets/test_a_system_widget_is_never_deleted_from_disk.py",
             "tests/browser/unit/widgets/test_a_shipped_widget_is_forked_never_edited_in_place.py",
+            # `widgets/check`: one check of a widget FOLDER (a draft included) — it reads before it runs, and what
+            # it runs, it runs in a child process over a temporary data container.
+            "tests/browser/unit/widgets/test_the_widget_check_reads_before_it_runs.py",
             "tests/browser/unit/widgets/test_restore_returns_the_newest_shipped_version.py",
             "tests/browser/unit/widgets/test_a_list_item_can_be_named_by_its_position.py"]},
         {"id": "4.2", "title": "Navegador (browser)", "ch": UNIT, "paths": [
