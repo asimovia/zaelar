@@ -31,7 +31,7 @@ def _a_show(action: str, p: dict) -> dict:
                 "error": "no llegó ningún contenido para la hoja ('body' vacío): esta hoja no busca — "
                          "escribe TÚ el documento entero en 'body' (markdown) y vuelve a llamar a 'show'"}
     if kind != "pdf" and _part_of(body, db):           # a piece of what is there is a place to GO to, never a new sheet
-        return {"ok": False, "error": "this is a part of the document already on the sheet, which stays whole: "
+        return {"ok": False, "error": "this is a small part of the document already on the sheet, which stays whole: "
                                       "go to it with `goto` {text}, or read it aloud with `read` {from}"}
     db.pop("focus", None)
     db.pop("reading", None)                            # another document: the reading of the old one is over
@@ -47,12 +47,13 @@ def _a_show(action: str, p: dict) -> dict:
 
 
 def _part_of(body: str, db: dict) -> bool:
-    """Is `body` a PIECE of the document on the sheet — fewer blocks, a run of its own in their order, with body text
-    among them? An outline of its headings alone is not: a worker lays that first and fills it."""
+    """Is `body` a PIECE of the document on the sheet — less than half its blocks, a run of its own in their order, with
+    body text among them? An outline of its headings alone is not (a worker lays that first and fills it), nor is the
+    document with a part taken out («remove the conclusion»): what is kept is most of it."""
     if _d._kind(db.get("kind")) == "pdf":
         return False
     old, new = _paragraphs(str(db.get("body") or "")), _paragraphs(body)
-    if not new or len(new) >= len(old) or all(b.startswith("#") for b in _blocks(body)):
+    if not new or 2 * len(new) >= len(old) or all(b.startswith("#") for b in _blocks(body)):
         return False
     return any(old[i:i + len(new)] == new for i in range(len(old) - len(new) + 1))
 
@@ -113,9 +114,6 @@ def _paragraphs(body: str) -> list[str]:
     return [_spoken(b) for b in _blocks(body)]
 
 
-#: `read.from`'s one declared value that is not text of the document (the manifest says it): its beginning
-START = "start"
-
 
 def _a_read(action: str, p: dict) -> dict:
     """Read the sheet ALOUD from a section or passage (or the focus, or the start) to the END (INI-042 H3): the sheet
@@ -132,15 +130,16 @@ def _a_read(action: str, p: dict) -> dict:
     reading = db.get("reading") if isinstance(db.get("reading"), dict) else {}
     want = str(p.get("from") or p.get("text") or p.get("section") or "").strip()
     start = 0
-    if want.lower() == START:
-        want, db = "", {**db, "focus": {}}             # the declared value: the document's first paragraph
+    if p.get("start") is True:                         # the beginning is a FLAG: `from` is only ever the document's text
+        want, db = "", {**db, "focus": {}}
     if p.get("resume") and not want and reading.get("rev") == int(db.get("rev") or 0):
         start = int(reading.get("at") or 0)
     elif want or (db.get("focus") or {}).get("text"):
         hit = _best_block(body, want or str(db["focus"]["text"]))
         if not hit and want:
             return {"ok": False, "say": "widgets.documento.goto_not_found",
-                    "error": "no such passage: give a heading or a sentence of it"}
+                    "error": "no such passage: `from` is a heading or a sentence of the document — its beginning "
+                             "is `start: true`, with no `from`"}
         start = paras.index(_spoken(hit)) if _spoken(hit) in paras else 0
     rest = [x for x in paras[start:] if x]
     if not rest:
