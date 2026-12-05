@@ -78,7 +78,7 @@ def test_at_its_hour_the_pulse_resumes_the_same_row_on_a_new_session(row, asleep
     assert quota_wait.resume(due[0]) == 9
     (req, ctx), = sent
     assert req == GOAL and ctx["task_uid"] == row and ctx["src"] == "quota_resume" and ctx["sheet"] == "s7"
-    assert "resume" not in ctx, "it resumed the session of the provider that ran out"
+    assert ctx["resume"] == {"brief_task": row}, "it resumed the session of the provider that ran out"
 
 
 def test_still_asleep_at_its_hour_the_row_waits_again(row, asleep, sent, monkeypatch):

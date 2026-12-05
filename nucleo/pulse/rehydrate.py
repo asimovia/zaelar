@@ -248,14 +248,7 @@ def at_boot(*, now: float | None = None, schedule: bool = True, delay: float | N
     return plan
 
 
-def heard_of(uid: str) -> dict:
-    """His words for a resumed errand, from its row's card: `said` (the card) and `heard` (the sheet's — only for the
-    ONE errand of a sentence; a part of several hears nothing, as at birth). {} when the card has none."""
-    from nucleo.circuit import ledger as _ledger
-    c = _ledger.card(uid)
-    if not c.get("heard"):
-        return {}
-    return {"said": c["heard"], "heard": "" if "part" in c else c["heard"], **({"part": c["part"]} if "part" in c else {})}
+from nucleo.cli.worker_api_resume import heard_of  # noqa: E402,F401 — his sentence, from the row's card
 
 
 def _schedule(entries: list[dict], delay: float) -> None:

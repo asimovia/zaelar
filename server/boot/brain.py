@@ -78,14 +78,12 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
         logger.info("SlowBrain dispatcher v2 montado (nucleo/dispatch.py)")
     except Exception as e:
         logger.warning(f"slowbrain dispatcher start failed (voice/chat unaffected): {e}")
-    # REHYDRATION (2026-08-12) — collects work a restart left halfway: resumable work CONTINUES, the rest is
-    # RECORDED as interrupted instead of silently disappearing (a `make restart` killed an operator search
-    # without leaving a trace: no event, no ledger, no warning). It goes HERE and not earlier because the
-    # escalation listener is already subscribed; re-escalation is deferred anyway. **Silent no-op when nothing
-    # was in flight**, which is the normal case for any clean boot. Separate module (`nucleo/pulse/rehydrate.py`), one
-    # call, no state of its own: circumstance → function → steps aside.
+    # WHAT A RESTART LEFT HALFWAY — the queue takes its tasks back (`nucleo/queue/boot.py`): a pending row is resumed
+    # BY ID on its own row, a running one goes back to the head of its lane, one that waits keeps waiting. It is the
+    # one relauncher of a boot, and it goes HERE because the escalation listener is already subscribed (the resume is
+    # deferred anyway). A silent no-op when nothing was in flight, which is the normal case for any clean boot.
     if first_lifespan_entry:
-        try:                     # INI-078: the queue takes its tasks back FIRST — rehydration leaves those alone
+        try:
             from nucleo.queue import boot as nucleo_queue_boot
             nucleo_queue_boot.at_boot()
         except Exception as e:
@@ -96,14 +94,6 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
             nucleo_later.reconcile()
         except Exception as e:
             logger.warning(f"scheduled tasks at boot failed (voice/chat unaffected): {e}")
-        try:
-            from nucleo.pulse import rehydrate as nucleo_rehydrate
-            _reh = nucleo_rehydrate.at_boot()
-            if _reh.get("found"):
-                logger.info("Rehidratación: {} en vuelo al morir → {} reanudada(s), {} registrada(s)"
-                            .format(_reh["found"], len(_reh.get("resume") or []), len(_reh.get("buried") or [])))
-        except Exception as e:
-            logger.warning(f"rehydrate at_boot failed (voice/chat unaffected): {e}")
         try:                     # INI-078 Q-7 — there are no task lists: a live one a restart finds is archived
             from nucleo.queue import boot as nucleo_queue_boot
             _gone = nucleo_queue_boot.lists_retired()
