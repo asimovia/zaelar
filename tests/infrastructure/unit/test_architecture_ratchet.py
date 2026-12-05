@@ -2295,3 +2295,9 @@ _TOTAL_MAX += 610  # measured on main 9b9508dfd
 # (`again`, the fixed `host.READS` list went), the child says which call it started (`started`, charged on a hang), and
 # the check's child installs the host's refusal of the engine for a budget-bound widget (`host_child.refuse_engine_to`).
 _TOTAL_MAX += 36   # measured
+
+# INI-083 #557 n1 — a hook that does not answer is doubt, never absence: each reader declares its meaning
+# (`hooks.call(unanswered=…)`), the consent reader takes the strictest class the widget declares
+# (`act_policy._strictest`), a radius that did not answer is an unknown scope, and `host.health` names what escaped.
+_PACKAGE_CEILINGS["nucleo/acts"] += 16
+_TOTAL_MAX += 40   # measured
