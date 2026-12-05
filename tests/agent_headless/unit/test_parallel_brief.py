@@ -29,9 +29,8 @@ class _Rec:
 
 def _wire(monkeypatch):
     """Capture every side effect the follow-up is supposed to produce."""
-    calls = {"saved": [], "rounds": [], "injected": [], "synced": 0, "seeded": []}
+    calls = {"saved": [], "injected": [], "synced": 0, "seeded": []}
     monkeypatch.setattr(research, "save", lambda k, b: calls["saved"].append((k, b)))
-    monkeypatch.setattr(research, "remember_round", lambda g, b: calls["rounds"].append(g))
     monkeypatch.setattr(research, "to_prompt_block", lambda b: "== BRIEF ==")
     monkeypatch.setattr(D, "inject_soon", lambda k, m: calls["injected"].append((k, m)))
     monkeypatch.setattr(D, "sync_state", lambda: calls.__setitem__("synced", calls["synced"] + 1))
@@ -65,7 +64,7 @@ def test_a_late_brief_reaches_the_running_worker_and_promotes_the_budget():
             calls = await _run_followup({"round": 1}, rec, mp)
             return rec, calls
         rec, calls = asyncio.run(go())
-        assert calls["saved"] and calls["rounds"] and calls["seeded"], "el camino serial persiste; el tardío también"
+        assert calls["saved"] and calls["seeded"], "el camino serial persiste; el tardío también"
         assert calls["injected"] and "== BRIEF ==" in calls["injected"][0][1], \
             "la dirección tiene que LLEGAR al worker que ya corre — sin inyección el paralelismo es perderla"
         assert rec.kind == "research", "el brief es la prueba de que es una investigación: presupuesto research"

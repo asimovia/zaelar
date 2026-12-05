@@ -8,6 +8,7 @@ the dedup and continuity gates…) is read THROUGH the module — `_d.<name>` �
 from __future__ import annotations
 
 import asyncio
+import weakref
 
 from loguru import logger
 
@@ -33,10 +34,22 @@ def _unrowed(key: str, request: str, e: Exception) -> None:
         logger.debug(f"dispatch: alert not emitted ({e2!r})")
 
 
+_SUBSCRIBED: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
+
+
+def subscribed() -> asyncio.Event:
+    """Set while the listener of THIS loop is subscribed to `escalate.requested`: what a boot's resume waits for,
+    never a fixed delay — an escalation published before it would reach nobody. One per loop (an Event is bound to
+    the loop that first waits on it)."""
+    return _SUBSCRIBED.setdefault(asyncio.get_running_loop(), asyncio.Event())
+
+
 async def run_listener(stop: "asyncio.Event | None" = None) -> None:
     import bus
 
     sub = bus.subscribe("escalate.requested")
+    ready = subscribed()
+    ready.set()
     logger.info("dispatch: listener de escalados (Brain Workers) arrancado")
     try:
         while stop is None or not stop.is_set():
@@ -124,6 +137,7 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             rec.task = asyncio.create_task(_d._run_session(task), name=f"worker-session-{key}")
             _d.sync_state()
     finally:
+        ready.clear()
         sub.close()
         logger.info("dispatch: listener de escalados detenido")
 

@@ -42,7 +42,7 @@ def adopted() -> list[str]:
     return out
 
 
-def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
+def at_boot(*, schedule: bool = True) -> dict:
     """Adopt, put back, relaunch. Never raises: a boot that could not take the queue back still starts."""
     plan = {"adopted": [], "back": [], "relaunched": [], "ended": []}
     try:
@@ -52,7 +52,7 @@ def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
         pending = [r for r in _q._store().queue_rows("worker") if r.get("state") == _q.PENDING]
         plan["relaunched"] = [str(r["id"]) for r in pending]
         if schedule and pending:
-            _resume_later(plan["relaunched"], RESUME_DELAY_S if delay is None else float(delay))
+            _resume_when_listening(plan["relaunched"])
     except Exception as e:  # noqa: BLE001
         logger.warning(f"queue: the boot could not take the queue back ({e!r})")
     if any(plan.values()):
@@ -61,17 +61,15 @@ def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
     return plan
 
 
-#: Room for the escalation listener to be subscribed and for the boot to breathe before the rows are resumed.
-RESUME_DELAY_S = 6.0
-
-
-def _resume_later(uids: list[str], delay: float) -> None:
-    """The pending rows are resumed BY ID, each on its own row, through the one resume door (`resume_soon`): what the
-    row keeps — its kind, its sheet, what its start passed, its brief, his sentence — comes back from the row."""
+def _resume_when_listening(uids: list[str]) -> None:
+    """The pending rows are resumed BY ID, each on its own row, through the one resume door (`resume_soon`), once the
+    escalation listener says it is subscribed (`dispatch.listener.subscribed`) — a resume published before it would
+    reach nobody. What the row keeps — its kind, its sheet, its start, its brief, his sentence — comes back from it."""
     import asyncio
 
     async def _later() -> None:
-        await asyncio.sleep(max(0.0, delay))
+        from nucleo.dispatch.listener import subscribed
+        await subscribed().wait()
         from nucleo.cli.worker_api_resume import resume_soon
         for uid in uids:
             tid = resume_soon(uid, {}, src="boot", fresh=True)

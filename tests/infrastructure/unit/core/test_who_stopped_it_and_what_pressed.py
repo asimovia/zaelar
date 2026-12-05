@@ -119,7 +119,6 @@ def test_the_composed_brief_is_on_the_record(events, monkeypatch):
 
     async def _compose(req, ctx):
         return brief
-    monkeypatch.setattr(dispatch.research, "previous_round", lambda gk: None)
     monkeypatch.setattr(dispatch.research, "compose", _compose)
     assert asyncio.run(dispatch._compose_brief("find me cars", "", True, None, task_id="7")) is brief
     (_, label, ex), = [e for e in events if e[1] == "🧭 brief composed"]

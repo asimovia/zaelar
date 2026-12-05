@@ -48,10 +48,10 @@ conversation manager (conversation/) ── answers NOW («got it, starting the 
 ASYNC PRE-FLIGHT  ← here, and only here, there is time to THINK
   nucleo/dispatch/::_compose_brief
       │  · is it a research task? (the model decides, not a verb table)
-      │  · was there a previous round with this goal? → expand() instead of recomposing
+      │  · a resume of a row (`brief_task`) whose brief is its own? → reuse it as it is
       ▼
   nucleo/workers/brief.py::compose  → structured BRIEF (30 s ceiling, fail-open)
-      │  research.save(task_id)  +  research.remember_round(goal_key)
+      │  research.save(errand_key)
       ▼
 worker prompt = literal request + BRIEF (to_prompt_block)
       │
@@ -110,18 +110,11 @@ The same holds on the screen side: `parts` are ROLES («Accommodation», «Trans
 
 ## 5. Rounds: «those won't do, keep looking»
 
-The operator's second sentence **never mentions the first one**. That is why continuity is matched by GOAL
-SIGNATURE (content-word overlap ≥0.5, the same threshold as web-task resumption), not by exact text or task id:
-
-- `remember_round(goal_key, brief)` at launch → a bounded registry (40 live, 6 h TTL).
-- `previous_round(goal_key)` when a new request arrives → if it matches, `expand()`: **round+1, breadth doubled,
-  criteria intact**, and the reason for the rejection inside the brief.
-
-Reopening the criteria would start ANOTHER search; doubling the breadth continues THIS one, so «search more»
-never returns what the operator just rejected.
-
-**Deliberate decision:** asking for the same thing twice within the TTL is treated as a continuation, not a new
-search. Asking twice means the first answer did not serve.
+A search's next round is **its own row reopened by id** (INI-083 #533): his words to task #n
+(`task_say`, `circuit/reopen.on_words`) call `expand()` on that row's brief — **round+1, criteria intact, breadth as the
+composer set it**, his words its feedback — and relaunch the same row with `resume.brief_task`, which the pre-flight
+reuses. A request that names no row is a new search: nothing matches two requests by how alike their words read (the
+old goal-signature registry, content-word overlap ≥0.5, went with this change).
 
 ## 6. Auditability: `considered`
 

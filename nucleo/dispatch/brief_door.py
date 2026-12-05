@@ -81,16 +81,8 @@ async def _compose_brief_how(request: str, context: str, trusted: bool,
         # errand's brief (a previous boot's podcast research) as its «agreed criteria» and searched for that instead.
         if prev and errand and str(prev.get("errand") or "") == str(errand):
             return "reused", prev
-    # Already researched, and the operator comes back to it? Then this is the NEXT ROUND of the same search: it
-    # inherits the agreed criteria and widens the breadth, with his words now as the reason for the rejection. Without
-    # this, «those don't work for me, look for more» recomposed the brief from zero and repeated the same search at the
-    # same breadth — he would have seen the same results arrive and concluded, rightly, that we did not listen.
-    gk = _d._goal_key(request)
-    prev = _d.research.previous_round(gk)
-    if prev:
-        nxt = _d.research.expand(prev, note=request)
-        _d.logger.info(f"dispatch: RONDA {nxt.get('round')} de una investigación ya conocida "
-                    f"(≥{(nxt.get('breadth') or {}).get('min_candidates')} candidatos): {request[:60]}")
-        return "next_round", nxt
+    # The NEXT ROUND of a search is its own row reopened by id (`circuit/reopen.on_words`: his words to task #n become
+    # its brief's feedback and its round), reused above; a request that names no row is a new search, never matched
+    # to an old one by its words.
     b = await _d.research.compose(request, context)
     return ("composed" if b else "none"), b

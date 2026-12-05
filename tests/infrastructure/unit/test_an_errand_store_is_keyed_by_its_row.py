@@ -92,8 +92,7 @@ def test_the_brief_store_keys_through_the_door():
     src = (ENGINE / "nucleo" / "workers" / "brief_store.py").read_text(encoding="utf-8")
     keys = [n.args[0] for n in ast.walk(ast.parse(src))
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in _KV]
-    briefs = [k for k in keys if not (isinstance(k, ast.Name) and k.id == "_KV_ROUND")]   # rounds: by objective
-    assert briefs and all(isinstance(k, ast.Call) and getattr(k.func, "id", "") == "_key" for k in briefs)
+    assert keys and all(isinstance(k, ast.Call) and getattr(k.func, "id", "") == "_key" for k in keys)
     assert "errand_key" in src
 
 
