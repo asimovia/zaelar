@@ -588,7 +588,7 @@ def test_an_exit_question_declares_its_two_answers_and_OPEN_lists_them(outbox, m
     from nucleo.request import consent_ask
     from nucleo.workers import exit_gate
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
-    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
     uid = _row("w_group")
     rec = type("R", (), {"task_id": uid, "uid": uid, "mandate": {}, "heard": [], "reading": None, "trace_id": "",
                           "surface": "", "sheet": "", "playbook_chosen": "errand"})()
