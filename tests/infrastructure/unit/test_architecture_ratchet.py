@@ -2474,3 +2474,7 @@ _TOTAL_MAX += 36   # measured
 _PACKAGE_CEILINGS["widgets"] += 413
 _TOTAL_MAX += 10   # measured after the rebase
 _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the receipt is read at EVERY close, before the state the closer brings, in one function (`spec_receipt.end`): his no, a done that owes it, his stop over a met receipt of this run
+
+# INI-083 H7 — a field declared `day` holds the day his words name: the one day reader moves to `widgets/days.py` for
+# every widget, the door resolves the words and the contract refuses a date that disagrees with them (node 4.742).
+_TOTAL_MAX += 40   # measured
