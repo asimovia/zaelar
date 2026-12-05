@@ -58,7 +58,11 @@ def born_with(ctx: dict, args: dict) -> dict:
     from nucleo.request import kind as _kind
     work = str((ctx.get(_kind.KEY) or {}).get("choice") or "")
     target, his = _widget_of(args, str(args.get("request") or "")) if work in (_kind.BUILD, _kind.CHANGE) else ("", "")
-    return {**ctx, "kind": "code", "widget": target} if target and (work == _kind.BUILD or his) else ctx
+    if not (target and (work == _kind.BUILD or his)):
+        return ctx
+    # …and what he will look at is that widget, whatever surface the call named: a sheet's surface opens a results
+    # sheet and a research brief, and the row is then judged as a search
+    return {**ctx, "kind": "code", "widget": target, "surface": "widget"}
 
 
 def _build(args: dict) -> ToolResult:

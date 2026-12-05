@@ -2160,3 +2160,12 @@ _TOTAL_MAX -= 60  # measured
 # builds the same one and a second request reaches that row (`confirm.building`). The registry's builder branch went.
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 33
 _TOTAL_MAX += 27   # measured: what the datum on the row and its two readers took
+
+# A widget's row is a widget's row to its ending: born looking at its widget (`acts_life.born_with`), exempt from the
+# search's judges (`breadth._built`, `surfaces.not_researched`), its new widget named by its first draft and the
+# install door's receipt kept on the row (`worker_api_widget`), read where its ending is told (`open_block._installed`).
+_PACKAGE_CEILINGS["nucleo (top)"] += 1
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5
+_PACKAGE_CEILINGS["nucleo/cli"] += 49
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 12
+_TOTAL_MAX += 82   # measured: the naming, the receipt and its reader

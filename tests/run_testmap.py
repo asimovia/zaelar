@@ -374,6 +374,7 @@ DOMAINS: list[dict] = [
             # del techo, «compactar y continuar» al desbordarse, y NUNCA un error crudo del proveedor como informe
             "tests/agent_headless/unit/workers/test_context_budget.py",
             "tests/agent_headless/unit/workers/test_building_a_widget_is_a_playbook_of_the_worker.py",
+            "tests/agent_headless/unit/workers/test_a_widget_row_is_judged_by_its_widget.py",
             # V2-645: a hung provider stream (zero events, zero errors) ends the worker LOUDLY through the
             # stall watchdog instead of waiting forever under a «sigo con ello».
             "tests/agent_headless/unit/workers/test_a_stalled_stream_dies_loudly.py",

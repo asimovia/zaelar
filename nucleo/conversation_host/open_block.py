@@ -67,7 +67,15 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str
         bits.append("PAUSED by him: only his «go on» (task_pause, go_on) resumes it")
     elif row.get("state") == "pending" and place:
         bits.append(f"{place}{('st', 'nd', 'rd')[place - 1] if place < 4 else 'th'} in line")
-    return " · ".join(b for b in bits if b)
+    return " · ".join(b for b in [*bits, _installed(row)] if b)
+
+
+def _installed(row: dict) -> str:
+    """What the install door put in his catalog for this task (a widget's build), from its receipt on the row: said
+    whatever the task's state — a build stopped or failed after an install leaves that cut installed."""
+    from nucleo.cli.worker_api_widget import installed_by
+    got = installed_by(str(row.get("id") or ""))
+    return f"INSTALLED by it: widget «{got['widget']}» is in his catalog, as its last install left it" if got.get("widget") else ""
 
 
 def ended(row: dict, now: float) -> str:
@@ -84,7 +92,7 @@ def did(row: dict) -> str:
     bits = [" ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
     if row.get("state") != "failed" and (out := " ".join(str(row.get("outcome") or "").split())):
         bits.append(f"«{out[:160]}»")
-    return " · ".join(b for b in bits if b)
+    return " · ".join(b for b in [*bits, _installed(row)] if b)
 
 
 def _other_questions(numbered: set) -> list[str]:

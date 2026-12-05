@@ -76,7 +76,7 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
     brief = None
     _brief_bg: _ds._d.asyncio.Task | None = None
     _composer_down = False
-    if not _dev and not _answered and not _ds._d.surfaces.delivers_pictures(getattr(rec, "surface", "")):   # pictures and a resumed answer skip the research brief
+    if not _dev and not _answered and not _ds._d.surfaces.not_researched(getattr(rec, "surface", "")):   # pictures, a widget build and a resumed answer skip the research brief
         try:
             # V2-301 — the composer (15-30 s reasoning call) ran IN SERIES: the worker sat queued 20-32 s
             # (guitar rounds, 2026-08-24). A short head start keeps instant briefs; past it the worker spawns
