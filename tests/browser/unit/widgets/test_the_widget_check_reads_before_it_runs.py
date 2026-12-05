@@ -89,3 +89,25 @@ def test_an_action_that_does_not_leave_what_it_declares_fails_the_data_level(dra
     (draft / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
     lv = _by_name(check.run(str(draft)))
     assert lv["data"]["status"] == "fail" and "declared end state does not hold" in lv["data"]["problems"][0]
+
+
+def test_a_green_check_shows_what_each_call_returned(draft):
+    """A check is how a worker reads what a source answers: its report says what `view_data()` and each action it ran
+    RETURNED, green too, cut by a budget that counts the rest — never a criterion written false to read its failure."""
+    data = _DATA.replace("__EXTRA__", "").replace('return {"ok": True}',
+                                                  'return {"ok": True, "source_said": "temp 21.5 · " + "x" * 900}')
+    (draft / "data.py").write_text(data, encoding="utf-8")
+    report = check.run(str(draft), upto=1)
+    said = "\n".join(check.lines(report))
+    assert report["ok"] is True, said
+    assert '→ view_data() returned {"count": 0}' in said
+    line = next(x for x in said.splitlines() if "→ action `add` returned" in x)
+    assert '"source_said": "temp 21.5' in line
+    assert "…+" in line and len(line.split("returned ", 1)[1].split("…+")[0]) == check.RETURNED_CHARS
+
+
+def test_a_criterions_action_shows_what_it_returned(draft):
+    (draft / "acceptance.json").write_text(json.dumps({"criteria": [{"criterion": "a note can be added",
+                                                       "check": {"action": "add", "payload": {"text": "tea"}}}]}))
+    said = "\n".join(check.lines(check.run(str(draft))))
+    assert '→ criterion «a note can be added» returned {"ok": true}' in said, said

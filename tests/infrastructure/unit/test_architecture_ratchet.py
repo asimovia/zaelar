@@ -2250,3 +2250,7 @@ _TOTAL_MAX += 42  # measured
 
 # His no marks a draft taken back only when the card's undo SAID ok (`send_errand.withdraw`, INI-083 X1 of #559).
 _TOTAL_MAX += 2   # measured
+
+# A widget check's report says what every call it ran RETURNED, green too, cut by a budget that counts the rest
+# (`widgets/check.lines`, `RETURNED_CHARS`): a worker read a source by writing criteria it knew false.
+_TOTAL_MAX += 12   # measured

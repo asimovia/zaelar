@@ -62,10 +62,22 @@ def run(folder: str, upto: int | None = None, shots: str = "") -> dict:
             "unchecked": [f"{lv['name']}: {u}" for lv in out for u in lv["unchecked"]]}
 
 
+#: How much of what one call returned a report line shows; the rest is counted, never dropped in silence.
+RETURNED_CHARS = 400
+
+
+def _cut(value) -> str:
+    import json
+    text = json.dumps(value, ensure_ascii=False, default=str)
+    return text if len(text) <= RETURNED_CHARS else f"{text[:RETURNED_CHARS]}…+{len(text) - RETURNED_CHARS}"
+
+
 def lines(report: dict) -> list[str]:
-    """The report as a worker reads it: one line per level, then each problem and each thing not checked."""
+    """The report as a worker reads it: one line per level, each problem and each thing not checked, and what every
+    call it ran RETURNED — green too: a check is how what a source answers is read."""
     out = [f"{'OK' if report['ok'] else 'FAIL'} — {report['widget']}"]
     for lv in report["levels"]:
         out.append(f"  {lv['level']} {lv['name']:7s} {lv['status']}")
         out += [f"      ✗ {p}" for p in lv["problems"]] + [f"      ? unchecked: {u}" for u in lv["unchecked"]]
+        out += [f"      → {call} returned {_cut(v)}" for call, v in (lv["evidence"].get("returned") or {}).items()]
     return out

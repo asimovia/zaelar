@@ -66,7 +66,7 @@ def rows(folder: str, wid: str, seen: dict) -> tuple[list[dict], str]:
         else:
             status, evidence = res.get("status") or acceptance.UNCHECKED, res.get("evidence") or "not run"
         out.append({"criterion": c.get("criterion"), "check": check, "status": status, "evidence": evidence,
-                    "date": today})
+                    "date": today, **({"returned": res["returned"]} if "returned" in res else {})})
     return out, ""
 
 
@@ -79,4 +79,5 @@ def run(folder: str, wid: str, seen: dict) -> dict:
     return level(4, "accept",
                  [f"not met: {r['criterion']} — {r['evidence']}" for r in got if r["status"] == acceptance.UNMET],
                  unchecked=[f"{r['criterion']} — {r['evidence']}" for r in got if r["status"] == acceptance.UNCHECKED],
-                 evidence={"criteria": said})
+                 evidence={"criteria": said, "returned": {f"criterion «{r['criterion']}»": r["returned"]
+                                                          for r in got if "returned" in r}})
