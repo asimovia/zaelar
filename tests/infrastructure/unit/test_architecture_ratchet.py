@@ -2258,3 +2258,4 @@ _TOTAL_MAX += 18   # measured (+6: a criterion says what its action returned on 
 # 2026-12-05 INI-083 A25 — the retired work agents are gone (`agentes/claude_code.py`, `codex.py`, `base.py`, `get_agent`,
 # `web.run` and its plan); their live readers stay.
 _TOTAL_MAX -= 536  # measured on main 0b72538df
+_TOTAL_MAX -= 30  # measured — 2026-12-05 INI-083 A25 step 2: `errands/launches.py` is gone (no writer, no reader)

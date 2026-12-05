@@ -17,7 +17,6 @@ import pytest
 from nucleo import sheets
 from nucleo.acts import search_sheet as search_listing
 from nucleo.dispatch import confirm
-from nucleo.errands import launches
 
 REQ = {"query": "SUV"}
 
@@ -40,7 +39,6 @@ FLAT_EN = ("Find me a flat to rent in Madrid.",
 @pytest.fixture
 def scene(monkeypatch):
     """No live flow but what each test parks; `fast_pass` replaced by a recorder; the judge answers by request."""
-    launches.reset()
     calls: list[dict] = []
     judge = {"id": ""}
 
@@ -56,7 +54,6 @@ def scene(monkeypatch):
     monkeypatch.setattr("nucleo.acts.errand.pending", lambda: [])
     monkeypatch.setattr(confirm, "parked", lambda: [])
     yield calls, judge
-    launches.reset()
 
 
 # ── S2 · the reserved id is the errand's; an unreserved escalation is unchanged ──────────────────────────────
