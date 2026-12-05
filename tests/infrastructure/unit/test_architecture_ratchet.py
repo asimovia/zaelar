@@ -2211,3 +2211,7 @@ _TOTAL_MAX += 48  # measured on main after #553: the grant, its question's `--fo
 # its own lock and `close` takes it (closing it under a read crashed the process in SQLite, measured 2/10).
 _PACKAGE_CEILINGS["memory"] += 4
 _TOTAL_MAX += 4   # measured
+
+# A session's final sweep is bound for EVERY session (`session_steps._swept`): only a web one bound it, so the
+# `finally` of every other session raised before its asks were purged and its state synced (#553).
+_TOTAL_MAX += 1   # measured

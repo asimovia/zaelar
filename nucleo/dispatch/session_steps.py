@@ -138,6 +138,7 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         # V2-049 CONTINUIDAD: ¿operation web that quedo SIN complete? → reanudable (manten the tab live).
         _resumable = (kind == "web" and trusted and rec.status != "cancelled" and not rec.ok)
         _prev_count = int((resume or {}).get("count", 0))
+        _swept: list = []   # the final sweep's rows: bound for EVERY session, a web one only fills it
         if nav_tid:
             try:
                 # a session that ASKED goes on when he answers: its tab and page stay, as for a resumable one

@@ -7394,6 +7394,11 @@ DOMAINS: list[dict] = [
         {"id": "7.156", "title": "Local daemon: the Windows one-line installer stops when it cannot check the publisher's signature — no verifier on the PC, no manifest, no signature, no key, a signature that does not verify or a manifest that does not list the file each end the install with «Nothing was installed» (read as text; disarmed: the block made conditional on the tool, a refusal turned back into a skip, the «lists the file» check dropped → red)",
             "ch": UNIT,
             "paths": ["tests/infrastructure/unit/daemon/test_the_windows_installer_fails_closed.py"]},
+        {"id": "7.157", "title": "The impacted run reaches a module through its package: a change to "
+                                "`nucleo/dispatch/session_steps.py` selects the tests that import `nucleo.dispatch`, and the top "
+                                "package alone does not select every test (four reds landed on main 2026-12-05; disarmed: the "
+                                "module's own name only → red)",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/test_the_impacted_run_reaches_a_module_through_its_package.py"]},
         # V2-869 §4-5 — THE RELEASE SIGNS WHAT IT CAN AND SAYS WHAT IT SKIPPED. The manifest is written over the
         # published names after the rename and must agree with the signed sums; minisign, Developer ID + notarization
         # and Authenticode run only when their secrets exist (by the agreed NAMES only), after the smoke test and
