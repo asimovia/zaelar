@@ -41,7 +41,7 @@ def widget_view(wid: str) -> dict | None:
         return None
     try:
         from widgets import hooks
-        out = hooks.call(base, "view_data", q=_instance_q(wid), wait=hooks.READ_S)   # NONE: unreadable, None
+        out = hooks.call(base, "view_data", q=_instance_q(wid), wait=hooks.READ_S, again=True)   # NONE: unreadable, None
         return out if isinstance(out, dict) else None
     except Exception as e:  # noqa: BLE001
         logger.debug(f"truth: view of {wid} unreadable: {e}")

@@ -32,7 +32,7 @@ async def widget_reading(wid: str):
 async def widget_context(wid: str):
     """Coach 'memory seam' — text context the assistant injects to adopt the role over this widget."""
     from widgets import server_api as _api      # the hook runner lives with the other widget routes
-    res = await _api._run_widget(wid, "coach_context")
+    res = await _api._run_widget(wid, "coach_context", again=True)   # a read: a cut runs it once more
     if res is _api._MISSING or isinstance(res, dict):       # dict = degraded {"error": …} → empty context
         return JSONResponse({"context": ""})
     return JSONResponse({"context": res})

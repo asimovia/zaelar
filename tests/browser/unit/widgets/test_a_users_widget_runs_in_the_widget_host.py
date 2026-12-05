@@ -3,7 +3,12 @@ python lives in another process that holds none of the engine, it reaches its st
 doors, a hook that hangs is cut without touching the engine, and the host says its network is not closed by the
 system yet.
 
-Disarm: route every widget in-process (`hooks._apart` → False) and the pid tests go red (same pid)."""
+A call cut on the way runs once more only when its READER declares it (`again`); the widget charged for a hang is the
+one whose call the host said started, never one that waited behind it; the check refuses an engine import as the host
+does (the Advisor's X1–X3).
+
+Disarm: route every widget in-process (`hooks._apart` → False) and the pid tests go red (same pid); a rerun by hook
+name, charging the call whose time expired, or no refusal in the check child: one red each."""
 from __future__ import annotations
 
 import asyncio
@@ -132,17 +137,41 @@ def test_the_widget_that_keeps_hanging_is_suspended_until_installed_again(hosted
     assert WID not in host.health()["suspended"] and "pid" in _run("view_data")
 
 
-def test_a_read_cut_on_the_way_runs_once_more_and_an_action_is_unknown(hosted, monkeypatch):
+def test_a_call_cut_on_the_way_runs_once_more_only_when_its_reader_declares_it(hosted, monkeypatch):
     monkeypatch.setattr(B, "CALL_SECONDS", 5)
     got: dict = {}
     act = threading.Thread(target=lambda: got.update(a=_run("apply_action", "hang", {"s": 2})))
-    read = threading.Thread(target=lambda: got.update(r=_run("view_data", q="slow")))
-    act.start(), read.start()
+    read = threading.Thread(target=lambda: got.update(r=_run("view_data", q="slow", again=True)))
+    plain = threading.Thread(target=lambda: got.update(p=_run("view_data", q="slow")))
+    act.start(), read.start(), plain.start()
     asyncio.run(asyncio.sleep(0.5))
-    host._state["host"].kill()                              # the host goes with an action and a read in course
-    act.join(), read.join()
+    host._state["host"].kill()                              # the host goes with an action and two reads in course
+    act.join(), read.join(), plain.join()
     assert "outcome is unknown" in got["a"]["error"], got
     assert isinstance(got["r"], dict) and got["r"].get("q") == "slow", (got, host.health())
+    assert "outcome is unknown" in got["p"]["error"], got   # a reader that did not declare it: not run twice
+
+
+def test_the_widget_charged_is_the_one_whose_call_started_not_the_one_waiting_behind_it(hosted, monkeypatch):
+    slow = "zzslowload"
+    folder = hosted.parent / slow
+    folder.mkdir()
+    (folder / "manifest.json").write_text(json.dumps({"id": slow, "title": "Slow zz"}), encoding="utf-8")
+    (folder / "data.py").write_text("import time\ntime.sleep(30)\n\ndef view_data(q=''):\n    return {}\n",
+                                    encoding="utf-8")
+    runtime.invalidate()
+    from widgets import hooks
+    before = {k: list(v) for k, v in host._faults.items()}
+    loads = threading.Thread(target=lambda: hooks.call(slow, "view_data", wait=5))      # its load hangs, in its time
+    loads.start()
+    asyncio.run(asyncio.sleep(0.2))
+    waits = hooks.call(WID, "view_data", wait=0.3, strict=True)   # queued behind that load: it never started
+    asyncio.run(asyncio.sleep(0.8))                                # past its grace: the host goes
+    loads.join()
+    assert "ended after" in waits["error"], waits
+    assert len(host._faults.get(slow, [])) == len(before.get(slow, [])) + 1, host._faults
+    assert len(host._faults.get(WID, [])) == len(before.get(WID, [])), host._faults
+    paths.forget_modules(slow)
 
 
 def test_indirect_network_still_goes_out_in_step_one_and_the_health_says_so(hosted):
@@ -181,3 +210,11 @@ def test_an_import_by_another_road_is_told(hosted, monkeypatch):
     paths.roots()
     importlib.import_module(f"widgets.{WID}.data")
     assert ("widget", "escaped", f"widgets.{WID}") in told
+
+
+def test_the_check_refuses_an_engine_import_as_the_host_does(hosted):
+    from widgets.check import data as check_data
+    (hosted / "data.py").write_text("from memory import api  # noqa\n\ndef view_data(q=''):\n    return {}\n",
+                                    encoding="utf-8")
+    got, why = check_data.measure(str(hosted), WID)
+    assert not why and any("does not import the engine ('memory')" in p for p in got["problems"]), (got, why)

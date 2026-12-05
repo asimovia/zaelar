@@ -79,7 +79,8 @@ def _seconds(wait: float) -> float:
     return max(0.0, cur[1] - time.monotonic()) if cur else float(wait)
 
 
-def _in_host(wid: str, name: str, args, kwargs, *, wait: float, module: str = "data", probe: bool = False):
+def _in_host(wid: str, name: str, args, kwargs, *, wait: float, module: str = "data", probe: bool = False,
+             again: bool = False):
     """Hook `name` of a widget made for the user, run in the widget host. A `TickCtx` first crosses as the host's
     stand-in for it. Raises `host.Raised` (the hook raised) or `host.Ended` (past its time, suspended, cut)."""
     from widgets import host, paths
@@ -87,7 +88,7 @@ def _in_host(wid: str, name: str, args, kwargs, *, wait: float, module: str = "d
     args = list(args)
     ctx = bool(args) and isinstance(args[0], TickCtx)
     got = host.call(_base(wid), paths.dir_for(_base(wid)) or "", str(name or ""), args[1:] if ctx else args,
-                    kwargs, ctx=ctx, seconds=_seconds(wait), module=module, probe=probe)
+                    kwargs, ctx=ctx, seconds=_seconds(wait), module=module, probe=probe, again=again)
     return NONE if got is host.MISSING else got
 
 
@@ -163,13 +164,15 @@ def has(wid: str, name: str, *, module: str = "data") -> bool:
     return _hook(wid, name, module) is not None
 
 
-def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: bool = False, **kwargs):
+def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: bool = False, again: bool = False,
+         **kwargs):
     """Hook `name` of widget `wid`, called with what its signature takes of `args`/`kwargs`, or NONE. `wait`: how long
-    this reader can wait (see the module's note). `strict`: a raise goes through instead of being NONE."""
+    this reader can wait (see the module's note). `strict`: a raise goes through instead of being NONE. `again`: this
+    reader declares that running the hook twice changes nothing, so a call cut on the way runs once more."""
     if _apart(wid):
         from widgets import host
         try:
-            return _in_host(wid, name, args, kwargs, wait=wait, module=module)
+            return _in_host(wid, name, args, kwargs, wait=wait, module=module, again=again)
         except host.Ended as e:                  # not run to its end: a strict reader hears the host's refusal
             if strict:
                 return e.refusal

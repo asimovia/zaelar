@@ -207,6 +207,9 @@ if __name__ == "__main__":
     logger.remove()
     from widgets import hooks
     hooks.run_here()                                   # this child IS the widget's process: its hooks run here
+    from widgets import budget
+    if budget.binds(sys.argv[1]):                      # made for the user: the engine refused as the host refuses it
+        host_child.refuse_engine_to(sys.argv[1])
     from widgets.check import budgets
     host_child.cap_memory(budgets.CHILD_MEMORY_BYTES)
     if "--sentinel" in sys.argv:
