@@ -64,6 +64,8 @@ def test_the_session_asks_for_its_rows_folder():
     """The call site: the worker's cwd is asked by the row's id, the session id only when there is no row."""
     src = inspect.getsource(session_steps)
     assert 'workdir.for_task(getattr(rec, "uid", "") or key)' in src
+    # a session resumed where it ran (its row's stored cwd) asks for no folder: none is left empty beside it
+    assert src.index('resume.get("cwd")') < src.index("if not (_wd and") < src.index("workdir.for_task(")
 
 
 # ── the name ──────────────────────────────────────────────────────────────────────────────────────────────
