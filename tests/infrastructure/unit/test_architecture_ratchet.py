@@ -2254,3 +2254,7 @@ _TOTAL_MAX += 2   # measured
 # A widget check's report says what every call it ran RETURNED, green too, cut by a budget that counts the rest
 # (`widgets/check.lines`, `RETURNED_CHARS`): a worker read a source by writing criteria it knew false.
 _TOTAL_MAX += 18   # measured (+6: a criterion says what its action returned on every path it ends on, X1)
+
+# 2026-12-05 INI-083 A25 — the retired work agents are gone (`agentes/claude_code.py`, `codex.py`, `base.py`, `get_agent`,
+# `web.run` and its plan); their live readers stay.
+_TOTAL_MAX -= 536  # measured on main 0b72538df

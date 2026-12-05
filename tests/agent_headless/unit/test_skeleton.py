@@ -14,14 +14,6 @@ def test_fast_client_model_by_invocation():
     assert hasattr(FastClient(), "stream")
 
 
-def test_codeagent_interface_is_abstract():
-    from nucleo.agentes.base import CodeAgent, RunSpec, RunResult
-    with pytest.raises(TypeError):
-        CodeAgent()                      # ABC with abstract run() → cannot be instantiated
-    assert RunSpec(model="m").deny_tools is False
-    assert RunResult(ok=True).output == ""
-
-
 def test_flash_pieces_built():
     # V2-004: the FlashBrain pieces are NO longer stubs (frontend.show composes a tag; escalate logs + emits to the bus).
     from nucleo.acts import frontend
@@ -30,18 +22,3 @@ def test_flash_pieces_built():
     tid = escalate.escalate_to_slowbrain("haz algo")
     assert isinstance(tid, int) and tid > 0
     escalate.reset()
-
-
-def test_slowbrain_built():
-    # V2-006: SlowBrain (CodeAgent agents + dispatcher + memory_agent) is ALREADY built.
-    # The adapters do not raise NotImplementedError; they return a clean RunResult (here, CLI absent → ok=False).
-    import asyncio
-    import os
-
-    from nucleo.agentes import get_agent
-    from nucleo.agentes.base import RunResult, RunSpec
-    from nucleo.agentes.claude_code import ClaudeCodeAgent
-
-    assert isinstance(get_agent("claude_code"), ClaudeCodeAgent)
-    res = asyncio.run(ClaudeCodeAgent().run("hola", spec=RunSpec(model="m", cwd=os.getcwd(), timeout=5)))
-    assert isinstance(res, RunResult)
