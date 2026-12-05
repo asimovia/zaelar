@@ -11,9 +11,11 @@ level 0 reads clean:
     0 static   the contract, read off the files (`validator.static_problem`), and the size of the code
     1 data     `view_data()` and every declared action, in a CHILD process over a temporary data container
     2 syntax   every client module parses as an ES module
+    3 paint    the real `widget.js` mounted at three sizes (phone, its card, maximized), measured, one
+               screenshot per size in `shots`
 
 Each level answers `pass`, `fail` or `unchecked`. `unchecked` is said, never counted as good: it means this
-machine could not look (no node, a widget whose actions drive a connector).
+machine could not look (no node, no browser, a widget whose actions drive a connector).
 """
 from __future__ import annotations
 
@@ -32,15 +34,16 @@ def level(n: int, name: str, problems: list | None = None, *, unchecked: list | 
 
 
 def _levels() -> list:
-    from widgets.check import data, static, syntax
-    return [(0, "static", static.run), (1, "data", data.run), (2, "syntax", syntax.run)]
+    from widgets.check import data, paint, static, syntax
+    return [(0, "static", static.run), (1, "data", data.run), (2, "syntax", syntax.run), (3, "paint", paint.run)]
 
 
-def run(folder: str, upto: int | None = None) -> dict:
-    """Check the widget in `folder`. Its id is the folder's name. Reads and runs copies; writes nothing there."""
+def run(folder: str, upto: int | None = None, shots: str = "") -> dict:
+    """Check the widget in `folder`. Its id is the folder's name. Reads and runs copies; writes nothing there.
+    `shots` is where the paint level leaves its screenshots (a temporary folder when not given)."""
     folder = os.path.abspath(folder)
     wid = os.path.basename(folder)
-    out, failed, seen = [], False, {}        # `seen`: what one level measured that a later one needs (the view)
+    out, failed, seen = [], False, {"shots": shots}   # `seen`: what one level hands a later one (the view)
     for n, name, fn in _levels():
         if upto is not None and n > upto:
             break
