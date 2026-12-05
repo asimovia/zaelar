@@ -43,10 +43,10 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     card = instances.data_target(wid, _open())
     if not wactions.direct(offered[action], action, offered):  # work: a task with his words, never its fields
         return card, action, {"_work": True}
-    if not (got := refs.resolve_ids(base, action, payload)).ok:   # a name where an id goes: its row's, or he is asked
-        from widgets.contract import ASKS_WHICH
-        return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one", **ASKS_WHICH,
-                                     "candidates": got.candidates})
+    if not (got := refs.resolve_ids(base, action, payload)).ok:   # not a row by identity: the rows, to the CALLER (H5)
+        return ToolResult("failed", {"reason": "no_match" if got.needs == "no_match" else "which_one", "rows": got.rows,
+                                     "more": got.more, "key": refs.id_field_for_action(base, action) or "item",
+                                     "payload": got.payload or payload})
     return card, action, got.payload
 
 

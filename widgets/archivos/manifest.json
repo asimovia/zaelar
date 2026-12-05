@@ -121,6 +121,7 @@
       "view": true
     },
     "save_document": {
+      "ref": {"key": "folderId", "optional": true},
       "direct": true,
       "desc": "GUARDA un texto como fichero en la biblioteca (por defecto en documents; .md si no lleva extensión) y enseña la carpeta donde quedó",
       "payload": {

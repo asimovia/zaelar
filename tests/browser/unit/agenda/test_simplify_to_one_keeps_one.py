@@ -154,7 +154,7 @@ def test_the_action_is_DECLARED_with_its_gate():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text())["actions"]
     spec = acts["dedupe_meetings"]
     assert spec.get("confirm") is True and spec.get("confirm_q"), "it removes rows — it asks first"
-    assert spec.get("ref") == "title"
+    assert __import__("widgets.refs", fromlist=["x"]).ref_spec("agenda", "dedupe_meetings")["key"] == "title"
     cancel = acts["cancel_meeting"]                 # what is read: desc and the payload's fields (`widget_card`)
     assert "dedupe_meetings" in f"{cancel['desc']} {cancel['payload']}", \
         "cancel_meeting has to point at it, or the model keeps reaching for the only verb it knows"

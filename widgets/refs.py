@@ -40,20 +40,6 @@ _STOP = set("el la los las un una de del en al a y o que con para por mi tu su l
             "tarea tareas cita citas item proyecto la de lo eso esa ese esta este cosa asunto".split())
 
 
-# WHEN, never WHICH — a closed class, the same shape as `_ORDINALS` and `_POS_FILLER` and for the same
-# reason: resolving these is a lookup, not a judgement about intent. They are stripped from a reference that
-# came out of the OPERATOR'S SENTENCE rather than out of `item`, because in a sentence a day or a month is
-# the DATE of the thing, and the actions that need one declare their own `date` key for it.
-# Measured (V2-708): «avisos para todas las citas del jueves» asks for every meeting on Thursday, and it
-# scored the meeting TITLED «Jueves Santo» high enough to win — one reminder moved instead of the whole day.
-# It only ever applies to the fallback: «borra Jueves Santo» puts that title in `item`, and there it counts.
-_TEMPORAL = set("lunes martes miercoles jueves viernes sabado domingo monday tuesday wednesday thursday "
-                "friday saturday sunday enero febrero marzo abril mayo junio julio agosto septiembre "
-                "setiembre octubre noviembre diciembre january february march april may june july august "
-                "september october november december hoy ayer manana today tomorrow yesterday tonight "
-                "semana mes week month".split())
-
-
 def _ref_index(widget_id: str) -> list[dict]:
     try:
         from widgets import hooks
@@ -93,26 +79,25 @@ def _exposes_ref_index(widget_id: str) -> bool:
     return __import__("widgets.hooks", fromlist=["x"]).has(widget_id, "ref_index")
 
 
-_OPTIONAL_RE = re.compile(r"opcional|optional", re.I)
+def ref_spec(widget_id: str, action: str) -> dict:
+    """What the action declares about the row it acts on (INI-083 H5), its `ref`: the payload `key` that names it,
+    whether that key is `open` (a row of the widget OR words the widget resolves itself — a destination, a passage)
+    and whether it is `optional` (the action runs without naming one). `"ref": "<key>"` is a closed, required key."""
+    try:
+        r = (((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}).get("ref")
+    except Exception:  # noqa: BLE001
+        r = None
+    if isinstance(r, dict):
+        return {"key": str(r.get("key") or "").strip(), "open": r.get("open") is True, "optional": r.get("optional") is True}
+    return {"key": str(r or "").strip() if isinstance(r, str) else "", "open": False, "optional": False}
 
 
 def selector_is_optional(widget_id: str, action: str, key: str = "") -> bool:
-    """Does this action RUN without naming an item? Read from the manifest's own prose for that payload key
-    («opcional»/«optional»), which is the convention every manifest already follows.
-
-    It lives here, and `contract.selector_for` calls it, because those two functions answering the same
-    question differently is the defect V2-708 measured: `contract` said `agenda.cancel_meeting`'s selector was
-    `title` while `id_field_for_action` said the action had none. One reader, one answer.
-    """
-    try:
-        spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}
-        payload = spec.get("payload")
-        if not isinstance(payload, dict):
-            return False
-        k = key or id_field_for_action(widget_id, action) or ""
-        return bool(k) and bool(_OPTIONAL_RE.search(str(payload.get(k) or "")))
-    except Exception:  # noqa: BLE001
-        return False
+    """Does this action RUN without naming an item? Its `ref` declares it (`"optional": true`) — never read off the
+    prose of its payload. `contract.selector_for` calls it too: one reader, one answer (V2-708)."""
+    declared = ref_spec(widget_id, action)
+    k = key or id_field_for_action(widget_id, action) or ""
+    return declared["optional"] and bool(k) and k == (declared["key"] or id_field_for_action(widget_id, action))
 
 
 def _collection_id_field(widget_id: str, action: str, payload: dict) -> str | None:
@@ -170,7 +155,7 @@ def id_field_for_action(widget_id: str, action: str) -> str | None:
         payload = spec.get("payload")
         if not isinstance(payload, dict) or not payload:
             return None
-        declared = str(spec.get("ref") or "").strip()
+        declared = ref_spec(widget_id, action)["key"]
         if declared and declared in payload:               # a `ref` naming a key the action does not take is noise
             return declared
         for k in payload:
@@ -343,49 +328,6 @@ def _pos_token(toks: list[str]) -> "tuple[int, list[str]] | None":
     return None if found is None else (found, rest)
 
 
-def _numbered_ref(query: str, idx: list[dict]) -> "tuple[list[dict], bool] | None":
-    """`(rows, ambiguous)` for a reference that names a row BY THE NUMBER PRINTED BESIDE IT, else None (V2-747).
-
-    `_position_ref` above resolves a position against the INDEX ORDER, which is the right answer for a single
-    flat list (a search result, a queue) and the wrong one for a card that prints several numbered lists: the
-    agenda's tasks restart at #1 in every list, so «la tarea 3» over «General: 2 · Obra: 3» would land on the
-    flat third row — Obra #1 — and silently modify the wrong task. A number that means two things is the
-    cheapest possible way to touch the wrong item, which is the one thing this module exists to prevent.
-
-    So a widget that NUMBERS ITS ROWS publishes the number (`no`) and the section it prints it under
-    (`group`), and the lookup is exact:
-      · the reference must carry ONE position word and nothing else but, optionally, the group's name;
-      · leftover tokens that match no group are CONTENT — «el episodio 12 de Artemis» falls through to the
-        fuzzy matcher, which is the V2-026 distinction `_POS_FILLER` already draws;
-      · one row with that number → resolved; several (same number in two lists, no group named) → ASK,
-        with the groups as the menu, because he can answer that in three words.
-
-    Returns None whenever the index does not publish numbers, so every widget that does not is untouched.
-    """
-    rows = [i for i in idx if isinstance(i.get("no"), int)]
-    if not rows:
-        return None
-    toks = [t for t in (query or "").split() if t not in _STOP and t not in _POS_FILLER]
-    got = _pos_token(toks)
-    if not got:
-        return None
-    want, rest = got
-    hit = [i for i in rows if i["no"] == want]
-    if not hit:
-        return None                                   # no row carries that number → let the matcher try
-    if rest:
-        groups = {str(i.get("group") or "") for i in rows if i.get("group")}
-        named = [g for g in groups if _covered(rest, _norm(g).split()) >= 1.0]
-        if len(named) > 1:
-            return [], True                           # he named a group and it matched two: ask
-        if not named:
-            return None                               # the leftovers are CONTENT, not a group → fuzzy match
-        hit = [i for i in hit if str(i.get("group") or "") == named[0]]
-        if not hit:
-            return [], True                           # that list has no row with that number
-    return hit, len(hit) > 1
-
-
 def position_index(ref: str, n: int) -> "int | None":
     """The PUBLIC name of `_position_ref`, for a widget that resolves its own items (V2-677).
 
@@ -451,11 +393,13 @@ def _score(ref_n: str, label_n: str) -> float:
 
 # Result of reference resolution.
 class RefResult:
-    def __init__(self, ok, payload=None, needs=None, candidates=None):
-        self.ok = ok                    # True if resolved (or no resolution was needed)
+    def __init__(self, ok, payload=None, needs=None, candidates=None, rows=None, more=0):
+        self.ok = ok
         self.payload = payload          # payload updated with the real id (if ok)
         self.needs = needs              # 'ref' | 'ambiguous' | 'no_match' when ok=False
-        self.candidates = candidates or []   # candidate labels (to ask the operator)
+        self.candidates = candidates or []   # candidate labels (to read out)
+        self.rows = rows or []          # the same candidates as DATA for the calling model: {item, label, hint}
+        self.more = more                # how many more rows the index holds beyond `rows`
 
 
 def _qualified(rows: list[dict]) -> list[str]:
@@ -474,6 +418,51 @@ def _qualified(rows: list[dict]) -> list[str]:
         if label not in out:                # rows identical DOWN TO THE HINT are one question, not two
             out.append(label)
     return out
+
+
+_SHOWN = 6
+
+
+def _asks(needs: str, rows: list[dict], total: int, payload: dict | None = None) -> "RefResult":
+    """No identity: the rows go back to the CALLER as data — the model that called reads them, calls again with the
+    `item` of the one he means and the `payload` given back (a day the reference named is already in it), or asks
+    him only if the rows leave it in doubt (INI-083 H5)."""
+    shown = rows[:_SHOWN]
+    data = [{"item": str(i["id"]), "label": str(i.get("label") or ""), "hint": str(i.get("hint") or "")} for i in shown]
+    return RefResult(False, payload, needs=needs, candidates=_qualified(shown), rows=data,
+                     more=max(0, total - len(shown)))
+
+
+def _names(row: dict) -> set[str]:
+    """Every name a row DECLARES for itself, normalised: its label and its `also` (a list of other names)."""
+    also = row.get("also") or []
+    return {_norm(n) for n in [row.get("label"), *([also] if isinstance(also, str) else also)] if _norm(n)}
+
+
+def identify(ref: str, idx: list[dict], counted: bool = False) -> list[dict]:
+    """The rows `ref` names by IDENTITY, never by likeness (INI-083 H5): its id; the number the screen prints
+    beside it (`no`, or its place when the list is `counted` and publishes no numbers); or a declared name equal to
+    it. Several rows means homonyms; none means `ref` is not a row."""
+    given = str(ref or "").strip()
+    if not given:
+        return []
+    hit = [i for i in idx if str(i["id"]) == given]
+    if hit:
+        return hit[:1]
+    num = given.lstrip("#").strip()
+    if num.isdigit():
+        numbered = [i for i in idx if isinstance(i.get("no"), int)]
+        if numbered:
+            return [i for i in numbered if i["no"] == int(num)]
+        return [idx[int(num) - 1]] if counted and 1 <= int(num) <= len(idx) else []
+    q = _norm(given)
+    return [i for i in idx if q in _names(i)]
+
+
+def _near(ref: str, idx: list[dict]) -> list[dict]:
+    """The rows that look like `ref`, best first — only to ORDER what the caller reads, never to choose."""
+    q = _norm(ref)
+    return [i for _, i in _ranked(q, idx) if _coverage(q, _norm(_all_names(i))) > 0]   # shares a word, at least
 
 
 def _rows_already_named(widget_id, action, ref, given, idx, payload, field) -> "RefResult | None":
@@ -505,126 +494,44 @@ def _several_rows(widget_id: str, action: str, ref: str, idx: list[dict]) -> str
 
 def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
             order: str = "") -> RefResult:
-    """Resolve a natural-language reference to the real item id for `action`. Returns a `RefResult`:
-    - ok=True + payload (with the real id filled) if resolved, or if the action does not act on an existing item.
-    - ok=False with `needs` ('ref'|'ambiguous'|'no_match') and `candidates` so the caller ASKS instead of inventing
-      an id. NEVER raises.
+    """The row `action` acts on, by IDENTITY only (INI-083 H5). Returns a `RefResult`:
+    - ok=True + payload (the row's id in the declared key) when the reference IS a row (`identify`), when the action
+      acts on no existing row, when the key is the widget's own to read (it publishes no rows for it), when the key is
+      declared `open` (a row of it OR words it resolves itself: his words go through), or when it is `optional` and
+      nothing was named.
+    - ok=False otherwise, with `needs` ('ref'|'ambiguous'|'no_match'), `rows` as data and `candidates` as labels: the
+      CALLER (the model) chooses by the row's `item`, or says it is not there. Never a guess from words. NEVER raises.
 
-    `order` is the OPERATOR'S OWN SENTENCE, and it is the reference of LAST RESORT (V2-708). The model is
-    asked to put an existing item in `item`; when it does not, everything needed to find the row is still
-    sitting in what he said, and refusing over it is the failure he measured five times in one session —
-    «Thursday, seventeenth. Please delete that appointment… A dentist.» answered with a recital of his
-    calendar. Last resort on purpose: an explicit `item` still wins, and the sentence is only ever used to
-    FIND a row that already exists, never to widen anything (the resolution either names one row or asks).
-    ⚠️ Pass HIS half of the turn, never the composed prompt: a `[SISTEMA]` note carries the candidate labels
-    themselves, so feeding it in here would make every reference ambiguous.
+    `order` is his sentence: it only fills a key the widget reads itself (no published rows). A key with rows needs
+    a row named — the model, whose turn is paid, turns «the dentist one on Thursday» into that row's id.
     """
     payload = ref_day.carried(widget_id, action, ref, dict(payload or {}))   # «X on 2026-10-20» keeps its day
     field = id_field_for_action(widget_id, action)
     if not field:
         return RefResult(True, payload)                       # nothing to resolve (e.g. add_meeting)
-
-    # A widget that publishes NO index resolves its references itself (a passage in a document, a free-text
-    # target): his words fill an empty key and its own matcher decides (demo pass 2026-09-28, F2: «go to the part
-    # about the complaints against the king» → `goto {}` → «no encuentro ese pasaje», over the section «The
-    # Grievances Against the King» the document's matcher finds from exactly those words).
-    if not _exposes_ref_index(widget_id):
+    if not _exposes_ref_index(widget_id):                     # the widget resolves its own items (a passage…)
         return _his_words_go_through(payload, field, ref, order)
-
     idx = [i for i in _ref_index(widget_id) if i.get("field") == field]
     if through := _unpublished_goes_through(ref, payload, field, idx):
         return through
-
     given = str(payload.get(field) or "").strip()
     if (named_rows := _rows_already_named(widget_id, action, ref, given, idx, payload, field)) is not None:
         return named_rows
-
-    # Text to search for: the model's explicit ref, or —if it did not give one— what it put in the id field (often an
-    # invented description/value that sometimes matches by text, e.g. the task title), or his own words.
-    named = _norm(ref) or _norm(given)
-    query = named or _norm(order)
-    # An action the manifest itself calls optional RUNS without a selector («avisos para todas las citas del
-    # jueves» is `set_reminder` with a date and no title). It may still be pointed at one row, so it goes
-    # through the whole resolution — it just never REFUSES for lack of a name the operator never had to give.
-    lenient = selector_is_optional(widget_id, action, field) and not named
-    if not named:                                          # …and a sentence dates things — see `_TEMPORAL`
-        query = " ".join(t for t in query.split() if t not in _TEMPORAL)
-    if not query or not idx:
-        if lenient:
-            return RefResult(True, payload)
-        if not query:
-            return RefResult(False, needs="ref", candidates=_qualified(idx)[:6])
-        return RefResult(False, needs="no_match")
-
-    exact = [i for i in idx if query == _norm(i["label"])]    # an EXACT title beats any reading of position
-    if len(exact) == 1:
-        payload[field] = exact[0]["id"]
+    declared = ref_spec(widget_id, action)
+    named = str(ref or "").strip() or given
+    if not named:
+        return RefResult(True, payload) if declared["optional"] else _asks("ref", idx, len(idx), payload)
+    hit = identify(named, idx, positional(widget_id, action))
+    if len(hit) == 1 or (hit and _one_name_lens(widget_id, action, hit)):
+        payload[field] = hit[0]["id"]
         return RefResult(True, payload)
-    # Same-named rows, and the reference carries the TIME or DATE that tells them apart — «Catch up with Oscar
-    # tomorrow September 27 at 16:15» over two «Catch up with Oscar» at 15:30 and 16:15 (demo run, 2026-09-26):
-    # it came back ambiguous, and the «27» was about to be read as a row NUMBER. Read from the RAW reference
-    # (normalising strips the colon) against the rows' own hints; exactly one match, or nothing changes.
-    _toks = set(re.findall(r"\b\d{1,2}:\d{2}\b|\b\d{4}-\d{2}-\d{2}\b", f"{ref or ''} {given}"))
-    if _toks:
-        _named = [i for i in idx if _norm(i["label"]) and _norm(i["label"]) in query]
-        _by_time = [i for i in _named if any(t in str(i.get("hint") or "") for t in _toks)]
-        if len(_named) > 1 and len(_by_time) == 1:
-            payload[field] = _by_time[0]["id"]
-            return RefResult(True, payload)
-    # Two rows with the SAME label are two DIFFERENT things, so more than one exact hit falls THROUGH to the
-    # scorer, which ties them and makes the tie-break ask. The old code iterated the index and returned the
-    # first match: measured on 29 rows all titled «New» that arrived in one day, `cancel_meeting` resolved
-    # to one of them with nobody asked. Deliberately not a branch of its own — a second place to decide the
-    # same thing is a second place for the two to disagree.
-
-    if positional(widget_id, action):
-        # THE PRINTED NUMBER FIRST, when the widget publishes one (V2-747) — a card with several numbered
-        # lists cannot be counted flat. `None` means «this index does not number its rows», so every widget
-        # that does not keeps the flat reading below, unchanged.
-        _num = _numbered_ref(query, idx)
-        if _num is not None:
-            _rows, _amb = _num
-            if _amb:
-                return RefResult(False, needs="ambiguous", candidates=_qualified(_rows or idx)[:6])
-            payload[field] = _rows[0]["id"]
-            return RefResult(True, payload)
-        _pos = _position_ref(query, len(idx))
-        if _pos is not None:                               # «the first one» / «3» — see `_position_ref`
-            payload[field] = idx[_pos]["id"]
-            return RefResult(True, payload)
-        # HIS SENTENCE carries its verb («open the second one»): when the reference is his words, one position
-        # word in them is the reference — unless what else he said names a row (then the title matcher decides).
-        # Demo pass 2026-09-28, I3: the model called `select` with no item, and «open» turned a clear «second»
-        # into «Which one exactly?» with the list on screen.
-        if not named:
-            _toks = [t for t in query.split() if t not in _STOP and t not in _POS_FILLER]
-            _got = _pos_token(_toks)
-            if _got and 1 <= _got[0] <= len(idx):
-                _labels = " ".join(_norm(i["label"]) for i in idx).split()
-                if not any(t in _labels for t in _got[1] if len(t) > 3):
-                    payload[field] = idx[_got[0] - 1]["id"]
-                    return RefResult(True, payload)
-
-    scored = _ranked(query, idx)
-    best_score, best = scored[0]
-    second = scored[1][0] if len(scored) > 1 else 0.0
-    if best_score < 1.0:
-        if lenient:
-            return RefResult(True, payload)
-        return RefResult(False, needs="no_match", candidates=_qualified(idx)[:6])
-    if len(scored) > 1 and (best_score - second) < 0.5:       # tie → do not guess, ask
-        close = one_per_spelling([i for s, i in scored if best_score - s < 0.5])[:4]
-        best, options = close[0], _qualified(close)       # a tie may be ONE thing under two labels (V2-887)
-        # …unless the tied rows are INDISTINGUISHABLE, in which case there is no question to ask and
-        # nothing he could answer. Measured (V2-709, session `234457a3`): two identical duplicates of
-        # «Cita Agencia Tributaria…», and eight turns of «Which one exactly? I have Cita Agencia
-        # Tributaria…» offering ONE option — «delete one of those, I don't care which», «those are the
-        # same», «Are you stupid or what?». The door exists so we never act on the WRONG item; when the
-        # rows are interchangeable there is no wrong item, so asking is the defect and not the safeguard.
-        if len(options) > 1 and not _one_name_lens(widget_id, action, close):
-            return RefResult(False, needs="ambiguous", candidates=options)
-    payload[field] = best["id"]
-    return RefResult(True, payload)
+    if hit:                                                   # homonyms: their hints tell them apart, to the caller
+        return _asks("ambiguous", hit, len(hit), payload)
+    if declared["open"]:                                      # not a row: words the widget resolves itself
+        payload[field] = named
+        return RefResult(True, payload)
+    near = _near(named, idx)
+    return _asks("ambiguous", near, len(near), payload) if near else RefResult(False, payload, needs="no_match")
 
 
 def resolve_ids(widget_id: str, action: str, payload: dict | None = None) -> RefResult:
@@ -645,40 +552,30 @@ def resolve_ids(widget_id: str, action: str, payload: dict | None = None) -> Ref
 
 
 def _ranked(query: str, idx: list[dict]) -> list[tuple[float, dict]]:
-    """Every row scored against the reference, best first — the one ranking `resolve` and `match` read."""
-    return sorted(((_score(query, _norm(f'{i["label"]} {i.get("also") or ""}')), i) for i in idx),
-                  key=lambda s: -s[0])     # `also`: the other names a row answers to (a contact's aliases, knownAs)
+    """Every row scored against the reference, best first — it ORDERS what a caller reads, it never chooses."""
+    return sorted(((_score(query, _norm(_all_names(i))), i) for i in idx), key=lambda s: -s[0])
+
+
+def _all_names(row: dict) -> str:
+    also = row.get("also") or []
+    return " ".join([str(row["label"]), *([also] if isinstance(also, str) else [str(a) for a in also])])
 
 
 def match(ref: str, idx: list[dict]) -> RefResult:
-    """The row a spoken reference names in an index that is NOT a card's (V2-883: the scheduler's jobs), read the way
-    `resolve` reads a card's: its id as given, an exact label, a position («the first one»), then the same scorer and
-    the same tie rule — one resolver, so a job and a card row answer «which one» alike. `ok` → `payload["id"]`;
-    otherwise `needs` (`ref` · `no_match` · `ambiguous`) with the candidates to ask about. Never guesses, never raises."""
+    """The row a reference names in an index that is NOT a card's (the scheduler's jobs), by the same identity as
+    `resolve`: its id, its printed number, or a declared name equal to it. `ok` → `payload["id"]`; otherwise `needs`
+    with the rows that look like it, for the caller to choose from. Never guesses, never raises."""
     try:
         rows = [i for i in (idx or []) if isinstance(i, dict) and i.get("id") and i.get("label")]
-        given = str(ref or "").strip()
-        query = _norm(given)
-        if not query:
-            return RefResult(False, needs="ref", candidates=_qualified(rows)[:6])
-        if not rows:
-            return RefResult(False, needs="no_match")
-        for pick in ([i for i in rows if str(i["id"]) == given], [i for i in rows if _norm(i["label"]) == query]):
-            if len(pick) == 1:
-                return RefResult(True, {"id": pick[0]["id"]})
-        if given.isdigit():   # a number here is an id the index printed: one it does not hold is no row, not a position
-            return RefResult(False, needs="no_match", candidates=_qualified(rows)[:6])
-        pos = _position_ref(query, len(rows))
-        if pos is not None:
-            return RefResult(True, {"id": rows[pos]["id"]})
-        scored = _ranked(query, rows)
-        best_score, best = scored[0]
-        if best_score < 1.0:
-            return RefResult(False, needs="no_match", candidates=_qualified(rows)[:6])
-        close = [i for s, i in scored if best_score - s < 0.5]
-        if len(close) > 1 and len(_qualified(close)) > 1:
-            return RefResult(False, needs="ambiguous", candidates=_qualified(close[:4]))
-        return RefResult(True, {"id": best["id"]})
+        if not str(ref or "").strip():
+            return _asks("ref", rows, len(rows))
+        hit = identify(ref, rows)
+        if len(hit) == 1:
+            return RefResult(True, {"id": hit[0]["id"]})
+        if hit:
+            return _asks("ambiguous", hit, len(hit))
+        near = _near(ref, rows)
+        return _asks("ambiguous", near, len(near)) if near else RefResult(False, needs="no_match")
     except Exception:  # noqa: BLE001 — an unreadable index names nothing: ask, never act
         return RefResult(False, needs="no_match")
 

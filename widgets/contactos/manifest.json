@@ -177,7 +177,7 @@
         "parentId": "string (vacío = desconectar)"
       }
     },
-    "show_view": {"done_when_unreadable": "the card reports the list screen, not the filter it shows (the state's filter cell, level 1)",
+    "show_view": {"ref": {"key": "groupId", "optional": true}, "done_when_unreadable": "the card reports the list screen, not the filter it shows (the state's filter cell, level 1)",
       "direct": true,
       "desc": "CAMBIA LO QUE SE VE en el directorio y CONTESTA la consulta («mi restaurante favorito en Barcelona», «los fontaneros de Soria», «mis contactos de Telegram», «las empresas de Madrid»): filtra por tipo, plataforma, grupo, ciudad, favoritos o texto y devuelve los que casan. Es obligatoria para eso — mostrar el widget de nuevo NO filtra, enseña todo",
       "payload": {
