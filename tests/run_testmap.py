@@ -6641,6 +6641,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/memory/unit/test_a_fact_about_a_person_writes_her_contact_once.py"]},
         {"id": "2.1534", "title": "One word names one person (INI-083 H8): set_alias refuses a word that is already another row's name (own, given by a source, its chat's) and says whose; a learned word never takes another row's word; his own word moves; ES and EN",
             "ch": UNIT, "paths": ["tests/browser/unit/contactos/test_a_word_names_one_person.py"]},
+        {"id": "2.1535", "title": "A word on a card that is another person's name today is shown for him to decide, never removed for him (INI-083 H8 n1): `naming_actions.held_words` lists every word of a row (learned or his) that is another row's name, the card's data carries it (`aliasHeldBy`), the card marks the chip with its declared line (ES and EN), and the `set_alias remove` that exists clears it",
+            "ch": UNIT, "paths": ["tests/browser/unit/contactos/test_a_word_that_is_another_persons_name_is_shown_for_him_to_decide.py"]},
         {"id": "2.1533", "title": "REM links one person's records, never deletes (V2-854 F3): a shared phone/e-mail/chat id with names that fit one person is linked through link_contact to the record that stands for her; a shared home line, a switchboard, contradicting names, near-identical names and a record under her company are proposals for him; a second sleep links nothing new",
             "ch": UNIT, "paths": ["tests/memory/unit/test_rem_links_one_persons_records.py"]},
         {"id": "2.1625", "title": "His no to the act a task asked about is the task's decision, never a shortfall to retry (V2-857): recorded on the row, the circuit ends the task skipped and relaunches nothing",
