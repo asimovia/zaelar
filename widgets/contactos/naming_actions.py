@@ -75,3 +75,18 @@ def _held_by(db: dict, c: dict, word: str, *, aliases: bool) -> dict | None:
         if w in {model.norm(n) for n in names(other) + (list(other.get("aliases") or []) if aliases else [])}:
             return other
     return None
+
+
+def held_words(db: dict) -> dict[str, dict[str, dict]]:
+    """Every word of a row that is ANOTHER row's name today — learned or his, written before one word named one person
+    (INI-083 H8): {row id: {word: {"id", "name"} of the row it names}}. Read only: the card marks it and he decides
+    with `set_alias remove`; nothing of his is deleted without his word."""
+    out: dict[str, dict[str, dict]] = {}
+    for c in db.get("contacts") or []:
+        if not isinstance(c, dict):
+            continue
+        for a in c.get("aliases") or []:
+            other = _held_by(db, c, a, aliases=False)
+            if other is not None:
+                out.setdefault(str(c.get("id")), {})[a] = {"id": other.get("id"), "name": other.get("name")}
+    return out

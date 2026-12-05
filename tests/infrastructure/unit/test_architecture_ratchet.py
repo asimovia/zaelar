@@ -2293,3 +2293,6 @@ _PACKAGE_CEILINGS["memory"] += 7
 # 2026-12-05 INI-083 R1 (the Advisor on #566) — a look-now question ends with a code: two codes join `verdict.REASONS`
 # (`turn_ended`, `never_sounded`), and `notice_ask.close_quietly` takes `why=` and `said=`, never text.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2
+# 2026-12-05 INI-083 H8 n1 — a word on a contact card that is another person's name today is listed for him to decide
+# (`contactos/naming_actions.held_words`, carried by the card's view as `aliasHeldBy`), never removed for him.
+_TOTAL_MAX += 9

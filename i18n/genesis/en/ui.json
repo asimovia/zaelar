@@ -2582,6 +2582,7 @@
  "widgets.contactos.rel_friend": "friend",
  "widgets.contactos.rel_colleague": "colleague",
  "widgets.contactos.sec_aliases": "Aliases",
+  "widgets.contactos.alias_held_hint": "Also the name of {name} — remove it if it isn't theirs",
  "widgets.contactos.alias_learned_hint": "Learned when you picked among several",
  "widgets.contactos.known_as_hint": "How another source names this person (not a word of yours)",
  "widgets.contactos.alias_remove": "Remove this alias",
