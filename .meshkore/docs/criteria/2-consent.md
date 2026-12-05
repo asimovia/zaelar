@@ -217,9 +217,11 @@ One section of the standing rules of the engine. How to read and change a line: 
  `refusal`): the screen's pick, or a reply that IS one of the two declared answers — while that question is the LAST
  one he was told (`circuit/asked_last.last`: its card or its spoken notice carries its `ask_id`; nothing known after a
  restart refuses nothing) and inside the deadline of its row's wait (`expired`: what a question held never runs late).
- Any other words decide nothing: they resume the worker that asked, which reads them (and may confirm the act with
- `confirm_send`); on an inline row, with no pick, they leave it open and come back to the model with the question and
- its two answers, to be said again (`undecided`). The card's button answers the same
+ Any other words decide nothing and reach nothing: the question stays as it was and comes back to the model with its
+ two answers (`undecided`) — on a worker's row as on an inline one. Only the manager's verdict that his words CHANGE the
+ held act (`task_say`'s `changes`, a field of the act, never a reading of words) takes them to the worker that drives
+ it, which redoes the act with them and asks again; another subject stays with the manager and the row is untouched
+ (since 2026-12-05: words the door could not take had reached the worker as an answer). The card's button answers the same
  `ask_id`, and the yes re-runs the retained act through
  its own door once (`inline_ask.take`); his no cancels the row. A card's delete/restore, a cluster connect or held
  send and a parked errand's start ask the same way (`consent_ask.ACTS`, `dispatch.confirm._ask`); a question no row

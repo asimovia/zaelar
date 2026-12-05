@@ -142,7 +142,7 @@ def test_an_open_question_is_still_bound(db, monkeypatch):
     from nucleo import dispatch
     got = []
 
-    async def _answer(ask_id, text, choice=None):
+    async def _answer(ask_id, text, choice=None, changes=False):
         got.append(ask_id)
         return True
     monkeypatch.setattr(_m, "answer", _answer)

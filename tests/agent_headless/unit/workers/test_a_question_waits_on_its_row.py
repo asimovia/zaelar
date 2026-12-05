@@ -120,7 +120,7 @@ def _retained(monkeypatch):
 def test_asi_no_never_runs_the_retained_act(fresh, monkeypatch):
     """«así no» CONTAINS «si»: the dead `_is_yes` read it as a yes and EXECUTED the act (§15c)."""
     ran, ask_id = _retained(monkeypatch)
-    assert asyncio.run(worker_api.answer(ask_id, "así no")) is True
+    assert asyncio.run(worker_api.answer(ask_id, "así no")) is False, "no declared answer: its question stands"
     assert ran == []
 
 

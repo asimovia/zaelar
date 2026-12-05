@@ -2182,3 +2182,7 @@ _TOTAL_MAX -= 70     # same, measured (dispatch +4 inside its slack: the listene
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
 _PACKAGE_CEILINGS["nucleo/input"] -= 41
 _TOTAL_MAX -= 47   # measured
+
+# 2026-12-05 — words that are no declared answer to a worker's held act reach it only by the manager's verdict that
+# they change it (`task_say` `changes`, `worker_api_answer.refusal`); the «something else» rail and its `unclear` went.
+# Measured on main after #549/#551: +4 lines, inside the total's slack — no ceiling moves.
