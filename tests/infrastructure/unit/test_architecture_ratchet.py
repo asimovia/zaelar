@@ -2223,3 +2223,7 @@ _TOTAL_MAX -= 201   # measured: what the callers took with them
 # The old builder itself goes: the generator, its backend and follow-up, the regex reading of a code request, the
 # build journal and the retry loop only it used.
 _TOTAL_MAX -= 1124   # measured
+
+# The install door tells the screens: one `widget/installed` event with the revision now in the catalog
+# (`install._tell_the_screens`), so a screen drops the module and the catalog entry it cached.
+_TOTAL_MAX += 7    # measured: the event and its docstring
