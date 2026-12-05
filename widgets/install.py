@@ -27,6 +27,12 @@ from widgets import acceptance, check, generator_folders, paths
 BASE = ".base"
 _PREVIOUS, _STAGING = "_previous", "_staging"
 _lock = threading.Lock()                      # one install at a time: the switch is two renames
+_TEMPLATES = "clock markets map"              # shipped widgets a build starts from: the least, an API with a chart, tiles
+
+
+def templates() -> list[str]:
+    """The folders of the shipped widgets a build reads as its templates — read where they are, never written."""
+    return [os.path.join(paths.BUILTIN_ROOT, t) for t in _TEMPLATES.split()]
 
 
 def _files(folder: str):

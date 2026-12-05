@@ -5,7 +5,8 @@ the errand's surface, its mandate — never from words of the request (a table o
 router, V2-750). The row's `playbook` column records the name, so «how is it going» and the battery read it back.
 
   · `which(...)` — `document` (its surface is a document), `message` (it runs under a mandate that names channels),
-    else `errand` (there are no lists: several things asked at once are several tasks);
+    else `errand` (there are no lists: several things asked at once are several tasks); `widget` when the task is
+    born as `kind: code` naming a widget — building or changing one, its end state declared here (`declared_end`);
     `meeting`/`booking` (a conversation that ends on his agenda) only the worker names; the name rides the send
     (`exit_gate`) and the errand born from it inherits it (V2-859 T562: one notion of playbook, no word table);
   · `done_when(name)` — the end state, stated up front;
@@ -19,6 +20,7 @@ from nucleo.workers.prompts.catalog import words as _words   # the `worker_brief
 
 ERRAND, DOCUMENT, MESSAGE = "errand", "document", "message"
 MEETING, BOOKING = "meeting", "booking"
+WIDGET = "widget"                        # building or changing a widget: a draft, one check, one door (`widgets/install`)
 WITH_A_PARTY = (MEETING, BOOKING)        # they go on as an errand with the other person (`nucleo/errands`)
 #: The checkpoint loop's bound (§6): a third failure at the same checkpoint → `ask` or end with the reason.
 ATTEMPTS = 2
@@ -29,11 +31,29 @@ def _note(what: str, e: Exception) -> None:
     logger.debug(f"playbook: {what} unread ({type(e).__name__}: {e})")
 
 
-def which(*, surface: str = "", mandate: dict | None = None, request: str = "", declared: str = "") -> str:
+def builds_widget(kind: str, context: dict | None) -> str:
+    """The widget a task BUILDS, or '': a datum of its birth (`kind: code` and the `widget` it names), never its words."""
+    return str((context or {}).get("widget") or "").strip().lower() if (kind or "") == "code" else ""
+
+
+def declared_end(kind: str, context: dict | None) -> dict:
+    """The end state a playbook DECLARES itself, or {}: a widget build ends when every acceptance criterion the
+    widget carries is met (`widgets/acceptance.done_when`) — never a condition read from the request's words."""
+    wid = builds_widget(kind, context)
+    if not wid:
+        return {}
+    from widgets import acceptance
+    return acceptance.done_when(wid)
+
+
+def which(*, surface: str = "", mandate: dict | None = None, request: str = "", declared: str = "",
+          kind: str = "", context: dict | None = None) -> str:
     """The playbook a task follows, from what the engine already decided about it. One the escalation already DECLARED
     (an answered send names `message`, V2-851 F2e) wins over every inference below."""
     if declared in NAMES:
         return declared
+    if builds_widget(kind, context):
+        return WIDGET
     try:
         from nucleo import surfaces as _surfaces
         if _surfaces.opens_doc(surface or ""):
@@ -50,7 +70,7 @@ def done_when(name: str) -> str:
     return str(_words(f"done_when.{name}") or _words(f"done_when.{ERRAND}") or "")
 
 
-NAMES = (ERRAND, DOCUMENT, MESSAGE, MEETING, BOOKING)
+NAMES = (ERRAND, DOCUMENT, MESSAGE, MEETING, BOOKING)      # the ones a worker may name; `widget` only the engine does
 
 #: The card each playbook's end state is READ on (the deliverable its work fills): the sheet for a hunt or a list, the
 #: document, the outbox. Declared once; the brief tells the worker what that card declares, from its manifest.
@@ -153,6 +173,8 @@ def block(name: str, end_state: str, *, with_a_party: bool = True, results: bool
     if not tpl:
         return ""
     out = tpl.format(name=name, attempts=ATTEMPTS, done_when=end_state)
+    if name == WIDGET:       # named and ended by the engine: what its checkpoints mean, no playbook to pick, no goal
+        return out + "\n" + str(_words(f"playbook_{name}") or "")
     cat = catalogue(name, with_a_party=with_a_party)
     if cat:
         out += "\n" + cat

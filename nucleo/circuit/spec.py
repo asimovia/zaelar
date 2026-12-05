@@ -40,6 +40,7 @@ from nucleo.circuit import continuation as _cont
 TEMPLATE_KEY = "done_when"          # in a manifest action spec
 END_KEY = "end_state"               # the brief question
 ARTIFACT_SLOT = "spec"
+PLAYBOOK = "playbook"               # the source of an end state its playbook declared: the worker never replaces it
 TTL_S = 1800.0
 _MAX = 24
 _OPEN: list[dict] = []
@@ -411,6 +412,9 @@ def born(rec, ctx: dict | None = None) -> None:
     try:
         dw = dict(getattr(rec, "done_when", None) or {})
         uid = str(getattr(rec, "uid", "") or "")
+        from nucleo.workers.prompts import playbook as _playbook
+        own = {} if dw else _playbook.declared_end(getattr(rec, "kind", ""), ctx)   # a playbook that declares its end
+        dw = dw or own
         if _cont.takes_over(rec, ctx):
             return                          # a continuation's end state is its ROW's (V2-835 T4)
         if dw and not (ctx or {}).get("relay_gen"):
@@ -425,7 +429,7 @@ def born(rec, ctx: dict | None = None) -> None:
                 except Exception:  # noqa: BLE001
                     pass
         if dw:
-            e = open(dw, text=str(getattr(rec, "goal", "") or ""), source=str((ctx or {}).get("src") or "worker"),
+            e = open(dw, text=str(getattr(rec, "goal", "") or ""), source=PLAYBOOK if own else str((ctx or {}).get("src") or "worker"),
                      task_id=uid, trace=str(getattr(rec, "trace_id", "") or ""))
             _cont.mark_met_at_birth(e, rec, ctx)
             if e:
@@ -565,7 +569,7 @@ def _sanitize(done_when: dict) -> dict | None:
     unreadable clause is DROPPED, never rewritten into «the card is not empty» (V2-852 T10): a card's state is evidence
     for `verify`, never the request's end state. Nothing left → None: the worker states it at checkpoint 1."""
     from nucleo.circuit import verify as _verify
-    from widgets import rows as _rows
+    from widgets import acceptance as _acceptance, rows as _rows
     mode, clauses = _verify._clauses(done_when)
     kept: list[dict] = []
     for c in clauses:
@@ -584,7 +588,7 @@ def _sanitize(done_when: dict) -> dict | None:
             kept.append(c)
             continue
         coll = str(c.get("collection") or "").strip()
-        if coll and coll in _rows.declared(wid):
+        if coll and (coll in _rows.declared(wid) or coll == _acceptance.COLLECTION):   # its criteria: any widget's, built or not
             kept.append(c)
     return {mode or "all": kept} if kept and not presence_only(kept) else None
 
@@ -733,7 +737,7 @@ def session_goal(tid, done_when: dict) -> str:
 def held_by_its_act(uid: str) -> bool:
     """Is this row's end state the one its exit door wrote with the REAL call (`send_receipt.record_end_state`,
     `source == "send"`)? Then it wins: neither an end inferred at birth nor the worker's declared goal replaces it."""
-    return bool(uid) and str((of_task(uid) or {}).get("source") or "") == "send"
+    return bool(uid) and str((of_task(uid) or {}).get("source") or "") in ("send", PLAYBOOK)
 
 
 def _record_on_row(rec) -> None:
