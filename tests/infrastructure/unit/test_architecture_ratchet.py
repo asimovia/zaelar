@@ -2450,3 +2450,7 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 13   # INI-083 N9 pass 4 + N17,
 _TOTAL_MAX += 14   # INI-083 N11-EN, measured: an end his no withdrew settles cancelled as his decision (`spec_receipt.his_no`, read by `circuit._settle_row`), never done
 _PACKAGE_CEILINGS["nucleo/circuit"] += 14  # INI-083 N11-EN, measured: same
 
+
+# INI-083 #565, the Advisor's X1/R3 — look-alike rows are `not_a_row` (`refs.REASON`), and the last line of ours is
+# reset between tests (`route.reset`, autouse).
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 9
