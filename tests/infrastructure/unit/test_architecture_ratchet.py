@@ -2479,3 +2479,8 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the rece
 # his name rides only when his name is unknown; the settle-by-name it replaces and the record's half went.
 _PACKAGE_CEILINGS["nucleo/self"] += 31   # +7: handed over only on the engine's running loop, never a loop of its own
 _TOTAL_MAX += 10
+
+# INI-083 H9 X1 (the Advisor on #576) — the presentation is stamped said when the ledger TAKES it (`presentation._hand`),
+# never before; a refused or failed hand-over stays owed and says so.
+_PACKAGE_CEILINGS["nucleo/self"] += 9
+_TOTAL_MAX += 17   # measured
