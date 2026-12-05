@@ -314,6 +314,17 @@ def _the_assistant_starts_unrenamed():
 
 
 @pytest.fixture(autouse=True)
+def _no_widget_import_has_escaped():
+    """`widgets.hooks` records each module of a widget made for the user that came into the engine by another road
+    (`host.health()["escaped"]`): a test that imported one by hand leaves it there for the next (INI-083 #557 n1)."""
+    import sys
+    rec = getattr(sys.modules.get("widgets.hooks"), "_escaped", None)
+    if isinstance(rec, dict):
+        rec.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _the_mouth_starts_unhushed():
     """`voice.proactive.hush()` silences every out-of-band line for 20 s of WALL time (a stop order, V2-752); a test
     that hushed left the next tests in that window mute — measured 2026-11-07, `test_nucleo_speak_acc_drop` red after

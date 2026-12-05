@@ -23,8 +23,8 @@ def _scope(wid: str, name: str, spec: dict, payload: dict | None) -> tuple[bool,
         # (`clear_range`, selector `from`) read as «one thing» and ran `fast` over `confirm:true` (2026-09-17).
         # A widget may give `radius(action, payload) -> int | None`; like `consent_scope` it REFINES (None = as before).
         n = _fe.declared_radius(wid, name, payload, unanswered=_DOUBT)
-        if n is _DOUBT:                          # its count did not answer: a scope nobody knows is asked (n1, #557)
-            return False, None
+        if n is _DOUBT or _refined(wid, name, payload) is _DOUBT:   # its count or its class did not answer: a scope
+            return False, None                                       # nobody knows is asked (n1, #557)
         if n is not None:
             # ZERO IS NOT «ONE NAMED THING» (V2-726 A4 T0): `n <= 1` folded one row with an empty widget, so
             # «vacía la agenda» came back FAST in the empty sandbox. A no-op that asks costs a question; a sweep
@@ -213,11 +213,9 @@ def _policy_key(wid: str, name: str, spec: dict, payload: dict | None) -> str:
     declared = str((spec or {}).get("consent_class") or "")
     try:
         from widgets import hooks
-        out = hooks.call(wid, "consent_scope", name, dict(payload or {}), wait=hooks.PASSING_S, unanswered=_DOUBT)
-        if out is _DOUBT:                        # it has the hook and did not answer: doubt takes the strictest class
-            return _strictest(wid) or declared   # the widget declares, never the manifest's lighter one (n1, #557)
-        if out is hooks.NONE:                    # no such hook: the class the manifest declares
-            return declared
+        out = _refined(wid, name, payload)
+        if out is hooks.NONE or out is _DOUBT:   # no such hook, or no answer: the class the manifest declares (his
+            return declared                      # «never» still reads it); an unanswered one is asked (`_scope`)
         key = str((out or {}).get("class") or "").strip()
         return key or declared
     except Exception:  # noqa: BLE001
@@ -228,15 +226,11 @@ def _policy_key(wid: str, name: str, spec: dict, payload: dict | None) -> str:
 _DOUBT = object()
 
 
-def _strictest(wid: str) -> str:
-    """The strictest consent class the widget's manifest declares on any of its actions (by the vocabulary's level),
-    or "" when it declares none."""
-    from nucleo import consent
-    from nucleo.events import vocabulary
-    from widgets import runtime
-    acts = ((runtime.get(wid) or {}).get("actions") or {}).values()
-    keys = {str(a.get("consent_class") or "") for a in acts if isinstance(a, dict)} - {""}
-    return max(sorted(keys), key=lambda k: consent.LEVELS.index(vocabulary.level_of(k)), default="")
+def _refined(wid: str, name: str, payload: dict | None):
+    """The widget's own refinement of this call's consent class (`consent_scope`): its answer, NONE when it has no
+    such hook, `_DOUBT` when it has one that did not answer (raised, out of time, ended in the widget host)."""
+    from widgets import hooks
+    return hooks.call(wid, "consent_scope", name, dict(payload or {}), wait=hooks.PASSING_S, unanswered=_DOUBT)
 
 
 def declared_radius(wid: str, name: str, payload: dict | None, *, unanswered=None):
