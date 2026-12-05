@@ -90,8 +90,8 @@ def _said_done() -> str:
     if not circuit.receipt_waits():
         return ("a widget's act is said as playing, or on a device, only when its receipt or STATE confirms it, else "
                 "being put on or not started")
-    return ("an act is said done only on done: met; started: begun, its end not seen — said so, never redone in this "
-            "answer; unverifiable: its outcome could not be confirmed — said so, never as done; unmet: what is missing")
+    from nucleo.circuit import verdict
+    return verdict.SAID
 
 
 def held_acts(catalog: list[ToolSpec] = ()) -> tuple[str, ...]:

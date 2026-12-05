@@ -141,7 +141,7 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         if nav_tid:
             try:
                 # a session that ASKED goes on when he answers: its tab and page stay, as for a resumable one
-                await _ds._d._finalize_web(rec, keep_open=_resumable or bool(getattr(rec, "parked", False)))
+                _swept = await _ds._d._finalize_web(rec, keep_open=_resumable or bool(getattr(rec, "parked", False)))
             except Exception:
                 pass
         if _dev:
@@ -204,6 +204,12 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         if not _continues:   # V2-862 — its chat box says how it ended (a parked or resuming errand is still going)
             from nucleo import chat_refs as _chat_refs
             _chat_refs.closed(rec, file=str(getattr(rec, "kept_file", "") or ""))
+        if _swept and not _continues:   # the final sweep's rows, told only of a task its row says ended (V2-257)
+            try:
+                from nucleo.workers import findings as _find
+                _find.hand_sheet_finding(nav_tid, _swept, rec.goal, ended=_find.ended(rec), row=str(rec.uid or ""))
+            except Exception as e:  # noqa: BLE001 — the rows are on the sheet already
+                _ds._d.logger.debug(f"dispatch: final sweep not told — {e!r}")
         try:
             from nucleo.cli import worker_api
             worker_api.purge_task(key)   # §v3·L: sin asks pendientes de una sesión terminada

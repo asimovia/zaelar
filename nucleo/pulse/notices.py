@@ -122,7 +122,7 @@ def _owe(row: dict) -> None:
     _set(row["id"], state="owed", attempts=n + 1, next_try_at=nxt)
 
 
-def _digest(text: str) -> str:
+def digest(text: str) -> str:
     return hashlib.sha256(" ".join(str(text or "").split()).encode()).hexdigest()[:12]
 
 
@@ -134,8 +134,8 @@ def identity(text: str, *, key: str = "", task_id: str = "", ask_id: str = "") -
     if key:
         return str(key)
     if task_id:
-        return f"task:{task_id}:{_digest(text)}"
-    return f"notice:{time.strftime('%Y-%m-%d', time.gmtime())}:{_digest(text)}"
+        return f"task:{task_id}:{digest(text)}"
+    return f"notice:{time.strftime('%Y-%m-%d', time.gmtime())}:{digest(text)}"
 
 
 async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kind: str = "reminder",

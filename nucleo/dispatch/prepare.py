@@ -212,14 +212,15 @@ async def _prepare_web(rec: "_d.SessionRecord", req: str, reuse_tid: str = "") -
         return ""
 
 
-async def _finalize_web(rec: "_d.SessionRecord", keep_open: bool = False) -> None:
+async def _finalize_web(rec: "_d.SessionRecord", keep_open: bool = False) -> list:
     """Cierra the APP of the browser with it encontrado: extrae the anuncios that quedaron in pantalla (the
     tab of the owner continues live although the worker haya dead/sido matado) and fija the state final. Best-effort.
     V2-049: if `keep_open` (operation web incompleta that is va a REANUDAR), NO the marca «failed» — the leaves in PAUSA
-    (working) for that the tab and su pagina is conserven and the worker reanudado continue donde estaba."""
+    (working) for that the tab and su pagina is conserven and the worker reanudado continue donde estaba.
+    Returns the rows its final sweep read: they are told once the session closed its row (`session_steps`)."""
     tid = getattr(rec, "nav_task", "")
     if not tid:
-        return
+        return []
     items: list = []
     try:
         from widgets.navegador import tasks as navtasks
@@ -253,18 +254,9 @@ async def _finalize_web(rec: "_d.SessionRecord", keep_open: bool = False) -> Non
                              source_url=str((navtasks.get(tid) or {}).get("url") or ""))
             except Exception:  # noqa: BLE001
                 pass
-            # …and the HECHO a the conversacion. Escribir the filas and no contarlo es it that media the arnes the
-            # 2026-08-24: llegaban a the sheet 42-113 s before of the ultimo turn and the agent seguia diciendo
-            # «still no tengo nothing». `intake.push` no lleva nota a purpose —es the puerta shared of the
-            # three caminos and the nota the empuja the caller— and of the three este era the only that no the empujaba.
-            # La condicion of «only if nadie it ha contado already» lives with the resto in `workers/findings.py`.
-            try:
-                from nucleo.workers import findings as _find
-                _find.hand_sheet_finding(tid, items, rec.goal, ended=_find.ended(rec, keep_open))
-            except Exception:  # noqa: BLE001
-                pass
     except Exception:
         pass
+    return items if rec.status != "cancelled" else []       # what the sheet got, told when the row has closed
 
 
 async def _compose_context(request: str, kind: str) -> str:

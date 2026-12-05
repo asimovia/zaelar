@@ -11,9 +11,9 @@ from connectors.messaging import store as msgstore
 def _note(text: str) -> None:
     """Tell the operator a failure he cannot see any other way — the same seam the connectors use for a send that did
     not go out: a matter of the order, said once out of turn (V2-851 F4). The order carries no task id at this seam,
-    so the notice is keyed by its words."""
+    so the notice is of kind `messaging`, the fact its identity (`task_event.identity`)."""
     from nucleo.events import task_event
-    task_event.told(text, key=f"messaging:{abs(hash(text)) % 10**10}", ok=False)
+    task_event.told(text, kind="messaging", ok=False)
 
 
 def _scrub(text: str) -> tuple[str, str]:

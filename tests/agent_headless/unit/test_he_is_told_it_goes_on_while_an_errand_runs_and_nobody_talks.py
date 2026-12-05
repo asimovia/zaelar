@@ -90,7 +90,7 @@ def test_each_line_doubles_the_silence_before_the_next(world):
     said = []
     for t in range(0, 300):                     # five minutes of one errand, a beat a second, nobody else talking
         now = NOW + t
-        if _beat([{**RUNS, "phase": f"step {len(said)}"}], now):      # it moves on: each line has a new step to name
+        if _beat([{**RUNS, "done": len(said)}], now):      # it moves on: each line has a plan step more done
             said.append(t)
             world["last"] = now                 # the line itself is the last thing said
     assert said == [0, 60, 180], "30 s already quiet, then 60, then 120: three lines in five minutes, not fifteen"
@@ -99,8 +99,9 @@ def test_each_line_doubles_the_silence_before_the_next(world):
 
 def test_a_step_that_has_not_changed_is_not_said_twice(world):
     """An errand that stayed on one step for twenty minutes, its session started again three times, was announced
-    with the same words seven times. After its first line it is spoken of again only when its step changed — also
-    across a wait on him or a new session of the same row. Disarm: the step compare off → a line a minute or so."""
+    with the same words seven times. After its first line it is spoken of again only when it ADVANCED on its declared
+    plan (`done`) — also across a wait on him or a new session of the same row. Disarm: the step compare off → a line
+    a minute or so."""
     said = []
 
     def minute(sessions, t0):
@@ -113,9 +114,14 @@ def test_a_step_that_has_not_changed_is_not_said_twice(world):
     minute([{**RUNS, "waiting_on": "user"}], 400)               # it asked him something: nothing runs…
     minute([{**RUNS, "id": "7"}], 800)                          # …and the same row goes on in a new session
     assert said == [0], "the same row on the same step, whatever happened to its session"
-    minute([{**RUNS, "id": "7", "phase": "deleting the first group"}], 1200)
-    assert len(said) == 2, "a new step is said once"
-    minute([], 1600)
+    minute([{**RUNS, "id": "7", "phase": "deleting 0/5"}, ], 1200)
+    minute([{**RUNS, "id": "7", "phase": "deleting 1/5"}], 1600)
+    assert said == [0], "a phase that only reworded itself («0/5»→«1/5») is not an advance: never said again"
+    minute([{**RUNS, "id": "7", "phase": "deleting 1/5", "done": 1}], 2000)
+    assert len(said) == 2, "a plan step done is said once"
+    minute([{**RUNS, "id": "7", "phase": "looking for the two groups", "done": 1}], 2400)
+    assert len(said) == 2, "the same plan step under other words: not said twice"
+    minute([], 2800)
     assert still_on_it._said == {}, "a row that is gone is forgotten"
 
 

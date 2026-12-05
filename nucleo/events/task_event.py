@@ -6,11 +6,12 @@
     (`ask=True` → `ledger.waiting(…, user_answer, ask=…)`), a wait for something else names it (`waiting_for`);
   · the FLOW: one `task` event (literal label) with the matter, its task or key — what observability and the battery
     read, and what Flash reads back from the row when he asks how it is going (§2b);
-  · the MOUTH, unless `speak=False`: the matter itself in his language (`spoken_delivery.matter`) through
-    `pulse/notices.notify` with the task's identity, or the notice `key` when the matter belongs to no row (a
-    connector's send result, a widget build, a browser task).
-The matter is the FACT, in plain words, and it is a NOTICE, never an ending: it carries no errand and no verdict, so
-nothing says it as «done». Only an ending the circuit judged goes through the composer of endings.
+  · the MOUTH, unless `speak=False`: the matter itself in his language (`spoken_delivery.matter`), an act in it said by
+    its row's receipt (`circuit.verdict.of_row`, CRIT-CT18), through `pulse/notices.notify`.
+The notice's identity is declared by whoever tells it: its `kind` (the type of matter) and its row, `kind:row:<fact>`
+— the same fact told twice is said once, and every fact is its own notice: none replaces another. A matter of no row
+is `kind:<fact>` and carries no receipt; a caller that holds its own identity passes it whole (`key`). The matter is the FACT, in plain words, and a NOTICE, never an ending: only an
+ending the circuit judged goes through the composer of endings.
 """
 from __future__ import annotations
 
@@ -33,12 +34,35 @@ def drain() -> list[str]:
     return out
 
 
+def _receipt(task_id: str) -> str:
+    """The receipt its row gives this matter's acts (`circuit.verdict.of_row`); "" for a matter of no row: none."""
+    from nucleo.circuit import verdict
+    row = None
+    if task_id:
+        try:
+            from nucleo.circuit import ledger
+            row = ledger.store().task_get(task_id)
+        except Exception as e:  # noqa: BLE001 — an unread row confirms nothing
+            logger.debug(f"task_event: row {task_id} unread — {e!r}")
+    got = verdict.of_row(row)
+    return got.name if got is not None else ""
+
+
+def identity(matter: str, *, kind: str, task_id: str = "", key: str = "") -> str:
+    """The notice's key: the caller's own `key` whole; else `kind[:row]:<fact>`, the fact's digest stable across
+    restarts — every fact its own notice, never dropped for another."""
+    if key:
+        return str(key)
+    from nucleo.pulse import notices
+    return f"{kind}:{task_id}:{notices.digest(matter)}" if task_id else f"{kind}:{notices.digest(matter)}"
+
+
 async def _say(matter: str, task_id: str, key: str) -> None:
     try:
         from nucleo.pulse import notices
         from nucleo.workers import spoken_delivery as _sd
-        line = await _sd.matter(matter) or _sd.clipped(matter)
-        await notices.notify("zaelar", line, task_id=task_id, key="" if task_id else key, kind="info")
+        line = await _sd.matter(matter, verdict=_receipt(task_id)) or _sd.clipped(matter)
+        await notices.notify("zaelar", line, task_id=task_id, key=key, kind="info")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"task_event: not said — {type(e).__name__}: {e}")
 
@@ -62,9 +86,10 @@ def _ask(task_id: str, question: str) -> str:
                                "retained": {"kind": "matter"}})
 
 
-def told(matter: str, *, task_id: str = "", key: str = "", ok: bool = True, ask: bool = False,
+def told(matter: str, *, task_id: str = "", kind: str = "matter", key: str = "", ok: bool = True, ask: bool = False,
          waiting_for: str = "", speak: bool = True) -> None:
-    """A task matter: on its row, in the flow, and said once out of turn. Never raises."""
+    """A task matter: on its row, in the flow, and said once out of turn. `kind` is the type of matter, declared by
+    whoever tells it (its notice's identity, `identity`). Never raises."""
     m = " ".join(str(matter or "").split()).removeprefix("[SISTEMA]").strip()
     if not m:
         return
@@ -79,7 +104,8 @@ def told(matter: str, *, task_id: str = "", key: str = "", ok: bool = True, ask:
                 ledger.waiting(task_id, waiting_for)
         except Exception as e:  # noqa: BLE001 — the matter is still told
             logger.debug(f"task_event: row {task_id} not written — {e!r}")
+    key = identity(m, kind=kind, task_id=task_id, key=key)
     _events.said("task", "📌 a task matter, on its task", m[:300], task_id=task_id, key=key, ask=bool(ask),
                  waiting_for=waiting_for, ok=bool(ok), spoken=bool(speak))
     if speak:
-        _soon(_say(m, task_id, key or f"matter:{abs(hash(m)) % 10**10}"))
+        _soon(_say(m, task_id, key))

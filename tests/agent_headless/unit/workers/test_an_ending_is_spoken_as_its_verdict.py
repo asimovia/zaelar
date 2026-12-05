@@ -62,8 +62,9 @@ def test_the_mouth_knows_its_own_name_is_not_his(monkeypatch):
 def test_a_matter_is_passed_on_as_a_notice_never_composed_as_an_ending(monkeypatch):
     """A purchase order and a price with no receipt: nothing in what the mouth is asked says the errand finished."""
     notice = "The browser task on «Cómprame la camiseta azul» ended. What its page shows: Camiseta azul — 19,90 €."
-    system, user = (m["content"] for m in sd._matter_messages(notice))
-    assert "NOT a result" in system and "unless the notice states exactly that" in system
+    system, user = (m["content"] for m in sd._matter_messages(notice, "unverifiable"))
+    from nucleo.circuit import verdict
+    assert verdict.SAID in system and "done: unverifiable" in system, "the act is said by its receipt (CRIT-CT18)"
     assert "It is done" not in system and "an errand they gave you has finished" not in system
     assert sd._done_rule() not in system
     assert user == f"Notice:\n{notice}" and "Errand:" not in user

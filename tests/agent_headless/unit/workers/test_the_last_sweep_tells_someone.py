@@ -120,16 +120,21 @@ def test_a_purchase_order_with_no_receipt_is_not_told_as_the_act(monkeypatch):
 
 
 def test_a_session_that_waits_or_was_relieved_is_not_swept_aloud(_limpio, monkeypatch):
+    """One reader of «did the task end»: its ROW, through `reopen.finished` — a row that waits for his answer (asked,
+    parked) or is still running (relayed, a live session) is not over; a row that settled is."""
     from types import SimpleNamespace as NS
-    asking = NS(task_id="t1", parked=False, ask={"question": "Which size?"}, waiting_on="")
-    assert findings.ended(asking) is False and findings.ended(NS(task_id="t1", parked=True, ask=None, waiting_on="")) is False
-    assert findings.ended(NS(task_id="t1", parked=False, ask=None, waiting_on="user")) is False
-    over = NS(task_id="t1", parked=False, ask=None, waiting_on="")
-    assert findings.ended(over, keep_open=True) is False
-    from nucleo.circuit import ledger
-    monkeypatch.setattr(ledger, "store", lambda: NS(task_get=lambda tid: {"state": "waiting"}))
+    from nucleo.circuit import ledger, reopen
+    rows = {"t1": {"id": "t1", "state": "waiting"}}
+    monkeypatch.setattr(ledger, "store", lambda: NS(task_get=rows.get, LIVE_STATES=("pending", "running", "waiting")))
+    monkeypatch.setattr(reopen, "_live", lambda uid, sheet: False)
+    over = NS(uid="t1", task_id="1")
     assert findings.ended(over) is False, "its row waits for his answer"
-    monkeypatch.setattr(ledger, "store", lambda: NS(task_get=lambda tid: {"state": "done"}))
+    rows["t1"] = {"id": "t1", "state": "running"}
+    assert findings.ended(over) is False, "relayed: its row still runs"
+    rows["t1"] = {"id": "t1", "state": "done"}
     assert findings.ended(over) is True
+    monkeypatch.setattr(reopen, "_live", lambda uid, sheet: True)
+    assert findings.ended(over) is False, "a live session of the row: not over"
+    assert findings.ended(NS(uid="gone", task_id="9")) is False, "no row: no ending read, nothing said"
     assert findings.hand_sheet_finding("nav1", SHIRT, "Cómprame la camiseta azul", ended=False) is False
     assert _limpio == []

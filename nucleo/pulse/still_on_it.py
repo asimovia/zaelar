@@ -7,9 +7,11 @@ says «still on it» now and then, and says where it is.
 The pulse asks `beat` once per tick. It speaks when ALL hold: an errand RUNS (not waiting on him, not queued, not
 paused); a voice session is live; nobody has said anything for `FIRST_S`, then for silences that double up to `MAX_S`
 (2026-11-22: a random 5–40 s wait said it eight times in three minutes); and his own rule allows it. After its first
-line an errand is spoken of again only when the step it reports has CHANGED: what has not changed is not said twice,
-whatever happened to its session in between (it waited on him, it was started again). The line is a FACT worded by a
-model (`nucleo/wording.py`): that it goes on, and the step it is at when the errand reported one.
+line an errand is spoken of again only when it has ADVANCED: the step of the plan its worker declared and marks done
+(`report plan` / `progress --done N`, the session's `done`) — never the words of a phase, which a counter («0/5») or a
+repeated report changes without anything moving. What has not advanced is not said twice, whatever happened to its
+session in between (it waited on him, it was started again). The line is a FACT worded by a model
+(`nucleo/wording.py`): that it goes on, and the phase it is at when the errand reported one.
 
 An errand that has NOT started — the admission gate holds it while the host has no room — is never told as «still
 on it», and nothing is spoken for it: its row says it waits, on his screen.
@@ -37,7 +39,7 @@ FACT = ("You are still working on what he asked for; it is not finished yet. {st
         "apology, no promise of when, and nothing he has not been told to expect.")
 STEP = "Where it is right now: {phase}. "
 
-_said: dict = {}           # errand → [how many times «still on it» was said for it, the step the last one named]
+_said: dict = {}           # errand → [how many times «still on it» was said for it, the plan step it had reached]
 
 
 def _wait(n: int, first: float, cap: float) -> float:
@@ -100,8 +102,10 @@ def _key(s: dict) -> str:
     return str(s.get("uid") or s.get("id") or "")
 
 
-def _step(s: dict) -> str:
-    return " ".join(str(s.get("phase") or "").split())[:120]
+def _step(s: dict) -> int:
+    """How far the errand has advanced: the steps of its declared plan done (0 before any)."""
+    done = s.get("done")
+    return done if isinstance(done, int) else 0
 
 
 def line(s: dict, say) -> str:
@@ -109,7 +113,7 @@ def line(s: dict, say) -> str:
     call it off the loop."""
     from nucleo import wording
     plain = str(say("still_on_it") or "")
-    phase = _step(s)
+    phase = " ".join(str(s.get("phase") or "").split())
     fact = FACT.format(step=STEP.format(phase=phase) if phase else "")
     return wording.word(fact, about=str(s.get("title") or s.get("goal") or "")[:160], examples=(plain,),
                         fallback=plain)

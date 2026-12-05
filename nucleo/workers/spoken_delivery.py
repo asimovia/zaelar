@@ -63,22 +63,23 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "") -> list[dict
     ]
 
 
-def _matter_messages(matter: str) -> list[dict]:
-    """A task MATTER is a notice, never an ending: nothing here says the errand finished, and the «done:» rule is
-    not asked of it. It is passed on as it stands, in his language — an act is named only when the notice names it."""
+def _matter_messages(matter: str, verdict: str) -> list[dict]:
+    """A task MATTER is a notice, never an ending: it is passed on as it stands, in his language, and an act in it is
+    said by its row's receipt with the SAME sentence the turn says acts by (`circuit.verdict.SAID`, CRIT-CT18)."""
     lang = _language()
     in_lang = f"Say it in {lang}." if lang else "Say it in the language of the notice."
     from nucleo import circuit as _circuit
+    from nucleo.circuit import verdict as _verdict
     rules = _circuit.voice_rules_line()
     return [
         {"role": "system",
          "content": (
-             "You are a personal voice assistant passing a notice about one of their tasks on to your person. It is a "
-             "notice, NOT a result: nothing has finished unless the notice says so.\n"
+             "You are a personal voice assistant passing a notice about one of their tasks on to your person.\n"
              f"Return ONLY what you will say out loud, to them directly, in one or two short sentences. {in_lang}\n"
-             "Say what the notice says and nothing else. Never say that something was done, bought, paid, sent, "
-             "booked or cancelled unless the notice states exactly that; what a page shows is what was seen, not "
-             "what was done. No markdown, no lists, no links, no symbols to read out."
+             "Say what the notice says and nothing else. "
+             + (f"How an act is said: {_verdict.SAID}. The receipt of this notice's task: done: {verdict}. "
+                if verdict else "")
+             + "No markdown, no lists, no links, no symbols to read out."
              + (f"\n{rules}" if rules else ""))},
         {"role": "user", "content": f"Notice:\n{matter}"},
     ]
@@ -139,10 +140,11 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", t
     return await _composed(_messages(goal, summary, ok, verdict), clipped(summary), timeout)
 
 
-async def matter(text: str, *, timeout: float = _TIMEOUT_S) -> str:
-    """A task matter as speech: the notice itself, in the agent's language — no errand, no verdict, no «done»."""
+async def matter(text: str, *, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:
+    """A task matter as speech: the notice itself, in the agent's language, an act in it said by `verdict` — its row's
+    receipt (`circuit.verdict.of_row`); a notice of no task has none and is said as it stands. Not an ending."""
     if not (text or "").strip():
         return ""
     if not LIVE:
         return clipped(text)
-    return await _composed(_matter_messages(text), clipped(text), timeout)
+    return await _composed(_matter_messages(text, verdict), clipped(text), timeout)
