@@ -16,7 +16,8 @@ elements with their refs) so the agent can reason about the next step:
 
 An act that COMMITS him (a booking, an order, a payment) says so: add `--commits web.commit` (or
 `payment.authorize`) to the click, the Enter or the `--submit` that does it. His rule for that type decides; when it
-needs his yes, ask him yourself (`cli.bridge ask`), end your turn, and repeat the act with `--confirmed-by "<his words>"`.
+needs his yes, the door says how to ask: for money ONE `cli.bridge ask "<question>" --for payment.authorize` (his yes
+allows that act once, nothing to cite), for anything else `cli.bridge ask` and `--confirmed-by "<his words>"`.
 
 VISION flow (robust for forms): `look` → Read the PNG → `click_at`/`type_at` by coordinates → `look` again.
 DOM flow: `snapshot` → choose a ref → `click`/`type` → new snapshot → repeat → `extract` at the end.

@@ -15,21 +15,23 @@ def standing_answer(uid: str) -> str:
     """What a session that did NOT come from his answer is told when the row still holds one no act has used: the
     question, his words, and that it is not asked again. His answer lives on the row until the act it allows runs —
     a session that died or went silent between his yes and that act spent nothing. "" when there is none: no answered
-    question, a no, a question that held something of its own (a start, an act the engine ran on his yes), or a yes a
-    commit of the browser already used."""
+    question, a no, a question that held something of its own (a start, an act the engine ran on his yes), or a yes
+    the act it asked for already used (its grant, `circuit/ask_trace.grant`)."""
     try:
         from nucleo.circuit import asker
         e = asker.artefact(uid)
         if (e.get("state") != "answered" or e.get("declined") or not str(e.get("answer") or "").strip()
                 or e.get("retained") or e.get("inline") or e.get("remote") or e.get("sign_in")):
             return ""
-        from widgets.navegador import click_gate
-        if click_gate.spent_since(uid, float(e.get("answered_at") or 0)):
-            return ""
-        return (f"You ALREADY asked him «{str(e.get('question') or '').strip()[:600]}» and he answered "
-                f"«{str(e.get('answer') or '').strip()[:600]}». His answer stands: do NOT ask it again. If the act "
-                "it allows has not run yet, do it now, citing his words exactly as he gave them; it allows that one "
-                "act and no other.")
+        asked = (f"You ALREADY asked him «{str(e.get('question') or '').strip()[:600]}» and he answered "
+                 f"«{str(e.get('answer') or '').strip()[:600]}». His answer stands: do NOT ask it again.")
+        act = e.get("for") if isinstance(e.get("for"), dict) else None
+        if act is None:
+            return asked
+        from nucleo.circuit import ask_trace
+        if ask_trace.grant(uid, str(act.get("type") or ""), str(act.get("ref") or "")) != ask_trace.GRANTED:
+            return ""                    # a no, or the act it asked for already ran: nothing stands
+        return f"{asked} The act it asked for ({act.get('type')}) has not run: do it now; his yes allows it once."
     except Exception as ex:  # noqa: BLE001 — unread: nothing is claimed, the worker asks as before
         logger.debug(f"worker_api: the row's standing answer unread ({ex!r})")
         return ""

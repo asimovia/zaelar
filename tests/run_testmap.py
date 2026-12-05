@@ -4706,7 +4706,7 @@ DOMAINS: list[dict] = [
         # escribía en la tarea y nada la sacaba de ahí, y `waiting_id()` no tenía ni un llamador en producción,
         # así que el «sí» del operador tampoco tenía dónde aterrizar. Este nodo cubre las dos mitades: que la
         # pregunta llega al estado que lee el cerebro, y que la respuesta vuelve al clic que está esperando.
-        {"id": "4.21", "title": "A browser act that commits him is stopped by what it IS — the browser returns the act's facts, the decision model reads them among the declared types, only a proven step runs — decided by the one consent rule and asked by its worker, resumed with his answer; the browser never waits for him nor speaks to him",
+        {"id": "4.21", "title": "A browser act that commits him is stopped by what it IS — the browser returns the act's facts, the decision model reads them among the declared types, only a proven step runs — decided by the one consent rule and asked by its worker, resumed with his answer — a money act only by his yes to the question that asked for THAT act (its grant, spent once); the browser never waits for him nor speaks to him",
             "ch": UNIT,
             "paths": ["tests/browser/unit/navegador/test_a_commit_in_the_browser_is_declared_and_asked_by_its_worker.py"]},
         # V2-215 — la OTRA mitad de 4.21, y la que faltaba: 4.21 cubre que la pregunta llegue al estado que el

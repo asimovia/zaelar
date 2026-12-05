@@ -192,11 +192,11 @@ def gate(rec, payload: dict) -> Exit:
     cls = klass(wid, act, inner)
     if his_rule(cls) == "never":
         return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
-    if cited and his_own_words(str(getattr(rec, "uid", "") or ""), cited):   # his words on this row confirm it
+    from nucleo import consent                    # money is asked by the question that held THIS act, never cited
+    if cited and not consent.always_asks(cls) and his_own_words(str(getattr(rec, "uid", "") or ""), cited):
         return Exit(go, released=True, why=f"his own words on this task: «{cited[:120]}»")
     if not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
         try:
-            from nucleo import consent
             if consent.class_policy(cls) == "never":
                 return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
         except Exception as e:  # noqa: BLE001

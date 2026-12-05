@@ -2197,3 +2197,12 @@ _TOTAL_MAX -= 336     # same, measured (reset −8)
 # its row closed (`session_steps`, `findings.ended` → `reopen.finished`). The verb list and `NOT_INSTALLED` went.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 6
 _TOTAL_MAX += 32   # measured
+
+# A money act is allowed only by his yes to the question that asked for THAT act (INI-083 system 2): the question
+# declares `{type, ref}` (`click_gate.asked_for`, the door that owns the type fixes the ref), its answer row is the
+# grant (`ask_trace.grant` / `spend`: one yes, one act), and `consent.always_asks` is the one reader of the level.
+_PACKAGE_CEILINGS["nucleo (top)"] += 10
+_PACKAGE_CEILINGS["nucleo/circuit"] += 47
+_PACKAGE_CEILINGS["nucleo/cli"] += 16
+_PACKAGE_CEILINGS["widgets"] -= 27   # the browser's marks, its plain-yes reader and its own level reader gone
+_TOTAL_MAX += 48  # measured on main after #553: the grant, its question's `--for`, the one level reader; the old marks and _send_stays gone

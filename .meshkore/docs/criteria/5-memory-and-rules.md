@@ -17,7 +17,7 @@ One section of the standing rules of the engine. How to read and change a line: 
  (`workers/relay.relaunch`) carries the row on for every cause (context, provider, rate limit, silence, end state
  unmet), as every resume by id does (`worker_api_resume.context_for`). An answer of his no act has used yet
  stays on the row: every relaunch tells the new session it stands (`worker_api_resume.standing_answer`), and only the
- act it allows spends it (a payment: `click_gate.spent_since`) — never a relaunch, never another payment. A relaunch
+ act it allows spends it (a payment: its grant, `ask_trace.spend`) — never a relaunch, never another payment. A relaunch
  never opens another row: an
  unfinished web session goes on on its own row (no request takes a session by its words), an errand the asleep chain
  cannot run waits on its row for the quota (`waiting · quota`) and the pulse resumes it by id, and at boot only

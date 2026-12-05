@@ -101,7 +101,7 @@ async def answered(answer, entry: dict | None, decision, corr_id: str, text: str
         if e0 and asker.kind_of(e0) == asker.KIND_CONSENT else None
     took = await answer(corr_id, text, **kw)
     if took:
-        keep_answer(e0, text)
+        keep_answer(e0, text, said)
     if took and said in (YES, NO):
         resolved_soon(str(e0.get("uid") or ""), e0, said)
     if took and said == NO:              # what the request wrote where he reads it does not outlive his no
@@ -113,17 +113,70 @@ async def answered(answer, entry: dict | None, decision, corr_id: str, text: str
 ANSWERS = "his_answers"
 
 
-def keep_answer(entry: dict | None, text: str) -> None:
-    """His answer stays on the row: words of his the exit door can find when a worker cites them. Never raises."""
+def keep_answer(entry: dict | None, text: str, by: str | None = None) -> None:
+    """His answer stays on the row: words of his the exit door can find when a worker cites them. A question that
+    declared the act it asks for (`for`: {type, ref}) keeps that act and the door's verdict on his answer (`by`):
+    the GRANT any door of that act reads (`grant`) and spends (`spend`). Never raises."""
     try:
         uid, said = str((entry or {}).get("uid") or ""), " ".join(str(text or "").split())
         if uid and said:
             from nucleo.circuit import ledger
+            act = (entry or {}).get(FOR) if isinstance((entry or {}).get(FOR), dict) else None
             rows = list(ledger.store().artifact_get(uid, ANSWERS) or [])
             ledger.store().artifact_put(uid, ANSWERS, (rows + [{"text": said[:400], "at": __import__("time").time(), **(
-                {"start": True} if ((entry or {}).get("retained") or {}).get("kind") == "start" else {})}])[-12:])
+                {"start": True} if ((entry or {}).get("retained") or {}).get("kind") == "start" else {}),
+                **({FOR: dict(act), "by": str(by or "")} if act else {})}])[-12:])
     except Exception as e:  # noqa: BLE001
         logger.debug(f"ask_trace: his answer not kept on the row — {e!r}")
+
+
+#: The field of a question that names the act it asks him for: {type (of `nucleo/events/vocabulary`), ref}. The
+#: `ref` is the act's identity as the door that owns the type computes it — never typed by the worker.
+FOR = "for"
+#: What a grant says: his yes to that act, not used yet · his no · used (one yes, one act) · none (ask him).
+GRANTED, REFUSED, SPENT, NONE = "yes", "no", "spent", ""
+
+
+def _last_for(rows: list, kind: str, ref: str) -> int:
+    for i in range(len(rows) - 1, -1, -1):
+        act = rows[i].get(FOR) if isinstance(rows[i], dict) else None
+        if isinstance(act, dict) and act.get("type") == kind and act.get("ref") == ref:
+            return i
+    return -1
+
+
+def grant(uid: str, kind: str, ref: str) -> str:
+    """His answer to the LAST question that asked for this act ({type, ref}) on row `uid`: `GRANTED` (a plain yes, not
+    used), `REFUSED`, `SPENT`, or `NONE` when no question asked for it. Read by identity, never by his words."""
+    try:
+        from nucleo.circuit import ledger
+        rows = list(ledger.store().artifact_get(uid, ANSWERS) or []) if uid and kind and ref else []
+        i = _last_for(rows, kind, ref)
+        if i < 0:
+            return NONE
+        if rows[i].get("spent_at"):
+            return SPENT
+        return {YES: GRANTED, NO: REFUSED}.get(str(rows[i].get("by") or ""), NONE)
+    except Exception as e:  # noqa: BLE001 — unread: no grant, he is asked
+        logger.debug(f"ask_trace: the grant on {uid} unread — {e!r}")
+        return NONE
+
+
+def spend(uid: str, kind: str, ref: str) -> bool:
+    """The act his yes allowed runs now: its grant is used (one yes, one act). True when one was spent."""
+    try:
+        from nucleo.circuit import ledger
+        st = ledger.store()
+        rows = list(st.artifact_get(uid, ANSWERS) or [])
+        i = _last_for(rows, kind, ref)
+        if i < 0 or rows[i].get("spent_at"):
+            return False
+        rows[i] = {**rows[i], "spent_at": __import__("time").time()}
+        st.artifact_put(uid, ANSWERS, rows)
+        return True
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"ask_trace: the grant on {uid} not spent — {e!r}")
+        return False
 
 
 def resolved_soon(uid: str, entry: dict | None, said: str) -> None:
