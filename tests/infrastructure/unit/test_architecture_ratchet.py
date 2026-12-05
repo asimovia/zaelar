@@ -2186,3 +2186,7 @@ _TOTAL_MAX -= 47   # measured
 # 2026-12-05 — words that are no declared answer to a worker's held act reach it only by the manager's verdict that
 # they change it (`task_say` `changes`, `worker_api_answer.refusal`); the «something else» rail and its `unclear` went.
 # Measured on main after #549/#551: +4 lines, inside the total's slack — no ceiling moves.
+
+_PACKAGE_CEILINGS["nucleo/pulse"] -= 321     # 2026-12-05 INI-083: the boot's second relauncher went (`pulse/rehydrate.py`, `rehydrate_said.py`) — no caller ran it; the queue's boot resumes its rows by id
+_PACKAGE_CEILINGS["nucleo/dispatch"] -= 7    # same: the registry no longer writes the trail only it read
+_TOTAL_MAX -= 336     # same, measured (reset −8)

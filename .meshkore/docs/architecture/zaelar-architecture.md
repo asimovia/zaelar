@@ -498,7 +498,7 @@ observability — what is counted is listed, a peer's chatter is not a task, a r
    request that acts is ONE row of `tasks` (inline ones too, `kind=inline`). The row is the task's state, the worker
    session a cache: `session_id` + `cwd`, `waiting_for` (`user_answer | worker | send_echo | time | event:<topic>`),
    `waiting_since`, `deadline`, `ask_id` + `ask`, `playbook`, the turn's trace, and artefact slots (`ask`, `acts`,
-   `taint`, files). A task that waits is `state=waiting`; a restart keeps it waiting (`nucleo/pulse/rehydrate.py`) and
+   `taint`, files). A task that waits is `state=waiting`; a restart keeps it waiting (`nucleo/queue/boot.py`) and
    re-shows its open question. The conversation's model answers «how is it going?» from the row (its OPEN/TASKS block) without waking the worker.
 3. **Circuit** — `nucleo/circuit/__init__.py`. The pulse re-reads every open spec (at most every 5 s); a worker's
    ending is judged here, not by its own word — the worker asks `verify` through the bridge and gets the verdict; the

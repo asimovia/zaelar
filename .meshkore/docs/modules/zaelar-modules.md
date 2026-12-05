@@ -97,7 +97,7 @@ env-first); `BRAIN=direct`/`local` are plain-model baselines (no memory, no tool
 - **The pulse** — `nucleo/pulse/loop.py` (~1 Hz) runs the orchestration; `scheduler.py` is zaelar's OWN cron backed
   by `memory.journal`; `cron_api.py` exposes `/api/cron` (the ⏰ panel); `sparks.py` fires scheduled tasks +
   double-gated sparks and triggers the memory consolidator off the hot path; `workers.py` supervises workers (a died
-  worker resumed by id, the 7-day answer wait); `rehydrate.py` keeps waiting tasks waiting across a restart;
+  worker resumed by id, the 7-day answer wait); `queue/boot.py` keeps waiting tasks waiting across a restart;
   **`notices.py`** is THE out-of-turn mouth (every line outside a turn, with a task id or a notice key). Mounted in the
   server lifespan under `BRAIN=nucleo`.
 - **Homeostasis (`nucleo/pulse/homeostasis.py`)** — the **autonomic health supervisor**, a **sibling of the brain**:

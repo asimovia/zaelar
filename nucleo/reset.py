@@ -177,14 +177,6 @@ def reset_all() -> dict:
         killed["ledger"] = _tasks.board_cleared()
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reset_all: clear task board falló: {e}")
-    # REHYDRATION (2026-08-12): delete the trail of live sessions and web continuity. Without this, the operator
-    # presses Reset «para empezar de cero», kills the work manually… and the next startup RESURRECTS it because
-    # the trail said it was in flight. A reset is an order, not a crash.
-    try:
-        from nucleo.pulse import rehydrate as _rehydrate
-        _rehydrate.forget()
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"reset_all: limpiar rastro de rehidratación falló: {e}")
     # (3b) BLANK SURFACES (2026-08-12, operator request). Closing cards did not clear their DATA: after a reset,
     # the operator requested a new search and the results sheet displayed the previous one IN FULL while the new
     # worker was still working. A widget showing earlier work as current is just as misleading as a fallen agent

@@ -173,7 +173,7 @@ def running() -> bool:
 
 def blocks_new_work(*, who: str = "") -> bool:
     """¿Debe ESTE arranque/escalada abstenerse de gastar? La respuesta ÚNICA para todo lo que puede levantar
-    un worker o abrir un `claude -p` (V2-655): `dispatch.run_listener`, `rehydrate.at_boot`, el relanzamiento
+    un worker o abrir un `claude -p` (V2-655): `dispatch.run_listener` (and through it the queue's boot resume), el relanzamiento
     de generaciones de widget. Antes cada uno llevaba su propio `try/except` y **los tres fallaban ABIERTOS**:
     un interruptor ilegible significaba «adelante, gasta».
 

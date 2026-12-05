@@ -242,7 +242,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  recovery and the rehydration take their rows one at a time, a failure said with its row; a task row that could not be
  written raises the console's alert while its worker still runs; the stopped agent's refusal is one door whose line is
  never dropped for want of a loop, and the reply is told it was not started; an orphan the sweep archives `done` says its done line once. — since 2026-12-03 (V2-941 Q4b) · nodes
- 13.260 · `nucleo/queue/boot.py`, `nucleo/pulse/rehydrate.py`, `nucleo/dispatch/listener.py`, `nucleo/pulse/workers.py`.
+ 13.260 · `nucleo/queue/boot.py`, `nucleo/dispatch/listener.py`, `nucleo/pulse/workers.py`.
 
 - **CRIT-T13e · His pause of one task is the wait for him; his «go on» resumes it by id.** A pause is reached only by a
  named task (`task_pause`, never a bare stop): its row waits for his answer with no question (that wait's period, line

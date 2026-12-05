@@ -64,7 +64,6 @@ _SESSIONS: dict[str, SessionRecord] = {}
 # row (same tab, native `--resume`) by the one relauncher. The old names stay as aliases to the SAME objects.
 from nucleo.workers import resume as _wres, quota_wait as _qwait
 
-_goal_key = _wres._goal_key
 _resume_entry = _wres._resume_entry
 
 # Loop DUEÑO of the sessions (uvicorn/server). El FlashBrain corre in OTRO loop (job-thread of LiveKit) → todo

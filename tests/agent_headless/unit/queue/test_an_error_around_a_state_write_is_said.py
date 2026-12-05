@@ -30,31 +30,6 @@ def test_the_boot_takes_rows_back_one_at_a_time_and_says_the_one_that_failed(mon
     assert ts.task_get(b)["state"] == "pending" and ts.task_get(a)["state"] == "running"
 
 
-def test_the_rehydration_writes_each_row_and_says_the_one_that_failed(monkeypatch):
-    from nucleo import runstate
-    from nucleo.circuit import ledger
-    from nucleo.pulse import rehydrate, rehydrate_said
-    from nucleo.workers import ended
-    written = []
-    monkeypatch.setattr(runstate, "blocks_new_work", lambda who="": False)
-    monkeypatch.setattr(rehydrate, "snapshot", lambda: {"at": time.time(), "sessions": [{"id": "1"}, {"id": "2"}]})
-    monkeypatch.setattr(rehydrate, "forget", lambda: None)
-    monkeypatch.setattr(rehydrate, "_not_tasks", lambda s: s)
-    monkeypatch.setattr(ended, "resumes_by_id", lambda uid: False)
-    monkeypatch.setattr(rehydrate, "classify", lambda s, **k: {"resume": [], "waiting": [],
-                                                                 "buried": [{"id": "1", "goal": "w_one"},
-                                                                            {"id": "2", "goal": "w_two"}]})
-    monkeypatch.setattr(rehydrate_said, "said", lambda plan: None)
-
-    def interrupted(ent):
-        if ent["id"] == "1":
-            raise RuntimeError("w_disk")
-        written.append(ent["id"])
-    monkeypatch.setattr(ledger, "interrupted", interrupted)
-    rehydrate.at_boot(schedule=False)
-    assert written == ["2"], "one row that failed never stops the others"
-
-
 def test_a_task_row_not_written_raises_the_consoles_alert(monkeypatch):
     from nucleo.dispatch import listener
     from voice import observer

@@ -205,21 +205,6 @@ def test_a_task_that_leaves_while_its_owner_waits_never_leaves_it_waiting():
     assert asyncio.run(go()) == "left"
 
 
-def test_a_task_of_the_queue_is_not_resumed_twice_at_boot(monkeypatch):
-    """`rehydrate` leaves a task of the queue alone: the queue relaunches it, once."""
-    from nucleo.pulse import rehydrate
-    tid = queue.add("worker", "a search cut by the restart")
-    queue.signal(tid, "start", by="pulse")
-    monkeypatch.setattr(rehydrate, "snapshot", lambda: {"at": 1.0, "sessions": [
-        {"id": "5", "uid": tid, "goal": "a search cut by the restart", "kind": "web", "status": "running"}]})
-    monkeypatch.setattr(rehydrate, "forget", lambda: None)
-    monkeypatch.setattr("nucleo.runstate.blocks_new_work", lambda who="": False)
-    from nucleo.queue import boot
-    assert boot.at_boot(schedule=False)["relaunched"] == [tid]
-    plan = rehydrate.at_boot(schedule=False)
-    assert tid not in [e.get("uid") for e in plan.get("resume", []) + plan.get("buried", [])]
-
-
 def test_a_task_cancelled_before_its_session_waits_ends_that_session_at_once():
     """Cancelled between its birth and its session reaching its turn: the row is gone, and the waiter leaves at once."""
     async def go():

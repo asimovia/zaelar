@@ -103,17 +103,3 @@ def test_the_orphan_sweep_leaves_a_waiting_task_alone(fresh_db):
     T.waiting("abcdef-6", "user_answer", ask="Which Raquel?")
     assert T.reconciled(set()) == 0
     assert ts.task_get("abcdef-6")["state"] == "waiting"
-
-
-# ── the restart ──────────────────────────────────────────────────────────────────────────────────────────────
-def test_a_restart_keeps_a_waiting_task_waiting_with_its_question(fresh_db, monkeypatch):
-    from nucleo.pulse import rehydrate as R
-    _put("abcdef-7")
-    T.waiting("abcdef-7", "user_answer", ask_id="q7", ask="¿Qué Raquel?", now=time.time() - 120)
-    since = ts.task_get("abcdef-7")["waiting_since"]
-    R.remember([{"id": "7", "uid": "abcdef-7", "goal": "manda las fotos a Raquel", "kind": "generic",
-                 "status": "running", "waiting_on": "user", "ask": "¿Qué Raquel?"}])
-    plan = R.at_boot(schedule=False)
-    assert plan["buried"] == [] and plan["resume"] == [] and [e["uid"] for e in plan["waiting"]] == ["abcdef-7"]
-    row = ts.task_get("abcdef-7")
-    assert (row["state"], row["ask_id"], row["ask"], row["waiting_since"]) == ("waiting", "q7", "¿Qué Raquel?", since)
