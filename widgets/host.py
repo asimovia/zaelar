@@ -37,7 +37,6 @@ from widgets.check import budgets as B
 ENGINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GRACE = float(os.environ.get("WIDGETS_HOST_GRACE", "2"))   # past a call's time, how long the host has to answer
 FAULTS, FAULT_WINDOW = 3, 600.0      # so many hangs of ONE widget in this many seconds, and that widget is suspended
-READS = frozenset({"view_data", "coach_context"})   # hooks that change nothing: one cut on the way runs once more
 MISSING = object()                                   # the widget has no data module, or no such hook
 
 
@@ -74,13 +73,14 @@ def env(home: str) -> dict:
 
 class _Call:
     def __init__(self, wid: str, folder: str, fn: str, args, kwargs, ctx: bool, seconds: float, module: str = "data",
-                 probe: bool = False):
-        self.wid, self.fn, self.seconds = wid, fn, float(seconds)
+                 probe: bool = False, again: bool = False):
+        self.wid, self.fn, self.seconds, self.again = wid, fn, float(seconds), bool(again)
         self.msg = {"wid": wid, "folder": folder, "fn": fn, "args": list(args), "kwargs": dict(kwargs), "ctx": ctx,
                     "module": module, "probe": probe}
         self.context = contextvars.copy_context()       # the caller's: its budget, its trace, its turn
         self.future: Future = Future()
         self.over = self.retried = False
+        self.started = 0.0                               # when the host said it began running it (0: not yet)
 
 
 class _Host:
@@ -120,6 +120,9 @@ class _Host:
                 continue
             call = self.calls.get(msg.get("id"))
             if call is None:
+                continue
+            if msg.get("started"):
+                call.started = time.monotonic()
                 continue
             if "ask" in msg:
                 _DOORS.submit(self._answer, msg["id"], call, msg)
@@ -199,7 +202,8 @@ def _submit(call: _Call) -> None:
 
 
 def _ended(h: _Host) -> None:
-    """The host is gone: every call it still held is cut. A read runs once more; an action's outcome is unknown."""
+    """The host is gone: every call it still held is cut. One whose reader declared it may run again (`again`) runs once
+    more; any other's outcome is unknown."""
     with _guard:
         if _state["host"] is h:
             _state["host"] = None
@@ -208,7 +212,7 @@ def _ended(h: _Host) -> None:
     for call in held:
         if call.over:
             continue
-        if call.fn in READS and not call.retried:
+        if call.again and not call.retried:
             call.retried = True
             _submit(call)
         else:
@@ -216,28 +220,37 @@ def _ended(h: _Host) -> None:
 
 
 def _hung(h: _Host, call: _Call) -> None:
-    """Past its time and its grace and still unanswered: the host goes, and THIS widget is charged."""
+    """Past its time and its grace and still unanswered: the host goes, and the widget charged is the one whose call
+    the host said STARTED and has not finished — this call when it started, else the oldest started one it waited
+    behind (another's load, a hook that hangs). A call that only waited is never charged; none started: nobody is."""
     if call not in h.calls.values():
         return
     now = time.monotonic()
-    with _guard:
-        seen = _faults[call.wid] = [t for t in _faults.get(call.wid, []) if now - t < FAULT_WINDOW] + [now]
-        if len(seen) >= FAULTS:
-            _suspended.add(call.wid)
-    logger.warning(f"widget host: '{call.wid}' {call.fn} hung past its time; host restarted"
-                   + (" and the widget suspended" if call.wid in _suspended else ""))
+    started = [c for c in h.calls.values() if c.started]
+    culprit = call if call.started else (min(started, key=lambda c: c.started) if started else None)
+    if culprit is not None:
+        with _guard:
+            seen = _faults[culprit.wid] = [t for t in _faults.get(culprit.wid, []) if now - t < FAULT_WINDOW] + [now]
+            if len(seen) >= FAULTS:
+                _suspended.add(culprit.wid)
+    logger.warning(f"widget host: {call.wid}.{call.fn} unanswered past its time; host restarted"
+                   + (f", '{culprit.wid}' {culprit.fn} charged" if culprit else ", nobody charged (none had started)")
+                   + (" and suspended" if culprit and culprit.wid in _suspended else ""))
     h.kill()
 
 
 def call(wid: str, folder: str, fn: str, args=(), kwargs=None, *, ctx: bool = False, seconds: float | None = None,
-         module: str = "data", probe: bool = False):
+         module: str = "data", probe: bool = False, again: bool = False):
     """Run hook `fn` of widget `wid` (its code in `folder`, its module `module`) in the host and wait for it, at most
     its time. Answers the hook's value or MISSING; `probe` answers whether the hook exists, without running it. A hook
-    that raised raises `Raised`; a call the host did not run to its end raises `Ended` with its refusal."""
+    that raised raises `Raised`; a call the host did not run to its end raises `Ended` with its refusal. `again`: the
+    READER declares that running it twice changes nothing, so a cut on the way runs it once more (default: it does
+    not, and the outcome is unknown)."""
     if wid in _suspended:
         raise Ended(_refused(f"widget '{wid}' is suspended: it hung {FAULTS} times; install it again to run it",
                              "the widget kept hanging, so it was stopped until it is made or installed again"))
-    c = _Call(wid, folder, fn, args, kwargs or {}, ctx, B.CALL_SECONDS if seconds is None else seconds, module, probe)
+    c = _Call(wid, folder, fn, args, kwargs or {}, ctx, B.CALL_SECONDS if seconds is None else seconds, module, probe,
+              again or probe)
     _submit(c)
     try:
         got = c.future.result(timeout=c.seconds)

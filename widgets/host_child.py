@@ -109,9 +109,28 @@ class _NoEngine(importlib.abc.MetaPathFinder):
 
     def find_spec(self, name, path=None, target=None):
         if name.split(".")[0] in self.engine:
-            raise ReachesEngine(f"a widget's python does not import the engine ('{name}'); it reaches it through "
-                              "widgets.store, widgets.access and the ctx of tick")
+            raise refusal(name)
         return None
+
+
+def refusal(name: str) -> ReachesEngine:
+    """The one refusal of a widget made for the user that imports the engine, in the host and in the check child."""
+    return ReachesEngine(f"a widget's python does not import the engine ('{name}'); it reaches it through "
+                         "widgets.store, widgets.access and the ctx of tick")
+
+
+def refuse_engine_to(wid: str) -> None:
+    """In a process that holds the engine too (the check child): an import of the engine from widget `wid`'s own
+    python is refused as the host refuses it, though the engine is already loaded here (a finder never sees that)."""
+    import builtins
+    engine, real, own = _NoEngine().engine, builtins.__import__, f"widgets.{wid}"
+
+    def guarded(name, globals=None, locals=None, fromlist=(), level=0):
+        caller = str((globals or {}).get("__name__") or "")
+        if level == 0 and (caller == own or caller.startswith(own + ".")) and name.split(".")[0] in engine:
+            raise refusal(name)
+        return real(name, globals, locals, fromlist, level)
+    builtins.__import__ = guarded
 
 
 class _Wire:
@@ -180,10 +199,12 @@ def _install(wire: _Wire) -> None:
 _loading = threading.Lock()
 
 
-def _load(wid: str, folder: str):
+def _load(wid: str, folder: str, started=lambda: None):
     """The widget's `data` module, from its folder, as `widgets.<id>.data` (relative imports included). One load at
-    a time: a second call must never see a module whose top level is still running."""
+    a time: a second call must never see a module whose top level is still running. `started` is told when THIS call
+    holds the load, so a call still waiting behind another's load has not started."""
     with _loading:
+        started()
         return _load_once(wid, folder)
 
 
@@ -212,7 +233,7 @@ def _serve(wire: _Wire, msg: dict) -> None:
     cid = msg["id"]
     wire.local.call = cid
     try:
-        mod = _load(msg["wid"], msg["folder"])
+        mod = _load(msg["wid"], msg["folder"], lambda: wire.send({"id": cid, "started": True}))
         if mod is not None and msg.get("module", "data") != "data":       # a module of its own, entry first
             mod = importlib.import_module(f"widgets.{msg['wid']}." + str(msg["module"]).replace("/", "."))
         target = getattr(mod, msg["fn"], None) if mod and msg["fn"] else None
