@@ -14,8 +14,6 @@ draft is sent by `send_draft`, through its worker's exit door). Never raises.
 """
 from __future__ import annotations
 
-import importlib.util
-import pathlib
 import time
 
 from loguru import logger
@@ -29,33 +27,20 @@ _cache: dict = {"at": 0.0, "rows": []}
 _HOOK = "pending_rows"
 
 
-def _may_declare(name: str) -> bool:
-    """Read off the SOURCE whether a data module can hold the hook: importing every widget's data module on the event
-    loop to learn it declares nothing held a cloud host's loop 1.6 s (musica). No spec: the import below says why."""
-    spec = importlib.util.find_spec(name)
-    return spec is None or not spec.origin or _HOOK in pathlib.Path(spec.origin).read_text(encoding="utf-8")
-
-
 def _widget_rows() -> list[dict]:
     out = []
     try:
-        from widgets import runtime
+        from widgets import hooks, runtime
         ids = [str(w.get("id") or "") for w in (runtime.catalog() or [])]
     except Exception as e:  # noqa: BLE001
         logger.debug(f"pending_work: no widget catalogue ({e})")
         return out
     for wid in ids:
-        try:
-            if not _may_declare(f"widgets.{wid}.data"):
-                continue
-            hook = getattr(importlib.import_module(f"widgets.{wid}.data"), _HOOK, None)
-        except Exception as e:  # noqa: BLE001 — a widget without a data module holds nothing for him
-            logger.debug(f"pending_work: {wid} has no data module ({e})")
+        if not hooks.may_have(wid, _HOOK):     # read off its source: importing every widget held a loop 1.6 s
             continue
-        if not callable(hook):
-            continue
+        got = hooks.call(wid, _HOOK, wait=hooks.PASSING_S)    # NONE: it holds nothing for him now
         try:
-            for r in hook() or []:
+            for r in ([] if got is hooks.NONE else got or []):
                 if isinstance(r, dict) and r.get("id"):
                     out.append({**r, "source": "widget", "widget": wid, "id": f"{wid}:{r['id']}",
                                 "title": str(r.get("title") or "")[:80], "at": float(r.get("at") or 0)})
@@ -91,17 +76,14 @@ def fact_lines() -> list[str]:
     """Every widget's `recent_facts()` lines, bounded. `[]` when none. Never raises."""
     out: list[str] = []
     try:
-        from widgets import runtime
+        from widgets import hooks, runtime
         ids = [str(w.get("id") or "") for w in (runtime.catalog() or [])]
     except Exception as e:  # noqa: BLE001
         logger.debug(f"pending_work: no widget catalogue for facts ({e})")
         return out
     for wid in ids:
-        try:
-            hook = getattr(importlib.import_module(f"widgets.{wid}.data"), _FACTS_HOOK, None)
-            got = hook() if callable(hook) else None
-        except Exception as e:  # noqa: BLE001 — a widget that cannot say what it did adds nothing
-            logger.debug(f"pending_work: {wid}.{_FACTS_HOOK} unreadable ({e})")
+        got = hooks.call(wid, _FACTS_HOOK, wait=hooks.PASSING_S)    # NONE: it cannot say what it did, adds nothing
+        if got is hooks.NONE:
             continue
         out += [str(x)[:MAX_FACT_CHARS] for x in (got or [])[:MAX_FACT_LINES] if str(x).strip()]
     return out

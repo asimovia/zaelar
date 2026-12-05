@@ -1,0 +1,141 @@
+"""widgets/hooks.py — THE door to a widget's python, for every reader in the engine.
+
+A widget's `data.py` (and the modules it imports) answers hooks by NAME: `view_data`, `apply_action`, `ref_index`,
+`consent_scope`, `radius`, whatever a reader asks. Every reader asks through here, by widget and hook name — no
+reader imports `widgets.<id>` by hand (`tests/infrastructure/unit/test_a_widgets_python_has_one_door.py`). There is
+no list of hooks: a reader asks any name, and a widget that does not define it answers NONE.
+
+Each reader declares two things at its call, because they are the reader's, not the door's:
+  · `wait` — how long it can wait for the answer (a consent gate or a state line asks in passing, a read of the
+    card can wait longer). Here, in the engine, a hook runs to its end; `wait` is what bounds it where it runs apart.
+  · what NONE means — no hook, a hook that raised, or one that did not answer in time. A consent reader falls to the
+    safe side (what the manifest declares, or asking him); a reader that paints falls to «no data».
+
+`strict=True` is for the few readers that must tell «it raised» from «it has no such hook» (the install check, the
+widget API's error answer): there a raise goes through and only absence is NONE.
+"""
+from __future__ import annotations
+
+import importlib
+import inspect
+
+from loguru import logger
+
+#: The hook did not answer: absent, raised, or out of time. What that means is the reader's to say.
+NONE = object()
+#: The usual waits a reader declares: in passing (a gate, a state line), and a read of the card itself.
+PASSING_S = 1.5
+READ_S = 8.0
+
+
+def _base(wid: str) -> str:
+    """The widget an id names: an instance (`results::4e8213`) is its base's python."""
+    return str(wid or "").split("::", 1)[0].strip()
+
+
+def _module(wid: str, module: str = "data"):
+    """The widget's module `module` (`data`, or a path of its own such as `lists/resolve`), entry first: its modules
+    import through it."""
+    base = _base(wid)
+    parts = [p for p in str(module or "data").replace("/", ".").split(".") if p]
+    if not base or not all(p.isidentifier() for p in parts) or not all(c.isalnum() or c in "-_" for c in base):
+        raise ImportError(f"no widget module for {wid!r}:{module!r}")
+    from widgets import paths
+    paths.roots()                         # the import path follows the widget roots (a generated one shadows)
+    if parts != ["data"]:
+        importlib.import_module(f"widgets.{base}.data")
+    return importlib.import_module(f"widgets.{base}." + ".".join(parts))
+
+
+def _hook(wid: str, name: str, module: str = "data"):
+    try:
+        fn = getattr(_module(wid, module), str(name or ""), None)
+    except Exception as e:  # noqa: BLE001 — a widget whose python does not load answers no hook
+        logger.debug(f"hooks: {wid} has no {module} module ({type(e).__name__}: {e})")
+        return None
+    return fn if callable(fn) else None
+
+
+class Unfit(TypeError):
+    """The hook needs more than this call gives (`_empty(reason)` asked with nothing): it is not a hook for this call."""
+
+
+def bind(target, args: list | tuple = (), kwargs: dict | None = None):
+    """Call a hook with what its signature takes: extra positional values and unknown keywords are dropped, so
+    `view_data(q=…)` reaches an old `view_data()` and `prompt_digest(sheet)` reaches a `prompt_digest()`. A hook
+    that needs more than the call gives raises `Unfit` without running."""
+    kwargs = dict(kwargs or {})
+    try:
+        sig = inspect.signature(target)
+    except (TypeError, ValueError):
+        return target(*args, **kwargs)
+    params = sig.parameters.values()
+    if not any(p.kind is p.VAR_POSITIONAL for p in params):
+        args = tuple(args)[:sum(p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) for p in params)]
+    if not any(p.kind is p.VAR_KEYWORD for p in params):
+        names = {p.name for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+        kwargs = {k: v for k, v in kwargs.items() if k in names}
+    try:
+        sig.bind(*args, **kwargs)
+    except TypeError as e:
+        raise Unfit(str(e)) from None
+    return target(*args, **kwargs)
+
+
+def may_have(wid: str, name: str) -> bool:
+    """Can widget `wid` hold hook `name` at all? Read off its `data.py` SOURCE, without running it: a reader that asks
+    every widget (on the event loop) does not import each one to learn it declares nothing (1.6 s measured for one).
+    True when the source cannot be read: the call then says."""
+    import os
+    from widgets import paths
+    folder = paths.dir_for(_base(wid))
+    try:
+        with open(os.path.join(folder or "", "data.py"), encoding="utf-8") as f:
+            return str(name) in f.read()
+    except OSError:
+        return True
+
+
+def loads(wid: str, module: str = "data") -> str:
+    """Why widget `wid`'s python does not load, or "" when it does: for the reader that must say it (the check)."""
+    try:
+        _module(wid, module)
+    except Exception as e:  # noqa: BLE001 — the answer IS the failure
+        return f"{type(e).__name__}: {e}"
+    return ""
+
+
+def has(wid: str, name: str, *, module: str = "data") -> bool:
+    """Does widget `wid` answer hook `name`?"""
+    return _hook(wid, name, module) is not None
+
+
+def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: bool = False, **kwargs):
+    """Hook `name` of widget `wid`, called with what its signature takes of `args`/`kwargs`, or NONE. `wait`: how long
+    this reader can wait (see the module's note). `strict`: a raise goes through instead of being NONE."""
+    fn = _hook(wid, name, module)
+    if fn is None:
+        return NONE
+    try:
+        return bind(fn, args, kwargs)
+    except Unfit:
+        return NONE                              # it needs more than this call gives: not a hook for this call
+    except Exception as e:  # noqa: BLE001 — the reader decides what an unanswered hook means
+        if strict:
+            raise
+        logger.debug(f"hooks: {_base(wid)}.{name} raised ({type(e).__name__}: {e}) — NONE")
+        return NONE
+
+
+def fresh(wid: str) -> None:
+    """Forget what the engine holds of widget `wid`'s python, so the next call reads its folder as it is now (a
+    widget just written, forked or removed)."""
+    from widgets import paths
+    paths.forget_modules(_base(wid))
+    importlib.invalidate_caches()
+
+
+def owner(wid: str):
+    """The engine-side service of a backed widget (`owner.py`): it runs in the engine's loop, so it is a module, not
+    a hook. Raises when it does not import."""
+    return _module(wid, "owner")

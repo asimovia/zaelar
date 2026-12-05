@@ -12,9 +12,10 @@ does that work once, under the widget's own write lock, and saves it.
 from __future__ import annotations
 
 import asyncio
-import importlib
 
 from loguru import logger
+
+from widgets import hooks
 
 
 def declared(w: dict) -> bool:
@@ -31,11 +32,14 @@ def run() -> dict:
         if not wid or not declared(w):
             continue
         try:
-            fn = getattr(importlib.import_module(f"widgets.{wid}.data"), "on_start", None)
-            if not callable(fn):
+            why = hooks.loads(wid)                  # a declared step whose python does not load is said, not skipped
+            if why:
+                raise ImportError(why)
+            got = hooks.call(wid, "on_start", wait=hooks.READ_S, strict=True)
+            if got is hooks.NONE:
                 logger.warning(f"start[{wid}] declares `on_start` but data.py has none; skipped")
                 continue
-            out[wid] = fn()
+            out[wid] = got
             logger.info(f"start[{wid}] → {out[wid]}")
         except Exception as e:  # noqa: BLE001 — said, and the start goes on
             out[wid] = {"error": f"{type(e).__name__}: {e}"}

@@ -101,7 +101,7 @@ async def read_signature(wid: str) -> str:
     a broken card degrades this witness instead of hanging the task that carries it."""
     try:
         from widgets import server_api as _api
-        res = await _api.run_widget_hook(wid, "view_data", lambda fn: fn())
+        res = await _api.run_widget_hook(wid, "view_data")
         if res is _api.MISSING:
             return ""
         return signature(res)

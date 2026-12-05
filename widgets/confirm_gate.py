@@ -293,9 +293,9 @@ def bound(wid: str, action: str, payload: dict) -> dict:
     """The call bound to the item it names NOW (the card's `bound(action, payload)`, when it declares one): what the row
     keeps and his yes runs, so a list that moves between the question and the yes never moves the act (P5b)."""
     try:
-        import importlib
-        hook = getattr(importlib.import_module(f"widgets.{(wid or '').split('::', 1)[0]}.data"), "bound", None)
-        return dict(hook(action, dict(payload or {}))) if callable(hook) else dict(payload or {})
+        from widgets import hooks
+        got = hooks.call(wid, "bound", action, dict(payload or {}), wait=hooks.PASSING_S)
+        return dict(payload or {}) if got is hooks.NONE else dict(got)    # NONE: the call as it came
     except Exception as e:  # noqa: BLE001 — unread: the call as it came
         logger.debug(f"confirm_gate: {wid}:{action} not bound ({e!r})")
         return dict(payload or {})

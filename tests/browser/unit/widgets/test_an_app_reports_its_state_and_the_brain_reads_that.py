@@ -226,7 +226,8 @@ def test_the_data_event_and_the_data_carry_the_revision_a_surface_acks(probe, mo
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from widgets import server_api
-    monkeypatch.setattr(server_api, "_data_module", lambda wid: sys.modules["widgets.probe.data"])
+    from widgets import hooks
+    monkeypatch.setattr(hooks, "_module", lambda wid, module="data": sys.modules["widgets.probe.data"])
     app = FastAPI()
     app.include_router(server_api.router)
     assert TestClient(app).get("/widgets/probe/data").json()["_rev"] == state.stamp("probe")

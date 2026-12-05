@@ -28,14 +28,8 @@ from loguru import logger
 async def _view(wid: str, payload: dict):
     from . import server_api
     q = str((payload or {}).get("q") or "")
-
-    def call(view_data):
-        try:
-            return view_data(q=q)
-        except TypeError:
-            return view_data()
     try:
-        got = await server_api._run_widget(wid, "view_data", call)
+        got = await server_api._run_widget(wid, "view_data", q=q)
         return None if got is server_api._MISSING else got
     except Exception as e:  # noqa: BLE001 — an unreadable view judges nothing
         logger.debug(f"empty_act: view of {wid} unreadable — {type(e).__name__}: {e}")

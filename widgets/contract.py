@@ -475,10 +475,9 @@ def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | No
     if refusal:
         return refusal
     try:
-        import importlib
-        mod = importlib.import_module(f"widgets.{str(widget_id or '').strip().lower()}.data")
-        hook = getattr(mod, "would_refuse", None)
-        got = hook(str(action or ""), dict(payload or {})) if callable(hook) else None
+        from widgets import hooks
+        got = hooks.call(str(widget_id or "").strip().lower(), "would_refuse", str(action or ""), dict(payload or {}),
+                         wait=hooks.PASSING_S)              # NONE: the check proceeds, the act's own door decides
         return got if isinstance(got, dict) and got.get("ok") is False else None
     except Exception as e:  # noqa: BLE001
         __import__("loguru").logger.debug(f"contract.would_refuse unreadable for {widget_id}:{action} ({e!r})")

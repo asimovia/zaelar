@@ -18,8 +18,9 @@ funnel (`server_api._dispatch`, for every other caller). Never raises: an unread
 """
 from __future__ import annotations
 
-import importlib
 import logging
+
+from widgets import hooks
 
 logger = logging.getLogger("zaelar.widgets.text_home")
 
@@ -44,8 +45,7 @@ def route(wid: str, action: str, payload: dict | None) -> dict | None:
             other = str(m.get("id") or "")
             if not m.get(CLAIMS) or not other or other == base:
                 continue
-            hook = getattr(importlib.import_module(f"widgets.{other}.data"), "claim_text", None)
-            got = hook(text, str(p.get("title") or "")) if callable(hook) else None
+            got = hooks.call(other, "claim_text", text, str(p.get("title") or ""), wait=hooks.PASSING_S)   # NONE: not its
             if isinstance(got, dict) and got.get("action") and isinstance(got.get("payload"), dict):
                 return {"widget": other, "action": str(got["action"]), "payload": dict(got["payload"]),
                         "from": f"{base}:{act}", "to": str(got.get("to") or ""), "why": str(got.get("why") or "")}

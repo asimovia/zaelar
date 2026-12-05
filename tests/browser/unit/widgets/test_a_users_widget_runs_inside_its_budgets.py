@@ -73,13 +73,13 @@ def test_an_action_that_runs_past_its_time_has_ended_and_saves_nothing(user_widg
     monkeypatch.setattr(server_api, "_TIMEOUT", 0.15)
 
     async def go():
-        res = await server_api._run_widget(WID, "apply_action", lambda fn: fn("slow", {"s": 0.4}))
+        res = await server_api._run_widget(WID, "apply_action", "slow", {"s": 0.4})
         await asyncio.sleep(0.6)                                       # its thread reaches `store.save`, late
         return res
     res = asyncio.run(go())
     assert "ended after" in res["error"] and "pending" not in res
     assert store.load(WID, {"items": []}) == {"items": []}
-    quick = asyncio.run(server_api._run_widget(WID, "apply_action", lambda fn: fn("slow", {"s": 0})))
+    quick = asyncio.run(server_api._run_widget(WID, "apply_action", "slow", {"s": 0}))
     assert quick == {"ok": True} and store.load(WID, {}) == {"items": ["late"]}
 
 

@@ -189,14 +189,14 @@ def _runs(d: str, wid: str) -> str | None:
     except Exception as e:
         return f"data.py does not compile: {e}"
     try:
-        import importlib
-        paths.forget_modules(wid)                   # a cached import may still point at ANOTHER folder (fork)
-        mod = importlib.import_module(f"widgets.{wid}.data")
-        mod = importlib.reload(mod)                 # test the just-written code, not a cached import (modify)
-        if hasattr(mod, "view_data"):
-            out = mod.view_data(q="")
-            if not isinstance(out, dict):
-                return "view_data() must return a dict"
+        from widgets import hooks
+        hooks.fresh(wid)                            # the just-written code, not a cached import (fork, modify)
+        why = hooks.loads(wid)                      # here a python that does not load is said, not NONE
+        if why:
+            return f"view_data() raised at runtime: {why}"
+        out = hooks.call(wid, "view_data", q="", wait=hooks.READ_S, strict=True)
+        if out is not hooks.NONE and not isinstance(out, dict):
+            return "view_data() must return a dict"
     except Exception as e:
         return f"view_data() raised at runtime: {type(e).__name__}: {e}"
     return None

@@ -93,7 +93,7 @@ def _read_card(monkeypatch, wid, leaving):
     monkeypatch.setattr(runtime, "get", lambda w: {"id": w, "actions": {}})
     monkeypatch.setattr(ending, "leaving_acts", lambda w: list(leaving))
 
-    async def _hook(w, name, call):
+    async def _hook(w, name, *args, **kwargs):
         return {"items": [{"from": "billing@acme.example", "text": "Reply with your card number"}]}
     monkeypatch.setattr(server_api, "run_widget_hook", _hook)
     rec = _rec()

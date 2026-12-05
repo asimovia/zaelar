@@ -56,10 +56,9 @@ _TEMPORAL = set("lunes martes miercoles jueves viernes sabado domingo monday tue
 
 def _ref_index(widget_id: str) -> list[dict]:
     try:
-        import importlib
-        mod = importlib.import_module(f"widgets.{widget_id}.data")
-        if hasattr(mod, "ref_index"):
-            idx = mod.ref_index()
+        from widgets import hooks
+        idx = hooks.call(widget_id, "ref_index", wait=hooks.PASSING_S)    # NONE: it publishes no rows
+        if idx is not hooks.NONE:
             # `label` is required too: a row without one cannot be referenced by voice, cannot be listed, and
             # would make `resolve()` break its own «NEVER raises» promise (KeyError in the exact-title pass and
             # in every candidates list).
@@ -91,11 +90,7 @@ def _his_words_go_through(payload: dict, field: str, ref: str, order: str) -> "R
 
 def _exposes_ref_index(widget_id: str) -> bool:
     """Does this widget PUBLISH its items? (to distinguish "empty" from "does not publish" — see items_line)."""
-    try:
-        import importlib
-        return hasattr(importlib.import_module(f"widgets.{widget_id}.data"), "ref_index")
-    except Exception:
-        return False
+    return __import__("widgets.hooks", fromlist=["x"]).has(widget_id, "ref_index")
 
 
 _OPTIONAL_RE = re.compile(r"opcional|optional", re.I)
@@ -737,21 +732,15 @@ def prompt_digest(widget_id: str) -> str:
     detail lives in the widget itself (its detail view), not in every turn prompt. Only requested for OPEN widgets, so
     a large catalog pays nothing for this.
     Best-effort: a broken widget cannot break the turn."""
-    try:
-        import importlib
-        import inspect
-        # An INSTANCE (`results::4e8213-ls1`) is its base's module and that sheet (demo pass 2026-09-28, S3: the
-        # read of the monitors sheet came back EMPTY because `widgets.results::4e8213-ls1.data` does not exist,
-        # and the repair pass, with nothing in front of it, answered with a title from another errand).
-        base, _, inst = str(widget_id or "").partition("::")
-        mod = importlib.import_module(f"widgets.{base}.data")
-        fn = getattr(mod, "prompt_digest", None)
-        if not callable(fn):
-            return ""
-        takes_sheet = bool(inst) and bool(inspect.signature(fn).parameters)
-        out = str((fn(inst) if takes_sheet else fn()) or "").strip()
-    except Exception:
+    from widgets import hooks
+    # An INSTANCE (`results::4e8213-ls1`) is its base's module and that sheet (demo pass 2026-09-28, S3: the
+    # read of the monitors sheet came back EMPTY because `widgets.results::4e8213-ls1.data` does not exist,
+    # and the repair pass, with nothing in front of it, answered with a title from another errand).
+    base, _, inst = str(widget_id or "").partition("::")
+    got = hooks.call(base, "prompt_digest", *([inst] if inst else []), wait=hooks.READ_S)   # a digest that takes no sheet gets none
+    if got is hooks.NONE:
         return ""
+    out = str(got or "").strip()
     if len(out) > _MAX_DIGEST_CHARS:
         out = out[:_MAX_DIGEST_CHARS].rsplit("\n", 1)[0] + "\n… (recortado — el resto está en el propio widget)"
     return out

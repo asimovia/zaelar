@@ -210,12 +210,10 @@ def _policy_key(wid: str, name: str, spec: dict, payload: dict | None) -> str:
     """
     declared = str((spec or {}).get("consent_class") or "")
     try:
-        import importlib
-        mod = importlib.import_module(f"widgets.{wid}.data")
-        hook = getattr(mod, "consent_scope", None)
-        if not callable(hook):
+        from widgets import hooks
+        out = hooks.call(wid, "consent_scope", name, dict(payload or {}), wait=hooks.PASSING_S)
+        if out is hooks.NONE:                    # no answer: the class the manifest declares (the safe side)
             return declared
-        out = hook(name, dict(payload or {}))
         key = str((out or {}).get("class") or "").strip()
         return key or declared
     except Exception:  # noqa: BLE001
@@ -225,11 +223,8 @@ def _policy_key(wid: str, name: str, spec: dict, payload: dict | None) -> str:
 def declared_radius(wid: str, name: str, payload: dict | None) -> int | None:
     """What the widget says this call will touch, or None (V2-720). Same shape as `_policy_key`'s hook."""
     try:
-        import importlib
-        hook = getattr(importlib.import_module(f"widgets.{wid}.data"), "radius", None)
-        if not callable(hook):
-            return None
-        n = hook(name, dict(payload or {}))
+        from widgets import hooks
+        n = hooks.call(wid, "radius", name, dict(payload or {}), wait=hooks.PASSING_S)   # NONE: the widget declares none
         return int(n) if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None
     except Exception:  # noqa: BLE001
         return None

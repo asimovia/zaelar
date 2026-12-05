@@ -79,11 +79,11 @@ def card_face(widget_id: str) -> dict:
     if not base:
         return {}
     try:
-        import importlib
-        face = getattr(importlib.import_module(f"widgets.{base}.data"), "card_face", None)
-        if face is None:
+        from widgets import hooks
+        out = hooks.call(base, "card_face", inst, wait=hooks.PASSING_S)   # NONE: no face, nothing painted
+        if out is hooks.NONE:
             return {}
-        out = face(inst) or {}
+        out = out or {}
     except Exception:  # noqa: BLE001
         return {}
     if not isinstance(out, dict):
@@ -98,17 +98,14 @@ def recent_faces(limit: int = 5) -> list[dict]:
     finished sheet went to a second worker). Never raises; a piece without the hook contributes nothing."""
     out: list[dict] = []
     try:
-        import importlib
         from . import runtime as _rt
         for w in _rt.catalog():
             base = str(w.get("id") or "").strip()
             if not base:
                 continue
-            try:
-                fn = getattr(importlib.import_module(f"widgets.{base}.data"), "recent_faces", None)
-                rows = fn(limit) if fn else []
-            except Exception:  # noqa: BLE001
-                rows = []
+            hooks = __import__("widgets.hooks", fromlist=["x"])
+            rows = hooks.call(base, "recent_faces", limit, wait=hooks.PASSING_S)
+            rows = rows if isinstance(rows, list) else []          # NONE: nothing it could bring back
             for r in rows or []:
                 if isinstance(r, dict) and r.get("id") and r.get("label"):
                     out.append({"id": str(r["id"]), "label": str(r["label"])})

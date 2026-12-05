@@ -107,14 +107,8 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
                 if not man:   # V2-883: not a card — and his scheduled jobs, which are not cards, have their reader
                     return {"ok": False, "error": _nm.not_found(wid, _varios) + " " + _m._NOT_A_CARD}
 
-            def _call(view_data):
-                try:
-                    return view_data(q="")
-                except TypeError:            # old widgets without a query argument
-                    return view_data()
-
             # the widget DATA (§7.3: view_data), off-loop and with a timeout — not just the manifest.
-            data = await run_widget_hook(wid, "view_data", _call)
+            data = await run_widget_hook(wid, "view_data", q="")
             # V2-692c — BOUNDED (a 60 KB agenda answer was unreadable for the worker); V2-707 F1 — plus the
             # collections' structure, so a worker can express an operation nobody declared.
             from widgets import rows as _rows

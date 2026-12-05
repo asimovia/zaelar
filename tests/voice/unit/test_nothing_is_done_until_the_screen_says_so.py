@@ -145,7 +145,7 @@ def wired(monkeypatch):
     """Drives the REAL `dispatch_and_report` with the widget layer doubled at its own edge."""
     seen = {"views": [], "dispatch": None, "settled": None, "reported": None}
 
-    async def _hook(wid, fn, caller):
+    async def _hook(wid, fn, *args, **kwargs):
         seen["views"].append(wid)
         return {"meetings": len(seen["views"])}          # a view that MOVES between the two reads
 

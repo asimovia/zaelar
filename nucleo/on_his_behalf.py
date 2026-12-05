@@ -103,11 +103,10 @@ def shown_who(wid: str, action: str, payload) -> str:
 def _card_recipients(wid: str, action: str, payload: dict) -> list[str]:
     """The card's answer to «who does this reach?», or [] (no hook, or unreadable)."""
     try:
-        import importlib
+        from widgets import hooks
         base = str(wid or "").split("::", 1)[0].strip().lower()
-        hook = getattr(importlib.import_module(f"widgets.{base}.data"), "recipients_of", None)
-        got = hook(action, dict(payload or {})) if callable(hook) else []
-        return [str(x).strip() for x in got or [] if str(x).strip()]
+        got = hooks.call(base, "recipients_of", action, dict(payload or {}), wait=hooks.PASSING_S)
+        return [] if got is hooks.NONE else [str(x).strip() for x in got or [] if str(x).strip()]   # NONE: the call's keys
     except Exception as e:  # noqa: BLE001 — unreadable: the call's own keys stand
         from loguru import logger
         logger.debug(f"on_his_behalf: {wid}.recipients_of unreadable ({e!r})")
@@ -118,10 +117,10 @@ def card_needs(wid: str, action: str, payload: dict) -> list[str]:
     """The facts the card says this call lacks (`needs_of(action, payload)` in its data module), or []. A call that
     names nobody because the recipient is MISSING is the door's question for the fact (V2-851 F5b), not his consent."""
     try:
-        import importlib
+        from widgets import hooks
         base = str(wid or "").split("::", 1)[0].strip().lower()
-        hook = getattr(importlib.import_module(f"widgets.{base}.data"), "needs_of", None)
-        return [str(x) for x in (hook(action, dict(payload or {})) if callable(hook) else []) or [] if str(x).strip()]
+        got = hooks.call(base, "needs_of", action, dict(payload or {}), wait=hooks.PASSING_S)
+        return [] if got is hooks.NONE else [str(x) for x in got or [] if str(x).strip()]   # NONE: the gate asks as before
     except Exception as e:  # noqa: BLE001 — unreadable: nothing is missing, the gate asks as before
         from loguru import logger
         logger.debug(f"on_his_behalf: {wid}.needs_of unreadable ({e!r})")
