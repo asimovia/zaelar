@@ -5897,6 +5897,9 @@ DOMAINS: list[dict] = [
         # Disarmed 2026-11-27 (no case-folding in `coerce`, no refusal in `unknown_value`) → 14 red.
         {"id": "4.671", "title": "A field that declares its values takes one of them (`types: {field: [values]}`, no list of other words): a declared value in any case or spacing runs, an undeclared one is refused naming the field and its values (es/en), an empty one is absent; YouTube `order: LATEST` on search and load-by-name sorts by upload date, `newest` is refused before any search",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_value_the_action_does_not_declare_is_refused.py"]},
+        # Disarmed 2026-12-05 (`day_mismatch` → None) → 5 red.
+        {"id": "4.742", "title": "A field declared `day` holds the day his words name (H7): the one door resolves his words with the one day reader (widgets/days.py) and writes the date, keeping an HH:MM; a date that disagrees with his words is refused `day_mismatch` naming both, never stored; ES and EN, jueves/martes/Thursday/Friday; a bare date is taken as it came; a widget the user made gets the same by declaring; the DAYS block starts today",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_day_is_the_one_his_words_name.py"]},
         # Disarmed 2026-12-03 (the manifest of origin/main, `criteria` declaring {changes, excluded}) → 6 red.
         {"id": "4.740", "title": "A `criteria` call the results sheet accepts is one its manifest declares: the payload lists every field the handler keeps, the seed of a brief (housing en, a vet es, a bare goal) and the worker's `{hard}` fill declared slots, and the funnel keeps the answer of a seed whose view did not move; a call in another vocabulary is still `slots_unfilled`",
             "ch": UNIT, "paths": ["tests/browser/unit/results/test_a_criteria_call_the_sheet_accepts_is_one_it_declares.py"]},
