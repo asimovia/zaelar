@@ -178,6 +178,18 @@ def _rules() -> str:
 FAMILIES = tuple(_FULL)
 
 
+@_family("widget")          # registered AFTER the headlines' list: only the `widget` playbook names it, no brief pays it
+def _widget() -> str:
+    """BUILDING a widget: the contract's path, the closed stack, the templates and the budgets the check applies."""
+    import os
+    from widgets import install, paths
+    from widgets.check import budgets as b
+    return words("family_text.widget").format(
+        contract=os.path.join(paths.BUILTIN_ROOT, "AGENTS.md"), templates=", ".join(install.templates()),
+        code_kb=b.CODE_BYTES // 1000,
+        code_files=b.CODE_FILES, view_ms=b.VIEW_MS_OFFLINE, view_kb=b.VIEW_BYTES // 1000)
+
+
 def full(name: str) -> str:
     """A family's full set, with the real interpreter in every bridge line; an unknown name lists the families."""
     key = str(name or "").strip().lower()

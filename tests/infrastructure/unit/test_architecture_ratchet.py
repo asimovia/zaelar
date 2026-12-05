@@ -2104,3 +2104,11 @@ _TOTAL_MAX += 228    # measured
 _PACKAGE_CEILINGS["widgets"] += 154
 _PACKAGE_CEILINGS["nucleo/cli"] += 84
 _TOTAL_MAX += 238    # measured
+# same mechanism, the method: building a widget is the worker playbook `widget` — named by the task's birth
+# (`playbook.builds_widget`), its end state declared by the playbook and kept (`spec.born`, `PLAYBOOK`), its family
+# read on request (`catalog._widget`), a pen only in its row's folder and the templates readable (`workdir`).
+_PACKAGE_CEILINGS["nucleo/workers"] += 45
+_PACKAGE_CEILINGS["nucleo/circuit"] += 4
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 1
+_PACKAGE_CEILINGS["widgets"] += 6
+_TOTAL_MAX += 56    # measured

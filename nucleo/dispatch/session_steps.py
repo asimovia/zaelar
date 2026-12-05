@@ -63,12 +63,13 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
             # V2-851 §15e — a harness resumes by id but not its cwd: an answer relaunches it where it ran
             if _answered and resume.get("cwd") and _ds._d.os.path.isdir(str(resume["cwd"])):
                 _wd = str(resume["cwd"])
-        _tools, _jail_args = _ds._d.dev_worker_guard.jail_writes(_ds._d._tools_for(kind, trusted, _may_write), _wd, env, key=key)
+        _builds = bool(_wd) and bool(_ds._d.workdir.builds_widget(kind, task.context))   # a draft in ITS folder: it writes there
+        _tools, _jail_args = _ds._d.dev_worker_guard.jail_writes(_ds._d._tools_for(kind, trusted, _may_write or _builds), _wd, env, key=key)
         spec = _ds._d.WorkerSpec(kind=kind, model=__import__("nucleo.request.send_errand", fromlist=["x"]).on_claude(task, env) or _ds._d._model_for(kind), tools=_tools,   # V2-778 F4-34 · V2-931: a send runs on Claude itself
                           deny_tools=(not trusted), trusted=trusted, task_id=key,
                           token=_ds._d.rec_token(rec), parent_task_id=rec.parent_task_id, depth=rec.depth,
                           env=env, cwd=_wd, resume_sid=resume_sid,
-                          read_dirs=(_ds._d.workdir.extra_dirs() if _wd else []), extra_args=_jail_args)
+                          read_dirs=(_ds._d.workdir.extra_dirs(templates=_builds) if _wd else []), extra_args=_jail_args)
     backend = _ds._d.get_backend(spec)
     session = _ds._d.WorkerSession(backend, spec, rec)
     rec.session = session

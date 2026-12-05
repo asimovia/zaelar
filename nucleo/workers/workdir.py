@@ -123,7 +123,14 @@ def env_for_task(env: dict | None = None) -> dict:
     return {"PYTHONPATH": (_ENGINE_ROOT + os.pathsep + prev) if prev else _ENGINE_ROOT}
 
 
-def extra_dirs() -> list[str]:
+def builds_widget(kind: str, context: dict | None) -> str:
+    """The widget this task builds, or '' (`playbook.builds_widget`): it works on a draft in its row's folder, so it
+    holds a pen there — and only there (`dev_worker_guard.jail_writes`)."""
+    from nucleo.workers.prompts import playbook
+    return playbook.builds_widget(kind, context)
+
+
+def extra_dirs(templates: bool = False) -> list[str]:
     """Directories a confined worker DEPENDS on being able to read, as absolute paths.
 
     Only the browser's data directory today: `cli.nav` answers every action with an absolute
@@ -134,9 +141,13 @@ def extra_dirs() -> list[str]:
     try:
         from widgets import store
         from widgets.navegador import owner
-        return [os.path.abspath(store.data_dir(owner.WID))]
+        dirs = [os.path.abspath(store.data_dir(owner.WID))]
     except Exception:
-        return []
+        dirs = []
+    if templates:        # a widget build reads the contract's templates where they are: never a copy, never its pen
+        from widgets import install
+        dirs += install.templates()
+    return dirs
 
 
 def _reap() -> None:
