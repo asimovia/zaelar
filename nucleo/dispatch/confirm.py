@@ -251,44 +251,76 @@ def absorb_refinement(task_id: str, text: str) -> str:
     return str(p.get("question") or "")
 
 
-#: The row's artefact slot that holds HIS yes to the errand's start (V2-877 #2). The confirmation is a fact of the ROW,
-#: not a flag of one worker's context: every relaunch of the same row — a stall restart, a provider or context relay,
-#: a resume by id — continues the errand he already confirmed, and the gate reads it here instead of asking again.
+#: The row's artefact slot that holds what its START passed (V2-877 #2): how the gates let it through (`by`: his
+#: `yes`, our `offer` he took, his sure `order`) and the verdicts it started with (its kind, its consent class). They
+#: are facts of the ROW, not of one worker's context: every continuation of the same row — a relaunch, a resume by
+#: id, an answer — reads them here (`confirmed`, `started_with`) instead of asking again or reading his words anew.
 CONFIRMED_SLOT = "confirmed"
+_KEPT = ("errand_kind", "errand_class")
 
 
-def confirmed_on_row(uid: str) -> None:
-    """Record on row `uid` that he confirmed its start. Never raises: the relaunch's own `confirmed` still holds."""
+def _slot(uid: str) -> dict:
+    from nucleo.circuit import ledger
+    got = ledger.store().artifact_get(str(uid), CONFIRMED_SLOT) if uid else None
+    return dict(got) if isinstance(got, dict) else {}
+
+
+def confirmed_on_row(uid: str, by: str = "yes", **kept) -> None:
+    """Record on row `uid` what its start passed. Never raises: the launch's own context still holds."""
     if not uid:
         return
     try:
         from nucleo.circuit import ledger
-        ledger.store().artifact_put(str(uid), CONFIRMED_SLOT, {"at": time.time()})
+        was = _slot(uid)
+        ledger.store().artifact_put(str(uid), CONFIRMED_SLOT, {
+            **was, **kept, "at": was.get("at") or time.time(), "by": by or was.get("by", "yes" if was else "")})
     except Exception as e:  # noqa: BLE001
-        logger.warning(f"confirmed_on_row: his yes is not on row {uid} ({e!r})")
+        logger.warning(f"confirmed_on_row: what the start passed is not on row {uid} ({e!r})")
 
 
 def passed(context: dict | None) -> None:
-    """The start gates let a launch through on HIS yes (`confirmed`): written on its row — the ONE writer of the fact."""
-    if (context or {}).get("confirmed"):
-        confirmed_on_row(str((context or {}).get("task_uid") or ""))
+    """The start gates let a launch through: how (`confirmed`, `offered`, a sure order) and with which verdicts is
+    written on its row — the ONE writer of the fact."""
+    ctx = context or {}
+    from nucleo.request import kind as _ek
+    by = "yes" if ctx.get("confirmed") else "offer" if ctx.get("offered") else "order" if _ek.sure_order(ctx) else ""
+    kept = {k: ctx[k] for k in _KEPT if isinstance(ctx.get(k), dict)}
+    if by or kept:
+        confirmed_on_row(str(ctx.get("task_uid") or ctx.get("born_uid") or ""), by, **kept)
+
+
+def started_with(uid: str) -> dict:
+    """The verdicts row `uid` started with, as a continuation's context carries them; {} when unread."""
+    try:
+        return {k: v for k, v in _slot(uid).items() if k in _KEPT}
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"started_with: row {uid} unreadable ({e!r})")
+        return {}
+
+
+def _by(context: dict | None) -> str:
+    """How the ROW this context continues passed its start: `yes`, `offer`, `order`, or "" (unread, or no row)."""
+    uid = str((context or {}).get("task_uid") or "")
+    try:
+        got = _slot(uid) if uid else {}
+        return str(got.get("by", "yes")) if got else ""      # a row written before `by` existed held his yes
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"confirmed: row {uid} unreadable ({e!r}) — the gate asks")
+        return ""
 
 
 def confirmed(context: dict | None) -> bool:
-    """Has the errand this context continues already been confirmed? Its own `confirmed`, or its ROW's
-    (`CONFIRMED_SLOT`) — the one reading both start gates (`dispatch/session.py`) make. An unreadable row asks."""
-    ctx = context or {}
-    if ctx.get("confirmed"):
-        return True
-    uid = str(ctx.get("task_uid") or "")
-    if not uid:
-        return False
-    try:
-        from nucleo.circuit import ledger
-        return bool(ledger.store().artifact_get(uid, CONFIRMED_SLOT))
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"confirmed: row {uid} unreadable ({e!r}) — the gate asks")
-        return False
+    """Has the errand this context continues been confirmed by HIS YES? Its own `confirmed`, or its ROW's
+    (`CONFIRMED_SLOT`) — what the consent gate reads (`dispatch/session.py`). Only his yes: a row that started on our
+    offer or on his sure order never answered the question a money or irreversible errand asks (V2-931). An
+    unreadable row asks."""
+    return bool((context or {}).get("confirmed")) or _by(context) == "yes"
+
+
+def ordered(context: dict | None) -> bool:
+    """Did the ROW this context continues start on his word — his yes, our offer he took, his sure order? What the
+    card gate reads for a continuation: the build he ordered is not asked again when its row is relaunched."""
+    return _by(context) in ("yes", "offer", "order")
 
 
 def _relaunch(p: dict) -> dict:

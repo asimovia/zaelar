@@ -122,10 +122,8 @@ def relaunch_after_rate(rec, relay_cap: int, *, schedule=None) -> bool:
                 or int(rec.relay_gen or 0) >= int(relay_cap) or not is_transient(rec.result_summary)):
             return False
         wait = (delays(1) or [RATE_RETRY_BASE_S])[0]
-        ctx = {"src": "provider_failover", "kind": rec.kind, "trace": rec.trace_id,
-               "sheet": str(getattr(rec, "sheet", "") or ""), "surface": str(getattr(rec, "surface", "") or ""),
-               "task_uid": str(getattr(rec, "uid", "") or ""),
-               "depth": int(rec.depth or 0), "relay_gen": int(rec.relay_gen or 0) + 1}
+        from .relay import baton              # the one relaunch context: the row's, never this cause's own
+        ctx = baton(rec, "provider_failover")
         goal, tid = rec.goal, rec.task_id
 
         def _go():

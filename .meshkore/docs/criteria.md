@@ -1220,7 +1220,12 @@ of its ending. The manager keeps the conversation; the row is what both read.
  `nucleo/workers/session_finish.py`, `nucleo/dispatch/control.py::stop_all_async`, `widgets/generator.py`.
 - **CRIT-T15 · One question is one ask; a confirmed errand is never asked twice.** His yes to an errand's start is a
  fact of its ROW (`dispatch.confirm.CONFIRMED_SLOT`, written by the start gate a confirmed launch crosses, read by both
- start gates), so a relay of the same row is never asked again. Every ask has its own id; a re-ask is a new open
+ start gates), so a relay of the same row is never asked again. The same slot holds what else the start passed —
+ his sure order, our offer he took, the kind and consent class it started with — and ONE relauncher
+ (`workers/relay.relaunch`) carries the row on for every cause (context, provider, rate limit, silence, end state
+ unmet), as every resume by id does (`worker_api_resume.context_for`). An answer of his no act has used yet
+ stays on the row: every relaunch tells the new session it stands (`worker_api_resume.standing_answer`), and only the
+ act it allows spends it (a payment: `click_gate.spent_since`) — never a relaunch, never another payment. Every ask has its own id; a re-ask is a new open
  question. The bind door and the answer door read one refusal (`worker_api_answer.refusal`): an answer that would be
  refused is never reported bound, and a spent question is said once in his language. The notice that said a question
  settles when it is answered. — since 2026-11-11 (V2-877 #2) · nodes 2.1688 · `nucleo/dispatch/confirm.py`,

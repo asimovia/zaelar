@@ -268,6 +268,19 @@ def _fresh_since(uid: str, cls: str) -> float:
         return float("inf")
 
 
+def spent_since(uid: str, at: float) -> bool:
+    """Has his yes allowed a strict commit on this row at or after `at`? Then an answer given before is used up:
+    one yes, one act. A relaunch spends nothing — only this door, when it lets the act through (`_mark`)."""
+    try:
+        from nucleo.circuit import ledger
+        marks = dict(ledger.store().artifact_get(uid, SLOT) or {}) if uid else {}
+        return any(float(marks.get(c) or 0) >= float(at or 0) for c in COMMITS if marks.get(c))
+    except Exception as e:  # noqa: BLE001 — unread: taken as used, so nobody is told to cite it
+        from loguru import logger
+        logger.debug(f"click_gate: the marks unread ({e!r})")
+        return True
+
+
 def _mark(uid: str, key: str, *, keep: bool = False) -> None:
     """Note now under `key` on the row's marks. `keep`: only when none is newer than the last spent act — the first
     hand-back of an act stands, so a yes given after it is not pushed back by a retry."""

@@ -171,3 +171,101 @@ def test_an_answered_question_settles_the_notice_that_said_it(db, monkeypatch):
     open_.clear()                                               # he answered: the row no longer waits on it
     assert notice_ask.closed_answered(notices.by_key("approval:3"))
     assert notices.by_key("approval:3")["state"] == "answered"
+
+
+# ── one relauncher, the same row, what the row already passed ────────────────────────────────────────────────────
+
+_SURE = {"kind": "code", "born_uid": "c1-1", "sure_order": True, "errand_kind": {"choice": "build_card", "confidence": 1.0},
+         "errand_class": {"choice": "none", "confidence": 1.0}}
+
+
+def _relaunches(monkeypatch) -> list:
+    sent = []
+    from nucleo.acts import errand
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)) or 7)
+    return sent
+
+
+def test_a_restart_of_a_widget_he_ordered_is_not_asked_again(db, monkeypatch):
+    """His sure order started the build with no question; its worker went silent. The restart is the same row: the
+    start gate reads what the row passed and does not ask him whether to build it."""
+    from nucleo.workers import relay
+    from nucleo.workers.session import SessionRecord
+    seen = _gate_run(monkeypatch, _SURE)
+    assert seen["passed"] and not seen["asked"], "a sure order starts unasked — this test would prove nothing"
+    sent = _relaunches(monkeypatch)
+    rec = SessionRecord(task_id="91", goal="build me an app that shows the time in Tokyo", kind="code", uid=db,
+                        status="error", ok=False)
+    rec.error_class = "stalled"
+    relay.restart_stalled(rec)
+    (req, ctx), = sent
+    assert req == rec.goal and ctx["task_uid"] == db and "sure_order" not in ctx
+    seen = _gate_run(monkeypatch, ctx)
+    assert seen["passed"] and not seen["asked"], "the restart of the row he ordered asked him again"
+
+
+def test_an_offer_or_a_sure_order_on_the_row_never_answers_the_consent_question(db):
+    """V2-931: a row that started on our offer, or on his sure order, passed the CARD gate. The question a money or
+    irreversible errand asks was never answered by it, and a continuation of that row is still asked."""
+    from nucleo.dispatch import confirm as dc
+    for how in ({"offered": True}, dict(_SURE)):
+        dc.passed({**how, "task_uid": db})
+        assert dc.ordered({"task_uid": db}), "the card gate would ask again"
+        assert not dc.confirmed({"task_uid": db}), "an offer or an order stood in for his yes to a money errand"
+    dc.passed({"confirmed": True, "task_uid": db})
+    assert dc.confirmed({"task_uid": db}) and dc.ordered({"task_uid": db})
+
+
+def test_verdicts_alone_on_a_row_are_not_his_word(db, monkeypatch):
+    """A start that passed with no yes, no offer and no sure order leaves its verdicts on the row and nothing else: a
+    continuation of it is still asked what the gate asks."""
+    from nucleo.dispatch import confirm as dc
+    dc.passed({"task_uid": db, "errand_class": {"choice": "none", "confidence": 1.0}})
+    assert dc.started_with(db) == {"errand_class": {"choice": "none", "confidence": 1.0}}
+    assert not dc.confirmed({"task_uid": db})
+    assert _gate_run(monkeypatch, {"src": "stall_restart", "kind": "code", "task_uid": db})["asked"]
+
+
+def test_every_cause_relaunches_through_the_one_relauncher_with_what_the_row_holds(db, monkeypatch):
+    """Context blown, provider out, rate limit, silence, end state unmet: the same context, built once from the row —
+    its start verdicts, its grant, the verdicts its acts read — and none builds one of its own."""
+    import pathlib
+    from nucleo.dispatch import confirm as dc
+    from nucleo.workers import rate_retry, relay
+    from nucleo.workers.session import SessionRecord
+    dc.passed({**_SURE, "task_uid": db})
+    sent = _relaunches(monkeypatch)
+
+    def rec(**kw):
+        r = SessionRecord(task_id="91", goal="build me an app that shows the time in Tokyo", kind="code", uid=db,
+                          status="error", ok=False, sheet="s1", surface="voz")
+        r.mandate, r.reading = {"grant": "g1"}, {"class": "money"}
+        for k, v in kw.items():
+            setattr(r, k, v)
+        return r
+    relay.relay_out_of_fuel(rec(context_full={"tokens": 9}), 3)
+    relay.relay_out_of_fuel(rec(provider_down={"next": "tier2"}), 3)
+    relay.restart_stalled(rec(error_class="stalled"))
+    later = []
+    assert rate_retry.relaunch_after_rate(rec(result_summary="429 rate limit exceeded"), 3,
+                                          schedule=lambda wait, go: later.append(go))
+    later[0]()
+    relay.relaunch(rec(), "goal_unmet", request="the goal, and what is missing")
+    assert [c["src"] for _, c in sent] == ["context_handoff", "provider_failover", "stall_restart",
+                                           "provider_failover", "goal_unmet"]
+    for _, c in sent:
+        assert (c["task_uid"], c["sheet"], c["surface"], c["relay_gen"]) == (db, "s1", "voz", 1)
+        assert c["errand_kind"]["choice"] == "build_card" and c["errand_class"]["choice"] == "none"
+        assert c["mandate"] == {"grant": "g1"} and c["reading"] == {"class": "money"}
+    root = pathlib.Path(relay.__file__).resolve().parents[1]
+    calls = {p: (root / p).read_text().count("escalate_to_slowbrain(") for p in
+             ("workers/relay.py", "workers/rate_retry.py", "circuit/__init__.py")}
+    assert calls == {"workers/relay.py": 1, "workers/rate_retry.py": 1, "circuit/__init__.py": 0}, calls
+
+
+def test_an_answer_resumes_its_row_with_the_verdicts_it_started_with(db):
+    from nucleo.cli.worker_api_resume import context_for
+    from nucleo.dispatch import confirm as dc
+    dc.passed({**_SURE, "task_uid": db})
+    ctx = context_for(ts.task_get(db), {"answer": "yes"})
+    assert ctx["errand_kind"]["choice"] == "build_card" and ctx["task_uid"] == db
