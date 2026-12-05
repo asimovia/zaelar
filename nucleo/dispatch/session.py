@@ -82,7 +82,7 @@ async def _run_session(task: "Task") -> None:
                                                                                   uid=uid))
         return
 
-    _dconf.passed(task.context)          # the start gates passed on HIS yes: a fact of the row from now on (V2-877 #2)
+    _dconf.passed(task.context)          # what the start passed is a fact of the ROW from now on (V2-877 #2)
     if await _dconf.unlicensed_gate(task, key, req):   # V2-812 T-03: a line that was not a request asks first
         return
 

@@ -54,10 +54,12 @@ def rebrief(row: dict, entry: dict) -> str:
 
 
 def context_for(row: dict, entry: dict, src: str = "answer", mandate: dict | None = None) -> dict:
-    """The escalation context that resumes `row`: same row, same session id, same cwd, the re-brief — and the grant
-    it runs under when it has one (an errand's mandate)."""
+    """The escalation context that resumes `row`: same row, same session id, same cwd, the re-brief, the verdicts
+    it started with — and the grant it runs under when it has one (an errand's mandate)."""
     uid = str(row.get("id") or "")
-    return {"src": src, **({"mandate": dict(mandate)} if mandate else {}), "kind": str(row.get("kind") or "generic"), "task_uid": uid,
+    from nucleo.dispatch.confirm import started_with     # the verdicts the row started with: never read anew
+    return {"src": src, **started_with(uid), **({"mandate": dict(mandate)} if mandate else {}),
+            "kind": str(row.get("kind") or "generic"), "task_uid": uid,
             "playbook": str(row.get("playbook") or ""),        # a send resumes on the same playbook and model
             "sheet": str(row.get("sheet") or ""), "surface": str(row.get("surface") or ""),
             "resume": {"answer": str(entry.get("answer") or ""), "native_sid": str(row.get("session_id") or ""),
