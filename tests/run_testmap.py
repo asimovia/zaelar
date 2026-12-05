@@ -7525,6 +7525,9 @@ DOMAINS: list[dict] = [
             "tests/infrastructure/unit/core/test_egress_callers_keep_the_family_and_the_price.py"]},
         {"id": "8.23", "title": "Tarifas: el precio SIGUE al proveedor que corre", "ch": UNIT, "paths": [
             "tests/infrastructure/unit/core/test_energy_tariffs.py"]},
+        # Disarmed 2026-12-05 (`_in_the_suites_workspace` → True) → 1 red.
+        {"id": "8.28", "title": "A reset the suite runs before every test deletes only inside the temp workspace the root conftest created (`ZAELAR_TEST_WORKSPACE`), never in a workspace a runner pointed at (#567 X1)",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/test_a_test_reset_only_cleans_the_suites_own_workspace.py"]},
         {"id": "8.27", "title": "The shared zaelar.db is put in WAL once, on the main thread, before any writer thread — at boot (`nucleo/workspace.db_wal`) and for the suite (`conftest.py`): a NEW file switched by three connections at once fails at once («database is locked»)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/core/test_the_shared_db_is_in_wal_before_any_writer.py"]},
         # V2-767 — el otro lado del 8.20: no basta con que nadie gaste FUERA del contador, hace falta

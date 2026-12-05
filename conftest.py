@@ -63,6 +63,7 @@ try:
     _ws_env = (os.getenv("ZAELAR_WORKSPACE") or "").strip()
     if not _ws_env or _pl.Path(_ws_env).resolve() == _repo_root:
         os.environ["ZAELAR_WORKSPACE"] = tempfile.mkdtemp(prefix="zaelar-test-workspace-")
+        os.environ["ZAELAR_TEST_WORKSPACE"] = os.environ["ZAELAR_WORKSPACE"]   # the one a test fixture may clean
 except Exception:                                  # never let the harness's own guard stop the suite
     pass
 
