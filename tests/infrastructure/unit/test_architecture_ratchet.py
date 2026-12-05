@@ -2293,3 +2293,9 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 2
 # is said again by its id (`asker.again`, `task_say again`).
 _PACKAGE_CEILINGS["nucleo/circuit"] += 10
 _TOTAL_MAX += 17   # measured
+
+# INI-083 #573 — a question shown out of band is told: the out-of-turn door notes a question it shows as the mouth notes
+# its own (`proactive._told` → `asked_last.ours`), so his bare yes or no in words answers it, not only its button.
+_PACKAGE_CEILINGS["voice"] += 16
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 13   # measured
