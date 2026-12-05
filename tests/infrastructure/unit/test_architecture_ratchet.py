@@ -2206,3 +2206,8 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 47
 _PACKAGE_CEILINGS["nucleo/cli"] += 16
 _PACKAGE_CEILINGS["widgets"] -= 27   # the browser's marks, its plain-yes reader and its own level reader gone
 _TOTAL_MAX += 48  # measured on main after #553: the grant, its question's `--for`, the one level reader; the old marks and _send_stays gone
+
+# 2026-12-05 — the database closes a loop thread's read-only connection only between its reads: each reader carries
+# its own lock and `close` takes it (closing it under a read crashed the process in SQLite, measured 2/10).
+_PACKAGE_CEILINGS["memory"] += 4
+_TOTAL_MAX += 4   # measured
