@@ -84,8 +84,7 @@ use case (completable) lands there too, keyed `uc:<case>`. A developer drains th
 workflows left are the tag-driven ones — `release.yml` deploys the cloud, `daemon-artifacts.yml` builds the installers).
 `tests/gate.sh` is the gate: syntax sweep, ruff (F + E9), the deterministic sweep through `tests/watchdog.py` —
 ~11 min on the operator's Mac (~5.5 of them the browser renders; the gate refuses to run without
-Playwright, because skipped renders would read as a green). **It runs once per release candidate, and the orchestrator launches it**: never on every commit (fourteen commits
-are not fourteen sweeps). A commit runs what §«What runs for a commit» lists.
+Playwright, because skipped renders would read as a green). When it runs: `CLAUDE.md` §«Limits».
 The root `conftest.py` pins TZ, language, workspace, settings and the Google client dir, so the sweep does not depend
 on the machine; a test that needs a credential DECLARES a placeholder (`monkeypatch.setenv`), never borrows the
 machine's. The final check of a long initiative runs once from a clean clone named `zaelar/` under
@@ -95,7 +94,7 @@ machine's. The final check of a long initiative runs once from a clean clone nam
 
 | layer | proves | cost | when |
 |---|---|---|---|
-| **unit** — deterministic: functions, wiring, doors, frozen prompts, ceilings, i18n, the widget renders | the mechanism the model cannot repair did not break | seconds (a commit) / ~11 min (all) | per commit: touched files, their disarm, the ratchets; all once per release candidate (`tests/gate.sh`), launched by the orchestrator |
+| **unit** — deterministic: functions, wiring, doors, frozen prompts, ceilings, i18n, the widget renders | the mechanism the model cannot repair did not break | seconds (a commit) / ~11 min (all) | see §«What runs for a commit» |
 | **module benches** — one module, its real dependency, fixed data, numbers | search routes and fails over, memory extracts and recalls, the task engine settles, pages extract, the mic transcribes | minutes, per module | by request, after a change to that module |
 | **use cases** — a sandbox engine, a driver, a judge, ES and US | a person gets the errand done end to end, with the mechanism verified | ~2 min each | by request, after a meaningful change; the operator's real-voice pass covers the rest |
 
@@ -130,18 +129,16 @@ test. Two of those four were disarm-proved against real bugs found while buildin
 
 ### What runs for a commit
 
-One rule, for every commit and every fix:
+The rule is one line of `CLAUDE.md` §«Limits» (touched files, their disarm, the ratchets; the wide pass once per
+release candidate). This section only says what each part means and lists the ratchets.
 
-1. **The tests of the files you touched** — the test file you wrote or changed, and the tests that name the
-   product files in your diff.
-2. **Their disarm** — break the guard the test claims to protect, assert the break landed, watch the test go
-   red, restore. A test never seen red measures nothing.
-3. **The ratchets** — the short list below. They read the whole tree in seconds and are what a narrow run
-   cannot see.
+- **The tests of the files you touched:** the test file you wrote or changed, and the tests that name the product
+  files in your diff.
+- **Their disarm:** break the guard the test claims to protect, assert the break landed, watch the test go red,
+  restore in a `finally` that clears `__pycache__`.
+- **The ratchets:** the list below. They read the whole tree in seconds and see what a narrow run cannot.
 
-Nothing wider. **The wide pass runs once per release candidate and the orchestrator launches it**
-(`tests/gate.sh`, under the watchdog); use cases and benches are by request. A red found there is reproduced in
-its folder alone before anything is touched.
+A red found in the wide pass is reproduced in its folder alone before anything is touched.
 
 **The ratchets** (all under `tests/infrastructure/unit/` unless a path says otherwise):
 
@@ -166,8 +163,7 @@ And by what the diff touches:
 | an event a piece emits, or a module that moves | `test_every_event_names_its_piece.py` |
 | `CLAUDE.md`, the context or the criteria | `test_claude_md_ratchet.py`, `test_the_criteria_are_one_and_current.py`, `test_context_points_at_real_docs.py` |
 
-The doctrine ratchets (the first three) are never raised. A size ceiling moves only with a declared new
-mechanism, the cause written beside it.
+Which ceilings may move: `.meshkore/context/principles.md` §«Fix the class, never the case».
 
 **Never two wide sweeps at once on one checkout.** The runner takes a lock and refuses. Narrow, explicit runs
 are not locked — they are cheap and must stay nestable. The watchdog's `--impacted <ref>` selector exists for

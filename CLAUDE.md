@@ -305,36 +305,37 @@ it is up. Fresh clone: `README.md`.
 ## Rules
 
 - **Any user, any request, any language.** The engine is generic. What depends on the speaker lives in data the
-  engine reads (aliases, the rules table, memory), never in constants.
-- **Fix the CLASS, never the case.** Name the class and fix the piece that produces it. Design: each piece declares
-  its own once in its owner (a manifest, a playbook of a type of task, a language pack) and a general mechanism
-  reads it. Patch: knowledge of one case outside its owner; deciding by the user's words where an id or a verdict
-  exists; text that reacts to a recorded sentence. Three tests: change one word of the request; add a new piece of
-  the same kind; is the knowledge in its owner, once? When in doubt it is a patch, and the failure stays open with
-  its class written down. Full text: `.meshkore/context/principles.md`.
+  engine reads (aliases, the rules table, memory), never in constants (`.meshkore/context/principles.md`).
+- **Fix the CLASS, never the case.** Name the class and fix the piece that owns it; knowledge of one case never
+  lives outside its owner, nothing decides by the user's words where an id or a verdict exists, and no text reacts
+  to a recorded sentence. When in doubt it is a patch, and the failure stays open with its class written down. The
+  rule, its three tests and the `Class:` / `Varied:` lines of a commit: `.meshkore/context/principles.md`.
 - **Simplicity.** One kind of thing, few pieces. A new case is absorbed by making an existing piece general. A
   design fits in three lines.
-- **Mechanisms, not rails.** A change that bounds a consequence stays; a sentence about how to behave goes.
+- **Mechanisms, not rails.** A change that bounds a consequence stays; a sentence about how to behave goes
+  (`.meshkore/context/principles.md`).
 - **Say what was not verified.** A test that is green while the product is broken indicts the test.
 - **English everywhere in this repo**; Spanish only as product data (`i18n/`, spoken lines, detector vocabulary).
 - **Public repo, fair-code (SUL 1.0).** Describe the mechanism for someone who self-hosts. Nothing about how a
   hosted deployment is operated, billed or priced. Never «open source» or «MIT».
-- **How a change is made** — class, criteria section, owner piece, test seen red, commit, PR, review, merge:
-  `.meshkore/context/method.md`.
+- **The order of a change**, step by step, each step pointing at its rule: `.meshkore/context/method.md`.
 
 ## Limits: stop and ask
 
 - The engine in use: no `make restart` while someone is talking (`.meshkore/logs/sessions/`) or a task runs
   (`curl -s localhost:43917/api/tasks`).
 - The shared checkout: never `stash`, never switch its branch, never bring a remote version over the local tree.
-  Work in a worktree. Commit with a pathspec, after `git diff --cached --name-only` is empty.
+  Work in a worktree. Commit with a pathspec (`git commit -- <paths>`), after `git diff --cached --name-only` is
+  empty, and push.
 - `main`: a branch lives for one PR and is deleted when it lands. Only the orchestrator merges, once the PR
   names its class and variant and has been read for patches. You open the PR; you do not merge it.
-- Tests: per commit, the tests of the files you touched, their disarm and the ratchets listed in
-  `tests/README.md`. A wide pass runs under `tests/watchdog.py`, never bare `pytest`, and only when asked.
+- Tests: per commit, the tests of the files you touched, their disarm (a test counts once seen red) and the
+  ratchets listed in `tests/README.md` §«What runs for a commit». A wide pass runs once per release candidate,
+  launched by the orchestrator, under `tests/watchdog.py`, never bare `pytest`.
 - A test never touches the operator's real state (agenda, memory, `config/`, logs).
 - Doctrine ratchets (product regexes and word tables, swallowed failures, dependency directions) only go down.
-- Never commit `.env`, `.venv/`, `logs/`, `config/settings.json`, `config/connectors.json`, `config/v2.json`.
+- Never commit `.env`, `.venv/`, `logs/`, `memory/_data/`, `config/settings.json`, `config/connectors.json`,
+  `config/v2.json`.
 - Nothing the end user configures goes in `.env`: connectors are set up from the UI.
 - The voice path uses a non-reasoning model, chosen per invocation.
 - The core needs no Docker. This repo starts no MeshKore daemon.
@@ -383,10 +384,9 @@ runtime settings written by the UI · `tests/`. A new top-level module is declar
 
 ## Closing a change
 
-The test has a node in `tests/run_testmap.py`; a rule that changed has its line in the criteria, and its reason
-in the local `.meshkore/docs/decisions.md` (gitignored; absent on a clone); the map and the docs follow the code
-(`.meshkore/docs/ops/zaelar-docs-sync.md`). The commit and the PR carry `Class:` and `Varied:`. The unit of work
-gets one diary entry in `.meshkore/log/<YYYY-MM-DD>.md`: what changed, the rule that now holds, the test that
-guards it.
+The test has a node in `tests/run_testmap.py` (a test outside the map does not exist); a rule that changed has its
+line in the criteria, and its reason in the local `.meshkore/docs/decisions.md` (gitignored; absent on a clone);
+the map and the docs follow the code (`.meshkore/docs/ops/zaelar-docs-sync.md`). The unit of work gets one diary
+entry in `.meshkore/log/<YYYY-MM-DD>.md`: what changed, the rule that now holds, the test that guards it.
 
 <!-- OPERATOR_CONTENT_END -->

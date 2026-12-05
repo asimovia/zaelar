@@ -12,7 +12,7 @@
 
 **Three layers, no fourth** (operator's decision, 2026-11-05, V2-856):
 
-1. **Unit** — deterministic, no model: the mechanism. per commit, the tests of the files touched, their disarm and the ratchets (`tests/README.md` §«What runs for a commit»); `tests/gate.sh` once per release candidate.
+1. **Unit** — deterministic, no model: the mechanism. What runs for a commit and when the gate runs: `CLAUDE.md` §«Limits», `tests/README.md` §«What runs for a commit».
 2. **Module benches** — one module against its real dependency, fixed data, numbers: search, memory, the task
    engine, browser extraction, voice, prompt cost, personas, connectors, speech (the table in `tests/README.md`).
    By request.
@@ -216,7 +216,7 @@ A wide pass always runs through the watchdog, never bare `pytest`:
 ```
 
 **Nothing runs on GitHub** (operator's decision, 2026-10-28): no CI, no nightly. The gate is local and it runs when we
-decide — once per release candidate, launched by the orchestrator, never on every commit. Use cases and benches are by request; the operator's
+decide (`CLAUDE.md` §«Limits»). Use cases and benches are by request; the operator's
 real-voice pass is what covers the rest.
 
 Three layers catch a hang: the `faulthandler` dump — already inside pytest, **no new dependencies** — **names** the
@@ -233,8 +233,7 @@ The full contract lives in `engine/tests/README.md`; node **7.53** watches the w
 
 ## How it is LAUNCHED
 
-- **Unit**: per commit, the files touched, their disarm and the ratchets (`tests/README.md`); `./tests/gate.sh` once
-  per release candidate (~11 min), `./.venv/bin/python tests/watchdog.py <folder>` for one folder. `make diagnose` files every red and every
+- **Unit**: per commit, `tests/README.md` §«What runs for a commit»; `./tests/gate.sh` for the wide pass (~11 min), `./.venv/bin/python tests/watchdog.py <folder>` for one folder. `make diagnose` files every red and every
   hang as a task in the incidents inbox (V2-780).
 - **Benches**: the command in the table of `tests/README.md` — `python -m tests.search.live.bench`,
   `-m tests run memory --case memory::group::1.4::v4`, `pytest tests/agent_headless/e2e/task_battery`,
