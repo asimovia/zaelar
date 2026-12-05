@@ -181,6 +181,22 @@ def _paint(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bo
             wall_notes.notice(text, key)
         except Exception as e:  # noqa: BLE001 — the card went; only its wall line failed
             logger.warning(f"proactive notify (wall) failed: {e}")
+    if not conv:                          # a question shown out of band is told: noted as the mouth notes its own
+        _told(key)
+
+
+def _told(key: str) -> None:
+    """A QUESTION this door showed him (`ask:<ask_id>`) is the last one he was told, as if the mouth had said it
+    (`circuit/asked_last.ours`, INI-083 #573): his bare «no» in words then answers it, not only its button. A line
+    that asks nothing is not noted here (unchanged: only the mouth's lines displace a question)."""
+    try:
+        from nucleo.conversation_host.mouth import ask_of
+        if ask_id := ask_of(key):
+            from nucleo.circuit import asked_last
+            now = time.monotonic()
+            asked_last.ours(now, now, True, ask_id)
+    except Exception as e:  # noqa: BLE001 — unnoted: his bare answer finds it not told, and it is asked again
+        logger.debug(f"proactive: question not noted as told ({e!r})")
 
 
 def paint(title: str, text: str, *, key: str = "", task_id: str = "") -> None:
