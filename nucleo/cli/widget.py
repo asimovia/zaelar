@@ -200,6 +200,7 @@ def _bare_text_payload(wid: str, action: str, raw: str):
     spec = _declared_payload(wid, action)
     fields = [k for k in (spec.get("payload") or {}) if isinstance(k, str)]
     ref = spec.get("ref")
+    ref = str(ref.get("key") or "") if isinstance(ref, dict) else ref        # `{"key", "open", "optional"}` (INI-083 H5)
     key = ref if isinstance(ref, str) and ref in fields else (fields[0] if len(fields) == 1 else "")
     if not key:
         if fields:

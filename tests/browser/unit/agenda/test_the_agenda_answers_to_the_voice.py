@@ -296,7 +296,7 @@ def test_the_new_vocabulary_is_declared_and_fast():
              {"id": "b", "label": "Beta", "field": "title"},
              {"id": "c", "label": "Gamma", "field": "title"}]
     for name in ("move_meeting", "set_reminder", "cancel_meeting", "update_meeting"):
-        assert acts[name].get("ref") == "title", f"{name} must say which key names the meeting"
+        assert __import__("widgets.refs", fromlist=["x"]).ref_spec("agenda", name)["key"] == "title", f"{name} must say which key names the meeting"
         assert refs.id_field_for_action("agenda", name) == "title"
         _orig = refs._ref_index                      # …and position stays dead, whatever the index holds
         refs._ref_index = lambda _w, _m=_rows: _m

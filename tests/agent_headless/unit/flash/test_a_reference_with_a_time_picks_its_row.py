@@ -1,9 +1,9 @@
-"""Two rows with the same name, and a reference that carries the time (demo run, 2026-09-26).
+"""Two rows with the same name: the caller tells them apart, never a token of the reference (INI-083 H5).
 
-«Move it 30 minutes later» → `move_meeting` with the item «Catch up with Oscar tomorrow September 27 at 16:15»,
-over two «Catch up with Oscar» at 15:30 and 16:15. The resolver called it ambiguous although the reference named
-the time; and because the agenda card was closed, the provider sent the ambiguity to a Brain Worker. The time
-now decides when exactly one tied row's own hint carries it, and an ambiguous reference is a «which one?».
+Demo run 2026-09-26: «Move it 30 minutes later» → `move_meeting` with the item «Catch up with Oscar tomorrow September
+27 at 16:15», over two «Catch up with Oscar» at 15:30 and 16:15. The resolver used to read the hour out of the words
+against each row's hint. Now the two homonyms go back to the calling model with their hints, and it calls again with
+the row's `item` — it read the hour he said; the door only checks that the item is a row.
 """
 
 from widgets import refs
@@ -19,13 +19,13 @@ def _resolve(monkeypatch, ref):
     return refs.resolve("agenda", "move_meeting", ref, {})
 
 
-def test_the_time_in_the_reference_picks_the_row(monkeypatch):
-    r = _resolve(monkeypatch, "Catch up with Oscar tomorrow September 27 at 16:15")
-    assert r.ok and r.payload.get("title") == "m2", (r.ok, r.needs, getattr(r, "payload", None))
+def test_homonyms_go_back_to_the_caller_with_their_hints(monkeypatch):
+    for ref in ("Catch up with Oscar", "Catch up with Oscar tomorrow September 27 at 16:15"):
+        r = _resolve(monkeypatch, ref)
+        assert not r.ok and [x["item"] for x in r.rows][:2] == ["m1", "m2"], (ref, r.rows)
+        assert {x["hint"] for x in r.rows[:2]} == {"cita 2026-09-27 15:30", "cita 2026-09-27 16:15"}
 
 
-def test_without_a_distinguishing_time_it_still_asks(monkeypatch):
-    r = _resolve(monkeypatch, "Catch up with Oscar")
-    assert not r.ok and r.needs == "ambiguous"
-    r = _resolve(monkeypatch, "Catch up with Oscar on 2026-09-27")        # both rows carry the date
-    assert not r.ok and r.needs == "ambiguous", "a token BOTH rows carry decides nothing"
+def test_the_item_it_calls_again_with_is_the_row(monkeypatch):
+    r = _resolve(monkeypatch, "m2")
+    assert r.ok and r.payload.get("title") == "m2"

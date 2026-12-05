@@ -2282,3 +2282,7 @@ _TOTAL_MAX += 26   # measured
 # 2026-12-05 INI-083 R1 (the Advisor on #566) — a look-now question ends with a code: two codes join `verdict.REASONS`
 # (`turn_ended`, `never_sounded`), and `notice_ask.close_quietly` takes `why=` and `said=`, never text.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2
+
+# INI-083 #565, the Advisor's X1/R3 — look-alike rows are `not_a_row` (`refs.REASON`), and the last line of ours is
+# reset between tests (`route.reset`, autouse).
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 9

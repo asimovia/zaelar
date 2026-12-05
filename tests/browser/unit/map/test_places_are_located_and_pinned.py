@@ -120,8 +120,8 @@ def test_the_map_publishes_an_index_so_the_second_one_resolves(fake):
     mp.apply_action("show", {"places": ["Griffith Observatory", "Crypto.com Arena", "Runyon Canyon"], "near": "Los Angeles"})
     idx = mp.ref_index()
     assert [i["id"] for i in idx] == ["1", "2", "3"] and idx[1]["label"].startswith("2. Crypto") and idx[0]["field"] == "item"
-    monkeypatch_free = refs.resolve("map", "select", "the second one", {}, order="Highlight the second one.")
-    assert monkeypatch_free.ok and monkeypatch_free.payload.get("item") == "2", monkeypatch_free
+    got = refs.resolve("map", "select", "2", {}, order="Highlight the second one.")   # «the second one» → its printed 2
+    assert got.ok and got.payload.get("item") == "2", got
 
 
 def test_places_sent_as_the_TEXT_of_a_json_list_are_still_three_places():

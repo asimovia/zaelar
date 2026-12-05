@@ -5,6 +5,7 @@
 # patches `data.load_db` reaches these readers too.
 from i18n import langs as _langs   # V2-778 F3-30: hints are read back aloud, in the agent's language
 from . import model
+import re
 
 
 def prompt_digest() -> str:
@@ -214,9 +215,21 @@ def _build_ref_index() -> list[dict]:
                 or _langs.words("hints.group", default="")
         else:
             hint = ", ".join(c.get("groups") or []) or str(c.get("kind") or "")
-        also = " ".join(n for n in [*(c.get("aliases") or []), *_dir.names(c)] if n and n != c.get("name"))
+        also = list(dict.fromkeys(n for n in [c.get("name"), *(c.get("aliases") or []), *_dir.names(c), given(c)]
+                                  if n and n != label))
         out.append({"id": c["id"], "label": label, "field": "contactId", "keys": ("parentId", "otherId"), "hint": hint, "also": also})
     return out
+
+
+def given(c: dict) -> str:
+    """The name a PERSON is called by alone — the first word of the row's own name of two or more words («Tony» of
+    «Tony Ferrán»), or "" (not a person, or a one-word name, which is already its own name). The index declares it as
+    one of the row's names, so «Tony» identifies the one Tony and two Tonys are homonyms (INI-083 #565). No length
+    rule: a short given name is still a name, and two people who share it are asked which."""
+    if model.kind(c.get("kind")) != "person":        # a company is never called by its first word
+        return ""
+    words = re.findall(r"[^\W\d_]+", str(c.get("name") or ""))
+    return words[0] if len(words) >= 2 else ""
 
 
 from . import data as _d  # noqa: E402 — read back at call time (see the header)

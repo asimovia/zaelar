@@ -22,9 +22,16 @@ def _series():
                                         "until": (TUE + dt.timedelta(weeks=12)).isoformat()})
 
 
+def _again(r):
+    """The caller's second call (INI-083 H5): the row's `item` in its key, and the payload the door gave back."""
+    return refs.resolve("agenda", "move_meeting", r.rows[0]["item"], dict(r.payload))
+
+
 def test_the_resolved_reference_carries_its_day():
     _series()
     r = refs.resolve("agenda", "move_meeting", f"Abril's piano lesson on {TUE.isoformat()}", {"newDate": WED.isoformat()})
+    assert not r.ok and r.payload.get("date") == TUE.isoformat(), "the day travels back with the rows"
+    r = _again(r)
     assert r.ok and r.payload.get("date") == TUE.isoformat() and r.payload.get("title") == "Abril's piano lesson"
 
 
@@ -39,7 +46,7 @@ def test_the_re_sent_one_day_move_does_not_move_the_series():
     _series()
     ref = f"Abril's piano lesson on {TUE.isoformat()}"
     for _ in range(2):                                   # the move, then the same move re-sent a turn later
-        r = refs.resolve("agenda", "move_meeting", ref, {"newDate": WED.isoformat()})
+        r = _again(refs.resolve("agenda", "move_meeting", ref, {"newDate": WED.isoformat()}))
         agenda.apply_action("move_meeting", r.payload)
     ser = next(m for m in agenda.load_db()["meetings"] if isinstance(m.get("repeat"), dict))
     assert ser["date"] == TUE.isoformat() and ser["repeat"]["days"] == [1], ser

@@ -108,27 +108,26 @@ def test_the_action_that_CHANGES_a_task_can_find_it_by_name(two_lists):
 
 # ── 3 · the number is the PRINTED one, and a collision is a question ──────────────────────────────────
 
-@pytest.mark.parametrize("ref,expect", [
-    ("la tarea 3 de la lista Obra", None),          # no #3 anywhere → no_match, not a guess
-    ("la 2 de la compra", "t01"),
-    ("el item 2 de casa", "t11"),
-    ("la tarea número dos de casa", "t11"),         # the WORD, and `_ORDINALS` is 0-based: «dos» is #2
-    ("la primera de la compra", "t00"),
-])
-def test_a_number_inside_the_list_he_named(two_lists, ref, expect):
-    res = _r("update_task", ref)
-    assert (res.payload or {}).get("task") == expect, (ref, res.needs, res.payload)
+def test_the_number_he_says_goes_back_as_the_rows_printed_with_it(two_lists):
+    """INI-083 H5: the number the card prints is identity, read by the caller. «la 2 de la compra» is the model's to
+    turn into that row (its `item`); the door gives back every row printed with a 2 — one per list — with its list in
+    the hint, and never counts a flat index or reads a list's name out of the words."""
+    res = _r("update_task", "2")
+    assert not res.ok and {r["item"] for r in res.rows} == {"t01", "t11"}, res.rows
+    assert {r["hint"] for r in res.rows} == {"La compra #2", "Casa #2"}
+    assert _r("update_task", "t11").payload == {"task": "t11"}
+    assert not _r("update_task", "3").ok, "no row is printed with a 3: never a guess"
 
 
 def test_a_bare_number_that_means_two_rows_ASKS(two_lists):
     """The one that used to touch the wrong task in silence: «la 2» is row 2 of BOTH lists, and a flat
     count would have picked «Leche» with nobody asked."""
-    res = _r("update_task", "la 2")
+    res = _r("update_task", "2")
     assert not res.ok and res.needs == "ambiguous"
     assert set(res.candidates) == {"Leche", "Pintar el techo"}, res.candidates
 
 
 def test_the_list_itself_is_addressable_by_its_number(two_lists):
     """«ábreme la lista número 3» — the other half of his sentence, and the lists were not published."""
-    assert _r("clear_list", "la lista 2").payload == {"list": "tl_1"}
-    assert _r("rename_list", "la compra").payload == {"list": "tl_0"}
+    assert _r("clear_list", "2").payload == {"list": "tl_1"}
+    assert _r("rename_list", "La compra").payload == {"list": "tl_0"}

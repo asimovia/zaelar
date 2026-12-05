@@ -50,17 +50,19 @@ def test_id_field_from_manifest():
     assert refs.id_field_for_action("agenda", "add_meeting") is None   # creates an item → nothing to resolve
 
 
-def test_resolve_task_by_natural_language():
+def test_a_task_is_named_by_its_identity_and_words_go_back_to_the_caller():
+    """INI-083 H5: a row by its id or its exact name acts; words that only LOOK like a row never do — the rows go
+    back to the calling model as data (`item`, label, hint), the likeliest first, and it calls again with one."""
+    assert refs.resolve("agenda", "done", "Finish the migration").payload["taskId"] == "t_migration"
+    assert refs.resolve("agenda", "done", "t_newsletter").payload["taskId"] == "t_newsletter"
     r = refs.resolve("agenda", "done", "the migration task")
-    assert r.ok and r.payload["taskId"] == "t_migration"
-    r2 = refs.resolve("agenda", "snooze", "the newsletter one")
-    assert r2.ok and r2.payload["taskId"] == "t_newsletter"
+    assert not r.ok and r.rows and r.rows[0]["item"] == "t_migration" and {"item", "label", "hint"} <= set(r.rows[0])
 
 
 def test_resolve_project_not_samename_task():
     # "Atlas" is both a project and part of a task title ("Atlas review"); drop_project→projectId must
     # point at the PROJECT, not the task. The field filter is what guarantees it.
-    r = refs.resolve("agenda", "drop_project", "the Atlas project")
+    r = refs.resolve("agenda", "drop_project", "Atlas")
     assert r.ok and r.payload["projectId"] == "atlas"
 
 
@@ -71,7 +73,7 @@ def test_add_meeting_needs_no_ref():
 
 def test_no_match_asks_not_invents():
     r = refs.resolve("agenda", "done", "something that does not exist at all zzz")
-    assert not r.ok and r.needs in ("no_match", "ambiguous") and r.candidates
+    assert not r.ok and r.needs == "no_match" and not r.rows       # nothing like it: «not there», never a menu
 
 
 def test_respects_a_real_given_id():

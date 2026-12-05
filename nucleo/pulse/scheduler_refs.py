@@ -49,7 +49,8 @@ def find(ref) -> dict:
         from widgets import refs as _refs
         got = _refs.match(given, idx)
         if not got.ok:
-            return {"job": None, "needs": got.needs or "no_match", "candidates": list(got.candidates or [])}
+            return {"job": None, "needs": got.needs or "no_match",     # a miss says what IS scheduled
+                    "candidates": list(got.candidates or [i["label"] for i in idx])}
         jid = str((got.payload or {}).get("id") or "")
     row = next((i for i in idx if i["id"] == jid), None)
     return {"job": row, "needs": "" if row else "no_match", "candidates": [] if row else [i["label"] for i in idx]}

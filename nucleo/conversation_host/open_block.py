@@ -134,9 +134,8 @@ def _other_questions(numbered: set) -> list[str]:
 
 def _asked_last(now: float) -> str:
     from nucleo.conversation_host import route
-    text, at = route.last_said()
-    t = text.rstrip()
-    return f"YOU ASKED HIM LAST ({_age(at, now)}): «{t[:240]}»" if t.endswith("?") else ""
+    text, at = route.asked_once()
+    return f"YOU ASKED HIM LAST ({_age(at, now)}): «{text.rstrip()[:240]}»" if text else ""
 
 
 def text(now: float | None = None) -> str:

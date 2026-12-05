@@ -148,7 +148,7 @@
       "hint": "moves an appointment's notice",
       "direct": true,
       "desc": "mueve el AVISO de una cita («avísame a mediodía»); SIN title y CON date pone avisos a TODAS las citas de ese día («avisos para todas las citas del jueves»)",
-      "ref": "title",
+      "ref": {"key": "title", "optional": true},
       "payload": {
         "title": "string (título de la cita, aunque sea parcial — OPCIONAL: sin él y con date, TODAS las citas de ese día)",
         "date": "YYYY-MM-DD o «mañana»/día de la semana (con title filtra; SIN title = todas las citas de ese día)",
@@ -197,7 +197,7 @@
       "fans_out": true,
       "direct": true,
       "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias («borra todas las de gimnasio», «quítalas todas», «son falsas» → cancel_meeting, nunca esta). Con title/date solo toca esas; sin nada, colapsa todos los duplicados del calendario",
-      "ref": "title",
+      "ref": {"key": "title", "optional": true},
       "payload": {
         "title": "string (título de la cita repetida, aunque sea parcial — OPCIONAL: sin él, todos los duplicados)",
         "date": "YYYY-MM-DD o «hoy»/«mañana» (opcional, limita a ese día)"
@@ -498,6 +498,7 @@
       "done_when_unreadable": "the calendar provider sends the invitation; no echo of it reaches this widget"
     },
     "accept_proposal": {
+      "ref": {"key": "errand_id", "optional": true},
       "hint": "accepts an appointment someone proposed",
       "consent_class": "calendar.invite_agreed",
       "effects": ["external.send"],
@@ -507,7 +508,7 @@
         "errand_id": "string (opcional; sin él, la única propuesta pendiente)"
       }
     },
-    "decline_proposal": {"done_when_unreadable": "the answer travels back to whoever proposed it; no echo of it reaches this widget",
+    "decline_proposal": {"ref": {"key": "errand_id", "optional": true}, "done_when_unreadable": "the answer travels back to whoever proposed it; no echo of it reaches this widget",
       "hint": "declines an appointment someone proposed",
       "direct": true,
       "desc": "RECHAZA una cita propuesta que estaba esperando el visto bueno del operador. No se crea nada en el calendario y se cierra la gestión",
