@@ -64,7 +64,6 @@ _SESSIONS: dict[str, SessionRecord] = {}
 # row (same tab, native `--resume`) by the one relauncher. The old names stay as aliases to the SAME objects.
 from nucleo.workers import resume as _wres, quota_wait as _qwait
 
-_RESUME_CAP = _wres._RESUME_CAP
 _goal_key = _wres._goal_key
 _resume_entry = _wres._resume_entry
 

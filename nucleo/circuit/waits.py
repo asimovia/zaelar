@@ -122,20 +122,21 @@ def _wake_changed() -> None:
 #: What a task waits for when its worker process DIED before finishing: the pulse resumes it by id (V2-851 §3).
 WORKER = "worker"
 #: How long a died worker's row waits before the pulse resumes it — a pause, so a process that dies at birth is not
-#: relaunched in a tight loop; and how many deaths a row survives (`attempts`): the next one fails it, with its reason.
-WORKER_RESUME_AFTER_S, WORKER_DEATHS_RESUMED = 60.0, 1
+#: relaunched in a tight loop. A death spends one of the row's relaunches (`attempts`, capped by `circuit.retries`).
+WORKER_RESUME_AFTER_S = 60.0
 
 
 def worker_died(rec, *, now: float | None = None) -> bool:
     """A worker process that ended WITHOUT finishing (no result) and has a resumable session id is not failed: its row
     WAITS for the worker (`waiting_for=worker`), keeping its phase and progress, with `deadline` = when the pulse
-    resumes it. Bounded by `attempts`: past `WORKER_DEATHS_RESUMED` it returns False and the ending fails it.
+    resumes it. Bounded by `attempts`: out of the row's relaunches it returns False and the ending fails it.
     True when the row now waits."""
     uid = str(getattr(rec, "uid", "") or "")
     row = _store().task_get(uid) if uid else None
     if not row or not str(row.get("session_id") or getattr(rec, "native_sid", "") or ""):
         return False
-    if int(row.get("attempts") or 0) >= WORKER_DEATHS_RESUMED or str(row.get("state") or "") in _store().DONE_STATES:
+    from nucleo import circuit           # the one cap of a row's relaunches, whatever ended its session
+    if int(row.get("attempts") or 0) >= circuit.retries() or str(row.get("state") or "") in _store().DONE_STATES:
         return False
     now = time.time() if now is None else now
     beat = {"phase": str(getattr(rec, "phase", "") or row.get("phase") or "")[:160],

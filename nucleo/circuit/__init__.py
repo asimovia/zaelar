@@ -21,7 +21,7 @@ from nucleo.circuit import breadth as _breadth
 from nucleo.circuit import verdict as _verdict
 
 _GENESIS = Path(__file__).resolve().parents[1] / "genesis.json"
-RETRIES_DEFAULT = 2                 # «hemos probado dos o tres veces, no somos capaces» — the operator, 2026-09-29
+RETRIES_DEFAULT = 3                 # «hemos probado dos o tres veces, no somos capaces» — the operator, 2026-09-29
 CHECK_EVERY_S = 5.0                 # an open spec is read at most this often by the pulse
 INLINE_GRACE_S = 20.0               # an inline action's end state is owed within this; past it, unmet is the verdict
 
@@ -595,7 +595,8 @@ def _close(rec, relay_cap: int) -> str:
         verdict, missing = "unverifiable", ""
     # V2-840 H2 — the brief's own target is part of the end state: a model judged the shortfall NOT enough.
     gap = _breadth.another_round(rec) if verdict in ("met", "unverifiable", "undeclared") and not parked else ""
-    if gap and tries < retries() and int(getattr(rec, "relay_gen", 0) or 0) < relay_cap:
+    from nucleo.workers.relay import tries_left     # the row's ONE count of relaunches against the ONE cap
+    if gap and tries_left(rec, tries):
         verdict, missing = "unmet", gap
     elif verdict in ("met", "unverifiable", "undeclared"):
         gap = ""
@@ -607,8 +608,7 @@ def _close(rec, relay_cap: int) -> str:
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back
     if verdict == "unmet":
-        budget = retries()
-        if tries < budget and int(getattr(rec, "relay_gen", 0) or 0) < relay_cap:
+        if tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
             rec.goal_retried = True
             try:
@@ -625,7 +625,7 @@ def _close(rec, relay_cap: int) -> str:
                 if entry is not None:
                     entry["tries"] = tries + 1
                     _spec.persist(entry["task_id"], entry)
-                logger.warning(f"worker[{rec.task_id}]: objetivo SIN cumplir → relanzada ({tries + 1}/{budget}) · {missing}")
+                logger.warning(f"worker[{rec.task_id}]: objetivo SIN cumplir → relanzada ({tries + 1}/{retries()}) · {missing}")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"worker[{rec.task_id}]: no pude relanzar por objetivo: {e}")
                 rec.ok = False

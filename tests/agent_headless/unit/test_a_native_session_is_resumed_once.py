@@ -139,8 +139,8 @@ def test_la_PESTAÑA_del_navegador_si_conserva_su_respaldo():
 
 
 def test_el_contador_de_intentos_SIGUE_subiendo():
-    """The `_RESUME_CAP` cap is what stops a task that is not progressing: if losing the id also lost the count,
-    a broken case would retry forever."""
+    """The entry still carries how many sessions the errand has had (the cap itself is the row's one count of
+    relaunches, `workers/relay.tries_left`)."""
     ent = dispatch._resume_entry(_Rec(""), nav_tid="t9", resume={"native_sid": "x"},
                                  req=PETICION, key="k1", brief=False, prev_count=3)
     assert ent["count"] == 4

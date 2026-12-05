@@ -143,9 +143,9 @@ def _relaunches_until_the_truth(monkeypatch, cap: int = 6) -> tuple[int, str]:
     return len(esc), got
 
 
-def test_with_no_override_an_unmet_ending_is_relaunched_twice_and_then_told(world, monkeypatch):
-    """The install's default bound (genesis): two relaunches carrying what is missing, then the truth."""
-    assert _relaunches_until_the_truth(monkeypatch) == (2, "unmet")
+def test_with_no_override_an_unmet_ending_is_relaunched_three_times_and_then_told(world, monkeypatch):
+    """The install's default bound (genesis): three relaunches carrying what is missing, then the truth."""
+    assert _relaunches_until_the_truth(monkeypatch) == (3, "unmet")
 
 
 def _override(retries: int):
@@ -166,7 +166,7 @@ def test_the_disarm_a_circuit_that_ignores_the_installs_bound_relaunches_anyway(
     """Disarm: the per-install layer is not read → the same override changes nothing and the default relaunches."""
     _override(0)
     monkeypatch.setattr(circuit, "settings", lambda: {"ask_on_give_up": True})
-    assert _relaunches_until_the_truth(monkeypatch) == (2, "unmet")
+    assert _relaunches_until_the_truth(monkeypatch) == (3, "unmet")
 
 
 # ── demo pass 64: a guess never relaunches, and a sheet clause reads the errand's own sheet ────────────────────

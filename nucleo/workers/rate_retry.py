@@ -111,18 +111,21 @@ def ride_out(run_once, first, *, error_of, label: str = "worker", cancelled=lamb
 
 
 def relaunch_after_rate(rec, relay_cap: int, *, schedule=None) -> bool:
-    """A Brain Worker whose session ENDED on a transient rate limit is relaunched ONCE, after one jittered delay,
+    """A Brain Worker whose session ENDED on a transient rate limit is relaunched after one jittered delay,
     on the same ladder the provider relay uses (`relay.relay_out_of_fuel`). Mutates `rec`; never raises.
 
     Only the raw provider text qualifies (`rec.result_summary` as the CLI wrote it): the widget generator writes
     its own sentence there after waiting out the limit itself, so it is never relaunched a second time here. The
-    cap is the relay chain's (`relay_gen`) — a relaunch that is rate-limited again ends as a death, honestly."""
+    cap is the row's one count of relaunches (`relay.tries_left`) — a relaunch that is rate-limited again ends as a death, honestly."""
     try:
         if (rec.ok or rec.status == "cancelled" or rec.handoff or rec.provider_down or rec.context_full
-                or int(rec.relay_gen or 0) >= int(relay_cap) or not is_transient(rec.result_summary)):
+                or not is_transient(rec.result_summary)):
             return False
+        from .relay import baton, count, tries_left    # the one relaunch context and the one count: the row's
+        if not tries_left(rec):
+            return False
+        count(rec)
         wait = (delays(1) or [RATE_RETRY_BASE_S])[0]
-        from .relay import baton              # the one relaunch context: the row's, never this cause's own
         ctx = baton(rec, "provider_failover")
         goal, tid = rec.goal, rec.task_id
 

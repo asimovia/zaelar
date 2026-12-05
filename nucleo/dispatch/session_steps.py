@@ -171,8 +171,9 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         # V2-238 — TWO ESCALATIONS FOR ONE DEATH: `_finish` already relaunched (`ok=False` on purpose) and
         # `_resumable` fired V2-049's auto-resume too — two workers on one errand, same CLI session, dead at 400 ms.
         _handoff = str(getattr(rec, "handoff", "") or "")
+        from nucleo.workers import relay as _relay   # the row's one count of relaunches
         _will_resume = bool(_resumable and not _waiting_user
-                            and (_prev_count + 1) < _ds._d._RESUME_CAP and not _handoff)
+                            and _relay.tries_left(rec) and not _handoff)
         # …but the ENCARGO continua in the two ways, so that it that mira «¿esto is ha acabado?» mira esto.
         # V2-851 — a session that ASKED continues too: its row waits and an answer resumes it by id
         _continues = bool(_will_resume or _handoff or (getattr(rec, "parked", False) and rec.status != "cancelled"))
