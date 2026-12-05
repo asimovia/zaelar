@@ -87,8 +87,8 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
         # The worker sees only the decision: `decide` returns its own verdict, so the shape holds by construction.
         return {"ok": True, "result": dict(decision)}
     if action == "use_tool" and payload.get("tool") in ("web_search", "scrape"):
-        from nucleo.workers import web_search_bridge as _wsb
-        return await (_wsb.run if payload["tool"] == "web_search" else _wsb.read)(payload, rec)
+        from nucleo.workers import web_search_bridge
+        return await (web_search_bridge.run if payload["tool"] == "web_search" else web_search_bridge.read)(payload, rec)
     if action in ("schedule", "schedules", "unschedule"):    # the scheduler's acts: one helper, below
         from nucleo.cli import worker_api_schedule
         return await worker_api_schedule.run(action, payload, rec)
