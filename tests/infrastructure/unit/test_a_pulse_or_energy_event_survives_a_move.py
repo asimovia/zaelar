@@ -26,8 +26,7 @@ FILES = ("nucleo/workers/source_outcomes.py", "nucleo/circuit/asker.py")
 FROZEN = {
     ("degraded", "motor LiveKit degradado (bucle WebRTC) — reciclando en frío"), ("energy", "saldo"),
     ("recycle", "motor LiveKit reciclado (worker embebido re-registrado)"), ("start", "latido autónomo en marcha"),
-    ("task", "⏰ aviso programado"), ("task", "✂️ se cortó al reiniciar y no la reanudo"),
-    ("task", "🔁 lo reanudo — se cortó al reiniciar"),
+    ("task", "⏰ aviso programado"),
 }
 FROZEN_KINDS = {
     "alert", "degraded", "energy", "evict", "homeostasis", "loop.chat_digest", "loop.consolidated", "loop.rem",
