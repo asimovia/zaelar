@@ -138,7 +138,18 @@ def _switch(staged: str, wid: str, own: bool = False) -> bool:
     from widgets import runtime, state_decl
     runtime.invalidate()
     state_decl.forget_cache()
+    _tell_the_screens(wid)
     return kept
+
+
+def _tell_the_screens(wid: str) -> None:
+    """One `widget/installed` event with the revision now in the catalog: a screen drops what it cached of the widget
+    (its catalog entry, its `widget.js` module) and repaints it if it is open. Never raises: it is installed."""
+    try:
+        from voice.observer import emit
+        emit("widget", "installed", role="system", extra={"id": wid, "rev": installed_revision(wid)})
+    except Exception as e:  # noqa: BLE001
+        __import__("loguru").logger.debug(f"install: the screens were not told about {wid} ({e!r})")
 
 
 def install(folder: str, shots: str = "") -> dict:

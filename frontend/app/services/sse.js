@@ -153,6 +153,7 @@ export function routeEvent(desktop, d) {
         // remains aligned without hands. Showcase only: auto-arrangement would move things for a normal operator.
         if (_SHOWCASE) { clearTimeout(_arrT); _arrT = setTimeout(() => desktop.arrange && desktop.arrange(), 700); }
       }
+      else if (d.label === "installed" && d.id) desktop.onInstalled && desktop.onInstalled(d.id, d.rev);   // the install door put a new cut in the catalog: drop its cached module and repaint it
       else if (d.label === "delete" && d.id) { desktop.onDeleted(d.id); store.setWidgetConfirm(null); }   // backend ALREADY deleted (lifecycle) → close the card + drop the cached catalog
       else if (d.label === "restore" && d.id) store.setWidgetConfirm(null);       // restore executed (V2-518 audit event; the paired "delete" closes the card)
       // V2-086: the RESERVED id "clusters" is not a card but the NATIVE tab — its Yes/No is rendered there

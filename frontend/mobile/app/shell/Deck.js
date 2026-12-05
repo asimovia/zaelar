@@ -275,6 +275,12 @@ export class Deck {
 
   onDeleted(id) { this._ids = null; this._meta = null; this.close(id); }
 
+  // A new cut of `id` was installed (SSE `widget/installed`): as on the desktop, its module's URL carries the revision.
+  async onInstalled(id, rev) {
+    this._ver[id] = rev || Date.now(); await this.refreshRegistry();
+    for (const [key, w] of [...this.cards]) if ((w.base || key) === id) { const q = w.q || ""; w.q = null; await this.show(key, { q, background: true, by: "engine" }); }
+  }
+
   // "Put it on the left" has no spatial meaning in a deck of one-at-a-time cards, so it is honoured as the thing
   // it actually means here: REORDER. left/before → one position earlier, right/after → one later. This satisfies
   // the contract without pretending there is a canvas.

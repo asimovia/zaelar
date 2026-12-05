@@ -79,7 +79,9 @@ def task(tmp_path, monkeypatch):
     monkeypatch.setattr(workdir, "for_task", lambda key: str(tmp_path / "task"))
     monkeypatch.setattr(reports, "session_progress", lambda tid, note="", **_: notes.append(note))
     runtime.invalidate()
-    rec = types.SimpleNamespace(uid="u1", task_id="t1", notes=notes)
+    told = []
+    monkeypatch.setattr("voice.observer.emit", lambda kind, label, **k: told.append((kind, label, k.get("extra"))))
+    rec = types.SimpleNamespace(uid="u1", task_id="t1", notes=notes, told=told)
     yield rec
     paths.forget_modules(WID)
     runtime.invalidate()
@@ -107,6 +109,7 @@ def test_the_door_rejects_a_draft_that_does_not_pass_the_check_and_installs_one_
     assert [(c["status"], c["evidence"]) for c in said] == [("met", "count = 1")]
     assert json.load(open(os.path.join(installed, "manifest.json"), encoding="utf-8"))["origin"] == "user"
     assert task.notes == [f"installed widget {WID} ({done['revision']})"]
+    assert task.told == [("widget", "installed", {"id": WID, "rev": done["revision"]})]     # the screens: one event
 
 
 def test_a_criterion_about_what_is_painted_is_not_installed_from_a_machine_with_no_browser(task):

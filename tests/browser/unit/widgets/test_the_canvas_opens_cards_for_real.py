@@ -161,3 +161,24 @@ def test_every_card_gesture_runs_without_throwing(_canvas):
     _canvas.wait_for_timeout(400)
     assert len(_canvas._hb_errors) == before, \
         f"a normal gesture threw on the canvas: {_canvas._hb_errors[before:]}"
+
+
+def test_an_installed_cut_is_mounted_again_and_a_new_widget_opens_under_its_own_id(_canvas):
+    """The install door's `widget/installed` reaches the canvas as `onInstalled(id, rev)`: an open card loads the
+    module of the new revision (a module is cached by its URL), and a widget installed after the catalog was read
+    opens under its own id — a stale catalog resolved an unknown id to the nearest known one."""
+    asked: list[str] = []
+    _canvas.on("request", lambda r: asked.append(r.url) if "/widget.js" in r.url else None)
+    before = len(_canvas._hb_errors)
+    _canvas.evaluate("() => window.__desk.onInstalled('uno', 'r2')")
+    _canvas.wait_for_timeout(400)
+    assert any(u.endswith("/widgets/uno/widget.js?v=r2") for u in asked), asked
+    assert _canvas.evaluate("() => document.querySelectorAll(\"#stage [data-wid='uno']\").length") == 1
+    _REGISTRY["widgets"].append({"id": "uno-nuevo", "name": "Uno nuevo"})
+    try:
+        _canvas.evaluate("() => window.__desk.onInstalled('uno-nuevo', 'r1')")
+        _show(_canvas, "uno-nuevo")
+    finally:
+        _REGISTRY["widgets"].pop()
+    assert any(u.endswith("/widgets/uno-nuevo/widget.js?v=r1") for u in asked), asked
+    assert len(_canvas._hb_errors) == before, _canvas._hb_errors[before:]

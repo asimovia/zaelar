@@ -1076,6 +1076,13 @@ export class Desktop {
   // cached catalog so identify()/create stop knowing the id. (No endpoint call — the delete already happened.)
   onDeleted(id){ this._ids=null; this._meta=null; this.close(id); }
 
+  // The install door put a new cut of `id` in the catalog (SSE `widget/installed`): the cached catalog and its ES
+  // module are stale (modules are cached by URL: the revision rides it), and an open card is mounted again.
+  async onInstalled(id, rev){
+    this._ids=null; this._meta=null; this._ver[id]=rev||Date.now(); await this.refreshRegistry();
+    for(const [key,w] of [...this.wins]) if((w.base||key)===id){ const q=w.q||""; w.q=null; await this.show(key,{q,background:true,by:"engine"}); }
+  }
+
   // Live data, NO POLLING: widgets/store.py emits ONE SSE "widget/data" event whenever a widget's store is
   // actually written (its own ctx.action, or Hermes via [[widget.data]]) — sse.js routes it here. Re-fetch once
   // and re-render ONLY if the data actually changed (diff by JSON signature) and ONLY if the widget is open.
