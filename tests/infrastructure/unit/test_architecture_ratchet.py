@@ -2296,3 +2296,8 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 2
 # 2026-12-05 INI-083 H8 n1 — a word on a contact card that is another person's name today is listed for him to decide
 # (`contactos/naming_actions.held_words`, carried by the card's view as `aliasHeldBy`), never removed for him.
 _TOTAL_MAX += 9
+
+# INI-083 H9 X1 (the Advisor on #576) — the presentation is stamped said when the ledger TAKES it (`presentation._hand`),
+# never before; a refused or failed hand-over stays owed and says so.
+_PACKAGE_CEILINGS["nucleo/self"] += 9
+_TOTAL_MAX += 17   # measured
