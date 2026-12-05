@@ -94,7 +94,7 @@ def stage(monkeypatch):
     monkeypatch.setattr(owed, "sounding", lambda: list(playing))
     closed = []
     monkeypatch.setattr(notice_ask, "open_resume_question", lambda q, key: ("w_ask1", "w_row1"))
-    monkeypatch.setattr(notice_ask, "close_quietly", lambda a, u, why: closed.append(a))
+    monkeypatch.setattr(notice_ask, "close_quietly", lambda a, u, **kw: closed.append(a))
     for d in (owed._handed, owed._held, owed._paused, look_now._asking, owed._carry, look_now._after_turn,
               owed._stopped_by):
         d.clear()
@@ -159,7 +159,7 @@ def test_only_a_declared_answer_decides_the_look_now_question(monkeypatch):
     from nucleo.pulse import notice_ask
     seen = []
     monkeypatch.setattr(look_now, "look_answered", lambda key, look: seen.append((key, look)))
-    monkeypatch.setattr(notice_ask, "close_quietly", lambda *a: None)
+    monkeypatch.setattr(notice_ask, "close_quietly", lambda *a, **kw: None)
     entry = {"ask_id": "w_a", "question": "w_q", "options": ["w_yes", "w_no"], "retained": {"resumes": "m9"}}
     assert notice_ask.answered("w_r", entry, "w_who is it from")["unclear"] and seen == []
     notice_ask.answered("w_r", entry, "", choice=0)

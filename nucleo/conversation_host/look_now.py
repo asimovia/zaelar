@@ -37,13 +37,13 @@ def close(key: str, why: str) -> None:
     if a:
         if a.get("timer") is not None:
             a["timer"].cancel()
-        notice_ask.close_quietly(a["ask_id"], a["row"], why)
+        notice_ask.close_quietly(a["ask_id"], a["row"], why=why)
 
 
 def _lapse(key: str) -> None:
     """Unanswered `ASK_WAIT_S` after it sounded: closed unsaid, what it stopped back."""
     if key in _asking and key not in _after_turn:
-        close(key, "unanswered: what sounded came back")
+        close(key, "no_answer")
         owed._back(key)
 
 
@@ -80,5 +80,5 @@ def turn_over() -> None:
     """The manager is free again: what waited for the turn to end comes back."""
     for key in list(_after_turn):
         _after_turn.discard(key)
-        close(key, "the turn ended: what sounded came back")
+        close(key, "turn_ended")
         owed._back(key)
