@@ -78,10 +78,11 @@ def test_every_shipped_app_declares_what_the_repo_can_prove(wid):
     m = json.loads((ENGINE / "widgets" / wid / "manifest.json").read_text(encoding="utf-8"))
     assert m.get("owner") == "Zaelar"
     assert m.get("licence") == "SUL-1.0", "the engine's LICENSE.md covers every shipped widget"
+    uses = m.get("uses", [])
     if wid in _FAMILY:
-        assert m.get("uses") == [f"connector:{_FAMILY[wid]}"]
-    else:                                                  # no connector: at most the hosts it fetches
-        assert all(u.startswith("net:") for u in m.get("uses", []))
+        assert [u for u in uses if u.startswith("connector:")] == [f"connector:{_FAMILY[wid]}"]
+    # beyond its connector: the hosts it fetches and the engine packages a SHIPPED data.py imports
+    assert all(u.startswith(("net:", "engine:", "connector:")) for u in uses)
     for lang in ("en", "es"):
         ui = json.loads((ENGINE / f"i18n/genesis/{lang}/ui.json").read_text(encoding="utf-8"))
         assert ui.get(f"widgets.{wid}.about"), f"widgets.{wid}.about is missing in {lang}"

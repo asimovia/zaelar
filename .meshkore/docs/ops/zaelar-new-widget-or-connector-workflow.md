@@ -161,11 +161,11 @@ them produce an empty surface or an invisible capability.
 |---|---|---|
 | 1 | `connectors/registry.py` → add `_<family>()` **and put it in `descriptors()`** | the connector does not exist for ⚙ or for anyone |
 | 2 | `server/__init__.py` → import + **the `routers` list** | the control plane answers 404 and it looks like a network bug |
-| 3 | `widgets/registry.py::_BUILTINS` | the widget is marked "yours" instead of "built-in" |
+| 3 | the widget's folder under `widgets/` (the built-in root) | the widget is marked "yours" instead of "built-in" |
 | 4 | `ConfigPanel.js` → the connector card **and the `fams` list** | the cards exist and NOBODY renders them |
 | 5 | `frontend/app/services/api.js` | the panel's button has nobody to call |
 | 6 | `i18n/genesis/en/ui.json` **and** `es.json` | `t()` returns the KEY, which is truthy: `config.cx.fam_files` shows up on screen |
-| 7 | `widgets/validator.py::_STDLIB_EXEMPT` if `data.py` imports a connector | `make test-widgets` red for everybody |
+| 7 | `engine:<module>` in the manifest's `uses` for every engine package `data.py` imports | `make test-widgets` red for everybody |
 | 8 | `tests/run_testmap.py` | the tests exist and **nobody runs them** |
 | 9 | `connectors/catalog/<id>.json` with `state: "built"` | the connector does not show up in capability search, and if it was `planned` it keeps being offered as pending |
 | 10 | `ChatWall.js::CONN_FAMILY_ORDER` if the FAMILY is new | the family falls into the "alphabetical at the end" drawer and the connector is painted under Infrastructure |
@@ -248,8 +248,9 @@ The rule, then:
    `<img onerror=…>` is a legal name on every provider.
 4. **Widgets do not talk to each other.** Return the data and let the BRAIN decide. Never import another widget
    from yours.
-5. **`data.py` is stdlib.** If your widget IS a connector and there is no stdlib equivalent, it goes into the
-   curated `_STDLIB_EXEMPT` list **with its reason written down**, and keeps the import DEFERRED inside the
+5. **`data.py` is stdlib.** If your widget IS a connector and there is no stdlib equivalent, its manifest
+   declares each engine package it imports (`engine:connectors`, `engine:i18n` … in `uses`, read only for a shipped
+   folder), and keeps the import DEFERRED inside the
    functions so that importing the module — and therefore the catalog, and therefore every prompt — does not pay
    for `httpx`.
 6. **Each widget writes only under `widgets/_data/<its-id>/`.** Never outside.
@@ -431,9 +432,9 @@ WIDGET
 [ ] widget.js: no fetch · no innerHTML · textContent · classes with their own prefix · theme via --hb-*
 
 WIRING  (the 16 points of §4, one by one)
-[ ] connector registry + descriptors()   [ ] server routers      [ ] _BUILTINS
+[ ] connector registry + descriptors()   [ ] server routers      [ ] folder under widgets/
 [ ] ConfigPanel card + fams              [ ] api.js              [ ] i18n en+es
-[ ] _STDLIB_EXEMPT if relevant           [ ] run_testmap.py
+[ ] engine:<module> in uses              [ ] run_testmap.py
 [ ] catalog/<id>.json state:"built", id == id of the live row
 [ ] CONN_FAMILY_ORDER + chat.connFamily.<fam> in both bundles (if the family is new)
 [ ] nucleo/self/catalogs.py (the STATE, not just the verb)   [ ] credentials/README.md

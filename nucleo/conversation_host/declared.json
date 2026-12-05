@@ -362,7 +362,7 @@
    "act": "errand.stop", "done_when": {"door": "task", "reads": "the task row the cancel door re-reads"},
    "door": "task",
    "op": "stop",
-   "about": "stop a task by its #number in OPEN — the one HE names, by its number or by what it does («stop the expenses one» is the task whose title is about that, also while another task waits on a question) — only when he asks to stop THAT task (hiding or closing a sheet is not stopping it) — or all of them (all)",
+   "about": "stop a task by its #number in OPEN — the one HE names, by its number or by what it does — only when he asks to stop THAT task (hiding or closing a sheet is not stopping it) — or all of them (all)",
    "schema": {
     "type": "object",
     "required": [
@@ -750,7 +750,7 @@
    "act": "errand.answer", "done_when": {"started": "his words are handed to the task: it reads them and tells him how it ends"},
    "door": "task",
    "op": "say",
-   "about": "his words to an open task, by its #number in OPEN — several numbers when they are for several (#3 #5), or all for every task that waits on a question («yes to all») — or to one that ENDED, by the #number OPEN or TIMELINE gives it, ONLY when he asks for it again or confirms it (that brings the same task back with what it kept; a question about how it ended you answer yourself from TIMELINE and it reopens nothing) — only when they are about what that task DOES: they answer its question, authorize or refuse it, give or change a fact of it. You only hand them over: the task reads them, asks him what it needs and tells him how it ended. A remark about you, a question about how it is going, a greeting or something new are NOT for it; a «stop» that names what ANOTHER task does is stop_task of that other one, never words for the one that waits. In doubt, do not use this: answer him yourself",
+   "about": "his words to an open task, by its #number in OPEN — several numbers when they are for several (#3 #5), or all for every task that waits on a question («yes to all») — or to one that ENDED, by the #number OPEN or TIMELINE gives it, ONLY when he asks for it again or confirms it (that brings the same task back with what it kept; a question about how it ended you answer yourself from TIMELINE and it reopens nothing) — only when they are about what that task DOES: they answer its question, authorize or refuse it, give or change a fact of it. You only hand them over: the task reads them, asks him what it needs and tells him how it ended. A remark about you, a question about how it is going, a greeting or something new are NOT for it. In doubt, do not use this: answer him yourself",
    "schema": {
     "type": "object",
     "required": [

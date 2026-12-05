@@ -18,7 +18,7 @@
   "owner": "Zaelar",
   "created": "2026-09-02",
   "licence": "SUL-1.0",
-  "uses": ["connector:archivos"],
+  "uses": ["connector:archivos", "engine:connectors", "engine:i18n"],
   "title": "Archivos",
   "description": "Un gestor de archivos de verdad con DOS secciones: tu BIBLIOTECA propia (vídeo, audio, documentos, imágenes, descargas) con carpetas, renombrar/copiar/borrar y abrir con doble clic —y tus nubes conectadas (Google Drive, OneDrive)—; y TORRENTS: el catálogo de lo que se puede bajar por la red, lo que se está descargando y lo que ya está como semilla.",
   "whenToUse": "HIS files (library or cloud) and TORRENTS: find something to download («torrents of…», «a magnet for…»), download it, see downloads and seeds. BORDER: a torrent search ALWAYS goes here (torrent_search), never to `search`/`results` nor a worker; written text → `documento`; another site → `search`.",

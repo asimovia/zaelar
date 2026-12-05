@@ -286,7 +286,7 @@ def record_end_state(uid: str, wid: str, action: str, payload: dict | None, said
               if _own_row(wid, ref) is not None else done_when or spec.render(wid, action, payload))
         if not dw:
             return
-        e = spec.open(dw, text=said, source="send", widget=wid, action=action, task_id=uid)
+        e = spec.open(dw, text=said, source="send", widget=wid, action=action, task_id=uid, replaceable=False)
         if e is not None:
             from nucleo.workers.exit_risk import act_identity
             e["act"] = act_identity(wid, action, payload)    # THIS act — another one may share its clause

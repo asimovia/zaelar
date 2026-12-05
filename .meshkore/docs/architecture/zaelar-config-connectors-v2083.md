@@ -33,7 +33,7 @@ agent's store and is managed from the tab.
   `POST /api/connectors/architect/connect|disconnect` (set/revoke the token). Messaging, Spotify and MeshKore
   reuse their own endpoints (`/api/messaging/{p}/connect|disconnect`, `/api/spotify/*`,
   `/api/meshkore/stage|connect|disconnect`).
-- **Widget origin:** `widgets/registry.py::origin_of` → `builtin` (the curated `_BUILTINS` set) | `user`. An
+- **Widget origin:** `widgets/registry.py::origin_of` → `builtin` (a folder under the built-in root, `widgets/paths.shipped`) | `user`. An
   explicit `origin` in the manifest wins; the **generator stamps `origin:"user"`** on everything it creates.
   Propagated to `registry()`/`project_state()` → `GET /widgets/registry` + `state.widget_registry`.
 
@@ -47,9 +47,9 @@ agent's store and is managed from the tab.
 
 ## Built-in vs user widgets
 
-The built-in set is the curated `_BUILTINS` in `widgets/registry.py` (agenda, clock, timer, search, results,
-browser, messaging, music, YouTube and the other core widgets). Everything else — anything the generator creates
-— is the user's.
+The built-in set is every folder under the built-in root (`widgets/paths.shipped`: agenda, clock, timer, search,
+results, browser, messaging, music, YouTube and the other core widgets) — the folder, never a list of ids nor a
+manifest field. Everything else — anything a build creates — is the user's.
 
 ## Extension points
 

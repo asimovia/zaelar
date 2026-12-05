@@ -36,6 +36,24 @@ from nucleo import workspace as _workspace
 BUILTIN_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
+def shipped() -> dict[str, dict]:
+    """`{id: manifest}` of the widgets shipped with the engine — the folders under `BUILTIN_ROOT` itself. The folder is
+    the trust anchor: what a shipped manifest declares (`template`, `offers`, `engine:<module>` in `uses`) is read only
+    here, so a generated widget that writes the same field grants itself nothing."""
+    import json
+    out = {}
+    for wid in sorted(os.listdir(BUILTIN_ROOT)):
+        path = os.path.join(BUILTIN_ROOT, wid, "manifest.json")
+        if not wid.startswith((".", "_")) and os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    man = json.load(fh)
+            except (OSError, ValueError):        # unreadable: shipped, declaring nothing
+                man = {}
+            out[wid] = man if isinstance(man, dict) else {}
+    return out
+
+
 def generated_root() -> str:
     """Where a NEWLY generated (or forked) widget's code goes. Resolved per call, not at import: the
     workspace is an env knob and a test (or a sandbox boot) may set it after this module is imported.

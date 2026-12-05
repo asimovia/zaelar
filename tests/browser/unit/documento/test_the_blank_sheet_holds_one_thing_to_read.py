@@ -87,7 +87,7 @@ def test_the_line_that_routes_to_this_sheet_arrives_whole():
 
 def test_the_sheet_ships_with_the_agent():
     from widgets import registry
-    assert "documento" in registry._BUILTINS, "a shipped widget that is not in _BUILTINS reads as user-created"
+    assert registry.origin_of({"id": "documento"}) == "builtin", "a shipped widget reads as user-created"
 
 
 def test_a_recipe_lands_whole_and_the_brain_can_read_it_back(data):

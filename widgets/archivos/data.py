@@ -25,7 +25,7 @@ refused with `library/formats.py::refusal()` and a download link.
 
 ## Reaching `connectors`/`library`
 
-`archivos` is on the validator's `_STDLIB_EXEMPT` list (a cloud token refresh has no stdlib equivalent). The cloud
+`archivos` declares the engine packages it imports in its manifest (`engine:<module>` in `uses`: a cloud token refresh has no stdlib equivalent). The cloud
 import stays DEFERRED (module import must not pay for `httpx`); `library.*` is also reached lazily.
 """
 from __future__ import annotations

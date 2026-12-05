@@ -38,62 +38,37 @@ def _keyword_collisions(wid: str, keywords: list) -> dict:
 
 
 # stdlib-only is the contract for GENERATED widgets (an LLM-authored data.py must never reach into `connectors/`:
-# that's the isolation invariant AGENTS.md/CLAUDE.md rely on). The exceptions are hand-built, human-reviewed
-# widgets whose whole job IS a connector, and each one is here because there is no stdlib equivalent of what it
-# needs — never because it was convenient. This allowlist is a set of hardcoded ids, never a manifest field,
-# precisely so a generated widget can't grant itself the exemption.
-#
-#   · `musica`   — real playback control has to call connectors.music/connectors.spotify (see its data.py header).
-#   · `agenda`   — V2-540 put the calendar connectors in its header; `calendars()` READS the real connector
-#                  inventory instead of declaring a state, so the day one is registered it lights up with
-#                  nothing else to change. (This entry is a FIX: V2-540 shipped the import without it, which
-#                  left `make test-widgets` red for everyone and made the next widget's own failure
-#                  indistinguishable from it.)
-#   · `archivos` — V2-557. The cloud drive lives behind an OAuth token that is refreshed in the credential
-#                  store; there is no stdlib way to reach somebody's Drive. The import stays DEFERRED inside
-#                  the functions that need it, so module import — and therefore the catalog, and therefore
-#                  every prompt that lists widgets — never pays for `httpx` or the credential store.
-#   · `results`  — V2-601 T-10. The errand SHEET is an engine surface, not a generated widget: its audit
-#                  trail goes through `voice.observer.emit` (the single log funnel — a parallel one would be
-#                  the real violation) and the SUMMARY tab's audit ids come from `observability.identity`
-#                  IN the payload, because widget.js may not fetch. Both imports deferred + fail-open.
-#                  Until this entry existed the harness sat permanently red on `results`, under which a NEW
-#                  violation in any widget was invisible — the exemption is what makes the gate mean something.
-_STDLIB_EXEMPT = {"musica", "agenda", "archivos", "fotos", "youtube", "results",
-                   # V2-611: the email signature lives in `config/connectors.py` — the SAME store the
-                   # connect wizard already writes account credentials to — and reading the effective
-                   # signature for view_data needs `connectors.email.config`, lazily, exactly like
-                   # `youtube`'s own `_svc()` reaches its connector.
-                   "mensajeria",
-                   # V2-637 → V2-764: the torrent client's surface now lives INSIDE `archivos`
-                   # (already exempt above), deferred so the catalog never imports libtorrent.
-                   # V2-644: a report errand binds this sheet to its task, and the Proceso view is derived
-                   # per read from `nucleo.dispatch.task_progress` — deferred + fail-open, the same seam
-                   # `results` already has for its live view.
-                   "documento"}
+# that's the isolation invariant AGENTS.md/CLAUDE.md rely on). A SHIPPED widget whose job needs the engine (a
+# connector, the language packs, the task progress, the log funnel) declares each package it imports in its own
+# manifest (`engine:<module>` in `uses`), and that is read only for a folder under the built-in root
+# (`paths.is_repo_source`): the folder is the trust anchor, so a generated widget that writes the same field grants
+# itself nothing. Imports stay DEFERRED inside the functions that need them, so the catalog never pays for them.
 
 
-def _scan_data_py(src: str, wid: str = "") -> str | None:
+def _imports_allowed(man: dict | None, folder: str) -> set[str]:
+    """The non-stdlib packages this widget's data.py may import: `widgets`, plus what a shipped manifest declares."""
+    from widgets import access
+    return {"widgets"} | (access.engine_modules(man) if folder and paths.is_repo_source(folder) else set())
+
+
+def _scan_data_py(src: str, allowed: set[str] | frozenset = frozenset({"widgets"})) -> str | None:
     import ast
     import sys
     try:
         tree = ast.parse(src)
     except Exception as e:
         return f"data.py does not parse: {e}"
-    if wid not in _STDLIB_EXEMPT:
-        stdlib = getattr(sys, "stdlib_module_names", set())
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for a in node.names:
-                    top = a.name.split(".")[0]
-                    if top not in stdlib and top != "widgets":
-                        return f"data.py imports non-stdlib '{top}' (data.py must be stdlib-only)"
-            elif isinstance(node, ast.ImportFrom):
-                if node.level and node.level > 0:
-                    continue                               # relative import (from .. import store) is allowed
-                top = (node.module or "").split(".")[0]
-                if top and top not in stdlib and top != "widgets":
-                    return f"data.py imports non-stdlib '{top}' (data.py must be stdlib-only)"
+    stdlib = getattr(sys, "stdlib_module_names", set())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            tops = [a.name.split(".")[0] for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level:     # a relative import (from .. import store) is allowed
+            tops = [(node.module or "").split(".")[0]]
+        else:
+            continue
+        for top in tops:
+            if top and top not in stdlib and top not in allowed:
+                return f"data.py imports non-stdlib '{top}' (data.py must be stdlib-only)"
     for rx in _validator_actions._SECRET_RX:
         if rx.search(src):
             return "data.py contains a hardcoded secret/credential"
@@ -130,7 +105,7 @@ def _stamp(man: dict, d: str, wid: str, stamp_origin: bool) -> None:
 
     Folder name is authoritative. `origin:"user"` is stamped ONLY when the caller is the generator, i.e. when
     this widget was JUST created by the operator (V2-083) — that is what the Config Widgets tab reads for its
-    "built-in"/"yours" badge, and built-ins resolve through the curated `registry._BUILTINS` list instead.
+    "built-in"/"yours" badge, and built-ins are read off their folder (`paths.shipped`) instead.
 
     ⚠️ `stamp_origin` exists because this same validator is ALSO the contract check `make test-widgets` runs over
     the WHOLE catalog, and there the stamp is plain wrong: measured 2026-08-28, one harness run relabelled 15
@@ -168,7 +143,7 @@ def _static_rest(man: dict, d: str, wid: str) -> str | None:
     data_src = ""
     if os.path.isfile(dp):
         data_src = open(dp, encoding="utf-8").read()
-        data_bad = _scan_data_py(data_src, wid)          # stdlib-only + no hardcoded secrets
+        data_bad = _scan_data_py(data_src, _imports_allowed(man, d))   # stdlib-only + no hardcoded secrets
         if data_bad:
             return data_bad
         sync_bad = _validator_actions._validate_actions_sync(man, data_src, d)  # declared actions <-> apply_action must match (V2-025)

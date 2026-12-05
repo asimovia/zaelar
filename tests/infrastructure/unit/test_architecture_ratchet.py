@@ -2227,3 +2227,11 @@ _TOTAL_MAX -= 1124   # measured
 # The install door tells the screens: one `widget/installed` event with the revision now in the catalog
 # (`install._tell_the_screens`), so a screen drops the module and the catalog entry it cached.
 _TOTAL_MAX += 7    # measured: the event and its docstring
+# INI-083 system 4: what is a widget's is declared by it — a shipped manifest's `template`, `offers` and `engine:<module>`
+# (its folder the anchor, `paths.shipped`), no list of ids — and the verdict reads a `receipt` any end state declares
+# (`spec.receipt_owed`, for any row) and `replaceable` on the end state (`spec.held_by_its_act`), not a playbook's name.
+_PACKAGE_CEILINGS["nucleo/circuit"] += 26
+_PACKAGE_CEILINGS["nucleo/workers"] += 8
+_PACKAGE_CEILINGS["nucleo/cli"] -= 12
+_PACKAGE_CEILINGS["widgets"] -= 22
+_TOTAL_MAX -= 4    # measured: the readers in their owners, the id lists and the cut-from-his-words id gone

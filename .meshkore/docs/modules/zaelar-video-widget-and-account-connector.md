@@ -101,7 +101,7 @@ server_api.py  /api/video/{status,connect,callback,disconnect} — credentials a
                settings panel; no widget payload ever carries one
 ```
 
-`data.py` is in `_STDLIB_EXEMPT` with DEFERRED imports (the catalog pays module import on every prompt).
+`data.py` imports the engine packages its manifest declares (`engine:i18n`, `engine:search`), DEFERRED (the catalog pays module import on every prompt).
 `view_data` is connector-free: platform rows are CACHED in the widget's store (`platforms` +
 `platforms_stale` computed from age — the archivos `needs_refresh` pattern); the card asks for one
 `sync_platforms` when stale (local file reads, no provider network).

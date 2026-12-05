@@ -61,7 +61,7 @@ def test_cluster_registro_widget_is_gone():
     creates/deletes. If someone recreates it, this test will flag it."""
     from widgets import runtime, registry
     assert runtime.get("cluster-registro") is None
-    assert "cluster-registro" not in registry._BUILTINS
+    assert "cluster-registro" not in __import__("widgets.paths", fromlist=["x"]).shipped()
 
 
 def test_native_clusters_surface_owns_its_confirm():

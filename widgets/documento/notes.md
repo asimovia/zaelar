@@ -26,7 +26,7 @@
 - **V2-644 (2026-09-09) — the sheet becomes a REPORT surface.** A sixth errand surface (`informe`) binds this
   widget to a task at commission time (`nucleo/docsheet.py` → `begin_task`/`retitle_task`/`finish_task`; never
   worker actions). While the errand runs, `view_data().process` is DERIVED per read from
-  `dispatch.task_progress` (the results sheet's live-view pattern; `documento` joined `_STDLIB_EXEMPT` for
+  `dispatch.task_progress` (the results sheet's live-view pattern; `documento` declares `engine:` in its manifest for
   that deferred import); at finish the narrative is persisted. The card grows Proceso|Documento tabs only
   when a process exists — the plain V2-549 recipe renders unchanged. The document itself is PAPER now: a
   white page (fixed light palette scoped to `.hbd-sheet`) on the desk, whatever the host theme — the

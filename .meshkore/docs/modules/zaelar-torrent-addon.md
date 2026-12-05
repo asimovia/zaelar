@@ -110,7 +110,7 @@ machine that shipped without the wheel — there the whole feature is off, not b
 
 - `widget.js` never touches the network — the `<video>` loads its own `src` through the browser's own media
   pipeline, pointed at our loopback route.
-- `data.py` reaches its connector (in `_STDLIB_EXEMPT`, deferred import) — it IS a connector surface, like
+- `data.py` reaches its connector (`engine:connectors` in its manifest's `uses`, deferred import) — it IS a connector surface, like
   `archivos`/`youtube`/`fotos`.
 - The voice transports intent, never a credential — this connector needs none.
 

@@ -15,6 +15,8 @@ from __future__ import annotations
 import asyncio
 import os
 
+from widgets.acceptance import RECEIPT
+
 
 def drafts_of(rec) -> str:
     """Where this task's drafts live — under the ROW's folder, so a relay of the task finds them."""
@@ -32,7 +34,7 @@ def _draft_folder(rec, raw: str) -> tuple[str, str]:
 
 
 #: The task artefact slot with what the install door last put in the catalog for this row: widget, revision, when.
-RECEIPT_SLOT = "installed"
+RECEIPT_SLOT = RECEIPT
 
 
 def installed_by(uid: str) -> dict:
@@ -46,22 +48,6 @@ def installed_by(uid: str) -> dict:
         return {}
 
 
-def owes_its_install(rec) -> str:
-    """Why this row's build is NOT done, or "": a row that builds a widget is done only once the install door put a
-    cut of THAT widget in the catalog for it, after the row began. The criteria of the widget he already had are met
-    before a change starts — they say nothing of this task. The reason is a FACT for the model (the `unmet` ending's
-    shortfall, CRIT-CT18 «unmet: what is missing»), never a line he hears: his words are the composer's."""
-    from nucleo.circuit import spec
-    from nucleo.dispatch import confirm
-    uid = str(getattr(rec, "uid", "") or "")
-    wid = str(confirm.started_with(uid).get(confirm.WIDGET) or "") if uid else ""
-    if not wid:
-        return ""
-    got, born = installed_by(uid), float((spec.of_task(uid) or {}).get("born") or 0)
-    return "" if got.get("widget") == wid and float(got.get("at") or 0) >= born else (
-        f"the widget «{wid}» is not installed: the install door holds no cut of it from this task")
-
-
 def _its_widget(rec, asked: str) -> tuple[str, str]:
     """(the id this task's draft takes, why it is refused). One row builds one widget: the one it was born with when
     he has it or its draft is taken; a new one is NAMED by its first draft, and the row's end state follows the name."""
@@ -70,9 +56,9 @@ def _its_widget(rec, asked: str) -> tuple[str, str]:
     uid = str(getattr(rec, "uid", "") or "")
     born = str(confirm.started_with(uid).get(confirm.WIDGET) or "")
     wid = generator_folders.safe_id(asked)
-    if not born or not wid or wid == born:
+    if not wid or wid == born:                     # born with no id: its first draft names it, and binds its end below
         return wid or asked, ""
-    if paths.dir_for(born) or os.path.isdir(os.path.join(drafts_of(rec), born)):
+    if born and (paths.dir_for(born) or os.path.isdir(os.path.join(drafts_of(rec), born))):
         return "", f"this task builds «{born}»: take its draft (`draft {born}`), never one of «{wid}»"
     if paths.dir_for(wid) or confirm.building(wid):
         return "", f"«{wid}» is a widget he already has, or one being built: give the new one another name"

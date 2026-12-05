@@ -1,5 +1,6 @@
 {
   "id": "markets",
+  "template": true,
   "uses": ["net:query1.finance.yahoo.com", "net:query2.finance.yahoo.com"],
   "icon": "icon.svg",
   "screens": "shared",

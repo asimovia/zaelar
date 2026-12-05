@@ -84,8 +84,13 @@ of its ending. The manager keeps the conversation; the row is what both read.
  message he repeats is a new one — save that the card's queue, the last step every send shares, never takes the
  same words or files to the same chat twice inside its own window (`outbound.queue._same`, `prefs.same_send_s`: the
  second order answers with the first one's ref; what he types himself is his to repeat) —, unreadable means no prior check. The end its exit door writes with the REAL call
- (`send_receipt.record_end_state`) is the row's and wins (`spec.held_by_its_act`): neither the end inferred at birth nor
- the worker's declared goal replaces it; with its question open, his words reach that task by `task_say(#n)`, never a
+ (`send_receipt.record_end_state`), like a playbook's own end, declares itself held (`replaceable: false`) and wins
+ (`spec.held_by_its_act`): neither the end inferred at birth nor the worker's declared goal replaces it. An end state may
+ also declare a RECEIPT its row needs (`receipt: <slot>` — a build's install): the verdict reads it for ANY row
+ (`spec.receipt_owed`, written after the row began), and such a row is judged by that end alone, never as a search
+ (`breadth._built`). What a SHIPPED widget declares — `template`, the data it `offers`, the `engine:<module>` its data.py
+ imports — is read only off its folder (`widgets/paths.shipped`), never a list of ids; a new widget's row is born with no
+ id cut from his words, and its first draft names it; with its question open, his words reach that task by `task_say(#n)`, never a
  second task; only an act that leaves rides as `first_act`. Every
  other action runs at the manager: `FAST`, or `confirm` → his yes on its row (C13). A message is one of these tasks
  (CRIT-T2b). An act that leaves has ONE consent door: it declares no `confirm` and carries no friction of its own (no guess from

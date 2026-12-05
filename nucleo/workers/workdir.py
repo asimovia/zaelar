@@ -113,8 +113,8 @@ def env_for_task(env: dict | None = None) -> dict:
     return {"PYTHONPATH": (_ENGINE_ROOT + os.pathsep + prev) if prev else _ENGINE_ROOT}
 
 
-def builds_widget(kind: str, context: dict | None) -> str:
-    """The widget this task builds, or '' (`playbook.builds_widget`): it works on a draft in its row's folder, so it
+def builds_widget(kind: str, context: dict | None) -> bool:
+    """Does this task build a widget (`playbook.builds_widget`)? It works on a draft in its row's folder, so it
     holds a pen there — and only there (`dev_worker_guard.jail_writes`)."""
     from nucleo.workers.prompts import playbook
     return playbook.builds_widget(kind, context)

@@ -1,5 +1,6 @@
 {
   "id": "documento",
+  "uses": ["engine:library"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {

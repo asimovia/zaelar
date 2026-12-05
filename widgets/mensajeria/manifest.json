@@ -1,5 +1,6 @@
 {
   "id": "mensajeria",
+  "offers": ["messages.read"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {

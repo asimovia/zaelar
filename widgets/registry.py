@@ -19,25 +19,15 @@ import os
 
 from . import runtime, system_surfaces
 
-# Widgets shipped BY DEFAULT with the agent (OSS distribution) — the rest are considered user-created (V2-083).
-# Curated, manually editable list (generator's `_STDLIB_EXEMPT` pattern: a hardcoded id, never a manifest field a
-# generated widget could grant itself). An explicit manifest `origin` overrides this list (the generator stamps
-# `origin:"user"` on what it creates). Anything not here and without origin = "user".
-# V2-086: `cluster-registro` left this list when the widget was retired — the NETWORK is a NATIVE surface ("Clusters"
-# tab in ChatWall), not a user widget: it is system infrastructure, not something the operator creates.
-_BUILTINS = {"agenda", "clock", "timer", "search", "results", "navegador", "mensajeria", "musica", "youtube",
-             "imagenes", "contactos", "documento", "archivos", "fotos", "markets", "map",
-             "activity", "cycling"}
-# V2-764: `torrent` left this list — the download client is the Torrents SECTION of `archivos` now.
-
 
 def origin_of(w: dict) -> str:
-    """`builtin` (shipped) | `user` (created by the user). Explicit manifest `origin` wins; otherwise the curated
-    `_BUILTINS` list; default `user`."""
+    """`builtin` (shipped: its folder is under the built-in root, `paths.shipped`) | `user` (created by the user).
+    Explicit manifest `origin` wins; default `user`."""
     o = str(w.get("origin") or "").strip().lower()
     if o in ("builtin", "user"):
         return o
-    return "builtin" if str(w.get("id") or "") in _BUILTINS else "user"
+    from . import paths
+    return "builtin" if str(w.get("id") or "") in paths.shipped() else "user"
 
 
 def _norm_aliases(seq) -> list[str]:
