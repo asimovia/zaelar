@@ -55,7 +55,7 @@ def _its_widget(rec, asked: str) -> tuple[str, str]:
     from widgets import generator_folders, paths
     uid = str(getattr(rec, "uid", "") or "")
     born = str(confirm.started_with(uid).get(confirm.WIDGET) or "")
-    wid = generator_folders.safe_id(asked)
+    wid = generator_folders.safe_id(asked) or (generator_folders.of_row(uid) if str(asked or "").strip() else "")
     if not wid or wid == born:                     # born with no id: its first draft names it, and binds its end below
         return wid or asked, ""
     if born and (paths.dir_for(born) or os.path.isdir(os.path.join(drafts_of(rec), born))):

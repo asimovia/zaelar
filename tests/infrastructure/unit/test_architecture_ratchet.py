@@ -2235,3 +2235,7 @@ _PACKAGE_CEILINGS["nucleo/workers"] += 8
 _PACKAGE_CEILINGS["nucleo/cli"] -= 12
 _PACKAGE_CEILINGS["widgets"] -= 22
 _TOTAL_MAX -= 4    # measured: the readers in their owners, the id lists and the cut-from-his-words id gone
+
+# A widget's id comes whole out of a name in any script (`generator_folders.safe_id` transliterates; a script that
+# does not come out Latin takes its row's id, `of_row`) — it cut «navegación» to `navegaci-n`.
+_TOTAL_MAX += 8   # measured

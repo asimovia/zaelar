@@ -85,6 +85,18 @@ def test_a_row_born_with_no_id_is_named_and_bound_by_its_first_draft(row):
     assert row.slot[confirm.WIDGET] == "gastos-de-casa" and row.rec.done_when == end and row.spec["done_when"] == end
 
 
+@pytest.mark.parametrize("name, wid", [("Navegación del niño", "navegacion-del-nino"),      # es
+                                       ("Météo à Genève", "meteo-a-geneve"),                 # fr
+                                       ("Straße und Öffnungszeiten", "strasse-und-offnungszeiten"),   # de
+                                       ("天气预报", "widget-r-5"), ("Погода", "widget-r-5"), ("الطقس", "widget-r-5"),
+                                       ("Café 東京", "widget-r-5")])   # never a cut of a mixed name
+def test_a_new_widgets_id_comes_whole_out_of_a_name_in_any_script(row, name, wid):
+    """A Latin name is transliterated, never cut at its accents; a name in another script takes its row's id."""
+    row.slot[confirm.WIDGET] = ""
+    assert row.draft(name)["result"]["widget"] == wid and row.slot[confirm.WIDGET] == wid
+    assert row.rec.done_when == acceptance.done_when(wid)
+
+
 def test_once_its_draft_is_taken_the_row_builds_that_widget_and_no_other(row):
     assert row.draft("keep-my-expenses")["ok"] is True          # the handle it was born with also stands
     refused = row.draft("my-expenses")
