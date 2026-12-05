@@ -104,7 +104,8 @@ class Database:
             pass
         self.vec_available = _try_load_vec(self.conn)
         self.fts_available = _has_fts5(self.conn)
-        self._readers: dict[int, sqlite3.Connection | None] = {}   # one read-only connection per event-loop thread
+        # one read-only connection per event-loop thread, each with its own lock: `close` waits for a read in flight
+        self._readers: dict[int, tuple[sqlite3.Connection, threading.Lock] | None] = {}
         self._migrate()
 
     # ── the event loop's read-only connection ────────────────────────────────────────────────────────────
@@ -121,22 +122,24 @@ class Database:
             logger.warning(f"memory db: no read-only connection for the event loop ({e!r}); it reads the shared one")
             return None
 
-    def _reader(self, sql: str) -> sqlite3.Connection | None:
+    def _reader(self, sql: str) -> tuple[sqlite3.Connection, threading.Lock] | None:
         """The calling thread's read-only connection, when `sql` is a SELECT, the thread runs an event loop and it
         holds no transaction of its own on the shared connection; else None (the shared connection, under the lock)."""
         if asyncio._get_running_loop() is None or self._lock.held_by_me() or sql.lstrip()[:6].upper() != "SELECT":
             return None
         tid = threading.get_ident()
         if tid not in self._readers:
-            self._readers[tid] = self._open_reader()
+            conn = self._open_reader()
+            self._readers[tid] = (conn, threading.Lock()) if conn is not None else None
         return self._readers[tid]
 
     def _read(self, sql: str, params, one: bool):
-        conn = self._reader(sql)
-        if conn is not None:
+        reader = self._reader(sql)
+        if reader is not None:
             try:
-                cur = conn.execute(sql, params)
-                return cur.fetchone() if one else cur.fetchall()
+                with reader[1]:
+                    cur = reader[0].execute(sql, params)
+                    return cur.fetchone() if one else cur.fetchall()
             except sqlite3.Error as e:      # refused there (a function that writes, a table it cannot see): ask the shared one
                 logger.debug(f"memory db: read-only connection refused a read ({e!r}); reading the shared one")
         with self._lock:
@@ -297,10 +300,11 @@ class Database:
 
     def close(self):
         with self._lock:
-            readers, self._readers = [c for c in self._readers.values() if c is not None], {}
-            for conn in readers:
+            readers, self._readers = [r for r in self._readers.values() if r is not None], {}
+            for conn, in_use in readers:
                 try:
-                    conn.close()
+                    with in_use:            # never under a read of its thread: sqlite crashes the process there
+                        conn.close()
                 except Exception as e:  # noqa: BLE001
                     logger.debug(f"memory db: a read-only connection did not close ({e!r})")
             try:

@@ -82,6 +82,7 @@ def test_only_a_select_on_a_loop_thread_takes_the_read_only_connection(db):
     async def main():
         reader = db._reader("  select v FROM probe")
         assert reader is not None and reader is db._reader("SELECT 1")          # one per loop thread, reused
+        reader = reader[0]
         assert db._reader("PRAGMA user_version") is None and db._reader("INSERT INTO probe (v) VALUES ('x')") is None
         with pytest.raises(Exception):
             reader.execute("INSERT INTO probe (v) VALUES ('never')")            # it cannot write
@@ -95,12 +96,40 @@ def test_only_a_select_on_a_loop_thread_takes_the_read_only_connection(db):
         reader.execute("SELECT 1")                             # closed with the database
 
 
+def test_the_database_closes_a_loops_connection_only_between_its_reads(db):
+    """A thread that says something later (a notice told out of turn) reads on its own loop while another thread closes
+    the database (a reset, a test's teardown): closing that connection under its read crashed the process in SQLite
+    (measured 2/10). `close` waits for the read in flight; a read after it gets a Python error, never a crash.
+    Disarm: close without the reader's lock → `close` returns while the read is still on it."""
+    got, in_read, go_on = {}, threading.Event(), threading.Event()
+
+    def a_loop_thread():
+        async def main():
+            conn, in_use = db._reader("SELECT 1")
+            with in_use:                                       # a read in flight on this thread's connection
+                in_read.set()
+                go_on.wait(2)
+                got["rows"] = conn.execute("SELECT v FROM probe").fetchall()
+        asyncio.run(main())
+    t = threading.Thread(target=a_loop_thread, daemon=True)
+    t.start()
+    in_read.wait(2)
+    closer = threading.Thread(target=memdb.reset_db, daemon=True)
+    closer.start()
+    closer.join(0.3)
+    assert closer.is_alive(), "the database closed a connection while its thread was reading on it"
+    go_on.set()
+    t.join(2)
+    closer.join(2)
+    assert not closer.is_alive() and [r[0] for r in got["rows"]] == ["committed"]
+
+
 def test_a_read_the_read_only_connection_refuses_is_answered_by_the_shared_one(db, monkeypatch):
     class Refuses:
         def execute(self, *a):
             raise memdb.sqlite3.OperationalError("no such module: vec0")
 
-    monkeypatch.setattr(db, "_reader", lambda sql: Refuses())
+    monkeypatch.setattr(db, "_reader", lambda sql: (Refuses(), threading.Lock()))
     assert db.query_one("SELECT COUNT(*) c FROM probe")["c"] == 1
 
 
