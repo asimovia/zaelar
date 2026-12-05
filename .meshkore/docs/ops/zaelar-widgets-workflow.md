@@ -35,7 +35,7 @@ If the answer is yes to any of these, run the full workflow:
   which conditions.
 - The storage model (`widgets/store.py`) — on-disk format, location, migration.
 - The refresh mechanism (`frontend/app/widgets/desktop.js`, `frontend/app/services/sse.js`).
-- The generator's validation gate (`widgets/generator.py`).
+- The validation gate (`widgets/validator.py`, run by `widgets/check`).
 - The home of the system's public documentation (the public diagram `/technology/widgets`, outside this repo — a
   MANUAL step that no workflow syncs on its own; update it only when the change matters to an outside reader, not
   for every internal detail — plus `widgets/AGENTS.md`, `zaelar-modules.md §Widgets` and the one-page spec
@@ -50,7 +50,7 @@ document is needed.
 | You touched | Also update |
 |---|---|
 | A new tag or a syntax change (`tag_protocol.py`) | `widgets/brief.py` (`TAG_PROTOCOL`) · `nucleo/conversation_host/prefix.py` if the conversation manager must know it or be blocked from it · `zaelar-modules.md §Widgets` · public diagram (`/technology`, outside this repo, + its `.ts`, only for a change that matters to an outside reader) |
-| A new `manifest.json` field (e.g. `actions`, `safe`, `kind`) | `widgets/AGENTS.md` (the contract for hand editors) · `widgets/generator.py` → `_CONTRACT`/`_CREATE_PROMPT`/`_MODIFY_PROMPT` (the contract for the code agent) · `widgets/brief.py` if the brain must read it |
+| A new `manifest.json` field (e.g. `actions`, `safe`, `kind`) | `widgets/AGENTS.md` (the contract for hand editors) · `widgets/brief.py` if the brain must read it |
 | The storage model (`widgets/store.py`) | a **lazy, automatic** migration, never a manual script nor data loss (same pattern as the `_v` schema migration) · `widgets/AGENTS.md` · the generator's `_CONTRACT` · doc + diagram |
 | Brain↔widget governance (who mutates what) | `nucleo/conversation_host/acts*.py` + `declared.json` (dispatch + the declaration of the acts `start_task`/`set_rule`) · `nucleo/dispatch/` (Brain Workers) · `nucleo/conversation_host/prefix.py` · `widgets/brief.py` · doc + diagram |
 | The refresh mechanism (SSE/poll) | `desktop.js` · `sse.js` · `widgets/AGENTS.md` (the "no polling" rule) · doc + diagram |
@@ -123,8 +123,7 @@ specifically:
   (**`nucleo/conversation_host/prefix.py`**). The live persona/instructions are not an external file: they are
   composed on every run from `memory/` + `nucleo/conversation_host/prefix.py`/`memory_read.py`, so there is no
   personal copy to touch here.
-- If the contract the code agent (Claude Code) sees changes: **`widgets/AGENTS.md`** + **`widgets/generator.py`**
-  (`_CONTRACT`/`_CREATE_PROMPT`/`_MODIFY_PROMPT`).
+- If the contract the code agent (Claude Code) sees changes: **`widgets/AGENTS.md`**.
 
 ## 4. Test — not just code review
 

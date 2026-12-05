@@ -30,7 +30,7 @@ status: current
   cloud model of its row in `config/models.default.json` (`triage`).
   Cloud model routing does not need it. Ollama is a system service, not a pip package.
 - **Node ≥ 18 + Claude Code CLI** (`npm i -g @anthropic-ai/claude-code`, authenticated) — used by the on-demand
-  widget generator (`widgets/generator.py`) AND the Brain Workers' code-agent tier (`nucleo/agentes/`, `nucleo/workers/`, `claude -p`).
+  Brain Workers' code-agent tier (`nucleo/agentes/`, `nucleo/workers/`, `claude -p`).
   zaelar auto-discovers `claude` on PATH/nvm/homebrew. (Codex is an alternative code-agent adapter.)
 - **Playwright Chromium** (only for the `navegador` widget) — `python -m playwright install chromium`.
 

@@ -44,15 +44,6 @@ def _snapshot_escalations() -> list[dict]:
         return []
 
 
-def _snapshot_widget_jobs() -> list[dict]:
-    try:
-        from widgets import generator_folders
-        jobs = generator_folders._jobs_read()   # read-only peek at the in-flight generation journal
-        return [{"widget": wid, "kind": (j or {}).get("kind")} for wid, j in (jobs or {}).items()]
-    except Exception:
-        return []
-
-
 def abandon_work(*, source: str = "reset") -> dict:
     """KILL all background work and CLEAR the markers saying «we are doing X» — the core shared by the Reset
     button and the VOICE command («Zaelar, para todo lo que estamos haciendo y quédate tranquilo»).
@@ -72,8 +63,7 @@ def abandon_work(*, source: str = "reset") -> dict:
     ts = time.strftime("%Y-%m-%d %H:%M")
     nav = _snapshot_navegador()
     esc = _snapshot_escalations()
-    jobs = _snapshot_widget_jobs()
-    frozen_n = len(nav) + len(esc) + len(jobs)
+    frozen_n = len(nav) + len(esc)
 
     killed = {"navegador": 0, "escaladas": 0, "workers": 0, "notas": 0, "ledger": 0, "widgets_en_blanco": 0,
               "task_slots": 0}
@@ -107,7 +97,7 @@ def abandon_work(*, source: str = "reset") -> dict:
         from memory import api as memory
         memory.set_state({"trabajo_interrumpido": {}, "activity": [], "sessions": []})
         killed["task_slots"] = memory.clear_slot_prefix("task.")
-        resumen = f"navegador {len(nav)} · escaladas {len(esc)} · widgets {len(jobs)}"
+        resumen = f"navegador {len(nav)} · escaladas {len(esc)}"
         memory.write(
             f"[PARADO] El operador mandó parar y DESCARTAR todo el trabajo en curso ({resumen}, {ts}, vía "
             f"{source}). No queda NADA pendiente de reanudar: no retomes, no continúes y no digas que sigues "
@@ -124,7 +114,7 @@ def abandon_work(*, source: str = "reset") -> dict:
         logger.warning(f"abandon_work: limpiar las marcas falló: {e}")
     logger.info(f"abandon_work({source}): matados {killed} · descartados {frozen_n} en curso")
     return {"frozen": frozen_n, "killed": killed, "when": ts, "source": source,
-            "discarded": {"navegador": nav, "escaladas": esc, "widgets_en_curso": jobs}}
+            "discarded": {"navegador": nav, "escaladas": esc}}
 
 
 def abandon_work_soon(*, source: str) -> None:

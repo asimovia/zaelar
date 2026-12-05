@@ -1,21 +1,16 @@
 """V2-877 #2 — a shutdown is not a cancellation: a worker the HOST stops leaves its place the way a crash does.
 
-Measured 2026-11-11 in the sandbox (ES, «hazme una app que me diga la hora en Tokio»): a clean stop (SIGTERM — the same
-`should_exit` path as the idle stop's exit) mid-build emitted `worker.cancelled reason=shutdown`, the row settled
-`cancelled` (terminal), the generator's not-ran branch discarded the folder and ended the journal entry, so the boot's
-`resume_interrupted_generations` read an empty journal, nothing resumed, and the chat box's reopen said «Nothing was
-kept to open». Only HIS cancel ends a task; the host stopping is declared data (`workers/ended.SHUTDOWN`), read by the
-session's ending (`session_finish.interrupted`) and by the generator's keep-or-discard.
+A clean stop mid-task (SIGTERM — the same `should_exit` path as the idle stop's exit) used to emit
+`worker.cancelled reason=shutdown` and settle the row `cancelled` (terminal): nothing resumed, and the chat box's
+reopen said «Nothing was kept to open». Only HIS cancel ends a task; the host stopping is declared data
+(`workers/ended.SHUTDOWN`), read by the session's ending (`session_finish.interrupted`).
 
-These drive a REAL `WorkerSession` over the REAL generator backend and `generate_widget`; only the headless agent is
-a double that runs until it is killed.
+These drive a REAL `WorkerSession` over a backend that runs until it is stopped.
 """
 from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
-import os
 import time
 
 import pytest
@@ -35,66 +30,56 @@ def world(tmp_path, monkeypatch):
     mememb.reset()
     memdb.reset_db()
     memdb.get_db()
-    from widgets import generator, generator_folders, paths
-    gen_root = tmp_path / "widgets"
-    gen_root.mkdir()
-    monkeypatch.setattr(paths, "generated_root", lambda: str(gen_root))
-    monkeypatch.setattr(paths, "roots", lambda: [str(gen_root)])
-    monkeypatch.setattr(generator_folders, "JOBS_FILE", str(tmp_path / "_jobs.json"))
-
-    class _Proc:                                         # what `kill()` terminates, registered as the real one is
-        alive = True
-
-        def poll(self):
-            return None if self.alive else -15
-
-        def terminate(self):
-            self.alive = False
-
-        kill = terminate
-
-        def wait(self, timeout=None):
-            return -15
-
-    def _agent(prompt, token="", *, target):            # the headless agent: writes, then runs until it is killed
-        proc = _Proc()
-        with generator._PROCS_LOCK:
-            generator._PROCS[str(token)] = proc
-        with open(os.path.join(target, "manifest.json"), "w") as f:
-            f.write('{"id": "half')                          # half-written, as a killed agent leaves it
-        deadline = time.time() + 10
-        while proc.alive and time.time() < deadline:
-            time.sleep(0.01)
-        with generator._PROCS_LOCK:
-            generator._PROCS.pop(str(token), None)
-        return False, "generation cancelled"
-    monkeypatch.setattr(generator, "_run_agent", _agent)
-    from nucleo.agentes import code as _code
-    monkeypatch.setattr(_code, "widget_action", lambda req: ("create", ""))
     now = int(time.time())
     ts.task_put({"id": "c9-1", "goal": SPEC, "title": "Tokyo", "kind": "code", "state": "running",
                  "created_at": now, "started_at": now})
-    yield {"row": "c9-1", "root": gen_root, "jobs": tmp_path / "_jobs.json"}
+    yield {"row": "c9-1"}
     memdb.reset_db()
     mememb.reset()
 
 
+class _RunsUntilStopped:
+    """A worker backend that works until it is stopped."""
+    name, stop_reason, native_session_id = "claude_code", "", ""
+
+    def __init__(self):
+        self._q: asyncio.Queue = asyncio.Queue()
+        self.alive = False
+
+    async def start(self, prompt, *, spec):
+        self.alive = True
+
+    async def send(self, text):
+        pass
+
+    async def events(self):
+        while True:
+            ev = await self._q.get()
+            yield ev
+            if ev.type == "done":
+                return
+
+    async def stop(self, *, grace: float = 3.0):
+        from nucleo.workers.base import WorkerEvent
+        self.alive = False
+        await self._q.put(WorkerEvent(task_id="g9", type="done", data={}, backend=self.name))
+
+
 def _build_then_stop(monkeypatch, reason: str):
-    """A real session builds; the host (or he) stops it mid-build; the dispatcher closes its row."""
+    """A real session works; the host (or he) stops it midway; the dispatcher closes its row."""
     from nucleo import dispatch
     from nucleo.circuit import ledger
-    from nucleo.workers.providers.generator import GeneratorBackend
     from nucleo.workers import ended
     from nucleo.workers.session import SessionRecord, WorkerSession
-    from widgets import generator
     rec = SessionRecord(task_id="g9", goal=SPEC, kind="code", uid="c9-1")
     monkeypatch.setitem(dispatch._SESSIONS, "g9", rec)
     spec = type("S", (), {"model": "", "kind": "code", "task_id": "g9", "env": {"ZAELAR_TASK_REQUEST": SPEC}})()
-    s = WorkerSession(GeneratorBackend(), spec, rec)
+    backend = _RunsUntilStopped()
+    s = WorkerSession(backend, spec, rec)
 
     async def _go():
         run = asyncio.create_task(s.run(SPEC))
-        await until(lambda: "g9" in generator._PROCS, "the headless agent to be running", timeout_s=5)
+        await until(lambda: backend.alive, "the worker to be running", timeout_s=5)
         await asyncio.sleep(0.05)
         if reason == ended.SHUTDOWN:                         # the lifespan's ORDERLY shutdown: the real door
             from nucleo.dispatch import control
@@ -123,32 +108,11 @@ def test_a_host_stop_leaves_a_row_that_resumes_by_id(world, monkeypatch):
     assert [r["id"] for r in due] == [world["row"]], "the pulse resumes it by id, as after a crash"
 
 
-def test_a_host_stop_keeps_the_build_and_its_journal(world, monkeypatch):
-    from nucleo.workers import ended
-    _build_then_stop(monkeypatch, ended.SHUTDOWN)
-    jobs = json.loads(world["jobs"].read_text())
-    (wid, job), = jobs.items()
-    assert job["interrupted"] is True and job["payload"]["row"] == world["row"] and job["payload"]["spec"] == SPEC
-    assert (world["root"] / wid).is_dir(), "the partial folder is kept for the resume"
-
-
-def test_his_cancel_still_ends_it_and_discards_the_build(world, monkeypatch):
-    """The disarm's mirror: HIS stop is an ending — row cancelled, folder and journal gone, exactly as before."""
+def test_his_cancel_still_ends_it(world, monkeypatch):
+    """The disarm's mirror: HIS stop is an ending — the row is cancelled, exactly as before."""
     from nucleo.workers import ended
     rec = _build_then_stop(monkeypatch, ended.OPERATOR)
     assert rec.status == "cancelled" and ts.task_get(world["row"])["state"] == "cancelled"
-    assert json.loads(world["jobs"].read_text() or "{}") == {}
-    assert not any(world["root"].iterdir())
-
-
-def test_the_resumed_build_rebuilds_its_half_written_folder_clean(world, monkeypatch):
-    from nucleo.workers import ended
-    from widgets import generator
-    _build_then_stop(monkeypatch, ended.SHUTDOWN)
-    monkeypatch.setattr(generator, "_run_agent", lambda prompt, token="", *, target: (True, ""))
-    monkeypatch.setattr(generator, "_validate", lambda wid, stamp_origin=False: (True, ""))
-    res = generator.generate_widget(SPEC, token="g10", row=world["row"])
-    assert res["ok"] and not res.get("existed"), "a kept half-build is never mistaken for a finished card"
 
 
 def test_reopening_it_says_it_was_interrupted_never_that_nothing_was_kept(world, monkeypatch):

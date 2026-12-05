@@ -13,8 +13,7 @@ _BEAT_SECS = float(os.getenv("ZAELAR_TASK_BEAT_SECS", "15") or 15)
 # V2-776 D2 — a worker that has not reported ITSELF (`hbnote`) for this long is told to. The stream shows it
 # is alive; only its own report says WHERE it is, and «encourage it in the prompt» measured as optional.
 _REPORT_SECS = float(os.getenv("ZAELAR_WORKER_REPORT_SECS", "90") or 90)
-#: Backends that can run `hbnote`. The widget generator is a one-shot CLI with file tools only: it cannot
-#: report, and nudging it would be a message nobody reads.
+#: Backends that can run `hbnote`.
 _REPORTING_BACKENDS = frozenset({"claude_code", "codex", "grok_build"})
 #: What the pulse injects. Worker-facing prompt text, in the language of the worker prompts.
 REPORT_DEMAND = ("INFORME DE ESTADO OBLIGATORIO: llevas un rato sin decir dónde estás. Ahora mismo, antes de "

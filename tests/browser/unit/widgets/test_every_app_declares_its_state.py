@@ -2,7 +2,7 @@
 
 Until step 6 a manifest with no `state` meant «not migrated yet»; with every shipped app declaring one, a missing
 block is a defect: the gate (`validator._validate`, what the generator runs on everything it builds or changes) refuses
-it with a sentence that says what to declare; the contract the code agent reads (`generator._CONTRACT`, in the create
+it with a sentence that says what to declare; the contract the code agent reads (`widgets/AGENTS.md`, in the create
 AND the modify prompt), `widgets/AGENTS.md` and the new-widget checklist teach order · report · facts, `static` with its
 reason, `by: "host"`, and never `adopt` on a shared app; an app on disk that predates the rule (his own, never
 rewritten without asking) is named LOUD when the catalogue loads it, never skipped in silence. Disarms (named in the
@@ -58,13 +58,9 @@ def test_the_gate_passes_the_smallest_declared_app(tmp_path, monkeypatch):
 
 
 def test_the_code_agent_and_the_docs_are_taught_state():
-    from widgets import generator
-    c = generator._CONTRACT
-    assert "\n- WHAT DOES ITS FACE SHOW? (REQUIRED" in c and c in generator._CREATE_PROMPT and c in generator._MODIFY_PROMPT
-    prompt = generator._CREATE_PROMPT.format(wid="x", spec="s", folder="f")
-    for word in ('"order"', '"report"', '"facts"', '"static"', '"by": "host"', '"adopt"', "ctx.state(", "applied: true"):
-        assert word in prompt, f"the agent is not told {word}"
     agents = (WIDGETS / "AGENTS.md").read_text(encoding="utf-8")
+    for word in ('"order"', '"report"', '"facts"', '"static"', '"by": "host"', '"adopt"', "ctx.state(", "applied: true"):
+        assert word in agents, f"the agent is not told {word}"
     assert '**Declare `"state"` in `manifest.json`**' in agents and '"static"' in agents and '"by": "host"' in agents
     flow = (ENGINE / ".meshkore/docs/ops/zaelar-new-widget-or-connector-workflow.md").read_text(encoding="utf-8")
     assert '`"state"` declared (V2-884' in flow

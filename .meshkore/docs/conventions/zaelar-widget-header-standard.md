@@ -125,7 +125,7 @@ and `tips(scroller)` from the same module draws ONE `.hb-tipbox` inside the cont
 and clipped by it — so a header never shows a tooltip of the content. (A control's own `title` in the bar — the
 plug's word — is the control's label and stays.)
 
-**Enforced:** the generator's template teaches it (`widgets/generator.py`, `widgets/AGENTS.md`) and the validation
+**Enforced:** the contract teaches it (`widgets/AGENTS.md`) and the validation
 gate (`widgets/validator_js.py`) REJECTS a widget whose class named `…bar` declares `flex-wrap:wrap`. Rendered tests:
 `tests/browser/unit/widgets/test_a_bar_is_one_line_then_rows_then_a_menu.py` (the kit) and
 `tests/browser/unit/agenda/test_the_agenda_band_takes_its_steps.py` (the agenda at the three widths, the tooltip).

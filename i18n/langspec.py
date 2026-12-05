@@ -117,8 +117,6 @@ class LangSpec:
     answer_yes: str = ""
     answer_no: str = ""
     # …and what he asked for while a widget was being built is applied to it afterwards (three-tasks, 2026-10-11).
-    widget_changes_applied: str = ""
-    widget_changes_not_applied: str = ("")
     # his words on a live errand's progress note go to its worker: say what happens next (search-buy-watch, 2026-10-14)
     errand_relayed_next: str = ("")
     # V2-757 — TOUCHING A CARD OF HIS IS ASKED FIRST. Measured live (session f84f91ef, 2026-09-23): with

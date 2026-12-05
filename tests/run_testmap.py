@@ -1902,11 +1902,7 @@ DOMAINS: list[dict] = [
             # sin mapear hasta el 2026-08-21 (V2-158 otra vez): todo `widget.js` del catálogo tiene que PARSEAR
             "tests/browser/unit/widgets/test_widget_js_parses.py",
             "tests/browser/unit/widgets/test_lifecycle_confirm.py", "tests/browser/unit/widgets/test_actions.py", "tests/browser/unit/widgets/test_refs.py",
-            "tests/browser/unit/widgets/test_generator_sync.py", "tests/browser/unit/widgets/test_background.py",
-            # V2-601 T-04 (2026-09-05): el generador corre CONFINADO — cwd de scratch (sin CLAUDE.md encima: el
-            # de repo-raíz embarcaba el CLAUDE.md PRIVADO del workspace al proveedor externo en cada generación)
-            # + write-jail mecánico (el PreToolUse del dev worker, reutilizado) que rehúsa arrancar sin cárcel.
-            "tests/browser/unit/widgets/test_generator_runs_confined.py",
+            "tests/browser/unit/widgets/test_background.py",
             # V2-242: una píldora escrita por un cron de widget no es un hecho sobre la persona. Los lectores
             # separan «hechos del operador» de «píldoras de fondo» POR LA FORMA DE LA CLAVE, y nada impedía que
             # un tick escribiera `operator.location` — ni que una nota sin slot cayera bajo «LO QUE SABES DEL
@@ -2699,10 +2695,6 @@ DOMAINS: list[dict] = [
                                  "nada que preparar (V2-732)",
             "ch": UNIT, "paths": [
                 "tests/browser/e2e/onboarding/test_the_language_picker_has_no_words_of_ours.py"]},
-        {"id": "4.161", "title": "El contrato del generador no contradice a su puerta, y una puerta en rojo "
-                                 "recibe UNA reparación antes de tirar tres minutos",
-            "ch": UNIT, "paths": [
-                "tests/browser/unit/widgets/test_the_generator_contract_never_contradicts_its_gate.py"]},
         {"id": "4.159", "title": "Una búsqueda no pide permiso, una acción de VISTA nunca es irreversible, la "
                                  "pregunta no recita la prosa del modelo, y su nombre se lee donde cae un "
                                  "cambio de nombre",
@@ -3856,9 +3848,6 @@ DOMAINS: list[dict] = [
                                  "with; the monitor refinement beside it still goes out; a reply asking again after a "
                                  "yes is the start line; an escalation onto a parked errand carries its question",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_a_yes_in_a_longer_sentence_launches_the_parked_errand.py"]},
-        {"id": "2.458", "title": "A failure is explained by its real end state — a declined errand is a fact in the state, "
-                                 "the generator's timeout is said (no invented «reset», 2026-10-11)",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_a_failure_is_explained_by_its_real_end_state.py"]},
         {"id": "2.459", "title": "«How's the game?» is the game errand he ordered, live or parked, matched on its given name "
                                  "too (not a sports score, 2026-10-11)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/turn/test_the_game_is_the_errand_he_is_building.py"]},
@@ -3950,8 +3939,6 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/agent_headless/unit/test_network_rows_never_open_a_sheet_for_a_report.py']},
         {"id": "2.554", "title": "A size stated as a MINIMUM («27 al menos», «at least 27 inches», «27+») is a floor at the sheet's door: under it is off, over it stays; a bare price is never a size (three-tasks ES/EN)",
             "ch": UNIT, "paths": ['tests/search/unit/test_a_minimum_size_is_a_floor.py']},
-        {"id": "2.556", "title": 'What he says to a widget build while it runs is applied to the widget once it exists — one modify pass, and the summary says whether it landed («make the jump higher», «add coins» were dropped by a bare `return`)',
-            "ch": UNIT, "paths": ['tests/agent_headless/unit/workers/test_a_message_to_a_widget_build_is_applied.py']},
         {"id": "2.557", "title": 'A criteria change recorded as HIS correction is read at the sheet\'s door like his own words (the 24" rows stayed under «27 al menos» as a change); a title the model wrote is still not his spec',
             "ch": UNIT, "paths": ['tests/browser/unit/results/test_a_criteria_change_is_his_word_at_the_door.py']},
         # three cards and a close by allusion (2026-10-14): «cierra el vídeo … La agenda la miro luego» closed the agenda
@@ -4216,9 +4203,6 @@ DOMAINS: list[dict] = [
         {"id": "2.247", "title": "A date by day and month is read and wins over a weekday beside it — «el viernes 30 de "
                                  "octubre» was the 16th, «queda apuntado para avisarte» scheduled nothing (V2-781 T515)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_date_by_day_and_month_is_read.py"]},
-        {"id": "2.246", "title": "A build errand that mentions deleting its entries builds, and a worker never deletes a "
-                                 "card — «móntame un widget de entrenamientos» deleted the clock (V2-781 T531)",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/agentes/test_a_build_that_mentions_deleting_entries_builds.py"]},
         {"id": "2.243", "title": "The prompt's agenda block carries TODAY and TOMORROW, each under its date — «what's on my plate "
                                  "tomorrow» was answered with today's rows (pass 110 Z1)",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_the_prompt_carries_today_and_tomorrow_by_date.py"]},

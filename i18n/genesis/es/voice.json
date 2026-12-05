@@ -40,8 +40,6 @@
  "irreversible_confirm": "Antes de seguir necesito tu OK: esto puede ser irreversible («{what}»). ¿Confirmas que quieres que lo haga?",
  "answer_yes": "Sí",
  "answer_no": "No",
- "widget_changes_applied": "Y le he aplicado los cambios que me pediste mientras lo hacía.",
- "widget_changes_not_applied": "Los cambios que me pediste mientras lo hacía no los he podido aplicar; pídemelos otra vez y lo modifico.",
  "errand_relayed_next": "Se lo paso a {what}: lo comprueba primero y te cuento lo que encuentre antes de dar ningún paso.",
  "widget_build_confirm": "Si no te he entendido mal, me pides que te CONSTRUYA un widget nuevo («{what}»). Tarda unos minutos y se queda en tu catálogo. ¿Lo hago?",
  "widget_change_confirm": "Si no te he entendido mal, me pides que MODIFIQUE un widget tuyo y deje una versión nueva («{what}»). ¿Lo hago?",

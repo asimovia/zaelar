@@ -1,22 +1,16 @@
-"""A transient rate limit is waited out, a bounded few seconds, before a build is declared dead.
+"""A worker that ends on a transient rate limit is relaunched once, after a bounded jittered wait.
 
-Measured 2026-10-10 20:54 (use case `build-workout-tracker-widget__us`): the widget agent's CLI exited 1 with
-«API Error: Request rejected (429) · [1302][Rate limit reached for requests]» (Z.ai, Anthropic-compatible
-endpoint), seven seconds in. `providers.note_failure` returns no cause for a rate limit — on purpose, a healthy
-tier is not put on cooldown — so the generator's ladder had nothing to relay to and the build died on the first
-blip: worker_health spawned=1, ok=0, errored=1. Only `rate` is retried: quota/credit, a rejected key and a bad
-request fail the same way a second later, and retrying them burns the operator's wait.
+`providers.note_failure` returns no cause for a rate limit — on purpose, a healthy tier is not put on cooldown — so
+the relay had nothing to relay to and the task died on the first blip. Only `rate` is retried: quota/credit, a
+rejected key and a bad request fail the same way a second later, and retrying them burns the operator's wait.
 """
 from __future__ import annotations
 
 import asyncio
-import threading
-import time
 
 import pytest
 
 from nucleo.workers import rate_retry
-from widgets import generator
 
 Z_AI_1302 = "API Error: Request rejected (429) · [1302][Rate limit reached for requests][20261011025437c9]"
 
@@ -47,78 +41,6 @@ def test_the_backoff_is_jittered_exponential_and_bounded():
     assert sum(capped) <= 20.0 and capped[0] == 4.0
     # the shipped schedule fits a voice errand: a couple of retries, well under half a minute of waiting
     assert 1 <= len(rate_retry.delays()) <= 3 and sum(rate_retry.delays()) <= rate_retry.RATE_RETRY_MAX_TOTAL_S <= 30
-
-
-class _Script:
-    """A fake `claude` CLI: each spawn pops the next outcome (an error text, or None for success)."""
-
-    def __init__(self, outcomes):
-        self.outcomes = list(outcomes)
-        self.spawned = 0
-        script = self
-
-        class _P:
-            def __init__(self, *a, **k):
-                script.spawned += 1
-                self._err = script.outcomes.pop(0) if script.outcomes else None
-                self.returncode = 1 if self._err else 0
-
-            def communicate(self, input=None, timeout=None):  # noqa: A002
-                if self._err:
-                    return '{"is_error":true,"result":%s}' % __import__("json").dumps(self._err), ""
-                return '{"result":"DONE"}', ""
-
-            def poll(self):
-                return self.returncode
-        self.Popen = _P
-
-
-@pytest.fixture
-def cli(monkeypatch):
-    monkeypatch.setattr(generator, "_find_claude", lambda: "/usr/bin/claude")
-    monkeypatch.setattr(rate_retry, "RATE_RETRY_BASE_S", 0.01)
-    from nucleo.workers import providers
-    monkeypatch.setattr(providers, "note_failure", lambda *a, **k: None)
-
-    def _install(outcomes):
-        s = _Script(outcomes)
-        monkeypatch.setattr(generator.subprocess, "Popen", s.Popen)
-        return s
-    return _install
-
-
-def test_a_build_that_hits_a_rate_limit_is_retried_and_lands(cli, tmp_path):
-    s = cli([Z_AI_1302, Z_AI_1302, None])
-    ran, err = generator._run_agent("build it", "tok-1", target=str(tmp_path))
-    assert ran is True and err == ""
-    assert s.spawned == 3
-
-
-def test_the_retries_are_bounded_and_the_death_keeps_its_class(cli, tmp_path):
-    s = cli([Z_AI_1302] * 10)
-    ran, err = generator._run_agent("build it", "tok-2", target=str(tmp_path))
-    assert ran is False and generator.failure_class(err) == "rate"
-    assert s.spawned == 1 + rate_retry.RATE_RETRIES
-
-
-@pytest.mark.parametrize("text,cls", [("402 Payment Required: insufficient balance", "credit"),
-                                      ("HTTP 401 Unauthorized", "auth"),
-                                      ("TypeError: cannot read the manifest", "ours")])
-def test_credit_auth_and_our_own_bugs_are_not_retried(cli, tmp_path, text, cls):
-    s = cli([text, None, None])
-    ran, err = generator._run_agent("build it", "tok-3", target=str(tmp_path))
-    assert ran is False and generator.failure_class(err) == cls
-    assert s.spawned == 1, f"a {cls} failure was retried"
-
-
-def test_a_stop_during_the_wait_is_honoured(cli, monkeypatch, tmp_path):
-    monkeypatch.setattr(rate_retry, "RATE_RETRY_BASE_S", 2.0)
-    s = cli([Z_AI_1302, None])
-    threading.Timer(0.3, lambda: generator.kill("tok-4")).start()
-    t0 = time.monotonic()
-    ran, err = generator._run_agent("build it", "tok-4", target=str(tmp_path))
-    assert ran is False and err == "generation cancelled"
-    assert s.spawned == 1 and time.monotonic() - t0 < 1.5
 
 
 def _rec(summary, **kw):

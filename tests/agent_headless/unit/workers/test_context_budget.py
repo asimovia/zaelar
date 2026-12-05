@@ -167,17 +167,6 @@ def test_the_handoff_tells_it_not_to_repeat_and_to_deliver_early():
 
 
 # ── 5. the confined workdir — the 85% of the incident ─────────────────────────────────────────────────────────
-def test_research_kinds_get_their_own_directory_and_code_kinds_do_not():
-    """A research worker has no business reading the engine's source or its developer notes; a `code`/`dev` worker's
-    whole job IS the repository."""
-    assert not workdir.needs_repo("web")
-    assert not workdir.needs_repo("research")
-    assert not workdir.needs_repo("generic")
-    assert not workdir.needs_repo("memory")
-    assert workdir.needs_repo("code")
-    assert workdir.needs_repo("dev")
-
-
 def test_the_workdir_is_outside_the_repo_and_carries_no_CLAUDE_md():
     """The entire fix: no CLAUDE.md anywhere above the worker's cwd."""
     engine_root = workdir._ENGINE_ROOT

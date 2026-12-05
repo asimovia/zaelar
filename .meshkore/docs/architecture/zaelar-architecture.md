@@ -189,11 +189,11 @@ the canvas through one door that emits `widget` events (§2).
 └──────────────────────────────────────────────────────────────────────────┘
         │ start_task (a widget to build) → a task of kind `code` (nucleo/dispatch/)
         ▼
-┌── COMPUTE (one atomic Claude Code agent) ────────────────────────────────┐
-│  widgets/generator.py — spawns ONE headless `claude -p` per task:        │
-│  born → does exactly the task → deploys into widgets/<id>/ → exits.       │
-│  File tools only, scoped to zaelar, hard timeout, single-agent lock,     │
-│  output VALIDATED before trusted. No context/queue/history (by design).  │
+┌── COMPUTE (a worker task with the playbook `widget`) ────────────────────┐
+│  The task is born with the widget it builds (`kind: code`, `widget`).    │
+│  Its worker drafts in the row's folder (`cli.widget draft`), runs the    │
+│  check (`widgets/check`) and asks the install door (`widgets/install.py`)│
+│  to put the draft in the catalog. Its pen writes only in that folder.    │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -358,12 +358,12 @@ duplicating. (`generator.generate_widget` also refuses to overwrite an existing 
 
 ## 5. The compute layer — one atomic agent
 
-`widgets/generator.py` is zaelar's single local code agent, learned from (but NOT dependent on) MeshKore's daemon
-runner. Per task it runs `claude -p` (prompt via **stdin** — claude 2.1.x truncates large positional prompts),
-with `--allowedTools "Write Edit Read"` (no Bash), `--permission-mode acceptEdits`, `cwd=zaelar`, a timeout, and
-a process-wide lock so **only one agent runs at a time**. The agent reads the example widgets to learn the
-contract, writes `widgets/<id>/`, and exits. zaelar then `_validate`s (manifest parses + has title/keywords,
-`export function render` present, `data.py` compiles, `__init__.py` exists) before the widget is trusted.
+A widget is built or changed by a worker task like any other, born with the widget it builds (`kind: code` and the
+`widget` datum on its row). That datum picks its playbook (`nucleo/workers/prompts/playbook.py`), its folder (the
+row's) and its end state (the widget's acceptance criteria, all met). The worker takes a draft
+(`python -m nucleo.cli.widget draft <id>`), edits it, runs the check (`widgets/check`: static rules, then the widget
+painted at three sizes) and asks the install door (`widgets/install.py`), which runs the check itself and switches the
+folder in with one rename. One row builds one widget: what he says about it while it builds goes to that row.
 
 **Credentials / auth seam.** There IS a credential store: `.meshkore/credentials/` (gitignored, chmod 600). API
 keys live in `zaelar.env` (loaded by `server/common.py` AFTER `.env` with `override=True` → the store WINS);

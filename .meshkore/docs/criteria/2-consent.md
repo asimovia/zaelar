@@ -122,8 +122,8 @@ One section of the standing rules of the engine. How to read and change a line: 
  either: inside the grace it waits as asked (`reported.unheard`), and the mouth says the short asked line, never
  «it isn't on the widget, so it's not done». — since 2026-11-18 (V2-934) · nodes 2.1810.
 - **CRIT-C4b · A worker never deletes a card.** Deleting is a confirmed act (a question on its row, the UI's Yes/No);
- the first verb of a request names its act, so a build that mentions deleting its own entries builds. — since
- 2026-10-09 · nodes 2.246.
+ a build is the task its row was born as, whatever its request mentions. — since
+ 2026-10-09 · nodes 2.620.
 - **CRIT-C5 · An act that LEAVES runs only when the verdict backs it and its recipient is certain.** A send, a
  forward or a meeting invitation (`external.send`) runs when the verdict does not name another action; unbacked, it
  is DROPPED with a note to the model — never turned into a question, because the next «ok» would answer it. Its

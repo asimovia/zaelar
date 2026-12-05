@@ -1,19 +1,10 @@
-"""V2-776 D4 — a widget build whose agent never ran says WHY, in a class a person can act on.
-
-Measured 2026-09-27 (session 3a9a082c, 12:49 and 15:47): the generator's `claude` exited 1 in three seconds,
-twice. `_run_agent` fell through to «ran», the gate answered «no manifest.json produced», a repair pass was
-spent on nothing, and the CLI's own error — which `--output-format json` writes to STDOUT — was never read.
-The operator heard «No pude crear el widget» and nobody could say whether it was the network, the quota, the
-key or us.
-"""
+"""V2-776 D4 — a task whose agent never ran says WHY, in a class a person can act on: the network, the quota, the
+key, a rate limit, or us."""
 from __future__ import annotations
-
-import asyncio
 
 import pytest
 
 from nucleo.failure_class import classify
-from widgets import generator
 
 
 @pytest.mark.parametrize("text,cls", [
@@ -29,31 +20,3 @@ from widgets import generator
 ])
 def test_every_failure_lands_in_one_actionable_class(text, cls):
     assert classify(text) == cls
-
-
-class _Proc:
-    calls = 0
-
-    def __init__(self, *a, **k):
-        type(self).calls += 1
-        self.returncode = 1
-
-    def communicate(self, input=None, timeout=None):  # noqa: A002
-        return '{"type":"result","is_error":true,"result":"Claude AI usage limit reached|1790520000"}', ""
-
-
-def test_the_worker_session_records_the_class_and_says_it(monkeypatch):
-    """The wiring to the row and to the operator: the backend's result reaches `rec.error_class`."""
-    from nucleo.workers.providers.generator import GeneratorBackend
-    from nucleo.workers.session import SessionRecord, WorkerSession
-    from nucleo.agentes import code as _code
-    monkeypatch.setattr(_code, "widget_action", lambda req: ("create", ""))
-    monkeypatch.setattr(generator, "generate_widget", lambda *a, **k: {
-        "ok": False, "error": "agent failed [credit]: usage limit reached", "error_class": "credit"})
-    rec = SessionRecord(task_id="g1", goal="hazme un widget de contabilidad", kind="code")
-    spec = type("S", (), {"model": "", "kind": "code", "task_id": "g1",
-                          "env": {"ZAELAR_TASK_REQUEST": "hazme un widget de contabilidad"}})()
-    s = WorkerSession(GeneratorBackend(), spec, rec)
-    asyncio.run(asyncio.wait_for(s.run("hazme un widget de contabilidad"), timeout=10))
-    assert rec.error_class == "credit"
-    assert "saldo" in rec.result_summary

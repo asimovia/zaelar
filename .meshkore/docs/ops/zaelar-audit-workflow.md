@@ -149,10 +149,10 @@ and at the end a list of **Findings ordered by severity**.
    self-contained (no CDN/network from JS), style injected once, **`textContent` for untrusted/web data** (look
    for `innerHTML` with brain or transcript data → XSS). In `data.py`: stdlib only, timeouts, no unbounded fetch,
    no secrets.
-5. **`widgets/generator.py`**: atomic `claude -p` agent — prompt over stdin, `--allowedTools "Write Edit Read"`
-   (no Bash), `acceptEdits`, cwd, timeout, process lock, never overwrites an existing id, `_validate` (manifest,
-   `render`, `data.py` compiles, `__init__.py`). Injection risk (id/spec → path traversal), and whether validation
-   is enough (does it check house rules: `innerHTML`/network/non-stdlib imports in the generated output?).
+5. **`widgets/install.py` + `widgets/check`**: the door a built widget enters by — a draft only from the task's own
+   folder, the check run by the door itself (static rules, `_validate`, the widget painted at three sizes), one rename
+   to switch it in. Injection risk (id → path traversal), and whether the check is enough (house rules:
+   `innerHTML`/network/non-stdlib imports in the built output).
 6. **`widgets/server_api.py`**: routes as documented; `wid` normalised at the edge (no traversal). Look for unsafe routes.
 7. **`widgets/store.py`**: isolated JSON per widget, atomic write, with a lock.
 8. **`widgets/runtime.py`**: catalogue auto-discovery through `manifest.json`, mtime cache.

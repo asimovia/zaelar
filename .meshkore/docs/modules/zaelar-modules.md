@@ -309,9 +309,8 @@ MODIFY the CODE** — `start_task` of kind build/change widget: it is built apar
 yes) + `restore_widget`.
 
 **Who writes widget CODE.** No model of the conversation ever writes widget code. The actual code is always written by
-a **separate, local, headless Claude Code CLI** (`claude -p`, spawned by `widgets/generator.py`) — file tools only
-(Write/Edit/Read, no Bash), scoped to the zaelar dir, one agent at a time, hard timeout. `WIDGET_GEN_MODEL` overrides
-the coder model. This is enforced in code, not in the prompt: the manager's acts are declared, building or changing a
+a **worker task** born with the widget it builds: it drafts in its row's folder, and only the install door
+(`widgets/install.py`, behind `widgets/check`) puts a draft in the catalog. This is enforced in code, not in the prompt: the manager's acts are declared, building or changing a
 widget's code is only a task (`start_task` of kind build/change widget), and a widget's declared action runs by the mode it declares.
 
 **Lifecycle & the tag protocol** (parsed in `voice/tag_protocol.py`, stripped from speech; the frontend and the cluster
@@ -411,7 +410,7 @@ ONE of three modes:
 Back-compat: `"safe":true`→FAST, `"safe":false`→FAST (or CONFIRM if the heuristic trips) — it no longer escalates;
 `"safe"` is deprecated, new widgets use `"confirm"`. CREATE/MODIFY the widget's CODE is a task (`start_task` of kind build/change widget). The
 boundary is a JSON declaration the operator/generator controls, not something the model self-asserts — same posture as
-cluster safety. **Validation keeps it honest** (`widgets/generator.py::_validate_actions_sync`): for a passive widget,
+cluster safety. **Validation keeps it honest** (`widgets/validator_actions.py::_validate_actions_sync`): for a passive widget,
 every declared action must have a matching `apply_action` branch and every handled branch must be declared — a
 mismatch (dead entry / invisible action) is REJECTED at the gate, and the `_CONTRACT` tells the coding agent to
 regenerate the `actions` + `usage` in sync on every create/modify. `backed` widgets (`navegador`, `mensajeria`) skip
@@ -426,10 +425,9 @@ query — viable for catalogs of thousands. **Extension point: a semantic tier**
 time and per query at ask time, cosine-ranked, with the manifest catalog remaining the single source of truth and
 the lexical scorer kept as the exact-match fast path and fallback, behind the same API shape (`match/ambiguous/candidates`).
 
-**Generation is async + closes the loop.** Building a widget takes ~1–2 min; the `[[create]]` is fire-and-forget, so
-the brain must NOT claim "done". On completion the generate/modify endpoint records a task matter
-(`nucleo/events/task_event.told`, with a notice key) and the out-of-turn mouth says it once: success (with the exact
-id) or failure (+ a spoken/UI alert). The brain therefore never claims an unfinished build and never references a widget id that didn't build.
+**A build is a task and closes like one.** Building a widget is a worker task: its row carries the widget it
+builds, its end state is the widget's acceptance criteria, and its ending is said once by the out-of-turn mouth like
+any task's. The model never claims an unfinished build: the row says where it is.
 
 **Storage — INDEPENDENT per widget, CODE and DATA in separate directories.** `widgets/store.py`
 gives each widget its own **directory** at `widgets/_data/<id>/` — `state.json` inside it is the primary JSON
@@ -452,10 +450,10 @@ side cross-widget calls; cross-module events go through the `bus/`.)
 - Catalog (`runtime.py`) parses each manifest in its own try/except → a broken manifest is skipped, not fatal.
 - A missing/broken `data.py` → the endpoint returns 404, the server keeps running.
 - `render()`/mount errors are caught in `desktop.js` → that one card closes, the canvas and other widgets live on.
-- **Validation gate** (`generator._validate`): before a widget joins the catalog it must have a valid manifest, a
+- **Validation gate** (`validator._validate`): before a widget joins the catalog it must have a valid manifest, a
   `widget.js` with `export function render`, a `data.py` that compiles **and whose `view_data(q="")` actually runs and
   returns a dict** (runtime smoke-test). A `modify` that fails validation is rolled back to the last working version.
-- **CSS class-collision check** (`generator._scan_widget_js`): rejects a widget whose injected `<style>`
+- **CSS class-collision check** (`validator_js._scan_widget_js`): rejects a widget whose injected `<style>`
   uses a class name ALSO defined as a BARE (unscoped) rule in the app-wide `frontend/app/styles.css` — CSS applies
   both rules to any element with that class regardless of the widget's own wrapper scoping, so the global rule's
   properties (position/display/etc.) silently leak onto the widget's element — e.g. a widget class named like the
