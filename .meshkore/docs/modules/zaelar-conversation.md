@@ -176,8 +176,10 @@ too (`acts_network.py`): a cluster joined after his yes on the Clusters tab's ro
 the manager carries no tool for it and its type is held at the gateway; what the network holds
 is the `network` topic of `read_state`. A listings hunt is a worker's task, whose first resource is the search
 service's listing route. The first-run presentation (once per install,
-language data, `nucleo/self/presentation.py`) rides every run as a PRESENT block while it is owed, and the batch whose
-reply named the agent settles it. A process of his in course or waiting on him is not routed before the model: it sees it in TASKS and answers it with
+language data, `nucleo/self/presentation.py`) is a line the engine owes him, never an order to the model: while it is
+owed the PRESENT block only tells the model that the engine says it right after its reply, and the first answered batch
+hands it once to the ledger of owed lines (`notices`), said through the OWED row (INI-083 H9: told to say it «beside
+whatever else», the model once said it alone and closed his order undone). A process of his in course or waiting on him is not routed before the model: it sees it in TASKS and answers it with
 `task_say`, by the one delivery door (R-3). An errand the model starts carries what it decided — its kind, its consent class, the surface he will look
 at and the declared action it starts with, `start_task`'s arguments whose choices are read from the modules that own
 them — with his words; a widget it orders built is his sure order (C4). Before the model only the Route's first stage acts, the Shortcut (`conversation_host/shortcut.py`, node 13.134):

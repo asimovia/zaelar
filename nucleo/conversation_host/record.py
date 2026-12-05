@@ -34,7 +34,7 @@ def _spent(said: str) -> bool:
 class MemoryRecord:
     def pair(self, account: str, said: str, answered: str, *, ref: str, channel: str = "voice") -> None:
         from memory import api as memory
-        _presented(answered)                    # the introduction is settled by what was SAID, memory or not (T4)
+        _presented()                            # the first answered batch owes the presentation, memory or not (T4)
         if _spent(said):                        # a line that asked to leave no memory: neither its pair nor its words
             return
         # the literal dialogue (prompt composer F4): the turn whole, one row, `dialogue_days` (genome), with a vector
@@ -44,12 +44,11 @@ class MemoryRecord:
         _ingest(said, channel, ref)
 
 
-def _presented(answered: str) -> None:
-    """A reply while the first-run presentation is owed: said for good when it named the agent (V2-929)."""
+def _presented() -> None:
+    """A batch answered while the first-run presentation is owed: it goes to the ledger of owed lines, said right after
+    this reply (V2-929, INI-083 H9)."""
     from nucleo.self import presentation, snapshot
-    name = snapshot.name()
-    if presentation.pending(name):
-        presentation.settle(answered, name)
+    presentation.owe(snapshot.name())
 
 
 def _dialogue_days() -> float:

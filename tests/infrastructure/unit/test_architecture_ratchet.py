@@ -2279,3 +2279,8 @@ _TOTAL_MAX += 38   # measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
 _PACKAGE_CEILINGS["nucleo/request"] += 21
 _TOTAL_MAX += 26   # measured
+# 2026-12-05 INI-083 H9 — the first-run presentation is a line the engine OWES him, never an order to the turn's model:
+# `presentation.owe` hands it once to the ledger of owed lines (said right after the first reply), and its question for
+# his name rides only when his name is unknown; the settle-by-name it replaces and the record's half went.
+_PACKAGE_CEILINGS["nucleo/self"] += 31   # +7: handed over only on the engine's running loop, never a loop of its own
+_TOTAL_MAX += 10
