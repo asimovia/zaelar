@@ -364,6 +364,10 @@ touch, not all of it.
 | security | — | `.meshkore/docs/security/zaelar-security.md` |
 | structure or invariants | — | `.meshkore/docs/ops/zaelar-docs-sync.md` |
 | testing | 7 | `tests/README.md`, then `.meshkore/docs/ops/zaelar-testing.md` |
+| «run the protocol» (restart, verify, version, docs) | — | `.meshkore/docs/ops/zaelar-change-protocol.md` |
+| «audit the system» | — | `.meshkore/docs/ops/zaelar-audit-workflow.md` |
+| «run the alignment review» | — | `.meshkore/docs/ops/zaelar-alignment-review.md` |
+| «run the battery» / the bot test | 7 | `.meshkore/docs/ops/zaelar-testing.md` |
 
 Which piece owns what, what it emits and which flows cross it:
 `.meshkore/docs/architecture/zaelar-architecture-map.json`. Every module, one page:

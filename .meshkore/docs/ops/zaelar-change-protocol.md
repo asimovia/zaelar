@@ -55,8 +55,7 @@ every time, what closing a major change involves.
 - End with the trailers required by `CLAUDE.md`.
 
 ### 6. Push
-- Follow the push policy in `CLAUDE.md` and `cluster.yaml`.
-- Remote: `origin` (github.com:asimovia/zaelar): `git push origin main --tags`.
+- Push the branch and open the pull request; who merges it: `CLAUDE.md` §«Limits».
 
 ---
 

@@ -586,6 +586,11 @@ The latest UI launch intentionally stops only the previous Observatory server an
 unrelated Python/Chromium processes broadly. If the port belongs to a non-Observatory service, the CLI fails rather
 than killing it.
 
+## A privacy test names invented people
+
+A test that proves something personal does not leak names INVENTED people, and asserts the name is absent from the
+WHOLE output, not only from the list it expected (`tests/agent_headless/unit/genome/`).
+
 ## Adding a mapped test or E2E runner
 
 1. Put it under the owning `tests/<suite>/unit|integration|e2e/` directory.
