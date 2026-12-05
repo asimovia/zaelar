@@ -1827,7 +1827,7 @@ _PACKAGE_CEILINGS["voice"] += 13    # 2026-11-30 (a language other than es/en ha
 # 2026-12-01 (INI-042 H2, parts 1 and 3): a refused answer never says its question twice in one turn
 # (`asked_last.told_since_he_began`); a row following its receipt answers `already_approved`; the host acknowledges his
 # yes to a held act with a fixed line (`consent_yes_ack`), never a cover picked by its likeness to his «yes»
-_PACKAGE_CEILINGS["nucleo/circuit"] += 8
+_PACKAGE_CEILINGS["nucleo/circuit"] += 9
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6
 _TOTAL_MAX += 14
 _PACKAGE_CEILINGS["nucleo/input"] += 11     # 2026-11-30 (INI-042 A1, one up-to-date feedback row per thing): `support_note._SENT` remembers every row sent lately and `_same` finds the one a re-worded report is about, so it amends that row (`amends`) instead of opening another
@@ -2154,3 +2154,21 @@ _TOTAL_MAX += 25    # measured
 
 _PACKAGE_CEILINGS["nucleo/circuit"] -= 60   # 2026-12-05 INI-083 A21: a results sheet starts no worker — `reopen.on_criteria` and its brief writer are gone; the sheet says its task ended (`ended_task`) and his word reopens it
 _TOTAL_MAX -= 60  # measured
+
+# The switch of route: a widget is built by a task like any other — born with the widget it builds (`acts_life._build`,
+# and `start_task` of that kind through the same door), the datum kept on its row (`confirm.WIDGET`) so every relaunch
+# builds the same one and a second request reaches that row (`confirm.building`). The registry's builder branch went.
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 33
+_TOTAL_MAX += 27   # measured: what the datum on the row and its two readers took
+
+# A widget's row is a widget's row to its ending: born looking at its widget (`acts_life.born_with`), exempt from the
+# search's judges (`breadth._built`, `surfaces.not_researched`), its new widget named by its first draft and the
+# install door's receipt kept on the row (`worker_api_widget`), read where its ending is told (`open_block._installed`).
+# A build is done only with its own install (`worker_api_widget.owes_its_install`, read by `circuit.verdict_of`), and
+# the door keeps the copy he had before the build, whatever cuts the build installs (`install._switch`).
+_PACKAGE_CEILINGS["nucleo (top)"] += 1
+_PACKAGE_CEILINGS["nucleo/circuit"] += 9
+_PACKAGE_CEILINGS["nucleo/cli"] += 67
+# A request that names two widgets of his alike comes back to be named (`acts_life.name_it`): a tie has no first.
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 22
+_TOTAL_MAX += 125  # measured: the naming, the receipt, its readers, the copy kept and the tie

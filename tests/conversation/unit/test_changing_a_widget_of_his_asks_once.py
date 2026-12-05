@@ -63,13 +63,13 @@ def _door(request: str, context: dict, monkeypatch, tid: str = "d10") -> bool:
     return seen["passed"]
 
 
-def _built(request: str, monkeypatch, verdict: str = asked.REQUESTED) -> dict:
+def _built(request: str, monkeypatch, verdict: str = asked.REQUESTED, **named) -> dict:
     """`build_widget` with his words of this turn = the request, the reader's verdict pinned."""
     monkeypatch.setitem(routing._last, "said", request)
     monkeypatch.setattr(asked, "_ask", lambda system, user: verdict)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or "d10")
-    assert acts_life.run("build", {"request": request}).status == "ok"
+    assert acts_life.run("build", {"request": request, **named}).status == "ok"
     assert len(born) == 1
     return born[0]
 
@@ -90,7 +90,7 @@ def _yes(ask_id: str) -> bool:
 def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, monkeypatch):
     for n, wid in enumerate(_ids()):
         tid, request = f"d10-{lang}-{n}", CHANGE[lang].format(w=wid)
-        ctx = _built(request, monkeypatch, asked.NOT_REQUESTED)
+        ctx = _built(request, monkeypatch, asked.NOT_REQUESTED, widget=wid)     # the call names it: «fotos» names two
         assert not kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "modify", wid
         assert not _door(request, ctx, monkeypatch, tid), f"{wid}: his widget was going to be rewritten unasked"
         waiting = _dconf.parked()

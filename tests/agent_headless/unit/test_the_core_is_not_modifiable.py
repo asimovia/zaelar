@@ -120,11 +120,11 @@ def test_the_tools_and_the_cwd_follow_the_ERRAND_not_its_kind():
     from pathlib import Path
     src = Path(__file__).resolve().parents[3] / "nucleo/dispatch/__init__.py"
     text = re.sub(r"(?m)#.*$", "", _vts.read(src))
-    assert "protected_core.writes_are_confined(kind, req)" in text
-    assert 'if kind == "code" and may_write:' in text, (
-        "Write/Edit los da el encargo, no el nombre del kind")
-    assert "if not (_may_write and workdir.needs_repo(kind)):" in text, (
-        "…y el repositorio entero tampoco se entrega por llamarse `code`")
+    assert "_builds = bool(workdir.builds_widget(kind, task.context))" in text
+    assert "_tools_for(kind, trusted, _builds)" in text and 'if kind == "code" and may_write:' in text, (
+        "Write/Edit los da el DATO del encargo (el widget que construye), no el nombre del kind ni sus palabras")
+    assert "_wd = workdir.for_task(" in text and "needs_repo(kind)" not in text, (
+        "…y ninguna tarea recibe el repositorio como carpeta: la de un widget escribe en la suya")
 
 
 def _gateway(monkeypatch):

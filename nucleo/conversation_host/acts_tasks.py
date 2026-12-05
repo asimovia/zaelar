@@ -24,7 +24,7 @@ def errand_context(args: dict) -> dict:
     """What the model's call decides about an errand, in the context its readers already respect (`request/kind`
     reads `kind_of` and `sure_order` off it): its kind, its consent class, the surface he will look at, the NAME of
     the declared action it starts with, and his words. The model's order IS the decision: carried at full confidence."""
-    from nucleo.conversation_host import routing, turns
+    from nucleo.conversation_host import acts_life, routing, turns
     from nucleo.request import kind as _kind
     said = routing.said()
     ctx: dict = {"origin": "conversation", **({"heard": said, "said": said} if said else {})}
@@ -39,7 +39,7 @@ def errand_context(args: dict) -> dict:
     if wid and act and _worker_may(wid, act):
         # the declared action it starts with, by NAME: never its values — the worker composes them from his words (C16)
         ctx["first_act"] = {"widget": wid, "action": act}
-    return ctx
+    return acts_life.born_with(ctx, args)       # widget work is born with the widget it builds
 
 
 def _worker_may(wid: str, act: str) -> bool:
@@ -67,16 +67,20 @@ def direct_instead(args: dict) -> ToolResult | None:
 
 def _start(args: dict) -> ToolResult:
     from nucleo.acts import errand
-    request = str(args.get("request") or "").strip()
-    if not request:
+    from nucleo.conversation_host import acts_life
+    if not (request := str(args.get("request") or "").strip()):
         return ToolResult("failed", {"reason": "no_request"})
-    if (direct := direct_instead(args)) is not None:
+    if (direct := direct_instead(args) or acts_life.name_it(args)) is not None:     # …or widget work on a tie of his
         return direct
+    from nucleo.dispatch import confirm
+    ctx = errand_context(args)
+    if (row := confirm.building(str(ctx.get("widget") or ""))):     # one row per widget: his words go to that row
+        return _say_one(row, {"text": request})
     # our OFFER — or work HE did not ask for (the bounded reader of his words of this turn, never the model's call:
     # V2-950, a remark started work): parked on its row, asked once, his yes starts it `offered`. Our offer's question
     # is the model's words (no manifest declares an offer, he must recognise it); else the gate's own line.
     from nucleo.conversation_host import routing
-    from nucleo.request import asked, consent_ask
+    from nucleo.request import asked, consent_ask, kind as _kind
     ask = str(args.get("ask") or "").strip()
     from nucleo.switchboard import board
     if not ask and consent_ask.declared_answer(routing.said()) and any(p.get("question") for p in board.open_processes()):
@@ -85,23 +89,19 @@ def _start(args: dict) -> ToolResult:
         return ToolResult("ok", {"no_task": True, "why": "his words this turn are an answer, not an order: hand them "
                                  "to the open task they answer (task_say); nothing new is started"})
     if ask or asked.read(routing.said(), "start_task") != asked.REQUESTED:
-        from nucleo.dispatch import confirm
         q = ask[:200] or confirm.unlicensed_question(request)
-        ask_id = confirm.remember_offer(request, context=errand_context(args), question=q)
+        ask_id = confirm.remember_offer(request, context=ctx, question=q)
         return ToolResult("ok", {"asked": q, "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
     # a class that asks before it starts (money: `errand.asks_first`) is asked HERE, as the line of this turn, tied to
     # its row — never «on it» now and a notice later that he may not hear (his first yes then found no question)
-    ctx = errand_context(args)
     cls = errand.class_of(ctx.get("errand_class"), request)
     if errand.asks_first(cls, confirmed=False, verdict=ctx.get("errand_class")):
         from nucleo import danger
-        from nucleo.dispatch import confirm
         q = danger.confirm_question(request, cls=cls)
         ask_id = confirm.remember_offer(request, context=ctx, question=q, offered=False)
         return ToolResult("ok", {"asked": q, "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
-    from nucleo.request import kind as _kind      # read as his order: a widget's work starts unasked too (C4)
     tid = errand.escalate_to_slowbrain(request, context={**ctx, _kind.SURE: True})
     if not tid:                                    # stopped (⏻): its door says so; the reply never says it is on it
         return ToolResult("rejected", {"reason": STOPPED if _stopped() else "the errand door did not start it"})

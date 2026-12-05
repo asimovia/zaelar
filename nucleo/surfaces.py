@@ -185,6 +185,12 @@ def delivers_pictures(surface: str) -> bool:
     return (surface or "") == IMAGES
 
 
+def not_researched(surface: str) -> bool:
+    """An errand nobody directs as a search: pictures go to their viewer and a widget is BUILT — its end state is its
+    own acceptance criteria, never a number of candidates."""
+    return (surface or "") in (IMAGES, WIDGET)
+
+
 def not_a_sheet(surface: str) -> bool:
     """A surface whose deliverable has its OWN box (a document, the photo viewer): nothing of it goes to `results`."""
     return (surface or "") in (DOC, IMAGES)

@@ -15,6 +15,12 @@ from nucleo.workers.prompts.drawer import _with_interpreter
 from nucleo.workers.prompts.surfaces import worker_language_block
 
 
+def _his(wid: str) -> bool:
+    """A widget he already has: its id stands. A new one is named by its first draft (`worker_api_widget`)."""
+    from widgets import paths
+    return bool(paths.dir_for(wid))
+
+
 def _build_prompt(request: str, context: str, trusted: bool, brief: dict | None = None, *,
                   playbook: str = _playbook.ERRAND, task_context: dict | None = None) -> str:
     """A task that brings its own method (a send, V2-931: `send_errand.brief_block`) reads that instead of the
@@ -27,9 +33,11 @@ def _build_prompt(request: str, context: str, trusted: bool, brief: dict | None 
         return "\n\n".join(p for p in parts if p)
     from nucleo.request import send_errand
     method = send_errand.brief_block(task_context)
+    wid = str((task_context or {}).get("widget") or "") if playbook == _playbook.WIDGET else ""
     stable = [catalog.words("header"),
               method or _playbook.block(playbook, _playbook.done_when(playbook),
                                         results=_playbook.results_contract(brief)),
+              catalog.words("widget_named" if _his(wid) else "widget_new").format(widget=wid) if wid else "",
               catalog.headlines()]
     variable = [worker_language_block(), _today_block(), catalog.said_block()]
     variable.append(catalog.known_lines(request))   # what is KNOWN about this errand: per task, so not on request

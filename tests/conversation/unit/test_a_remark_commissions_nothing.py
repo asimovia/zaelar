@@ -100,7 +100,7 @@ def test_a_widget_is_built_or_changed_unasked_only_on_his_order(started, monkeyp
     for change in (True, False):
         for verdict in [*NOT_HIS, asked.REQUESTED]:
             _reader(monkeypatch, verdict)
-            acts_life._build({"request": f"w_redo {wid}", "change": change})
+            acts_life._build({"request": f"w_redo {wid}", "widget": wid, "change": change})
     assert [_kind.sure_order(c) for c in started] == ([False] * len(NOT_HIS) + [True]) * 2, \
         "only his order read in his words is a sure order; anything else is the start gate's one question"
 

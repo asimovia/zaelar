@@ -51,3 +51,38 @@ def test_a_widget_the_model_orders_built_is_a_sure_order(monkeypatch):
     assert kind.sure_order(born[0]) and not kind.sure_order({kind.KEY: born[0][kind.KEY]})
     assert kind.sure_order(born[1]), "a change he asked for (read so by `request/asked`) is his sure order; else 13.212"
     assert all(c["errand_class"]["choice"] == "none" for c in born), "a card built for him sends nothing: no brief read"
+
+
+def test_a_widget_build_is_a_task_born_with_its_widget_and_one_row_builds_it(monkeypatch):
+    """The build's row carries the widget it builds (`kind: code`, `widget`): the datum its playbook, folder and end
+    state follow. Asked as a task of that kind, it goes through the same door; while a row builds it, his words about
+    it are handed to that row and no second one opens."""
+    from nucleo.acts import errand
+    from nucleo.dispatch import confirm
+    from nucleo.request import kind
+    from nucleo.workers.prompts import playbook
+    monkeypatch.setitem(routing._last, "said", "w_build me a tracker")
+    born, handed = [], []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or 9)
+    monkeypatch.setattr(acts_life, "_one_of_his", lambda request: "")
+    monkeypatch.setattr(confirm, "building", lambda wid: "")
+    acts_life.run("build", {"request": "w_a tracker of my runs", "widget": "Run Tracker"})
+    acts_tasks.run("start", {"request": "w_a tracker of my runs", "kind": kind.BUILD, "widget": "run tracker"})
+    assert [c["widget"] for c in born] == ["run-tracker", "run-tracker"] and all(c["kind"] == "code" for c in born)
+    assert playbook.which(kind="code", context=born[0]) == playbook.WIDGET
+    monkeypatch.setattr(confirm, "building", lambda wid: "errand:7" if wid == "run-tracker" else "")
+    monkeypatch.setattr(acts_tasks, "_say_one", lambda which, args: handed.append((which, args["text"])) or acts.ToolResult("ok", {}))
+    acts_life.run("build", {"request": "w_and add the pace", "widget": "run tracker"})
+    acts_tasks.run("start", {"request": "w_and the heart rate", "kind": kind.BUILD, "widget": "run tracker"})
+    assert handed == [("errand:7", "w_and add the pace"), ("errand:7", "w_and the heart rate")] and len(born) == 2
+    assert "widget" not in acts_tasks.errand_context({"request": "w_my daemon project", "kind": kind.CHANGE}), "not a widget"
+
+
+def test_the_widget_a_row_builds_is_a_fact_of_the_row(monkeypatch):
+    from nucleo.dispatch import confirm
+    kept = {}
+    monkeypatch.setattr(confirm, "confirmed_on_row", lambda uid, by="yes", **k: kept.update(uid=uid, by=by, **k))
+    confirm.passed({"task_uid": "errand:7", "widget": "run-tracker", "offered": True})
+    assert kept == {"uid": "errand:7", "by": "offer", "widget": "run-tracker"}
+    monkeypatch.setattr(confirm, "_slot", lambda uid: {"by": "offer", "widget": "run-tracker", "at": 1.0})
+    assert confirm.started_with("errand:7") == {"widget": "run-tracker"}, "every relaunch of the row builds the same widget"

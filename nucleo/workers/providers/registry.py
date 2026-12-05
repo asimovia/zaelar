@@ -31,27 +31,9 @@ def _provider_for(kind: str) -> str:
     return "claude_code"
 
 
-def _is_widget_task(spec: "WorkerSpec") -> bool:
-    """A `code` task that CREATES/MODIFIES a widget → generator backend (preserves contract+validation,
-    §v3·Q4). Reads the request from spec.env (dispatch puts it there). Architect or another `code` task → generic backend."""
-    if (spec.kind or "") != "code":
-        return False
-    req = (spec.env or {}).get("ZAELAR_TASK_REQUEST") or ""
-    try:
-        from nucleo.agentes import code as _code
-        return bool(_code.is_widget_request(req) or _code._DELETE_RE.search(req)) \
-            and not _code.is_architect_request(req)
-    except Exception:
-        # without the helpers, fall back to a minimal heuristic
-        return "widget" in req.lower() or "tarjeta" in req.lower()
-
-
 def get_backend(spec: "WorkerSpec") -> "WorkerBackend":
-    """Returns a NEW backend instance for `spec` (one per session). Fail-safe to claude_code."""
-    # widget task → unified generator (killable + validated), unless there is an explicit backend override.
-    if not (os.getenv("WORKER_BACKEND") or "").strip() and _is_widget_task(spec):
-        from .generator import GeneratorBackend
-        return GeneratorBackend()
+    """Returns a NEW backend instance for `spec` (one per session). Fail-safe to claude_code. A widget is built by a
+    worker like any other task (the playbook `widget`): no backend of its own, and nothing here reads the request."""
     prov = _provider_for(spec.kind or "generic")
     if prov == "codex":
         # MIXABLE by CAPABILITY, not only by task type (2026-08-12): Codex cannot restrict its tools

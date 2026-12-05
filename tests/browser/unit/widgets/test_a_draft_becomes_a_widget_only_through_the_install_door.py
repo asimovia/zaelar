@@ -116,19 +116,24 @@ def test_a_criterion_about_what_is_painted_is_not_installed_from_a_machine_with_
     assert refused["ok"] is False and "could not be checked" in refused["error"] and paths.dir_for(WID) is None
 
 
-def test_a_change_keeps_the_previous_copy_and_a_draft_taken_before_it_is_refused(task, tmp_path):
+def test_a_change_keeps_the_copy_he_had_before_it_and_a_draft_taken_before_it_is_refused(task, tmp_path):
     first = _do(task, verb="draft", id=WID)["result"]["folder"]
     _fill(first, [_COUNTS])
-    assert _do(task, verb="install", folder=first)["ok"] is True
-    stale = install.draft(WID, str(tmp_path / "other"))["folder"]            # another build takes its draft now
-    _fill(first, [_COUNTS], title="Door zz two")
-    changed = _do(task, verb="install", folder=first)["result"]
-    previous = os.path.join(paths.generated_root(), "_previous", WID, "manifest.json")
-    assert changed["previous_kept"] is True and json.load(open(previous, encoding="utf-8"))["title"] == "Door zz"
-    assert json.load(open(os.path.join(paths.dir_for(WID), "manifest.json"), encoding="utf-8"))["title"] == "Door zz two"
+    assert _do(task, verb="install", folder=first)["result"]["previous_kept"] is False       # new: nothing before it
+    title = lambda *where: json.load(open(os.path.join(*where, "manifest.json"), encoding="utf-8"))["title"]
+    previous = os.path.join(paths.generated_root(), "_previous", WID)
+    change = install.draft(WID, str(tmp_path / "change"))["folder"]          # a later build changes it…
+    stale = install.draft(WID, str(tmp_path / "other"))["folder"]            # …and another takes its draft now
+    _fill(change, [_COUNTS], title="Door zz two")
+    assert install.install(change)["previous_kept"] is True and title(previous) == "Door zz"
+    _fill(change, [_COUNTS], title="Door zz three")                          # the same build installs a second cut:
+    again = install.install(change)                                          # the copy kept is still the one he had
+    assert again["ok"] is True and again["previous_kept"] is True
+    assert title(previous) == "Door zz" and title(paths.dir_for(WID)) == "Door zz three"
     late = install.install(stale)
     assert late["ok"] is False and "changed since this draft was taken" in late["error"]
     assert [w for w, _ in paths.iter_folders() if w.startswith("_")] == []
+    assert os.listdir(os.path.join(paths.generated_root(), "_staging")) == []
 
 
 def test_only_a_draft_of_this_task_reaches_the_door(task, tmp_path):

@@ -103,7 +103,7 @@ def delivered_nothing(rec) -> str:
       · neither was declared, or the sheet cannot be read: an unreadable sheet is never a failure."""
     try:
         from nucleo import surfaces
-        if not bool(getattr(rec, "ok", False)):
+        if not bool(getattr(rec, "ok", False)) or _built(rec):
             return ""
         b = getattr(rec, "breadth", None) or {}
         if b.get("short") and b.get("judged") and b.get("enough") is True:
@@ -119,6 +119,13 @@ def delivered_nothing(rec) -> str:
     except Exception as e:  # noqa: BLE001 — a delivery that cannot be read is judged by its spec, as before
         logger.debug(f"breadth: delivery unreadable: {e!r}")
         return ""
+
+
+def _built(rec) -> bool:
+    """A row that BUILDS (a widget) is judged by its own end state alone — its acceptance criteria: never by a
+    target of candidates nor by rows on a sheet."""
+    from nucleo import surfaces
+    return str(getattr(rec, "surface", "") or "") == surfaces.WIDGET and bool(getattr(rec, "done_when", None))
 
 
 def short(tgt: dict, prog: dict) -> bool:
@@ -183,7 +190,7 @@ async def judge(rec, *, timeout: float = JUDGE_TIMEOUT_S) -> dict | None:
         sheet = str(getattr(rec, "sheet", "") or "")
         brief = brief_of(rec)
         tgt = target(brief)
-        if not tgt or not sheet:
+        if not tgt or not sheet or _built(rec):
             rec.breadth = None      # undeclared: no target of THIS errand, so nothing here may relaunch it (V2-868)
             return None
         prog = progress(sheet, int(getattr(rec, "considered", -1) or -1))

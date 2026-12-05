@@ -257,6 +257,7 @@ def absorb_refinement(task_id: str, text: str) -> str:
 #: id, an answer — reads them here (`confirmed`, `started_with`) instead of asking again or reading his words anew.
 CONFIRMED_SLOT = "confirmed"
 _KEPT = ("errand_kind", "errand_class")
+WIDGET = "widget"      # …and the widget a build's row builds: the datum its playbook, its folder and its end follow
 
 
 def _slot(uid: str) -> dict:
@@ -285,6 +286,7 @@ def passed(context: dict | None) -> None:
     from nucleo.request import kind as _ek
     by = "yes" if ctx.get("confirmed") else "offer" if ctx.get("offered") else "order" if _ek.sure_order(ctx) else ""
     kept = {k: ctx[k] for k in _KEPT if isinstance(ctx.get(k), dict)}
+    kept.update({WIDGET: str(ctx[WIDGET])} if ctx.get(WIDGET) else {})
     if by or kept:
         confirmed_on_row(str(ctx.get("task_uid") or ctx.get("born_uid") or ""), by, **kept)
 
@@ -292,10 +294,21 @@ def passed(context: dict | None) -> None:
 def started_with(uid: str) -> dict:
     """The verdicts row `uid` started with, as a continuation's context carries them; {} when unread."""
     try:
-        return {k: v for k, v in _slot(uid).items() if k in _KEPT}
+        return {k: v for k, v in _slot(uid).items() if k in _KEPT or k == WIDGET}
     except Exception as e:  # noqa: BLE001
         logger.debug(f"started_with: row {uid} unreadable ({e!r})")
         return {}
+
+
+def building(wid: str) -> str:
+    """The open row that builds widget `wid`, or "": one row per widget — what he says about it goes to that row."""
+    try:
+        from nucleo.circuit import ledger
+        rows = ledger.store().tasks_where(states=("pending", "running", "waiting"), visible_only=False)
+        return next((str(r["id"]) for r in rows if wid and _slot(str(r["id"])).get(WIDGET) == wid), "")
+    except Exception as e:  # noqa: BLE001 — unread: the build opens its own row
+        logger.debug(f"building: rows unreadable ({e!r})")
+        return ""
 
 
 def _by(context: dict | None) -> str:

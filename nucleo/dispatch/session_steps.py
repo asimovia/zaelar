@@ -55,16 +55,13 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
         # OWN CWD (incident 2026-08-18): without `cwd` the worker loaded `engine/CLAUDE.md` (76k tokens) per call —
         # 122,833 input tokens before any work, rejected 14 steps later; repo root 167,242 vs scratch dir 25,352
         # (-84.8%). See `workers/workdir.py`. `read_dirs` adds the capture dir (V2-049; defence in depth).
-        _may_write = _ds._d.protected_core.writes_are_confined(kind, req)   # V2-655: el ENCARGO, no el kind
-        _wd = None
-        if not (_may_write and _ds._d.workdir.needs_repo(kind)):
-            # V2-851 §15e — a harness resumes by id but not its cwd: a row that comes back runs where it ran (its
-            _wd = str(resume.get("cwd") or "")       # answer, a restart, the quota back), and no other folder is made
-            if not (_wd and _ds._d.os.path.isdir(_wd)):
-                _wd = _ds._d.workdir.for_task(getattr(rec, "uid", "") or key)   # the ROW's: every round of a task finds its files
-            env.update(_ds._d.workdir.env_for_task(env))
-        _builds = bool(_wd) and bool(_ds._d.workdir.builds_widget(kind, task.context))   # a draft in ITS folder: it writes there
-        _tools, _jail_args = _ds._d.dev_worker_guard.jail_writes(_ds._d._tools_for(kind, trusted, _may_write or _builds), _wd, env, key=key)
+        # V2-851 §15e — a harness resumes by id but not its cwd: a row that comes back runs where it ran (its
+        _wd = str(resume.get("cwd") or "")       # answer, a restart, the quota back), and no other folder is made
+        if not (_wd and _ds._d.os.path.isdir(_wd)):
+            _wd = _ds._d.workdir.for_task(getattr(rec, "uid", "") or key)   # the ROW's: every round of a task finds its files
+        env.update(_ds._d.workdir.env_for_task(env))
+        _builds = bool(_ds._d.workdir.builds_widget(kind, task.context))   # a draft in ITS folder: the one task that writes
+        _tools, _jail_args = _ds._d.dev_worker_guard.jail_writes(_ds._d._tools_for(kind, trusted, _builds), _wd, env, key=key)
         spec = _ds._d.WorkerSpec(kind=kind, model=__import__("nucleo.request.send_errand", fromlist=["x"]).on_claude(task, env) or _ds._d._model_for(kind), tools=_tools,   # V2-778 F4-34 · V2-931: a send runs on Claude itself
                           deny_tools=(not trusted), trusted=trusted, task_id=key,
                           token=_ds._d.rec_token(rec), parent_task_id=rec.parent_task_id, depth=rec.depth,
@@ -79,7 +76,7 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
     brief = None
     _brief_bg: _ds._d.asyncio.Task | None = None
     _composer_down = False
-    if not _dev and not _answered and not _ds._d.surfaces.delivers_pictures(getattr(rec, "surface", "")):   # pictures and a resumed answer skip the research brief
+    if not _dev and not _answered and not _ds._d.surfaces.not_researched(getattr(rec, "surface", "")):   # pictures, a widget build and a resumed answer skip the research brief
         try:
             # V2-301 — the composer (15-30 s reasoning call) ran IN SERIES: the worker sat queued 20-32 s
             # (guitar rounds, 2026-08-24). A short head start keeps instant briefs; past it the worker spawns
