@@ -111,3 +111,14 @@ def test_a_criterions_action_shows_what_it_returned(draft):
                                                        "check": {"action": "add", "payload": {"text": "tea"}}}]}))
     said = "\n".join(check.lines(check.run(str(draft))))
     assert '→ criterion «a note can be added» returned {"ok": true}' in said, said
+
+
+@pytest.mark.parametrize("ends_on", [{}, {"field": "count", "is": "1"}, {"painted": "1"}])
+def test_a_criterions_action_shows_what_it_returned_whatever_the_check_reads_after(draft, ends_on):
+    """A criterion that runs an action says what it returned, whether it ends on the action, a view field or the
+    screen (X1: one that also read a `field` dropped it)."""
+    (draft / "acceptance.json").write_text(json.dumps({"criteria": [{"criterion": "a note can be added",
+                                                       "check": {"action": "add", "payload": {"text": "tea"},
+                                                                 **ends_on}}]}))
+    said = "\n".join(check.lines(check.run(str(draft))))
+    assert '→ criterion «a note can be added» returned {"ok": true}' in said, said

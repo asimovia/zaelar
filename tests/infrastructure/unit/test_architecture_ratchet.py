@@ -2253,4 +2253,4 @@ _TOTAL_MAX += 2   # measured
 
 # A widget check's report says what every call it ran RETURNED, green too, cut by a budget that counts the rest
 # (`widgets/check.lines`, `RETURNED_CHARS`): a worker read a source by writing criteria it knew false.
-_TOTAL_MAX += 12   # measured
+_TOTAL_MAX += 18   # measured (+6: a criterion says what its action returned on every path it ends on, X1)
