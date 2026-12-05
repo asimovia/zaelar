@@ -57,9 +57,40 @@ class Verdict:
             "⏭ veredicto: no se juzga (cancelada o relevada)"),
 )
 
-#: Why a verdict was reached, when the reason changes what may be said (V2-884 A6): the row's outcome, which the next
-#: turns read in the record — `no_ack` is an act the app never confirmed: asked, never said as done nor as failed.
-REASONS = {"no_ack": "pedido; el widget no ha confirmado que ocurriera"}
+#: WHY a row ended, as a CODE (INI-083 finding 4): the closed vocabulary of `circuit.settle(why=…)`, kept in the row's
+#: ending (`circuit.ENDING`). Each code has ONE English line, for a model that reads the row; what HE hears is worded
+#: by its own reader in his language. The row's `outcome` keeps only the fact the writer had (an error, his words, the
+#: other row), never a sentence of the core. `no_ack` (V2-884 A6): asked, never said as done nor as failed.
+REASONS = {
+    "no_ack": "asked; the widget has not confirmed it happened",
+    "no_visible_change": "no visible change: the app already was so",
+    "no_send_echo": "no echo of the send arrived within its grace",
+    "superseded": "relieved by a later order",
+    "clock_not_written": "its clock could not be written",
+    "no_act_held": "it held no act to run",
+    "withdrawn": "withdrawn before it ran",
+    "delivered_in_turn": "delivered in the turn, no worker",
+    "send_refused": "he said no to the send",
+    "stopped": "stopped by him",
+    "not_confirmed": "he did not confirm it",
+    "not_told": "the remote agent's result could not be told",
+    "answered": "he answered",
+    "not_started": "the answered task could not be started",
+    "clarify_closed": "the clarification closed",
+    "ran_on_yes": "it ran on his yes",
+    "failed_on_yes": "it failed on his yes",
+    "already_left": "the same act already left on another row",
+    "already_so": "nothing left to do: it already was so",
+    "receipt_lost": "its receipt could not be followed",
+    "send_confirmed": "the connector confirmed the send",
+    "no_receipt": "no receipt from the connector",
+    "already_in_task": "already being done in another task",
+    "send_failed": "the connector said the send failed",
+    "lane_gone": "not sent: a message is a task now — ask for it again",
+    "no_end_state": "no end state could be read for this act",
+    "paused_closed": "closed: it stayed paused past its wait",
+    "no_answer": "closed: no answer to its question within its wait",
+}
 
 #: How an act is said by its receipt's verdict (CRIT-CT18) — ONE sentence, read by the turn's prefix and by the mouth out
 #: of turn (`spoken_delivery.matter`), so a notice and an answer say an act the same way.

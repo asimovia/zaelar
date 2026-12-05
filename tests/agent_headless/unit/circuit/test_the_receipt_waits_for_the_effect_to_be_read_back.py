@@ -167,4 +167,4 @@ def test_an_act_with_no_end_state_read_is_never_it_is_done(monkeypatch):
     said = []
     monkeypatch.setattr(circuit, "settle", lambda *a, **k: said.append(k))
     data_ops._write_ending("r1", "w_card", "w_tap", {"ok": True}, None, None, False)
-    assert said and said[0]["verdict"] == "unverifiable" and said[0]["outcome"], said
+    assert said and said[0]["verdict"] == "unverifiable" and said[0]["why"] == "no_end_state", said

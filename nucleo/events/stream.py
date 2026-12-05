@@ -73,7 +73,7 @@ def rests(uid: str, state: str, outcome: str) -> bool:
         return False
     topic = str((row.get("progress") or {}).get("topic") or "")
     ts.task_patch(uid, state="waiting", waiting_for=_events.waits_for(topic) if topic else "event:",
-                  waiting_since=int(time.time()), outcome=f"{state}: {outcome}"[:400])
+                  waiting_since=int(time.time()), outcome=str(outcome or ""))   # its state is on the event
     _events.said("task", "🌊 the stream rests until the next item", uid, task_id=uid, event="stream_rests",
                  state=state)
     return True

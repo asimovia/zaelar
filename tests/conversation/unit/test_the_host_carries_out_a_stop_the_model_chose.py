@@ -70,13 +70,13 @@ def hands(monkeypatch):
     ts = SimpleNamespace(LIVE_STATES=("running",),
                          tasks_where=lambda **kw: [{"id": "t1"}, {"id": "t2"}])
     monkeypatch.setattr(ledger, "store", lambda: ts)
-    monkeypatch.setattr(control, "cancel_row", lambda uid, outcome="": seen["errands"].append((uid, outcome)) or "cancelled")
+    monkeypatch.setattr(control, "cancel_row", lambda uid, **k: seen["errands"].append((uid, k.get("why", "stopped"))) or "cancelled")
     return seen
 
 
 @pytest.mark.parametrize("scope, window, media, errands", [
     ("voice", 1, 0, []), ("media", 0, 1, []), ("run", 1, 0, []),
-    ("all", 1, 1, [("t1", stops.CANCELLED_BY), ("t2", stops.CANCELLED_BY)])])
+    ("all", 1, 1, [("t1", "stopped"), ("t2", "stopped")])])
 def test_each_scope_stops_what_it_names_and_nothing_else(hands, scope, window, media, errands):
     n = asyncio.run(stops.HostStops().stop(scope, "holder"))
     assert (hands["window"], hands["media"], hands["errands"]) == (window, media, errands)

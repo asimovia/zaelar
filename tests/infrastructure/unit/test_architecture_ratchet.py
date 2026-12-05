@@ -2260,3 +2260,9 @@ _TOTAL_MAX += 18   # measured (+6: a criterion says what its action returned on 
 # hands the clauses as data and `verify.said` words them for a model; the write cuts of `outcome` went (node 7.159)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 67
 _TOTAL_MAX += 86   # measured
+
+# INI-083 finding 4, step 2 — why a row ended is a CODE of one closed vocabulary (`verdict.REASONS`, one English line
+# each), passed as `settle(why=…)` by every writer; the outcome keeps only the writer's fact (node 7.160 at 0).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 33
+_PACKAGE_CEILINGS["nucleo/queue"] += 2   # the boot ends an old message-lane row through `settle` (`lane_gone`)
+_TOTAL_MAX += 38   # measured

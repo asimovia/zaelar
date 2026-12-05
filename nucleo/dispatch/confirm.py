@@ -385,7 +385,7 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
         return None
     if said != "yes":
         from nucleo import circuit
-        circuit.settle(row=uid, state="cancelled", outcome="he did not confirm it")
+        circuit.settle(row=uid, state="cancelled", by="him", why="not_confirmed")
         return {"ok": False, "row": uid}
     _relaunch(_of(uid, str(entry.get("ask_id") or ""), entry))
     return {"ok": True, "row": uid}

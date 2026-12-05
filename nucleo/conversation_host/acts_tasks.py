@@ -151,7 +151,7 @@ def _session_of(uid: str) -> str:
 
 
 def _stop(args: dict) -> ToolResult:
-    from nucleo import dispatch, queue
+    from nucleo import dispatch
     from nucleo.conversation_host import routing
     which = str(args.get("task") or "").strip()
     if not which:
@@ -160,7 +160,7 @@ def _stop(args: dict) -> ToolResult:
     if row is None and which.lower() not in ("all", "*"):
         return _not_open(which)
     if row is not None and not (key := _session_of(str(row["id"]))):   # nothing runs it: it leaves the queue now
-        ok = queue.signal(str(row["id"]), "cancelled", by="him", outcome="stopped by him")
+        ok = __import__("nucleo.dispatch.control", fromlist=["x"]).cancel_row(str(row["id"])) == "cancelled"
         return ToolResult("ok" if ok else "failed", {"stopped": [f"#{row['num']}"]} if ok else {"reason": "refused"})
     tids = dispatch.cancel_soon(key if row is not None else which)
     __import__("nucleo.request.stop_row", fromlist=["x"]).stopped_by_his_turn(tids, words=routing.said())

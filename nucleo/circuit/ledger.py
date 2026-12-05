@@ -166,7 +166,7 @@ def first_rung_delivered(uid: str, n: int = 0) -> None:
     """The turn's fast pass delivered: the errand is over at its first rung, no worker, off the board."""
     uid = str(uid or "").strip()
     if uid and str((_ts.task_get(uid) or {}).get("state") or "") == STARTING:
-        _settle(row=uid, state="done", outcome=f"delivered in the turn ({n})")
+        _settle(row=uid, state="done", why="delivered_in_turn", outcome=str(n))
 
 
 def opened(rec, ctx: dict | None = None) -> str:

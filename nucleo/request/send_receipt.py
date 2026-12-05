@@ -200,15 +200,15 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
             if state == "sent":
                 _mark_landed(uid, wid, action, payload, terms)
                 await _say(uid, "sent", wording.line(fam, "done"))
-                circuit.settle(row=uid, verdict="met", outcome="the connector confirmed the send")
+                circuit.settle(row=uid, verdict="met", why="send_confirmed")
                 return "sent"
             if state == "failed":
                 await _say(uid, "failed", wording.line(fam, "failed"), why=why)
-                circuit.settle(row=uid, verdict="unmet", outcome=f"the send failed: {why}"[:300])
+                circuit.settle(row=uid, verdict="unmet", why="send_failed", outcome=str(why or ""))
                 return "failed"
             waited = time.monotonic() - t0
             if waited >= late_s:
-                circuit.settle(row=uid, verdict="unverifiable", outcome="no receipt from the connector")
+                circuit.settle(row=uid, verdict="unverifiable", why="no_receipt")
                 return "unconfirmed"
             if waited >= receipt_s and not told_late:
                 told_late = True
@@ -216,7 +216,7 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
             await asyncio.sleep(poll_s)
     except Exception as e:  # noqa: BLE001 — a watcher that broke ends the row: never running for ever on the lane
         logger.warning(f"send_receipt: the receipt of {uid} was not followed — {e!r}")
-        circuit.settle(row=uid, verdict="unverifiable", outcome="its receipt could not be followed")
+        circuit.settle(row=uid, verdict="unverifiable", why="receipt_lost", outcome=repr(e))
         return "unconfirmed"
     finally:
         _following.discard(uid)

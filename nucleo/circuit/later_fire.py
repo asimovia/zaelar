@@ -60,7 +60,7 @@ async def fire(uid: str, now: float | None = None) -> dict:
     row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}
     retained = art.get("retained") or {}
     if not retained.get("action"):
-        circuit.settle(row=uid, state="failed", outcome="it held no act")
+        circuit.settle(row=uid, state="failed", why="no_act_held")
         return {"ok": False, "error": "no act"}
     late = now - float(art.get("at") or row.get("due_at") or now)
     if late > _l.LATE_S:
@@ -126,7 +126,7 @@ def job_moved(entry: dict) -> None:
     uid = key.split(":", 1)[1]
     if str((_ts().task_get(uid) or {}).get("state") or "") == "waiting":
         from nucleo import circuit
-        circuit.settle(row=uid, state="cancelled", outcome="cancelled")
+        circuit.settle(row=uid, state="cancelled", why="withdrawn")
 
 
 def on_ended(ev: dict) -> None:

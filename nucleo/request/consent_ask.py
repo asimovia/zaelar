@@ -119,7 +119,7 @@ def _own_row(wid: str, action: str, text: str) -> str:
         try:
             from nucleo.circuit import ledger
             from voice import trace
-            ledger.store().task_patch(row, outcome=f"{wid}:{action}", trace_id=trace.current() or "")
+            ledger.store().task_patch(row, trace_id=trace.current() or "")   # its act is its question's, never its outcome
         except Exception as e:  # noqa: BLE001
             note(e)
     return row

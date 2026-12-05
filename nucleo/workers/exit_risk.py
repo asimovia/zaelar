@@ -236,7 +236,7 @@ def _taken_out(rec, wid: str, act: str, inner: dict) -> str:
         by = held.partition(" by ")[2]
         if by:                                      # another task of his is doing it: this one ends, saying where
             from nucleo import circuit
-            circuit.settle(row=uid, state="cancelled", outcome=f"already being done in {by}")
+            circuit.settle(row=uid, state="cancelled", why="already_in_task", outcome=str(by))
         end = f"end now in one line saying it is already being done in {by}." if by else \
             "end now; the engine tells him the result."
         return (f"{wid}:{act} was ALREADY SENT by {'task ' + by if by else 'this task'} and its receipt is awaited: do "

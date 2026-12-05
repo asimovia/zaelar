@@ -165,9 +165,9 @@ def tick(now: float | None = None) -> list[dict]:
             elif relieved(e):                     # unmet or unreadable: its request row ends `cancelled`, in silence
                 _spec.withdraw(e)
                 if e.get("row"):
-                    settle(row=str(e["row"]), state="cancelled", outcome="relevada por una orden posterior", now=now)
+                    settle(row=str(e["row"]), state="cancelled", why="superseded", now=now)
             elif out is None and e.get("awaiting") == "no_ack" and not e.get("task_id") and _no_ack_due(e, now):
-                settle(e, verdict="unverifiable", outcome=_verdict.REASONS["no_ack"], why="no_ack", now=now)
+                settle(e, verdict="unverifiable", why="no_ack", now=now)
                 closed.append(e)              # V2-884 A6: asked, never confirmed by the app — not done, not failed
             elif out is False and not e.get("task_id") and now - float(e.get("born") or now) >= INLINE_GRACE_S:
                 if _fx.leaves(str(e.get("widget") or ""), str(e.get("action") or "")):
@@ -291,7 +291,7 @@ UNCONFIRMED_SEND = "No me consta que haya salido: no ha llegado la confirmación
 def _settle_unconfirmed_send(e: dict, now: float) -> None:
     """An act that LEAVES whose echo never landed within the grace: `unverifiable`, said ONCE and NOW — the turn may
     already have said «sent», and nobody saw it leave."""
-    settle(e, verdict="unverifiable", outcome="sin eco del envío", now=now)
+    settle(e, verdict="unverifiable", why="no_send_echo", now=now)
     try:
         from nucleo.circuit import spec as _spec
         _spec._emit("🫥 spec: el envío no ha dado señal tras el plazo — se dice sin confirmar", e)

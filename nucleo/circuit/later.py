@@ -186,7 +186,7 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
     job = scheduler.once("", stamp, name=title, key=f"{ORIGIN}:{uid}", origin=ORIGIN)
     if not (job or {}).get("ok"):
-        circuit.settle(row=uid, state="failed", outcome=f"its clock could not be written: {(job or {}).get('error')}")
+        circuit.settle(row=uid, state="failed", why="clock_not_written", outcome=str((job or {}).get("error") or ""))
         return {"ok": False, "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
     waits.parked(uid, {"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
     _event("⏰ a task is kept for later", f"{title} — {display}", uid, job=job["id"], at=int(at), parent=parent)

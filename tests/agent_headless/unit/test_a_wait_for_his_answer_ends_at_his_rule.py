@@ -17,6 +17,7 @@ import pytest
 import rules
 from memory import db as memdb
 from memory import tasks_store as ts
+from nucleo import circuit
 from nucleo.circuit import ledger as T
 
 DAY = 86400
@@ -130,7 +131,7 @@ def test_only_a_wait_for_his_answer_past_its_period_is_cancelled_through_settle(
     closed = T.expired_waits()
     assert [r["id"] for r in closed] == ["ab12cd-2"] and closed[0]["days"] == 7
     row = ts.task_get("ab12cd-2")
-    assert row["state"] == "cancelled" and "Which Raquel?" in row["outcome"]
+    assert row["state"] == "cancelled" and circuit.ending_of(row["id"])["why"] == "no_answer"
     assert [(e["task_id"], e["state"], e["writer"]) for e in states] == [("ab12cd-2", "cancelled", "settle")]
     assert ts.task_get("ab12cd-3")["state"] == "waiting" and ts.task_get("ab12cd-4")["state"] == "waiting"
     assert T.expired_waits() == [], "a closed wait is closed once"

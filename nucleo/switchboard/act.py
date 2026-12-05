@@ -83,7 +83,7 @@ def _stop_here(procs: list[dict]) -> list[str]:
             if p["key"].startswith("session:"):                       # a live session with no row yet
                 ok = control.cancel_session(p["dispatch"], reason="operator")
             else:
-                ok = control.cancel_row(p["key"], outcome="stopped by his word") == "cancelled"
+                ok = control.cancel_row(p["key"]) == "cancelled"
             if ok:
                 ended.append(p["key"])
                 __import__("nucleo.request.send_errand", fromlist=["x"]).withdraw(p["key"])

@@ -34,13 +34,15 @@ def of(uid: str) -> dict:
 
 
 def keep(uid: str, state: str, v, done_when, why: str, by: str, now: float) -> None:
-    """The row's ending as data, for every ending but `met`; its clauses read off its end state NOW."""
-    if v is _verdict.MET or (v is None and state == "done"):
+    """The row's ending as data, for every ending but `met` and for any ending that says why; its clauses (of an
+    ending that is not done) read off its end state NOW."""
+    done = v is _verdict.MET or (v is None and state == "done")   # unverifiable rows are `done` too, and not met
+    if done and not why:
         return
     try:
         from nucleo.circuit import ledger as _ledger, spec as _spec, verify as _verify
         dw = done_when if done_when else (_spec.of_task(uid) or {}).get("done_when")
-        clauses = _verify.unmet(dw, now) if dw and v is not _verdict.SKIPPED else []
+        clauses = _verify.unmet(dw, now) if dw and not done and v is not _verdict.SKIPPED else []
         _ledger.store().artifact_put(uid, ENDING, {"verdict": v.name if v is not None else "", "state": state,
                                                    "by": by, "why": why, "clauses": clauses, "at": now})
     except Exception as e:  # noqa: BLE001 — the ending is still settled; only its reasons are not kept
