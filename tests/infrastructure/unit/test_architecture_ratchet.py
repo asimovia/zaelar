@@ -2287,3 +2287,9 @@ _PACKAGE_CEILINGS["memory"] += 7
 # 2026-12-05 INI-083 R1 (the Advisor on #566) — a look-now question ends with a code: two codes join `verdict.REASONS`
 # (`turn_ended`, `never_sounded`), and `notice_ask.close_quietly` takes `why=` and `said=`, never text.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2
+
+# INI-083 H5c — an irreversible task asks at its exit naming the row it found: a class declares `asks_first`
+# (`EventType`), the worker's card act asks by the turn's one gate verdict (`exit_risk.card_ask`), and a waiting question
+# is said again by its id (`asker.again`, `task_say again`).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 10
+_TOTAL_MAX += 17   # measured
