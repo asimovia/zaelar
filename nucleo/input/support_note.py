@@ -97,58 +97,17 @@ def question(ctx) -> dict | None:
     return {"instructions": INSTRUCTIONS, "criteria": dict(CRITERIA)}
 
 
-#: The reports sent lately, one entry per feedback row (INI-042 A1, 2026-11-30: «one up-to-date row per thing»). A
-#: report about the same thing as one of these, within `SAME_S` of that row's last write, is THAT row: with none of
-#: his new words it is not sent again; with any, it becomes the row's text (the fuller version; the receiver keeps
-#: the earlier ones). Measured 2026-11-26: one complaint became 4–5 rows within two minutes, interleaved with OTHER
-#: complaints of the same session, because only the last report was remembered and a re-worded one with his new
-#: words opened a new row.
-_SENT: list = []
-SAME_S = 600
-#: The share of their words (Jaccard) a report must have in common with ANY wording of a row to be about the same thing
-#: (every wording counts: the model re-words each time, and the newest is not always the closest). Measured on the 17
-#: agent rows of 26–30/11 (one row per thing: 17 → 8): re-wordings scored 0.27–0.67, different complaints ≤0.13.
-SAME_SHARE = 0.25
-#: A report dictated in two breaths (the first went at his pause, the second is the whole thing) shares little of the
-#: two wordings together, yet the short one's words are nearly all INSIDE the long one: that much of the shorter one
-#: is the same thing too (measured: a cut note and its whole 0.86; the test corpus's different complaints ≤0.33).
-SAME_INSIDE = 0.6
-
-
-def _words(text: str) -> set:
-    import unicodedata
-    flat = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
-    return {w for w in re.findall(r"\w{4,}", flat)}
-
-
-def _same(new: set, now: float) -> dict | None:
-    """The row a report is about: the recent one sharing most words with any of its wordings, if it shares enough."""
-    _SENT[:] = [r for r in _SENT if now - r["t"] < SAME_S]
-    share = lambda r: max(len(new & w) / max(1, len(new | w)) for w in r["said"])  # noqa: E731
-    inside = lambda r: max(len(new & w) / max(1, min(len(new), len(w))) for w in r["said"])  # noqa: E731
-    best = max(_SENT, key=lambda r: (share(r), inside(r)), default=None)
-    return best if best and new and (share(best) >= SAME_SHARE or inside(best) >= SAME_INSIDE) else None
-
-
-def spoken(note: str, said: str = "", kind: str = "issue") -> dict:
+def spoken(note: str, said: str = "", kind: str = "issue", amends: str = "") -> dict:
     """A report the conversation manager's model wrote with him (its own act, his yes given): recorded as the same
     `feedback` event, with his raw words (`said`) beside it when they differ, and SENT to the feedback list by the
-    form's door (`server.feedback_api.from_agent`), as a bug (`issue`) or a suggestion (`idea`). A report about the same
-    thing as a recent one is that row (`_SENT`): not sent again without his new words, and with them it updates the
-    row instead of opening another. The door's answer is the receipt: {} when there was no note."""
-    import time
+    form's door (`server.feedback_api.from_agent`), as a bug (`issue`) or a suggestion (`idea`). `amends` is the row
+    of a report the model sent earlier and chose to make fuller (INI-042 A1: one up-to-date row per thing) — its own
+    choice, read off the row ids it was shown; no id, another row. The door's answer is the receipt: {} when there was
+    no note."""
     note, said = str(note or "").strip(), str(said or "").strip()
     if not note:
         return {}
-    now, new = time.time(), _words(note)
-    row = _same(new, now)
-    if row and not (new & _words(said)) - set().union(*row["said"]):
-        return {"ok": True, "already": True}
-    _write(note, "📝 support note (voice)", verdict="manager", said=said[:MAX_CHARS] if said != note else "")
+    _write(note, "📝 support note (voice)", verdict="manager", said=said[:MAX_CHARS] if said != note else "",
+           amends=str(amends or "").strip())
     from server import feedback_api
-    out = feedback_api.from_agent(note, kind, amends=(row or {}).get("id") or "")
-    if out.get("ok"):
-        if row:
-            _SENT.remove(row)
-        _SENT.append({"id": str(out.get("id") or ""), "said": [*(row or {}).get("said", []), new], "t": now})
-    return out
+    return feedback_api.from_agent(note, kind, amends=str(amends or "").strip())

@@ -189,19 +189,19 @@ def _sign_in(args: dict) -> ToolResult:
 
 
 def _note(args: dict) -> ToolResult:
-    """A note for support (`support_note.spoken`): the model's clean `note` of his whole request, one per request."""
+    """A note for support (`support_note.spoken`): `note` is his whole request, `amends` the row of a report it sent that
+    this one makes fuller (its choice). The receipt names the row written, which TIMELINE carries on (`_ended`)."""
     from nucleo.conversation_host import routing
     from nucleo.input import support_note
-    sent = support_note.spoken(str(args.get("note") or "").strip() or routing.said(), said=routing.said(),
-                               kind=str(args.get("kind") or "issue").strip().lower())
-    if not sent:
-        return ToolResult("failed", {"reason": "no_note"})
-    if sent.get("already"):
-        return ToolResult("ok", {"sent": True, "already": True})   # the same report, sent before: said as sent once
-    if sent.get("ok") and sent.get("updated"):
-        return ToolResult("ok", {"sent": True, "updated": True})   # INI-042 A1: the same thing, its row now says this
-    return ToolResult("ok" if sent.get("ok") else "failed", {"sent": True} if sent.get("ok") else
-                      {"kept": True, "sent": False, "reason": sent.get("error") or "send_failed"})
+    note = str(args.get("note") or "").strip() or routing.said()
+    sent = support_note.spoken(note, said=routing.said(), kind=str(args.get("kind") or "issue").strip().lower(),
+                               amends=str(args.get("amends") or "").strip())
+    if not sent or not sent.get("ok"):
+        return ToolResult("failed", {"kept": True, "sent": False, "reason": sent.get("error") or "send_failed"} if sent
+                          else {"reason": "no_note"})
+    row = str(sent.get("id") or "")
+    return ToolResult("ok", {"sent": True, **({"row": row} if row else {}), **({"updated": True} if sent.get("updated") else {})},
+                      receipt={"row": row, "title": note[:160]} if row else None)
 
 
 def _say(args: dict) -> ToolResult:
