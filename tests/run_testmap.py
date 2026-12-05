@@ -6637,8 +6637,10 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/memory/unit/test_the_address_book_lives_in_memory.py"]},
         {"id": "2.1531", "title": "A description reaches the contact through memory (V2-854 F3): who(description) returns contact ids with evidence — her own line by its words, a memory written about her by id, a memory that names her — and nobody when no memory with his words points at anyone (a crowd's first name, a merely near episode)",
             "ch": UNIT, "paths": ["tests/memory/unit/test_a_description_finds_the_contact_through_memory.py"]},
-        {"id": "2.1532", "title": "A fact about a person writes her contact ONCE (V2-854 F3): the distiller names the person with the card's declared relations; the writer resolves her and, for exactly one contact, writes the relation and a learned name through set_alias and stamps the pill with her id; ambiguous, unknown or undeclared writes nothing",
+        {"id": "2.1532", "title": "A fact about a person is stamped with her contact (V2-854 F3, INI-083 H8): the distiller names only the person; the writer resolves her and, for exactly one contact, stamps the pill with her id so who() finds her by it — nothing the distiller reads (a relation, another name) is written on her card; ambiguous or unknown stamps nothing; ES and EN",
             "ch": UNIT, "paths": ["tests/memory/unit/test_a_fact_about_a_person_writes_her_contact_once.py"]},
+        {"id": "2.1534", "title": "One word names one person (INI-083 H8): set_alias refuses a word that is already another row's name (own, given by a source, its chat's) and says whose; a learned word never takes another row's word; his own word moves; ES and EN",
+            "ch": UNIT, "paths": ["tests/browser/unit/contactos/test_a_word_names_one_person.py"]},
         {"id": "2.1533", "title": "REM links one person's records, never deletes (V2-854 F3): a shared phone/e-mail/chat id with names that fit one person is linked through link_contact to the record that stands for her; a shared home line, a switchboard, contradicting names, near-identical names and a record under her company are proposals for him; a second sleep links nothing new",
             "ch": UNIT, "paths": ["tests/memory/unit/test_rem_links_one_persons_records.py"]},
         {"id": "2.1625", "title": "His no to the act a task asked about is the task's decision, never a shortfall to retry (V2-857): recorded on the row, the circuit ends the task skipped and relaunches nothing",
@@ -7404,6 +7406,8 @@ DOMAINS: list[dict] = [
                                 "branch, a cut or a module constant; a `why=` outside the vocabulary is caught where it "
                                 "is written (disarmed: a literal outcome, an f-string cut, a free-text why → red)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_code_writes_a_sentence_into_a_rows_outcome.py"]},
+        {"id": "7.161", "title": "A look-now question ends with a code (INI-083, the Advisor's R1 on #566): `close_quietly` takes `why=` (a code of `verdict.REASONS`) and `said=` (his decision, the only fact its outcome keeps) and no positional text; no answer, the turn ended, its line never sounded and his yes/no each leave their code and no sentence",
+            "ch": UNIT, "paths": ["tests/conversation/unit/test_a_look_now_question_ends_with_a_code.py"]},
         # V2-869 §4-5 — THE RELEASE SIGNS WHAT IT CAN AND SAYS WHAT IT SKIPPED. The manifest is written over the
         # published names after the rename and must agree with the signed sums; minisign, Developer ID + notarization
         # and Authenticode run only when their secrets exist (by the agreed NAMES only), after the smoke test and
@@ -8318,7 +8322,11 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/conversation/unit/test_a_doors_own_line_is_said_as_is.py"]},
         {"id": "13.158", "title": "The embedded voice is refused (INI-078 F2, after the unplug): ZAELAR_VOICE_EMBEDDED kept a LiveKit worker in the body that built the old turn's voice node — asked for it, the body says no on his screen and builds the voice process as always (manual turns, the manager's ear); the embedded worker is never imported",
             "ch": UNIT, "paths": ["tests/voice/unit/test_the_embedded_voice_is_refused.py"]},
-        {"id": "13.159", "title": "There are no task lists (INI-078 Q-7, the orchestrator step 1): several things asked at once are several independent tasks; a LIVE list a restart finds is archived at boot with its steps — one short pill per list (`kind=task`, its id in the meta), the rows gone, idempotent; an ended list is left to its own prune (`queue/boot.lists_retired`)",
+        {"id": "13.198", "title": "No core writer puts a fixed sentence into his memory (INI-083): in the text of every memory write (reached through whatever name `memory.api` is imported as, and through a module function that hands it its first parameter), the literal text taken WHOLE outside its `[…]` markers — module constants, local variables and one level of a same-module function's `return` followed — holds at most one word; pills are fields and one-word markers; a ceiling per site that only goes down, and a negative control",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_core_writer_puts_a_sentence_in_memory.py"]},
+        {"id": "13.197", "title": "A task pill holds his words, not ours (INI-083): the closed commission's memory line is its anchor, the day (ISO), his title, the whole result and his own words — no fixed sentence of the core in any language; ES and EN",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_task_pill_holds_his_words_not_ours.py"]},
+        {"id": "13.159", "title": "There are no task lists (INI-078 Q-7, the orchestrator step 1): several things asked at once are several independent tasks; a LIVE list a restart finds is archived at boot with its steps — the rows gone, no memory line (INI-083), idempotent; an ended list is left to its own prune (`queue/boot.lists_retired`)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/queue/test_a_live_list_is_archived_at_boot.py"]},
         {"id": "13.160", "title": "No door opens a task list (INI-078 Q-7): the list package is gone and no engine source imports it, every consequence door reaches a live funnel and none takes a list, no route takes one and no worker playbook walks one — read from what the engine declares (its doors, its mounted routes, its playbooks)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/queue/test_no_door_opens_a_task_list.py"]},

@@ -47,6 +47,14 @@ def _emit_widget(action: str, wid: str, src: str = "system") -> None:
         pass
 
 
+def _pill(wid: str, event: str, *fields: str) -> str:
+    """A lifecycle pill from fields only: `[widget:<id>] [<event>] <day> · <title> · <what it is for>`. The event is
+    a code the reader takes as it is; the words are the widget's own. Never a sentence of ours: the memory is in his
+    language, and a frame here would be one language's sentence in every pill (INI-083)."""
+    said = [time.strftime("%Y-%m-%d")] + [str(f).strip() for f in fields if str(f or "").strip()]
+    return f"[widget:{wid}] [{event}] " + " · ".join(said)
+
+
 def _mem_write(text: str, importance: float, wid: str = "") -> None:
     """Write a lifecycle event to central memory. `memory.write` enqueues loop-agnostically
     (call_soon_threadsafe), so it is safe from the voice job-thread or the server loop.
@@ -73,9 +81,7 @@ def record_created(widget_id: str, spec: str = "") -> None:
     meta = runtime.get(wid) or {}
     title = meta.get("title") or wid
     what = (meta.get("whenToUse") or "").strip() or (spec or "").strip()[:100]
-    when = time.strftime("%Y-%m-%d")
-    tail = f" for: {what}." if what else "."
-    _mem_write(f"[widget:{wid}] Widget '{title}' was CREATED on {when}{tail}", importance=0.5, wid=wid)
+    _mem_write(_pill(wid, "created", title, what), importance=0.5, wid=wid)
 
 
 async def delete_widget(widget_id: str, src: str = "system") -> dict:
@@ -118,14 +124,8 @@ async def delete_widget(widget_id: str, src: str = "system") -> dict:
     runtime.invalidate()               # catalog/identify stop knowing it immediately; the brain will not show it
     _emit_widget("delete", wid, src)   # close the open card on the canvas, with provenance
 
-    # Memory tombstone: do NOT delete history. Recallable event saying the operator ordered deletion on this date.
-    when = time.strftime("%Y-%m-%d")
-    desc = f" ({what})" if what else ""
-    _mem_write(
-        f"[widget:{wid}] Widget '{title}'{desc} was DELETED on {when} at the operator's request. It no longer "
-        f"exists on the canvas; if the operator asks about it, remind them they ordered its deletion.",
-        importance=0.55, wid=wid,
-    )
+    # Memory tombstone: do NOT delete history. A recallable event: this widget was deleted on his order, that day.
+    _mem_write(_pill(wid, "deleted", title, what), importance=0.55, wid=wid)
     logger.info(f"widget lifecycle: DELETED '{wid}' (folder+store+memory tombstone)")
     return {"ok": True, "id": wid, "title": title}
 
@@ -195,9 +195,6 @@ async def restore_widget(widget_id: str, src: str = "system") -> dict:
     title = meta.get("title") or wid
     _emit_widget("restore", wid, src)  # audit trail: what happened is a RESTORE…
     _emit_widget("delete", wid, src)   # …and the open card (stale fork UI + cached code) must close/flush
-    when = time.strftime("%Y-%m-%d")
-    tail = " The customized fork was discarded at the operator's request." if had_fork else ""
-    _mem_write(f"[widget:{wid}] Widget '{title}' was RESTORED to the shipped version on {when}.{tail}",
-               importance=0.5, wid=wid)
+    _mem_write(_pill(wid, "restored_fork_discarded" if had_fork else "restored", title), importance=0.5, wid=wid)
     logger.info(f"widget lifecycle: RESTORED '{wid}' to shipped (fork discarded: {had_fork})")
     return {"ok": True, "id": wid, "title": title, "discarded_fork": had_fork}

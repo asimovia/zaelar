@@ -484,7 +484,7 @@ def kept_result(rec) -> None:
 
 
 def remembered(rec, *, state: str = "done", outcome: str = "") -> None:
-    """Write the closed commission into CENTRAL MEMORY as one pill: `[task:<uid>] <title> — <outcome>`.
+    """Write the closed commission into CENTRAL MEMORY as one pill: `[task:<uid>] <day> · <title> — <outcome>`.
 
     `task_search` answers «which task do these WORDS name»; recall answers «what bears on what he just said», on every
     turn — and before this the tasks were invisible to it («¿encontraste algo de pisos?» found the talk, not the
@@ -504,14 +504,14 @@ def remembered(rec, *, state: str = "done", outcome: str = "") -> None:
     v, why = _mw.admits(uid, str(getattr(rec, "verdict", "") or ""), name)
     if why or state != "done":           # a delivered verdict on a row that did not end done is not one either
         return
-    when = time.strftime("%Y-%m-%d", time.localtime())
-    line = f"[task:{uid}] El encargo «{name[:160]}» terminó el {when}."
-    if outcome and outcome.strip() != name:
-        line += f" Resultado: {outcome.strip()}"
-    if title and goal and goal != title:
-        # The operator's OWN words are what a later reference paraphrases; the composed name is a summary of
-        # them and does not always share a single content word with what he actually said.
-        line += f" Lo pidió así: «{goal[:200]}»."
+    # The day it ended, his words and the result, nothing else: the memory is in his language, and a fixed frame
+    # here would be one language's sentence in every pill. That it is a delivered commission is its kind (`result`),
+    # which every reader prints or groups by; the day is data (ISO), for the readers that print the text alone.
+    # The operator's OWN words (`goal`) are what a later reference paraphrases; the composed name is a summary of
+    # them and does not always share a content word with what he said.
+    said = [name[:160]] + ([outcome.strip()] if outcome and outcome.strip() != name else [])
+    said += [f"«{goal[:200]}»"] if title and goal and goal != title else []
+    line = f"[task:{uid}] {time.strftime('%Y-%m-%d', time.localtime())} · " + " — ".join(said)
     try:
         from memory import api as _memory
         _memory.write(line, kind=_mw.RESULT, level="mid", importance=0.55,

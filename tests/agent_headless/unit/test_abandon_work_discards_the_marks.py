@@ -73,15 +73,19 @@ def test_abandon_work_wipes_every_we_are_working_mark():
 
 
 def test_abandon_work_leaves_a_record_that_forbids_resuming():
-    """The old [RESET] card said the work «queda CONGELADO» — read by a model, an invitation to resume. The
-    record is instruction-shaped now (V2-214): nothing pending, do not resume, do not claim to continue."""
+    """The old [RESET] card said the work «queda CONGELADO» — read by a model, an invitation to resume. The meaning
+    (V2-214, operator 2026-08-31: after a stop nothing is resumed) stays; since INI-083 its place is the reader, not a
+    sentence in his language inside his memory: the pill is the FACT (`[work_discarded] <when> · <source>`), and the
+    one English line its owner declared (`reset.DISCARDED_MEANS`) reaches the model beside it in the short block."""
     _plant_the_digestologo_world()
     reset.abandon_work(source="reset")
     texts = [c.get("text", "") for c in (mem.recent_short(6) or [])]
-    stop_cards = [t for t in texts if t.startswith("[PARADO]")]
+    stop_cards = [t for t in texts if t.startswith(f"[{reset.DISCARDED}]")]
     assert stop_cards, "the stop has to leave its record in short-term — the brain must learn work was discarded"
     assert "CONGELADO" not in stop_cards[0], "«frozen, resumable» is exactly the reading that caused the lie"
-    assert "DESCARTAR" in stop_cards[0] and "no retomes" in stop_cards[0].lower()
+    block = mem.compose_state()[0]
+    line = next(ln for ln in block.splitlines() if f"[{reset.DISCARDED}]" in ln)
+    assert reset.DISCARDED_MEANS in line, "the meaning reaches the model through the reader, beside the fact"
 
 
 def test_abandon_work_does_not_touch_memories_that_are_not_work():
@@ -157,7 +161,7 @@ def test_the_stop_record_expires_instead_of_becoming_a_memory():
     _plant_the_digestologo_world()
     reset.abandon_work(source="reset")
     db = memdb.get_db()
-    row = db.query("SELECT id, ttl_days FROM memories WHERE text LIKE '[PARADO]%' AND valid=1 "
+    row = db.query("SELECT id, ttl_days FROM memories WHERE text LIKE '[work_discarded]%' AND valid=1 "
                    "ORDER BY id DESC LIMIT 1")[0]
     assert row["ttl_days"] is not None and 0 < float(row["ttl_days"]) <= 7, \
         "the record must declare a short lifespan at the write — that is the entire mechanism"

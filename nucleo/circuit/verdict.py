@@ -95,6 +95,8 @@ REASONS = {
     "no_end_state": "no end state could be read for this act",
     "paused_closed": "closed: it stayed paused past its wait",
     "no_answer": "closed: no answer to its question within its wait",
+    "turn_ended": "closed when the turn ended; what it stopped came back",
+    "never_sounded": "closed: its line never sounded",
 }
 
 #: How an act is said by its receipt's verdict (CRIT-CT18) — ONE sentence, read by the turn's prefix and by the mouth out
