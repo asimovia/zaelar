@@ -197,7 +197,7 @@ from nucleo.circuit.ledger import ENDINGS  # noqa: E402
 
 
 from nucleo.circuit import ending as _ending  # noqa: E402 — the slot a non-met ending keeps, and how it is said
-from nucleo.circuit.ending import ENDING, UNMET_HEAD, of as ending_of, relaunch_brief, words as _words  # noqa: E402,F401
+from nucleo.circuit.ending import ENDING, of as ending_of, relaunch_brief, words as _words  # noqa: E402,F401
 
 
 def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state: str = "", outcome: str = "",
@@ -249,7 +249,7 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
     else:
         _ts.task_patch(uid, state=state, outcome=said, **({"finished_at": int(now)} if moved else {}),
                        **({"verdict": v.name} if v is not None else {}), **extra)
-    _ending.keep(uid, state, v, done_when, why, by, now)
+    _ending.keep(uid, state, v or _verdict.of(extra.get("verdict")), done_when, why, by, now)   # a close names it in extra
     trace = str(row.get("trace_id") or "")
     from nucleo.circuit import progress as _progress   # the row's last move, beside its ending's own event
     _progress.changed(uid, "settle", row, harness=True)
@@ -639,10 +639,10 @@ def _close(rec, relay_cap: int) -> str:
                 verdict = "unmet"
         else:
             # No budget left: the operator hears the TRUTH — an errand nobody could finish is never delivered
-            # as a finished one, and what it DID achieve is not thrown away.
+            # as a finished one, and what it DID achieve is not thrown away. What is still undone is the row's
+            # ending (`circuit.ENDING`), read by whoever reads the row — never glued into what is said.
             rec.ok = False
-            rec.result_summary = (f"{_words('circuit.gave_up')} {UNMET_HEAD} {missing}."
-                                  + (f" {rec.result_summary.strip()}" if rec.result_summary.strip() else ""))
+            rec.result_summary = " ".join(x for x in (_words("circuit.gave_up"), rec.result_summary.strip()) if x)
             verdict = "unmet"                      # no tries left: what was «gave_up» (tries_left = 0)
             # …and ONE question, once (the operator, 2026-09-29: «acabar de definir mejor la request… después de
             # cada iteración»): the relaunch is PARKED on his answer through the confirm-gate's own register, so
@@ -657,7 +657,7 @@ def _close(rec, relay_cap: int) -> str:
     _emit(rec, verdict, missing=missing, tries=tries)
     _v = _verdict.of(verdict)   # EVERY ending closes its entry, or the pulse re-reads it for its TTL (T-19 R6)
     if entry is not None and (verdict == "unmet" or (_v and _v.ending and _verdict.of(entry.get("status")) is _verdict.STARTED)):
-        settle(entry, verdict=verdict, outcome=missing)          # the entry, persisted, and its one verdict event
+        settle(entry, verdict=verdict, outcome=rec.result_summary)   # the entry, persisted, and its one verdict event
     else:
         _verdict.emit(_verdict.of(verdict) or _verdict.UNDECLARED, text=missing,
                       trace=str(getattr(rec, "trace_id", "") or ""), uid=str(getattr(rec, "uid", "") or ""), tries=tries)

@@ -2266,3 +2266,9 @@ _TOTAL_MAX += 86   # measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 33
 _PACKAGE_CEILINGS["nucleo/queue"] += 2   # the boot ends an old message-lane row through `settle` (`lane_gone`)
 _TOTAL_MAX += 38   # measured
+
+# INI-083 finding 4, the Advisor's X1–X3: an errand's ending goes through `settle` with a code; a request row keeps the
+# act it was opened by in its own slot (`request/model.ACT`, `act_of`), never in its outcome, and `done_lines` reads it.
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_PACKAGE_CEILINGS["nucleo/request"] += 21
+_TOTAL_MAX += 26   # measured

@@ -170,7 +170,7 @@ def decline(errand_id: str = "") -> dict:
         return {"ok": False, "error": "no encuentro ninguna propuesta pendiente"}
     row, p = found
     try:
-        _errands().close(row["id"], outcome="declined", why="el operador no acepta la cita propuesta")
+        _errands().close(row["id"], outcome="declined", why="declined", by="him")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"errands: could not close the declined proposal {row.get('id')} ({e!r})")
         return {"ok": False, "error": "no pude guardar tu respuesta"}

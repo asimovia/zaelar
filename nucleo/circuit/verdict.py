@@ -63,7 +63,7 @@ class Verdict:
 #: other row), never a sentence of the core. `no_ack` (V2-884 A6): asked, never said as done nor as failed.
 REASONS = {
     "no_ack": "asked; the widget has not confirmed it happened",
-    "no_visible_change": "no visible change: the app already was so",
+    "no_visible_change": "no visible change: the widget already was so",
     "no_send_echo": "no echo of the send arrived within its grace",
     "superseded": "relieved by a later order",
     "clock_not_written": "its clock could not be written",
@@ -87,6 +87,11 @@ REASONS = {
     "already_in_task": "already being done in another task",
     "send_failed": "the connector said the send failed",
     "lane_gone": "not sent: a message is a task now — ask for it again",
+    "replaced": "replaced by a newer errand of his on the same conversation",
+    "thread_lost": "it could not keep its conversation",
+    "other_side_cancelled": "the other side cancelled the meeting",
+    "declined": "he did not accept the proposed meeting",
+    "verified": "done and verified",
     "no_end_state": "no end state could be read for this act",
     "paused_closed": "closed: it stayed paused past its wait",
     "no_answer": "closed: no answer to its question within its wait",

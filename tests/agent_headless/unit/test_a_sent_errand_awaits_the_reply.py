@@ -60,6 +60,6 @@ def test_the_reply_wait_keeps_its_clock_for_the_errands_whole_life(er):
 def test_a_closed_errand_still_lands_in_done(er):
     from nucleo.circuit import ledger
     e = er.start("preguntarle a Ana a qué hora viene")
-    er.close(e["id"], why="viene a las 8")
+    er.close(e["id"], said="viene a las 8")
     assert ledger.board("live") == []
     assert [r["state"] for r in ledger.board("done")] == ["done"]

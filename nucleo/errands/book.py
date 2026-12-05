@@ -409,7 +409,7 @@ def _act(errand: dict, p: dict, close, update) -> dict:
     if p.get("cancel"):
         out = unbook(errand, stored or str(p.get("party") or ""))
         if out.get("ok"):                     # refused (no grant, no row of its own): the errand is left as it was
-            close(eid, "closed", str(p.get("reason") or "la otra parte canceló la reunión")[:200])
+            close(eid, "closed", why="other_side_cancelled", said=str(p.get("reason") or ""))
         return out
     party = str(p.get("party") or stored)
     booked = book(errand, {"agreed": {k: p.get(k) for k in ("start", "end", "medium")}}, party)

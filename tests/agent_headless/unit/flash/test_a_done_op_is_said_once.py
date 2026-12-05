@@ -25,18 +25,49 @@ def _clean(monkeypatch):
     D.reset()
 
 
+@pytest.fixture
+def fresh_db(tmp_path, monkeypatch):
+    from memory import db as memdb
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    memdb.reset_db()
+    memdb.get_db()
+    yield
+    memdb.reset_db()
+
+
+@pytest.fixture(autouse=True)
+def _no_turn_left_behind():
+    from nucleo.request import model as request_row
+    token = request_row._TURN.set(None)
+    yield
+    request_row._TURN.reset(token)
+
+
+def _settled_order(words: str, widget: str, action: str) -> str:
+    """His order through the product's own doors: its request row opens on the act and settles met, with no
+    outcome of its own (the act lives beside the row, never in its result)."""
+    from nucleo import circuit
+    from nucleo.request import model as request_row
+    request_row.begin(words)
+    uid = request_row.opened(widget, action)
+    circuit.settle(row=uid, verdict="met")
+    return uid
+
+
 def _rows(monkeypatch, rows):
     from nucleo.circuit import ledger as T
     store = T.store()
     monkeypatch.setattr(store, "tasks_where", lambda **k: rows, raising=False)
 
 
-def test_an_order_the_rows_show_is_not_listed_again(monkeypatch):
-    now = time.time()
-    _rows(monkeypatch, [{"id": "abcdef-i1", "kind": "inline", "state": "done", "verdict": "met",
-                         "outcome": "agenda:move_meeting", "finished_at": now - 5, "started_at": now - 6}])
-    D.note("agenda", "move_meeting", {"title": "Dentist"})
-    assert live_record.done_ops_lines() == [], "the move is already on the request record: once is enough"
+@pytest.mark.parametrize("words,widget,action", [("move the dentist to friday", "agenda", "move_meeting"),
+                                                 ("pon la leche en la lista", "lista", "add_item")])
+def test_an_order_the_rows_show_is_not_listed_again(fresh_db, words, widget, action):
+    from nucleo.circuit import ledger as T
+    uid = _settled_order(words, widget, action)
+    assert T.store().task_get(uid)["outcome"] == "", "the act is not the row's result"
+    D.note(widget, action, {"title": "x"})
+    assert live_record.done_ops_lines() == [], "the act is already on the request record: once is enough"
 
 
 def test_a_click_no_row_shows_is_still_said(monkeypatch):
@@ -46,10 +77,8 @@ def test_a_click_no_row_shows_is_still_said(monkeypatch):
     assert lines and "agenda:clear_range" in lines[0] and "TIENE RAZÓN" in lines[0]
 
 
-def test_a_destructive_order_keeps_its_instruction_even_when_the_rows_show_it(monkeypatch):
-    now = time.time()
-    _rows(monkeypatch, [{"id": "abcdef-i2", "kind": "inline", "state": "done", "verdict": "met",
-                         "outcome": "agenda:clear_range", "finished_at": now - 5, "started_at": now - 6}])
+def test_a_destructive_order_keeps_its_instruction_even_when_the_rows_show_it(fresh_db):
+    _settled_order("borra el viernes", "agenda", "clear_range")
     D.note("agenda", "clear_range", {}, n=4, destructive=True)
     lines = live_record.done_ops_lines()
     assert lines and "TIENE RAZÓN" in lines[0], "the rule V2-707 paid for never leaves"

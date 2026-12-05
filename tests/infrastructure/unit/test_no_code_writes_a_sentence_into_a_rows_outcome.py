@@ -73,7 +73,7 @@ def test_every_reason_a_writer_gives_is_a_code_of_the_vocabulary():
             if not isinstance(node, ast.Call):
                 continue
             name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
-            if name not in {"settle", "_settle", "cancel_row"}:
+            if name not in {"settle", "_settle", "cancel_row", "close"}:
                 continue
             for kw in node.keywords:
                 if kw.arg != "why":

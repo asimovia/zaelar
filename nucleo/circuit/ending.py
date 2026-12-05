@@ -49,10 +49,6 @@ def keep(uid: str, state: str, v, done_when, why: str, by: str, now: float) -> N
         logger.debug(f"circuit: ending of {uid} not kept — {e!r}")
 
 
-#: What a relaunched worker is handed: the shortfall as `verify.said` lines, for a model.
-UNMET_HEAD = "Still not done:"
-
-
 def relaunch_brief(goal: str, missing: str) -> str:
     return (f"{goal}\n\n[HARNESS] This was left NOT done and is what must be finished: {missing}. "
             f"The rest is already done: do not repeat it.")
