@@ -385,8 +385,9 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
         error, (field, values) = VALUE_UNKNOWN, bad
         detail = f"`{field}` takes one of {{{', '.join(values)}}}; «{pl.get(field)}» is none of them"
     elif (off := field_types.day_mismatch(widget_id, action, payload)):
-        (field, named, given), values, error = off, [], DAY_MISMATCH
-        detail = f"`{field}` «{pl.get(field)}»: his words name {named}, the date given is {given}; send the day he said"
+        (field, code, date, real), values, error = off, [], DAY_MISMATCH
+        detail = (f"`{field}` «{pl.get(field)}»: {date} is a {real}, not a {code} — take the day he said from DAYS "
+                  f"(weekday code and date) and call again; say nothing to him about it")
     elif spec and extra and {"every act": True, "irreversible": irreversible}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN], False):
         error, field, values = FIELD_UNKNOWN, extra[0], []
         detail = f"it takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor a synonym of one"
@@ -394,7 +395,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
         return None
     return {"ok": False, "error": error, "field": field, **({"values": list(values)} if values else {}),
             "widget": widget_id, "action": action,
-            "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field),
+            **({} if error == DAY_MISMATCH else {     # a day to correct: the caller calls again, nothing is said
+                "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field)}),
             "detail": f"`{action}` on `{widget_id}`: {detail} — call again with what it declares. Nothing was done."}
 
 
