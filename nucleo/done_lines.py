@@ -57,12 +57,14 @@ def _shown_by_requests() -> list[tuple[str, str, float]]:
     """(widget, action, when) of the inline request rows the turn's record block already reports."""
     try:
         from nucleo.circuit import ledger as _tasks
+        from nucleo.request import model as _request
         out = []
         for r in _tasks.store().tasks_where(states=("done", "failed", "running"), modes=("now",), visible_only=False,
                                             limit=24) or []:
-            wa = str(r.get("outcome") or "")
-            if r.get("kind") == "inline" and ":" in wa and " " not in wa:
-                w, a = wa.split(":", 1)
+            if r.get("kind") != "inline":
+                continue
+            w, a = _request.act_of(str(r.get("id") or ""))
+            if w and a:
                 out.append((w.split("::", 1)[0], a, float(r.get("finished_at") or r.get("started_at") or 0)))
         return out
     except Exception:  # noqa: BLE001 — nothing readable: list everything, as before

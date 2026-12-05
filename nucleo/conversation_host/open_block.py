@@ -92,16 +92,19 @@ def _cut(text: str, n: int) -> str:
 
 
 def not_done(row: dict) -> str:
-    """What an ended task did NOT get done, read off its kept ending (`circuit.ENDING`): each clause of its end state
-    that does not hold, with what was observed, and who ended it and why (a code). "" when it keeps none."""
+    """What an ended task did NOT get done, read off its kept ending (`circuit.ENDING`): who ended it, why (its code's
+    one line, `verdict.REASONS`) and each clause of its end state that does not hold, with what was observed. A done
+    row that kept a reason says only why. "" when it keeps none (a row from before the slot: its outcome speaks)."""
     from nucleo import circuit
-    from nucleo.circuit import verify
+    from nucleo.circuit import verdict, verify
     end = circuit.ending_of(str(row.get("id") or ""))
-    if not end:
-        return ""
+    why = verdict.REASONS.get(str(end.get("why") or ""), "")
+    v = verdict.of(end.get("verdict"))
+    if not end or (v is verdict.MET if v is not None else end.get("state") == "done"):
+        return f"why: {why}" if why else ""
+    head = "; ".join(x for x in (", ".join(f"{k} {end[k]}" for k in ("verdict", "by") if end.get(k)), why) if x)
     said = verify.said(end.get("clauses") or [])
-    how = ", ".join(f"{k} {end[k]}" for k in ("verdict", "by", "why") if end.get(k))
-    return f"NOT DONE ({how}): " + ("; ".join(said) if said else "no clause of its end state was kept")
+    return f"NOT DONE ({head})" + (": " + "; ".join(said) if said else "")
 
 
 def did(row: dict) -> str:

@@ -92,7 +92,11 @@ def _per_row(plan: dict, rows: list[dict], step) -> None:
 
 
 def _old_send(plan: dict, r: dict) -> None:
-    if r.get("state") not in _q.ARCHIVED and _q.signal(str(r["id"]), "cancelled", by="pulse", outcome=SEND_LANE_GONE):
+    if r.get("state") in _q.ARCHIVED:
+        return
+    from nucleo import circuit
+    circuit.settle(row=str(r["id"]), state="cancelled", by="pulse", why="lane_gone")   # it was never sent (CRIT-T2b)
+    if str((_store().task_get(str(r["id"])) or {}).get("state") or "") == "cancelled":
         plan["ended"].append(str(r["id"]))
 
 
@@ -109,8 +113,6 @@ def _store():
     return ledger.store()
 
 
-#: what an open row of the old message lane ends saying at boot (CRIT-T2b): it was never sent
-SEND_LANE_GONE = "not sent: a message is a task now — ask for it again"
 #: what the archive of a list says: several things asked at once are several tasks now (INI-078, Q-7)
 LISTS_GONE = "las listas ya no existen"
 

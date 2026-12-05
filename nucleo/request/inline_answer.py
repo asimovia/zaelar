@@ -56,13 +56,13 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         _decided(uid, entry, said)
         from nucleo import circuit
         if not yes:
-            circuit.settle(row=uid, state="cancelled", outcome="he did not confirm it")
+            circuit.settle(row=uid, state="cancelled", by="him", why="not_confirmed")
             return {"ok": False, "row": uid}
         ledger.resumed(uid)
         res = await _ca.ACTS[str(retained["kind"])](retained)
         ok = bool(isinstance(res, dict) and res.get("ok", True))
-        circuit.settle(row=uid, state="done" if ok else "failed",
-                       outcome=f"{retained['kind']} {'ran' if ok else 'failed'} on his yes")
+        circuit.settle(row=uid, state="done" if ok else "failed", by="him", why="ran_on_yes" if ok else "failed_on_yes",
+                       outcome=str((res if isinstance(res, dict) else {}).get("error") or ""))
         return {"ok": ok, "row": uid, "result": res}
     from nucleo.request import answered_task
     try:   # is this kept question about an act that leaves the machine? Read off the card's declared effects
@@ -87,12 +87,12 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         payload = dict(retained.get("payload") or {}) if yes else None
         if payload is None:
             from nucleo import circuit
-            circuit.settle(row=uid, state="cancelled", outcome="he did not confirm it")
+            circuit.settle(row=uid, state="cancelled", by="him", why="not_confirmed")
             return None
         if (moved := _ca.recount(entry, row=uid)):    # his ONE yes, read above: counted again before it runs (P5)
             if moved["outcome"] == "already":
                 from nucleo import circuit
-                circuit.settle(row=uid, state="done", outcome="nothing left to go: it already was so")
+                circuit.settle(row=uid, state="done", why="already_so")
             return {**moved, "row": uid}
     else:
         payload = bound(retained, text, choice)
@@ -102,7 +102,7 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     if slot and (dup := inline_ask._recent(wid, action, payload, slot)) and dup != uid:
         # The same turn's own act already REACHED exactly this candidate on another row: one answer, one act.
         from nucleo import circuit
-        circuit.settle(row=uid, state="done", outcome=f"the same act already left on row {dup}")
+        circuit.settle(row=uid, state="done", why="already_left", outcome=str(dup))
         return {"ok": True, "already": True, "row": dup}
     ledger.resumed(uid)
     inline_ask._remember(wid, action, slot, str(payload.get(slot) or "") if slot else "", uid)

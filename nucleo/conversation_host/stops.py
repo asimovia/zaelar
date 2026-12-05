@@ -73,7 +73,7 @@ def _errands() -> int:
     n = 0
     for r in ts.tasks_where(states=ts.LIVE_STATES, modes=("now",), visible_only=True, limit=50):
         try:
-            n += control.cancel_row(str(r.get("id") or ""), outcome=CANCELLED_BY) == "cancelled"
+            n += control.cancel_row(str(r.get("id") or "")) == "cancelled"
         except Exception as e:  # noqa: BLE001 — one errand that will not stop never keeps the others running
             logger.warning(f"conversation stops: an errand was not cancelled ({e!r})")
     return n

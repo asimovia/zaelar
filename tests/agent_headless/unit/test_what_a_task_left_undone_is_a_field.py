@@ -17,7 +17,7 @@ import pytest
 from memory import db as memdb
 from memory import tasks_store as ts
 from nucleo import circuit
-from nucleo.circuit import verify
+from nucleo.circuit import verdict as verdict_, verify
 from nucleo.conversation_host import open_block
 
 SAID = {"es": "He apuntado dos de las tres notas; la tercera no ha entrado. " + "detalle " * 120,
@@ -68,7 +68,7 @@ def test_a_task_that_did_not_end_met_keeps_what_it_left_undone(fresh_db, monkeyp
     assert end["clauses"][0]["observed"] == ((1 if task == "widget" else 0) if readable else None)
 
     told = open_block.did(row)
-    assert f"NOT DONE (verdict {verdict}, by pulse, why no_ack)" in told
+    assert f"NOT DONE (verdict {verdict}, by pulse; {verdict_.REASONS['no_ack']})" in told
     assert ("could not be read" if not readable else "observed") in told
     if row["state"] != "failed":                     # a failed row's raw reason is never read out; its slot speaks
         assert "…+" in told, "a long result is cut where it is read, saying how much"
@@ -100,3 +100,16 @@ def test_what_he_hears_on_giving_up_is_in_his_language(lang):
     gave, ask = langs.words("circuit.gave_up", code=lang), langs.words("circuit.retry_question", code=lang)
     assert gave and ask and gave != langs.words("circuit.gave_up", code="es" if lang == "en" else "en")
     assert "[HARNESS]" in circuit.relaunch_brief("g", "x") and "NOT done" in circuit.relaunch_brief("g", "x")
+
+
+def test_his_stop_and_a_done_row_with_a_reason_say_why_by_its_code(fresh_db, monkeypatch):
+    from nucleo.circuit import verdict
+    from nucleo.dispatch import control
+    for uid in ("h4-stop", "h4-already"):
+        ts.task_put({"id": uid, "goal": "x", "title": "x", "state": "running", "created_at": 1, "started_at": 1})
+    assert control.cancel_row("h4-stop") == "cancelled"
+    circuit.settle(row="h4-already", state="done", why="already_so")
+    stop, already = ts.task_get("h4-stop"), ts.task_get("h4-already")
+    assert (stop["outcome"], already["outcome"]) == ("", ""), "no sentence of the core in a row's outcome"
+    assert f"NOT DONE (by him; {verdict.REASONS['stopped']})" in open_block.did(stop)
+    assert open_block.did(already).endswith(f"why: {verdict.REASONS['already_so']}")

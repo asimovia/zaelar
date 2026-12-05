@@ -100,7 +100,7 @@ def answered(uid: str, entry: dict, text: str, choice: int | None = None) -> dic
     from nucleo.request.inline_ask import take
     if take(str(entry.get("ask_id") or "")):
         from nucleo import circuit
-        circuit.settle(row=uid, state="done", outcome=f"he answered: {' '.join(str(text or '').split())[:200]}")
+        circuit.settle(row=uid, state="done", by="him", why="answered", outcome=str(text or ""))
     return {"ok": True, "row": uid, "answered": True}
 
 

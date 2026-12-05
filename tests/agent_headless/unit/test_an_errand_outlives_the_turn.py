@@ -138,11 +138,12 @@ def test_a_closed_errand_leaves_the_live_board_and_lands_in_the_finished_one(er)
     """…and it LANDS somewhere. Before this it simply vanished from the board with no record of the ending."""
     from nucleo.circuit import ledger as _tasks
     a = _one(er)
-    er.close(a["id"], why="mesa para 4 el sábado")
+    er.close(a["id"], said="mesa para 4 el sábado")
     assert _tasks.board("live") == []
     done = _tasks.board("done")
     assert len(done) == 1 and done[0]["id"] == a["id"]
     assert done[0]["state"] == "done" and done[0]["outcome"] == "mesa para 4 el sábado"
+
     assert done[0]["finished_at"] and done[0]["finished_at"] > 0
 
 
@@ -161,3 +162,19 @@ def test_the_new_event_kind_is_CLASSIFIED(er):
     """An unclassified kind is invisible to every filter in the viewer (the 7.6 inventory)."""
     from voice.observer import _CAT
     assert _CAT.get("errand") == "worker"
+
+
+@pytest.mark.parametrize("ending,why,by,state", [("closed", "verified", "owner", "done"),
+                                                 ("blocked", "thread_lost", "owner", "failed"),
+                                                 ("closed", "declined", "him", "done")])
+def test_an_errand_ends_its_row_through_settle_with_a_code(er, ending, why, by, state):
+    """INI-083 X1: an errand's ending is its row's ending — through `circuit.settle`, its reason a code and who
+    ended it, the fact its writer had as the outcome; never a sentence of the core."""
+    from nucleo import circuit
+    from nucleo.circuit import ledger as _tasks
+    a = _one(er)
+    er.close(a["id"], ending, said="the other side said yes", why=why, by=by)
+    row = _tasks.store().task_get(a["id"])
+    assert row["state"] == state and row["outcome"] == "the other side said yes"
+    end = circuit.ending_of(a["id"])
+    assert (end["why"], end["by"]) == (why, by)

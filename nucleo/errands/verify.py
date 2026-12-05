@@ -130,7 +130,7 @@ def sweep_met(now: float | None = None) -> list[dict]:
     out = []
     for row in live(now):
         if check(row, now) is True:
-            closed = close(row["id"], "closed", "la gestión está hecha y verificada")
+            closed = close(row["id"], "closed", why="verified")
             if closed:
                 out.append(closed)
     return out

@@ -78,7 +78,10 @@ def test_the_bound_is_the_operators_and_the_count_lives_on_the_spec(world, monke
     rec2 = _rec(done_when=GONE, relay_gen=1, uid=rec.uid, goal_retried=False)
     assert circuit.close(rec2, relay_cap=5) == "unmet", "retries=1 means one relaunch, then the truth"
     assert len(esc) == 1
-    assert rec2.ok is False and circuit.UNMET_HEAD in rec2.result_summary and "Listo, cancelada" in rec2.result_summary
+    assert rec2.ok is False and "Listo, cancelada" in rec2.result_summary and "Cryptonite" not in rec2.result_summary
+    rec2.status = "done"
+    T.closed(rec2)                                          # the session's close settles the row, as in the product
+    assert "Cryptonite" in str(circuit.ending_of(rec.uid).get("clauses")), "what is undone is read from the slot"
 
 
 def test_a_gave_up_ending_parks_one_retry_on_his_answer_and_only_one(world, monkeypatch):

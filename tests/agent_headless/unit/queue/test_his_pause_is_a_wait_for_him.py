@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from nucleo import dispatch, queue
+from nucleo import circuit, dispatch, queue
 from nucleo.circuit import ledger, waits
 from nucleo.dispatch import control
 from nucleo.workers import ended
@@ -109,7 +109,7 @@ def test_the_sweep_never_takes_a_paused_row_for_an_orphan_and_its_period_closes_
     later = time.time() + waits.answer_wait_s() + 60
     assert [r["id"] for r in ledger.expired_waits(later)] == [tid]
     row = ledger.store().task_get(tid)
-    assert row["state"] == "cancelled" and row["outcome"].startswith("closed: paused for"), "never «no answer»"
+    assert row["state"] == "cancelled" and circuit.ending_of(tid)["why"] == "paused_closed", "never «no answer»"
 
 
 def test_the_act_reaches_it_by_its_number(resumed):

@@ -267,4 +267,4 @@ def _tell(t: dict, data, *, gave_up: bool = False, rules: str = "") -> None:
             return
     if uid:
         from nucleo import circuit
-        circuit.settle(row=uid, state="failed", outcome=f"{t['agent']} · {t['skill']}: not told — {result}")
+        circuit.settle(row=uid, state="failed", why="not_told", outcome=str(result))

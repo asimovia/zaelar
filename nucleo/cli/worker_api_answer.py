@@ -165,7 +165,7 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     _m._clear_waiting(str(e.get("task_id") or ""), corr_id)
     if uid and e.get("refused_send"):
         from nucleo import circuit
-        circuit.settle(row=uid, state="cancelled", outcome="he said no to the send")
+        circuit.settle(row=uid, state="cancelled", by="him", why="send_refused")
     if resume and uid and not e.get("followed"):
         try:
             from nucleo.cli import worker_api_resume as _res

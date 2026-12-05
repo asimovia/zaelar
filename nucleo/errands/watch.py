@@ -207,7 +207,7 @@ def _born_from_echo(now: float) -> list[dict]:
         if not claim(ev.get("platform") or order.get("platform"), ev.get("chatId"), row["id"],
                      str(order.get("contactId") or "")):
             logger.warning(f"errands: {row['id']} no pudo quedarse con la conversación — lo cierro")
-            close(row["id"], "blocked", "no pude quedarme con esa conversación")
+            close(row["id"], "blocked", why="thread_lost")
             continue
         born.append(row)
     return born

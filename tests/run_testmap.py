@@ -7398,9 +7398,11 @@ DOMAINS: list[dict] = [
                                 "field / message rows · unmet on a failed row / unverifiable (disarmed: slot not kept, a "
                                 "write cut, the vocabularies open → red)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_what_a_task_left_undone_is_a_field.py"]},
-        {"id": "7.160", "title": "No code writes a sentence of its own into a row's outcome: the literal sentences still "
-                                "written into an ending only get rarer, as each writer moves to `why=` (INI-083 finding 4, "
-                                "step 2; disarmed: ceiling one below → red)",
+        {"id": "7.160", "title": "No code writes a sentence of its own into a row's outcome (INI-083 finding 4, step 2): "
+                                "every writer says why it ended as a CODE of `verdict.REASONS` (`settle(why=…)`, "
+                                "`cancel_row(why=…)`) and the outcome keeps only its fact — 0 literals, also behind `or`, a "
+                                "branch, a cut or a module constant; a `why=` outside the vocabulary is caught where it "
+                                "is written (disarmed: a literal outcome, an f-string cut, a free-text why → red)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_code_writes_a_sentence_into_a_rows_outcome.py"]},
         # V2-869 §4-5 — THE RELEASE SIGNS WHAT IT CAN AND SAYS WHAT IT SKIPPED. The manifest is written over the
         # published names after the rename and must agree with the signed sums; minisign, Developer ID + notarization

@@ -5,7 +5,7 @@ circuit tells them apart:
   · PENDING — the order changed and the surface has not acked it: the act WAITS. The op's own ending leaves it to the
     pulse (`data_ops._write_ending`), and the turn's bare «done» is not said over it (`reply_receipts.end_state_unmet`);
   · `no_ack` — nothing acked within `PENDING_S` of its birth, or no surface reports the app at all: the pulse settles
-    it `unverifiable` with the reason's own outcome (`verdict.REASONS["no_ack"]`), and no correction is spoken.
+    it `unverifiable` with its reason's code (`why="no_ack"`, `verdict.REASONS`), and no correction is spoken.
 A contrary report is `unmet` only if still contrary at `INLINE_GRACE_S`; when the app's own late tell already said it
 (`late_report.falsified_since`), the circuit's correction is not said a second time. Disarmed (each named) → red.
 """
@@ -37,7 +37,7 @@ def world(monkeypatch, tmp_path):
     state.note_save("youtube", db)
     settled, said = [], []
     real_settle = circuit.settle
-    monkeypatch.setattr(circuit, "settle", lambda e=None, **k: settled.append((k.get("verdict"), k.get("outcome")))
+    monkeypatch.setattr(circuit, "settle", lambda e=None, **k: settled.append((k.get("verdict"), k.get("why")))
                         or real_settle(e, **k))
     monkeypatch.setattr(circuit, "_say_now", lambda e, missing, **k: said.append(missing) or True)
     w = type("W", (), {"settled": settled, "said": said, "canvas": canvas_api})
@@ -73,7 +73,7 @@ def test_with_nothing_reporting_the_act_settles_no_ack_after_its_window(world):
     assert world.settled == [], "inside its ack window the act waits"
     e["checked_at"] = 0
     circuit.tick(now=1000.0 + state_render.PENDING_S)
-    assert world.settled == [("unverifiable", verdict.REASONS["no_ack"])]
+    assert world.settled == [("unverifiable", "no_ack")]
     assert world.said == [], "asked and never confirmed is not a failure to correct out loud"
 
 
@@ -96,7 +96,7 @@ def test_a_screen_that_speaks_gets_the_grace_not_the_ack_window(world, monkeypat
     assert world.settled == [], "a screen that speaks may still ack: it waits"
     e["checked_at"] = 0
     circuit.tick(now=born + circuit.INLINE_GRACE_S)
-    assert world.settled == [("unverifiable", verdict.REASONS["no_ack"])], "past the grace it is said as asked"
+    assert world.settled == [("unverifiable", "no_ack")], "past the grace it is said as asked"
 
 
 def test_a_pending_act_waits_and_the_ack_meets_it(world, monkeypatch):
