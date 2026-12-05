@@ -9,8 +9,8 @@ Each reader declares two things at its call, because they are the reader's, not 
   · `wait` — how long it can wait for the answer (a consent gate or a state line asks in passing, a read of the
     card can wait longer). Here, in the engine, a hook runs to its end; `wait` is what bounds it where it runs apart.
   · what an unanswered hook means (`unanswered`, NONE by default) — a hook that raised or did not answer in time is
-    DOUBT, not absence: a consent reader takes the strictest class the widget declares, a radius reader an unknown
-    scope (he is asked); a reader that paints falls to «no data». A widget with no such hook answers NONE, and there
+    DOUBT, not absence: a consent or radius reader takes it as a scope nobody knows (he is asked, the manifest's
+    class stands); a reader that paints falls to «no data». A widget with no such hook answers NONE, and there
     the manifest's own declaration stands.
 
 `strict=True` is for the few readers that must tell «it raised» from «it has no such hook» (the install check, the

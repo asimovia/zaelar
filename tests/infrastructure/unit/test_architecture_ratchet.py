@@ -2476,7 +2476,7 @@ _TOTAL_MAX += 10   # measured after the rebase
 _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the receipt is read at EVERY close, before the state the closer brings, in one function (`spec_receipt.end`): his no, a done that owes it, his stop over a met receipt of this run
 
 # INI-083 #557 n1 — a hook that does not answer is doubt, never absence: each reader declares its meaning
-# (`hooks.call(unanswered=…)`), the consent reader takes the strictest class the widget declares
-# (`act_policy._strictest`), a radius that did not answer is an unknown scope, and `host.health` names what escaped.
-_PACKAGE_CEILINGS["nucleo/acts"] += 16
-_TOTAL_MAX += 40   # measured
+# (`hooks.call(unanswered=…)`), a consent or radius hook that did not answer is an unknown scope (`act_policy._refined`,
+# `_scope`: he is asked, the manifest's class stands), and `host.health` names what escaped.
+_PACKAGE_CEILINGS["nucleo/acts"] += 10
+_TOTAL_MAX += 34   # measured
