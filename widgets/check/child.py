@@ -70,7 +70,7 @@ def _action(mod, wid: str, name: str, spec) -> dict:
         return {**row, "problem": f"action `{name}` raised: {type(e).__name__}: {e}"}
     if not isinstance(res, dict):
         return {**row, "problem": f"action `{name}` returned {type(res).__name__}, not a dict"}
-    row["ok"] = res.get("ok")
+    row["ok"], row["returned"] = res.get("ok"), res     # what it answered: read in the report, green too
     if res.get("ok") is True and isinstance(spec, dict) and spec.get("done_when"):
         from nucleo.circuit import verify
         row["end_state"] = verify.check(spec["done_when"])
@@ -128,22 +128,25 @@ def measure(wid: str, actions: bool) -> dict:
 
 def _criterion(mod, wid: str, check: dict) -> dict:
     """One criterion's check, as far as python can take it: its action, then the view field it names. A check on
-    what is PAINTED hands back the view to paint."""
+    what is PAINTED hands back the view to paint. Whatever it ends on, a criterion that ran an action says what that
+    action RETURNED (`ran`)."""
     from nucleo import truth
     from nucleo.circuit import verify
+    ran: dict = {}
     if check.get("action"):
         row = _action(mod, wid, str(check["action"]), {"payload": check.get("payload")})
+        ran = {"returned": row.get("returned")}
         if row.get("problem") or row.get("ok") is False:
-            return {"status": "unmet", "evidence": row.get("problem") or f"action `{check['action']}` refused"}
+            return {"status": "unmet", "evidence": row.get("problem") or f"action `{check['action']}` refused", **ran}
     if "painted" in check or "state" in check:
-        return {"view": json.loads(json.dumps(_view(mod), default=str))}
+        return {"view": json.loads(json.dumps(_view(mod), default=str)), **ran}
     if "field" not in check:
-        return {"status": "met", "evidence": f"action `{check.get('action')}` answered ok"}
+        return {"status": "met", "evidence": f"action `{check.get('action')}` answered ok", **ran}
     clause = {"widget": wid, **{k: check[k] for k in ("field", "is", "has", "expect", "absent_is") if k in check}}
     held = verify.check(clause)
     now = truth.widget_field(wid, str(check["field"]))
     return {"status": "unchecked" if held is None else ("met" if held else "unmet"),
-            "evidence": f"{check['field']} = {json.dumps(now, default=str)[:160]}"}
+            "evidence": f"{check['field']} = {json.dumps(now, default=str)[:160]}", **ran}
 
 
 def criteria(wid: str) -> dict:

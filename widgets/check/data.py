@@ -76,6 +76,8 @@ def run(folder: str, wid: str, seen: dict) -> dict:
     if why:
         return level(1, "data", [why])
     seen["view"] = (got.get("view") or {}).pop("value", None)     # what it answered: for the levels that paint it
+    got["returned"] = {"view_data()": seen["view"], **{f"action `{a['action']}`": a.pop("returned", None)
+                                                        for a in got.get("actions") or [] if "returned" in a}}
     problems = list(got.get("problems") or [])
     unchecked = list(got.get("skipped") or []) + (["its actions drive a connector; none was run"] if connector else [])
     if not paths.is_repo_source(folder):
