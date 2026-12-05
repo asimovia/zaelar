@@ -9,6 +9,7 @@ VIEW_BYTES = 256_000          # one answer of `view_data()`, as JSON
 CALL_SECONDS = 8              # one `view_data()` or one action, the network included
 CHILD_SECONDS = 60            # the whole data level of one widget
 CHILD_MEMORY_BYTES = 1 << 30
+HOST_MEMORY_BYTES = 1 << 29     # the widget host: every widget made for the user, together
 
 # while it RUNS — applied at the engine's own doors (`widgets/budget.py`)
 STATE_BYTES = 5_000_000       # its state file, at `store.save`
