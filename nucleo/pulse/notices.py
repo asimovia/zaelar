@@ -144,11 +144,12 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
                  ephemeral: bool = False, **voice_kw) -> dict:
     """Deliver one notice through the channels, in order, and record how it ended. Never raises.
 
-    `key` is the identity of the notice (`job:42:1730000000`): the same key never reaches him twice. A line about a
-    task passes its `task_id` instead (the key is derived, `identity`), a QUESTION its `ask_id`; `detail.slot`, the
-    place it holds (`task_event.identity`): it replaces the one still owed there. `covered_by` names another system
-    that rings for it (`google`): closed, nothing delivered. `asks_`: it asks him (`notice_ask`). `ephemeral`: a
-    courtesy worth nothing later («still on it») — said now if it can be, else dropped: never pushed, never owed."""
+    `key` is the identity of the notice (e.g. `job:42:1730000000`): the same key never reaches him twice. A line
+    about a task passes its `task_id` instead (the key is derived, `identity`), a QUESTION its `ask_id`.
+    `covered_by` names another system that already rings for it (`google`): the row is closed, nothing delivered.
+    `asks_`: it asks him (`notice_ask`). `ephemeral`: a courtesy worth nothing later («still on it») — said now if
+    it can be, and otherwise dropped: never pushed to a device, never owed. Returns {"id", "state", "channel",
+    "duplicate"}."""
     text = (text or "").strip()
     if not text:
         return {"id": None, "state": "", "channel": "", "duplicate": False}

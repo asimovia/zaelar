@@ -5,8 +5,8 @@ its own that listed the verbs a recorded case had used («never say done, bought
 «subscribe me» or a «renew it» was not on the list. Now the mouth out of turn is handed the SAME sentence the turn's
 prefix says acts by (`circuit.verdict.SAID`) and the row's own receipt (`verdict.of_row`): live → `started`, ended →
 its verdict; a notice of no row carries no receipt and is said as it stands. Its notice is keyed by the kind its teller
-declares, its row and its fact — never by `hash(text)`, which changed at every start; only a teller that declares the
-LATEST one stands (a phase) makes a new notice replace the one still owed, so two distinct facts are never dropped.
+declares, its row and its fact — never by `hash(text)`, which changed at every start — and every fact is its own
+notice: two distinct facts of one row are never dropped for each other.
 
 Varied: two kinds of task (a purchase in the browser, a message sent), Spanish and English facts, a counter phase.
 """
@@ -81,21 +81,18 @@ def test_the_mouth_is_handed_the_rows_receipt(db, monkeypatch):
         got.update(k)
     monkeypatch.setattr(sd, "matter", _matter)
     monkeypatch.setattr(notices, "notify", _notify)
-    asyncio.run(task_event._say("The message to Tony went out.", "send-2", "send:send-2:x", "send:send-2"))
-    assert got["verdict"] == "met" and got["key"] == "send:send-2:x" and got["detail"] == {"slot": "send:send-2"}
+    asyncio.run(task_event._say("The message to Tony went out.", "send-2", "send:send-2:x"))
+    assert got["verdict"] == "met" and got["key"] == "send:send-2:x"
 
 
-def test_the_identity_is_its_kind_and_row_and_holds_across_restarts():
+def test_the_identity_is_its_kind_row_and_fact_and_holds_across_restarts():
     a = "Paso 0/5: borrando grupos"
-    key, slot = task_event.identity(a, kind="phase", task_id="r-9", latest=True)
-    assert slot == "phase:r-9" and key.startswith("phase:r-9:")
-    assert key.endswith(hashlib.sha256(a.encode()).hexdigest()[:12]), "a digest, not the process's own hash()"
-    other, slot2 = task_event.identity("Step 1/5: deleting groups", kind="phase", task_id="r-9", latest=True)
-    assert other != key and slot2 == slot, "the latest phase of the row: a new notice in the same slot"
-    assert task_event.identity("Laura proposes Thursday — yes?", kind="matter", task_id="r-9")[1] == "", \
-        "a fact whose teller did not declare «the latest stands» takes no slot"
-    assert task_event.identity("Could not send it.", kind="telegram")[1] == "", "no row: no slot"
-    assert task_event.identity("x", kind="k", task_id="r", key="nav:1:handover") == ("nav:1:handover", "")
+    key = task_event.identity(a, kind="phase", task_id="r-9")
+    assert key.startswith("phase:r-9:") and key.endswith(hashlib.sha256(a.encode()).hexdigest()[:12]), \
+        "a digest, not the process's own hash()"
+    assert task_event.identity("Step 1/5: deleting groups", kind="phase", task_id="r-9") != key, "a new fact: a new notice"
+    assert task_event.identity("Could not send it.", kind="telegram").startswith("telegram:"), "no row: kind and fact"
+    assert task_event.identity("x", kind="k", task_id="r", key="nav:1:handover") == "nav:1:handover"
 
 
 def _owed_world(monkeypatch):
@@ -107,9 +104,8 @@ def _owed_world(monkeypatch):
     monkeypatch.setattr(notices, "push", lambda row: 0)
 
 
-def _notify(text, key, slot, row):
-    return asyncio.run(notices.notify("zaelar", text, key=key, task_id=row, kind="info",
-                                      detail={"slot": slot} if slot else None))
+def _notify(text, key, row):
+    return asyncio.run(notices.notify("zaelar", text, key=key, task_id=row, kind="info"))
 
 
 @pytest.mark.parametrize("facts", [
@@ -118,23 +114,12 @@ def _notify(text, key, slot, row):
 ])
 def test_two_distinct_facts_of_one_row_are_both_owed(db, monkeypatch, facts):
     """Eight tellers with a row declare no kind: two of their facts on one row are two notices — a question and a
-    death are never dropped for each other. Disarm: every fact with a row in the slot → the first one is lost."""
+    death are never dropped for each other. Disarm: the key by kind and row alone → the second one is silenced."""
     _owed_world(monkeypatch)
-    got = [_notify(f, *task_event.identity(f, kind="matter", task_id="e-1"), "e-1") for f in facts]
+    got = [_notify(f, task_event.identity(f, kind="matter", task_id="e-1"), "e-1") for f in facts]
     assert [notices.get(g["id"])["state"] for g in got] == ["owed", "owed"]
-
-
-def test_the_latest_phase_replaces_the_one_still_owed_never_silences_it(db, monkeypatch):
-    _owed_world(monkeypatch)
-    k1, slot = task_event.identity("Step 0/5", kind="phase", task_id="r-1", latest=True)
-    k2, _ = task_event.identity("Step 1/5", kind="phase", task_id="r-1", latest=True)
-    first, second = _notify("Step 0/5", k1, slot, "r-1"), _notify("Step 1/5", k2, slot, "r-1")
-    assert second["duplicate"] is False and second["state"] == "owed", "the second one is not silenced"
-    assert notices.get(first["id"])["state"] == "dropped", "the one still owed in the slot is replaced"
-    assert _notify("Step 1/5", k2, slot, "r-1")["duplicate"] is True, "the same fact twice: once"
-    k3, slot3 = task_event.identity("Other row", kind="phase", task_id="r-2", latest=True)
-    _notify("Other row", k3, slot3, "r-2")
-    assert notices.get(second["id"])["state"] == "owed", "another row's slot is not touched"
+    assert _notify(facts[1], task_event.identity(facts[1], kind="matter", task_id="e-1"), "e-1")["duplicate"] is True, \
+        "the same fact twice: once"
 
 
 def test_a_build_that_installed_nothing_names_its_shortfall_as_a_fact_for_the_model():

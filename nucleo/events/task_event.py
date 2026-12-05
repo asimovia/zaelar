@@ -9,9 +9,8 @@
   · the MOUTH, unless `speak=False`: the matter itself in his language (`spoken_delivery.matter`), an act in it said by
     its row's receipt (`circuit.verdict.of_row`, CRIT-CT18), through `pulse/notices.notify`.
 The notice's identity is declared by whoever tells it: its `kind` (the type of matter) and its row, `kind:row:<fact>`
-— the same fact told twice is said once, a new fact is a new notice. Only a teller that declares the LATEST one stands
-(`latest`: a phase, a progress) makes it replace the one still owed in the slot `kind:row` (`detail.slot`). A matter
-of no row is `kind:<fact>` and carries no receipt; a caller that holds its own identity passes it whole (`key`). The matter is the FACT, in plain words, and a NOTICE, never an ending: only an
+— the same fact told twice is said once, and every fact is its own notice: none replaces another. A matter of no row
+is `kind:<fact>` and carries no receipt; a caller that holds its own identity passes it whole (`key`). The matter is the FACT, in plain words, and a NOTICE, never an ending: only an
 ending the circuit judged goes through the composer of endings.
 """
 from __future__ import annotations
@@ -49,24 +48,21 @@ def _receipt(task_id: str) -> str:
     return got.name if got is not None else ""
 
 
-def identity(matter: str, *, kind: str, task_id: str = "", key: str = "", latest: bool = False) -> tuple[str, str]:
-    """(the notice's key, its slot): the caller's own `key` whole; else `kind[:row]:<fact>`, the fact's digest stable
-    across restarts. Only a matter whose teller declares that the LATEST one stands (`latest`: a phase, a progress) takes
-    the slot `kind:row`, replacing the one still owed there; every other fact is its own notice, never dropped."""
+def identity(matter: str, *, kind: str, task_id: str = "", key: str = "") -> str:
+    """The notice's key: the caller's own `key` whole; else `kind[:row]:<fact>`, the fact's digest stable across
+    restarts — every fact its own notice, never dropped for another."""
     if key:
-        return str(key), ""
+        return str(key)
     from nucleo.pulse import notices
-    base = f"{kind}:{task_id}" if task_id else str(kind)
-    return f"{base}:{notices.digest(matter)}", (base if latest and task_id else "")
+    return f"{kind}:{task_id}:{notices.digest(matter)}" if task_id else f"{kind}:{notices.digest(matter)}"
 
 
-async def _say(matter: str, task_id: str, key: str, slot: str) -> None:
+async def _say(matter: str, task_id: str, key: str) -> None:
     try:
         from nucleo.pulse import notices
         from nucleo.workers import spoken_delivery as _sd
         line = await _sd.matter(matter, verdict=_receipt(task_id)) or _sd.clipped(matter)
-        await notices.notify("zaelar", line, task_id=task_id, key=key, kind="info",
-                             detail={"slot": slot} if slot else None)
+        await notices.notify("zaelar", line, task_id=task_id, key=key, kind="info")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"task_event: not said — {type(e).__name__}: {e}")
 
@@ -91,9 +87,9 @@ def _ask(task_id: str, question: str) -> str:
 
 
 def told(matter: str, *, task_id: str = "", kind: str = "matter", key: str = "", ok: bool = True, ask: bool = False,
-         waiting_for: str = "", speak: bool = True, latest: bool = False) -> None:
-    """A task matter: on its row, in the flow, and said once out of turn. `kind` is the type of matter and `latest`
-    whether only its newest stands — both declared by whoever tells it (its notice's identity, `identity`). Never raises."""
+         waiting_for: str = "", speak: bool = True) -> None:
+    """A task matter: on its row, in the flow, and said once out of turn. `kind` is the type of matter, declared by
+    whoever tells it (its notice's identity, `identity`). Never raises."""
     m = " ".join(str(matter or "").split()).removeprefix("[SISTEMA]").strip()
     if not m:
         return
@@ -108,8 +104,8 @@ def told(matter: str, *, task_id: str = "", kind: str = "matter", key: str = "",
                 ledger.waiting(task_id, waiting_for)
         except Exception as e:  # noqa: BLE001 — the matter is still told
             logger.debug(f"task_event: row {task_id} not written — {e!r}")
-    key, slot = identity(m, kind=kind, task_id=task_id, key=key, latest=latest)
+    key = identity(m, kind=kind, task_id=task_id, key=key)
     _events.said("task", "📌 a task matter, on its task", m[:300], task_id=task_id, key=key, ask=bool(ask),
                  waiting_for=waiting_for, ok=bool(ok), spoken=bool(speak))
     if speak:
-        _soon(_say(m, task_id, key, slot))
+        _soon(_say(m, task_id, key))

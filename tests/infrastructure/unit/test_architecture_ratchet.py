@@ -2193,8 +2193,7 @@ _TOTAL_MAX -= 336     # same, measured (reset −8)
 
 # 2026-12-05 INI-083 system 3 — what is said out of turn says an act the way the turn does: the turn's sentence moved
 # beside the verdicts (`verdict.SAID`) with the row's receipt (`verdict.of_row`); a notice is keyed by its declared kind
-# and row, and a new one takes its slot from the one still owed (`notices_store.insert`); the final sweep is told once
+# and row and fact, never one replacing another; the final sweep is told once
 # its row closed (`session_steps`, `findings.ended` → `reopen.finished`). The verb list and `NOT_INSTALLED` went.
-_PACKAGE_CEILINGS["memory"] += 5
 _PACKAGE_CEILINGS["nucleo/circuit"] += 6
-_TOTAL_MAX += 40   # measured: the slot is the teller's own «the latest stands» (`told(latest=…)`), a row-less notice has no receipt
+_TOTAL_MAX += 32   # measured

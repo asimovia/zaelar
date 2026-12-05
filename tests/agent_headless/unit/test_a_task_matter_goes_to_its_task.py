@@ -73,7 +73,7 @@ def test_a_matter_is_said_as_itself_with_no_errand_and_no_verdict(monkeypatch):
     monkeypatch.setattr(sd, "line", _line)
     monkeypatch.setattr(sd, "LIVE", False)
     notice = "The browser task on «Cómprame la camiseta azul» ended. What its page shows: Camiseta azul — 19,90 €."
-    asyncio.run(task_event._say(notice, "", "finding:1", ""))
+    asyncio.run(task_event._say(notice, "", "finding:1"))
     assert said == [sd.clipped(notice)] and ending == [], "a matter never reaches the composer of endings"
     assert "bought" not in said[0] and "compré" not in said[0]
 
