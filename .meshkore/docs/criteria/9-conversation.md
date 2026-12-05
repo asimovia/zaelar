@@ -100,7 +100,7 @@ These hold for the package; the engine does not run it yet (V2-941 F1 wires it).
  done only on `done: met`; `started` is begun, its end not seen, never redone in the same answer; `unverifiable` is an
  outcome that could not be confirmed — said so, never as done (the workers' word in `circuit/verdict.py`); `unmet`
  says what is missing. The mouth out of turn says a notice's acts by the SAME sentence (`circuit.verdict.SAID`) and its
-row's receipt (`verdict.of_row`: live → started, no row → unverifiable), never a list of verbs. — since 2026-11-26
+row's receipt (`verdict.of_row`: live → started; a notice of no row carries none), never a list of verbs. — since 2026-11-26
 (V2-950 F, D2), out of turn since 2026-12-05 (INI-083) · nodes 13.84, 2.1911.
 - **CRIT-CT19 · A refused act's question is said as it is only when it is the card's own sentence.** A card that refuses asking for what it lacks
  (`verdict: asked`) ends the run on its question, never reworded by the model — but only its own sentence in his language (`refusal_line.speakable`,
