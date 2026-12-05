@@ -2131,5 +2131,6 @@ _TOTAL_MAX += 290    # measured
 # context each, and the row keeps what its start passed (`dispatch.confirm.passed`, `started_with`), read by every
 # continuation (`worker_api_resume.context_for`).
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 32   # …and `ordered` apart from `confirmed`: only his yes answers consent
-_PACKAGE_CEILINGS["nucleo/cli"] += 2
-_TOTAL_MAX += 20    # measured
+_PACKAGE_CEILINGS["nucleo/cli"] += 26   # …and his answer no act has used yet reaches every relaunch (`standing_answer`)
+_PACKAGE_CEILINGS["widgets"] += 12      # the browser's door says whether a yes was used (`click_gate.spent_since`)
+_TOTAL_MAX += 60    # measured
