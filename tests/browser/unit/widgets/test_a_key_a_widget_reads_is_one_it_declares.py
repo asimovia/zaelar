@@ -1,0 +1,52 @@
+"""A key a widget's code reads off a call is one its manifest declares — ratchet (INI-083 H5b) — node 4.746.
+
+The contract refuses an undeclared key only where silence would let a fallback answer (node 4.745): it cannot refuse
+every undeclared key while widget code still reads keys no manifest declares (`results.detail` reads `title`, `sheet`,
+`q` and declares `index`; the player reports `videoId` on an act that declares `code`). Each such key is a field the
+model is never offered and a call the contract cannot judge. Counted per widget over its code (`payload.get("k")`,
+`p["k"]`…, minus declared keys, their synonyms and the engine's own); the count only goes down. When a widget reaches
+0 its line goes; a new widget starts at 0.
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+
+from widgets import contract
+
+ENGINE = pathlib.Path(__file__).resolve().parents[4]
+_READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*|\[\s*)["'](\w+)["']""")
+
+#: today's count (2026-12-06); lower it when a manifest declares what its code reads, never raise it
+CEILINGS = {"activity": 2, "agenda": 36, "archivos": 6, "contactos": 10, "cycling": 21, "documento": 6, "map": 9,
+            "markets": 2, "mensajeria": 9, "musica": 6, "navegador": 7, "results": 15, "youtube": 5}
+
+
+def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:
+    acts = json.loads((folder / "manifest.json").read_text("utf-8")).get("actions") or {}
+    declared = {k for s in acts.values() if isinstance(s, dict) for k in (s.get("payload") or {})}
+    known = declared | {a for k in declared for a in contract._ALIASES.get(k, ())} | contract._ENGINE_KEYS
+    code = extra_code + "".join(p.read_text("utf-8") for p in folder.rglob("*.py") if "test" not in p.name)
+    return sorted({k for k in _READ.findall(code) if k not in known and not k.startswith("_")})
+
+
+def _counts() -> dict[str, int]:
+    return {m.parent.name: n for m in sorted(ENGINE.glob("widgets/*/manifest.json"))
+            if (n := len(undeclared_reads(m.parent)))}
+
+
+def test_the_undeclared_reads_never_grow():
+    grew = {w: (n, CEILINGS.get(w, 0)) for w, n in _counts().items() if n > CEILINGS.get(w, 0)}
+    assert not grew, f"read but not declared (now, ceiling) — declare it in the manifest: {grew}"
+
+
+def test_a_ceiling_that_fell_is_lowered():
+    now = _counts()
+    stale = {w: (now.get(w, 0), c) for w, c in CEILINGS.items() if now.get(w, 0) < c}
+    assert not stale, f"lower these ceilings to today's count: {stale}"
+
+
+def test_disarm_a_new_undeclared_read_is_seen():
+    folder = ENGINE / "widgets" / "agenda"
+    assert len(undeclared_reads(folder, 'payload.get("zz_never_declared")')) == CEILINGS["agenda"] + 1

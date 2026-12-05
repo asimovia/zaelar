@@ -79,7 +79,10 @@ SLOTS_UNFILLED = "slots_unfilled"
 #: `field_types.value_of`), or a FIELD it neither declares nor folds (V2-950 S0) — refused, named, never read as the
 #: default in silence. Which acts each rule reads is data:
 VALUE_UNKNOWN, FIELD_UNKNOWN = "value_unknown", "field_unknown"
-UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", FIELD_UNKNOWN: "irreversible"}   # irreversible: removes, leaves, fans out
+#: `irreversible or no ref`: an act that removes, leaves the machine or fans out — or one whose declared reference
+#: (`refs.id_field_for_action`) arrived empty while an undeclared key came with it: the reference went where the act
+#: does not read, and its own fallback (the focus, «not found») would answer for it (INI-083 H5b).
+UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", FIELD_UNKNOWN: "irreversible or no ref"}
 #: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation.
 _ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by"})
 
@@ -370,6 +373,15 @@ def unfilled(widget_id: str, action: str, spec: dict, payload: dict | None) -> d
                        f"{{{', '.join(sent)}}} — none of its slots. Nothing was done.")}
 
 
+def _ref_empty(widget_id: str, action: str, declared: dict, pl: dict) -> bool:
+    """Does this act declare the key that names WHICH row it acts on, and did it (and its declared plural) arrive empty?
+    Unread raises into `guard`, whose one rule decides (closed for what removes, open for the rest)."""
+    from . import refs
+    key = str(refs.id_field_for_action(widget_id, action) or "")
+    keys = [k for k in (key, key + "s") if k in declared]
+    return bool(keys) and not any(pl.get(k) is not None and str(pl.get(k)).strip() for k in keys)
+
+
 def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | None) -> dict | None:
     """The refusal for a call that names something its act does not declare — a value outside a field's declared set,
     or a field it neither declares nor folds as a synonym (`_ALIASES`; the engine's own keys aside) — each rule over
@@ -384,7 +396,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
     if (bad := field_types.unknown_value(widget_id, action, payload)):
         error, (field, values) = VALUE_UNKNOWN, bad
         detail = f"`{field}` takes one of {{{', '.join(values)}}}; «{pl.get(field)}» is none of them"
-    elif spec and extra and {"every act": True, "irreversible": irreversible}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN], False):
+    elif spec and extra and {"every act": True, "irreversible": irreversible, "irreversible or no ref":
+                             irreversible or _ref_empty(widget_id, action, declared, pl)}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN]):
         error, field, values = FIELD_UNKNOWN, extra[0], []
         detail = f"it takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor a synonym of one"
     else:
