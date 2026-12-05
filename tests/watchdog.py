@@ -175,10 +175,15 @@ def impacted_targets(base: str) -> tuple[list[Path], list[str]]:
         # Import FORMS only. Matching the bare leaf name matched prose instead of code — the first
         # version selected 14 tests for `tests/watchdog.py` because `use_cases` describes a
         # "mid-scenario watchdog" in English. A word in a docstring is not a dependency.
-        parent = module.rsplit(".", 1)[0] if "." in module else ""
+        # The module AND each package above it but the top one: a test that imports `nucleo.dispatch` reaches
+        # `nucleo/dispatch/session_steps.py` through it (missed until 2026-12-05: four reds landed on main that way).
+        # The top package (`nucleo`) would select nearly every test, so it is left to the wide pass.
+        parts = module.split(".")
         forms = [re.compile(re.escape(module) + r"\b")]
-        if parent:
-            forms.append(re.compile(rf"from\s+{re.escape(parent)}\s+import\s+[^\n]*\b{re.escape(leaf)}\b"))
+        for depth in range(len(parts), 1, -1):
+            name, (parent, leaf_) = ".".join(parts[:depth]), (".".join(parts[:depth - 1]), parts[depth - 1])
+            forms.append(re.compile(re.escape(name) + r"\b"))
+            forms.append(re.compile(rf"from\s+{re.escape(parent)}\s+import\s+[^\n]*\b{re.escape(leaf_)}\b"))
         hits = [p for p, text in haystack.items() if any(f.search(text) for f in forms)]
         for hit in hits:
             picked.add(hit)
