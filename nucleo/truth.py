@@ -11,7 +11,6 @@ false. Nothing here writes, and nothing here decides: a verifier asks, this answ
 """
 from __future__ import annotations
 
-import importlib
 import unicodedata
 
 from loguru import logger
@@ -41,14 +40,8 @@ def widget_view(wid: str) -> dict | None:
     if not base:
         return None
     try:
-        mod = importlib.import_module(f"widgets.{base}.data")
-        fn = getattr(mod, "view_data", None)
-        if not callable(fn):
-            return None
-        try:
-            out = fn(q=_instance_q(wid))
-        except TypeError:
-            out = fn()
+        from widgets import hooks
+        out = hooks.call(base, "view_data", q=_instance_q(wid), wait=hooks.READ_S)   # NONE: unreadable, None
         return out if isinstance(out, dict) else None
     except Exception as e:  # noqa: BLE001
         logger.debug(f"truth: view of {wid} unreadable: {e}")

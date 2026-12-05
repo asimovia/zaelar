@@ -30,14 +30,13 @@ of a hidden list here.
 """
 from __future__ import annotations
 
-import inspect
 import json
 import os
 
 from loguru import logger
 
 from . import store
-from .server_api import _data_module
+from . import hooks
 
 
 def _manifest(widget_id: str) -> dict:
@@ -61,16 +60,13 @@ def _has_state(widget_id: str) -> bool:
 
 def _blank_one(widget_id: str) -> str:
     """Empty ONE widget. Returns how it was done ('blank' | 'empty' | 'wiped' | 'error'). Never raises."""
-    mod = _data_module(widget_id)          # None if the widget has no data.py (or its code no longer exists)
-    # (1) the widget knows what "blank" means for it (preserves non-content: connections, settings...)
+    # (1) the widget knows what "blank" means for it (preserves non-content: connections, settings...). A `_empty(reason)`
+    # and friends are not an empty seed state: called with nothing, they answer NONE and the next way is tried.
     for name in ("blank", "_empty"):
-        fn = getattr(mod, name, None) if mod else None
-        if not callable(fn):
-            continue
         try:
-            if inspect.signature(fn).parameters:      # `_empty(reason)` and friends: not an empty seed state
+            data = hooks.call(widget_id, name, wait=hooks.READ_S, strict=True)
+            if data is hooks.NONE:
                 continue
-            data = fn()
             if isinstance(data, dict):
                 store.save(widget_id, data)                # already announces the change to the canvas (`widget/data`)
                 # ...but plain `data` does not say this was a RESET: `_announce` writes the audit row.

@@ -208,18 +208,10 @@ class TickCtx:
 def _call_tick(wid: str):
     """Call the widget's `data.py:tick(ctx)` (synchronous stdlib). Runs in a thread (`to_thread`). Accepts both
     `tick(ctx)` with memory access and `tick()` with no arguments for compatibility."""
-    import inspect
-    mod = importlib.import_module(f"widgets.{wid}.data")
-    fn = getattr(mod, "tick", None)
-    if not callable(fn):
-        return None
-    try:
-        takes_arg = len(inspect.signature(fn).parameters) >= 1
-    except (TypeError, ValueError):
-        takes_arg = False
-    from . import budget
+    from . import budget, hooks
     with budget.running(wid, budget.tick_seconds(wid) or 0):
-        return fn(TickCtx(wid)) if takes_arg else fn()
+        got = hooks.call(wid, "tick", TickCtx(wid), wait=budget.tick_seconds(wid) or hooks.READ_S, strict=True)
+        return None if got is hooks.NONE else got
 
 
 async def _tick_once(wid: str, kind: str) -> None:
@@ -312,14 +304,9 @@ def start() -> None:
             continue
         kind = "backed" if (w.get("kind") or "passive") == "backed" else "passive"
         if kind == "passive":
-            try:
-                mod = importlib.import_module(f"widgets.{wid}.data")
-                if not callable(getattr(mod, "tick", None)):
-                    logger.warning(f"background[{wid}] declares 'background' but data.py has no tick(); skipped")
-                    _emit("no_tick", wid)
-                    continue
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"background[{wid}] could not import data.py: {e}")
+            if not __import__("widgets.hooks", fromlist=["x"]).has(wid, "tick"):    # absent, or data.py does not load
+                logger.warning(f"background[{wid}] declares 'background' but data.py has no tick(); skipped")
+                _emit("no_tick", wid)
                 continue
         period = __import__("widgets.budget", fromlist=["x"]).tick_period(wid, period)   # a user's widget: a minimum
         _tasks[wid] = asyncio.create_task(_run_widget(wid, period, kind, background_always(w)))

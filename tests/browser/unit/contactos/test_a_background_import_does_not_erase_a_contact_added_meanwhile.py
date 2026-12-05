@@ -31,8 +31,7 @@ def test_the_slow_import_and_the_add_both_survive(ct, monkeypatch):
     t = threading.Thread(target=lambda: sources._absorb("telegram", got))
     t.start()
     time.sleep(0.1)                                      # the import has loaded; now he adds Rowan
-    server_api._call_widget("contactos", "apply_action",
-                            lambda fn: fn("add_contact", {"name": "Rowan", "channels": [
+    server_api._call_widget("contactos", "apply_action", ("add_contact", {"name": "Rowan", "channels": [
                                 {"platform": "telegram", "handle": "@x", "chatId": "1"}]}))
     t.join()
     names = {c["name"] for c in ct.load_db()["contacts"]}

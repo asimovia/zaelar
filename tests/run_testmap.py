@@ -1924,6 +1924,10 @@ DOMAINS: list[dict] = [
             "tests/browser/unit/widgets/test_a_widgets_acceptance_criteria_travel_with_it.py",
             "tests/browser/unit/widgets/test_a_draft_becomes_a_widget_only_through_the_install_door.py",
             "tests/browser/unit/widgets/test_a_users_widget_runs_inside_its_budgets.py",
+            # `widgets/hooks.py`: ONE door to a widget's python — any hook by name, the reader declares its wait
+            # and what NONE means; nothing else imports `widgets.<id>` by a computed name (INI-083 B step 1a).
+            "tests/browser/unit/widgets/test_a_hook_is_asked_by_name_through_one_door.py",
+            "tests/infrastructure/unit/test_a_widgets_python_has_one_door.py",
             "tests/browser/unit/widgets/test_a_widget_reaches_only_what_its_manifest_declares.py",
             # What the stack cannot do and what it may cost are said by their owner: the `widget` family text reads
             # the budgets off `widgets/check/budgets.py`; a cut `access.fetch` says `truncated` (INI-083).

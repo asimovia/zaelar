@@ -85,11 +85,9 @@ def lookup(wid: str, question: str) -> str:
     if not wid or not q:
         return ""
     try:
-        import importlib
-        fn = getattr(importlib.import_module(f"widgets.{wid}.data"), "read_query", None)
-        if not callable(fn):
-            return ""
-        return str(fn(q) or "").strip()[:_MAX_BLOCK_CHARS]
+        from widgets import hooks
+        got = hooks.call(wid, "read_query", q, wait=hooks.READ_S)
+        return "" if got is hooks.NONE else str(got or "").strip()[:_MAX_BLOCK_CHARS]   # NONE: it says nothing
     except Exception:                                    # noqa: BLE001 — a widget that cannot answer says nothing
         return ""
 
@@ -98,11 +96,7 @@ def can_answer(wid: str) -> bool:
     """Does this widget ANSWER questions about what it holds (`read_query`)? The gate for treating a commission
     that names it as a read rather than a worker's errand (V2-773): a card that only publishes a digest is not
     a record anyone can resolve a question against."""
-    try:
-        import importlib
-        return callable(getattr(importlib.import_module(f"widgets.{str(wid or '').strip().lower()}.data"), "read_query", None))
-    except Exception:  # noqa: BLE001
-        return False
+    return __import__("widgets.hooks", fromlist=["x"]).has(str(wid or "").strip().lower(), "read_query")
 
 
 def read(wid: str, *, with_state: bool = True) -> str:
@@ -127,16 +121,11 @@ def read(wid: str, *, with_state: bool = True) -> str:
             parts.append(digest)
     except Exception:
         pass
-    try:
-        import importlib
-        mod = importlib.import_module(f"widgets.{wid}.data")
-        fn = getattr(mod, "coach_context", None)
-        if callable(fn):
-            ctx = str(fn() or "").strip()
-            if ctx and ctx not in parts:
-                parts.append(ctx)
-    except Exception:
-        pass
+    from widgets import hooks
+    got = hooks.call(wid, "coach_context", wait=hooks.READ_S)          # NONE: no context of its own
+    ctx = "" if got is hooks.NONE else str(got or "").strip()
+    if ctx and ctx not in parts:
+        parts.append(ctx)
     # The ROWS always ride, after the digest (V2-781). The player's digest is its search band and a playback notice;
     # its queue lives only in `ref_index`. Asked «what's in the queue right now?», the read handed over «X could not
     # play, Y was put in its place» and nothing else, and the answer «the queue has one video» contradicted the two

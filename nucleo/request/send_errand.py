@@ -24,7 +24,6 @@ def withdraw(uid: str) -> bool:
     called with the fields both share), once. A refused text left in the box is one tap from being sent, and a later
     «send it» would find it as a draft he had already seen. Measured live 2026-11-18. True when it ran."""
     try:
-        import importlib
         from nucleo import on_his_behalf as _ob
         from nucleo.circuit import asker
         from widgets import effects
@@ -36,12 +35,15 @@ def withdraw(uid: str) -> bool:
         if entry.get("taken_back") or not (uid and undo and isinstance(acts.get(undo), dict)):
             return False
         pay = {k: v for k, v in dict(inner or {}).items() if k in (acts[undo].get("payload") or {})}
-        res = importlib.import_module(f"widgets.{wid}.data").apply_action(undo, pay)
-        asker.keep(uid, {**entry, "taken_back": True})
+        from widgets import hooks
+        res = hooks.call(wid, "apply_action", undo, pay, wait=hooks.READ_S)        # NONE: it did not run
+        ok = bool(isinstance(res, dict) and res.get("ok"))
         from voice.observer import emit
         emit("task", "🧹 he said no — what the request wrote is taken back", text=f"{wid}:{undo}", role="system",
-             extra={"id": uid, "ok": bool(isinstance(res, dict) and res.get("ok"))})
-        return True
+             extra={"id": uid, "ok": ok})                                   # `ok` False: it failed, still owed
+        if ok:                                  # only what was taken back is marked: a failed undo stays owed
+            asker.keep(uid, {**entry, "taken_back": True})
+        return ok
     except Exception as e:  # noqa: BLE001 — the no stands either way
         _note(e)
         return False

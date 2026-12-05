@@ -56,8 +56,9 @@ def _instance_ok(app: str, instance: str) -> bool:
     if instance == app or decl.base(instance) != app or "::" not in instance:
         return instance == app
     try:
-        hook = getattr(__import__(f"widgets.{app}.data", fromlist=["x"]), "instance_exists", None)
-        return store.has_state(disk_id(instance)) or (callable(hook) and hook(instance.split("::", 1)[1]) is True)
+        from widgets import hooks
+        return store.has_state(disk_id(instance)) or hooks.call(
+            app, "instance_exists", instance.split("::", 1)[1], wait=hooks.PASSING_S) is True   # NONE: the instance is gone
     except Exception as e:  # noqa: BLE001 — an app that cannot answer holds no such instance
         logger.debug(f"state: {app} cannot say whether {instance} exists ({e!r})")
         return False

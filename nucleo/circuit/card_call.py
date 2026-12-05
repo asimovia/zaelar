@@ -14,11 +14,11 @@ def card_call(wid: str, action: str, payload: dict | None) -> tuple[str, dict]:
     words was compared with the normalised row, so a move that landed was judged unmet and said back as a failure.
     No hook, or an unreadable one: the call as given."""
     try:
-        import importlib
+        from widgets import hooks
         base = str(wid or "").split("::", 1)[0].strip().lower()
-        hook = getattr(importlib.import_module(f"widgets.{base}.data"), "spec_call", None)
-        if callable(hook):
-            a, p = hook(str(action or ""), dict(payload or {}))
+        got = hooks.call(base, "spec_call", str(action or ""), dict(payload or {}), wait=hooks.PASSING_S)
+        if got is not hooks.NONE:                    # no answer: the call as given
+            a, p = got
             return str(a or action), dict(p or {})
     except Exception as e:  # noqa: BLE001
         logger.debug(f"spec: {wid}.spec_call unreadable ({e!r}) — the call's own values stand")

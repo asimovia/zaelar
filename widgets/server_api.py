@@ -3,8 +3,8 @@
 # Endpoints are catalog-driven so adding a widget = drop a folder with manifest.json + widget.js + a data module.
 #
 import asyncio
+import contextlib
 import contextvars
-import importlib
 import os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -42,31 +42,17 @@ def _safe(wid: str) -> str:
     return "".join(c for c in os.path.basename(wid or "") if c.isalnum() or c in "-_")
 
 
-def _data_module(widget_id: str):
-    """Lazy-import the widget's python data module (widgets/<id>/data.py), if it has one."""
-    wid = _safe(widget_id)
-    if not wid:
-        return None
-    try:
-        return importlib.import_module(f"widgets.{wid}.data")
-    except Exception:
-        return None
-
-
-def _call_widget(wid: str, fn: str, caller):
-    """Resolve + invoke a widget hook. Runs INSIDE the worker thread — importing data.py executes its top-level
-    code, which can be just as slow/broken as the hook itself, so resolution must stay off the loop too."""
-    mod = _data_module(wid)
-    target = getattr(mod, fn, None) if mod else None
-    if not callable(target):
-        return _MISSING
+def _call_widget(wid: str, fn: str, args=(), kwargs=None):
+    """Invoke a widget hook through the door (`widgets/hooks.py`), with what its signature takes. Runs INSIDE the
+    worker thread — importing data.py executes its top-level code, which can be just as slow/broken as the hook
+    itself, so resolution must stay off the loop too."""
     from widgets import budget as _budget
+    from widgets import hooks
+    wid = _safe(wid)
     with _budget.running(wid, _TIMEOUT):      # a user's widget has this long; past it, its doors refuse it
-        if fn == "apply_action":              # one action = one read-modify-write of that widget's data
-            from widgets import store as _store
-            with _store.mutating(wid):
-                return caller(target)
-        return caller(target)
+        with (store.mutating(wid) if fn == "apply_action" else contextlib.nullcontext()):   # one read-modify-write
+            got = hooks.call(wid, fn, *args, wait=_TIMEOUT, strict=True, **dict(kwargs or {}))
+            return _MISSING if got is hooks.NONE else got
 
 
 #: Hooks that outlived the pool timeout and are STILL RUNNING (a thread cannot be killed): token → future. A timeout is
@@ -75,12 +61,12 @@ _PENDING: dict[str, "asyncio.Future"] = {}
 _PENDING_WAIT = float(os.environ.get("WIDGETS_DATA_PENDING_WAIT", "900"))
 
 
-async def _run_widget(wid: str, fn: str, caller):
+async def _run_widget(wid: str, fn: str, *args, **kwargs):
     """Run a widget hook off the event loop with a hard timeout. Returns _MISSING (no module/hook) or the hook's
     result; a crash becomes a degraded {"error": …}; a timeout becomes {"error": …, "pending": token} — the hook
     keeps running and `wait_pending(token)` hands over what it finally answered."""
     ctx = contextvars.copy_context()      # the caller's context travels with the hook, as `asyncio.to_thread` does
-    fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, caller))
+    fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, args, kwargs))
     try:
         return await asyncio.wait_for(asyncio.shield(fut), timeout=_TIMEOUT)
     except asyncio.TimeoutError:
@@ -115,8 +101,9 @@ async def wait_pending(token: str, timeout: float | None = None):
 MISSING = _MISSING
 
 
-async def run_widget_hook(wid: str, fn: str, caller):
-    return await _run_widget(wid, fn, caller)
+async def run_widget_hook(wid: str, fn: str, *args, **kwargs):
+    """Hook `fn` of `wid`, called with what its signature takes of `args`/`kwargs`."""
+    return await _run_widget(wid, fn, *args, **kwargs)
 
 
 # COMPACT index fields (V2-085). The minimum needed to RESOLVE and IDENTIFY a widget without downloading its manifest:
@@ -278,12 +265,7 @@ async def widget_asset(wid: str, name: str):
 
 @router.get("/widgets/{wid}/data")
 async def widget_data(wid: str, q: str = ""):
-    def call(view_data):
-        try:
-            return view_data(q=q)
-        except TypeError:                                   # older widgets take no query argument
-            return view_data()
-    res = await _run_widget(wid, "view_data", call)
+    res = await _run_widget(wid, "view_data", q=q)         # older widgets take no query: the door drops it
     if res is _MISSING:
         return JSONResponse({"error": "no data module"}, status_code=404)
     if isinstance(res, dict) and (kept := __import__("nucleo.circuit.later", fromlist=["x"]).of_card(wid)):
@@ -300,15 +282,9 @@ def _answer_backed(wid: str, action: str, payload: dict):
     writer); `{"ok": False, ...}` vetoes the enqueue, any other dict is merged into the queued ack — and a
     `result.ref` in it names the order: the owner receives it as the payload's `order_ref` (`contract.ORDER_REF`). None/no hook/any failure → the
     old behavior, byte for byte."""
-    try:
-        mod = importlib.import_module(f"widgets.{_safe(wid)}.data")
-        fn = getattr(mod, "answer_action", None)
-        if fn is None:
-            return None
-        out = fn(action, payload or {})
-        return out if isinstance(out, dict) else None
-    except Exception:
-        return None
+    from widgets import hooks
+    out = hooks.call(_safe(wid), "answer_action", action, payload or {}, wait=hooks.PASSING_S)   # NONE: the old behavior
+    return out if isinstance(out, dict) else None
 
 
 def _route_backed(wid: str, action: str, payload: dict):
@@ -348,7 +324,7 @@ async def dispatch_raw(wid: str, action: str, payload: dict):
     routed = _route_backed(wid, action, payload or {})      # backed widget → owner's mailbox
     if routed is not None:
         return routed
-    return await _run_widget(wid, "apply_action", lambda fn: fn(action, payload or {}))
+    return await _run_widget(wid, "apply_action", action, payload or {})
 
 
 async def _dispatch(wid: str, action: str, payload: dict):

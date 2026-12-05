@@ -160,12 +160,7 @@ def _clause_holds(data: dict, cond: dict) -> bool:
 async def _view_data(wid: str) -> dict:
     """Widget `view_data()` with the SAME isolation as the HTTP API (bounded pool + hard timeout)."""
     from . import server_api
-    def call(view_data):
-        try:
-            return view_data(q="")
-        except TypeError:                       # old widgets do not accept query
-            return view_data()
-    res = await server_api.run_widget_hook(wid, "view_data", call)
+    res = await server_api.run_widget_hook(wid, "view_data", q="")      # old widgets take no query: it is dropped
     return res if isinstance(res, dict) and res is not server_api.MISSING else {}
 
 

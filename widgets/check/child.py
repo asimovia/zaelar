@@ -26,6 +26,21 @@ def _timed(fn):
     return out, round((time.monotonic() - t0) * 1000)
 
 
+class _Card:
+    """The widget's python as the check calls it: through the door (`widgets/hooks.py`), raises included."""
+
+    def __init__(self, wid: str):
+        self.wid = wid
+
+    def view_data(self, q: str = ""):
+        from widgets import hooks
+        return hooks.call(self.wid, "view_data", q=q, wait=hooks.READ_S, strict=True)
+
+    def apply_action(self, name: str, payload: dict):
+        from widgets import hooks
+        return hooks.call(self.wid, "apply_action", name, payload, wait=hooks.READ_S, strict=True)
+
+
 def _view(mod):
     try:
         return mod.view_data(q="")
@@ -65,18 +80,20 @@ def _action(mod, wid: str, name: str, spec) -> dict:
 
 
 def measure(wid: str, actions: bool) -> dict:
-    import importlib
     import py_compile
-    from widgets import paths
+    from widgets import hooks, paths
     folder = paths.dir_for(wid)                       # also puts the copy first on the `widgets` import path
     out: dict = {"problems": [], "actions": [], "skipped": []}
     try:
         py_compile.compile(f"{folder}/data.py", doraise=True)
-        mod = importlib.import_module(f"widgets.{wid}.data")
+        problem = hooks.loads(wid)
     except Exception as e:  # noqa: BLE001
-        out["problems"].append(f"data.py does not load: {type(e).__name__}: {e}")
+        problem = f"{type(e).__name__}: {e}"
+    if problem:
+        out["problems"].append(f"data.py does not load: {problem}")
         return out
-    if not hasattr(mod, "view_data"):
+    mod = _Card(wid)
+    if not hooks.has(wid, "view_data"):
         out["view"] = None
         return out
     try:
@@ -91,7 +108,7 @@ def measure(wid: str, actions: bool) -> dict:
     as_json = json.dumps(view, default=str)
     out["view"] = {"ms": ms, "bytes": len(as_json), "shape": golden.shape(view), "value": json.loads(as_json)}
     man = json.load(open(f"{folder}/manifest.json", encoding="utf-8"))
-    for name, spec in (man.get("actions") or {}).items() if actions and hasattr(mod, "apply_action") else []:
+    for name, spec in (man.get("actions") or {}).items() if actions and hooks.has(wid, "apply_action") else []:
         why = _skipped(spec)
         if why:
             out["skipped"].append(f"action `{name}`: {why}")
@@ -131,10 +148,9 @@ def _criterion(mod, wid: str, check: dict) -> dict:
 
 def criteria(wid: str) -> dict:
     """Every criterion of the copy's `acceptance.json`, in order, on one container; the `offline` ones last."""
-    import importlib
     from widgets import acceptance, paths
     folder = paths.dir_for(wid)
-    mod = importlib.import_module(f"widgets.{wid}.data") if os.path.isfile(f"{folder}/data.py") else None
+    mod = _Card(wid) if os.path.isfile(f"{folder}/data.py") else None
     todo = list(enumerate(acceptance.read(folder)))
     out: dict = {}
     for offline in (False, True):

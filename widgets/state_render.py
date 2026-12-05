@@ -60,14 +60,12 @@ def _derived(app: str, inst: str, st: dict, known: dict) -> dict:
     that takes a third argument reads its store, as is, never to write). {} when it derives nothing (no function, no
     store: never one it would have to create)."""
     try:
-        import importlib
-        import inspect
-        fn = getattr(importlib.import_module(f"widgets.{app}.data"), "facts", None)
+        from widgets import hooks
         data = _stored(inst)
-        if not callable(fn) or data is None:
+        if data is None:
             return {}
-        args = (_order(st, data), dict(known)) + ((data,) if len(inspect.signature(fn).parameters) > 2 else ())
-        return dict(fn(*args) or {})
+        got = hooks.call(app, "facts", _order(st, data), dict(known), data, wait=hooks.PASSING_S)   # a third arg if it takes one
+        return {} if got is hooks.NONE else dict(got or {})                          # NONE: it derives nothing
     except Exception as e:  # noqa: BLE001 — what it cannot derive is not said
         logger.debug(f"state_render: {app} derives nothing ({e!r})")
         return {}
@@ -286,10 +284,10 @@ def _surface_acts(app: str) -> bool:
     False = the screens' reports are not its state: its line is what the app derives (music: what Spotify was last
     read playing, X1), never a stale page report (V2-884 audit P1)."""
     try:
-        import importlib
-        from widgets import store
-        fn, disk = getattr(importlib.import_module(f"widgets.{app}.data"), "surface_acts", None), state.disk_id(app)
-        return not callable(fn) or bool(fn(store.load(disk, {}) if store.has_state(disk) else {}))
+        from widgets import hooks, store
+        disk = state.disk_id(app)
+        got = hooks.call(app, "surface_acts", store.load(disk, {}) if store.has_state(disk) else {}, wait=hooks.PASSING_S)
+        return got is hooks.NONE or bool(got)                    # NONE: the surface speaks, as for any app
     except Exception as e:  # noqa: BLE001 — unreadable: the surface speaks, as for any app
         logger.debug(f"state_render: {app} surface_acts unreadable ({e!r})")
         return True

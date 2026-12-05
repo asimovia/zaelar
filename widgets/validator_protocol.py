@@ -120,14 +120,12 @@ def resolver_of(wid: str, target: dict):
     r = str((target or {}).get("resolver") or "")
     if r == GENERIC_RESOLVER or ":" not in r:
         return None
-    import importlib
+    from widgets import hooks
     mod, _sep, fn = r.partition(":")
-    try:
-        importlib.import_module(f"widgets.{wid}.data")      # the card's entry first: its modules import through it
-        return getattr(importlib.import_module(f"widgets.{wid}." + mod.replace("/", ".")), fn, None)
-    except ImportError as e:
-        logger.debug(f"protocol: {wid}'s resolver «{r}» does not import ({e!r})")
+    if not hooks.has(wid, fn, module=mod):
+        logger.debug(f"protocol: {wid}'s resolver «{r}» is not there")
         return None
+    return lambda *a, **k: hooks.call(wid, fn, *a, module=mod, wait=hooks.READ_S, strict=True, **k)
 
 
 def _on(spec) -> list:

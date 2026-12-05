@@ -108,10 +108,9 @@ def _card_values(wid: str, act: str, inner: dict | None) -> dict:
     """The blanks the CARD fills for this call (its data module's `confirm_values(action, payload)`, when it declares
     one): what it found for the call's words, so he confirms the thing that will be acted on. {} otherwise."""
     try:
-        import importlib
+        from widgets import hooks
         card = str(wid or "").split("::", 1)[0].strip().lower()
-        hook = getattr(importlib.import_module(f"widgets.{card}.data"), "confirm_values", None)
-        got = hook(str(act or ""), dict(inner or {})) if callable(hook) else None
+        got = hooks.call(card, "confirm_values", str(act or ""), dict(inner or {}), wait=hooks.PASSING_S)   # NONE: his words
         return {str(k): str(v) for k, v in got.items() if str(v)} if isinstance(got, dict) else {}
     except Exception as e:  # noqa: BLE001 — unread: the call's own words fill the blanks
         logger.debug(f"exit_risk: the card's values for {wid}:{act} unread ({e!r})")

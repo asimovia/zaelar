@@ -15,7 +15,6 @@
 #     another widget. Everything is traced through voice/observer (kind "backed") for testers.
 #
 import asyncio
-import importlib
 import os
 
 from loguru import logger
@@ -102,7 +101,7 @@ def _load_owner(wid: str):
     """Import widgets/<id>/owner.py. Lazy import: an owner that does not import (e.g. missing dependency) disables ONLY
     that widget, never server startup."""
     try:
-        return importlib.import_module(f"widgets.{wid}.owner")
+        return __import__("widgets.hooks", fromlist=["x"]).owner(wid)
     except Exception as e:
         _emit("import_error", wid, str(e))
         logger.warning(f"backed[{wid}] no se pudo importar owner.py: {e}")
