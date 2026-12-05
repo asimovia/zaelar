@@ -62,13 +62,9 @@ def rebrief(row: dict, entry: dict) -> str:
     act = (entry.get("retained") or {}).get("action")
     if act:
         res = entry.get("result")
-        if isinstance(res, dict) and res.get("unclear"):
-            lines.append(f"The act you asked to confirm ({act}) did NOT run: his answer was not a bare yes or no, so "
-                         "YOU read it. It confirms → `python -m nucleo.cli.bridge act confirm_send` (runs exactly the act "
-                         "he was asked about); it changes the person or the text → redo the act with the change (he is "
-                         "asked again); it cancels → end with one line saying it was not sent; it is about SOMETHING "
-                         "ELSE (an order that is not this act) → redo the same act UNCHANGED (he is asked again): "
-                         "nothing from those words, nor from what is on his screen, enters it.")
+        if isinstance(res, dict) and res.get("changes"):
+            lines.append(f"The act you asked to confirm ({act}) did NOT run: his answer CHANGES it. Redo it with his "
+                         "change (he is asked again).")
         elif res is not None and not entry.get("declined"):
             lines.append(f"The act you asked to confirm ({act}) RAN; its result: {res}")
         else:

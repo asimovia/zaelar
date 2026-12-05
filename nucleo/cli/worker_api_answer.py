@@ -1,8 +1,9 @@
 """nucleo/cli/worker_api_answer.py — his answer to a task's DURABLE question (V2-851 §3/§3a), moved by concern out of
 `worker_api_asks` (which records the question). The answer is recorded on the question's artefact; the act it retained
 runs only on his yes — the screen's pick, or a reply that IS the row's declared answer while that question is the last
-one he was told, inside the row's deadline — never on a reading of his words: anything else resumes the session that
-asked by id (`worker_api_resume`), and its worker reads them. Every name of the registry is read as `_m.<name>`.
+one he was told, inside the row's deadline — never on a reading of his words. Anything else is no answer and the
+question stays as it was, unless the manager's verdict says his words CHANGE the act (`changes`): then nothing runs and
+the session that asked resumes by id with them (`worker_api_resume`). Every name of the registry is read as `_m.<name>`.
 """
 from __future__ import annotations
 
@@ -76,11 +77,12 @@ def _entry(corr_id: str) -> dict | None:
     return e
 
 
-def refusal(corr_id: str, text: str | None = None, choice: int | None = None) -> str:
+def refusal(corr_id: str, text: str | None = None, choice: int | None = None, changes: bool = False) -> str:
     """"" when an answer to `corr_id` would be taken; else why not: `closed` (no open question has that id), `answered`
     (a spent id the row still lists), `expired` (past the deadline of the row's wait: what the question held never
-    runs late — the pulse closes the row and says so) or, for this `text`, `undecided`: a consent question no worker
-    stands behind (an inline row) is decided by one of its two declared answers alone (`decision`)."""
+    runs late — the pulse closes the row and says so) or, for this `text`, `undecided`: a question that holds an act
+    (inline consent, or a worker's with a retained act) takes one of its two declared answers (`decision`) and nothing
+    else — save, on a worker's, words the manager's verdict says change its act (`changes`): its worker reads them."""
     e = _entry(corr_id)
     if e is None:
         return CLOSED
@@ -91,24 +93,26 @@ def refusal(corr_id: str, text: str | None = None, choice: int | None = None) ->
         row = ledger.store().task_get(str(e.get("uid") or "")) or {}
         if row.get("waiting_for") == ledger.USER_ANSWER and row.get("deadline") and time.time() > float(row["deadline"]):
             return EXPIRED
-        if text is not None and e.get("inline") and asker.kind_of(e) == asker.KIND_CONSENT and decision(
-                str(e.get("question") or ""), text, choice, e.get("options"), corr_id) is None:
+        holds = (e.get("inline") and asker.kind_of(e) == asker.KIND_CONSENT) or (
+            (e.get("retained") or {}).get("action") and not changes)
+        if text is not None and holds and decision(str(e.get("question") or ""), text, choice, e.get("options"),
+                                                   corr_id) is None:
             return UNDECIDED
     except Exception as ex:  # noqa: BLE001 — unread: the door takes the answer as before
         _note(ex)
     return ""
 
 
-async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None) -> bool:
+async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False) -> bool:
     """THE answer door; his yes or no to a CONSENT question leaves its record line (`circuit/ask_trace.answered`)."""
-    return await __import__("nucleo.circuit.ask_trace", fromlist=["x"]).answered(_answer, _entry(corr_id), decision, corr_id, text, resume=resume, choice=choice)
+    return await __import__("nucleo.circuit.ask_trace", fromlist=["x"]).answered(_answer, _entry(corr_id), decision, corr_id, text, resume=resume, choice=choice, changes=changes)
 
 
-async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None) -> bool:
+async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False) -> bool:
     """Resolve question `corr_id` with his `text`: recorded on the artefact, a retained act runs only on his yes, the row stops
     waiting and its session resumes with it; an INLINE row re-runs its act with the answer bound. True if it was open."""
     e = _entry(corr_id)
-    if e is None or (why := refusal(corr_id, text, choice)):
+    if e is None or (why := refusal(corr_id, text, choice, changes)):
         return bool(e and _refused(corr_id, why, say=False))   # never a silent drop: its event (the bind door says it)
     uid = str(e.get("uid") or "")
     e["answer"] = text or ""
@@ -144,9 +148,9 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         from nucleo.request import send_receipt
         if send_receipt.is_send(retained):      # a send he refused is over: the row ends, no session is resumed for it
             e["followed"] = e["refused_send"] = True
-    elif retained.get("action") and said is None:
-        e["result"] = {"ok": False, "unclear": True}   # neither yes nor no: nothing runs, nothing ends — the session
-    elif retained.get("action"):                       # resumes with his words; the worker reads them (V2-931)
+    elif retained.get("action") and said is None:      # the manager's verdict: his words change the act (`changes`)
+        e["result"] = {"ok": False, "changes": True}   # nothing runs; the worker that drives it redoes it with them
+    elif retained.get("action"):
         waits.mark(uid, e, waits.APPROVED)             # V2-950 E1: on the row BEFORE its act runs
         e["result"] = await _run_retained(e, _record_for(e))
         e["state"] = "answered"
@@ -183,12 +187,12 @@ async def answer_task(uid: str, ask_id: str, text: str) -> bool:
 
 
 @_consequence.door("worker.answer", neutral=False)
-def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0) -> bool:
+def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0, changes: bool = False) -> bool:
     """Fire-and-forget onto the server loop, from the FlashBrain's job thread: answer the question the turn's verdict
     ROUTED here (`nucleo/switchboard`). True if the question was open AND its answer will be taken — the same reading the
     answer door makes (`refusal`): an answer it would refuse is never reported bound, and a spent question is said
     so (`_refused`), never «passed on» (V2-877 #2)."""
-    why = refusal(ask_id, text, choice)
+    why = refusal(ask_id, text, choice, changes)
     if why:
         _refused(ask_id, why)
         return False
@@ -198,10 +202,10 @@ def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: floa
         from nucleo import dispatch
         loop = getattr(dispatch, "_LOOP", None)
         if loop is not None:                   # `wait`: the turn that answers waits for what ran (P4), from its thread
-            fut = asyncio.run_coroutine_threadsafe(_m.answer(ask_id, text, choice=choice), loop)
+            fut = asyncio.run_coroutine_threadsafe(_m.answer(ask_id, text, choice=choice, changes=changes), loop)
             late = bool(wait) and not concurrent.futures.wait([fut], wait).done
             return True if not wait or late else bool(fut.result())   # past `wait` it still runs: under way, never lost
-        asyncio.ensure_future(_m.answer(ask_id, text, choice=choice))
+        asyncio.ensure_future(_m.answer(ask_id, text, choice=choice, changes=changes))
         return True
     except Exception as e:  # noqa: BLE001
         _note(e)

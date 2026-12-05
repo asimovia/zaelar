@@ -15,10 +15,10 @@ STOP_S = 2.0
 ANSWER_S = 8.0
 
 
-def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "") -> bool:
+def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", changes: bool = False) -> bool:
     """Hand `text` to process `p` as he said it, unread: its open question takes it at the answer door
-    (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held, and
-    anything else resumes its worker with his words), and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
+    (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held; other
+    words reach the worker that drives it only with the manager's verdict that they change it, `changes`), and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
     reading — only his words, when they ARE one of the row's two declared answers (V2-950 P4), or START with its yes and
     the model's `is: yes` agrees (`consent_ask.vouched_yes`, INI-042 H2: `is` only vetoes). `wait`: the turn that
     answers waits that long for what ran, to say it (P4). `proven`: the ONE proof path — the host already proved this
@@ -27,7 +27,7 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "") -> bool:
     if p["state"] == _board.WAITING and p.get("ask_id"):
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
-        return bool(worker_api.answer_soon(p["ask_id"], text, **kw)) or _absorbed(p, text)
+        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
