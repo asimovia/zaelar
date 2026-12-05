@@ -45,7 +45,7 @@ def test_the_words_no_longer_decide_the_class_only_the_brief_does(events, lang):
 
 def test_only_a_critical_class_asks_at_birth_and_a_send_is_decided_at_its_exit(events):
     assert errand.asks_first("moves_money", confirmed=False)
-    assert errand.asks_first("account_change", confirmed=False)
+    assert not errand.asks_first("account_change", confirmed=False), "asked at its exit, naming the row (H5c)"
     assert not errand.asks_first("moves_money", confirmed=True)
     before = len([e for e in events if e[0] == "consent"])
     assert not errand.asks_first("sends_for_him", confirmed=False), "a send was asked at birth AND at its exit"

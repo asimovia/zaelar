@@ -769,6 +769,10 @@
       "enum": ["yes", "other"],
       "description": "when his words START with yes to its question: yes only if they are a plain yes to THAT question; other when they hold a condition, a change or answer something else"
      },
+     "again": {
+       "type": "boolean",
+       "description": "true to put its waiting question to him again — its door says it as it was asked, by its id; never say a waiting question in your own words. His words are not handed over"
+     },
      "changes": {
       "type": "boolean",
       "description": "true when his words change what the task's held act does — who, what, when or where — instead of answering its question; the task redoes the act with them and asks him again. Without it, words that are not one of its declared answers do not reach the task: its question comes back to you as it stands"
