@@ -137,7 +137,7 @@ _KV_ROUND = "research_rounds"     # UN registro con todas las rondas vivas (el c
 _ROUND_TTL = 6 * 3600
 
 
-_ROUND_MATCH = 0.5                # mismo umbral de solape que la reanudación web (`dispatch._find_resume`)
+_ROUND_MATCH = 0.5                # the overlap a later request needs to continue a round (was `dispatch._find_resume`)
 
 
 _ROUND_MAX = 40                   # cota del registro: investigaciones vivas, no un histórico

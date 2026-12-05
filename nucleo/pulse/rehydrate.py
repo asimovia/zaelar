@@ -19,8 +19,7 @@ Esta pieza es el gancho de arranque que cierra el ciclo. Tres decisiones:
   · **Nunca inventa: reanuda lo reanudable y ENTIERRA el resto, siempre visible.** Todo lo que estaba en vuelo
     entra en el ledger como `interrumpido` (lo ve el operador en «Procesos») y emite su evento. Lo que se puede
     continuar se re-escala con el mismo objetivo, que es lo que hace que la reanudación CONTINÚE en vez de
-    empezar de cero: si era una gestión web, `dispatch._WEB_RESUME` (persistido) le devuelve el `native_sid` y
-    el worker retoma su razonamiento.
+    empezar de cero.
 
 Lo que NO se reanuda solo, a propósito:
   · `kind="code"` — el generador REESCRIBE el código de un widget. Reanudar eso sin que nadie lo pida puede pisar
