@@ -2868,6 +2868,9 @@ DOMAINS: list[dict] = [
                                  "declares, its end and its facts are said, never the report or the handed verdict",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_a_receipt_rules_what_its_ending_says.py"]},
+        # Disarmed 2026-12-05 (`hooks.call` ignores `unanswered`) → 5 red.
+        {"id": "4.751", "title": "A consent hook that does not answer is DOUBT, never absence (INI-083 #557 n1): each reader declares what «did not answer» means (`hooks.call(unanswered=…)`); a `consent_scope` that raised or hung in the widget host takes the strictest class the widget declares, a `radius` that did not answer is a scope nobody knows (he is asked); a widget with no such hook keeps its manifest's class; the host's health names every module that came into the engine by another road",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_consent_hook_that_does_not_answer_is_doubt.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde

@@ -288,8 +288,11 @@ def forget(wid: str) -> None:
 
 
 def health() -> dict:
-    """What the host is, said plainly: whether it runs, which widgets are suspended, and how its network is closed."""
+    """What the host is, said plainly: whether it runs, which widgets are suspended, which modules of a widget made for
+    the user ran in the engine by another road (`escaped`: the guard warns, it does not refuse), and how its network is
+    closed."""
+    from widgets import hooks
     h = _state["host"]
     return {"running": bool(h and h.alive()), "pid": h.proc.pid if h and h.alive() else None,
-            "restarts": _state["restarts"], "suspended": sorted(_suspended),
+            "restarts": _state["restarts"], "suspended": sorted(_suspended), "escaped": hooks.escaped(),
             "network": "open: not closed by the system yet, the widget's python can reach the network by itself"}
