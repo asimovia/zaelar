@@ -2262,3 +2262,7 @@ _TOTAL_MAX -= 30  # measured — 2026-12-05 INI-083 A25 step 2: `errands/launche
 # 2026-12-05 INI-083 A11 — the browser's own pilot is gone (`automate`, its loop, its model call, its prompts): work of
 # several steps on the web is a worker's task on its row. The total comes down to what landed.
 _TOTAL_MAX -= 484    # measured on main 0b72538df
+# 2026-12-05 INI-083 — no core writer puts a sentence into his memory: a pill is fields and one-word markers, and what a
+# fact means for the model is one English line its owner declares (`meta.means`, e.g. `reset.DISCARDED_MEANS`), read
+# beside it by the short-term block (`recent_short` returns it).
+_PACKAGE_CEILINGS["memory"] += 7

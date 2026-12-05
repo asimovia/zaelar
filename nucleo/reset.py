@@ -23,6 +23,12 @@ from loguru import logger
 
 
 # ── (1) FREEZE: snapshots of live work (best-effort, read-only) ─────────────────────────────────────────────
+
+#: The marker of the stop's record, and what it means for the model (V2-214; operator 2026-08-31): read beside it.
+DISCARDED = "work_discarded"
+DISCARDED_MEANS = ("all work in progress was discarded: nothing is pending, nothing is resumed, and no earlier task "
+                   "is said to continue unless he asks for it again")
+
 def _snapshot_navegador() -> list[dict]:
     try:
         from widgets.navegador import tasks as nt
@@ -59,7 +65,9 @@ def abandon_work(*, source: str = "reset") -> dict:
     projections, `trabajo_interrumpido` (ALWAYS set to `{}` — details of what was killed travel in the RETURN,
     for the observability event, not in memory), and `task.*` slots. What is NOT touched: profile, facts, ingested
     messages, the agenda — this discards WORK, not memories. The short-term record is an INSTRUCTION (V2-214
-    doctrine): it says that nothing is pending and nothing should be resumed."""
+    doctrine): it says that nothing is pending and nothing should be resumed. Since INI-083 the pill holds the fact
+    (`[work_discarded] <when> · <source>`) and that meaning is the one English line `DISCARDED_MEANS`, declared here and
+    read beside the fact by the short-term block (`meta.means`) — not a sentence in his language inside his memory."""
     ts = time.strftime("%Y-%m-%d %H:%M")
     nav = _snapshot_navegador()
     esc = _snapshot_escalations()
@@ -97,11 +105,11 @@ def abandon_work(*, source: str = "reset") -> dict:
         from memory import api as memory
         memory.set_state({"trabajo_interrumpido": {}, "activity": [], "sessions": []})
         killed["task_slots"] = memory.clear_slot_prefix("task.")
-        resumen = f"navegador {len(nav)} · escaladas {len(esc)}"
+        # The FACT, in fields: the work was discarded, when, by which door. Its MEANING for the model (the operator's
+        # 2026-08-31 decision: after a stop nothing is resumed) is declared once, here, as `DISCARDED_MEANS`, and
+        # read beside the fact (`meta.means`); the cleared marks above are the mechanism (INI-083).
         memory.write(
-            f"[PARADO] El operador mandó parar y DESCARTAR todo el trabajo en curso ({resumen}, {ts}, vía "
-            f"{source}). No queda NADA pendiente de reanudar: no retomes, no continúes y no digas que sigues "
-            f"con ninguna de esas tareas — solo existen de nuevo si el operador las vuelve a pedir.",
+            f"[{DISCARDED}] {ts} · {source}", meta={"means": DISCARDED_MEANS},
             level="short", kind="event", importance=0.6,
             # V2-568: the record DECLARES its own lifespan. Without a ttl, age-based promotion (which never
             # looks at ttl) climbs it short→mid→long and a stop order becomes a permanent memory: measured

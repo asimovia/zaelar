@@ -59,10 +59,12 @@ def compose_state(*, mission_fallback: str = "") -> tuple[str, str, dict]:
             if not t:
                 continue
             # An ASK is never an outcome, and a delivery nobody checked is never «done» (its verdict says which).
+            # A neutral marker the model reads, never a label in one language: the kind, and a result's verdict
+            # when it is not `met` (its code, from the one verdict vocabulary).
             if m.get("kind") == "request":
-                errands.append(f"· pidió: {t[:140]} [sin resultado registrado]")
+                errands.append(f"· [request] {t[:140]}")
             elif m.get("kind") == "result" and (m.get("verdict") or "met") != "met":
-                errands.append(f"· entregado, sin verificar: {t[:140]}")
+                errands.append(f"· [result {m.get('verdict')}] {t[:140]}")
             else:
                 (errands if m.get("kind") in _ERRAND_KINDS else salient).append(f"· {t[:140]}")
     except Exception:
@@ -80,7 +82,9 @@ def compose_state(*, mission_fallback: str = "") -> tuple[str, str, dict]:
         for m in _p().recent_short(limit=5, max_chars=550):
             t = (m.get("text") or "").strip().replace("\n", " ")
             if t:
-                convo.append(f"· {t[:180]}")
+                # A fact pill carries no sentence in his language; what it MEANS for the model is the one line its
+                # owner declared (`meta.means`), read here beside it (INI-083).
+                convo.append(f"· {t[:180]}" + (f" ({m['means']})" if m.get("means") else ""))
                 short_chars += len(t)
     except Exception:
         pass
