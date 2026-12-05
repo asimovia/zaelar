@@ -2282,3 +2282,7 @@ _TOTAL_MAX += 26   # measured
 # 2026-12-05 INI-083 R1 (the Advisor on #566) — a look-now question ends with a code: two codes join `verdict.REASONS`
 # (`turn_ended`, `never_sounded`), and `notice_ask.close_quietly` takes `why=` and `said=`, never text.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2
+
+# INI-083 H7 — a field declared `day` holds the day his words name: the one day reader moves to `widgets/days.py` for
+# every widget, the door resolves the words and the contract refuses a date that disagrees with them (node 4.742).
+_TOTAL_MAX += 40   # measured
