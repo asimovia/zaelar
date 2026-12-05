@@ -46,14 +46,11 @@ def installed_by(uid: str) -> dict:
         return {}
 
 
-#: Why a build that installed nothing is not done (the shortfall its relaunch carries, and what he hears at the end).
-NOT_INSTALLED = "el widget «{widget}» no se ha instalado: la puerta de instalación no tiene ningún corte de esta tarea"
-
-
 def owes_its_install(rec) -> str:
     """Why this row's build is NOT done, or "": a row that builds a widget is done only once the install door put a
     cut of THAT widget in the catalog for it, after the row began. The criteria of the widget he already had are met
-    before a change starts — they say nothing of this task."""
+    before a change starts — they say nothing of this task. The reason is a FACT for the model (the `unmet` ending's
+    shortfall, CRIT-CT18 «unmet: what is missing»), never a line he hears: his words are the composer's."""
     from nucleo.circuit import spec
     from nucleo.dispatch import confirm
     uid = str(getattr(rec, "uid", "") or "")
@@ -61,7 +58,8 @@ def owes_its_install(rec) -> str:
     if not wid:
         return ""
     got, born = installed_by(uid), float((spec.of_task(uid) or {}).get("born") or 0)
-    return "" if got.get("widget") == wid and float(got.get("at") or 0) >= born else NOT_INSTALLED.format(widget=wid)
+    return "" if got.get("widget") == wid and float(got.get("at") or 0) >= born else (
+        f"the widget «{wid}» is not installed: the install door holds no cut of it from this task")
 
 
 def _its_widget(rec, asked: str) -> tuple[str, str]:

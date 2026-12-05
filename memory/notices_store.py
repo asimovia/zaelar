@@ -35,10 +35,15 @@ def recent(limit: int = 30, state: str = "") -> list[dict]:
 
 
 def insert(key: str, kind: str, title: str, body: str, url: str, created_at: int, detail: str) -> int:
-    """A new `owed` row. Raises on a duplicate `dedupe_key` (the UNIQUE constraint is the guarantee)."""
-    return _d().execute(
+    """A new `owed` row. Raises on a duplicate `dedupe_key` (the UNIQUE constraint is the guarantee). A row whose
+    `detail.slot` names a place (`nucleo/events/task_event.identity`) takes it: what was still owed there is dropped."""
+    nid = _d().execute(
         "INSERT INTO notices (dedupe_key, kind, title, body, url, state, created_at, detail) "
         "VALUES (?, ?, ?, ?, ?, 'owed', ?, ?)", (key, kind, title, body, url, int(created_at), detail))
+    _d().execute("UPDATE notices SET state='dropped', delivered_at=? WHERE state='owed' AND id<>? AND "
+                 "json_extract(detail, '$.slot') IS NOT NULL AND json_extract(detail, '$.slot')=json_extract(?, '$.slot')",
+                 (int(created_at), int(nid), detail))
+    return nid
 
 
 def update(nid, **fields) -> None:

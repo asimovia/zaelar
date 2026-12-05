@@ -61,6 +61,11 @@ class Verdict:
 #: turns read in the record — `no_ack` is an act the app never confirmed: asked, never said as done nor as failed.
 REASONS = {"no_ack": "pedido; el widget no ha confirmado que ocurriera"}
 
+#: How an act is said by its receipt's verdict (CRIT-CT18) — ONE sentence, read by the turn's prefix and by the mouth out
+#: of turn (`spoken_delivery.matter`), so a notice and an answer say an act the same way.
+SAID = ("an act is said done only on done: met; started: begun, its end not seen — said so, never redone in this answer; "
+        "unverifiable: its outcome could not be confirmed — said so, never as done; unmet: what is missing")
+
 ALL: dict[str, Verdict] = {v.name: v for v in (STARTED, MET, UNDECLARED, UNVERIFIABLE, UNMET, CANNOT, ASKED, SKIPPED)}
 
 #: What older rows and records still carry, read as the one vocabulary (a stored row outlives a release).
@@ -71,6 +76,18 @@ def of(name) -> Verdict | None:
     """The verdict a stored or written name means, or None for a name no verdict has (an empty field included)."""
     n = str(name or "").strip()
     return ALL.get(n) or _STORED.get(n)
+
+
+def of_row(row: dict | None) -> Verdict:
+    """The receipt a task ROW gives an act told out of turn: its ending's verdict once it ended, `started` while it lives,
+    `unverifiable` with no row or no verdict read back (nothing confirmed it)."""
+    if not row:
+        return UNVERIFIABLE
+    from nucleo.circuit import ledger      # the one importer of the task store
+    if str(row.get("state") or "") in ledger.store().LIVE_STATES:
+        return STARTED
+    v = of(row.get("verdict"))
+    return v if v is not None and v.ending else UNVERIFIABLE
 
 
 def from_attest(out) -> Verdict:

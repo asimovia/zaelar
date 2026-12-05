@@ -92,9 +92,9 @@ def _ensure_deps() -> bool:
 def _note(text: str) -> None:
     """The result of an order he gave this connector (a send that failed, a fetch done), said once out of turn — a
     matter of his order, never a note in the next turn's prompt (V2-851 F4). The connector seam carries no task id:
-    the notice is keyed by its words."""
+    the notice is of kind `telegram`, the fact its identity (`task_event.identity`)."""
     from nucleo.events import task_event
-    task_event.told(text, key=f"telegram:{abs(hash(text)) % 10**10}")
+    task_event.told(text, kind="telegram")
 
 
 async def _login_qr() -> bool:

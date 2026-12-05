@@ -2190,3 +2190,11 @@ _TOTAL_MAX -= 47   # measured
 _PACKAGE_CEILINGS["nucleo/pulse"] -= 321     # 2026-12-05 INI-083: the boot's second relauncher went (`pulse/rehydrate.py`, `rehydrate_said.py`) — no caller ran it; the queue's boot resumes its rows by id
 _PACKAGE_CEILINGS["nucleo/dispatch"] -= 7    # same: the registry no longer writes the trail only it read
 _TOTAL_MAX -= 336     # same, measured (reset −8)
+
+# 2026-12-05 INI-083 system 3 — what is said out of turn says an act the way the turn does: the turn's sentence moved
+# beside the verdicts (`verdict.SAID`) with the row's receipt (`verdict.of_row`); a notice is keyed by its declared kind
+# and row, and a new one takes its slot from the one still owed (`notices_store.insert`); the final sweep is told once
+# its row closed (`session_steps`, `findings.ended` → `reopen.finished`). The verb list and `NOT_INSTALLED` went.
+_PACKAGE_CEILINGS["memory"] += 5
+_PACKAGE_CEILINGS["nucleo/circuit"] += 6
+_TOTAL_MAX += 37   # measured

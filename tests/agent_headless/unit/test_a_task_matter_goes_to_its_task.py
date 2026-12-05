@@ -48,7 +48,7 @@ def test_a_question_makes_its_row_wait_with_the_question(row):
 
 
 def test_a_matter_without_a_row_is_keyed_and_a_silent_one_is_only_recorded(row):
-    task_event.told("Could not send the Telegram to Ana.", key="telegram:1")
+    task_event.told("Could not send the Telegram to Ana.", kind="telegram")
     task_event.told("The app 'gym' was built.", key="widget_gen:gym:ok", speak=False)
     assert len(task_event.drain()) == 2 and len(row) == 1, "speak=False is recorded in the flow, never said"
 
@@ -73,7 +73,7 @@ def test_a_matter_is_said_as_itself_with_no_errand_and_no_verdict(monkeypatch):
     monkeypatch.setattr(sd, "line", _line)
     monkeypatch.setattr(sd, "LIVE", False)
     notice = "The browser task on «Cómprame la camiseta azul» ended. What its page shows: Camiseta azul — 19,90 €."
-    asyncio.run(task_event._say(notice, "", "nav:1:finding"))
+    asyncio.run(task_event._say(notice, "", "finding:1", ""))
     assert said == [sd.clipped(notice)] and ending == [], "a matter never reaches the composer of endings"
     assert "bought" not in said[0] and "compré" not in said[0]
 

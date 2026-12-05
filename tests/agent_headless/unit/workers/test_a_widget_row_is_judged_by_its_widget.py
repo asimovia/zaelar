@@ -129,8 +129,8 @@ def test_a_change_the_door_refused_is_not_done_however_met_the_widget_he_had_is(
     monkeypatch.setattr("nucleo.workers.reports.session_progress", lambda *a, **k: None)
     rec = SimpleNamespace(uid="r-6", task_id="6", sheet="", done_when=acceptance.done_when("expenses"))
     install_it = lambda: asyncio.run(worker_api_widget.run(rec, {"verb": "install", "folder": "/row/widget/expenses"}))
-    not_installed = worker_api_widget.NOT_INSTALLED.format(widget="expenses")
-    assert circuit.verdict_of(rec) == ("unmet", not_installed)
+    not_installed = worker_api_widget.owes_its_install(rec)
+    assert circuit.verdict_of(rec) == ("unmet", not_installed) and "expenses" in not_installed
     monkeypatch.setattr(install, "install", lambda folder, shots="": {"ok": False, "error": "FAIL — 4 accept", "report": []})
     assert install_it()["ok"] is False and circuit.verdict_of(rec) == ("unmet", not_installed)      # the door refused
     receipts[("r-6", worker_api_widget.RECEIPT_SLOT)] = {"widget": "expenses", "revision": "old", "at": 900.0}

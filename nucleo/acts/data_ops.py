@@ -306,7 +306,7 @@ async def _report_ignored(wid: str, action: str, res, row: str = "") -> None:
     if not note:
         return
     from nucleo.events import task_event          # never raises
-    task_event.told(note, task_id=row, key=f"ignored:{wid}:{action}", ok=False)
+    task_event.told(note, task_id=row, kind="ignored", ok=False)
     try:
         from voice.observer import emit
         emit("widget", "🩹 data-op guardada SIN parte de sus datos → a su tarea", text=note[:200],

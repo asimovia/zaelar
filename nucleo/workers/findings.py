@@ -188,26 +188,24 @@ def _row(i: dict) -> str:
     return " — ".join(b for b in bits if b)
 
 
-def ended(rec, keep_open: bool = False) -> bool:
-    """Did this session END? Not when it stays open to resume, is parked, or waits for the person or on its row:
-    then its worker still speaks for it, and the sweep's rows are only what the page shows meanwhile."""
-    if keep_open or getattr(rec, "parked", False) or getattr(rec, "ask", None) or getattr(rec, "waiting_on", "") == "user":
-        return False
+def ended(rec) -> bool:
+    """Did this session's TASK end? Its row says so, through the one reader of a finished task (`reopen.finished`): a
+    row that waits for his answer, was relayed or still has a live session is not over — its worker still speaks for
+    it. Read once the session closed its row (`dispatch.session_steps`), never before."""
     try:
-        from nucleo.circuit import ledger
-        row = ledger.store().task_get(str(getattr(rec, "task_id", "") or "")) or {}
-        return row.get("state") != "waiting"
-    except Exception as e:  # noqa: BLE001 — cannot read the row: the session's own record decided
+        from nucleo.circuit import ledger, reopen
+        return reopen.finished(ledger.store().task_get(str(getattr(rec, "uid", "") or "")))
+    except Exception as e:  # noqa: BLE001 — an unread row is not an ending: silence, the rows are on the sheet
         __import__("loguru").logger.debug(f"findings: row not read — {e!r}")
-        return True
+        return False
 
 
-def hand_sheet_finding(task_id, items, goal: str = "", *, ended: bool = True) -> bool:
+def hand_sheet_finding(task_id, items, goal: str = "", *, ended: bool = True, row: str = "") -> bool:
     """The FINAL sweep's rows → the conversation. Returns whether it pushed.
 
     ONLY OF A SESSION THAT ENDED (`ended`): one that waits for his answer or was relieved has said where it is, and
-    the rows are on the sheet. And it is a notice of what the page shows — never the errand's result: the matter
-    carries the order only to name the task, with no verdict and nothing that reads as the act done.
+    the rows are on the sheet. And it is a notice of what the page shows — never the errand's result: it is told on
+    its task's `row`, so an act in it is said by that row's receipt (CRIT-CT18), never as done because a page shows it.
 
     WHY THIS EXISTS. `results.intake.push` is the one door for the rows (V2-257) but it has no note path — the
     note is the caller's job, and of the three callers only two do it (`act_api._hand_over`, `owner.py`). The
@@ -235,7 +233,7 @@ def hand_sheet_finding(task_id, items, goal: str = "", *, ended: bool = True) ->
     try:
         from nucleo.events import task_event      # a task matter, said out of turn (V2-851 F4)
         task_event.told(f"The browser task on «{what}» ended. What its page shows (already on the results sheet) — "
-                        f"seen there, not something it did: {'; '.join(rows)}{tail}.", key=f"nav:{task_id}:finding")
+                        f"seen there, not something it did: {'; '.join(rows)}{tail}.", task_id=row, kind="finding")
         return True
     except Exception:  # noqa: BLE001
         return False
