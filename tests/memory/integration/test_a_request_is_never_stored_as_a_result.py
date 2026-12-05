@@ -124,7 +124,7 @@ def test_a_stored_request_is_shown_as_an_errand_not_as_something_known_about_him
     assert "capture su estilo" not in known and stats["errand_count"] == 1
     errands = block.split("[Encargos")[1]
     line = next(ln for ln in errands.splitlines() if "capture su estilo" in ln)
-    assert line.startswith("· pidió: ") and line.endswith("[sin resultado registrado]"), line
+    assert line.startswith("· [request] "), line
 
 
 def test_an_unverified_delivery_is_shown_as_delivered_not_as_done(fresh_db):
@@ -135,7 +135,7 @@ def test_an_unverified_delivery_is_shown_as_delivered_not_as_done(fresh_db):
                             weight=0.9, importance=0.9, meta={"source": "worker:t2", "verdict": "met"})
     block, _op, _stats = memapi.compose_state()
     lines = block.split("[Encargos")[1].splitlines()
-    assert any(ln.startswith("· entregado, sin verificar: [tarea web] plan de viaje") for ln in lines), lines
+    assert any(ln.startswith("· [result undeclared] [tarea web] plan de viaje") for ln in lines), lines
     assert any(ln.startswith("· [tarea web] carpinteros") for ln in lines), lines
 
 

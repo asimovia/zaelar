@@ -10,7 +10,9 @@ def recent_short(limit: int = 30, max_chars: int = 1800) -> list[dict]:
     """CORTO PLAZO reciente, LECTURA DIRECTA (µs, sin embeddings ni retriever) — el "working set" que se enchufa
     ENTERO al prompt (V2-013 T146): la memoria de corto plazo es pequeña y cabe, así que en vez de buscar
     (lento, y hoy poco fiable) el modelo la ve completa. Más reciente primero, acotado por nº y por chars para
-    no inflar el prompt/latencia. Devuelve [{id, text, created}]. Tolera BD vacía."""
+    no inflar el prompt/latencia. Devuelve [{id, text, created, means}] — `means`: the one line the pill's OWNER
+    declared for the model (`meta.means`, English), read beside the fact; "" for a pill that declares none.
+    Tolera BD vacía."""
     db = _db.get_db()
     # Orden DETERMINISTA: `updated` tiene resolución de segundo → varias escrituras en el mismo segundo empatan y
     # el desempate arbitrario haría que un turno MÁS reciente cayera fuera de la ventana (rompe "el más reciente
@@ -27,7 +29,8 @@ def recent_short(limit: int = 30, max_chars: int = 1800) -> list[dict]:
     # his name») — read here as «what we were talking about», it told the model to introduce itself a second time,
     # on the turn he had just given his name.
     rows = db.query(
-        "SELECT id, text, created FROM memories WHERE level='short' AND valid=1 AND kind != 'msg' "
+        "SELECT id, text, created, json_extract(meta,'$.means') AS means FROM memories "
+        "WHERE level='short' AND valid=1 AND kind != 'msg' "
         "AND (json_extract(meta,'$.trust') IS NULL OR json_extract(meta,'$.trust') != 'untrusted') "
         "AND json_extract(meta,'$.kickoff') IS NULL "
         "ORDER BY updated DESC, id DESC LIMIT ?", (int(limit),)
@@ -39,7 +42,7 @@ def recent_short(limit: int = 30, max_chars: int = 1800) -> list[dict]:
             continue
         if used + len(txt) > max_chars and out:
             break
-        out.append({"id": r["id"], "text": txt, "created": r["created"]})
+        out.append({"id": r["id"], "text": txt, "created": r["created"], "means": r["means"] or ""})
         used += len(txt)
     return out
 

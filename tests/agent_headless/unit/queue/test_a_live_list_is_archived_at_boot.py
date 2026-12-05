@@ -1,7 +1,7 @@
 """A live task list a restart finds is archived (INI-078, Q-7): lists no longer exist, so nothing would ever run it.
 
-One short pill per list says what it was, and the list and its steps leave the task table; an ended list is history and
-is left to its own prune.
+The list and its steps leave the task table and nothing is written into his memory: a one-time migration of a retired
+feature leaves no line there (INI-083). An ended list is history and is left to its own prune.
 """
 from __future__ import annotations
 
@@ -19,6 +19,5 @@ def test_a_live_list_a_restart_finds_is_archived_with_its_steps(monkeypatch):
     assert ts.task_get("lista:1") is None and ts.task_get("lista:1#01") is None
     assert ts.artifacts_of("lista:1#01") == {}, "no artifact is left behind without its row"
     assert ts.task_get("lista:0") is not None, "an ended list is history, left to its own prune"
-    (text, kw), = pills
-    assert text.startswith("2 × call the garage") and kw["kind"] == "task" and kw["meta"]["task_id"] == "lista:1"
+    assert pills == [], "a retired feature's migration writes no memory line"
     assert ledger.lists_retired() == 0, "idempotent: an archived list is gone"
