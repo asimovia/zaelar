@@ -84,6 +84,12 @@ One section of the standing rules of the engine. How to read and change a line: 
  insignificant (`field_types.coerce` writes the declared value), and the contract refuses a value the set does not
  hold, naming the field and its values (`undeclared`, the one rule that also refuses a field an irreversible act does not read, node 4.701), so the caller calls again. An empty value is absent.
  — since 2026-11-27 · nodes 4.671 · `widgets/field_types.py`, `widgets/contract.py::undeclared`.
+- **CRIT-E9k · A reference in a key the act does not read is refused, never answered by the act's fallback.** When the
+ key that names which row an act works on (`refs.id_field_for_action`) arrives empty and a key the act does not declare
+ came with it, the same rule (`undeclared`) refuses before anything runs, naming the field and the keys the act takes,
+ so the caller calls again; the focus or a «not found» never answers for a reference spelled under another key. Keys a
+ widget's code reads and its manifest does not declare only go down (ratchet).
+ — since 2026-12-06 · nodes 4.745, 4.746 · `widgets/contract.py::undeclared`.
 - **CRIT-E9d · A send reaches the person his words name, or it asks.** When a call names nobody (`reply {n}`), the card
  answers who it reaches (`recipients_of`, read by `on_his_behalf.who_of`); a person his words do not name, and not
  the conversation open on a visible card, makes the send ask. «He named this recipient» has ONE reading
