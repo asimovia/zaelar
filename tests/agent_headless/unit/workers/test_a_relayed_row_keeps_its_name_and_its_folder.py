@@ -64,6 +64,9 @@ def test_the_session_asks_for_its_rows_folder():
     """The call site: the worker's cwd is asked by the row's id, the session id only when there is no row."""
     src = inspect.getsource(session_steps)
     assert 'workdir.for_task(getattr(rec, "uid", "") or key)' in src
+    # a row that comes back (his answer, a restart, the quota back) runs where it ran — its row's stored cwd — and
+    # asks for no folder: none is left empty beside it
+    assert src.index('resume.get("cwd")') < src.index("if not (_wd and") < src.index("workdir.for_task(")
 
 
 # ── the name ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -103,3 +106,23 @@ def test_a_new_row_is_still_named(monkeypatch):
     goal = "pídeme cita para la ITV en Girona"
     rec, asked = _named(monkeypatch, {"id": "boot-1", "title": goal, "goal": goal}, goal)
     assert asked == [goal] and rec.title == "A second name"
+
+
+def test_a_row_resumed_after_a_restart_carries_its_own_folder(tmp_path, monkeypatch):
+    """Measured (INI-083 A19, a real restart): the row resumed with its id and its folder, and an EMPTY folder was
+    made beside it — the row's id stamped again with the new boot. A fresh resume carries the row's stored cwd."""
+    import time
+    from memory import db as memdb, tasks_store as ts
+    from nucleo.acts import errand
+    from nucleo.cli import worker_api_resume
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    memdb.reset_db()
+    try:
+        ts.task_put({"id": "a08bbc-1", "goal": "g", "state": "pending", "created_at": int(time.time())})
+        ts.task_patch("a08bbc-1", cwd=str(tmp_path))
+        sent = []
+        monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append(context) or 7)
+        assert worker_api_resume.resume_soon("a08bbc-1", {}, src="boot", fresh=True) == 7
+        assert sent[0]["resume"] == {"brief_task": "a08bbc-1", "cwd": str(tmp_path)}
+    finally:
+        memdb.reset_db()

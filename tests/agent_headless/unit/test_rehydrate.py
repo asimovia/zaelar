@@ -269,33 +269,6 @@ def test_dispatch_leaves_the_trace_when_it_projects_live_sessions(fresh_db):
         dispatch._last_sync = None
 
 
-def test_web_continuity_survives_the_restart(fresh_db):
-    """Without the persisted `native_sid`, «resuming» would mean starting the search from scratch."""
-    from nucleo import dispatch
-    dispatch._WEB_RESUME.clear()
-    try:
-        dispatch._WEB_RESUME["veleros wallapop"] = {"native_sid": "sess-abc", "nav_task": "t1",
-                                                   "ts": time.time(), "count": 1, "goal": VELEROS}
-        dispatch._resume_persist()
-        dispatch._WEB_RESUME.clear()                      # ← the process dies
-        assert dispatch._resume_restore() == 1            # ← and the next one recovers it
-        assert dispatch._WEB_RESUME["veleros wallapop"]["native_sid"] == "sess-abc"
-    finally:
-        dispatch._WEB_RESUME.clear()
-
-
-def test_stale_web_continuity_is_not_revived(fresh_db):
-    from nucleo import dispatch
-    dispatch._WEB_RESUME.clear()
-    try:
-        dispatch._WEB_RESUME["viejo"] = {"native_sid": "x", "ts": time.time() - (dispatch._RESUME_TTL + 60)}
-        dispatch._resume_persist()
-        dispatch._WEB_RESUME.clear()
-        assert dispatch._resume_restore() == 0
-    finally:
-        dispatch._WEB_RESUME.clear()
-
-
 # ── 4. a RESET is an instruction, not a crash ───────────────────────────────────────────────────────────────
 def test_a_reset_does_not_let_the_next_boot_resurrect_the_work(fresh_db):
     """The operator presses Reset «to start from scratch»: the next startup must not return the work to them."""

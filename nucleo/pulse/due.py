@@ -46,9 +46,8 @@ class DuePulse:
             d = job.get("detail") or {}
             prompt = (d.get("prompt") or job.get("title") or "").strip()
             name = (d.get("name") or job.get("title") or "zaelar").strip()
-            from nucleo.workers import quota_wait as _qwait
             task = d.get("origin") == "task"      # a task for later's clock (V2-953 #6): approved, no model, no voice —
-            if not task and (mute or (stopped and (_qwait.takes(d) or not prompt))):   # it fires with ⏻ off
+            if not task and (mute or (stopped and not prompt)):   # it fires with ⏻ off
                 continue                          # work, not a notice: it waits for ⏻ like before
             fired_for = (d.get("schedule") or {}).get("next_run")
             try:
@@ -68,9 +67,7 @@ class DuePulse:
                 if await self._routed(job, name, prompt) or task:
                     continue                        # a task waits for this job, or a rule subscribes to it (V2-851 F4);
                     # a task's clock nobody claims (its row ended, or taken) says nothing: it is never a reminder
-                if _qwait.takes(d):                 # an errand parked for the quota's reset: relaunch it, not a speech
-                    await _qwait.fire(d, self._deliver)
-                elif prompt:
+                if prompt:
                     await self._deliver_notice(job, name, prompt, fired_for)
             finally:
                 if _trace is not None:

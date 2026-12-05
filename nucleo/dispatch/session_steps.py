@@ -58,11 +58,11 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
         _may_write = _ds._d.protected_core.writes_are_confined(kind, req)   # V2-655: el ENCARGO, no el kind
         _wd = None
         if not (_may_write and _ds._d.workdir.needs_repo(kind)):
-            _wd = _ds._d.workdir.for_task(getattr(rec, "uid", "") or key)   # the ROW's: every round of a task finds its files
+            # V2-851 §15e — a harness resumes by id but not its cwd: a row that comes back runs where it ran (its
+            _wd = str(resume.get("cwd") or "")       # answer, a restart, the quota back), and no other folder is made
+            if not (_wd and _ds._d.os.path.isdir(_wd)):
+                _wd = _ds._d.workdir.for_task(getattr(rec, "uid", "") or key)   # the ROW's: every round of a task finds its files
             env.update(_ds._d.workdir.env_for_task(env))
-            # V2-851 §15e — a harness resumes by id but not its cwd: an answer relaunches it where it ran
-            if _answered and resume.get("cwd") and _ds._d.os.path.isdir(str(resume["cwd"])):
-                _wd = str(resume["cwd"])
         _builds = bool(_wd) and bool(_ds._d.workdir.builds_widget(kind, task.context))   # a draft in ITS folder: it writes there
         _tools, _jail_args = _ds._d.dev_worker_guard.jail_writes(_ds._d._tools_for(kind, trusted, _may_write or _builds), _wd, env, key=key)
         spec = _ds._d.WorkerSpec(kind=kind, model=__import__("nucleo.request.send_errand", fromlist=["x"]).on_claude(task, env) or _ds._d._model_for(kind), tools=_tools,   # V2-778 F4-34 · V2-931: a send runs on Claude itself
@@ -161,12 +161,6 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
                     _ds._d.os.remove(_dev_settings_path)
                 except Exception:
                     pass
-        if kind == "web" and trusted:
-            try:            # inside the `finally`: a raise here skipped the ending's snapshot and its ONE notice
-                _ds._d._leave_resume(rec, nav_tid=nav_tid, resume=resume, req=req, key=key,
-                                     brief=bool((brief or {}).get("goal")), prev_count=_prev_count)
-            except Exception as e:  # noqa: BLE001
-                _ds._d.logger.warning(f"dispatch: the resume note of {key} was not left — {type(e).__name__}: {e}")
         try:
             if key.isdigit():
                 escalate.finish(int(key), rec.result_summary if rec.ok else "")
@@ -227,6 +221,8 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         # V2-049 AUTO-RESUME: incomplete web op, NO pending question, under the cap → it CONTINUES on its own. With
         # a pending question it waits for the answer; `_waiting_user` was read BEFORE the purge above.
         if _will_resume:
-            _ds._d._schedule_auto_resume(req)
+            _ds._d._schedule_auto_resume(rec, req, _ds._d._resume_entry(
+                rec, nav_tid=nav_tid, resume=resume, req=req, key=key, brief=bool((brief or {}).get("goal")),
+                prev_count=_prev_count))
     _out = locals()
     return {k: _out[k] for k in () if k in _out}

@@ -134,9 +134,9 @@ rings, from widest to narrowest:
    (`state.sessions`, ~1 Hz) so every reader KNOWS there are tasks in progress (the conversation reads them as its OPEN block, `nucleo/switchboard/board.py`);
    **on completion** — ONLY the final result, if `ok=True`, is written as a normal durable pill via
    `memory_agent.remember()` (with provenance `meta.source="worker:<id>"`) — the process disappears, the FACT it
-   produced remains. A special sub-piece (`dispatch._WEB_RESUME`, also RAM) keeps the minimum needed to RESUME an
-   incomplete web task (tab id + Claude Code `native_session_id`) — it does not survive a server restart either,
-   only the worker itself dying halfway. The **Claude Code CLI** itself keeps, outside our memory, its native
+   produced remains. An incomplete web task goes on on its own ROW: the session that ends
+   unfinished is relaunched by id carrying its tab id and its Claude Code `native_session_id`
+   (`workers/resume._resume_entry`) — nothing is kept under the request's words. The **Claude Code CLI** itself keeps, outside our memory, its native
    session history on disk (`--resume`) — a FOURTH, external level that `nucleo/workers/providers/claude.py` uses for
    REASONING continuity without our memory having to store it.
 

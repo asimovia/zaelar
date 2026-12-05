@@ -156,6 +156,31 @@ def test_after_a_restart_the_queue_takes_its_tasks_back():
     assert boot.at_boot(schedule=False)["adopted"] == [], "once: a task of the queue is not adopted again"
 
 
+def test_at_boot_a_pending_row_is_resumed_by_id_on_its_own_row(monkeypatch):
+    """The boot has ONE relauncher: a pending row of the queue is resumed by its id, through the resume door every
+    other resume uses — the same row, its brief reused as it is, what its start passed back from the row."""
+    import pathlib
+
+    from nucleo.acts import errand
+    from nucleo.dispatch import confirm
+    from nucleo.queue import boot
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)) or 5)
+    tid = queue.add("worker", "a search", goal="find a used surfboard", kind="web")
+    confirm.passed({"task_uid": tid, "confirmed": True, "errand_class": {"choice": "money", "confidence": 1.0}})
+
+    async def go():
+        assert boot.at_boot(delay=0)["relaunched"] == [tid]
+        await asyncio.sleep(0.05)
+    asyncio.run(go())
+    (req, ctx), = sent
+    assert req == "find a used surfboard" and ctx["task_uid"] == tid and ctx["src"] == "boot" and ctx["kind"] == "web"
+    assert ctx["resume"] == {"brief_task": tid, "cwd": ""}, "the same brief, never a wider round; its own folder"
+    assert ctx["errand_class"]["choice"] == "money" and confirm.confirmed(ctx), "the boot asks him again"
+    brain = pathlib.Path(boot.__file__).resolve().parents[2] / "server" / "boot" / "brain.py"
+    assert "rehydrate" not in brain.read_text(), "a second relauncher runs at boot"
+
+
 def test_a_task_that_leaves_while_its_owner_waits_never_leaves_it_waiting():
     """Cancelled (or archived) while its session waits for its turn: the waiter wakes at once and never runs."""
     async def go():

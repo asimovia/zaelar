@@ -117,8 +117,8 @@ def _scheduled(entries: list[dict]) -> list[dict]:
 
 
 def pending_carrying(key: str) -> list[dict]:
-    """Pending scheduled jobs whose detail carries `key`, raw — for the module that put it there (quota_wait's
-    `resume_errand`), so the journal stays behind this file instead of being read from a third place."""
+    """Pending scheduled jobs whose detail carries `key`, raw — for the module that put it there, so the journal
+    stays behind this file instead of being read from a third place."""
     return [e for e in _scheduled(_journal.list_entries(status="pending")) if (e.get("detail") or {}).get(key)]
 
 

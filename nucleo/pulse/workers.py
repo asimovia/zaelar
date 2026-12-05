@@ -112,6 +112,11 @@ class WorkersPulse:
             from nucleo.circuit import ledger as _tasks
             from nucleo.cli import worker_api_resume as _res
             for row in _tasks.worker_resumes_due(now):
+                if row.get("waiting_for") == _tasks.QUOTA:      # it waited for the quota: same row, a new session
+                    from nucleo.workers import quota_wait
+                    tid = quota_wait.resume(row)
+                    _observe("♻️ a row that waited for the quota resumed by id", row["id"], task_id=row["id"], dispatch=tid)
+                    continue
                 tid = _res.resume_soon(row["id"], {}, src="worker_died")
                 _observe("♻️ a died worker resumed by id", row["id"], task_id=row["id"], dispatch=tid)
         except Exception as e:  # noqa: BLE001 — the pulse never breaks on a sweep; it says it

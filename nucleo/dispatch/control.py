@@ -10,15 +10,19 @@ from nucleo import dispatch as _d
 from nucleo.workers import ended as _ended
 
 
-def _schedule_auto_resume(req: str) -> None:
-    """V2-049: automatically resumes an incomplete web operation after a brief pause (without an operator nudge).
-    Emits another escalation for the SAME request; the listener matches it to the newly recorded `_WEB_RESUME` entry
-    and CONTINUES (same tab + `--resume`). The `_WEB_RESUME[count]` cap stops it if something is genuinely broken."""
+def _schedule_auto_resume(rec, req: str, resume: dict) -> None:
+    """V2-049: an incomplete web operation goes on by itself after a brief pause (without an operator nudge) — on its
+    OWN row, through the one relauncher: the same tab and the same CLI session (`resume`), never a new errand matched
+    back by its words. `resume["count"]` caps the chain if something is genuinely broken."""
     async def _later() -> None:
         try:
             await asyncio.sleep(5.0)
-            from nucleo.acts import errand as escalate
-            escalate.escalate_to_slowbrain(req, context={"kind": "web", "auto_resume": True})
+            from nucleo.workers.relay import relaunch
+            tid = relaunch(rec, "web_resume", request=req, resume=dict(resume))
+            from voice.observer import emit
+            emit("task", "resume", role="system", text=req[:120],
+                 extra={"id": str(tid), "uid": str(getattr(rec, "uid", "") or ""), "nav_task": resume.get("nav_task", ""),
+                        "reason": "reanuda gestión web incompleta (no re-lanza de cero)"})
             logger.info(f"dispatch: AUTO-RESUME de gestión web incompleta: {req[:80]}")
         except Exception as e:  # noqa: BLE001
             logger.warning(f"dispatch: auto-resume falló: {e}")

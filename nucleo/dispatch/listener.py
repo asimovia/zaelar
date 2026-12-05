@@ -81,24 +81,6 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
                 _d._close_escalated_flow(ctx, ok=True, status="linear_rerun")
                 _unborn(ctx)
                 continue
-            # V2-049 CONTINUIDAD: without session live that casar, ¿there is a operation web INCOMPLETA reciente that ESTA
-            # request resumes? (nudge «continues with the ITV», or the operator aportando the dato that was missing). Reanuda esa
-            # same tab + razonamiento in vez of start of cero.
-            _k = kind if kind != "generic" else _d._kind_of(ctx.get("errand_kind"))
-            if _k == "web" and not _bound:
-                # take=True: the reanudacion is CONSUME al entregarla. Sin eso, two escaladas of the same
-                # request is llevan the same id of session of the CLI and the second dies in the arranque.
-                _res = _d._find_resume(request, take=True)
-                if _res and (_res.get("nav_task") or _res.get("native_sid")):
-                    ctx = dict(ctx)
-                    ctx["resume"] = _res
-                    try:
-                        from voice.observer import emit
-                        emit("task", "resume", role="system", text=request[:120],
-                             extra={"id": key, "nav_task": _res.get("nav_task", ""),
-                                    "reason": "reanuda gestión web incompleta (no re-lanza de cero)"})
-                    except Exception:
-                        pass
             task = _d.Task(id=key, request=request, kind=kind,
                         trusted=bool(ctx.get("trusted", True)), context=ctx)
             rec = _d.SessionRecord(task_id=key, goal=request[:200], kind=task.kind,

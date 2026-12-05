@@ -1225,7 +1225,11 @@ of its ending. The manager keeps the conversation; the row is what both read.
  (`workers/relay.relaunch`) carries the row on for every cause (context, provider, rate limit, silence, end state
  unmet), as every resume by id does (`worker_api_resume.context_for`). An answer of his no act has used yet
  stays on the row: every relaunch tells the new session it stands (`worker_api_resume.standing_answer`), and only the
- act it allows spends it (a payment: `click_gate.spent_since`) — never a relaunch, never another payment. Every ask has its own id; a re-ask is a new open
+ act it allows spends it (a payment: `click_gate.spent_since`) — never a relaunch, never another payment. A relaunch
+ never opens another row: an
+ unfinished web session goes on on its own row (no request takes a session by its words), an errand the asleep chain
+ cannot run waits on its row for the quota (`waiting · quota`) and the pulse resumes it by id, and at boot only
+ pending rows of the queue are resumed, by id (`queue/boot`). Every ask has its own id; a re-ask is a new open
  question. The bind door and the answer door read one refusal (`worker_api_answer.refusal`): an answer that would be
  refused is never reported bound, and a spent question is said once in his language. The notice that said a question
  settles when it is answered. — since 2026-11-11 (V2-877 #2) · nodes 2.1688 · `nucleo/dispatch/confirm.py`,

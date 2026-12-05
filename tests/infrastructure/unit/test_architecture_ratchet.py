@@ -2134,3 +2134,12 @@ _PACKAGE_CEILINGS["nucleo/dispatch"] += 32   # …and `ordered` apart from `conf
 _PACKAGE_CEILINGS["nucleo/cli"] += 26   # …and his answer no act has used yet reaches every relaunch (`standing_answer`)
 _PACKAGE_CEILINGS["widgets"] += 12      # the browser's door says whether a yes was used (`click_gate.spent_since`)
 _TOTAL_MAX += 60    # measured
+
+_PACKAGE_CEILINGS["nucleo/cli"] += 2
+_TOTAL_MAX -= 300   # measured: the word-matched resume store and the quota job went
+
+# 2026-12-05 — a relaunch resumes its own row by id: the boot resumes the queue's pending rows through the one resume
+# door (`queue/boot._resume_later`, `worker_api_resume.resume_soon(fresh=…)`, `heard_of` moved beside it). The word-
+# matched web resume store and the quota job went (`workers/resume.py`, `workers/quota_wait.py`): those packages shrank.
+_PACKAGE_CEILINGS["nucleo/queue"] += 21
+_PACKAGE_CEILINGS["nucleo/cli"] += 14

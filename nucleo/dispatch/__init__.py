@@ -60,20 +60,13 @@ class Task:
 # ── REGISTRO ÚNICO EN RAM = source of truth (§v2·C, §v3·G) ─────────────────────────────────────────────────
 _SESSIONS: dict[str, SessionRecord] = {}
 
-# ── V2-049 web CONTINUITY lives in `nucleo/workers/resume.py`: a web worker that dies unfinished is RESUMED (same tab,
-# native `--resume`) by the next escalation of the same goal. The old names stay as aliases to the SAME objects.
+# ── V2-049 web CONTINUITY lives in `nucleo/workers/resume.py`: a web session that ends unfinished is RESUMED on its own
+# row (same tab, native `--resume`) by the one relauncher. The old names stay as aliases to the SAME objects.
 from nucleo.workers import resume as _wres, quota_wait as _qwait
 
-_WEB_RESUME = _wres._WEB_RESUME
-_RESUME_TTL = _wres._RESUME_TTL
 _RESUME_CAP = _wres._RESUME_CAP
-_resume_persist = _wres._resume_persist
-_resume_restore = _wres._resume_restore
 _goal_key = _wres._goal_key
 _resume_entry = _wres._resume_entry
-_leave_resume = _wres._leave_resume
-_find_resume = _wres._find_resume
-
 
 # Loop DUEÑO of the sessions (uvicorn/server). El FlashBrain corre in OTRO loop (job-thread of LiveKit) → todo
 # comando of session disparado from the turn of voice is MARSHALEA here (§v3·D), como browser_search.search_sync.
@@ -203,7 +196,6 @@ def start() -> None:
         _LOOP = asyncio.get_running_loop()   # loop dueño de las sesiones (server) → marshaling cross-loop (§v3·D)
     except RuntimeError:
         pass
-    _resume_restore()               # continuidad web del proceso anterior, ANTES de aceptar escaladas
     _listener_stop = asyncio.Event()
     _listener_task = asyncio.create_task(run_listener(_listener_stop), name="nucleo:workers-dispatch")
 

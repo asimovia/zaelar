@@ -73,7 +73,6 @@ def cancel_soon(which: str) -> list[str]:
     still names them: the turn says what it would have stopped."""
     from nucleo import dispatch
     tids = dispatch.resolve_sessions(which)   # a dict read (cheap); the real cancellation goes to the owning loop
-    dispatch._qwait.forget(which)             # a stop he ordered also stops an errand waiting for the quota's reset
     waiting = _rows_only_waiting(which)
     if dispatch._LOOP is not None and (tids or waiting):
         def _do():
@@ -100,7 +99,8 @@ def _ends_row(control, uid: str, why: str) -> bool:
 
 
 def _rows_only_waiting(which: str) -> list[str]:
-    """«Everything»: the rows that wait on his answer with no live session — a stop of all closes them too."""
+    """«Everything»: the rows that wait with no live session — on his answer, or for the quota's reset — a stop of all
+    closes them too."""
     from nucleo import dispatch
     q = dispatch._norm(which)
     if q and not dispatch._ALL_RE.search(q):
@@ -108,6 +108,10 @@ def _rows_only_waiting(which: str) -> list[str]:
     try:
         from nucleo.cli import worker_api
         live = {str(getattr(dispatch.get_record(t), "uid", "") or "") for t in dispatch._live_keys()}
-        return [u for u in dict.fromkeys(str(a.get("task_id") or "") for a in worker_api.open_asks()) if u and u not in live]
+        from nucleo.circuit import ledger       # …and the rows that wait for the quota's reset: work he stops too
+        quota = [str(r["id"]) for r in ledger.store().tasks_where(states=("waiting",), visible_only=False,
+                                                                 waiting_for=ledger.QUOTA)]
+        asks = [str(a.get("task_id") or "") for a in worker_api.open_asks()]
+        return [u for u in dict.fromkeys(asks + quota) if u and u not in live]
     except Exception as e:  # noqa: BLE001
         return logger.debug(f"cancel_soon: waiting rows unread — {e!r}") or []

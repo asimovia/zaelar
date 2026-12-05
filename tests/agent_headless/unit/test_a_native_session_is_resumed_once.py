@@ -1,109 +1,55 @@
-from tests import voice_turn_source as _vts
-"""Three workers resuming the SAME CLI session, and all three dying at 400 ms (V2-237).
+"""One CLI session is resumed by ONE worker: the next session of its own row (V2-237, V2-049).
 
-Measured by the harness on 2026-08-21 in `best-plumber-same-day` (1/5, mechanism 2, **zero rows extracted**), with
-a correlation that leaves no room for doubt:
+Measured by the harness on 2026-08-21 in `best-plumber-same-day` (1/5, **zero rows extracted**): three different
+workers started «RESUMES native session c5ad1d9e-ad0…» — the same one — and all three died at ~400 ms; the two that
+opened their own session lived. A resume entry was kept under the request's WORDS, so every escalation that read
+alike took the same `native_sid`.
 
-    worker 3  «REANUDA sesión nativa c5ad1d9e-ad0…»  → ERROR a los 371 ms
-    worker 4  «REANUDA sesión nativa c5ad1d9e-ad0…»  → ERROR a los 401 ms   ← LA MISMA
-    worker 6  «REANUDA sesión nativa c5ad1d9e-ad0…»  → ERROR a los 374 ms   ← LA MISMA
-    workers 2 y 5, sesión NUEVA, sin reanudar        → vivos
-
-**3 out of 3 versus 0 out of 3.** Their entire trace consists of five events in 400 ms: alive → widget show → task start
-(«Buscando en la web…») → task end. A web search does not last 400 ms: they died during startup, before doing
-anything, and the case ended up without a single extraction.
-
-The cause: `_find_resume` READ the entry without consuming it, so every escalation of the same request—including
-those triggered by V2-049's auto-resume—received the SAME `native_sid`. A CLI session cannot be resumed twice
-at the same time.
-
-Consuming it is safe because the lifecycle already returns it: when closing an incomplete web operation, `_run_session`
-rewrites the entry with the current `native_sid`. And if the worker dies before reaching that point, the resumption is
-lost and the next task starts from scratch—strictly better than dying in 400 ms.
+A resume now belongs to the row that left it: an unfinished web session is relaunched on its own row by the one
+relauncher, carrying its own session id, and nothing is matched by words — a new request never takes a session.
 """
-import time
+import asyncio
 
 import pytest
 
 from nucleo import dispatch
-from nucleo.workers import resume as _wres
 
 PETICION = "busca un fontanero que pueda venir hoy a arreglar una fuga en Madrid"
-OTRA = "reserva mesa para dos esta noche en un restaurante de Sevilla"
 
 
-@pytest.fixture(autouse=True)
-def _registro_aislado(monkeypatch):
-    # V2-342: the subsystem lives in `nucleo/workers/resume.py`; patch it THERE, where the functions
-    # read their globals—patching dispatch's alias would leave the real dict intact and the test would measure nothing.
-    from nucleo.workers import resume as _wres
-    monkeypatch.setattr(_wres, "_WEB_RESUME", {}, raising=False)
-    monkeypatch.setattr(_wres, "_resume_persist", lambda: None, raising=False)
-    yield
+def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch):
+    """The auto-resume is a relaunch of the SAME row, with the session and the tab that session left."""
+    from nucleo.acts import errand
+    from nucleo.dispatch import control
+    from nucleo.workers.session import SessionRecord
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)) or 7)
+
+    async def _now(_s):
+        return None
+    monkeypatch.setattr(control.asyncio, "sleep", _now)
+    rec = SessionRecord(task_id="4", goal=PETICION, kind="web", uid="ab12cd-4", sheet="s4", status="error", ok=False)
+    rec.native_sid = "c5ad1d9e-ad0"
+    entry = dispatch._resume_entry(rec, nav_tid="t9", resume={}, req=PETICION, key="4", brief=False, prev_count=0)
+
+    async def _run():
+        control._schedule_auto_resume(rec, PETICION, entry)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+    asyncio.run(_run())
+    (req, ctx), = sent
+    assert req == PETICION and ctx["src"] == "web_resume"
+    assert ctx["task_uid"] == "ab12cd-4" and ctx["sheet"] == "s4", "the resume opened another row"
+    assert ctx["resume"] == {"nav_task": "t9", "native_sid": "c5ad1d9e-ad0", "count": 1, "brief_task": ""}
 
 
-def _sembrar(req=PETICION, sid="c5ad1d9e-ad0"):
-    _wres._WEB_RESUME[dispatch._goal_key(req)] = {
-        "nav_task": "t9", "native_sid": sid, "ts": time.time(), "count": 1, "goal": req[:200]}
-
-
-# ── the measured case ─────────────────────────────────────────────────────────────────────────────────────────
-
-def test_solo_el_PRIMERO_se_lleva_la_sesion_nativa():
-    _sembrar()
-    primero = dispatch._find_resume(PETICION, take=True)
-    segundo = dispatch._find_resume(PETICION, take=True)
-    tercero = dispatch._find_resume(PETICION, take=True)
-    assert primero and primero["native_sid"] == "c5ad1d9e-ad0"
-    assert segundo is None, "el segundo worker reanudaba la misma sesión del CLI y moría en el arranque"
-    assert tercero is None
-
-
-def test_sin_reanudacion_el_encargo_ARRANCA_de_cero():
-    """What the two survivors do: use their own session. Losing continuity is worse than losing the worker,
-    but much better than losing BOTH the worker and continuity."""
-    _sembrar()
-    dispatch._find_resume(PETICION, take=True)
-    assert dispatch._find_resume(PETICION, take=True) is None
-
-
-# ── the other direction: consuming cannot break V2-049 continuity ────────────────────────────────────────────
-
-def test_la_entrada_VUELVE_al_cerrar_una_gestion_incompleta():
-    """WIRING GUARD: without rewriting on close, consuming the entry would turn auto-resume into a single
-    attempt and V2-049's web continuity would die silently. The property crosses a seam from V2-342: rewriting
-    lives in `_leave_resume` and `_run_session` has to CALL it—the two halves are asserted because each one alone
-    is a loose wire."""
-    import inspect
-    assert "_leave_resume(" in _vts.getsource(dispatch._run_session)
-    assert "_WEB_RESUME[gk] = _resume_entry(" in _vts.getsource(dispatch._leave_resume)
-
-
-def test_leerla_SIN_tomarla_sigue_siendo_posible():
-    """`take` is explicit by design: anyone who only wants to check whether something can be resumed must not take it."""
-    _sembrar()
-    assert dispatch._find_resume(PETICION) is not None
-    assert dispatch._find_resume(PETICION) is not None, "una lectura no puede consumir"
-
-
-def test_una_peticion_DISTINTA_no_se_lleva_la_reanudacion_de_otra():
-    _sembrar()
-    assert dispatch._find_resume(OTRA, take=True) is None
-    assert dispatch._find_resume(PETICION, take=True) is not None
-
-
-def test_una_entrada_caducada_no_se_entrega():
-    _wres._WEB_RESUME[dispatch._goal_key(PETICION)] = {
-        "nav_task": "t9", "native_sid": "viejo", "ts": time.time() - dispatch._RESUME_TTL - 10, "count": 1}
-    assert dispatch._find_resume(PETICION, take=True) is None
-
-
-def test_el_listener_la_TOMA_y_no_solo_la_lee():
-    """The defect was not the predicate but its caller. Without `take=True` in `run_listener`, this remains exactly
-    as broken and the tests above pass—the lesson of V2-199."""
-    import inspect
+def test_no_request_takes_a_session_by_its_words():
+    """A resume is the row's. The store keyed by a request's words is gone, and the listener asks nobody for one."""
+    from tests import voice_turn_source as _vts
+    for name in ("_WEB_RESUME", "_find_resume", "_leave_resume", "_resume_restore"):
+        assert not hasattr(dispatch, name), f"dispatch.{name} is back: a resume matched by words"
     src = _vts.getsource(dispatch.run_listener)
-    assert "_find_resume(request, take=True)" in src
+    assert 'ctx["resume"] =' not in src, "the listener hands a new request somebody else's session"
 
 
 # ── the other finding from the same round: an unexplained ending ─────────────────────────────────────────────

@@ -6,8 +6,11 @@
     says «interrupted by a restart»: it is the same task, resumed; one whose act went and whose receipt was being
     followed is followed again from its row's end state (`send_receipt.follow_again`), and its receipt ends it;
   · the message draft that was open comes back from its row, waiting for his yes (`send/row.restore`);
-  · every worker task still pending is relaunched on its own row (its brief reused, its sheet kept), and waits for its
-    turn like any other; a task waiting for his answer stays waiting — his answer resumes it.
+  · every worker task still pending is resumed BY ID on its own row (its brief reused, its sheet kept), and waits
+    for its turn like any other; a task waiting for his answer stays waiting — his answer resumes it.
+
+This is the ONE relauncher of a boot: only rows of the queue are resumed, by id. A session that was no task of the
+queue is not brought back; its row, if it left one live, is the sweep's (`queue/sweep`).
 """
 from __future__ import annotations
 
@@ -49,16 +52,34 @@ def at_boot(*, schedule: bool = True, delay: float | None = None) -> dict:
         pending = [r for r in _q._store().queue_rows("worker") if r.get("state") == _q.PENDING]
         plan["relaunched"] = [str(r["id"]) for r in pending]
         if schedule and pending:
-            from nucleo.pulse import rehydrate
-            rehydrate._schedule([{"goal": str(r.get("goal") or r.get("title") or ""), "uid": str(r["id"]),
-                                  "kind": str(r.get("kind") or "generic")} for r in pending],
-                                rehydrate.RESUME_DELAY_S if delay is None else float(delay))
+            _resume_later(plan["relaunched"], RESUME_DELAY_S if delay is None else float(delay))
     except Exception as e:  # noqa: BLE001
         logger.warning(f"queue: the boot could not take the queue back ({e!r})")
     if any(plan.values()):
         logger.info(f"queue at boot: {len(plan['adopted'])} adopted, {len(plan['back'])} back, "
                     f"{len(plan['relaunched'])} relaunched")
     return plan
+
+
+#: Room for the escalation listener to be subscribed and for the boot to breathe before the rows are resumed.
+RESUME_DELAY_S = 6.0
+
+
+def _resume_later(uids: list[str], delay: float) -> None:
+    """The pending rows are resumed BY ID, each on its own row, through the one resume door (`resume_soon`): what the
+    row keeps — its kind, its sheet, what its start passed, its brief, his sentence — comes back from the row."""
+    import asyncio
+
+    async def _later() -> None:
+        await asyncio.sleep(max(0.0, delay))
+        from nucleo.cli.worker_api_resume import resume_soon
+        for uid in uids:
+            tid = resume_soon(uid, {}, src="boot", fresh=True)
+            logger.info(f"queue at boot: row {uid} resumed by id → {tid}")
+    try:
+        asyncio.create_task(_later(), name="nucleo:queue-boot-resume")
+    except RuntimeError:        # no running loop (a script, a test): the plan is returned, nothing is resumed
+        logger.warning("queue at boot: no loop; nothing is resumed (plan returned)")
 
 
 def _per_row(plan: dict, rows: list[dict], step) -> None:

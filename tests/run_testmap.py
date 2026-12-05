@@ -454,17 +454,6 @@ DOMAINS: list[dict] = [
         {"id": "2.31", "title": "Un return de BÚSQUEDA llega a la hoja del encargo — buscar también es "
                                 "encontrar",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_a_search_return_reaches_the_sheet.py"]},
-        # V2-342 (2026-08-26, sesión 7575e81a): ante la QUEJA por un worker vivo, el circuito mataba y
-        # relanzaba de cero — 3 workers en 21,6 min, 2/3 del tiempo en trabajo descartado, con el bucle
-        # retroalimentándose (lento → queja → relanzar → más lento). Tres cortes de un mismo defecto: la
-        # directiva enseña la bifurcación de la queja (INYECTA «entrega YA», matar se reserva a orden o
-        # atasco), una gestión CANCELADA conserva su rastro reanudable (parar borra el PROCESO, no lo andado
-        # — el auto-resume sigue excluido: parar es parar), y el matcher puntúa contra el conjunto MENOR
-        # (la orden real de relanzar traía 47 palabras y Jaccard puntuaba 0,208 la gestión CONTENIDA en ella).
-        {"id": "2.32", "title": "Una QUEJA no tira el trabajo: la directiva inyecta, la cancelada deja rastro "
-                                "reanudable y el relanzamiento real CASA",
-            "ch": UNIT,
-            "paths": ["tests/agent_headless/unit/test_a_complaint_does_not_throw_the_work_away.py"]},
         {"id": "2.30", "title": "Lo que la última barrida deja en la hoja llega a la conversación — y NO se "
                                 "cuenta dos veces",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_the_last_sweep_tells_someone.py"]},
@@ -3940,12 +3929,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_refused_video_stays_in_the_list_digest.py"]},
         {"id": "2.524", "title": "`youtube:next` tells «no more videos» apart from «the next/last one can't play here» (bundle strings es/en)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_next_tells_nothing_after_from_cannot_play_here.py"]},
-        {"id": "2.532", "title": "An errand the asleep chain refuses (dispatcher) or kills (no tier left) is PARKED as a durable scheduled job at the reset hour, once, bounded; its ending promises the resume — said once when the turn already said the quota",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_an_errand_refused_for_quota_is_parked_for_the_reset.py"]},
-        {"id": "2.533", "title": "A parked errand's job coming due relaunches the SAME errand (sheet/kind kept) and says the quota is back; still asleep → parked again, past the cap the plain asleep line; ordinary reminders still spoken",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_parked_errand_resumes_when_the_quota_returns.py"]},
-        {"id": "2.534", "title": "A parked errand is not dead (no «ha MUERTO, no se reintentará» note) and is work: a stop naming it, «para todo» and Reset cancel its job",
-            "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_a_parked_errand_is_not_dead_and_a_stop_forgets_it.py"]},
+        {"id": "2.532", "title": "An errand the asleep chain refuses (dispatcher) or kills (no tier left) WAITS on its own row (`waiting · quota`, its hour the reset's): no job beside it, its ending promises the resume, the row is not failed and gets no death note; at its hour the pulse resumes the SAME row by id on a new session (still asleep → it waits again); a stop of everything closes it",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_an_errand_refused_for_quota_waits_on_its_row.py"]},
         {"id": "2.536", "title": "The asleep-chain reason («out of quota, back at HH:MM») is in the session's language, never a Spanish literal in an English round",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_an_asleep_chain_says_it_in_his_language.py"]},
         # rental-car-automatic-airport (2026-10-11): hard criteria, the repeated tail, the datum ask

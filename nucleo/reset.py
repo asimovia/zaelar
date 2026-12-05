@@ -90,8 +90,6 @@ def abandon_work(*, source: str = "reset") -> dict:
         killed["workers"] = dispatch.cancel_all(reason=source)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reset_all: cancel_all workers falló: {e}")
-    from nucleo.workers import quota_wait   # an errand parked for the quota's reset is work too (never raises)
-    killed["parked"] = quota_wait.forget("")
     try:
         from nucleo.acts import errand as escalate
         killed["escaladas"] = len(escalate.pending())
@@ -183,11 +181,8 @@ def reset_all() -> dict:
     # presses Reset «para empezar de cero», kills the work manually… and the next startup RESURRECTS it because
     # the trail said it was in flight. A reset is an order, not a crash.
     try:
-        from nucleo import dispatch as _dispatch
         from nucleo.pulse import rehydrate as _rehydrate
         _rehydrate.forget()
-        _dispatch._WEB_RESUME.clear()
-        _dispatch._resume_persist()
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reset_all: limpiar rastro de rehidratación falló: {e}")
     # (3b) BLANK SURFACES (2026-08-12, operator request). Closing cards did not clear their DATA: after a reset,
