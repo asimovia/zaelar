@@ -126,4 +126,4 @@ def test_a_widgets_held_row_is_listed_and_no_act_of_the_manager_resumes_it(monke
 def _no_live_sessions(monkeypatch):
     from nucleo import dispatch
     monkeypatch.setattr(dispatch, "_SESSIONS", {}, raising=False)
-    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
