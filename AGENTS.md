@@ -324,20 +324,31 @@ These are the rules. Everything else in this file is a pointer to where the deta
   or a parallel path around it. Before proposing a piece, name the existing one that could carry it. A design
   nobody can explain in three lines is not finished.
 - **Fix the CLASS, never the case.** The engine is generic: users, requests and languages are open-ended. No fix
-  that only makes one test pass: green is the consequence of a healthy system. Name the class; fix the piece that
-  produces it with verdict → declared data → one door, so every case of the class gets better at once; the test
-  carries another variant (language, wording, domain). It is a patch, even when the tests pass:
-  - a rule that looks at the literal name of an action;
-  - a door solved in one widget when the pattern belongs to all of them;
-  - comparing words (overlap, threshold, regex, table) where an identity or a verdict exists;
-  - a fixed sentence for one case;
-  - a threshold tuned to the recorded case.
+  is made for the case that failed: name the class and fix the piece that produces it (verdict → declared data →
+  one door), so every case of the class gets better at once; green is the consequence, and the test carries another
+  variant. **The line between design and patch is WHERE the knowledge lives and WHO reads it.**
+  - **Design:** each piece (widget, connector, module) declares its own ONCE in its manifest: its tools, what they
+    do, their limits, its rules, how to guide its use. The same holds for a playbook of a TYPE of task, the language
+    packs of `i18n/`, and a UI surface's instructions about itself. A general mechanism reads it: the model reads
+    the manifest, a door reads a declared field, the circuit and its verdicts decide. A new piece comes in by
+    declaring its own, touching nobody else's code.
+  - **Patch, even when the tests pass and even inside a manifest:**
+    - knowledge of ONE case kept OUTSIDE its owner: an `if` on the name of a widget or an action in the core; a
+      sentence in the global prompt about one piece; a door solved in one widget when the pattern belongs to all;
+    - deciding by the user's words (overlap, threshold, regex, word table) where an identity exists (the id of a
+      row, a note, a widget) or a verdict is already paid for;
+    - text that reacts to a recorded sentence («if he says X, do Y»), wherever it lives: a manifest describes its
+      piece in general, never answers to cases;
+    - a fixed sentence for one case, or a threshold tuned to the recorded case.
 
-  **The one-word test:** change one word of the request (hotel→restaurant, Seville→Los Angeles, ES→EN); if the fix
-  stops holding, it was a patch. When in doubt, it is one. If the structural fix does not fit, the failure stays
-  open with its class written down, never a patched green. Every commit that touches product code (anything but
-  tests and docs) carries two lines in its message, and every pull request the same two sections
-  (`.github/pull_request_template.md`):
+  **Three tests, one line each:** (1) change one word of the request (hotel→restaurant, Seville→Los Angeles,
+  ES→EN): if the fix stops holding, it was a patch; (2) add a new piece of the same kind: if this code has to be
+  touched for it to work, it was a patch; (3) is the knowledge in its owner, declared once? If it lives elsewhere,
+  it was a patch. When in doubt, it is one. If the structural fix does not fit, the failure stays open with its
+  class written down, never a patched green. Example: two notes for support were joined by comparing their words
+  (patch); the design is that the note's tool declares `amends: <id>` and the agent sees the notes it sent and
+  chooses. Every commit that touches product code (anything but tests and docs) carries two lines in its message,
+  and every pull request the same sections (`.github/pull_request_template.md`):
 
       Class: <the class of failure it fixes, not the case>
       Varied: <the variant tested that the case did not have: another word, language or domain>
