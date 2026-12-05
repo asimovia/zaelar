@@ -2154,3 +2154,9 @@ _TOTAL_MAX += 25    # measured
 
 _PACKAGE_CEILINGS["nucleo/circuit"] -= 60   # 2026-12-05 INI-083 A21: a results sheet starts no worker — `reopen.on_criteria` and its brief writer are gone; the sheet says its task ended (`ended_task`) and his word reopens it
 _TOTAL_MAX -= 60  # measured
+
+# The switch of route: a widget is built by a task like any other — born with the widget it builds (`acts_life._build`,
+# and `start_task` of that kind through the same door), the datum kept on its row (`confirm.WIDGET`) so every relaunch
+# builds the same one and a second request reaches that row (`confirm.building`). The registry's builder branch went.
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 33
+_TOTAL_MAX += 27   # measured: what the datum on the row and its two readers took

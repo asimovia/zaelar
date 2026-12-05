@@ -48,35 +48,19 @@ def _spec(req: str, kind: str = "code") -> WorkerSpec:
 
 # ── link 1: the sentence is a widget CREATION ───────────────────────────────────────────────────────────────
 
-# ── link 2: a `code` task about a widget picks the GENERATOR, not the generic worker ────────────────────────
+# ── link 2: a task that builds a widget is a WORKER's, picked by its datum and never by its words ───────────
 @pytest.mark.parametrize("ask", [
     ASK,
     "móntame un panel de entrenamientos",
     "créame un widget para mis gastos",
 ])
-def test_code_plus_a_widget_request_selects_the_generator_backend(ask, monkeypatch):
+def test_a_widget_build_runs_on_the_worker_and_follows_the_widget_playbook(ask, monkeypatch):
+    from nucleo.workers.prompts import playbook
     monkeypatch.delenv("WORKER_BACKEND", raising=False)
-    assert code_helpers.is_widget_request(ask) is True
-    assert code_helpers.widget_action(ask)[0] == "create"
-    assert type(registry.get_backend(_spec(ask))).__name__ == "GeneratorBackend"
-
-
-def test_a_code_task_that_is_NOT_a_widget_does_not(monkeypatch):
-    """The carve-out matters as much as the rule: an architect request is `code` too and must keep the generic
-    backend, or asking for a project would silently try to build a widget."""
-    monkeypatch.delenv("WORKER_BACKEND", raising=False)
-    ask = "dile al architect que arranque el proyecto nuevo del daemon"
-    if code_helpers.is_architect_request(ask):
-        assert type(registry.get_backend(_spec(ask))).__name__ != "GeneratorBackend"
-
-
-def test_the_request_reaches_the_backend_through_the_env_dispatch_sets():
-    """`dispatch` puts the RAW request in `ZAELAR_TASK_REQUEST`, and both the registry and the backend read it
-    from there. If that key ever drifts, the registry silently falls back to the generic worker."""
-    spec = _spec(ASK)
-    assert (spec.env or {}).get("ZAELAR_TASK_REQUEST") == ASK
-    assert registry._is_widget_task(spec) is True
-    assert registry._is_widget_task(_spec(ASK, kind="generic")) is False
+    assert type(registry.get_backend(_spec(ask))).__name__ != "GeneratorBackend", "no builder of its own"
+    assert playbook.which(kind="code", context={"widget": "gastos"}, request=ask) == playbook.WIDGET
+    assert playbook.which(kind="code", context={}, request=ask) == playbook.ERRAND, "its words pick nothing"
+    assert playbook.which(kind="generic", context={"widget": "gastos"}, request=ask) == playbook.ERRAND
 
 
 # ── link 3: driving it opens the card AND reports the id ────────────────────────────────────────────────────

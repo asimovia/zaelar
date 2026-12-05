@@ -513,7 +513,7 @@
    "act": "widget.build", "done_when": {"started": "a build task opens: its ending is judged at its close"},
    "door": "life",
    "op": "build",
-   "about": "a widget of his to create, or one of his to change (change: true): its code, not its data; it is built apart",
+   "about": "a widget of his to create, or one of his to change (change: true): its code, not its data; it is built apart; widget: the one of his it changes, or a short name for the new one",
    "schema": {
     "type": "object",
     "required": [
@@ -521,6 +521,9 @@
     ],
     "properties": {
      "request": {
+      "type": "string"
+     },
+     "widget": {
       "type": "string"
      },
      "change": {
