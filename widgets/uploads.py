@@ -39,6 +39,9 @@ async def save(wid: str, allowed, file, voice_note: str = "") -> tuple[int, dict
         (re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(file.filename or "file"))[-80:].lstrip(".") or "file")
     name = f"up_{secrets.token_hex(6)}_{base}"
     path = os.path.join(_wstore.data_dir(wid), name)
+    from widgets import budget as _budget
+    if full := _budget.container(wid, _wstore.data_dir(wid), int(getattr(file, "size", 0) or 0)):
+        return 413, {"error": full}
     part, size, kept = path + ".part", 0, False
     try:
         with open(part, "wb") as f:

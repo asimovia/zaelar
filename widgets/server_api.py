@@ -61,11 +61,13 @@ def _call_widget(wid: str, fn: str, caller):
     target = getattr(mod, fn, None) if mod else None
     if not callable(target):
         return _MISSING
-    if fn == "apply_action":                  # one action = one read-modify-write of that widget's data
-        from widgets import store as _store
-        with _store.mutating(wid):
-            return caller(target)
-    return caller(target)
+    from widgets import budget as _budget
+    with _budget.running(wid, _TIMEOUT):      # a user's widget has this long; past it, its doors refuse it
+        if fn == "apply_action":              # one action = one read-modify-write of that widget's data
+            from widgets import store as _store
+            with _store.mutating(wid):
+                return caller(target)
+        return caller(target)
 
 
 #: Hooks that outlived the pool timeout and are STILL RUNNING (a thread cannot be killed): token → future. A timeout is
@@ -83,6 +85,9 @@ async def _run_widget(wid: str, fn: str, caller):
     try:
         return await asyncio.wait_for(asyncio.shield(fut), timeout=_TIMEOUT)
     except asyncio.TimeoutError:
+        from widgets import budget as _budget
+        if _budget.binds(wid):                # it ENDED: nothing is pending, what its thread does now is refused
+            return {"error": f"widget '{wid}' ended after {_TIMEOUT:.0f}s: what it had not saved by then is not kept"}
         token = f"{wid}:{fn}:{id(fut)}"
         _PENDING[token] = fut
         return {"error": f"widget '{wid}' timed out after {_TIMEOUT:.0f}s", "pending": token}

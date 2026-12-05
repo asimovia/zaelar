@@ -1940,6 +1940,7 @@ DOMAINS: list[dict] = [
             "tests/browser/unit/widgets/test_the_widget_check_paints_any_folder_at_three_sizes.py",
             "tests/browser/unit/widgets/test_a_widgets_acceptance_criteria_travel_with_it.py",
             "tests/browser/unit/widgets/test_a_draft_becomes_a_widget_only_through_the_install_door.py",
+            "tests/browser/unit/widgets/test_a_users_widget_runs_inside_its_budgets.py",
             "tests/browser/unit/widgets/test_restore_returns_the_newest_shipped_version.py",
             "tests/browser/unit/widgets/test_a_list_item_can_be_named_by_its_position.py"]},
         {"id": "4.2", "title": "Navegador (browser)", "ch": UNIT, "paths": [

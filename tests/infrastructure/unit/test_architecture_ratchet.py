@@ -2112,3 +2112,9 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 4
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 1
 _PACKAGE_CEILINGS["widgets"] += 6
 _TOTAL_MAX += 56    # measured
+# same mechanism, while it runs: a user's widget has budgets at the doors that already exist (`widgets/budget.py` —
+# `store.save`, a hook's deadline in `server_api` and `background`, `outcome.call`, an upload); the numbers sit with
+# the ones the check measures (`check/budgets.py`).
+_PACKAGE_CEILINGS["widgets"] += 129
+_PACKAGE_CEILINGS["connectors"] += 1
+_TOTAL_MAX += 130    # measured
