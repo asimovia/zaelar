@@ -58,7 +58,7 @@ def _fill(folder: str, criteria: list, title: str = "Door zz") -> None:
         with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
             fh.write(text)
     put("manifest.json", json.dumps({
-        "id": WID, "title": title, "keywords": ["door zz"], "screens": "shared",
+        "id": WID, "title": title, "keywords": ["door zz"], "screens": "shared", "uses": [],
         "state": {"order": {"items": "items"}, "report": {"shown": {"type": "text:10", "follows": "items", "rest": "0"}}},
         "actions": {"add": {"desc": "add a note", "payload": {"text": "milk"}, "direct": True,
                             "done_when": {"widget": WID, "field": "count", "expect": "present"}}}}))

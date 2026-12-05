@@ -11,7 +11,7 @@
 #   created     → manifest `created` (YYYY-MM-DD)
 #   licence     → manifest `licence` (an id such as "SUL-1.0"; the screen translates it)
 #   about       → the UI string `widgets.<id>.about` in his language, else the manifest `description`
-#   connectors  → manifest `connector_families`, read against the LIVE inventory with the one reader
+#   connectors  → manifest `uses` (`connector:<family>`), read against the LIVE inventory with the one reader
 #                 (`connectors.registry.serves`), so the page and the card's own source strip cannot disagree
 #   forked      → the date in `forked_from` (a shipped app he customised)
 #
@@ -105,7 +105,8 @@ def about(widget_id: str) -> dict | None:
     text = _text(f"widgets.{wid}.about", native).strip()
     if text:
         page["about"] = text
-    conns = _connectors(w.get("connector_families"))
+    from . import access
+    conns = _connectors(access.families(w) or None)
     if conns is not None:
         page["connectors"] = conns
     fk = w.get("forked_from")

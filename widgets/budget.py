@@ -53,6 +53,11 @@ def running(wid: str, seconds: float):
         _running.reset(token)
 
 
+def running_widget() -> str:
+    """The widget whose hook this thread runs, or ''."""
+    return (_running.get() or ("", 0.0))[0]
+
+
 def late() -> None:
     """Raise when the hook this thread runs is past its time: it ended, and nothing it does now is kept."""
     cur = _running.get()
@@ -73,6 +78,9 @@ def call(provider: str) -> None:
     if not cur:
         return
     late()
+    from widgets import access
+    if not access.host_allowed(cur[0], provider):
+        raise Over(f"widget '{cur[0]}' called {provider}, a host its manifest does not declare: this call was not made")
     now, key = time.monotonic(), (cur[0], str(provider or ""))
     with _lock:
         recent = _calls[key] = [t for t in _calls.get(key, []) if now - t < 3600]

@@ -20,8 +20,8 @@
   "version": "0.5.0",
   "owner": "Zaelar",
   "licence": "SUL-1.0",
-  "connector_families": [
-    "musica"
+  "uses": [
+    "connector:musica"
   ],
   "title": "Música",
   "description": "Tu música por voz y a mano, como un reproductor de verdad: la canción que suena ocupa el widget (portada, título, artista, barra de progreso), tu biblioteca guarda listas, favoritas, más escuchadas y recientes, hay cola, aleatorio y repetir, y un buscador de canciones, artistas y álbumes. Conecta tu Spotify o suena gratis desde YouTube-audio.",

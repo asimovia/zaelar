@@ -16,8 +16,8 @@
     {"id": "calendar", "kind": "calendar", "schema": "calendar.freebusy/1", "verbs": ["see"], "projections": ["freebusy"]},
     {"id": "agenda.list", "kind": "collection", "schema": "agenda.list/1", "verbs": ["see"], "projections": ["items"]}
   ],
-  "connector_families": [
-    "agenda"
+  "uses": [
+    "connector:agenda"
   ],
   "title": "Agenda",
   "description": "Tu calendario y tareas: citas, reuniones, tu día, huecos libres («find me a free slot», «cuándo estoy libre»), listas de tareas. Vistas de día, semana, mes y lista; citas por categoría con aviso, asistentes y confirmación; planifica el día y hace de coach.",

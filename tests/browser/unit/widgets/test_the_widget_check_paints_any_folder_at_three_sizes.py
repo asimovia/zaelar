@@ -28,7 +28,7 @@ def user_widget(tmp_path):
     d = tmp_path / "_user" / "zzpaint"
     d.mkdir(parents=True)
     (d / "manifest.json").write_text(json.dumps({
-        "id": "zzpaint", "title": "Paint zz", "keywords": ["paint zz"], "screens": "shared",
+        "id": "zzpaint", "title": "Paint zz", "keywords": ["paint zz"], "screens": "shared", "uses": [],
         "state": {"static": "a fixture whose face nothing moves"}, "size": {"w": 400, "h": 260}}), encoding="utf-8")
     (d / "widget.js").write_text(_JS.replace("__STYLE__", "padding:16px;font-size:15px"), encoding="utf-8")
     return d

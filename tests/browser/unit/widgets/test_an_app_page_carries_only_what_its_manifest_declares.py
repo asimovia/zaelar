@@ -1,7 +1,7 @@
 """V2-823 — an app's PAGE (`widgets/about.py`) carries only what its manifest declares.
 
 The apps window paints whatever `/widgets/<id>/about` returns, so this is where «never invent a field» is decided:
-a manifest without `owner` / `created` / `licence` / `connector_families` yields a page without those keys — not an
+a manifest without `owner` / `created` / `licence` / `uses` (`connector:<family>`) yields a page without those keys — not an
 empty string, not «unknown». The connectors a page lists are the LIVE inventory read with the one `serves()` reader,
 so a source that serves the family through `families` (Telegram in Contacts) is listed too. And the shipped apps now
 declare the fields the repo can prove.
@@ -18,7 +18,7 @@ from widgets import about, runtime
 ENGINE = Path(__file__).resolve().parents[4]
 
 _FULL = {"id": "demo", "name": "Demo", "description": "Una demo.", "owner": "Zaelar", "created": "2026-09-02",
-         "licence": "SUL-1.0", "connector_families": ["contactos"]}
+         "licence": "SUL-1.0", "uses": ["connector:contactos"]}
 _BARE = {"id": "bare", "name": "Bare", "description": "Algo suyo.", "origin": "user"}
 _INVENTORY = [
     {"id": "google-contacts", "label": "Google Contacts", "family": "contactos", "families": ["contactos"],
@@ -54,7 +54,7 @@ def test_an_undeclared_field_is_absent_not_empty(catalog):
 
 
 def test_a_malformed_value_is_not_shown(catalog):
-    catalog["demo"].update(created="last tuesday", licence="free <b>forever</b>", connector_families="contactos")
+    catalog["demo"].update(created="last tuesday", licence="free <b>forever</b>", uses="connector:contactos")
     p = about.about("demo")
     assert "created" not in p and "licence" not in p and "connectors" not in p, p
 
@@ -79,9 +79,9 @@ def test_every_shipped_app_declares_what_the_repo_can_prove(wid):
     assert m.get("owner") == "Zaelar"
     assert m.get("licence") == "SUL-1.0", "the engine's LICENSE.md covers every shipped widget"
     if wid in _FAMILY:
-        assert m.get("connector_families") == [_FAMILY[wid]]
+        assert m.get("uses") == [f"connector:{_FAMILY[wid]}"]
     else:
-        assert "connector_families" not in m
+        assert "uses" not in m
     for lang in ("en", "es"):
         ui = json.loads((ENGINE / f"i18n/genesis/{lang}/ui.json").read_text(encoding="utf-8"))
         assert ui.get(f"widgets.{wid}.about"), f"widgets.{wid}.about is missing in {lang}"

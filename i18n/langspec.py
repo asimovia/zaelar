@@ -327,6 +327,7 @@ class LangSpec:
     # an English session as «El worker quiere hacer «delete_file»… ¿Lo autorizas?» (demo pass 2026-09-28).
     worker_confirm_widget: str = ""
     worker_confirm_generic: str = ""
+    worker_confirm_widget_uses: str = ""       # installing a widget that reads his data (`widgets/access.asks`)
     # An act in HIS name toward somebody he never named in this errand (`nucleo/on_his_behalf.py`).
     worker_confirm_on_behalf: str = ("")
     # V2-851 F2 §4a — an act that leaves after the worker read a stranger's text (`nucleo/workers/exit_gate.py`).

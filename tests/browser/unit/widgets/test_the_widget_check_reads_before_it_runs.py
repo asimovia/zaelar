@@ -44,7 +44,7 @@ def draft(tmp_path):
     d = tmp_path / "widget" / "zznotas"
     d.mkdir(parents=True)
     (d / "manifest.json").write_text(json.dumps({
-        "id": "zznotas", "title": "Notas zz", "keywords": ["notas zz"], "screens": "shared",
+        "id": "zznotas", "title": "Notas zz", "keywords": ["notas zz"], "screens": "shared", "uses": [],
         "state": {"order": {"items": "items"},
                   "report": {"shown": {"type": "text:10", "follows": "items", "rest": "0"}}},
         "actions": {"add": {"desc": "add a note", "payload": {"text": "milk"}, "direct": True,

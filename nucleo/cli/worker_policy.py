@@ -115,8 +115,10 @@ def classify_act(action: str, payload: dict) -> str:
         if tool in _DENY_TOOLS:
             return DENY
         return ALLOW if tool in _PRESTABLE_TOOLS else DENY
-    if a in ("read_widget", "show_widget", "close_widget", "state", "card", "widget_build"):   # state/card: declarations, no data
+    if a in ("read_widget", "show_widget", "close_widget", "state", "card"):   # state/card: declarations, no data
         return ALLOW
+    if a == "widget_build":            # a draft, its check, its install — which asks him when it would read his data
+        return CONFIRM if _install_asks(payload) else ALLOW
     if a == "widget_data":
         # THE GENERIC DATA DOOR IS OPEN TO THE WORKER IT WAS BUILT FOR (V2-710 T0.2). `widgets/rows.py`
         # (V2-707 F1) was born from a sentence about the Brain Worker — «puede perfectamente ver la
@@ -200,10 +202,25 @@ def classify_act(action: str, payload: dict) -> str:
     return DENY                # unknown → deny (fail-safe)
 
 
+def _install_asks(payload: dict) -> dict:
+    """What installing this draft must ask him first (`widgets/access.asks`): {} for a draft, a check, or an install
+    that reads nothing of his the installed widget did not already."""
+    p = payload or {}
+    if str(p.get("verb") or "") != "install" or not p.get("folder"):
+        return {}
+    from widgets import access
+    return access.asks(str(p["folder"]))
+
+
 def _confirm_question(action: str, payload: dict) -> str:
     """The question put to him, in HIS language (the table in `i18n/langs.py`, never a literal here)."""
     from i18n import langs as _lg
     sp = _lg.current_language()
+    if action == "widget_build":
+        ask = _install_asks(payload)
+        what = _lg.words("widget_uses.and").join(_lg.words(f"widget_uses.{u.split('.')[0]}") for u in ask.get("reads", []))
+        calls = _lg.words("widget_uses.calls").format(hosts=", ".join(ask["hosts"])) if ask.get("hosts") else ""
+        return sp.worker_confirm_widget_uses.format(widget=ask.get("widget", ""), what=what, calls=calls)
     if action == "propose_rule":
         return sp.worker_confirm_rule.format(rule=str((payload or {}).get("sentence") or "")[:200])
     if action == "widget_data":
