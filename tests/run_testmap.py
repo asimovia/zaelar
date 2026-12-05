@@ -400,10 +400,6 @@ DOMAINS: list[dict] = [
             # y la ronda 2 cuando el operador dice que siga buscando. Sin esto el worker se autoimponía el criterio
             # mínimo y devolvía los tres primeros resultados de la primera página.
             "tests/agent_headless/unit/test_research.py",
-            # REHIDRATACIÓN (2026-08-12): un reinicio en mitad de una búsqueda del operador se la llevó por delante
-            # sin dejar rastro — ni evento, ni ledger, ni aviso. Aquí se fija qué se reanuda solo, qué se reporta y
-            # por qué, y que un reset NO resucite el trabajo que el operador acaba de mandar parar.
-            "tests/agent_headless/unit/test_rehydrate.py",
             # LA VALLA del tablero (2026-08-31, visto en vivo): el reset limpiaba el histórico (V2-084) y aun
             # así el operador vio UNA entrada tras resetear — la lápida de la tarea que el propio reset mató,
             # escrita milisegundos DESPUÉS del barrido (el kill es una señal; el cierre del worker es

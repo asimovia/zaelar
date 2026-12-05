@@ -402,8 +402,8 @@ kept on the session record, but does not duplicate the row. Source:
     door, outcome, trace?, span?}` (`nucleo/workers/task_files.said`).
   - **`task`** with `cat: events` — the stream worker (`🌊 a stream is born for his rules` · `takes an item` · `an
     item waits for the stream` · `rests until the next item` · `went over its budget`), and a task matter recorded on
-    its row (`📌 a task matter, on its task`, `nucleo/events/task_event.told`). A restart's decision per task is one
-    `task` event too (`nucleo/pulse/rehydrate_said.py`: resumed · cut and not resumed · waits for his answer — kept).
+    its row (`📌 a task matter, on its task`, `nucleo/events/task_event.told`).
+    A restart takes the queue back by id (`nucleo/queue/boot.py`).
   - **`flow`** with `cat: events` — `🧵 an event is routed`: the router's answer for an event
     (`nucleo/events/pump.py`); `extra = {origin, key, as: resume|stream|nothing, by, task_id, rules}`.
   - **`task`** with `cat: worker` and `kind_diag: room_*` — the worker envelope's room for a browser launch (V2-867

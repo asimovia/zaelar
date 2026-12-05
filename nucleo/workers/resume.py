@@ -4,23 +4,12 @@ A web session that ends unfinished goes on: the dispatcher relaunches it on the 
 (`workers/relay.relaunch`, `dispatch/control._schedule_auto_resume`), and what that relaunch resumes is built here
 (`_resume_entry`): this session's own CLI id, its browser tab, the brief already agreed, the count that caps the
 chain. Nothing is matched by words: a resume belongs to the row that left it, never to a request that reads alike.
-`_goal_key` stays as the signature the old relauncher (`pulse/rehydrate`) keys its marks by.
 """
 from __future__ import annotations
 
 import logging
 
 logger = logging.getLogger(__name__)
-
-
-def _content_words(text: str) -> set:
-    from nucleo import matching
-    return matching.content_words(text)
-
-
-def _goal_key(req: str) -> str:
-    """Stable signature of a task for matching resumptions (sorted content words)."""
-    return " ".join(sorted(_content_words(req)))
 
 
 def _errand_key(rec) -> str:

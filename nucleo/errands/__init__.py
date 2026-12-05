@@ -5,8 +5,7 @@ reunión esta tarde… y cuando él conteste, ahora o dentro de diez horas, sigu
 kinds of «ongoing» already existed and none of them can hold that:
 
   · the TURN — seconds.
-  · the WORKER SESSION (`nucleo/workers/session.py`) — minutes, in RAM; a restart buries it
-    (`rehydrate.py` calls anything older than `STALE_S` archaeology).
+  · the WORKER SESSION (`nucleo/workers/session.py`) — minutes, in RAM; a restart buries it.
   · the CRON (`nucleo/pulse/scheduler.py`) — fires a prompt at a time and carries no state of its own.
   · the HARNESS GOAL (`nucleo/circuit/harness.py`) — the right shape, capped at five minutes, RAM, and its only
     verifier reads whether a widget is empty.
@@ -21,8 +20,8 @@ brain-worker doctrine forbids, and it is what makes «reservar una mesa» need a
 What this holds is the STATE of an errand; what to say and when to stop is briefed (row 5) and decided by a
 model (row 4), inside a mandate the operator granted once.
 
-Not memory either. Nothing here is a fact about the operator: it is process state, the same boundary
-`rehydrate.py` draws for its own trail. Its record is a task of the ONE queue (INI-078 C7): `owner='errand'`, born
+Not memory either. Nothing here is a fact about the operator: it is process state, the same boundary a
+worker session draws. Its record is a task of the ONE queue (INI-078 C7): `owner='errand'`, born
 `waiting` for the other side's `reply`, living until `lives_until` (the queue's own expiry archives it), its
 third-party state in the row's `progress["errand"]`, and its conversations in `task_threads`.
 

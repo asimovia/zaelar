@@ -169,17 +169,6 @@ def test_the_boot_leaves_a_rows_build_to_the_rows_resume(world, monkeypatch):
     assert list(json.loads(world["jobs"].read_text())) , "…and its journal entry stays for it"
 
 
-def test_the_boot_does_not_bury_a_row_that_waits_on_its_worker(world, monkeypatch):
-    """A trace of live sessions left by the stop must not settle as «interrupted» the row that waits to resume."""
-    from nucleo.pulse import rehydrate
-    from nucleo.workers import ended
-    _build_then_stop(monkeypatch, ended.SHUTDOWN)
-    monkeypatch.setattr(rehydrate, "snapshot", lambda: {"at": time.time(), "sessions": [
-        {"id": "g9", "uid": world["row"], "goal": SPEC, "kind": "code", "status": "running"}]})
-    plan = rehydrate.at_boot(schedule=False)
-    assert plan["found"] == 0 and ts.task_get(world["row"])["state"] == "waiting"
-
-
 def test_reopening_it_says_it_was_interrupted_never_that_nothing_was_kept(world, monkeypatch):
     """The chat box's reopen on a row the host stopped: the truth (`chat.ref.interrupted`), never «Nothing was kept»."""
     from fastapi import FastAPI

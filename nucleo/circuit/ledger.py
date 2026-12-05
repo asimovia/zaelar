@@ -40,7 +40,7 @@ _STATE = {"queued": "pending", "running": "running", "done": "done",
 #: counter, the list or a place in `task_recall` — the operator cannot have «told us about» a memory
 #: consolidation. Keyed on the escalation's `src`/`kind`, both of which the caller already sets.
 _INTERNAL_KINDS = frozenset({"memory", "dev"})
-_INTERNAL_SRC = frozenset({"goal_unmet", "context_handoff", "provider_handoff", "auto_resume", "rehydrate"})
+_INTERNAL_SRC = frozenset({"goal_unmet", "context_handoff", "provider_handoff", "auto_resume"})
 
 
 def task_uid(task_id) -> str:
