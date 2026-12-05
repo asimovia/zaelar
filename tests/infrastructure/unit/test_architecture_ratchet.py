@@ -1827,7 +1827,7 @@ _PACKAGE_CEILINGS["voice"] += 13    # 2026-11-30 (a language other than es/en ha
 # 2026-12-01 (INI-042 H2, parts 1 and 3): a refused answer never says its question twice in one turn
 # (`asked_last.told_since_he_began`); a row following its receipt answers `already_approved`; the host acknowledges his
 # yes to a held act with a fixed line (`consent_yes_ack`), never a cover picked by its likeness to his «yes»
-_PACKAGE_CEILINGS["nucleo/circuit"] += 8
+_PACKAGE_CEILINGS["nucleo/circuit"] += 9
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6
 _TOTAL_MAX += 14
 _PACKAGE_CEILINGS["nucleo/input"] += 11     # 2026-11-30 (INI-042 A1, one up-to-date feedback row per thing): `support_note._SENT` remembers every row sent lately and `_same` finds the one a re-worded report is about, so it amends that row (`amends`) instead of opening another
@@ -2167,7 +2167,8 @@ _TOTAL_MAX += 27   # measured: what the datum on the row and its two readers too
 # A build is done only with its own install (`worker_api_widget.owes_its_install`, read by `circuit.verdict_of`), and
 # the door keeps the copy he had before the build, whatever cuts the build installs (`install._switch`).
 _PACKAGE_CEILINGS["nucleo (top)"] += 1
-_PACKAGE_CEILINGS["nucleo/circuit"] += 8
+_PACKAGE_CEILINGS["nucleo/circuit"] += 9
 _PACKAGE_CEILINGS["nucleo/cli"] += 67
-_PACKAGE_CEILINGS["nucleo/conversation_host"] += 12
-_TOTAL_MAX += 115  # measured: the naming, the receipt, its readers and the copy kept
+# A request that names two widgets of his alike comes back to be named (`acts_life.name_it`): a tie has no first.
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 22
+_TOTAL_MAX += 125  # measured: the naming, the receipt, its readers, the copy kept and the tie

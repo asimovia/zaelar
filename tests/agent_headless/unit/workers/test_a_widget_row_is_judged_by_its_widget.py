@@ -139,3 +139,23 @@ def test_a_change_the_door_refused_is_not_done_however_met_the_widget_he_had_is(
     assert install_it()["ok"] is True and circuit.verdict_of(rec) == ("met", "")
     other = SimpleNamespace(uid="r-7", task_id="7", sheet="", done_when=acceptance.done_when("expenses"))
     assert circuit.verdict_of(other) == ("unverifiable", "")                    # not a build: read as before
+
+
+def test_a_request_that_names_two_of_his_widgets_alike_changes_neither_until_the_call_names_one(monkeypatch):
+    from nucleo.acts import errand
+    from nucleo.conversation_host import acts_tasks
+    from widgets import read as widget_read, runtime
+    tie = {"match": None, "ambiguous": True, "by_context": False,
+           "candidates": [{"id": "expenses-home"}, {"id": "expenses-work"}]}
+    started = []
+    monkeypatch.setattr(runtime, "identify", lambda request, *a, **k: tie)
+    monkeypatch.setattr(widget_read, "resolve", lambda named: named if named == "expenses-work" else None)
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: started.append(context) or "t1")
+    call = {"request": "change the chart of my expenses widget to bars", "kind": _kind.CHANGE}
+    got = acts_tasks.run("start", call)
+    assert got.status == "failed" and got.data == {"reason": "name_the_widget", "field": "widget",
+                                                   "candidates": ["expenses-home", "expenses-work"]}
+    assert started == [] and acts_life.name_it({**call, "kind": "research"}) is None      # not widget work: no tie to break
+    assert acts_life.name_it({**call, "widget": "expenses-work"}) is None                 # the call names one: it goes on
+    assert acts_life._widget_of({**call, "widget": "expenses-work"}, call["request"]) == ("expenses-work", "expenses-work")
+    assert acts_life._one_of_his(call["request"]) == ""                                   # a tie is nobody's first

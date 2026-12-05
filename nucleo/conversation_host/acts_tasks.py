@@ -67,10 +67,10 @@ def direct_instead(args: dict) -> ToolResult | None:
 
 def _start(args: dict) -> ToolResult:
     from nucleo.acts import errand
-    request = str(args.get("request") or "").strip()
-    if not request:
+    from nucleo.conversation_host import acts_life
+    if not (request := str(args.get("request") or "").strip()):
         return ToolResult("failed", {"reason": "no_request"})
-    if (direct := direct_instead(args)) is not None:
+    if (direct := direct_instead(args) or acts_life.name_it(args)) is not None:     # …or widget work on a tie of his
         return direct
     from nucleo.dispatch import confirm
     ctx = errand_context(args)

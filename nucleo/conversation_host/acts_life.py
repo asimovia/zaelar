@@ -27,26 +27,34 @@ def _named(args: dict) -> str | None:
 
 
 def _one_of_his(request: str) -> str:
-    """The widget he already has that the request NAMES (by name or alias; a tie, its first), "" for none. Never by
-    context: the host's field the reader is given, never the request's text."""
+    """The widget he already has that the request NAMES (by name or alias), "" for none or for a tie (`name_it`).
+    Never by context: the host's field the reader is given, never the request's text."""
     from widgets import runtime
     hit = runtime.identify(request) or {}
-    amb = hit.get("ambiguous")
-    if hit.get("by_context") or not (hit.get("match") or amb):
-        return ""
-    return str(hit.get("match") or (amb[0] if isinstance(amb, list) and amb else "?"))   # a tie: one of his still
+    return "" if hit.get("by_context") else str(hit.get("match") or "")
+
+
+def name_it(args: dict) -> ToolResult | None:
+    """Widget work whose request names TWO widgets of his alike, the call naming none: the call comes back with the
+    candidates, to be made again naming one — a build writes, and the first of a tie is nobody's choice. None = go on."""
+    from nucleo.request import kind as _kind
+    from widgets import runtime
+    if str(args.get("kind") or "").strip() not in (_kind.BUILD, _kind.CHANGE) or _named(args):
+        return None
+    hit = runtime.identify(str(args.get("request") or "")) or {}
+    if hit.get("by_context") or hit.get("match") or not hit.get("ambiguous"):
+        return None
+    ids = [str(c.get("id") or "").split("::", 1)[0] for c in hit.get("candidates") or [] if isinstance(c, dict)]
+    return ToolResult("failed", {"reason": "name_the_widget", "field": "widget", "candidates": [i for i in ids if i]})
 
 
 def _widget_of(args: dict, request: str) -> tuple[str, str]:
     """(the id of the widget this build is about, the one of HIS it names or ""): one he has — named by the call or by
-    his request, a tie its first — else the id a new one is born with (the name the call gives it, else one cut from
-    the request)."""
+    his request — else the id a new one is born with (the name the call gives it, else one cut from the request)."""
     from widgets import generator_folders as folders
-    from widgets import runtime
     named = str(args.get("widget") or "").strip()
     his = (_named(args) if named else "") or _one_of_his(request) or ""
-    tied = (runtime.identify(request) or {}).get("candidates") or [{}] if his == "?" else [{}]
-    target = str(tied[0].get("id") or his).split("::", 1)[0]
+    target = his.split("::", 1)[0]
     if his and target == folders.safe_id(target):
         return target, his
     return folders.safe_id(named) or folders._concise_id(request), ""
@@ -77,6 +85,8 @@ def _build(args: dict) -> ToolResult:
     from nucleo.dispatch import confirm
     from nucleo.request import asked
     flagged = args.get("change") is True or str(args.get("change")).lower() == "true"
+    if (tie := name_it({**args, "kind": _kind.CHANGE})) is not None:
+        return tie
     target, wid = _widget_of(args, request)
     if not target:
         return ToolResult("failed", {"reason": "name_the_widget", "field": "widget"})
