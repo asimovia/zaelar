@@ -323,9 +323,27 @@ These are the rules. Everything else in this file is a pointer to where the deta
   it reads), never by a new piece beside it. If something fails, adjust that one piece; never add a module, a rail
   or a parallel path around it. Before proposing a piece, name the existing one that could carry it. A design
   nobody can explain in three lines is not finished.
-- **Fix the CLASS, never the case.** No fix that only makes one test pass: green is the consequence of a healthy
-  system. Name the class; fix it with verdict → declared data → one door; the test carries another variant
-  (language, wording, domain). Product regexes and word tables only ever shrink (node 7.73).
+- **Fix the CLASS, never the case.** The engine is generic: users, requests and languages are open-ended. No fix
+  that only makes one test pass: green is the consequence of a healthy system. Name the class; fix the piece that
+  produces it with verdict → declared data → one door, so every case of the class gets better at once; the test
+  carries another variant (language, wording, domain). It is a patch, even when the tests pass:
+  - a rule that looks at the literal name of an action;
+  - a door solved in one widget when the pattern belongs to all of them;
+  - comparing words (overlap, threshold, regex, table) where an identity or a verdict exists;
+  - a fixed sentence for one case;
+  - a threshold tuned to the recorded case.
+
+  **The one-word test:** change one word of the request (hotel→restaurant, Seville→Los Angeles, ES→EN); if the fix
+  stops holding, it was a patch. When in doubt, it is one. If the structural fix does not fit, the failure stays
+  open with its class written down, never a patched green. Every commit that touches product code (anything but
+  tests and docs) carries two lines in its message, and every pull request the same two sections
+  (`.github/pull_request_template.md`):
+
+      Class: <the class of failure it fixes, not the case>
+      Varied: <the variant tested that the case did not have: another word, language or domain>
+
+  Product regexes and word tables (node 7.73) and swallowed failures (7.58) only ever shrink: their ceilings are
+  never raised.
 - **The genome is the inheritance; only STRUCTURED genes cross.** Factory = `nucleo/genesis.json` +
   `i18n/genesis/<lang>/` (`genome.identity()` names it, `generation` counts it); learned = the `source='learned'`
   rows of the playbook routes; rules, config, memory and contacts are personal and never heritable. A playbook's
