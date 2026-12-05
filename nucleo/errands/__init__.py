@@ -396,7 +396,7 @@ def close(errand_id: str, outcome: str = "closed", why: str = "", now: float | N
     now = time.time() if now is None else now
     row["state"] = outcome if outcome in DONE else "closed"
     row["closed_at"] = int(now)
-    row["outcome"] = (why or "")[:200]
+    row["outcome"] = why or ""
     _save(row)                           # its own state first, while the row still takes signals
     _queue().signal(row["id"], _ENDS[row["state"]], by="owner", outcome=row["outcome"] or row["state"])
     _changed()
@@ -430,7 +430,7 @@ def reopen(errand_id: str, why: str = "", now: float | None = None) -> dict | No
     if not (q.signal(errand_id, "reopen", by="owner", lives_until=lives)
             and q.signal(errand_id, "wait", by="owner", waiting_for=_REPLY)):
         return row
-    out = {**row, "state": "negotiating", "outcome": (why or "reabierto: la conversación sigue")[:200],
+    out = {**row, "state": "negotiating", "outcome": str(why or ""),
            "deadline": int(max(int(row.get("deadline") or 0), now + DEFAULT_WINDOW_S)), "expires_at": lives,
            "closed_at": 0}
     _save(out)

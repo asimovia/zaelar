@@ -70,14 +70,14 @@ async def fire(uid: str, now: float | None = None) -> dict:
              _l.SLOT: {"approved": art.get("approved"), "payload": retained.get("payload")}}
     res = await _run_retained(entry, record(uid))
     if isinstance(res, dict) and res.get("outcome") == "already":     # nothing left to do: it already is so
-        circuit.settle(row=uid, state="done", outcome=str(row.get("title") or "")[:200])
+        circuit.settle(row=uid, state="done", outcome=str(row.get("title") or ""))
         return res
     if isinstance(res, dict) and res.get("outcome") == "asked_again":
         _push(uid, str(row.get("title") or ""))             # the recount asked on the row: ONE question, said
         return res
     if isinstance(res, dict) and res.get("ok"):
         if not entry.get("followed"):                       # a send is followed to its receipt, which ends the row
-            circuit.settle(row=uid, state="done", outcome=str(row.get("title") or "")[:200])
+            circuit.settle(row=uid, state="done", outcome=str(row.get("title") or ""))
         _l._event("✅ a scheduled task ran", str(row.get("title") or ""), uid)
         return res
     why = str((res or {}).get("message") or (res or {}).get("error") or "it did not run")   # his words first

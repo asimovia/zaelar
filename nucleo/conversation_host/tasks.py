@@ -45,7 +45,7 @@ class HostTasks:
             if row is not None and row.get("state") == queue.PENDING:
                 queue.signal(tid, "start", by="owner", lives_until=lives)
         elif row is not None and row.get("state") not in queue.ARCHIVED:
-            circuit.settle(row=tid, state=state, outcome=str(why or state)[:400])
+            circuit.settle(row=tid, state=state, outcome=str(why or state))
 
 
 def _on_bus(ev: dict) -> None:

@@ -246,7 +246,7 @@ def _write_ending(_row: str, wid: str, action_name: str, res, _spec_entry, _atte
         # V2-850 — the spec closes WITH the row: left open, a refused send's check waited out its grace over a
         # message that was never queued.
         _circuit.settle(_spec_entry, row=_row, verdict="unmet",
-                        outcome=str(res.get("message") or res.get("error") or "")[:200])
+                        outcome=str(res.get("message") or res.get("error") or ""))
     elif _spec_entry is None:
         from nucleo.circuit import spec as _spec
         from widgets import effects as _fx

@@ -275,11 +275,11 @@ def _say_one(which: str, args: dict) -> ToolResult:
 def _reopen_it(row: dict, words: str) -> ToolResult:
     """His words to a task archived a moment ago bring the SAME task back with what it kept (`circuit.reopen.on_words`):
     a worker's errand is relaunched on its row. A message that went, or one dropped, is not brought back."""
-    tag = f"#{row['num']}"
+    from nucleo.circuit import ending, reopen
+    tag, kept = f"#{row['num']}", ending.of(str(row.get("id") or ""))
     if row.get("owner") != "worker":
         return ToolResult("failed", {"reason": "archived", "task": tag, "ended": row.get("state"),
-                                     "outcome": str(row.get("outcome") or "")[:200]})
-    from nucleo.circuit import reopen
+                                     "outcome": str(row.get("outcome") or ""), **({"ending": kept} if kept else {})})
     tid = reopen.on_words(row, words)
     return ToolResult("ok" if tid else "failed", {"task": tag, "reopened": bool(tid), "title": row.get("title"),
                                                   "says": COVER}     # his words handed over: the cover answers

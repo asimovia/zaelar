@@ -2262,3 +2262,8 @@ _TOTAL_MAX -= 30  # measured — 2026-12-05 INI-083 A25 step 2: `errands/launche
 # 2026-12-05 INI-083 A11 — the browser's own pilot is gone (`automate`, its loop, its model call, its prompts): work of
 # several steps on the web is a worker's task on its row. The total comes down to what landed.
 _TOTAL_MAX -= 484    # measured on main 0b72538df
+# 2026-12-05 INI-083 finding 4 — what a task left undone is a FIELD: every ending but `met` keeps its slot
+# (`circuit/ending.py`: verdict, `by`, `why` as a code, each clause unmet or unread with what was observed), `verify.unmet`
+# hands the clauses as data and `verify.said` words them for a model; the write cuts of `outcome` went (node 7.159)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 67
+_TOTAL_MAX += 86   # measured

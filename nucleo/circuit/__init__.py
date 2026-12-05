@@ -167,7 +167,7 @@ def tick(now: float | None = None) -> list[dict]:
                 if e.get("row"):
                     settle(row=str(e["row"]), state="cancelled", outcome="relevada por una orden posterior", now=now)
             elif out is None and e.get("awaiting") == "no_ack" and not e.get("task_id") and _no_ack_due(e, now):
-                settle(e, verdict="unverifiable", outcome=_verdict.REASONS["no_ack"], now=now)
+                settle(e, verdict="unverifiable", outcome=_verdict.REASONS["no_ack"], why="no_ack", now=now)
                 closed.append(e)              # V2-884 A6: asked, never confirmed by the app — not done, not failed
             elif out is False and not e.get("task_id") and now - float(e.get("born") or now) >= INLINE_GRACE_S:
                 if _fx.leaves(str(e.get("widget") or ""), str(e.get("action") or "")):
@@ -196,8 +196,12 @@ def _no_ack_due(e: dict, now: float) -> bool:
 from nucleo.circuit.ledger import ENDINGS  # noqa: E402
 
 
+from nucleo.circuit import ending as _ending  # noqa: E402 — the slot a non-met ending keeps, and how it is said
+from nucleo.circuit.ending import ENDING, UNMET_HEAD, of as ending_of, relaunch_brief, words as _words  # noqa: E402,F401
+
+
 def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state: str = "", outcome: str = "",
-           now: float | None = None, extra: dict | None = None) -> None:
+           now: float | None = None, extra: dict | None = None, why: str = "", by: str = "owner") -> None:
     """The ONE writer of an ending (`done|failed|cancelled`) for EVERY row — worker, inline, list, mirror — and of a
     spec entry's status. `state` defaults to the verdict's `row_state`; `extra` = more columns of the same write. A
     row that moves into its ending says so ONCE (`task_state`, writer named); a verdict adds its ONE `verdict`
@@ -207,6 +211,7 @@ def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state
     if (verdict and (v is None or not v.ending)) or state not in ENDINGS:
         logger.warning(f"circuit: {verdict or state!r} is not an ending — nothing is settled with it")
         return
+    why, by = _ending.vetted(why, by)
     now = time.time() if now is None else now
     try:
         if entry is not None and v is not None:
@@ -216,14 +221,15 @@ def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state
                 _spec.persist(entry["task_id"], entry)
         uid = str(row or (entry or {}).get("row") or "")
         if uid:
-            _settle_row(uid, state, v, outcome, now, dict(extra or {}))
+            _settle_row(uid, state, v, outcome, now, dict(extra or {}), (entry or {}).get("done_when"), why, by)
         elif entry is not None and v is not None:
             _verdict.emit(v, text=outcome, trace=str(entry.get("trace") or ""), source=str(entry.get("source") or ""))
     except Exception as e:  # noqa: BLE001 — a record that could not be written never breaks the turn
         logger.warning(f"circuit: could not settle {verdict or state} — {type(e).__name__}: {e}")
 
 
-def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict) -> None:
+def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, done_when=None, why: str = "",
+                by: str = "owner") -> None:
     from nucleo.circuit import ledger as _ledger      # the row ends with the verdict, and a failed one never improves
     _ts = _ledger.store()
     row = _ts.task_get(uid)
@@ -234,15 +240,16 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict) 
     from nucleo.events import stream as _stream    # a stream is not ended by one item's run: it rests (V2-851 F4)
     if _stream.rests(uid, state, outcome):
         return
-    said = (outcome or str(row.get("outcome") or ""))[:400]
+    said = str(outcome or "")       # the result as its writer said it, whole; an old one never stands under a new ending
     moved = str(row.get("state") or "") != state
     if row.get("owner"):                         # a task of the queue ENDS by leaving it: its archive (INI-078 Q-2)
         from nucleo import queue
-        if not queue.signal(uid, state, by="owner", outcome=said):
+        if not queue.signal(uid, state, by=by, outcome=said):
             return
     else:
         _ts.task_patch(uid, state=state, outcome=said, **({"finished_at": int(now)} if moved else {}),
                        **({"verdict": v.name} if v is not None else {}), **extra)
+    _ending.keep(uid, state, v, done_when, why, by, now)
     trace = str(row.get("trace_id") or "")
     from nucleo.circuit import progress as _progress   # the row's last move, beside its ending's own event
     _progress.changed(uid, "settle", row, harness=True)
@@ -436,7 +443,7 @@ def _settle_unmet_inline(e: dict, now: float) -> None:
     an inline op may have side effects, and the model that fired it is the one that can correct it. The next reply
     reads the row's verdict, so it cannot say «done» over it."""
     from nucleo.circuit import verify as _verify
-    missing = "; ".join(_verify.missing(e.get("done_when"), now)) or "el objetivo declarado no se cumple"
+    missing = "; ".join(_verify.missing(e.get("done_when"), now)) or "the declared end state does not hold"
     settle(e, verdict="unmet", outcome=missing, now=now)
     try:
         from nucleo.circuit import spec as _spec
@@ -528,7 +535,7 @@ def verdict_of(rec, now: float | None = None) -> tuple[str, str]:
         return "met", ""
     if met is None:
         return "unverifiable", ""
-    return "unmet", "; ".join(_verify.missing(dw, now)) or "el objetivo declarado no se cumple"
+    return "unmet", "; ".join(_verify.missing(dw, now)) or "the declared end state does not hold"
 
 
 def close(rec, relay_cap: int) -> str:
@@ -616,9 +623,7 @@ def _close(rec, relay_cap: int) -> str:
             try:
                 from nucleo.runtime_ids import errand_key   # V2-868: the brief's key is the row's
                 from nucleo.workers.relay import relaunch   # the one relauncher: the same row, what it already passed
-                relaunch(rec, "goal_unmet", request=(
-                    f"{rec.goal}\n\n[ARNÉS] Esto quedó SIN cumplir y es lo que hay que terminar: {missing}. "
-                    f"Lo demás ya está hecho: no lo repitas."), done_when=dict(rec.done_when),
+                relaunch(rec, "goal_unmet", request=relaunch_brief(rec.goal, missing), done_when=dict(rec.done_when),
                     **({"resume": {"brief_task": errand_key(rec)}} if gap else {}))
                 rec.result_summary = ""            # no delivery: the relay takes it over, without noise
                 rec.ok = False
@@ -636,7 +641,7 @@ def _close(rec, relay_cap: int) -> str:
             # No budget left: the operator hears the TRUTH — an errand nobody could finish is never delivered
             # as a finished one, and what it DID achieve is not thrown away.
             rec.ok = False
-            rec.result_summary = (f"No he podido dejarlo terminado. Queda: {missing}."
+            rec.result_summary = (f"{_words('circuit.gave_up')} {UNMET_HEAD} {missing}."
                                   + (f" {rec.result_summary.strip()}" if rec.result_summary.strip() else ""))
             verdict = "unmet"                      # no tries left: what was «gave_up» (tries_left = 0)
             # …and ONE question, once (the operator, 2026-09-29: «acabar de definir mejor la request… después de
@@ -647,7 +652,7 @@ def _close(rec, relay_cap: int) -> str:
                 if bool(settings().get("ask_on_give_up", True)) and not entry.get("asked"):
                     if _park_retry(rec, missing):
                         entry["asked"] = True
-                        rec.result_summary += " " + RETRY_QUESTION
+                        rec.result_summary += " " + _words("circuit.retry_question")
     rec.verdict = verdict
     _emit(rec, verdict, missing=missing, tries=tries)
     _v = _verdict.of(verdict)   # EVERY ending closes its entry, or the pulse re-reads it for its TTL (T-19 R6)
@@ -659,21 +664,19 @@ def _close(rec, relay_cap: int) -> str:
     return verdict
 
 
-RETRY_QUESTION = "¿Lo intento otra vez, con alguna pista tuya?"
 
 
 def _park_retry(rec, missing: str) -> bool:
     try:
         from nucleo.dispatch import confirm as _dc
         _dc.remember_offer(
-            f"{rec.goal}\n\n[ARNÉS] Esto quedó SIN cumplir y es lo que hay que terminar: {missing}. "
-            f"Lo demás ya está hecho: no lo repitas.",
+            relaunch_brief(rec.goal, missing),
             context={"src": "goal_unmet", "kind": rec.kind, "trace": rec.trace_id,
                      **__import__("nucleo.workers.relay", fromlist=["x"]).playbook_kept(rec),
                      "sheet": str(getattr(rec, "sheet", "") or ""), "surface": str(getattr(rec, "surface", "") or ""),
                      "done_when": dict(rec.done_when), "depth": int(rec.depth or 0),
                      "task_uid": str(getattr(rec, "uid", "") or "")},
-            question=f"No he podido dejarlo terminado: queda {missing[:160]}. {RETRY_QUESTION}")
+            question=f"{_words('circuit.gave_up')} {_words('circuit.retry_question')}")
         return True
     except Exception as e:  # noqa: BLE001
         logger.debug(f"circuit: could not park the retry: {e}")

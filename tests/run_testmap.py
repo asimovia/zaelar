@@ -7390,6 +7390,18 @@ DOMAINS: list[dict] = [
                                 "front of one (`tests/conftest._no_screen_is_open`), so presence never answers by the order the "
                                 "suite ran in (a notice said `shown` instead of `owed`, 2026-12-05; disarmed: the reset gone → red)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_screen_leaks_from_one_test_to_the_next.py"]},
+        {"id": "7.159", "title": "What a task left undone is a FIELD, never the tail of a sentence (INI-083 finding 4): every "
+                                "ending but `met` keeps its slot (`circuit.ENDING`: verdict, `by` of the queue's senders, "
+                                "`why` a code of `verdict.REASONS`, each clause unmet or unread with what was observed); "
+                                "the outcome is kept whole and an old one never stands; `open_block.did` says NOT DONE from "
+                                "the slot, failed rows too, and cuts only where it reads with «…+N». Varied ES/EN · widget "
+                                "field / message rows · unmet on a failed row / unverifiable (disarmed: slot not kept, a "
+                                "write cut, the vocabularies open → red)",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/test_what_a_task_left_undone_is_a_field.py"]},
+        {"id": "7.160", "title": "No code writes a sentence of its own into a row's outcome: the literal sentences still "
+                                "written into an ending only get rarer, as each writer moves to `why=` (INI-083 finding 4, "
+                                "step 2; disarmed: ceiling one below → red)",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_code_writes_a_sentence_into_a_rows_outcome.py"]},
         # V2-869 §4-5 — THE RELEASE SIGNS WHAT IT CAN AND SAYS WHAT IT SKIPPED. The manifest is written over the
         # published names after the rename and must agree with the signed sums; minisign, Developer ID + notarization
         # and Authenticode run only when their secrets exist (by the agreed NAMES only), after the smoke test and

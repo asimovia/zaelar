@@ -75,7 +75,7 @@ def test_a_changed_clause_reads_against_its_baseline(monkeypatch):
     assert verify.check({"desktop": "wallpaper", "expect": "changed", "baseline": {"url": "https://x/orion.jpg", "title": "Orion"}}) is False
     assert verify.check({"desktop": "wallpaper", "expect": "changed"}) is None, "nothing to compare against is unreadable, not false"
     assert verify.check({"desktop": "wallpaper", "has": "orion"}) is True
-    assert "sigue como estaba" in " ".join(verify.missing(
+    assert "observed" in " ".join(verify.missing(
         {"desktop": "wallpaper", "expect": "changed", "baseline": {"url": "https://x/orion.jpg", "title": "Orion"}}))
 
 
