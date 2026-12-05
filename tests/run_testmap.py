@@ -1938,10 +1938,6 @@ DOMAINS: list[dict] = [
             # elemento tapado o despegado tumbaba la acción entera — tres `scroll_into_view_if_needed` con Exit
             # code 1 en un mismo worker, y ese worker muerto (arnés, 2026-08-21).
             "tests/browser/unit/navegador/test_the_courtesy_does_not_kill_the_click.py",
-            # V2-253: unos argumentos ILEGIBLES no son una acción sin argumentos. `_next_action` devolvía el
-            # nombre con `{}` y el bucle ejecutaba `click` sin ref o `type` sin texto — la familia de V2-171, y
-            # peor, porque no se descartaba: se actuaba. Sale del barrido de topes del cluster (2026-08-21).
-            "tests/browser/unit/navegador/test_illegible_args_are_not_an_action.py",
             # V2-248: un `ref` caducado decía QUÉ pasaba y no CÓMO salir (`ref 26 no existe`, la forma de
             # V2-212). Mismo contrato que el nodo 4.20 — y NO se reintenta con la mirada nueva: los números se
             # reparten al mirar, así que el mismo número es otro elemento.
