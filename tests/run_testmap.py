@@ -7384,6 +7384,10 @@ DOMAINS: list[dict] = [
                                 "package alone does not select every test (four reds landed on main 2026-12-05; disarmed: the "
                                 "module's own name only → red)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_the_impacted_run_reaches_a_module_through_its_package.py"]},
+        {"id": "7.158", "title": "No screen leaks from one test to the next: every test starts with no screen open and nobody in "
+                                "front of one (`tests/conftest._no_screen_is_open`), so presence never answers by the order the "
+                                "suite ran in (a notice said `shown` instead of `owed`, 2026-12-05; disarmed: the reset gone → red)",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_screen_leaks_from_one_test_to_the_next.py"]},
         # V2-869 §4-5 — THE RELEASE SIGNS WHAT IT CAN AND SAYS WHAT IT SKIPPED. The manifest is written over the
         # published names after the rename and must agree with the signed sums; minisign, Developer ID + notarization
         # and Authenticode run only when their secrets exist (by the agreed NAMES only), after the smoke test and

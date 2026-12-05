@@ -31,6 +31,18 @@ def _agente_en_marcha(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_screen_is_open():
+    """Each test starts with NO screen open and nobody in front of one. `voice.screens` is the process's registry of
+    open screens and his presence; a test that attached or touched one left it for the next, and whatever reads
+    presence (`notices.someone_looking`) then answered by the ORDER the suite ran in (2026-12-05: a notice said
+    `shown` instead of `owed`). A test that needs a screen opens its own."""
+    from voice import screens
+    screens._reset_for_tests()
+    yield
+    screens._reset_for_tests()
+
+
+@pytest.fixture(autouse=True)
 def _reranker_deja_de_depender_de_la_maquina():
     """The LOCAL reranker downloads its HuggingFace model, and the suite claimed to be “offline” without being so (2026-08-23).
 
