@@ -275,7 +275,7 @@
    "act": "widget.action", "done_when": {"manifest": "the widget's own `done_when` for the action (widgets/*/manifest.json)"},
    "door": "widget",
    "op": "action",
-   "about": "do one of a widget's declared actions not marked (task) — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload; one marked (task) is start_task, and so is any act he wants done LATER; its receipt says whether the widget is still on_screen (he asked to close it: close_widget too); the row an action acts on goes by identity — its id, the number the card prints, or its exact name: anything else answers which_one with the rows (item, label, hint) — call again with the item of the one he means in key and the payload it gives back, say it is not there, or ask him only if they leave you in doubt",
+   "about": "do one of a widget's declared actions not marked (task) — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload; one marked (task) is start_task, and so is any act he wants done LATER; its receipt says whether the widget is still on_screen (he asked to close it: close_widget too); the row an action acts on goes by identity — its id, the number the card prints, or its exact name: two rows with that name answer which_one with the rows (item, label, hint): call again with the item of the one he means in key and the payload it gives back, or ask him only if their hints leave you in doubt; anything else answers not_a_row with the rows that only look like it: none is what he said, so take one only if it is plainly what he meant, else say it is not there",
    "schema": {
     "type": "object",
     "required": [

@@ -33,6 +33,16 @@ def _agente_en_marcha(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_line_of_ours_is_carried_over():
+    """Each test starts with no line of ours said and no run recorded: `conversation_host.route` keeps the last line
+    we said and which run was shown it as process state, and a test that said one decided what OPEN showed in the
+    next (the class of `_no_screen_is_open`)."""
+    from nucleo.conversation_host import route
+    route.reset()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _no_screen_is_open():
     """Each test starts with NO screen open and nobody in front of one. `voice.screens` is the process's registry of
     open screens and his presence; a test that attached or touched one left it for the next, and whatever reads

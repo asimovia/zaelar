@@ -31,9 +31,11 @@ from .directory import one_per_spelling
 
 
 def _norm(s: str) -> str:
+    """One spelling of a name in ANY script: casefolded, without diacritics, letters and digits of every alphabet kept
+    and everything else a space (a Cyrillic, Greek, Arabic or CJK label is a name, never empty)."""
     s = unicodedata.normalize("NFKD", str(s or ""))
-    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
-    return re.sub(r"[^a-z0-9ñ ]+", " ", s).strip()
+    s = "".join(c for c in s if not unicodedata.combining(c)).casefold()
+    return " ".join(re.sub(r"[\W_]+", " ", s).split())
 
 
 _STOP = set("el la los las un una de del en al a y o que con para por mi tu su lo se me the a an of to my "
@@ -396,7 +398,7 @@ class RefResult:
     def __init__(self, ok, payload=None, needs=None, candidates=None, rows=None, more=0):
         self.ok = ok
         self.payload = payload          # payload updated with the real id (if ok)
-        self.needs = needs              # 'ref' | 'ambiguous' | 'no_match' when ok=False
+        self.needs = needs              # 'ref' | 'ambiguous' | 'not_a_row' | 'no_match' when ok=False
         self.candidates = candidates or []   # candidate labels (to read out)
         self.rows = rows or []          # the same candidates as DATA for the calling model: {item, label, hint}
         self.more = more                # how many more rows the index holds beyond `rows`
@@ -421,6 +423,11 @@ def _qualified(rows: list[dict]) -> list[str]:
 
 
 _SHOWN = 6
+#: `needs` when no row IS what was named and the rows given back only look like it (INI-083 #565 X1).
+NOT_A_ROW = "not_a_row"
+#: Why no row was named, as the calling model reads it: homonyms `which_one` (every row IS it; also `ambiguous`/`ref`),
+#: look-alikes `not_a_row` (none is), nothing alike `no_match`.
+REASON = {"no_match": "no_match", NOT_A_ROW: "not_a_row"}
 
 
 def _asks(needs: str, rows: list[dict], total: int, payload: dict | None = None) -> "RefResult":
@@ -499,8 +506,10 @@ def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
       acts on no existing row, when the key is the widget's own to read (it publishes no rows for it), when the key is
       declared `open` (a row of it OR words it resolves itself: his words go through), or when it is `optional` and
       nothing was named.
-    - ok=False otherwise, with `needs` ('ref'|'ambiguous'|'no_match'), `rows` as data and `candidates` as labels: the
-      CALLER (the model) chooses by the row's `item`, or says it is not there. Never a guess from words. NEVER raises.
+    - ok=False otherwise, with `needs` and `rows` as data and `candidates` as labels: 'ambiguous' when every row IS what
+      was named (homonyms, their hints tell them apart), 'not_a_row' when none is and these only look like it (share a
+      word), 'ref' when nothing was named, 'no_match' when nothing looks like it. The CALLER (the model) chooses by the
+      row's `item`, or says it is not there. Never a guess from words. NEVER raises.
 
     `order` is his sentence: it only fills a key the widget reads itself (no published rows). A key with rows needs
     a row named — the model, whose turn is paid, turns «the dentist one on Thursday» into that row's id.
@@ -531,7 +540,7 @@ def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
         payload[field] = named
         return RefResult(True, payload)
     near = _near(named, idx)
-    return _asks("ambiguous", near, len(near), payload) if near else RefResult(False, payload, needs="no_match")
+    return _asks(NOT_A_ROW, near, len(near), payload) if near else RefResult(False, payload, needs="no_match")
 
 
 def resolve_ids(widget_id: str, action: str, payload: dict | None = None) -> RefResult:
@@ -575,7 +584,7 @@ def match(ref: str, idx: list[dict]) -> RefResult:
         if hit:
             return _asks("ambiguous", hit, len(hit))
         near = _near(ref, rows)
-        return _asks("ambiguous", near, len(near)) if near else RefResult(False, needs="no_match")
+        return _asks(NOT_A_ROW, near, len(near)) if near else RefResult(False, needs="no_match")
     except Exception:  # noqa: BLE001 — an unreadable index names nothing: ask, never act
         return RefResult(False, needs="no_match")
 

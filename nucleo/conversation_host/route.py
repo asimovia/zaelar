@@ -32,6 +32,12 @@ _runs: dict[str, dict] = {}
 _last_said = {"text": "", "at": 0.0, "shown": "", "again": False, "seen": "", "carrier": ""}
 
 
+def reset() -> None:   # tests: process state that must not cross from one test to the next
+    with _lock:
+        _last_said.update(text="", at=0.0, shown="", again=False, seen="", carrier="")
+        _runs.clear()
+
+
 def _keep(run: str) -> dict:
     with _lock:
         got = _runs.setdefault(run, {"acts": [], "open": "", "his_text": "", "model": "", "t0": time.monotonic(),
