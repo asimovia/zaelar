@@ -14,8 +14,8 @@ Three duties, one module of the memory's single writer:
     evidence that put it there. A NAME is the contacts resolver's job (`widgets/directory.resolve`); this is the
     other half — the description.
   · **What he said about a person.** A distilled fact that names a person of his book («Noemí es mi mujer», «tiene
-    una tienda que se llama X») carries `person = {name, relation, known_as}`; `link_fact` writes it ONCE on that
-    contact through the card's own door (`set_alias`) when exactly one contact is that name.
+    una tienda que se llama X») carries `person = {name, relation}`; `link_fact` writes the relation ONCE on that
+    contact through the card's own door (`set_alias`) when exactly one contact is that name, and stamps the pill.
 
 And `rem_pass()` — REM's unification of one person's records (`memory/rem/contacts.py` decides; this applies the
 high-confidence links through `link_contact` and keeps the rest as proposals for him).
@@ -237,9 +237,11 @@ def relations() -> tuple[str, ...]:
 
 
 def link_fact(person: dict) -> str:
-    """A fact he said names `person` ({name, relation, known_as}). When exactly ONE contact is that name, write on it
-    what is new — the relation, the other name he uses — through the card's door, and return its id (the pill is
-    stamped with it). Ambiguous or unknown: nothing is written and nobody is asked."""
+    """A fact he said names `person` ({name, relation}). When exactly ONE contact is that name, write on it the
+    relation (a value of the card's declared vocabulary) through the card's door, and return its id (the pill is
+    stamped with it, so `who()` finds her by everything the pill says). Ambiguous or unknown: nothing is written and
+    nobody is asked. Never a NAME: the distiller reads his turn and can deduce one («Antonio» → «Tony»), and a name
+    on a card is what a send resolves by — another name for her enters only by his own act (`set_alias`)."""
     if not isinstance(person, dict) or not str(person.get("name") or "").strip():
         return ""
     try:
@@ -255,9 +257,6 @@ def link_fact(person: dict) -> str:
     rel = str(person.get("relation") or "").strip().lower()
     if rel and rel in relations() and rel != str(c.get("relation") or ""):
         _door("set_alias", {"contactId": cid, "relation": rel})
-    known = str(person.get("known_as") or "").strip()
-    if known and _fold(known) not in {_fold(n) for n in names_of(c)}:
-        _door("set_alias", {"contactId": cid, "alias": known, "source": "learned"})
     return cid
 
 

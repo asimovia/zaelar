@@ -107,8 +107,8 @@ Por CADA píldora decides:
   estudios, viajes, tecnología, deporte, comida, relaciones, agenda… Ej: "alérgico a frutos secos"→["salud"];
   "hipoteca de 250.000€"→["finanzas","vivienda"]; "juega al pádel"→["deporte","ocio"]. Píldora trivial/efímera → [].
 - person: SOLO si la píldora trata de UNA persona (o negocio) concreta de su entorno a la que NOMBRA: {"name": el
-  nombre con que la nombró, "relation": quién es para él — una de: {RELATIONS} — o null, "known_as": otro nombre con
-  que la llama o el nombre de su negocio, o null}. Sin persona nombrada → omítelo.
+  nombre con que la nombró, "relation": quién es para él — una de: {RELATIONS} — o null}. Sin persona nombrada →
+  omítelo.
 
 Responde SOLO con un array JSON de píldoras (posiblemente vacío []). Sin texto fuera del JSON. Si el turno no
 aporta nada memorable, devuelve []."""
@@ -136,7 +136,7 @@ Turno del operador: "Me encanta el pádel, juego cada martes. Ah, y tengo un per
 
 _FEWSHOT_ASSISTANT_3 = """[{"text":"Le encanta el pádel; juega cada martes.","dest":"long","kind":"pref","importance":0.75,"ttl_days":null,"slot":null,"change":"none","concepts":["deporte","ocio"],"state_patch":{}},
 {"text":"Tiene un perro llamado Simba.","dest":"long","kind":"fact","importance":0.7,"ttl_days":null,"slot":null,"change":"none","concepts":["familia"],"state_patch":{}},
-{"text":"Su hermana Lucía tiene una floristería llamada Flores del Sur.","dest":"long","kind":"fact","importance":0.7,"ttl_days":null,"slot":null,"change":"none","concepts":["familia"],"state_patch":{},"person":{"name":"Lucía","relation":"sibling","known_as":"Flores del Sur"}}]"""
+{"text":"Su hermana Lucía tiene una floristería llamada Flores del Sur.","dest":"long","kind":"fact","importance":0.7,"ttl_days":null,"slot":null,"change":"none","concepts":["familia"],"state_patch":{},"person":{"name":"Lucía","relation":"sibling"}}]"""
 
 # Shot 4: past experiences → long, not short (the time marker «el mes pasado» misleads the model).
 _FEWSHOT_USER_4 = """ESTADO actual: operator_name=Marta, location=Zaragoza
