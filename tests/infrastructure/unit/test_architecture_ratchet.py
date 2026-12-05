@@ -2151,3 +2151,6 @@ _TOTAL_MAX += 7    # measured: `nucleo/workers` holds it under the ceiling it al
 # 2026-12-05 INI-083 D-A18-1 — one count of relaunches per row and one cap, whatever the cause (`relay.tries_left`,
 # `relay.count`; a provider change spends none): the five separate counts went, the shared reader landed.
 _TOTAL_MAX += 25    # measured
+
+_PACKAGE_CEILINGS["nucleo/circuit"] -= 60   # 2026-12-05 INI-083 A21: a results sheet starts no worker — `reopen.on_criteria` and its brief writer are gone; the sheet says its task ended (`ended_task`) and his word reopens it
+_TOTAL_MAX -= 60  # measured

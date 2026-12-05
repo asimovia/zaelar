@@ -373,10 +373,9 @@ def _a_criteria(action, payload, sheet) -> dict:
     _open = _hard.stamp(data)              # the rows already on the sheet get the new columns too
     _d._save(data, sheet)
     off = _gate.recheck(sheet, "")              # a criterion that rules rows out applies to the rows already there
-    from nucleo.circuit import reopen as _reopen    # V2-840 H5: a change on a FINISHED errand's sheet reopens it
-    reopened = _reopen.on_criteria(sheet, upd, data)
+    from nucleo.circuit import reopen as _reopen    # INI-083 A21: the sheet starts no worker — it says its task ended
     return {"ok": True, "criteria": cur, "reset": fresh, **({"off_category": off} if off else {}),
-            **({"hard_unverified": _open} if _open else {}), **({"reopened": reopened} if reopened else {})}
+            **({"hard_unverified": _open} if _open else {}), **_reopen.ended_task(sheet, data)}
 
 
 def _a_auth_done(action, payload, sheet) -> dict:
