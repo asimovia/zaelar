@@ -45,12 +45,12 @@ def test_a_widget_the_model_orders_built_is_a_sure_order(monkeypatch):
     monkeypatch.setitem(routing._last, "said", "w_build me a tracker")  # his order of this turn (the reader: `asked`)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or 9)
-    acts_life.run("build", {"request": "w_a_tracker"})
-    acts_life.run("build", {"request": "w_my_tracker", "change": True})
+    monkeypatch.setattr(acts_life, "_one_of_his", lambda request: "")
+    acts_tasks.run("start", {"request": "w_a_tracker", "kind": kind.BUILD, "class": "none"})
+    acts_tasks.run("start", {"request": "w_my_tracker", "kind": kind.CHANGE, "class": "none"})
     assert [kind.code_change(c[kind.KEY]) for c in born] == ["create", "modify"]
     assert kind.sure_order(born[0]) and not kind.sure_order({kind.KEY: born[0][kind.KEY]})
     assert kind.sure_order(born[1]), "a change he asked for (read so by `request/asked`) is his sure order; else 13.212"
-    assert all(c["errand_class"]["choice"] == "none" for c in born), "a card built for him sends nothing: no brief read"
 
 
 def test_a_widget_build_is_a_task_born_with_its_widget_and_one_row_builds_it(monkeypatch):
@@ -66,13 +66,13 @@ def test_a_widget_build_is_a_task_born_with_its_widget_and_one_row_builds_it(mon
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or 9)
     monkeypatch.setattr(acts_life, "_one_of_his", lambda request: "")
     monkeypatch.setattr(confirm, "building", lambda wid: "")
-    acts_life.run("build", {"request": "w_a tracker of my runs", "widget": "Run Tracker"})
+    acts_tasks.run("start", {"request": "w_a tracker of my runs", "kind": kind.BUILD, "widget": "Run Tracker"})
     acts_tasks.run("start", {"request": "w_a tracker of my runs", "kind": kind.BUILD, "widget": "run tracker"})
     assert [c["widget"] for c in born] == ["run-tracker", "run-tracker"] and all(c["kind"] == "code" for c in born)
     assert playbook.which(kind="code", context=born[0]) == playbook.WIDGET
     monkeypatch.setattr(confirm, "building", lambda wid: "errand:7" if wid == "run-tracker" else "")
     monkeypatch.setattr(acts_tasks, "_say_one", lambda which, args: handed.append((which, args["text"])) or acts.ToolResult("ok", {}))
-    acts_life.run("build", {"request": "w_and add the pace", "widget": "run tracker"})
+    acts_tasks.run("start", {"request": "w_and add the pace", "kind": kind.CHANGE, "widget": "run tracker"})
     acts_tasks.run("start", {"request": "w_and the heart rate", "kind": kind.BUILD, "widget": "run tracker"})
     assert handed == [("errand:7", "w_and add the pace"), ("errand:7", "w_and the heart rate")] and len(born) == 2
     assert "widget" not in acts_tasks.errand_context({"request": "w_my daemon project", "kind": kind.CHANGE}), "not a widget"

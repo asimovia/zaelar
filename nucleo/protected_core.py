@@ -18,10 +18,9 @@ repositorio entero como directorio de trabajo**. Una frase distinta y el freno d
 
 LAS DOS CAPAS, porque la intención y el mecanismo fallan distinto:
 
-  · **MECANISMO** (`writes_are_confined`) — lo que de verdad protege. Un encargo que no sea el generador de
-    widgets ni el worker de desarrollo del cluster no recibe permiso de escritura ni el repositorio: aunque
-    el modelo se convenza de que debe recablear el motor, no tiene con qué. Falla CERRADO: lo que no se
-    reconozca como una de esas dos cosas, no escribe.
+  · **MECHANISM** (`workers/workdir.builds_widget`) — what really protects. Only a task BORN with the widget it
+    builds gets a pen, and it writes only in its row's folder (`dev_worker_guard.jail_writes`); no task gets the
+    repository as its folder. The datum is the row's, never a reading of the request's words.
   · **INTENCIÓN** (`touches_the_engine`) — para que la negativa sea LEGIBLE. Sin esto el operador vería un
     worker dando vueltas y entregando nada, que es indistinguible de una avería. Con esto se le dice qué se
     ha entendido y cuál es la frontera.
@@ -90,7 +89,7 @@ _WIDGET_OBJECT_RE = re.compile(r"\b" + _CHANGE_VERB + r"\b((?:(?!" + _ENGINE_NOU
 # «cambia el enrutado del motor», «modifica el motor de voz» and a bare «toca el motor» still refuse; the
 # unambiguous nouns (núcleo, prompt, dispatcher, cableado, rails…) are not touched by either subtraction.
 # ⚠️ What is left on purpose: «revisa que el motor esté bien» said about a car with no owner in the clause still
-# refuses. This guard only makes the refusal LEGIBLE — the protection is `writes_are_confined` — so a residual
+# refuses. This guard only makes the refusal LEGIBLE — the protection is the row-folder jail (`workdir.builds_widget`) — so a residual
 # false positive costs an errand said back, never a write.
 _AMBIGUOUS = r"(?:motor|engine|core|servidor|server|backend|codigo|code|repositorio|repo|arquitectura|pipeline)"
 _OURS = r"(?:voz|zaelar|asistente|assistant|agente|agent|sistema|system|ti|you|yourself|voice)\b"
@@ -133,27 +132,3 @@ def refusal(request: str) -> str:
     return (f"Eso me pide cambiarme a mí por dentro («{short}»), y no puedo: mi núcleo y mi motor no se "
             f"tocan desde la voz ni desde el chat. Lo que sí puedo es crear o modificar un widget — dime "
             f"cuál y qué quieres que haga.")
-
-
-def writes_are_confined(kind: str, request: str) -> bool:
-    """¿Puede este encargo escribir código, y dónde? True = SÍ, y confinado por quien lo ejecuta.
-
-    Solo dos cosas escriben: el GENERADOR de widgets (`kind="code"` sobre una petición de widget — corre
-    dentro de `GeneratorBackend`, con `ZAELAR_DEV_WORKER_ROOT` apuntando a la carpeta de ESE widget y el
-    jail de `dev_worker_guard`, que falla cerrado) y el WORKER DE DESARROLLO del cluster (`kind="dev"`, que
-    construye su propio cwd aislado).
-
-    Todo lo demás recibe False, incluida la rama `architect` de `kind="code"`: esa NO pasa por el generador
-    y era un worker de CLI con `Write`+`Edit` y el repositorio como cwd. Falla CERRADO — si no se puede
-    determinar que es una de las dos, no escribe."""
-    k = (kind or "").strip()
-    if k == "dev":
-        return True
-    if k != "code":
-        return False
-    try:
-        from nucleo.agentes import code as _code
-        return bool(_code.is_widget_request(request or "") or _code._DELETE_RE.search(request or "")) \
-            and not _code.is_architect_request(request or "")
-    except Exception:      # noqa: BLE001 — sin los ayudantes no se puede afirmar que sea un widget
-        return False

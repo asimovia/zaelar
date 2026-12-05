@@ -55,32 +55,12 @@ def test_a_running_agent_is_never_blocked_by_this():
     assert runstate.blocks_new_work() is False
 
 
-def test_the_three_spending_doors_all_ask_the_SAME_question():
+def test_the_spending_doors_all_ask_the_SAME_question():
     """La regla que cerró V2-654 en el micro, aquí otra vez: una regla que cada llamador tiene que recordar no
-    es una regla. Tres copias de un `try/except` derivan; una función no."""
+    es una regla. Copias de un `try/except` derivan; una función no."""
     import re
     from pathlib import Path
     root = Path(__file__).resolve().parents[3]
-    for rel, why in (("nucleo/dispatch/__init__.py", "el chokepoint de TODO Brain Worker"),
-                     ("widgets/server_api.py", "el relanzamiento de generaciones de widget")):
+    for rel, why in (("nucleo/dispatch/__init__.py", "el chokepoint de TODO Brain Worker"),):
         text = re.sub(r"(?m)#.*$", "", _vts.read(root / rel))   # a split file reads with its pieces (F1-11)
         assert "runstate.blocks_new_work(" in text, f"{rel} ({why}) no pasa por la puerta única"
-
-
-# ── la SEGUNDA puerta: el relanzamiento de generaciones de widget ───────────────────────────────────────
-
-def test_the_widget_generation_resume_also_obeys_the_switch():
-    """Relanza `generate_widget`, que abre un `claude -p` de verdad, y no estaba gateada ni por el
-    interruptor ni por el cerebro activo. El gate va ANTES de `take_pending_jobs()`, que DRENA el diario."""
-    import re
-    from pathlib import Path
-    src = Path(__file__).resolve().parents[3] / "widgets/server_api.py"
-    text = re.sub(r"(?m)#.*$", "", src.read_text(encoding="utf-8"))
-    i = text.find("async def resume_interrupted_generations")
-    assert i >= 0
-    body = text[i:i + 1400]
-    gate, drain = body.find("runstate.blocks_new_work("), body.find("take_pending_jobs()")
-    assert gate >= 0, "el relanzamiento de generaciones tiene que mirar el interruptor"
-    assert drain > gate, (
-        "gatear DESPUÉS de drenar el diario borra el trabajo pendiente del operador en silencio — "
-        "aplazar, no perder")

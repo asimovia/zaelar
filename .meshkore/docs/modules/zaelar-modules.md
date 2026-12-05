@@ -303,7 +303,7 @@ it or opening/closing it, and all three are separate acts of the conversation ma
 (`apply_action`; FAST/CONFIRM; item references resolved by `widgets/refs.py`). Each widget declares its FUNCTIONS +
 conduct INSTRUCTIONS in its own `manifest.json` (`actions` + `usage`), and its memory writeback goes through the
 sanctioned seams (`ctx.remember`/`ctx.ingest`, `memory.write` with a slot) — never the DB directly. **(2) CREATE /
-MODIFY the CODE** — `build_widget`, a task act: it is built apart. **(3) OPEN / CLOSE / DELETE on the canvas** —
+MODIFY the CODE** — `start_task` of kind build/change widget: it is built apart, by a worker task. **(3) OPEN / CLOSE / DELETE on the canvas** —
 `show_widget` / `close_widget` / `fullscreen_widget` / `arrange_canvas` (through the one canvas door
 `nucleo/acts/canvas.py`, which emits the frontend's tags `[[show]]`/`[[close]]`/`[[move]]`) + `delete_widget` (asks his
 yes) + `restore_widget`.
@@ -312,7 +312,7 @@ yes) + `restore_widget`.
 a **separate, local, headless Claude Code CLI** (`claude -p`, spawned by `widgets/generator.py`) — file tools only
 (Write/Edit/Read, no Bash), scoped to the zaelar dir, one agent at a time, hard timeout. `WIDGET_GEN_MODEL` overrides
 the coder model. This is enforced in code, not in the prompt: the manager's acts are declared, building or changing a
-widget's code is only the `build_widget` task act, and a widget's declared action runs by the mode it declares.
+widget's code is only a task (`start_task` of kind build/change widget), and a widget's declared action runs by the mode it declares.
 
 **Lifecycle & the tag protocol** (parsed in `voice/tag_protocol.py`, stripped from speech; the frontend and the cluster
 bridge still speak it): `[[show:id]]` · `[[close:id]]`/`[[close]]` · `[[create:id]]spec[[/create]]` ·
@@ -392,7 +392,7 @@ payload)` → `POST /widgets/{id}/action` → `data.py:apply_action()`, wired to
 renders (e.g. `mensajeria`'s `read`/`dismiss`/`clear`/`connect`/`disconnect`). (2) Voice, via the conversation manager's
 `widget_action` → the exact same `apply_action()`, in-process, no HTTP round-trip (per its mode). Neither path is a generic "edit this widget's data" UI — a widget's mutable surface is only ever
 what its own `apply_action` (and declared `actions`) expose. Structural changes to the CODE (new fields, layout,
-logic) go exclusively through `build_widget` → the coding agent, never a data-op.
+logic) go exclusively through a worker task (`start_task` of kind build/change widget), never a data-op.
 
 **Per-action execution mode — data-op ALWAYS, irreversibility SEPARATE.** The legacy `"safe": true|false` flag
 conflated "can the fast layer run this?" with "is this irreversible?", which would send a plain data mutation such as
@@ -409,7 +409,7 @@ ONE of three modes:
   an explicit `"escalate": true` (`widgets/actions.py::classify`).
 
 Back-compat: `"safe":true`→FAST, `"safe":false`→FAST (or CONFIRM if the heuristic trips) — it no longer escalates;
-`"safe"` is deprecated, new widgets use `"confirm"`. CREATE/MODIFY the widget's CODE is `build_widget`. The
+`"safe"` is deprecated, new widgets use `"confirm"`. CREATE/MODIFY the widget's CODE is a task (`start_task` of kind build/change widget). The
 boundary is a JSON declaration the operator/generator controls, not something the model self-asserts — same posture as
 cluster safety. **Validation keeps it honest** (`widgets/generator.py::_validate_actions_sync`): for a passive widget,
 every declared action must have a matching `apply_action` branch and every handled branch must be declared — a

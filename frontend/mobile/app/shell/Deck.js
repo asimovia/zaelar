@@ -13,7 +13,7 @@
 //   1. THE HOST CONTRACT (services/sse.js -> host). `openSSE(host)` touches no DOM at all; the only thing it ever
 //      does with its argument is call these methods. Implement them and the brain drives this shell for free —
 //      voice-opened widgets, closes, confirmations, live data — with ZERO changes to sse.js:
-//        show · close · closeAll · createWidget · modifyWidget · onDeleted · showConfirm · hideConfirm
+//        show · close · closeAll · onDeleted · showConfirm · hideConfirm
 //        move · resize · fullscreen · refreshData · refreshRegistry
 //      plus setRunning(on)  (V2-092, from main.js) and _reportOpen()  (session-lk.js, on reconnect).
 //      That list is asserted by tests/browser/unit/mobile/test_mobile_host_contract.mjs — if a method is dropped
@@ -357,33 +357,6 @@ export class Deck {
   }
 
   hideConfirm(id) { const w = this.cards.get(id); if (w && w._confirm) { w._confirm.remove(); w._confirm = null; } }
-
-  async createWidget(id, spec = "") {
-    const rid = await this._resolve(id);
-    const meta = await this._catalog();
-    if (meta && meta[rid]) return this.show(rid, { q: spec });
-    const w = this._buildCard(rid, rid, spec); this.cards.set(rid, w); this.order.push(rid);
-    this._goTo(this.order.indexOf(rid), 0);
-    w.body.innerHTML = `<div class="zm-err">${tr("desktop.creating")}</div>`;
-    try {
-      const r = await fetch("/widgets/generate", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: rid, spec }) }).then(r => r.json());
-      this._ids = null; this._meta = null;
-      if (r && r.ok) { this.close(rid); await this.show(r.id || rid, { q: spec }); }
-      else this._mountError(w, rid, (r && r.error) || tr("desktop.generate_failed"));
-    } catch (e) { this._mountError(w, rid, String((e && e.message) || e)); }
-  }
-
-  async modifyWidget(id, change = "") {
-    const rid = await this._resolve(id);
-    try {
-      await fetch("/widgets/modify", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: rid, change }) }).then(r => r.json());
-      this._ver[rid] = Date.now();                    // bust the module cache so the EDITED widget.js is the one that loads
-      this._ids = null; this._meta = null;
-      if (this.cards.has(rid)) { this.close(rid); await this.show(rid); }
-    } catch (_) { /* the backend reports its own failure through SSE; nothing to invent here */ }
-  }
 
   // Report the OPEN cards to memory STATE (POST /api/canvas/state) so they travel in the brain's prompt — that is
   // what makes «close the music one» work without asking which one. Called by session-lk.js on (re)connect and

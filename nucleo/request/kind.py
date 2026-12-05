@@ -14,7 +14,7 @@ is the failure this file was written against.
 from __future__ import annotations
 
 KEY = "errand_kind"
-#: the errand's context says the card work was his SURE order (the conversation manager's build act): no «shall I?»
+#: the errand's context says the card work was his SURE order (the conversation manager's `start_task`): no «shall I?»
 SURE = "sure_order"
 WEB, BUILD, CHANGE, GENERIC = "web", "build_card", "change_card", "generic"
 #: The answers, declared once: the brief asks them, the readers below map them to the worker's kind.
@@ -59,7 +59,7 @@ def code_change_question(request: str, change: str = "") -> str:
 
 
 def sure_order(ctx: dict | None) -> bool:
-    """He ORDERED this card work: the conversation manager's build act carries it as a fact of the errand (`SURE`) —
+    """He ORDERED this card work: the conversation manager's `start_task` carries it as a fact of the errand (`SURE`) —
     the model's call is the order — with the kind of work (build a card, change one). Then it starts with no question
     (his rule, 2026-11-18: certainty that he asked needs no «shall I?»). Anything less is doubt, and doubt asks once."""
     return (ctx or {}).get(SURE) is True and str(((ctx or {}).get(KEY) or {}).get("choice") or "") in (BUILD, CHANGE)

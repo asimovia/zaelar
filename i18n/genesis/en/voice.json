@@ -137,7 +137,6 @@
  "login_needs_daemon": "To carry on at {site} you need to sign in, and I can't open a browser for you from here: without the daemon installed on your computer to authenticate sessions, I can't continue. I've left it blocked in Processes.",
  "login_left_halfway": "You left the sign-in at {site} halfway through earlier. If you want, we can pick it up.",
  "login_already_in": "You were already signed in at {site}, no need to log in. Carrying on.",
- "widget_build_resumed": "The server restarted halfway through building the «{name}» widget; I'm relaunching it now.",
  "controls_said": {
   "mute": "Muting my voice; I'm still listening.",
   "unmute": "Speaking out loud again.",

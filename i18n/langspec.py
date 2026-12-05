@@ -285,7 +285,6 @@ class LangSpec:
     login_left_halfway: str = ("")
     login_already_in: str = ""
     # A restart caught a widget half-built — `widgets/server_api.py`.
-    widget_build_resumed: str = ""
     data_ack: str = ""       # short "done" when a widget data-op ran with no spoken content of its own (V2-026)
     # V2-743 — what the receipt of a CONFIRMED irreversible op says when it settles; `op_unknown` is the one that
     # did not exist at all, which is why a pool timeout could only be reported as nothing.

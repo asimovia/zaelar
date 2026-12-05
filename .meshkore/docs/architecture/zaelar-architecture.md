@@ -187,7 +187,7 @@ the canvas through one door that emits `widget` events (§2).
 │  • Memory: memory/ (SQLite zaelar.db). Persona/instructions injected     │
 │    once per run by conversation_host/prefix.py + memory_read.py         │
 └──────────────────────────────────────────────────────────────────────────┘
-        │ build_widget → a task of kind `code` (nucleo/dispatch/)
+        │ start_task (a widget to build) → a task of kind `code` (nucleo/dispatch/)
         ▼
 ┌── COMPUTE (one atomic Claude Code agent) ────────────────────────────────┐
 │  widgets/generator.py — spawns ONE headless `claude -p` per task:        │
@@ -784,7 +784,6 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `set_attention` | act · self:attention | how you listen: smart (you judge), wakeword (only when called by name), ptt (only while he holds the button), always | `self.attention` |
 | `set_rule` | act · self:rule | ONLY a standing rule or preference he dictates (how you speak, what to do with a widget, a channel or a person): kept for good; say its line. Never for a fact he asks you to note or remember (who someone is, a name, a date, an address): that is no rule and needs no act, his memory keeps it from his words on its own; just say you have it | `self.rule` |
 | `agent_controls` | act · self:controls | your own controls on his screen: mute, unmute, off, voice_male, voice_female, voice_list, voice_settings, language, presence_on, presence_off, presence_settings, camera_on, camera_off, volume_up, volume_down, volume_set (value … | `self.controls` |
-| `build_widget` | act · life:build | a widget of his to create, or one of his to change (change: true): its code, not its data; it is built apart | `widget.build` |
 | `delete_widget` | act · life:delete | delete one of his widgets for good (closing is close_widget): asks his yes | `widget.delete` |
 | `restore_widget` | act · life:restore | bring a widget of his back to its shipped version, or back from deleted: asks his yes | `widget.restore` |
 | `widget_alias` | act · life:alias | a name a widget opens by, added or removed (never a person's nickname) | `widget.alias` |

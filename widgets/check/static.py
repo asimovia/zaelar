@@ -40,7 +40,7 @@ def _reach(folder: str) -> str | None:
             with open(os.path.join(base, name), encoding="utf-8") as fh:
                 direct = access.direct_network(fh.read())
             if direct:
-                return (f"{name} brings `{direct}`: a widget reaches the network only through its door — "
+                return (f"{name} brings `{direct}`: a widget runs nothing outside its door — the network is "
                         f"`access.of(\"<id>\").fetch(url)`, on a host declared as net:<host> in uses")
     return None
 

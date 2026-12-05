@@ -778,8 +778,8 @@ Life cycle of a **widget** (implemented in `widgets/lifecycle.py`, triggered by 
 
 | Action | Executed by | Memory |
 |---|---|---|
-| **CREATE** | a Brain Worker task of kind `code` (`build_widget`) | `record_created()` → event `[widget:<id>] «X» CREATED on <date> for: …` |
-| **MODIFY** | a Brain Worker task of kind `code` (`build_widget`, change) | (the task result is already remembered by the dispatcher) |
+| **CREATE** | a Brain Worker task of kind `code` (`start_task` of kind build/change widget) | `record_created()` → event `[widget:<id>] «X» CREATED on <date> for: …` |
+| **MODIFY** | a Brain Worker task of kind `code` (`start_task` of kind build/change widget) | (the task result is already remembered by the dispatcher) |
 | **DELETE** | the conversation's `delete_widget` act, deterministic (rm folder + store), after **his yes on its row** | `delete_widget()` → **tombstone** `[widget:<id>] «X» DELETED on <date> at the operator's request` (history kept) |
 
 **Browser authentication ↔ memory** (`widgets/navegador/auth_memory.py`): the same memory↔storage split. The

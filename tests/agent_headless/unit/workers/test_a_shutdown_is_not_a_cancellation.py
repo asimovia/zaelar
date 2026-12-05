@@ -151,24 +151,6 @@ def test_the_resumed_build_rebuilds_its_half_written_folder_clean(world, monkeyp
     assert res["ok"] and not res.get("existed"), "a kept half-build is never mistaken for a finished card"
 
 
-def test_the_boot_leaves_a_rows_build_to_the_rows_resume(world, monkeypatch):
-    """Boot: the journal's build that belongs to a row waiting on its worker is the ROW's — never built twice."""
-    from nucleo import runstate
-    from nucleo.workers import ended
-    from widgets import generator, server_api
-    _build_then_stop(monkeypatch, ended.SHUTDOWN)
-    monkeypatch.setattr(runstate, "blocks_new_work", lambda who="": False)
-    built = []
-    monkeypatch.setattr(generator, "generate_widget", lambda *a, **k: built.append(a) or {"ok": True, "id": "x"})
-
-    async def _run_generator(kind, wid, call):
-        return call()
-    monkeypatch.setattr(server_api, "_run_generator", _run_generator)
-    asyncio.run(server_api.resume_interrupted_generations())
-    assert built == [], "the row's resume by id owns its build"
-    assert list(json.loads(world["jobs"].read_text())) , "…and its journal entry stays for it"
-
-
 def test_reopening_it_says_it_was_interrupted_never_that_nothing_was_kept(world, monkeypatch):
     """The chat box's reopen on a row the host stopped: the truth (`chat.ref.interrupted`), never «Nothing was kept»."""
     from fastapi import FastAPI
