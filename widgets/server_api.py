@@ -67,17 +67,19 @@ async def _run_widget(wid: str, fn: str, *args, **kwargs):
     keeps running and `wait_pending(token)` hands over what it finally answered."""
     ctx = contextvars.copy_context()      # the caller's context travels with the hook, as `asyncio.to_thread` does
     fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, args, kwargs))
+    from widgets import budget as _budget
+    from widgets import host
+    bound = _budget.binds(wid)                # made for the user: the widget host ends it by its time, never pending
     try:
-        return await asyncio.wait_for(asyncio.shield(fut), timeout=_TIMEOUT)
+        return await asyncio.wait_for(asyncio.shield(fut), timeout=_TIMEOUT + (host.GRACE if bound else 0))
     except asyncio.TimeoutError:
-        from widgets import budget as _budget
-        if _budget.binds(wid):                # it ENDED: nothing is pending, what its thread does now is refused
+        if bound:
             return {"error": f"widget '{wid}' ended after {_TIMEOUT:.0f}s: what it had not saved by then is not kept"}
         token = f"{wid}:{fn}:{id(fut)}"
         _PENDING[token] = fut
         return {"error": f"widget '{wid}' timed out after {_TIMEOUT:.0f}s", "pending": token}
     except Exception as e:
-        return {"error": f"widget '{wid}' failed: {type(e).__name__}: {e}"}
+        return {"error": f"widget '{wid}' failed: {getattr(e, 'kind', type(e).__name__)}: {e}"}
 
 
 async def wait_pending(token: str, timeout: float | None = None):
@@ -261,6 +263,12 @@ async def widget_asset(wid: str, name: str):
     if not safe_name or not os.path.isfile(p):
         return JSONResponse({"error": "no such asset"}, status_code=404)
     return FileResponse(p, headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/widgets/host/health")
+async def widget_host_health():
+    """The widget host, said plainly: running, restarts, suspended widgets, and how its network is closed."""
+    return JSONResponse(__import__("widgets.host", fromlist=["x"]).health())
 
 
 @router.get("/widgets/{wid}/data")

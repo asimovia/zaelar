@@ -1927,6 +1927,8 @@ DOMAINS: list[dict] = [
             # and what NONE means; nothing else imports `widgets.<id>` by a computed name (INI-083 B step 1a).
             "tests/browser/unit/widgets/test_a_hook_is_asked_by_name_through_one_door.py",
             "tests/infrastructure/unit/test_a_widgets_python_has_one_door.py",
+            # 1b: the door runs a widget made for the user in the widget host (`widgets/host.py`), never here.
+            "tests/browser/unit/widgets/test_a_users_widget_runs_in_the_widget_host.py",
             "tests/browser/unit/widgets/test_a_widget_reaches_only_what_its_manifest_declares.py",
             # What the stack cannot do and what it may cost are said by their owner: the `widget` family text reads
             # the budgets off `widgets/check/budgets.py`; a cut `access.fetch` says `truncated` (INI-083).

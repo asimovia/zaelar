@@ -14,18 +14,10 @@ import subprocess
 import sys
 import tempfile
 
-from widgets import paths, validator
+from widgets import host, paths, validator
 from widgets.check import budgets, golden, level
 
 _ENGINE = os.path.dirname(paths.BUILTIN_ROOT)
-
-
-def _env(workspace: str) -> dict:
-    """The child's whole environment: where to find python and a locale, and its own workspace. Nothing else
-    of this process — a credential in the engine's environment never reaches the code being checked."""
-    kept = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "SYSTEMROOT", "TMPDIR")
-    env = {k: os.environ[k] for k in kept if k in os.environ}
-    return {**env, "ZAELAR_WORKSPACE": workspace, "HOME": workspace, "PYTHONDONTWRITEBYTECODE": "1"}
 
 
 def _drives_a_connector(folder: str, wid: str) -> bool:
@@ -47,7 +39,7 @@ def measure(folder: str, wid: str, actions: bool = False, criteria: bool = False
         flags = (["--actions"] if actions else []) + (["--criteria"] if criteria else [])
         cmd = [sys.executable, "-m", "widgets.check.child", wid, result] + flags
         try:
-            r = subprocess.run(cmd, cwd=_ENGINE, env=_env(tmp), capture_output=True, text=True,
+            r = subprocess.run(cmd, cwd=_ENGINE, env=host.env(tmp), capture_output=True, text=True,
                                timeout=budgets.CHILD_SECONDS)
         except subprocess.TimeoutExpired:
             return {}, f"its python did not finish in {budgets.CHILD_SECONDS} s"

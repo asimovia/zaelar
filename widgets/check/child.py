@@ -11,13 +11,10 @@ from __future__ import annotations
 
 import json
 import os
-import socket
 import sys
 import time
 
-
-def _closed(*_a, **_k):
-    raise OSError("the network is closed for this check")
+from widgets import host_child
 
 
 def _timed(fn):
@@ -117,7 +114,7 @@ def measure(wid: str, actions: bool) -> dict:
         out["actions"].append(row)
         if row.get("problem"):
             out["problems"].append(row["problem"])
-    socket.socket.connect = socket.create_connection = socket.getaddrinfo = _closed
+    host_child.close_network()
     try:
         offline, ms = _timed(lambda: _view(mod))
         out["offline"] = {"ms": ms, "dict": isinstance(offline, dict)}
@@ -158,7 +155,7 @@ def criteria(wid: str) -> dict:
     out: dict = {}
     for offline in (False, True):
         if offline:
-            socket.socket.connect = socket.create_connection = socket.getaddrinfo = _closed
+            host_child.close_network()
         for n, c in todo:
             check = c.get("check") or {}
             if bool(check.get("offline")) != offline:
@@ -170,18 +167,12 @@ def criteria(wid: str) -> dict:
     return {"criteria": out}
 
 
-def _cap_memory() -> None:
-    try:
-        import resource
-        from widgets.check import budgets
-        resource.setrlimit(resource.RLIMIT_AS, (budgets.CHILD_MEMORY_BYTES, budgets.CHILD_MEMORY_BYTES))
-    except Exception as e:  # noqa: BLE001 — a platform that cannot cap address space still has the time limit
-        sys.stderr.write(f"widget check: no memory cap on this platform ({type(e).__name__})\n")
-
-
 if __name__ == "__main__":
     from loguru import logger
     logger.remove()
-    _cap_memory()
+    from widgets import hooks
+    hooks.run_here()                                   # this child IS the widget's process: its hooks run here
+    from widgets.check import budgets
+    host_child.cap_memory(budgets.CHILD_MEMORY_BYTES)
     got = criteria(sys.argv[1]) if "--criteria" in sys.argv else measure(sys.argv[1], "--actions" in sys.argv)
     json.dump(got, open(sys.argv[2], "w", encoding="utf-8"), default=str)

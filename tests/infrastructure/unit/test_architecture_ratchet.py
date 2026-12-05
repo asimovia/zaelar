@@ -2282,3 +2282,11 @@ _TOTAL_MAX += 26   # measured
 # 2026-12-05 INI-083 R1 (the Advisor on #566) — a look-now question ends with a code: two codes join `verdict.REASONS`
 # (`turn_ended`, `never_sounded`), and `notice_ask.close_quietly` takes `why=` and `said=`, never text.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2
+
+# INI-083 B step 1b — a widget made for the user runs in ONE host process, never in the engine: the door
+# (`widgets/hooks.py`) sends its hooks there (`widgets/host.py` + `widgets/host_child.py`, the two halves of one piece),
+# the check's child runs them in itself (`hooks.run_here`), and a guard tells an import that took another road
+# (`widget` · `escaped`). A host refusal carries its declared reason, worded for him as `act_failed`'s {why}
+# (`refusal_line.said`). A declared new mechanism.
+_PACKAGE_CEILINGS["nucleo/request"] += 5
+_TOTAL_MAX += 610  # measured on main 9b9508dfd

@@ -92,6 +92,11 @@ async def said(wid: str, res: dict, *, generic_line: bool = True) -> str:
             line = t if t and not foreign(t) else ""
         except Exception:  # noqa: BLE001
             line = ""
+    if not line and str(res.get("why") or "").strip():          # a door declared WHY, as a fact: worded for him
+        from nucleo import wording
+        plain = generic(wid) if generic_line else ""
+        line = await wording.word_soon(wording.FACTS["act_failed"].format(why=str(res["why"])[:300]),
+                                       examples=(plain,) if plain else (), fallback=plain)
     if not line:
         _note(wid, res)
         line = generic(wid) if generic_line else ""
