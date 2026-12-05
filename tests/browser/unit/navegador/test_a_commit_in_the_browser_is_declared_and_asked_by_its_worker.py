@@ -189,18 +189,27 @@ def test_a_form_that_declares_neither_method_nor_address_is_read(row):
     assert not ok and reads == [PAY["label"]] and "payment.authorize" in told
 
 
-def test_a_yes_from_before_the_act_was_handed_back_answered_another_question(row):
-    """His plain yes to an EARLIER question of the task is not his yes to a payment the door hands back later."""
+def test_the_order_of_his_yes_and_the_first_try_never_asks_him_twice(row):
+    """Measured (INI-083 A40, a made-up shop): the worker asked «shall I confirm the payment?», he said «Yes», the
+    resumed worker tried the click WITHOUT citing him, the door stamped «asked now» and the next try, citing his yes,
+    was refused as older than that stamp — he was asked twice. For money only his LAST answer on the row counts: a
+    try that does not cite it moves nothing and is told to, one yes allows one payment, and a yes he followed with
+    another answer is no longer his last word."""
     from nucleo.circuit import ask_trace
     row("b-13", "Buy me the blue mug")
-    ask_trace.keep_answer({"uid": "b-13"}, "Yes")                # «shall I look for the red one too?»
-    time.sleep(0.02)
     pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
-    assert not _go({"commits": "payment.authorize"})[0]          # the door hands the payment back: now he is asked
-    assert not _go(pay)[0], "the yes he gave before that answered something else"
+    ask_trace.keep_answer({"uid": "b-13"}, "Yes")                # the worker asked first, and he said yes
+    time.sleep(0.02)
+    ok, told = _go({"commits": "payment.authorize"})             # the click without his words
+    assert not ok and "ALREADY answered «Yes»" in told and '--confirmed-by "Yes"' in told and "do NOT ask again" in told
+    assert _go(pay) == (True, ""), "the same click citing him passes: the uncited try moved nothing"
+    ok, told = _go(pay)
+    assert not ok and "ALREADY answered" not in told and "bridge ask" in told, "a second payment with that yes: asked"
     time.sleep(0.02)
     ask_trace.keep_answer({"uid": "b-13"}, "Yes")
-    assert _go(pay) == (True, "")
+    ask_trace.keep_answer({"uid": "b-13"}, "The red one, please")
+    ok, told = _go(pay)
+    assert not ok and "ALREADY answered" not in told, "a yes he followed with another answer is not his last word"
 
 
 def test_an_act_nobody_could_read_fails_closed(row):

@@ -56,12 +56,24 @@ def his_rule(cls: str) -> str:
 CONFIRMED_BY = "confirmed_by"
 
 
+def last_answer(uid: str, since: float = 0.0) -> str:
+    """HIS LAST answer on this row, as he gave it — "" when the row holds none, when the last one is his go-ahead to
+    start the task, or when he gave it before `since`. What he answered earlier answered something else."""
+    try:
+        from nucleo.circuit import ask_trace, ledger
+        rows = (ledger.store().artifact_get(uid, ask_trace.ANSWERS) or []) if uid else []
+        r = rows[-1] if rows else {}
+        return "" if r.get("start") or float(r.get("at") or 0) < since else str(r.get("text") or "")
+    except Exception as e:  # noqa: BLE001 — unread: no answer of his, he is asked
+        logger.debug(f"exit_risk: his last answer on {uid} unread ({e!r})")
+        return ""
+
+
 def his_own_words(uid: str, phrase: str, since: float = 0.0, whole: bool = False) -> bool:
     """Is `phrase` something HE said on this row — whole words in a row, accents and case aside — among what the engine
     recorded as his: the sentence that commissioned it, what he added while it ran, what he answered? The one reader
     of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance.
-    `since`: only what he said or answered after that instant (his answer to a question asked then) counts.
-    `whole`: the phrase is one of his ANSWERS entire (never his go-ahead to start the task), not a run of words."""
+    `whole`: the phrase is his LAST answer entire (`last_answer`, given at or after `since`), not a run of words."""
     try:
         import re
         from nucleo import matching
@@ -70,12 +82,12 @@ def his_own_words(uid: str, phrase: str, since: float = 0.0, whole: bool = False
         st, flat = ledger.store(), lambda t: " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
         said = flat(phrase)
         row = (st.task_get(uid) or {}) if uid and said else {}
-        his = ([] if since or whole else [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")]) + [
-            r.get("text") for slot in ((ask_trace.ANSWERS,) if whole else (task_record.SAID_SLOT, ask_trace.ANSWERS))
-            for r in (st.artifact_get(uid, slot) or [])
-            if float(r.get("at") or 0) >= since and not (whole and r.get("start"))
-        ] if row else []
-        return any(said == flat(h) if whole else f" {said} " in f" {flat(h)} " for h in his)
+        if whole:
+            return bool(row) and said == flat(last_answer(uid, since))
+        his = [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")] + [
+            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS)
+            for r in (st.artifact_get(uid, slot) or [])] if row else []
+        return any(f" {said} " in f" {flat(h)} " for h in his)
     except Exception as e:  # noqa: BLE001 — unread: not his, he is asked
         logger.debug(f"exit_risk: his words on {uid} unread ({e!r})")
         return False
