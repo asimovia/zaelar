@@ -233,7 +233,8 @@ def facts(wid: str, action: str, payload: dict) -> dict | None:
     if field and str(p.get(field) or "").strip():
         got = refs.resolve(wid, action, "", dict(p))       # a name where its id goes: the row it names
         rid = got.payload.get(field) if got.ok else p[field]
-        out["item"] = card.get("item") or refs.label_for(wid, field, rid) or refs.label_for(wid, field, p[field])
+        out["item"] = (card.get("item") or refs.label_for(wid, field, rid) or refs.label_for(wid, field, p[field])
+                       or (str(rid) if refs.ref_spec(wid, action)["open"] else ""))   # open: his words, as they are
         if not out["item"]:
             return None                                  # the thing it acts on cannot be named
         out["named"] = sp.data_confirm_item.format(item=out["item"])
