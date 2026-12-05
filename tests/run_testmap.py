@@ -7404,6 +7404,8 @@ DOMAINS: list[dict] = [
                                 "branch, a cut or a module constant; a `why=` outside the vocabulary is caught where it "
                                 "is written (disarmed: a literal outcome, an f-string cut, a free-text why → red)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_code_writes_a_sentence_into_a_rows_outcome.py"]},
+        {"id": "7.161", "title": "A look-now question ends with a code (INI-083, the Advisor's R1 on #566): `close_quietly` takes `why=` (a code of `verdict.REASONS`) and `said=` (his decision, the only fact its outcome keeps) and no positional text; no answer, the turn ended, its line never sounded and his yes/no each leave their code and no sentence",
+            "ch": UNIT, "paths": ["tests/conversation/unit/test_a_look_now_question_ends_with_a_code.py"]},
         # V2-869 §4-5 — THE RELEASE SIGNS WHAT IT CAN AND SAYS WHAT IT SKIPPED. The manifest is written over the
         # published names after the rename and must agree with the signed sums; minisign, Developer ID + notarization
         # and Authenticode run only when their secrets exist (by the agreed NAMES only), after the smoke test and

@@ -67,13 +67,15 @@ def open_resume_question(question: str, key: str) -> tuple[str, str]:
         return "", ""
 
 
-def close_quietly(ask_id: str, uid: str, why: str) -> None:
-    """A look-now question nobody answers any more: taken (a late answer does nothing) and its row ended, unsaid."""
+def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "") -> None:
+    """A look-now question nobody answers any more: taken (a late answer does nothing) and its row ended, unsaid.
+    `why` is a code of `verdict.REASONS`; `said` is the only fact the row's outcome keeps (his decision), never a
+    sentence of the core (INI-083)."""
     try:
         from nucleo import circuit
         from nucleo.request.inline_ask import take
         if take(str(ask_id or "")) and uid:
-            circuit.settle(row=uid, state="done", outcome=why)
+            circuit.settle(row=uid, state="done", why=why, outcome=str(said or ""))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"notice_ask: the look-now question did not close ({e!r})")
 
@@ -94,7 +96,7 @@ def answered(uid: str, entry: dict, text: str, choice: int | None = None) -> dic
         if said is None:
             return {"ok": False, "row": uid, "unclear": True}
         from nucleo.conversation_host import look_now
-        close_quietly(str(entry.get("ask_id") or ""), uid, f"he answered {said}")
+        close_quietly(str(entry.get("ask_id") or ""), uid, why="answered", said=said)
         look_now.look_answered(resumes, said == "yes")
         return {"ok": True, "row": uid, "answered": True}
     from nucleo.request.inline_ask import take
