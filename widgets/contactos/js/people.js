@@ -186,20 +186,22 @@ export function relationPick(c, data, act){
 export function detailPeople(box, el, data, ctx, c, redraw, act){
   const net=(data.a2a||{})[String(c.id)];   // V2-866 — his agent on the A2A network: connected / pending
   if(net==="accepted"||net==="pending") box.appendChild(el2("span","cttag ctnet ctnet-"+net,tt("a2a_"+net, null, net)));
-  detailAliases(box, c, redraw, act);
+  detailAliases(box, c, redraw, act, (data.aliasHeldBy||{})[String(c.id)]||{});
   if(Array.isArray(data.groupRows)) detailGroups(box, data, c, redraw, act);
   if(AGENT_HOLDERS.includes(kindOf(c))) detailAgents(box, c, redraw, act);
 }
 
-function detailAliases(box, c, redraw, act){
+function detailAliases(box, c, redraw, act, held){
   const sec=section(box, tt("sec_aliases", null, "Alias"));
   const tw=el2("div","cttags");
   const learned=c.aliasSources||{};
   (c.aliases||[]).forEach(a=>{
     const isL=learned[a]==="learned";
-    const t=el2("span","cttag"+(isL?" learned":""));
-    const word=el2("span",null,a+(isL?" ·a":""));
+    const h=held[a];                       // also another person's name today: shown, never removed for him
+    const t=el2("span","cttag"+(isL?" learned":"")+(h?" held":""));
+    const word=el2("span",null,(h?"⚠ ":"")+a+(isL?" ·a":""));
     if(isL) t.title=tt("alias_learned_hint", null, "Aprendido cuando elegiste entre varios");
+    if(h) t.title=tt("alias_held_hint", {name: h.name}, "También es el nombre de "+h.name+" — quítalo si no es suyo");
     // Editing it makes it HIS: the same word typed again carries no «learned» mark.
     editable(word, word, a, v=>{ const n=String(v).trim();
       if(!n) return act("set_alias",{contactId:c.id, alias:a, remove:true});
