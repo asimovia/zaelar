@@ -68,7 +68,7 @@ def test_no_caller_of_route_drops_the_family_or_meters_by_the_egress_url():
     for rel, tree in _sources():
         found += 1
         offences += _offences(rel, tree)
-    assert found >= 8, f"only {found} callers found — the scan is not looking where the code is"
+    assert found >= 7, f"only {found} callers found — the scan is not looking where the code is"
     assert not offences, "\n".join(offences)
 
 

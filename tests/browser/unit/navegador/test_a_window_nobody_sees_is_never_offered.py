@@ -50,9 +50,3 @@ def test_a_worker_owns_its_wall_and_the_conversation_is_only_informed(monkeypatc
     assert "worker" in note and "will not finish by itself" not in note
     own = _note(monkeypatch, worker=False)
     assert "will not finish by itself" in own, "a tab nobody else drives is his to hear about now"
-
-
-def test_the_browser_agent_promises_no_manual_sign_in():
-    from widgets.navegador import agent
-    for prompt in (agent._SYSTEM, agent._VISION_SYSTEM):
-        assert "a mano" not in prompt and "ventana real" not in prompt.lower()

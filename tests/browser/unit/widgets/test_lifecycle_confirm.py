@@ -48,5 +48,3 @@ def test_a_question_no_row_could_hold_is_not_asked(monkeypatch):
 def test_delete_widget_unknown_is_safe():
     res = asyncio.run(lifecycle.delete_widget("no_existe_xyz"))
     assert res["ok"] is False
-
-
