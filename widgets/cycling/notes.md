@@ -29,14 +29,14 @@
     and buffers what the widget missed. Toasts are events said once on the screen that sees them.
   - Discard is one action with `confirm` (the voice asks); on the widget it is the source's two-step overlay.
 - Known limits / phase I (V2-902): the food light needs the meals of a diet widget, through the core (it says «not
-  available yet»; the legs light runs the source's own rule since 2026-11-27); not in the catalogue (`_BUILTINS`) and «ride» still routes to Activity; the
+  available yet»; the legs light runs the source's own rule since 2026-11-27); not in the catalogue and «ride» still routes to Activity; the
   two catalogue ratchets that need a row for a new widget; no Apple Health export of a ride.
 - 2026-11-13: naming (operator): in user-facing strings and docs this is a «widget», never «app», «card» or «tarjeta»; «phone app» is the native phone application and stays.
 - 2026-11-27 V2-901 brought onto `main` (the 13-nov port had never merged), adapted to today's widget contract:
   every offered action has its end state (`done_when`, or `done_when_unreadable` with why) and is `direct` except
   `reconstruct_gaps` (several road-routing calls: a worker's); a `protocol` block (collections `rides`/`segments`,
   targets `view`/`ride`/`segment`, every handler one class); `show` confirms on the PAINTED view (`report.view`);
-  registered as a built-in (`widgets/registry.py::_BUILTINS`). The report's screen field is `screen` (was `view`),
+  a built-in (its folder under `widgets/`, `paths.shipped`). The report's screen field is `screen` (was `view`),
   so actions can be screen-scoped: what is done looking at a ride (rename, delete, rebuild gaps) or a segment
   (rename, delete, redo, recalc) is offered `on` that page, discard and the ghost's segment while recording, the
   zone and «ready to ride?» on the menu — the widgets index every turn pays for stays under its ceiling; start,

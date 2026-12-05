@@ -4,7 +4,7 @@
 # brain).
 #
 # One-directional seam: data.py imports THIS at the top; anything here that needs data.py imports it LAZILY.
-# stdlib plus the `widgets` package — `connectors` only LAZILY, as this widget is in validator's _STDLIB_EXEMPT.
+# stdlib plus the `widgets` package — `connectors` only LAZILY, declared as `engine:` in its manifest when data.py reaches it.
 #
 # By concern — `thread` (one conversation), `chats` (lists, criteria, policy), `archive`
 # (the permanent archive and the mailbox behind it); every name is re-exported here, so a patch on it governs.

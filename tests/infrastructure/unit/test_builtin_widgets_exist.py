@@ -6,9 +6,9 @@ deleted**, 2696 tests green, because none asserted that builtins existed: the on
 do so by name in routing phrases (“close the clock for me”), which are resolved against the text and not
 against the catalog.
 
-What remains when one is missing is not “one fewer widget.” `widgets/registry.py::_BUILTINS` still declares it, so
-the registry promises something that the disk does not have—and the place where this becomes visible is the catalog the
-operator sees, not a test.
+What remains when one is missing is not “one fewer widget”: the repository still versions it, so what was shipped is
+not what runs—and the place where this becomes visible is the catalog the operator sees, not a test. A shipped widget
+is its folder under the built-in root (`widgets/paths.shipped`), so the promise is the versioned manifests.
 
 The two causes that seemed obvious were ruled out by MEASUREMENT, not judgment: the complete suite does not delete it
 (`clock` survives a full run), and neither does a sandbox's lifecycle (it survives being started and stopped)—the
@@ -25,24 +25,29 @@ from pathlib import Path
 WIDGETS = Path(__file__).resolve().parents[3] / "widgets"
 
 
-def test_every_declared_builtin_is_on_disk():
-    from widgets import registry
+def _versioned() -> set[str]:
+    import subprocess
+    out = subprocess.run(["git", "ls-files", "widgets/*/manifest.json"], cwd=WIDGETS.parent, capture_output=True,
+                         text=True, check=True).stdout.split()
+    return {Path(p).parent.name for p in out if not Path(p).parent.name.startswith(("_", "."))}
 
-    missing = sorted(w for w in registry._BUILTINS if not (WIDGETS / w / "manifest.json").is_file())
+
+def test_every_versioned_builtin_is_on_disk():
+    from widgets import paths
+
+    missing = sorted(_versioned() - set(paths.shipped()))
     assert not missing, (
-        f"widgets de SISTEMA declarados en `_BUILTINS` que no están en disco: {missing}. "
-        "El registro los promete y el catálogo del operador no los va a encontrar. Si el borrado es "
-        "deliberado, sácalos también de `_BUILTINS` en el MISMO commit; si no lo es, `git checkout` los "
-        "recupera — están versionados.")
+        f"widgets de SISTEMA versionados que no están en disco: {missing}. El catálogo del operador no los va a "
+        "encontrar. Si el borrado es deliberado, va en un commit; si no lo es, `git checkout` los recupera.")
 
 
 def test_and_its_manifest_says_who_it_is():
     """The other half: a folder with an unreadable manifest or a different `id` is the same as not having it, and fails
     later and more severely—when someone requests that widget."""
-    from widgets import registry
+    from widgets import paths
 
     broken = []
-    for wid in sorted(registry._BUILTINS):
+    for wid in sorted(paths.shipped()):
         man = WIDGETS / wid / "manifest.json"
         if not man.is_file():
             continue                      # the test above already covers it; do not duplicate the failure here

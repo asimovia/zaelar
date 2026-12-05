@@ -85,8 +85,8 @@ asks for a listing ONCE on mount if the cache is stale. **No `tick`**: polling s
 answer a question nobody asked.
 
 `data.py` imports the connector — normally forbidden — because this widget IS a connector and there is no stdlib
-equivalent for a token refreshed from the credential store. It is on the curated list
-`widgets/validator.py::_STDLIB_EXEMPT`, next to `musica`, and the import is **deferred** so the catalogue does not
+equivalent for a token refreshed from the credential store. Its manifest declares
+the packages it imports (`engine:connectors`, `engine:i18n` in `uses`), like `musica`, and the import is **deferred** so the catalogue does not
 pay for `httpx` on every turn.
 
 ## Credentials

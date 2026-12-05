@@ -109,7 +109,8 @@ def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, 
 @pytest.mark.parametrize("lang", ["es", "en"])
 def test_a_new_widget_he_asked_for_is_his_sure_order(lang, monkeypatch):
     ctx, = _asked_for(NEW[lang], kind.BUILD, monkeypatch)
-    assert kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "create" and ctx["widget"]
+    assert kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "create"
+    assert ctx["kind"] == "code" and ctx["surface"] == "widget" and ctx["widget"] == ""   # its first draft names it
     assert _door(NEW[lang], ctx, monkeypatch) and not _dconf.parked()
 
 

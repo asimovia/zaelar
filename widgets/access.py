@@ -10,10 +10,13 @@
                         widgets already declare, never their files;
   · `memory.read`       what the person told the assistant, recalled by a query (`of(<id>).recall(...)`);
   · `memory.write`      notes of its own in memory, under its own slot (`background.TickCtx.remember`);
-  · `connector:<family>` the connector shelf that feeds it (what `connector_families` said).
+  · `connector:<family>` the connector shelf that feeds it (what `connector_families` said);
+  · `engine:<module>`   an engine package a SHIPPED widget's `data.py` imports (its folder is the anchor:
+                        `paths.shipped`); a generated widget imports the standard library and `widgets` only.
 
-`mail.read` and `cluster:<name>` are reserved: declared today they are refused, so a build says
-«not possible yet» instead of shipping a promise. Nothing here writes outside the widget.
+The `<data>.read` a widget may declare are the ones a shipped widget OFFERS (`"offers"` in its manifest): anything
+else — mail, a cluster — is refused, so a build says «not possible» instead of shipping a promise. Nothing here
+writes outside the widget.
 
 A widget that reads the person's data needs their yes when it is installed (`asks`, read by the worker's policy);
 one that declares hosts is held to them at `outcome.call` (`host_allowed`). A manifest with no `uses` at all was
@@ -24,7 +27,7 @@ from __future__ import annotations
 import json
 import os
 
-NET, CONNECTOR, LEGACY = "net:", "connector:", "connector_families"
+NET, CONNECTOR, ENGINE, LEGACY = "net:", "connector:", "engine:", "connector_families"
 MEMORY_READ = "memory.read"
 
 
@@ -51,12 +54,10 @@ class Refused(Exception):
 
 
 def _reads() -> dict[str, str]:
-    """The person's data a widget may declare, and the widget whose declared rows hold it."""
-    return {"contacts.read": "contactos", "agenda.read": "agenda", "messages.read": "mensajeria"}
-
-
-def _reserved(entry: str) -> bool:
-    return entry == "mail.read" or entry.startswith("cluster:")
+    """The person's data a widget may declare, and the widget whose declared rows hold it: what each shipped widget
+    `offers` in its manifest (`paths.shipped`)."""
+    from . import paths
+    return {str(o): wid for wid, man in paths.shipped().items() for o in (man.get("offers") or []) if str(o).strip()}
 
 
 def declared(man: dict | None) -> list[str]:
@@ -75,6 +76,11 @@ def hosts(man: dict | None) -> list[str]:
     return [u[len(NET):] for u in declared(man) if u.startswith(NET)]
 
 
+def engine_modules(man: dict | None) -> set[str]:
+    """The engine packages a manifest declares its `data.py` imports (`engine:<module>`)."""
+    return {u[len(ENGINE):] for u in declared(man) if u.startswith(ENGINE)}
+
+
 def personal(man: dict | None) -> list[str]:
     """The entries that read the person's own data."""
     return [u for u in declared(man) if u in _reads() or u == MEMORY_READ]
@@ -88,14 +94,14 @@ def problem(man: dict, folder: str = "") -> str | None:
         return None
     if not isinstance(uses, list) or not all(isinstance(u, str) and u.strip() for u in uses):
         return "uses is a list of strings: what the widget reaches (net:<host>, device.<sensor>, contacts.read, …)"
+    reads = _reads()
     for u in declared(man):
-        if _reserved(u):
-            return f"uses: «{u}» is reserved — not available yet, so it cannot be declared"
-        ok = (u in _reads() or u in (MEMORY_READ, "memory.write") or (u.startswith("device.") and _is_name(u[7:]))
+        ok = (u in reads or u in (MEMORY_READ, "memory.write") or (u.startswith("device.") and _is_name(u[7:]))
               or (u.startswith(CONNECTOR) and _is_name(u[len(CONNECTOR):]))
+              or (u.startswith(ENGINE) and _is_name(u[len(ENGINE):]))
               or (u.startswith(NET) and _is_host(u[len(NET):])))
         if not ok:
-            return f"uses: «{u}» is not something a widget can reach (net:<host>, device.<sensor>, {', '.join(_reads())}, memory.read, memory.write, connector:<family>)"
+            return f"uses: «{u}» is not something a widget can reach (net:<host>, device.<sensor>, {', '.join(reads)}, memory.read, memory.write, connector:<family>)"
     if folder and hosts(man):
         from . import paths
         undeclared = sorted(_named_hosts(paths.client_source(folder)) - {h.lower() for h in hosts(man)})

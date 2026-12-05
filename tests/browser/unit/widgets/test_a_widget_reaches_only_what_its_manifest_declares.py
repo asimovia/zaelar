@@ -37,14 +37,14 @@ def catalog(tmp_path, monkeypatch):
     runtime.invalidate()
 
 
-def test_uses_is_read_off_the_manifest_and_a_reserved_entry_is_refused():
+def test_uses_is_read_off_the_manifest_and_what_no_shipped_widget_offers_is_refused():
     ok = {"uses": ["net:api.example.org", "device.location", "contacts.read", "memory.write", "connector:agenda"]}
     assert access.problem(ok) is None and access.problem({}) is None
     assert access.hosts(ok) == ["api.example.org"] and access.personal(ok) == ["contacts.read"]
     assert access.families(ok) == ["agenda"] and access.families({"connector_families": ["fotos"]}) == ["fotos"]
     assert access.personal({"uses": ["memory.read", "net:x.org"]}) == ["memory.read"]
-    for bad in ("mail.read", "cluster:friends"):
-        assert "reserved" in access.problem({"uses": [bad]})
+    for bad in ("mail.read", "cluster:friends"):       # no shipped widget offers them: nothing to promise
+        assert "not something a widget can reach" in access.problem({"uses": [bad]})
     assert "not something a widget can reach" in access.problem({"uses": ["files.write"]})
     assert "list of strings" in access.problem({"uses": "contacts.read"})
 
@@ -149,3 +149,21 @@ def test_an_install_that_would_read_his_data_asks_him_first(catalog, tmp_path, m
     assert worker_policy.classify_act("widget_build", install) == worker_policy.ALLOW
     plain = _widget(tmp_path / "other" / "widget", ["net:api.example.org"])
     assert worker_policy.classify_act("widget_build", {"verb": "install", "folder": plain}) == worker_policy.ALLOW
+
+
+def test_what_a_shipped_widget_declares_grants_only_from_its_folder(tmp_path, monkeypatch):
+    """The trust anchor is the FOLDER (`paths.shipped`), never a field: a generated widget that writes `engine:`,
+    `template` or `offers` into its manifest grants itself nothing, and a new shipped widget enters by declaring them
+    — no list of ids in the engine to touch (INI-083 system 4)."""
+    import os
+    from widgets import install, paths, validator
+    shipped = os.path.join(paths.BUILTIN_ROOT, "musica")
+    assert "connectors" in validator._imports_allowed(paths.shipped()["musica"], shipped)
+    forged = {"uses": ["engine:connectors"], "template": True, "offers": ["mail.read"]}
+    assert validator._imports_allowed(forged, str(tmp_path / "widgets" / "forged")) == {"widgets"}
+    src = "def view_data(q=''):\n    import connectors\n    return {}\n"
+    assert "non-stdlib 'connectors'" in validator._scan_data_py(src, validator._imports_allowed(forged, str(tmp_path)))
+    assert "not something a widget can reach" in access.problem({"uses": ["mail.read"]})
+    monkeypatch.setattr(paths, "shipped", lambda: {"weather": {"template": True, "offers": ["forecast.read"]}})
+    assert install.templates() == [os.path.join(paths.BUILTIN_ROOT, "weather")]
+    assert access._reads() == {"forecast.read": "weather"} and access.problem({"uses": ["forecast.read"]}) is None

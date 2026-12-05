@@ -29,12 +29,12 @@ BASE = ".base"
 _OWN = ".installed"      # in a draft that already installed a cut: the widget in the catalog now is that cut
 _PREVIOUS, _STAGING = "_previous", "_staging"
 _lock = threading.Lock()                      # one install at a time: the switch is two renames
-_TEMPLATES = "clock markets map"              # shipped widgets a build starts from: the least, an API with a chart, tiles
 
 
 def templates() -> list[str]:
-    """The folders of the shipped widgets a build reads as its templates — read where they are, never written."""
-    return [os.path.join(paths.BUILTIN_ROOT, t) for t in _TEMPLATES.split()]
+    """The folders of the shipped widgets a build reads as its templates (`"template": true` in a shipped manifest) —
+    read where they are, never written."""
+    return [os.path.join(paths.BUILTIN_ROOT, w) for w, man in paths.shipped().items() if man.get("template") is True]
 
 
 def _files(folder: str):

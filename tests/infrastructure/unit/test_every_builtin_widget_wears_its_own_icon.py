@@ -42,10 +42,10 @@ def test_icons_and_letter_tiles_paint_only_the_categorical_range():
 
 
 def test_every_builtin_declares_an_icon_file_that_is_a_clean_svg():
-    from widgets import registry
+    from widgets import paths
 
     bad = []
-    for wid in sorted(registry._BUILTINS):
+    for wid in sorted(paths.shipped()):
         man = json.loads((WIDGETS / wid / "manifest.json").read_text(encoding="utf-8"))
         svg = WIDGETS / wid / "icon.svg"
         if man.get("icon") != "icon.svg" or not svg.is_file():

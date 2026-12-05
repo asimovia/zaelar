@@ -38,10 +38,11 @@ def test_neither_the_breadth_judge_nor_an_empty_sheet_speaks_for_a_widget_row(mo
         asked.append(msgs)
         return '{"enough": false, "why": "nothing was explored"}'
     monkeypatch.setattr(breadth, "_ask", _never)
-    row = lambda surface: SimpleNamespace(status="done", handoff="", sheet="r-5", considered=-1, ok=True, kept=0,
-                                          surface=surface, done_when=acceptance.done_when("my-expenses"),
-                                          task_id="5", uid="r-5", breadth="unset")
-    built, searched = row(surfaces.WIDGET), row(surfaces.VOICE)
+    end = acceptance.done_when("my-expenses")
+    row = lambda dw: SimpleNamespace(status="done", handoff="", sheet="r-5", considered=-1, ok=True, kept=0,
+                                     surface=surfaces.VOICE, done_when=dw, task_id="5", uid="r-5", breadth="unset")
+    # judged by its end state alone because that end DECLARES a receipt on the row — read off the row, any surface
+    built, searched = row(end), row({k: v for k, v in end.items() if k != spec.RECEIPT})
     assert asyncio.run(breadth.judge(built)) is None and built.breadth is None and asked == []
     assert breadth.another_round(built) == "" and breadth.delivered_nothing(built) == ""
     assert asyncio.run(breadth.judge(searched))["enough"] is False and breadth.another_round(searched)
@@ -52,7 +53,7 @@ def test_neither_the_breadth_judge_nor_an_empty_sheet_speaks_for_a_widget_row(mo
 def row(tmp_path, monkeypatch):
     """A build's row born with a handle cut from his words, its slot and its spec kept in memory."""
     slot = {confirm.WIDGET: "keep-my-expenses", "by": "order"}
-    kept = {"done_when": acceptance.done_when("keep-my-expenses"), "source": spec.PLAYBOOK, "task_id": "r-5"}
+    kept = {"done_when": acceptance.done_when("keep-my-expenses"), "replaceable": False, "task_id": "r-5"}
     monkeypatch.setattr(confirm, "started_with", lambda uid: dict(slot) if uid == "r-5" else {})
     monkeypatch.setattr(confirm, "confirmed_on_row", lambda uid, by="yes", **k: slot.update(k))
     monkeypatch.setattr(confirm, "building", lambda wid: "r-9" if wid == "being-built" else "")
@@ -74,6 +75,14 @@ def test_a_new_widget_is_named_by_its_first_draft_and_its_end_state_follows_the_
     end = acceptance.done_when("my-expenses")
     assert row.slot[confirm.WIDGET] == "my-expenses" and row.slot["by"] == "order"
     assert row.rec.done_when == end and row.spec["done_when"] == end and row.spec["target"] == "my-expenses:acceptance"
+
+
+def test_a_row_born_with_no_id_is_named_and_bound_by_its_first_draft(row):
+    row.slot[confirm.WIDGET] = ""                       # the call named no widget: nothing cut from his words
+    assert row.draft("clock")["ok"] is False              # one he has is never a new one's name
+    assert row.draft("Gastos de casa")["result"]["widget"] == "gastos-de-casa"
+    end = acceptance.done_when("gastos-de-casa")
+    assert row.slot[confirm.WIDGET] == "gastos-de-casa" and row.rec.done_when == end and row.spec["done_when"] == end
 
 
 def test_once_its_draft_is_taken_the_row_builds_that_widget_and_no_other(row):
@@ -106,8 +115,8 @@ def test_a_new_widgets_worker_is_told_to_name_it_and_one_of_his_keeps_its_id(mon
     monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
     monkeypatch.setattr(paths, "dir_for", lambda wid: "/shipped/clock" if wid == "clock" else None)
     said = lambda wid: build._build_prompt("r", "", True, playbook=playbook.WIDGET, task_context={"widget": wid})
-    new, his = said("keep-my-expenses"), said("clock")
-    assert "draft <id>" in new and "`keep-my-expenses`" in new and "draft keep-my-expenses" not in new
+    new, unnamed, his = said("keep-my-expenses"), said(""), said("clock")
+    assert "draft <id>" in new and "draft keep-my-expenses" not in new and "draft <id>" in unnamed
     assert "draft clock" in his
 
 
@@ -121,7 +130,7 @@ def test_a_change_the_door_refused_is_not_done_however_met_the_widget_he_had_is(
                             artifact_get=lambda uid, slot: receipts.get((uid, slot)))
     monkeypatch.setattr("nucleo.circuit.ledger.store", lambda: store)
     monkeypatch.setattr(confirm, "started_with", lambda uid: {confirm.WIDGET: "expenses"} if uid == "r-6" else {})
-    monkeypatch.setattr(spec, "of_task", lambda uid: {"born": 1000.0, "met_at_birth": True, "source": spec.PLAYBOOK})
+    monkeypatch.setattr(spec, "of_task", lambda uid: {"born": 1000.0, "met_at_birth": True, "replaceable": False})
     monkeypatch.setattr(spec, "bind_sheet", lambda dw, sheet: dw)
     monkeypatch.setattr(verify, "check", lambda dw, now=None: True)            # the widget he had: every criterion met
     monkeypatch.setattr(continuation, "met_at_birth", lambda rec: True)
@@ -129,16 +138,21 @@ def test_a_change_the_door_refused_is_not_done_however_met_the_widget_he_had_is(
     monkeypatch.setattr("nucleo.workers.reports.session_progress", lambda *a, **k: None)
     rec = SimpleNamespace(uid="r-6", task_id="6", sheet="", done_when=acceptance.done_when("expenses"))
     install_it = lambda: asyncio.run(worker_api_widget.run(rec, {"verb": "install", "folder": "/row/widget/expenses"}))
-    not_installed = worker_api_widget.owes_its_install(rec)
-    assert circuit.verdict_of(rec) == ("unmet", not_installed) and "expenses" in not_installed
+    not_installed = spec.receipt_owed("r-6", rec.done_when)
+    assert not_installed and circuit.verdict_of(rec) == ("unmet", not_installed)
     monkeypatch.setattr(install, "install", lambda folder, shots="": {"ok": False, "error": "FAIL — 4 accept", "report": []})
     assert install_it()["ok"] is False and circuit.verdict_of(rec) == ("unmet", not_installed)      # the door refused
     receipts[("r-6", worker_api_widget.RECEIPT_SLOT)] = {"widget": "expenses", "revision": "old", "at": 900.0}
     assert circuit.verdict_of(rec)[0] == "unmet"                                # a receipt from before the row began
     monkeypatch.setattr(install, "install", lambda folder, shots="": {"ok": True, "widget": "expenses", "revision": "0e1f"})
     assert install_it()["ok"] is True and circuit.verdict_of(rec) == ("met", "")
-    other = SimpleNamespace(uid="r-7", task_id="7", sheet="", done_when=acceptance.done_when("expenses"))
-    assert circuit.verdict_of(other) == ("unverifiable", "")                    # not a build: read as before
+    no_receipt = {k: v for k, v in acceptance.done_when("expenses").items() if k != spec.RECEIPT}
+    other = SimpleNamespace(uid="r-7", task_id="7", sheet="", done_when=no_receipt)
+    assert circuit.verdict_of(other) == ("unverifiable", "")                    # no receipt declared: read as before
+    booked = SimpleNamespace(uid="r-8", task_id="8", sheet="", done_when={**no_receipt, spec.RECEIPT: "booked"})
+    assert circuit.verdict_of(booked)[0] == "unmet"                             # ANY task whose end declares a receipt
+    receipts[("r-8", "booked")] = {"at": 2000.0}
+    assert circuit.verdict_of(booked) == ("met", "")
 
 
 def test_a_request_that_names_two_of_his_widgets_alike_changes_neither_until_the_call_names_one(monkeypatch):

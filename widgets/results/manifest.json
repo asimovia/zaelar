@@ -1,5 +1,6 @@
 {
   "id": "results",
+  "uses": ["engine:i18n", "engine:voice"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {

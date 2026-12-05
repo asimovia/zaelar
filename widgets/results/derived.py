@@ -27,8 +27,8 @@ def _counts(data: dict) -> dict:
 
 def _identity() -> dict:
     """Install + session ids for the SUMMARY tab's audit strip, served IN the payload because widget.js may not
-    fetch (V2-538, V2-601 T-10). Fail-open to {}: no identity, no strip. The engine import is why `results` is in
-    the validator's `_STDLIB_EXEMPT`."""
+    fetch (V2-538, V2-601 T-10). Fail-open to {}: no identity, no strip. The engine import is declared in `results`'s
+    manifest (`engine:<module>` in `uses`)."""
     try:
         from observability import identity as _ident
         info = _ident.session_info() or {}

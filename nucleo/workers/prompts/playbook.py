@@ -31,19 +31,26 @@ def _note(what: str, e: Exception) -> None:
     logger.debug(f"playbook: {what} unread ({type(e).__name__}: {e})")
 
 
-def builds_widget(kind: str, context: dict | None) -> str:
-    """The widget a task BUILDS, or '': a datum of its birth (`kind: code` and the `widget` it names), never its words."""
-    return str((context or {}).get("widget") or "").strip().lower() if (kind or "") == "code" else ""
+def builds_widget(kind: str, context: dict | None) -> bool:
+    """Does this task BUILD a widget? A datum of its birth (`kind: code` with a widget's surface or the widget it
+    names), never its words."""
+    from nucleo import surfaces
+    ctx = context or {}
+    return (kind or "") == "code" and bool(ctx.get("widget") or str(ctx.get("surface") or "") == surfaces.WIDGET)
+
+
+def widget_of(context: dict | None) -> str:
+    """The id of the widget a build task builds, or '' while a new one has none: its first draft names it."""
+    return str((context or {}).get("widget") or "").strip().lower()
 
 
 def declared_end(kind: str, context: dict | None) -> dict:
     """The end state a playbook DECLARES itself, or {}: a widget build ends when every acceptance criterion the
     widget carries is met (`widgets/acceptance.done_when`) — never a condition read from the request's words."""
-    wid = builds_widget(kind, context)
-    if not wid:
+    if not builds_widget(kind, context):
         return {}
     from widgets import acceptance
-    return acceptance.done_when(wid)
+    return acceptance.done_when(widget_of(context))      # a new one's id comes with its first draft, and its end with it
 
 
 def which(*, surface: str = "", mandate: dict | None = None, request: str = "", declared: str = "",

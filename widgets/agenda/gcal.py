@@ -48,7 +48,7 @@ def calendars() -> list[dict]:
 
 def svc():
     """Lazy import of the Google Calendar connector facade — `data.py` must stay stdlib-only at module scope
-    (`widgets/validator.py::_STDLIB_EXEMPT` already covers "agenda"). Returns None when the connector cannot
+    (the manifest declares `engine:<module>` for what data.py imports). Returns None when the connector cannot
     even be imported — every caller here degrades to local-only behavior when that happens."""
     try:
         from connectors.calendar import service as _s

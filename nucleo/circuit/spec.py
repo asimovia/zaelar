@@ -247,8 +247,9 @@ def _turn() -> str:
 
 
 def open(done_when, *, text: str = "", source: str = "", widget: str = "", action: str = "",
-         task_id: str = "", trace: str = "", now: float | None = None) -> dict | None:  # noqa: A001
-    """Remember one end state that is now owed. None when there is nothing readable to remember."""
+         task_id: str = "", trace: str = "", now: float | None = None, replaceable: bool = True) -> dict | None:  # noqa: A001
+    """Remember one end state that is now owed. None when there is nothing readable to remember. `replaceable=False`:
+    its writer holds it (the real call's end, a playbook's own): no inferred end nor the worker's goal replaces it."""
     from nucleo.circuit import verify as _verify
     if not _verify._clauses(done_when)[1]:
         return None
@@ -257,7 +258,8 @@ def open(done_when, *, text: str = "", source: str = "", widget: str = "", actio
     e = {"id": f"s{int(now * 1000) % 10_000_000}", "done_when": copy.deepcopy(done_when),
          "target": target_of(done_when), "text": str(text or "")[:300], "source": str(source or ""),
          "widget": str(widget or ""), "action": str(action or ""), "task_id": str(task_id or ""),
-         "trace": str(trace or _turn()), "born": now, "status": "started", "last": None, "checks": 0, "tries": 0}
+         "trace": str(trace or _turn()), "born": now, "status": "started", "last": None, "checks": 0, "tries": 0,
+         "replaceable": bool(replaceable)}
     _OPEN.append(e)
     del _OPEN[:-_MAX]
     if e["task_id"]:
@@ -388,7 +390,7 @@ def persist(task_id: str, e: dict) -> None:
             "text": e.get("text"), "born": e.get("born"), "status": e.get("status"), "last": e.get("last"),
             "checks": e.get("checks"), "tries": e.get("tries"), "unverifiable": bool(e.get("unverifiable")),
             "met_at_birth": bool(e.get("met_at_birth")), "widget": e.get("widget"), "action": e.get("action"),
-            "act": e.get("act"), "call": e.get("call"), "ref": e.get("ref")})
+            "act": e.get("act"), "call": e.get("call"), "ref": e.get("ref"), "replaceable": e.get("replaceable", True)})
     except Exception:  # noqa: BLE001
         pass
 
@@ -430,7 +432,7 @@ def born(rec, ctx: dict | None = None) -> None:
                     pass
         if dw:
             e = open(dw, text=str(getattr(rec, "goal", "") or ""), source=PLAYBOOK if own else str((ctx or {}).get("src") or "worker"),
-                     task_id=uid, trace=str(getattr(rec, "trace_id", "") or ""))
+                     task_id=uid, trace=str(getattr(rec, "trace_id", "") or ""), replaceable=not own)
             _cont.mark_met_at_birth(e, rec, ctx)
             if e:
                 _schedule(_tell_worker(rec, e))
@@ -590,7 +592,8 @@ def _sanitize(done_when: dict) -> dict | None:
         coll = str(c.get("collection") or "").strip()
         if coll and (coll in _rows.declared(wid) or coll == _acceptance.COLLECTION):   # its criteria: any widget's, built or not
             kept.append(c)
-    return {mode or "all": kept} if kept and not presence_only(kept) else None
+    held = {RECEIPT: done_when[RECEIPT]} if isinstance(done_when, dict) and done_when.get(RECEIPT) else {}
+    return {mode or "all": kept, **held} if kept and not presence_only(kept) else None
 
 
 def presence_only(done_when) -> bool:
@@ -734,10 +737,32 @@ def session_goal(tid, done_when: dict) -> str:
     return ""
 
 
+#: The key of an end state that also needs a RECEIPT on its row: the artefact slot a door writes when the act is done
+#: (an install, …). Met only when that slot was written after the row's end state was born — whatever the task.
+RECEIPT = "receipt"
+
+
+def receipt_owed(uid: str, done_when: dict | None) -> str:
+    """Why the receipt this end state declares is missing, or "": its slot on row `uid`, written after it was born."""
+    slot = str((done_when or {}).get(RECEIPT) or "") if isinstance(done_when, dict) else ""
+    if not slot:
+        return ""
+    try:
+        from nucleo.circuit import ledger
+        got = ledger.store().artifact_get(uid, slot) if uid else None
+    except Exception as e:  # noqa: BLE001 — unread: owed, the row is not done on a receipt nobody read
+        logger.debug(f"spec: the receipt {slot} of {uid} unread — {e!r}")
+        got = None
+    born = float((of_task(uid) or {}).get("born") or 0)
+    if isinstance(got, dict) and float(got.get("at") or 0) >= born:
+        return ""
+    return f"the receipt «{slot}» its end state needs was not written after this task began"
+
+
 def held_by_its_act(uid: str) -> bool:
-    """Is this row's end state the one its exit door wrote with the REAL call (`send_receipt.record_end_state`,
-    `source == "send"`)? Then it wins: neither an end inferred at birth nor the worker's declared goal replaces it."""
-    return bool(uid) and str((of_task(uid) or {}).get("source") or "") in ("send", PLAYBOOK)
+    """Does this row's end state declare itself held (`replaceable: false`: the real call's end its exit door wrote,
+    a playbook's own)? Then it wins: neither an end inferred at birth nor the worker's declared goal replaces it."""
+    return bool(uid) and (of_task(uid) or {}).get("replaceable") is False
 
 
 def _record_on_row(rec) -> None:

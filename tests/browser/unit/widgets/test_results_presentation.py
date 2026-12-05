@@ -589,14 +589,14 @@ def test_a_garbage_score_is_dropped_not_painted_as_zero():
 
 # ══ 12) it is a BUILT-IN surface, not a user-created widget ════════════════════════════════════════
 def test_the_sheet_ships_with_the_product():
-    """It was in the curated `_BUILTINS` list while its manifest declared `origin:"user"` — and the explicit
+    """It was shipped while its manifest declared `origin:"user"` — and the explicit
     manda, así que Config la listaba como «tuyo». Es la superficie con la que zaelar entrega CUALQUIER búsqueda:
     de serie. (Sigue siendo un widget full-stack a propósito: es su `data.py` + acciones declaradas lo que permite
     que un Brain Worker la rellene; una superficie nativa del frontend no tendría por dónde recibir los datos.)"""
     from widgets import registry
     man = runtime.get("results") or {}
     assert registry.origin_of(man) == "builtin"
-    assert "results" in registry._BUILTINS
+    assert registry.origin_of({"id": "results"}) == "builtin"
 
 
 # ══ 13) the DIGEST fits in the prompt without consuming the results ══════════════════════════════════════════════════

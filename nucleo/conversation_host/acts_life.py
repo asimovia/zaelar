@@ -50,14 +50,14 @@ def name_it(args: dict) -> ToolResult | None:
 
 def _widget_of(args: dict, request: str) -> tuple[str, str]:
     """(the id of the widget this build is about, the one of HIS it names or ""): one he has — named by the call or by
-    his request — else the id a new one is born with (the name the call gives it, else one cut from the request)."""
+    his request — else the name the call gives a new one, else "": its first draft names it."""
     from widgets import generator_folders as folders
     named = str(args.get("widget") or "").strip()
     his = (_named(args) if named else "") or _one_of_his(request) or ""
     target = his.split("::", 1)[0]
     if his and target == folders.safe_id(target):
         return target, his
-    return folders.safe_id(named) or folders._concise_id(request), ""
+    return folders.safe_id(named), ""
 
 
 def born_with(ctx: dict, args: dict) -> dict:
@@ -68,7 +68,7 @@ def born_with(ctx: dict, args: dict) -> dict:
     from nucleo.request import kind as _kind
     work = str((ctx.get(_kind.KEY) or {}).get("choice") or "")
     target, his = _widget_of(args, str(args.get("request") or "")) if work in (_kind.BUILD, _kind.CHANGE) else ("", "")
-    if not (target and (work == _kind.BUILD or his or confirm.building(target))):
+    if not (work == _kind.BUILD or (target and (his or confirm.building(target)))):
         return ctx
     # …and what he will look at is that widget, whatever surface the call named: a sheet's surface opens a results
     # sheet and a research brief, and the row is then judged as a search

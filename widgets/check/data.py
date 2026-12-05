@@ -33,7 +33,8 @@ def _drives_a_connector(folder: str, wid: str) -> bool:
         man = json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8"))
     except Exception:  # noqa: BLE001
         man = {}
-    return wid in validator._STDLIB_EXEMPT or (man.get("kind") or "passive") == "backed"
+    from widgets import access
+    return (paths.is_repo_source(folder) and bool(access.engine_modules(man))) or (man.get("kind") or "passive") == "backed"
 
 
 def measure(folder: str, wid: str, actions: bool = False, criteria: bool = False) -> tuple[dict, str]:

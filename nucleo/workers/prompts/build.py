@@ -33,11 +33,12 @@ def _build_prompt(request: str, context: str, trusted: bool, brief: dict | None 
         return "\n\n".join(p for p in parts if p)
     from nucleo.request import send_errand
     method = send_errand.brief_block(task_context)
-    wid = str((task_context or {}).get("widget") or "") if playbook == _playbook.WIDGET else ""
+    builds = playbook == _playbook.WIDGET
+    wid = str((task_context or {}).get("widget") or "") if builds else ""
     stable = [catalog.words("header"),
               method or _playbook.block(playbook, _playbook.done_when(playbook),
                                         results=_playbook.results_contract(brief)),
-              catalog.words("widget_named" if _his(wid) else "widget_new").format(widget=wid) if wid else "",
+              catalog.words("widget_named" if _his(wid) else "widget_new").format(widget=wid) if builds else "",
               catalog.headlines()]
     variable = [worker_language_block(), _today_block(), catalog.said_block()]
     variable.append(catalog.known_lines(request))   # what is KNOWN about this errand: per task, so not on request

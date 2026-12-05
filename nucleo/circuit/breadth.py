@@ -122,10 +122,12 @@ def delivered_nothing(rec) -> str:
 
 
 def _built(rec) -> bool:
-    """A row that BUILDS (a widget) is judged by its own end state alone — its acceptance criteria: never by a
-    target of candidates nor by rows on a sheet."""
-    from nucleo import surfaces
-    return str(getattr(rec, "surface", "") or "") == surfaces.WIDGET and bool(getattr(rec, "done_when", None))
+    """A row whose end state needs a RECEIPT on the row (`spec.RECEIPT`: a build's install, …) is judged by that end
+    state alone — never by a target of candidates nor by rows on a sheet. Read off the row's `done_when`, whatever
+    surface or kind of task it is."""
+    from nucleo.circuit import spec
+    dw = getattr(rec, "done_when", None)
+    return isinstance(dw, dict) and bool(dw.get(spec.RECEIPT))
 
 
 def short(tgt: dict, prog: dict) -> bool:

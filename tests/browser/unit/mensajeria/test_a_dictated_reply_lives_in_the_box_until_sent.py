@@ -194,7 +194,10 @@ def test_view_data_publishes_the_signature(sandbox, monkeypatch):
 def test_mensajeria_is_deliberately_exempt_from_the_stdlib_only_gate():
     """data.py:apply_action now reaches `config/connectors.py` for the signature — the SAME store the
     connect wizard already writes account credentials to, read lazily inside a function body exactly like
-    `youtube`'s own `_svc()`. `make test-widgets` enforces stdlib-only for every widget NOT in this set; this
-    pins the exemption is the deliberate one this file added, not an accidental relaxation of the gate."""
-    from widgets import validator
-    assert "mensajeria" in validator._STDLIB_EXEMPT
+    `youtube`'s own `_svc()`. `make test-widgets` enforces stdlib-only for every data.py: a shipped widget imports
+    only the engine packages its manifest declares (`engine:<module>`), and its data.py declares none."""
+    import os
+    from widgets import paths, validator
+    folder = os.path.join(paths.BUILTIN_ROOT, "mensajeria")
+    src = open(os.path.join(folder, "data.py"), encoding="utf-8").read()
+    assert validator._scan_data_py(src, validator._imports_allowed(paths.shipped()["mensajeria"], folder)) is None

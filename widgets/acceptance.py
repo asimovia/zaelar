@@ -27,6 +27,8 @@ from widgets import paths
 FILE = "acceptance.json"
 COLLECTION = "acceptance"
 MET = "met"
+#: The row slot the install door writes when it put a cut in the catalog: a build's end state needs it (`receipt`).
+RECEIPT = "installed"
 UNMET = "unmet"
 UNCHECKED = "unchecked"
 
@@ -78,7 +80,9 @@ def problem(folder: str) -> str | None:
 
 
 def done_when(widget_id: str) -> dict:
-    """The end state of building `widget_id`: it carries criteria, and none of them is anything but met."""
+    """The end state of building `widget_id`: it carries criteria, none of them is anything but met, and the install
+    door's receipt is on the row (`receipt`: what a check of the widget he already had cannot fake)."""
     wid = str(widget_id or "").strip().lower()
     return {"all": [{"widget": wid, "collection": COLLECTION, "count": {"min": 1}},
-                    {"widget": wid, "collection": COLLECTION, "where": {"status!": MET}, "expect": "absent"}]}
+                    {"widget": wid, "collection": COLLECTION, "where": {"status!": MET}, "expect": "absent"}],
+            "receipt": RECEIPT}

@@ -12,7 +12,7 @@ catalog-only entries, not connectors.
 
 Same split as `archivos` (V2-557): `view_data` serves the CACHE (the widget's own `state.json`, refreshed by
 `apply_action` or by `tick`), never touches the connector directly, and stays stdlib-only itself. The
-connector import is deferred and lives on the hand-reviewed `_STDLIB_EXEMPT` list next to `archivos`/`musica`
+connector import is deferred and is declared in its manifest (`engine:connectors` in `uses`), like `archivos`/`musica`
 — somebody's Google account sits behind an OAuth token, and there is no stdlib equivalent of that.
 
 ## Background — deliberately narrow (V2-034 asks every widget this)
