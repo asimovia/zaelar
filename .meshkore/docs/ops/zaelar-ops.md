@@ -97,7 +97,7 @@ memory's single writer.
   makes zaelar slow/silent. Reasoning belongs OFF the critical path (that is what the Brain Workers do). Changes apply on
   the next voice reconnect.
 - **Code agent (Brain Worker tier)** — `code_agent` section (`CODE_AGENT_*`): Claude Code / Codex behind the
-  `CodeAgent` interface in `nucleo/agentes/`.
+  adapters of `nucleo/workers/providers/`.
 
 **Memory** (`memory/`) is a single local SQLite file `zaelar.db` (`memory/_data/`, WAL) — sqlite-vec vector search +
 FTS5 keyword + RRF fusion + a small graph + Ebbinghaus-style forgetting. It absorbed the old file inbox as an

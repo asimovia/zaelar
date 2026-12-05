@@ -363,7 +363,6 @@ DOMAINS: list[dict] = [
             # V2-115 left this written down as its own primary open task: every link was tested in
             # isolation and the chain was not, which is what let a created widget be opened by nobody.
             "tests/agent_headless/unit/workers/test_widget_creation_chain.py",
-            "tests/agent_headless/unit/agentes/test_agentes.py",
             # el worker se ve trabajar desde el primer segundo (narración → observabilidad, nunca voz)
             "tests/agent_headless/unit/workers/test_worker_narration.py",
             # el worker puede llamar a sus puentes a la primera (intérprete real + allowlist completo)
