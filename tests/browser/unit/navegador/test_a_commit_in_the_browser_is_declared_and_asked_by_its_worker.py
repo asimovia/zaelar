@@ -145,6 +145,42 @@ def test_his_go_ahead_to_start_is_not_his_go_ahead_to_pay(row):
     assert _go(pay) == (True, "")
 
 
+def test_his_yes_to_a_payment_outlives_the_session_that_asked_and_is_spent_by_the_act_alone(row, monkeypatch):
+    """Measured (INI-083 A18, a worker frozen as the round holding his «Yes» to a 22,90 € payment began): the restart
+    asked «shall I confirm the payment?» again — nothing had been paid, and he had to say yes twice. His yes stays on
+    the row until the act of THAT payment runs: every relaunch tells the new session it stands, the door takes it
+    once, and only the act spends it — never a relaunch, and never for another payment."""
+    from nucleo.acts import errand
+    from nucleo.circuit import ask_trace, asker
+    from nucleo.cli.worker_api_resume import rebrief, standing_answer
+    from nucleo.workers import relay
+    from nucleo.workers.handoff import BRIEF_KEY
+    from nucleo.workers.session import SessionRecord
+    row("b-22", "Buy me the blue mug")
+    ask = {"uid": "b-22", "question": "Shall I confirm the payment of 22,90 €?", "answer": "Yes", "state": "answered",
+           "answered_at": time.time()}
+    asker.keep("b-22", ask)
+    ask_trace.keep_answer({"uid": "b-22"}, "Yes")
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append(context) or 7)
+
+    rec = SessionRecord(task_id="9", goal="Buy me the blue mug", kind="web", uid="b-22", status="error", ok=False)
+    rec.error_class = "stalled"
+    relay.restart_stalled(rec)                                   # the real restart of a silent session…
+    told = sent[-1][BRIEF_KEY]
+    assert "22,90" in told and "«Yes»" in told and "do NOT ask it again" in told
+    relaunched = lambda: relay.baton(rec, "context_handoff").get(BRIEF_KEY, "")   # noqa: E731 — …and any other cause
+    assert "22,90" in relaunched() and "22,90" in relaunched(), "a relaunch spends nothing: it still stands"
+    assert "22,90" in rebrief(ts.task_get("b-22"), {}), "a session resumed after its process died is told too"
+    pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
+    assert _go(pay) == (True, ""), "the restarted session repeats the act citing his yes: it is taken, unasked"
+    assert standing_answer("b-22") == "" and "22,90" not in relaunched(), "the act ran: his yes is spent"
+    ok, told = _go(pay)
+    assert not ok and "needs his yes" in told, "it never allows another payment"
+    asker.keep("b-22", {**ask, "answer": "No", "declined": True})
+    assert standing_answer("b-22") == "", "a no stands for nothing"
+
+
 def test_a_form_that_declares_neither_method_nor_address_is_read(row):
     """The commonest form of a payment sheet or a sign-up today: a `<form>` with no method and no action, sent by the
     page's script. It is not «a form sent by GET»: its button is read like any button."""

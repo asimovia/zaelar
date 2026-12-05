@@ -38,6 +38,9 @@ def baton(rec, src: str, **more) -> dict:
     provider). `more` is the one thing each cause adds (its brief)."""
     uid = str(getattr(rec, "uid", "") or "")
     from nucleo.dispatch.confirm import started_with
+    from nucleo.cli.worker_api_resume import standing_answer
+    if (still := standing_answer(uid)):      # his answer no act has used yet: the new session is told, never asks again
+        more[BRIEF_KEY] = f"{still}\n\n{more.get(BRIEF_KEY) or ''}".strip()
     kept = {k: dict(v) for k in ("mandate", "reading", "done_when") if (v := getattr(rec, k, None))}
     send = {"playbook": "message"} if str(getattr(rec, "playbook_chosen", "") or "") == "message" else {}
     return {"src": src, **started_with(uid), **kept, **send, "kind": rec.kind, "trace": rec.trace_id,

@@ -11,6 +11,30 @@ from __future__ import annotations
 from loguru import logger
 
 
+def standing_answer(uid: str) -> str:
+    """What a session that did NOT come from his answer is told when the row still holds one no act has used: the
+    question, his words, and that it is not asked again. His answer lives on the row until the act it allows runs —
+    a session that died or went silent between his yes and that act spent nothing. "" when there is none: no answered
+    question, a no, a question that held something of its own (a start, an act the engine ran on his yes), or a yes a
+    commit of the browser already used."""
+    try:
+        from nucleo.circuit import asker
+        e = asker.artefact(uid)
+        if (e.get("state") != "answered" or e.get("declined") or not str(e.get("answer") or "").strip()
+                or e.get("retained") or e.get("inline") or e.get("remote") or e.get("sign_in")):
+            return ""
+        from widgets.navegador import click_gate
+        if click_gate.spent_since(uid, float(e.get("answered_at") or 0)):
+            return ""
+        return (f"You ALREADY asked him «{str(e.get('question') or '').strip()[:600]}» and he answered "
+                f"«{str(e.get('answer') or '').strip()[:600]}». His answer stands: do NOT ask it again. If the act "
+                "it allows has not run yet, do it now, citing his words exactly as he gave them; it allows that one "
+                "act and no other.")
+    except Exception as ex:  # noqa: BLE001 — unread: nothing is claimed, the worker asks as before
+        logger.debug(f"worker_api: the row's standing answer unread ({ex!r})")
+        return ""
+
+
 def rebrief(row: dict, entry: dict) -> str:
     """The resumed session's first message, from the row and the question's artefact — never from the session."""
     title = str(row.get("title") or row.get("goal") or "").strip()[:160]
@@ -29,8 +53,8 @@ def rebrief(row: dict, entry: dict) -> str:
         lines.append("He PAUSED this task and has now told you to go on. Continue from where it was — what you produced "
                      "is on the task; anything he said to it meanwhile reaches you with your first bridge call.")
     elif str(row.get("waiting_for") or "") == "worker" or not entry:
-        lines.append("Your process stopped before finishing; nothing was asked or answered. What you produced so far "
-                     "is on the task.")
+        lines.append("Your process stopped before finishing. What you produced so far is on the task. "
+                     + (standing_answer(str(row.get("id") or "")) or "Nothing was asked or answered."))
     else:
         lines += [f"It waited for: {str(row.get('waiting_for') or 'user_answer')}.",
                   f"Your question: «{str(entry.get('question') or row.get('ask') or '').strip()[:600]}»",
