@@ -1925,6 +1925,9 @@ DOMAINS: list[dict] = [
             "tests/browser/unit/widgets/test_a_draft_becomes_a_widget_only_through_the_install_door.py",
             "tests/browser/unit/widgets/test_a_users_widget_runs_inside_its_budgets.py",
             "tests/browser/unit/widgets/test_a_widget_reaches_only_what_its_manifest_declares.py",
+            # What the stack cannot do and what it may cost are said by their owner: the `widget` family text reads
+            # the budgets off `widgets/check/budgets.py`; a cut `access.fetch` says `truncated` (INI-083).
+            "tests/browser/unit/widgets/test_a_widgets_fit_and_limits_are_said.py",
             "tests/browser/unit/widgets/test_restore_returns_the_newest_shipped_version.py",
             "tests/browser/unit/widgets/test_a_list_item_can_be_named_by_its_position.py"]},
         {"id": "4.2", "title": "Navegador (browser)", "ch": UNIT, "paths": [

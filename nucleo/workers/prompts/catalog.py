@@ -186,8 +186,17 @@ def _widget() -> str:
     from widgets.check import budgets as b
     return words("family_text.widget").format(
         contract=os.path.join(paths.BUILTIN_ROOT, "AGENTS.md"), templates=", ".join(install.templates()),
-        code_kb=b.CODE_BYTES // 1000,
-        code_files=b.CODE_FILES, view_ms=b.VIEW_MS_OFFLINE, view_kb=b.VIEW_BYTES // 1000)
+        **budgets_named(b))
+
+
+def budgets_named(b) -> dict:
+    """Every budget of `widgets/check/budgets.py` by its name in lower case, a size also in KB and MB: the text reads
+    the figures from their one source, and a budget added there is there to name."""
+    out = {k.lower(): v for k, v in vars(b).items() if k.isupper() and isinstance(v, int)}
+    for k, v in list(out.items()):
+        if k.endswith("_bytes"):
+            out[k[:-6] + "_kb"], out[k[:-6] + "_mb"] = v // 1000, v // 1_000_000
+    return out
 
 
 def full(name: str) -> str:
