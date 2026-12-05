@@ -18,7 +18,11 @@ def _schedule_auto_resume(rec, req: str, resume: dict) -> None:
         try:
             await asyncio.sleep(5.0)
             from nucleo.workers.relay import relaunch
-            relaunch(rec, "web_resume", request=req, resume=dict(resume))
+            tid = relaunch(rec, "web_resume", request=req, resume=dict(resume))
+            from voice.observer import emit
+            emit("task", "resume", role="system", text=req[:120],
+                 extra={"id": str(tid), "uid": str(getattr(rec, "uid", "") or ""), "nav_task": resume.get("nav_task", ""),
+                        "reason": "reanuda gestión web incompleta (no re-lanza de cero)"})
             logger.info(f"dispatch: AUTO-RESUME de gestión web incompleta: {req[:80]}")
         except Exception as e:  # noqa: BLE001
             logger.warning(f"dispatch: auto-resume falló: {e}")

@@ -31,7 +31,7 @@ USER_ANSWER = "user_answer"
 REPLY = "reply"   # a message really went out and the OTHER PARTY has the next word (an errand, INI-042 #26)
 
 def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, now: float | None = None,
-            quiet: bool = False, cls: str = "") -> bool:
+            quiet: bool = False, cls: str = "", deadline: float | None = None) -> bool:
     """The task WAITS, and the row says so durably (V2-851 §3): `state=waiting`, what for, since when, until when, and
     the question with its id when it waits for his answer — what a restart rehydrates instead of burying. The ask path
     calls this (`cls`: the event type of the act its question holds, which the wait's period is read for); the pulse's
@@ -48,12 +48,14 @@ def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, 
             and (not ask_id or str(row.get("ask_id") or "") == ask_id))
     since = int(row.get("waiting_since") or 0) if same and row.get("waiting_since") else int(now)
     until = int(row["deadline"]) if same and row.get("deadline") else since + round(answer_wait_s(now, cls))
+    timed = wf == USER_ANSWER or deadline is not None      # a wait with its own hour (a pause, a reset): `deadline`
+    until = int(deadline) if deadline is not None else until
     if row.get("owner"):                 # a task of the queue (INI-078): it steps aside, and the next of its lane starts
         if same:
             return True
-        return _queue_wait(uid, row, wf, since, until, ask_id, ask, quiet)
+        return _queue_wait(uid, row, wf, since, until if timed else None, ask_id, ask, quiet)
     _store().task_patch(uid, state="waiting", waiting_for=wf, waiting_since=since,
-                   **({"deadline": until} if wf == USER_ANSWER else {}),
+                   **({"deadline": until} if timed else {}),
                    **({"ask_id": ask_id} if ask_id else {}), **({"ask": ask[:600]} if ask else {}))
     if not quiet:                        # `quiet`: a caller that says the whole move itself (`worker_died`)
         _progress.changed(uid, "waiting", row)
@@ -97,11 +99,11 @@ def follows(task_id: str) -> None:
         queue.signal(uid, "progress", by="owner", **following())
 
 
-def _queue_wait(uid: str, row: dict, wf: str, since: int, until: int, ask_id: str, ask: str, quiet: bool) -> bool:
+def _queue_wait(uid: str, row: dict, wf: str, since: int, until: int | None, ask_id: str, ask: str, quiet: bool) -> bool:
     from nucleo import queue
     ok = queue.signal(uid, "wait", by="owner", waiting_for=wf, ask_id=ask_id or str(row.get("ask_id") or ""),
                       ask=(ask or str(row.get("ask") or ""))[:600],
-                      deadline=until if wf == USER_ANSWER else row.get("deadline"))
+                      deadline=until if until is not None else row.get("deadline"))
     if ok and not quiet:
         _progress.changed(uid, "waiting", row)
     if ok:
@@ -141,9 +143,7 @@ def worker_died(rec, *, now: float | None = None) -> bool:
     from nucleo import queue
     if not queue.wrote(uid, "progress", **beat):
         _store().task_patch(uid, phase=beat["phase"], attempts=beat["attempts"])
-    if (ok := waiting(uid, WORKER, now=now, quiet=True)) and not queue.wrote(
-            uid, "progress", deadline=int(now + WORKER_RESUME_AFTER_S)):
-        _store().task_patch(uid, deadline=int(now + WORKER_RESUME_AFTER_S))
+    ok = waiting(uid, WORKER, now=now, quiet=True, deadline=now + WORKER_RESUME_AFTER_S)
     _progress.changed(uid, "worker_died", row)
     return ok
 

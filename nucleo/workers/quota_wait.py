@@ -99,14 +99,9 @@ def park(goal: str, context: dict | None = None) -> float:
     if not uid or not until:
         return 0.0
     try:
-        from nucleo import queue
-        from nucleo.circuit import ledger, progress
-        row = ledger.store().task_get(uid)
-        if not row or not ledger.waiting(uid, ledger.QUOTA, quiet=True):   # nothing is spent: the task did not fail
+        from nucleo.circuit import ledger
+        if not ledger.waiting(uid, ledger.QUOTA, deadline=until + FIRE_MARGIN_S):   # nothing is spent: it did not fail
             return 0.0
-        if not queue.wrote(uid, "progress", deadline=int(until + FIRE_MARGIN_S)):
-            ledger.store().task_patch(uid, deadline=int(until + FIRE_MARGIN_S))
-        progress.changed(uid, "quota_wait", row)
         logger.info(f"quota_wait: «{str(goal or '')[:70]}» waits on row {uid} until {hour(until)}")
         return until
     except Exception as e:  # noqa: BLE001 — a failed park is the old ending, never a crash
