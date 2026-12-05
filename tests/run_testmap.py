@@ -1941,6 +1941,7 @@ DOMAINS: list[dict] = [
             "tests/browser/unit/widgets/test_a_widgets_acceptance_criteria_travel_with_it.py",
             "tests/browser/unit/widgets/test_a_draft_becomes_a_widget_only_through_the_install_door.py",
             "tests/browser/unit/widgets/test_a_users_widget_runs_inside_its_budgets.py",
+            "tests/browser/unit/widgets/test_a_widget_reaches_only_what_its_manifest_declares.py",
             "tests/browser/unit/widgets/test_restore_returns_the_newest_shipped_version.py",
             "tests/browser/unit/widgets/test_a_list_item_can_be_named_by_its_position.py"]},
         {"id": "4.2", "title": "Navegador (browser)", "ch": UNIT, "paths": [
@@ -6541,7 +6542,7 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_what_is_kept_stays_readable.py"]},
         {"id": "2.1733", "title": "A date or a time is never a phone (group A step 7): what observability keeps reads a phone by its own shape (9-15 digits, 8 with «+»), a date by its fields in range and a time by nothing — «2026-11-12 10:30» is no longer «[PHONE]:30», a small count, a decimal and a time are kept; a number said in groups (six digits or more, no ceiling: «12 34 56 78», a code by pairs, two phones in one breath) and a lone four-digit number (a year cannot be told from a PIN) are tagged, and the genome's filter, which shares the shapes, drops them; real phones, emails and full names of invented people are absent from the whole output",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_a_date_or_a_time_is_never_a_phone.py"]},
-        {"id": "2.1699", "title": "An open app says which accounts feed it (V2-887 step 3): one line per open app that declares `connector_families` — each live connector, connected or not — and the Google fact enters with any such app, never a fixed app list (Contacts open said «GOOGLE conectado: no»)",
+        {"id": "2.1699", "title": "An open app says which accounts feed it (V2-887 step 3): one line per open app that declares `uses` (`connector:<family>`) — each live connector, connected or not — and the Google fact enters with any such app, never a fixed app list (Contacts open said «GOOGLE conectado: no»)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_an_open_card_says_which_sources_feed_it.py"]},
         {"id": "2.1701", "title": "One person is one candidate (V2-887 step 6): a contact named by its handle («raquel.salinasortega», «pedrosalvador12») whose letters spell another matched contact's full name is that person — «Raquel Salinas» resolves to one; a plain one-word name stays its own",
             "ch": UNIT, "paths": ["tests/memory/unit/contacts/test_one_person_is_one_candidate.py"]},

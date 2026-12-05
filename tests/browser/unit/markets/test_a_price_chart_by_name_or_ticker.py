@@ -4,7 +4,6 @@ display a chart here». What is measured: a NAME resolves to a ticker, the move 
 the twin host, and `view_data` never touches the network."""
 from tests import voice_turn_source as _vts
 import json
-import urllib.error
 
 import pytest
 
@@ -77,17 +76,10 @@ def test_range_without_a_chart_teaches_the_first_step(fake_yahoo):
 def test_a_429_is_retried_once_on_the_twin_host(monkeypatch):
     seen = []
 
-    class _R:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def read(self): return b'{"ok": 1}'
-
-    def urlopen(req, timeout=0):
-        seen.append(req.full_url)
-        if "//query1." in req.full_url:
-            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, None)
-        return _R()
-    monkeypatch.setattr(mk.urllib.request, "urlopen", urlopen)
+    def fetch(self, url, **kw):
+        seen.append(url)
+        return {"status": 429 if "//query1." in url else 200, "headers": {}, "text": '{"ok": 1}'}
+    monkeypatch.setattr(mk._access.Access, "fetch", fetch)
     assert mk._get("https://query1.finance.yahoo.com/v8/finance/chart/AAPL") == {"ok": 1}
     assert [u.split("//")[1][:6] for u in seen] == ["query1", "query2"]
 
@@ -97,7 +89,7 @@ def test_view_data_never_touches_the_network(monkeypatch, tmp_path):
 
     def boom(*a, **k):
         raise AssertionError("view_data reached the network — it is the hot path, it serves the cache")
-    monkeypatch.setattr(mk.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(mk._access.Access, "fetch", boom)
     v = mk.view_data()
     assert v["ranges"] == ["1d", "5d", "1mo", "3mo", "6mo", "1y", "5y"] and v["symbol"] == ""
 

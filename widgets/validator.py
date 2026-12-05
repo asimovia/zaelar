@@ -186,6 +186,9 @@ def _static_rest(man: dict, d: str, wid: str) -> str | None:
     scr_bad = screen_policy.problem(man)                 # V2-792: a value, and never shared with an output channel
     if scr_bad:
         return scr_bad
+    from . import access                                 # what it reaches is declared: well-formed, its hosts named
+    if (use_bad := access.problem(man, d)):
+        return use_bad
     from . import state_decl                             # V2-884: a declared state is well-formed, or none
     if (st_bad := state_decl.problem(man)):
         return st_bad

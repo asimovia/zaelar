@@ -3,7 +3,7 @@
 Measured 2026-11-11 (local, T12/T13): Contacts open, Google Contacts connected — the prompt said «GOOGLE conectado:
 no» because the Google fact entered only with agenda/mensajeria/fotos/archivos/youtube open. The model promised an
 import, called nothing and then said «no veo la fuente de Google». Every open card whose manifest declares
-`connector_families` now carries one line: each live connector that feeds it, connected or not.
+`uses` (`connector:<family>`) now carries one line: each live connector that feeds it, connected or not.
 """
 from __future__ import annotations
 

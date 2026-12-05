@@ -2118,3 +2118,10 @@ _TOTAL_MAX += 56    # measured
 _PACKAGE_CEILINGS["widgets"] += 129
 _PACKAGE_CEILINGS["connectors"] += 1
 _TOTAL_MAX += 130    # measured
+# same mechanism, what it reaches: a widget declares it in its manifest (`uses`, which `connector_families` became)
+# and gets it through one door (`widgets/access.py`): declared rows of the person's data, declared hosts at
+# `outcome.call`, and the worker's policy asks him before an install that would read his data (`_install_asks`).
+# The network is part of the door (`Access.fetch`): the static level refuses a draft that reaches it by itself.
+_PACKAGE_CEILINGS["widgets"] += 273
+_PACKAGE_CEILINGS["nucleo/cli"] += 17
+_TOTAL_MAX += 290    # measured

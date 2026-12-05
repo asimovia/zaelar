@@ -81,7 +81,7 @@ def built_line() -> str:
 
 
 def _sources_of_open_cards(open_ids) -> str:
-    """One line per open card that declares `connector_families`: the live connectors that feed it and whether each
+    """One line per open card that declares `uses` (`connector:<family>`): the live connectors that feed it and whether each
     is connected — the same reader the app's page uses (`widgets.about._connectors`). "" when no open card has one."""
     try:
         from widgets import about, runtime
@@ -91,7 +91,7 @@ def _sources_of_open_cards(open_ids) -> str:
     lines = []
     for wid in sorted(open_ids or ()):
         try:
-            conns = about._connectors((runtime.get(wid) or {}).get("connector_families"))
+            conns = about._connectors(__import__("widgets.access", fromlist=["x"]).families(runtime.get(wid)) or None)
         except Exception as e:  # noqa: BLE001 — one unreadable card never hides the others
             __import__("loguru").logger.debug(f"catalogs: {wid}'s sources unreadable — {e!r}")
             conns = None

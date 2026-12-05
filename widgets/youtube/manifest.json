@@ -18,7 +18,7 @@
   "version": "0.1.0",
   "owner": "Zaelar",
   "licence": "SUL-1.0",
-  "connector_families": ["video"],
+  "uses": ["connector:video"],
   "title": "YouTube",
   "description": "Reproductor de YouTube REAL embebido en el canvas: reproduce el vídeo de verdad (no una captura) y se controla por voz — reproducir, pausar, subir/bajar volumen, silenciar y reiniciar.",
   "whenToUse": "A video: load+query; several: queue_search; latest: order=latest. play resumes. Song or artist: Music. SEARCH videos to choose from, his HISTORY, the CHANNELS he follows, his LISTS, his PREFERENCES, or CONNECT an account. A search paints numbered results on its HOME, never the sheet.",

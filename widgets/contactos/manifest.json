@@ -11,7 +11,7 @@
   "owner": "Zaelar",
   "created": "2026-09-01",
   "licence": "SUL-1.0",
-  "connector_families": ["contactos"],
+  "uses": ["connector:contactos"],
   "title": "Contactos",
   "description": "El directorio único del operador: personas, sitios y empresas (amigos, restaurantes, fontaneros, cafeterías…) con grupos, ciudad, favoritos y conexiones entre ellos.",
   "whenToUse": "When the user asks about his contacts or directory, his saved places, companies or professionals, his favourites («my favourite restaurant in Barcelona»), those of ONE platform («my Telegram contacts»), or wants to add, change, connect or remove one.",

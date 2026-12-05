@@ -175,11 +175,17 @@ _WIDGET_CALLS = {
 _WIDGET_FRAMEWORK = {"widgets/desktop_props.py": "the framework downloads the wallpaper image he picked"}
 
 
+def _door_fetch(n) -> bool:
+    """`access.of(<id>).fetch(url)`: the widget's door to the network is still the widget calling a service."""
+    return (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "fetch"
+            and isinstance(n.func.value, ast.Call) and isinstance(n.func.value.func, ast.Attribute) and n.func.value.func.attr == "of")
+
+
 def _widget_calls(files: dict[str, str]) -> dict[str, int]:
     out: dict[str, int] = {}
     for rel, src in files.items():
         if rel.startswith("widgets/") and not rel.startswith("widgets/_user/") and rel not in _WIDGET_FRAMEWORK:
-            n = sum(1 for node in ast.walk(ast.parse(src)) if _net_call(node))
+            n = sum(1 for node in ast.walk(ast.parse(src)) if _net_call(node) or _door_fetch(node))
             if n:
                 out[rel] = n
     return out
@@ -198,3 +204,5 @@ def test_the_widget_rail_sees_a_new_call():
     src = "import urllib.request\n\ndef f():\n    return urllib.request.urlopen('https://x')\n"
     assert _widget_calls({"widgets/w_new/data.py": src}) == {"widgets/w_new/data.py": 1}
     assert _widget_calls({"widgets/_user/w_his/data.py": src}) == {}, "his own widget fetches its own public data"
+    door = "from widgets import access\n\ndef f():\n    return access.of('w_new').fetch('https://x')\n"
+    assert _widget_calls({"widgets/w_new/data.py": door}) == {"widgets/w_new/data.py": 1}, "through its door, still a call"

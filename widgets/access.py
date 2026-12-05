@@ -1,0 +1,244 @@
+"""widgets/access.py — what a widget may REACH, declared in its manifest (`uses`) and given through one door.
+
+    "uses": ["net:api.open-meteo.com", "device.location", "contacts.read", "agenda.read", "messages.read",
+             "memory.write", "connector:agenda"]
+
+  · `net:<host>`        a host its `data.py` calls — through `of(<id>).fetch(url)`, the only network a generated
+                        widget has — or its screen loads an image from;
+  · `device.<sensor>`   a sensor it reads through `ctx.device()`;
+  · `<data>.read`       the person's contacts, agenda or messages, read through `of(<id>).rows(...)` — the rows those
+                        widgets already declare, never their files;
+  · `memory.read`       what the person told the assistant, recalled by a query (`of(<id>).recall(...)`);
+  · `memory.write`      notes of its own in memory, under its own slot (`background.TickCtx.remember`);
+  · `connector:<family>` the connector shelf that feeds it (what `connector_families` said).
+
+`mail.read` and `cluster:<name>` are reserved: declared today they are refused, so a build says
+«not possible yet» instead of shipping a promise. Nothing here writes outside the widget.
+
+A widget that reads the person's data needs their yes when it is installed (`asks`, read by the worker's policy);
+one that declares hosts is held to them at `outcome.call` (`host_allowed`). A manifest with no `uses` at all was
+made before this door: its calls are not held to a list it never wrote.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+NET, CONNECTOR, LEGACY = "net:", "connector:", "connector_families"
+MEMORY_READ = "memory.read"
+
+
+def _is_host(h: str) -> bool:
+    return bool(h) and h[0].isalnum() and h[-1].isalnum() and all(c.isalnum() or c in ".-:" for c in h) and h == h.lower()
+
+
+def _named_hosts(src: str) -> set[str]:
+    """Every host a source names after `http://` or `https://` — but the SVG and XHTML namespace, a name nobody loads."""
+    out, parts = set(), src.split("://")
+    for before, after in zip(parts, parts[1:]):
+        if before.endswith(("http", "https")):
+            end = next((i for i, c in enumerate(after) if not (c.isalnum() or c in ".-:")), len(after))
+            out.add(after[:end].lower().rstrip(".:"))
+    return out - {"", "www.w3.org"}
+
+
+def _is_name(s: str) -> bool:
+    return bool(s) and s.replace("_", "").replace("-", "").isalnum() and s == s.lower()
+
+
+class Refused(Exception):
+    """The widget asked for something its manifest does not declare."""
+
+
+def _reads() -> dict[str, str]:
+    """The person's data a widget may declare, and the widget whose declared rows hold it."""
+    return {"contacts.read": "contactos", "agenda.read": "agenda", "messages.read": "mensajeria"}
+
+
+def _reserved(entry: str) -> bool:
+    return entry == "mail.read" or entry.startswith("cluster:")
+
+
+def declared(man: dict | None) -> list[str]:
+    """The manifest's `uses`, as written; a manifest that still says `connector_families` reads as those shelves."""
+    uses = (man or {}).get("uses")
+    if isinstance(uses, list):
+        return [str(u).strip() for u in uses if isinstance(u, str) and u.strip()]
+    return [CONNECTOR + str(f).strip() for f in ((man or {}).get(LEGACY) or []) if str(f or "").strip()]
+
+
+def families(man: dict | None) -> list[str]:
+    return [u[len(CONNECTOR):] for u in declared(man) if u.startswith(CONNECTOR)]
+
+
+def hosts(man: dict | None) -> list[str]:
+    return [u[len(NET):] for u in declared(man) if u.startswith(NET)]
+
+
+def personal(man: dict | None) -> list[str]:
+    """The entries that read the person's own data."""
+    return [u for u in declared(man) if u in _reads() or u == MEMORY_READ]
+
+
+def problem(man: dict, folder: str = "") -> str | None:
+    """Why this manifest's `uses` is not well formed, or None. With a `folder` that declares hosts, every host its
+    screen names must be one of them."""
+    uses = man.get("uses")
+    if uses is None:
+        return None
+    if not isinstance(uses, list) or not all(isinstance(u, str) and u.strip() for u in uses):
+        return "uses is a list of strings: what the widget reaches (net:<host>, device.<sensor>, contacts.read, …)"
+    for u in declared(man):
+        if _reserved(u):
+            return f"uses: «{u}» is reserved — not available yet, so it cannot be declared"
+        ok = (u in _reads() or u in (MEMORY_READ, "memory.write") or (u.startswith("device.") and _is_name(u[7:]))
+              or (u.startswith(CONNECTOR) and _is_name(u[len(CONNECTOR):]))
+              or (u.startswith(NET) and _is_host(u[len(NET):])))
+        if not ok:
+            return f"uses: «{u}» is not something a widget can reach (net:<host>, device.<sensor>, {', '.join(_reads())}, memory.read, memory.write, connector:<family>)"
+    if folder and hosts(man):
+        from . import paths
+        undeclared = sorted(_named_hosts(paths.client_source(folder)) - {h.lower() for h in hosts(man)})
+        if undeclared:
+            return f"widget.js names a host its manifest does not declare: add net:{undeclared[0]} to uses"
+    return None
+
+
+def _manifest(folder: str | None) -> dict:
+    path = os.path.join(folder or "", "manifest.json")
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, ValueError) as e:       # unreadable reads as a manifest that declares nothing, and it is said
+        __import__("loguru").logger.warning(f"access: {path} could not be read ({type(e).__name__})")
+        got = None
+    return got if isinstance(got, dict) else {}
+
+
+def asks(folder: str) -> dict:
+    """What installing the draft in `folder` must ask the person first, or {}: the data of theirs it would read
+    that the widget installed now does not, and the hosts it calls."""
+    from . import paths
+    draft = _manifest(folder)
+    wid = os.path.basename(os.path.abspath(folder))
+    new = [u for u in personal(draft) if u not in personal(_manifest(paths.dir_for(wid)))]
+    return {"widget": wid, "reads": new, "hosts": hosts(draft)} if new else {}
+
+
+def host_allowed(wid: str, provider: str) -> bool:
+    """May `wid` call this provider? Always, unless its manifest declares `uses`: then only a declared host. The
+    provider is named `<anything>:<host>` or the bare host."""
+    from . import paths
+    man = _manifest(paths.dir_for(wid))
+    if "uses" not in man:
+        return True
+    allowed = {h.lower() for h in hosts(man)}
+    said = str(provider or "").lower()
+    return said in allowed or said.split(":", 1)[-1] in allowed
+
+
+class Access:
+    """What ONE widget declared, and nothing else."""
+
+    def __init__(self, wid: str, uses: list[str]):
+        self.widget_id, self.uses = wid, tuple(uses)
+
+    def rows(self, use: str, collection: str, where: dict | None = None) -> list[dict]:
+        """The rows of the person's data this widget declared (`contacts.read`, `agenda.read`, `messages.read`),
+        from a collection the widget that holds them declares; `where` in the rows grammar."""
+        if use not in _reads() or use not in self.uses:
+            raise Refused(f"widget '{self.widget_id}' does not declare «{use}» in its manifest's uses")
+        from . import rows as _rows
+        holder = _reads()[use]
+        if collection not in _rows.declared(holder):
+            raise Refused(f"«{holder}» declares no collection «{collection}»: {', '.join(_rows.declared(holder))}")
+        return [dict(r) for r in _rows.select(holder, collection, where)]
+
+    def recall(self, query: str, k: int = 8) -> list[str]:
+        """What the person told the assistant that answers `query` — their facts in memory, as text lines. For a
+        widget that declared `memory.read`. Nothing is invented: no match is an empty list."""
+        if MEMORY_READ not in self.uses:
+            raise Refused(f"widget '{self.widget_id}' does not declare «{MEMORY_READ}» in its manifest's uses")
+        from memory import api as _memory
+        got = _memory.recall(str(query or ""), k=max(1, min(int(k), 20)), where="memory", embed_budget_ms=1500.0)
+        return [str(x.get("text") or "") for x in got.get("lines", []) if x.get("text")]
+
+
+    def fetch(self, url: str, *, method: str = "GET", headers: dict | None = None, body: bytes | str | None = None,
+              timeout: float = 6.0) -> dict:
+        """The widget's ONE way to the network: `url` on a host it declared (`net:<host>`), redirects included.
+        Answers {"status", "text", "headers"}; an HTTP error is an answer with its status, an unreachable host raises.
+        It goes through `connectors/outcome.call`, so it is reported, counted and ended like every call of a widget."""
+        import urllib.error
+        import urllib.parse
+        import urllib.request
+        from connectors import outcome
+        from .check import budgets as B
+        allowed = {h.lower() for h in self.uses_hosts()}
+
+        def host_of(u: str) -> str:
+            parts = urllib.parse.urlsplit(u)
+            host = parts.netloc.lower()
+            if parts.scheme not in ("https", "http") or host not in allowed:
+                raise Refused(f"widget '{self.widget_id}' does not declare «{NET}{host or u}» in its manifest's uses")
+            return host
+
+        class _Declared(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                host_of(newurl)
+                return super().redirect_request(req, fp, code, msg, hdrs, newurl)
+
+        host = host_of(url)
+        data = body.encode("utf-8") if isinstance(body, str) else body
+        req = urllib.request.Request(url, data=data, method=str(method or "GET").upper(), headers=dict(headers or {}))
+
+        def go() -> dict:
+            try:
+                with urllib.request.build_opener(_Declared).open(req, timeout=min(float(timeout), B.CALL_SECONDS)) as r:
+                    return {"status": r.status, "headers": dict(r.headers), "text": r.read(B.FETCH_BYTES).decode("utf-8", "replace")}
+            except urllib.error.HTTPError as e:
+                return {"status": e.code, "headers": dict(e.headers or {}), "text": e.read(B.FETCH_BYTES).decode("utf-8", "replace")}
+        return outcome.call(f"{self.widget_id}:{host}", "fetch", go, refused=lambda got: got["status"] >= 400)
+
+    def uses_hosts(self) -> list[str]:
+        return [u[len(NET):] for u in self.uses if u.startswith(NET)]
+
+
+def direct_network(source: str) -> str:
+    """The module a `data.py` brings to reach the network by itself, or '': a generated widget's network is `fetch`.
+    `urllib.parse` builds a URL and reaches nothing, so it stays. A process started from `os` is the same way out."""
+    import ast
+    tree = ast.parse(source)
+    names = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
+    names += [f"{n.module}.{a.name}" if n.module == "urllib" else str(n.module or "")
+              for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names]
+    closed = set("urllib http socket ssl ftplib smtplib poplib imaplib telnetlib xmlrpc asyncio subprocess importlib "
+                 "ctypes requests httpx aiohttp websockets".split())
+    for name in names:
+        if name.split(".")[0] in closed and not name.startswith("urllib.parse"):
+            return name
+    def starts(name: str) -> bool:
+        return name in ("system", "popen", "fork", "forkpty") or name.startswith(("exec", "spawn", "posix_spawn"))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in ("os", "posix") and starts(n.attr):
+            return f"os.{n.attr}"
+        if isinstance(n, ast.ImportFrom) and n.module in ("os", "posix"):
+            for a in n.names:
+                if starts(a.name) or a.name == "*":
+                    return f"os.{a.name}"
+        if isinstance(n, ast.Import) and any(a.name == "posix" for a in n.names):
+            return "posix"
+    called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    return "__import__" if "__import__" in called else ""
+
+
+def of(wid: str) -> Access:
+    """The door for widget `wid`, from its own `data.py`. Inside a hook, only the widget that is running."""
+    from . import budget, paths
+    wid = str(wid or "").split("::", 1)[0]
+    running = budget.running_widget()
+    if running and running != wid:
+        raise Refused(f"widget '{running}' asked for the access of '{wid}'")
+    return Access(wid, declared(_manifest(paths.dir_for(wid))))

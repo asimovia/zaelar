@@ -56,7 +56,7 @@ _CRITERIA = [
 def _write(folder, criteria):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "manifest.json").write_text(json.dumps({
-        "id": "zzaccept", "title": "Accept zz", "keywords": ["accept zz"], "screens": "shared",
+        "id": "zzaccept", "title": "Accept zz", "keywords": ["accept zz"], "screens": "shared", "uses": [],
         "state": {"order": {"items": "items"}, "report": {"shown": {"type": "text:10", "follows": "items", "rest": "0"}}},
         "actions": {"add": {"desc": "add a note", "payload": {"text": "milk"}, "direct": True,
                             "done_when": {"widget": "zzaccept", "field": "count", "expect": "present"}}},

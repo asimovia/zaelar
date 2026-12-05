@@ -160,7 +160,7 @@ def test_every_screen_the_card_reports_is_reached_or_only_from_the_card(wid, man
 
 def _sample() -> dict:
     """A generated-style card: two handlers to go, one to edit, one internal."""
-    return {"id": "notes", "connector_families": [],
+    return {"id": "notes", "uses": [],
             "state": {"order": {"view": "view"}, "report": {"screen": {"type": "enum:list|note", "follows": "view"}}},
             "actions": {"show": {"direct": True, "view": True}, "open": {"direct": True, "view": True},
                         "star": {"direct": True}, "sync": {"internal": True}},
