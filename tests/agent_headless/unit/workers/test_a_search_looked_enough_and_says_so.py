@@ -179,7 +179,7 @@ def test_a_short_sweep_judged_not_enough_runs_another_round_of_the_same_errand(w
     verdict = circuit.close(rec, relay_cap=3)
     assert verdict == "started" and len(sent) == 1
     req, ctx = sent[0]
-    assert "[ARNÉS]" in req and "coches.net" in req and "AutoScout24 España" in req and "15" in req
+    assert "[HARNESS]" in req and "coches.net" in req and "AutoScout24 España" in req and "15" in req
     assert ctx["task_uid"] == "s-cars" and ctx["sheet"] == "s-cars" and ctx["resume"] == {"brief_task": "s-cars"}
     # the ONE question carried the brief, the progress and the sources used, and asked about more sources
     q = json.loads(asked[0][1]["content"])

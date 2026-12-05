@@ -158,13 +158,13 @@ def test_a_relay_continues_the_SAME_task(fresh_db):
     first.status = "relevada"
     T.closed(first)
     # …the relay: a brand-new record, a brand-new session id, carrying the commission's uid (relay.py).
-    relayed = _rec(task_id="2", goal="búscame piso en Gràcia\n\n[ARNÉS] esto quedó sin cumplir…")
+    relayed = _rec(task_id="2", goal="búscame piso en Gràcia\n\n[HARNESS] esto quedó sin cumplir…")
     uid2 = T.opened(relayed, {"src": "context_handoff", "task_uid": first.uid})
     assert uid2 == first.uid
     assert len(ts.tasks_where(states=ts.LIVE_STATES + ts.DONE_STATES, visible_only=False)) == 1
     row = ts.task_get(uid2)
     assert row["title"] == "piso en Gràcia"                    # the ORIGINAL name, not the relay's brief
-    assert "[ARNÉS]" not in row["goal"]                        # nor its rewritten goal
+    assert "[HARNESS]" not in row["goal"]                        # nor its rewritten goal
     assert row["visible"] is True                              # …and it does not turn internal on the way
 
 

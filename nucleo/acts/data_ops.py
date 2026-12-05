@@ -246,7 +246,7 @@ def _write_ending(_row: str, wid: str, action_name: str, res, _spec_entry, _atte
         # V2-850 — the spec closes WITH the row: left open, a refused send's check waited out its grace over a
         # message that was never queued.
         _circuit.settle(_spec_entry, row=_row, verdict="unmet",
-                        outcome=str(res.get("message") or res.get("error") or "")[:200])
+                        outcome=str(res.get("message") or res.get("error") or ""))
     elif _spec_entry is None:
         from nucleo.circuit import spec as _spec
         from widgets import effects as _fx
@@ -254,15 +254,14 @@ def _write_ending(_row: str, wid: str, action_name: str, res, _spec_entry, _atte
         _door = _spec.door_only(_spec.template_of(wid, action_name))   # a read whose answer is the product: it answered
         # D3 — an act is never «It is done.» unchecked (`undeclared`): with no end state to read (none declared, or one
         # its payload could not render) it is `unverifiable`, said as done-but-unconfirmed.
-        _circuit.settle(row=_row, verdict="met" if _door else "unverifiable",
-                        outcome=_why or ("" if _door else "no end state could be read for this act"))
+        _circuit.settle(row=_row, verdict="met" if _door else "unverifiable", outcome=_why,   # the manifest's own reason
+                        why="" if _door or _why else "no_end_state")
     elif _attested is None and _spec_entry.get("awaiting"):
         return                          # V2-884 A6: the app has not confirmed it yet — the circuit's pulse settles it
     elif _attested is not False:
         _circuit.settle(_spec_entry, row=_row, verdict=_circuit.verdict.from_attest(_attested).name)
     elif _spec_entry is not None and _unchanged(_spec_entry):   # a replay, not a failure: the circuit leaves it
-        _circuit.settle(_spec_entry, row=_row, verdict="unverifiable",
-                        outcome="sin cambio visible: la app ya estaba así")
+        _circuit.settle(_spec_entry, row=_row, verdict="unverifiable", why="no_visible_change")
     # False: the widget may still be catching up — the circuit's pulse settles it.
 
 

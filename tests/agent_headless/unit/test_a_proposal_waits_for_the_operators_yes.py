@@ -35,7 +35,7 @@ class _Ledger:
         r.update(fields)
         return dict(r)
 
-    def close(self, eid, outcome="closed", why=""):
+    def close(self, eid, outcome="closed", said="", *, why="", by="owner"):
         self.closed.append(eid)
         self.rows[eid]["outcome"] = outcome
         return dict(self.rows[eid])

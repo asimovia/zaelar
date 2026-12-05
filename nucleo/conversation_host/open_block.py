@@ -87,12 +87,34 @@ def ended(row: dict, now: float) -> str:
                                   f"ended {row.get('state')} ({_age(row.get('finished_at'), now)})", did(row)] if b)
 
 
+def _cut(text: str, n: int) -> str:
+    return text if len(text) <= n else f"{text[:n]}…+{len(text) - n}"
+
+
+def not_done(row: dict) -> str:
+    """What an ended task did NOT get done, read off its kept ending (`circuit.ENDING`): who ended it, why (its code's
+    one line, `verdict.REASONS`) and each clause of its end state that does not hold, with what was observed. A done
+    row that kept a reason says only why. "" when it keeps none (a row from before the slot: its outcome speaks)."""
+    from nucleo import circuit
+    from nucleo.circuit import verdict, verify
+    end = circuit.ending_of(str(row.get("id") or ""))
+    why = verdict.REASONS.get(str(end.get("why") or ""), "")
+    v = verdict.of(end.get("verdict"))
+    if not end or (v is verdict.MET if v is not None else end.get("state") == "done"):
+        return f"why: {why}" if why else ""
+    head = "; ".join(x for x in (", ".join(f"{k} {end[k]}" for k in ("verdict", "by") if end.get(k)), why) if x)
+    said = verify.said(end.get("clauses") or [])
+    return f"NOT DONE ({head})" + (": " + "; ".join(said) if said else "")
+
+
 def did(row: dict) -> str:
-    """What an ended task did: its title and, unless it failed, its result — the part OPEN and TIMELINE share."""
+    """What an ended task did — its title, its result as its writer said it (never a failed row's raw reason) and, failed
+    ones too, what it did NOT get done (`not_done`): the part OPEN and TIMELINE share. A long result is cut here, where
+    it is read, saying so."""
     bits = [" ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
     if row.get("state") != "failed" and (out := " ".join(str(row.get("outcome") or "").split())):
-        bits.append(f"«{out[:160]}»")
-    return " · ".join(b for b in [*bits, _installed(row)] if b)
+        bits.append(f"«{_cut(out, 240)}»")
+    return " · ".join(b for b in [*bits, not_done(row), _installed(row)] if b)
 
 
 def _other_questions(numbered: set) -> list[str]:

@@ -151,7 +151,7 @@ def _session_of(uid: str) -> str:
 
 
 def _stop(args: dict) -> ToolResult:
-    from nucleo import dispatch, queue
+    from nucleo import dispatch
     from nucleo.conversation_host import routing
     which = str(args.get("task") or "").strip()
     if not which:
@@ -160,7 +160,7 @@ def _stop(args: dict) -> ToolResult:
     if row is None and which.lower() not in ("all", "*"):
         return _not_open(which)
     if row is not None and not (key := _session_of(str(row["id"]))):   # nothing runs it: it leaves the queue now
-        ok = queue.signal(str(row["id"]), "cancelled", by="him", outcome="stopped by him")
+        ok = __import__("nucleo.dispatch.control", fromlist=["x"]).cancel_row(str(row["id"])) == "cancelled"
         return ToolResult("ok" if ok else "failed", {"stopped": [f"#{row['num']}"]} if ok else {"reason": "refused"})
     tids = dispatch.cancel_soon(key if row is not None else which)
     __import__("nucleo.request.stop_row", fromlist=["x"]).stopped_by_his_turn(tids, words=routing.said())
@@ -275,11 +275,11 @@ def _say_one(which: str, args: dict) -> ToolResult:
 def _reopen_it(row: dict, words: str) -> ToolResult:
     """His words to a task archived a moment ago bring the SAME task back with what it kept (`circuit.reopen.on_words`):
     a worker's errand is relaunched on its row. A message that went, or one dropped, is not brought back."""
-    tag = f"#{row['num']}"
+    from nucleo.circuit import ending, reopen
+    tag, kept = f"#{row['num']}", ending.of(str(row.get("id") or ""))
     if row.get("owner") != "worker":
         return ToolResult("failed", {"reason": "archived", "task": tag, "ended": row.get("state"),
-                                     "outcome": str(row.get("outcome") or "")[:200]})
-    from nucleo.circuit import reopen
+                                     "outcome": str(row.get("outcome") or ""), **({"ending": kept} if kept else {})})
     tid = reopen.on_words(row, words)
     return ToolResult("ok" if tid else "failed", {"task": tag, "reopened": bool(tid), "title": row.get("title"),
                                                   "says": COVER}     # his words handed over: the cover answers

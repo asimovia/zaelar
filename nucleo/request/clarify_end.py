@@ -28,7 +28,7 @@ def close(task_id: str, ask_id: str, reason: str, emit=None, waited_s: float | N
         from nucleo.dispatch import control
         if not asker.row_waits(str(task_id), str(ask_id)):
             return False
-        control.cancel_row(str(task_id), outcome=f"the clarification closed: {reason}")
+        control.cancel_row(str(task_id), why="clarify_closed", by="pulse", outcome=str(reason))
         if emit is None:
             from voice.observer import emit
         emit("task", "🧹 clarification closed with its conversation", role="system", text=reason, extra={"kind_diag": EV, "task_id": str(task_id), "ask_id": str(ask_id), "reason": reason,   # expired: the pulse runs no turn, the close sits under the turn that asked

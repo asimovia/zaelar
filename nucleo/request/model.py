@@ -35,6 +35,9 @@ import time
 from loguru import logger
 
 KIND = "inline"
+#: The act a request row was opened by (`{"widget", "action"}`), kept beside the row — never in its `outcome`, which is
+#: its result as said (INI-083 finding 4).
+ACT = "act"
 
 _TURN: contextvars.ContextVar = contextvars.ContextVar("zaelar_request_turn", default=None)
 _SEQ = itertools.count(1)
@@ -98,11 +101,28 @@ def opened(widget: str, action: str, *, text: str = "") -> str:
                       "state": "running", "visible": True, "origin": turn.get("origin") or "voz",
                       "surface": surface or str(widget).split("::", 1)[0],
                       "sheet": str(widget) if "::" in str(widget) else "", "trace_id": turn.get("trace") or "",
-                      "parent_id": turn.get("parent") or "", "outcome": f"{widget}:{action}",
-                      "created_at": now, "started_at": now})
+                      "parent_id": turn.get("parent") or "", "created_at": now, "started_at": now})
+        kept_act(uid, widget, action)
     except Exception as e:  # noqa: BLE001 — a request that could not be recorded still runs
         logger.debug(f"request_row: could not open ({e})")
         return ""
     turn["uid"] = uid
     return uid
 
+
+
+def kept_act(uid: str, widget: str, action: str) -> None:
+    """The act this row is about, in its own slot (`ACT`)."""
+    from nucleo.circuit import ledger as _tasks
+    _tasks.store().artifact_put(uid, ACT, {"widget": str(widget), "action": str(action)})
+
+
+def act_of(uid: str) -> tuple[str, str]:
+    """(widget, action) the row was opened by, or ("", "")."""
+    try:
+        from nucleo.circuit import ledger as _tasks
+        got = _tasks.store().artifact_get(str(uid or ""), ACT) or {}
+        return str(got.get("widget") or ""), str(got.get("action") or "")
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"request_row: act unread ({e!r})")
+        return "", ""

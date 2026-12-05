@@ -277,8 +277,7 @@ def claim(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
         return True
     incumbent = for_thread(platform, chat_id)
     if incumbent and str(incumbent.get("id") or "") != str(errand_id):
-        close(incumbent["id"], "closed",
-              "lo reemplaza un encargo nuevo del operador sobre la misma conversación")
+        close(incumbent["id"], "closed", why="replaced")
         _tell(f"A new errand with the same person replaces the previous one, which is now closed: "
               f"«{str(incumbent.get('objective') or '')[:90]}».", incumbent)
     return bind(platform, chat_id, errand_id, contact_id)
@@ -352,7 +351,7 @@ def update(errand_id: str, **fields) -> dict | None:
     if not row:
         return None
     if str(fields.get("state") or "") in DONE:
-        return close(errand_id, str(fields["state"]), str(fields.get("outcome") or ""))
+        return close(errand_id, str(fields["state"]), said=str(fields.get("outcome") or ""))
     for k, v in fields.items():
         if k in ("state", "title", "objective", "kind", "last_inbound", "wake_count", "unknowns",
                  "done_when", "mandate", "deadline", "expires_at", "outcome"):
@@ -374,8 +373,11 @@ def note_wake(errand_id: str, last_inbound: str = "") -> dict | None:
     return row
 
 
-def close(errand_id: str, outcome: str = "closed", why: str = "", now: float | None = None) -> dict | None:
-    """End an errand. Its conversations stop WAKING it and keep REMEMBERING it (V2-705).
+def close(errand_id: str, outcome: str = "closed", said: str = "", now: float | None = None, *, why: str = "",
+          by: str = "owner") -> dict | None:
+    """End an errand. Its conversations stop WAKING it and keep REMEMBERING it (V2-705). `outcome` is the errand's
+    ending (`closed|abandoned|blocked`), `why` a code of `verdict.REASONS`, `said` the fact its writer had; the queue
+    row ends through `circuit.settle`, like every row.
 
     ⚠️ This used to delete the binding, so that «a message six weeks later, about something else entirely»
     could not wake something that is over. That danger is real and is still closed — by `for_thread`, which
@@ -396,9 +398,10 @@ def close(errand_id: str, outcome: str = "closed", why: str = "", now: float | N
     now = time.time() if now is None else now
     row["state"] = outcome if outcome in DONE else "closed"
     row["closed_at"] = int(now)
-    row["outcome"] = (why or "")[:200]
+    row["outcome"] = str(said or "")
     _save(row)                           # its own state first, while the row still takes signals
-    _queue().signal(row["id"], _ENDS[row["state"]], by="owner", outcome=row["outcome"] or row["state"])
+    from nucleo import circuit
+    circuit.settle(row=str(row["id"]), state=_ENDS[row["state"]], why=why, by=by, outcome=row["outcome"])
     _changed()
     # An errand that arranged NOTHING leaves its conversation on the way out, exactly as it always did —
     # there is no commitment for the thread to remember, so keeping the row would only make a ghost that
@@ -430,7 +433,7 @@ def reopen(errand_id: str, why: str = "", now: float | None = None) -> dict | No
     if not (q.signal(errand_id, "reopen", by="owner", lives_until=lives)
             and q.signal(errand_id, "wait", by="owner", waiting_for=_REPLY)):
         return row
-    out = {**row, "state": "negotiating", "outcome": (why or "reabierto: la conversación sigue")[:200],
+    out = {**row, "state": "negotiating", "outcome": str(why or ""),
            "deadline": int(max(int(row.get("deadline") or 0), now + DEFAULT_WINDOW_S)), "expires_at": lives,
            "closed_at": 0}
     _save(out)

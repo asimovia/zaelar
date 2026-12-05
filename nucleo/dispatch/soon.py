@@ -93,7 +93,7 @@ def cancel_soon(which: str) -> list[str]:
 
 def _ends_row(control, uid: str, why: str) -> bool:
     try:
-        return control.cancel_row(uid, outcome=why or "stopped by his word") == "cancelled"
+        return control.cancel_row(uid, outcome=why) == "cancelled"
     except Exception as e:  # noqa: BLE001 — no row to end: the caller stops the session itself
         return bool(logger.debug(f"cancel_soon: row {uid} not ended by its door — {e!r}"))
 

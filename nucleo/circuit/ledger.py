@@ -166,7 +166,7 @@ def first_rung_delivered(uid: str, n: int = 0) -> None:
     """The turn's fast pass delivered: the errand is over at its first rung, no worker, off the board."""
     uid = str(uid or "").strip()
     if uid and str((_ts.task_get(uid) or {}).get("state") or "") == STARTING:
-        _settle(row=uid, state="done", outcome=f"delivered in the turn ({n})")
+        _settle(row=uid, state="done", why="delivered_in_turn", outcome=str(n))
 
 
 def opened(rec, ctx: dict | None = None) -> str:
@@ -186,7 +186,7 @@ def opened(rec, ctx: dict | None = None) -> str:
     now = int(time.time())
     if inherited and _ts.task_get(inherited):
         # Continuation: the name, the goal and the origin are the ORIGINAL commission's and must not be
-        # overwritten by the relay's rewritten brief (which carries «[ARNÉS] esto quedó sin cumplir…»).
+        # overwritten by the relay's rewritten brief (which carries «[HARNESS] This was left NOT done…»).
         _sh = str(getattr(rec, "sheet", "") or "")      # V2-797: a continuation never blanks the row's sheet
         _tr = _trace_of(rec, ctx, before := _ts.task_get(inherited))
         _kind = str(getattr(rec, "kind", "") or "generic")
@@ -319,7 +319,7 @@ def ended_early(rec, *, state: str, outcome: str = "") -> None:
     uid = str(getattr(rec, "uid", "") or "")
     if not uid or _ts.task_get(uid) is None:
         return
-    _settle(row=uid, state=state, outcome=(outcome or str(getattr(rec, "result_summary", "") or ""))[:400])
+    _settle(row=uid, state=state, outcome=outcome or str(getattr(rec, "result_summary", "") or ""))
 
 
 #: A worker commission's durable id: `<boot_id>-<seq>` (see `task_uid`). Lists, errands and scheduled jobs
@@ -430,7 +430,7 @@ def closed(rec, *, outcome: str = "") -> None:
         _ts.task_patch(uid, state="waiting" if state == "waiting" else "pending" if state == "pending" else "running")
         _progress.changed(uid, "closed", before)
         return
-    said = (outcome or str(getattr(rec, "result_summary", "") or ""))[:400]
+    said = outcome or str(getattr(rec, "result_summary", "") or "")
     kept_result(rec)                     # BEFORE the ending: a task of the queue leaves a pill naming its artifacts
     _settle(row=uid, state=state, outcome=said, extra={
         "error_class": str(getattr(rec, "error_class", "") or "") if state == "failed" else "",

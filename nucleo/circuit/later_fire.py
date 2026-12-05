@@ -60,7 +60,7 @@ async def fire(uid: str, now: float | None = None) -> dict:
     row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}
     retained = art.get("retained") or {}
     if not retained.get("action"):
-        circuit.settle(row=uid, state="failed", outcome="it held no act")
+        circuit.settle(row=uid, state="failed", why="no_act_held")
         return {"ok": False, "error": "no act"}
     late = now - float(art.get("at") or row.get("due_at") or now)
     if late > _l.LATE_S:
@@ -70,14 +70,14 @@ async def fire(uid: str, now: float | None = None) -> dict:
              _l.SLOT: {"approved": art.get("approved"), "payload": retained.get("payload")}}
     res = await _run_retained(entry, record(uid))
     if isinstance(res, dict) and res.get("outcome") == "already":     # nothing left to do: it already is so
-        circuit.settle(row=uid, state="done", outcome=str(row.get("title") or "")[:200])
+        circuit.settle(row=uid, state="done", outcome=str(row.get("title") or ""))
         return res
     if isinstance(res, dict) and res.get("outcome") == "asked_again":
         _push(uid, str(row.get("title") or ""))             # the recount asked on the row: ONE question, said
         return res
     if isinstance(res, dict) and res.get("ok"):
         if not entry.get("followed"):                       # a send is followed to its receipt, which ends the row
-            circuit.settle(row=uid, state="done", outcome=str(row.get("title") or "")[:200])
+            circuit.settle(row=uid, state="done", outcome=str(row.get("title") or ""))
         _l._event("✅ a scheduled task ran", str(row.get("title") or ""), uid)
         return res
     why = str((res or {}).get("message") or (res or {}).get("error") or "it did not run")   # his words first
@@ -126,7 +126,7 @@ def job_moved(entry: dict) -> None:
     uid = key.split(":", 1)[1]
     if str((_ts().task_get(uid) or {}).get("state") or "") == "waiting":
         from nucleo import circuit
-        circuit.settle(row=uid, state="cancelled", outcome="cancelled")
+        circuit.settle(row=uid, state="cancelled", why="withdrawn")
 
 
 def on_ended(ev: dict) -> None:

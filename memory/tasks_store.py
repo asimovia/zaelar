@@ -323,7 +323,7 @@ def queue_archive(task_id: str, state: str, outcome: str = "") -> None:
         return
     try:
         _db_mod.get_db().execute("UPDATE tasks SET state=?, outcome=?, finished_at=? WHERE id=?",
-                                 (state, str(outcome or "")[:600], int(time.time()), tid))
+                                 (state, str(outcome or ""), int(time.time()), tid))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"tasks_store: queue row {tid} not archived ({e!r})")
 

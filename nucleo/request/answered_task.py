@@ -94,5 +94,5 @@ def start(uid: str, entry: dict, text: str, choice: int | None = None) -> int:
                 worker=tid, playbook=PLAYBOOK, done_when=bool(dw), **({"chosen": ctx["chosen"]} if who else {}))
     if not tid:
         from nucleo import circuit
-        circuit.settle(row=uid, state="failed", outcome="the answered task could not be started")
+        circuit.settle(row=uid, state="failed", why="not_started")
     return tid

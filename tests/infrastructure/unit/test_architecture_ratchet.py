@@ -2262,6 +2262,23 @@ _TOTAL_MAX -= 30  # measured — 2026-12-05 INI-083 A25 step 2: `errands/launche
 # 2026-12-05 INI-083 A11 — the browser's own pilot is gone (`automate`, its loop, its model call, its prompts): work of
 # several steps on the web is a worker's task on its row. The total comes down to what landed.
 _TOTAL_MAX -= 484    # measured on main 0b72538df
+# 2026-12-05 INI-083 finding 4 — what a task left undone is a FIELD: every ending but `met` keeps its slot
+# (`circuit/ending.py`: verdict, `by`, `why` as a code, each clause unmet or unread with what was observed), `verify.unmet`
+# hands the clauses as data and `verify.said` words them for a model; the write cuts of `outcome` went (node 7.159)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 67
+_TOTAL_MAX += 86   # measured
+
+# INI-083 finding 4, step 2 — why a row ended is a CODE of one closed vocabulary (`verdict.REASONS`, one English line
+# each), passed as `settle(why=…)` by every writer; the outcome keeps only the writer's fact (node 7.160 at 0).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 33
+_PACKAGE_CEILINGS["nucleo/queue"] += 2   # the boot ends an old message-lane row through `settle` (`lane_gone`)
+_TOTAL_MAX += 38   # measured
+
+# INI-083 finding 4, the Advisor's X1–X3: an errand's ending goes through `settle` with a code; a request row keeps the
+# act it was opened by in its own slot (`request/model.ACT`, `act_of`), never in its outcome, and `done_lines` reads it.
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_PACKAGE_CEILINGS["nucleo/request"] += 21
+_TOTAL_MAX += 26   # measured
 # 2026-12-05 INI-083 — no core writer puts a sentence into his memory: a pill is fields and one-word markers, and what a
 # fact means for the model is one English line its owner declares (`meta.means`, e.g. `reset.DISCARDED_MEANS`), read
 # beside it by the short-term block (`recent_short` returns it).

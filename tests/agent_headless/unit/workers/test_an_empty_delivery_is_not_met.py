@@ -86,14 +86,14 @@ def test_the_relaunch_carries_that_nothing_was_found(world):
     relaunched = world
     rec = _errand(CASES[0][0], "u-flats-retry")
     assert circuit.close(rec, relay_cap=2) == "started" and relaunched, "an empty delivery is a shortfall to iterate"
-    assert "[ARNÉS]" in relaunched[0][0]
+    assert "[HARNESS]" in relaunched[0][0]
 
 
 def test_with_no_try_left_it_says_it_could_not_and_is_not_delivered(world, monkeypatch):
     monkeypatch.setattr(circuit, "retries", lambda: 0)
     rec = _errand(CASES[1][0], "u-food-last")
     assert circuit.close(rec, relay_cap=2) == "unmet" and rec.ok is False
-    assert rec.result_summary.startswith("No he podido dejarlo terminado")
+    assert rec.result_summary.startswith(circuit._words("circuit.gave_up"))
 
 
 @pytest.mark.parametrize("goal,uid,surface,kw", CASES[:2])

@@ -137,7 +137,7 @@ def test_after_a_downgrade_a_closed_errand_never_comes_back(v14):
     with sqlite3.connect(v14) as c:
         assert c.execute("SELECT COUNT(*) FROM errands").fetchone()[0] == 0, "the recreated table is emptied"
         assert c.execute("SELECT COUNT(*) FROM errands_v14 WHERE id='e9'").fetchone()[0] == 1, "…its rows kept"
-    assert errands.close("errand:e9", "closed", why="met")
+    assert errands.close("errand:e9", "closed", why="verified")
     _db.reset_db()
     _db.get_db()                                      # a plain restart
     assert queue._store().task_get("errand:e9")["state"] == "done"

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import pytest
 
+from nucleo import circuit
 from nucleo.circuit import verify
 
 
@@ -158,7 +159,7 @@ def test_a_worker_that_claims_success_over_an_UNMET_goal_is_relaunched(agenda, m
     rec = _finished(_rec(done_when=GONE), monkeypatch, escalations)
     assert escalations, "an unmet goal has to be retried, not delivered"
     req, ctx = escalations[0]
-    assert "[ARNÉS]" in req and "Cryptonite" in req, req
+    assert "[HARNESS]" in req and "Cryptonite" in req, req
     assert ctx["done_when"] == GONE, "the relay must carry the bar, or the retry is the last unchecked one"
     assert rec.handoff and rec.ok is False and rec.result_summary == ""
 
@@ -196,14 +197,15 @@ def test_the_second_failure_tells_the_operator_the_TRUTH(agenda, monkeypatch):
     rec = _finished(_rec(done_when=GONE, goal_retried=True), monkeypatch, escalations)
     assert escalations == [], "no second automatic retry"
     assert rec.ok is False
-    assert "Queda:" in rec.result_summary and "Cryptonite" in rec.result_summary
+    assert rec.result_summary.startswith(circuit._words("circuit.gave_up"))
+    assert "Cryptonite" not in rec.result_summary, "what is undone is the row's ending, never glued into what is said"
     assert "Listo, cancelada" in rec.result_summary, "what it DID achieve is not thrown away"
 
 
 def test_a_cancelled_task_is_not_judged(agenda, monkeypatch):
     escalations: list = []
     rec = _finished(_rec(done_when=GONE, status="cancelled"), monkeypatch, escalations)
-    assert escalations == [] and "Queda:" not in rec.result_summary
+    assert escalations == [] and not rec.result_summary.startswith(circuit._words("circuit.gave_up"))
 
 
 # ── the declaration reaches the record ─────────────────────────────────────────────────────────────────
