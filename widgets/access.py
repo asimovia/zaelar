@@ -3,7 +3,8 @@
     "uses": ["net:api.open-meteo.com", "device.location", "contacts.read", "agenda.read", "messages.read",
              "memory.write", "connector:agenda"]
 
-  · `net:<host>`        a host its `data.py` calls (through `connectors/outcome.call`) or its screen loads an image from;
+  · `net:<host>`        a host its `data.py` calls — through `of(<id>).fetch(url)`, the only network a generated
+                        widget has — or its screen loads an image from;
   · `device.<sensor>`   a sensor it reads through `ctx.device()`;
   · `<data>.read`       the person's contacts, agenda or messages, read through `of(<id>).rows(...)` — the rows those
                         widgets already declare, never their files;
@@ -163,6 +164,63 @@ class Access:
         from memory import api as _memory
         got = _memory.recall(str(query or ""), k=max(1, min(int(k), 20)), where="memory", embed_budget_ms=1500.0)
         return [str(x.get("text") or "") for x in got.get("lines", []) if x.get("text")]
+
+
+    def fetch(self, url: str, *, method: str = "GET", headers: dict | None = None, body: bytes | str | None = None,
+              timeout: float = 6.0) -> dict:
+        """The widget's ONE way to the network: `url` on a host it declared (`net:<host>`), redirects included.
+        Answers {"status", "text", "headers"}; an HTTP error is an answer with its status, an unreachable host raises.
+        It goes through `connectors/outcome.call`, so it is reported, counted and ended like every call of a widget."""
+        import urllib.error
+        import urllib.parse
+        import urllib.request
+        from connectors import outcome
+        from .check import budgets as B
+        allowed = {h.lower() for h in self.uses_hosts()}
+
+        def host_of(u: str) -> str:
+            parts = urllib.parse.urlsplit(u)
+            host = parts.netloc.lower()
+            if parts.scheme not in ("https", "http") or host not in allowed:
+                raise Refused(f"widget '{self.widget_id}' does not declare «{NET}{host or u}» in its manifest's uses")
+            return host
+
+        class _Declared(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                host_of(newurl)
+                return super().redirect_request(req, fp, code, msg, hdrs, newurl)
+
+        host = host_of(url)
+        data = body.encode("utf-8") if isinstance(body, str) else body
+        req = urllib.request.Request(url, data=data, method=str(method or "GET").upper(), headers=dict(headers or {}))
+
+        def go() -> dict:
+            try:
+                with urllib.request.build_opener(_Declared).open(req, timeout=min(float(timeout), B.CALL_SECONDS)) as r:
+                    return {"status": r.status, "headers": dict(r.headers), "text": r.read(B.FETCH_BYTES).decode("utf-8", "replace")}
+            except urllib.error.HTTPError as e:
+                return {"status": e.code, "headers": dict(e.headers or {}), "text": e.read(B.FETCH_BYTES).decode("utf-8", "replace")}
+        return outcome.call(f"{self.widget_id}:{host}", "fetch", go, refused=lambda got: got["status"] >= 400)
+
+    def uses_hosts(self) -> list[str]:
+        return [u[len(NET):] for u in self.uses if u.startswith(NET)]
+
+
+def direct_network(source: str) -> str:
+    """The module a `data.py` brings to reach the network by itself, or '': a generated widget's network is `fetch`.
+    `urllib.parse` builds a URL and reaches nothing, so it stays."""
+    import ast
+    tree = ast.parse(source)
+    names = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
+    names += [f"{n.module}.{a.name}" if n.module == "urllib" else str(n.module or "")
+              for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names]
+    closed = set("urllib http socket ssl ftplib smtplib poplib imaplib telnetlib xmlrpc asyncio subprocess importlib "
+                 "ctypes requests httpx aiohttp websockets".split())
+    for name in names:
+        if name.split(".")[0] in closed and not name.startswith("urllib.parse"):
+            return name
+    called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    return "__import__" if "__import__" in called else ""
 
 
 def of(wid: str) -> Access:

@@ -16,3 +16,4 @@ DATA_BYTES = 200_000_000      # its whole data container, at an upload
 TICK_MIN_S = 60               # the shortest background period
 TICK_SECONDS = 10             # one `tick`
 CALLS_PER_HOUR = 60           # to one provider, at `outcome.call`
+FETCH_BYTES = 2_000_000       # one answer of `access.fetch`

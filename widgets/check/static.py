@@ -29,21 +29,20 @@ def _screens(folder: str) -> str | None:
 
 
 def _reach(folder: str) -> str | None:
-    """A DRAFT says what it reaches: `uses` is there (empty when it reaches nothing), and a `data.py` that brings a
-    network module names its hosts."""
-    import ast
+    """A DRAFT says what it reaches: `uses` is there (empty when it reaches nothing), and its Python reaches the
+    network only through its door (`access.of(<id>).fetch`), never by a module of its own."""
     man = access._manifest(folder)
     if not isinstance(man.get("uses"), list):
         return "manifest has no `uses`: declare what the widget reaches (an empty list when it reaches nothing)"
-    data = os.path.join(folder, "data.py")
-    if access.hosts(man) or not os.path.isfile(data):
-        return None
-    with open(data, encoding="utf-8") as fh:
-        tree = ast.parse(fh.read())
-    tops = {(n.module or "").split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-    tops |= {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    net = sorted(tops & set("urllib http socket ssl ftplib smtplib".split()))
-    return f"data.py imports {net[0]} but uses declares no host: add net:<host> for each one it calls" if net else None
+    for base, dirs, names in os.walk(folder):
+        dirs[:] = [d for d in dirs if d != "__pycache__" and not d.startswith(".")]
+        for name in sorted(n for n in names if n.endswith(".py")):
+            with open(os.path.join(base, name), encoding="utf-8") as fh:
+                direct = access.direct_network(fh.read())
+            if direct:
+                return (f"{name} brings `{direct}`: a widget reaches the network only through its door — "
+                        f"`access.of(\"<id>\").fetch(url)`, on a host declared as net:<host> in uses")
+    return None
 
 
 def run(folder: str, wid: str, seen: dict) -> dict:

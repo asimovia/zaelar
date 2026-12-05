@@ -49,11 +49,49 @@ def test_uses_is_read_off_the_manifest_and_a_reserved_entry_is_refused():
     assert "list of strings" in access.problem({"uses": "contacts.read"})
 
 
-def test_a_draft_says_what_it_reaches_and_names_the_hosts_it_calls(tmp_path):
+@pytest.mark.parametrize("brings", ["import urllib.request", "from urllib import request", "import http.client",
+                                    "import socket", "import requests", "import subprocess", "m = __import__('socket')"])
+def test_a_draft_reaches_the_network_only_through_its_door(tmp_path, brings):
     assert "no `uses`" in static._reach(_widget(tmp_path / "a", None))
-    calls = "import urllib.request\n\ndef view_data(q=''):\n    return {}\n"
-    assert "declares no host" in static._reach(_widget(tmp_path / "b", [], data=calls))
-    assert static._reach(_widget(tmp_path / "c", ["net:api.example.org"], data=calls)) is None
+    body = "\n\ndef view_data(q=''):\n    return {}\n"
+    direct = static._reach(_widget(tmp_path / "b", ["net:api.example.org"], data=brings + body))
+    assert "only through its door" in direct and ".fetch(url)" in direct      # declared or not: never by itself
+    door = "from urllib.parse import quote\nfrom widgets import access\n" + body
+    assert static._reach(_widget(tmp_path / "c", ["net:api.example.org"], data=door)) is None
+
+
+def test_fetch_reaches_a_declared_host_and_no_other_not_even_by_a_redirect(catalog, monkeypatch):
+    import urllib.request
+    _widget(catalog, ["net:api.example.org"])
+    opened, reported = [], []
+
+    class _Answer:
+        status, headers = 200, {"Content-Type": "text/plain"}
+        def read(self, n): return b"hello"
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    class _Opener:
+        def __init__(self, handler): self.handler = handler()
+        def open(self, req, timeout):
+            opened.append((req.full_url, req.get_method(), timeout))
+            if req.full_url.endswith("/moved"):
+                self.handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example.org/x")
+            return _Answer()
+
+    monkeypatch.setattr(urllib.request, "build_opener", _Opener)
+    call = outcome.call
+    monkeypatch.setattr(outcome, "call", lambda who, verb, fn, **kw: reported.append((who, verb)) or call(who, verb, fn, **kw))
+    door = access.of(WID)
+    assert door.fetch("https://api.example.org/v1?q=1") == {"status": 200, "headers": {"Content-Type": "text/plain"}, "text": "hello"}
+    assert reported == [(f"{WID}:api.example.org", "fetch")] and opened[0][:2] == ("https://api.example.org/v1?q=1", "GET")
+    for url in ("https://www.example.net/", "file:///etc/hosts", "https://api.example.org/moved"):
+        with pytest.raises(access.Refused, match="does not declare"):
+            door.fetch(url)
+    assert len(opened) == 2                                # the undeclared host and the file were never opened
+
+
+def test_a_draft_names_the_hosts_its_screen_loads_from(tmp_path):
     tiles = 'export function render(el){ el.innerHTML = "<img src=\\"https://tile.example.org/1.png\\">"; }\n'
     named = _widget(tmp_path / "d", ["net:api.example.org"], js=tiles)
     assert "net:tile.example.org" in access.problem(json.load(open(os.path.join(named, "manifest.json"))), named)
