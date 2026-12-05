@@ -7,8 +7,8 @@ repeated; a reset that starts the relationship over says it again.
 
 What is pinned, each with its red disarm:
 1. the first prompt of an install carries THE language's presentation, with the catalogue's name in it (es · en);
-2. the turn that carried it settles it only when its reply named the agent — and then the next first turn of a new
-   session carries no presentation (said once), but the bare offer is not repeated either (the presentation told it);
+2. the first answered batch hands it once to the ledger of owed lines (said right after that reply, INI-083 H9), and
+   then no later turn carries it, nor the bare offer (the presentation told it);
 3. the flag is an agent-side key, so the reset that starts over drops it.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ SAID = {"es": "¡Hola! Soy Johnny. Ahora te escucho siempre y respondo a todo; s
 @pytest.mark.parametrize("code", ["es", "en"])
 def test_each_language_says_every_part_in_its_own_words(code):
     """The five parts the operator listed, in the pack of each language — not a translation done at speaking time."""
-    words = langs.words("introduction.presentation", code)
+    words = langs.words("introduction.presentation", code) + " " + langs.words("introduction.ask_name", code)
     parts = {"es": ["{name}", "palabra de activación", "nombre", "una sola persona", "¿Cómo te llamas?"],
              "en": ["{name}", "word activation", "name", "one person", "What's your name?"]}[code]
     assert all(p in words for p in parts), words
