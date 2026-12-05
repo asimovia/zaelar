@@ -6637,8 +6637,10 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/memory/unit/test_the_address_book_lives_in_memory.py"]},
         {"id": "2.1531", "title": "A description reaches the contact through memory (V2-854 F3): who(description) returns contact ids with evidence — her own line by its words, a memory written about her by id, a memory that names her — and nobody when no memory with his words points at anyone (a crowd's first name, a merely near episode)",
             "ch": UNIT, "paths": ["tests/memory/unit/test_a_description_finds_the_contact_through_memory.py"]},
-        {"id": "2.1532", "title": "A fact about a person writes her contact ONCE (V2-854 F3): the distiller names the person with the card's declared relations; the writer resolves her and, for exactly one contact, writes the relation and a learned name through set_alias and stamps the pill with her id; ambiguous, unknown or undeclared writes nothing",
+        {"id": "2.1532", "title": "A fact about a person is stamped with her contact (V2-854 F3, INI-083 H8): the distiller names only the person; the writer resolves her and, for exactly one contact, stamps the pill with her id so who() finds her by it — nothing the distiller reads (a relation, another name) is written on her card; ambiguous or unknown stamps nothing; ES and EN",
             "ch": UNIT, "paths": ["tests/memory/unit/test_a_fact_about_a_person_writes_her_contact_once.py"]},
+        {"id": "2.1534", "title": "One word names one person (INI-083 H8): set_alias refuses a word that is already another row's name (own, given by a source, its chat's) and says whose; a learned word never takes another row's word; his own word moves; ES and EN",
+            "ch": UNIT, "paths": ["tests/browser/unit/contactos/test_a_word_names_one_person.py"]},
         {"id": "2.1533", "title": "REM links one person's records, never deletes (V2-854 F3): a shared phone/e-mail/chat id with names that fit one person is linked through link_contact to the record that stands for her; a shared home line, a switchboard, contradicting names, near-identical names and a record under her company are proposals for him; a second sleep links nothing new",
             "ch": UNIT, "paths": ["tests/memory/unit/test_rem_links_one_persons_records.py"]},
         {"id": "2.1625", "title": "His no to the act a task asked about is the task's decision, never a shortfall to retry (V2-857): recorded on the row, the circuit ends the task skipped and relaunches nothing",
@@ -7404,6 +7406,8 @@ DOMAINS: list[dict] = [
                                 "branch, a cut or a module constant; a `why=` outside the vocabulary is caught where it "
                                 "is written (disarmed: a literal outcome, an f-string cut, a free-text why → red)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_no_code_writes_a_sentence_into_a_rows_outcome.py"]},
+        {"id": "7.161", "title": "A look-now question ends with a code (INI-083, the Advisor's R1 on #566): `close_quietly` takes `why=` (a code of `verdict.REASONS`) and `said=` (his decision, the only fact its outcome keeps) and no positional text; no answer, the turn ended, its line never sounded and his yes/no each leave their code and no sentence",
+            "ch": UNIT, "paths": ["tests/conversation/unit/test_a_look_now_question_ends_with_a_code.py"]},
         # V2-869 §4-5 — THE RELEASE SIGNS WHAT IT CAN AND SAYS WHAT IT SKIPPED. The manifest is written over the
         # published names after the rename and must agree with the signed sums; minisign, Developer ID + notarization
         # and Authenticode run only when their secrets exist (by the agreed NAMES only), after the smoke test and
@@ -7525,6 +7529,9 @@ DOMAINS: list[dict] = [
             "tests/infrastructure/unit/core/test_egress_callers_keep_the_family_and_the_price.py"]},
         {"id": "8.23", "title": "Tarifas: el precio SIGUE al proveedor que corre", "ch": UNIT, "paths": [
             "tests/infrastructure/unit/core/test_energy_tariffs.py"]},
+        # Disarmed 2026-12-05 (`_in_the_suites_workspace` → True) → 1 red.
+        {"id": "8.28", "title": "A reset the suite runs before every test deletes only inside the temp workspace the root conftest created (`ZAELAR_TEST_WORKSPACE`), never in a workspace a runner pointed at (#567 X1)",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/test_a_test_reset_only_cleans_the_suites_own_workspace.py"]},
         {"id": "8.27", "title": "The shared zaelar.db is put in WAL once, on the main thread, before any writer thread — at boot (`nucleo/workspace.db_wal`) and for the suite (`conftest.py`): a NEW file switched by three connections at once fails at once («database is locked»)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/core/test_the_shared_db_is_in_wal_before_any_writer.py"]},
         # V2-767 — el otro lado del 8.20: no basta con que nadie gaste FUERA del contador, hace falta

@@ -15,6 +15,8 @@ own temporary database).
 """
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 
@@ -40,6 +42,31 @@ def _no_screen_is_open():
     screens._reset_for_tests()
     yield
     screens._reset_for_tests()
+
+
+def _in_the_suites_workspace(root) -> bool:
+    """Is `root` the temp workspace the root conftest made for this run (never one a runner pointed at)?"""
+    import os
+    from pathlib import Path
+    made = (os.environ.get("ZAELAR_TEST_WORKSPACE") or "").strip()
+    return bool(made) and Path(root).resolve() == Path(made).resolve()
+
+
+@pytest.fixture(autouse=True)
+def _no_daemon_is_configured():
+    """Each test starts with NO local daemon configured. The daemon keeps its port and token in `daemon.json` under the
+    workspace, which the suite shares: a daemon test that measured its browser wrote one there, with the default port,
+    and every later test that asks the loopback daemon (`daemon_link.sync`) then reached whatever listens on that port
+    on this machine — the operator's own daemon — and answered by the ORDER the suite ran in (2026-12-05: a sign-in
+    window opened on the real daemon, not the test's). A test that needs a daemon configures its own. It deletes ONLY
+    inside the temp workspace the root conftest created (`ZAELAR_TEST_WORKSPACE`): a runner pointed at a real
+    workspace keeps its daemon."""
+    from nucleo import workspace
+    if _in_the_suites_workspace(workspace.root()):
+        (workspace.root() / "config" / "daemon" / "daemon.json").unlink(missing_ok=True)
+    if "daemon.config" in sys.modules:
+        sys.modules["daemon.config"].reset_cache()
+    yield
 
 
 @pytest.fixture(autouse=True)

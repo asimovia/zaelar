@@ -14,8 +14,8 @@ Three duties, one module of the memory's single writer:
     evidence that put it there. A NAME is the contacts resolver's job (`widgets/directory.resolve`); this is the
     other half — the description.
   · **What he said about a person.** A distilled fact that names a person of his book («Noemí es mi mujer», «tiene
-    una tienda que se llama X») carries `person = {name, relation, known_as}`; `link_fact` writes it ONCE on that
-    contact through the card's own door (`set_alias`) when exactly one contact is that name.
+    una tienda que se llama X») carries `person = {name}`; `link_fact` stamps the pill with that contact's id when
+    exactly one contact is that name, and writes nothing on her card.
 
 And `rem_pass()` — REM's unification of one person's records (`memory/rem/contacts.py` decides; this applies the
 high-confidence links through `link_contact` and keeps the rest as proposals for him).
@@ -226,20 +226,12 @@ def who(description: str, *, limit: int = 3) -> list[dict]:
 
 
 # ── what he said about a person ───────────────────────────────────────────────────────────────────────────
-def relations() -> tuple[str, ...]:
-    """Who a person can be to him — the contacts card's declared vocabulary."""
-    try:
-        from widgets.contactos import actions as _acts
-        return _acts.relations()
-    except Exception as _e:  # noqa: BLE001
-        __import__("loguru").logger.debug(f"memory_agent.contacts: unreadable, nothing returned — {type(_e).__name__}: {_e}")
-        return ()
-
-
 def link_fact(person: dict) -> str:
-    """A fact he said names `person` ({name, relation, known_as}). When exactly ONE contact is that name, write on it
-    what is new — the relation, the other name he uses — through the card's door, and return its id (the pill is
-    stamped with it). Ambiguous or unknown: nothing is written and nobody is asked."""
+    """A fact he said names `person` ({name}). When exactly ONE contact is that name, return its id: the pill is
+    stamped with it, so `who()` finds her by everything the pill says («mi mujer» reaches her through «Noemí es su
+    mujer»). Nothing is written on her card: what the distiller reads in his turn — a relation, another name — is its
+    deduction, not his act, and a card is what a send resolves by. Who she is to him enters the card only by his own
+    turn (`set_alias`, `worker: false`). Ambiguous or unknown: no stamp, and nobody is asked."""
     if not isinstance(person, dict) or not str(person.get("name") or "").strip():
         return ""
     try:
@@ -248,17 +240,7 @@ def link_fact(person: dict) -> str:
     except Exception as e:  # noqa: BLE001
         logger.debug(f"memory_agent.contacts: resolve failed ({e!r})")
         return ""
-    if len(hits) != 1:
-        return ""
-    c = hits[0]
-    cid = str(c.get("id") or "")
-    rel = str(person.get("relation") or "").strip().lower()
-    if rel and rel in relations() and rel != str(c.get("relation") or ""):
-        _door("set_alias", {"contactId": cid, "relation": rel})
-    known = str(person.get("known_as") or "").strip()
-    if known and _fold(known) not in {_fold(n) for n in names_of(c)}:
-        _door("set_alias", {"contactId": cid, "alias": known, "source": "learned"})
-    return cid
+    return str(hits[0].get("id") or "") if len(hits) == 1 else ""
 
 
 # ── REM: one person, several records ──────────────────────────────────────────────────────────────────────

@@ -2283,3 +2283,7 @@ _TOTAL_MAX += 26   # measured
 # fact means for the model is one English line its owner declares (`meta.means`, e.g. `reset.DISCARDED_MEANS`), read
 # beside it by the short-term block (`recent_short` returns it).
 _PACKAGE_CEILINGS["memory"] += 7
+
+# 2026-12-05 INI-083 R1 (the Advisor on #566) — a look-now question ends with a code: two codes join `verdict.REASONS`
+# (`turn_ended`, `never_sounded`), and `notice_ask.close_quietly` takes `why=` and `said=`, never text.
+_PACKAGE_CEILINGS["nucleo/circuit"] += 2

@@ -218,7 +218,7 @@ class NoticesOwed:
         notice_claim.release(key)
         with _lock:
             _handed.discard(key)
-        __import__("nucleo.conversation_host.look_now", fromlist=["x"]).close(key, "its line never sounded")
+        __import__("nucleo.conversation_host.look_now", fromlist=["x"]).close(key, "never_sounded")
         _back(key, _more())
 
     def owe(self, account: str, key: str, reason: str, *, voice: bool = True, what: str = "", acts: tuple = (),
