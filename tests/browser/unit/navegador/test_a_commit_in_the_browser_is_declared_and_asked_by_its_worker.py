@@ -146,10 +146,10 @@ def _answers(ask_id: str, text: str) -> bool:
     return asyncio.run(worker_api_answer.answer(ask_id, text, resume=False))
 
 
-@pytest.mark.parametrize("question, yes, no", [
-    ("Shall I pay 22.90 € for the blue mug on shop.example?", "Yes", "No"),
-    ("¿Pago 22,90 € por la taza azul en shop.example?", "Sí", "No")])
-def test_his_yes_to_the_question_that_asked_for_the_payment_allows_it_once(row, monkeypatch, question, yes, no):
+@pytest.mark.parametrize("question, yes, but, no", [
+    ("Shall I pay 22.90 € for the blue mug on shop.example?", "Yes", "Yes, but only if shipping is free", "No"),
+    ("¿Pago 22,90 € por la taza azul en shop.example?", "Sí", "Sí, pero solo si el envío es gratis", "No")])
+def test_his_yes_to_the_question_that_asked_for_the_payment_allows_it_once(row, monkeypatch, question, yes, but, no):
     """Money asks even with a clear order (the ADN's `ask_at`). His yes counts only as the answer to the question that
     asked for THIS act (`--for`, its site fixed by the door): asked BEFORE trying it or AFTER the door handed it back,
     it is one question, and the act runs once with nothing cited. A second payment asks again."""
@@ -163,6 +163,9 @@ def test_his_yes_to_the_question_that_asked_for_the_payment_allows_it_once(row, 
     assert _go(pay) == (True, ""), "his yes to that question is taken at the first try, nothing cited"
     ok, told = _go(pay)
     assert not ok and "--for payment.authorize" in told, "that yes was to THAT payment: a second one is asked again"
+    _answers(_asks("b-9", question), but)                    # a yes with a condition is no declared answer (V2-931)
+    ok, told = _go(pay)
+    assert not ok and "--for payment.authorize" in told, "a yes with a condition grants nothing: he is asked again"
     assert _answers(_asks("b-9", question), no)
     ok, told = _go(pay)
     assert not ok and "said no" in told, "his no to the question for this act refuses it"
