@@ -7,7 +7,8 @@ A worker builds in a draft (`<its task's folder>/widget/<id>/`) and nothing it w
      or carries a criterion that could not be checked, is refused with what failed;
   2. it compares the BASE the draft was taken from (`.base`, written by `draft()`) with the widget installed
      now — one that changed underneath is refused, so two builds never write over each other;
-  3. it keeps the PREVIOUS installed copy (`_previous/<id>/`, one back), stages the new folder beside the catalog
+  3. it keeps the PREVIOUS installed copy (`_previous/<id>/`: the widget as it was when this draft was taken — a
+     draft installed twice replaces its own first cut, never the copy it keeps), stages the new folder beside the catalog
      and switches it in with one rename — a shipped widget is never edited in place: the new folder lands in the
      generated root and shadows it;
   4. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
@@ -25,6 +26,7 @@ import time
 from widgets import acceptance, check, generator_folders, paths
 
 BASE = ".base"
+_OWN = ".installed"      # in a draft that already installed a cut: the widget in the catalog now is that cut
 _PREVIOUS, _STAGING = "_previous", "_staging"
 _lock = threading.Lock()                      # one install at a time: the switch is two renames
 _TEMPLATES = "clock markets map"              # shipped widgets a build starts from: the least, an API with a chart, tiles
@@ -114,16 +116,24 @@ def _stage(src: str, wid: str, report: dict, shipped: bool) -> str:
     return staged
 
 
-def _switch(staged: str, wid: str) -> bool:
-    """Put the staged folder in the catalog with one rename, keeping the copy it replaces. True if one was kept."""
+def _switch(staged: str, wid: str, own: bool = False) -> bool:
+    """Put the staged folder in the catalog with one rename, keeping the copy it replaces — unless that copy is an
+    earlier cut of the same draft (`own`): the copy kept is the widget as it was before this build. True if one is
+    kept."""
     dst = paths.new_dir(wid)
     previous = os.path.join(paths.generated_root(), _PREVIOUS, wid)
     kept = os.path.isdir(dst)
-    if kept:
+    gone = staged + ".replaced"
+    if kept and own:
+        shutil.rmtree(gone, ignore_errors=True)
+        os.replace(dst, gone)
+        kept = os.path.isdir(previous)
+    elif kept:
         shutil.rmtree(previous, ignore_errors=True)
         os.makedirs(os.path.dirname(previous), exist_ok=True)
         os.replace(dst, previous)
     os.replace(staged, dst)
+    shutil.rmtree(gone, ignore_errors=True)
     paths.forget_modules(wid)
     from widgets import runtime, state_decl
     runtime.invalidate()
@@ -151,9 +161,11 @@ def install(folder: str, shots: str = "") -> dict:
             return {"ok": False, "error": (f"«{wid}» changed since this draft was taken — nothing was installed. "
                                            f"Take a new draft of it and carry your change over.")}
         staged = _stage(folder, wid, report, shipped=bool(current) and paths.is_repo_source(current))
-        kept = _switch(staged, wid)
-        with open(base_p, "w", encoding="utf-8") as fh:        # the draft now stands on what it installed
-            fh.write(installed_revision(wid))
+        own_p = os.path.join(folder, _OWN)
+        kept = _switch(staged, wid, own=os.path.isfile(own_p))   # the base matched: what is installed is its own cut
+        for p in (base_p, own_p):                               # the draft now stands on what it installed
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(installed_revision(wid))
     criteria = next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
     return {"ok": True, "widget": wid, "revision": installed_revision(wid), "previous_kept": kept,
             "criteria_met": len(criteria), "unchecked": report["unchecked"], "report": check.lines(report)}

@@ -515,11 +515,14 @@ def verdict_of(rec, now: float | None = None) -> tuple[str, str]:
         dw = _spec.bind_sheet(dw, getattr(rec, "sheet", ""))
     except Exception:  # noqa: BLE001
         pass
+    from nucleo.cli import worker_api_widget as _built     # a widget's build: done only with its own install
+    if (owed := _built.owes_its_install(rec)):
+        return "unmet", owed
     try:
         met = _verify.check(dw, now)
     except Exception:  # noqa: BLE001
         met = None
-    if met is True:
+    if met is True and not _built.installed_by(str(getattr(rec, "uid", "") or "")):
         from nucleo.circuit import continuation as _cont
         met = None if _cont.met_at_birth(rec) else met     # already true when its commission was born (V2-835)
     if met is True:

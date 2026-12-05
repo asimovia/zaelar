@@ -46,6 +46,24 @@ def installed_by(uid: str) -> dict:
         return {}
 
 
+#: Why a build that installed nothing is not done (the shortfall its relaunch carries, and what he hears at the end).
+NOT_INSTALLED = "el widget «{widget}» no se ha instalado: la puerta de instalación no tiene ningún corte de esta tarea"
+
+
+def owes_its_install(rec) -> str:
+    """Why this row's build is NOT done, or "": a row that builds a widget is done only once the install door put a
+    cut of THAT widget in the catalog for it, after the row began. The criteria of the widget he already had are met
+    before a change starts — they say nothing of this task."""
+    from nucleo.circuit import spec
+    from nucleo.dispatch import confirm
+    uid = str(getattr(rec, "uid", "") or "")
+    wid = str(confirm.started_with(uid).get(confirm.WIDGET) or "") if uid else ""
+    if not wid:
+        return ""
+    got, born = installed_by(uid), float((spec.of_task(uid) or {}).get("born") or 0)
+    return "" if got.get("widget") == wid and float(got.get("at") or 0) >= born else NOT_INSTALLED.format(widget=wid)
+
+
 def _its_widget(rec, asked: str) -> tuple[str, str]:
     """(the id this task's draft takes, why it is refused). One row builds one widget: the one it was born with when
     he has it or its draft is taken; a new one is NAMED by its first draft, and the row's end state follows the name."""

@@ -2164,8 +2164,10 @@ _TOTAL_MAX += 27   # measured: what the datum on the row and its two readers too
 # A widget's row is a widget's row to its ending: born looking at its widget (`acts_life.born_with`), exempt from the
 # search's judges (`breadth._built`, `surfaces.not_researched`), its new widget named by its first draft and the
 # install door's receipt kept on the row (`worker_api_widget`), read where its ending is told (`open_block._installed`).
+# A build is done only with its own install (`worker_api_widget.owes_its_install`, read by `circuit.verdict_of`), and
+# the door keeps the copy he had before the build, whatever cuts the build installs (`install._switch`).
 _PACKAGE_CEILINGS["nucleo (top)"] += 1
-_PACKAGE_CEILINGS["nucleo/circuit"] += 5
-_PACKAGE_CEILINGS["nucleo/cli"] += 49
+_PACKAGE_CEILINGS["nucleo/circuit"] += 8
+_PACKAGE_CEILINGS["nucleo/cli"] += 67
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 12
-_TOTAL_MAX += 82   # measured: the naming, the receipt and its reader
+_TOTAL_MAX += 115  # measured: the naming, the receipt, its readers and the copy kept

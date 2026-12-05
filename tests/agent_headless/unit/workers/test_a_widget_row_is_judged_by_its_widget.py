@@ -109,3 +109,33 @@ def test_a_new_widgets_worker_is_told_to_name_it_and_one_of_his_keeps_its_id(mon
     new, his = said("keep-my-expenses"), said("clock")
     assert "draft <id>" in new and "`keep-my-expenses`" in new and "draft keep-my-expenses" not in new
     assert "draft clock" in his
+
+
+def test_a_change_the_door_refused_is_not_done_however_met_the_widget_he_had_is(monkeypatch):
+    """A change of a widget he has: its installed criteria are all met before the row starts. The row is done only
+    once the install door put a cut of that widget in the catalog FOR THIS ROW, after the row began."""
+    from nucleo import circuit
+    from nucleo.circuit import continuation, verify
+    receipts: dict = {}
+    store = SimpleNamespace(artifact_put=lambda uid, slot, payload: receipts.update({(uid, slot): payload}),
+                            artifact_get=lambda uid, slot: receipts.get((uid, slot)))
+    monkeypatch.setattr("nucleo.circuit.ledger.store", lambda: store)
+    monkeypatch.setattr(confirm, "started_with", lambda uid: {confirm.WIDGET: "expenses"} if uid == "r-6" else {})
+    monkeypatch.setattr(spec, "of_task", lambda uid: {"born": 1000.0, "met_at_birth": True, "source": spec.PLAYBOOK})
+    monkeypatch.setattr(spec, "bind_sheet", lambda dw, sheet: dw)
+    monkeypatch.setattr(verify, "check", lambda dw, now=None: True)            # the widget he had: every criterion met
+    monkeypatch.setattr(continuation, "met_at_birth", lambda rec: True)
+    monkeypatch.setattr(worker_api_widget, "_draft_folder", lambda rec, raw: (str(raw), ""))
+    monkeypatch.setattr("nucleo.workers.reports.session_progress", lambda *a, **k: None)
+    rec = SimpleNamespace(uid="r-6", task_id="6", sheet="", done_when=acceptance.done_when("expenses"))
+    install_it = lambda: asyncio.run(worker_api_widget.run(rec, {"verb": "install", "folder": "/row/widget/expenses"}))
+    not_installed = worker_api_widget.NOT_INSTALLED.format(widget="expenses")
+    assert circuit.verdict_of(rec) == ("unmet", not_installed)
+    monkeypatch.setattr(install, "install", lambda folder, shots="": {"ok": False, "error": "FAIL — 4 accept", "report": []})
+    assert install_it()["ok"] is False and circuit.verdict_of(rec) == ("unmet", not_installed)      # the door refused
+    receipts[("r-6", worker_api_widget.RECEIPT_SLOT)] = {"widget": "expenses", "revision": "old", "at": 900.0}
+    assert circuit.verdict_of(rec)[0] == "unmet"                                # a receipt from before the row began
+    monkeypatch.setattr(install, "install", lambda folder, shots="": {"ok": True, "widget": "expenses", "revision": "0e1f"})
+    assert install_it()["ok"] is True and circuit.verdict_of(rec) == ("met", "")
+    other = SimpleNamespace(uid="r-7", task_id="7", sheet="", done_when=acceptance.done_when("expenses"))
+    assert circuit.verdict_of(other) == ("unverifiable", "")                    # not a build: read as before
