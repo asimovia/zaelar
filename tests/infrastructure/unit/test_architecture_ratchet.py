@@ -2464,3 +2464,8 @@ _TOTAL_MAX += 24   # INI-083 K1-K2, measured: the copy door judges what a draft 
 # (`refusal_line.said`). A declared new mechanism.
 _PACKAGE_CEILINGS["nucleo/request"] += 5
 _TOTAL_MAX += 610  # measured on main 9b9508dfd
+
+# INI-083 B step 1b, the Advisor's X1–X3 on #557 — a reader declares in its call that it repeats after a cut
+# (`again`, the fixed `host.READS` list went), the child says which call it started (`started`, charged on a hang), and
+# the check's child installs the host's refusal of the engine for a budget-bound widget (`host_child.refuse_engine_to`).
+_TOTAL_MAX += 36   # measured
