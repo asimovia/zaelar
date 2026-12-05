@@ -175,7 +175,7 @@ def test_at_boot_a_pending_row_is_resumed_by_id_on_its_own_row(monkeypatch):
     asyncio.run(go())
     (req, ctx), = sent
     assert req == "find a used surfboard" and ctx["task_uid"] == tid and ctx["src"] == "boot" and ctx["kind"] == "web"
-    assert ctx["resume"] == {"brief_task": tid}, "a resume is the same brief, never a wider round"
+    assert ctx["resume"] == {"brief_task": tid, "cwd": ""}, "the same brief, never a wider round; its own folder"
     assert ctx["errand_class"]["choice"] == "money" and confirm.confirmed(ctx), "the boot asks him again"
     brain = pathlib.Path(boot.__file__).resolve().parents[2] / "server" / "boot" / "brain.py"
     assert "rehydrate" not in brain.read_text(), "a second relauncher runs at boot"

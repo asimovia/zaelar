@@ -176,5 +176,5 @@ def test_the_dispatcher_resumes_any_kind_by_id_when_answered():
     import inspect
     from nucleo.dispatch import session_steps
     src = inspect.getsource(session_steps.build_what_it_runs_with)
-    assert 'if (kind == "web" and trusted) or _answered' in src and 'resume["cwd"]' in src
+    assert 'if (kind == "web" and trusted) or _answered' in src and 'resume.get("cwd")' in src
 

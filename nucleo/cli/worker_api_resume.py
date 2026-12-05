@@ -113,7 +113,7 @@ def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None
         from nucleo.acts import errand as _esc
         ctx = context_for(row, entry, src, mandate)
         if fresh:
-            ctx.update(heard_of(uid), resume={"brief_task": uid})
+            ctx.update(heard_of(uid), resume={"brief_task": uid, "cwd": str(row.get("cwd") or "")})   # its own folder
         tid = _esc.escalate_to_slowbrain(str(row.get("goal") or row.get("title") or ""), context=ctx)
         logger.info(f"worker_api: answer resumes row {uid} (session {str(row.get('session_id') or '')[:12]}) → {tid}")
         return int(tid or 0)
