@@ -363,7 +363,6 @@ DOMAINS: list[dict] = [
             # V2-115 left this written down as its own primary open task: every link was tested in
             # isolation and the chain was not, which is what let a created widget be opened by nobody.
             "tests/agent_headless/unit/workers/test_widget_creation_chain.py",
-            "tests/agent_headless/unit/agentes/test_agentes.py",
             # el worker se ve trabajar desde el primer segundo (narración → observabilidad, nunca voz)
             "tests/agent_headless/unit/workers/test_worker_narration.py",
             # el worker puede llamar a sus puentes a la primera (intérprete real + allowlist completo)
@@ -1939,10 +1938,6 @@ DOMAINS: list[dict] = [
             # elemento tapado o despegado tumbaba la acción entera — tres `scroll_into_view_if_needed` con Exit
             # code 1 en un mismo worker, y ese worker muerto (arnés, 2026-08-21).
             "tests/browser/unit/navegador/test_the_courtesy_does_not_kill_the_click.py",
-            # V2-253: unos argumentos ILEGIBLES no son una acción sin argumentos. `_next_action` devolvía el
-            # nombre con `{}` y el bucle ejecutaba `click` sin ref o `type` sin texto — la familia de V2-171, y
-            # peor, porque no se descartaba: se actuaba. Sale del barrido de topes del cluster (2026-08-21).
-            "tests/browser/unit/navegador/test_illegible_args_are_not_an_action.py",
             # V2-248: un `ref` caducado decía QUÉ pasaba y no CÓMO salir (`ref 26 no existe`, la forma de
             # V2-212). Mismo contrato que el nodo 4.20 — y NO se reintenta con la mirada nueva: los números se
             # reparten al mirar, así que el mismo número es otro elemento.

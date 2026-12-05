@@ -150,14 +150,6 @@ def test_no_task_of_memllm_routes_to_a_banned_provider():
         assert bad not in blob.lower(), f"{bad} sigue en el enrutado por tarea de memllm"
 
 
-def test_the_browser_loop_defaults_to_the_titular():
-    from widgets.navegador import agent as A
-    assert A.DEFAULT_MODEL == "deepseek-v4-pro"
-    assert A.DEFAULT_BASE_URL == "https://api.deepseek.com"
-    # The judge rides the SAME endpoint, so it must use the native (unprefixed) catalog too.
-    assert not re.match(r"^deepseek/", A._judge_model()), "nombre del broker sobre el endpoint nativo → 400"
-
-
 # ── OpenAI: yes in the CATALOGUE, no running on its own (operator's norm, 2026-08-21) ──────────────────────────
 #
 # The norm was already written in the tree—the i18n rung of `llm_routes._FAILOVER` cites it as «the operator's

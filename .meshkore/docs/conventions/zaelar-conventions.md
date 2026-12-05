@@ -99,8 +99,8 @@ tests/
 Everything in this repo is **first-party (ours)** — including the **brain** (`nucleo/`, «Colmena») and **memory**
 (`memory/`). The clearly-bounded external pieces:
 
-- **Brain Worker CodeAgents**: the Claude Code / Codex CLIs invoked by `nucleo/agentes/` are installed software, not
-  our code. The repo holds only our `CodeAgent` interface + adapters (`nucleo/agentes/`).
+- **Brain Worker CodeAgents**: the Claude Code / Codex CLIs the workers run are installed software, not
+  our code. The repo holds only our adapters (`nucleo/workers/providers/`).
 - **Vendored third-party assets**: the WhatsApp Baileys bridge (`connectors/whatsapp/bridge/`, copied+patched with
   `// ZAELAR-PATCH:` markers + `VENDORED_FROM.md`) and `frontend/vad/` (Silero VAD + ONNX runtime). Isolated in
   their own folders.

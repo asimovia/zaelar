@@ -810,7 +810,6 @@
    "emits": [
     "navegador",
     "perf",
-    "tool_dropped",
     "widget"
    ],
    "_doc": "Every consumer of a browser (the navigator widget, the search's browser) asks `nucleo/remote_browser.py` first: with nothing configured it launches a Chromium on this host; with `ZAELAR_BROWSER_CDP_URL` or `ZAELAR_BROWSER_LEASE` it launches none and reaches one over CDP — a fixed endpoint, or one leased for 10 minutes (lease · renew only when used · release) — whose contexts start blank (V2-918). The browser is a hand: before every act that can activate something it returns the facts of the element and the page, its door (`widgets/navegador/click_gate.py`) has the decision model read what the act is among the vocabulary's web types and «a step», and the one consent rule decides a commit; when the rule asks, the act goes back to the worker that drives the tab, which asks him on its row — the browser never waits for him or speaks to him, and an act nobody could read is a commit. A session that continues a row goes on in the row's tab (`nucleo/dispatch/row_tab.py`)."

@@ -451,8 +451,6 @@ PER_FILE: dict[str, int] = {
     'widgets/navegador/act_api/guards.py': 3,
     'widgets/navegador/act_api/handover.py': 6,
     'widgets/navegador/agent/__init__.py': 1,
-    'widgets/navegador/agent/run.py': 1,
-    'widgets/navegador/agent/step.py': 2,
     'widgets/navegador/auth_memory.py': 1,
     'widgets/navegador/click_gate.py': 2,
     'widgets/navegador/data.py': 2,
