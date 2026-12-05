@@ -2259,3 +2259,6 @@ _TOTAL_MAX += 18   # measured (+6: a criterion says what its action returned on 
 # `web.run` and its plan); their live readers stay.
 _TOTAL_MAX -= 536  # measured on main 0b72538df
 _TOTAL_MAX -= 30  # measured — 2026-12-05 INI-083 A25 step 2: `errands/launches.py` is gone (no writer, no reader)
+# 2026-12-05 INI-083 A11 — the browser's own pilot is gone (`automate`, its loop, its model call, its prompts): work of
+# several steps on the web is a worker's task on its row. The total comes down to what landed.
+_TOTAL_MAX -= 484    # measured on main 0b72538df
