@@ -2092,5 +2092,5 @@ _PACKAGE_CEILINGS["widgets"] += 449
 _TOTAL_MAX += 450    # measured
 # same mechanism, level 3: the folder's real `widget.js` mounted at three sizes and measured (`check/paint.py`); the
 # two page measurements moved in from the browser suites, which now import them (`check/paint_js.py`).
-_PACKAGE_CEILINGS["widgets"] += 337
-_TOTAL_MAX += 337    # measured
+_PACKAGE_CEILINGS["widgets"] += 347
+_TOTAL_MAX += 347    # measured

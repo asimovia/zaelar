@@ -211,9 +211,19 @@ def paint(folder: str, wid: str, view: dict, shots: str) -> tuple[list, dict]:
     return got["ok"]
 
 
-def run(folder: str, wid: str, seen: dict) -> dict:
+def shots_dir(wid: str) -> str:
+    """Where a check that was given no folder keeps its screenshots: ONE folder per widget, emptied by the next
+    check of it — the evidence of the last run stays readable and nothing piles up."""
+    import shutil
     import tempfile
-    shots = seen.get("shots") or tempfile.mkdtemp(prefix=f"widget-check-{wid}-")
+    path = os.path.join(tempfile.gettempdir(), "zaelar-widget-check", wid)
+    shutil.rmtree(path, ignore_errors=True)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def run(folder: str, wid: str, seen: dict) -> dict:
+    shots = seen.get("shots") or shots_dir(wid)
     try:
         problems, evidence = paint(folder, wid, seen.get("view") or {}, shots)
     except NoBrowser as e:
