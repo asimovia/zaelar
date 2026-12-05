@@ -122,6 +122,8 @@ def forget_modules(widget_id: str) -> None:
     if not wid:
         return
     prefix = f"widgets.{wid}"
+    if "widgets.host" in sys.modules:                      # the widget host answers from no old code either
+        sys.modules["widgets.host"].forget(wid)
     for name in [n for n in list(sys.modules) if n == prefix or n.startswith(prefix + ".")]:
         sys.modules.pop(name, None)
 

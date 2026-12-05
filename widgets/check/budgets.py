@@ -12,6 +12,7 @@ CRITERION_SECONDS = 20        # one acceptance criterion, its live sources inclu
 ACCEPT_SECONDS = 120          # every criterion of a draft together: past it, the ones not reached are unchecked
 CHILD_MEMORY_BYTES = 1 << 30
 SLICE_CRITERIA = 6            # the criteria of one slice of a build (INI-083 D6): a slice is small enough to finish
+HOST_MEMORY_BYTES = 1 << 29     # the widget host: every widget made for the user, together
 
 # while it RUNS — applied at the engine's own doors (`widgets/budget.py`)
 STATE_BYTES = 5_000_000       # its state file, at `store.save`
