@@ -2197,4 +2197,4 @@ _TOTAL_MAX -= 336     # same, measured (reset −8)
 # its row closed (`session_steps`, `findings.ended` → `reopen.finished`). The verb list and `NOT_INSTALLED` went.
 _PACKAGE_CEILINGS["memory"] += 5
 _PACKAGE_CEILINGS["nucleo/circuit"] += 6
-_TOTAL_MAX += 37   # measured
+_TOTAL_MAX += 40   # measured: the slot is the teller's own «the latest stands» (`told(latest=…)`), a row-less notice has no receipt

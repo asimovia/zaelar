@@ -78,11 +78,11 @@ def of(name) -> Verdict | None:
     return ALL.get(n) or _STORED.get(n)
 
 
-def of_row(row: dict | None) -> Verdict:
+def of_row(row: dict | None) -> Verdict | None:
     """The receipt a task ROW gives an act told out of turn: its ending's verdict once it ended, `started` while it lives,
-    `unverifiable` with no row or no verdict read back (nothing confirmed it)."""
+    `unverifiable` with no verdict read back. None with no row: a notice of no task carries no receipt at all."""
     if not row:
-        return UNVERIFIABLE
+        return None
     from nucleo.circuit import ledger      # the one importer of the task store
     if str(row.get("state") or "") in ledger.store().LIVE_STATES:
         return STARTED

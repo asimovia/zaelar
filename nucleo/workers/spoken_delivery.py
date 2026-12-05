@@ -76,9 +76,10 @@ def _matter_messages(matter: str, verdict: str) -> list[dict]:
          "content": (
              "You are a personal voice assistant passing a notice about one of their tasks on to your person.\n"
              f"Return ONLY what you will say out loud, to them directly, in one or two short sentences. {in_lang}\n"
-             f"Say what the notice says and nothing else. How an act is said: {_verdict.SAID}. The receipt of this "
-             f"notice's task: done: {verdict or _verdict.UNVERIFIABLE.name}. No markdown, no lists, no links, no "
-             "symbols to read out."
+             "Say what the notice says and nothing else. "
+             + (f"How an act is said: {_verdict.SAID}. The receipt of this notice's task: done: {verdict}. "
+                if verdict else "")
+             + "No markdown, no lists, no links, no symbols to read out."
              + (f"\n{rules}" if rules else ""))},
         {"role": "user", "content": f"Notice:\n{matter}"},
     ]
@@ -141,7 +142,7 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", t
 
 async def matter(text: str, *, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:
     """A task matter as speech: the notice itself, in the agent's language, an act in it said by `verdict` — its row's
-    receipt (`circuit.verdict.of_row`); none read back is `unverifiable`. No errand: it is not an ending."""
+    receipt (`circuit.verdict.of_row`); a notice of no task has none and is said as it stands. Not an ending."""
     if not (text or "").strip():
         return ""
     if not LIVE:
