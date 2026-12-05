@@ -44,7 +44,7 @@ zaelar must run on **macOS, Windows and Linux**. When documenting installation o
 |---|---|
 | adds/removes/moves a module or folder | `.meshkore/public/cluster.yaml` (modules) · `CLAUDE.md` (§Modules/layout) · `.meshkore/docs/modules/zaelar-modules.md` · the **diagram** in `.meshkore/docs/architecture/zaelar-architecture.md` |
 | adds a dependency or install step | **`README.md`** (root, per OS) · `.meshkore/docs/ops/zaelar-ops.md` (§Prerequisites + the relevant section) |
-| introduces a decision/invariant | `.meshkore/docs/criteria.md` · the matching category doc (architecture/product/security/…) |
+| introduces a decision/invariant | `.meshkore/docs/criteria/` · the matching category doc (architecture/product/security/…) |
 | touches security (cluster channel, permissions, secrets) | `.meshkore/docs/security/zaelar-security.md` · the trust-boundaries subsection of `zaelar-architecture.md` · `CLAUDE.md` |
 | changes a flow that is already drawn | the matching **ASCII diagram** in `zaelar-architecture.md` (never leave the drawing stale) |
 | adds a route/endpoint/env/command | the doc that describes it (ops/architecture) · `config/.env.example` if it is an env var |
@@ -54,7 +54,7 @@ zaelar must run on **macOS, Windows and Linux**. When documenting installation o
 
 ## 3. Golden rule: "it appears in all three places"
 
-Every concept that matters must be findable in: **(a) the context** (`CLAUDE.md` / `criteria.md`), **(b) the
+Every concept that matters must be findable in: **(a) the context** (`CLAUDE.md` / `criteria/`), **(b) the
 canonical documentation** (`.meshkore/docs/<category>/`), and **(c) the architecture** (`zaelar-architecture.md`,
 including its diagram if the concept is structural or about a flow). If something is only in the code, it is
 not documented.

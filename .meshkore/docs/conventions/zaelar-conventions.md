@@ -165,7 +165,8 @@ Concretely:
 - Commit with a pathspec (`git commit -- <paths>`) after checking `git diff --cached --name-only` is empty — several
   sessions share one checkout and one index. Push after every commit; never
   `pull`/`merge`/`reset`/`checkout` to bring a remote version in.
-- AI-authored commits end with a `Co-Authored-By: Claude …` trailer (real practice; see the change protocol §5).
+- AI-authored commits end with one `Co-Authored-By:` trailer naming the agent that wrote the change; no other
+  trailer is required here.
 - Never commit: `.env`, `config/settings.json`, `config/connectors.json`, `config/v2.json`, `.venv/`, `logs/`,
   `memory/_data/` (the central memory DB — personal). `~/.hermes/memories/USER.md` (operator profile, if present)
   is likewise never committed.

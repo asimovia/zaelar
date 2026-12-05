@@ -348,7 +348,7 @@ is MORE friction, never a door («never send an email without asking me» → se
 machine (send, forward) runs only when the verdict backs it; unbacked it is dropped, never turned into a question.
 Money: a search is never gated as a charge (`nucleo/danger.py` subtracts negated acts and first-person wishes
 before reading the money verbs); the pay click is where money stops. Current text and test nodes:
-`criteria.md` §2.
+`criteria/` §2.
 
 ## Workers that write
 
@@ -373,7 +373,7 @@ scopes in play — a worker never carries voice rules. Rules loosen consent only
 no row reaches its rails (a missing fact, a doubt, the radius). Only the operator's own turn writes a rule:
 nothing a peer says over the cluster channel becomes one (`remember_external` refuses identity slots and never
 touches `state`). A factory reset forgets the rules (they live in `zaelar.db`) and keeps credentials.
-`.meshkore/docs/architecture/zaelar-rules.md`, `criteria.md` §5.
+`.meshkore/docs/architecture/zaelar-rules.md`, `criteria/` §5.
 
 ## Secrets
 

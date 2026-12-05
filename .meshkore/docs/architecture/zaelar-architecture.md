@@ -279,7 +279,7 @@ Key invariants (full detail in `.meshkore/docs/security/zaelar-security.md`):
   message, a network agent's answer) is fenced as data (`nucleo/untrusted.py`) and marks the Brain Worker session that
   read it (`nucleo/workers/taint.py`, shadowed on its task row). Consent measures HIS permission; taint measures
   provenance: every exit a tainted session reaches that leaves the machine (a send, a network errand, a browser submit)
-  is asked unless his rule's mandate covers it, and his yes clears it (`criteria.md` CRIT-T5).
+  is asked unless his rule's mandate covers it, and his yes clears it (`criteria/` CRIT-T5).
 
 ## 2. The brain ⇄ canvas contract — one door, one event
 
@@ -476,7 +476,7 @@ gradations, no scoring, no model in the loop. **THREE checks:**
 ## 5h. The request and the task: end state, row, circuit, verdict
 
 A request that ACTS has an end state, a row, a judge and a verdict, each owned once. A request that needs WORK becomes a
-**task**: the same row, one Brain Worker per request, resumable by id. Canonical lines: `criteria.md` CRIT-E9, CRIT-E27
+**task**: the same row, one Brain Worker per request, resumable by id. Canonical lines: `criteria/` CRIT-E9, CRIT-E27
 and §4b (CRIT-T1…T11).
 
 **The eight invariants** (V2-852; every fix restores one for ANY request, never the case): **I1** one identity per
@@ -632,7 +632,7 @@ manifest (`send_to`) still reads his `ask`/`never` rule for its class and channe
 | Agenda invitation (`widgets/agenda/invite.py`) | **Kept — a follow-up, not a second gate** | The door decides `invite` once (`consent_scope` → `calendar.invite_agreed` / `invite_new_party`); `run` publishes what was decided and only refuses on a missing fact or a doubt. |
 | Spoken rules (`rules/shape.py`, V2-806) | **Fixed** | Understood once when written, validated against declared scopes; removed by id. |
 
-Canonical lines: `criteria.md` CRIT-C1, CRIT-C5, CRIT-C9.
+Canonical lines: `criteria/` CRIT-C1, CRIT-C5, CRIT-C9.
 
 ## 5h-ter. Who he means — contacts, by sound, as structured memory
 

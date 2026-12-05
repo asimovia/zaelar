@@ -63,8 +63,6 @@ With that one line fixed, **the whole deterministic suite is ~7 minutes and hang
 ```sh
 ./.venv/bin/python tests/watchdog.py                    # every deterministic directory
 ./.venv/bin/python tests/watchdog.py tests/voice/unit   # one folder
-./.venv/bin/python tests/watchdog.py --impacted origin/main   # only what your diff can reach
-./.venv/bin/python tests/watchdog.py --impacted HEAD~1 --explain   # …and why, without running it
 ```
 
 It runs chunk by chunk, serially, and prints a line per chunk as it goes. Exit code is 0 only when
@@ -74,12 +72,7 @@ nothing failed and nothing hung. A JSON report lands in `tests/runs/watchdog-*.j
 folders stay behind `--include-live` (real models, LiveKit, the network), except the folders listed in `_RENDER` in
 `tests/watchdog.py` — today the six Playwright folders of `tests/browser/e2e` (widgets, chat, feedback, mensajeria,
 mobile, onboarding: 414 tests, ~5.5 min): a local Chromium with every engine route mocked. A folder joins that entry only if its suite's `suite.json` declares no live requirement (node 7.80
-checks it). `--impacted` also follows browser files: a changed `.js`/`.css` selects the tests that name its path, its
-`/static/` URL, or the widget whose client they mount.
-
-**Tier0, before a commit (< 60 s): `make tier0`** — ruff F/E9, the syntax sweep, and every test the diff vs
-HEAD can reach, in ONE pytest (`--impacted HEAD --together`; measured 2026-10-02: 51 files, 32 s, where one
-pytest per file took 50 s of mostly startup). It is a pre-check; the wide sweep is the net.
+checks it).
 
 **Tests diagnose; they never fix (V2-780, operator 2026-10-02).** `make diagnose` runs the wide sweep with
 `--file-incidents`: every red test and every hang becomes ONE task in the incidents inbox
@@ -91,9 +84,8 @@ use case (completable) lands there too, keyed `uc:<case>`. A developer drains th
 workflows left are the tag-driven ones — `release.yml` deploys the cloud, `daemon-artifacts.yml` builds the installers).
 `tests/gate.sh` is the gate: syntax sweep, ruff (F + E9), the deterministic sweep through `tests/watchdog.py` —
 ~11 min on the operator's Mac (~5.5 of them the browser renders; the gate refuses to run without
-Playwright, because skipped renders would read as a green). **When it runs is a choice, not a reflex**: not on every commit of
-an initiative (fourteen commits are not fourteen sweeps), but before a merge, and while developing only the cheap form
-`./tests/gate.sh --impacted origin/main` (seconds: what the diff can reach). A red found at merge time is the same red.
+Playwright, because skipped renders would read as a green). **It runs once per release candidate, and the orchestrator launches it**: never on every commit (fourteen commits
+are not fourteen sweeps). A commit runs what §«What runs for a commit» lists.
 The root `conftest.py` pins TZ, language, workspace, settings and the Google client dir, so the sweep does not depend
 on the machine; a test that needs a credential DECLARES a placeholder (`monkeypatch.setenv`), never borrows the
 machine's. The final check of a long initiative runs once from a clean clone named `zaelar/` under
@@ -103,7 +95,7 @@ machine's. The final check of a long initiative runs once from a clean clone nam
 
 | layer | proves | cost | when |
 |---|---|---|---|
-| **unit** — deterministic: functions, wiring, doors, frozen prompts, ceilings, i18n, the widget renders | the mechanism the model cannot repair did not break | seconds (impacted) / ~11 min (all) | impacted while developing; all before a merge (`tests/gate.sh`) |
+| **unit** — deterministic: functions, wiring, doors, frozen prompts, ceilings, i18n, the widget renders | the mechanism the model cannot repair did not break | seconds (a commit) / ~11 min (all) | per commit: touched files, their disarm, the ratchets; all once per release candidate (`tests/gate.sh`), launched by the orchestrator |
 | **module benches** — one module, its real dependency, fixed data, numbers | search routes and fails over, memory extracts and recalls, the task engine settles, pages extract, the mic transcribes | minutes, per module | by request, after a change to that module |
 | **use cases** — a sandbox engine, a driver, a judge, ES and US | a person gets the errand done end to end, with the mechanism verified | ~2 min each | by request, after a meaningful change; the operator's real-voice pass covers the rest |
 
@@ -136,20 +128,50 @@ Node **7.53** watches the watcher: it hangs a test on purpose and requires the r
 cut it at the test wall rather than the chunk wall, reap its children, and NOT accuse a slow-but-alive
 test. Two of those four were disarm-proved against real bugs found while building it.
 
-### When to run which
+### What runs for a commit
 
-A wide sweep is cheap now, but it is still not the answer to every change:
+One rule, for every commit and every fix:
 
-- **While iterating** — the test file you wrote, and its disarm. Breaking the product and watching the
-  test go red is what proves a test measures anything.
-- **Before you commit** — `--impacted <base>`. It selects tests by the imports they actually declare
-  (a test that names `nucleo.turn.brief` is a test your change can break), not by a hand-written
-  folder map that rots the first time a module moves. What a grep cannot see — a fixture reaching
-  production through a string, a template, a JS bundle — is exactly why this is a pre-check.
-- **Before handing work over, and after anything that crosses two domains** — the full sweep.
-- **Never twice at once on this checkout.** The runner takes a lock and refuses; two sweeps sharing
-  one checkout measured 1222 s and 1589 s for runs that take 9 minutes alone (2026-09-15). Narrow,
-  explicit runs are not locked — they are cheap and must stay nestable.
+1. **The tests of the files you touched** — the test file you wrote or changed, and the tests that name the
+   product files in your diff.
+2. **Their disarm** — break the guard the test claims to protect, assert the break landed, watch the test go
+   red, restore. A test never seen red measures nothing.
+3. **The ratchets** — the short list below. They read the whole tree in seconds and are what a narrow run
+   cannot see.
+
+Nothing wider. **The wide pass runs once per release candidate and the orchestrator launches it**
+(`tests/gate.sh`, under the watchdog); use cases and benches are by request. A red found there is reproduced in
+its folder alone before anything is touched.
+
+**The ratchets** (all under `tests/infrastructure/unit/` unless a path says otherwise):
+
+| Ratchet | Guards |
+|---|---|
+| `test_words_never_fix_a_case.py` | doctrine: product regexes and word tables only get rarer (node 7.73) |
+| `test_a_swallowed_failure_only_gets_rarer.py` | doctrine: swallowed failures only get rarer (node 7.58) |
+| `test_dependency_directions_only_improve.py` | doctrine: who may import whom |
+| `test_architecture_ratchet.py` | size: lines per package and in total |
+| `test_files_and_functions_only_shrink.py` | size: files, functions, branches (node 7.57) |
+| `test_a_test_outside_the_map_is_not_a_test.py` | every test has its node in `tests/run_testmap.py` (node 7.56) |
+| `test_every_import_names_a_module_that_exists.py` | a moved or deleted module leaves no import behind |
+
+And by what the diff touches:
+
+| The diff touches | Add |
+|---|---|
+| client JS (`frontend/`, a `widget.js`) | `test_client_js_only_shrinks.py` |
+| a prompt or a spoken line | `test_the_prompt_prose_only_shrinks.py`, `tests/conversation/unit` |
+| a language key or a bundle | `tests/browser/unit/i18n` |
+| a widget (manifest, view, data) | `tests/browser/unit/widgets` |
+| an event a piece emits, or a module that moves | `test_every_event_names_its_piece.py` |
+| `CLAUDE.md`, the context or the criteria | `test_claude_md_ratchet.py`, `test_the_criteria_are_one_and_current.py`, `test_context_points_at_real_docs.py` |
+
+The doctrine ratchets (the first three) are never raised. A size ceiling moves only with a declared new
+mechanism, the cause written beside it.
+
+**Never two wide sweeps at once on one checkout.** The runner takes a lock and refuses. Narrow, explicit runs
+are not locked — they are cheap and must stay nestable. The watchdog's `--impacted <ref>` selector exists for
+whoever launches a wide pass; it is not part of the per-commit rule.
 
 `python -m tests run <suite>` is unchanged and is still the interface when you want a suite published
 to the Observatory. The watchdog is the wide regression sweep, and it is safe to launch.

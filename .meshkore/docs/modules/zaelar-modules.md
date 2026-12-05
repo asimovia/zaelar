@@ -10,7 +10,7 @@ status: current
 
 The ONE reference for the engine's modules: the table, then the pieces of each module, what each decides and why it
 lives where it does. The short map (one line per module) is in `CLAUDE.md`; the architecture with its diagrams in
-`.meshkore/docs/architecture/zaelar-architecture.md`; the rules the engine obeys today in `.meshkore/docs/criteria.md`.
+`.meshkore/docs/architecture/zaelar-architecture.md`; the rules the engine obeys today in `.meshkore/docs/criteria/`.
 Before creating a module, declare it in `.meshkore/public/cluster.yaml`.
 
 | Module     | Path           | Description                                                                 |
@@ -79,7 +79,7 @@ env-first); `BRAIN=direct`/`local` are plain-model baselines (no memory, no tool
   manager's `start_task` act. The dispatcher (`nucleo/dispatch/`, its listener `listener.py` consumes
   `escalate.requested` off the bus) composes the prompt `[context + task]` with a per-invocation model; the worker
   reaches the agent only through the bridge (`nucleo/cli/`, the internal API); the task's row is its state and
-  `circuit.settle` its only closer (`zaelar-architecture.md` §5h, `criteria.md` §4b); what it ends in is said by the
+  `circuit.settle` its only closer (`zaelar-architecture.md` §5h, `criteria/` §4b); what it ends in is said by the
   out-of-turn mouth (`nucleo/pulse/notices.py`). Worker backends live in `nucleo/workers/providers/` (Claude Code,
   Codex, Grok, the widget generator; a chain of Anthropic-compatible endpoints with hand-over when a quota is
   exhausted). `nucleo/agentes/` is the one-shot `CodeAgent` interface (`config/v2.py` `code_agent` section,

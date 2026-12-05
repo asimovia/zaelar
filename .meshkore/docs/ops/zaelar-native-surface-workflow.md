@@ -76,5 +76,5 @@ Disarm the product change (restoring it in a `finally`) and watch both go red be
 
 ## 5. Close
 
-The usual closure: a line in `.meshkore/docs/criteria.md` if a rule changed, plus the local decision log,
+The usual closure: a line in `.meshkore/docs/criteria/` if a rule changed, plus the local decision log,
 initiative and module log.

@@ -12,7 +12,7 @@
 
 **Three layers, no fourth** (operator's decision, 2026-11-05, V2-856):
 
-1. **Unit** — deterministic, no model: the mechanism. `tests/gate.sh` before a merge, `--impacted` while developing.
+1. **Unit** — deterministic, no model: the mechanism. per commit, the tests of the files touched, their disarm and the ratchets (`tests/README.md` §«What runs for a commit»); `tests/gate.sh` once per release candidate.
 2. **Module benches** — one module against its real dependency, fixed data, numbers: search, memory, the task
    engine, browser extraction, voice, prompt cost, personas, connectors, speech (the table in `tests/README.md`).
    By request.
@@ -110,7 +110,7 @@ Before testing, make sure **the cases test the CURRENT version of the system**. 
    multilingual · **data security (the vault)**.
 2. **Changes in the last ~48 h**: `git log --oneline --since='48 hours ago'`. For each NEW or CHANGED capability (a
    new tool, a new provider, a new flow), confirm a use case or a bench exercises it; if not, **add it** before
-   launching. Also check new lines in `.meshkore/docs/criteria.md`.
+   launching. Also check new lines in `.meshkore/docs/criteria/`.
 3. **Real startup**: a use-case round boots its own sandbox engine (`--sandbox`) from the tree as it is; the tree must
    be clean (`dirty_tree_refusal`) or the ledger names a commit the engine never loaded.
 
@@ -212,12 +212,11 @@ A wide pass always runs through the watchdog, never bare `pytest`:
 
 ```sh
 ./tests/gate.sh                                               # THE merge gate: syntax + ruff + sweep + recorded bank (~5 min)
-./tests/gate.sh --impacted origin/main                        # while developing: only what your diff reaches (seconds)
 ./.venv/bin/python tests/watchdog.py tests/voice/unit         # one folder
 ```
 
 **Nothing runs on GitHub** (operator's decision, 2026-10-28): no CI, no nightly. The gate is local and it runs when we
-decide — before a merge, not on every commit of an initiative. Use cases and benches are by request; the operator's
+decide — once per release candidate, launched by the orchestrator, never on every commit. Use cases and benches are by request; the operator's
 real-voice pass is what covers the rest.
 
 Three layers catch a hang: the `faulthandler` dump — already inside pytest, **no new dependencies** — **names** the
@@ -234,8 +233,8 @@ The full contract lives in `engine/tests/README.md`; node **7.53** watches the w
 
 ## How it is LAUNCHED
 
-- **Unit**: `./tests/gate.sh --impacted origin/main` while developing (seconds), `./tests/gate.sh` before a merge
-  (~11 min), `./.venv/bin/python tests/watchdog.py <folder>` for one folder. `make diagnose` files every red and every
+- **Unit**: per commit, the files touched, their disarm and the ratchets (`tests/README.md`); `./tests/gate.sh` once
+  per release candidate (~11 min), `./.venv/bin/python tests/watchdog.py <folder>` for one folder. `make diagnose` files every red and every
   hang as a task in the incidents inbox (V2-780).
 - **Benches**: the command in the table of `tests/README.md` — `python -m tests.search.live.bench`,
   `-m tests run memory --case memory::group::1.4::v4`, `pytest tests/agent_headless/e2e/task_battery`,

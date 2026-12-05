@@ -57,7 +57,7 @@ document is needed.
 | **Any VISIBLE string of a built-in widget** (label, title, button, empty state, `placeholder`, `title`) | `tt("key", params, "<the literal>")` in the `widget.js` + the row in `i18n/genesis/en/ui.json` **and** `es.json` · bump `MANIFEST_VERSION` if the SET of keys changes · the gate at node 4.11 requires it and fails the build |
 | **The NAME of a widget or a surface** | `widgets.<id>.name` / `surfaces.<id>.name` in both bundles — NOT `manifest.json`, which stays as the fallback and as an alias so voice keeps answering to the factory word · `widgets/registry.py::display_name` is the only reader |
 | The validation gate (`generator.py`) | run `make test-widgets` against ALL existing widgets before calling the change good |
-| A new "kind" or structural capability (e.g. "backed" widgets) | the full design written in `zaelar-modules.md` BEFORE touching real code · a line in `.meshkore/docs/criteria.md` · do not build the generic mechanism without a real consumer that validates it |
+| A new "kind" or structural capability (e.g. "backed" widgets) | the full design written in `zaelar-modules.md` BEFORE touching real code · a line in `.meshkore/docs/criteria/` · do not build the generic mechanism without a real consumer that validates it |
 
 ## 2. Review the impact on the widgets that ALREADY exist
 
@@ -104,13 +104,13 @@ app, every other app is reviewed against it in the same change, adapted to each.
 
 ## 3. Document — the golden rule is ALWAYS three places, never two out of three
 
-Same principle as `zaelar-docs-sync.md`: it appears in **context (`CLAUDE.md` / `criteria.md`) + canonical doc
+Same principle as `zaelar-docs-sync.md`: it appears in **context (`CLAUDE.md` / `criteria/`) + canonical doc
 (`zaelar-modules.md`) + the public diagram** (if the change matters to an outside reader). For widgets,
 specifically:
 
 - **`.meshkore/docs/modules/zaelar-modules.md` §Widgets** — the canonical source, the full detail. A big change may
   deserve its own subsection (like "Widget-apps ('backed' widgets)").
-- **`.meshkore/docs/criteria.md`** — a CONCISE line if a rule changed, pointing at the detail above. Never
+- **`.meshkore/docs/criteria/`** — a CONCISE line if a rule changed, pointing at the detail above. Never
   duplicate the detail there: only the rule + where the rest lives.
 - **The public diagram `/technology/widgets` (outside this repo) — THE DIAGRAM AND THE THEORY, BOTH.** It is easy
   to update only the prose of the `.astro` and forget the nodes in the `.ts` `build()`. Go through `build()`

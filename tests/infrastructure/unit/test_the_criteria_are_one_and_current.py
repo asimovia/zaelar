@@ -13,7 +13,12 @@ from pathlib import Path
 import pytest
 
 ENGINE = Path(__file__).resolve().parents[3]
-CRITERIA = ENGINE / ".meshkore/docs/criteria.md"
+#: One file per section since the criteria left the pinned context: an agent reads the section of the area it
+#: touches. `README.md` carries how to read a line and the contradictions table; the ratchet reads every file.
+CRITERIA_DIR = ENGINE / ".meshkore/docs/criteria"
+CRITERIA = CRITERIA_DIR / "README.md"
+#: A section file is read whole by whoever touches its area: it stays a section, not the old single file again.
+SECTION_LINE_CEILING = 360
 CLAUDE = ENGINE / "CLAUDE.md"
 AGENTS = ENGINE / "AGENTS.md"
 INSTRUCTIONS = ENGINE / ".meshkore/public/AGENT_INSTRUCTIONS.md"
@@ -25,14 +30,19 @@ TESTMAP = ENGINE / "tests/run_testmap.py"
 #: V2-778 (2026-10-02) — measured on the OPERATOR_CONTENT block only, the part this repo writes: the daemon re-rendered
 #: its preamble (266 → 279 lines) and the whole-file count went red over text nobody here wrote or can trim. 422 is the
 #: operator block today, unchanged by that render. It only shrinks.
-CLAUDE_LINE_CEILING = 422
+#: 2026-12-05 — 97 once the block became rules, limits and the «if your task touches… read» table; the long text of each
+#: rule lives in its owner (`context/principles.md`, `context/method.md`, the criteria sections, `tests/README.md`).
+CLAUDE_LINE_CEILING = 110
 
 
 def _criteria_bullets() -> list[str]:
-    body = CRITERIA.read_text(encoding="utf-8")
-    body = body.split("## Contradicciones", 1)[0]
+    body = "\n".join(f.read_text(encoding="utf-8") for f in _section_files())
     # a bullet ends where the next bullet or the next heading starts
     return [b.split("\n#")[0].strip() for b in re.split(r"\n- \*\*CRIT-", body)[1:]]
+
+
+def _section_files() -> list[Path]:
+    return sorted(f for f in CRITERIA_DIR.glob("*.md") if f.name != "README.md")
 
 
 def _node_ids() -> set[str]:
@@ -77,7 +87,7 @@ def test_claude_md_is_rules_and_pointers_not_a_diary():
     body = CLAUDE.read_text(encoding="utf-8")
     dated = re.findall(r"^## .*\((?:norma|regla) del operador, \d{4}|^## .*\(operator rule, \d{4}", body, re.M)
     assert dated == [], f"a dated rule section grew back into CLAUDE.md — it belongs in criteria.md: {dated}"
-    assert "criteria.md" in body, "CLAUDE.md no longer points at the standing criteria"
+    assert ".meshkore/docs/criteria/" in body, "CLAUDE.md no longer points at the standing criteria"
     i, j = body.find("<!-- OPERATOR_CONTENT_BEGIN"), body.find("<!-- OPERATOR_CONTENT_END")
     lines = body[i:j].count("\n") if 0 <= i < j else body.count("\n")
     assert lines <= CLAUDE_LINE_CEILING, (f"CLAUDE.md's operator block is {lines} lines (> {CLAUDE_LINE_CEILING}); "
@@ -95,7 +105,7 @@ def test_the_three_rendered_files_carry_one_operator_block():
                     reason="decisions.md is local-only (gitignored since 2026-10-10); absent on a clone")
 def test_the_diary_declares_itself_history():
     head = DECISIONS.read_text(encoding="utf-8")[:3000]
-    assert "Este fichero es HISTORIA" in head and "criteria.md" in head
+    assert "Este fichero es HISTORIA" in head and "criteria" in head
 
 
 #: The reading test of V2-776 J: the questions an agent asks before touching the engine, each answered by ONE
@@ -124,7 +134,7 @@ _CITED = re.compile(r"`([A-Za-z_][\w.-]*(?:/[\w.-]+)+\.(?:py|js|mjs|json|md|sh|h
 
 def _cited_paths_that_do_not_exist() -> list[tuple[str, str]]:
     import subprocess
-    root = CRITERIA.parents[2]
+    root = ENGINE
     tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True).stdout.split()
     out = []
     for b in _criteria_bullets():
@@ -145,3 +155,19 @@ def test_no_criterion_cites_a_file_that_does_not_exist():
     gone = _cited_paths_that_do_not_exist()
     assert not gone, f"criteria citing files that do not exist: {gone}"
 
+
+
+def test_the_criteria_are_read_by_section_and_never_pinned():
+    """The criteria are ~40 000 words: pinned, every agent paid for all of them before reading its task. They are
+    one file per section, each listed in the folder's README, and the context index never loads them whole."""
+    files = _section_files()
+    assert len(files) >= 9, "the criteria are one file again: they are read by section"
+    readme = CRITERIA.read_text(encoding="utf-8")
+    for f in files:
+        assert f"`{f.name}`" in readme, f"{f.name} is not listed in criteria/README.md, so nobody is sent to it"
+        n = f.read_text(encoding="utf-8").count("\n")
+        assert n <= SECTION_LINE_CEILING, f"{f.name} is {n} lines (> {SECTION_LINE_CEILING}): split the section"
+    assert not (ENGINE / ".meshkore/docs/criteria.md").exists(), "the single criteria file is back beside its sections"
+    index = (ENGINE / ".meshkore/context/_index.yaml").read_text(encoding="utf-8")
+    node = index.split("- id: criteria", 1)[1].split("- id:", 1)[0]
+    assert "load: pinned" not in node, "the criteria are pinned again: they are read by the section a task touches"

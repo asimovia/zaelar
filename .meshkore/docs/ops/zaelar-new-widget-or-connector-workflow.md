@@ -340,7 +340,7 @@ This is what gets skipped once the technical part works and it feels finished.
 
 1. **Module doc** — `engine/.meshkore/docs/modules/zaelar-<piece>.md`: anatomy, contract, the decisions with
    their why. Public → mechanism only.
-2. **`.meshkore/docs/criteria.md`** — one line, with its test node, if a rule the engine obeys changed.
+2. **`.meshkore/docs/criteria/`** — one line, with its test node, if a rule the engine obeys changed.
 3. **The widget's `notes.md`**, which is what stops the next session from undoing a decision already taken.
 4. **The LIST** (`.meshkore/docs/modules/zaelar-connectors-inventory.md`): what is read to know what exists.
 5. If the piece has a part that is not the engine's, only the mechanism goes here.
@@ -455,7 +455,7 @@ TESTS
 [ ] make test-widgets green · the new node in deterministic_paths, the live one out
 
 DOCS
-[ ] module doc   [ ] criteria.md (if a rule changed)   [ ] notes.md
+[ ] module doc   [ ] criteria/ (if a rule changed)   [ ] notes.md
 [ ] row in zaelar-connectors-inventory.md
 [ ] mechanism only here
 

@@ -47,7 +47,7 @@ A trivial change inside a single file with no effect on a flow or contract does 
 - [ ] `./.venv/bin/pytest` on what you touched is green; no regression in the adjacent suite.
 - [ ] If the change has an observable surface, it was **really exercised** (voice tester or manual test), not only unit.
 
-### C · Context (`CLAUDE.md`, `.meshkore/docs/criteria.md`)
+### C · Context (`CLAUDE.md`, `.meshkore/docs/criteria/`)
 - [ ] The description of the affected module(s) reflects **how it works today** (not how it used to).
 - [ ] The affected criteria are up to date; no retired rule is still worded as current.
 - [ ] The **hard rules** are still correct. The canonical-docs table does not point at deleted files.
