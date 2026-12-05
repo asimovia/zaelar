@@ -282,7 +282,8 @@ from .digest import people_named, prompt_digest, ref_index  # noqa: E402,F401 â€
 # The action handlers live in `actions.py` (which reads this module) (V2-778 F1-12).
 from .actions import (  # noqa: E402,F401
     _a_add_contact, _a_update_contact, _a_set_channel, _a_add_channel, _a_remove_contact, _a_set_favorite,
-    _a_hide_contact, _a_link_contact, _a_set_flag, _a_restore_contact, _a_set_alias, relations)
+    _a_hide_contact, _a_link_contact, _a_set_flag, _a_restore_contact)
+from .naming_actions import _a_set_alias, relations  # noqa: E402,F401
 from .group_actions import (  # noqa: E402,F401
     _a_create_group, _a_rename_group, _a_delete_group, _a_add_to_group, _a_set_agent, _a_message_group,
     radius as _group_radius)
