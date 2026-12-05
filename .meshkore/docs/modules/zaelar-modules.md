@@ -614,15 +614,8 @@ ABSORBED/reaped (`_reap_popups`), never new cards. Anti-proliferation is enforce
 same request across several STT turns ("busca motos"… "de menos de 5000") reuses the same card (word-overlap ≥0.4);
 distinct tasks (moto vs piso) stay separate. Task cards are ephemeral (not persisted to localStorage).
 
-**The automation loop (`agent/`) — hybrid DOM+vision, model-tiered.** A goal-driven loop drives the task's tab:
-each step reads a TEXT snapshot of the interactive elements (accessibility tree → cheap) and picks the next action
-by function-calling; **human behaviour** (Bézier mouse + typing jitter) lives in Playwright (free). Escalation
-ladder when stuck (page unchanged or same action repeated): DOM → **vision** (attaches a screenshot, acts by
-pixel coordinates; multimodal) → **advanced model** (2nd stuck, if configured). Cerebro = a
-dedicated cheap model (`NAVEGADOR_AGENT_MODEL`, default `deepseek-v4-pro` DIRECT), not a worker's model; optional strong
-tier `NAVEGADOR_AGENT_MODEL_STRONG` for bottlenecks the cheap one can't pass. Starts on the current page (rule: don't
-leave the site for an external search engine); anti-wander (stay on the results grid, don't dive into one listing).
-The loop executes off the voice path.
+**No loop of its own.** Work of several steps on the web is a worker's task on its row; `agent/` only tells a sign-in
+page (`_looks_like_login`).
 
 **Results (extraction + ranking).** When a task ends on a results grid, `TaskBrowser.extract_listings()` scrapes the
 real listings via a page-side JS heuristic (requires a price, excludes ads/tracking, dedups by `/item/` path — no
@@ -688,7 +681,7 @@ CAPTCHAs headless Chromium, DuckDuckGo 418s; Bing renders fine.
 are auto-accepted (`_dismiss_overlays`: waits for the CMP button — consentmanager/OneTrust/Didomi — clicks it, waits
 for it to close).
 
-**Config knobs:** `NAVEGADOR_AGENT_{MODEL,MODEL_STRONG,BASE_URL,API_KEY,MAX_STEPS}` (loop brain), `NAVEGADOR_SEARCH`
+**Config knobs:** `NAVEGADOR_SEARCH`
 (engine), `NAVEGADOR_REMOTE_PORT` / store `navegador_remote_port` (debug port), store `navegador_visible` / env
 `ZAELAR_NAVEGADOR_VISIBLE` / `ZAELAR_NAVEGADOR_HEADLESS` (headless vs visible). **Dependency:** `playwright>=1.61` +
 `python -m playwright install chromium` (~150 MB); without it the owner disables itself (supervised), taking nothing

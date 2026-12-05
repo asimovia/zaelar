@@ -316,7 +316,6 @@ REACHED_ON_PURPOSE = {
     "ZAELAR_LOCAL_LLM_URL": "a local model server", "ZAELAR_EMBED_BASE_URL": "the embeddings provider",
     "ZAELAR_KOKORO_URL": "a local voice server", "MEM_PROCESSOR_URL": "the memory processor's model endpoint",
     "MSG_TRIAGE_URL": "the triage model endpoint", "WA_TRIAGE_URL": "the triage model endpoint",
-    "NAVEGADOR_AGENT_BASE_URL": "the browser agent's model endpoint",
     "ZAELAR_BASE": "the engine's own address, for its workers", "ZAELAR_ENGINE_URL": "the engine's own address",
     "ZAELAR_BODY_URL": "the engine's own body process", "ARCHITECT_URL": "a local daemon, loopback by default",
     "ZAELAR_DAEMON_BOOTSTRAP_BASE": "read-only downloads", "ZAELAR_DAEMON_DOWNLOAD_BASE": "read-only downloads",
