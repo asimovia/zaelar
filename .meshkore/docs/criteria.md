@@ -1229,7 +1229,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  never opens another row: an
  unfinished web session goes on on its own row (no request takes a session by its words), an errand the asleep chain
  cannot run waits on its row for the quota (`waiting · quota`) and the pulse resumes it by id, and at boot only
- pending rows of the queue are resumed, by id (`queue/boot`). Every ask has its own id; a re-ask is a new open
+ pending rows of the queue are resumed, by id (`queue/boot`). The row keeps ONE count of its relaunches (`attempts`)
+ against ONE cap (`circuit.retries`, 3 by default), whatever the cause; moving to the next provider spends none.
+ Every ask has its own id; a re-ask is a new open
  question. The bind door and the answer door read one refusal (`worker_api_answer.refusal`): an answer that would be
  refused is never reported bound, and a spent question is said once in his language. The notice that said a question
  settles when it is answered. — since 2026-11-11 (V2-877 #2) · nodes 2.1688 · `nucleo/dispatch/confirm.py`,

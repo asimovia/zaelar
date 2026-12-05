@@ -18,10 +18,6 @@ def _content_words(text: str) -> set:
     return matching.content_words(text)
 
 
-#: How many sessions in a row an unfinished web errand resumes before it stops.
-_RESUME_CAP = 3
-
-
 def _goal_key(req: str) -> str:
     """Stable signature of a task for matching resumptions (sorted content words)."""
     return " ".join(sorted(_content_words(req)))

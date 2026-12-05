@@ -1,4 +1,4 @@
-"""V2-776 D2 — the pulse watches the workers: a silent one is ANNOUNCED, then restarted ONCE, then failed honestly.
+"""V2-776 D2 — the pulse watches the workers: a silent one is ANNOUNCED, then restarted while its row has relaunches left (one cap for every cause, 3), then failed honestly.
 
 The operator (2026-09-27): the pulse «se va a encargar de controlar todas las tareas … de vigilarlos y de ver
 cuando uno se cuelga para reiniciarlo, de decirle al usuario qué está pasando». Before this the stall watchdog
@@ -57,9 +57,9 @@ def test_the_first_stall_restarts_the_same_commission(fresh_db, escalations):
     assert ts.task_get("abcdef-3")["attempts"] == 1
 
 
-def test_the_second_stall_is_the_end(fresh_db, escalations):
+def test_a_stall_out_of_relaunches_is_the_end(fresh_db, escalations):
     rec = _stalled_rec()
-    ts.task_patch("abcdef-3", attempts=1)
+    ts.task_patch("abcdef-3", attempts=3)       # 3, pinned: the row's one cap, shared by every cause
     relay.restart_stalled(rec)
     assert escalations == [] and not rec.handoff
 

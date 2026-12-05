@@ -115,7 +115,7 @@
   },
   "circuit": {
     "_comment": "V2-776 L3 — THE CIRCUIT: a request is born with its end state (nucleo/spec.py), the pulse re-verifies it, and a worker's ending is judged against it (nucleo/circuit.py). `retries` = how many times an UNMET end state is relaunched carrying what is missing before the truth is told («hemos probado dos o tres veces, no somos capaces» — the operator, 2026-09-29); `ask_on_give_up` = whether a gave-up ending parks ONE retry on his answer. Overridable per install in <workspace>/config/circuit.json.",
-    "retries": 2,
+    "retries": 3,
     "ask_on_give_up": false,
     "_ask_on_give_up": "V2-886 D3 (2026-11-11): off — a gave-up ending is told as it is, never turned into «¿lo intento otra vez?»; he asks again if he wants. A per-install circuit.json can turn it back on.",
     "receipt_waits": true,

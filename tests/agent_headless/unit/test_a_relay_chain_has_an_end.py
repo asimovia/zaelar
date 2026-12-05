@@ -88,9 +88,42 @@ def test_the_cap_is_a_small_number():
 
 
 def test_at_the_cap_the_chain_stops(relevos):
-    rec = _rec(gen=_RELAY_CAP_DEFAULT, context_full={"tokens": 138155})
+    rec = _rec(gen=3, context_full={"tokens": 138155})      # 3, pinned: the one cap of a row's relaunches
     asyncio.run(_sesion(rec)._finish())
-    assert not relevos, f"en la generación {_RELAY_CAP_DEFAULT} la cadena tiene que parar, no relanzar"
+    assert not relevos, "at the third generation the chain has to stop, not relaunch"
+
+
+def test_every_cause_spends_the_same_count_and_a_provider_change_spends_none(relevos, tmp_path, monkeypatch):
+    """ONE count on the row, ONE cap, whatever ended the session: a stall, a death and a blown context are three
+    relaunches of the same work, and the fourth ending is the truth. Moving to the next provider is not an attempt."""
+    import time
+    from memory import db as memdb, tasks_store as ts
+    from nucleo.circuit import ledger
+    from nucleo.workers import relay
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    memdb.reset_db()
+    try:
+        ts.task_put({"id": "uid-1", "goal": "g", "state": "running", "created_at": int(time.time()),
+                     "session_id": "sess-1"})
+
+        def _one(**kw):
+            rec = _rec(**kw)
+            rec.uid = "uid-1"
+            return rec
+        relay.relaunch(_one(), "provider_failover", counts=False)
+        assert not ts.task_get("uid-1").get("attempts"), "the next provider is not an attempt of the work"
+        relay.restart_stalled(_one(status="error", ok=False, error_class="stalled"))   # 1 — silence
+        assert ledger.worker_died(_one(native_sid="sess-1", status="running"))         # 2 — a death
+        ledger.resumed("uid-1")
+        asyncio.run(_sesion(_one(context_full={"tokens": 1}))._finish())               # 3 — the context blown
+        assert ts.task_get("uid-1")["attempts"] == 3 and len(relevos) == 3
+        asyncio.run(_sesion(_one(context_full={"tokens": 1}))._finish())
+        again = _one(status="error", ok=False, error_class="stalled")
+        relay.restart_stalled(again)
+        assert len(relevos) == 3 and not again.handoff, "out of relaunches: no cause gets a count of its own"
+        assert not ledger.worker_died(_one(native_sid="sess-1", status="running"))
+    finally:
+        memdb.reset_db()
 
 
 def test_the_provider_relay_is_bounded_by_the_same_counter(relevos):

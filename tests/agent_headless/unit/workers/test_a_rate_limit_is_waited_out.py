@@ -147,7 +147,7 @@ def test_a_brain_worker_that_died_on_a_rate_limit_is_relaunched_once_after_a_wai
 @pytest.mark.parametrize("summary,kw", [
     ("402 Payment Required: insufficient balance", {}),
     ("HTTP 401 Unauthorized", {}),
-    (Z_AI_1302, {"relay_gen": 2}),                                         # the chain's cap still binds
+    (Z_AI_1302, {"relay_gen": 3}),                                         # the one cap of relaunches still binds
     (Z_AI_1302, {"status": "cancelled"}),
     ("No pude crear el widget — el proveedor está saturado, prueba en un momento.", {}),   # generator already waited
 ])

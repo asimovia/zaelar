@@ -56,9 +56,10 @@ def test_the_first_death_waits_for_the_worker_keeping_its_place(row):
     assert ts.task_get(row)["state"] == "running" and not ts.task_get(row)["waiting_for"]
 
 
-def test_a_second_death_is_not_resumed(row):
-    ledger.worker_died(_rec())
-    ledger.resumed(row)
+def test_a_death_out_of_relaunches_is_not_resumed(row):
+    for _ in range(3):                          # 3, pinned: the row's one cap, shared by every cause
+        assert ledger.worker_died(_rec())
+        ledger.resumed(row)
     assert not ledger.worker_died(_rec()), "bounded by `attempts`: the ending fails it, with its reason"
 
 

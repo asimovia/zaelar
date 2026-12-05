@@ -106,8 +106,9 @@ def fresh_db(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("attempts,stall_s,expect", [
-    (0, 300.0, "worker_stuck"),          # it will be restarted once
-    (1, 300.0, "worker_stuck_stop"),     # the restart is spent: it will only be stopped
+    (0, 300.0, "worker_stuck"),          # it will be restarted
+    (2, 300.0, "worker_stuck"),          # …and still: the row has one relaunch left
+    (3, 300.0, "worker_stuck_stop"),     # its relaunches are spent: it will only be stopped
     (0, 0.0, "worker_stuck_watch"),      # no watchdog: nothing will act on it
 ])
 def test_the_notice_says_what_the_supervisor_will_do(fresh_db, monkeypatch, attempts, stall_s, expect):

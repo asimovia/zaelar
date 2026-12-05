@@ -48,10 +48,49 @@ def baton(rec, src: str, **more) -> dict:
             "task_uid": uid, "depth": int(rec.depth or 0), "relay_gen": int(rec.relay_gen or 0) + 1, **more}
 
 
-def relaunch(rec, src: str, *, request: str = "", **more) -> int:
+def restarts_left(uid: str) -> bool:
+    """May row `uid` be relaunched once more? ONE count on the row (`attempts`), ONE cap (`circuit.retries`), whatever
+    the cause: silence, a death, a blown context, a rate limit, an end state unmet, an unfinished web session."""
+    from nucleo import circuit
+    from nucleo.circuit import ledger as _tasks
+    row = _tasks.get(uid) if uid else None
+    return row is not None and int(row.get("attempts") or 0) < circuit.retries()
+
+
+def tries_left(rec, floor: int = 0) -> bool:
+    """`restarts_left` for a session's row; with no row to count on, the chain's own generation (and `floor`, a count
+    the caller already holds) stands in."""
+    from nucleo import circuit
+    from nucleo.circuit import ledger as _tasks
+    uid = str(getattr(rec, "uid", "") or "")
+    row = _tasks.get(uid) if uid else None
+    n = int(row.get("attempts") or 0) if row else int(getattr(rec, "relay_gen", 0) or 0)
+    return max(n, int(floor)) < circuit.retries()
+
+
+def count(rec) -> int:
+    """One more relaunch of this session's row is spent: written on the row (a death writes the same
+    column in `waits.worker_died`). Its value."""
+    from nucleo import queue
+    from nucleo.circuit import ledger as _tasks
+    uid = str(getattr(rec, "uid", "") or "")
+    row = _tasks.get(uid) if uid else None
+    if row is None:
+        return int(getattr(rec, "relay_gen", 0) or 0) + 1
+    n = int(row.get("attempts") or 0) + 1
+    if not queue.wrote(uid, "progress", attempts=n):
+        _tasks.store().task_patch(uid, attempts=n)
+    return n
+
+
+def relaunch(rec, src: str, *, request: str = "", counts: bool = True, **more) -> int:
     """THE relauncher: a session that ended without its task's answer goes on as a new session of the SAME row. Every
     cause calls this — the context blown, the provider out, a rate limit, silence, an end state unmet — and none
-    builds a context of its own. `request` is his goal unless the cause words it. The new dispatch id."""
+    builds a context of its own. `request` is his goal unless the cause words it. It spends one of the row's
+    relaunches (`count`) unless `counts` is False: moving to the next provider is not an attempt of the work. The new
+    dispatch id."""
+    if counts:
+        count(rec)
     from nucleo.acts import errand as _esc
     return int(_esc.escalate_to_slowbrain(request or rec.goal, context=baton(rec, src, **more)) or 0)
 
@@ -62,9 +101,9 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
     from .rate_retry import relaunch_after_rate
     relaunch_after_rate(rec, relay_cap)
     # COMPACT AND CONTINUE (incident 2026-08-18): a blown context is neither a task nor a provider failure, so
-    # it is relaunched ONCE carrying what was learned.
+    # it is relaunched carrying what was learned, while its row has relaunches left.
     if (rec.context_full and not rec.context_retried and not rec.provider_down
-            and rec.status != "cancelled" and rec.relay_gen < relay_cap):
+            and rec.status != "cancelled" and tries_left(rec)):
         rec.context_retried = True
         try:
             relaunch(rec, "context_handoff", **{BRIEF_KEY: context_handoff(rec)})   # V2-877: his goal, its brief beside
@@ -86,7 +125,7 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
         nxt = rec.provider_down.get("next") or ""
         if nxt:
             try:
-                relaunch(rec, "provider_failover")
+                relaunch(rec, "provider_failover", counts=False)   # the next provider is not an attempt of the work
                 rec.result_summary = ""          # sin entrega: la retoma el worker de relevo, sin ruido
                 rec.ok = False
                 rec.handoff = f"proveedor sin cuota → relevo a «{nxt}»"
@@ -105,26 +144,14 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
                 rec.waiting_on, rec.parked = "quota", True
     # THE CHAIN STOPPED, and the TRUTH is told: the raw error became «I'LL RESUME it with what I had», a promise
     # nobody keeps (the V2-185 defect at another gate).
-    if (rec.relay_gen >= relay_cap and not rec.handoff and rec.status != "cancelled"
-            and (rec.context_full or rec.provider_down)):
+    if (not rec.handoff and rec.status != "cancelled" and (
+            (rec.context_full and not tries_left(rec)) or (rec.provider_down and rec.relay_gen >= relay_cap))):
         rec.ok = False
         _veces = int(rec.relay_gen or 0) + 1
         if rec.context_full:
             rec.result_summary = _say().worker_gave_up_context.format(times=_veces)
         else:
             rec.result_summary = _say().worker_gave_up_provider.format(times=_veces)
-
-
-#: How many times a STALLED commission is restarted. One: a worker that goes silent twice on the same errand is
-#: not unlucky, and a third try would only spend another five minutes of the operator's wait on the same wall.
-STALL_RESTARTS = 1
-
-
-def restarts_left(uid: str) -> bool:
-    """Would a stall of this commission be restarted? The ONE reading of the rule `restart_stalled` applies."""
-    from nucleo.circuit import ledger as _tasks
-    row = _tasks.get(uid) if uid else None
-    return row is not None and int(row.get("attempts") or 0) < STALL_RESTARTS
 
 
 def stuck_notice(s: dict) -> dict:
@@ -137,14 +164,15 @@ def stuck_notice(s: dict) -> dict:
 
 
 def restart_stalled(rec) -> None:
-    """A worker the watchdog stopped for SILENCE gets ONE fresh start, carrying what it learned (V2-776 D2).
+    """A worker the watchdog stopped for SILENCE gets a fresh start, carrying what it learned (V2-776 D2), while its
+    row has relaunches left (`restarts_left`).
 
     The operator (2026-09-27): the pulse «se va a encargar de … vigilarlos y de ver cuando uno se cuelga para
     reiniciarlo». Until this a stall was the end: `mark_stalled` wrote an honest death and the errand was over,
     so a provider stream that hung once cost the operator the whole commission. The count lives in the durable
     row (`tasks.attempts`), not on the record: every restart builds a fresh record, and a per-record flag is the
     unbounded-relay bug `relay_gen` exists for (six workers for one car search, 2026-08-17). Mutates `rec`;
-    never raises. A second stall ends the errand with `error_class=stalled`, and the ending says so."""
+    never raises. Out of relaunches, the stall ends the errand with `error_class=stalled`, and the ending says so."""
     if (str(getattr(rec, "error_class", "") or "") != "stalled" or rec.status == "cancelled" or rec.handoff):
         return
     uid = str(getattr(rec, "uid", "") or "")
@@ -153,9 +181,6 @@ def restart_stalled(rec) -> None:
         if not restarts_left(uid):
             return
         row = _tasks.get(uid)
-        from nucleo import queue                  # a task of the queue: a signal of its owner
-        if not queue.wrote(uid, "progress", attempts=int(row.get("attempts") or 0) + 1):
-            _tasks.store().task_patch(uid, attempts=int(row.get("attempts") or 0) + 1)
         relaunch(rec, "stall_restart", **{BRIEF_KEY: context_handoff(rec)})
         rec.result_summary = ""            # no delivery: the fresh worker picks it up
         rec.ok = False
