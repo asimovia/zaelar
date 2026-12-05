@@ -149,6 +149,16 @@ def ask_at(policy_key: str = "", scope: dict | None = None) -> str:
     return lvl if lvl in LEVELS else "critical"
 
 
+def always_asks(cls: str) -> bool:
+    """Is the act type `cls` at or above `ask_at` (money)? Then only his yes to the question that held THIS act
+    allows it — no sentence a worker cites. Unread: True, and he is asked."""
+    try:
+        from nucleo.events import vocabulary
+        return bool(cls) and LEVELS.index(vocabulary.level_of(cls)) >= LEVELS.index(ask_at(cls))
+    except Exception:  # noqa: BLE001 — unread is taken as money: he is asked, nothing runs
+        return True
+
+
 def intent_act_at() -> float:
     """How sure the turn's verdict must be of an ORDER and its action to carry it out when the model held it for a
     question (2026-10-15, the operator's 70%). Genesis `intent_act_at`, overridable like every other knob here."""

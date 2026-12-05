@@ -53,12 +53,13 @@ _END_TURN = ("QUESTION RECORDED (ask_id {ask_id}). The task now WAITS for the op
              "TURN NOW: do nothing else and do not wait or poll. This session is resumed with his answer.")
 
 
-def _cmd_ask(question: str, options: list[str] | None = None) -> int:
+def _cmd_ask(question: str, options: list[str] | None = None, act_for: str = "") -> int:
     tid, tok = _tid_token()
     if not tid:
         print("ZAELAR_TASK_ID no definido (no soy un worker gestionado)", file=sys.stderr)
         return 1
-    payload = {"question": question, **({"options": list(options)} if options else {})}
+    payload = {"question": question, **({"options": list(options)} if options else {}),
+               **({"for": act_for} if act_for else {})}
     res = _post("/api/worker/act", {"task_id": tid, "token": tok, "action": "ask_user", "payload": payload})
     _emit_injections(res)
     if not res.get("ok"):
@@ -208,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     pa = sub.add_parser("ask", help="pregunta al usuario; la tarea espera su respuesta y se te reanuda con ella")
     pa.add_argument("question")
     pa.add_argument("--option", action="append", default=[], help="una opción declarada (repetible)")
+    pa.add_argument("--for", default="", dest="act_for", metavar="TYPE",
+                    help="the act this question asks him for (an event type the act's door named)")
     pc = sub.add_parser("act", help="pide una acción mediada (use_tool/read_widget/show_widget/widget_data)")
     pc.add_argument("action")
     pc.add_argument("payload", nargs="?", default="")
@@ -219,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     pk.add_argument("family")
     a = ap.parse_args(argv)
     if a.cmd == "ask":
-        return _cmd_ask(a.question, a.option)
+        return _cmd_ask(a.question, a.option, a.act_for)
     if a.cmd == "act":
         return _cmd_act(a.action, a.payload)
     if a.cmd == "say":

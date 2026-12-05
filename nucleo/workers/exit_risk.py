@@ -56,12 +56,11 @@ def his_rule(cls: str) -> str:
 CONFIRMED_BY = "confirmed_by"
 
 
-def his_own_words(uid: str, phrase: str, since: float = 0.0, whole: bool = False) -> bool:
+def his_own_words(uid: str, phrase: str) -> bool:
     """Is `phrase` something HE said on this row — whole words in a row, accents and case aside — among what the engine
     recorded as his: the sentence that commissioned it, what he added while it ran, what he answered? The one reader
     of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance.
-    `since`: only what he said or answered after that instant (his answer to a question asked then) counts.
-    `whole`: the phrase is one of his ANSWERS entire (never his go-ahead to start the task), not a run of words."""
+    Never for money: that is his yes to the question that asked for the act (`circuit/ask_trace.grant`)."""
     try:
         import re
         from nucleo import matching
@@ -70,12 +69,10 @@ def his_own_words(uid: str, phrase: str, since: float = 0.0, whole: bool = False
         st, flat = ledger.store(), lambda t: " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
         said = flat(phrase)
         row = (st.task_get(uid) or {}) if uid and said else {}
-        his = ([] if since or whole else [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")]) + [
-            r.get("text") for slot in ((ask_trace.ANSWERS,) if whole else (task_record.SAID_SLOT, ask_trace.ANSWERS))
-            for r in (st.artifact_get(uid, slot) or [])
-            if float(r.get("at") or 0) >= since and not (whole and r.get("start"))
+        his = [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")] + [
+            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
         ] if row else []
-        return any(said == flat(h) if whole else f" {said} " in f" {flat(h)} " for h in his)
+        return any(f" {said} " in f" {flat(h)} " for h in his)
     except Exception as e:  # noqa: BLE001 — unread: not his, he is asked
         logger.debug(f"exit_risk: his words on {uid} unread ({e!r})")
         return False

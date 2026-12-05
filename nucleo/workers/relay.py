@@ -42,10 +42,16 @@ def baton(rec, src: str, **more) -> dict:
     if (still := standing_answer(uid)):      # his answer no act has used yet: the new session is told, never asks again
         more[BRIEF_KEY] = f"{still}\n\n{more.get(BRIEF_KEY) or ''}".strip()
     kept = {k: dict(v) for k in ("mandate", "reading", "done_when") if (v := getattr(rec, k, None))}
-    send = {"playbook": "message"} if str(getattr(rec, "playbook_chosen", "") or "") == "message" else {}
-    return {"src": src, **started_with(uid), **kept, **send, "kind": rec.kind, "trace": rec.trace_id,
+    return {"src": src, **started_with(uid), **kept, **playbook_kept(rec), "kind": rec.kind, "trace": rec.trace_id,
             "sheet": str(getattr(rec, "sheet", "") or ""), "surface": str(getattr(rec, "surface", "") or ""),
             "task_uid": uid, "depth": int(rec.depth or 0), "relay_gen": int(rec.relay_gen or 0) + 1, **more}
+
+
+def playbook_kept(rec) -> dict:
+    """The playbook the row chose, carried as it is by every relaunch — whichever it is (its model rides with it:
+    measured 2026-11-18, a send relaunched with none ran on the chain's next provider)."""
+    name = str(getattr(rec, "playbook_chosen", "") or "")
+    return {"playbook": name} if name else {}
 
 
 def restarts_left(uid: str) -> bool:

@@ -131,7 +131,15 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
             corr = mesh_jobs.ask_for_worker(rec, str(payload["remote"].get("thread") or ""))
             return {"ok": bool(corr), "status": "pending", "corr_id": corr} if corr else {"ok": False,
                     "error": "no open exchange of this task asks anything"}
-        corr = _register_ask(rec, str(q), options=opts if isinstance(opts, list) else None)
+        act_for = None
+        if (kind := str((payload or {}).get("for") or "").strip()):   # the act this question asks him for
+            from widgets.navegador import click_gate
+            act_for, why = click_gate.asked_for(rec, kind)
+            if act_for is None:
+                return {"ok": False, "error": why}
+            from nucleo.request import consent_ask
+            opts = consent_ask.yes_no()                    # a question for an act: its two answers declared
+        corr = _register_ask(rec, str(q), options=opts if isinstance(opts, list) else None, act_for=act_for)
         missing_datum.clear(rec)                   # asked HIM, and the ask is on the row: the hold is answered
         return {"ok": True, "status": "pending", "corr_id": corr}
 

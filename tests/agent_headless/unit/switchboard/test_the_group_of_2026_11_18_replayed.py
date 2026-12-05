@@ -164,6 +164,21 @@ def test_a_sentence_of_his_on_the_task_confirms_it_and_one_that_is_not_his_asks(
     assert exit_gate.leave(other, "widget_data", cite("venga, mándalo")).verdict == "ask", "another task's words are not this one's"
 
 
+@pytest.mark.parametrize("cls", ["payment.authorize", "errand.account_change"])
+def test_an_act_of_the_level_that_always_asks_is_never_confirmed_by_a_cited_sentence(world, monkeypatch, cls):
+    """INI-083 #528/#546: for an act at the level that asks even with a clear order (money, his account), no sentence
+    the worker cites is his yes — not even his own words on this row. The door asks ITS question, holding the act; his
+    yes to that question runs that act once (`worker_api_answer`). Disarm: the cited path back for it → released."""
+    from nucleo.circuit import ask_trace
+    rec = world.rec("z-6", "tell Odile good night")
+    ts.task_patch("z-6", progress={"card": {"heard": "Tell Odile good night, and send it without asking me."}})
+    ask_trace.keep_answer({"uid": "z-6"}, "venga, mándalo")
+    monkeypatch.setattr(exit_gate, "klass", lambda wid, act, inner: cls)
+    for words in ("send it without asking me", "venga, mándalo"):
+        ex = exit_gate.leave(rec, "widget_data", {**SEND, "payload": {**SEND["payload"], "confirmed_by": words}})
+        assert ex.verdict == "ask" and ex.question, (cls, words, ex.verdict)
+
+
 def test_the_cited_sentence_reaches_the_door_from_the_workers_command(monkeypatch):
     """The worker writes `confirmed_by='…'` beside the act's fields; the command takes it though the card declares no
     such field, and the door reads it off the call. Disarm: the command checks declared fields only → refused → red."""

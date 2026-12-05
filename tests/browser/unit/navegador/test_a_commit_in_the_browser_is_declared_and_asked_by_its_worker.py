@@ -71,7 +71,9 @@ def row(tmp_path, monkeypatch):
     def make(uid: str, heard: str):
         ts.task_put({"id": uid, "title": heard[:60], "goal": heard, "state": "running", "created_at": int(time.time())})
         ts.task_patch(uid, progress={"card": {"heard": heard}})
-        monkeypatch.setattr(dispatch, "record_by_nav_task", lambda _t: SimpleNamespace(task_id="9", uid=uid))
+        monkeypatch.setattr(dispatch, "record_by_nav_task",
+                            lambda _t: SimpleNamespace(task_id="9", uid=uid, nav_task="t1"))
+        _on("https://shop.example/pay")
         return reads
     return make
 
@@ -99,7 +101,7 @@ def test_a_payment_its_worker_did_not_declare_is_stopped_by_the_facts(row):
     row("b-2", "Buy me the blue mug, I'll confirm the amount")
     ok, told = _go({"ref": 14}, PAY)
     assert not ok and "payment.authorize" in told and PAY["label"] in told, "the fact is what stops it, and it is told"
-    assert "bridge ask" in told and "END YOUR TURN" in told and "--confirmed-by" in told
+    assert "bridge ask" in told and "END YOUR TURN" in told and "--for payment.authorize" in told
     ok, _told = _go({"ref": 14, "commits": click_gate.STEP}, PAY)
     assert not ok, "calling a payment a step does not make it one"
 
@@ -121,28 +123,81 @@ def test_his_own_words_on_the_task_are_his_yes(row, heard, cited):
     assert not ok, "a sentence he never said on this task confirms nothing"
 
 
-def test_his_go_ahead_to_start_is_not_his_go_ahead_to_pay(row):
-    """Money asks even with a clear order (the ADN's `ask_at`): his yes to a payment is a plain yes he ANSWERED a
-    question of the task with — never his go-ahead to start it, never a no, never a yes with a condition — and one
-    yes allows one act. Measured: he said «yes» to «I'll look at the exact amount and tell you», and the worker went
-    on to pay; and, later, a worker that asked BEFORE trying the act had his yes refused."""
-    from nucleo.circuit import ask_trace
+def _on(url: str) -> None:
+    """The task's tab is on `url` now (the browser's own record of it)."""
+    from widgets.navegador.tasks import store
+    store.ensure("t1")
+    store._f._tasks["t1"]["url"] = url
+
+
+def _asks(uid: str, question: str, kind: str = "payment.authorize"):
+    """The worker asks him through the bridge for one act (`bridge ask … --for`): the door fixes the act's identity."""
+    from nucleo.cli import worker_api_asks
+    from nucleo.workers.session import SessionRecord
+    rec = SessionRecord(task_id="9", goal="x", kind="web", uid=uid)
+    rec.nav_task = "t1"
+    act, why = click_gate.asked_for(rec, kind)
+    assert act is not None, why
+    return worker_api_asks._register_ask(rec, question, act_for=act)
+
+
+def _answers(ask_id: str, text: str) -> bool:
+    from nucleo.cli import worker_api_answer
+    return asyncio.run(worker_api_answer.answer(ask_id, text, resume=False))
+
+
+@pytest.mark.parametrize("question, yes, no", [
+    ("Shall I pay 22.90 € for the blue mug on shop.example?", "Yes", "No"),
+    ("¿Pago 22,90 € por la taza azul en shop.example?", "Sí", "No")])
+def test_his_yes_to_the_question_that_asked_for_the_payment_allows_it_once(row, monkeypatch, question, yes, no):
+    """Money asks even with a clear order (the ADN's `ask_at`). His yes counts only as the answer to the question that
+    asked for THIS act (`--for`, its site fixed by the door): asked BEFORE trying it or AFTER the door handed it back,
+    it is one question, and the act runs once with nothing cited. A second payment asks again."""
+    from i18n import langs
+    from nucleo.circuit import asked_last
+    monkeypatch.setattr(asked_last, "last", lambda ask_id: True)
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec("es" if yes == "Sí" else "en"))
     row("b-9", "Buy me the blue mug")
-    pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
-    ask_trace.keep_answer({"uid": "b-9", "retained": {"kind": "start"}}, "Yes")      # his go-ahead to START
+    pay = {"commits": "payment.authorize"}
+    assert _answers(_asks("b-9", question), yes)            # asked BEFORE trying the act
+    assert _go(pay) == (True, ""), "his yes to that question is taken at the first try, nothing cited"
     ok, told = _go(pay)
-    assert not ok and "needs his yes" in told, "his go-ahead to start the errand is not his yes to this payment"
-    ask_trace.keep_answer({"uid": "b-9"}, "No, not that much")
-    assert not _go({**pay, "confirmed_by": "No, not that much"})[0], "his no is his, and it is never a yes"
-    ask_trace.keep_answer({"uid": "b-9"}, "Yes, but only if shipping is free")
-    assert not _go({**pay, "confirmed_by": "Yes, but only if shipping is free"})[0], "a yes with a condition asks again"
-    ask_trace.keep_answer({"uid": "b-9"}, "Yes")                 # the worker asked on its own, before trying the act
-    assert _go(pay) == (True, ""), "his plain yes to the worker's question is taken at the first try"
+    assert not ok and "--for payment.authorize" in told, "that yes was to THAT payment: a second one is asked again"
+    assert _answers(_asks("b-9", question), no)
     ok, told = _go(pay)
-    assert not ok and "needs his yes" in told, "that yes was to THAT payment: a second one is asked again"
-    time.sleep(0.02)
-    ask_trace.keep_answer({"uid": "b-9"}, "Yes")                 # …and his yes to the second question
-    assert _go(pay) == (True, "")
+    assert not ok and "said no" in told, "his no to the question for this act refuses it"
+
+
+def test_a_yes_to_another_question_or_to_start_never_pays(row, monkeypatch):
+    """His go-ahead to START, and a plain yes to another question of the worker (the size), grant no payment — even
+    cited; and a yes for a payment on ANOTHER site is not a yes for this one. The door tried first hands it back."""
+    from nucleo.circuit import ask_trace, asked_last
+    from nucleo.cli import worker_api_asks
+    from nucleo.workers.session import SessionRecord
+    monkeypatch.setattr(asked_last, "last", lambda ask_id: True)
+    row("b-13", "Buy me the blue mug")
+    ask_trace.keep_answer({"uid": "b-13", "retained": {"kind": "start"}}, "Yes")      # his go-ahead to START
+    rec = SessionRecord(task_id="9", goal="x", kind="web", uid="b-13")
+    assert _answers(worker_api_asks._register_ask(rec, "Size M?"), "Yes")             # another question: the size
+    ok, told = _go({"commits": "payment.authorize", "confirmed_by": "Yes"})            # tried first, citing it
+    assert not ok and "--for payment.authorize" in told, "no question asked for this act: he is asked"
+    _on("https://other.example/pay")
+    assert _answers(_asks("b-13", "Shall I pay 9 € on other.example?"), "Yes")
+    _on("https://shop.example/pay")
+    assert not _go({"commits": "payment.authorize"})[0], "his yes was for a payment on another site"
+
+
+@pytest.mark.parametrize("kind, why", [("money.pay_everything", "no declared"), ("messaging.unsend", "own door")])
+def test_a_question_names_only_a_declared_act_of_the_browser(row, kind, why):
+    """`--for` takes a type of the ONE vocabulary; an act of a widget is asked by its own door when it is done."""
+    from nucleo.workers.session import SessionRecord
+    row("b-14", "Buy me the blue mug")
+    rec = SessionRecord(task_id="9", goal="x", kind="web", uid="b-14")
+    rec.nav_task = "t1"
+    act, told = click_gate.asked_for(rec, kind)
+    assert act is None and why in told
+    _on("")
+    assert click_gate.asked_for(rec, "payment.authorize")[0] is None, "with no page open the act has no site"
 
 
 def test_his_yes_to_a_payment_outlives_the_session_that_asked_and_is_spent_by_the_act_alone(row, monkeypatch):
@@ -151,16 +206,14 @@ def test_his_yes_to_a_payment_outlives_the_session_that_asked_and_is_spent_by_th
     the row until the act of THAT payment runs: every relaunch tells the new session it stands, the door takes it
     once, and only the act spends it — never a relaunch, and never for another payment."""
     from nucleo.acts import errand
-    from nucleo.circuit import ask_trace, asker
+    from nucleo.circuit import asked_last, asker
     from nucleo.cli.worker_api_resume import rebrief, standing_answer
     from nucleo.workers import relay
     from nucleo.workers.handoff import BRIEF_KEY
     from nucleo.workers.session import SessionRecord
+    monkeypatch.setattr(asked_last, "last", lambda ask_id: True)
     row("b-22", "Buy me the blue mug")
-    ask = {"uid": "b-22", "question": "Shall I confirm the payment of 22,90 €?", "answer": "Yes", "state": "answered",
-           "answered_at": time.time()}
-    asker.keep("b-22", ask)
-    ask_trace.keep_answer({"uid": "b-22"}, "Yes")
+    assert _answers(_asks("b-22", "Shall I confirm the payment of 22,90 €?"), "Yes")
     sent = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append(context) or 7)
 
@@ -168,17 +221,25 @@ def test_his_yes_to_a_payment_outlives_the_session_that_asked_and_is_spent_by_th
     rec.error_class = "stalled"
     relay.restart_stalled(rec)                                   # the real restart of a silent session…
     told = sent[-1][BRIEF_KEY]
-    assert "22,90" in told and "«Yes»" in told and "do NOT ask it again" in told
+    assert "22,90" in told and "«Yes»" in told and "do NOT ask it again" in told and "payment.authorize" in told
     relaunched = lambda: relay.baton(rec, "context_handoff").get(BRIEF_KEY, "")   # noqa: E731 — …and any other cause
     assert "22,90" in relaunched() and "22,90" in relaunched(), "a relaunch spends nothing: it still stands"
     assert "22,90" in rebrief(ts.task_get("b-22"), {}), "a session resumed after its process died is told too"
-    pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
-    assert _go(pay) == (True, ""), "the restarted session repeats the act citing his yes: it is taken, unasked"
+    assert _go({"commits": "payment.authorize"}) == (True, ""), "the restarted session repeats the act: taken, unasked"
     assert standing_answer("b-22") == "" and "22,90" not in relaunched(), "the act ran: his yes is spent"
-    ok, told = _go(pay)
-    assert not ok and "needs his yes" in told, "it never allows another payment"
-    asker.keep("b-22", {**ask, "answer": "No", "declined": True})
+    ok, _told = _go({"commits": "payment.authorize"})
+    assert not ok, "it never allows another payment"
+    asker.keep("b-22", {**asker.artefact("b-22"), "answer": "No", "declined": True})
     assert standing_answer("b-22") == "", "a no stands for nothing"
+
+
+def test_disarmed_a_grant_never_spent_would_pay_twice(row, monkeypatch):
+    from nucleo.circuit import ask_trace, asked_last
+    monkeypatch.setattr(asked_last, "last", lambda ask_id: True)
+    row("b-15", "Buy me the blue mug")
+    monkeypatch.setattr(ask_trace, "spend", lambda uid, kind, ref: True)
+    assert _answers(_asks("b-15", "Shall I pay 22.90 €?"), "Yes")
+    assert _go({"commits": "payment.authorize"}) == (True, "") and _go({"commits": "payment.authorize"}) == (True, "")
 
 
 def test_a_form_that_declares_neither_method_nor_address_is_read(row):
@@ -187,20 +248,6 @@ def test_a_form_that_declares_neither_method_nor_address_is_read(row):
     reads = row("b-12", "Buy me the blue mug")
     ok, told = _go({"ref": 14}, dict(PAY, method="", target=""))
     assert not ok and reads == [PAY["label"]] and "payment.authorize" in told
-
-
-def test_a_yes_from_before_the_act_was_handed_back_answered_another_question(row):
-    """His plain yes to an EARLIER question of the task is not his yes to a payment the door hands back later."""
-    from nucleo.circuit import ask_trace
-    row("b-13", "Buy me the blue mug")
-    ask_trace.keep_answer({"uid": "b-13"}, "Yes")                # «shall I look for the red one too?»
-    time.sleep(0.02)
-    pay = {"commits": "payment.authorize", "confirmed_by": "Yes"}
-    assert not _go({"commits": "payment.authorize"})[0]          # the door hands the payment back: now he is asked
-    assert not _go(pay)[0], "the yes he gave before that answered something else"
-    time.sleep(0.02)
-    ask_trace.keep_answer({"uid": "b-13"}, "Yes")
-    assert _go(pay) == (True, "")
 
 
 def test_an_act_nobody_could_read_fails_closed(row):

@@ -51,7 +51,7 @@ One section of the standing rules of the engine. How to read and change a line: 
  (`confirm.remember_offer`), asked once, and his yes starts it (nodes 13.212, 13.250). The reader sees the END of his words (their last 600 characters), and a question about the ABILITY — whether the assistant can, with nothing concrete to do now — reads `unclear`: one offer, never a start; a polite order stays an order. Words of his that ARE a bare declared yes or no while a task waits on a question are an answer, never an order: `start_task` starts nothing (`no_task`) and they go to the task they answer (`task_say`); with no question waiting they are read as any other words (node 2.1899). A brief composed in parallel that arrives after he added to the task says that what he told the task since outranks it (`dispatch/prepare.LATE_BRIEF`). The cluster
  dev-worker is exempt. A start gate's question is on its row BEFORE it is said (`confirm.park`): his answer has
  somewhere to go from the instant the gate decides to ask. ONE act, ONE question: a send asks once, at its exit door,
- never also at its start (CRIT-C14). Whether it asks at all: the confirmation is a step the worker drives, in one order: HIS rule for that type and channel (`exit_risk.his_rule`: `allow` runs it, `never` refuses, `ask` asks — a row he wrote, never the factory's); then a sentence of HIS on this task the call cites (`confirmed_by`), which the door lets through only when the engine recorded those whole words as his on that row (the order, what he added, what he answered: `exit_risk.his_own_words`, no model; the sentence is kept on the door's event); else ONE question (operator, 2026-11-25:
+ never also at its start (CRIT-C14). Whether it asks at all: the confirmation is a step the worker drives, in one order: HIS rule for that type and channel (`exit_risk.his_rule`: `allow` runs it, `never` refuses, `ask` asks — a row he wrote, never the factory's); then, below the level that asks even with a clear order, a sentence of HIS on this task the call cites (`confirmed_by`), which the door lets through only when the engine recorded those whole words as his on that row (the order, what he added, what he answered: `exit_risk.his_own_words`, no model; the sentence is kept on the door's event) — at or above it (money: `consent.always_asks`) no sentence confirms, only his yes to the question that held THAT act; else ONE question (operator, 2026-11-25:
  «send it without asking me» is the worker's to read, bounded by provenance — never a judge of the engine's). A send the engine took to its receipt is never judged unmet nor relaunched by its session's close
  (`send_receipt.owns_the_verdict`, `circuit._close`). The local ear's wake backstop never answers words the paid ear
  already delivered as a turn (`agent_events.heard_by_the_paid_ear`). — since 2026-09-23, narrowed 2026-11-17 and
@@ -179,13 +179,16 @@ One section of the standing rules of the engine. How to read and change a line: 
  in a list, a box to tick — until its Enter) and a key with nothing focused are steps by the page's structure and are
  not read: what is read is the act that activates. The tab is the task's: a session that continues a row (his answer, a
  relay) goes on in the row's tab. The worker may declare the act up front
- (`--commits web.commit | payment.authorize`). The one consent rule decides a commit with his rules; when it asks, a
+ (`--commits web.commit | payment.authorize`). The one consent rule decides a commit with his rules; when it asks below the money level, a
  sentence of his on the task's row that the call cites is his yes, else the act goes back to the worker at once,
  who asks him one question and is resumed with his answer. When nobody could read the act (the decision model off or
  slow, the page unreadable) the door fails closed: it is a commit, whatever its driver calls it. What each act is (`consent.web_acts`), the policy of each type and the level that asks even
- with a clear order are the genesis's; a type at or above that level (money) takes his yes only as what he said AFTER
- the later of the last act of that type his yes allowed and the door handing that act back: a plain yes he ANSWERED a question of the task with (never his go-ahead
- to start it, never a yes with a condition), and one yes allows one act. The browser never waits for him and never speaks to him. — since 2026-12-03 · nodes 4.21 ·
+ with a clear order are the genesis's; a type at or above that level (money, `consent.always_asks`) is allowed only by his GRANT: the worker
+ asks ONE question that names the act's type (`bridge ask --for payment.authorize`), the door that owns the type fixes
+ its `ref` (the site the tab is on, `click_gate.asked_for`) — the worker never types it — and his declared yes to THAT
+ question, kept on its answer row (`ask_trace.grant`), allows that {type, ref} once (`ask_trace.spend`); a yes to
+ another question, to the start or to another site allows nothing, and a second payment asks again. Known limit: the
+ AMOUNT is not bound to the grant. The browser never waits for him and never speaks to him. — since 2026-12-03 · nodes 4.21 ·
  `widgets/navegador/click_gate.py`.
 - **CRIT-C11 · One vocabulary of events.** What arrives and what leaves is an event type `<family>.<act>` declared ONCE
  (`nucleo/events/vocabulary.py`), its channel and subject on the instance. The topics a rule subscribes to, the scopes a

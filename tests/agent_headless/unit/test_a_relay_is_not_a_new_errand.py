@@ -108,3 +108,20 @@ def test_una_escalada_normal_sigue_naciendo_sin_hoja():
     """The symmetric bug: if `sheet` slipped in with any default value, EVERY new errand would inherit a box and we
     would return to the single sheet that V2-259 split."""
     assert SessionRecord(task_id="1", goal="x", kind="web").sheet == ""
+
+
+@pytest.mark.parametrize("playbook", ["message", "errand", "web"])
+def test_every_relaunch_carries_the_rows_playbook_whichever_it_is(playbook):
+    """A relaunch keeps the playbook its row chose — any one, read by ONE reader (`relay.playbook_kept`) that the
+    baton and the circuit's parked retry both use; a check on one playbook's NAME carried only sends."""
+    from nucleo.workers import relay
+    rec = SessionRecord(task_id="1", goal="x", kind="web")
+    rec.playbook_chosen = playbook
+    assert relay.baton(rec, "context_handoff")["playbook"] == playbook
+    assert "playbook" not in relay.baton(SessionRecord(task_id="1", goal="x", kind="web"), "context_handoff")
+
+
+def test_the_parked_retry_reads_the_playbook_through_the_same_reader():
+    import inspect
+    from nucleo import circuit
+    assert "playbook_kept" in inspect.getsource(circuit._park_retry)
