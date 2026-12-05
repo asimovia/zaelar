@@ -16,7 +16,7 @@
     {"id": "language", "needs": ["language"], "covers": ["act:language"]},
     {"id": "chat", "needs": [], "covers": ["surface:chat"]},
     {"id": "widgets", "needs": ["widgets"],
-     "covers": ["tool:show_widget", "tool:close_widget", "tool:widget_data", "tool:widget_action", "tool:build_widget", "tool:widget_alias", "tool:read_widget", "tool:delete_widget",
+     "covers": ["tool:show_widget", "tool:close_widget", "tool:widget_data", "tool:widget_action", "tool:widget_alias", "tool:read_widget", "tool:delete_widget",
                 "tool:restore_widget", "tool:confirm_widget_delete", "tool:manage_widget_alias", "tool:fullscreen_widget",
                 "tool:arrange_canvas", "tool:show_panel", "surface:apps", "settings:widgets", "settings:apariencia",
                 "widget:activity", "widget:agenda", "widget:archivos", "widget:clock", "widget:contactos", "widget:documento",

@@ -87,32 +87,6 @@ def test_the_refusal_says_what_it_understood_AND_what_can_be_done():
 
 # ── el MECANISMO: quién recibe permiso de escribir, y dónde ──────────────────────────────────────────────
 
-def test_only_the_widget_generator_and_the_cluster_dev_worker_may_write():
-    assert pc.writes_are_confined("code", "créame un widget del tiempo") is True
-    assert pc.writes_are_confined("dev", "cualquier cosa del cluster") is True
-
-
-def test_the_ARCHITECT_branch_is_code_and_still_may_NOT_write():
-    """EL AGUJERO. `_ARCHITECT_RE` también devuelve `kind="code"`, y esa rama NO pasa por el generador
-    confinado: era un worker de CLI con Write+Edit y el REPOSITORIO como directorio de trabajo, alcanzable
-    por voz. La protección que parecía existir era accidental — dependía de cómo estuviera redactada la
-    frase."""
-    assert pc.writes_are_confined("code", "crea un proyecto nuevo en el repo con architect") is False
-
-
-@pytest.mark.parametrize("kind", ["generic", "web", "research", "memory", ""])
-def test_no_other_kind_writes_anything(kind):
-    assert pc.writes_are_confined(kind, "lo que sea") is False
-
-
-def test_it_fails_CLOSED_when_it_cannot_tell(monkeypatch):
-    """Si no se puede afirmar que es una tarea de widget, no escribe. Lo contrario —conceder ante la duda—
-    es cómo el agujero llegó aquí."""
-    import nucleo.agentes.code as _code
-    monkeypatch.setattr(_code, "is_widget_request", lambda r: (_ for _ in ()).throw(RuntimeError("boom")))
-    assert pc.writes_are_confined("code", "créame un widget del tiempo") is False
-
-
 # ── el cableado: las dos capas están enchufadas donde deben ──────────────────────────────────────────────
 
 def test_the_tools_and_the_cwd_follow_the_ERRAND_not_its_kind():

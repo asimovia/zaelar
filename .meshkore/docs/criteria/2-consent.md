@@ -43,7 +43,7 @@ One section of the standing rules of the engine. How to read and change a line: 
  since 2026-11-12 · nodes 2.1727 · `widgets/agenda/edit.py`.
 - **CRIT-C4 · Building or rewriting a card of his asks first**, at the one door a worker is lit
  (`dispatch._run_session`, `kind == code`) — only when the order is in DOUBT. The conversation manager's build act
- carries his SURE order as a fact of the errand (`kind.SURE`, `conversation_host/acts_life.py`) and that errand starts
+ carries his SURE order as a fact of the errand (`kind.SURE`, `conversation_host/acts_tasks.py`) and that errand starts
  with no question (`kind.sure_order`) — and that fact is set ONLY when a bounded reader of HIS words of this turn
  (`request/asked`: the table's fast model, no conversation, no tools, the act's fixed description and the host's fields,
  never the model's text) reads them as asking for it; anything else, or no answer, asks ONE question, worded for him

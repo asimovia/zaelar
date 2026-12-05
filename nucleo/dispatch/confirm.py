@@ -301,11 +301,13 @@ def started_with(uid: str) -> dict:
 
 
 def building(wid: str) -> str:
-    """The open row that builds widget `wid`, or "": one row per widget — what he says about it goes to that row."""
+    """The open row that builds widget `wid`, or "": one row per widget — what he says about it goes to that row. A
+    build still parked on its start question is that row too: the datum is in the context it waits with."""
     try:
         from nucleo.circuit import ledger
+        waits = next((str(p["uid"]) for p in parked() if wid and (p.get("context") or {}).get(WIDGET) == wid), "")
         rows = ledger.store().tasks_where(states=("pending", "running", "waiting"), visible_only=False)
-        return next((str(r["id"]) for r in rows if wid and _slot(str(r["id"])).get(WIDGET) == wid), "")
+        return waits or next((str(r["id"]) for r in rows if wid and _slot(str(r["id"])).get(WIDGET) == wid), "")
     except Exception as e:  # noqa: BLE001 — unread: the build opens its own row
         logger.debug(f"building: rows unreadable ({e!r})")
         return ""

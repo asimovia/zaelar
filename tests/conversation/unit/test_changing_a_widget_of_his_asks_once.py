@@ -1,10 +1,9 @@
 """A change to a widget of his he did not ask for asks him once; one he asked for does not (CRIT-C4, node 13.212).
 
-The manager's `build_widget` stamped every call his SURE order, so a mere remark about a widget («the timer looks
-dull») rewrote it with no question. Whether he asked is now read by the bounded reader of HIS words of this turn
-(`nucleo/request/asked.py`, pinned here; its quality is the real-model bench's): a change to one of his widgets — flagged
-by the call, or named by its request — he did not ask for is never a sure order: the one start gate
-(`dispatch._run_session`, `kind == code`) parks ONE question, and his yes starts it ONCE. A new widget he asked for is
+A widget is built or changed by a task (`start_task` of that kind). Whether he asked is read by the bounded reader of
+HIS words of this turn (`nucleo/request/asked.py`, pinned here; its quality is the real-model bench's): a change he did
+not ask for is never a sure order — it is parked as ONE offer on a row that already carries the widget it would build,
+and his yes starts it ONCE, past the one start gate (`dispatch._run_session`, `kind == code`). A widget he asked for is
 his sure order. Every widget of the catalog — shipped and his own — in Spanish and English. Disarm: the reader ignored,
 the call taken as his order again (`test_disarmed_a_change_is_a_sure_order_again`).
 """
@@ -17,7 +16,7 @@ import pytest
 
 from nucleo import dispatch
 from nucleo.acts import errand
-from nucleo.conversation_host import acts_life, routing
+from nucleo.conversation_host import acts_tasks, routing
 from nucleo.dispatch import confirm as _dconf
 from nucleo.request import asked, kind
 from nucleo.workers.session_record import SessionRecord
@@ -63,15 +62,15 @@ def _door(request: str, context: dict, monkeypatch, tid: str = "d10") -> bool:
     return seen["passed"]
 
 
-def _built(request: str, monkeypatch, verdict: str = asked.REQUESTED, **named) -> dict:
-    """`build_widget` with his words of this turn = the request, the reader's verdict pinned."""
+def _asked_for(request: str, work: str, monkeypatch, verdict: str = asked.REQUESTED, **named) -> list[dict]:
+    """`start_task` of widget work with his words of this turn = the request, the reader's verdict pinned: the contexts
+    it started with ([] when it only asked)."""
     monkeypatch.setitem(routing._last, "said", request)
     monkeypatch.setattr(asked, "_ask", lambda system, user: verdict)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or "d10")
-    assert acts_life.run("build", {"request": request, **named}).status == "ok"
-    assert len(born) == 1
-    return born[0]
+    assert acts_tasks.run("start", {"request": request, "kind": work, "class": "none", **named}).status == "ok"
+    return born
 
 
 def _ids() -> list[str]:
@@ -90,11 +89,11 @@ def _yes(ask_id: str) -> bool:
 def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, monkeypatch):
     for n, wid in enumerate(_ids()):
         tid, request = f"d10-{lang}-{n}", CHANGE[lang].format(w=wid)
-        ctx = _built(request, monkeypatch, asked.NOT_REQUESTED, widget=wid)     # the call names it: «fotos» names two
-        assert not kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "modify", wid
-        assert not _door(request, ctx, monkeypatch, tid), f"{wid}: his widget was going to be rewritten unasked"
+        # the call names it: «fotos» names two widgets alike
+        assert _asked_for(request, kind.CHANGE, monkeypatch, asked.NOT_REQUESTED, widget=wid) == [], f"{wid}: rewritten unasked"
         waiting = _dconf.parked()
-        assert [p["task_id"] for p in waiting] == [tid] and waiting[0]["question"], f"{wid}: not exactly one question"
+        assert len(waiting) == 1 and waiting[0]["question"], f"{wid}: not exactly one question"
+        assert waiting[0]["context"]["widget"] == wid and _dconf.building(wid) == waiting[0]["uid"], wid
         relaunched = []
         monkeypatch.setattr(errand, "escalate_to_slowbrain",
                             lambda req, context=None: relaunched.append((req, context)) or tid)
@@ -102,14 +101,15 @@ def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, 
         assert len(relaunched) == 1, f"{wid}: his yes started it {len(relaunched)} times"
         assert not _yes(waiting[0]["ask_id"]) and len(relaunched) == 1, f"{wid}: a second yes started it again"
         req, yes_ctx = relaunched[0]
+        assert kind.code_change(yes_ctx[kind.KEY]) == "modify" and yes_ctx["widget"] == wid, wid
         assert _door(req, yes_ctx, monkeypatch, tid), f"{wid}: his yes did not start it"
         assert not _dconf.parked(), f"{wid}: asked twice"
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
 def test_a_new_widget_he_asked_for_is_his_sure_order(lang, monkeypatch):
-    ctx = _built(NEW[lang], monkeypatch)
-    assert kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "create"
+    ctx, = _asked_for(NEW[lang], kind.BUILD, monkeypatch)
+    assert kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "create" and ctx["widget"]
     assert _door(NEW[lang], ctx, monkeypatch) and not _dconf.parked()
 
 
@@ -117,5 +117,5 @@ def test_disarmed_a_change_is_a_sure_order_again(monkeypatch):
     """With the reader's verdict ignored, the remark rewrites his timer unasked: the red this file guards."""
     request = CHANGE["es"].format(w="timer")
     monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)
-    ctx = _built(request, monkeypatch, asked.NOT_REQUESTED)
+    ctx, = _asked_for(request, kind.CHANGE, monkeypatch, asked.NOT_REQUESTED)
     assert kind.sure_order(ctx) and _door(request, ctx, monkeypatch) and not _dconf.parked()

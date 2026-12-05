@@ -64,7 +64,8 @@ def test_a_task_he_did_not_ask_for_is_offered_once_and_his_yes_starts_it(started
     _say(monkeypatch, lang)
     for verdict in NOT_HIS:
         _reader(monkeypatch, verdict)
-        got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls})
+        got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls,
+                                 "widget": f"w-{verdict}"})        # a widget each: one row builds one widget
         assert got.status == "ok" and got.data["says"] == "door" and got.data["asked"], (verdict, got.data)
     assert started == [], "work started with no order of his"
     offers = _offers()
@@ -93,18 +94,6 @@ def test_his_order_starts_the_task_unasked_and_the_reader_never_sees_the_models_
     assert seen and SAID[lang] in seen[0] and "w_SECRET" not in seen[0], "the reader reads HIS words, never the model's"
 
 
-@pytest.mark.parametrize("lang", sorted(SAID))
-@pytest.mark.parametrize("wid", _widgets())
-def test_a_widget_is_built_or_changed_unasked_only_on_his_order(started, monkeypatch, lang, wid):
-    _say(monkeypatch, lang)
-    for change in (True, False):
-        for verdict in [*NOT_HIS, asked.REQUESTED]:
-            _reader(monkeypatch, verdict)
-            acts_life._build({"request": f"w_redo {wid}", "widget": wid, "change": change})
-    assert [_kind.sure_order(c) for c in started] == ([False] * len(NOT_HIS) + [True]) * 2, \
-        "only his order read in his words is a sure order; anything else is the start gate's one question"
-
-
 def test_a_reader_with_no_words_of_his_starts_nothing(started, monkeypatch):
     monkeypatch.setitem(routing._last, "said", "")
     _reader(monkeypatch, asked.REQUESTED)
@@ -117,7 +106,7 @@ def test_disarm_the_order_stamped_by_the_call_starts_a_remark(started, monkeypat
     _reader(monkeypatch, asked.NOT_REQUESTED)
     monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)      # the call taken as his order again
     acts_tasks._start({"request": "w_book a table", "kind": "web", "class": "none"})
-    acts_life._build({"request": "w_redo the timer", "change": True})
+    acts_tasks._start({"request": "w_redo the timer", "kind": _kind.CHANGE, "class": "none"})
     assert len(started) == 2 and _kind.sure_order(started[1]), "the remark test cannot see work started by the call"
 
 

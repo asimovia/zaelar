@@ -1,12 +1,12 @@
 """The `Tools` port's acts on a widget's LIFE and on pictures (INI-078 F2 step 7), each to the door that already does it:
 
-  build     a widget to build or change: an errand of kind `code` through the one errand gateway — it starts as his
-            sure order only when the bounded reader reads HIS words of this turn as asking for it (`request/asked`);
-            anything else asks his yes once at the dispatch door (C4)
   delete    a widget deleted, and `restore` one back to its shipped version: his yes asked on its ROW through the one
             asker (`consent_ask.ask_consent`, kind `delete`/`restore`); his yes runs it — never here
   alias     a name a widget opens by, added or removed (`widgets.aliases`, its collision guard included)
   images    pictures of something, found and shown in their viewer (`flash.image_turn.voice_turn`)
+
+A widget BUILT or changed in its code is no act of this door: it is a task (`start_task` of that kind), born with the
+widget it builds (`born_with`) — that datum picks its playbook, its folder and its end state.
 
 The questions are the language pack's own lines, the widget resolved by its declared names (`widget_read.resolve`).
 """
@@ -62,47 +62,17 @@ def _widget_of(args: dict, request: str) -> tuple[str, str]:
 
 def born_with(ctx: dict, args: dict) -> dict:
     """An errand's context with the widget it BUILDS, when the model's call says it is widget work (`start_task` of
-    that kind): a new widget always, a change only of one of his (else it is a project of his, not a widget)."""
+    that kind): a new widget always, a change only of one of his or of one a row is building (else it is a project of
+    his, not a widget)."""
+    from nucleo.dispatch import confirm
     from nucleo.request import kind as _kind
     work = str((ctx.get(_kind.KEY) or {}).get("choice") or "")
     target, his = _widget_of(args, str(args.get("request") or "")) if work in (_kind.BUILD, _kind.CHANGE) else ("", "")
-    if not (target and (work == _kind.BUILD or his)):
+    if not (target and (work == _kind.BUILD or his or confirm.building(target))):
         return ctx
     # …and what he will look at is that widget, whatever surface the call named: a sheet's surface opens a results
     # sheet and a research brief, and the row is then judged as a search
     return {**ctx, "kind": "code", "widget": target, "surface": "widget"}
-
-
-def _build(args: dict) -> ToolResult:
-    """A widget built or changed is a TASK like any other, born with the widget it builds (`kind: code`, `widget`):
-    that datum picks its playbook, its folder and its end state. One row per widget: while one builds it, what he
-    says about it is handed to that row."""
-    from nucleo.acts import errand
-    from nucleo.request import kind as _kind
-    if not (request := str(args.get("request") or "").strip()):
-        return ToolResult("failed", {"reason": "no_request"})
-    from nucleo.conversation_host import routing
-    from nucleo.dispatch import confirm
-    from nucleo.request import asked
-    flagged = args.get("change") is True or str(args.get("change")).lower() == "true"
-    if (tie := name_it({**args, "kind": _kind.CHANGE})) is not None:
-        return tie
-    target, wid = _widget_of(args, request)
-    if not target:
-        return ToolResult("failed", {"reason": "name_the_widget", "field": "widget"})
-    if (row := confirm.building(target)):
-        from nucleo.conversation_host import acts_tasks
-        return acts_tasks._say_one(row, {"text": request})
-    work = _kind.CHANGE if flagged or wid else _kind.BUILD
-    # his SURE order is what the bounded reader reads in HIS words of this turn — never the model's call (V2-950): a
-    # remark about a widget («the timer looks dull») rewrote it with no question. Else the start gate asks once (C4).
-    sure = asked.read(routing.said(), "change_widget" if work == _kind.CHANGE else "build_widget", widget=wid) \
-        == asked.REQUESTED
-    tid = errand.escalate_to_slowbrain(request, context={
-        "origin": "conversation", "kind": "code", "widget": target, _kind.KEY: {"choice": work, "confidence": 1.0},
-        **({_kind.SURE: True} if sure else {}),
-        "errand_class": {"choice": "none", "confidence": 1.0}})                 # a card built for him: nothing leaves
-    return ToolResult("ok" if tid else "rejected", {"task": tid} if tid else {"reason": "not started"})
 
 
 def _delete(args: dict) -> ToolResult:
@@ -142,7 +112,7 @@ def _images(args: dict, src: str = "") -> ToolResult:
     return ToolResult("ok" if ok else "failed", {"say": line or "", "query": req["query"]})
 
 
-DOORS = {f.__name__.lstrip("_"): f for f in (_build, _delete, _restore, _alias, _images)}   # each door by its op
+DOORS = {f.__name__.lstrip("_"): f for f in (_delete, _restore, _alias, _images)}   # each door by its op
 
 
 def run(op: str, args: dict, effect_id: str | None = None) -> ToolResult:

@@ -259,7 +259,6 @@ function injectStyles(){
   @keyframes hbhue{to{filter:hue-rotate(300deg)}}
   @keyframes hbboop{0%{transform:scale(.9) translateY(12px);opacity:.5}58%{transform:scale(1.05) translateY(-3px)}100%{transform:scale(1) translateY(0);opacity:1}}
   .hb-win.boop{animation:hbboop .44s cubic-bezier(.2,.9,.3,1.35)}
-  .hb-win.building{flex-direction:column;gap:10px}
   .hb-cap{font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--hb-muted-2,#7d8a9c);text-align:center;max-width:220px}
   .hb-cap.err{color:var(--hb-risk,#e5484d)}
   /* CONFIRM OVERLAY (host-level, generic for ANY widget — never touches its widget.js): irreversible action
@@ -1023,55 +1022,6 @@ export class Desktop {
         setTimeout(()=>{ if(this._actId===id) this.close(id); },600);   // faded: its reporter ends with it (V7)
       }, 15000);
     }catch(e){ console.error("activity widget failed", id, e); if(this._actId===id){rail.innerHTML="";this._actId=null;} }
-  }
-
-  // CREATE A NEW WIDGET ON DEMAND: the brain emitted [[create:id]]spec[[/create]] for a widget that doesn't exist
-  // yet. Show a "building…" placeholder, ask the server to generate it (headless Claude Code), then show the real
-  // widget. Natural + simple for the user: they just asked for it by voice.
-  async createWidget(id, spec=""){
-    const rid = await this._resolve(id);
-    if(this._busy.has(rid)) return;                                          // an agent is already building/editing this
-    if(this._meta && this._meta[rid]){ return this.show(rid, {q:spec}); }   // already exists → just show it
-    this._busy.add(rid);
-    const card=document.createElement("div"); card.className="hb-win loading long building"; card.dataset.wid=id;
-    const load=document.createElement("div"); load.className="hb-load";
-    const cap=document.createElement("div"); cap.className="hb-cap"; cap.textContent=tr("desktop.creating");
-    card.append(load,cap); this.stage.appendChild(card);
-    this._place(card); this._bringFront(card); requestAnimationFrame(()=>card.classList.add("in"));
-    try{
-      const r=await fetch("/widgets/generate",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({id, spec})}).then(r=>r.json());
-      if(r && r.ok){
-        card.classList.remove("in"); setTimeout(()=>card.remove(),200);
-        this._ids=null; this._meta=null;                      // refresh the catalog so the new widget is known
-        await this.show(r.id||id, {q:spec});
-      } else {
-        const l=card.querySelector(".hb-load"); if(l)l.remove();
-        cap.className="hb-cap err"; cap.textContent=tr("desktop.create_failed", { error: (r&&r.error)||"error" });
-        setTimeout(()=>{card.classList.remove("in");setTimeout(()=>card.remove(),200);},4000);
-      }
-    }catch(e){ console.error("createWidget failed", e); card.classList.remove("in"); setTimeout(()=>card.remove(),200); }
-    finally{ this._busy.delete(rid); }
-  }
-
-  // MODIFY an existing widget on demand (atomic agent edits widgets/<id>/), then re-render it. Cache-bust the
-  // ES module so the new widget.js actually loads (browsers cache modules by URL).
-  async modifyWidget(id, change=""){
-    const rid = await this._resolve(id);
-    if(this._busy.has(rid)) return;                  // don't stack agents on the same widget (rapid re-modify)
-    this._busy.add(rid);
-    const open = this.wins.has(rid);
-    if(open){ const cap=document.createElement("div"); cap.className="hb-cap"; cap.textContent=tr("desktop.updating");
-      this.wins.get(rid).card.appendChild(cap); }
-    try{
-      const r=await fetch("/widgets/modify",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({id:rid, change})}).then(r=>r.json());
-      if(r && r.ok){
-        this._ver[rid]=Date.now();                 // bust the module cache so the edited widget.js loads
-        await this.show(rid, {q:change});           // re-render in place
-      }
-    }catch(e){ console.error("modifyWidget failed", e); }
-    finally{ this._busy.delete(rid); }
   }
 
   // DELETE a widget for good: the brain emitted [[delete:id]]. Close the card, ask the server to remove the

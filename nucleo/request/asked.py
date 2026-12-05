@@ -39,8 +39,6 @@ BEFORE_S = 180.0
 #: what each act that starts work does, said the same way every time: the reader never sees the model's own text
 WORK = {
     "start_task": "start a piece of work for him: search, compare, book, buy, write, send or do something on his behalf",
-    "build_widget": "build a new widget on his screen",
-    "change_widget": "change the code or the look of his widget «{widget}»",
 }
 TIMEOUT_S = 4.0
 
@@ -61,8 +59,8 @@ def _before(said: str) -> str:
     return turns[-1] if turns else ""
 
 
-def read(words: str, act: str, widget: str = "") -> str:
-    """The verdict on his `words` for `act` (a key of WORK), with the host's `widget` when it names one. `unclear`
+def read(words: str, act: str) -> str:
+    """The verdict on his `words` for `act` (a key of WORK). `unclear`
     when his words are empty or the reader does not answer one of the three: never a start by default."""
     said = " ".join(str(words or "").split())
     if not said or act not in WORK:
@@ -72,7 +70,7 @@ def read(words: str, act: str, widget: str = "") -> str:
     try:
         prior = _before(said)
         got = _ask(INSTRUCTION, (f"HIS PREVIOUS WORDS: «{prior[:300]}»\n" if prior else "")
-                   + f"HIS WORDS (this turn): «{said[-600:]}»\nTHE WORK: {WORK[act].format(widget=widget or '?')}")
+                   + f"HIS WORDS (this turn): «{said[-600:]}»\nTHE WORK: {WORK[act]}")
     except Exception as e:  # noqa: BLE001 — a reader that fails decides nothing: the work is offered, never started
         note(e)
     verdict = next((v for v in VERDICTS if v == got.strip().strip(".").lower()), UNCLEAR)

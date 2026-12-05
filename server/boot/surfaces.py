@@ -41,13 +41,6 @@ def language_top_up(app, first_lifespan_entry: bool) -> None:
 
 
 def widgets(app) -> None:
-    # Widget layer: a restart mid-generation kills the headless agent — resume what the journal says was in
-    # flight (relaunch creates, report interrupted modifies). Strong ref on app.state so the GC can't drop it.
-    try:
-        from widgets.server_api import resume_interrupted_generations
-        app.state.widget_resume_task = asyncio.create_task(resume_interrupted_generations())
-    except Exception as e:
-        logger.warning(f"widget generation resume failed (voice/chat unaffected): {e}")
     # What a widget's store owes at the start (`"background": {"on_start": true}` → `data.on_start()`, idempotent,
     # off the loop): the contacts card folds the rows that are one person before his first word.
     try:

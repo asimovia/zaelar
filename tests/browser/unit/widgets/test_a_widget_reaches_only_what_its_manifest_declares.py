@@ -58,7 +58,7 @@ def test_a_draft_reaches_the_network_only_through_its_door(tmp_path, brings):
     assert "no `uses`" in static._reach(_widget(tmp_path / "a", None))
     body = "\n\ndef view_data(q=''):\n    return {}\n"
     direct = static._reach(_widget(tmp_path / "b", ["net:api.example.org"], data=brings + body))
-    assert "only through its door" in direct and ".fetch(url)" in direct      # declared or not: never by itself
+    assert "outside its door" in direct and ".fetch(url)" in direct      # declared or not: never by itself
     door = "import os\nfrom urllib.parse import quote\nfrom widgets import access\nHERE = os.path.dirname(__file__)\n" + body
     assert static._reach(_widget(tmp_path / "c", ["net:api.example.org"], data=door)) is None
 

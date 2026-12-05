@@ -2215,3 +2215,7 @@ _TOTAL_MAX += 4   # measured
 # A session's final sweep is bound for EVERY session (`session_steps._swept`): only a web one bound it, so the
 # `finally` of every other session raised before its asks were purged and its state synced (#553).
 _TOTAL_MAX += 1   # measured
+
+# The old builder's callers go: the manager's own build act, the two HTTP build endpoints with their client callers and
+# the boot's journal resume. A build parked on its start question is already its widget's row (`confirm.building`).
+_TOTAL_MAX -= 201   # measured: what the callers took with them
