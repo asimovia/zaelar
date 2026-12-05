@@ -80,8 +80,8 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
         logger.warning(f"slowbrain dispatcher start failed (voice/chat unaffected): {e}")
     # WHAT A RESTART LEFT HALFWAY — the queue takes its tasks back (`nucleo/queue/boot.py`): a pending row is resumed
     # BY ID on its own row, a running one goes back to the head of its lane, one that waits keeps waiting. It is the
-    # one relauncher of a boot, and it goes HERE because the escalation listener is already subscribed (the resume is
-    # deferred anyway). A silent no-op when nothing was in flight, which is the normal case for any clean boot.
+    # one relauncher of a boot, and it goes HERE because the escalation listener is started here (the resume waits for
+    # its subscription). A silent no-op when nothing was in flight, which is the normal case for any clean boot.
     if first_lifespan_entry:
         try:
             from nucleo.queue import boot as nucleo_queue_boot

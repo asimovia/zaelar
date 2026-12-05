@@ -169,8 +169,13 @@ def test_at_boot_a_pending_row_is_resumed_by_id_on_its_own_row(monkeypatch):
     tid = queue.add("worker", "a search", goal="find a used surfboard", kind="web")
     confirm.passed({"task_uid": tid, "confirmed": True, "errand_class": {"choice": "money", "confidence": 1.0}})
 
+    from nucleo.dispatch import listener
+
     async def go():
-        assert boot.at_boot(delay=0)["relaunched"] == [tid]
+        assert boot.at_boot()["relaunched"] == [tid]
+        await asyncio.sleep(0.05)
+        assert sent == [], "resumed before the escalation listener was subscribed: that resume reaches nobody"
+        listener.subscribed().set()             # the listener's signal, never a fixed wait
         await asyncio.sleep(0.05)
     asyncio.run(go())
     (req, ctx), = sent

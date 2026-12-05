@@ -2139,7 +2139,7 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 2
 _TOTAL_MAX -= 300   # measured: the word-matched resume store and the quota job went
 
 # 2026-12-05 — a relaunch resumes its own row by id: the boot resumes the queue's pending rows through the one resume
-# door (`queue/boot._resume_later`, `worker_api_resume.resume_soon(fresh=…)`, `heard_of` moved beside it). The word-
+# door (`queue/boot._resume_when_listening`, `worker_api_resume.resume_soon(fresh=…)`, `heard_of` moved beside it). The word-
 # matched web resume store and the quota job went (`workers/resume.py`, `workers/quota_wait.py`): those packages shrank.
 _PACKAGE_CEILINGS["nucleo/queue"] += 21
 _PACKAGE_CEILINGS["nucleo/cli"] += 14
@@ -2172,3 +2172,7 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 67
 # A request that names two widgets of his alike comes back to be named (`acts_life.name_it`): a tie has no first.
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 22
 _TOTAL_MAX += 125  # measured: the naming, the receipt, its readers, the copy kept and the tie
+_PACKAGE_CEILINGS["nucleo/workers"] -= 67    # 2026-12-05 INI-083 #533: the round registry matched by word overlap went (`brief_store` rounds, `_ROUND_MATCH`): a search's next round is its own row reopened by id
+_PACKAGE_CEILINGS["nucleo/circuit"] -= 5     # same: `reopen.on_words` bumps the row's round through `brief.expand`
+_PACKAGE_CEILINGS["nucleo/queue"] -= 2       # same: the boot resumes on the listener's signal (`listener.subscribed`), the fixed `RESUME_DELAY_S` went
+_TOTAL_MAX -= 70     # same, measured (dispatch +4 inside its slack: the listener's signal)

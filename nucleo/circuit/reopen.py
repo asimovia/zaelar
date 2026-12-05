@@ -7,8 +7,6 @@ has ended (`ended_task`); whether a row meets the change is judged by a worker, 
 """
 from __future__ import annotations
 
-import time
-
 from loguru import logger
 
 def _row_of(sheet: str, data: dict) -> dict | None:
@@ -80,11 +78,8 @@ def on_words(row: dict, words: str) -> int:
         said = " ".join(str(words or "").split())[:600]
         from nucleo.workers import brief as _brief
         brief = _brief.load(str(row["id"]))
-        if brief is not None and said:
-            if said not in (fb := brief.setdefault("feedback", [])):
-                fb.append(said)
-            brief["ts"] = time.time()
-            _brief.save(str(row["id"]), brief)
+        if brief is not None and said:              # its NEXT ROUND, by its row: his words are why (`brief.expand`)
+            _brief.save(str(row["id"]), _brief.expand(brief, note=said))
         from nucleo.cli.worker_api_asks import _held_undecided
         from nucleo.workers import task_record
         from nucleo.workers.prompts.catalog import words as _words

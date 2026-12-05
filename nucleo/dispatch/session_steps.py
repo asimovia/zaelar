@@ -110,7 +110,6 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
             brief = _ds._d.research.not_research()
         if brief and brief.get("goal"):
             _ds._d.research.save(rec, brief)     # V2-868: under the errand's ROW, never the per-boot id
-            _ds._d.research.remember_round(_ds._d._goal_key(req), brief)   # para que una 2ª petición continúe, no reempiece
             if not _ds._d.surfaces.not_a_sheet(getattr(rec, "surface", "")):   # V2-644: no results sheet to seed
                 await _ds._d._seed_research_criteria(brief, rec)
             rec.phase = "preparando la investigación"

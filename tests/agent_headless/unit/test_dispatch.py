@@ -428,16 +428,20 @@ def test_a_resumed_task_keeps_the_criteria_it_already_agreed(fresh_db):
     assert got["hard"] == ["criterio ya acordado"]
 
 
-def test_asking_again_continues_the_investigation_instead_of_repeating_it(fresh_db):
-    """Without this, «those do not work for me, search more» would recompose from scratch: the operator would see what
-    they had just rejected arrive and reasonably conclude that we were not listening. The round carries his reason."""
+@pytest.mark.parametrize("first, again", [
+    ("busca vacaciones en Baleares en ferry con hotel con piscina", "esos no me valen, algo más barato"),
+    ("find me a used sailboat between 42 and 49 feet", "none of those, I want a newer one")])
+def test_the_same_words_again_are_a_new_search_never_a_round_matched_by_words(fresh_db, first, again, monkeypatch):
+    """A round is continued by its ROW (`circuit/reopen.on_words`), never by how alike two requests read: the
+    same words with no row named compose a fresh round-1 brief."""
     from nucleo.workers import brief as research
-    req = "busca vacaciones en Baleares en ferry con hotel con piscina"
-    research.remember_round(dispatch._goal_key(req), _brief())
-    nxt = asyncio.run(dispatch._compose_brief(req + ", esos no me valen", "", True))
-    assert nxt["round"] == 2
-    assert nxt["breadth"]["min_candidates"] == 40       # V2-840 H1: the composer's target, never doubled by us
-    assert any("no me valen" in f for f in nxt["feedback"])
+    research.save("row-1", {**_brief(), "errand": "row-1"})
+
+    async def _compose(req, ctx):
+        return _brief()
+    monkeypatch.setattr(dispatch.research, "compose", _compose)
+    got = asyncio.run(dispatch._compose_brief(first + ", " + again, "", True))
+    assert got["round"] == 1 and not got.get("feedback")
 
 
 def test_reported_breadth_travels_to_the_brain(fresh_db):

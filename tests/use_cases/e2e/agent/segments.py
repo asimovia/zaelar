@@ -191,7 +191,7 @@ SEGMENTS: dict[str, Segment] = {
         "V2-260 F1", "V2-260 F2"),
     "candidates-already-known": _future(
         "no existe catálogo de candidatos por categoría: lo único que sobrevive a una investigación es su "
-        "BRIEF (`research.remember_round`, TTL 6 h) y no sus resultados",
+        "BRIEF, guardado bajo su fila, y no sus resultados",
         "V2-260 F2", "V2-260 F3"),
     "change-the-criteria-not-the-search": _future(
         "sin catálogo no hay nada que enseñar ante una petición genérica, ni forma de distinguir «enséñame "

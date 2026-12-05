@@ -20,7 +20,7 @@ from nucleo.workers import brief as research
 
 @pytest.fixture(autouse=True)
 def _fresh_kv(tmp_path, monkeypatch):
-    """Isolated KV: `remember_round` persists in REAL memory and must not pollute the operator’s memory."""
+    """Isolated KV: a saved brief persists in REAL memory and must not pollute the operator’s memory."""
     monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
     memdb.reset_db()
     memdb.get_db()
@@ -165,43 +165,6 @@ def test_the_rejection_reason_reaches_the_worker():
     nxt = research.expand(research.parse(_raw()), note="quiero piscina climatizada")
     assert "quiero piscina climatizada" in research.to_prompt_block(nxt)
     assert "ronda 2" in research.to_prompt_block(nxt)
-
-
-# ── 5) continuity by GOAL: the operator’s 2nd sentence does not mention the 1st ───────────────────────────────
-def test_a_continuation_is_matched_fuzzily_not_word_for_word():
-    """The sentence asking to continue is never the initial one. With exact matching, “keep searching” was read as a
-    new search and returned the SAME round 1—in other words, what the operator had just rejected."""
-    from nucleo.dispatch import _goal_key
-    b = research.parse(_raw())
-    research.remember_round(_goal_key("busca vacaciones en Baleares en ferry con hotel con piscina"), b)
-    found = research.previous_round(_goal_key(
-        "busca vacaciones en Baleares en ferry con hotel con piscina, esos no me valen"))
-    assert found is not None and found["goal"] == b["goal"]
-
-
-def test_an_unrelated_request_does_not_inherit_someone_elses_criteria():
-    from nucleo.dispatch import _goal_key
-    research.remember_round(_goal_key("busca vacaciones en Baleares con ferry y piscina"), research.parse(_raw()))
-    assert research.previous_round(_goal_key("pon música de jazz")) is None
-
-
-def test_a_stale_round_is_a_new_search_again():
-    from nucleo.dispatch import _goal_key
-    gk = _goal_key("busca vacaciones en Baleares con ferry y piscina")
-    research.remember_round(gk, research.parse(_raw()))
-    from memory import api as memory
-    reg = memory.kv_get(research._KV_ROUND)
-    reg[gk]["ts"] -= research._ROUND_TTL + 60          # age it beyond the TTL
-    memory.kv_set(research._KV_ROUND, reg)
-    assert research.previous_round(gk) is None
-
-
-def test_the_round_registry_is_bounded():
-    from nucleo.dispatch import _goal_key
-    for i in range(research._ROUND_MAX + 15):
-        research.remember_round(_goal_key(f"busca cosa distinta número {i} con detalle"), research.parse(_raw()))
-    from memory import api as memory
-    assert len(memory.kv_get(research._KV_ROUND) or {}) <= research._ROUND_MAX
 
 
 def test_a_brief_survives_a_restart_so_a_resumed_task_keeps_its_criteria():

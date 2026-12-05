@@ -259,6 +259,20 @@ def test_a_correction_on_a_finished_search_is_written_and_starts_no_worker(world
     assert sent[0][1]["task_uid"] == "u-cars"
 
 
+@pytest.mark.parametrize("uid, spec, words", [("u-cars", CARS, "esos no me valen, quiero menos kilómetros"),
+                                                ("u-flats", FLATS, "none of those, I want a balcony")])
+def test_the_next_round_is_its_own_row_reopened_by_id(world, uid, spec, words):
+    """INI-083 #533 — a search's next round is ITS row reopened by id: his words to task #n become its brief's
+    feedback and round 2, and the relaunch carries that row's brief. Nothing matches a request to a round by words."""
+    sent, _asked = world
+    _finished(uid, spec)
+    assert reopen.on_words(ts.task_get(uid), words) and len(sent) == 1
+    nxt = research.load(uid)
+    assert nxt["round"] == 2 and any(words in f for f in nxt["feedback"]), "his words are the round's reason"
+    assert nxt["hard"] == _brief(spec)["hard"], "the criteria already agreed travel with it"
+    assert sent[0][1]["resume"] == {"brief_task": uid}
+
+
 def test_a_correction_while_the_errand_runs_names_no_ended_task(world):
     sent, _asked = world
     _finished("u-live", FLATS, state="running")
