@@ -12,7 +12,7 @@ answering 402): with every tier in cooldown the dispatcher already refused to sp
 So the three halves live here, in one place both channels read:
 
   · `asleep_line()` — what a holding/mute backstop says instead of claiming work while the chain sleeps;
-  · `park()` — a refused or quota-killed errand's ROW waits for the quota (`ledger.quota_wait`: `waiting · quota`,
+  · `park()` — a refused or quota-killed errand's ROW waits for the quota (`waiting · quota`,
     its hour the reset's), and its summary says so — a promise with its own row behind it, never a job beside it;
   · `resume()` — the pulse's hook when that hour comes: the quota is back → say so and resume the SAME row by id;
     still asleep → the row waits again for the new hour.
@@ -99,9 +99,14 @@ def park(goal: str, context: dict | None = None) -> float:
     if not uid or not until:
         return 0.0
     try:
-        from nucleo.circuit import ledger
-        if not ledger.quota_wait(uid, until + FIRE_MARGIN_S):
+        from nucleo import queue
+        from nucleo.circuit import ledger, progress
+        row = ledger.store().task_get(uid)
+        if not row or not ledger.waiting(uid, ledger.QUOTA, quiet=True):   # nothing is spent: the task did not fail
             return 0.0
+        if not queue.wrote(uid, "progress", deadline=int(until + FIRE_MARGIN_S)):
+            ledger.store().task_patch(uid, deadline=int(until + FIRE_MARGIN_S))
+        progress.changed(uid, "quota_wait", row)
         logger.info(f"quota_wait: «{str(goal or '')[:70]}» waits on row {uid} until {hour(until)}")
         return until
     except Exception as e:  # noqa: BLE001 — a failed park is the old ending, never a crash

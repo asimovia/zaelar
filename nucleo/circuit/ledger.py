@@ -22,7 +22,7 @@ ENDINGS = _ts.DONE_STATES   # the states a row ENDS in — the store's own, neve
 # What a task waits for, and the pulse's reads of the waits that are due, live in their own file (V2-851 §3).
 from nucleo.circuit.waits import (ANSWER_WAIT_DAYS, ANSWER_WAIT_KEY, QUOTA, REPLY, USER_ANSWER, WORKER,  # noqa: F401
                                   WORKER_DEATHS_RESUMED, WORKER_RESUME_AFTER_S, answer_wait_s, expired_waits,
-                                  quota_wait, resumed, waiting, worker_died, worker_resumes_due)
+                                  resumed, waiting, worker_died, worker_resumes_due)
 
 
 def _settle(**kw) -> None:
