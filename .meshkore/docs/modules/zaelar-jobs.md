@@ -150,7 +150,7 @@ place to the next.
   genesis `tasks.recent_window_min`, his own `global` row wins — OPEN lists it by its `#n` with how it ended. His
   words to it (`task_say(#n)`) relaunch the SAME task on its row through the one continuation door (`task_uid`,
   `circuit/reopen.on_words`), his own words its feedback; the queue reopens it at the head of its lane, with its
-  sheet and brief. A criteria change on a delivered sheet reopens it by the same door. A message that went is not
+  sheet and brief. A criteria change on a delivered sheet is written and says its task ended: it starts nothing. A message that went is not
   brought back; past the window no number reaches it (an older one is found by `reopen_task`, below).
 
 ## Finding one again

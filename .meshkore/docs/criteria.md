@@ -1655,10 +1655,11 @@ of its ending. The manager keeps the conversation; the row is what both read.
  sources used) answers «enough? · why · next · more sources»: not enough → one more round of the SAME errand within
  `circuit.retries`; enough, or the budget spent → delivered with the reason on the sheet's summary; the model fails →
  delivered «not judged». Delivery is never blocked. — since 2026-11-02 · nodes 12.840 · `nucleo/circuit/breadth.py`.
-- **CRIT-S12 · A correction on a finished search reopens that errand.** A `criteria` change on a sheet whose errand is
- finished is written into its brief and re-checked: already held → nothing moves; new → the same errand relaunches
- as a continuation on its sheet (pool, rejected, sources kept), the worker judging each row by its own facts. Every
- correction does it again. — since 2026-11-02 · nodes 12.840 · `nucleo/circuit/reopen.py`.
+- **CRIT-S12 · A correction on a finished search is written, and his word reopens it.** A `criteria` change on a sheet
+ whose errand is finished is written on the sheet and answers that its task has ended (`task_ended`): a widget's door
+ starts no worker. His word to that task (`task_say` → `reopen.on_words`) relaunches the same errand on its sheet
+ (pool, rejected, sources kept). — since 2026-12-05 (INI-083 A21; was a relaunch from the sheet since 2026-11-02) ·
+ nodes 12.840 · `nucleo/circuit/reopen.py`.
 - **CRIT-S13 · Media first, after the information.** The worker's brief says that, after what was asked for, the
  candidate's photo, video or graphic goes in the row wherever it exists. — since 2026-11-02 · nodes 12.840 ·
  `nucleo/workers/prompts/research.py`.

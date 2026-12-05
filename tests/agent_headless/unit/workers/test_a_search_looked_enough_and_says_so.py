@@ -11,7 +11,7 @@ The class, and the fix this file holds to:
     bounded round of the same errand, or a delivery that says why; a model that fails delivers «not judged».
   · H3 — the brief names the market and its sources; discovery carries the market; the question asks for more sources.
   · H4 — the worker's brief says media goes in with priority after the information asked for.
-  · H5 — a criteria change on a FINISHED errand's sheet updates its brief and reopens the SAME errand, every time.
+  · H5 — a criteria change on a FINISHED errand's sheet is written and says so; his word to the task reopens it (A21).
 Variants: used cars ES, flats to rent EN, and a scarce product (only five exist) whose shortfall is accepted.
 """
 from __future__ import annotations
@@ -61,7 +61,6 @@ def world(tmp_path, monkeypatch):
     memdb.reset_db()
     memdb.get_db()
     _spec.reset()
-    reopen._PENDING.clear()
     sent: list = []
     from nucleo.acts import errand as escalate
 
@@ -73,7 +72,6 @@ def world(tmp_path, monkeypatch):
     asked: list = []
     yield sent, asked
     _spec.reset()
-    reopen._PENDING.clear()
     memdb.reset_db()
 
 
@@ -247,32 +245,21 @@ def _criteria(uid: str, **upd) -> dict:
     return _d.apply_action("criteria", {"sheet": uid, **upd})
 
 
-def test_a_correction_on_a_finished_search_reopens_the_same_errand_every_time(world):
+def test_a_correction_on_a_finished_search_is_written_and_starts_no_worker(world):
+    """INI-083 A21 — a widget's door starts no worker: the change is on the sheet, the sheet says its task ended, and
+    his word to that task is what brings it back (`reopen.on_words`)."""
     sent, _asked = world
     _finished("u-cars", CARS)
     out = _criteria("u-cars", changes=["coches siempre en la península"], excluded=["islas", "Ceuta", "Melilla"])
-    assert out["ok"] and out.get("reopened") and len(sent) == 1
-    req, ctx = sent[0]
-    assert ctx["task_uid"] == "u-cars" and ctx["sheet"] == "u-cars" and ctx["resume"] == {"brief_task": "u-cars"}
-    assert "península" in req and "sus propios datos" in req, "the worker judges each row by its facts"
-    b = research.load("u-cars")
-    assert "islas" in b["excluded"] and "coches siempre en la península" in b["feedback"]
-    assert "islas" in research.to_prompt_block(b)
-    # the same change again is already in its brief: met, nothing relaunched
-    reopen._PENDING.clear()
-    assert not _criteria("u-cars", changes=["coches siempre en la península"]).get("reopened") and len(sent) == 1
-    # …and the next correction reopens it again
-    assert _criteria("u-cars", changes=["que no sea blanco"]).get("reopened") and len(sent) == 2
+    assert out["ok"] and out["task_ended"] == "u-cars" and "task_say" in out["note"] and not sent
+    assert "islas" in out["criteria"]["excluded"], "the change is written where the worker that comes back reads it"
+    assert not hasattr(reopen, "on_criteria"), "the sheet has no door of its own into the circuit"
+    # his word to that task is the way back: the SAME row, by the one continuation door
+    assert reopen.on_words(ts.task_get("u-cars"), "solo la península") and len(sent) == 1
+    assert sent[0][1]["task_uid"] == "u-cars"
 
 
-def test_a_correction_on_a_finished_flat_search_reopens_it_en(world):
-    sent, _asked = world
-    _finished("u-flats", FLATS)
-    assert _criteria("u-flats", hard=["not on the ground floor"]).get("reopened")
-    assert sent[0][1]["task_uid"] == "u-flats" and "not on the ground floor" in research.load("u-flats")["hard"]
-
-
-def test_a_correction_while_the_errand_runs_is_not_a_reopen(world):
+def test_a_correction_while_the_errand_runs_names_no_ended_task(world):
     sent, _asked = world
     _finished("u-live", FLATS, state="running")
-    assert not _criteria("u-live", hard=["balcony"]).get("reopened") and not sent
+    assert "task_ended" not in _criteria("u-live", hard=["balcony"]) and not sent
