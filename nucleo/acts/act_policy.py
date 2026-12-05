@@ -22,7 +22,9 @@ def _scope(wid: str, name: str, spec: dict, payload: dict | None) -> tuple[bool,
         # THE WIDGET MAY COUNT ITS OWN ROWS (V2-720). The CALL measures nothing for a WINDOW selector: «clear today»
         # (`clear_range`, selector `from`) read as «one thing» and ran `fast` over `confirm:true` (2026-09-17).
         # A widget may give `radius(action, payload) -> int | None`; like `consent_scope` it REFINES (None = as before).
-        n = _fe.declared_radius(wid, name, payload)
+        n = _fe.declared_radius(wid, name, payload, unanswered=_DOUBT)
+        if n is _DOUBT or _refined(wid, name, payload) is _DOUBT:   # its count or its class did not answer: a scope
+            return False, None                                       # nobody knows is asked (n1, #557)
         if n is not None:
             # ZERO IS NOT «ONE NAMED THING» (V2-726 A4 T0): `n <= 1` folded one row with an empty widget, so
             # «vacía la agenda» came back FAST in the empty sandbox. A no-op that asks costs a question; a sweep
@@ -211,20 +213,34 @@ def _policy_key(wid: str, name: str, spec: dict, payload: dict | None) -> str:
     declared = str((spec or {}).get("consent_class") or "")
     try:
         from widgets import hooks
-        out = hooks.call(wid, "consent_scope", name, dict(payload or {}), wait=hooks.PASSING_S)
-        if out is hooks.NONE:                    # no answer: the class the manifest declares (the safe side)
-            return declared
+        out = _refined(wid, name, payload)
+        if out is hooks.NONE or out is _DOUBT:   # no such hook, or no answer: the class the manifest declares (his
+            return declared                      # «never» still reads it); an unanswered one is asked (`_scope`)
         key = str((out or {}).get("class") or "").strip()
         return key or declared
     except Exception:  # noqa: BLE001
         return declared
 
 
-def declared_radius(wid: str, name: str, payload: dict | None) -> int | None:
-    """What the widget says this call will touch, or None (V2-720). Same shape as `_policy_key`'s hook."""
+#: a consent or radius hook that exists and did not answer (`hooks.call(unanswered=…)`): doubt, never absence
+_DOUBT = object()
+
+
+def _refined(wid: str, name: str, payload: dict | None):
+    """The widget's own refinement of this call's consent class (`consent_scope`): its answer, NONE when it has no
+    such hook, `_DOUBT` when it has one that did not answer (raised, out of time, ended in the widget host)."""
+    from widgets import hooks
+    return hooks.call(wid, "consent_scope", name, dict(payload or {}), wait=hooks.PASSING_S, unanswered=_DOUBT)
+
+
+def declared_radius(wid: str, name: str, payload: dict | None, *, unanswered=None):
+    """What the widget says this call will touch, or None (V2-720). Same shape as `_policy_key`'s hook. `unanswered`:
+    what a radius hook that exists and did not answer gives this reader (`_scope` takes it as an unknown scope)."""
     try:
         from widgets import hooks
-        n = hooks.call(wid, "radius", name, dict(payload or {}), wait=hooks.PASSING_S)   # NONE: the widget declares none
+        n = hooks.call(wid, "radius", name, dict(payload or {}), wait=hooks.PASSING_S, unanswered=_DOUBT)
+        if n is _DOUBT:
+            return unanswered
         return int(n) if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None
     except Exception:  # noqa: BLE001
         return None
