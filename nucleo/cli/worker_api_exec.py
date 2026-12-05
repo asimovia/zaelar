@@ -236,15 +236,26 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
 from nucleo.cli import worker_api as _m  # noqa: E402 — last, so importing this module first still resolves
 
 
+#: What a worker reads when a card's act outlived even the long wait: it has NOT ended, and it is never run again.
+_STILL_RUNNING = ("the act is STILL RUNNING and has not answered: it was not refused and it is not done. Do NOT run it "
+                  "again — read the card later to see what it left")
+
+
 async def _card_act(rec, wid: str, act: str, payload: dict):
     """A worker's card act, run as its task: an errand's task names its errand (`book.acting_for`, read off the task's
     ROW, never a payload field), so the agenda's own acts become the errand's meeting."""
     from nucleo import errands
     from nucleo.errands import book
-    from widgets.server_api import brain_action
+    from widgets.server_api import brain_action, wait_pending
     uid = str(getattr(rec, "uid", "") or "")
     with book.acting_for(uid if uid and errands.get(uid) else ""):
-        return await brain_action(wid, act, payload)
+        res = await brain_action(wid, act, payload)
+    # INI-083 A13 — a worker waits for the act's REAL end: the pool's cut is the turn's, and a thread cannot be killed,
+    # so «timed out» told to a worker is an act it repeats while the first one still runs.
+    if isinstance(res, dict) and res.get("pending"):
+        real = await wait_pending(str(res["pending"]))
+        return real if real is not None else {"ok": False, "error": _STILL_RUNNING, "still_running": True}
+    return res
 
 
 def _not_mine(payload: dict, rec) -> dict:

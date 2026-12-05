@@ -2143,3 +2143,8 @@ _TOTAL_MAX -= 300   # measured: the word-matched resume store and the quota job 
 # matched web resume store and the quota job went (`workers/resume.py`, `workers/quota_wait.py`): those packages shrank.
 _PACKAGE_CEILINGS["nucleo/queue"] += 21
 _PACKAGE_CEILINGS["nucleo/cli"] += 14
+
+# 2026-12-05 INI-083 A13 — a worker's door waits for a card act's REAL end (`worker_api_exec._card_act` over
+# `server_api.wait_pending`), and its bridges hold the call that long (`bridge.wait_for`); the agenda's sweeps are work.
+_PACKAGE_CEILINGS["nucleo/cli"] += 19
+_TOTAL_MAX += 19    # measured

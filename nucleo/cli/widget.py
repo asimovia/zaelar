@@ -49,6 +49,7 @@ def _tid_token() -> tuple[str, str]:
 
 
 def _act(action: str, payload: dict, timeout: float = 30) -> dict:
+    from nucleo.cli.bridge import wait_for      # a card's act is waited to its real end (INI-083 A13)
     tid, tok = _tid_token()
     if not tid:
         return {"ok": False, "error": "ZAELAR_TASK_ID no definido (no soy un worker gestionado)"}
@@ -57,7 +58,7 @@ def _act(action: str, payload: dict, timeout: float = 30) -> dict:
         req = urllib.request.Request(
             _BASE + "/api/worker/act", data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "zaelar-hbwidget/1.0"}, method="POST")
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=wait_for(action, timeout)) as r:
             return json.loads(r.read().decode("utf-8") or "{}")
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}

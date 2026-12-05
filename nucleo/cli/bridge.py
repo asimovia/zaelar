@@ -28,12 +28,20 @@ def _tid_token() -> tuple[str, str]:
     return os.getenv("ZAELAR_TASK_ID", "").strip(), os.getenv("ZAELAR_TASK_TOKEN", "").strip()
 
 
-def _post(path: str, payload: dict) -> dict:
+#: A card's act is waited to its real end (INI-083 A13): the server holds the call for as long as the act runs.
+ACT_WAIT_S = float(os.getenv("WIDGETS_DATA_PENDING_WAIT", "900")) + 30
+
+
+def wait_for(action: str, timeout: float) -> float:
+    return max(timeout, ACT_WAIT_S) if action == "widget_data" else timeout
+
+
+def _post(path: str, payload: dict, timeout: float = 15) -> dict:
     try:
         req = urllib.request.Request(
             _BASE + path, data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "zaelar-worker-bridge/1.0"}, method="POST")
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8") or "{}")
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}
@@ -105,7 +113,8 @@ def _cmd_act(action: str, payload_json: str) -> int:
         else:
             print(f"payload JSON inválido ({_src}): {_perr}", file=sys.stderr)
             return 1
-    res = _post("/api/worker/act", {"task_id": tid, "token": tok, "action": action, "payload": payload})
+    res = _post("/api/worker/act", {"task_id": tid, "token": tok, "action": action, "payload": payload},
+                **({"timeout": ACT_WAIT_S} if action == "widget_data" else {}))
     try:
         return _print_act(res)
     finally:
