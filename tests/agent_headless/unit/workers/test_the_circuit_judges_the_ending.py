@@ -63,7 +63,7 @@ def test_an_unmet_ending_is_relaunched_carrying_what_is_missing(world, monkeypat
     rec = _rec(done_when=GONE)
     assert circuit.close(rec, relay_cap=2) == "started"
     req, ctx = esc[0]
-    assert "[ARNÉS]" in req and "Cryptonite" in req and ctx["done_when"] == GONE and ctx["relay_gen"] == 1
+    assert "[HARNESS]" in req and "Cryptonite" in req and ctx["done_when"] == GONE and ctx["relay_gen"] == 1
     assert rec.ok is False and rec.result_summary == "" and rec.handoff and rec.verdict == "started"
     assert parked == []
 
@@ -78,7 +78,7 @@ def test_the_bound_is_the_operators_and_the_count_lives_on_the_spec(world, monke
     rec2 = _rec(done_when=GONE, relay_gen=1, uid=rec.uid, goal_retried=False)
     assert circuit.close(rec2, relay_cap=5) == "unmet", "retries=1 means one relaunch, then the truth"
     assert len(esc) == 1
-    assert rec2.ok is False and "Queda:" in rec2.result_summary and "Listo, cancelada" in rec2.result_summary
+    assert rec2.ok is False and circuit.UNMET_HEAD in rec2.result_summary and "Listo, cancelada" in rec2.result_summary
 
 
 def test_a_gave_up_ending_parks_one_retry_on_his_answer_and_only_one(world, monkeypatch):
@@ -87,8 +87,8 @@ def test_a_gave_up_ending_parks_one_retry_on_his_answer_and_only_one(world, monk
     rec = _rec(done_when=GONE)
     T.opened(rec, {"src": "voice"})
     assert circuit.close(rec, relay_cap=5) == "unmet"
-    assert len(parked) == 1 and "Cryptonite" in parked[0][2] and parked[0][1]["done_when"] == GONE
-    assert circuit.RETRY_QUESTION in rec.result_summary
+    assert len(parked) == 1 and "Cryptonite" in parked[0][0] and parked[0][1]["done_when"] == GONE
+    assert circuit._words("circuit.retry_question") in rec.result_summary
     assert spec.of_task(rec.uid)["status"] == "unmet"
     rec2 = _rec(done_when=GONE, uid=rec.uid)
     circuit.close(rec2, relay_cap=5)

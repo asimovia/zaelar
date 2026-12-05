@@ -169,7 +169,7 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
         return False, None
     if to == ARCHIVE:
         # archived in the state it ended in, with its outcome: once — an archived task takes no more signals
-        _store().queue_archive(tid, what, str(fields.get("outcome") or what)[:600])
+        _store().queue_archive(tid, what, str(fields.get("outcome") or what))
         _say(what, row, by, outcome=str(fields.get("outcome") or "")[:400])
         from nucleo.queue import lanes
         lanes.left(tid)                      # an owner still waiting for its turn is never left waiting

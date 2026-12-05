@@ -87,12 +87,31 @@ def ended(row: dict, now: float) -> str:
                                   f"ended {row.get('state')} ({_age(row.get('finished_at'), now)})", did(row)] if b)
 
 
+def _cut(text: str, n: int) -> str:
+    return text if len(text) <= n else f"{text[:n]}…+{len(text) - n}"
+
+
+def not_done(row: dict) -> str:
+    """What an ended task did NOT get done, read off its kept ending (`circuit.ENDING`): each clause of its end state
+    that does not hold, with what was observed, and who ended it and why (a code). "" when it keeps none."""
+    from nucleo import circuit
+    from nucleo.circuit import verify
+    end = circuit.ending_of(str(row.get("id") or ""))
+    if not end:
+        return ""
+    said = verify.said(end.get("clauses") or [])
+    how = ", ".join(f"{k} {end[k]}" for k in ("verdict", "by", "why") if end.get(k))
+    return f"NOT DONE ({how}): " + ("; ".join(said) if said else "no clause of its end state was kept")
+
+
 def did(row: dict) -> str:
-    """What an ended task did: its title and, unless it failed, its result — the part OPEN and TIMELINE share."""
+    """What an ended task did — its title, its result as its writer said it (never a failed row's raw reason) and, failed
+    ones too, what it did NOT get done (`not_done`): the part OPEN and TIMELINE share. A long result is cut here, where
+    it is read, saying so."""
     bits = [" ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
     if row.get("state") != "failed" and (out := " ".join(str(row.get("outcome") or "").split())):
-        bits.append(f"«{out[:160]}»")
-    return " · ".join(b for b in [*bits, _installed(row)] if b)
+        bits.append(f"«{_cut(out, 240)}»")
+    return " · ".join(b for b in [*bits, not_done(row), _installed(row)] if b)
 
 
 def _other_questions(numbered: set) -> list[str]:

@@ -190,7 +190,7 @@ def check_clause(clause: dict, now: float | None = None) -> bool | None:
             return _baseline.added(clause, found)
         return bool(found) if expect == "present" else not found
     except Exception as e:  # noqa: BLE001
-        logger.debug(f"verify: cláusula ilegible ({e!r}) → None, que NO es un fallo")
+        logger.debug(f"verify: unreadable clause ({e!r}) → None, which is NOT a failure")
         return None
 
 
@@ -213,57 +213,58 @@ def check(done_when, now: float | None = None) -> bool | None:
 def _name(c: dict) -> str:
     k = kind_of(c)
     if k == "desktop":
-        return "el fondo de escritorio"
+        return "the desktop wallpaper"
     if k == "canvas":
-        return f"el widget «{c.get('canvas')}»"
+        return f"widget «{c.get('canvas')}»"
     if k == "field":
         return f"«{str(c.get('widget')).split('::', 1)[0]}.{c.get('field')}»"
     return f"«{c.get('widget', '?')}.{c.get('collection', '')}»"
 
 
-def missing(done_when, now: float | None = None) -> list[str]:
-    """The clauses that are NOT met, said in a line each — what the worker is handed when it is relaunched,
-    and what the operator is told when nobody could finish it. «Queda: la cita sigue en la agenda» is the
-    difference between a retry that knows what to fix and one that starts again from zero."""
-    mode, clauses = _clauses(done_when)
-    out: list[str] = []
-    for c in clauses:
-        if check_clause(c, now) is not False:
-            continue
+#: How a clause of an end state stands when it is not met: it read false, or it could not be read.
+UNMET, UNREAD = "unmet", "unread"
+
+
+def _observed(c: dict):
+    """What the product shows NOW for a clause: a scalar's value, a canvas on screen or not, how many rows match."""
+    try:
         k = kind_of(c)
         if k in ("field", "desktop"):
-            if "is" in c:
-                out.append(f"{_name(c)} debía ser «{c['is']}»")
-            elif "has" in c:
-                out.append(f"{_name(c)} debía contener «{c['has']}»")
-            elif str(c.get("expect") or "").lower() == "changed":
-                out.append(f"{_name(c)} sigue como estaba")
-            elif str(c.get("expect") or "").lower() == "absent":
-                out.append(f"{_name(c)} sigue teniendo valor")
-            else:
-                out.append(f"{_name(c)} está vacío")
-            continue
+            return current_value(c)
         if k == "canvas":
-            out.append(f"{_name(c)} no está {str(c.get('expect') or 'visible')}")
-            continue
-        wid = str(c.get("widget") or "?")
-        coll = str(c.get("collection") or "")
-        where = c.get("where") if isinstance(c.get("where"), dict) else {}
-        said = ", ".join(f"{k2}={v}" for k2, v in where.items()) or "cualquiera"
-        said += "".join(f", con {k2}={v}" for k2, v in (c.get("with") or {}).items())
-        expect = str(c.get("expect") or "present").lower()
-        if "count" in c:
-            from widgets import rows
-            try:
-                n = len(rows.select(wid, coll or next(iter(rows.declared(wid))), where))
-            except Exception:  # noqa: BLE001
-                n = -1
-            out.append(f"«{wid}.{coll}» debía tener {c['count']} filas con {said} y tiene {n}")
-        elif expect == "absent":
-            out.append(f"«{wid}.{coll}» todavía tiene una fila con {said}")
-        else:
-            out.append(f"«{wid}.{coll}» no tiene ninguna fila{' NUEVA' if expect == 'added' else ''} con {said}")
-    return out
+            return card_on_screen(str(c.get("canvas") or ""))
+        from widgets import rows
+        wid = str(c.get("widget") or "").strip().lower()
+        coll = str(c.get("collection") or "").strip() or next(iter(rows.declared(wid)), "")
+        return len(_baseline.hits(c, wid, coll)) if coll in rows.declared(wid) else None
+    except Exception as e:  # noqa: BLE001 — unread is said as unread, never a guess
+        logger.debug(f"verify: observed unread ({e!r})")
+        return None
+
+
+def unmet(done_when, now: float | None = None) -> list[dict]:
+    """The clauses of an end state that do NOT hold now, as data — each with how it stands (`unmet`: read false;
+    `unread`: could not be read) and what was OBSERVED — what a relaunch is handed and the row's ending keeps («it had
+    to have 3 and has 1»: a retry that knows what to fix). An `any` end state with one clause met has none."""
+    mode, clauses = _clauses(done_when)
+    got = [(c, check_clause(c, now)) for c in clauses]
+    if mode == "any" and any(r is True for _c, r in got):
+        return []
+    return [{"clause": c, "state": UNMET if r is False else UNREAD, "observed": _observed(c)} for c, r in got if r is not True]
+
+
+def said(items: list[dict]) -> list[str]:
+    """Each clause not met, one line in English for a MODEL (the manager, a relaunched worker) — what it asked for and
+    what is there. `verify` owns the grammar of clauses; what HE reads is worded in his language by its own reader."""
+    import json
+    return [f"{describe(i.get('clause'))} — " + ("could not be read" if i.get("state") == UNREAD else
+                                                  f"observed {json.dumps(i.get('observed'), ensure_ascii=False, default=str)}")
+            for i in items or [] if isinstance(i, dict)]
+
+
+def missing(done_when, now: float | None = None) -> list[str]:
+    """The clauses that read FALSE, in a line each (`said`) — the shortfall a relaunch is handed."""
+    return said([i for i in unmet(done_when, now) if i["state"] == UNMET])
 
 
 def describe(done_when) -> str:
@@ -285,8 +286,8 @@ def describe(done_when) -> str:
         where = c.get("where") if isinstance(c.get("where"), dict) else {}
         said = ", ".join(f"{k2}={v}" for k2, v in {**where, **(c.get("with") or {})}.items())
         bits.append(f"{c.get('widget', '?')}.{c.get('collection', '')}"
-                    f"[{said}]{'' if (x := str(c.get('expect', 'present')).lower()) == 'present' else ' NUEVA' if x == 'added' else ' AUSENTE'}")
-    return (" Y ".join(bits) if mode == "all" else " O ".join(bits))[:200]
+                    f"[{said}]{'' if (x := str(c.get('expect', 'present')).lower()) == 'present' else ' NEW' if x == 'added' else ' ABSENT'}")
+    return " AND ".join(bits) if mode == "all" else " OR ".join(bits)
 
 
 def only_unchanged(done_when, now: float | None = None) -> bool:

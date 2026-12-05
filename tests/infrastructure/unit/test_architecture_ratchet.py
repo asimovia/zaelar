@@ -2254,3 +2254,9 @@ _TOTAL_MAX += 2   # measured
 # A widget check's report says what every call it ran RETURNED, green too, cut by a budget that counts the rest
 # (`widgets/check.lines`, `RETURNED_CHARS`): a worker read a source by writing criteria it knew false.
 _TOTAL_MAX += 18   # measured (+6: a criterion says what its action returned on every path it ends on, X1)
+
+# 2026-12-05 INI-083 finding 4 — what a task left undone is a FIELD: every ending but `met` keeps its slot
+# (`circuit/ending.py`: verdict, `by`, `why` as a code, each clause unmet or unread with what was observed), `verify.unmet`
+# hands the clauses as data and `verify.said` words them for a model; the write cuts of `outcome` went (node 7.159)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 67
+_TOTAL_MAX += 86   # measured
