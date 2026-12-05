@@ -148,12 +148,32 @@ def worker_died(rec, *, now: float | None = None) -> bool:
     return ok
 
 
+#: What a task waits for when the worker chain is ASLEEP (every provider out of quota): the pulse resumes it by id
+#: once the chain's reset has passed — the same wait a died worker leaves, with the reset as its hour.
+QUOTA = "quota"
+
+
+def quota_wait(uid: str, until: float, *, now: float | None = None) -> bool:
+    """The chain cannot run row `uid` until `until`: the row WAITS for the quota, `deadline` = when the pulse resumes
+    it. Nothing is spent (`attempts`): the task did not fail. True when the row now waits."""
+    uid = str(uid or "").strip()
+    row = _store().task_get(uid) if uid else None
+    if not row or not waiting(uid, QUOTA, now=now, quiet=True):
+        return False
+    from nucleo import queue
+    if not queue.wrote(uid, "progress", deadline=int(until)):
+        _store().task_patch(uid, deadline=int(until))
+    _progress.changed(uid, "quota_wait", row)
+    return True
+
+
 def worker_resumes_due(now: float | None = None) -> list[dict]:
-    """The rows whose died worker is due to be resumed now — each moved back to `running` here, ONCE."""
+    """The rows whose worker is due to be resumed now — a died worker's pause is over, or the quota it waited for is
+    back by the clock — each moved back to `running` here, ONCE."""
     now = time.time() if now is None else now
     out = []
     for row in _store().tasks_where(states=("waiting",), modes=("now",), visible_only=False, limit=100):
-        if row.get("waiting_for") == WORKER and now >= int(row.get("deadline") or 0):
+        if row.get("waiting_for") in (WORKER, QUOTA) and now >= int(row.get("deadline") or 0):
             resumed(row["id"])
             out.append(row)
     return out

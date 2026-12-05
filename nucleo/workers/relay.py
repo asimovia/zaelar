@@ -99,10 +99,10 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
             # V2-238 — the three non-handoff paths CLOSE `ok`: their failure summary was delivered as «Task
             # completed: I ran out of quota…» (the V2-092/V2-236 defect).
             rec.ok = False
-            from .quota_wait import parked_summary   # 2026-10-11: the reset hour is known → resume then, and say so
-            rec.result_summary = parked_summary(rec.goal, {"kind": rec.kind, "sheet": getattr(rec, "sheet", ""),
-                                                           "surface": getattr(rec, "surface", ""),
-                                                           "task_uid": getattr(rec, "uid", "")}, _say().worker_no_relay)
+            from .quota_wait import is_parked, parked_summary   # the reset hour is known → its row waits for it
+            rec.result_summary = parked_summary(rec.goal, {"task_uid": getattr(rec, "uid", "")}, _say().worker_no_relay)
+            if is_parked(getattr(rec, "uid", "")):     # the session ended, the task did not: the pulse resumes its row
+                rec.waiting_on, rec.parked = "quota", True
     # THE CHAIN STOPPED, and the TRUTH is told: the raw error became «I'LL RESUME it with what I had», a promise
     # nobody keeps (the V2-185 defect at another gate).
     if (rec.relay_gen >= relay_cap and not rec.handoff and rec.status != "cancelled"

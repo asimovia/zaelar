@@ -90,8 +90,9 @@ def context_for(row: dict, entry: dict, src: str = "answer", mandate: dict | Non
                        "cwd": str(row.get("cwd") or ""), "rebrief": rebrief(row, entry), "brief_task": uid}}
 
 
-def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None = None) -> int:
-    """Relaunch the session of row `uid` with his answer. Returns the new dispatch id (0 if nothing was launched)."""
+def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None = None, *, fresh: bool = False) -> int:
+    """Relaunch the session of row `uid` with his answer. Returns the new dispatch id (0 if nothing was launched).
+    `fresh`: the same row on a NEW session (the one it had cannot be resumed: its provider is the one that ran out)."""
     try:
         from nucleo.circuit import ledger
         _ts = ledger.store()
@@ -99,8 +100,10 @@ def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None
         if not row or str(row.get("state") or "") in _ts.DONE_STATES:
             return 0
         from nucleo.acts import errand as _esc
-        tid = _esc.escalate_to_slowbrain(str(row.get("goal") or row.get("title") or ""),
-                                         context=context_for(row, entry, src, mandate))
+        ctx = context_for(row, entry, src, mandate)
+        if fresh:
+            ctx.pop("resume")
+        tid = _esc.escalate_to_slowbrain(str(row.get("goal") or row.get("title") or ""), context=ctx)
         logger.info(f"worker_api: answer resumes row {uid} (session {str(row.get('session_id') or '')[:12]}) → {tid}")
         return int(tid or 0)
     except Exception as e:  # noqa: BLE001

@@ -20,9 +20,9 @@ from nucleo.circuit import progress as _progress   # every door that moves a row
 from nucleo.runtime_ids import boot_id as _boot_id
 ENDINGS = _ts.DONE_STATES   # the states a row ENDS in — the store's own, never a second copy
 # What a task waits for, and the pulse's reads of the waits that are due, live in their own file (V2-851 §3).
-from nucleo.circuit.waits import (ANSWER_WAIT_DAYS, ANSWER_WAIT_KEY, REPLY, USER_ANSWER, WORKER,  # noqa: F401
+from nucleo.circuit.waits import (ANSWER_WAIT_DAYS, ANSWER_WAIT_KEY, QUOTA, REPLY, USER_ANSWER, WORKER,  # noqa: F401
                                   WORKER_DEATHS_RESUMED, WORKER_RESUME_AFTER_S, answer_wait_s, expired_waits,
-                                  resumed, waiting, worker_died, worker_resumes_due)
+                                  quota_wait, resumed, waiting, worker_died, worker_resumes_due)
 
 
 def _settle(**kw) -> None:
@@ -421,6 +421,8 @@ def closed(rec, *, outcome: str = "") -> None:
         return
     if __import__("nucleo.request.send_receipt", fromlist=["x"]).followed(uid):
         return                             # its send is followed: the connector's receipt ends this row, alone
+    if before.get("state") == "waiting" and before.get("waiting_for") == QUOTA:
+        return                             # it waits for the quota: its session ended, the task did not
     state = state_of(rec)
     if state in _ts.LIVE_STATES:           # a relay or a parked worker is not over: its live state, nothing more
         if before.get("owner"):            # a task of the queue: its state is its lane's

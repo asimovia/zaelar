@@ -116,10 +116,11 @@ async def _run_session(task: "Task") -> None:
             pass
         rec.status = "done"
         rec.ok = False
-        rec.result_summary = _qwait.parked_summary(req, task.context, _sleep_reason)   # parked → resumed at reset
+        rec.result_summary = _qwait.parked_summary(req, {"task_uid": rec.uid}, _sleep_reason)   # its row waits for the reset
         await _qwait.tell(rec, _d._deliver_confirm)   # the confirm-gate's one-liner path, said once per refusal
         _d._SESSIONS.pop(key, None)
-        _d._task_row("ended_early", rec, state="failed")
+        if not _qwait.is_parked(rec.uid):             # a row that waits for the quota did not fail
+            _d._task_row("ended_early", rec, state="failed")
         _d.sync_state()
         return
 

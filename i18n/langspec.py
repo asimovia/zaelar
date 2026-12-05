@@ -266,7 +266,6 @@ class LangSpec:
     worker_chain_parked: str = ""
     worker_chain_parked_short: str = ""
     worker_chain_resumed: str = ""
-    worker_chain_job_name: str = ""
     worker_gave_up_context: str = ("")
     worker_command_denied: str = ("")
     worker_stalled: str = ("")

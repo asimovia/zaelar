@@ -12,16 +12,15 @@ answering 402): with every tier in cooldown the dispatcher already refused to sp
 So the three halves live here, in one place both channels read:
 
   · `asleep_line()` — what a holding/mute backstop says instead of claiming work while the chain sleeps;
-  · `park()` — a refused or quota-killed errand becomes a durable scheduled job at the reset time (the board
-    shows it, `scheduled_jobs` counts it), and its summary says so — a promise with a job behind it;
-  · `fire()` — the loop's hook when that job comes due: the quota is back → say so and relaunch the errand;
-    still asleep → park once more, or tell the truth with no promise.
+  · `park()` — a refused or quota-killed errand's ROW waits for the quota (`ledger.quota_wait`: `waiting · quota`,
+    its hour the reset's), and its summary says so — a promise with its own row behind it, never a job beside it;
+  · `resume()` — the pulse's hook when that hour comes: the quota is back → say so and resume the SAME row by id;
+    still asleep → the row waits again for the new hour.
 
 Fail-open everywhere: a broken read here means «not asleep», which is the behaviour before this module.
 """
 from __future__ import annotations
 
-import re
 import time
 from types import SimpleNamespace
 
@@ -29,14 +28,10 @@ from loguru import logger
 
 #: How long a turn's own asleep sentence counts as «already said» for the dispatcher's note (one turn).
 SAID_WINDOW_S = 90.0
-#: How many times one errand is parked per process — a reset hour that keeps lying must not loop forever.
-MAX_PARKS = 2
-#: The scheduled job fires this long after the reset instant, so the cooldown has really lapsed.
+#: The row is resumed this long after the reset instant, so the cooldown has really lapsed.
 FIRE_MARGIN_S = 60.0
 
 _SAID = {"at": 0.0}
-_PARKS: dict[str, int] = {}
-_QUOTA_WORD_RE = re.compile(r"\b(cuota|quota)\b", re.I)
 
 
 def _lang():
@@ -82,55 +77,41 @@ def said_recently(now: float | None = None) -> bool:
     return ((now or time.time()) - _SAID["at"]) <= SAID_WINDOW_S
 
 
-def _key(goal: str) -> str:
-    return " ".join(str(goal or "").lower().split())[:160]
+def _uid(context: dict | None) -> str:
+    return str((context or {}).get("task_uid") or (context or {}).get("born_uid") or "")
 
 
-def _parked_jobs() -> list[dict]:
+def is_parked(uid: str) -> bool:
+    """Does row `uid` wait for the quota?"""
     try:
-        from nucleo.pulse import scheduler as _sched
-        return _sched.pending_carrying("resume_errand")
+        from nucleo.circuit import ledger
+        row = ledger.store().task_get(str(uid or "")) if uid else None
+        return bool(row) and row.get("state") == "waiting" and row.get("waiting_for") == ledger.QUOTA
     except Exception as e:  # noqa: BLE001
-        logger.debug(f"quota_wait: journal unreadable ({type(e).__name__})")
-        return []
-
-
-def is_parked(goal: str) -> bool:
-    k = _key(goal)
-    return bool(k) and any(_key(e["detail"]["resume_errand"]) == k for e in _parked_jobs())
+        logger.debug(f"quota_wait: row {uid} unreadable ({type(e).__name__})")
+        return False
 
 
 def park(goal: str, context: dict | None = None) -> float:
-    """Schedule the errand's relaunch at the chain's reset. Returns the reset epoch when the errand is (or
-    already was) parked, 0.0 when it could not be — chain awake, no goal, cap reached, or a write failure."""
-    goal = str(goal or "").strip()
-    until = asleep_until()
-    if not goal or not until:
-        return 0.0
-    if is_parked(goal):
-        return until
-    k = _key(goal)
-    if _PARKS.get(k, 0) >= MAX_PARKS:
+    """The errand's ROW waits for the chain's reset. Returns the reset epoch when the row waits (or already did),
+    0.0 when it could not — chain awake, no row to wait on, or a write failure."""
+    uid, until = _uid(context), asleep_until()
+    if not uid or not until:
         return 0.0
     try:
-        from nucleo.pulse import scheduler as _sched
-        ctx = {f: str((context or {}).get(f) or "") for f in ("kind", "sheet", "surface", "task_uid")}
-        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(until + FIRE_MARGIN_S))
-        made = _sched.create("", when, name=_lang().worker_chain_job_name.format(goal=goal[:60]))
-        if not made.get("ok"):
+        from nucleo.circuit import ledger
+        if not ledger.quota_wait(uid, until + FIRE_MARGIN_S):
             return 0.0
-        _sched.annotate(made["id"], resume_errand=goal, resume_ctx=ctx)
-        _PARKS[k] = _PARKS.get(k, 0) + 1
-        logger.info(f"quota_wait: «{goal[:70]}» parked until {hour(until)} (job {made['id']})")
+        logger.info(f"quota_wait: «{str(goal or '')[:70]}» waits on row {uid} until {hour(until)}")
         return until
     except Exception as e:  # noqa: BLE001 — a failed park is the old ending, never a crash
-        logger.warning(f"quota_wait: could not park «{goal[:60]}»: {e}")
+        logger.warning(f"quota_wait: could not park row {uid}: {e}")
         return 0.0
 
 
 def parked_summary(goal: str, context: dict | None, fallback: str) -> str:
     """The ending of an errand the chain refused or killed: parked → the sentence that promises the resume
-    (backed by the job), otherwise `fallback` unchanged."""
+    (backed by its row), otherwise `fallback` unchanged."""
     until = park(goal, context)
     if not until:
         return fallback
@@ -147,50 +128,30 @@ async def tell(rec, deliver, *, settle_s: float = 1.5) -> None:
     try:
         await asyncio.sleep(settle_s)
         until = asleep_until()
-        if until and said_recently() and is_parked(getattr(rec, "goal", "") or ""):
+        if until and said_recently() and is_parked(getattr(rec, "uid", "") or ""):
             rec = SimpleNamespace(result_summary=_lang().worker_chain_parked_short.format(hour=hour(until)))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"quota_wait: tell kept the full ending ({type(e).__name__})")
     await deliver(rec)
 
 
-def takes(detail: dict) -> bool:
-    return bool((detail or {}).get("resume_errand"))
-
-
-async def fire(detail: dict, deliver) -> None:
-    """The parked job came due. Quota back → say it and relaunch the SAME errand; still asleep → park again
-    (bounded by `MAX_PARKS`) or say the plain asleep sentence, which promises nothing."""
-    goal = str((detail or {}).get("resume_errand") or "").strip()
-    ctx = dict((detail or {}).get("resume_ctx") or {})
-    if not goal:
-        return
+def resume(row: dict) -> int:
+    """The hour row `row` waited for has come (the pulse moved it back to `running`). Quota back → say so and resume
+    the SAME row by id, on a new session (the one that ran out belongs to the provider that did); still asleep → the
+    row waits again for the new hour. The new dispatch id, 0 when nothing was launched."""
+    uid = str(row.get("id") or "")
+    goal = str(row.get("goal") or row.get("title") or "")
     if asleep_until():
-        if not park(goal, ctx):
-            line = asleep_line()
-            if line:
-                await deliver("zaelar", line)
-        return
-    await deliver("zaelar", _lang().worker_chain_resumed.format(goal=goal[:70]))
-    try:
-        from nucleo.acts import errand as _esc
-        _esc.escalate_to_slowbrain(goal, context={**{k: v for k, v in ctx.items() if v}, "src": "quota_resume"})
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"quota_wait: relaunch of «{goal[:60]}» failed: {e}")
-
-
-def forget(which: str = "") -> int:
-    """Cancel parked errands — all of them for ""/«todo», else those sharing a content word with `which`. A
-    stop he ordered also stops what was waiting for the quota. Returns how many."""
-    q = {w for w in re.findall(r"\w{4,}", str(which or "").lower())}
-    bulk = not str(which or "").strip() or bool(q & {"todo", "todos", "todas", "everything"})
-    n = 0
-    try:
-        from nucleo.pulse import scheduler as _sched
-        for e in _parked_jobs():
-            words = set(re.findall(r"\w{4,}", _key(e["detail"]["resume_errand"])))
-            if bulk or (q & words):
-                n += int(bool(_sched.cancel(str(e["id"]))))
-    except Exception as e:  # noqa: BLE001 — the stop itself already ran; a parked job left is on the board
-        logger.warning(f"quota_wait: could not forget parked errands: {e}")
-    return n
+        park(goal, {"task_uid": uid})
+        return 0
+    from nucleo.cli import worker_api_resume as _res
+    tid = _res.resume_soon(uid, {}, src="quota_resume", fresh=True)
+    if tid:
+        try:
+            import asyncio
+            from nucleo.pulse import notices
+            asyncio.ensure_future(notices.notify("zaelar", _lang().worker_chain_resumed.format(goal=goal[:70]),
+                                                 key=f"quota:{uid}:{int(row.get('deadline') or 0)}", kind="done"))
+        except Exception as e:  # noqa: BLE001 — the row is resumed; only its one line is lost
+            logger.debug(f"quota_wait: resume not said ({type(e).__name__})")
+    return tid

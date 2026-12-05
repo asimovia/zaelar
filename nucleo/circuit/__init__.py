@@ -565,8 +565,8 @@ def declined(uid: str) -> dict:
 
 def _close(rec, relay_cap: int) -> str:
     from nucleo.circuit import spec as _spec
-    if getattr(rec, "status", "") == "cancelled" or getattr(rec, "handoff", ""):
-        rec.verdict = "skipped"
+    if getattr(rec, "status", "") == "cancelled" or getattr(rec, "handoff", "") or getattr(rec, "parked", False):
+        rec.verdict = "skipped"          # stopped, relayed, or its row waits: this ending is not the task's
         return "skipped"
     if (no := declined(str(getattr(rec, "uid", "") or ""))):
         # He said NO to the act this task asked about (live 2026-11-06: «no, no lo mandes» → the goal «the message

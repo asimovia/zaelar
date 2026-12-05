@@ -133,7 +133,7 @@ def owes_death_notice(rec) -> bool:
     return (str(getattr(rec, "status", "") or "") != "cancelled" and not bool(getattr(rec, "ok", False))
             and not str(getattr(rec, "handoff", "") or "")       # V2-238: a relayed errand has not died
             and not operator_safe_summary(str(getattr(rec, "result_summary", "") or "")).strip()
-            and not is_parked(getattr(rec, "goal", "")))         # …nor one parked for the quota's reset
+            and not is_parked(getattr(rec, "uid", "")))         # …nor one parked for the quota's reset
 
 
 def tell_death(rec) -> None:
