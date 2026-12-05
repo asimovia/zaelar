@@ -2176,3 +2176,9 @@ _PACKAGE_CEILINGS["nucleo/workers"] -= 67    # 2026-12-05 INI-083 #533: the roun
 _PACKAGE_CEILINGS["nucleo/circuit"] -= 5     # same: `reopen.on_words` bumps the row's round through `brief.expand`
 _PACKAGE_CEILINGS["nucleo/queue"] -= 2       # same: the boot resumes on the listener's signal (`listener.subscribed`), the fixed `RESUME_DELAY_S` went
 _TOTAL_MAX -= 70     # same, measured (dispatch +4 inside its slack: the listener's signal)
+# 2026-12-05 — which feedback row a report amends is the model's choice by the row's id (the note act's `amends`, its
+# receipt's `row`, TIMELINE's line of an act that wrote a row); the word-share matcher (`support_note._same`,
+# `SAME_SHARE`, `SAME_INSIDE`, `_SENT`) is gone.
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
+_PACKAGE_CEILINGS["nucleo/input"] -= 41
+_TOTAL_MAX -= 47   # measured

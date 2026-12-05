@@ -414,7 +414,7 @@
    "act": "support.note", "done_when": {"door": "support", "reads": "the provider's acceptance of the note"},
    "door": "task",
    "op": "note",
-   "about": "sends a report to the people who build and maintain you (he may call them the team, support, the developers or Zaelar; never a contact): it lands in his feedback list, as a bug (kind issue) or a suggestion (kind idea). When he complains that something failed, or asks for something you cannot do, offer it once: say in one line what you would send and ask whether to send it; call this on his yes, or at once when he himself asks to send it, tell them or note it for them («apunta para el equipo»): that is a report, never a rule or a list. A question about what you can do (whether you can send them a note, whether feedback reaches them) is not a report: answer it. ONE report per request, even when he says it in several pieces: sent once he has finished saying it, never at each pause; `note` is the whole of it in his own words and meaning (a broken transcription cleaned, never a fragment), plus only facts you read; never a cause, diagnosis or guess of yours; never the same report twice. Say it sent only when the receipt says sent; when it also says updated, say the report you had sent was updated",
+   "about": "sends a report to the people who build and maintain you (he may call them the team, support, the developers or Zaelar; never a contact): it lands in his feedback list, as a bug (kind issue) or a suggestion (kind idea). When he complains that something failed, or asks for something you cannot do, offer it once: say in one line what you would send and ask whether to send it; call this on his yes, or at once when he himself asks to send it, tell them or note it for them («apunta para el equipo»): that is a report, never a rule or a list. A question about what you can do (whether you can send them a note, whether feedback reaches them) is not a report: answer it. ONE report per request, even when he says it in several pieces: sent once he has finished saying it, never at each pause; `note` is the whole of it in his own words and meaning (a broken transcription cleaned, never a fragment), plus only facts you read; never a cause, diagnosis or guess of yours. The receipt names the row it wrote (`row`), and every report you sent stays in TIMELINE with its row: when he adds to or corrects one of THOSE reports, call this with `amends` set to its row and `note` the whole of it, now fuller; anything else is another report, with no `amends`; never send the same report twice. Say it sent only when the receipt says sent; when it also says updated, say the report you had sent was updated",
    "schema": {
     "type": "object",
     "required": [],
@@ -428,6 +428,9 @@
        "issue",
        "idea"
       ]
+     },
+     "amends": {
+      "type": "string"
      }
     }
    }

@@ -165,7 +165,7 @@ for the model is the model's to tell. What leaves goes by a declared lane (`conn
 worker's act, an errand's mandate, a calendar invitation); an order by no declared lane is held. His words of every answered batch are filed by the
 memory agent (`record.py`, typed or voice as they came; a batch closed silent is never filed), and a note he leaves for
 support is an act of its own (`note_for_support`): his words kept on the timeline, nothing else done; the same
-complaint worded again updates its one report (`amends`), never a second one. The agent
+complaint worded again updates its one report, named by the row id its receipt and TIMELINE showed (`amends`), never a second one. The agent
 itself is changed by its own doors (`acts_self.py`): its name, how it listens, the rules and the style he dictates
 (shaped once into the one rules table) and its own controls — and the live conversation's prefix is built again, so
 STYLE, whose one source is the language pack's `speech_style` and the turn's shape as genesis and his rows set it,
