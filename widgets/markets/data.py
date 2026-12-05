@@ -14,12 +14,10 @@ from __future__ import annotations
 import json
 import re
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 
 from .. import store
-from connectors import outcome as _outcome   # every provider call reports what happened (V2-833)
+from .. import access as _access            # the network: only the hosts the manifest declares, reported
 
 WID = "markets"
 # A bare «Mozilla/5.0». Measured 2026-09-26: the endpoints answer 429 to a FULL browser user-agent that arrives
@@ -58,18 +56,13 @@ def _load() -> dict:
 
 def _get(url: str) -> dict:
     """GET JSON; a 429 on one Yahoo host is retried once on its twin (query1 ↔ query2)."""
-    last = None
     for u in (url, url.replace("//query1.", "//query2.") if "//query1." in url else url.replace("//query2.", "//query1.")):
-        req = urllib.request.Request(u, headers={"User-Agent": _UA, "Accept": "application/json"})
-        try:
-            return json.loads(_outcome.call(f"markets:{urllib.parse.urlsplit(u).netloc}", "get",
-                                            lambda: urllib.request.urlopen(req, timeout=_TIMEOUT_S).read(),
-                                            measure=lambda b: {"bytes": len(b)}).decode("utf-8", "replace"))
-        except urllib.error.HTTPError as e:
-            last = e
-            if e.code != 429:
-                raise
-    raise last
+        got = _access.of(WID).fetch(u, headers={"User-Agent": _UA, "Accept": "application/json"}, timeout=_TIMEOUT_S)
+        if got["status"] < 400:
+            return json.loads(got["text"])
+        if got["status"] != 429:
+            break
+    raise OSError(f"HTTP {got['status']}")
 
 
 #: The short codes a model writes («1M» measured live, 2026-09-26 — it fell to «today»).

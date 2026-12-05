@@ -33,13 +33,13 @@ def _is_host(h: str) -> bool:
 
 
 def _named_hosts(src: str) -> set[str]:
-    """Every host a source names after `http://` or `https://`."""
+    """Every host a source names after `http://` or `https://` — but the SVG and XHTML namespace, a name nobody loads."""
     out, parts = set(), src.split("://")
     for before, after in zip(parts, parts[1:]):
         if before.endswith(("http", "https")):
             end = next((i for i, c in enumerate(after) if not (c.isalnum() or c in ".-:")), len(after))
             out.add(after[:end].lower().rstrip(".:"))
-    return out - {""}
+    return out - {"", "www.w3.org"}
 
 
 def _is_name(s: str) -> bool:
@@ -208,7 +208,7 @@ class Access:
 
 def direct_network(source: str) -> str:
     """The module a `data.py` brings to reach the network by itself, or '': a generated widget's network is `fetch`.
-    `urllib.parse` builds a URL and reaches nothing, so it stays."""
+    `urllib.parse` builds a URL and reaches nothing, so it stays. A process started from `os` is the same way out."""
     import ast
     tree = ast.parse(source)
     names = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
@@ -219,6 +219,17 @@ def direct_network(source: str) -> str:
     for name in names:
         if name.split(".")[0] in closed and not name.startswith("urllib.parse"):
             return name
+    def starts(name: str) -> bool:
+        return name in ("system", "popen", "fork", "forkpty") or name.startswith(("exec", "spawn", "posix_spawn"))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in ("os", "posix") and starts(n.attr):
+            return f"os.{n.attr}"
+        if isinstance(n, ast.ImportFrom) and n.module in ("os", "posix"):
+            for a in n.names:
+                if starts(a.name) or a.name == "*":
+                    return f"os.{a.name}"
+        if isinstance(n, ast.Import) and any(a.name == "posix" for a in n.names):
+            return "posix"
     called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
     return "__import__" if "__import__" in called else ""
 

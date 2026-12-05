@@ -1,5 +1,6 @@
 {
   "id": "map",
+  "uses": ["net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:tile.openstreetmap.org"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {

@@ -14,11 +14,10 @@ import json
 import re
 import time
 import urllib.parse
-import urllib.request
 
 from .. import store
 from . import sheet as _sheet
-from connectors import outcome as _outcome   # every provider call reports what happened (V2-833)
+from .. import access as _access            # the network: only the hosts the manifest declares, reported
 
 WID = "map"
 _UA = "zaelar-personal-agent/1.0 (+https://zaelar.com)"
@@ -38,10 +37,10 @@ _MIN_CALL_S = 0.4          # below this there is no point asking: the answer can
 
 
 def _get(url: str, timeout: float = _TIMEOUT_S):
-    req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept": "application/json"})
-    host = urllib.parse.urlsplit(url).netloc
-    return json.loads(_outcome.call(f"map:{host}", "get", lambda: urllib.request.urlopen(req, timeout=timeout).read(),
-                                    measure=lambda b: {"bytes": len(b)}).decode("utf-8", "replace"))
+    got = _access.of(WID).fetch(url, headers={"User-Agent": _UA, "Accept": "application/json"}, timeout=timeout)
+    if got["status"] >= 400:
+        raise OSError(f"HTTP {got['status']}")
+    return json.loads(got["text"])
 
 
 def _geocode(query: str, deadline: float | None = None) -> dict | None:

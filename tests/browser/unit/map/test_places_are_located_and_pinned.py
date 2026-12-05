@@ -71,7 +71,7 @@ def test_view_data_never_touches_the_network(monkeypatch, tmp_path):
 
     def boom(*a, **k):
         raise AssertionError("view_data reached the network")
-    monkeypatch.setattr(mp.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(mp._access.Access, "fetch", boom)
     assert mp.view_data()["places"] == []
 
 

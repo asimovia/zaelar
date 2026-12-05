@@ -2122,6 +2122,6 @@ _TOTAL_MAX += 130    # measured
 # and gets it through one door (`widgets/access.py`): declared rows of the person's data, declared hosts at
 # `outcome.call`, and the worker's policy asks him before an install that would read his data (`_install_asks`).
 # The network is part of the door (`Access.fetch`): the static level refuses a draft that reaches it by itself.
-_PACKAGE_CEILINGS["widgets"] += 262
+_PACKAGE_CEILINGS["widgets"] += 273
 _PACKAGE_CEILINGS["nucleo/cli"] += 17
-_TOTAL_MAX += 279    # measured
+_TOTAL_MAX += 290    # measured

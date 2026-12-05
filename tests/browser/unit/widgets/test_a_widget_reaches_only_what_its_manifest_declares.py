@@ -50,13 +50,16 @@ def test_uses_is_read_off_the_manifest_and_a_reserved_entry_is_refused():
 
 
 @pytest.mark.parametrize("brings", ["import urllib.request", "from urllib import request", "import http.client",
-                                    "import socket", "import requests", "import subprocess", "m = __import__('socket')"])
+                                    "import socket", "import requests", "import subprocess", "m = __import__('socket')",
+                                    "import importlib", "import os\nos.system('curl x.org')", "import os\np = os.popen",
+                                    "import os\nos.execv('/usr/bin/curl', [])", "import os\nos.spawnlp(0, 'curl')",
+                                    "from os import system", "from os import *"])
 def test_a_draft_reaches_the_network_only_through_its_door(tmp_path, brings):
     assert "no `uses`" in static._reach(_widget(tmp_path / "a", None))
     body = "\n\ndef view_data(q=''):\n    return {}\n"
     direct = static._reach(_widget(tmp_path / "b", ["net:api.example.org"], data=brings + body))
     assert "only through its door" in direct and ".fetch(url)" in direct      # declared or not: never by itself
-    door = "from urllib.parse import quote\nfrom widgets import access\n" + body
+    door = "import os\nfrom urllib.parse import quote\nfrom widgets import access\nHERE = os.path.dirname(__file__)\n" + body
     assert static._reach(_widget(tmp_path / "c", ["net:api.example.org"], data=door)) is None
 
 
