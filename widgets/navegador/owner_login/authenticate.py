@@ -95,9 +95,6 @@ async def _authenticate(task_id: str, url: str, *, site: str = "", goal: str = "
     # GUARD: a session ALREADY there → open no login; confirm it and continue the task (headless check, no window).
     if await _o._already_authenticated(site):
         auth_memory.record_session_established(site)
-        # search objective to resume: the task's objective, or the one left in the memory checkpoint (auth_pending).
-        pend = auth_memory.read_auth_pending() or {}
-        goal_to_run = ((_o._auth_resume.get(task_id) or {}).get("goal") or goal or pend.get("objetivo") or "").strip()
         auth_memory.clear_auth_pending()
         tasks.set_login_wait(task_id, False)
         tasks.milestone(task_id, f"✅ Ya había sesión en «{site}» — no hace falta iniciar sesión")
@@ -106,15 +103,8 @@ async def _authenticate(task_id: str, url: str, *, site: str = "", goal: str = "
             await notices.notify("navegador", _o._say().login_already_in.format(site=site), task_id=task_id, kind="info")
         except Exception:
             pass
-        if goal_to_run:                                          # search to resume → launch it now (authenticated)
-            tasks.set_phase(task_id, "retomando la búsqueda", True)
-            _o._auth_resume.pop(task_id, None)
-            _t = _o.asyncio.create_task(_o._automate(goal_to_run, "", task_id))
-            _o._running.add(_t)
-            _t.add_done_callback(_o._running.discard)
-        else:                                                     # no objective (standalone login) → close the card, not left hanging
-            tasks.set_phase(task_id, "ya tenías sesión", False)
-            tasks.finish(task_id, "done", "Ya tenías sesión iniciada.")
+        tasks.set_phase(task_id, "ya tenías sesión", False)      # the card is not left hanging; an errand that
+        tasks.finish(task_id, "done", "Ya tenías sesión iniciada.")   # waited resumes on its own row (`sign_in_wait`)
         await _o._resume_paused_tasks()                              # resume OTHER tasks paused by login (if any)
         return
     # V2-822 — WHERE his window can open has one answer (`nucleo/browser_window.py`): here with a display, else on his
@@ -235,20 +225,3 @@ async def _authenticate_on_daemon(task_id: str, url: str, site: str) -> None:
         await notices.notify("navegador", _o._say().login_opened, task_id=task_id, kind="ask")
     except Exception:
         pass
-
-
-async def _begin_login(task_id: str, site: str, login_url: str, goal: str = "", plan: str = "") -> None:
-    """A login wall stopped a task. PAUSE the other active tasks (one window → headed relaunch kills their tabs), record
-    them for resumption, and open the login window (which watches itself). They resume in auth_done."""
-    from widgets.navegador import tasks
-    site = (site or _o._login_site_of(login_url)).strip().lower()
-    _o._auth_resume[task_id] = {"goal": goal, "plan": plan, "site": site}
-    for other in list(tasks.active_ids()):
-        if other == task_id:
-            continue
-        ot = tasks.get(other)
-        if ot.get("goal"):
-            _o._auth_resume.setdefault(other, {"goal": ot["goal"], "plan": "", "site": site})
-        tasks.set_status(other, "needs_input")
-        tasks.milestone(other, "⏸ en pausa mientras inicias sesión; la reanudo al terminar")
-    await _o._authenticate(task_id, login_url, site=site, goal=goal, plan=plan)

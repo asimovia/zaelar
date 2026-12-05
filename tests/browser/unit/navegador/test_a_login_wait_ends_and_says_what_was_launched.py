@@ -7,7 +7,7 @@ no end but a sign-in, reminded him it was still waiting. Four things now hold:
   · the launch label is what was launched (`owner._headed`), and a sign-in whose headed launch fell back BLOCKS like
     «nowhere» instead of asking him to use a window that does not exist;
   · an ENDED task (cancelled, closed, failed) waits for nobody: `set_status` clears `awaiting_login`, and the watcher
-    gives the window back and resumes the OTHER paused tasks — never the one that needed the login;
+    gives the window back and relaunches nothing (an errand that waited resumes on its own row, by id);
   · the watcher's life is bounded: after `_LOGIN_TIMEOUT` with no sign-in the task ends and the window closes;
   · «without the daemon I cannot continue» is said once per run; later blocks live in the processes panel.
 
@@ -42,15 +42,10 @@ def _clean(monkeypatch):
     async def _stop():
         stops.append(1)
     monkeypatch.setattr(owner, "stop", _stop)
-    resumed: list = []
-
-    async def _automate(goal, plan="", tid=""):
-        resumed.append(tid)
-    monkeypatch.setattr(owner, "_automate", _automate)
     monkeypatch.setattr(owner, "_LOGIN_POLL", 0.001)
     monkeypatch.setattr(owner, "_daemon_told", False)
     monkeypatch.setattr(owner, "_visible_override", True)
-    yield {"told": told, "stops": stops, "resumed": resumed}
+    yield {"told": told, "stops": stops}
     owner._auth_resume.clear()
     owner._login_timeouts.clear()
     owner._task_browsers.clear()
@@ -91,7 +86,7 @@ def test_cancelling_the_task_ends_the_watcher_and_gives_the_window_back(monkeypa
     asyncio.run(_run_watch(tid, during=lambda: tasks.cancel(tid)))
     assert not tasks.get(tid)["awaiting_login"], "a cancelled task waits for nobody"
     assert _clean["stops"] and owner._visible_override is False, "the visible window is closed, back to headless"
-    assert _clean["resumed"] == [other], "the OTHER paused task resumes; the cancelled one does not"
+    assert not owner._auth_resume, "nothing is held behind the login any more, and nothing is relaunched from here"
     assert not _clean["told"], "no reminder after he stopped waiting"
 
 
@@ -101,7 +96,7 @@ def test_the_wait_has_a_bounded_life(monkeypatch, _clean):
     asyncio.run(_run_watch(tid))
     t = tasks.get(tid)
     assert t["status"] == "failed" and not t["awaiting_login"]
-    assert _clean["stops"] and _clean["resumed"] == [other], "the login task is not walked back into its wall"
+    assert _clean["stops"] and not owner._auth_resume, "the window closes and nothing is relaunched from here"
 
 
 def test_any_ended_state_clears_the_login_wait():
@@ -118,3 +113,13 @@ def test_the_daemon_is_offered_once_per_run(_clean):
     asyncio.run(_block(b, "y.com"))
     assert len(_clean["told"]) == 1, _clean["told"]
     assert tasks.get(b)["blocked"] == "no_window", "the second block is still shown in the panel"
+
+
+def test_the_browser_has_no_pilot_of_its_own():
+    """Work of several steps on the web is a worker's task on its row. The browser offers no `automate`, its owner
+    has no loop to start, and a sign-in relaunches nothing: the row that waited resumes by id (`sign_in_wait`)."""
+    import json
+    from pathlib import Path
+    man = json.loads((Path(owner.__file__).resolve().parents[1] / "manifest.json").read_text(encoding="utf-8"))
+    assert "automate" not in man["actions"] and "automate" not in json.dumps(man.get("screens") or man)
+    assert not hasattr(owner, "_automate") and not hasattr(owner, "_begin_login")

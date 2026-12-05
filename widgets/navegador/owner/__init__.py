@@ -198,7 +198,7 @@ from widgets.navegador.dom import (  # noqa: F401 — re-export
 
 # Login, actions and page helpers live in sibling modules, imported back under their names (they read this one).
 from widgets.navegador.owner_login import (  # noqa: E402,F401
-    _login_url_for, _click_login_affordance, _reach_login, _cookie_fingerprint, _authenticate, _begin_login,
+    _login_url_for, _click_login_affordance, _reach_login, _cookie_fingerprint, _authenticate,
     _arm_login_watch, _is_logged_in, _login_watch, _abandon_login, _auth_done, _resume_paused_tasks,
     _LOGIN_STRICT_RE, _find_login_affordance, _already_authenticated, _probe_logged_in,
     _login_site_of)
@@ -210,7 +210,7 @@ from widgets.navegador.owner_login.daemon_link import browser_backend as _browse
 
 
 from widgets.navegador.owner_actions import (  # noqa: E402,F401
-    _automate, _browse, _close_task, _search, _step, _scroll, _click, _type, _press, _youtube, _show_youtube)
+    _browse, _close_task, _search, _step, _scroll, _click, _type, _press, _youtube, _show_youtube)
 
 
 from widgets.navegador.owner_page import (  # noqa: E402,F401

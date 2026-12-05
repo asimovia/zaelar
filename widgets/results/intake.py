@@ -1,6 +1,6 @@
 """widgets/results/intake.py — THE ONE DOOR through which a browser finding enters the results sheet (V2-257).
 
-Three callers (`act_api._hand_over`, `owner._automate`, `dispatch._finalize_web`) used to write only the browser
+Three callers (`act_api._hand_over`, the browser's own task loop — gone since —, `dispatch._finalize_web`) used to write only the browser
 CARD while a `kind:"web"` errand opened an empty sheet. Decisions with an obvious wrong alternative:
   · **`append`, never `present`** — several browsers can work one errand; the sheet ACCUMULATES (dedup by title+url).
   · **The SOURCE travels with the finding**, for every route, including the two with no model in them.

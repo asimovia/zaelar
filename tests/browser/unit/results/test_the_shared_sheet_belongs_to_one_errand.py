@@ -3,7 +3,7 @@ the shared sheet over instead of appending onto another errand's rows (V2-831 T-
 
 2026-10-28: a streaming-offer errand's browser findings were pushed with no sheet and appended under six school-
 canteen rows an earlier web search had left on the shared sheet. `intake.push(errand=…)` is the seam; the producers
-that know the errand (`nucleo/dispatch/prepare.py`, `widgets/navegador/owner_actions.py`) pass it.
+that know the errand (`nucleo/dispatch/prepare.py`) pass it.
 """
 from __future__ import annotations
 
@@ -82,5 +82,5 @@ def test_every_producer_states_the_sheet_and_the_errand():
                 kws = {k.arg for k in node.keywords}
                 if not {"sheet", "errand"} <= kws:
                     missing.append(f"{rel}:{node.lineno}")
-    assert calls >= 4, f"the producers were not found ({calls}) — the guard is looking at the wrong thing"
+    assert calls >= 3, f"the producers were not found ({calls}) — the guard is looking at the wrong thing"
     assert not missing, f"a producer leaves the sheet's owner to chance: {missing}"

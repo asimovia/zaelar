@@ -250,14 +250,6 @@
         "key": "string — p.ej. Enter"
       },
       "escalate": true
-    },
-    "automate": {
-      "done_when_unreadable": "a task: its end is judged at its close, by the errand's own end state on the results sheet",
-      "desc": "cumple un objetivo navegando la web por sí solo (buscar, filtrar, entrar en resultados). Lo que encuentre va a la hoja `results`; este widget solo enseña por dónde va",
-      "payload": {
-        "goal": "string — objetivo en lenguaje natural, p.ej. 'en Wallapop, motos de menos de 5000€ del 2020 en adelante'"
-      },
-      "escalate": true
     }
   },
   "name": "Navegador",
@@ -301,10 +293,6 @@
       "close": {
         "class": "control",
         "to": "close"
-      },
-      "automate": {
-        "class": "control",
-        "to": "automate"
       },
       "signed_in": {
         "class": "control",
