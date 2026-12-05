@@ -82,8 +82,8 @@ env-first); `BRAIN=direct`/`local` are plain-model baselines (no memory, no tool
   `circuit.settle` its only closer (`zaelar-architecture.md` §5h, `criteria/` §4b); what it ends in is said by the
   out-of-turn mouth (`nucleo/pulse/notices.py`). Worker backends live in `nucleo/workers/providers/` (Claude Code,
   Codex, Grok, the widget generator; a chain of Anthropic-compatible endpoints with hand-over when a quota is
-  exhausted). `nucleo/agentes/` is the one-shot `CodeAgent` interface (`config/v2.py` `code_agent` section,
-  `CODE_AGENT_*`). Doctrine: `.meshkore/docs/architecture/zaelar-brain-worker-doctrine.md`.
+  exhausted). Their model is the `code_agent` section of `config/v2.py`
+  (`CODE_AGENT_*`). Doctrine: `.meshkore/docs/architecture/zaelar-brain-worker-doctrine.md`.
 - **The memory agent** (`nucleo/memory_agent/`) — the SINGLE writer to `memory/`. Its `compose_context`
   (`dossier.py`) is the worker's multi-axis dossier (profile + rules + critical items + recall + agenda, off the
   loop). `processor/distill.py` is the WRITE heart: a fast non-reasoning model configured under `§memory` distils

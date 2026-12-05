@@ -709,7 +709,7 @@ is woven through voice/widgets/frontend:
     by default** — an empty chain, so a self-hoster never gets silently switched to a provider they didn't choose;
     opt in via `fast.providers`.
 - **Worker tier** = the async agent tier, configured in `config/v2.py`
-  `code_agent` section (`CODE_AGENT_*`, Claude Code / Codex behind the `CodeAgent` interface in `nucleo/agentes/`).
+  `code_agent` section (`CODE_AGENT_*`, Claude Code / Codex behind the adapters of `nucleo/workers/providers/`).
   **There is no separate reasoning brain** — a request the model opens with `start_task` becomes a task: one row and
   ONE headless worker session per request that drives it, resumable by id (§5h). The conversation manager keeps the
   conversation and the contact with him about every task; the worker never speaks on its own channel nor closes its
