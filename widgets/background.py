@@ -217,7 +217,9 @@ def _call_tick(wid: str):
         takes_arg = len(inspect.signature(fn).parameters) >= 1
     except (TypeError, ValueError):
         takes_arg = False
-    return fn(TickCtx(wid)) if takes_arg else fn()
+    from . import budget
+    with budget.running(wid, budget.tick_seconds(wid) or 0):
+        return fn(TickCtx(wid)) if takes_arg else fn()
 
 
 async def _tick_once(wid: str, kind: str) -> None:
@@ -249,7 +251,7 @@ async def _tick_once_paced(wid: str, kind: str) -> None:
         pass
     if _held["on"]:                          # the host is short of memory: background work gives it back first
         return
-    if wid in _inflight:                    # previous cycle is still running -> skip this one; do not queue slow work
+    if wid in _inflight or f"{wid}:over" in _inflight:   # previous cycle is still running -> skip this one; do not queue slow work
         _emit("skip", wid, "previous tick in progress")
         return
     _inflight.add(wid)
@@ -259,8 +261,16 @@ async def _tick_once_paced(wid: str, kind: str) -> None:
             supervisor.enqueue(wid, "tick", {})     # owner decides whether to handle it
             _emit("tick", wid, "-> owner")
         else:
+            from . import budget
             t0 = time.time()
-            await asyncio.to_thread(_call_tick, wid)
+            cycle = asyncio.ensure_future(asyncio.to_thread(_call_tick, wid))
+            try:
+                await asyncio.wait_for(asyncio.shield(cycle), budget.tick_seconds(wid))
+            except asyncio.TimeoutError:     # it ended (`budget.late`); no new cycle starts while its thread is alive
+                _inflight.add(f"{wid}:over")
+                cycle.add_done_callback(lambda f: (_inflight.discard(f"{wid}:over"), f.cancelled() or f.exception()))
+                _emit("over", wid, "tick ran past its time")
+                return
             _emit("tick", wid, f"{round((time.time() - t0) * 1000)}ms")
     except asyncio.CancelledError:
         raise
@@ -311,6 +321,7 @@ def start() -> None:
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"background[{wid}] could not import data.py: {e}")
                 continue
+        period = __import__("widgets.budget", fromlist=["x"]).tick_period(wid, period)   # a user's widget: a minimum
         _tasks[wid] = asyncio.create_task(_run_widget(wid, period, kind, background_always(w)))
         logger.info(f"background[{wid}] every {period}s ({kind})")
         _emit("start", wid, f"every {period}s ({kind})")

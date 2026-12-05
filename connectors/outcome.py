@@ -59,6 +59,7 @@ def call(provider: str, op: str, fn, *, empty=None, refused=None, measure=None, 
     an exception — which is re-raised for the caller's own fallback. `measure(result)` adds facts read off the answer
     (its size, how many hits it carried). `refused(result)` true = the provider answered with a refusal (an HTTP 4xx/5xx
     returned rather than raised): reported `unreachable`, still handed back. `empty_ok`: empty is a settled state, ok."""
+    __import__("widgets.budget", fromlist=["x"]).call(provider)   # a user's widget: so many an hour, none once late
     t0 = time.monotonic()
     try:
         out = fn()

@@ -169,6 +169,7 @@ def save(widget_id: str, data: dict) -> dict:
     # session) → drowns the debug column and the canvas refresh. So serialize once, and if the content is byte-for-byte
     # identical to what we last wrote, do NOTHING (no disk write, no SSE emit). Only a REAL change touches the canvas.
     body = json.dumps(data, ensure_ascii=False, indent=2)
+    __import__("widgets.budget", fromlist=["x"]).state(widget_id, body)   # a late hook, or a state over its size: refused
     h = hash(body)
     with _lock:
         if _last_hash.get(widget_id) == h and os.path.exists(p):
