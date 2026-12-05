@@ -1,0 +1,91 @@
+"""widgets/check/data.py — level 1: what the widget's python DOES. `view_data()` answers a dict inside its
+budget, every declared action runs with the payload its manifest shows and leaves the end state it declares,
+the shape did not move against `golden.json`, and with the network closed it still answers.
+
+None of it runs in this process: a child (`widgets/check/child.py`) gets a temporary workspace holding a copy
+of the folder, an environment without the engine's variables, a time limit and a memory cap.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from widgets import paths, validator
+from widgets.check import budgets, golden, level
+
+_ENGINE = os.path.dirname(paths.BUILTIN_ROOT)
+
+
+def _env(workspace: str) -> dict:
+    """The child's whole environment: where to find python and a locale, and its own workspace. Nothing else
+    of this process — a credential in the engine's environment never reaches the code being checked."""
+    kept = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "SYSTEMROOT", "TMPDIR")
+    env = {k: os.environ[k] for k in kept if k in os.environ}
+    return {**env, "ZAELAR_WORKSPACE": workspace, "HOME": workspace, "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def _drives_a_connector(folder: str, wid: str) -> bool:
+    try:
+        man = json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        man = {}
+    return wid in validator._STDLIB_EXEMPT or (man.get("kind") or "passive") == "backed"
+
+
+def measure(folder: str, wid: str, actions: bool) -> tuple[dict, str]:
+    """(what the child measured, why it could not) — one of the two is empty."""
+    with tempfile.TemporaryDirectory(prefix="widget-check-") as tmp:
+        copy = os.path.join(tmp, "widgets", wid)
+        shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("__pycache__", ".*"))
+        open(os.path.join(copy, "__init__.py"), "a").close()      # the import shadow needs a regular package
+        result = os.path.join(tmp, "result.json")
+        cmd = [sys.executable, "-m", "widgets.check.child", wid, result] + (["--actions"] if actions else [])
+        try:
+            r = subprocess.run(cmd, cwd=_ENGINE, env=_env(tmp), capture_output=True, text=True,
+                               timeout=budgets.CHILD_SECONDS)
+        except subprocess.TimeoutExpired:
+            return {}, f"its python did not finish in {budgets.CHILD_SECONDS} s"
+        if not os.path.isfile(result):
+            tail = (r.stderr or r.stdout or "").strip().splitlines()[-1:] or ["no output"]
+            return {}, f"its python ended without an answer (exit {r.returncode}): {tail[0][:200]}"
+        return json.load(open(result, encoding="utf-8")), ""
+
+
+def _over_budget(got: dict) -> list[str]:
+    view, offline, out = got.get("view") or {}, got.get("offline") or {}, []
+    if view.get("bytes", 0) > budgets.VIEW_BYTES:
+        out.append(f"view_data() answers {view['bytes']} bytes; the limit is {budgets.VIEW_BYTES}")
+    if offline.get("ms", 0) > budgets.VIEW_MS_OFFLINE:
+        out.append(f"view_data() took {offline['ms']} ms with the network closed; the limit is {budgets.VIEW_MS_OFFLINE}")
+    slow = [("view_data()", view.get("ms", 0))] + [(f"action `{a['action']}`", a.get("ms", 0)) for a in got.get("actions") or []]
+    return out + [f"{what} took {ms} ms; it must end within {budgets.CALL_SECONDS} s"
+                  for what, ms in slow if ms > budgets.CALL_SECONDS * 1000]
+
+
+def run(folder: str, wid: str, seen: dict) -> dict:
+    if not os.path.isfile(os.path.join(folder, "data.py")):
+        return level(1, "data", evidence={"note": "no data.py (a widget of client code only)"})
+    connector = _drives_a_connector(folder, wid)
+    got, why = measure(folder, wid, actions=not connector)
+    if why:
+        return level(1, "data", [why])
+    seen["view"] = (got.get("view") or {}).pop("value", None)     # what it answered: for the levels that paint it
+    problems = list(got.get("problems") or [])
+    unchecked = list(got.get("skipped") or []) + (["its actions drive a connector; none was run"] if connector else [])
+    if not paths.is_repo_source(folder):
+        problems += _over_budget(got)
+    if (got.get("offline") or {}).get("dict") is False:
+        problems.append("view_data() does not answer a dict with the network closed")
+    shape = (got.get("view") or {}).get("shape")
+    if shape is not None:
+        try:
+            recorded = golden.read(folder)
+        except Exception as e:  # noqa: BLE001
+            recorded, problems = None, problems + [f"golden.json unreadable: {e}"]
+        if recorded and (moved := golden.drift(recorded, shape)):
+            problems.append(moved)
+    return level(1, "data", problems, unchecked=unchecked, evidence=got)

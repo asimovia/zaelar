@@ -1,0 +1,124 @@
+"""widgets/check/child.py — the half of level 1 that RUNS the widget's python. Never imported by the server:
+`widgets/check/data.py` starts it as a child process whose workspace is a temporary folder holding a COPY of
+the widget, so what it writes lands in a data container nobody else has.
+
+    python -m widgets.check.child <id> <result.json> [--actions]
+
+It writes what it measured to `<result.json>`; deciding what that means is the parent's job.
+"""
+from __future__ import annotations
+
+import json
+import socket
+import sys
+import time
+
+
+def _closed(*_a, **_k):
+    raise OSError("the network is closed for this check")
+
+
+def _timed(fn):
+    t0 = time.monotonic()
+    out = fn()
+    return out, round((time.monotonic() - t0) * 1000)
+
+
+def _view(mod):
+    try:
+        return mod.view_data(q="")
+    except TypeError:
+        return mod.view_data()
+
+
+def _skipped(spec) -> str:
+    """Why an action is not run here, or "": one that leaves the machine or starts an output is never run to test."""
+    if not isinstance(spec, dict):
+        return ""
+    effects = set(spec.get("effects") or [])
+    if spec.get("consent_class") or "external.send" in effects:
+        return "it reaches outside this machine"
+    return "it starts an output" if "output.start" in effects else ""
+
+
+def _action(mod, wid: str, name: str, spec) -> dict:
+    """Run one declared action with the payload its manifest shows, then read the end state it declares."""
+    from widgets import store
+    payload = dict(spec.get("payload") or {}) if isinstance(spec, dict) and isinstance(spec.get("payload"), dict) else {}
+    row = {"action": name}
+    try:
+        with store.mutating(wid):
+            res, row["ms"] = _timed(lambda: mod.apply_action(name, payload))
+    except Exception as e:  # noqa: BLE001
+        return {**row, "problem": f"action `{name}` raised: {type(e).__name__}: {e}"}
+    if not isinstance(res, dict):
+        return {**row, "problem": f"action `{name}` returned {type(res).__name__}, not a dict"}
+    row["ok"] = res.get("ok")
+    if res.get("ok") is True and isinstance(spec, dict) and spec.get("done_when"):
+        from nucleo.circuit import verify
+        row["end_state"] = verify.check(spec["done_when"])
+        if row["end_state"] is False:
+            row["problem"] = f"action `{name}` answered ok but its declared end state does not hold"
+    return row
+
+
+def measure(wid: str, actions: bool) -> dict:
+    import importlib
+    import py_compile
+    from widgets import paths
+    folder = paths.dir_for(wid)                       # also puts the copy first on the `widgets` import path
+    out: dict = {"problems": [], "actions": [], "skipped": []}
+    try:
+        py_compile.compile(f"{folder}/data.py", doraise=True)
+        mod = importlib.import_module(f"widgets.{wid}.data")
+    except Exception as e:  # noqa: BLE001
+        out["problems"].append(f"data.py does not load: {type(e).__name__}: {e}")
+        return out
+    if not hasattr(mod, "view_data"):
+        out["view"] = None
+        return out
+    try:
+        view, ms = _timed(lambda: _view(mod))
+    except Exception as e:  # noqa: BLE001
+        out["problems"].append(f"view_data() raised at runtime: {type(e).__name__}: {e}")
+        return out
+    if not isinstance(view, dict):
+        out["problems"].append(f"view_data() returned {type(view).__name__}, not dict")
+        return out
+    from widgets.check import golden
+    as_json = json.dumps(view, default=str)
+    out["view"] = {"ms": ms, "bytes": len(as_json), "shape": golden.shape(view), "value": json.loads(as_json)}
+    man = json.load(open(f"{folder}/manifest.json", encoding="utf-8"))
+    for name, spec in (man.get("actions") or {}).items() if actions and hasattr(mod, "apply_action") else []:
+        why = _skipped(spec)
+        if why:
+            out["skipped"].append(f"action `{name}`: {why}")
+            continue
+        row = _action(mod, wid, name, spec)
+        out["actions"].append(row)
+        if row.get("problem"):
+            out["problems"].append(row["problem"])
+    socket.socket.connect = socket.create_connection = socket.getaddrinfo = _closed
+    try:
+        offline, ms = _timed(lambda: _view(mod))
+        out["offline"] = {"ms": ms, "dict": isinstance(offline, dict)}
+    except Exception as e:  # noqa: BLE001
+        out["problems"].append(f"view_data() raised with the network closed: {type(e).__name__}: {e}")
+    return out
+
+
+def _cap_memory() -> None:
+    try:
+        import resource
+        from widgets.check import budgets
+        resource.setrlimit(resource.RLIMIT_AS, (budgets.CHILD_MEMORY_BYTES, budgets.CHILD_MEMORY_BYTES))
+    except Exception as e:  # noqa: BLE001 — a platform that cannot cap address space still has the time limit
+        sys.stderr.write(f"widget check: no memory cap on this platform ({type(e).__name__})\n")
+
+
+if __name__ == "__main__":
+    from loguru import logger
+    logger.remove()
+    _cap_memory()
+    got = measure(sys.argv[1], "--actions" in sys.argv)
+    json.dump(got, open(sys.argv[2], "w", encoding="utf-8"), default=str)
