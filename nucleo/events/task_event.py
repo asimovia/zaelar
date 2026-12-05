@@ -6,10 +6,11 @@
     (`ask=True` → `ledger.waiting(…, user_answer, ask=…)`), a wait for something else names it (`waiting_for`);
   · the FLOW: one `task` event (literal label) with the matter, its task or key — what observability and the battery
     read, and what Flash reads back from the row when he asks how it is going (§2b);
-  · the MOUTH, unless `speak=False`: one line composed in his language from the matter (`spoken_delivery.line`, the
-    composer the delivery already uses) through `pulse/notices.notify` with the task's identity, or the notice `key`
-    when the matter belongs to no row (a connector's send result, a widget build, a browser task).
-The matter is the FACT, in plain words; how it is said is the composer's, in the session's language.
+  · the MOUTH, unless `speak=False`: the matter itself in his language (`spoken_delivery.matter`) through
+    `pulse/notices.notify` with the task's identity, or the notice `key` when the matter belongs to no row (a
+    connector's send result, a widget build, a browser task).
+The matter is the FACT, in plain words, and it is a NOTICE, never an ending: it carries no errand and no verdict, so
+nothing says it as «done». Only an ending the circuit judged goes through the composer of endings.
 """
 from __future__ import annotations
 
@@ -32,11 +33,11 @@ def drain() -> list[str]:
     return out
 
 
-async def _say(matter: str, task_id: str, key: str, goal: str, ok: bool) -> None:
+async def _say(matter: str, task_id: str, key: str) -> None:
     try:
         from nucleo.pulse import notices
         from nucleo.workers import spoken_delivery as _sd
-        line = await _sd.line(goal or matter[:80], matter, ok=ok) or _sd.clipped(matter)
+        line = await _sd.matter(matter) or _sd.clipped(matter)
         await notices.notify("zaelar", line, task_id=task_id, key="" if task_id else key, kind="info")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"task_event: not said — {type(e).__name__}: {e}")
@@ -61,7 +62,7 @@ def _ask(task_id: str, question: str) -> str:
                                "retained": {"kind": "matter"}})
 
 
-def told(matter: str, *, task_id: str = "", key: str = "", goal: str = "", ok: bool = True, ask: bool = False,
+def told(matter: str, *, task_id: str = "", key: str = "", ok: bool = True, ask: bool = False,
          waiting_for: str = "", speak: bool = True) -> None:
     """A task matter: on its row, in the flow, and said once out of turn. Never raises."""
     m = " ".join(str(matter or "").split()).removeprefix("[SISTEMA]").strip()
@@ -81,4 +82,4 @@ def told(matter: str, *, task_id: str = "", key: str = "", goal: str = "", ok: b
     _events.said("task", "📌 a task matter, on its task", m[:300], task_id=task_id, key=key, ask=bool(ask),
                  waiting_for=waiting_for, ok=bool(ok), spoken=bool(speak))
     if speak:
-        _soon(_say(m, task_id, key or f"matter:{abs(hash(m)) % 10**10}", goal, ok))
+        _soon(_say(m, task_id, key or f"matter:{abs(hash(m)) % 10**10}"))

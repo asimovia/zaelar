@@ -53,6 +53,31 @@ def test_a_matter_without_a_row_is_keyed_and_a_silent_one_is_only_recorded(row):
     assert len(task_event.drain()) == 2 and len(row) == 1, "speak=False is recorded in the flow, never said"
 
 
+def test_a_matter_is_said_as_itself_with_no_errand_and_no_verdict(monkeypatch):
+    """«Buy me the blue shirt» with the shirt on the page and no receipt: the mouth gets the notice — never the
+    composer of endings, which says «done» over the errand it is handed. `told` takes no errand at all."""
+    import asyncio
+    import inspect
+    from nucleo.pulse import notices
+    from nucleo.workers import spoken_delivery as sd
+    assert "goal" not in inspect.signature(task_event.told).parameters
+    said, ending = [], []
+
+    async def _notify(who, line, **kw):
+        said.append(line)
+
+    async def _line(*a, **k):
+        ending.append(a)
+        return "Done: I bought the blue shirt for 19,90 €."
+    monkeypatch.setattr(notices, "notify", _notify)
+    monkeypatch.setattr(sd, "line", _line)
+    monkeypatch.setattr(sd, "LIVE", False)
+    notice = "The browser task on «Cómprame la camiseta azul» ended. What its page shows: Camiseta azul — 19,90 €."
+    asyncio.run(task_event._say(notice, "", "nav:1:finding"))
+    assert said == [sd.clipped(notice)] and ending == [], "a matter never reaches the composer of endings"
+    assert "bought" not in said[0] and "compré" not in said[0]
+
+
 def test_the_mailbox_only_shrinks():
     # no `\b` here: git's POSIX ERE on macOS has none, and this grep matched nothing at all (V2-851 F5 found it)
     files = subprocess.run(["git", "grep", "-lE", r"(brain_notes|_bnotes|_bn)\.push\(", "--", "*.py"], cwd=ENGINE,

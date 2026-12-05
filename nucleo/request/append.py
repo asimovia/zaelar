@@ -274,6 +274,6 @@ async def _rerun(request: str, sheet: str, ctx: dict | None = None) -> None:
             rows = str(res.get("ctx") or "").strip()
             n = int(res.get("n") or 0)
             task_event.told(f"The refined search is done: {n} real listings on the sheet already on screen."
-                            + (f" The best: {rows[:600]}" if rows else ""), key=f"rerun:{sheet}:{n}", goal=request)
+                            + (f" The best: {rows[:600]}" if rows else ""), key=f"rerun:{sheet}:{n}")
     except Exception:  # noqa: BLE001
         pass

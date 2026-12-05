@@ -34,7 +34,7 @@ def _announce_wall(task_id: str, reason: str) -> None:
                             key=f"nav:{task_id}:wall", waiting_for="worker", speak=False)
         else:
             task_event.told(f"The site blocked «{str(_g)[:70]}» — {reason}. It will not finish by itself: try "
-                            "another site, or leave it?", key=f"nav:{task_id}:wall", goal=str(_g), ok=False)
+                            "another site, or leave it?", key=f"nav:{task_id}:wall", ok=False)
     except Exception as e:  # noqa: BLE001
         from loguru import logger
         logger.debug(f"navegador: the wall not told — {e!r}")

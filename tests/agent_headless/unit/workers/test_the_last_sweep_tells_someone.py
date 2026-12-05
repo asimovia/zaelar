@@ -101,3 +101,35 @@ def test_the_errand_behind_a_tab_is_found_by_its_tab_or_by_its_task():
     assert sheets.errand_goal_for_nav_task("n-1", sessions) == "a hotel in Seville"
     assert sheets.errand_goal_for_nav_task("7", sessions) == "Monitors under $400"
     assert sheets.errand_goal_for_nav_task("9", sessions) == ""
+
+
+# ── a sweep is a notice of what the page shows, never the errand's result ─────────────────────────────────────
+
+SHIRT = [{"title": "Camiseta azul", "price": "19,90 €", "url": "https://shop/1"}]
+
+
+def test_a_purchase_order_with_no_receipt_is_not_told_as_the_act(monkeypatch):
+    """The tab of «buy me the blue shirt» ended with the shirt on the page and nothing bought: the matter names what
+    the page shows, carries no errand for a composer of endings to finish, and says it is not something it did."""
+    told = []
+    monkeypatch.setattr("nucleo.events.task_event.told", lambda t, **k: told.append((t, k)))
+    assert findings.hand_sheet_finding("nav1", SHIRT, "Cómprame la camiseta azul") is True
+    matter, kw = told[0]
+    assert "goal" not in kw and "not something it did" in matter and "19,90" in matter
+    assert not any(w in matter.lower() for w in ("bought", "compré", "purchased", "done"))
+
+
+def test_a_session_that_waits_or_was_relieved_is_not_swept_aloud(_limpio, monkeypatch):
+    from types import SimpleNamespace as NS
+    asking = NS(task_id="t1", parked=False, ask={"question": "Which size?"}, waiting_on="")
+    assert findings.ended(asking) is False and findings.ended(NS(task_id="t1", parked=True, ask=None, waiting_on="")) is False
+    assert findings.ended(NS(task_id="t1", parked=False, ask=None, waiting_on="user")) is False
+    over = NS(task_id="t1", parked=False, ask=None, waiting_on="")
+    assert findings.ended(over, keep_open=True) is False
+    from nucleo.circuit import ledger
+    monkeypatch.setattr(ledger, "store", lambda: NS(task_get=lambda tid: {"state": "waiting"}))
+    assert findings.ended(over) is False, "its row waits for his answer"
+    monkeypatch.setattr(ledger, "store", lambda: NS(task_get=lambda tid: {"state": "done"}))
+    assert findings.ended(over) is True
+    assert findings.hand_sheet_finding("nav1", SHIRT, "Cómprame la camiseta azul", ended=False) is False
+    assert _limpio == []
