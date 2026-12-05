@@ -85,7 +85,7 @@ def test_the_host_records_the_turn_whole_for_its_days_and_hands_its_ref_to_what_
     wrote, filed = [], []
     monkeypatch.setattr(memapi, "write", lambda text, **k: wrote.append((text, k)))
     monkeypatch.setattr(record, "_ingest", lambda said, channel, ref="": filed.append(ref))
-    monkeypatch.setattr(record, "_presented", lambda answered: None)
+    monkeypatch.setattr(record, "_presented", lambda: None)
     said = "w_" + "pegado " * 200
     record.MemoryRecord().pair("a", said, "w_vale", ref="run_7", channel="typed")
     text, k = wrote[0]

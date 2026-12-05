@@ -893,7 +893,7 @@
   "stop_all": "he asks to stop everything: your voice, what plays, his errands"
  },
  "arrived": "arrived for him while you talk, owed to him by voice: say it in this reply, briefly and keeping its facts, beside what you answer; after this reply it is not said again",
- "presentation": "owed once on this install, never said yet: say it nearly as written, in his language, beside whatever else you answer; when you already know his name, greet him by it instead of asking",
+ "presentation": "the engine says this itself, as it is, right after your reply to this turn: never say it yourself, and answer only what he said",
  "own_silences": [
   "empty_reply",
   "order_as_text",
