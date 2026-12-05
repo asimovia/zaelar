@@ -2147,3 +2147,7 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 14
 # A task matter is a notice, never an ending: it is said by its own prompt (`spoken_delivery.matter`), with no errand
 # and no verdict, and the final sweep of a tab tells only a session that ended (`findings.ended`).
 _TOTAL_MAX += 7    # measured: `nucleo/workers` holds it under the ceiling it already had
+
+# 2026-12-05 INI-083 D-A18-1 — one count of relaunches per row and one cap, whatever the cause (`relay.tries_left`,
+# `relay.count`; a provider change spends none): the five separate counts went, the shared reader landed.
+_TOTAL_MAX += 25    # measured
