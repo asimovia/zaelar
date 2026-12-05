@@ -2136,7 +2136,7 @@ _PACKAGE_CEILINGS["widgets"] += 12      # the browser's door says whether a yes 
 _TOTAL_MAX += 60    # measured
 
 _PACKAGE_CEILINGS["nucleo/cli"] += 2
-_TOTAL_MAX += 20    # measured
+_TOTAL_MAX -= 300   # measured: the word-matched resume store and the quota job went
 
 # 2026-12-05 — a relaunch resumes its own row by id: the boot resumes the queue's pending rows through the one resume
 # door (`queue/boot._resume_later`, `worker_api_resume.resume_soon(fresh=…)`, `heard_of` moved beside it). The word-
