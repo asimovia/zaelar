@@ -176,6 +176,8 @@ class Access:
               timeout: float = 6.0) -> dict:
         """The widget's ONE way to the network: `url` on a host it declared (`net:<host>`), redirects included.
         Answers {"status", "text", "headers"}; an HTTP error is an answer with its status, an unreachable host raises.
+        An answer longer than `budgets.FETCH_BYTES` is cut there and SAYS so: `"truncated": true`, and `"size"` when the
+        host declared its length — a widget never takes the first part of a feed for all of it.
         It goes through `connectors/outcome.call`, so it is reported, counted and ended like every call of a widget."""
         import urllib.error
         import urllib.parse
@@ -200,12 +202,22 @@ class Access:
         data = body.encode("utf-8") if isinstance(body, str) else body
         req = urllib.request.Request(url, data=data, method=str(method or "GET").upper(), headers=dict(headers or {}))
 
+        def answer(status: int, hdrs, stream) -> dict:
+            raw = stream.read(B.FETCH_BYTES + 1)
+            out = {"status": status, "headers": dict(hdrs or {}), "text": raw[:B.FETCH_BYTES].decode("utf-8", "replace")}
+            if len(raw) > B.FETCH_BYTES:
+                out["truncated"] = True
+                size = str(out["headers"].get("Content-Length") or out["headers"].get("content-length") or "")
+                if size.isdigit():
+                    out["size"] = int(size)
+            return out
+
         def go() -> dict:
             try:
                 with urllib.request.build_opener(_Declared).open(req, timeout=min(float(timeout), B.CALL_SECONDS)) as r:
-                    return {"status": r.status, "headers": dict(r.headers), "text": r.read(B.FETCH_BYTES).decode("utf-8", "replace")}
+                    return answer(r.status, r.headers, r)
             except urllib.error.HTTPError as e:
-                return {"status": e.code, "headers": dict(e.headers or {}), "text": e.read(B.FETCH_BYTES).decode("utf-8", "replace")}
+                return answer(e.code, e.headers, e)
         return outcome.call(f"{self.widget_id}:{host}", "fetch", go, refused=lambda got: got["status"] >= 400)
 
     def uses_hosts(self) -> list[str]:

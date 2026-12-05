@@ -2239,3 +2239,7 @@ _TOTAL_MAX -= 4    # measured: the readers in their owners, the id lists and the
 # A widget's id comes whole out of a name in any script (`generator_folders.safe_id` transliterates; a script that
 # does not come out Latin takes its row's id, `of_row`) — it cut «navegación» to `navegaci-n`.
 _TOTAL_MAX += 8   # measured
+
+# INI-083: what a widget may cost is said by its owner — the `widget` family text reads every budget off
+# `widgets/check/budgets.py` (`catalog.budgets_named`), and a cut `access.fetch` says `truncated` and `size`.
+_TOTAL_MAX += 21  # measured on main a01032ed3
