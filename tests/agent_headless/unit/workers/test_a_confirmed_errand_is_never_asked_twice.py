@@ -204,6 +204,18 @@ def test_a_restart_of_a_widget_he_ordered_is_not_asked_again(db, monkeypatch):
     assert seen["passed"] and not seen["asked"], "the restart of the row he ordered asked him again"
 
 
+def test_an_offer_or_a_sure_order_on_the_row_never_answers_the_consent_question(db):
+    """V2-931: a row that started on our offer, or on his sure order, passed the CARD gate. The question a money or
+    irreversible errand asks was never answered by it, and a continuation of that row is still asked."""
+    from nucleo.dispatch import confirm as dc
+    for how in ({"offered": True}, dict(_SURE)):
+        dc.passed({**how, "task_uid": db})
+        assert dc.ordered({"task_uid": db}), "the card gate would ask again"
+        assert not dc.confirmed({"task_uid": db}), "an offer or an order stood in for his yes to a money errand"
+    dc.passed({"confirmed": True, "task_uid": db})
+    assert dc.confirmed({"task_uid": db}) and dc.ordered({"task_uid": db})
+
+
 def test_verdicts_alone_on_a_row_are_not_his_word(db, monkeypatch):
     """A start that passed with no yes, no offer and no sure order leaves its verdicts on the row and nothing else: a
     continuation of it is still asked what the gate asks."""

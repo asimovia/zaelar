@@ -298,21 +298,29 @@ def started_with(uid: str) -> dict:
         return {}
 
 
-def confirmed(context: dict | None) -> bool:
-    """Has the errand this context continues already passed its start on his word? Its own `confirmed`, or its ROW's
-    (`CONFIRMED_SLOT`) — the one reading both start gates (`dispatch/session.py`) make. An unreadable row asks."""
-    ctx = context or {}
-    if ctx.get("confirmed"):
-        return True
-    uid = str(ctx.get("task_uid") or "")
-    if not uid:
-        return False
+def _by(context: dict | None) -> str:
+    """How the ROW this context continues passed its start: `yes`, `offer`, `order`, or "" (unread, or no row)."""
+    uid = str((context or {}).get("task_uid") or "")
     try:
-        got = _slot(uid)
-        return bool(got) and bool(got.get("by", "yes"))      # a row written before `by` existed held his yes
+        got = _slot(uid) if uid else {}
+        return str(got.get("by", "yes")) if got else ""      # a row written before `by` existed held his yes
     except Exception as e:  # noqa: BLE001
         logger.debug(f"confirmed: row {uid} unreadable ({e!r}) — the gate asks")
-        return False
+        return ""
+
+
+def confirmed(context: dict | None) -> bool:
+    """Has the errand this context continues been confirmed by HIS YES? Its own `confirmed`, or its ROW's
+    (`CONFIRMED_SLOT`) — what the consent gate reads (`dispatch/session.py`). Only his yes: a row that started on our
+    offer or on his sure order never answered the question a money or irreversible errand asks (V2-931). An
+    unreadable row asks."""
+    return bool((context or {}).get("confirmed")) or _by(context) == "yes"
+
+
+def ordered(context: dict | None) -> bool:
+    """Did the ROW this context continues start on his word — his yes, our offer he took, his sure order? What the
+    card gate reads for a continuation: the build he ordered is not asked again when its row is relaunched."""
+    return _by(context) in ("yes", "offer", "order")
 
 
 def _relaunch(p: dict) -> dict:
