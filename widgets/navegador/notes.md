@@ -35,7 +35,7 @@ from system Chrome because they are Keychain-encrypted and fragile.
   before letting the model act. The loop **NEVER types invented credentials** (2026-07-10 bug: it typed
   `user@gmail.com` into Google login and spun). There is also a `need_login` action for cases where the model
   detects a login the URL does not reveal.
-- **Real window** (`owner.py::_begin_login` -> `_authenticate`): relaunches the SAME Chromium **visible** on the
+- **Real window** (`owner_login/authenticate.py::_authenticate`): relaunches the SAME Chromium **visible** on the
   login page (`_visible_override`), the card shows "I have logged in", and voice notifies the operator. The operator
   logs in manually, and the session cookies are saved automatically in the **persistent profile**
   (`_data/navegador/profile/`).

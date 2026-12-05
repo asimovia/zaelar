@@ -95,14 +95,6 @@ async def handle(action: str, payload: dict) -> None:
         await _o._press(str(payload.get("key") or ""))
     elif action in ("close", "quit", "close_browser"):
         await _o._close_browser()
-    elif action == "automate":
-        # SPAWN (no await): the owner's mailbox is SERIAL — if we waited for the whole loop, tasks would not run in
-        # PARALLEL. Launch the task in the background and free the mailbox for the next command → N concurrent tasks,
-        # each in its own tab. Keep the ref so GC does not collect it.
-        _t = asyncio.create_task(_o._automate(str(payload.get("goal") or payload.get("task") or ""),
-                                           str(payload.get("plan") or ""), str(payload.get("task_id") or "")))
-        _o._running.add(_t)
-        _t.add_done_callback(_o._running.discard)
     elif action == "browse":
         # SIMPLE navigation for a task/tab (no loop): open/search/youtube in ITS tab → vertical card.
         _t = asyncio.create_task(_o._browse(str(payload.get("task_id") or ""), str(payload.get("mode") or "open"),

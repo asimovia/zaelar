@@ -140,20 +140,9 @@ async def _auth_done(task_id: str) -> None:
 
 
 async def _resume_paused_tasks() -> None:
-    """Resume (re-enqueue `automate`) ALL tasks recorded when login started: the requester + paused tasks. Drains
-    `_auth_resume`. Cancelled tasks or tasks without an objective are discarded."""
-    from widgets.navegador import tasks
-    items = list(_o._auth_resume.items())
+    """The login is over: what was recorded behind it is forgotten. Nothing is relaunched from here — an errand that
+    waited on the sign-in resumes on its own row, by id (`nucleo/request/sign_in_wait`)."""
     _o._auth_resume.clear()
-    for tid, info in items:
-        goal = (info or {}).get("goal", "")
-        if not goal or tasks.is_cancelled(tid):
-            continue
-        tasks.set_status(tid, "queued")
-        tasks.milestone(tid, "▶️ reanudo la tarea, ya autenticado")
-        _t = _o.asyncio.create_task(_o._automate(goal, (info or {}).get("plan", ""), tid))
-        _o._running.add(_t)
-        _t.add_done_callback(_o._running.discard)
 
 
 # Only STRONG login intent for detecting "sign-in required" (not ambiguous text like "my account"/"enter", which also

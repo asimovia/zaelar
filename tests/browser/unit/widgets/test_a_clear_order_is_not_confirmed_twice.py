@@ -140,7 +140,7 @@ def test_a_singleton_and_a_sweep_are_told_apart_by_the_manifest_not_by_the_missi
 def test_an_undeclared_action_is_still_undeclared_and_an_escalation_still_escalates():
     """This decides FRICTION and must never decide whether something is code work."""
     assert fe.action_mode_now("agenda", "inexistente", {}) is None
-    assert fe.action_mode_now("navegador", "automate", {}) == wa.ESCALATE
+    assert fe.action_mode_now("navegador", "press", {}) == wa.ESCALATE
 
 
 def test_a_plain_fast_action_is_untouched():

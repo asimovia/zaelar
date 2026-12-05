@@ -50,7 +50,7 @@ class TaskBrowser(_StepsMixin, _PageMixin):
 
     def _emit(self, label: str, text: str = "", **extra) -> None:
         # Observer only (/debug). Clicks/navigation/captures do NOT go to the card feed: the feed tells the PROCESS
-        # (phases + milestones), not every action. Milestones are pushed by the flow (_automate) with tasks.milestone.
+        # (phases + milestones), not every action. Milestones are pushed with tasks.milestone.
         # V2-044: each navigation step is chained to the phrase that requested the task (no turn context in the
         # server loop → the trace lives in the task registry).
         if "trace" not in extra:
