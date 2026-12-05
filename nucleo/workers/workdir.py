@@ -57,16 +57,6 @@ _ROOT = os.path.join(tempfile.gettempdir(), "zaelar-workers")
 _TTL_S = float(os.getenv("ZAELAR_WORKDIR_TTL_H", "48")) * 3600
 
 
-def needs_repo(kind: str) -> bool:
-    """True for the worker kinds whose JOB is the repository itself — confining those would break them.
-
-    `code` is an architect/source task (the WIDGET path never gets here: it goes to `GeneratorBackend`, an
-    in-process generator that spawns no agent). `dev` is the cluster dev worker, which already builds its own
-    isolated cwd plus a confinement guard in `dispatch`. Everything else — research, web, generic, memory — only
-    ever touches its own deliverable, and has no business reading the engine's source or its developer notes."""
-    return (kind or "") in ("code", "dev")
-
-
 def for_task(task_id: str) -> str:
     """This task's private scratch directory, created if needed.
 

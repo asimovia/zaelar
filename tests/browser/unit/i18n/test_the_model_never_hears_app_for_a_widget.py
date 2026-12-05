@@ -29,13 +29,13 @@ APP = re.compile(r"\b(apps?|Apps?|APPS?|aplicaci[oó]n(es)?)\b")
 
 #: The model-facing Python modules (prompts, tool descriptions, verdict questions, digests, results it reads).
 MODULES = (
-    "nucleo/agentes/code.py", "nucleo/circuit/__init__.py", "nucleo/circuit/compose.py", "nucleo/circuit/spec.py",
+    "nucleo/circuit/__init__.py", "nucleo/circuit/compose.py", "nucleo/circuit/spec.py",
     "nucleo/circuit/spec_declares.py", "nucleo/circuit/verdict.py", "nucleo/circuit/verify.py",
     "nucleo/cli/report.py", "nucleo/cli/worker_api.py", "nucleo/cli/worker_api_exec.py",
     "nucleo/cli/worker_policy.py", "nucleo/dispatch/confirm.py", "nucleo/acts/bulk_close.py",
     "nucleo/acts/show_target.py", "nucleo/request/kind.py", "nucleo/workers/prompts/context.py",
     "nucleo/workers/prompts/playbook.py", "nucleo/workers/prompts/research.py",
-    "nucleo/workers/prompts/surfaces.py", "nucleo/workers/prompts/web.py", "nucleo/workers/providers/generator.py",
+    "nucleo/workers/prompts/surfaces.py", "nucleo/workers/prompts/web.py",
     "voice/observer.py", "voice/screens.py", "rules/labels.py", "widgets/aliases.py", "widgets/brief.py",
     "widgets/refs.py", "widgets/server_api.py", "widgets/state_render.py",
     "widgets/contactos/digest.py", "widgets/contactos/group_actions.py", "widgets/contactos/lookup.py",

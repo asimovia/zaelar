@@ -7,12 +7,12 @@ seconds after it started with
 
 — Z.ai's per-minute limit, served through its Anthropic-compatible endpoint. The CLI's own three retries
 (`CLAUDE_CODE_MAX_RETRIES=3`, `providers.env_for_worker`) are spent within those seven seconds, and the
-generator's provider ladder (`generator._run_agent`) only relays on a cause `providers.note_failure` returns —
+provider ladder only relays on a cause `providers.note_failure` returns —
 which is `None` for a rate limit, on purpose: a transient limit must not put a healthy tier on cooldown. So the
 one failure that waiting DOES fix was the one nobody waited for, and the operator was left with «I'll let you
 know the moment it's ready» over an errand that had already died.
 
-The rule lives here, in one place, for both runners (the generator and the Brain Worker relay):
+The rule lives here, in one place, for the Brain Worker relay:
 
   · ONLY `rate`. A credit/quota limit (402, «limit exhausted», a 429 that announces its reset time) does not clear
     in seconds, and neither does a rejected key or a bad request: retrying them burns the operator's wait and,
@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import os
 import random
-import time
 
 from loguru import logger
 
@@ -38,7 +37,6 @@ RATE_RETRY_BASE_S = float(os.getenv("RATE_RETRY_BASE_S", "4"))
 RATE_RETRY_MAX_TOTAL_S = float(os.getenv("RATE_RETRY_MAX_TOTAL_S", "20"))
 #: ±fraction of jitter on every delay, so two workers limited together do not retry in lockstep.
 _JITTER = 0.25
-_SLICE_S = 0.25
 
 
 def is_transient(error_text: str) -> bool:
@@ -71,51 +69,11 @@ def delays(n: int | None = None, *, base: float | None = None, cap_total: float 
     return out
 
 
-def _wait(seconds: float, cancelled, sleep) -> bool:
-    """Sleep in slices; False as soon as `cancelled()` says so."""
-    end = time.monotonic() + seconds
-    while True:
-        if cancelled():
-            return False
-        left = end - time.monotonic()
-        if left <= 0:
-            return True
-        sleep(min(_SLICE_S, left))
-
-
-def ride_out(run_once, first, *, error_of, label: str = "worker", cancelled=lambda: False,
-             sleep=time.sleep, waits: list[float] | None = None):
-    """Re-run `run_once()` while its result is a transient rate limit, up to the bounded schedule.
-
-    `first` is the result of the run already made; `error_of(result)` returns its error text ("" = success).
-    Returns the last result. A cancellation during a wait returns the last result as it was — the caller
-    knows its own cancellation and says it."""
-    res = first
-    schedule = delays() if waits is None else list(waits)
-    for i, d in enumerate(schedule, start=1):
-        err = error_of(res)
-        if not err or not is_transient(err):
-            return res
-        logger.warning(f"{label}: provider rate-limited → retry {i}/{len(schedule)} in {d:.1f}s "
-                       f"({str(err)[:120]})")
-        try:
-            from voice.observer import emit as _emit
-            _emit("task", "⏳ rate limit — waiting it out", role="system", text=str(err)[:160],
-                  extra={"attempt": i, "of": len(schedule), "wait_s": d, "who": label})
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"{label}: rate-limit emit failed — {type(e).__name__}: {e}")
-        if not _wait(d, cancelled, sleep):
-            return res
-        res = run_once()
-    return res
-
-
 def relaunch_after_rate(rec, relay_cap: int, *, schedule=None) -> bool:
     """A Brain Worker whose session ENDED on a transient rate limit is relaunched after one jittered delay,
     on the same ladder the provider relay uses (`relay.relay_out_of_fuel`). Mutates `rec`; never raises.
 
-    Only the raw provider text qualifies (`rec.result_summary` as the CLI wrote it): the widget generator writes
-    its own sentence there after waiting out the limit itself, so it is never relaunched a second time here. The
+    Only the raw provider text qualifies (`rec.result_summary` as the CLI wrote it). The
     cap is the row's one count of relaunches (`relay.tries_left`) — a relaunch that is rate-limited again ends as a death, honestly."""
     try:
         if (rec.ok or rec.status == "cancelled" or rec.handoff or rec.provider_down or rec.context_full

@@ -102,12 +102,9 @@ def test_a_widget_the_generator_touches_leaves_declared_and_the_contradiction_is
 
 
 def test_the_code_agent_is_asked_to_declare_it():
-    from widgets import generator
-    c = generator._CONTRACT
-    assert "\n- SEVERAL SCREENS? (REQUIRED" in c, "the decision has its own bullet in the contract"
-    assert '`"screens": "shared"`' in c and '`"screens": "single"`' in c, "both values are explained to the agent"
-    assert generator._CONTRACT in generator._CREATE_PROMPT and generator._CONTRACT in generator._MODIFY_PROMPT
-    assert '"screens"' in (WIDGETS / "AGENTS.md").read_text(encoding="utf-8")
+    guide = (WIDGETS / "AGENTS.md").read_text(encoding="utf-8")
+    assert '**Declare `"screens"` in `manifest.json`**' in guide, "the decision has its own bullet in the contract"
+    assert '`"shared"` for' in guide and '`"single"` for' in guide, "both values are explained to the agent"
 
 
 def test_the_compact_index_carries_the_resolved_policy():
@@ -184,9 +181,8 @@ def test_the_rule_is_written_where_widgets_are_made(where):
 
 
 def test_the_code_agent_is_told_a_shared_copy_may_be_mounted_twice_and_will_be_tested_on_two_screens():
-    from widgets import generator
-    c = generator._CONTRACT
-    assert "MOUNTED TWICE" in c and "--two-screens" in c and "--manual" in c
+    guide = (WIDGETS / "AGENTS.md").read_text(encoding="utf-8")
+    assert "MOUNTED TWICE" in guide and "--two-screens" in guide and "--manual" in guide
 
 
 def test_the_widget_harness_checks_it_and_carries_both_passes(tmp_path, monkeypatch):

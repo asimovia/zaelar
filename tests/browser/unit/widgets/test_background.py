@@ -2,7 +2,7 @@
 import asyncio
 import types
 
-from widgets import background as bg, generator
+from widgets import background as bg, validator_actions as generator
 
 
 def test_parse_period_units_and_min():

@@ -6,10 +6,9 @@ One section of the standing rules of the engine. How to read and change a line: 
  The host stopping — the idle stop, a SIGTERM, a platform stop — is a declared stop reason (`nucleo/workers/ended.py`
  `SHUTDOWN`, read by `ended.his_cancel`), never a string compared in two places: a worker it stops leaves its place
  the way a crash does — its row waits on the worker with a deadline and no attempt spent, resumed by id by the pulse —
- and what it produced stays (the generator's partial folder and journal entry, with its row, which the resumed build
- rebuilds clean). The boot leaves that build to its row and never buries a row that waits on its worker; reopening it
+ and what it produced stays in its row's folder. The boot never buries a row that waits on its worker; reopening it
  says it was interrupted, never «nothing was kept». — since 2026-11-11 (V2-877 #2) · nodes 2.1689 ·
- `nucleo/workers/session_finish.py`, `nucleo/dispatch/control.py::stop_all_async`, `widgets/generator.py`.
+ `nucleo/workers/session_finish.py`, `nucleo/dispatch/control.py::stop_all_async`.
 - **CRIT-T15 · One question is one ask; a confirmed errand is never asked twice.** His yes to an errand's start is a
  fact of its ROW (`dispatch.confirm.CONFIRMED_SLOT`, written by the start gate a confirmed launch crosses, read by both
  start gates), so a relay of the same row is never asked again. The same slot holds what else the start passed —

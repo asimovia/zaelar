@@ -64,7 +64,7 @@ The door is the contract; each platform only implements the plugin behind it. Wh
    (`widgets/validator_js.py`) refuses `Capacitor`, `navigator.geolocation` and `navigator.bluetooth` in a
    `widget.js`. An app gets values through `ctx.device`.
 2. **Nothing starts by itself.** A session starts from the person's tap or request and stops with `stop()`.
-3. **Read, never assume.** The generator contract (`widgets/generator.py` `_CONTRACT`, detail in `widgets/AGENTS.md`
+3. **Read, never assume.** The widget contract (`widgets/AGENTS.md`
    «The screen's sensors») tells the coding agent to call `details()` first and use only what is `available` on the
    screen that renders the app — the same app opens on a desktop, a phone browser and the native app.
 4. Storage is the app's: a track the app keeps goes through `ctx.action` into its `data.py`.

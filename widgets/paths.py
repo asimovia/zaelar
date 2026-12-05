@@ -4,7 +4,7 @@
 # A widget folder can come from two places and they are NOT the same kind of thing:
 #
 #   · BUILT-IN — ships inside the repo (`engine/widgets/<id>/`), versioned, the same for every install.
-#   · GENERATED — written by `widgets/generator.py` when the operator asks for a widget that doesn't exist.
+#   · GENERATED — written through the install door (`widgets/install.py`) when the operator asks for a widget that doesn't exist.
 #     That is the operator's OWN content, born at runtime, and it belongs under the workspace
 #     (`<workspace>/widgets/<id>/`) for exactly the reasons `nucleo/workspace.py` exists: it is per-tenant
 #     state, not engine source.

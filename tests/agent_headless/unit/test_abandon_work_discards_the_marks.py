@@ -49,7 +49,7 @@ def _plant_the_digestologo_world():
     mem.set_state({"trabajo_interrumpido": {
         "cuando": "2026-08-31 19:53", "navegador": [],
         "escaladas": [{"request": "Busca especialistas en aparato digestivo (digestólogos) en Soria"}],
-        "widgets_en_curso": []}})
+        }})
     mem.set_state({"activity": [{"goal": "digestólogos"}], "sessions": [{"id": "1"}]})
     mem.write_now("La cita médica online de Sanitas exige entrar en Mi Sanitas", level="mid",
                   kind="task", slot="task.sanitas.cita")

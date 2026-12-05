@@ -2219,3 +2219,7 @@ _TOTAL_MAX += 1   # measured
 # The old builder's callers go: the manager's own build act, the two HTTP build endpoints with their client callers and
 # the boot's journal resume. A build parked on its start question is already its widget's row (`confirm.building`).
 _TOTAL_MAX -= 201   # measured: what the callers took with them
+
+# The old builder itself goes: the generator, its backend and follow-up, the regex reading of a code request, the
+# build journal and the retry loop only it used.
+_TOTAL_MAX -= 1124   # measured

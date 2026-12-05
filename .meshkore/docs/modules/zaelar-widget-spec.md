@@ -4,7 +4,7 @@
 
 The one-page map of what a widget IS and where each rule lives. It does not repeat the rules: the long contract is
 `widgets/AGENTS.md` (the house style and the hard rules, read by every agent that writes a widget) and the code
-agent's own copy is `widgets/generator.py::_CONTRACT`. When a rule changes, those two change together
+agent reads `widgets/AGENTS.md` (its catalog family `widget` points there). When a rule changes, it changes there
 (`.meshkore/docs/ops/zaelar-widgets-workflow.md` §1), and this page only if a PIECE is added or moved.
 
 ## 1. The folder
@@ -64,7 +64,7 @@ Full text: `widgets/AGENTS.md` §Layout and «The phone». Measured by
 | Who | How | What they read |
 |---|---|---|
 | A developer in this repo | edit the folder; `python -m tests.widget_harness <id>`; the targeted tests | `widgets/AGENTS.md`, `widgets/<id>/notes.md`, `.meshkore/docs/ops/zaelar-new-widget-or-connector-workflow.md` |
-| The USER, by voice («hazme un widget de…», «cámbiale…») | the code agent through `widgets/generator.py` (`create` / `modify` / `repair`), writing only into `widgets/_user/<id>/`; a change to a built-in becomes a fork there; `restore_widget` returns to the shipped one | `_CONTRACT` inside `_CREATE_PROMPT` / `_MODIFY_PROMPT`, which points to `widgets/AGENTS.md` |
+| The USER, by voice («hazme un widget de…», «cámbiale…») | a worker task born with the widget it builds, through the install door (`widgets/install.py`); a change to a built-in becomes a fork; `restore_widget` returns to the shipped one | the catalog family `widget`, which points to `widgets/AGENTS.md` |
 
 Either way the validation gate (`widgets/validator.py`, `validator_actions.py`, `validator_js.py`) decides whether it
 enters the catalogue. A change to the widget SYSTEM (a new manifest field, the store, the hosts) follows

@@ -207,8 +207,6 @@ _EXEMPT = {
     "nucleo/energy/meter.py": "IS the meter.",
     "nucleo/workers/session_finish.py": "reads a worker's usage AFTER it ran; the worker was opened through "
                                  "`runstate.blocks_new_work`, which asks the lease.",
-    "widgets/generator.py": "meters a widget generation's worker; generations are opened through dispatch / "
-                            "`blocks_new_work` (widgets/server_api.py), which ask the lease.",
 }
 
 

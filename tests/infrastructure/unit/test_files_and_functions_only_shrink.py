@@ -57,7 +57,6 @@ FUNCTIONS = {
     'voice/tag_protocol.py::strip_tags': 212,
     'widgets/agenda/actions.py::_a_add_meeting': 145,  # 2026-11-08 apps principles: the mirror status is offered, the write is logged;  # +3 2026-11-06 (4.392): the row the write lands on is handed to the notice writer (`_row`)
     'widgets/agenda/tasklists.py::apply': 157,
-    'widgets/generator.py::_run_agent_once': 128,
     'widgets/imagenes/data.py::apply_action': 141,  # 2026-11-08 apps principles: the set counter a show's end state reads
     'widgets/refs.py::resolve': 122,
     'widgets/youtube/library.py::apply': 175,   # V2-806: the preference branches moved to youtube/prefs

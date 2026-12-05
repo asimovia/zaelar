@@ -695,8 +695,6 @@
    "emits": [
     "model_call",
     "alert",
-    "task",
-    "widget",
     "perf"
    ]
   },
@@ -3708,11 +3706,12 @@
     },
     {
      "id": "w_gen",
-     "label": "Generator — a new widget or your fork, behind its gate",
+     "label": "Install door — a new widget or your fork, behind its check",
      "stands_for": [],
      "side": "both",
      "paths": [
-      "widgets/generator.py"
+      "widgets/install.py",
+      "widgets/check"
      ],
      "in_frame": true
     },
@@ -3827,13 +3826,13 @@
     {
      "from": "v_workers",
      "to": "w_gen",
-     "label": "code to write",
+     "label": "a draft to install",
      "dir": "a>b"
     },
     {
      "from": "w_gen",
      "to": "w_runtime",
-     "label": "a validated folder",
+     "label": "a checked folder",
      "dir": "a>b"
     },
     {

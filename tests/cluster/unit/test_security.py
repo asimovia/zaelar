@@ -544,40 +544,40 @@ def test_token_compare_constant_time(monkeypatch):
 
 # S-10 · SEC-3 — the generator's static house-rules scan rejects XSS/network/dynamic-code + non-stdlib/secrets.
 def test_generator_rejects_interpolated_innerhtml():
-    from widgets import generator
+    from widgets import validator_js as generator
     bad = 'export function render(el,data,ctx){ el.innerHTML=`<b>${data.name}</b>`; }'
     assert generator._scan_widget_js(bad) is not None
 
 
 def test_generator_rejects_fetch_and_dynamic_import():
-    from widgets import generator
+    from widgets import validator_js as generator
     assert generator._scan_widget_js('export function render(){ fetch("https://x") }') is not None
     assert generator._scan_widget_js('export function render(){ import("https://x/evil.js") }') is not None
     assert generator._scan_widget_js('export function render(){ new WebSocket("wss://x") }') is not None
 
 
 def test_generator_allows_static_innerhtml_and_textcontent():
-    from widgets import generator
+    from widgets import validator_js as generator
     ok = ('export function render(el,data,ctx){ el.innerHTML="<div id=x></div>"; '
           'el.querySelector("#x").textContent=data.name; }')
     assert generator._scan_widget_js(ok) is None
 
 
 def test_generator_rejects_non_stdlib_import_in_data_py():
-    from widgets import generator
+    from widgets import validator as generator
     assert generator._scan_data_py("import requests\ndef view_data(q=''):\n    return {}\n") is not None
     assert generator._scan_data_py("from bs4 import BeautifulSoup\ndef view_data(q=''):\n    return {}\n") is not None
 
 
 def test_generator_allows_stdlib_and_relative_imports_in_data_py():
-    from widgets import generator
+    from widgets import validator as generator
     src = ("import json, os, time\nimport urllib.request\nfrom .. import store\nfrom . import planner\n"
            "def view_data(q=''):\n    return {}\n")
     assert generator._scan_data_py(src) is None
 
 
 def test_generator_rejects_hardcoded_secret_in_data_py():
-    from widgets import generator
+    from widgets import validator as generator
     assert generator._scan_data_py('API_KEY = "sk-abcdEFGH1234567890xyz"\ndef view_data(q=""):\n    return {}\n') is not None
 
 

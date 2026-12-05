@@ -50,28 +50,3 @@ def test_delete_widget_unknown_is_safe():
     assert res["ok"] is False
 
 
-# ── code.py: a DELETE request must never CREATE (that was the bug) ──────────────────────────────────────
-def test_code_delete_never_creates(monkeypatch):
-    from nucleo.agentes import code
-    from nucleo.dispatch import Task
-
-    # 2026-08-31: resolves against the REAL shipped catalog (the operator's personal meteo widget left it)
-
-    async def _fake_delete(widget_id, src="system"):                                   # V2-039: provenance
-        return {"ok": True, "id": widget_id, "title": widget_id}
-
-    created = {"called": False}
-
-    def _fake_generate(*a, **k):
-        created["called"] = True
-        return {"ok": True, "id": "basura"}
-
-    monkeypatch.setattr(lifecycle, "delete_widget", _fake_delete)
-    from widgets import generator
-    monkeypatch.setattr(generator, "generate_widget", _fake_generate)
-
-    task = Task(id="1", request="borra el widget del reloj", kind="code")
-    wr = asyncio.run(code.run(task))
-    assert wr.meta.get("deleted") is False         # V2-781 T531: a worker never deletes; that is a confirmed act
-    assert created["called"] is False                              # the generator was NEVER called
-

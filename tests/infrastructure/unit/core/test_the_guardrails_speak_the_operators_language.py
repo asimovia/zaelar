@@ -78,17 +78,14 @@ def test_the_generator_teaches_three_sizes_and_the_host_contract():
     tengan estas funcionalidades para interactuar con el frontend, de maximizarse, minimizarse, etc.»
     The contract taught TWO (desk + phone); the third — maximized, filling the canvas — is the one he
     reached for, and the one a narrow-only layout strands a 400px column inside."""
-    from widgets import generator
-    c = generator._CONTRACT
+    c = open("widgets/AGENTS.md", encoding="utf-8").read()
     assert "THREE SIZES, ONE WIDGET" in c
     for token in ("PHONE", "DESK CARD", "MAXIMIZED", "auto-fit"):
         assert token in c, token
     # The chrome already exists for every widget; a widget drawing its own is a frame inside a frame.
-    assert "CHROME IS THE HOST'S, NEVER YOURS" in c
+    assert "The CHROME belongs to the host, never to the widget" in c
     for control in ("close", "maximize", "minimize", "resize"):
         assert control in c
-    guide = open("widgets/AGENTS.md", encoding="utf-8").read()
-    assert "THREE SIZES, ONE WIDGET" in guide, "the guide and the injected contract must agree"
 
 
 def test_the_host_really_does_give_every_card_those_controls():

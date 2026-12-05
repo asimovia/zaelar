@@ -254,9 +254,6 @@ class ClaudeCodeSession(WorkerBackend):
         return WorkerEvent(task_id=self._task_id, type=etype, data=data, backend=self.name)
 
 
-#: Public name for the widget generator, which strips the same host routing (widgets/generator.py).
-without_host_routing = _without_host_routing
-
 from nucleo.workers.providers.claude_start import (  # noqa: E402,F401
     _find_claude, _ctx_size, _mark_the_worker_env)
 from nucleo.workers.providers.claude_map import (  # noqa: E402,F401

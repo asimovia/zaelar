@@ -8,7 +8,7 @@
 # `python -m widgets.check <folder>` runs them over ANY folder, a draft included. This file walks the catalog.
 #
 # Three checks per widget, all local and fast:
-#   contract — generator._validate(): manifest + `export function render` + data.py compiles + view_data() runs
+#   contract — validator._validate(): manifest + `export function render` + data.py compiles + view_data() runs
 #              and returns a dict (the same gate a generated widget must pass to enter the catalog).
 #   golden   — the SHAPE of view_data() (top-level keys → types) against widgets/<id>/golden.json. Live data
 #              changes every call, so the golden pins structure, not values: a key that disappears or changes
@@ -40,8 +40,8 @@ def _folder(wid: str) -> str:
 
 
 def check_contract(wid: str) -> tuple[bool, str]:
-    from widgets import generator
-    ok, err = generator._validate(wid)
+    from widgets import validator
+    ok, err = validator._validate(wid)
     return ok, err or "valid"
 
 

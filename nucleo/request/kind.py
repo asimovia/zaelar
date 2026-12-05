@@ -1,6 +1,6 @@
 """nucleo/request/kind.py — WHICH KIND of errand this is: a question of the turn's brief, never a reading of its words.
 
-The kind picks the worker's tools: `web` gets a browser, `code` goes to the card generator (behind the gate that asks
+The kind picks the worker's tools: `web` gets a browser, `code` builds or changes a widget (behind the gate that asks
 him first, CRIT-C4), `generic` is everything else. It was six regexes and a chain of site and money word tables, each
 born of a worker that went off to do what was not asked — «rellena el widget» read as code, «un proyecto» of a
 second-hand boat read as a software project, a known site in a question read as navigation. Every one of those was a
