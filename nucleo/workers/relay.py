@@ -30,6 +30,29 @@ def _say():
     return _lg.current_language()
 
 
+def baton(rec, src: str, **more) -> dict:
+    """What EVERY relaunch of a session's row carries, built in ONE place: the same row (`task_uid`), where he is
+    looking (sheet, surface), the chain's generation, what the row's start passed and started with (`started_with`:
+    a relaunch is never asked again nor read anew), the grant and the verdicts its acts read (mandate, reading), its
+    end state, and a send's playbook (measured 2026-11-18: a relaunch with no playbook ran a send on the chain's next
+    provider). `more` is the one thing each cause adds (its brief)."""
+    uid = str(getattr(rec, "uid", "") or "")
+    from nucleo.dispatch.confirm import started_with
+    kept = {k: dict(v) for k in ("mandate", "reading", "done_when") if (v := getattr(rec, k, None))}
+    send = {"playbook": "message"} if str(getattr(rec, "playbook_chosen", "") or "") == "message" else {}
+    return {"src": src, **started_with(uid), **kept, **send, "kind": rec.kind, "trace": rec.trace_id,
+            "sheet": str(getattr(rec, "sheet", "") or ""), "surface": str(getattr(rec, "surface", "") or ""),
+            "task_uid": uid, "depth": int(rec.depth or 0), "relay_gen": int(rec.relay_gen or 0) + 1, **more}
+
+
+def relaunch(rec, src: str, *, request: str = "", **more) -> int:
+    """THE relauncher: a session that ended without its task's answer goes on as a new session of the SAME row. Every
+    cause calls this — the context blown, the provider out, a rate limit, silence, an end state unmet — and none
+    builds a context of its own. `request` is his goal unless the cause words it. The new dispatch id."""
+    from nucleo.acts import errand as _esc
+    return int(_esc.escalate_to_slowbrain(request or rec.goal, context=baton(rec, src, **more)) or 0)
+
+
 def relay_out_of_fuel(rec, relay_cap: int) -> None:
     """Hand the baton on, or tell the truth about why nobody can. Mutates `rec`; never raises."""
     # A TRANSIENT rate limit is neither out of fuel nor a death: one delayed relaunch, same ladder.
@@ -41,19 +64,7 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
             and rec.status != "cancelled" and rec.relay_gen < relay_cap):
         rec.context_retried = True
         try:
-            from nucleo.acts import errand as _esc
-            _esc.escalate_to_slowbrain(rec.goal, context={      # V2-877: his goal, never the worker's brief
-                "src": "context_handoff", "kind": rec.kind, "trace": rec.trace_id,
-                **__import__("nucleo.circuit", fromlist=["x"])._send_stays(rec),   # a send stays on its model
-                BRIEF_KEY: context_handoff(rec),
-                "sheet": str(getattr(rec, "sheet", "") or ""),   # the sheet belongs to the ERRAND, not the session
-                # V2-698 — and so does the SURFACE. Without it the relaunch was born with the default one
-                # and opened a results sheet over a «voz» errand (measured 2026-09-15, provider relay ×2).
-                "surface": str(getattr(rec, "surface", "") or ""),
-                # V2-728 — and so does the TASK. A relay continues the SAME commission; without this
-                # the operator sees one errand that changed provider twice as three things he asked for.
-                "task_uid": str(getattr(rec, "uid", "") or ""),
-                "depth": int(rec.depth or 0), "relay_gen": int(rec.relay_gen or 0) + 1})
+            relaunch(rec, "context_handoff", **{BRIEF_KEY: context_handoff(rec)})   # V2-877: his goal, its brief beside
             rec.result_summary = ""       # sin entrega: la retoma el worker nuevo, sin ruido
             rec.ok = False
             rec.handoff = "contexto agotado → sesión nueva con lo aprendido"
@@ -72,17 +83,7 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
         nxt = rec.provider_down.get("next") or ""
         if nxt:
             try:
-                from nucleo.acts import errand as _esc
-                _esc.escalate_to_slowbrain(rec.goal, context={
-                    "src": "provider_failover", "kind": rec.kind, "trace": rec.trace_id,
-                    "sheet": str(getattr(rec, "sheet", "") or ""),   # the sheet belongs to the ERRAND, not the session
-                # V2-698 — and so does the SURFACE. Without it the relaunch was born with the default one
-                # and opened a results sheet over a «voz» errand (measured 2026-09-15, provider relay ×2).
-                "surface": str(getattr(rec, "surface", "") or ""),
-                # V2-728 — and so does the TASK. A relay continues the SAME commission; without this
-                # the operator sees one errand that changed provider twice as three things he asked for.
-                "task_uid": str(getattr(rec, "uid", "") or ""),
-                    "depth": int(rec.depth or 0), "relay_gen": int(rec.relay_gen or 0) + 1})
+                relaunch(rec, "provider_failover")
                 rec.result_summary = ""          # sin entrega: la retoma el worker de relevo, sin ruido
                 rec.ok = False
                 rec.handoff = f"proveedor sin cuota → relevo a «{nxt}»"
@@ -152,13 +153,7 @@ def restart_stalled(rec) -> None:
         from nucleo import queue                  # a task of the queue: a signal of its owner
         if not queue.wrote(uid, "progress", attempts=int(row.get("attempts") or 0) + 1):
             _tasks.store().task_patch(uid, attempts=int(row.get("attempts") or 0) + 1)
-        from nucleo.acts import errand as _esc
-        _esc.escalate_to_slowbrain(rec.goal, context={      # V2-877: his goal, never the worker's brief
-            "src": "stall_restart", "kind": rec.kind, "trace": rec.trace_id, BRIEF_KEY: context_handoff(rec),
-            "sheet": str(getattr(rec, "sheet", "") or ""),
-            "surface": str(getattr(rec, "surface", "") or ""),
-            "task_uid": uid,
-            "depth": int(rec.depth or 0), "relay_gen": int(rec.relay_gen or 0) + 1})
+        relaunch(rec, "stall_restart", **{BRIEF_KEY: context_handoff(rec)})
         rec.result_summary = ""            # no delivery: the fresh worker picks it up
         rec.ok = False
         rec.handoff = "sin señales → reiniciada una vez con lo aprendido"

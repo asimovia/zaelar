@@ -612,19 +612,12 @@ def _close(rec, relay_cap: int) -> str:
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
             rec.goal_retried = True
             try:
-                from nucleo.acts import errand as _esc
                 from nucleo.runtime_ids import errand_key   # V2-868: the brief's key is the row's
-                _esc.escalate_to_slowbrain(
+                from nucleo.workers.relay import relaunch   # the one relauncher: the same row, what it already passed
+                relaunch(rec, "goal_unmet", request=(
                     f"{rec.goal}\n\n[ARNÉS] Esto quedó SIN cumplir y es lo que hay que terminar: {missing}. "
-                    f"Lo demás ya está hecho: no lo repitas.",
-                    context={"src": "goal_unmet", "kind": rec.kind, "trace": rec.trace_id,
-                             **_send_stays(rec),     # a send relaunched stays a send, on its own model
-                             "sheet": str(getattr(rec, "sheet", "") or ""),
-                             "surface": str(getattr(rec, "surface", "") or ""),
-                             "done_when": dict(rec.done_when), "depth": int(rec.depth or 0),
-                             "relay_gen": int(rec.relay_gen or 0) + 1,
-                             "task_uid": str(getattr(rec, "uid", "") or ""),
-                             **({"resume": {"brief_task": errand_key(rec)}} if gap else {})})
+                    f"Lo demás ya está hecho: no lo repitas."), done_when=dict(rec.done_when),
+                    **({"resume": {"brief_task": errand_key(rec)}} if gap else {}))
                 rec.result_summary = ""            # no delivery: the relay takes it over, without noise
                 rec.ok = False
                 rec.handoff = f"objetivo sin cumplir → retomada ({missing[:80]})"

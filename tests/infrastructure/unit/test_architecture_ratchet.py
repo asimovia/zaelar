@@ -2125,3 +2125,11 @@ _TOTAL_MAX += 130    # measured
 _PACKAGE_CEILINGS["widgets"] += 273
 _PACKAGE_CEILINGS["nucleo/cli"] += 17
 _TOTAL_MAX += 290    # measured
+
+
+# 2026-12-05 — one relauncher on the same row (`workers/relay.relaunch`, `baton`): the five causes stop building a
+# context each, and the row keeps what its start passed (`dispatch.confirm.passed`, `started_with`), read by every
+# continuation (`worker_api_resume.context_for`).
+_PACKAGE_CEILINGS["nucleo/dispatch"] += 24
+_PACKAGE_CEILINGS["nucleo/cli"] += 2
+_TOTAL_MAX += 12    # measured
