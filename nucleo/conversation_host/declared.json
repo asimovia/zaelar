@@ -781,6 +781,10 @@
        "neither"
       ],
       "description": "for a task that WAITS on his answer (ASKED in OPEN): answers when his words answer its question; changes when they change what it does — who, what, when or where — instead of answering (the task redoes it and asks him again); neither for anything else (how it is going, whether it asked something, a remark). With neither, or in doubt, nothing reaches the task and its question comes back to you: say it to him"
+     },
+     "again": {
+       "type": "boolean",
+       "description": "true to put its waiting question to him again — its door says it as it was asked, by its id; never say a waiting question in your own words. His words are not handed over"
      }
     }
    }

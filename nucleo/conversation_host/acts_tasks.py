@@ -221,6 +221,11 @@ def _say_one(which: str, args: dict) -> ToolResult:
         return _reopen_it(row, routing.said() or str(args.get("text") or ""))
     keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}   # no row: only the [key]
     p = next((p for p in board.open_processes() if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
+    if args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
+        if not (p and p.get("question")):
+            return _not_open(which)
+        return ToolResult("ok", {"task": f"#{row['num']}" if row else which, **__import__("nucleo.circuit.asker",
+                                                                                  fromlist=["x"]).again(p)})
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
         if row is not None and row.get("phase") == __import__("nucleo.queue", fromlist=["x"]).FOLLOWING:
             return ToolResult("ok", {"task": f"#{row['num']}", "title": row.get("title"), "already_approved": True})
@@ -251,12 +256,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
         return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
-    from nucleo.circuit import asked_last, asker           # said again by its gate: the mouth notes it then — never
-    ask_id = str(p.get("ask_id") or "")                    # twice in the turn that already said it (INI-042 H2)
-    return ToolResult("failed", {**out, "asked": p["question"], "ask_id": ask_id,
-                                 **({"already_asked": True} if asked_last.told_since_he_began(ask_id) else {"says": "door"}),
-                                 "answers": list(asker.artefact(str(p.get("key") or "")).get("options") or [])})
-    # still open: the gate says its question again, tied to its row — never an instruction to the model to say it
+    return ToolResult("failed", {**out, **asker.again(p)})     # still open: its gate says its question again, by its id
 
 
 from nucleo.conversation_host.acts_queue import _move, _pause, _priority  # noqa: E402 — the queue's own order doors

@@ -170,7 +170,10 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
         if not _q_exit and (_un := exit_gate.unnamed_call(action, payload)):   # it cannot name what it acts on: «which?»
             return {"ok": False, "error": _un["refused"], **_un["asks"]}
-        q = _q_exit or _confirm_question(action, payload, rec)
+        _card = None if _q_exit else exit_gate.card_ask(action, payload)   # the turn's own gate verdict (H5c)
+        if _card and _card.get("refused"):     # no such row, nothing matches, or «which?»: nothing is asked
+            return {"ok": False, "error": _card["refused"], **_card["asks"]}
+        q = _q_exit or (_card or {}).get("question") or _confirm_question(action, payload, rec)
         from nucleo.request import consent_ask       # the one consent entry: its two answers DECLARED (C13, V2-950 P1)
         _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec)
         return {"ok": True, "status": "pending", "corr_id": corr}
