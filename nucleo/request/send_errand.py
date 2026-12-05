@@ -36,12 +36,14 @@ def withdraw(uid: str) -> bool:
             return False
         pay = {k: v for k, v in dict(inner or {}).items() if k in (acts[undo].get("payload") or {})}
         from widgets import hooks
-        res = hooks.call(wid, "apply_action", undo, pay, wait=hooks.READ_S)        # NONE: not taken back (ok False)
-        asker.keep(uid, {**entry, "taken_back": True})
+        res = hooks.call(wid, "apply_action", undo, pay, wait=hooks.READ_S)        # NONE: it did not run
+        ok = bool(isinstance(res, dict) and res.get("ok"))
         from voice.observer import emit
         emit("task", "🧹 he said no — what the request wrote is taken back", text=f"{wid}:{undo}", role="system",
-             extra={"id": uid, "ok": bool(isinstance(res, dict) and res.get("ok"))})
-        return True
+             extra={"id": uid, "ok": ok})                                   # `ok` False: it failed, still owed
+        if ok:                                  # only what was taken back is marked: a failed undo stays owed
+            asker.keep(uid, {**entry, "taken_back": True})
+        return ok
     except Exception as e:  # noqa: BLE001 — the no stands either way
         _note(e)
         return False

@@ -252,6 +252,21 @@ def test_his_no_takes_back_the_draft_the_refused_send_would_have_sent_once(world
     assert send_errand.withdraw("z-8") is False, "an act that declares nothing to take back takes nothing back"
 
 
+def test_an_undo_that_fails_is_not_marked_taken_back(world, monkeypatch):
+    """Taking back is done only when the card's act SAID ok: an undo that raised, or answered not ok, returns False and
+    leaves the entry owed, so it is never told as done. Disarm: mark before reading the answer → red."""
+    from nucleo.circuit import asker
+    from widgets import hooks
+    held = {"action": "widget_data", "payload": {"widget_id": "mensajeria", "action": "send_draft",
+                                                 "payload": {"contact": "Odile Varga"}}}
+    for uid, answer in (("z-9", hooks.NONE), ("z-10", {"ok": False, "error": "no draft"})):
+        world.rec(uid, "tell Odile good night")
+        asker.keep(uid, {"ask_id": f"q-{uid}", "question": "Shall I send it?", "state": "answered", "retained": held})
+        monkeypatch.setattr(hooks, "call", lambda *a, _r=answer, **k: _r)
+        assert send_errand.withdraw(uid) is False
+        assert not asker.artefact(uid).get("taken_back"), uid
+
+
 # ── the order's own name travels the REAL route: accepted → queued to the owner → its outbox row ────────────────
 @pytest.mark.parametrize("action, call", [("send_to", {"contact": "Odile Varga", "text": "good night", "channel": "whatsapp"}),
                                           ("send_draft", {"contact": "Odile Varga"}),

@@ -2247,3 +2247,6 @@ _TOTAL_MAX += 21  # measured on main a01032ed3
 # INI-083 B step 1a: ONE door to a widget's python (`widgets/hooks.py`, 141 lines) replaces 35 hand imports and the
 # copies of their binding (server_api `_data_module`, pending_work `_may_declare`, reset's signature read, …).
 _TOTAL_MAX += 42  # measured
+
+# His no marks a draft taken back only when the card's undo SAID ok (`send_errand.withdraw`, INI-083 X1 of #559).
+_TOTAL_MAX += 2   # measured
