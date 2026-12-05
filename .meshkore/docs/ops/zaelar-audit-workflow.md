@@ -47,7 +47,7 @@ documentation and the security module are still aligned** — without having to 
 
 Read, in this order, to load the mental model before touching anything:
 
-1. **`CLAUDE.md`** (root) — hard rules, layout of modules, change protocol — and **`.meshkore/docs/criteria.md`**
+1. **`CLAUDE.md`** (root) — hard rules, layout of modules, change protocol — and **`.meshkore/docs/criteria/`**
    (the standing criteria).
 2. **`.meshkore/public/cluster.yaml`** — declared modules + `admission` (project rules) + `version`.
 3. **Canonical context** (`.meshkore/docs/`):

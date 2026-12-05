@@ -147,7 +147,7 @@ structured call into a derived `pref` row, key `on_event`: `{topic, match, do, m
 (`nucleo/events/route.py`, through `subscriptions.matches`) matches it IN CODE on the event's declared fields (`sender`, `platform`, `name`),
 never on words; `if` is a declared verdict asked of the event, never code; `may` is the mandate — what the stream
 worker may do without asking. The derived row lives only while its note does: removing the rule he said removes what
-it subscribed. A subscribed event goes to the stream's worker (`nucleo/events/stream.py`; `criteria.md` CRIT-T11).
+it subscribed. A subscribed event goes to the stream's worker (`nucleo/events/stream.py`; `criteria/` CRIT-T11).
 
 ## What he rules out
 

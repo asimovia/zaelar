@@ -1,37 +1,45 @@
-# _index.yaml — Zaelar knowledge-tree overlay (same shape as meshkore-main).
-# Overlay: nodes point at context/ invariants + the portable docs/ knowledge.
+# _index.yaml — the knowledge tree of the engine, and its loader: what every role reads and when.
+# `pinned` is read whole at the start of any session; `skeleton` is read as title + desc and opened by the area a
+# task touches; `on-demand` is opened only when the task needs it. A profile adds what changes for its role and
+# never fixes this order.
 version: 1
 nodes:
   - id: project
-    title: "Proyecto"
-    desc: "Qué es zaelar, para quién y qué NO es."
+    title: "Project"
+    desc: "What zaelar is, who it is for and what it is NOT."
     load: skeleton
   - id: project.principles
     parent: project
-    title: "El principio de todo"
-    desc: "Mecanismos, no reglas: el modelo decide, el motor acota la consecuencia. Los carriles son los widgets."
+    title: "Principles"
+    desc: "Mechanisms, not rules: the model decides, the engine bounds the consequence. Fix the class, never the case: the full rule against patches and its three tests."
     load: pinned
     src: context/principles.md
   - id: project.idea
     parent: project
-    title: "La idea"
-    desc: "Asistente personal de voz, con cerebro y memoria propios."
+    title: "The idea"
+    desc: "A personal voice assistant with its own brain and memory."
     load: pinned
     src: context/overview.md
   - id: project.product
     parent: project
-    title: "Producto"
-    desc: "Para quién, qué valor y anti-producto."
+    title: "Product"
+    desc: "For whom, what value, and the anti-product."
     load: pinned
     src: context/product.md
+  - id: project.method
+    parent: project
+    title: "Method"
+    desc: "The life of a change in ten one-line steps: class, criteria section, owner piece, test seen red, commit, pull request, review, merge, close."
+    load: pinned
+    src: context/method.md
   - id: architecture
-    title: "Arquitectura"
-    desc: "Voz+canvas, Colmena (nucleo/), cómputo atómico; capas independientes."
+    title: "Architecture"
+    desc: "Voice + canvas, Colmena (nucleo/), atomic compute; independent layers."
     load: skeleton
   - id: architecture.layers
     parent: architecture
-    title: "Las tres capas"
-    desc: "Superficie de voz, cerebro propio, agente atómico por widget."
+    title: "The three layers"
+    desc: "Voice surface, own brain, one atomic agent per widget."
     load: pinned
     src: context/architecture.md
   - id: architecture.data
@@ -48,52 +56,52 @@ nodes:
     src: docs/architecture/zaelar-a2a-network.md
   - id: architecture.full
     parent: architecture
-    title: "Arquitectura completa"
-    desc: "Modelo mental portable completo."
+    title: "The full architecture"
+    desc: "The complete portable mental model."
     load: on-demand
     src: docs/architecture/zaelar-architecture.md
   - id: stack
     title: "Stack"
-    desc: "Tecnología blindada: no cambia sin sign-off del operador."
+    desc: "Pinned technology: it does not change without the operator's sign-off."
     load: pinned
     src: context/stack.md
   - id: constraints
-    title: "Restricciones"
-    desc: "Reglas duras: lo que nunca se hace y lo que siempre se hace."
+    title: "Constraints"
+    desc: "Hard rules: what is never done and what is always done."
     load: pinned
     src: context/constraints.md
   - id: glossary
-    title: "Glosario"
-    desc: "Términos del dominio, uno por línea."
+    title: "Glossary"
+    desc: "Domain terms, one per line."
     load: pinned
     src: context/glossary.md
   - id: conventions
-    title: "Convenciones"
-    desc: "Código, cerebro, módulos, frontend/design-system."
+    title: "Conventions"
+    desc: "Code, brain, modules, frontend / design system."
     load: on-demand
     src: docs/conventions/zaelar-conventions.md
   - id: ops
-    title: "Operación"
-    desc: "Workflows: memoria, cambios, modelos, testing, observabilidad."
+    title: "Operations"
+    desc: "Workflows: memory, changes, models, testing, observability."
     load: skeleton
     src: docs/ops/zaelar-ops.md
   - id: criteria
-    title: "Criterios vigentes"
-    desc: "Lo que el motor obedece HOY: una línea por criterio con su nodo de test (§3.5 criteria/)."
-    load: pinned
-    src: docs/criteria.md
+    title: "Standing criteria"
+    desc: "What the engine obeys TODAY: one line per criterion with its test node, one file per section. Read the section of the area you touch (the table in CLAUDE.md maps area to section), never all of it."
+    load: skeleton
+    src: docs/criteria/README.md
   - id: decisions
-    title: "Decisiones (bitácora local)"
-    desc: "La razón de cada criterio; gitignored, ausente en un clon (§3.5 decisions/)."
+    title: "Decisions (local diary)"
+    desc: "The reason behind each criterion; gitignored, absent on a clone."
     load: on-demand
     src: docs/decisions.md
   - id: testing
-    title: "Cómo se prueba"
-    desc: "Mapa de tests por nodo, desarmes, gate local; nada corre en GitHub."
+    title: "How to test"
+    desc: "The testing playbook: the test map by node, disarms, the local gate; nothing runs on GitHub. What runs for a commit is in tests/README.md."
     load: on-demand
     src: docs/ops/zaelar-testing.md
   - id: team
-    title: "Equipo"
-    desc: "Perfiles de agente del motor (dev-main, testers…); el orquestador vive en el workspace privado."
+    title: "Team"
+    desc: "Agent profiles (local-only, gitignored: absent on a clone)."
     load: skeleton
     src: team/

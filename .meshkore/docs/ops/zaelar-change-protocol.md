@@ -45,7 +45,7 @@ every time, what closing a major change involves.
 - **Canonical context** (`.meshkore/docs/<category>/`): update ONLY if the change introduced decisions,
   criteria, settings or structural changes. Categories: architecture, product, ops, conventions, modules,
   security. A new module is declared in `cluster.yaml`.
-- **`.meshkore/docs/criteria.md`**: add a line only if a standing rule changed.
+- **`.meshkore/docs/criteria/`**: add a line only if a standing rule changed.
 - **Memory**: save anything non-obvious (symptom→cause→invariant) as `feedback`/`project` so the mistake is not
   repeated.
 
@@ -55,8 +55,7 @@ every time, what closing a major change involves.
 - End with the trailers required by `CLAUDE.md`.
 
 ### 6. Push
-- Follow the push policy in `CLAUDE.md` and `cluster.yaml`.
-- Remote: `origin` (github.com:asimovia/zaelar): `git push origin main --tags`.
+- Push the branch and open the pull request; who merges it: `CLAUDE.md` §«Limits».
 
 ---
 

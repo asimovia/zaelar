@@ -162,13 +162,8 @@ Concretely:
 
 ## Commits
 
-- Commit with a pathspec (`git commit -- <paths>`) after checking `git diff --cached --name-only` is empty — several
-  sessions share one checkout and one index. Push after every commit; never
-  `pull`/`merge`/`reset`/`checkout` to bring a remote version in.
-- AI-authored commits end with a `Co-Authored-By: Claude …` trailer (real practice; see the change protocol §5).
-- Never commit: `.env`, `config/settings.json`, `config/connectors.json`, `config/v2.json`, `.venv/`, `logs/`,
-  `memory/_data/` (the central memory DB — personal). `~/.hermes/memories/USER.md` (operator profile, if present)
-  is likewise never committed.
+The commit rules (pathspec, push, the trailer, what is never committed) live in `CLAUDE.md` §«Limits». Beyond that
+list: `~/.hermes/memories/USER.md` (an operator profile, if present) is never committed.
 
 ## Sensitive files
 

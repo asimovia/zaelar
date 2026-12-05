@@ -198,7 +198,7 @@ jobs fire once. A hosted engine woken by the server can run `A2A_POLL_SECS=0` (p
 the local viewer (◷) and by the operator console. Capture never switches off; adding a row, a field or a filter on one
 side only fails silently (empty), so every row below is declared ONCE — in `a2a/events.py::OPS` — and `_CAT`, the
 viewer catalogue (`GET /api/observability/catalog`) and the console read that table. A test asserts the table in this
-document equals `OPS` (like the test that keeps `criteria.md` and the test map aligned).
+document equals `OPS` (like the test that keeps `criteria/` and the test map aligned).
 
 **Shape.** One kind, **`a2a`**, family **`a2a`** (its own row in the viewer's catalogue, **on by default**: it is a
 user-facing surface, not plumbing). Every row carries: `op` (below) · `rel` · `cid` (the contact id, when linked) ·
