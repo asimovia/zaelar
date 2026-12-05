@@ -10,7 +10,7 @@ known.
 
 Disarms (each turns this red): settle it only when a reply names the agent → an order's reply leaves it owed and the
 next run carries it again; hand it to the model to say → the PRESENT block orders it; hand it twice → said twice;
-ask his name when it is known.
+ask his name when it is known; stamp it before the ledger took it → a refused hand-over is lost (#576 X1).
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ def install(request, monkeypatch):
     code = request.param
     store: dict = {"stt_language": code, "lang": code, "him": {}}
     sent: list = []
+    taken = {"answer": {"id": 1, "state": "shown", "channel": "screen", "duplicate": False}}
     monkeypatch.setattr("config.settings.get", lambda k, d=None: store.get(k, d))
     monkeypatch.setattr("config.settings.update", lambda patch: store.update(patch))
     monkeypatch.setattr(snapshot, "name", lambda: "W_Zed")
@@ -43,8 +44,11 @@ def install(request, monkeypatch):
 
     async def notify(title, text, **kw):
         sent.append((text, kw))
-        return {}
+        if isinstance(taken["answer"], Exception):
+            raise taken["answer"]
+        return dict(taken["answer"])
     monkeypatch.setattr(notices, "notify", notify)
+    store["_taken"] = taken
     return store, sent, code
 
 
@@ -126,3 +130,43 @@ def test_a_line_that_leaves_no_memory_still_owes_it(install):
     record.unfile(said)
     _pair(said, ORDER[code][1], ref="r1", channel="typed")
     assert len(sent) == 1 and _carried() == ""
+
+
+@pytest.mark.parametrize("refusal", [{"id": None, "state": "", "channel": "", "duplicate": False},
+                                     RuntimeError("w_ledger down")], ids=["not_taken", "raised"])
+def test_a_hand_over_the_ledger_did_not_take_is_not_stamped_and_stays_owed(install, refusal):
+    """The flags are stamped when the ledger ACCEPTS it, never before (#576 X1, the Advisor): a refused or failed
+    hand-over leaves it owed, and the next answered batch hands it again."""
+    store, sent, code = install
+    store["_taken"]["answer"] = refusal
+    _pair(*ORDER[code], ref="r1")
+    assert len(sent) == 1 and not store.get(presentation.FLAG) and not store.get(presentation.OFFER_FLAG)
+    store["_taken"]["answer"] = {"id": 2, "state": "shown", "channel": "screen", "duplicate": False}
+    _pair(*ORDER[code], ref="r2")
+    assert len(sent) == 2 and store[presentation.FLAG] is True
+
+
+def test_while_a_hand_over_is_in_flight_it_is_never_handed_twice(install):
+    """Not stamped until the ledger answers, so `_PENDING` is what keeps a second batch from handing it again."""
+    import asyncio
+    store, sent, code = install
+
+    async def go():
+        gate = asyncio.Event()
+        from nucleo.pulse import notices
+        real = notices.notify
+
+        async def slow(title, text, **kw):
+            await gate.wait()
+            return await real(title, text, **kw)
+        notices.notify = slow
+        try:
+            assert presentation.owe("W_Zed") is True
+            await asyncio.sleep(0)
+            assert presentation.owe("W_Zed") is False and not store.get(presentation.FLAG)
+            gate.set()
+            await asyncio.gather(*presentation._PENDING)
+        finally:
+            notices.notify = real
+    asyncio.run(go())
+    assert len(sent) == 1 and store[presentation.FLAG] is True

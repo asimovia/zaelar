@@ -62,32 +62,41 @@ def pending(name: str) -> str:
 
 def owe(name: str) -> bool:
     """The first answered batch: the presentation still owed goes ONCE to the ledger of owed lines, which says it right
-    after that reply and owns its delivery from then on. True when it was handed now; off a loop it waits for the next
-    answered batch."""
+    after that reply and owns its delivery from then on. True when it was handed now; off a loop, or while a hand-over
+    is still in flight (`_PENDING`: never twice), it waits for the next answered batch. The flags are stamped when the
+    ledger ACCEPTS it (`_hand`), never before: a hand-over that fails leaves it owed, and says so."""
     import asyncio
     words = pending(name)
-    if not words:
+    if not words or _PENDING:
         return False
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:                     # handed over off a loop (a sweep in a thread): the next batch owes it
         logger.debug("presentation: not handed off a loop")
         return False
-    try:
-        from config import settings
-        settings.update({FLAG: True, OFFER_FLAG: True})
-    except Exception as e:  # noqa: BLE001 — a flag that cannot persist would repeat it every turn: not handed
-        logger.warning(f"presentation: could not persist {FLAG}: {e!r}")
-        return False
-    import time
-
-    from nucleo.pulse import notices
-    _PENDING.add(task := loop.create_task(notices.notify(
-        "zaelar", words, key=f"presentation:{int(time.time() * 1000)}", kind="info",
-        asks_=False)))                   # his name is answered to the conversation, no ledger question
+    _PENDING.add(task := loop.create_task(_hand(words)))
     task.add_done_callback(_PENDING.discard)
     logger.info("presentation: the first-run presentation is owed to him, right after this reply")
     return True
+
+
+async def _hand(words: str) -> bool:
+    """Hand the presentation to the ledger and stamp it said once the ledger took it (a row, or said without one)."""
+    import time
+
+    from nucleo.pulse import notices
+    try:
+        got = await notices.notify("zaelar", words, key=f"presentation:{int(time.time() * 1000)}", kind="info",
+                                   asks_=False)   # his name is answered to the conversation, no ledger question
+        if not (got.get("id") or got.get("channel")):
+            logger.warning(f"presentation: the ledger did not take it ({got!r}) — still owed")
+            return False
+        from config import settings
+        settings.update({FLAG: True, OFFER_FLAG: True})
+        return True
+    except Exception as e:  # noqa: BLE001 — not taken or not stamped: still owed, the next batch hands it again
+        logger.warning(f"presentation: hand-over failed ({e!r}) — still owed")
+        return False
 
 
 _PENDING: set = set()                         # the hand-over in flight, kept alive until it ends
