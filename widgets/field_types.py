@@ -20,10 +20,11 @@ apart (`coerce` writes the declared one); a value the set does not hold is never
 contract refuses it, naming the field and its values (`unknown_value`), and the caller calls again with one. Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
 came first.
 
-A field declared `day` (H7) holds the day in HIS words («jueves», «tomorrow», «el 14 de octubre»), a date YYYY-MM-DD,
-or both. The words are the source of truth: `coerce` resolves them with the one day reader (`widgets/days.py`) and
-writes the date; a date that disagrees with the day his words name is never stored in silence — the contract refuses
-it (`day_mismatch`), naming both, and the caller calls again. Measured: «el jueves» stored as Wednesday.
+A field declared `day` (H7) holds a date with its weekday in a neutral CODE (`thu 2026-12-10`, the DAYS block's own
+form): the door reads no words. It CHECKS with the calendar that the code and the date are the same day — a date that
+is not the weekday he named is refused (`day_mismatch`, no spoken line: the caller calls again) — and hands the owner
+the date (`coerce` drops the code). Anything else (a bare date, his words) goes to the owner as it came: resolving a
+day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueves» stored as Wednesday.
 """
 from __future__ import annotations
 
@@ -111,29 +112,33 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
     return None
 
 
-_ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
-_HM = re.compile(r"\b(\d{1,2}:\d{2})\b")
+#: The weekday codes a day field carries, Monday first (`date.weekday()`): a format, like the date beside it.
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_CODED = re.compile(r"^\s*(mon|tue|wed|thu|fri|sat|sun)\s+(\d{4}-\d{2}-\d{2})(\s+\d{1,2}:\d{2})?\s*$", re.I)
 
 
-def read_day(value) -> tuple[str, str, str]:
-    """`(date given, date his words name, HH:MM)` of a day field's value; "" for what it does not hold."""
-    from widgets import days
-    text = str(value or "")
-    given = (_ISO.search(text) or [None, ""])[1]
-    hm = (_HM.search(_ISO.sub(" ", text)) or [None, ""])[1]
-    words = _HM.sub(" ", _ISO.sub(" ", text)).strip()
-    return given, (days._read_date(words, hm.zfill(5) if hm else "") if words else ""), hm
+def coded_day(value) -> tuple[str, str, str] | None:
+    """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise."""
+    m = _CODED.match(str(value or "")) if isinstance(value, str) else None
+    return (m.group(1).lower(), m.group(2), m.group(3) or "") if m else None
 
 
-def day_mismatch(wid: str, action: str, payload) -> tuple[str, str, str] | None:
-    """`(field, his words' date, date given)` for the first day field whose date disagrees with his words; else None."""
+def _weekday_of(iso: str) -> str:
+    """The weekday code of a `YYYY-MM-DD`, or "" when it names no day (a 31st of June is no day, never an error)."""
+    import calendar
+    y, m, d = (int(p) for p in iso.split("-"))
+    real = 1 <= y and 1 <= m <= 12 and 1 <= d <= calendar.monthrange(y, m)[1]
+    return WEEKDAYS[calendar.weekday(y, m, d)] if real else ""
+
+
+def day_mismatch(wid: str, action: str, payload) -> tuple[str, str, str, str] | None:
+    """`(field, weekday code, date, that date's weekday)` for the first day field whose code is not its date's weekday
+    (or whose date is no day); None otherwise. The calendar decides; no word is read."""
     if not isinstance(payload, dict):
         return None
     for key, kind in declared(wid, action).items():
-        if kind == DAY and isinstance(payload.get(key), str):
-            given, named, _hm = read_day(payload[key])
-            if given and named and given != named:
-                return key, named, given
+        if kind == DAY and (got := coded_day(payload.get(key))) and got[0] != _weekday_of(got[1]):
+            return key, got[0], got[1], _weekday_of(got[1]) or "no day"
     return None
 
 
@@ -160,10 +165,10 @@ def coerce(wid: str, action: str, payload):
             continue
         if out[key] is None or (isinstance(out[key], str) and not out[key].strip()):
             out.pop(key)                       # null / empty: absent — the handler's own default, as when omitted
-        elif kind == DAY:                      # his words resolved to their date; a disagreement left for the contract
-            given, named, hm = read_day(out[key])
-            if not (given and named and given != named) and (given or named):
-                out[key] = (given or named) + (f" {hm.zfill(5)}" if hm else "")
+        elif kind == DAY:                      # the coded form that agrees: its date (and hour) for the owner
+            got = coded_day(out[key])
+            if got and got[0] == _weekday_of(got[1]):
+                out[key] = got[1] + (f" {got[2].strip().zfill(5)}" if got[2] else "")
         elif isinstance(kind, list):           # the declared value written as declared; an unknown one left as it came
             out[key] = value_of(kind, out[key]) or out[key]
         else:
