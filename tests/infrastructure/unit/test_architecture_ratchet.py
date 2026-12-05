@@ -2098,3 +2098,9 @@ _TOTAL_MAX += 347    # measured
 # collection (`widgets/acceptance.py`, `rows.declared` / `_rows`); `check/accept.py` checks each one with evidence.
 _PACKAGE_CEILINGS["widgets"] += 228
 _TOTAL_MAX += 228    # measured
+# same mechanism, the way in: a draft becomes a widget only through `widgets/install.py` (it runs the check itself,
+# compares the base revision, keeps the previous copy, switches with one rename), reached by a worker as the act
+# `widget_build` (`cli/worker_api_widget.py`) and the verbs `draft|check|install` of `cli.widget` (`cli/widget_build.py`).
+_PACKAGE_CEILINGS["widgets"] += 154
+_PACKAGE_CEILINGS["nucleo/cli"] += 84
+_TOTAL_MAX += 238    # measured

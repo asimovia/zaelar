@@ -1383,6 +1383,8 @@
   "nucleo/chat_refs.py": "u_chat",
   "nucleo/cli/worker_api_answer.py": "w_bridge",
   "nucleo/cli/worker_api_schedule.py": "w_bridge",
+  "nucleo/cli/worker_api_widget.py": "w_bridge",
+  "nucleo/cli/widget_build.py": "w_bridge",
   "nucleo/network_rows_gate.py": "s_mesh",
   "nucleo/process_view.py": "t_row",
   "nucleo/reset.py": "st_state",
