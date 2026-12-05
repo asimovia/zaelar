@@ -2282,3 +2282,8 @@ _TOTAL_MAX += 26   # measured
 # 2026-12-05 INI-083 R1 (the Advisor on #566) — a look-now question ends with a code: two codes join `verdict.REASONS`
 # (`turn_ended`, `never_sounded`), and `notice_ask.close_quietly` takes `why=` and `said=`, never text.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2
+
+# INI-083 H7 (the Advisor on #571) — a field declared `day` carries the weekday code with its date; the door checks with
+# the calendar that they agree (`field_types.day_mismatch`) and refuses silently otherwise (`contract.DAY_MISMATCH`);
+# the DAYS block gives each day's code (node 4.742).
+_TOTAL_MAX += 31   # measured

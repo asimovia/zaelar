@@ -78,8 +78,8 @@ SLOTS_UNFILLED = "slots_unfilled"
 #: The call names something its act does not declare (`undeclared`): a VALUE outside a field's declared set (`types`,
 #: `field_types.value_of`), or a FIELD it neither declares nor folds (V2-950 S0) — refused, named, never read as the
 #: default in silence. Which acts each rule reads is data:
-VALUE_UNKNOWN, FIELD_UNKNOWN = "value_unknown", "field_unknown"
-UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", FIELD_UNKNOWN: "irreversible"}   # irreversible: removes, leaves, fans out
+VALUE_UNKNOWN, FIELD_UNKNOWN, DAY_MISMATCH = "value_unknown", "field_unknown", "day_mismatch"
+UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", DAY_MISMATCH: "every act", FIELD_UNKNOWN: "irreversible"}   # irreversible: removes, leaves, fans out
 #: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation.
 _ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by"})
 
@@ -384,6 +384,10 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
     if (bad := field_types.unknown_value(widget_id, action, payload)):
         error, (field, values) = VALUE_UNKNOWN, bad
         detail = f"`{field}` takes one of {{{', '.join(values)}}}; «{pl.get(field)}» is none of them"
+    elif (off := field_types.day_mismatch(widget_id, action, payload)):
+        (field, code, date, real), values, error = off, [], DAY_MISMATCH
+        detail = (f"`{field}` «{pl.get(field)}»: {date} is a {real}, not a {code} — take the day he said from DAYS "
+                  f"(weekday code and date) and call again; say nothing to him about it")
     elif spec and extra and {"every act": True, "irreversible": irreversible}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN], False):
         error, field, values = FIELD_UNKNOWN, extra[0], []
         detail = f"it takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor a synonym of one"
@@ -391,7 +395,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
         return None
     return {"ok": False, "error": error, "field": field, **({"values": list(values)} if values else {}),
             "widget": widget_id, "action": action,
-            "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field),
+            **({} if error == DAY_MISMATCH else {     # a day to correct: the caller calls again, nothing is said
+                "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field)}),
             "detail": f"`{action}` on `{widget_id}`: {detail} — call again with what it declares. Nothing was done."}
 
 
@@ -413,7 +418,7 @@ def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
     act = str(action or "").strip()
     try:
         spec = _spec_strict(wid, act)
-        if (unknown := undeclared(wid, act, spec, payload)) is not None and unknown["error"] == VALUE_UNKNOWN:
+        if (unknown := undeclared(wid, act, spec, payload)) is not None and unknown["error"] in (VALUE_UNKNOWN, DAY_MISMATCH):
             return unknown                       # a value outside its set: first; a field, once the selector rule passed
         if not spec or not is_destructive(spec, act):
             return unknown
