@@ -156,10 +156,12 @@ DAYS_AHEAD = 7
 
 
 def _days() -> str:
-    """The next days by weekday and date: a named day («on Wednesday») is a lookup, never arithmetic."""
+    """Today and the next days by weekday and date: a named day («on Wednesday») is a lookup, never arithmetic. It
+    starts TODAY (H7): a list that began tomorrow left today's weekday to be read as next week's."""
     import time
     now = time.time()
-    return "; ".join(time.strftime("%A %Y-%m-%d", time.localtime(now + i * 86400)) for i in range(1, DAYS_AHEAD + 1))
+    return "; ".join(("today " if i == 0 else "") + time.strftime("%A %Y-%m-%d", time.localtime(now + i * 86400))
+                     for i in range(0, DAYS_AHEAD + 1))
 
 
 def _open() -> str:

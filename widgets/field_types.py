@@ -19,8 +19,15 @@ nothing else — no list of other words for them, which would only grow. Case, s
 apart (`coerce` writes the declared one); a value the set does not hold is never read as the default in silence — the
 contract refuses it, naming the field and its values (`unknown_value`), and the caller calls again with one. Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
 came first.
+
+A field declared `day` (H7) holds the day in HIS words («jueves», «tomorrow», «el 14 de octubre»), a date YYYY-MM-DD,
+or both. The words are the source of truth: `coerce` resolves them with the one day reader (`widgets/days.py`) and
+writes the date; a date that disagrees with the day his words name is never stored in silence — the contract refuses
+it (`day_mismatch`), naming both, and the caller calls again. Measured: «el jueves» stored as Wednesday.
 """
 from __future__ import annotations
+
+import re
 
 from loguru import logger
 
@@ -38,7 +45,7 @@ def declared(wid: str, action: str) -> dict:
 
 #: The kinds a manifest's `types` may declare. `bool` is converted at the widget door (`coerce`); `list` is read only
 #: (`filled`) — the card turns its items into what it needs.
-BOOL, LIST = "bool", "list"
+BOOL, LIST, DAY = "bool", "list", "day"
 
 
 def filled(wid: str, action: str, key: str, value) -> bool:
@@ -104,6 +111,32 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
     return None
 
 
+_ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
+_HM = re.compile(r"\b(\d{1,2}:\d{2})\b")
+
+
+def read_day(value) -> tuple[str, str, str]:
+    """`(date given, date his words name, HH:MM)` of a day field's value; "" for what it does not hold."""
+    from widgets import days
+    text = str(value or "")
+    given = (_ISO.search(text) or [None, ""])[1]
+    hm = (_HM.search(_ISO.sub(" ", text)) or [None, ""])[1]
+    words = _HM.sub(" ", _ISO.sub(" ", text)).strip()
+    return given, (days._read_date(words, hm.zfill(5) if hm else "") if words else ""), hm
+
+
+def day_mismatch(wid: str, action: str, payload) -> tuple[str, str, str] | None:
+    """`(field, his words' date, date given)` for the first day field whose date disagrees with his words; else None."""
+    if not isinstance(payload, dict):
+        return None
+    for key, kind in declared(wid, action).items():
+        if kind == DAY and isinstance(payload.get(key), str):
+            given, named, _hm = read_day(payload[key])
+            if given and named and given != named:
+                return key, named, given
+    return None
+
+
 def as_bool(value):
     """The boolean a value means, or the value itself when it means none."""
     if isinstance(value, bool):
@@ -123,10 +156,14 @@ def coerce(wid: str, action: str, payload):
         return payload
     out = dict(payload)
     for key, kind in types.items():
-        if key not in out or not (kind == BOOL or isinstance(kind, list)):
+        if key not in out or not (kind in (BOOL, DAY) or isinstance(kind, list)):
             continue
         if out[key] is None or (isinstance(out[key], str) and not out[key].strip()):
             out.pop(key)                       # null / empty: absent — the handler's own default, as when omitted
+        elif kind == DAY:                      # his words resolved to their date; a disagreement left for the contract
+            given, named, hm = read_day(out[key])
+            if not (given and named and given != named) and (given or named):
+                out[key] = (given or named) + (f" {hm.zfill(5)}" if hm else "")
         elif isinstance(kind, list):           # the declared value written as declared; an unknown one left as it came
             out[key] = value_of(kind, out[key]) or out[key]
         else:
