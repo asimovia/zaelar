@@ -92,7 +92,9 @@ def declared(widget_id: str) -> dict:
         # undeclared collection — the sheet declared none, and nothing read through the instance id).
         base = str(widget_id or "").split("::", 1)[0].strip().lower()
         cols = (runtime.get(base) or {}).get("collections")
-        return cols if isinstance(cols, dict) else {}
+        cols = cols if isinstance(cols, dict) else {}
+        from . import acceptance                       # its criteria are a collection it carries, undeclared
+        return {**cols, acceptance.COLLECTION: acceptance.SPEC} if acceptance.carried_by(base) else cols
     except Exception:  # noqa: BLE001
         return {}
 
@@ -187,6 +189,9 @@ def _rows(widget_id: str, collection: str) -> list[dict]:
     try:
         coll = str(collection or "").strip()
         cspec = spec(widget_id, coll)
+        from . import acceptance
+        if coll == acceptance.COLLECTION and cspec is acceptance.SPEC:
+            return acceptance.rows(widget_id)          # read from the widget's folder: it travels with the code
         if str(cspec.get("from") or "") == "view":
             # V2-776 L2 — a collection the widget DERIVES (what it sent, its headings, a series' occurrences)
             # is read from its view, never from the store: the store holds rows, the view holds facts.

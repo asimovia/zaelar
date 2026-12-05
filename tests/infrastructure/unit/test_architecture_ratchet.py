@@ -2094,3 +2094,7 @@ _TOTAL_MAX += 450    # measured
 # two page measurements moved in from the browser suites, which now import them (`check/paint_js.py`).
 _PACKAGE_CEILINGS["widgets"] += 347
 _TOTAL_MAX += 347    # measured
+# same mechanism, level 4: a widget's acceptance criteria travel in its folder and are read as its `acceptance`
+# collection (`widgets/acceptance.py`, `rows.declared` / `_rows`); `check/accept.py` checks each one with evidence.
+_PACKAGE_CEILINGS["widgets"] += 228
+_TOTAL_MAX += 228    # measured

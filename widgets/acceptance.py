@@ -1,0 +1,84 @@
+"""widgets/acceptance.py — a widget's ACCEPTANCE CRITERIA: what it was asked to do, each with the check that
+proves it, kept in the widget's own folder as `acceptance.json` so they travel with it and are the regression
+of its next change.
+
+    {"criteria": [{"criterion": "<an observable sentence>", "check": {…},
+                   "status": "met" | "unmet" | "unchecked", "evidence": "…", "date": "2026-12-04"}]}
+
+A check is one of (`widgets/check/accept.py` runs them):
+
+    {"field": "city", "is": "Soria"}                        a value of `view_data()` — `is` / `has` / `expect`,
+                                                             the scalar clause of `nucleo/circuit/verify.py`
+    {"action": "set_city", "payload": {…}, "field": …}      …after one declared action (no `field`: it answered ok)
+    {"offline": true, "field": "temp", "expect": "present"}  …with the network closed
+    {"painted": "Soria"}                                     a text on the painted card, at every size
+    {"state": "shown", "is": "3"}                            a field of the state it said it painted
+
+`painted` and `state` may follow an `action` too. The file is read as a COLLECTION of the widget, `acceptance`
+(`widgets/rows.py`), read-only: the task's end state is «every row met», in the grammar that already exists.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+from widgets import paths
+
+FILE = "acceptance.json"
+COLLECTION = "acceptance"
+MET = "met"
+UNMET = "unmet"
+UNCHECKED = "unchecked"
+
+
+def _spec() -> dict:
+    return {"id": "criterion", "label": "criterion", "ops": ["list"], "fields": ["criterion", "status", "evidence", "date"]}
+
+
+#: What `rows.declared` answers for the collection: its rows are read, never written through the data door.
+SPEC = _spec()
+
+
+def read(folder: str) -> list[dict]:
+    """The criteria of the widget in `folder`, [] when it carries none. Raises when the file cannot be read."""
+    p = os.path.join(folder or "", FILE)
+    if not os.path.isfile(p):
+        return []
+    got = json.load(open(p, encoding="utf-8")).get("criteria")
+    return [c for c in got if isinstance(c, dict)] if isinstance(got, list) else []
+
+
+def _folder(widget_id: str) -> str:
+    return paths.dir_for(str(widget_id or "").split("::", 1)[0].strip().lower()) or ""
+
+
+def carried_by(widget_id: str) -> bool:
+    folder = _folder(widget_id)
+    return bool(folder) and os.path.isfile(os.path.join(folder, FILE))
+
+
+def rows(widget_id: str) -> list[dict]:
+    """The installed widget's criteria as rows: criterion, status, evidence, date."""
+    return [{k: c.get(k) for k in SPEC["fields"]} for c in read(_folder(widget_id))]
+
+
+def problem(folder: str) -> str | None:
+    """What is wrong with the folder's criteria as WRITTEN, or None: each is a sentence with a check."""
+    try:
+        criteria = read(folder)
+    except Exception as e:  # noqa: BLE001
+        return f"{FILE} unreadable: {e}"
+    for n, c in enumerate(criteria, 1):
+        check = c.get("check")
+        if not str(c.get("criterion") or "").strip():
+            return f"{FILE}: criterion {n} has no sentence"
+        if not isinstance(check, dict) or not any(k in check for k in ("field", "action", "painted", "state")):
+            return f"{FILE}: criterion {n} («{str(c['criterion'])[:60]}») has no check that can be run"
+    return None
+
+
+def done_when(widget_id: str) -> dict:
+    """The end state of building `widget_id`: it carries criteria, and none of them is anything but met."""
+    wid = str(widget_id or "").strip().lower()
+    return {"all": [{"widget": wid, "collection": COLLECTION, "count": {"min": 1}},
+                    {"widget": wid, "collection": COLLECTION, "where": {"status!": MET}, "expect": "absent"}]}

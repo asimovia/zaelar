@@ -1937,6 +1937,7 @@ DOMAINS: list[dict] = [
             # it runs, it runs in a child process over a temporary data container.
             "tests/browser/unit/widgets/test_the_widget_check_reads_before_it_runs.py",
             "tests/browser/unit/widgets/test_the_widget_check_paints_any_folder_at_three_sizes.py",
+            "tests/browser/unit/widgets/test_a_widgets_acceptance_criteria_travel_with_it.py",
             "tests/browser/unit/widgets/test_restore_returns_the_newest_shipped_version.py",
             "tests/browser/unit/widgets/test_a_list_item_can_be_named_by_its_position.py"]},
         {"id": "4.2", "title": "Navegador (browser)", "ch": UNIT, "paths": [

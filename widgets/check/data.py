@@ -36,14 +36,15 @@ def _drives_a_connector(folder: str, wid: str) -> bool:
     return wid in validator._STDLIB_EXEMPT or (man.get("kind") or "passive") == "backed"
 
 
-def measure(folder: str, wid: str, actions: bool) -> tuple[dict, str]:
+def measure(folder: str, wid: str, actions: bool = False, criteria: bool = False) -> tuple[dict, str]:
     """(what the child measured, why it could not) — one of the two is empty."""
     with tempfile.TemporaryDirectory(prefix="widget-check-") as tmp:
         copy = os.path.join(tmp, "widgets", wid)
         shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("__pycache__", ".*"))
         open(os.path.join(copy, "__init__.py"), "a").close()      # the import shadow needs a regular package
         result = os.path.join(tmp, "result.json")
-        cmd = [sys.executable, "-m", "widgets.check.child", wid, result] + (["--actions"] if actions else [])
+        flags = (["--actions"] if actions else []) + (["--criteria"] if criteria else [])
+        cmd = [sys.executable, "-m", "widgets.check.child", wid, result] + flags
         try:
             r = subprocess.run(cmd, cwd=_ENGINE, env=_env(tmp), capture_output=True, text=True,
                                timeout=budgets.CHILD_SECONDS)

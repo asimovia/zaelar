@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 
-from widgets import paths, screen_policy, validator
+from widgets import acceptance, paths, screen_policy, validator
 from widgets.check import budgets, level
 
 
@@ -29,7 +29,7 @@ def _screens(folder: str) -> str | None:
 
 
 def run(folder: str, wid: str, seen: dict) -> dict:
-    bad = validator.static_problem(folder, wid) or _screens(folder)
+    bad = validator.static_problem(folder, wid) or _screens(folder) or acceptance.problem(folder)
     files, size = code_size(folder)
     problems = [bad] if bad else []
     if not paths.is_repo_source(folder):

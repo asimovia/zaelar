@@ -169,7 +169,9 @@ async def _one(browser, folder: str, wid: str, view: dict, size: tuple, shots: s
         shot = os.path.join(shots, f"{wid}-{name}.png")
         await page.screenshot(path=shot)
         said = await page.evaluate("() => window.__said || []")
-        return _judge(name, threw, errors, box, texts), {"size": [w, h], "shot": shot, "state": said[-1] if said else None}
+        text = await page.evaluate("() => document.getElementById('host').innerText")
+        return _judge(name, threw, errors, box, texts), {"size": [w, h], "shot": shot, "text": text,
+                                                         "state": said[-1] if said else None}
     finally:
         await ctx.close()
 
@@ -223,9 +225,11 @@ def shots_dir(wid: str) -> str:
 
 
 def run(folder: str, wid: str, seen: dict) -> dict:
-    shots = seen.get("shots") or shots_dir(wid)
+    shots = seen["shots"] = seen.get("shots") or shots_dir(wid)
     try:
         problems, evidence = paint(folder, wid, seen.get("view") or {}, shots)
     except NoBrowser as e:
+        seen["no_browser"] = str(e)
         return level(3, "paint", unchecked=[str(e)])
+    seen["painted"] = {name: {"text": got.pop("text"), "state": got["state"]} for name, got in evidence.items()}
     return level(3, "paint", problems, evidence=evidence)
