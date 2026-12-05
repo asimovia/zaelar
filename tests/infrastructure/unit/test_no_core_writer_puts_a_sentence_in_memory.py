@@ -4,10 +4,12 @@ The memory is in his language. A frame the core writes around a pill («El encar
 CREATED on …») is one language's sentence in every pill, whatever he speaks; a pill is built from fields (his words,
 a result, an id, a day) and one-word markers a reader takes as they are (`[task:<id>]`, `[created]`).
 
-The check needs no word list: in the text argument of every memory write (`memory.write`, `write_now`, and any
-module function that hands its first parameter to one), each LITERAL chunk — the text between the placeholders,
-module constants included — holds at most one word. A sentence has more. A sentence built first in a local variable is followed. What it
-cannot see: text built in another function and passed in, or text that comes from data (his, or a widget's own).
+The check needs no word list: in the text argument of every memory write (`write` / `write_now` reached through
+whatever name the module imports `memory.api` as, and any module function that hands its first parameter to one), the
+LITERAL text — every piece outside the placeholders, module constants, local variables and one level of a same-module
+function's `return` included, taken WHOLE so a phrase split across fields is seen — holds at most one word once its
+`[…]` markers are set aside. A sentence has more. What it cannot see: text built deeper than one call, in another
+module, or that comes from data (his, or a widget's own).
 """
 from __future__ import annotations
 
@@ -18,7 +20,6 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 DIRS = ("nucleo", "widgets", "voice", "conversation", "server", "connectors", "memory", "search", "rules", "bus")
 WRITERS = {"write", "write_now"}
-HOLDERS = {"memory", "_memory", "memapi", "mem", "_mem"}
 #: A word: two characters or more, starting with a letter; a code (`work_discarded`) is one. `%Y-%m` is a format.
 _WORD = re.compile(r"[^\W\d_]\w+")
 
@@ -47,48 +48,94 @@ def _assigned(fn) -> dict[str, list]:
     return out
 
 
-def _chunks(node, consts: dict, seen: frozenset = frozenset()) -> list[str]:
-    """The literal pieces of a text expression (`consts`: module constants and the function's local names)."""
+#: a placeholder: what a field puts there is data, never the frame
+_HOLE = "\x00"
+#: how many alternative texts one expression may expand to before the rest are dropped
+_ALTS = 64
+_MARKER = re.compile(r"\[[^\]]*\]")
+
+
+def _cat(parts: list[list[str]]) -> list[str]:
+    out = [""]
+    for alts in parts:
+        out = [x + y for x in out for y in alts][:_ALTS]
+    return out
+
+
+def _texts(node, names: dict, funcs: dict, seen: frozenset = frozenset(), depth: int = 0) -> list[str]:
+    """The texts an expression can make, each with its placeholders as `_HOLE` (`names`: module constants and the
+    function's local names; `funcs`: the module's functions, followed one level through their `return`)."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return [node.value]
     if isinstance(node, ast.JoinedStr):
-        return [v.value for v in node.values if isinstance(v, ast.Constant) and isinstance(v.value, str)] + \
-            [c for v in node.values if isinstance(v, ast.FormattedValue) for c in _chunks(v.value, consts, seen)]
-    if isinstance(node, ast.Name) and node.id in consts and node.id not in seen:
-        vals = consts[node.id] if isinstance(consts[node.id], list) else [consts[node.id]]
-        return [c for v in vals for c in ([v] if isinstance(v, str) else _chunks(v, consts, seen | {node.id}))]
+        return _cat([[v.value] if isinstance(v, ast.Constant) else _texts(v.value, names, funcs, seen, depth)
+                     for v in node.values])
+    if isinstance(node, ast.Name) and node.id in names and node.id not in seen:
+        vals = names[node.id] if isinstance(names[node.id], list) else [names[node.id]]
+        return _cat([[v] if isinstance(v, str) else _texts(v, names, funcs, seen | {node.id}, depth) for v in vals])
     if isinstance(node, ast.BinOp):
-        return _chunks(node.left, consts, seen) + _chunks(node.right, consts, seen)
+        return _cat([_texts(node.left, names, funcs, seen, depth), _texts(node.right, names, funcs, seen, depth)])
     if isinstance(node, ast.IfExp):
-        return _chunks(node.body, consts, seen) + _chunks(node.orelse, consts, seen)
-    return []
+        return (_texts(node.body, names, funcs, seen, depth) + _texts(node.orelse, names, funcs, seen, depth))[:_ALTS]
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in funcs and depth == 0):
+        fn = funcs[node.func.id]
+        inner = {**{k: v for k, v in names.items() if not isinstance(v, list)}, **_assigned(fn)}
+        rets = [r.value for r in ast.walk(fn) if isinstance(r, ast.Return) and r.value is not None]
+        return [t for r in rets for t in _texts(r, inner, funcs, seen, depth + 1)][:_ALTS] or [_HOLE]
+    return [_HOLE]
 
 
-def _is_writer(call: ast.Call, local: set[str]) -> bool:
-    f = call.func
-    if isinstance(f, ast.Attribute) and f.attr in WRITERS and isinstance(f.value, ast.Name) and f.value.id in HOLDERS:
+def _words(text: str) -> list[str]:
+    return _WORD.findall(_MARKER.sub(" ", text.replace(_HOLE, " ")))
+
+
+def _holders(tree: ast.Module) -> tuple[set[str], set[str]]:
+    """The names this module reaches the memory's writer by: what it imports `memory.api` as (`from memory import api
+    as X`, `import memory.api as X`), and the writers it imports by name (`from memory.api import write as W`)."""
+    holders, direct = set(), set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module == "memory":
+            holders |= {a.asname or a.name for a in n.names if a.name == "api"}
+        elif isinstance(n, ast.ImportFrom) and n.module == "memory.api":
+            direct |= {a.asname or a.name for a in n.names if a.name in WRITERS}
+        elif isinstance(n, ast.Import):
+            holders |= {a.asname for a in n.names if a.name == "memory.api" and a.asname}
+            holders |= {"memory.api" for a in n.names if a.name in ("memory", "memory.api") and not a.asname}
+    return holders, direct
+
+
+def _dotted(node) -> str:
+    return node.id if isinstance(node, ast.Name) else (f"{_dotted(node.value)}.{node.attr}"
+                                                       if isinstance(node, ast.Attribute) else "")
+
+
+def _is_writer(call: ast.Call, local: set[str], reach: tuple[set[str], set[str]]) -> bool:
+    f, (holders, direct) = call.func, reach
+    if isinstance(f, ast.Attribute) and f.attr in WRITERS and _dotted(f.value) in holders:
         return True
-    return isinstance(f, ast.Name) and f.id in local
+    return isinstance(f, ast.Name) and (f.id in local or f.id in direct)
 
 
-def _wrappers(tree: ast.Module) -> set[str]:
+def _wrappers(tree: ast.Module, reach) -> set[str]:
     """Module functions that hand their first parameter, as it is, to a memory write."""
     out = set()
     for fn in ast.walk(tree):
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and fn.args.args:
             first = fn.args.args[0].arg
-            if any(isinstance(c, ast.Call) and _is_writer(c, set()) and c.args and isinstance(c.args[0], ast.Name)
-                   and c.args[0].id == first for c in ast.walk(fn)):
+            if any(isinstance(c, ast.Call) and _is_writer(c, set(), reach) and c.args
+                   and isinstance(c.args[0], ast.Name) and c.args[0].id == first for c in ast.walk(fn)):
                 out.add(fn.name)
     return out
 
 
 def sentences(source: str) -> list[str]:
-    """One entry per memory write in this source whose text has a literal chunk of more than one word."""
+    """One entry per memory write in this source whose text holds more than one literal word."""
     tree = ast.parse(source)
-    consts, local = _consts(tree), _wrappers(tree)
-    found = []
+    reach = _holders(tree)
+    consts, local = _consts(tree), _wrappers(tree, reach)
     scopes = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    funcs = {f.name: f for f in tree.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    found = []
     for scope in scopes + [tree]:
         names = {**consts, **(_assigned(scope) if scope is not tree else {})}
         body = scope.body if scope is tree else [scope]
@@ -101,10 +148,10 @@ def sentences(source: str) -> list[str]:
                       ast.AsyncFunctionDef)) for c in ast.walk(f)}
             calls = [c for c in calls if id(c) not in nested]
         for call in calls:
-            if _is_writer(call, local) and call.args:
-                bad = [c.strip() for c in _chunks(call.args[0], names) if len(_WORD.findall(c)) > 1]
+            if _is_writer(call, local, reach) and call.args:
+                bad = [t for t in _texts(call.args[0], names, funcs) if len(_words(t)) > 1]
                 if bad:
-                    found.append(" … ".join(bad))
+                    found.append(" … ".join(" ".join(_words(t)) for t in bad[:2]))
     return found
 
 
@@ -132,24 +179,38 @@ def test_no_core_writer_puts_a_sentence_in_memory():
 
 
 def test_the_check_sees_a_sentence_and_lets_fields_and_markers_through():
-    """Negative control: a frame of words, through a constant and through a wrapper, is seen; fields are not."""
+    """Negative control: a frame of words is seen through a constant, a wrapper, a local variable, any name `memory.api`
+    is imported as, a same-module function's `return`, and split across fields; fields and markers are not."""
     bad = '''
+from memory import api as _api
+from memory.api import write as _put
 DONE = "the list is gone now"
 def _w(text, k=1):
-    memory.write(text, kind="x")
-def f(uid, name, when):
-    _memory.write(f"[task:{uid}] El encargo «{name}» terminó el {when}.")
-    memory.write(f"{name}: {DONE}")
+    _api.write(text, kind="x")
+def _pill(name, when):
+    return f"Widget {name} was created on {when}"
+def f(uid, name, when, verb):
+    _api.write(f"[task:{uid}] El encargo «{name}» terminó el {when}.")
+    _api.write(f"{name}: {DONE}")
     _w(f"Widget '{name}' was CREATED on {when}")
     line = f"[task:{uid}] {name}."
     line += f" Lo pidió así: «{when}»."
-    _memory.write(line)
+    _api.write(line)
+    _put(f"{name} {verb} {when}" + " was here")
+    _api.write(_pill(name, when))
+    _api.write(f"{name} was {verb} on {when}")
 '''
-    assert len(sentences(bad)) == 4
+    assert len(sentences(bad)) == 7, sentences(bad)
     good = '''
-def f(uid, name, when, said):
-    _memory.write(f"[task:{uid}] {when} · {name} — {said}")
-    memory.write(f"[widget:{uid}] [created] {when} · {name}")
-    memory.write(f"zaelar: {said}")
+from memory import api as _api
+def _pill(wid, event, when):
+    return f"[widget:{wid}] [{event}] {when}"
+def f(uid, name, when, said, ok):
+    _api.write(f"[task:{uid}] {when} · {name} — {said}")
+    _api.write(f"[widget:{uid}] [created] {when} · {name}")
+    _api.write(f"zaelar: {said}")
+    _api.write(_pill(uid, "created", when))
+    _api.write(f"[{'done' if ok else 'failed'}] {name}")
+    other.write(f"this is not his memory at all")
 '''
     assert sentences(good) == []
