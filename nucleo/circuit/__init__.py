@@ -595,7 +595,8 @@ def _close(rec, relay_cap: int) -> str:
         verdict, missing = "unverifiable", ""
     # V2-840 H2 — the brief's own target is part of the end state: a model judged the shortfall NOT enough.
     gap = _breadth.another_round(rec) if verdict in ("met", "unverifiable", "undeclared") and not parked else ""
-    if gap and _left(rec, tries):
+    from nucleo.workers.relay import tries_left     # the row's ONE count of relaunches against the ONE cap
+    if gap and tries_left(rec, tries):
         verdict, missing = "unmet", gap
     elif verdict in ("met", "unverifiable", "undeclared"):
         gap = ""
@@ -607,8 +608,7 @@ def _close(rec, relay_cap: int) -> str:
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back
     if verdict == "unmet":
-        budget = retries()
-        if _left(rec, tries):
+        if tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
             rec.goal_retried = True
             try:
@@ -625,7 +625,7 @@ def _close(rec, relay_cap: int) -> str:
                 if entry is not None:
                     entry["tries"] = tries + 1
                     _spec.persist(entry["task_id"], entry)
-                logger.warning(f"worker[{rec.task_id}]: objetivo SIN cumplir → relanzada ({tries + 1}/{budget}) · {missing}")
+                logger.warning(f"worker[{rec.task_id}]: objetivo SIN cumplir → relanzada ({tries + 1}/{retries()}) · {missing}")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"worker[{rec.task_id}]: no pude relanzar por objetivo: {e}")
                 rec.ok = False
@@ -658,12 +658,6 @@ def _close(rec, relay_cap: int) -> str:
 
 
 RETRY_QUESTION = "¿Lo intento otra vez, con alguna pista tuya?"
-
-
-def _left(rec, tries: int) -> bool:
-    """May this ending be relaunched? The row's ONE count against the ONE cap (`workers/relay.tries_left`)."""
-    from nucleo.workers.relay import tries_left
-    return tries_left(rec, tries)
 
 
 def _send_stays(rec) -> dict:
