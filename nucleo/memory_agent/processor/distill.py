@@ -265,7 +265,7 @@ def _pill(a: dict) -> dict | None:
 
 
 def _person(raw) -> dict | None:
-    """V2-854 F3: the person a pill names, `{name, relation}` — strings or empty, never anything else."""
+    """V2-854 F3: the person a pill names, `{name}` — a string, never anything else."""
     if not isinstance(raw, dict) or not str(raw.get("name") or "").strip():
         return None
-    return {k: str(raw.get(k) or "").strip()[:80] for k in ("name", "relation")}
+    return {k: str(raw.get(k) or "").strip()[:80] for k in ("name",)}

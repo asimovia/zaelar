@@ -1,10 +1,11 @@
-"""What he says about a person of his book is written on her contact ONCE, when the fact is written (V2-854 F3).
+"""A fact about a person of his book is stamped with her contact; nothing the distiller reads is written on her card.
 
-«Noemí es mi mujer», «mi hermano Pau tiene un taller que se llama Motos Pau»: the distiller already reads every
-turn; it now says WHICH person a pill names and who she is to him (a value of the card's declared `relations`, never
-a word list here). The memory's writer resolves the name through the contacts resolver and, when exactly ONE contact
-is that name, writes the relation through the card's own door (`set_alias`) and stamps the pill with her contact id.
-Never a NAME: what the distiller deduces is not what he said, and a name on a card is what a send resolves by. No model per send, no question to him: an ambiguous or unknown name writes nothing.
+«Noemí es mi mujer», «mi hermano Pau tiene un taller»: the distiller reads every turn and says WHICH person a pill
+names. The memory's writer resolves the name through the contacts resolver and, when exactly ONE contact is that
+name, stamps the pill with her id — so `who()` finds her by everything the pill says. Nothing is written on the card:
+a relation or another name the distiller reads is its deduction, not his act (INI-083 H8), and a card is what a send
+resolves by. Who she is to him enters only by his own turn (`set_alias`). An ambiguous or unknown name stamps
+nothing, and nobody is asked.
 
 Two languages on purpose; a deduced name that is another contact's, and one that is nobody's.
 """
@@ -16,7 +17,7 @@ import json
 import pytest
 
 from memory import db as memdb
-from nucleo.memory_agent import ingest
+from nucleo.memory_agent import contacts, ingest
 from nucleo.memory_agent.processor import distill, distill_prompt
 from tests.memory.unit._address_book import add, book  # noqa: F401 — `book` is the fixture
 
@@ -31,12 +32,20 @@ def _contact(card, cid: str) -> dict:
     return next(c for c in card.load_db()["contacts"] if c["id"] == cid)
 
 
-def test_a_relation_he_states_lands_on_the_one_contact_with_that_name(book):
-    noemi = add(book, name="Noemí Soler")
+@pytest.mark.parametrize("named, text, relation, described", [
+    ("Noemí Soler", "Noemí es su mujer.", "partner", "su mujer"),
+    ("Pau Riera", "His brother Pau runs a garage.", "sibling", "his brother"),
+])
+def test_what_he_said_of_her_stamps_the_pill_and_never_writes_her_card(book, named, text, relation, described):
+    from widgets import store
+    cid = add(book, name=named)
     add(book, name="Marta Soler")
-    meta = _write("Noemí es su mujer.", {"name": "Noemí", "relation": "partner"})
-    assert meta["contact_id"] == noemi
-    assert _contact(book, noemi)["relation"] == "partner"
+    rev = store.revision("contactos")
+    meta = _write(text, {"name": named.split()[0], "relation": relation})
+    assert meta["contact_id"] == cid
+    assert store.revision("contactos") == rev, "the distiller's reading is never written on her card"
+    assert _contact(book, cid)["relation"] == ""
+    assert [w["contact_id"] for w in contacts.who(described)][:1] == [cid], "the stamped pill reaches her"
 
 
 @pytest.mark.parametrize("named, deduced, other, text", [
@@ -58,34 +67,16 @@ def test_a_name_the_distiller_deduced_never_reaches_her_card(book, named, deduce
         assert [h["id"] for h in directory.resolve(deduced, tolerant=False)] == [held]
 
 
-def test_said_again_it_writes_nothing_new(book):
-    from widgets import store
-    noemi = add(book, name="Noemí Soler")
-    _write("Noemí es su mujer.", {"name": "Noemí", "relation": "partner"})
-    rev = store.revision("contactos")
-    _write("Su mujer, Noemí, trabaja en Lleida.", {"name": "Noemí", "relation": "partner"})
-    assert store.revision("contactos") == rev
-    assert _contact(book, noemi)["relation"] == "partner"
+def test_an_ambiguous_or_unknown_name_stamps_nothing_and_asks_nobody(book):
+    add(book, name="Marc Puig"), add(book, name="Marc Vidal")
+    assert "contact_id" not in _write("Marc es su compañero de trabajo.", {"name": "Marc"})
+    assert "contact_id" not in _write("Iris is his cousin.", {"name": "Iris"})
 
 
-def test_an_ambiguous_or_unknown_name_writes_nothing_and_asks_nobody(book):
-    a, b = add(book, name="Marc Puig"), add(book, name="Marc Vidal")
-    meta = _write("Marc es su compañero de trabajo.", {"name": "Marc", "relation": "colleague"})
-    assert "contact_id" not in meta
-    assert _contact(book, a)["relation"] == _contact(book, b)["relation"] == ""
-    assert "contact_id" not in _write("Iris is his cousin.", {"name": "Iris", "relation": "family"})
-
-
-def test_a_relation_outside_the_declared_vocabulary_is_never_written(book):
-    jan = add(book, name="Jan Moll")
-    meta = _write("Jan es su vecino.", {"name": "Jan", "relation": "neighbour"})
-    assert meta["contact_id"] == jan and _contact(book, jan)["relation"] == ""
-
-
-def test_the_distiller_names_the_person_with_the_cards_vocabulary():
+def test_the_distiller_names_only_the_person():
     system = distill_prompt.messages("hola", {})[0]["content"]
-    assert "{RELATIONS}" not in system and "partner" in system and "sibling" in system
+    assert "{RELATIONS}" not in system and '"relation"' not in system and "known_as" not in system
     pill = distill._pill({"text": "Su hermana Lucía tiene una floristería.", "dest": "long", "kind": "fact",
-                          "person": {"name": "Lucía", "relation": "sibling"}})
-    assert pill["person"] == {"name": "Lucía", "relation": "sibling"}
+                          "person": {"name": "Lucía", "relation": "sibling", "known_as": "Flores"}})
+    assert pill["person"] == {"name": "Lucía"}
     assert distill._pill({"text": "Le gusta el pádel.", "dest": "long", "person": "x"})["person"] is None
