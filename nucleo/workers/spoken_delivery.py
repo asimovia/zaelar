@@ -63,6 +63,27 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "") -> list[dict
     ]
 
 
+def _matter_messages(matter: str) -> list[dict]:
+    """A task MATTER is a notice, never an ending: nothing here says the errand finished, and the «done:» rule is
+    not asked of it. It is passed on as it stands, in his language — an act is named only when the notice names it."""
+    lang = _language()
+    in_lang = f"Say it in {lang}." if lang else "Say it in the language of the notice."
+    from nucleo import circuit as _circuit
+    rules = _circuit.voice_rules_line()
+    return [
+        {"role": "system",
+         "content": (
+             "You are a personal voice assistant passing a notice about one of their tasks on to your person. It is a "
+             "notice, NOT a result: nothing has finished unless the notice says so.\n"
+             f"Return ONLY what you will say out loud, to them directly, in one or two short sentences. {in_lang}\n"
+             "Say what the notice says and nothing else. Never say that something was done, bought, paid, sent, "
+             "booked or cancelled unless the notice states exactly that; what a page shows is what was seen, not "
+             "what was done. No markdown, no lists, no links, no symbols to read out."
+             + (f"\n{rules}" if rules else ""))},
+        {"role": "user", "content": f"Notice:\n{matter}"},
+    ]
+
+
 def _done_rule() -> str:
     """The line a task that ended owes him, as the genome states it (`genesis.tasks.done_line`, Q-8): ONE short
     sentence that opens with «done:». His own rules may change it later; this is the factory row."""
@@ -87,12 +108,7 @@ def clipped(summary: str) -> str:
     return out or text[:_MAX_CHARS].rsplit(" ", 1)[0]
 
 
-async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:
-    """The spoken line for a finished errand — composed in the agent's language, or `clipped(summary)`."""
-    if not (summary or "").strip():
-        return ""
-    if not LIVE:
-        return clipped(summary)
+async def _composed(messages: list[dict], fallback: str, timeout: float) -> str:
     try:
         import asyncio
 
@@ -101,8 +117,7 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", t
         spec = spec_for_naming()
         if spec is not None:
             out = await asyncio.wait_for(
-                FastClient().complete(_messages(goal, summary, ok, verdict), spec=spec, max_tokens=160, no_thinking=True),
-                timeout=timeout)
+                FastClient().complete(messages, spec=spec, max_tokens=160, no_thinking=True), timeout=timeout)
             said = " ".join(str(out or "").split())
             from i18n import spoken_lang as _ol   # «Ya está en tu pantalla…» to an English session (V2-781)
             if said and _ol.foreign_to_session(said):
@@ -110,5 +125,24 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", t
             if said:
                 return said[: _MAX_CHARS * 2]
     except Exception as e:  # noqa: BLE001
-        logger.info(f"spoken_delivery: no composed line ({str(e)[:80]}) — the summary's opening is said")
-    return clipped(summary)
+        logger.info(f"spoken_delivery: no composed line ({str(e)[:80]}) — the opening is said")
+    return fallback
+
+
+async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:
+    """The spoken line for a FINISHED errand — composed in the agent's language, or `clipped(summary)`. Only an
+    ending is said through here: it carries the errand and the circuit's verdict."""
+    if not (summary or "").strip():
+        return ""
+    if not LIVE:
+        return clipped(summary)
+    return await _composed(_messages(goal, summary, ok, verdict), clipped(summary), timeout)
+
+
+async def matter(text: str, *, timeout: float = _TIMEOUT_S) -> str:
+    """A task matter as speech: the notice itself, in the agent's language — no errand, no verdict, no «done»."""
+    if not (text or "").strip():
+        return ""
+    if not LIVE:
+        return clipped(text)
+    return await _composed(_matter_messages(text), clipped(text), timeout)

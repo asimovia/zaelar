@@ -261,7 +261,7 @@ async def _finalize_web(rec: "_d.SessionRecord", keep_open: bool = False) -> Non
             # La condicion of «only if nadie it ha contado already» lives with the resto in `workers/findings.py`.
             try:
                 from nucleo.workers import findings as _find
-                _find.hand_sheet_finding(tid, items, rec.goal)
+                _find.hand_sheet_finding(tid, items, rec.goal, ended=_find.ended(rec, keep_open))
             except Exception:  # noqa: BLE001
                 pass
     except Exception:

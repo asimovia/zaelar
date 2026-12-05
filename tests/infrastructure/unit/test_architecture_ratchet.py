@@ -2143,3 +2143,7 @@ _TOTAL_MAX -= 300   # measured: the word-matched resume store and the quota job 
 # matched web resume store and the quota job went (`workers/resume.py`, `workers/quota_wait.py`): those packages shrank.
 _PACKAGE_CEILINGS["nucleo/queue"] += 21
 _PACKAGE_CEILINGS["nucleo/cli"] += 14
+
+# A task matter is a notice, never an ending: it is said by its own prompt (`spoken_delivery.matter`), with no errand
+# and no verdict, and the final sweep of a tab tells only a session that ended (`findings.ended`).
+_TOTAL_MAX += 7    # measured: `nucleo/workers` holds it under the ceiling it already had

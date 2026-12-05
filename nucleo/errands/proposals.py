@@ -93,7 +93,7 @@ def _tell_operator(errand: dict, proposal: dict) -> None:
             + ". It waits for his yes: it is not in the calendar yet (his yes is the agenda's `accept_proposal`).")
     try:
         from nucleo.events import task_event      # a question for him, on the errand's row (V2-851 F4)
-        task_event.told(line, task_id=str(errand.get("id") or ""), ask=True, goal=what)
+        task_event.told(line, task_id=str(errand.get("id") or ""), ask=True)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"errands: could not announce the proposal ({e!r})")
 

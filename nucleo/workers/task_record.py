@@ -148,7 +148,7 @@ def tell_death(rec) -> None:
         why = operator_safe_summary(str(getattr(rec, "result_summary", "") or ""))[:200]
         task_event.told(f"The background task «{goal}» died without a result" + (f" ({why})" if why else "")
                         + " and will not retry by itself. Retry it, try another way, or leave it?",
-                        task_id=str(getattr(rec, "uid", "") or ""), key=f"death:{rec.task_id}", goal=goal, ok=False,
+                        task_id=str(getattr(rec, "uid", "") or ""), key=f"death:{rec.task_id}", ok=False,
                         ask=True)
     except Exception as e:  # noqa: BLE001 — the row still holds the failure
         _note("the death's notice", e)

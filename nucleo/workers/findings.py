@@ -188,8 +188,26 @@ def _row(i: dict) -> str:
     return " — ".join(b for b in bits if b)
 
 
-def hand_sheet_finding(task_id, items, goal: str = "") -> bool:
+def ended(rec, keep_open: bool = False) -> bool:
+    """Did this session END? Not when it stays open to resume, is parked, or waits for the person or on its row:
+    then its worker still speaks for it, and the sweep's rows are only what the page shows meanwhile."""
+    if keep_open or getattr(rec, "parked", False) or getattr(rec, "ask", None) or getattr(rec, "waiting_on", "") == "user":
+        return False
+    try:
+        from nucleo.circuit import ledger
+        row = ledger.store().task_get(str(getattr(rec, "task_id", "") or "")) or {}
+        return row.get("state") != "waiting"
+    except Exception as e:  # noqa: BLE001 — cannot read the row: the session's own record decided
+        __import__("loguru").logger.debug(f"findings: row not read — {e!r}")
+        return True
+
+
+def hand_sheet_finding(task_id, items, goal: str = "", *, ended: bool = True) -> bool:
     """The FINAL sweep's rows → the conversation. Returns whether it pushed.
+
+    ONLY OF A SESSION THAT ENDED (`ended`): one that waits for his answer or was relieved has said where it is, and
+    the rows are on the sheet. And it is a notice of what the page shows — never the errand's result: the matter
+    carries the order only to name the task, with no verdict and nothing that reads as the act done.
 
     WHY THIS EXISTS. `results.intake.push` is the one door for the rows (V2-257) but it has no note path — the
     note is the caller's job, and of the three callers only two do it (`act_api._hand_over`, `owner.py`). The
@@ -204,7 +222,7 @@ def hand_sheet_finding(task_id, items, goal: str = "") -> bool:
     """
     rows = [_row(i) for i in (items or []) if isinstance(i, dict)]
     rows = [r for r in rows if r][:3]
-    if not rows:
+    if not rows or not ended:
         return False
     try:
         from widgets.navegador.act_api import _HANDED as _already
@@ -216,8 +234,8 @@ def hand_sheet_finding(task_id, items, goal: str = "") -> bool:
     tail = f" (y {len(items) - len(rows)} más)" if len(items or []) > len(rows) else ""
     try:
         from nucleo.events import task_event      # a task matter, said out of turn (V2-851 F4)
-        task_event.told(f"The browser task on «{what}» ended; what it left on the page (already on the results "
-                        f"sheet): {'; '.join(rows)}{tail}.", key=f"nav:{task_id}:finding", goal=what)
+        task_event.told(f"The browser task on «{what}» ended. What its page shows (already on the results sheet) — "
+                        f"seen there, not something it did: {'; '.join(rows)}{tail}.", key=f"nav:{task_id}:finding")
         return True
     except Exception:  # noqa: BLE001
         return False
