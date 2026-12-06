@@ -52,7 +52,7 @@ def is_his(recipient, texts, *, found: bool = False) -> bool:
         names = {_fold(n) for c in rows for n in directory.names(c)} or {_fold(recipient)}   # V2-850: every name
         ids = {str(c.get("id") or "") for c in rows if c.get("id")}
         # V2-854 — his words naming somebody ELSE whole outrank a word they share with this person: with winners by
-        # margin, «Pablo» alone can lead to his favorite «Pablo FF» while he said «Pablo Hernandez». A run of two or
+        # margin, «Pablo» alone can lead to his favorite «Pablo LT» while he said «Pablo Iriarte». A run of two or
         # three of his words that the directory gives to one other person is not naming this one.
         if _names_someone_else(said, ids, directory):
             return False

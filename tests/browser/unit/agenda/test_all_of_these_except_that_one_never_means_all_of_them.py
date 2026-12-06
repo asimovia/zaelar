@@ -39,7 +39,7 @@ from widgets import rows, store
 
 TODAY = "2026-09-17"
 DAY = [
-    {"id": "m1", "title": "Meeting with Ivan Mikushin", "date": TODAY, "startTime": "10:00"},
+    {"id": "m1", "title": "Meeting with Ivan Dorokhov", "date": TODAY, "startTime": "10:00"},
     {"id": "m2", "title": "Dentist test", "date": TODAY, "startTime": "11:00"},
     {"id": "m3", "title": "Agency visit", "date": TODAY, "startTime": "12:00"},
     {"id": "m4", "title": "Call with the bank", "date": TODAY, "startTime": "13:00"},
@@ -84,7 +84,7 @@ def test_the_refusal_names_the_keeper_that_was_not_there_and_what_is(agenda):
     from widgets.agenda import sweep
     res, _ = sweep.clear_range(agenda.load_db(), PHANTOM)
     assert res["missing"] == ["Approval rules: who signs off"]
-    assert "Meeting with Ivan Mikushin" in res["options"] and "Agency visit" in res["options"]
+    assert "Meeting with Ivan Dorokhov" in res["options"] and "Agency visit" in res["options"]
     assert "Approval rules" in res["detail"]
 
 
@@ -99,7 +99,7 @@ def test_a_keeper_that_is_really_there_still_sweeps_the_rest(agenda):
     """The capability itself is untouched — V2-693 keeps working, and his own words still find the row."""
     out = agenda.apply_action("clear_range", dict(REAL))
     assert out["ok"] is True and out["result"]["removed"] == 3
-    assert titles(agenda) == ["Meeting with Ivan Mikushin", "Tomorrow thing"]
+    assert titles(agenda) == ["Meeting with Ivan Dorokhov", "Tomorrow thing"]
 
 
 def test_one_real_keeper_and_one_phantom_still_refuses(agenda):
@@ -185,7 +185,7 @@ def test_a_negated_list_means_none_of_them_and_not_any_of_them(agenda):
     of every row, so a three-name exception selected the whole collection, the three keepers included."""
     g = rows.group("agenda", "meetings", {"collection": "meetings",
                                           "where": {"date": TODAY,
-                                                    "title!": ["Meeting with Ivan Mikushin", "Dentist test"]}})
+                                                    "title!": ["Meeting with Ivan Dorokhov", "Dentist test"]}})
     assert [r["title"] for r in g] == ["Agency visit", "Call with the bank"]
 
 
@@ -194,7 +194,7 @@ def test_a_group_can_be_listed_first_and_then_acted_on_by_id(agenda):
     exactly those — which is the route that would have kept Ivan's meeting without any exception at all."""
     listed = asyncio.run(rows.apply("agenda", "list", {"collection": "meetings", "where": {"date": TODAY}}))
     assert listed["n"] == 4
-    keep = "Meeting with Ivan Mikushin"
+    keep = "Meeting with Ivan Dorokhov"
     ids = [r["meetingId"] for r in listed["rows"] if r["title"] != keep]   # `meetings` declares id = meetingId
     g = rows.group("agenda", "meetings", {"collection": "meetings", "ids": ids})
     assert [r["title"] for r in g] == ["Dentist test", "Agency visit", "Call with the bank"]
@@ -215,7 +215,7 @@ def test_the_group_delete_asks_with_the_names_and_then_runs_one_by_one(agenda):
     call = {"collection": "meetings", "where": {"date": TODAY}, "not": {"title~": "ivan"}}
     p = rows.plan("agenda", "delete", call)
     assert p["n"] == 3 and p["confirm"] is True and p["via"] == "cancel_meeting"
-    assert "Meeting with Ivan Mikushin" not in p["names"]
+    assert "Meeting with Ivan Dorokhov" not in p["names"]
 
     asked = asyncio.run(rows.apply("agenda", "delete", call))
     assert asked["needs_confirm"] is True and asked["n"] == 3
@@ -223,7 +223,7 @@ def test_the_group_delete_asks_with_the_names_and_then_runs_one_by_one(agenda):
 
     done = asyncio.run(rows.apply("agenda", "delete", call, confirmed=True))
     assert done["ok"] is True and done["done"] == 3
-    assert titles(agenda) == ["Meeting with Ivan Mikushin", "Tomorrow thing"]
+    assert titles(agenda) == ["Meeting with Ivan Dorokhov", "Tomorrow thing"]
 
 
 def test_a_group_that_matches_nothing_is_still_refused(agenda):
@@ -240,4 +240,4 @@ def test_a_collection_with_no_declared_action_uses_the_planned_rows(agenda, tmp_
     call = {"collection": "meetings", "where": {"date": TODAY}, "not": {"title~": "ivan"}}
     done = asyncio.run(rows.apply("agenda", "delete", call, confirmed=True))
     assert done["done"] == 3
-    assert titles(agenda) == ["Meeting with Ivan Mikushin", "Tomorrow thing"]
+    assert titles(agenda) == ["Meeting with Ivan Dorokhov", "Tomorrow thing"]

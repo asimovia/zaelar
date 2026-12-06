@@ -146,7 +146,7 @@ def _said_in_two_words(low: str, starts: dict) -> list[dict]:
 
 
 def _aka(c: dict) -> dict:
-    """The public row plus the other names his chats show (V2-850): «Pablo FF» is «Pablo Sabater» on WhatsApp."""
+    """The public row plus the other names his chats show (V2-850): «Pablo LT» is «Pablo Lastra» on WhatsApp."""
     from widgets import directory as _dir
     row = _d._public(c)
     also = _dir.names(c)[1:]

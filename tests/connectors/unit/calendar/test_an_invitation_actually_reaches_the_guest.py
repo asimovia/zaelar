@@ -56,11 +56,11 @@ _LIVE = {
     "id": "ev1", "status": "confirmed",
     "start": {"dateTime": "2026-09-17T22:00:00+02:00"},
     "end": {"dateTime": "2026-09-17T23:00:00+02:00"},
-    "summary": "Meeting with Ivan Mikushin",
+    "summary": "Meeting with Ivan Dorokhov",
     "attendees": [{"email": "me@x.com", "self": True, "organizer": True, "responseStatus": "accepted"}],
 }
 _MEETING = {"googleId": "ev1", "googleCalendarId": "primary", "source": "google",
-            "title": "Meeting with Ivan Mikushin", "date": "2026-09-17",
+            "title": "Meeting with Ivan Dorokhov", "date": "2026-09-17",
             "startTime": "22:00", "endTime": "23:00",
             "meetLink": "https://meet.google.com/xyz-abcd-efg"}
 
@@ -182,7 +182,7 @@ def test_the_mail_is_shaped_like_an_invitation_not_like_an_attachment(monkeypatc
     monkeypatch.setattr(mb.Mailbox, "_connect_smtp", lambda self: _SMTP())
     monkeypatch.setattr(mb.Mailbox, "_smtp_login", lambda self, s: None)
     text = ics.build(_MEETING, organizer="me@x.com", attendees=["ivan@example.com"], offset_minutes=120)
-    ok, _mid = box.send_invitation("ivan@example.com", "Meeting with Ivan Mikushin", "Te paso la invitación.",
+    ok, _mid = box.send_invitation("ivan@example.com", "Meeting with Ivan Dorokhov", "Te paso la invitación.",
                                    text)
     assert ok
     parts = list(sent["msg"].walk())

@@ -82,7 +82,7 @@ def test_TWO_people_of_that_name_stops_and_names_them(box):
 
 
 def test_somebody_we_do_not_have_is_not_invented(box):
-    r = box.apply_action("send_to", {"contact": "Pablo Sabater", "text": "hola"})
+    r = box.apply_action("send_to", {"contact": "Pablo Lastra", "text": "hola"})
     assert r["ok"] is False and "no tengo a" in r["error"]
     assert "set_channel" in r["error"] or "add_contact" in r["error"]
     assert not box.load_db()["pending_send"]
@@ -116,7 +116,7 @@ def test_an_unknown_CHANNEL_is_refused_before_anything_else(box):
 def test_the_veto_runs_BEFORE_the_order_reaches_the_owner(box):
     """`answer_action` is the read-only hook the backed route consults; `{"ok": False}` stops the enqueue.
     Without it an unresolvable send would sit in the owner's mailbox and fail out of sight."""
-    assert box.answer_action("send_to", {"contact": "Pablo Sabater", "text": "hola"})["ok"] is False
+    assert box.answer_action("send_to", {"contact": "Pablo Lastra", "text": "hola"})["ok"] is False
     assert box.answer_action("send_to", {"contact": "Iván", "text": "hola"})["ok"] is True
     assert not box.load_db().get("pending_send")      # the hook must never write
 

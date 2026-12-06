@@ -116,8 +116,8 @@ def _cases() -> list[dict]:
         _person("maripau-1", "Mari Pau Roig", phone=True),
         # «Pablo»: four background namesakes, nobody closer — the question, then his pick, once.
         _person("pablo-1", "Pablo Hervás", phone=True),
-        _person("pablo-2", "Pablo Elastic", phone=True),
-        _person("pablo-3", "Psm Pablo Buso", phone=True),
+        _person("pablo-2", "Pablo Mendaro", phone=True),
+        _person("pablo-3", "Psm Pablo Rivas", phone=True),
         _person("pablo-4", "Carmen Mamá de Pablo", phone=True),
         # English: c/k — his favorite «Katherine» (Telegram) among five background «Catherine»s.
         _person("fav-katherine", "Katherine Hale", tg="@khale_fx", favorite=True, source="telegram"),

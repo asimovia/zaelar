@@ -271,7 +271,7 @@ matcher de la casa, y **solo si son inequívocos**) y las direcciones que esas p
 (archivo de mensajería, solo entrantes).
 
 ⚠️ Recorrer el directorio buscando cualquier nombre que sea subcadena del título es exactamente cómo
-«Meeting with Ivan Mikushin» adoptó en silencio a otro contacto llamado solo «Ivan» — y adoptar a la persona
+«Meeting with Ivan Dorokhov» adoptó en silencio a otro contacto llamado solo «Ivan» — y adoptar a la persona
 equivocada aquí es el daño que toda esta pregunta existe para evitar. Dos contactos que encajan son DUDA, y
 la duda no es pertenencia.
 

@@ -31,8 +31,8 @@ def ct(tmp_path, monkeypatch):
     db = d.load_db()
     recent = [{"platform": "whatsapp", "chatId": "3460001@s.whatsapp.net", "handle": "", "volume": 4,
                "last_seen": time.time() - 2 * 86400}]
-    rows = [{"name": "Psm Pablo Buso"}, {"name": "Pablo Elastic"}, {"name": "Pablo Hernandez"},
-            {"name": "Pablo Sabater", "channels": recent},
+    rows = [{"name": "Psm Pablo Rivas"}, {"name": "Pablo Mendaro"}, {"name": "Pablo Iriarte"},
+            {"name": "Pablo Lastra", "channels": recent},
             {"name": "Raquel Salinas Ortega", "aliases": ["mi tontita"]}]
     for i, r in enumerate(rows):
         db["contacts"].append({"id": f"c{i}", "kind": "person", "aliases": [], "relation": "", "channels": [], **r})
@@ -46,7 +46,7 @@ def _names(rows) -> list[str]:
 
 def test_a_first_name_brings_the_closest_level_and_counts_the_rest(ct):
     rows = ct.people_named("pregunta a pablo si ha probado zaelar")
-    assert _names(rows) == ["Pablo Sabater"] and rows[-1]["more"] == 2   # «Psm Pablo Buso» is not a first-name match
+    assert _names(rows) == ["Pablo Lastra"] and rows[-1]["more"] == 2   # «Psm Pablo Rivas» is not a first-name match
 
 
 def test_his_word_for_a_person_names_her(ct):
@@ -54,17 +54,17 @@ def test_his_word_for_a_person_names_her(ct):
 
 
 def test_a_full_name_reaches_the_background(ct):
-    assert _names(ct.people_named("send Pablo Hernandez the invoice")) == ["Pablo Hernandez"]
+    assert _names(ct.people_named("send Pablo Iriarte the invoice")) == ["Pablo Iriarte"]
 
 
 def test_the_digest_counts_every_level_and_lists_only_the_closest(ct):
     d = ct.prompt_digest()
     assert "5 entradas" in d and "1 de su círculo" in d and "1 con trato reciente" in d and "3 de fondo" in d
-    assert "Pablo Sabater" in d and "Raquel Salinas Ortega" in d
-    assert "Pablo Elastic" not in d and "se encuentran por su nombre" in d
+    assert "Pablo Lastra" in d and "Raquel Salinas Ortega" in d
+    assert "Pablo Mendaro" not in d and "se encuentran por su nombre" in d
 
 
 def test_every_contact_stays_nameable_closest_first(ct):
     labels = [r["label"] for r in ct.ref_index()]
-    assert labels[:2] == ["Raquel Salinas Ortega", "Pablo Sabater"]
-    assert {"Psm Pablo Buso", "Pablo Elastic", "Pablo Hernandez"} <= set(labels)
+    assert labels[:2] == ["Raquel Salinas Ortega", "Pablo Lastra"]
+    assert {"Psm Pablo Rivas", "Pablo Mendaro", "Pablo Iriarte"} <= set(labels)

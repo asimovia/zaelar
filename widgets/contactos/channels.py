@@ -28,7 +28,7 @@ def channel_row(raw) -> dict | None:
     except (TypeError, ValueError):
         row["last_seen"] = 0.0
     if str(raw.get("name") or "").strip():
-        row["name"] = str(raw["name"]).strip()[:120]   # V2-850: what that chat calls him («Pablo Sabater» on «Pablo FF»)
+        row["name"] = str(raw["name"]).strip()[:120]   # V2-850: what that chat calls him («Pablo Lastra» on «Pablo LT»)
     return row
 
 
