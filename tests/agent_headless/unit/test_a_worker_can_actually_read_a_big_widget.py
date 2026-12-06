@@ -28,7 +28,11 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from nucleo.workers import widget_view as wv
+
+pytestmark = pytest.mark.usefixtures("fixed_dates_to_come")   # its 2026 dates are to come
 
 
 def test_a_widget_that_FITS_is_handed_over_completely_unchanged():

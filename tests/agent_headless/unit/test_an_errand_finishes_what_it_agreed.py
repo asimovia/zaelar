@@ -28,6 +28,8 @@ import asyncio
 
 import pytest
 
+pytestmark = pytest.mark.usefixtures("fixed_dates_to_come")   # its 2026 dates are to come
+
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
@@ -296,22 +298,22 @@ def test_the_errands_worker_books_and_calls_off_its_own_meeting_through_the_agen
 
     def _on(day):
         return [m for m in agenda.view_data()["meetings"] if m.get("date") == day]
-    got = _card("add_meeting", {"date": "2031-03-04", "startTime": "17:00", "attendees": ["Iván"], "title": "w_call",
+    got = _card("add_meeting", {"date": "tue 2031-03-04", "startTime": "17:00", "attendees": ["Iván"], "title": "w_call",
                                 "errand": "w_other"})
     assert got["ok"], got
     assert [m["startTime"] for m in _on("2031-03-04")] == ["17:00"]
     assert env.get(row["id"])["state"] == "agreed" and env.get(row["id"])["done_when"]["at"] == "2031-03-04 17:00"
-    off = _card("cancel_meeting", {"title": "Meeting with Iván", "date": "2031-03-04", "reason": "w_no"})
+    off = _card("cancel_meeting", {"title": "Meeting with Iván", "date": "tue 2031-03-04", "reason": "w_no"})
     assert off["ok"] and not _on("2031-03-04"), off
     bare = env.start("tomar un café con Iván", kind="meeting", mandate={"channels": ["telegram"], "may": ["message"]})
     rec.uid = bare["id"]
-    got = _card("add_meeting", {"date": "2031-03-05", "startTime": "10:00", "attendees": ["Iván"], "title": "w_coffee"})
+    got = _card("add_meeting", {"date": "wed 2031-03-05", "startTime": "10:00", "attendees": ["Iván"], "title": "w_coffee"})
     assert not got["ok"] and "NOT written" in got["error"] and not _on("2031-03-05"), got
     from nucleo.errands import proposals
     assert [p["errand_id"] for p in proposals.pending()] == [bare["id"]], "proposed to him for his yes"
-    assert not _card("cancel_meeting", {"title": "w_coffee", "date": "2031-03-05"})["ok"] \
+    assert not _card("cancel_meeting", {"title": "w_coffee", "date": "wed 2031-03-05"})["ok"] \
         and env.get(bare["id"])["state"] != "closed", \
         "a cancel it could not carry out leaves the errand (and its proposal) as they were"
     plain = SimpleNamespace(uid="w_not_an_errand", task_id="t-2", trace_id="")
-    assert _card("add_meeting", {"date": "2031-03-06", "startTime": "09:00", "title": "w_dentist"}, plain)["ok"]
+    assert _card("add_meeting", {"date": "thu 2031-03-06", "startTime": "09:00", "title": "w_dentist"}, plain)["ok"]
     assert [m["title"] for m in _on("2031-03-06")] == ["w_dentist"], "any other worker: the plain agenda write"

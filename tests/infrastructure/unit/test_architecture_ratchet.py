@@ -2479,3 +2479,14 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the rece
 # the calendar that they agree (`field_types.day_mismatch`) and refuses silently otherwise (`contract.DAY_MISMATCH`);
 # the DAYS block gives each day's code (node 4.742).
 _TOTAL_MAX += 31   # measured
+
+# INI-083 H7, the Advisor's design after the Tester's round 4 — a new instant already past is refused by its OWNER: the
+# agenda resolves day and hour with its fields and refuses `in_the_past` (`widgets/agenda/past.py`, its `would_refuse`
+# and its act) with the instant and the same weekday one week on as data; `contract.IN_THE_PAST` names the code.
+_TOTAL_MAX += 59   # measured
+
+# INI-083 H7b (the Advisor's design on #571) — a day a MODEL writes has ONE form: at the doors a model writes through
+# (`server_api.brain_action`, `contract.would_refuse`) a bare date or a word is refused by format (`contract.model_form`,
+# `field_types.uncoded_day`, code `day_form`); a mismatch names the code's dates (`field_types.code_dates`); one DAYS list
+# for both models (`field_types.days`); a repeating series begun in the past is still to come (`past._series_ahead`).
+_TOTAL_MAX += 82   # measured

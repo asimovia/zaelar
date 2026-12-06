@@ -86,6 +86,7 @@
       "direct": true,
       "desc": "añade una cita/reunión al día, SOLO cuando él pide apuntarla/reservarla. «Búscame un hueco / encuéntrame 45 minutos libres / ¿cuándo puedo verle?» es una PREGUNTA, no una cita.",
       "payload": {
+        "happened": "bool — true ONLY when he tells of something that already took place: kept as a record; without it, an instant already past is refused (in_the_past) with the same weekday one week on",
         "when": "«thu 2026-12-10 17:00» (weekday code + date + hour) — the whole instant, instead of date + time (optional)",
         "title": "string",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (hoy si se omite)",
@@ -103,7 +104,7 @@
         "remind": "cuándo suena el aviso si él lo pide distinto del de por defecto: YYYY-MM-DD (a la hora de la cita, o 09:00 si es de todo el día), YYYY-MM-DD HH:MM, o «el día antes» (opcional)",
         "calendar": "en cuál de sus calendarios de Google va, si lo nombra («el del trabajo») — solo para esta cita (opcional; sin él, el calendario por defecto)"
       },
-      "types": {"date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool"},
+      "types": {"happened": "bool", "date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool"},
       "done_when": {
         "all": [
           {
@@ -131,7 +132,7 @@
       "direct": true,
       "desc": "FINDS FREE TIME on a day or across days («find me a free 45 minutes tomorrow afternoon», «five free days in her vacation», «¿cuándo puedo verle?»): returns it and books NOTHING",
       "payload": {
-        "date": "«mañana», a weekday or «thu 2026-12-10» (weekday code + date, as DAYS gives them)",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them)",
         "duration_min": "minutes needed",
         "from": "optional HH:MM, start of the window («afternoon» = 12:00)",
         "to": "optional HH:MM, end of the window",
@@ -151,7 +152,7 @@
       "ref": {"key": "title", "optional": true},
       "payload": {
         "title": "string (título de la cita, aunque sea parcial — OPCIONAL: sin él y con date, TODAS las citas de ese día)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) o «mañana»/día de la semana (con title filtra; SIN title = todas las citas de ese día)",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (con title filtra; SIN title = todas las citas de ese día)",
         "at": "HH:MM del día de la cita, YYYY-MM-DD (otro día, a la hora de la cita) o YYYY-MM-DD HH:MM"
       },
       "types": {"date": "day"},
@@ -202,7 +203,7 @@
       "ref": {"key": "title", "optional": true},
       "payload": {
         "title": "string (título de la cita repetida, aunque sea parcial — OPCIONAL: sin él, todos los duplicados)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) o «hoy»/«mañana» (opcional, limita a ese día)"
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional, limita a ese día)"
       },
       "types": {"date": "day"},
       "confirm": true,
@@ -263,7 +264,7 @@
       "view": true,
       "payload": {
         "title": "string (título de la cita, aunque sea parcial)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) o «el martes» (opcional; en una que se repite, ese día)",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional; en una que se repite, ese día)",
         "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)"
       },
       "types": {"date": "day"}
@@ -372,15 +373,16 @@
       "positional": true,
       "desc": "apunta una TAREA del operador (no una cita, no un proceso tuyo): algo que él tiene que hacer. Sin `list` va a la lista «General»; con `list` (número o nombre) va a esa. `date`/`time` solo si los dice — una tarea sin hora es normal y no se planifica sola. Una tarea NO se repite: si algo va «todos los jueves de 15:30 a 16:15» es una CITA que se repite (add_meeting con repeat), aunque él la llame tarea",
       "payload": {
+        "happened": "bool — true ONLY when he tells of something that already took place: kept as a record; without it, an instant already past is refused (in_the_past) with the same weekday one week on",
         "when": "«thu 2026-12-10 17:00» (weekday code + date + hour) — the whole instant, instead of date + time (optional)",
         "title": "string — lo que hay que hacer, tal como lo dijo",
         "list": "número o nombre de la lista («2», «la compra»); sin él, General",
-        "date": "«mañana», un día de la semana o «thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional)",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional)",
         "time": "HH:MM (opcional — solo si la tarea tiene hora fija)",
         "estimateMinutes": "int (opcional — SOLO si él dice cuánto le llevará; es lo que la mete en el plan del día)",
         "priority": "int 1-5 (opcional)"
       },
-      "types": {"date": "day", "when": "day"},
+      "types": {"happened": "bool", "date": "day", "when": "day"},
       "done_when": {
         "any": [
           {
@@ -412,7 +414,7 @@
         "title": "string (título de la cita, aunque sea parcial)",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional: el día que se mueve; en una cita que se repite, SOLO ese día)",
         "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)",
-        "newDate": "«mañana», un día de la semana o «thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional — conserva el día si no viene)",
+        "newDate": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional — conserva el día si no viene)",
         "newTime": "HH:MM de inicio (opcional — conserva la hora si no viene)",
         "endTime": "HH:MM de fin, o `duration` en minutos (opcional — conserva la duración si no viene)"
       },
@@ -558,7 +560,7 @@
         "task": "su número en la lista («2») o su nombre («el pan»)",
         "list": "en qué lista está (número o nombre); sin él, la que está abierta",
         "newTitle": "para renombrarla",
-        "date": "«mañana», un día de la semana o «thu 2026-12-10» (weekday code + date, as DAYS gives them)",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them)",
         "time": "HH:MM",
         "newList": "para MOVERLA a otra lista (número o nombre)",
         "status": "hecha | pendiente"
