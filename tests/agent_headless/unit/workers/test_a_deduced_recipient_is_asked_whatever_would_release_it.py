@@ -162,13 +162,54 @@ def test_a_lookup_by_the_name_the_deduction_handed_out_does_not_lift_it(world, m
 
 
 def test_disarm_a_door_answer_that_lifts_any_deduction_sends_to_the_guess(world, monkeypatch):
-    monkeypatch.setattr(send_contact, "_word", lambda q: "")          # every word the same: the old «later wins»
+    monkeypatch.setattr(send_contact, "_lifts", lambda *a: True)      # any later answer lifts it: the old «later wins»
     cid = _book("Marta Ruiz", PHONE)
     _remembers("Marta es su hermana.", cid)
     rec = world.rec("e1-n1-disarm")
     send_contact.keep(rec, send_contact.find_contact("mi hermana"))
     send_contact.keep(rec, send_contact.find_contact("Marta Ruiz"))
     assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "released", "the N1 test cannot see the hole"
+
+
+@pytest.mark.parametrize("lang", sorted(DEDUCED))
+def test_a_worker_renaming_her_row_with_his_word_does_not_lift_it(world, monkeypatch, lang):
+    """R1: the worker writes his word as her NAME (`update_contact`): the same lookup now finds her by name, not by
+    an alias he set — still a guess the worker wrote. Only his yes or his own alias lifts it."""
+    from widgets.contactos import data as card
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    word, says, name = DEDUCED[lang][0]
+    cid = _book(name, PHONE)
+    _remembers(says, cid)
+    rec = world.rec(f"e1-r1-{lang}")
+    send_contact.keep(rec, send_contact.find_contact(word))
+    card.apply_action("update_contact", {"contactId": cid, "name": word})
+    again = send_contact.find_contact(word)
+    assert again["result"].get("match") == "one" and again["result"]["people"][0]["by"] != "alias", again
+    send_contact.keep(rec, again)
+    assert _leave(rec, "mensajeria", word).verdict == "ask"
+
+
+def test_disarm_a_name_the_worker_wrote_lifts_the_guess(world, monkeypatch):
+    from widgets.contactos import data as card
+    monkeypatch.setattr(send_contact, "_lifts", lambda was, how, row, word: was.get("word") == word)   # the N1 rule
+    cid = _book("Marta Ruiz", PHONE)
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec("e1-r1-disarm")
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    card.apply_action("update_contact", {"contactId": cid, "name": "mi hermana"})
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    assert _leave(rec, "mensajeria", "mi hermana").verdict == "released", "the R1 test cannot see the hole"
+
+
+@pytest.mark.parametrize("names, match", [(["Marta Ruiz", "Marta Gil"], "several"), (["Marta Ruiz"], "partial")])
+def test_several_and_partial_are_kept_as_the_match_they_are(world, names, match):
+    """R4: a «which?» answer is not a person resolved by a door."""
+    ids = [_book(n) for n in names]
+    rec = world.rec(f"e1-r4-{match}")
+    got = send_contact.find_contact("Marta" if match == "several" else "Marta Pons")
+    assert got["result"].get("match") == match, got
+    send_contact.keep(rec, got)
+    assert {v["how"] for k, v in send_contact.resolved(rec).items() if k in ids} == {match}
 
 
 @pytest.mark.parametrize("wid", sorted(ACTS))

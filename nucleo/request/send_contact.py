@@ -36,7 +36,7 @@ def find_contact(name: str) -> dict:
         got = who.find(q)
         match, unmatched = got["confidence"], list(got["unmatched"])
         for r in got["people"]:
-            row = dict(_dg._aka(r["contact"]), confidence=r["confidence"])
+            row = dict(_dg._aka(r["contact"]), confidence=r["confidence"], by=r.get("by") or "")
             row.pop("phone", None)                     # who and by which platforms; a number is nothing he asked for
             if r["missing"]:
                 row["not_in_the_name"] = list(r["missing"])
@@ -119,17 +119,24 @@ def _in_front(name: str) -> dict:
 
 
 def keep(rec, got: dict) -> None:
-    """Note on the task how each person of this `find_contact` answer was resolved, with the word it was asked for. A
-    `door` answer lifts a `deduced` one only for the SAME word (his alias now carries it); a lookup by the name the
-    deduction handed out does not — that name came from the guess. His yes (`said`) is never lowered."""
+    """Note on the task how each person of this `find_contact` answer was resolved — its `match` (`one` is `door`;
+    `several`, `partial` and `deduced` as they are) — with the word it was asked for. A `deduced` is lifted only by his
+    yes (`said`, never lowered) or by the SAME word found on her row as HIS alias (`by: alias`): a lookup by the name
+    the guess handed out, or by a name the worker wrote on her row, does not lift it."""
     res = (got or {}).get("result") or {}
-    how, word = (DEDUCED if res.get("match") == DEDUCED else DOOR), _word(res.get("query"))
+    match, word = str(res.get("match") or ""), _word(res.get("query"))
+    how = match if match in (DEDUCED, "several", "partial") else DOOR
     held = resolved(rec)
-    for cid in (str(r.get("contact_id") or r.get("id") or "") for r in res.get("people") or [] if isinstance(r, dict)):
-        was = held.get(cid) or {}
-        if cid and was.get("how") != SAID and not (was.get("how") == DEDUCED and how == DOOR and was.get("word") != word):
+    for r in (r for r in res.get("people") or [] if isinstance(r, dict)):
+        cid, was = str(r.get("contact_id") or r.get("id") or ""), held.get(str(r.get("contact_id") or r.get("id") or ""))
+        if cid and (was or {}).get("how") != SAID and ((was or {}).get("how") != DEDUCED or _lifts(was, how, r, word)):
             held[cid] = {"how": how, "word": word}
     _put(rec, held)
+
+
+def _lifts(was: dict, how: str, row: dict, word: str) -> bool:
+    """Does this answer lift a deduction? Only his word on her row: the same word, matched by HIS alias."""
+    return how == DOOR and row.get("by") == "alias" and was.get("word") == word
 
 
 def said(rec, call: dict) -> None:

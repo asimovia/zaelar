@@ -2308,3 +2308,7 @@ _TOTAL_MAX += 54   # measured
 # to her contact, and the row is the one copy (`send_contact.keep`/`said`/`_ids_of`).
 _PACKAGE_CEILINGS["nucleo/request"] += 33
 _TOTAL_MAX += 37   # measured (+1 in nucleo/cli: the retained path writes `said`)
+# INI-084 E1, the Advisor's R1/R4 on #584 — a deduction is lifted only by his yes or by his alias for the same word
+# (`send_contact._lifts`, rows carry who.find's `by`); `several`/`partial` are kept as the match they are.
+_PACKAGE_CEILINGS["nucleo/request"] += 7
+_TOTAL_MAX += 7   # measured
