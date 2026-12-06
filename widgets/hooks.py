@@ -127,6 +127,38 @@ def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: 
         return NONE
 
 
+def resolved(wid: str, name: str, *, module: str = "data"):
+    """Hook `name` of widget `wid` resolved ONCE, for a reader that asks it many times in one pass (a scan): a callable
+    that answers as `call` does (NONE when it has none, does not fit or raises)."""
+    fn = _hook(wid, name, module)
+    try:
+        sig = inspect.signature(fn) if fn is not None else None
+    except (TypeError, ValueError):
+        sig = None
+    try:
+        one = sig is not None and bool(sig.bind(None))      # it takes one value: called as it is, nothing to drop
+    except TypeError:
+        one = False
+
+    def run(*args, **kwargs):
+        if fn is None:
+            return NONE
+        try:
+            if one and len(args) == 1 and not kwargs:
+                return fn(*args)
+            if sig is None:
+                return bind(fn, args, kwargs)
+            try:
+                sig.bind(*args, **kwargs)            # its signature read once, not per call
+            except TypeError:
+                return bind(fn, args, kwargs)        # what it does not take is dropped, as `call` drops it
+            return fn(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001 — as `call`: the reader decides what an unanswered hook means
+            logger.debug(f"hooks: {_base(wid)}.{name} raised ({type(e).__name__}: {e}) — NONE")
+            return NONE
+    return run
+
+
 def fresh(wid: str) -> None:
     """Forget what the engine holds of widget `wid`'s python, so the next call reads its folder as it is now (a
     widget just written, forked or removed)."""

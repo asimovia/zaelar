@@ -147,7 +147,8 @@ FITS = ("rails", "degraded", "impossible")
 def unfit(folder: str, answered: dict | None) -> str:
     """Why the draft in `folder` may not be installed by what it was asked, or "": its `requirements.json` must say
     how each requirement fits, and a CENTRAL one that is impossible today must name in `decided` a question of this
-    row he answered (`answered`: the row's record, by ask_id; {} with no row). No file is a refusal: a draft that
+    row that DECIDES that requirement (`decides`: its id) and he did not decline (`answered`: the row's record, by
+    ask_id; {} with no row) — matched by identity, none of his words read here. No file is a refusal: a draft that
     does not say what it is for has nothing the door can hold it to."""
     p = os.path.join(folder, REQUIREMENTS)
     if not os.path.isfile(p):
@@ -163,7 +164,8 @@ def unfit(folder: str, answered: dict | None) -> str:
         fit = (r or {}).get("fit") if isinstance(r, dict) else None
         if fit not in FITS:
             return f"requirement {name}: `fit` is one of {', '.join(FITS)}"
-        if fit == "impossible" and r.get("central") and str(r.get("decided") or "") not in (answered or {}):
-            return (f"requirement {name} is central and impossible today: ask him whether the substitute will do, "
-                    "and name in `decided` the ask_id of HIS answer on this row")
+        got = (answered or {}).get(str(r.get("decided") or "")) or {}
+        if fit == "impossible" and r.get("central") and (got.get("decides") != name or got.get("declined")):
+            return (f"requirement {name} is central and impossible today: ask him whether the substitute will do "
+                    f"(`ask --decides {name}`), and name in `decided` the ask_id of HIS yes on this row")
     return ""

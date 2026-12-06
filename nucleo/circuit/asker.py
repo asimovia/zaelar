@@ -54,7 +54,8 @@ def keep(uid: str, entry: dict) -> None:
         aid, said_ = str(entry.get("ask_id") or ""), str(entry.get("answer") or "").strip()
         if entry.get("state") == "answered" and aid and said_:
             filed = answered(uid)
-            filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time()}
+            filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time(),
+                          "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined"))}
             ledger.store().artifact_put(uid, ANSWERED_SLOT, filed)
     except Exception as e:  # noqa: BLE001
         _note(e)

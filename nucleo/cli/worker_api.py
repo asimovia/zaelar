@@ -141,7 +141,10 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
                 return {"ok": False, "error": why}
             from nucleo.request import consent_ask
             opts = consent_ask.yes_no()                    # a question for an act: its two answers declared
-        corr = _register_ask(rec, str(q), options=opts if isinstance(opts, list) else None, act_for=act_for)
+        if (decides := str((payload or {}).get("decides") or "").strip()):   # a requirement his yes or no decides
+            opts = __import__("nucleo.request.consent_ask", fromlist=["x"]).yes_no()
+        corr = _register_ask(rec, str(q), options=opts if isinstance(opts, list) else None, act_for=act_for,
+                             decides=decides)
         missing_datum.clear(rec)                   # asked HIM, and the ask is on the row: the hold is answered
         return {"ok": True, "status": "pending", "corr_id": corr}
 

@@ -72,8 +72,8 @@ _SOURCE_ALIASES = {"google-contacts": "google", "google contacts": "google", "go
 
 def norm(s) -> str:
     """Accent/case-insensitive comparable form, so «Elfo On» and «elfo ón» never pile up as duplicates."""
-    s = unicodedata.normalize("NFD", str(s or ""))
-    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    s = str(s or "")                         # an ASCII text has no marks to strip (the install door asks it a lot)
+    s = s if s.isascii() else "".join(ch for ch in unicodedata.normalize("NFD", s) if unicodedata.category(ch) != "Mn")
     return re.sub(r"\s+", " ", s).strip().lower()
 
 

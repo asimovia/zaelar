@@ -53,7 +53,7 @@ def _held_undecided(uid: str) -> dict:
 
 def _register_ask(rec, question: str, action: str = "ask_user", retained: dict | None = None,
                   options: list | None = None, remote: dict | None = None, ask_id: str = "",
-                  act_for: dict | None = None) -> str:
+                  act_for: dict | None = None, decides: str = "") -> str:
     """Record a question (ask_user or an act's CONFIRM, §v3·K): the row WAITS, the retained act is an artefact, and
     `worker.ask` is emitted. The session is marked parked: its process ends and an answer resumes it by id. A
     question holds only the act it was asked for: a question of the worker's own holds none, whatever its row's
@@ -67,7 +67,8 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
              "retained": retained or {},
              "options": opts, "session": str(getattr(rec, "native_sid", "") or ""), "created": time.time(),
              **({"remote": remote, "kind": "clarify"} if remote else {}),   # a network agent asks (`mesh_jobs`)
-             **({"for": dict(act_for), "kind": "consent"} if act_for else {})}   # it asks for ONE act: his yes grants it
+             **({"for": dict(act_for), "kind": "consent"} if act_for else {}),   # it asks for ONE act: his yes grants it
+             **({"decides": decides} if decides else {})}   # the requirement his declared yes or no decides (INI-083 F1)
     _m._ACTS[corr] = entry
     rec.waiting_on = "user"
     rec.ask = question
