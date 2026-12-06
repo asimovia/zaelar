@@ -2380,3 +2380,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 11   # INI-083 N2: the one writer of endi
 _TOTAL_MAX += 23   # INI-083 N2: `unfinished` declared in `ended.REOPEN_GRACE_S` and read by OPEN (`queue.recent`), and the guard above
 _PACKAGE_CEILINGS["nucleo/request"] += 5   # INI-083 N7: what a widget cannot do today is a change of that widget, named by its id (`kind.change_of`), offered by the refusal of an act it does not declare
 _TOTAL_MAX += 5    # INI-083 N7, measured: `kind.change_of` and the refusal that names it
+# INI-083 N6 — a central requirement impossible today installs only on his answer: the draft's `requirements.json`
+# read by the install door (`acceptance.unfit`), and the row's record of every answered question (`asker.answered`).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 7
+_TOTAL_MAX += 69   # measured

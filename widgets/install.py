@@ -175,7 +175,7 @@ def _stage(src: str, wid: str, report: dict, shipped: bool) -> str:
     checked, its recorded shape, and a manifest that says whose it is."""
     staged = os.path.join(paths.generated_root(), _STAGING, wid)
     shutil.rmtree(staged, ignore_errors=True)
-    shutil.copytree(src, staged, ignore=shutil.ignore_patterns("__pycache__", ".*"))
+    shutil.copytree(src, staged, ignore=shutil.ignore_patterns("__pycache__", ".*", acceptance.REQUIREMENTS))
     open(os.path.join(staged, "__init__.py"), "a").close()     # the import shadow needs a regular package
     by_name = {lv["name"]: lv for lv in report["levels"]}
     criteria = acceptance.read(src)
@@ -233,16 +233,20 @@ def _tell_the_screens(wid: str) -> None:
         __import__("loguru").logger.debug(f"install: the screens were not told about {wid} ({e!r})")
 
 
-def install(folder: str, shots: str = "", checked: dict | None = None, checked_rev: str = "") -> dict:
+def install(folder: str, shots: str = "", checked: dict | None = None, checked_rev: str = "",
+            answered: dict | None = None) -> dict:
     """Install the draft in `folder` as the widget its folder names. Refused with the reason, or done at once. With
     `checked` (the door's own report of revision `checked_rev`, kept by the engine) the draft is not checked again:
-    it is installed only while it is still that revision."""
+    it is installed only while it is still that revision. `answered`: what he answered on the row that installs it
+    (by ask_id; None with no row), which a central requirement impossible today must name (`acceptance.unfit`)."""
     folder = os.path.abspath(folder)
     wid = os.path.basename(folder)
     if wid != generator_folders.safe_id(wid) or wid in generator_folders._RESERVED:
         return {"ok": False, "error": f"«{wid}» cannot be a widget's id: name the draft's folder after the widget"}
     if not os.path.isdir(folder):
         return {"ok": False, "error": f"no draft at {folder}"}
+    if (why := acceptance.unfit(folder, answered)):
+        return {"ok": False, "error": f"{why} — nothing was installed"}
     his, cut = copied(folder)
     if his:
         return {"ok": False, "error": his}

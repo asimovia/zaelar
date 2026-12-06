@@ -124,6 +124,11 @@ async def run(rec, payload: dict) -> dict:
     folder, why = _draft_folder(rec, payload.get("folder"))
     if why:
         return {"ok": False, "error": why}
+    from nucleo.circuit import asker
+    from widgets import acceptance
+    answered = asker.answered(str(getattr(rec, "uid", "") or ""))
+    if verb == "install" and (why := acceptance.unfit(folder, answered)):   # never checked, never put to him
+        return {"ok": False, "error": why}
     shots = os.path.join(os.path.dirname(os.path.dirname(folder)), "check")     # the task's folder: its evidence
     kept, fresh = _kept_check(rec, folder), False
     if verb == "check" or not kept:              # the engine checks and keeps it on the row, with the revision checked
@@ -141,7 +146,7 @@ async def run(rec, payload: dict) -> dict:
         _row, corr = consent_ask.ask_consent("", "widget_build", payload, _confirm_question("widget_build", payload, rec),
                                              rec=rec)
         return {"ok": True, "status": "pending", "corr_id": corr}
-    res = await asyncio.to_thread(install.install, folder, shots, kept["report"], kept["revision"])
+    res = await asyncio.to_thread(install.install, folder, shots, kept["report"], kept["revision"], answered)
     if not res.get("ok"):
         return {"ok": False, "error": "\n".join([res["error"], *res.get("report", [])])}
     import time

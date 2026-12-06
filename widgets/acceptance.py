@@ -20,7 +20,14 @@ A check is one of (`widgets/check/accept.py` runs them):
     {"painted": "Soria"}                                     a text on the painted card, at every size
     {"state": "shown", "is": "3"}                            a field of the state it said it painted
 
-`painted` and `state` may follow an `action` too. The file is read as a COLLECTION of the widget, `acceptance`
+`painted` and `state` may follow an `action` too.
+
+What was asked stands beside them in the DRAFT, `requirements.json` (INI-083 N6), never carried into the catalog:
+every requirement with how it fits the stack today, and a central one that is impossible names the question of THIS
+row he answered about its substitute (`unfit`, read by the install door):
+
+    {"requirements": [{"id": "live-traffic", "what": "…", "fit": "rails" | "degraded" | "impossible",
+                       "central": true, "decided": "<ask_id>"}]} The file is read as a COLLECTION of the widget, `acceptance`
 (`widgets/rows.py`), read-only: the task's end state is «every row met», in the grammar that already exists.
 """
 from __future__ import annotations
@@ -130,3 +137,33 @@ def done_when(widget_id: str) -> dict:
     return {"all": [{"widget": wid, "collection": COLLECTION, "count": {"min": 1}},
                     {"widget": wid, "collection": COLLECTION, "where": {"status!": MET}, "expect": "absent"}],
             "receipt": RECEIPT}
+
+
+#: What was asked, with how each requirement fits the stack: in the draft only (`unfit`).
+REQUIREMENTS = "requirements.json"
+FITS = ("rails", "degraded", "impossible")
+
+
+def unfit(folder: str, answered: dict | None) -> str:
+    """Why the draft in `folder` may not be installed by what it was asked, or "": its `requirements.json` must say
+    how each requirement fits, and a CENTRAL one that is impossible today must name in `decided` a question of this
+    row he answered (`answered`: the row's record, by ask_id; {} with no row). No file is a refusal: a draft that
+    does not say what it is for has nothing the door can hold it to."""
+    p = os.path.join(folder, REQUIREMENTS)
+    if not os.path.isfile(p):
+        return f"the draft has no {REQUIREMENTS}: say what each requirement is and how it fits before it is installed"
+    try:
+        reqs = json.load(open(p, encoding="utf-8")).get("requirements")
+    except Exception as e:  # noqa: BLE001 — unreadable is refused, and says why
+        return f"{REQUIREMENTS} cannot be read ({type(e).__name__})"
+    if not isinstance(reqs, list) or not reqs:
+        return f"{REQUIREMENTS} names no requirement"
+    for n, r in enumerate(reqs, 1):
+        name = str((r or {}).get("id") or n) if isinstance(r, dict) else str(n)
+        fit = (r or {}).get("fit") if isinstance(r, dict) else None
+        if fit not in FITS:
+            return f"requirement {name}: `fit` is one of {', '.join(FITS)}"
+        if fit == "impossible" and r.get("central") and str(r.get("decided") or "") not in (answered or {}):
+            return (f"requirement {name} is central and impossible today: ask him whether the substitute will do, "
+                    "and name in `decided` the ask_id of HIS answer on this row")
+    return ""

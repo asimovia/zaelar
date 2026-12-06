@@ -67,6 +67,13 @@ def _fill(folder: str, criteria: list, title: str = "Door zz") -> None:
     put("__init__.py", "")
     criteria = [{"id": f"c{n}", "slice": 1, **c} for n, c in enumerate(criteria)]   # one slice unless it says (D6)
     put("acceptance.json", json.dumps({"criteria": criteria}))
+    _asked(folder)
+
+
+def _asked(folder: str) -> None:
+    """What the build was asked, with how it fits (INI-083 N6): every draft states it, a draft taken never carries it."""
+    with open(os.path.join(folder, "requirements.json"), "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"requirements": [{"id": "notes", "what": "count his notes", "fit": "rails"}]}))
 
 
 @pytest.fixture
@@ -134,6 +141,7 @@ def test_a_change_keeps_the_copy_he_had_before_it_and_a_draft_taken_before_it_is
     again = install.install(change)                                          # the copy kept is still the one he had
     assert again["ok"] is True and again["previous_kept"] is True
     assert title(previous) == "Door zz" and title(paths.dir_for(WID)) == "Door zz three"
+    _asked(stale)
     late = install.install(stale)
     assert late["ok"] is False and "changed since this draft was taken" in late["error"]
     assert [w for w, _ in paths.iter_folders() if w.startswith("_")] == []

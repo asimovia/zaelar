@@ -17,7 +17,7 @@ import os
 import pytest
 
 from tests.browser.unit.widgets.test_a_draft_becomes_a_widget_only_through_the_install_door import (  # noqa: F401
-    WID, _do, _fill, task)
+    WID, _asked, _do, _fill, task)
 from widgets import acceptance, paths
 from widgets.check import budgets
 
@@ -106,6 +106,7 @@ def test_a_widget_installed_before_slices_still_reads_and_its_next_draft_says_wh
     assert verify.check(acceptance.done_when(WID)["all"][0]) is True                    # its end state still reads
     from widgets import install
     again = install.draft(WID, os.path.join(os.path.dirname(folder), "next"))["folder"]
+    _asked(again)
     refused = install.install(again)
     assert refused["ok"] is False and "its own `id`" in "\n".join(refused["report"]), refused   # what to add, said
     _fill(again, _criteria("en"))

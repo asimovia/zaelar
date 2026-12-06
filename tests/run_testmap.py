@@ -2811,6 +2811,13 @@ DOMAINS: list[dict] = [
                                  "the row's next round inherits it — one chip per row",
             "ch": UNIT,
             "paths": ["tests/browser/unit/widgets/test_a_relayed_task_keeps_its_chip.py"]},
+        # INI-083 N6 (pass 2: GLM asked about the impossible requirement, Claude did not, and the door never knew).
+        {"id": "4.742", "title": "A widget whose central requirement is impossible today installs only on his answer: "
+                                 "the draft's requirements.json says how each fits, a central impossible one names the "
+                                 "ask_id of his answer, and the door checks it is a question of THIS row he answered; "
+                                 "no file, an unknown fit or no row is refused",
+            "ch": UNIT,
+            "paths": ["tests/browser/unit/widgets/test_an_impossible_requirement_installs_only_on_his_answer.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde
