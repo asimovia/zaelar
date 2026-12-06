@@ -187,5 +187,4 @@ def test_a_request_that_names_two_of_his_widgets_alike_changes_neither_until_the
                                                    "candidates": ["expenses-home", "expenses-work"]}
     assert started == [] and acts_life.name_it({**call, "kind": "research"}) is None      # not widget work: no tie to break
     assert acts_life.name_it({**call, "widget": "expenses-work"}) is None                 # the call names one: it goes on
-    assert acts_life._widget_of({**call, "widget": "expenses-work"}, call["request"]) == ("expenses-work", "expenses-work")
-    assert acts_life._one_of_his(call["request"]) == ""                                   # a tie is nobody's first
+    assert acts_life._widget_of({**call, "widget": "expenses-work"}) == ("expenses-work", "expenses-work")

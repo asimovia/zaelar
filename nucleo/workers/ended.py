@@ -73,7 +73,17 @@ DELIVERED_KEPT_S = 900.0
 #: V2-879 O2 — how long an ending stays a flow his next words can still be ABOUT (and reopen), by HOW it ended: a
 #: declared property of the row's state. An end not declared here is final the moment it happens.
 DELIVERED = "delivered"
-REOPEN_GRACE_S = {**dict.fromkeys(ENDED_SESSION_STATES, JUST_ENDED_S), DELIVERED: DELIVERED_KEPT_S}
+#: INI-083 N2 — UNFINISHED (verdict `unmet`) stays in OPEN a day, inside the 48 h its draft is kept (`workdir._TTL_S`).
+UNFINISHED, UNFINISHED_KEPT_S = "unfinished", 86400.0
+REOPEN_GRACE_S = {**dict.fromkeys(ENDED_SESSION_STATES, JUST_ENDED_S), DELIVERED: DELIVERED_KEPT_S,
+                  UNFINISHED: UNFINISHED_KEPT_S}
+
+
+def archived_end(row: dict) -> str:
+    """How an archived queue row ended, in `REOPEN_GRACE_S`'s terms: failed with its end state unmet is `unfinished`."""
+    from nucleo.circuit import ending
+    state = str(row.get("state") or "")
+    return UNFINISHED if state == "failed" and ending.of(str(row.get("id") or "")).get("verdict") == "unmet" else state
 
 
 def end_of(row: dict) -> str:

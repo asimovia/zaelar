@@ -45,7 +45,6 @@ def test_a_widget_the_model_orders_built_is_a_sure_order(monkeypatch):
     monkeypatch.setitem(routing._last, "said", "w_build me a tracker")  # his order of this turn (the reader: `asked`)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or 9)
-    monkeypatch.setattr(acts_life, "_one_of_his", lambda request: "")
     acts_tasks.run("start", {"request": "w_a_tracker", "kind": kind.BUILD, "class": "none"})
     acts_tasks.run("start", {"request": "w_my_tracker", "kind": kind.CHANGE, "class": "none"})
     assert [kind.code_change(c[kind.KEY]) for c in born] == ["create", "modify"]
@@ -64,7 +63,6 @@ def test_a_widget_build_is_a_task_born_with_its_widget_and_one_row_builds_it(mon
     monkeypatch.setitem(routing._last, "said", "w_build me a tracker")
     born, handed = [], []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or 9)
-    monkeypatch.setattr(acts_life, "_one_of_his", lambda request: "")
     monkeypatch.setattr(confirm, "building", lambda wid: "")
     acts_tasks.run("start", {"request": "w_a tracker of my runs", "kind": kind.BUILD, "widget": "Run Tracker"})
     acts_tasks.run("start", {"request": "w_a tracker of my runs", "kind": kind.BUILD, "widget": "run tracker"})

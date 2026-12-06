@@ -236,6 +236,15 @@ of its ending. The manager keeps the conversation; the row is what both read.
  already holds ends `done` with no run (`done` is a jump from `pending`, the operator's yes of 2026-12-03, F1), once. — since 2026-12-03 (V2-941 Q1) ·
  nodes 13.255 · `nucleo/queue/sweep.py`, `nucleo/pulse/workers.py`.
 
+- **CRIT-T13f · A task whose end state does not hold ends unfinished, and «go on» is that row by its number.** Whoever
+ closes a row, a `done` while its end state still owes its receipt (an install, a booking) is archived failed with
+ verdict `unmet` (`circuit.settle`, the one writer). `unfinished` is an ending declared with its window
+ (`workers.ended.REOPEN_GRACE_S`, a day — inside the 48 h its working folder and a widget's draft are kept): OPEN lists
+ it by `#n` that long, and his words to it reopen THAT row with what it made. A build or change is about the widget its
+ call names by id; a request read alone binds none. — since 2026-12-06 (INI-083 N2) · nodes 13.262 ·
+ `nucleo/circuit/__init__.py`, `nucleo/workers/ended.py`, `nucleo/queue/__init__.py`,
+ `nucleo/conversation_host/acts_life.py`.
+
 - **CRIT-T13c · His words to a task reach its row, whatever carries it.** They are written on the task's row first,
  always, with their author; a session of it takes them; with nothing carrying it (the sweep's own reading of a
  carrier) his words resume it by id and the new worker reads them — one relauncher: a row in its died-worker pause only
