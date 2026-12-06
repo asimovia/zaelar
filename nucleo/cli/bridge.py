@@ -211,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("--option", action="append", default=[], help="una opción declarada (repetible)")
     pa.add_argument("--for", default="", dest="act_for", metavar="TYPE",
                     help="the act this question asks him for (an event type the act's door named)")
-    pa.add_argument("--decides", default="", metavar="REQ", help="the requirement id his yes or no decides")
+    pa.add_argument("--decides", default="", metavar="ID", help="the requirement or criterion id his yes or no decides")
     pc = sub.add_parser("act", help="pide una acción mediada (use_tool/read_widget/show_widget/widget_data)")
     pc.add_argument("action")
     pc.add_argument("payload", nargs="?", default="")

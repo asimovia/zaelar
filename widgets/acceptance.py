@@ -130,6 +130,13 @@ def lost(installed: list[dict], checked: list[dict]) -> list[str] | None:
     return [i for i in before if now.get(i) != MET]
 
 
+def retired(answered: dict | None) -> set[str]:
+    """The criterion ids his YES retired on this row: questions that declare one (`ask --decides <id>`) and he did not
+    decline (`answered`: the row's record, by ask_id). Nothing else retires a criterion (INI-083 N3)."""
+    return {str(e["decides"]) for e in (answered or {}).values()
+            if isinstance(e, dict) and e.get("decides") and not e.get("declined")}
+
+
 def done_when(widget_id: str) -> dict:
     """The end state of building `widget_id`: it carries criteria, none of them is anything but met, and the install
     door's receipt is on the row (`receipt`: what a check of the widget he already had cannot fake)."""

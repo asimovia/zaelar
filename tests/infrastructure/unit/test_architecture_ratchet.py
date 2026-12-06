@@ -2392,3 +2392,4 @@ _TOTAL_MAX += 59   # INI-083 N13 R1-R3, measured: the comparison of his data in 
 _PACKAGE_CEILINGS["memory"] += 23   # INI-083 N10, measured: a row of his is numbered at birth (`tasks_store.numbered_at_birth`), from the one counter the queue's insert now shares (`_mint`), and the queue keeps that number when it adopts the row
 _PACKAGE_CEILINGS["nucleo/circuit"] += 7   # INI-083 N10, measured: `ledger.born` numbers his errand's row; `ledger.number_of` is what the turn that started it says
 _TOTAL_MAX += 30   # INI-083 N10, measured: the above — one task, one number, from birth
+_TOTAL_MAX += 13   # INI-083 N3, measured: «never goes down» is part of the install door's one verdict (`install.refusal` with `install.lost`), read before he is asked; only his yes to a question that declares a criterion retires it (`acceptance.retired`)

@@ -112,3 +112,45 @@ def test_a_widget_installed_before_slices_still_reads_and_its_next_draft_says_wh
     _fill(again, _criteria("en"))
     done = install.install(again)
     assert done["ok"] is True and "not compared this once" in done["note"], done        # nothing to compare by
+
+
+def _installed_then_dropped(task, lang) -> str:
+    folder = _do(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, _criteria(lang))
+    assert _do(task, verb="install", folder=folder)["ok"] is True                        # `counts` met, installed
+    one, _ = SAID[lang]
+    _fill(folder, [{"id": "added", "slice": 1, "criterion": one,
+                    "check": {"action": "add", "payload": {"text": "eggs"}, "field": "count", "is": "1"}}])
+    return folder                                                                        # the next draft drops `counts`
+
+
+@pytest.mark.parametrize("lang", sorted(SAID))
+def test_a_draft_that_loses_a_criterion_is_refused_before_his_question(task, lang, monkeypatch):
+    """INI-083 N3: «never goes down» was read only after his yes — he was asked to install a draft the door then
+    refused. It is part of the door's one verdict (`install.refusal`), read before the question and again under the lock."""
+    from nucleo.cli import worker_api_widget
+    from nucleo.request import consent_ask
+    from widgets import access
+    folder = _installed_then_dropped(task, lang)
+    asked = []
+    monkeypatch.setattr(access, "asks", lambda _f: True)                                # a build he is asked about
+    monkeypatch.setattr(consent_ask, "ask_consent", lambda *a, **k: asked.append(a) or ("", "c1"))
+    import asyncio
+    refused = asyncio.run(worker_api_widget.run(task, {"verb": "install", "folder": folder}))   # past the policy
+    assert refused["ok"] is False and "never goes down: counts" in refused["error"] and asked == [], refused
+    assert "ask --decides counts" in refused["error"], "the refusal names the one way to retire it"
+    assert worker_api_widget.checked_green(task, folder) is False
+
+
+@pytest.mark.parametrize("lang", sorted(SAID))
+def test_only_his_yes_to_the_question_that_declares_it_retires_a_criterion(task, lang, monkeypatch):
+    from nucleo.circuit import asker
+    folder = _installed_then_dropped(task, lang)
+    for record in ({"a1": {"decides": "counts", "declined": True}},                     # his no
+                   {"a1": {"decides": "five"}},                                          # a yes about another one
+                   {"a1": {"question": "drop counts?", "answer": "yes"}}):               # a yes no question declares
+        monkeypatch.setattr(asker, "answered", lambda uid, r=record: r)
+        refused = _do(task, verb="install", folder=folder)
+        assert refused["ok"] is False and "never goes down: counts" in refused["error"], (record, refused)
+    monkeypatch.setattr(asker, "answered", lambda uid: {"a1": {"decides": "counts"}})
+    assert _do(task, verb="install", folder=folder)["ok"] is True
