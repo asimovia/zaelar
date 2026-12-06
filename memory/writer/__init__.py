@@ -61,8 +61,9 @@ def insert_memory(
     slot = canon_slot(slot)                     # one slot language (LLM alias → canonical)
     # MEDICAL SAFETY GUARD: an allergy/intolerance NEVER keeps a SINGULAR (identity) slot — a later datum of the
     # same slot would erase it. The slot is dropped (it stays ADDITIVE), it is pinned with high importance, and
-    # meta.critical='health' makes the STATE surface it ALWAYS (outside salient_long's cap).
-    if _is_critical_health(text):
+    # meta.critical='health' makes the STATE surface it ALWAYS (outside salient_long's cap). A record entry is a
+    # piece's line about SOMEONE ELSE (a contact's notes): never his health, never stamped (INI-084 T1).
+    if _is_critical_health(text) and not record_kinds.is_entry(kind):
         if slot in _slots.identity_slots():
             slot = None
         pinned = True
