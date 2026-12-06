@@ -87,5 +87,5 @@ def test_the_phase_runs_in_the_deep_sleep(book):
     ids = _seed(book)
     assert "contacts" in rem._PHASES
     report = rem.run()
-    assert report["contacts"]["unify"]["linked"] == 2
+    assert report["contacts"]["linked"] == 2 and "records" in report   # unify, then the lines
     assert _contacts(book)[ids["entry"]]["parentId"] == ids["chat"]

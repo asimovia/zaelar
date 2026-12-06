@@ -15,6 +15,8 @@ def book(tmp_path, monkeypatch):
     mememb.reset()
     memdb.reset_db()
     memdb.get_db()
+    from memory import record_kinds
+    record_kinds.forget()
     from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "widgets"))
     from widgets.contactos import data as card

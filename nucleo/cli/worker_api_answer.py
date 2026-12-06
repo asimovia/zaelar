@@ -148,6 +148,9 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         from nucleo.request import send_receipt
         if send_receipt.is_send(retained):      # a send he refused is over: the row ends, no session is resumed for it
             e["followed"] = e["refused_send"] = True
+    elif not retained.get("action") and choice is not None and 0 <= choice < len(e.get("options") or []):
+        from nucleo.request import send_contact    # his pick among the people a deduction offered (INI-084 A3)
+        send_contact.chose(uid, str(e["options"][choice]))
     elif retained.get("action") and said is None:      # the manager's verdict: his words change the act (`changes`)
         e["result"] = {"ok": False, "changes": True}   # nothing runs; the worker that drives it redoes it with them
     elif retained.get("action"):

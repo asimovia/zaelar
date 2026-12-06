@@ -47,6 +47,7 @@ from .._prompt import (  # noqa: E402,F401 — the PRESENTATION (what is painted
     compose_state, critical_facts, day_block, day_ledger, recent_short, recent_window, salient_long, seconds_since_last_conv,
     tastes)
 from ..slots import operator_fields  # noqa: E402,F401 — the facts about him the state reflects, with their labels
+from ..record_kinds import register as register_record_kind  # noqa: E402,F401 — INI-084: a piece's entries
 from .recall import recall  # noqa: E402,F401 — F4: the ONE door a recall reads through (memory · tasks · dialogue · messages)
 from ..history import LIVE_GAP_MIN, conversation, provenance  # noqa: E402,F401 — V2-802 T-06 / V2-803 T-01; V2-878 §3: the silence that cuts the window
 # ── playbook routes (V2-594, renamed V2-859): `nucleo/routes/` reaches the table only through the facade ──
@@ -63,7 +64,7 @@ __all__ = [
     "write", "write_now", "ingest_message", "correction_targets", "widget_trace_ids", "task_trace_ids", "reinforce", "reinforce_ids_for", "pin", "unpin", "link",
     "forget", "unforget", "forget_ids", "unforget_ids", "pill", "clear_conversation", "clear_slot", "clear_slot_prefix", "forget_after", "high_water",
     # V2-854 F3: the address book in memory — its lexical read, and the deep-sleep doors a brain registers through.
-    "lexical_ids", "register_sleep_phase", "same_person_records", "fold_concepts", "concept_names",
+    "lexical_ids", "register_sleep_phase", "register_record_kind", "same_person_records", "fold_concepts", "concept_names",
     # INI-078: the pills a task left when it left the queue, read by words — what reopens a task that ended.
     "state", "set_state", "compose_state", "state_cache",
     "kv_get", "kv_set",

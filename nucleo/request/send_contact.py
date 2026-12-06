@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from loguru import logger
 
-#: How each person a task reaches was resolved, on the task row only (INI-084 E1): `{contact id: {how, word}}` — `door`
-#: (a row of his contacts carries his word), `deduced` (only his memory points at her, for that `word`) or `said` (his
-#: yes to the question that named her). Written by code, never by the model.
+#: How each person a task reaches was resolved, on the task row only (INI-084 E1): `{contact id: {how, word, name, of}}`
+#: — `door` (a row of his contacts carries his word), `deduced` (only his memory points at her, for that `word`, one of
+#: `of` people) or `said` (his yes to the question that named her, or his pick among them); `shown` once a question
+#: showed him whom his word was taken to be. Written by code, never by the model.
 SLOT = "resolved"
 DEDUCED, DOOR, SAID = "deduced", "door", "said"
 
@@ -59,9 +60,11 @@ def find_contact(name: str) -> dict:
            "note": "one person → use that name; several → ask him which, naming them; none → ask him who it is"}
     if match:
         out["match"] = match
-    if match == "deduced":
-        out["note"] = ("NOBODY in his contacts carries his words: `people` are who his memory DEDUCES (`why`) — ask "
-                       "him, naming them, even if there is only one; never pick one")
+    if match == "deduced":     # one question end to end (INI-084 R3): the exit door's, which shows whom it took
+        out["note"] = ("NOBODY in his contacts carries his words: `people` are who his memory DEDUCES (`why`). " + (
+            "One person: go on with her and do not ask him yourself — the exit door asks him, showing whom his word "
+            "was taken to be" if len(rows) == 1 else "Ask him which, with `options` = their `name`s exactly as "
+            "given; never pick one"))
     if match == "partial":
         out["unmatched"] = unmatched
         out["note"] = ("NOBODY in his contacts carries every word he said" + (f" (no one has «{' '.join(unmatched)}»)"
@@ -130,7 +133,7 @@ def keep(rec, got: dict) -> None:
     for r in (r for r in res.get("people") or [] if isinstance(r, dict)):
         cid, was = str(r.get("contact_id") or r.get("id") or ""), held.get(str(r.get("contact_id") or r.get("id") or ""))
         if cid and (was or {}).get("how") != SAID and ((was or {}).get("how") != DEDUCED or _lifts(was, how, r, word)):
-            held[cid] = {"how": how, "word": word}
+            held[cid] = {"how": how, "word": word, "name": str(r.get("name") or ""), "of": len(res.get("people") or [])}
     _put(rec, held)
 
 
@@ -152,6 +155,43 @@ def said(rec, call: dict) -> None:
     hit = [cid for cid in _ids_of(wid, act, inner, channel) if (held.get(cid) or {}).get("how") == DEDUCED]
     if hit:
         _put(rec, {**held, **{cid: {**held[cid], "how": SAID} for cid in hit}})
+    for cid in hit:
+        _learns(rec, cid, held[cid])
+
+
+def _learns(rec, cid: str, was: dict) -> None:
+    """Lasting (E2), only when all of it holds: the question he said yes to SHOWED whom his word was taken to be
+    (`shown`), the word was one person's alone (`of` 1), and the word is HIS on this task (`his_own_words`) — not one
+    the worker chose. Then it is his word on her card, by the card's own door (`directory.learn`)."""
+    from nucleo.workers.exit_risk import his_own_words
+    from widgets import directory
+    word = str(was.get("word") or "")
+    if was.get("shown") and int(was.get("of") or 0) == 1 and his_own_words(str(getattr(rec, "uid", "") or ""), word):
+        directory.learn(cid, word)
+
+
+def shown(rec, wid: str, act: str, inner: dict, channel: str, q: str | None) -> str | None:
+    """The door's question for an act that reaches somebody the task only deduced, led by whom his word was taken to be
+    (one declared sentence per person, his word and her name quoted so a rewording keeps them) — and that it was shown,
+    marked on the task: what his yes to THIS question may make lasting."""
+    held = resolved(rec)
+    hit = [c for c in deduced_among(rec, wid, act, inner, channel) if held[c].get("word") and held[c].get("name")]
+    if q is None or not hit:
+        return q
+    from i18n import langs as _lg
+    line = _lg.current_language().worker_binding_shown
+    _put(rec, {**held, **{c: {**held[c], "shown": True} for c in hit}})
+    return " ".join(line.format(word=held[c]["word"], name=held[c]["name"]) for c in hit) + " " + q
+
+
+def chose(uid: str, picked: str) -> None:
+    """His pick among the people a deduction offered (an option of the worker's question, as given): that one is
+    `said` on the task, so the exit door does not ask again. Never lasting: the word named several (A3)."""
+    rec = type("Row", (), {"uid": str(uid or "")})()
+    held = resolved(rec)
+    hit = [c for c, v in held.items() if v.get("how") == DEDUCED and str(v.get("name") or "") == str(picked or "")]
+    if len(hit) == 1:
+        _put(rec, {**held, hit[0]: {**held[hit[0]], "how": SAID}})
 
 
 def resolved(rec) -> dict[str, dict]:
