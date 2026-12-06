@@ -12,6 +12,11 @@ Each write door ASSIGNS its value and the writer keeps it on the row, overwritin
 A missing or unknown value is `outside`, the least power. `said` is only kept when the row carries his words and its
 turn is trusted (`vouched`): asserting it is not enough. The one rule for «his word» (`retriever.channels.
 his_word_sql`) reads this field; a new door declares its value and touches no rule.
+
+Today `said` only SHOWS (the health line, the start cleanup); nothing AUTHORIZES on it. The gate for the first reader
+that does: the opposite miss (an inferred atom the distiller marks `said`) measured on at least 100 inferred atoms,
+ES and EN, written in that PR; and the door's rule that a distilled `said` alone is not enough — it asks him.
+`tests/memory/unit/test_who_vouches_for_a_memory.py` pins the readers to today's.
 """
 from __future__ import annotations
 
@@ -46,7 +51,9 @@ def stamp(meta, by: str | None):
 
 def fill() -> dict:
     """Rows written before the field: filled ONCE from the stamps they already carry, then never again. Only the key
-    is added (no date moves). An unknown stamp is `outside`. Returns the count per value."""
+    is added (no date moves). An unknown stamp is `outside`. A distilled row cannot tell restated from inferred, so it
+    is `deduced` unless its text IS his sentence (a net, the heuristic) or its sentence passes the writer's own
+    critical-health test. Returns the count per value."""
     from . import db as _db
     from . import record_kinds
     entries = ", ".join(repr(k) for k in record_kinds.kinds()) or "''"
@@ -59,12 +66,17 @@ def fill() -> dict:
         WHEN kind IN ({entries}) OR kind IN ('conv', 'task') OR {src} IN ('task', 'conv')
              OR json_extract({m},'$.vault') IS NOT NULL THEN '{DOOR}'
         WHEN kind IN ('concept', 'insight', 'summary') OR {src} = 'rem' THEN '{DEDUCED}'
-        WHEN {src} IN ('voice', 'typed') AND (COALESCE(json_extract({m},'$.raw'),'') != ''
-             OR json_extract({m},'$.path') LIKE '%-net' OR json_extract({m},'$.path') = 'heuristic') THEN '{SAID}'
+        WHEN {src} IN ('voice', 'typed') AND (json_extract({m},'$.path') LIKE '%-net'
+             OR json_extract({m},'$.path') = 'heuristic') THEN '{SAID}'
         WHEN {src} IN ('voice', 'typed') THEN '{DEDUCED}'
         ELSE '{OUTSIDE}' END"""
     db = _db.get_db()
-    rows = db.query(f"SELECT id, {case} AS by FROM memories WHERE {m} IS NULL OR json_extract({m},'$.by') IS NULL")
+    rows = [dict(r) for r in db.query(f"SELECT id, {case} AS by, json_extract({m},'$.raw') AS raw FROM memories "
+                                      f"WHERE {m} IS NULL OR json_extract({m},'$.by') IS NULL")]
+    from .writer.policy import _is_critical_health
+    for r in rows:   # a distilled row: his only when its sentence is what the writer holds as his critical health
+        if r["by"] == DEDUCED and r["raw"] and _is_critical_health(r["raw"]):
+            r["by"] = SAID
     for r in rows:
         db.execute("UPDATE memories SET meta=json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END,'$.by',?) "
                    "WHERE id=?", (r["by"], r["id"]))

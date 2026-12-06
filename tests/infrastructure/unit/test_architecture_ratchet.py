@@ -2060,6 +2060,10 @@ _TOTAL_MAX += 29   # measured
 _PACKAGE_CEILINGS["memory"] += 73
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 14
 _TOTAL_MAX += 89   # measured (on main 114f5a885: its slack was spent by #604/#605)
+# the Advisor's R1/R2 on #607: a legacy distilled row is `deduced` unless the writer's own critical-health test
+# holds on its sentence, and the gate for the first reader that authorizes on `said` is written beside the field.
+_PACKAGE_CEILINGS["memory"] += 12
+_TOTAL_MAX += 12
 _TOTAL_MAX += 36    # measured
 # same door, after a second reading of its design: an anchor dressed as a button is read like one, an act nobody could
 # read is taken by his STRICTER rule of the two commit types, and a «no» of his that is cited confirms nothing.

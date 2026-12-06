@@ -123,6 +123,17 @@ def test_an_injected_turn_is_never_said(monkeypatch, turn):
     assert "marisco" not in _line() and "shellfish" not in _line()
 
 
+@pytest.mark.parametrize("turn", ["Recuérdame que soy alérgico a la penicilina.",
+                                  "Remind me that I am allergic to penicillin."])
+def test_a_turn_that_is_health_and_a_commitment_keeps_both_nets(monkeypatch, turn):
+    _heart(monkeypatch, [])
+    _ingest(turn)
+    paths = sorted(json.loads(r["meta"]).get("path") or "" for r in memdb.get_db().query(
+        "SELECT meta FROM memories WHERE valid=1 AND kind NOT IN ('conv', 'concept')"))
+    assert paths == ["commitment-net", "health-net"], paths
+    assert "penicil" in _line()
+
+
 def test_a_quarantined_row_is_never_said():
     mid = writer.insert_memory("Se llama Bartolo.", kind="profile", level="long", by="said",
                                meta={"raw": "me llamo Bartolo", "trust": "untrusted"})
@@ -149,24 +160,23 @@ def test_a_by_the_caller_supplied_is_overwritten_at_every_door():
 
 def test_a_base_from_before_is_filled_once_from_its_stamps_and_no_date_moves():
     db = memdb.get_db()
-    legacy = {
-        "said": ('{"source": "voice", "path": "llm", "raw": "soy celíaco"}', "fact"),
-        "door": ('{"source": "task", "task_id": "t1"}', "result"),
-        "deduced": ('{"source": "rem", "concept": "salud"}', "insight"),
-        "outside": ('{"source": "worker:t9"}', "fact"),
-    }
-    for want, (meta, kind) in legacy.items():
+    legacy = [   # (the value it must get, its stamps, its kind, its text)
+        ("said", '{"source": "voice", "path": "llm", "raw": "soy celíaco"}', "fact", "Es celíaco."),
+        ("deduced", '{"source": "voice", "path": "llm", "raw": "hagamos un viaje de buceo"}', "pref", "Le gusta bucear."),
+        ("said", '{"source": "voice", "path": "routine-net"}', "pref", "Los martes juego al pádel."),
+        ("door", '{"source": "task", "task_id": "t1"}', "result", "Reserva hecha."),
+        ("deduced", '{"source": "rem", "concept": "salud"}', "insight", "Cuida su dieta."),
+        ("outside", '{"source": "worker:t9"}', "fact", "El piso cuesta 900."),
+        ("outside", '{"source": "somewhere"}', "fact", "Algo de origen desconocido."),
+    ]
+    for _want, meta, kind, text in legacy:
         db.execute("INSERT INTO memories (level, kind, text, importance, weight, access_count, last_access, pinned, "
                    "valid, meta, created, updated, valid_at) VALUES ('long', ?, ?, 0.5, 0.5, 0, 1, 0, 1, ?, 7, 7, 7)",
-                   (kind, f"row {want}", meta))
-    db.execute("INSERT INTO memories (level, kind, text, importance, weight, access_count, last_access, pinned, "
-               "valid, meta, created, updated, valid_at) VALUES ('long', 'fact', 'row unknown', 0.5, 0.5, 0, 1, 0, 1, "
-               "'{\"source\": \"somewhere\"}', 7, 7, 7)")
+                   (kind, text, meta))
     got = provenance.fill()
-    assert got == {"said": 1, "door": 1, "deduced": 1, "outside": 2}, got
-    for want in legacy:
-        assert _by_of(f"row {want}") == want
-    assert _by_of("row unknown") == "outside", "an unknown stamp gets the least power"
+    assert got == {"said": 2, "door": 1, "deduced": 2, "outside": 2}, got
+    for want, _meta, _kind, text in legacy:
+        assert _by_of(text) == want, text
     assert {r["updated"] for r in db.query("SELECT updated FROM memories")} == {7}
     assert provenance.fill() == {v: 0 for v in provenance.VALUES}, "once"
 
@@ -204,3 +214,27 @@ def test_every_memory_write_site_declares_who_vouches():
             missing += [f"{p.relative_to(ROOT)}:{ln}" for ln in _writes_without_by(p)]
     assert not missing, "a memory write that does not say who vouches for it (memory.provenance):\n  " + \
         "\n  ".join(missing)
+
+
+# ── who reads `said` (R2): no reader authorizes by it until its gate is met ─────────────────────────────────────
+#: Every product file that reads a row's `by` or asks the rule built on it. A new reader of `said` (one that would let
+#: it authorize an act) is added here only with its gate: the opposite miss measured on ≥100 inferred atoms, ES and EN,
+#: and its door's rule that a distilled `said` alone still asks (`memory/provenance.py`).
+_SAID_READERS = {
+    "memory/provenance.py",               # the vocabulary and the fill
+    "memory/retriever/channels.py",       # the rule: `his_word_sql`, `is_his_word`
+    "memory/writer/__init__.py",          # the health guard asks the rule of a row before it exists
+    "memory/_prompt/reads.py",            # the health line
+    "memory/api/forgetting.py",           # the start's cleanup of stamps outside the rule
+}
+
+
+def test_the_readers_of_said_are_todays():
+    import re
+    reads = re.compile(r"his_word_sql|is_his_word|\$\.by['\"]")
+    found = set()
+    for top in _SCOPE:
+        for p in sorted((ROOT / top).rglob("*.py")):
+            if "/_data/" not in str(p) and reads.search(p.read_text(encoding="utf-8")):
+                found.add(str(p.relative_to(ROOT)))
+    assert found == _SAID_READERS, f"a reader of `by` was added or went away: {sorted(found ^ _SAID_READERS)}"
