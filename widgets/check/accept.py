@@ -64,7 +64,7 @@ def rows(folder: str, wid: str, seen: dict) -> tuple[list[dict], str]:
             status, evidence = ((acceptance.UNCHECKED, seen["no_browser"]) if painted is None
                                 else _on_screen(check, painted))
         else:
-            status, evidence = res.get("status") or acceptance.UNCHECKED, res.get("evidence") or "not run"
+            status, evidence = res.get("status") or acceptance.UNCHECKED, res.get("evidence") or got.get("cut") or "not run"
         out.append({"id": c.get("id"), "slice": c.get("slice"), "criterion": c.get("criterion"), "check": check,
                     "status": status, "evidence": evidence,
                     "date": today, **({"returned": res["returned"]} if "returned" in res else {})})

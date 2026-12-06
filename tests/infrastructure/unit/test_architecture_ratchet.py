@@ -2369,3 +2369,4 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 3
 # seed, so the lab never rebuilds a product ladder by hand.
 _PACKAGE_CEILINGS["nucleo/llm"] += 6
 _TOTAL_MAX += 6   # measured
+_TOTAL_MAX += 39   # INI-083 N5 (+4 C1: no alarm, no per-criterion bound): each acceptance criterion runs inside its own budget, the check keeps a total ceiling, and a criterion that ran out is named «unchecked» (`widgets/check/child.py`, `data.py`)
