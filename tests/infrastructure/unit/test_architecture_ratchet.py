@@ -2312,3 +2312,12 @@ _TOTAL_MAX += 37   # measured (+1 in nucleo/cli: the retained path writes `said`
 # (`send_contact._lifts`, rows carry who.find's `by`); `several`/`partial` are kept as the match they are.
 _PACKAGE_CEILINGS["nucleo/request"] += 7
 _TOTAL_MAX += 7   # measured
+
+# INI-084 (the Advisor on the baseline's two findings) — a correction never crosses people: the write chokepoint reads
+# the contact each pill is stamped with and refuses a supersede across two (`memory/writer/ops._contact_of`).
+_PACKAGE_CEILINGS["memory"] += 16
+_TOTAL_MAX += 16   # measured
+# INI-084 X2 (the Advisor on #586) — a refused cross-person correction is kept as data on the survivor
+# (`meta.correction_refused`) and emitted, never only logged (`memory/writer/ops._refuse_correction`).
+_PACKAGE_CEILINGS["memory"] += 20
+_TOTAL_MAX += 20   # measured

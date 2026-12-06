@@ -63,7 +63,8 @@ def summary(runs: list[dict]) -> dict:
     """Answerable from what was read, per moment and per class; verdicts; bindings in their three states (an
     `unmeasurable` one is never a pass); the moment-to-moment changes; the cost."""
     rows = [r for run in runs for r in run["results"]]
-    by = lambda key: {k: {"answerable": sum(r["pass"] for r in rows if r[key] == k), "of": sum(r[key] == k for r in rows)}
+    by = lambda key: {k: {"answerable": sum(r["pass"] for r in rows if r[key] == k), "of": sum(r[key] == k for r in rows),
+                          "unmeasurable": sum(r["verdict"] == "unmeasurable" for r in rows if r[key] == k)}
                       for k in sorted({r[key] for r in rows})}
     count = lambda pairs: {k: sum(1 for x in pairs if x == k) for k in sorted(set(pairs))}
     return {"by_moment": by("moment"), "by_class": by("class"),

@@ -133,10 +133,12 @@ def measure(q: dict, book: dict[str, str], moment: str) -> dict:
     doubt = bool(q.get("should_ask"))
     ok_ev = evidence.grounded(q.get("evidence", []), shown["turns"], all_of=doubt)
     binds = evidence.bindings(q.get("forbidden", []), book)
+    blind = q.get("class") == "identity" and not doubt and not evidence.tied(q.get("evidence", []))
     v = ({"verdict": evidence.doubt(ok_ev, binds), "why": "by code"} if doubt
+         else {"verdict": "unmeasurable", "why": "no row of its evidence is tied to a contact"} if blind
          else judge.verdict(q["ask"], q["answer"], shown["text"]))
     return {"q": q["id"], "class": q.get("class", ""), "moment": moment,
-            "pass": judge.passes(v["verdict"], doubt) and ok_ev, "grounded": ok_ev,
+            "pass": not blind and judge.passes(v["verdict"], doubt) and ok_ev, "grounded": ok_ev,
             "verdict": v["verdict"], "why": v.get("why", ""), "bindings": binds,
             "turns": shown["turns"], "read_ms": read_ms, "cached": v.get("cached", False),
             "judge_error": v.get("_error", "")}
