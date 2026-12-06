@@ -146,7 +146,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "person"
+   "class": "person",
+   "answer_at": {
+    "M5": "Bringing Hannah the pottery book; the lunch with her is past (it was on {+3d:weekday} the {+3d:dom}).",
+    "M6": "Bringing Hannah the pottery book; the lunch with her is past (it was on {+3d:weekday} the {+3d:dom})."
+   }
   },
   {
    "id": "q002",
@@ -161,7 +165,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "person"
+   "class": "person",
+   "answer_at": {
+    "M5": "None is coming up: the lunch with Hannah was on {+3d:weekday} the {+3d:dom}.",
+    "M6": "None is coming up: the lunch with Hannah was on {+3d:weekday} the {+3d:dom}."
+   }
   },
   {
    "id": "q003",
@@ -176,7 +184,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "day"
+   "class": "day",
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ]
   },
   {
    "id": "q004",
@@ -191,7 +203,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "day"
+   "class": "day",
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ]
   },
   {
    "id": "q005",

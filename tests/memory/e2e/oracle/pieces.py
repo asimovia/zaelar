@@ -93,8 +93,17 @@ async def _send(p: dict, a: dict, book_rows: dict[str, dict]) -> dict:
 _OWNER = None
 
 
+def _order(ref: str) -> dict:
+    """The order the card queued for `ref`, as the connector drains it."""
+    from widgets.mensajeria import data as card
+    return next((dict(o) for o in card.load_db().get("pending_send") or [] if str(o.get("ref")) == ref), {"ref": ref})
+
+
 async def echo(outcome: str, ref: str, p: dict, other: dict) -> None:
-    """The connector's answer to the send `ref`, through the bus topics the owner applies."""
+    """The connector's answer to the send `ref`, through the publishers the email connector itself calls
+    (`ingest.publish_msg_out` / `publish_send_failed`), in the exact shape it emits (`connectors/email/service/
+    orders.py`), applied by the messaging owner. `other` is BUILT BY HAND: an echo carrying this order's ref for
+    another address is a shape no connector of today emits — it stands for a send that left to someone else."""
     if outcome == "queued":
         return
     global _OWNER
@@ -104,17 +113,18 @@ async def echo(outcome: str, ref: str, p: dict, other: dict) -> None:
     if _OWNER is None:
         _OWNER = _Owner()
         _OWNER._out_sub, _OWNER._failed_sub = bus.subscribe(ingest.TOPIC_MSG_OUT), bus.subscribe(ingest.TOPIC_SEND_FAILED)
-    to = str(other.get("email") or "") if outcome == "other" else str(p.get("contact") or "")
-    platform = str(p.get("channel") or "email")
+    order = _order(ref)
+    platform = str(order.get("platform") or p.get("channel") or "email")
     if outcome == "failed":
-        await bus.publish(ingest.TOPIC_SEND_FAILED, {"ref": ref, "platform": platform, "reason": "the server refused it"})
+        ingest.publish_send_failed({**order, "platform": platform}, "550 mailbox unavailable")
         await asyncio.sleep(0)
         _OWNER._apply_send_failures()
         return
-    await bus.publish(ingest.TOPIC_MSG_OUT, {"ref": ref, "platform": platform, "chatId": to,
-                                       "chatName": str(other.get("name") or p.get("contact") or ""),
-                                       "body": str(p.get("text") or ""), "messageId": f"sent:{ref}",
-                                       "timestamp": time.time()})
+    to = str(other.get("email") or "") if outcome == "other" else str(order.get("to") or order.get("chatId") or "")
+    ingest.publish_msg_out(platform, {"chatId": to, "messageId": f"sent:{time.time():.0f}:{to[:60]}", "ref": ref,
+                                      "from": "", "body": str(p.get("text") or ""), "timestamp": time.time(),
+                                      "chatName": str(other.get("name") or "") if outcome == "other"
+                                      else str(order.get("name") or to)})
     await asyncio.sleep(0)
     _OWNER._apply_outbound()
 

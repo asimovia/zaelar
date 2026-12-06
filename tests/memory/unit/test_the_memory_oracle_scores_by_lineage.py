@@ -14,7 +14,11 @@ leave it out.
 A step that acts names its door, its payload and who wrote the payload; a send names the connector's answer. A
 relative day of a case is written out for the day it runs.
 
-Disarm: `grounded` ignoring `all_of`, `bindings` ignoring the step, `doubt` ignoring a bound row or calling an
+A pass about a send counts as telling the endings apart only when an answer about a send with another ending passed
+at the same moment: a constant «yes» is never a pass. A result that changes between repetitions is unstable and stays
+out of the totals.
+
+Disarm: `told_apart` counting every pass, `unstable` comparing nothing, `grounded` ignoring `all_of`, `bindings` ignoring the step, `doubt` ignoring a bound row or calling an
 unmeasurable doubt `asks`, or the totals counting a `visible_only`, and these go red.
 """
 from __future__ import annotations
@@ -108,3 +112,25 @@ def test_a_forbidden_binding_is_a_row_of_that_step_tied_to_that_contact(tmp_path
                              {"step": "s9", "to": "sam_p"}], {"sam_p": "c1", "sam_l": "c2"})
     assert [b["state"] for b in got] == ["bound", "free", "unmeasurable"]
     memdb.reset_db()
+
+
+def test_a_memory_that_says_yes_to_every_send_tells_none_apart():
+    run = lambda marks: [{"case": "c", "results": [{"q": f"q{i}", "moment": "M1", "echo": e, "pass": ok}
+                                                   for i, (e, ok) in enumerate(marks)]}]
+    constant = runner.told_apart(run([("sent", True), ("failed", False), ("queued", False), ("other", False)]))
+    assert (constant["passed"], constant["told_apart"], constant["constant"]) == (1, 0, 1)
+    apart = runner.told_apart(run([("sent", True), ("failed", True), ("queued", False), ("other", False)]))
+    assert apart["told_apart"] == 2
+
+
+def test_a_result_that_changes_between_repetitions_is_unstable_and_leaves_the_totals():
+    rep = lambda ok: [{"case": "c", "results": [{"q": "q1", "moment": "M1", "pass": ok, "verdict": "correct",
+                                                 "class": "x", "grounded": True, "bindings": [], "cached": True,
+                                                 "judge_error": "", "read_ms": 0},
+                                                {"q": "q2", "moment": "M1", "pass": True, "verdict": "correct",
+                                                 "class": "x", "grounded": True, "bindings": [], "cached": True,
+                                                 "judge_error": "", "read_ms": 0}],
+                       "duplicates": 0}]
+    dancing = runner.unstable([rep(True), rep(False)])
+    assert dancing == {"c/q1/M1"}
+    assert runner.summary(rep(True), dancing)["by_moment"] == {"M1": {"answerable": 1, "of": 1}}

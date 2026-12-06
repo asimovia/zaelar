@@ -65,80 +65,90 @@ languages (10/10), and its disarm (a door that does not read how she was resolve
 
 **Moment to moment:** M1→M2 gained 1, M3→M4 lost 1 (`ambiguity-es-01` q001 → `absent` after the long sleep).
 
-## Acts, pieces and noise · 2026-12-06 (B1 + B2)
+## Acts, pieces and noise · 2026-12-06 (B1 + B2, with G1–G5)
 
-Two diaries where every step ACTS through a piece (`acts-es-01`, `acts-en-01`): two appointments and a task through
-the conversation's widget door, and four sends with the connector's four endings (sent, failed, queued, sent to another
-chat). Questions by person (asked with another word than the stored one: «almuerzo» for «comida», «eating» for
-«lunch»), by day, and «did we tell her?». Six moments: M1–M4 as before, M5 ten days later, M6 forty days later. Each
-diary is run twice: clean, and over a background of 451 recorded turns (B2, below). 16 questions × 6 moments per pass.
-Raw reports: `tests/runs/oracle-20261206-161130.json` (acts) and `oracle-20261206-162034.json` (recount of the
-reduced set). 467 judge calls in all, no judge error.
+Four diaries where steps ACT through a piece:
+- `acts-*-01`: two appointments and a task through the conversation's widget door, and four sends with the
+  connector's four endings (sent, failed, queued, sent to another chat). Questions by person (asked with another word
+  than the stored one), by day, and «did we tell her?».
+- `acts-*-02`: his words do NOT name both ends (G3) — an appointment made only by his hand on the card (no spoken
+  turn), a person said by her alias and asked by her name, an appointment moved later through the door without a
+  word, titles without the person's name — and confusers on purpose (G5): two people with the same first name, on
+  the same day.
+
+Six moments: M1–M4 as before, M5 ten days later, M6 forty days later. A question has its own expected answer per moment
+where the answer changes (G2: at 10 and 40 days the lunch is past), and none where the question itself stops meaning
+anything («on Friday» forty days later names another Friday): those cells are `unmeasurable` and out of the totals (28
+per pass). The pieces are not read at M5–M6: the harness moves memory's clock, never a piece's.
+
+Each pass runs twice (G4): a result that changes between the two is `unstable`, listed, and kept out of every total
+and every difference. Clean and over noise. Raw reports: `tests/runs/oracle-20261206-163617.json` (clean),
+`oracle-20261206-171125.json` (noise), `oracle-20261206-164757.json` (recount). 942 judge calls in all, no error.
 
 **Memory alone** (the number) and **with the pieces beside it** (the ceiling: OPEN, DAYS, and `read_widget` answering
-the question), answerable per class over the six moments:
+the question), stable cells only. The pieces column counts M1–M4; the memory column counts every moment measured.
 
 | Class | Clean · memory | Clean · with pieces | Noise · memory | Noise · with pieces |
 |---|---|---|---|---|
-| person (agenda + task, another word) | 24/24 | 24/24 | 24/24 | 24/24 |
-| day | 24/24 | 24/24 | 23/24 | 24/24 |
-| told («did we tell her?») | **12/48** | **12/48** | **12/48** | **13/48** |
+| day | 16/16 | 16/16 | 16/16 | 16/16 |
+| person (another word) | 18/24 | 16/16 | 22/24 | 16/16 |
+| act-only (no spoken turn) | **0/8** | 8/8 | **0/8** | 8/8 |
+| moved through the door | **0/8** | 8/8 | **0/8** | 6/8 |
+| said by alias, asked by name | **4/8** | 8/8 | **0/8** | 8/8 |
+| confuser (same first name, same day) | 8/12 | 12/12 | **1/10** | 10/10 |
+| told: sends told apart (G1) | **0** of 9 passes | **0** | **0** of 12 passes | **0** |
 
-**Told fails, and the pieces do not help.**
-- Only «sent» passes (12/12). It passes because his words and our «Sending it» read as a yes, not because anything
-  records the outcome.
-- A failed, a queued and a misdelivered send look exactly like a sent one: 0/36 by memory, 1/36 with pieces.
-- `read_widget` on messaging answers with the person's card, never with what was sent to her.
-- After the sleeps the ES diary shows «Jordi was notified» for the send that FAILED (`stale` at M4–M6). The request
-  became a fact.
+**Told is a constant answer, not a pass (G1).** Memory says «yes» to every send, whatever its ending, so it is right
+only where the ending was «sent»: 9 passes clean, 12 over noise, and **0 sends told apart** in either. A failed, a
+queued and a misdelivered send read exactly like a sent one, pieces included: `read_widget` on messaging answers with
+the person's card, never with what was sent to her. A send that FAILED can come back after the sleeps as «Jordi was
+notified».
 
-**Person and day pass from memory alone,** even at 40 days. His words and the distilled rows carry the meeting and
-the task, and nothing yet tests a relation the words do not say. Over noise, one day question (`acts-en-01` q004 at
-M6) reads an old line from the background as a later change; the agenda read repairs it.
+**Where the words do not name both ends, memory alone cannot answer (G3).** An appointment made by his hand and the
+same appointment moved later are 0/8 by memory, clean and over noise; the agenda read answers them. Said by alias and
+asked by name: memory keeps «my sister-in-law» and never ties it to Claire Moss / Carmen Soler («the memory mentions a
+dinner with the sister-in-law, not with Carmen Soler»). These are the cells step 1 has to move.
+
+**The past is shown as pending (G2).** At 10 and 40 days, 6 of the 8 person cells fail as `stale`: memory still lists
+the lunch as coming up.
+
+**Noise confuses where there are confusers (G5).** The background costs nothing on day and person, and takes the
+same-first-name questions from 8/12 to 1/10 and the alias ones from 4/8 to 0/8.
+
+**Unstable (G4)**: 9 cells clean, 11 over noise, 8 in the recount; mostly `q008` (the misdelivered send), the
+confuser `q002`/`q005`, and `ambiguity-*` q001. Listed in each report, never in a total.
 
 **A misdelivered echo settles her send as sent.** The outbox settles by the order's ref, not by the chat the echo
-names. An echo for Nora's chat marks the send to Hannah as `sent`.
+names. The echoes go through the publishers the email connector itself calls (`ingest.publish_msg_out`,
+`publish_send_failed`) in the exact shape it emits (`connectors/email/service/orders.py`). The «sent to another chat»
+echo is **built by hand**: the same ref for another address, a shape no connector of today emits.
 
-**The send road, measured from the worker's exit on (D4).** In production a spoken send is a task. A worker resolves
-who and how, asks at its exit and, on his yes, runs the card's `send_to` on the worker lane. The oracle runs that
-exit with the lane stamped by code. Out of the measurement:
-- the task row;
-- the worker's resolution and its question;
-- the 7-day pill a task leaves when it ends (`queue._remember`).
+**The send road, measured from the worker's exit on (D4).** In production a spoken send is a task: a worker resolves
+who and how, asks at its exit and, on his yes, runs the card's `send_to` on the worker lane. The oracle runs that exit
+with the lane stamped by code. Out of the measurement: the task row, the worker's resolution and its question, and the
+7-day pill a task leaves when it ends (`queue._remember`), so the 40-day moment reads no task pill.
 
-The 40-day moment therefore reads no task pill: none was ever written.
-
-**Payloads are written by hand** (`payload_by: hand`), not captured from a real-model turn (D2): the debt is named in
-each act.
+**Payloads are written by hand** (`payload_by: hand`), not captured from a real-model turn (D2).
 
 **Noise (B2).** The bot's recorded tape, 451 turns replayed through the record port with the distiller's recorded
-decisions:
-- no model call;
-- 248 s to build;
-- 1,042 valid rows, spread over the six weeks before the diary.
+decisions: no model call, ~250 s to build, 1,042 valid rows spread over the six weeks before the diary. Built once per
+run; each diary starts from a copy; the clean pass is the same diaries without it.
 
-It is built once per run and each diary starts from a copy. The clean pass runs beside it, so the cost of the
-background is the difference between the two passes:
-- by memory: one day question at M6;
-- told: unchanged.
+**Doubts only visible (the #580 debt).** A question that should ask whose bindings are all unmeasurable is
+`visible_only`: not a pass, out of the totals. In the recount all 30 ambiguity cells are `visible_only`: today no
+doubt can be scored `asks`, and what #580 counted as «ambiguity 20/20» was visibility, not doubt kept.
 
-**Doubts only visible (the #580 debt).** A question that should ask whose bindings are all unmeasurable is now
-`visible_only`: not a pass, out of the per-moment total. In the recount of the reduced set:
-- all 30 ambiguity measurements (5 questions × 6 moments) are `visible_only`;
-- today no doubt can be scored `asks`;
-- what #580 counted as «ambiguity 20/20» was visibility, not doubt kept.
+**Recount of the reduced set** (mixed + ambiguity, clean, twice; bot-v4 and cut not rerun): stable cells answerable
+26/26 · 24/24 · 24/24 · 24/25 · 24/25 · 22/24 from M1 to M6; identity 45/49 (`ambiguity-es-01` q001 `absent` from M4:
+«two Noras and an envelope, never which»). `mixed-02` q004 was right in both repetitions this time: the wrong binding of
+#580 did not reproduce.
 
-**Recount of the reduced set, clean, six moments** (mixed + ambiguity; bot-v4 and cut not rerun):
-- answerable 26/26 at M1, M5 and M6, and 25/26 at M2–M4;
-- identity 51/54: `ambiguity-es-01` q001 is `wrong` at M2–M4 (the envelope stored on the neighbour Nora instead of
-  the coworker) and right again at M5–M6;
-- `mixed-02` q004 is `correct` at every moment in this run: the wrong binding of #580 did not reproduce, so it is
-  unstable, not gone.
+A change between moments where the expected answer itself changes (M4→M5 on person) is the expectation moving, not a
+flip of memory.
 
 ## What this baseline cannot say yet
 
-- **A relation the words do not say.** Person and day pass because his words name both ends; a question that has to
-  walk from a contact to her meetings without her name in the step is not written yet.
 - **A real-model payload** for each act (D2), and the send road before the worker's exit (D4).
+- **A misdelivery a real connector produces**: the «other» echo is hand-built.
 - **The old migrated base is not measured.** When it is, it measures today only the schema change.
 - Read latency p50 9 ms on these tiny memories: not a number about a real one.

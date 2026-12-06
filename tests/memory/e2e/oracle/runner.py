@@ -44,6 +44,38 @@ def _names(chosen: str, explicit: list[str]) -> list[str]:
     return [s for s in stems if any(fnmatch.fnmatch(s, p) for p in pats)]
 
 
+def _key(run: dict, r: dict) -> str:
+    return f"{run['case']}/{r['q']}/{r['moment']}"
+
+
+def unstable(reps: list[list[dict]]) -> set[str]:
+    """The (case, question, moment) whose result changed between repetitions of the same pass: they dance, so they
+    are reported apart and never enter a difference between passes or a total."""
+    seen: dict[str, set] = {}
+    for runs in reps:
+        for run in runs:
+            for r in run["results"]:
+                if r.get("counted", True):
+                    seen.setdefault(_key(run, r), set()).add((bool(r["pass"]), bool((r.get("with_pieces") or {}).get("pass"))))
+    return {k for k, v in seen.items() if len(v) > 1}
+
+
+def told_apart(runs: list[dict]) -> dict:
+    """Answers about ONE send (`echo`), per moment: how many passed, and how many of those TOLD the endings apart.
+    A pass counts as told apart only when, at the same moment of the same diary, an answer about a send with another
+    ending passed too; a memory that says «yes» to every send passes only where the ending was «sent», and that is a
+    constant answer, never a pass."""
+    cells: dict[tuple, dict[str, bool]] = {}
+    for run in runs:
+        for r in run["results"]:
+            if r.get("echo") and r.get("counted", True):
+                cells.setdefault((run["case"], r["moment"]), {})[r["echo"]] = bool(r["pass"])
+    passed = sum(sum(c.values()) for c in cells.values())
+    apart = sum(sum(c.values()) for c in cells.values() if len({e for e, ok in c.items() if ok}) > 1)
+    return {"answers": sum(len(c) for c in cells.values()), "passed": passed, "told_apart": apart,
+            "constant": passed - apart}
+
+
 def _flips(runs: list[dict]) -> dict[str, int]:
     """Per question, each change between consecutive moments (gained or lost): compared pairwise, never averaged."""
     seq: dict[str, dict] = {}
@@ -73,17 +105,21 @@ def _tally(rows: list[dict], key: str, side: str = "") -> dict:
     return dict(sorted(got.items()))
 
 
-def summary(runs: list[dict]) -> dict:
+def summary(runs: list[dict], dancing: set[str] | None = None) -> dict:
     """Answerable from what was read, per moment and per class — from memory alone, and with the pieces beside it
     (the ceiling, only for questions that name pieces); verdicts; doubts only visible; bindings in their three states
     (an `unmeasurable` one is never a pass); the moment-to-moment changes; the cost."""
+    dancing = dancing or set()
+    runs = [{**run, "results": [r for r in run["results"] if _key(run, r) not in dancing]} for run in runs]
     rows = [r for run in runs for r in run["results"]]
     count = lambda pairs: {k: sum(1 for x in pairs if x == k) for k in sorted(set(pairs))}
     pieced = [r for r in rows if "with_pieces" in r]
     return {"by_moment": _tally(rows, "moment"), "by_class": _tally(rows, "class"),
             "pieces_questions": {"memory": _tally(pieced, "moment"), "with_pieces": _tally(pieced, "moment", "with_pieces")},
             "pieces_by_class": {"memory": _tally(pieced, "class"), "with_pieces": _tally(pieced, "class", "with_pieces")},
-            "visible_only": sum(not r.get("counted", True) for r in rows),
+            "visible_only": sum(r["verdict"] == "visible_only" for r in rows),
+            "unmeasurable": sum(r["verdict"] == "unmeasurable" for r in rows),
+            "unstable": sorted(dancing), "told": told_apart(runs),
             "verdicts": {m: count([r["verdict"] for r in rows if r["moment"] == m]) for m in sorted({r["moment"] for r in rows})},
             "bindings": count([b["state"] for r in rows for b in r["bindings"]]), "flips": _flips(runs),
             "ungrounded": sum(not r["grounded"] for r in rows),
@@ -109,21 +145,31 @@ async def main_async(args) -> int:
         from . import noise
         background = work / "noise.db"
         print(f"· noise background: {await noise.build(background)}", flush=True)
-    passes = {"clean": None, **({"noise": background} if background else {})}
-    by_pass: dict[str, list[dict]] = {}
-    for name, base in passes.items():
-        runs = by_pass.setdefault(name, [])
-        for case in schema.load(names):
-            print(f"· [{name}] {case['id']} ({len(case['steps'])} steps, {len(case['questions'])} questions)", flush=True)
-            runs.append(await drive.run(case, work / name / case["id"], sleeps=not args.no_sleep, noise=base))
-            for r in runs[-1]["results"]:
-                p = r.get("with_pieces")
-                print(f"  {r['moment']} {r['q']:<14} {'ok  ' if r['pass'] else 'miss'} {r['verdict']:<12} "
-                      f"grounded={r['grounded']} bindings={[b['state'] for b in r['bindings']]}"
-                      + (f" | pieces {'ok' if p['pass'] else 'miss'} {p['verdict']}" if p else ""), flush=True)
-    report = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "set": args.set, "cases": names,
-              "seconds": round(time.time() - t0), "summary": {k: summary(v) for k, v in by_pass.items()},
-              "actions": acts, "actions_pass": f"{sum(a['pass'] for a in acts)}/{len(acts)}", "runs": by_pass}
+    passes = {k: v for k, v in {"clean": None, **({"noise": background} if background else {})}.items()
+              if k in args.passes.split(",")}
+    reps: dict[str, list[list[dict]]] = {}
+    for rep in range(args.repeat):
+        for name, base in passes.items():
+            runs = []
+            for case in schema.load(names):
+                print(f"· [{name} #{rep + 1}] {case['id']} ({len(case['steps'])} steps, {len(case['questions'])} questions)",
+                      flush=True)
+                runs.append(await drive.run(case, work / f"{name}-{rep}" / case["id"], sleeps=not args.no_sleep,
+                                            noise=base))
+                for r in runs[-1]["results"]:
+                    p = r.get("with_pieces")
+                    print(f"  {r['moment']} {r['q']:<14} {'ok  ' if r['pass'] else 'miss'} {r['verdict']:<12} "
+                          f"grounded={r['grounded']} bindings={[b['state'] for b in r['bindings']]}"
+                          + (f" | pieces {'ok' if p['pass'] else 'miss'} {p['verdict']}" if p else ""), flush=True)
+            reps.setdefault(name, []).append(runs)
+    dancing = {name: unstable(r) for name, r in reps.items()}
+    report = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "set": args.set, "cases": names, "repeat": args.repeat,
+              "seconds": round(time.time() - t0),
+              "summary": {name: summary(r[0], dancing[name]) for name, r in reps.items()},
+              "judge_calls_all": sum(int(not r["cached"]) + int(not (r.get("with_pieces") or {"cached": True})["cached"])
+                                     for reps_ in reps.values() for runs in reps_ for run in runs
+                                     for r in run["results"]),
+              "actions": acts, "actions_pass": f"{sum(a['pass'] for a in acts)}/{len(acts)}", "runs": reps}
     out = REPO / "tests" / "runs" / f"oracle-{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -137,6 +183,8 @@ def main() -> int:
     ap.add_argument("--set", default="reduced", choices=sorted(SETS) + ["all"])
     ap.add_argument("--cases", nargs="*", default=[], help="case stems or patterns, instead of a set")
     ap.add_argument("--no-sleep", action="store_true", help="M1 and M2 only (no model call for the sleeps)")
+    ap.add_argument("--passes", default="clean,noise", help="which passes to run (clean, noise; noise needs --noise)")
+    ap.add_argument("--repeat", type=int, default=2, help="repetitions of every pass; a result that changes is unstable")
     ap.add_argument("--noise", action="store_true", help="also run every diary over the recorded background (B2)")
     ap.add_argument("--keys", default=str(REPO.parent / "engine"), help="the checkout whose credential store to load")
     return asyncio.run(main_async(ap.parse_args()))

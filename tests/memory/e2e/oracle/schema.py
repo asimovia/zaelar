@@ -12,9 +12,13 @@ the first step, and questions asked at a step. A question never names a pill or 
   · `superseded`— steps whose value the answer must no longer give as current (a correction);
   · `class`     — the failure class it probes (identity, update, temporal, ambiguity, mixed-domain, cut, person,
                   day, told, …); `converted` for the bot's questions, which measure recall only;
+  · `answer_at` — the expected answer at a moment where it is no longer the first one (the lunch is past at M5);
+  · `unmeasurable_at` — moments with no expected answer at all («on Friday» 40 days later names another Friday):
+                  not measured, out of the totals;
   · `pieces`    — the widgets the turn model may read for it (`read_widget` with the question): read beside memory,
                   scored apart as a CEILING, never mixed into the memory number.
 
+A step whose `say` is empty is his hand on a card: it acts, and no spoken turn reaches memory.
 A step that ACTS (`act`) is a whole turn: his words go through the record port like any step AND the act goes
 through the piece's door — the distiller reads his words too, so the same fact may land twice, and that is measured.
 `act` names `widget`, `action`, `payload` and `payload_by`: `hand` when written by hand, or the id of the real-model
@@ -81,6 +85,9 @@ def check(case: dict) -> dict:
             raise CaseError(f"{where}: a question that should ask needs two alternatives")
         if not str(q.get("answer") or "").strip():
             raise CaseError(f"{where}: no expected answer")
+        moments = set(q.get("answer_at") or {}) | set(q.get("unmeasurable_at") or [])
+        if moments - set(MOMENTS):
+            raise CaseError(f"{where}: a moment that is not one of {MOMENTS}: {sorted(moments - set(MOMENTS))}")
     return case
 
 

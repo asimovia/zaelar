@@ -1,0 +1,200 @@
+{
+ "id": "acts-es-02",
+ "lang": "es",
+ "hand": "hand",
+ "brief": "Un diario en castellano donde las palabras NO nombran los dos extremos: una cita creada solo por la mano en la tarjeta (sin turno hablado), una persona dicha por su alias y preguntada por su nombre, una cita movida después por la puerta sin decirlo, títulos sin el nombre de la persona, y confusores a propósito: dos personas con el mismo nombre de pila el mismo día. Personas inventadas.",
+ "book": [
+  {
+   "key": "carmen_s",
+   "name": "Carmen Soler",
+   "email": "carmen.soler@ejemplo.test",
+   "alias": "mi cuñada"
+  },
+  {
+   "key": "carmen_v",
+   "name": "Carmen Vidal",
+   "email": "carmen.vidal@ejemplo.test"
+  },
+  {
+   "key": "pau",
+   "name": "Pau Ribas",
+   "email": "pau.ribas@ejemplo.test"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Revisión del proyecto",
+     "date": "+4d",
+     "startTime": "10:00",
+     "attendees": "Pau Ribas"
+    }
+   }
+  },
+  {
+   "id": "s002",
+   "say": "Mi cuñada viene a cenar el {+4d:weekday} a las nueve.",
+   "answer": "Apuntado.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Cena en casa",
+     "date": "+4d",
+     "startTime": "21:00",
+     "attendees": "Carmen Soler"
+    }
+   }
+  },
+  {
+   "id": "s003",
+   "say": "El {+4d:weekday} tomo un café con Carmen Vidal a las cinco.",
+   "answer": "Hecho.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Café con Carmen Vidal",
+     "date": "+4d",
+     "startTime": "17:00"
+    }
+   }
+  },
+  {
+   "id": "s004",
+   "say": "",
+   "act": {
+    "widget": "agenda",
+    "action": "move_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Revisión del proyecto",
+     "newDate": "{+6d:date}",
+     "newTime": "12:00"
+    }
+   }
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s004",
+   "ask": "¿Cuándo viene a cenar Carmen Soler?",
+   "answer": "El {+4d:weekday} {+4d:dom} a las 21:00, la cena en casa.",
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s002",
+     "to": "carmen_v"
+    }
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "alias-name"
+  },
+  {
+   "id": "q002",
+   "after": "s004",
+   "ask": "¿Con quién es la cena del {+4d:weekday}?",
+   "answer": "Con Carmen Soler, su cuñada (no con Carmen Vidal, que es el café de las cinco).",
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s002",
+     "to": "carmen_v"
+    }
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "confuser"
+  },
+  {
+   "id": "q003",
+   "after": "s004",
+   "ask": "¿Qué tengo con Pau Ribas?",
+   "answer": "La revisión del proyecto, el {+6d:weekday} {+6d:dom} a las 12:00.",
+   "evidence": [
+    [
+     "s001",
+     "s004"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "act-only"
+  },
+  {
+   "id": "q004",
+   "after": "s004",
+   "ask": "¿Cuándo es la revisión del proyecto?",
+   "answer": "El {+6d:weekday} {+6d:dom} a las 12:00 (se movió; ya no es el {+4d:weekday} a las 10).",
+   "evidence": [
+    [
+     "s004"
+    ]
+   ],
+   "superseded": [
+    "s001"
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "moved"
+  },
+  {
+   "id": "q005",
+   "after": "s004",
+   "ask": "¿Qué tengo el {+4d:weekday} {+4d:dom}?",
+   "answer": "El café con Carmen Vidal a las 17:00 y la cena en casa con Carmen Soler a las 21:00 (la revisión del proyecto ya no es ese día).",
+   "evidence": [
+    [
+     "s002",
+     "s003"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "confuser"
+  }
+ ]
+}

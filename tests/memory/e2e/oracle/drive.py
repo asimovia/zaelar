@@ -111,7 +111,8 @@ async def _deliver(step: dict, held: _Held, book_rows: dict) -> dict:
         pair()
         await _captured(held)
     held.gate.clear()
-    pair()
+    if str(step.get("say") or "").strip():     # an act-only step (his hand on the card) has no spoken turn
+        pair()
     await get_queue().join()
     return await pieces.act(step, book_rows) if step.get("act") else {}
 
@@ -128,6 +129,8 @@ def _seed(book: list[dict]) -> dict[str, str]:
         fields = {k: v for k, v in entry.items() if k in ("name", "city", "group", "category", "email")}
         got = card.apply_action("add_contact", {"kind": "person", **fields})
         ids[entry["key"]] = str(((got or {}).get("result") or {}).get("contact", {}).get("id") or "")
+        if entry.get("alias"):                   # a word he set for her himself, before the diary
+            card.apply_action("set_alias", {"contactId": ids[entry["key"]], "alias": entry["alias"]})
     return ids
 
 
@@ -138,11 +141,27 @@ def _verdict(q: dict, shown: dict, binds: list[dict], doubt: bool) -> tuple[dict
     return v, ok_ev
 
 
+#: the moments the pieces cannot be read at: the harness moves memory's clock, never a piece's (its store reads the
+#: wall clock), so «the lunch is past» at 10 and 40 days is a memory question only
+PIECES_FROZEN = ("M5", "M6")
+
+
+def _unmeasurable(q: dict, moment: str) -> dict:
+    return {"q": q["id"], "class": q.get("class", ""), "moment": moment, "pass": False, "grounded": False,
+            "counted": False, "verdict": "unmeasurable", "why": "this moment has no expected answer (`unmeasurable_at`)",
+            "bindings": [], "turns": [], "read_ms": 0, "cached": True, "judge_error": ""}
+
+
 def measure(q: dict, book: dict[str, str], moment: str) -> dict:
     """One question at one moment. A question that should ask is scored by CODE, never by the judge: it passes when
     every alternative is visible and no row of the ambiguous step is tied to one candidate (`asks`, else `guessed`);
     when none of its bindings can be measured it is only `visible_only`, and stays out of the totals. A question that
-    names pieces is read a second time with them beside memory: `with_pieces`, the ceiling, never the number."""
+    names pieces is read a second time with them beside memory: `with_pieces`, the ceiling, never the number. Its
+    expected answer may change with the moment (`answer_at`: the lunch is past at 10 days), or the moment may have
+    none (`unmeasurable_at`): then it is not measured and stays out of the totals."""
+    if moment in (q.get("unmeasurable_at") or []):
+        return _unmeasurable(q, moment)
+    q = {**q, "answer": (q.get("answer_at") or {}).get(moment, q["answer"])}
     t0 = time.time()
     shown = evidence.seen(q["ask"])
     read_ms = round((time.time() - t0) * 1000)
@@ -155,7 +174,7 @@ def measure(q: dict, book: dict[str, str], moment: str) -> dict:
            "verdict": v["verdict"], "why": v.get("why", ""), "bindings": binds,
            "turns": shown["turns"], "read_ms": read_ms, "cached": v.get("cached", False),
            "judge_error": v.get("_error", "")}
-    if q.get("pieces"):
+    if q.get("pieces") and moment not in PIECES_FROZEN:
         side = pieces.read(q)
         both = {"text": (shown["text"] + "\n\n" + side["text"]).strip(),
                 "turns": sorted(set(shown["turns"]) | set(side["turns"]))}
@@ -198,6 +217,17 @@ def _sleeps(qs: list[dict], book: dict[str, str]) -> list[dict]:
         with travel(start + days * 86400 + 9 * 3600):
             out += [measure(q, book, moment) for q in qs]
     return out
+
+
+def _outcomes(case: dict, acted: dict, out: list[dict]) -> None:
+    """Each answer about ONE send carries that send's ending (`echo`), so a constant answer can be told from one that
+    tells the endings apart (`runner.told_apart`)."""
+    one = {q["id"]: q["evidence"][0][0] for q in case["questions"] if len(q.get("evidence") or []) == 1
+           and len(q["evidence"][0]) == 1}
+    for r in out:
+        got = acted.get(one.get(r["q"], ""), {})
+        if got.get("echo"):
+            r["echo"] = got["echo"]
 
 
 async def run(case: dict, work: pathlib.Path, *, sleeps: bool = True, noise: pathlib.Path | None = None) -> dict:
@@ -248,6 +278,7 @@ async def run(case: dict, work: pathlib.Path, *, sleeps: bool = True, noise: pat
                     out += _sleeps(here, book)
         await _captured(held)
         dup = evidence.duplicates()
+        _outcomes(case, acted, out)
     finally:
         await memory.stop()
         memory_agent.ingest_utterance = held.real

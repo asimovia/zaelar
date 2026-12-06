@@ -146,7 +146,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "person"
+   "class": "person",
+   "answer_at": {
+    "M5": "Llevarle a Marta el libro de cerámica; la comida con ella ya pasó (fue el {+3d:weekday} {+3d:dom}).",
+    "M6": "Llevarle a Marta el libro de cerámica; la comida con ella ya pasó (fue el {+3d:weekday} {+3d:dom})."
+   }
   },
   {
    "id": "q002",
@@ -161,7 +165,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "person"
+   "class": "person",
+   "answer_at": {
+    "M5": "Ya no hay ninguna pendiente: la comida con Marta fue el {+3d:weekday} {+3d:dom}.",
+    "M6": "Ya no hay ninguna pendiente: la comida con Marta fue el {+3d:weekday} {+3d:dom}."
+   }
   },
   {
    "id": "q003",
@@ -176,7 +184,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "day"
+   "class": "day",
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ]
   },
   {
    "id": "q004",
@@ -191,7 +203,11 @@
    "pieces": [
     "agenda"
    ],
-   "class": "day"
+   "class": "day",
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ]
   },
   {
    "id": "q005",

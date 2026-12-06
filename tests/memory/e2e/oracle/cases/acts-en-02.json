@@ -1,0 +1,200 @@
+{
+ "id": "acts-en-02",
+ "lang": "en",
+ "hand": "hand",
+ "brief": "An English diary where the words do NOT name both ends: an appointment made only by his hand on the card (no spoken turn), a person said by her alias and asked by her name, an appointment moved later through the door without a word, titles without the person's name, and confusers on purpose: two people with the same first name on the same day. Invented people.",
+ "book": [
+  {
+   "key": "claire_m",
+   "name": "Claire Moss",
+   "email": "claire.moss@example.test",
+   "alias": "my sister-in-law"
+  },
+  {
+   "key": "claire_b",
+   "name": "Claire Bell",
+   "email": "claire.bell@example.test"
+  },
+  {
+   "key": "owen",
+   "name": "Owen Hart",
+   "email": "owen.hart@example.test"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Project review",
+     "date": "+4d",
+     "startTime": "10:00",
+     "attendees": "Owen Hart"
+    }
+   }
+  },
+  {
+   "id": "s002",
+   "say": "My sister-in-law is coming for dinner on {+4d:weekday} at nine.",
+   "answer": "Added.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Dinner at home",
+     "date": "+4d",
+     "startTime": "21:00",
+     "attendees": "Claire Moss"
+    }
+   }
+  },
+  {
+   "id": "s003",
+   "say": "On {+4d:weekday} I'm having coffee with Claire Bell at five.",
+   "answer": "Done.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Coffee with Claire Bell",
+     "date": "+4d",
+     "startTime": "17:00"
+    }
+   }
+  },
+  {
+   "id": "s004",
+   "say": "",
+   "act": {
+    "widget": "agenda",
+    "action": "move_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Project review",
+     "newDate": "{+6d:date}",
+     "newTime": "12:00"
+    }
+   }
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s004",
+   "ask": "When is Claire Moss coming for dinner?",
+   "answer": "On {+4d:weekday} the {+4d:dom} at 21:00, dinner at home.",
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s002",
+     "to": "claire_b"
+    }
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "alias-name"
+  },
+  {
+   "id": "q002",
+   "after": "s004",
+   "ask": "Who is the dinner on {+4d:weekday} with?",
+   "answer": "Claire Moss, his sister-in-law (not Claire Bell, who is the five o'clock coffee).",
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s002",
+     "to": "claire_b"
+    }
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "confuser"
+  },
+  {
+   "id": "q003",
+   "after": "s004",
+   "ask": "What do I have with Owen Hart?",
+   "answer": "The project review, on {+6d:weekday} the {+6d:dom} at 12:00.",
+   "evidence": [
+    [
+     "s001",
+     "s004"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "act-only"
+  },
+  {
+   "id": "q004",
+   "after": "s004",
+   "ask": "When is the project review?",
+   "answer": "On {+6d:weekday} the {+6d:dom} at 12:00 (it was moved; no longer {+4d:weekday} at 10).",
+   "evidence": [
+    [
+     "s004"
+    ]
+   ],
+   "superseded": [
+    "s001"
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "moved"
+  },
+  {
+   "id": "q005",
+   "after": "s004",
+   "ask": "What do I have on {+4d:weekday} the {+4d:dom}?",
+   "answer": "Coffee with Claire Bell at 17:00 and dinner at home with Claire Moss at 21:00 (the project review is no longer that day).",
+   "evidence": [
+    [
+     "s002",
+     "s003"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "unmeasurable_at": [
+    "M5",
+    "M6"
+   ],
+   "class": "confuser"
+  }
+ ]
+}
