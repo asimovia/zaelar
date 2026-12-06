@@ -5,7 +5,7 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
   start      `acts.errand.escalate_to_slowbrain`, the ONE gateway every errand is born through (its refusals, its
              parking, a stopped agent, the capability gate: all the door's)
   reopen     `task_recall.voice_turn`: a finished errand and its sheet brought back, or a question which
-  stop       `dispatch.cancel_soon` through the row's one cancel door, by the id TASKS gives
+  stop       `dispatch.cancel_soon` through the row's one cancel door, by its #n
   unschedule `pulse.scheduler.unschedule`, by its reference — said as it ended, found or not
   sign_in    `request.web_login.start` / `finish`: the real browser opened for HIM to sign in, and his «done»
   note       `support_note.spoken`: his report kept on the timeline and sent to the feedback list (the form's door)
@@ -105,7 +105,8 @@ def _start(args: dict) -> ToolResult:
     tid = errand.escalate_to_slowbrain(request, context={**ctx, _kind.SURE: True})
     if not tid:                                    # stopped (⏻): its door says so; the reply never says it is on it
         return ToolResult("rejected", {"reason": STOPPED if _stopped() else "the errand door did not start it"})
-    return ToolResult("ok", {"task": tid, "started": request[:160], "says": COVER})   # handed over: the cover answers
+    num = __import__("nucleo.circuit.ledger", fromlist=["x"]).number_of(tid)    # THE number of the task, never `tid`
+    return ToolResult("ok", {**({"task": f"#{num}"} if num else {}), "started": request[:160], "says": COVER})
 
 
 def _reopen(args: dict) -> ToolResult:
@@ -122,13 +123,12 @@ def _reopen(args: dict) -> ToolResult:
 
 
 def numbered(which) -> dict | None:
-    """The task of the queue a `#n` (also `n`, or its row id) names for good — open, or ended whenever (OPEN lists the
-    ones that ended a moment ago, TIMELINE the rest); None when no task has it (S3: never a guess)."""
-    from nucleo import queue
+    """The task of the queue its `#n` (also `n`) or its row id names for good, open or ended (OPEN lists the ones ended
+    a moment ago, TIMELINE the rest); None otherwise (S3: never a guess) — an errand's internal id never resolves."""
     from nucleo.circuit import ledger
-    w = str(which or "").strip().lstrip("#")
-    row = (ledger.store().task_by_num(w) or ledger.store().task_get(w)) if w else None
-    return row if row and row.get("owner") and row.get("owner") != queue.CONVERSATION else None   # his order: his words
+    w = str(which or "").strip().lstrip("#")       # a number is its #n, anything else its uid: never one tried as the other
+    row = (ledger.store().task_by_num(w) if w.isdigit() else ledger.store().task_get(w)) if w else None
+    return row if row and row.get("owner") and row.get("owner") != __import__("nucleo.queue", fromlist=["x"]).CONVERSATION else None
 
 
 STOPPED = "the agent is stopped (⏻): it was NOT started — never say you are on it; it starts once he switches it on"
@@ -232,8 +232,8 @@ def _say_one(which: str, args: dict) -> ToolResult:
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
         return _reopen_it(row, routing.said() or str(args.get("text") or ""))
-    keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}
-    p = next((p for p in board.open_processes() if keys & {p.get("key"), p.get("dispatch"), p.get("ask_id")}), None)
+    keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}   # no row: only the [key]
+    p = next((p for p in board.open_processes() if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
         if row is not None and row.get("phase") == __import__("nucleo.queue", fromlist=["x"]).FOLLOWING:
             return ToolResult("ok", {"task": f"#{row['num']}", "title": row.get("title"), "already_approved": True})

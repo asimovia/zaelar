@@ -49,6 +49,11 @@ def task_uid(task_id) -> str:
     return f"{_boot_id()}-{str(task_id or '').strip()}"
 
 
+def number_of(task_id) -> int:
+    """The number his errand `task_id` was born with (`born`): what the turn that started it says. 0 when it has none."""
+    return int((_ts.task_get(task_uid(task_id)) or {}).get("num") or 0)
+
+
 def state_of(rec) -> str:
     """A live record's state in the task vocabulary. `waiting_on` wins: a worker parked on a question is
     `running` as far as the runtime is concerned, and that is precisely not what the operator needs to see."""
@@ -146,6 +151,8 @@ def born(task_id, request: str, ctx: dict | None = None) -> str:
                       "trace_id": str(ctx.get("trace") or ""), "parent_id": "", "created_at": now, "started_at": now}, if_absent=True)   # never rewinds a row the dispatcher moved on
     except Exception as e:  # noqa: BLE001 — the dispatcher still writes a row when it opens the errand
         logger.debug(f"ledger: errand {uid} not born durable — {type(e).__name__}: {e}")
+    if is_visible(kind=str(ctx.get("kind") or ""), src=str(ctx.get("src") or ""), origin=str(ctx.get("origin") or "voz")):
+        _ts.numbered_at_birth(uid)      # his errand has its number from birth: the one his receipt and every list say
     if before is None:                   # a row the dispatcher already moved on was not born here
         card_written(uid, **card_of(ctx, now=now))
         _progress.changed(uid, "born", None, snapshot=True)

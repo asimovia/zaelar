@@ -292,12 +292,11 @@ def queue_insert(row: dict) -> int:
            **({"progress": json.dumps(row["progress"] or {}, ensure_ascii=False)} if "progress" in row else {})}
     try:
         with _db_mod.exclusive(_db_mod.get_db()) as conn:
-            had = conn.execute("SELECT owner FROM tasks WHERE id=?", (tid,)).fetchone()
+            had = conn.execute("SELECT owner, num FROM tasks WHERE id=?", (tid,)).fetchone()
             if had and had[0]:
                 return 0                      # already a task of the queue
-            kept = conn.execute("SELECT value FROM sys_kv WHERE key=?", (NEXT_NUM,)).fetchone()
-            top = conn.execute("SELECT COALESCE(MAX(num), 0) FROM tasks").fetchone()[0]
-            num = max(int(json.loads(kept[0])) if kept else 1, int(top or 0) + 1)
+            num = int(had[1] or 0) if had else 0
+            num = num or _mint(conn)          # a row born with its number keeps it: the one his receipt said
             if had:                           # a row born before it was a task (an errand's turn): the queue adopts it
                 sets = [c for c in cols[:-1] if c not in ("id", "created_at")]
                 conn.execute(f"UPDATE tasks SET {', '.join(f'{c}=?' for c in sets)}, num=? WHERE id=?",
@@ -305,13 +304,37 @@ def queue_insert(row: dict) -> int:
             else:
                 conn.execute(f"INSERT INTO tasks ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
                              (*(row[c] for c in cols[:-1]), num))
-            conn.execute("INSERT INTO sys_kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET "
-                         "value=excluded.value", (NEXT_NUM, json.dumps(num + 1)))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"tasks_store: queue row {tid} not written ({e!r})")
         return 0
     _reindex(tid, str(row.get("title") or ""), str(row.get("goal") or ""))
     return num
+
+
+def _mint(conn) -> int:
+    """The install's next task number, taken inside the caller's transaction: never one it gave before."""
+    kept = conn.execute("SELECT value FROM sys_kv WHERE key=?", (NEXT_NUM,)).fetchone()
+    top = conn.execute("SELECT COALESCE(MAX(num), 0) FROM tasks").fetchone()[0]
+    num = max(int(json.loads(kept[0])) if kept else 1, int(top or 0) + 1)
+    conn.execute("INSERT INTO sys_kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                 (NEXT_NUM, json.dumps(num + 1)))
+    return num
+
+
+def numbered_at_birth(tid: str) -> int:
+    """The number of a row born in the turn (an errand of his), given ONCE when it is born so the turn that started it
+    says the number every list later shows (`queue_insert` keeps it when the queue adopts the row). 0 when unwritten."""
+    try:
+        with _db_mod.exclusive(_db_mod.get_db()) as conn:
+            had = conn.execute("SELECT num FROM tasks WHERE id=?", (str(tid),)).fetchone()
+            if had is None or had[0]:
+                return int(had[0]) if had else 0
+            num = _mint(conn)
+            conn.execute("UPDATE tasks SET num=? WHERE id=?", (num, str(tid)))
+            return num
+    except Exception as e:  # noqa: BLE001 — the queue still numbers it when it adopts the row
+        logger.debug(f"tasks_store: row {tid} not numbered at birth ({e!r})")
+        return 0
 
 
 def queue_archive(task_id: str, state: str, outcome: str = "") -> None:

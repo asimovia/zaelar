@@ -283,3 +283,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  ends row and clock. The row is named by what its act declares (to whom, by which channel, its first words); a time
  with an offset is that instant. — since 2026-11-28 (V2-955, on V2-953 #6) · nodes 2.1895, 4.714 ·
  `widgets/server_api._later_by_hand`, `nucleo/circuit/later.py` (`APPROVED`, `of_card`).
+- **CRIT-T18 · One task has ONE number.** His errand's row is numbered when it is born (`ledger.born` →
+ `tasks_store.numbered_at_birth`, the install's counter, never reused); the queue keeps that number when it adopts the
+ row; the turn that starts it says that `#n` (`start_task`'s receipt), OPEN and his column list it, and it reaches the
+ task after a restart. A task answers only to its `#n` or its uid (`acts_tasks.numbered`); the errand door's
+ per-process id is never said and names nothing. — since 2026-12-07 (INI-083 N10) · nodes 4.744 ·
+ `memory/tasks_store.py`, `nucleo/circuit/ledger.py`, `nucleo/conversation_host/acts_tasks.py`.
