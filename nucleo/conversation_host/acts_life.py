@@ -26,17 +26,10 @@ def _named(args: dict) -> str | None:
     return widget_read.resolve(str(args.get("widget") or ""))
 
 
-def _one_of_his(request: str) -> str:
-    """The widget he already has that the request NAMES (by name or alias), "" for none or for a tie (`name_it`).
-    Never by context: the host's field the reader is given, never the request's text."""
-    from widgets import runtime
-    hit = runtime.identify(request) or {}
-    return "" if hit.get("by_context") else str(hit.get("match") or "")
-
-
 def name_it(args: dict) -> ToolResult | None:
     """Widget work whose request names TWO widgets of his alike, the call naming none: the call comes back with the
-    candidates, to be made again naming one — a build writes, and the first of a tie is nobody's choice. None = go on."""
+    candidates, to be made again naming one — a build writes, and the first of a tie is nobody's choice. None = go on.
+    Which widget it writes is only ever the call's `widget` (`_widget_of`): a request read alone picks none."""
     from nucleo.request import kind as _kind
     from widgets import runtime
     if str(args.get("kind") or "").strip() not in (_kind.BUILD, _kind.CHANGE) or _named(args):
@@ -48,12 +41,12 @@ def name_it(args: dict) -> ToolResult | None:
     return ToolResult("failed", {"reason": "name_the_widget", "field": "widget", "candidates": [i for i in ids if i]})
 
 
-def _widget_of(args: dict, request: str) -> tuple[str, str]:
-    """(the id of the widget this build is about, the one of HIS it names or ""): one he has — named by the call or by
-    his request — else the name the call gives a new one, else "": its first draft names it."""
+def _widget_of(args: dict) -> tuple[str, str]:
+    """(the id of the widget this build is about, the one of HIS it names or ""): one he has, named by the call — never
+    read from his words (INI-083 N2) — else the name the call gives a new one, else "": its first draft names it."""
     from widgets import generator_folders as folders
     named = str(args.get("widget") or "").strip()
-    his = (_named(args) if named else "") or _one_of_his(request) or ""
+    his = (_named(args) if named else "") or ""
     target = his.split("::", 1)[0]
     if his and target == folders.safe_id(target):
         return target, his
@@ -67,7 +60,7 @@ def born_with(ctx: dict, args: dict) -> dict:
     from nucleo.dispatch import confirm
     from nucleo.request import kind as _kind
     work = str((ctx.get(_kind.KEY) or {}).get("choice") or "")
-    target, his = _widget_of(args, str(args.get("request") or "")) if work in (_kind.BUILD, _kind.CHANGE) else ("", "")
+    target, his = _widget_of(args) if work in (_kind.BUILD, _kind.CHANGE) else ("", "")
     if not (work == _kind.BUILD or (target and (his or confirm.building(target)))):
         return ctx
     # …and what he will look at is that widget, whatever surface the call named: a sheet's surface opens a results

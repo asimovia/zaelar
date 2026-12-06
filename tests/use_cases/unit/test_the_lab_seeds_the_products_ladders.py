@@ -48,3 +48,16 @@ def test_the_seeded_ladders_are_the_products(which, tmp_path, monkeypatch):
     assert names(seeded["code_agent"]["providers"]) == names(providers._known_from_table())
     lead = _TABLES[which]["brain_worker"].get("lead")
     assert seeded["code_agent"]["model"] == (lead or _TABLES[which]["brain_worker"]["titular"])["model"]
+
+
+def test_the_lab_says_which_rung_each_worker_actually_ran_on():
+    """INI-083 N0-a: a worker that fell to a relay is named, never assumed to be on the lead rung."""
+    import json as _json
+    from tests.use_cases.lab import stage
+    ev = lambda tid, rung, model: {"kind": "task", "label": "end",
+                                   "payload": _json.dumps({"id": tid, "provider": rung, "model": model})}
+    events = [ev("7", "claude-subscription", "claude-opus-5-5"), {"kind": "task", "label": "start", "payload": "{}"},
+              ev("8", "z.ai", "glm-5.4"), {"kind": "widget", "label": "end", "payload": "{}"}]
+    got = stage.ran_on(events, "claude-subscription")
+    assert [(r["task"], r["rung"], r["lead"]) for r in got] == [("7", "claude-subscription", True), ("8", "z.ai", False)]
+    assert not any(r["lead"] for r in stage.ran_on(events, "")), "no seeded lead: nothing is claimed to be on it"

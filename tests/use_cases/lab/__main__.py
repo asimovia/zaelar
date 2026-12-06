@@ -42,6 +42,12 @@ def _report(st: stage.LabState) -> None:
     print(f"  ✅ {p.key}  {st.base_url}  {voice} · pid {st.pid} · {mins}   ({p.title})")
     if st.chain:
         print(f"       cadena: {st.chain}")
+    runs = stage.worker_runs(st)
+    if runs:
+        off = [r for r in runs if not r["lead"]]
+        print(f"       workers: {len(runs) - len(off)} of {len(runs)} on the lead rung ({stage.worker_lead(st) or '?'})")
+        for r in off:                     # INI-083 N0-a: a worker that ran on a relay is said, never assumed
+            print(f"       ⚠ worker {r['task']} ran on {r['rung'] or '?'} · {r['model'] or '?'} — NOT the lead rung")
     # Always say it, in both directions. Requesting a cleanup does not mean it was achieved, and the place
     # where that cost is paid is the ◷: a round read on top of the previous one's canvas cannot be interpreted.
     print(f"       sesión: {'EN BLANCO (memoria y perfil intactos)' if st.cleaned else 'NO se pudo limpiar al arrancar — puede arrastrar pantalla y procesos de antes'}")

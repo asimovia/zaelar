@@ -115,6 +115,54 @@ def status(profile: LabProfile) -> LabState:
     return st
 
 
+def ran_on(events: list[dict], lead: str) -> list[dict]:
+    """Each worker that ENDED in these observability events: its task, the rung that served it, the model that ran
+    (the provider's own word when it gave one) and whether that rung is the ladder's lead. INI-083 N0-a: pass 2 of
+    the navigation fire test measured every worker on the relay and nothing said so — a fallback is never silent."""
+    out = []
+    for e in events:
+        if e.get("kind") != "task" or e.get("label") != "end":
+            continue
+        p = e.get("payload")
+        try:
+            p = json.loads(p) if isinstance(p, str) else dict(p or {})
+        except ValueError:
+            continue
+        rung = str(p.get("provider") or "")
+        if not (rung or p.get("model")):
+            continue
+        out.append({"task": str(p.get("id") or ""), "rung": rung, "model": str(p.get("model") or ""),
+                    "lead": bool(lead) and rung == lead})
+    return out
+
+
+def worker_lead(st: "LabState") -> str:
+    """The first rung of the worker ladder this agent was seeded with (`seed_provider_chain` → `code_agent`)."""
+    meta = {}
+    try:
+        meta = json.loads(_meta_path(st.profile).read_text(encoding="utf-8"))
+        v2 = json.loads((Path(meta["workspace"]) / "config" / "v2.json").read_text(encoding="utf-8"))
+        return str(((v2.get("code_agent") or {}).get("providers") or [{}])[0].get("name") or "")
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return ""
+
+
+def worker_runs(st: "LabState") -> list[dict]:
+    """`ran_on` over the agent's current observability session, read through its own API."""
+    sid = str((_get(f"{st.base_url}/api/observability/sessions?limit=1") or {}).get("current") or "")
+    if not sid:
+        return []
+    evs, since = [], 0
+    while True:
+        got = _get(f"{st.base_url}/api/observability/events?session_id={sid}&since_id={since}&limit=2000",
+                   timeout=5.0) or {}
+        evs += got.get("events") or []
+        if not got.get("more"):
+            break
+        since = int(got.get("last_id") or 0)
+    return ran_on(evs, worker_lead(st))
+
+
 # ── profile seeding ──────────────────────────────────────────────────────────────────────────────────
 # Written straight into the database in a subprocess, BEFORE the engine boots. A subprocess because
 # `memory/db.py` and friends resolve their paths AT IMPORT TIME from the workspace env vars — the same

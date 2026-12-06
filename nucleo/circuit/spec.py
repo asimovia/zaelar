@@ -759,6 +759,13 @@ def receipt_owed(uid: str, done_when: dict | None) -> str:
     return f"the receipt «{slot}» its end state needs was not written after this task began"
 
 
+def owed(uid: str, done_when=None) -> str:
+    """What row `uid`'s end state still owes — its receipt — or "": the one clause read at ANY close (`circuit.settle`:
+    a row closed done while it owes one ends unfinished, INI-083 N2). `done_when` defaults to the row's own spec."""
+    dw = done_when if isinstance(done_when, dict) and done_when else (of_task(uid) or {}).get("done_when")
+    return receipt_owed(uid, dw) if isinstance(dw, dict) else ""
+
+
 def held_by_its_act(uid: str) -> bool:
     """Does this row's end state declare itself held (`replaceable: false`: the real call's end its exit door wrote,
     a playbook's own)? Then it wins: neither an end inferred at birth nor the worker's declared goal replaces it."""

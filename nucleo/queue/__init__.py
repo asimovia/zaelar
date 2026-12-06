@@ -251,10 +251,17 @@ def recent_window_s(now: float | None = None) -> float:
 
 
 def recent(now: float | None = None, *, since: float | None = None) -> list[dict]:
-    """The tasks archived in the recent window (or since `since`, s), newest first: OPEN's, and TIMELINE's today."""
-    cut = (now := now or time.time()) - recent_window_s(now) if since is None else since
+    """The tasks archived in the recent window (or since `since`, s), newest first: OPEN's, and TIMELINE's today. An
+    ending that declares a longer window (`workers.ended.REOPEN_GRACE_S`: an unfinished task) stays for its own."""
+    from nucleo.workers import ended
+    now = now or time.time()
+    base = recent_window_s(now)
+    cut = now - max(base, *ended.REOPEN_GRACE_S.values()) if since is None else since
     rows = [r for r in _store().queue_rows() if r.get("state") in ARCHIVED and float(r.get("finished_at") or 0) >= cut
             and r.get("owner") != CONVERSATION]
+    if since is None:
+        rows = [r for r in rows if now - float(r.get("finished_at") or 0) <= base
+                or now - float(r.get("finished_at") or 0) <= ended.REOPEN_GRACE_S.get(ended.archived_end(r), 0.0)]
     return sorted(rows, key=lambda r: -float(r.get("finished_at") or 0))
 
 

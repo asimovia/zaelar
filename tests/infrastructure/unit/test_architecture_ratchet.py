@@ -2370,3 +2370,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 3
 _PACKAGE_CEILINGS["nucleo/llm"] += 6
 _TOTAL_MAX += 6   # measured
 _TOTAL_MAX += 39   # INI-083 N5 (+4 C1: no alarm, no per-criterion bound): each acceptance criterion runs inside its own budget, the check keeps a total ceiling, and a criterion that ran out is named «unchecked» (`widgets/check/child.py`, `data.py`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 11   # INI-083 N2: the one writer of endings archives a row that still owes its receipt as unfinished (`spec.owed`)
+_TOTAL_MAX += 23   # INI-083 N2: `unfinished` declared in `ended.REOPEN_GRACE_S` and read by OPEN (`queue.recent`), and the guard above

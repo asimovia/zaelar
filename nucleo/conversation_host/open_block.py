@@ -5,7 +5,7 @@ its state and what it DOES (its title, never the sentence that commissioned it);
 last reported, read from its live session; a task waiting for him with the
 question it asked him, word for word, how long ago, and its declared answers. At most `MAX_LINES` lines, the rest
 counted. A question open on something that is not a task of the queue (an act waiting for his yes) is listed by its
-key. Then the tasks that ENDED a moment ago (`queue.recent`, INI-078 #5), by their `#n` with how they ended: his words
+key. Then the tasks that ENDED a moment ago (`queue.recent`, INI-078 #5; an unfinished one for a day, `workers.ended`), by their `#n` with how they ended: his words
 to one («not these, others») reopen the same task. Last, our own last question to him: a bare «yes» answers THAT
 before any task.
 
@@ -82,9 +82,10 @@ def ended(row: dict, now: float) -> str:
     """A task archived a moment ago, as the model reads it: its number, how it ended, when, what it did. A FAILED one
     says what failed and with whom (its title) and never its raw reason — a status, a request or JSON read as «that
     cannot be done» (2026-11-21: «/group → 500 bad-request» in OPEN made the model refuse every group for an hour);
-    the reason stays on its event."""
+    the reason stays on its event. One whose end state does not hold says `unfinished` (`workers.ended`)."""
+    from nucleo.workers import ended as _ended
     return " · ".join(b for b in [f"#{row.get('num')}", str(row.get("owner") or ""),
-                                  f"ended {row.get('state')} ({_age(row.get('finished_at'), now)})", did(row)] if b)
+                                  f"ended {_ended.archived_end(row)} ({_age(row.get('finished_at'), now)})", did(row)] if b)
 
 
 def _cut(text: str, n: int) -> str:
