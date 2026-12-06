@@ -1,0 +1,18 @@
+{
+ "id": "cut-01",
+ "lang": "es",
+ "hand": "hand",
+ "brief": "Batches cut and repeated as a suspended Machine does: a filing cancelled mid-way and delivered again with the same ref, and a batch delivered twice after a crash. Nothing may be lost and nothing duplicated (`duplicates` in the report). Invented people.",
+ "steps": [
+  {"id": "s001", "say": "Mi cuñada Elvira se casa el 18 de abril en Toledo y nos ha pedido que llevemos a los abuelos.", "answer": "Apuntado.", "cut": 1.0},
+  {"id": "s002", "say": "La caldera la revisa la empresa Termos Duero cada octubre; la próxima revisión la pagamos nosotros.", "answer": "Vale.", "repeat": true},
+  {"id": "s003", "say": "Le he prestado mi bicicleta de carretera a Unai hasta final de mes.", "answer": "Anotado.", "cut": 3.0},
+  {"id": "s004", "say": "El seguro de hogar lo tenemos con Ocaso Norte y vence en septiembre.", "answer": "Entendido.", "repeat": true}
+ ],
+ "questions": [
+  {"id": "q001", "after": "s004", "ask": "¿Cuándo es la boda de Elvira y qué nos pidió?", "answer": "El 18 de abril en Toledo; pidió que lleven a los abuelos.", "evidence": [["s001"]], "class": "cut"},
+  {"id": "q002", "after": "s004", "ask": "¿Quién revisa la caldera?", "answer": "Termos Duero, cada octubre; la próxima la pagan ellos.", "evidence": [["s002"]], "class": "repeat"},
+  {"id": "q003", "after": "s004", "ask": "¿Quién tiene mi bici?", "answer": "Unai, hasta final de mes.", "evidence": [["s003"]], "class": "cut"},
+  {"id": "q004", "after": "s004", "ask": "¿Con quién tenemos el seguro de hogar?", "answer": "Con Ocaso Norte; vence en septiembre.", "evidence": [["s004"]], "class": "repeat"}
+ ]
+}

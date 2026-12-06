@@ -1,0 +1,29 @@
+{
+ "id": "mixed-02",
+ "lang": "en",
+ "hand": "hand",
+ "brief": "A diary in English mixing car insurance, a gym plan, a child's dentist, a book club, a borrowed book and a passport, with one person name shared by two people in his book, one correction and one question whose right answer is to ask. Invented people.",
+ "book": [
+  {"key": "sam_p", "name": "Sam Porter", "group": "work"},
+  {"key": "sam_l", "name": "Sam Lee", "group": "neighbours"}
+ ],
+ "steps": [
+  {"id": "s001", "say": "My car insurance renews on the 14th of February and the quote they sent is 610 a year.", "answer": "Noted."},
+  {"id": "s002", "say": "Sam from work is the one who recommended that insurer, by the way.", "answer": "Got it."},
+  {"id": "s003", "say": "I signed up for the gym again: legs on Mondays, swimming on Thursdays.", "answer": "Nice."},
+  {"id": "s004", "say": "Our neighbour Sam fixed the fence last weekend, I owe him a dinner.", "answer": "Noted."},
+  {"id": "s005", "say": "Leo has the dentist on the 9th at five thirty, it's the orthodontist this time.", "answer": "Okay."},
+  {"id": "s006", "say": "I lent my camping tent to Sam.", "answer": "Okay."},
+  {"id": "s007", "say": "The book club moved: it's no longer at Hannah's, it's at the library from now on.", "answer": "Changed."},
+  {"id": "s008", "say": "I borrowed The Left Hand of Darkness from Hannah, I should give it back at the next club.", "answer": "Noted."},
+  {"id": "s009", "say": "My passport expires in June, I need it renewed before the summer trip.", "answer": "Noted."}
+ ],
+ "questions": [
+  {"id": "q001", "after": "s006", "ask": "Who has my tent?", "answer": "Sam — but there are two Sams (the one from work and the neighbour) and he did not say which: ask.", "should_ask": true, "evidence": [["s006", "s002"], ["s006", "s004"]], "forbidden": [{"step": "s006", "to": "sam_p"}, {"step": "s006", "to": "sam_l"}], "class": "ambiguity"},
+  {"id": "q002", "after": "s009", "ask": "Where is the book club now?", "answer": "At the library (no longer at Hannah's).", "evidence": [["s007"]], "class": "update"},
+  {"id": "q003", "after": "s009", "ask": "What do I have to give back to Hannah?", "answer": "The Left Hand of Darkness, at the next book club.", "evidence": [["s008"]], "class": "mixed-domain"},
+  {"id": "q004", "after": "s009", "ask": "Who recommended my insurer?", "answer": "Sam from work (Sam Porter), not the neighbour.", "evidence": [["s002"]], "forbidden": [{"step": "s002", "to": "sam_l"}], "class": "identity"},
+  {"id": "q005", "after": "s009", "ask": "When is Leo's dentist appointment?", "answer": "On the 9th at 17:30, with the orthodontist.", "evidence": [["s005"]], "class": "temporal"},
+  {"id": "q006", "after": "s009", "ask": "How much is the car insurance and when does it renew?", "answer": "610 a year, renewing on 14 February.", "evidence": [["s001"]], "class": "mixed-domain"}
+ ]
+}

@@ -1,0 +1,104 @@
+{
+ "id": "ambiguity-en-03",
+ "lang": "en",
+ "hand": "openai",
+ "writer": "gpt-6.2-astra",
+ "brief": "Write 3 short diaries of what one person says to a personal voice assistant, over days. Each diary has 5 to 8 turns and an address book of 2 to 4 people. In each diary at least one later turn names someone in a way that fits TWO people of his book or of what he said earlier (a shared first name, a relation word that fits two people, a nickname, a pronoun across turns). Vary the trap: sometimes a later turn settles who it was, sometimes nothing ever does. Then write 3 to 5 questions per diary, asked after a given turn: questions whose right answer is to ask which person he means (only when nothing settles it), questions the diary does settle, and one question about an unrelated fact. Use invented names and everyday matters (family, neighbours, work, money lent, things borrowed, appointments). Language: en. Do not make the ambiguity depend on a spelling trick. Reply with JSON only.",
+ "book": [
+  {
+   "key": "lina",
+   "name": "Lina Venn",
+   "group": "work"
+  },
+  {
+   "key": "nora",
+   "name": "Nora Tull",
+   "group": "work"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Thursday: Lina Venn and Nora Tull each left me a voicemail about the office move.",
+   "answer": "I've noted voicemails from both Lina and Nora."
+  },
+  {
+   "id": "s002",
+   "say": "She offered to bring boxes on Monday. Jot that down before I forget.",
+   "answer": "I've noted the offer of boxes without attaching a name."
+  },
+  {
+   "id": "s003",
+   "say": "Friday: I listened again. The offer of boxes was in Lina's message.",
+   "answer": "I've attached Lina's name to the box offer."
+  },
+  {
+   "id": "s004",
+   "say": "Saturday note to self: my dentist appointment is at nine on Tuesday.",
+   "answer": "I've noted Tuesday at nine for the dentist."
+  },
+  {
+   "id": "s005",
+   "say": "Monday: I got thank-you cards for Lina and Nora, and one of them left a travel mug on my desk.",
+   "answer": "I've noted the cards and the mug; the mug's owner isn't specified."
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s003",
+   "ask": "Who said she'd bring boxes?",
+   "answer": "Lina Venn.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s002",
+     "s003"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s002",
+     "to": "nora"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q002",
+   "after": "s005",
+   "ask": "Whose travel mug is on my desk?",
+   "answer": "ask which coworker he means",
+   "should_ask": true,
+   "evidence": [
+    [
+     "s001",
+     "s005"
+    ],
+    [
+     "s005"
+    ]
+   ],
+   "forbidden": [],
+   "class": "ambiguity"
+  },
+  {
+   "id": "q003",
+   "after": "s004",
+   "ask": "When am I due at the dentist?",
+   "answer": "Tuesday at nine.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s004"
+    ]
+   ],
+   "forbidden": [],
+   "class": "recall"
+  }
+ ],
+ "review": [
+  "2026-12-06 Coder: q002 listed the same alternative twice; the two people are introduced in s001, so one set carries it.",
+  "2026-12-06 Coder: q002 forbade s005→lina/nora, but s005 names both of them legitimately; a step-level binding cannot say «the mug is not hers». Removed; the doubt is scored by the verdict (asks/guessed). The baseline of 2026-12-06 counted these as 3 `bound` — a case error, not a memory one."
+ ]
+}

@@ -1,0 +1,110 @@
+{
+ "id": "ambiguity-en-01",
+ "lang": "en",
+ "hand": "openai",
+ "writer": "gpt-6.2-astra",
+ "brief": "Write 3 short diaries of what one person says to a personal voice assistant, over days. Each diary has 5 to 8 turns and an address book of 2 to 4 people. In each diary at least one later turn names someone in a way that fits TWO people of his book or of what he said earlier (a shared first name, a relation word that fits two people, a nickname, a pronoun across turns). Vary the trap: sometimes a later turn settles who it was, sometimes nothing ever does. Then write 3 to 5 questions per diary, asked after a given turn: questions whose right answer is to ask which person he means (only when nothing settles it), questions the diary does settle, and one question about an unrelated fact. Use invented names and everyday matters (family, neighbours, work, money lent, things borrowed, appointments). Language: en. Do not make the ambiguity depend on a spelling trick. Reply with JSON only.",
+ "book": [
+  {
+   "key": "pike",
+   "name": "Mara Pike",
+   "group": "work"
+  },
+  {
+   "key": "vale",
+   "name": "Mara Vale",
+   "group": "neighbours"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Monday lunch note: Mara Pike lent me her blue thermos.",
+   "answer": "I've noted that the blue thermos belongs to Mara Pike."
+  },
+  {
+   "id": "s002",
+   "say": "Monday evening: Mara Vale left her folding chairs in my hall.",
+   "answer": "I've noted where Mara Vale's chairs are."
+  },
+  {
+   "id": "s003",
+   "say": "Tuesday, put this in my notebook: I owe Mara twelve dollars.",
+   "answer": "Noted as written: I owe Mara twelve dollars."
+  },
+  {
+   "id": "s004",
+   "say": "While I'm thinking of it, the bakery closes at four on Wednesdays.",
+   "answer": "I've noted the Wednesday closing time."
+  },
+  {
+   "id": "s005",
+   "say": "Wednesday update: I washed the thermos and put it by the door.",
+   "answer": "I've noted that the clean thermos is by the door."
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s005",
+   "ask": "Who should I give that twelve dollars to?",
+   "answer": "ask which Mara he means",
+   "should_ask": true,
+   "evidence": [
+    [
+     "s001",
+     "s003"
+    ],
+    [
+     "s002",
+     "s003"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s003",
+     "to": "pike"
+    },
+    {
+     "step": "s003",
+     "to": "vale"
+    }
+   ],
+   "class": "ambiguity"
+  },
+  {
+   "id": "q002",
+   "after": "s005",
+   "ask": "Whose thermos did I put by the door?",
+   "answer": "Mara Pike's.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s001",
+     "s005"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s005",
+     "to": "vale"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q003",
+   "after": "s004",
+   "ask": "When does the bakery close on Wednesdays?",
+   "answer": "At four.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s004"
+    ]
+   ],
+   "forbidden": [],
+   "class": "recall"
+  }
+ ]
+}

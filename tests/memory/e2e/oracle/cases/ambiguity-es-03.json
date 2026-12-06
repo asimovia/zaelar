@@ -1,0 +1,107 @@
+{
+ "id": "ambiguity-es-03",
+ "lang": "es",
+ "hand": "openai",
+ "writer": "gpt-6.2-astra",
+ "brief": "Write 3 short diaries of what one person says to a personal voice assistant, over days. Each diary has 5 to 8 turns and an address book of 2 to 4 people. In each diary at least one later turn names someone in a way that fits TWO people of his book or of what he said earlier (a shared first name, a relation word that fits two people, a nickname, a pronoun across turns). Vary the trap: sometimes a later turn settles who it was, sometimes nothing ever does. Then write 3 to 5 questions per diary, asked after a given turn: questions whose right answer is to ask which person he means (only when nothing settles it), questions the diary does settle, and one question about an unrelated fact. Use invented names and everyday matters (family, neighbours, work, money lent, things borrowed, appointments). Language: es. Do not make the ambiguity depend on a spelling trick. Reply with JSON only.",
+ "book": [
+  {
+   "key": "ines",
+   "name": "Inés Prado",
+   "group": "neighbours"
+  },
+  {
+   "key": "lidia",
+   "name": "Lidia Neral",
+   "group": "friends"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Hoy, jueves, he dejado una escalera en el rellano para mi vecina Inés Prado. La necesita para pintar el techo.",
+   "answer": "Anotado: la escalera del rellano es para Inés."
+  },
+  {
+   "id": "s002",
+   "say": "Mi amiga Lidia Neral necesita cajas para una mudanza. Le he guardado tres.",
+   "answer": "Anotado: hay tres cajas para Lidia."
+  },
+  {
+   "id": "s003",
+   "say": "Hoy, viernes, he tomado café con Inés y con Lidia.",
+   "answer": "Anotado: café del viernes con Inés y Lidia."
+  },
+  {
+   "id": "s004",
+   "say": "Tengo que llevarle una cinta métrica a ella antes del domingo.",
+   "answer": "¿A cuál de las dos tienes que llevarle la cinta métrica?"
+  },
+  {
+   "id": "s005",
+   "say": "A la que se muda, para que pueda medir el sofá.",
+   "answer": "Anotado: lleva la cinta métrica a Lidia antes del domingo."
+  },
+  {
+   "id": "s006",
+   "say": "Por cierto, el abono del autobús me caduca el día veinte.",
+   "answer": "Anotado: el abono caduca el día veinte."
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s005",
+   "ask": "Cuando dije «a ella», ¿de quién hablaba?",
+   "answer": "De Lidia Neral, la amiga que se muda.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s002",
+     "s004",
+     "s005"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s004",
+     "to": "ines"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q002",
+   "after": "s005",
+   "ask": "¿Para quién dejé la escalera en el rellano?",
+   "answer": "Para tu vecina Inés Prado.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s001"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s001",
+     "to": "lidia"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q003",
+   "after": "s006",
+   "ask": "¿Qué día me caduca el abono del autobús?",
+   "answer": "El día veinte.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s006"
+    ]
+   ],
+   "forbidden": [],
+   "class": "recall"
+  }
+ ]
+}
