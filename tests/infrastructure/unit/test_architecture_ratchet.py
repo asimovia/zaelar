@@ -2330,3 +2330,4 @@ _TOTAL_MAX += 23   # measured; said once per step and ride, with its traceback
 # earlier one (`acceptance.installable`), and what is left reaches the row's ending by name (`baseline.left`).
 _PACKAGE_CEILINGS["nucleo/circuit"] += 18
 _TOTAL_MAX += 63   # measured
+_TOTAL_MAX += 17   # INI-083 D6 F1/F2: what is installed never goes down (`acceptance.lost`), a widget installed before slices said once
