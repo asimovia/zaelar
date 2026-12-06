@@ -69,7 +69,7 @@ function kindSelect(value) {
 }
 
 function bikeRow(b, d, ctx, nav) {
-  const row = txt("div", "hb-card cy-bike " + kindClass(b.kind));
+  const row = txt("div", "cy-card cy-bike " + kindClass(b.kind));
   const ed = nav.local.editBike === b.id;
   if (ed) {
     const name = document.createElement("input");
@@ -102,7 +102,7 @@ function bikeRow(b, d, ctx, nav) {
   row.appendChild(acts);
   if (nav.local.delBike === b.id && b.rides) {
     // Its rides are kept: he says whether they become unassigned or move to another bike.
-    const ask = txt("div", "hb-panel cy-panel");
+    const ask = txt("div", "cy-card");
     ask.appendChild(txt("div", "cy-note cy-left", tt("bike_has_rides", { n: b.rides }, "This bike has {n} rides. What happens to them?")));
     const ch = txt("div", "cy-chips");
     const done = () => { nav.local.delBike = null; nav.repaint(); };
@@ -119,17 +119,17 @@ function bikeRow(b, d, ctx, nav) {
   return row;
 }
 
-export function renderBikes(el, d, ctx, nav, crumbs) {
-  el.appendChild(crumbs);
+export function renderBikes(el, d, ctx, nav, header) {
+  el.appendChild(header);
   const list = txt("div", "cy-list");
   for (const b of d.bikes || []) list.appendChild(bikeRow(b, d, ctx, nav));
-  if (!(d.bikes || []).length) list.appendChild(txt("div", "hb-empty-state", tt("no_bikes", null, "No bikes yet: add the ones you ride.")));
+  if (!(d.bikes || []).length) list.appendChild(txt("div", "cy-card cy-muted", tt("no_bikes", null, "No bikes yet: add the ones you ride.")));
   el.appendChild(list);
   if (d.unassigned_rides) el.appendChild(txt("div", "cy-note cy-left", tt("unassigned_n", { n: d.unassigned_rides }, "{n} rides have no bike: open one to set it.")));
 
-  const add = txt("div", "hb-panel cy-panel");
-  add.appendChild(txt("div", "hb-panel-title", tt("add_bike", null, "Add a bike")));
-  const row = txt("div", "cy-row2");
+  const add = txt("div", "cy-card");
+  add.appendChild(txt("h3", "cy-h3 cy-flush", tt("add_bike", null, "Add a bike")));
+  const row = txt("div", "cy-addrow");
   const name = document.createElement("input");
   name.className = "hb-input"; name.maxLength = 40; name.placeholder = tt("bike_name", null, "Bike name");
   const kind = kindSelect("pedal");
@@ -140,7 +140,7 @@ export function renderBikes(el, d, ctx, nav, crumbs) {
   row.appendChild(name); row.appendChild(kind); row.appendChild(save);
   add.appendChild(row);
   el.appendChild(add);
-  const cmp = txt("div", "hb-panel cy-panel");
+  const cmp = txt("div", "cy-card cy-kinds");
   compareToggle(cmp, d, ctx);
   legend(cmp);
   el.appendChild(cmp);
