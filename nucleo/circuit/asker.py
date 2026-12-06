@@ -18,6 +18,8 @@ from loguru import logger
 
 #: The task artefact slot that holds the open question and the act it retains.
 ASK_SLOT = "ask"
+#: The task artefact slot that keeps every question of the row he answered, by its `ask_id` (INI-083 N6).
+ANSWERED_SLOT = "answered"
 #: The observer kind of a question on screen: {task_id, ask_id, text, session, options?, among?}.
 EV_ASK = "ask"
 
@@ -42,13 +44,33 @@ def artefact(uid: str) -> dict:
 
 
 def keep(uid: str, entry: dict) -> None:
+    """The row's question as it stands; one he ANSWERED is also filed on the row's record (`answered`), which a later
+    question never overwrites."""
     if not uid:
         return
     try:
         from nucleo.circuit import ledger
         ledger.store().artifact_put(uid, ASK_SLOT, entry)
+        aid, said_ = str(entry.get("ask_id") or ""), str(entry.get("answer") or "").strip()
+        if entry.get("state") == "answered" and aid and said_:
+            filed = answered(uid)
+            filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time()}
+            ledger.store().artifact_put(uid, ANSWERED_SLOT, filed)
     except Exception as e:  # noqa: BLE001
         _note(e)
+
+
+def answered(uid: str) -> dict:
+    """Every question of row `uid` he answered, by its `ask_id`: {question, answer, at}. {} when none (or no row)."""
+    if not uid:
+        return {}
+    try:
+        from nucleo.circuit import ledger
+        got = ledger.store().artifact_get(uid, ANSWERED_SLOT)
+        return dict(got) if isinstance(got, dict) else {}
+    except Exception as e:  # noqa: BLE001
+        _note(e)
+        return {}
 
 
 def event_of(entry) -> str:
