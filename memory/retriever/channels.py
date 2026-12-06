@@ -128,7 +128,9 @@ OUTSIDE_SOURCE = "worker:"
 
 def his_word_sql(col: str = "kind", meta: str = "meta") -> str:
     """A row that is HIS word: in his own lane (no message he received, no dialogue row, no piece's entry) and not
-    written by a worker. The one rule for what may speak as him; the writer asks it of a row before it exists."""
+    written by a worker. The one rule for what may speak as him; the writer asks it of a row before it exists.
+    Not covered yet: a widget's tick (`TickCtx.remember`: kind `note`, his lane, no source) and the open API mode
+    (`ZAELAR_MEM_API_OPEN`, source `local`) still read as his."""
     src = f"COALESCE(CASE WHEN json_valid({meta}) THEN json_extract({meta},'$.source') END, '')"
     return f"{_lane_sql(LANE_OWN, col)} AND {src} NOT LIKE '{OUTSIDE_SOURCE}%'"
 

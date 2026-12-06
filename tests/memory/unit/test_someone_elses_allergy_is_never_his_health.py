@@ -46,6 +46,25 @@ def _foreign(c: dict) -> dict[str, int]:
     }
 
 
+def test_a_worker_cannot_name_its_own_source(book):
+    """The outside door ASSIGNS the source: a caller's `meta.source` never makes a worker's fact his word."""
+    import asyncio
+    from nucleo import memory_agent
+
+    async def run():
+        await memory.start()
+        try:
+            await memory_agent.remember_external({"text": "Soy alérgico al látex.", "meta": {"source": "voice"}},
+                                                 source="worker:t-9")
+            await asyncio.sleep(0.3)
+        finally:
+            await memory.stop()
+    asyncio.run(run())
+    row = memdb.get_db().query_one("SELECT pinned, meta FROM memories WHERE text LIKE '%látex%'")
+    assert json.loads(row["meta"])["source"] == "worker:t-9" and not row["pinned"], row
+    assert "látex" not in _line()
+
+
 def _row(mid: int):
     r = memdb.get_db().query("SELECT pinned, importance, meta FROM memories WHERE id=?", (mid,))[0]
     return bool(r["pinned"]), r["importance"], "critical" in json.loads(r["meta"] or "{}")

@@ -2051,7 +2051,7 @@ _TOTAL_MAX += 15   # measured
 # INI-084 P1/T2/U1 (the Advisor, whose a fact is) — one rule says what is HIS word (`his_word_sql`: his lane, not a
 # worker's fact); the writer's guard asks it of a row before it exists, the health line reads with it, and the start
 # clears every stamped row outside it and gives back the importance its writer gives (`importance_of`).
-_PACKAGE_CEILINGS["memory"] += 29
+_PACKAGE_CEILINGS["memory"] += 31   # +2: the rule names what it does not cover yet (a widget's tick, the open API)
 _TOTAL_MAX += 29   # measured
 _TOTAL_MAX += 36    # measured
 # same door, after a second reading of its design: an anchor dressed as a button is read like one, an act nobody could
