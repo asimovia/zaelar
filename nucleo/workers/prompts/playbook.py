@@ -21,6 +21,9 @@ from nucleo.workers.prompts.catalog import words as _words   # the `worker_brief
 ERRAND, DOCUMENT, MESSAGE = "errand", "document", "message"
 MEETING, BOOKING = "meeting", "booking"
 WIDGET = "widget"                        # building or changing a widget: a draft, one check, one door (`widgets/install`)
+#: The playbooks whose sessions keep what they were handed of his records (`nucleo/workers/handed.py`): a build's
+#: install door compares its files with them.
+KEEPS_HANDED = (WIDGET,)
 WITH_A_PARTY = (MEETING, BOOKING)        # they go on as an errand with the other person (`nucleo/errands`)
 #: The checkpoint loop's bound (§6): a third failure at the same checkpoint → `ask` or end with the reason.
 ATTEMPTS = 2

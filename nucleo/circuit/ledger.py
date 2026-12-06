@@ -400,6 +400,20 @@ def retitled(rec) -> None:
     _progress.changed(uid, "retitled", before)
 
 
+#: Artefact slots a session keeps only while its row is live, cleared where every row ends (`circuit._settle_row`).
+_SESSION_SLOTS: set[str] = set()
+
+
+def forget_at_close(slot: str) -> None:
+    _SESSION_SLOTS.add(str(slot))
+
+
+def forget_session(uid: str) -> None:
+    """The row ended: what its session kept only while it ran goes."""
+    for slot in _SESSION_SLOTS:
+        store().artifact_put(uid, slot, {})
+
+
 def closed(rec, *, outcome: str = "") -> None:
     """The commission is over: its state, its outcome, and its RESULT are recorded.
 

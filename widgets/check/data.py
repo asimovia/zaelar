@@ -38,13 +38,15 @@ def _drives_a_connector(folder: str, wid: str) -> bool:
 
 
 def measure(folder: str, wid: str, actions: bool = False, criteria: bool = False) -> tuple[dict, str]:
-    """(what the child measured, why it could not) — one of the two is empty."""
+    """(what the child measured, why it could not) — one of the two is empty. A generated widget's reads of his data
+    answer the check's sentinel rows (`sentinel.py`)."""
     with tempfile.TemporaryDirectory(prefix="widget-check-") as tmp:
         copy = os.path.join(tmp, "widgets", wid)
         shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("__pycache__", ".*"))
         open(os.path.join(copy, "__init__.py"), "a").close()      # the import shadow needs a regular package
         result = os.path.join(tmp, "result.json")
-        flags = (["--actions"] if actions else []) + (["--criteria"] if criteria else [])
+        flags = (["--actions"] if actions else []) + (["--criteria"] if criteria else []) + \
+            ([] if paths.is_repo_source(folder) else ["--sentinel"])
         cmd = [sys.executable, "-m", "widgets.check.child", wid, result] + flags
         try:
             r = subprocess.run(cmd, cwd=_ENGINE, env=_env(tmp), capture_output=True, text=True,
@@ -68,6 +70,22 @@ def _over_budget(got: dict) -> list[str]:
                   for what, ms in slow if ms > budgets.CALL_SECONDS * 1000]
 
 
+def _his_data_unread(folder: str, got: dict) -> list[str]:
+    """A generated widget that declares a read of his data shows what it READ: the sentinel rows the check handed
+    it reach its view or what an action returns. Not reached: what it shows of him is a copy, or nothing."""
+    from widgets import access
+    from widgets.check import sentinel
+    try:
+        reads = access.personal(json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8")))
+    except (OSError, ValueError):
+        reads = []                                   # an unreadable manifest is level 0's to say
+    if not reads or paths.is_repo_source(folder) or sentinel.reached(*(got.get("returned") or {}).values()):
+        return []
+    return [f"it declares {', '.join(reads)}, but nothing it read reaches its view or what its actions return: the "
+            f"check handed it rows that carry «{sentinel.MARK}». What it shows of him comes from that read, never "
+            "from a copy in its files"]
+
+
 def run(folder: str, wid: str, seen: dict) -> dict:
     if not os.path.isfile(os.path.join(folder, "data.py")):
         return level(1, "data", evidence={"note": "no data.py (a widget of client code only)"})
@@ -82,6 +100,7 @@ def run(folder: str, wid: str, seen: dict) -> dict:
     unchecked = list(got.get("skipped") or []) + (["its actions drive a connector; none was run"] if connector else [])
     if not paths.is_repo_source(folder):
         problems += _over_budget(got)
+    problems += _his_data_unread(folder, got)
     if (got.get("offline") or {}).get("dict") is False:
         problems.append("view_data() does not answer a dict with the network closed")
     shape = (got.get("view") or {}).get("shape")

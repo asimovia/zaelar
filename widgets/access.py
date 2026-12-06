@@ -30,6 +30,10 @@ import os
 NET, CONNECTOR, ENGINE, LEGACY = "net:", "connector:", "engine:", "connector_families"
 MEMORY_READ = "memory.read"
 
+#: Where `rows` and `recall` read from when it is not the person's data: inside `widgets/check`, the sentinel rows the
+#: check hands (`widgets/check/sentinel.py`). None everywhere else.
+SOURCE = None
+
 
 def _is_host(h: str) -> bool:
     return bool(h) and h[0].isalnum() and h[-1].isalnum() and all(c.isalnum() or c in ".-:" for c in h) and h == h.lower()
@@ -58,6 +62,11 @@ def _reads() -> dict[str, str]:
     `offers` in its manifest (`paths.shipped`)."""
     from . import paths
     return {str(o): wid for wid, man in paths.shipped().items() for o in (man.get("offers") or []) if str(o).strip()}
+
+
+def holders() -> set[str]:
+    """The widgets that hold the person's data a widget may read."""
+    return set(_reads().values())
 
 
 def declared(man: dict | None) -> list[str]:
@@ -160,6 +169,8 @@ class Access:
         holder = _reads()[use]
         if collection not in _rows.declared(holder):
             raise Refused(f"«{holder}» declares no collection «{collection}»: {', '.join(_rows.declared(holder))}")
+        if SOURCE is not None:
+            return SOURCE.rows(holder, collection)
         return [dict(r) for r in _rows.select(holder, collection, where)]
 
     def recall(self, query: str, k: int = 8) -> list[str]:
@@ -167,6 +178,8 @@ class Access:
         widget that declared `memory.read`. Nothing is invented: no match is an empty list."""
         if MEMORY_READ not in self.uses:
             raise Refused(f"widget '{self.widget_id}' does not declare «{MEMORY_READ}» in its manifest's uses")
+        if SOURCE is not None:
+            return SOURCE.lines(str(query or ""))
         from memory import api as _memory
         got = _memory.recall(str(query or ""), k=max(1, min(int(k), 20)), where="memory", embed_budget_ms=1500.0)
         return [str(x.get("text") or "") for x in got.get("lines", []) if x.get("text")]
