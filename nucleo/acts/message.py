@@ -62,7 +62,7 @@ def is_his(recipient, texts, *, found: bool = False) -> bool:
                     or (not hits and not rows and not found):
                 return True
         # V2-852 — a word of HIS that the directory leads to this person and nobody else names them, whether the
-        # directory knows that word as a name or as one he gave (an alias, «Raquel» → «Rakel Karó»): one resolver
+        # directory knows that word as a name or as one he gave (an alias, «Nekane» → «Neka Lurra»): one resolver
         # answers «who did he mean» for the send and for this door
         for tok in {t for t in words if len(t) >= 3}:
             hits = directory.resolve(tok, tolerant=False)

@@ -8,7 +8,7 @@
 # when the widget does not have the field yet, creating one identity list.
 #
 # V2-854 F4 — ONE OWNER PER WORD, and a shipped manifest is never his file. Measured on his engine (2026-11-05): asked
-# to «add the aliases Raquel to Rakel Karó», the model called this door and «Raquel» became an alias of the CONTACTS
+# to «add the aliases Nekane to Neka Lurra», the model called this door and «Nekane» became an alias of the CONTACTS
 # card — written into the tracked `widgets/contactos/manifest.json`. Two rules close it: a word the directory resolves
 # to a person is HERS (the contacts card's `set_alias` door), never a card's; and a card whose folder is engine
 # source keeps his words in a per-tenant overlay (`<workspace>/widgets/_data/_system/aliases.json`, the same place

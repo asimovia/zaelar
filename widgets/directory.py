@@ -327,7 +327,7 @@ def sound(word: str) -> str:
     """How a word SOUNDS, for any language written in Latin letters — a normaliser, never a table of names: accents
     off, then the spellings that write one sound twice fold into one (qu/k/hard c, soft c/z/s, soft g/j, b/v, ph/f,
     ll/y, ch/sh, a silent h, a y used as a vowel, doubled letters). «Raquel» and «Rakel», «Jordi» and «Jordy»,
-    «Vanessa» and «Banesa», «Karó» and «Caro» sound the same."""
+    «Vanessa» and «Banesa», «Kalú» and «Calu» sound the same."""
     w = re.sub(r"[^a-z0-9]", "", _norm(word))
     for a, b in (("ph", "f"), ("qu", "k"), ("ck", "k"), ("ch", "x"), ("sh", "x"), ("ll", "y")):
         w = w.replace(a, b)

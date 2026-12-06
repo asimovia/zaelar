@@ -1,7 +1,7 @@
 """V2-849 step 3 · a name is looked for closest first: his circle, then the people he talks to, then the background.
 
 A real directory: 2,706 contacts imported from an address book, fifteen of them match «unai» and most are years old
-(«Psm Unai Buso», «Unai Elastic», «Carmen Mamá de Unai»). The resolver answered in store order, so a «which
+(«Psm Unai Bastida», «Unai Elorza», «Carmen Mamá de Unai»). The resolver answered in store order, so a «which
 Unai?» named four arbitrary rows — and the person he writes to every week was not among them.
 
 The rules (`widgets/directory.py`):
@@ -86,17 +86,17 @@ def test_a_first_name_is_asked_with_the_one_he_talks_to_first(world):
     he never talks to is the answer when the margin says so (`clear_margin`); two active ones are still a question,
     the most recent first."""
     d, dr = world
-    _put(d, {"name": "Psm Unai Buso"}, {"name": "Unai Elastic"}, {"name": "Unai Hernandez"},
-         {"name": "Unai Sabater", "channels": _talked(2)})
-    assert _names(dr.resolve("Unai")) == ["Unai Sabater"], "the one he talks to leads by the margin"
+    _put(d, {"name": "Psm Unai Bastida"}, {"name": "Unai Elorza"}, {"name": "Unai Herran"},
+         {"name": "Unai Sagasta", "channels": _talked(2)})
+    assert _names(dr.resolve("Unai")) == ["Unai Sagasta"], "the one he talks to leads by the margin"
     db = d.load_db()
-    next(c for c in db["contacts"] if c["name"] == "Unai Elastic")["channels"] = _talked(6)
+    next(c for c in db["contacts"] if c["name"] == "Unai Elorza")["channels"] = _talked(6)
     d.store.save(d.WIDGET_ID, db)
     hits = dr.resolve("Unai")
-    assert _names(hits) == ["Unai Sabater", "Unai Elastic"], "two he wrote to this week: a question among them only"
+    assert _names(hits) == ["Unai Sagasta", "Unai Elorza"], "two he wrote to this week: a question among them only"
     from widgets.messages.outbound import targets
     t = targets.resolve_target({"contact": "Unai", "text": "¿has probado Zaelar?"})
-    assert t["ok"] is False and t["candidates"] == ["Unai Sabater", "Unai Elastic"]
+    assert t["ok"] is False and t["candidates"] == ["Unai Sagasta", "Unai Elorza"]
     assert "WhatsApp, hace 2 días" in t["error"]
 
 
@@ -110,8 +110,8 @@ def test_one_person_of_his_circle_is_the_answer(world):
 
 def test_a_full_name_reaches_the_background(world):
     d, dr = world
-    _put(d, {"name": "Unai Sabater", "channels": _talked(2)}, {"name": "Unai Hernandez"})
-    assert _names(dr.resolve("Unai Hernandez")) == ["Unai Hernandez"]
+    _put(d, {"name": "Unai Sagasta", "channels": _talked(2)}, {"name": "Unai Herran"})
+    assert _names(dr.resolve("Unai Herran")) == ["Unai Herran"]
 
 
 def test_hidden_and_blocked_people_are_never_candidates(world):
