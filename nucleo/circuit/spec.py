@@ -415,8 +415,8 @@ def born(rec, ctx: dict | None = None) -> None:
         dw = dict(getattr(rec, "done_when", None) or {})
         uid = str(getattr(rec, "uid", "") or "")
         from nucleo.workers.prompts import playbook as _playbook
-        own = {} if dw else _playbook.declared_end(getattr(rec, "kind", ""), ctx)   # a playbook that declares its end
-        dw = dw or own
+        own = _playbook.declared_end(getattr(rec, "kind", ""), ctx)   # a playbook that declares its end: it wins over
+        dw = own or dw                                                   # the model's own (a build's receipt never dropped)
         if _cont.takes_over(rec, ctx):
             return                          # a continuation's end state is its ROW's (V2-835 T4)
         if dw and not (ctx or {}).get("relay_gen"):
@@ -742,28 +742,7 @@ def session_goal(tid, done_when: dict) -> str:
 RECEIPT = "receipt"
 
 
-def receipt_owed(uid: str, done_when: dict | None) -> str:
-    """Why the receipt this end state declares is missing, or "": its slot on row `uid`, written after it was born."""
-    slot = str((done_when or {}).get(RECEIPT) or "") if isinstance(done_when, dict) else ""
-    if not slot:
-        return ""
-    try:
-        from nucleo.circuit import ledger
-        got = ledger.store().artifact_get(uid, slot) if uid else None
-    except Exception as e:  # noqa: BLE001 — unread: owed, the row is not done on a receipt nobody read
-        logger.debug(f"spec: the receipt {slot} of {uid} unread — {e!r}")
-        got = None
-    born = float((of_task(uid) or {}).get("born") or 0)
-    if isinstance(got, dict) and float(got.get("at") or 0) >= born:
-        return ""
-    return f"the receipt «{slot}» its end state needs was not written after this task began"
-
-
-def owed(uid: str, done_when=None) -> str:
-    """What row `uid`'s end state still owes — its receipt — or "": the one clause read at ANY close (`circuit.settle`:
-    a row closed done while it owes one ends unfinished, INI-083 N2). `done_when` defaults to the row's own spec."""
-    dw = done_when if isinstance(done_when, dict) and done_when else (of_task(uid) or {}).get("done_when")
-    return receipt_owed(uid, dw) if isinstance(dw, dict) else ""
+from nucleo.circuit.spec_receipt import by_receipt, owed, receipt_owed  # noqa: E402,F401 — split by concern (INI-083 N11)
 
 
 def held_by_its_act(uid: str) -> bool:

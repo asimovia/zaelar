@@ -41,4 +41,6 @@ def _without_the_assistants_name(done_when: dict) -> dict | None:
         if _is_name(c.get("has")):
             continue
         kept.append(c)
-    return {mode or "all": kept} if kept else None
+    from nucleo.circuit.spec import RECEIPT              # what its door must write is no term: kept (INI-083 N11)
+    held = {RECEIPT: done_when[RECEIPT]} if done_when.get(RECEIPT) else {}
+    return {mode or "all": kept, **held} if kept else None

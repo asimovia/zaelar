@@ -296,3 +296,11 @@ of its ending. The manager keeps the conversation; the row is what both read.
  verdict (doubt), nothing reaches the row and its question comes back to the model. A question with no declared
  options uses the same verdict. The row's state decides, never his words. — since 2026-12-07 (INI-083 N14) ·
  nodes 4.746 · `nucleo/switchboard/act.py`, `nucleo/conversation_host/declared.json` (`task_say`).
+- **CRIT-T19 · A widget build ends by the cut it installed.** Its end state is the playbook's
+ (`playbook.declared_end`, with its install receipt), whatever end the model wrote, and the receipt survives every
+ cleaning of the end state. The install receipt carries what the door measured of the cut it installed
+ (`criteria`, id → status), and that rules the row's end (`spec.by_receipt`), never the widget as it stands (the copy
+ it started from, or another row's cut). A row that installed nothing owes its receipt: closed done, it ends
+ unfinished. His no to its act withdraws the goal (`circuit.declined`): closed done after it, the row is done, never
+ told unfinished. — since 2026-12-07 (INI-083 N11) · nodes 4.745 · `nucleo/circuit/spec.py`,
+ `nucleo/circuit/spec_names.py`, `nucleo/circuit/__init__.py`, `nucleo/cli/worker_api_widget.py`, `widgets/install.py`.

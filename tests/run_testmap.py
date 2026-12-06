@@ -2835,6 +2835,12 @@ DOMAINS: list[dict] = [
                                  "question comes back",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/switchboard/test_a_waiting_row_takes_only_its_answer.py"]},
+        # INI-083 N11 (a change row judged by the widget as it stands; a model-written end dropped the install receipt).
+        {"id": "4.745", "title": "A widget build ends by the cut IT installed: the playbook's end with its receipt "
+                                 "whatever the model wrote, the receipt's measured criteria rule the end, a row that "
+                                 "installed nothing ends unfinished, and his no ends it done",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/workers/test_a_build_row_ends_by_the_cut_it_installed.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde
