@@ -131,11 +131,15 @@ its kickoff is the first thing heard. `first_air.decide_kickoff` decides whether
 process asks the body for the same decision) and its text is ONE i18n note, `kickoff_prompt`, read through
 `i18n/kickoff.py` (`first_air.greeting_prompt`) — a system note, never his words.
 
-**What the first turn SAYS is the PRESENTATION** (`nucleo/self/presentation.py`, V2-929): while it is owed, the
-conversation manager carries it as a block of its state (`nucleo/conversation_host/memory_read.py`).
+**What follows the first reply is the PRESENTATION** (`nucleo/self/presentation.py`, V2-929): a line the engine OWES
+him, never an order to the turn's model. While it is owed the manager's state only tells the model that the engine says
+it right after its reply (`nucleo/conversation_host/memory_read.py`); the first answered batch hands it once to the
+ledger of owed lines (`nucleo/pulse/notices.py`), which says it right after that reply — by voice through the manager's
+OWED row, on the wall in text (INI-083 H9: told to say it «beside whatever else», the model once said it alone and
+closed his order undone).
 Its words are language data, one entry per pack — `i18n/genesis/<lang>/voice.json › introduction.presentation`, with
-`{name}` filled from the agent's current name — so each language says it its own way; a language whose pack lacks it
-gets the English one and the model says it in his. It covers, in a few sentences:
+`{name}` filled from the agent's current name, then `introduction.ask_name` unless his name is already known — so each
+language says it its own way; a language whose pack lacks it gets the English one. It covers, in a few sentences:
 
 - who it is («I'm Johnny» — the genome's default name, below);
 - that right now it listens all the time and answers everything, but **word activation** makes it answer only when
@@ -144,11 +148,11 @@ gets the English one and the model says it in his. It covers, in a few sentences
 - that it answers to one operator, though others may talk with it;
 - and his name.
 
-The run that carried it settles it — **only when its reply named the agent**, which is what saying it means — as
+Handing it to the ledger settles it as
 `intro_presentation_said`, an agent-side key in `config/settings.json`: never repeated, and a reset that starts the
 relationship over (which drops the agent-side keys) says it again. It carries the name-and-voice offer, so the offer
-is told with it. A first turn that is not a kickoff (a typed line was waiting) answers first and presents itself in
-the same turn.
+is told with it. A first turn that is not a kickoff (a typed line was waiting) answers first; the presentation
+follows its reply.
 
 ### 7 · The name
 

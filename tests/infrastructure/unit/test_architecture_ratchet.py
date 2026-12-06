@@ -2279,6 +2279,12 @@ _TOTAL_MAX += 38   # measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
 _PACKAGE_CEILINGS["nucleo/request"] += 21
 _TOTAL_MAX += 26   # measured
+# 2026-12-05 INI-083 H9 — the first-run presentation is a line the engine OWES him, never an order to the turn's model:
+# `presentation.owe` hands it once to the ledger of owed lines (said right after the first reply), and its question for
+# his name rides only when his name is unknown; the settle-by-name it replaces and the record's half went.
+_PACKAGE_CEILINGS["nucleo/self"] += 31   # +7: handed over only on the engine's running loop, never a loop of its own
+_TOTAL_MAX += 22   # H9 adds 30 product lines (nucleo/self +31, conversation_host -1); main had 8 of slack
+
 # 2026-12-05 INI-083 — no core writer puts a sentence into his memory: a pill is fields and one-word markers, and what a
 # fact means for the model is one English line its owner declares (`meta.means`, e.g. `reset.DISCARDED_MEANS`), read
 # beside it by the short-term block (`recent_short` returns it).
@@ -2290,3 +2296,8 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 2
 # 2026-12-05 INI-083 H8 n1 — a word on a contact card that is another person's name today is listed for him to decide
 # (`contactos/naming_actions.held_words`, carried by the card's view as `aliasHeldBy`), never removed for him.
 _TOTAL_MAX += 9
+
+# INI-083 H9 X1 (the Advisor on #576) — the presentation is stamped said when the ledger TAKES it (`presentation._hand`),
+# never before; a refused or failed hand-over stays owed and says so.
+_PACKAGE_CEILINGS["nucleo/self"] += 9
+_TOTAL_MAX += 17   # measured

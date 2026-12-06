@@ -113,8 +113,9 @@ One section of the standing rules of the engine. How to read and change a line: 
  the gate, never substituted, never kept in the window or the short-term buffer as his words; the greeting's content
  is the introduction block, a system section carrying the name-and-voice offer — and, on an install's first turn,
  the PRESENTATION (the language's `introduction.presentation`: its name, word activation, that
- its name is his to change, one operator, his name), said once and marked `intro_presentation_said` by the turn whose
- reply named the agent — whether or not that line leaves memory (`ingest: false`, V2-950 T4, node 13.133); it carries the offer, so the offer is told with it (node 3.236, since 2026-11-17). The phase's watcher subscribes at
+ its name is his to change, one operator, his name unless known), a line the engine OWES him and never an order to the
+ turn's model: the first answered batch hands it once to the ledger of owed lines, said right after that reply, and marks
+ `intro_presentation_said` — whether or not that line leaves memory (`ingest: false`, V2-950 T4; INI-083 H9, node 13.133); it carries the offer, so the offer is told with it (node 3.236, since 2026-11-17). The phase's watcher subscribes at
  boot whatever the language, and reads its condition per turn; the block reads THE TURN — when he just answered something we asked (the answer rule, or a sure `answer` verdict
  even if our reply did not end on the question) it says, CONDITIONALLY, that what he said is known before memory
  writes it, never guessing which goal it was (I1); it closes on his name AND the offer told (`intro_offer_told`,
