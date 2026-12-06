@@ -1923,6 +1923,9 @@ DOMAINS: list[dict] = [
             "tests/browser/unit/widgets/test_a_widgets_acceptance_criteria_travel_with_it.py",
             "tests/browser/unit/widgets/test_a_draft_becomes_a_widget_only_through_the_install_door.py",
             "tests/browser/unit/widgets/test_a_users_widget_runs_inside_its_budgets.py",
+            # INI-083 H5: a draft's `ref` says what its key takes — a closed one over published rows, an open one
+            # proven by a value that is not a row and must not land on one.
+            "tests/browser/unit/widgets/test_an_open_ref_never_lands_on_a_row.py",
             # `widgets/hooks.py`: ONE door to a widget's python — any hook by name, the reader declares its wait
             # and what NONE means; nothing else imports `widgets.<id>` by a computed name (INI-083 B step 1a).
             "tests/browser/unit/widgets/test_a_hook_is_asked_by_name_through_one_door.py",

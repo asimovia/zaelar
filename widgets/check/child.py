@@ -79,6 +79,43 @@ def _action(mod, wid: str, name: str, spec) -> dict:
     return row
 
 
+#: Said after a row's own name, it makes a value that is NOT that row but shares every word of it — what C-6 was:
+#: «la plaza Mayor de Segovia» landed on the stored «plaza Mayor de Cercedilla».
+NOT_A_ROW = "zq-not-a-row-7k"
+
+
+def _ids(value) -> set[str]:
+    if isinstance(value, dict):
+        return set().union(*(_ids(v) for v in value.values())) if value else set()
+    if isinstance(value, list):
+        return set().union(*(_ids(v) for v in value)) if value else set()
+    return {str(value)} if isinstance(value, (str, int)) else set()
+
+
+def _open_ref_lands_on_a_row(mod, wid: str, name: str, spec) -> str:
+    """INI-083 H5: an action whose `ref` is OPEN takes words the widget resolves itself. Called with a value that is
+    not one of its rows — a row's own name plus a word no row has — it must not act on that row: its id must not come
+    back. Through the door, as the engine calls it (`refs.resolve`, then the action). "" when it holds."""
+    from widgets import hooks, refs
+    declared = refs.spec_of(spec)
+    if not declared["open"] or _skipped(spec) or not hooks.has(wid, "ref_index"):
+        return ""
+    rows = [r for r in (hooks.call(wid, "ref_index", wait=hooks.READ_S) or [])
+            if isinstance(r, dict) and r.get("id") and r.get("label") and r.get("field") == declared["key"]]
+    if not rows:
+        return ""
+    row, example = rows[0], spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
+    value = f"{row['label']} {NOT_A_ROW}"
+    got = refs.resolve(wid, name, value, {**example, declared["key"]: value})
+    if not got.ok:
+        return ""                                         # refused or asked: it did not land anywhere
+    returned = _action(mod, wid, name, {"payload": got.payload}).get("returned")
+    if str(row["id"]) in _ids(got.payload) | _ids(returned):
+        return (f"action `{name}`: «{value}» is not a row, and it acted on the row «{row['label']}» — an open `ref` "
+                f"hands the widget words; it resolves them itself, never onto a row that only shares them")
+    return ""
+
+
 def measure(wid: str, actions: bool) -> dict:
     import py_compile
     from widgets import hooks, paths
@@ -117,6 +154,9 @@ def measure(wid: str, actions: bool) -> dict:
         out["actions"].append(row)
         if row.get("problem"):
             out["problems"].append(row["problem"])
+    for name, spec in (man.get("actions") or {}).items() if actions else []:
+        if (problem := _open_ref_lands_on_a_row(mod, wid, name, spec)):
+            out["problems"].append(problem)
     socket.socket.connect = socket.create_connection = socket.getaddrinfo = _closed
     try:
         offline, ms = _timed(lambda: _view(mod))
