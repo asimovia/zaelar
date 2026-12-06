@@ -287,7 +287,7 @@ def _owed(key: str, asked: dict):
     return owed
 
 
-def ran_line(ran: dict, asked: dict, near: str) -> str:
+def ran_line(ran: dict, asked: dict, near: str, rest: str = "not_done") -> str:
     """The receipt of his answer, worded as any act that landed (`Words.acted`): what the host says when it took his
     exact answer itself (P6), as `task_say`'s reply says it."""
     from nucleo.conversation_host.words import PackWords
@@ -296,4 +296,4 @@ def ran_line(ran: dict, asked: dict, near: str) -> str:
         return str(ran["asked"])                       # no act to tell: the question, said again
     act = {"act": "widget_action", "args": {"widget": ret.get("widget"), "action": ret.get("action")},
            "data": {**(ran.get("ran") or {}), "done": ran.get("done"), "outcome": ran.get("outcome")}}
-    return PackWords().acted([act], near)
+    return PackWords().acted([act], near, rest)

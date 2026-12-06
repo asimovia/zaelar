@@ -147,16 +147,21 @@ def test_another_line_of_ours_after_the_question_displaces_it(lang, worker):
     assert routing.answered(SAID[lang][0]) is None and worker.ran == []
 
 
-def test_his_yes_is_acknowledged_with_a_fixed_line_never_an_echo_of_it(lang, worker):
-    """INI-042 H2: the cover picked by likeness to his words answered his «Sí.» with «Sí…». His yes to a held act is
-    acknowledged with the fixed `consent_yes_ack`. Disarm: `cover.cover_line` again → red."""
+@pytest.mark.parametrize("wid,action", ASKED, ids=[f"{w}.{a}" for w, a in ASKED])
+def test_his_yes_is_said_as_the_act_under_way_never_done_nor_an_echo(lang, worker, wid, action):
+    """INI-083 N3: his yes was answered «Hecho, va.» before the act ran, three times, and nothing was installed. His yes
+    to ANY held act (sends among them) is said as that act under way (`acted_running`); how it ended is its receipt's.
+    INI-042 H2: never a cover picked by its likeness to his «Sí.». Disarms: a fixed «done» line → red; `cover.cover_line`
+    again → red."""
     from i18n import langs
     from nucleo.conversation_host import cover
-    _held(worker, *ASKED[0])
+    _held(worker, wid, action)
     cover_said = []
     real = cover.cover_line
     import unittest.mock as um
     with um.patch.object(cover, "cover_line", lambda *a, **k: cover_said.append(a) or real(*a, **k)):
         line = routing.answered(SAID[lang][0])
-    assert line == langs.spec(lang).consent_yes_ack and line, line
+    pack = langs.spec(lang)
+    running, done = (x.split("{card}")[-1].strip() for x in (pack.acted_running, pack.acted_done))
+    assert line and running in line and done not in line, (line, running)
     assert cover_said == [], "the ack was chosen by its likeness to his words"
