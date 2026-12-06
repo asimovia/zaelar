@@ -36,7 +36,7 @@ from .episodes import (  # noqa: F401
     adopt_episode, consolidate, episode_inbox, list_episodes, load_episode, migrate_inbox, redact_secrets,
     register_episode, write_episode)
 from .events import _emit
-from .forgetting import clear_conversation, clear_slot, clear_slot_prefix, forget, forget_after, high_water, unforget  # noqa: F401,E501
+from .forgetting import clear_conversation, clear_slot, clear_slot_prefix, forget, forget_after, high_water, unforget, unstamp_entries  # noqa: F401,E501
 from .forgetting import forget_ids, pill, unforget_ids  # noqa: F401 — by id (E7d-4)
 from .. import state_cache  # noqa: E402,F401 — the state block cached outside the turn (moved out of the old turn)
 from .reads import (  # noqa: F401
@@ -62,7 +62,7 @@ DEFAULT_BUDGET_TOKENS = 1200
 __all__ = [
     "start", "stop", "drain", "database", "redact_secrets",
     "write", "write_now", "ingest_message", "correction_targets", "widget_trace_ids", "task_trace_ids", "reinforce", "reinforce_ids_for", "pin", "unpin", "link",
-    "forget", "unforget", "forget_ids", "unforget_ids", "pill", "clear_conversation", "clear_slot", "clear_slot_prefix", "forget_after", "high_water",
+    "forget", "unforget", "forget_ids", "unforget_ids", "pill", "clear_conversation", "clear_slot", "clear_slot_prefix", "unstamp_entries", "forget_after", "high_water",
     # V2-854 F3: the address book in memory — its lexical read, and the deep-sleep doors a brain registers through.
     "lexical_ids", "register_sleep_phase", "register_record_kind", "on_record_read", "same_person_records", "fold_concepts", "concept_names",
     # INI-078: the pills a task left when it left the queue, read by words — what reopens a task that ended.

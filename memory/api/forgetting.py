@@ -143,6 +143,19 @@ def clear_slot_prefix(prefix: str) -> int:
     return len(ids)
 
 
+def unstamp_entries() -> int:
+    """Record entries written before the writer stopped stamping them (INI-084 T1) lose the health stamp and the pin:
+    a piece's line about someone else is never his health. Idempotent; the count it cleared."""
+    from .. import record_kinds
+    db = _db.get_db()
+    ids = [r["id"] for r in db.query("SELECT id FROM memories WHERE json_extract(meta,'$.critical') IS NOT NULL "
+                                     f"AND NOT ({record_kinds.not_entry_sql()})")]
+    if ids:
+        ph = ",".join("?" * len(ids))
+        db.execute(f"UPDATE memories SET meta=json_remove(meta,'$.critical'), pinned=0 WHERE id IN ({ph})", ids)
+    return len(ids)
+
+
 def clear_slot(slot: str) -> int:
     """Invalidates (soft) the current pills of EXACTLY this slot — `clear_slot_prefix` without the prefix, for a
     catalogue whose keys prefix each other (`contact:c12` / `contact:c120`). Returns the count."""

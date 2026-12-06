@@ -154,7 +154,8 @@ def _everything() -> dict:
 
 
 def drain() -> dict:
-    """Every pending entry, now (the engine's start: a base that was never synced is fully pending)."""
+    """Every pending entry, now (the engine's start: a base that was never synced is fully pending), and no entry
+    left carrying the health stamp the writer once gave a contact's note."""
     total = {"written": 0, "removed": 0, "pending": 0}
     for _ in range(_DRAIN_PASSES):
         got = _everything()
@@ -162,7 +163,8 @@ def drain() -> dict:
                  "pending": got["pending"]}
         if not got["pending"]:
             break
-    return total
+    from memory import api as memory
+    return {**total, "unstamped": memory.unstamp_entries()}   # entries stamped as his health before INI-084 T1
 
 
 def _register() -> None:

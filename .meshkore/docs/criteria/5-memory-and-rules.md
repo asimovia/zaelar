@@ -152,6 +152,11 @@ One section of the standing rules of the engine. How to read and change a line: 
  number or address reaches a line, whatever piece wrote it; a kind with `:`, declared twice or already used by other
  rows is refused; the sync names no widget. — since 2026-12-06 (INI-084 PR-A) · nodes 2.1916 ·
  `nucleo/memory_agent/records.py`, `memory/record_kinds.py`.
+- **CRIT-M12f · His health line holds his facts only.** The line of critical facts every prompt carries reads HIS
+ lane: a message he received, a dialogue row or a piece's record entry (a contact's note «allergic to…») is someone
+ else's fact and never enters it. The writer's health guard never stamps a record entry, and the engine's start clears
+ the stamp from entries written before. — since 2026-12-06 (INI-084 T1) · nodes 2.1918 · `memory/_prompt/reads.py`,
+ `memory/writer/__init__.py`, `memory/api/forgetting.py`.
 - **CRIT-M16 · The day is in the prompt's live tail, and recall reaches the conversation.** Every turn's live tail
  carries the day's EPISODES outside the live chain as a schema — when, what he opened with, the first reply, how it
  ended — under a fixed budget that drops the oldest first; a first-turn kickoff is the engine's words, never an
