@@ -7,7 +7,8 @@ Cercedilla». A draft's `ref` says what its key takes, and the check proves it:
   that is NOT a row — a row's own name plus a word no row has — and must not act on that row.
 
 Varied: ES and EN rows; a widget that resolves the words itself (passes), one that matches them onto a stored row by
-its words (fails), a closed `ref` with and without rows.
+its words (fails), one whose answer names that row's id only under ANOTHER field (passes: the id field is read,
+never any text), a closed `ref` with and without rows.
 """
 from __future__ import annotations
 
@@ -88,6 +89,16 @@ def test_an_open_ref_that_lands_on_a_row_by_its_words_is_refused(tmp_path, lang)
     report = check.run(_draft(tmp_path, lang, BY_WORDS, {"key": "to", "open": True}), upto=1)
     problems = _level(report, "data")["problems"]
     assert not report["ok"] and any("is not a row, and it acted on the row" in p for p in problems), problems
+
+
+@pytest.mark.parametrize("lang", sorted(ROWS))
+def test_a_row_id_named_under_another_field_is_not_a_landing(tmp_path, lang):
+    folder = _draft(tmp_path, lang, AS_SAID, {"key": "to", "open": True})
+    data = tmp_path / "widget" / "zzruta" / "data.py"
+    data.write_text(data.read_text().replace('return {"ok": True, "to": to}', 'return {"ok": True, "to": to, "near": "p1"}'),
+                    encoding="utf-8")
+    report = check.run(folder, upto=1)
+    assert report["ok"], check.lines(report)
 
 
 @pytest.mark.parametrize("lang", sorted(ROWS))

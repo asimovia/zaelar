@@ -82,12 +82,14 @@ def _action(mod, wid: str, name: str, spec) -> dict:
 NOT_A_ROW = "zq-not-a-row-7k"
 
 
-def _ids(value) -> set[str]:
+def _ids(value, field: str) -> set[str]:
+    """Every value under the id field `field`, at any depth: the row an answer names, never any text it carries."""
     if isinstance(value, dict):
-        return set().union(*(_ids(v) for v in value.values())) if value else set()
+        own = {str(value[field])} if isinstance(value.get(field), (str, int)) else set()
+        return own.union(*(_ids(v, field) for v in value.values()))
     if isinstance(value, list):
-        return set().union(*(_ids(v) for v in value)) if value else set()
-    return {str(value)} if isinstance(value, (str, int)) else set()
+        return set().union(*(_ids(v, field) for v in value)) if value else set()
+    return set()
 
 
 def _open_ref_lands_on_a_row(mod, wid: str, name: str, spec) -> str:
@@ -108,7 +110,7 @@ def _open_ref_lands_on_a_row(mod, wid: str, name: str, spec) -> str:
     if not got.ok:
         return ""                                         # refused or asked: it did not land anywhere
     returned = _action(mod, wid, name, {"payload": got.payload}).get("returned")
-    if str(row["id"]) in _ids(got.payload) | _ids(returned):
+    if str(row["id"]) in _ids(got.payload, declared["key"]) | _ids(returned, declared["key"]):
         return (f"action `{name}`: «{value}» is not a row, and it acted on the row «{row['label']}» — an open `ref` "
                 f"hands the widget words; it resolves them itself, never onto a row that only shares them")
     return ""
