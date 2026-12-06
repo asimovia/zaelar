@@ -2290,3 +2290,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 2
 # 2026-12-05 INI-083 H8 n1 — a word on a contact card that is another person's name today is listed for him to decide
 # (`contactos/naming_actions.held_words`, carried by the card's view as `aliasHeldBy`), never removed for him.
 _TOTAL_MAX += 9
+# 2026-12-06 INI-084 (2.1913) — what memory deduced never authorizes: `find_contact`'s memory fallback answers
+# `match: "deduced"`, a question naming them even when there is one (`nucleo/request/send_contact.py`).
+_PACKAGE_CEILINGS["nucleo/request"] += 5
+_TOTAL_MAX += 5     # measured

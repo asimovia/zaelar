@@ -19,7 +19,8 @@ def find_contact(name: str) -> dict:
     match is (`widgets/contactos/who.find`: word, sound, stem, a slip of spelling, any order, an address that sounds
     like it), and their channels. `match` says what the worker holds: `one` person, `several` to ask among, or
     `partial` — some word he said is on these rows and `unmatched` is on nobody's: a question with names, never a
-    match. When no row is named, the people his memory points at for that description («my sister»)."""
+    match — or `deduced`: no row carries his word and his memory points at these (INI-084: a deduction never
+    authorizes; once he names her himself, `set_alias`, his word is on her row)."""
     q = " ".join(str(name or "").split())
     if not q:
         return {"ok": False, "error": "find_contact needs the name or description he used"}
@@ -45,12 +46,16 @@ def find_contact(name: str) -> dict:
             from nucleo.memory_agent import contacts as _mc
             rows = [{"name": w.get("name"), "contact_id": w.get("contact_id"),
                      "why": [x.get("text") for x in (w.get("evidence") or [])][:2]} for w in _mc.who(q)]
+            match = "deduced" if rows else ""
         except Exception as e:  # noqa: BLE001
             _note(e)
     out = {"query": q, "people": rows,
            "note": "one person → use that name; several → ask him which, naming them; none → ask him who it is"}
     if match:
         out["match"] = match
+    if match == "deduced":
+        out["note"] = ("NOBODY in his contacts carries his words: `people` are who his memory DEDUCES (`why`) — ask "
+                       "him, naming them, even if there is only one; never pick one")
     if match == "partial":
         out["unmatched"] = unmatched
         out["note"] = ("NOBODY in his contacts carries every word he said" + (f" (no one has «{' '.join(unmatched)}»)"

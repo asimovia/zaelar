@@ -232,7 +232,9 @@ never a match. Readers:
   read by sound over the people of that first name (at most two pairs a sentence).
 - the send worker's `find_contact` (`nucleo/request/send_contact.py`) returns the ranked rows with `confidence`,
   `match` and `unmatched`; the conversation he has open is still the first reading (`in_front`), and when it only
-  SHARES part of the name it is the one to ask about first (`shares`).
+  SHARES part of the name it is the one to ask about first (`shares`). When no row carries his word, the people his
+  memory points at come back as `match: "deduced"`: a question naming them even when there is one (INI-084, «deduced
+  never authorizes»); once he names her so himself (`set_alias`), the next lookup finds her by his word.
 
 **Which of the people who carry it** (2026-11-21, `directory.nearest`): the CLOSEST level any full match is on
 decides — his favorite (or alias, relation), then a message either way within 7 days, then within 40
