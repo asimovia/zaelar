@@ -50,7 +50,6 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
     monkeypatch.setattr(exit_gate, "his_rule", lambda cls: "allow")          # HIS rule: send without asking
     monkeypatch.setattr(exit_gate, "asks_by_itself", lambda *a, **k: False)
-    monkeypatch.setattr(send_contact, "_HELD", {})
     untrusted.reset()
     his_words.reset()
     yield SimpleNamespace(rec=lambda tid: SimpleNamespace(
@@ -62,10 +61,14 @@ def world(tmp_path, monkeypatch):
     _db.reset_db()
 
 
-def _book(name: str) -> str:
+PHONE, MAIL, CHAT = "611 204 377", "w_marta@example.com", "w_tg_chat_77"
+
+
+def _book(name: str, phone: str = "", email: str = "", chat: str = "") -> str:
     from widgets.contactos import data as card
-    return card.apply_action("add_contact", {"name": name, "kind": "person",
-                                             "email": "w_x@example.com"})["result"]["contact"]["id"]
+    row = {"name": name, "kind": "person", **({"phone": phone} if phone else {}), **({"email": email} if email else {}),
+           **({"channels": [{"platform": "telegram", "chatId": chat}]} if chat else {})}
+    return card.apply_action("add_contact", row)["result"]["contact"]["id"]
 
 
 def _remembers(text: str, cid: str) -> None:
@@ -120,13 +123,13 @@ def test_a_person_found_by_his_word_is_released_by_his_rule(world, monkeypatch, 
     assert ex.verdict == "released", ex
 
 
-def test_the_rows_copy_still_asks_after_a_restart(world):
+def test_the_task_row_is_the_one_copy(world):
     cid = _book("Marta Ruiz")
     _remembers("Marta es su hermana.", cid)
-    rec = world.rec("e1-restart")
+    rec = world.rec("e1-row")
     send_contact.keep(rec, send_contact.find_contact("mi hermana"))
-    send_contact._HELD.clear()                     # the process ended: only the task row remains
-    assert send_contact.resolved(rec) == {cid: send_contact.DEDUCED}
+    from nucleo.circuit import ledger
+    assert ledger.store().artifact_get(rec.uid, send_contact.SLOT) == {cid: {"how": "deduced", "word": "mi hermana"}}
     assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "ask"
 
 
@@ -137,17 +140,102 @@ def test_his_word_found_later_settles_her(world):
     rec = world.rec("e1-later")
     send_contact.keep(rec, send_contact.find_contact("mi hermana"))
     card.apply_action("set_alias", {"contactId": cid, "alias": "mi hermana"})     # he named her so himself
-    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))               # the SAME word, now on her row
     assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "released"
 
 
-def test_disarm_a_door_that_does_not_read_how_she_was_resolved_sends_to_the_guess(world, monkeypatch):
-    cid = _book("Marta Ruiz")
+@pytest.mark.parametrize("lang", sorted(DEDUCED))
+def test_a_lookup_by_the_name_the_deduction_handed_out_does_not_lift_it(world, monkeypatch, lang):
+    """N1: `deduced` brings no channel, so the worker's natural next step is `find_contact` by the name the guess gave
+    — `one`, by a row. That name came from the guess: she is still deduced and the act still asks."""
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    word, says, name = DEDUCED[lang][0]
+    cid = _book(name, PHONE)
+    _remembers(says, cid)
+    rec = world.rec(f"e1-n1-{lang}")
+    send_contact.keep(rec, send_contact.find_contact(word))
+    again = send_contact.find_contact(name)
+    assert again["result"].get("match") != "deduced", again
+    send_contact.keep(rec, again)
+    ex = _leave(rec, "mensajeria", name)
+    assert ex.verdict == "ask" and "deduced" in ex.why, ex
+
+
+def test_disarm_a_door_answer_that_lifts_any_deduction_sends_to_the_guess(world, monkeypatch):
+    monkeypatch.setattr(send_contact, "_word", lambda q: "")          # every word the same: the old «later wins»
+    cid = _book("Marta Ruiz", PHONE)
     _remembers("Marta es su hermana.", cid)
-    rec = world.rec("e1-disarm")
+    rec = world.rec("e1-n1-disarm")
     send_contact.keep(rec, send_contact.find_contact("mi hermana"))
-    monkeypatch.setattr(send_contact, "deduced_among", lambda *a, **k: [])
-    assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "released", "the class test cannot see the hole"
+    send_contact.keep(rec, send_contact.find_contact("Marta Ruiz"))
+    assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "released", "the N1 test cannot see the hole"
+
+
+@pytest.mark.parametrize("wid", sorted(ACTS))
+@pytest.mark.parametrize("lang", sorted(DEDUCED))
+def test_his_yes_writes_said_and_a_second_act_does_not_ask_again(world, monkeypatch, lang, wid):
+    """N2: his yes to the question that named her (the retained call it held) is `said` on the task."""
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    word, says, name = DEDUCED[lang][0]
+    cid = _book(name, PHONE, MAIL)
+    _remembers(says, cid)
+    rec = world.rec(f"e1-n2-{lang}-{wid}")
+    send_contact.keep(rec, send_contact.find_contact(word))
+    act, payload = ACTS[wid]
+    call = {"widget_id": wid, "action": act, "payload": payload(name)}
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
+    send_contact.said(rec, call)
+    assert send_contact.resolved(rec)[cid]["how"] == "said"
+    send_contact.keep(rec, send_contact.find_contact(word))           # a later deduction never lowers his yes
+    assert _leave(rec, wid, name).verdict == "released"
+
+
+def test_his_yes_on_the_retained_path_writes_said(world, monkeypatch):
+    import asyncio
+
+    from nucleo.cli import worker_api_retained
+    cid = _book("Marta Ruiz", PHONE)
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec("e1-n2-retained")
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    call = {"widget_id": "mensajeria", "action": "send_to", "payload": ACTS["mensajeria"][1]("Marta Ruiz")}
+
+    async def ran(action, payload, r):
+        return {"ok": False, "error": "w_not sent in the test"}
+    monkeypatch.setattr(worker_api_retained._m, "_exec_allow", ran)
+    asyncio.run(worker_api_retained._run_retained({"uid": rec.uid, "retained": {"action": "widget_data",
+                                                                                  "payload": call}}, rec))
+    assert send_contact.resolved(rec)[cid]["how"] == "said"
+
+
+@pytest.mark.parametrize("wid, who, channel", [("mensajeria", CHAT, "telegram"), ("mensajeria", PHONE, "whatsapp"),
+                                               ("mensajeria", "+34 611 204 377", "whatsapp"), ("agenda", MAIL, "")])
+@pytest.mark.parametrize("lang", sorted(DEDUCED))
+def test_a_recipient_written_by_her_conversation_number_or_address_is_asked(world, monkeypatch, lang, wid, who, channel):
+    """N3: a recipient need not be written by her name. Her number or address is the one person `subject_id` means; a
+    chat id is no name at all and is mapped by the conversation her row holds (`find_by_channel`)."""
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    word, says, name = DEDUCED[lang][0]
+    cid = _book(name, PHONE, MAIL, CHAT)
+    _remembers(says, cid)
+    rec = world.rec(f"e1-n3-{lang}-{wid}-{len(who)}")
+    send_contact.keep(rec, send_contact.find_contact(word))
+    act, payload = ACTS[wid]
+    call = {**payload(who), **({"platform": channel} if channel else {})}
+    assert send_contact.deduced_among(rec, wid, act, call, channel) == [cid]
+    assert exit_gate.leave(rec, "widget_data", {"widget_id": wid, "action": act, "payload": call}).verdict == "ask"
+
+
+def test_disarm_a_mapping_without_her_conversation_lets_a_chat_id_through(world, monkeypatch):
+    from widgets import directory
+    cid = _book("Marta Ruiz", chat=CHAT)
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec("e1-n3-disarm")
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    monkeypatch.setattr(directory, "find_by_channel", lambda p, c: None)
+    call = {"widget_id": "mensajeria", "action": "send_to",
+            "payload": {"contact": CHAT, "text": "w_hola", "platform": "telegram"}}
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "released", "the N3 test cannot see the hole"
 
 
 def test_the_bridge_notes_every_find_contact_of_a_task(world):
@@ -160,4 +248,4 @@ def test_the_bridge_notes_every_find_contact_of_a_task(world):
     rec = world.rec("e1-bridge")
     got = asyncio.run(worker_api._one_act(rec, "find_contact", {"name": "mi hermana"}))
     assert got["result"]["match"] == "deduced", got
-    assert send_contact.resolved(rec) == {cid: send_contact.DEDUCED}
+    assert send_contact.resolved(rec) == {cid: {"how": "deduced", "word": "mi hermana"}}

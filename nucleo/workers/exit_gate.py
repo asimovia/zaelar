@@ -191,7 +191,8 @@ def gate(rec, payload: dict) -> Exit:
     cls = klass(wid, act, inner)
     if his_rule(cls) == "never":
         return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
-    from nucleo.request import send_contact as _sc; guessed = ", ".join(_sc.deduced_among(rec, wid, act, inner, channel))
+    from nucleo.request.send_contact import deduced_among    # a recipient this task only DEDUCED: nothing releases it
+    guessed = ", ".join(deduced_among(rec, wid, act, inner, channel))
     from nucleo import consent                    # money is asked by the question that held THIS act, never cited
     if cited and not guessed and not consent.always_asks(cls) and his_own_words(str(getattr(rec, "uid", "") or ""), cited):
         return Exit(go, released=True, why=f"his own words on this task: «{cited[:120]}»")

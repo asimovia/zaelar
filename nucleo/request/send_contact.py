@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from loguru import logger
 
-#: How `find_contact` resolved each person it handed a task, kept on the task row (INI-084 E1): `door` — a row of his
-#: contacts carries his word — or `deduced` — only his memory points at her. Written by code, never by the model.
+#: How each person a task reaches was resolved, on the task row only (INI-084 E1): `{contact id: {how, word}}` — `door`
+#: (a row of his contacts carries his word), `deduced` (only his memory points at her, for that `word`) or `said` (his
+#: yes to the question that named her). Written by code, never by the model.
 SLOT = "resolved"
-DEDUCED, DOOR = "deduced", "door"
-_HELD: dict[str, dict[str, str]] = {}
+DEDUCED, DOOR, SAID = "deduced", "door", "said"
 
 
 def _note(e: Exception) -> None:
@@ -119,46 +119,79 @@ def _in_front(name: str) -> dict:
 
 
 def keep(rec, got: dict) -> None:
-    """Note on the task how each person of this `find_contact` answer was resolved (a later answer about the same
-    person wins: his word found her row since)."""
-    uid = str(getattr(rec, "uid", "") or "")
+    """Note on the task how each person of this `find_contact` answer was resolved, with the word it was asked for. A
+    `door` answer lifts a `deduced` one only for the SAME word (his alias now carries it); a lookup by the name the
+    deduction handed out does not — that name came from the guess. His yes (`said`) is never lowered."""
     res = (got or {}).get("result") or {}
-    how = DEDUCED if res.get("match") == DEDUCED else DOOR
-    ids = [str(r.get("contact_id") or r.get("id") or "") for r in res.get("people") or [] if isinstance(r, dict)]
-    if not uid or not any(ids):
+    how, word = (DEDUCED if res.get("match") == DEDUCED else DOOR), _word(res.get("query"))
+    held = resolved(rec)
+    for cid in (str(r.get("contact_id") or r.get("id") or "") for r in res.get("people") or [] if isinstance(r, dict)):
+        was = held.get(cid) or {}
+        if cid and was.get("how") != SAID and not (was.get("how") == DEDUCED and how == DOOR and was.get("word") != word):
+            held[cid] = {"how": how, "word": word}
+    _put(rec, held)
+
+
+def said(rec, call: dict) -> None:
+    """His yes to the question that named them (the retained `widget_data` call he answered): every recipient of it
+    the task only deduced is now `said` by him, so a second act of the same task to her does not ask again (lasting,
+    on her row: E2)."""
+    from nucleo import on_his_behalf as _ob
+    wid, act, inner = _ob._resolve(call or {})
+    held = resolved(rec)
+    if not wid or not act or not any(v.get("how") == DEDUCED for v in held.values()):
         return
-    held = {**resolved(rec), **{i: how for i in ids if i}}
-    _HELD[uid] = held
-    try:
-        from nucleo.circuit import ledger
-        ledger.store().artifact_put(uid, SLOT, held)
-    except Exception as e:  # noqa: BLE001 — the in-process note still stands
-        _note(e)
+    channel = str(inner.get("platform") or inner.get("channel") or "")
+    hit = [cid for cid in _ids_of(wid, act, inner, channel) if (held.get(cid) or {}).get("how") == DEDUCED]
+    if hit:
+        _put(rec, {**held, **{cid: {**held[cid], "how": SAID} for cid in hit}})
 
 
-def resolved(rec) -> dict[str, str]:
-    """`{contact id: how}` this task's `find_contact` answers resolved; the row's copy after a restart."""
+def resolved(rec) -> dict[str, dict]:
+    """`{contact id: {how, word}}` this task resolved — read from its row, the one copy."""
     uid = str(getattr(rec, "uid", "") or "")
     if not uid:
         return {}
-    if uid in _HELD:
-        return dict(_HELD[uid])
     try:
         from nucleo.circuit import ledger
         got = ledger.store().artifact_get(uid, SLOT)
-        return {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {}
     except Exception as e:  # noqa: BLE001 — unread: nothing was resolved for it here
         _note(e)
         return {}
+    return {str(k): dict(v) for k, v in got.items() if isinstance(v, dict)} if isinstance(got, dict) else {}
 
 
 def deduced_among(rec, wid: str, act: str, inner: dict, channel: str = "") -> list[str]:
-    """The recipients of this act that this task knows ONLY by deduction (`find_contact` → `deduced`), by name: a
-    deduction informs and never authorizes (INI-084 §8.1 rule 3) — the exit door asks him, naming them."""
+    """The contacts this act reaches that the task knows ONLY by deduction: a deduction informs and never authorizes
+    (INI-084 §8.1 rule 3) — the exit door asks him, naming them."""
     held = resolved(rec)
-    if DEDUCED not in held.values():
+    if not any(v.get("how") == DEDUCED for v in held.values()):
         return []
+    return [cid for cid in _ids_of(wid, act, inner, channel) if (held.get(cid) or {}).get("how") == DEDUCED]
+
+
+def _ids_of(wid: str, act: str, inner: dict, channel: str) -> list[str]:
+    """The contact each recipient this act declares (`who_of`) means: her id as written, the one person her name,
+    number or address means (`subject_id`), or the conversation her row holds (`find_by_channel`: a chat id)."""
     from nucleo import on_his_behalf as _ob
     from widgets import directory
-    return [w for w in _ob.who_of(wid, act, inner)
-            if held.get(w) == DEDUCED or held.get(directory.subject_id(w, channel)) == DEDUCED]
+    out: list[str] = []
+    for w in _ob.who_of(wid, act, inner):
+        ids = [w, directory.subject_id(w, channel), str((directory.find_by_channel(channel, w) or {}).get("id") or "")]
+        out += [i for i in dict.fromkeys(ids) if i and i not in out]   # a name or number kept as is matches no id
+    return out
+
+
+def _word(q) -> str:
+    return " ".join(str(q or "").lower().split())
+
+
+def _put(rec, held: dict) -> None:
+    uid = str(getattr(rec, "uid", "") or "")
+    if not uid:
+        return
+    try:
+        from nucleo.circuit import ledger
+        ledger.store().artifact_put(uid, SLOT, held)
+    except Exception as e:  # noqa: BLE001 — unwritten: the exit door asks as it would with no note
+        _note(e)
