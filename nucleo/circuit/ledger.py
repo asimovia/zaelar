@@ -400,12 +400,18 @@ def retitled(rec) -> None:
     _progress.changed(uid, "retitled", before)
 
 
-#: Artefact slots a session keeps only while its row is live, cleared when it closes (`forget_at_close`).
+#: Artefact slots a session keeps only while its row is live, cleared where every row ends (`circuit._settle_row`).
 _SESSION_SLOTS: set[str] = set()
 
 
 def forget_at_close(slot: str) -> None:
     _SESSION_SLOTS.add(str(slot))
+
+
+def forget_session(uid: str) -> None:
+    """The row ended: what its session kept only while it ran goes."""
+    for slot in _SESSION_SLOTS:
+        store().artifact_put(uid, slot, {})
 
 
 def closed(rec, *, outcome: str = "") -> None:
@@ -438,8 +444,6 @@ def closed(rec, *, outcome: str = "") -> None:
         _ts.task_patch(uid, state="waiting" if state == "waiting" else "pending" if state == "pending" else "running")
         _progress.changed(uid, "closed", before)
         return
-    for slot in _SESSION_SLOTS:          # what the session kept only while it ran
-        _ts.artifact_put(uid, slot, {})
     said = outcome or str(getattr(rec, "result_summary", "") or "")
     kept_result(rec)                     # BEFORE the ending: a task of the queue leaves a pill naming its artifacts
     _settle(row=uid, state=state, outcome=said, extra={

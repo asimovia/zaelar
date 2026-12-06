@@ -2337,5 +2337,5 @@ _TOTAL_MAX += 17   # INI-083 D6 F1/F2: what is installed never goes down (`accep
 # `ledger.forget_at_close`), and the check's sentinel rows for a widget's declared reads (`widgets/check/sentinel.py`):
 # a new mechanism.
 _PACKAGE_CEILINGS["nucleo/cli"] += 54
-_PACKAGE_CEILINGS["nucleo/circuit"] += 10
-_TOTAL_MAX += 271   # measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 15   # +5 H1: the slot is cleared where every row ends (`ledger.forget_session`)
+_TOTAL_MAX += 276   # measured

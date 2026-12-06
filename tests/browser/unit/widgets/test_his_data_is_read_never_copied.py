@@ -8,7 +8,7 @@ widget that declares no read of it is told so.
 
 Varied: ES and EN names; a read of his contacts and of his memory; a copy in `data.py` and in a seed file; the build's
 own widget left out; a widget that is not his data's holder records nothing; a value inside a longer word; a cut
-record; a session whose playbook does not keep what it was handed.
+record; a session whose playbook does not keep what it was handed; a build cancelled, failed or done (its values go).
 """
 from __future__ import annotations
 
@@ -69,7 +69,8 @@ def row(monkeypatch):
     rows = {"u1": {"playbook": "widget"}, "u2": {"playbook": "errand"}}
     store = types.SimpleNamespace(artifact_get=lambda uid, slot: kept.get((uid, slot)),
                                   artifact_put=lambda uid, slot, v: kept.update({(uid, slot): json.loads(json.dumps(v))}),
-                                  task_get=lambda uid: rows.get(uid))
+                                  task_get=lambda uid: rows.get(uid),
+                                  task_patch=lambda uid, **cols: rows[uid].update(cols))
     monkeypatch.setattr("nucleo.circuit.ledger.store", lambda: store)
     return types.SimpleNamespace(uid="u1", task_id="t1")
 
@@ -120,6 +121,17 @@ def test_only_a_playbook_that_declares_it_keeps_what_it_was_handed(row):
     from nucleo.circuit import ledger
     handed.note_memory(types.SimpleNamespace(uid="u2"), [{"text": NAMES["es"][1]}])     # an errand: nothing kept
     assert handed.of("u2") == {} and handed.SLOT in ledger._SESSION_SLOTS                # and cleared at close
+
+
+@pytest.mark.parametrize("state", ["cancelled", "failed", "done"])
+def test_his_values_go_when_the_build_ends_however_it_ends(row, state, monkeypatch):
+    """He cancels it, the watchdog settles it, or it closes: every ending goes through `circuit.settle`."""
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    handed.note_memory(row, [{"text": NAMES["es"][1], "entity": NAMES["es"][0]}])
+    assert handed.of("u1")["by"]
+    from nucleo import circuit
+    circuit.settle(row="u1", state=state, outcome="", by="owner")
+    assert not handed.of("u1").get("by"), "his values stay on an ended row"
 
 
 def test_the_widget_being_built_is_not_his_data(tmp_path, row, monkeypatch):
