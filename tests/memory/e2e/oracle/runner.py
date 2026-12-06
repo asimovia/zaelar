@@ -136,7 +136,7 @@ async def main_async(args) -> int:
     work = pathlib.Path(tempfile.mkdtemp(prefix="oracle-"))
     _env(pathlib.Path(args.keys), work)
     sys.path.insert(0, str(REPO))
-    from . import actions, drive, schema
+    from . import actions, drive, judge, schema
     names = _names(args.set, args.cases)
     acts = actions.run(work / "actions")
     for a in acts:
@@ -151,6 +151,7 @@ async def main_async(args) -> int:
               if k in args.passes.split(",")}
     reps: dict[str, list[list[dict]]] = {}
     for rep in range(args.repeat):
+        judge.forget()                                   # K1: a repetition re-asks the judge, identical text included
         for name, base in passes.items():
             runs = []
             for case in schema.load(names):
