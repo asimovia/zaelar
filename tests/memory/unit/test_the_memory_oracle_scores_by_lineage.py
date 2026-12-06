@@ -147,3 +147,19 @@ def test_an_identity_answer_tied_to_nobody_is_unmeasurable_stays_in_the_totals_a
     assert gone["verdict"] == drive.NO_ANSWER != "unmeasurable" and gone["counted"] is False
     rows = [{"moment": "M1", "pass": False, "counted": True, "verdict": "unmeasurable"}, {**gone, "moment": "M1"}]
     assert runner._tally(rows, "moment") == {"M1": {"answerable": 0, "of": 1, "unmeasurable": 1}}
+
+
+def test_a_repetition_asks_the_judge_again_on_identical_text(monkeypatch):
+    """K1: within one repetition the same shown text is judged once; the next repetition asks again, so `unstable`
+    sees a judge that changes its mind on identical text."""
+    from nucleo.memory_agent.processor import llm
+    from tests.memory.e2e.oracle import judge
+    calls = []
+    monkeypatch.setattr(llm, "chat_sync", lambda *a, **k: calls.append(1) or '{"verdict": "absent", "why": "", "quote": ""}')
+    judge.forget()
+    judge.verdict("q", "a", "shown")
+    judge.verdict("q", "a", "shown")
+    assert len(calls) == 1
+    judge.forget()
+    judge.verdict("q", "a", "shown")
+    assert len(calls) == 2

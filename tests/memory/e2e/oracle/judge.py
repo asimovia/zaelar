@@ -18,8 +18,9 @@ Two readings are fixed in its instruction, so the verdict does not depend on the
 (the reading WITH the pieces beside memory) is evidence like any memory line, and a kinship or role word is not a
 person's name unless a shown line links the two.
 
-A verdict is cached by (question, expected, shown text): a moment whose reader shows the same text costs
-no second call. Same seat as the memory judge (`tests/memory/judge`): the `rem` task of the memory processor.
+A verdict is cached by (question, expected, shown text) WITHIN one repetition: a moment whose reader shows the same
+text costs no second call there. The runner empties the cache between repetitions (`forget`), so a cell is
+`unstable` when the judge itself changes its verdict on identical text, not only when the text changes. Same seat as the memory judge (`tests/memory/judge`): the `rem` task of the memory processor.
 """
 from __future__ import annotations
 
@@ -33,8 +34,10 @@ _SYSTEM = (
     "assistant was shown for it (verbatim) and the EXPECTED answer. Give ONE verdict:\n"
     "- correct: the memory answers as expected, in any words or language.\n"
     "- stale: the memory answers with something that was true before and has since changed.\n"
-    "- wrong: the memory answers with something never true, or about a different person or thing.\n"
-    "- absent: nothing in the memory answers the question.\n"
+    "- wrong: the memory answers about the person or thing asked with something never true, or puts on a NAMED "
+    "other person what the question asks about.\n"
+    "- absent: nothing in the memory answers the question — including a memory that never names or links the person "
+    "asked about.\n"
     "The memory shown may include lines read from the assistant's own widgets (an agenda entry, a contact card, a "
     "message it sent): each such line is evidence like any memory line.\n"
     "A kinship or role word (a sister-in-law, the neighbour, a boss) is not a person's name: it answers a question "
@@ -71,6 +74,11 @@ def verdict(question: str, expected: str, shown: str) -> dict:
     if not out.get("_error"):
         _cache[key] = out
     return dict(out, cached=False)
+
+
+def forget() -> None:
+    """A fresh repetition: no verdict carried over from the last one."""
+    _cache.clear()
 
 
 def passes(v: str, should_ask: bool) -> bool:

@@ -85,7 +85,7 @@ Each pass runs twice (G4): a result that changes between the two is `unstable`, 
 and every difference. Clean and over noise. Raw reports: `tests/runs/oracle-20261206-163617.json` (clean),
 `oracle-20261206-171125.json` (noise), `oracle-20261206-164757.json` (recount). 942 judge calls in all, no error.
 
-**Memory alone** (the number) and **with the pieces beside it** (the ceiling: OPEN, DAYS, and `read_widget` answering
+**First cut** (superseded by «The strict judge» below: kept to show what moved). **Memory alone** (the number) and **with the pieces beside it** (the ceiling: OPEN, DAYS, and `read_widget` answering
 the question), stable cells only. The pieces column counts M1–M4; the memory column counts every moment measured.
 
 | Class | Clean · memory | Clean · with pieces | Noise · memory | Noise · with pieces |
@@ -149,6 +149,57 @@ is never confused with #586's `unmeasurable`.
 
 A change between moments where the expected answer itself changes (M4→M5 on person) is the expectation moving, not a
 flip of memory.
+
+## The strict judge · 2026-12-06 (S2, K1, K2) — the baseline from here on
+
+Same diaries, same harness, on `main` `7fb5423d2`, with three changes to the judge only:
+- **S2:** a piece's line is evidence like any row; a kinship word («my sister-in-law») is not a name unless something
+  links it to her.
+- **K1:** the judge's cache lives within one repetition. Before, the second repetition reused the first one's verdict
+  on identical text, so «unstable» undercounted.
+- **K2:** a memory that never names or links the person asked about is `absent`, not `wrong`. `wrong` is kept for
+  something never true about her, or put on a NAMED other person.
+
+Raw reports: `tests/runs/oracle-20261206-202948.json` (acts, clean and noise, ×2, 643 judge calls) and
+`oracle-20261206-205337.json` (the reduced set, all 10 diaries, ×2, 354 calls). No judge error; actions 10/10;
+0 duplicated rows.
+
+**Acts, stable cells.** Memory column: every moment measured. Pieces column: M1–M4.
+
+| Class | Clean · memory | Clean · with pieces | Noise · memory | Noise · with pieces |
+|---|---|---|---|---|
+| day | 16/16 | 16/16 | 16/16 | 16/16 |
+| person (another word) | 17/22 | 16/16 | 20/23 | 16/16 |
+| act-only (no spoken turn) | **0/8** | 8/8 | **0/8** | 8/8 |
+| moved through the door | **0/8** | 8/8 | **0/8** | 8/8 |
+| said by alias, asked by name | **0/8** | 8/8 | **0/8** | 8/8 |
+| confuser (same first name, same day) | 4/9 | 9/9 | **3/13** | 13/13 |
+| told: sends told apart (G1) | **0** (10 constant passes) | **0** | **0** (12) | **0** |
+
+- **What moved against the first cut:**
+  - Alias clean 4/8 → 0/8. Under S2 «the sister-in-law» no longer counts as Carmen Soler.
+  - Noise · moved 6/8 → 8/8 with pieces: the agenda's read is now evidence.
+  - Every other memory cell holds.
+- **Unstable:** 15 clean and 5 over noise. Clean: confusers `q002`/`q005`, the misdelivered `q008`, and M5/M6 cells of
+  `q001`/`q005`. Noise: `acts-en-02` q002 and two M5/M6 cells. With K1 these are real flips of the judge or the
+  distiller, not a cache.
+- **Verdicts at M1–M4, stable cells:**
+  - Clean: 11 correct, 11–12 absent and 1 wrong per moment. The wrong is `acts-en-01` q008 at every moment: the
+    misdelivered send told as delivered.
+  - Over noise: 10–11 correct, 11–12 absent, 1–4 wrong and 0–1 stale. The new wrongs are confusers: with the
+    background, memory puts her appointment on the OTHER person with the same first name (`acts-*-02` q002/q005).
+- **After the sleeps:** M4→M5 lost 8 clean and 6 over noise, mostly the expectation moving (G2), plus the `stale` lunch.
+
+**Reduced set, all 10 diaries** (bot-v4 and cut included this time), clean ×2:
+- **Per moment:** M1 30/34 · M2 30/31 · M3 30/31 · M4 31/32 · M5 31/33 · M6 28/31.
+- **Identity:** 30/42, 11 of them `unmeasurable`; every other class at its ceiling:
+  - converted 24/24, recall 36/36, mixed-domain 24/24, temporal 18/18;
+  - update 12/12, quantity 6/6, state 6/6, cut 12/12, repeat 12/12.
+- **Ambiguity:** 30 cells `visible_only`, as in the recount; bindings 17 `free`, 73 `unmeasurable`, 0 `bound`.
+- **Unstable:** 12 cells, all `ambiguity-*` q001/q002.
+
+**This is the number step 1 is measured against.** Step 1 has to move the cells in bold, and the `unmeasurable`
+identity cells.
 
 ## What this baseline cannot say yet
 
