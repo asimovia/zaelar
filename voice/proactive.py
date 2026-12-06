@@ -195,7 +195,7 @@ def _to_conversation(spoken: str, notice: str) -> None:
     try:
         from memory import api as memory
         memory.write(f"zaelar: {spoken[:200]}", kind="conv", level="short", importance=0.2, ttl_days=2.0,
-                     meta={"source": "conv", "u": "", "a": spoken[:400], "notice": str(notice or "out_of_turn")})
+                     meta={"source": "conv", "u": "", "a": spoken[:400], "notice": str(notice or "out_of_turn")}, by="door")
     except Exception as e:  # noqa: BLE001 — the line was said; only its record failed
         logger.debug(f"proactive: the out-of-turn line is not in the conversation record ({e!r})")
 

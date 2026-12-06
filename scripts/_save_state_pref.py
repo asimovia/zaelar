@@ -18,6 +18,7 @@ mid = memory.write_now(
     importance=0.95,
     weight=0.95,
     pinned=True,
+    by="outside",
 )
 print("MEMORY_ID", mid)
 print("STATE_ANTES", memory.state())

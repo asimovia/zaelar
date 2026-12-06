@@ -517,7 +517,7 @@ def remembered(rec, *, state: str = "done", outcome: str = "") -> None:
         _memory.write(line, kind=_mw.RESULT, level="mid", importance=0.55,
                       supersedes=_memory.task_trace_ids(uid) or None,
                       meta={"source": "task", "task_id": uid, "verdict": v,
-                            "task_kind": str(getattr(rec, "kind", "") or ""), "task_state": state})
+                            "task_kind": str(getattr(rec, "kind", "") or ""), "task_state": state}, by="door")
     except Exception:  # noqa: BLE001 — a commission that finished is not undone by a memory that did not
         return
 

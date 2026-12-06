@@ -35,6 +35,12 @@ def fresh_db(tmp_path, monkeypatch):
     memdb.reset_db()
 
 
+def _his(text, **kw):
+    """A fact he SAID (INI-084 provenance): his words on the row, vouched for as `said`."""
+    meta = {"raw": text[:120], **(kw.pop("meta", None) or {})}
+    return writer.insert_memory(text, by="said", meta=meta, **kw)
+
+
 def _alive(substr):
     return memdb.get_db().query_one(
         "SELECT count(*) c FROM memories WHERE valid=1 AND lower(text) LIKE ?", (f"%{substr}%",))["c"]
@@ -43,7 +49,7 @@ def _alive(substr):
 # ── FIX A · a diet does NOT delete an allergy ─────────────────────────────────────────────────────────────────
 
 def test_allergy_never_takes_singular_diet_slot(fresh_db):
-    mid = writer.insert_memory("Es alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
+    mid = _his("Es alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
     row = memdb.get_db().query_one("SELECT slot, pinned, meta FROM memories WHERE id=?", (mid,))
     assert row["slot"] is None, "la alergia NO debe conservar un slot singular (la borraría un dato posterior)"
     assert row["pinned"] == 1
@@ -51,23 +57,23 @@ def test_allergy_never_takes_singular_diet_slot(fresh_db):
 
 
 def test_diet_statement_does_not_erase_allergy(fresh_db):
-    writer.insert_memory("Es alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
-    writer.insert_memory("Es vegetariana.", level="long", kind="pref", slot="operator.diet")   # REAL diet
+    _his("Es alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
+    _his("Es vegetariana.", level="long", kind="pref", slot="operator.diet")   # REAL diet
     assert _alive("penicilina") == 1, "la dieta declarada NO puede borrar la alergia crítica"
     assert _alive("vegetariana") == 1, "la dieta sí se guarda"
 
 
 def test_multiple_allergies_coexist(fresh_db):
-    writer.insert_memory("Soy alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
-    writer.insert_memory("Soy alérgica a los frutos secos.", level="long", kind="fact", slot="diet")
-    writer.insert_memory("Soy intolerante a la lactosa.", level="long", kind="fact")
+    _his("Soy alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
+    _his("Soy alérgica a los frutos secos.", level="long", kind="fact", slot="diet")
+    _his("Soy intolerante a la lactosa.", level="long", kind="fact")
     assert _alive("penicilina") == 1 and _alive("frutos secos") == 1 and _alive("lactosa") == 1
 
 
 def test_real_diet_supersede_still_works(fresh_db):
     # inverse regression: a DIET (not an allergy) with a slot MUST still supersede normally (the mechanism remains intact)
-    writer.insert_memory("Es vegetariana.", level="long", kind="pref", slot="operator.diet")
-    writer.insert_memory("Ahora es vegana.", level="long", kind="pref", slot="operator.diet")
+    _his("Es vegetariana.", level="long", kind="pref", slot="operator.diet")
+    _his("Ahora es vegana.", level="long", kind="pref", slot="operator.diet")
     assert _alive("vegetariana") == 0 and _alive("vegana") == 1, "una dieta sí supersede a otra dieta"
 
 
@@ -75,7 +81,7 @@ def test_real_diet_supersede_still_works(fresh_db):
 
 def test_critical_fact_surfaces_under_density(fresh_db):
     memapi.set_state({"operator_name": "Amaia", "location": "Logroño"})
-    writer.insert_memory("Es alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
+    _his("Es alérgica a la penicilina.", level="long", kind="pref", slot="operator.diet")
     for j in range(130):   # density: buries the allergy beneath more-recent noise
         writer.insert_memory(f"Mensaje {j} sobre la escalada y el manuscrito.",
                              level="long", kind="msg", importance=0.6, weight=0.7)
@@ -89,8 +95,8 @@ def test_critical_fact_surfaces_under_density(fresh_db):
 
 
 def test_critical_facts_reader(fresh_db):
-    writer.insert_memory("Es alérgica a la penicilina.", level="long", kind="pref")
-    writer.insert_memory("Lleva marcapasos.", level="long", kind="fact")
+    _his("Es alérgica a la penicilina.", level="long", kind="pref")
+    _his("Lleva marcapasos.", level="long", kind="fact")
     facts = memapi.critical_facts()
     joined = " ".join(facts).lower()
     assert "penicilina" in joined and "marcapasos" in joined
@@ -104,10 +110,10 @@ def test_critical_facts_reader(fresh_db):
 
 def _par(destilada: str, cruda: str) -> None:
     """The two pills that a single operator sentence leaves today: the HEART one (with `meta.raw`) and the one
-    stored by the health safety network (the literal statement, without `raw`)."""
-    writer.insert_memory(destilada, level="long", kind="fact",
+    stored by the health safety network (the literal statement, its own `raw`)."""
+    writer.insert_memory(destilada, level="long", kind="fact", by="said",
                          meta={"source": "voice", "path": "llm", "raw": cruda[:120]})
-    writer.insert_memory(cruda, level="long", kind="fact", meta={"source": "voice", "path": "health-net"})
+    _his(cruda, level="long", kind="fact", meta={"source": "voice", "path": "health-net"})   # the net keeps it whole
 
 
 def test_la_copia_de_la_red_no_expulsa_a_otro_hecho_critico(fresh_db):
@@ -136,7 +142,7 @@ def test_DOS_ALERGIAS_DISTINTAS_siguen_conviviendo(fresh_db):
     Deduplicating by SIMILARITY was measured and rejected — the pair that should be merged does score BELOW these."""
     from memory import _prompt
     for t in ("Es alérgico a los frutos secos.", "Es alérgico al marisco.", "Es alérgico a la penicilina."):
-        writer.insert_memory(t, level="long", kind="fact")
+        _his(t, level="long", kind="fact")
     crit = " · ".join(_prompt.critical_facts(limit=6)).lower()
     assert "frutos secos" in crit and "marisco" in crit and "penicilina" in crit
 
@@ -145,7 +151,7 @@ def test_una_pildora_que_declara_su_origen_NUNCA_se_retira(fresh_db):
     """Only the COPY is removed — the one that does not say where it comes from. If the distilled one were removed, the fact
     would remain in the prompt in the operator's words instead of the clean data, or worse: with neither one."""
     from memory import _prompt
-    writer.insert_memory("Es celíaco.", level="long", kind="fact",
+    _his("Es celíaco.", level="long", kind="fact",
                          meta={"source": "voice", "path": "llm", "raw": "Es celíaco."})
     crit = _prompt.critical_facts(limit=6)
     assert crit == ["Es celíaco."]

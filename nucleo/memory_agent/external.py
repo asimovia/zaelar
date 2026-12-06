@@ -83,6 +83,7 @@ async def remember(item: dict[str, Any]) -> None:
                 meta=meta,
                 concepts=concepts,
                 supersedes=supersedes,
+                by=item.get("by"),
             )
             _observe_write(kind or "fact", level, slot, meta)
         except Exception as e:  # noqa: BLE001
@@ -140,6 +141,7 @@ async def remember_external(item: dict, *, source: str = "external") -> dict:
         "slot": slot,
         "meta": meta,
         "auto": False,                          # never re-classify: this path does not derive state_patch
+        "by": "outside",                        # a worker vouches for nothing of his
     })
     return {"ok": True, "identity_slot_dropped": identity_dropped}
 

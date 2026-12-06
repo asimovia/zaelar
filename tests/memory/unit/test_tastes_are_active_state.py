@@ -101,8 +101,10 @@ def test_lo_que_dice_un_PEER_no_es_un_gusto_suyo(fresh_db):
 def test_un_hecho_CRITICO_no_se_duplica_en_la_linea_de_gustos(fresh_db):
     # Critical items have their own line (V2-491) and are a different class: repeating them here uses a slot and dilutes
     # the line that exists so an allergy is not forgotten.
-    mid = memwriter.insert_memory("Es alérgico a los frutos secos.", level="long", kind="pref", weight=0.99)
-    memdb.get_db().execute("UPDATE memories SET meta=json_object('critical','health') WHERE id=?", (mid,))
+    mid = memwriter.insert_memory("Es alérgico a los frutos secos.", level="long", kind="pref", weight=0.99,
+                                  by="said", meta={"raw": "soy alérgico a los frutos secos"})   # his word
+    row = memdb.get_db().query_one("SELECT meta FROM memories WHERE id=?", (mid,))
+    assert "critical" in row["meta"], "the writer stamped his own allergy"
     b = _bloque()
     assert "CRÍTICO" in b, b
     assert "GUSTOS Y PREFERENCIAS" not in b, b

@@ -146,7 +146,8 @@ async def _ingest_utterance_locked(text: str, *, role: str = "operator") -> dict
             # demote por conflicto de identidad → CUARENTENA (trust=untrusted): no aflora en recall/prompt.
             "ttl_days": plan.get("ttl_days"),
             "meta": ({"source": _channel(), "path": "heuristic-quarantine", "trust": "untrusted"} if demoted
-                     else {"source": _channel(), "path": "heuristic"}),
+                     else {"source": _channel(), "path": "heuristic", "raw": text[:120]}),
+            "by": "said",                       # his literal turn; a quarantined one is `outside` (provenance)
             "auto": False,                      # ya clasificamos aquí; evitamos re-clasificar dentro
         })
         return {"source": ("heuristic-demoted" if demoted else "heuristic"), "atoms": 1, "plan": plan}
@@ -175,6 +176,12 @@ def _correction_whitelist() -> set[int]:
         return {int(c["id"]) for c in _mem_api.correction_targets()}
     except Exception:  # noqa: BLE001
         return set()
+
+
+def _by(atom: dict) -> str:
+    """Who vouches for an atom: his words only when the distiller marked it as what he SAID; unmarked, it is what the
+    distiller drew from them (`memory.provenance`)."""
+    return "said" if atom.get("said") is True else "deduced"
 
 
 async def _write_atom(atom: dict, *, raw: str = "") -> None:
@@ -221,6 +228,7 @@ async def _write_atom(atom: dict, *, raw: str = "") -> None:
             "meta": meta,
             "concepts": atom.get("concepts"),
             "auto": False,
+            "by": _by(atom),
         })
     elif dest in ("long", "short"):
         await _pkg().remember({
@@ -236,6 +244,7 @@ async def _write_atom(atom: dict, *, raw: str = "") -> None:
             # V2-565: whitelisted ids this corrected fact supersedes — applied by the writer, the single door.
             "supersedes": atom.get("supersedes") or None,
             "auto": False,
+            "by": _by(atom),
         })
 
 

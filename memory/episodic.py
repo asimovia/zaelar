@@ -93,7 +93,7 @@ def register(path: str, summary: str, *, mime: str | None = None, size: int | No
         except OSError:
             size = None
     # el resumen entra como recuerdo 'summary' → embedding + fts vía el writer (único escritor).
-    memory_id = _writer.insert_memory(summary, level="long", kind="summary", importance=importance)
+    memory_id = _writer.insert_memory(summary, level="long", kind="summary", importance=importance, by="deduced")
     episode_id = db.execute(
         "INSERT INTO episodic (path, summary, memory_id, bytes, mime, created) VALUES (?,?,?,?,?,?)",
         (str(path), summary, memory_id, size, mime, now),

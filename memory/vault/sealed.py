@@ -41,7 +41,7 @@ def store_secret(label: str, value: str, *, slot: str | None = None, sensitivity
     ciphertext = seal(value)
     meta = {"vault": 1, "sensitivity": sensitivity, "label": label}
     mid = _writer.insert_memory(
-        label, level="long", kind=kind, importance=0.9, pinned=True, slot=slot, meta=meta)
+        label, level="long", kind=kind, importance=0.9, pinned=True, slot=slot, meta=meta, by="door")
     _db.get_db().execute(
         "INSERT OR REPLACE INTO vault_secrets (memory_id, ciphertext, created) VALUES (?,?,?)",
         (mid, bytes(ciphertext), int(time.time())))

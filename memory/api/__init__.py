@@ -36,6 +36,8 @@ from .episodes import (  # noqa: F401
     adopt_episode, consolidate, episode_inbox, list_episodes, load_episode, migrate_inbox, redact_secrets,
     register_episode, write_episode)
 from .events import _emit
+from ..provenance import fill as fill_by  # noqa: F401
+from ..writer.policy import _is_critical_health as is_critical_health  # noqa: F401
 from .forgetting import clear_conversation, clear_slot, clear_slot_prefix, forget, forget_after, high_water, unforget, unstamp_not_his  # noqa: F401,E501
 from .forgetting import forget_ids, pill, unforget_ids  # noqa: F401 — by id (E7d-4)
 from .. import state_cache  # noqa: E402,F401 — the state block cached outside the turn (moved out of the old turn)
@@ -62,7 +64,7 @@ DEFAULT_BUDGET_TOKENS = 1200
 __all__ = [
     "start", "stop", "drain", "database", "redact_secrets",
     "write", "write_now", "ingest_message", "correction_targets", "widget_trace_ids", "task_trace_ids", "reinforce", "reinforce_ids_for", "pin", "unpin", "link",
-    "forget", "unforget", "forget_ids", "unforget_ids", "pill", "clear_conversation", "clear_slot", "clear_slot_prefix", "unstamp_not_his", "forget_after", "high_water",
+    "forget", "unforget", "forget_ids", "unforget_ids", "pill", "clear_conversation", "clear_slot", "clear_slot_prefix", "unstamp_not_his", "fill_by", "is_critical_health", "forget_after", "high_water",
     # V2-854 F3: the address book in memory — its lexical read, and the deep-sleep doors a brain registers through.
     "lexical_ids", "register_sleep_phase", "register_record_kind", "on_record_read", "same_person_records", "fold_concepts", "concept_names",
     # INI-078: the pills a task left when it left the queue, read by words — what reopens a task that ended.
@@ -109,7 +111,7 @@ def database():
 def write(text: str, *, level: str = "short", kind: str = "event", importance: float | None = None,
           weight: float = 0.5, ttl_days: float | None = None, pinned: bool = False,
           slot: str | None = None, meta: dict | str | None = None,
-          concepts: list[str] | None = None, supersedes: list[int] | None = None) -> None:
+          concepts: list[str] | None = None, supersedes: list[int] | None = None, by: str | None = None) -> None:
     """Queue a memory (fire-and-forget). The embedding is computed by the writer. Emits memory.updated.
 
     PILL (V2-013): `slot` = canonical key for the singular fact (`operator.name`…) → EXACT supersede/dedup in the
@@ -118,7 +120,7 @@ def write(text: str, *, level: str = "short", kind: str = "event", importance: f
     get_queue().submit(
         "write", text, level=level, kind=kind, importance=importance,
         weight=weight, ttl_days=ttl_days, pinned=pinned, slot=slot, meta=meta, concepts=concepts,
-        supersedes=supersedes,
+        supersedes=supersedes, by=by,
     )
     _emit("memory.updated", {"op": "write", "kind": kind})
 
@@ -151,7 +153,7 @@ def ingest_message(source: str, entity: str | None, text: str, *, group: str | N
         from memory.concepts import derive_concepts
         concepts = derive_concepts(body) or None
     write(label, level=("mid" if durable else "short"), kind="msg", importance=imp, ttl_days=ttl_days,
-          slot=slot,
+          slot=slot, by="outside",
           meta={"source": source, "entity": entity, "trust": trust, "group": group, "directed": bool(directed)},
           concepts=concepts)
 

@@ -2053,6 +2053,13 @@ _TOTAL_MAX += 15   # measured
 # clears every stamped row outside it and gives back the importance its writer gives (`importance_of`).
 _PACKAGE_CEILINGS["memory"] += 31   # +2: the rule names what it does not cover yet (a widget's tick, the open API)
 _TOTAL_MAX += 29   # measured
+# INI-084 step 1, provenance (the Advisor, who vouches for a memory) — one field every write door assigns, `meta.by`
+# (said · door · deduced · outside, `memory/provenance.py`): the writer keeps it over any the caller supplied, `said`
+# needs his words and a turn of his, the rule for his word reads it, the distiller marks what he SAID, and a base from
+# before is filled once from its stamps.
+_PACKAGE_CEILINGS["memory"] += 73
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 14
+_TOTAL_MAX += 78   # measured
 _TOTAL_MAX += 36    # measured
 # same door, after a second reading of its design: an anchor dressed as a button is read like one, an act nobody could
 # read is taken by his STRICTER rule of the two commit types, and a «no» of his that is cited confirms nothing.

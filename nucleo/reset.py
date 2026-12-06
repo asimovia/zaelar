@@ -116,7 +116,7 @@ def abandon_work(*, source: str = "reset") -> dict:
             # 2026-09-03 in the operator's DB, 411 live [RESET] pills in mid — 132 written on Aug 28 alone by
             # lab resets. Its whole purpose ("the next greeting must not resume") is over in minutes;
             # `expire_ttl` kills by created+ttl at ANY level, so two days is a generous ceiling, not a race.
-            ttl_days=2.0,
+            ttl_days=2.0, by="door",
         )
     except Exception as e:  # noqa: BLE001
         logger.warning(f"abandon_work: limpiar las marcas falló: {e}")

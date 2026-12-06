@@ -175,8 +175,9 @@ class TickCtx:
         try:
             from memory import api as memory
             meta = {"widget": self.widget_id, **(extra.pop("meta", None) or {})}
+            extra.pop("by", None)               # a tick vouches for nothing of his, whatever it asks
             memory.write(text, kind=kind, level=level, importance=importance, slot=self._own_slot(slot),
-                         meta=meta, **extra)
+                         meta=meta, by="outside", **extra)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"background[{self.widget_id}] ctx.remember failed: {e}")
 

@@ -73,7 +73,7 @@ def _row(mid: int):
 @pytest.mark.parametrize("lang", sorted(CASES))
 def test_his_allergy_is_in_his_line_and_hers_never(book, lang):
     c = CASES[lang]
-    writer.insert_memory(c["his"], kind="fact", level="long", meta={"source": "voice"})
+    writer.insert_memory(c["his"], kind="fact", level="long", by="said", meta={"source": "voice", "raw": c["his"]})
     vega = add(book, name="Nora Vega", notes=c["hers"])
     foreign = _foreign(c)
     for what, mid in foreign.items():
@@ -89,7 +89,7 @@ def test_his_allergy_is_in_his_line_and_hers_never(book, lang):
 
 def test_stamped_rows_from_before_are_never_in_his_line_and_the_start_restores_them(book):
     c = CASES["es"]
-    his = writer.insert_memory(c["his"], kind="fact", level="long", meta={"source": "voice"})
+    his = writer.insert_memory(c["his"], kind="fact", level="long", by="said", meta={"source": "voice", "raw": c["his"]})
     lucia = add(book, name="Lucía Ferrer", notes="alérgica al marisco")
     entry = {p["slot"]: p for p in contact_pills()}[f"contact:{lucia}"]
     before = {"entry": entry["id"], **_foreign(c)}

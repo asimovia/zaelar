@@ -3,6 +3,7 @@
 # patch on `ingest` still governs them; a `return` comes back as `(_R, value)`.
 from __future__ import annotations
 
+from memory import api as _memory
 from nucleo.memory_agent import ingest as _ing
 from nucleo.memory_agent import answer_frame as _answer_frame   # a bare answer travels with its question
 from nucleo.memory_agent import request_frame as _request_frame  # V2-858 T547: the net's dated request
@@ -240,6 +241,11 @@ async def file_the_atoms(*, _is_corr, atoms, plan, st, t) -> dict:
                        "importance": plan.get("importance", 0.9), "pinned": True}
                 _pa = _ing._plausibility_demote(_pa, state=st, is_correction=_is_corr)
                 await _ing._write_atom(_pa, raw=t)
+        _his = "outside" if _ing._looks_like_injection(t) else "said"   # a net keeps his sentence: his, on his turn
+        # HEALTH BACKSTOP (dim C), first and beside the others: his sentence reaches his line without the model's mark.
+        if _ing._HEALTH_RE.search(t) or _memory.is_critical_health(t):   # and the other nets still run
+            await _ing._pkg().remember({"text": t, "level": "long", "kind": "fact", "importance": 0.7,
+                            "by": _his, "meta": {"raw": t[:120], "source": _ing._channel(), "path": "health-net"}, "auto": False})
         # COMMITMENT BACKSTOP: a request/task/appointment is never lost even when the model drops it — but it is
         # filed as what it is. V2-858 T547: it used to store the literal turn as `long/event` EVEN WHEN the HEART had
         # already written the request (31 of 32 live rows were such duplicates), so an order read back months later
@@ -250,39 +256,34 @@ async def file_the_atoms(*, _is_corr, atoms, plan, st, t) -> dict:
                 return _R, {"source": "llm", "atoms": len(atoms), "plan": plan}
             await _ing._pkg().remember({"text": _request_frame.dated(t), "level": "long", "kind": "request",
                             "importance": 0.55,
-                            "meta": {"source": _ing._channel(), "path": "commitment-net",
+                            "by": _his, "meta": {"raw": t[:120], "source": _ing._channel(), "path": "commitment-net",
                                      "said_at": _request_frame.today_iso()}, "auto": False})
             return _R, {"source": ("llm+net" if atoms else "net"), "atoms": len(atoms) + 1, "plan": plan}
         # BACKSTOP DETERMINISTA de RUTINAS (dim O): una costumbre recurrente es memorable aunque el LLM la descarte.
         if _ing._ROUTINE_RE.search(t):
             await _ing._pkg().remember({"text": t, "level": "long", "kind": "pref", "importance": 0.5,
-                            "meta": {"source": _ing._channel(), "path": "routine-net"}, "auto": False})
+                            "by": _his, "meta": {"raw": t[:120], "source": _ing._channel(), "path": "routine-net"}, "auto": False})
             return _R, {"source": ("llm+routine" if atoms else "routine"), "atoms": len(atoms) + 1, "plan": plan}
         # OBSERVATION BACKSTOP (dim I): a pattern he notices about himself is kept on an explicit mark.
         if _ing._OBSERVATION_RE.search(t):
             await _ing._pkg().remember({"text": t, "level": "long", "kind": "pref", "importance": 0.5,
-                            "meta": {"source": _ing._channel(), "path": "observation-net"}, "auto": False})
+                            "by": _his, "meta": {"raw": t[:120], "source": _ing._channel(), "path": "observation-net"}, "auto": False})
             return _R, {"source": ("llm+obs" if atoms else "obs"), "atoms": len(atoms) + 1, "plan": plan}
         # REVERSAL BACKSTOP (dim M): «I no longer drink coffee» is a change of state, kept.
         if _ing._REVERSAL_RE.search(t) and "no olvid" not in t.lower():
             await _ing._pkg().remember({"text": t, "level": "long", "kind": "fact", "importance": 0.5,
-                            "meta": {"source": _ing._channel(), "path": "reversal-net"}, "auto": False})
+                            "by": _his, "meta": {"raw": t[:120], "source": _ing._channel(), "path": "reversal-net"}, "auto": False})
             return _R, {"source": ("llm+rev" if atoms else "rev"), "atoms": len(atoms) + 1, "plan": plan}
-        # HEALTH BACKSTOP (dim C): a serious operation/diagnosis is durable, kept on a medical mark.
-        if _ing._HEALTH_RE.search(t):
-            await _ing._pkg().remember({"text": t, "level": "long", "kind": "fact", "importance": 0.7,
-                            "meta": {"source": _ing._channel(), "path": "health-net"}, "auto": False})
-            return _R, {"source": ("llm+health" if atoms else "health"), "atoms": len(atoms) + 1, "plan": plan}
         # DURABLE-PROFILE BACKSTOP: «my FAVOURITE restaurant», «my FIRST dog» → long.
         if _ing._PROFILE_DURABLE_RE.search(t):
             await _ing._pkg().remember({"text": t, "level": "long", "kind": "fact", "importance": 0.6,
-                            "meta": {"source": _ing._channel(), "path": "profile-net"}, "auto": False})
+                            "by": _his, "meta": {"raw": t[:120], "source": _ing._channel(), "path": "profile-net"}, "auto": False})
             return _R, {"source": ("llm+profile" if atoms else "profile"), "atoms": len(atoms) + 1, "plan": plan}
         # INBOUND-MESSAGE BACKSTOP (V2-050): a relayed message from a third party is kept RAW for recall, unless
-        # it is an empty negation («no me dijo nada»).
+        # it is an empty negation («no me dijo nada»). The third party vouches for it, not he (`outside`).
         if _ing._INCOMING_MSG_RE.search(t) and not _ing._EMPTY_MSG_RE.search(t):
             await _ing._pkg().remember({"text": t, "level": "long", "kind": "event", "importance": 0.5,
-                            "meta": {"source": _ing._channel(), "path": "incoming-msg-net"}, "auto": False})
+                            "by": "outside", "meta": {"raw": t[:120], "source": _ing._channel(), "path": "incoming-msg-net"}, "auto": False})
             return _R, {"source": ("llm+msg" if atoms else "msg"), "atoms": len(atoms) + 1, "plan": plan}
         return _R, {"source": ("llm" if atoms else "discard-llm"), "atoms": len(atoms), "plan": plan}
     _out = locals()
