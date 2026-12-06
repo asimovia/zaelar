@@ -42,7 +42,9 @@ def keep(uid: str, state: str, v, done_when, why: str, by: str, now: float) -> N
     try:
         from nucleo.circuit import ledger as _ledger, spec as _spec, verify as _verify
         dw = done_when if done_when else (_spec.of_task(uid) or {}).get("done_when")
+        from nucleo.circuit import baseline as _baseline
         clauses = _verify.unmet(dw, now) if dw and not done and v is not _verdict.SKIPPED else []
+        clauses = [{**c, **_baseline.left(c["clause"])} for c in clauses]     # what is left, by name (INI-083 D6)
         _ledger.store().artifact_put(uid, ENDING, {"verdict": v.name if v is not None else "", "state": state,
                                                    "by": by, "why": why, "clauses": clauses, "at": now})
     except Exception as e:  # noqa: BLE001 — the ending is still settled; only its reasons are not kept

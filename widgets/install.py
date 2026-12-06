@@ -79,13 +79,19 @@ def draft(wid: str, dest: str) -> dict:
     return {"ok": True, "widget": wid, "folder": folder, "new": not src, "base": revision(src or "")}
 
 
+def _criteria(report: dict) -> list[dict]:
+    return next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
+
+
 def _refusal(report: dict) -> str:
-    """Why a checked draft may not be installed, or "": a failed level, or a criterion nobody could check."""
-    if not report["ok"]:
+    """Why a checked draft may not be installed, or "": a level before its criteria failed, or its first slice is not
+    green — every criterion of slice 1 met, none unchecked (INI-083 D6). Later slices that are not green yet install
+    as not met: the cut is the slices green together with every earlier one."""
+    if any(lv["status"] == check.FAIL for lv in report["levels"] if lv["name"] != "accept") or (
+            not report["ok"] and not _criteria(report)):
         return "the check failed — nothing was installed"
-    rows = next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
-    if any(r["status"] == acceptance.UNCHECKED for r in rows):
-        return "a criterion could not be checked on this machine — nothing was installed"
+    if _criteria(report) and not acceptance.installable(_criteria(report)):
+        return "slice 1 is not green: a criterion is not met, or could not be checked on this machine — nothing was installed"
     return ""
 
 
@@ -98,9 +104,9 @@ def _stage(src: str, wid: str, report: dict, shipped: bool) -> str:
     open(os.path.join(staged, "__init__.py"), "a").close()     # the import shadow needs a regular package
     by_name = {lv["name"]: lv for lv in report["levels"]}
     criteria = acceptance.read(src)
-    checked = by_name["accept"]["evidence"].get("criteria") or []
+    checked = {str(r.get("id")): r for r in by_name["accept"]["evidence"].get("criteria") or []}
     if criteria:
-        merged = [{**c, **{k: row[k] for k in ("status", "evidence", "date")}} for c, row in zip(criteria, checked)]
+        merged = [{**c, **{k: checked[str(c.get("id"))][k] for k in ("status", "evidence", "date")}} for c in criteria]
         json.dump({"criteria": merged}, open(os.path.join(staged, acceptance.FILE), "w", encoding="utf-8"),
                   ensure_ascii=False, indent=2)
     shape = (by_name["data"]["evidence"].get("view") or {}).get("shape")
@@ -177,6 +183,9 @@ def install(folder: str, shots: str = "") -> dict:
         for p in (base_p, own_p):                               # the draft now stands on what it installed
             with open(p, "w", encoding="utf-8") as fh:
                 fh.write(installed_revision(wid))
-    criteria = next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
+    criteria = _criteria(report)
+    slices = max([r.get("slice") or 0 for r in criteria] or [0])
     return {"ok": True, "widget": wid, "revision": installed_revision(wid), "previous_kept": kept,
-            "criteria_met": len(criteria), "unchecked": report["unchecked"], "report": check.lines(report)}
+            "criteria_met": sum(r["status"] == acceptance.MET for r in criteria),
+            "slices_installed": f"{acceptance.installable(criteria)}/{slices}",
+            "unchecked": report["unchecked"], "report": check.lines(report)}

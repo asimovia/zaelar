@@ -9,6 +9,7 @@ VIEW_BYTES = 256_000          # one answer of `view_data()`, as JSON
 CALL_SECONDS = 8              # one `view_data()` or one action, the network included
 CHILD_SECONDS = 60            # the whole data level of one widget
 CHILD_MEMORY_BYTES = 1 << 30
+SLICE_CRITERIA = 6            # the criteria of one slice of a build (INI-083 D6): a slice is small enough to finish
 
 # while it RUNS — applied at the engine's own doors (`widgets/budget.py`)
 STATE_BYTES = 5_000_000       # its state file, at `store.save`

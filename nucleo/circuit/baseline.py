@@ -40,6 +40,22 @@ def hits(clause: dict, wid: str, coll: str) -> list[dict]:
     return [r for r in matched if all(v in rows._fold(r) for v in stated)]   # T-19 R2: a bare row is not it
 
 
+def left(clause: dict) -> dict:
+    """The rows a clause that wants NONE still finds, by their label ({"rows": [...]}, at most 8) — what is left, by
+    name: a built widget's criteria not met yet (INI-083 D6) reach the row's ending as themselves, not as a count."""
+    try:
+        from widgets import rows
+        wid, coll = str(clause.get("widget") or "").strip().lower(), str(clause.get("collection") or "").strip()
+        if clause.get("expect") != "absent" or not coll or coll not in rows.declared(wid):
+            return {}
+        label = str(rows.spec(wid, coll).get("label") or "id")
+        named = [str(r.get(label) or r.get("id") or "") for r in hits(clause, wid, coll)][:8]
+        return {"rows": named} if named else {}
+    except Exception as e:  # noqa: BLE001 — what is left unread is simply not named
+        __import__("loguru").logger.debug(f"baseline: rows left unread ({e!r})")
+        return {}
+
+
 def _id_field(clause: dict) -> str:
     """The id field the clause's collection DECLARES (`contactos.groups` keys on `groupId`), `id` by default."""
     try:

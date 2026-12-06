@@ -65,6 +65,7 @@ def _fill(folder: str, criteria: list, title: str = "Door zz") -> None:
     put("widget.js", _JS)
     put("data.py", _DATA)
     put("__init__.py", "")
+    criteria = [{"id": f"c{n}", "slice": 1, **c} for n, c in enumerate(criteria)]   # one slice unless it says (D6)
     put("acceptance.json", json.dumps({"criteria": criteria}))
 
 

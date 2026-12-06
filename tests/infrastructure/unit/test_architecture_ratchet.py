@@ -2324,3 +2324,9 @@ _TOTAL_MAX += 20   # measured
 # 2026-12-06 — the cycling ghost runs BESIDE the recording: one door (`cycling/ghost.aside`) that every ghost step of the
 # sample path and of the view goes through, so a failing accessory never drops a sample; no rival is a normal state.
 _TOTAL_MAX += 23   # measured; said once per step and ride, with its traceback
+
+# INI-083 D6 (pass 2 of the navigation fire test) — every build is slices: criteria named by id, at most
+# SLICE_CRITERIA per slice (`widgets/acceptance._slices_problem`), the install door puts in the slices green with every
+# earlier one (`acceptance.installable`), and what is left reaches the row's ending by name (`baseline.left`).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 18
+_TOTAL_MAX += 63   # measured
