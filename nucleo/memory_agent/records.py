@@ -118,7 +118,7 @@ def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
     removed = sum(memory.clear_slot(s) for s in have if s not in want and s.split(":", 1)[0] not in silent)
     todo = [(slot, e) for slot, e in want.items() if have.get(slot) != e["text"]]
     for slot, e in todo[:limit]:
-        memory.write_now(e["text"], kind=e["kind"], level="long", importance=0.4, slot=slot, meta=e["meta"])
+        memory.write_now(e["text"], kind=e["kind"], level="long", slot=slot, meta=e["meta"])
     return {"written": min(len(todo), limit), "removed": removed, "pending": max(0, len(todo) - limit)}
 
 
@@ -155,7 +155,7 @@ def _everything() -> dict:
 
 def drain() -> dict:
     """Every pending entry, now (the engine's start: a base that was never synced is fully pending), and no entry
-    left carrying the health stamp the writer once gave a contact's note."""
+    left carrying the health stamp the writer once gave a row that is not his word."""
     total = {"written": 0, "removed": 0, "pending": 0}
     for _ in range(_DRAIN_PASSES):
         got = _everything()
@@ -164,7 +164,7 @@ def drain() -> dict:
         if not got["pending"]:
             break
     from memory import api as memory
-    return {**total, "unstamped": memory.unstamp_entries()}   # entries stamped as his health before INI-084 T1
+    return {**total, "unstamped": memory.unstamp_not_his()}   # rows stamped as his health that are not his word
 
 
 def _register() -> None:

@@ -2044,10 +2044,15 @@ _TOTAL_MAX += 51    # measured
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 37
 _PACKAGE_CEILINGS["nucleo/cli"] += 3
 # INI-084 T1 (the Advisor, whose a fact is) — the health guard never stamps a record entry, his health line reads his
-# own lane only, and the start clears the stamp from entries written before (`memory.unstamp_entries`).
+# own lane only, and the start clears the stamp from entries written before (`memory.unstamp_not_his`).
 _PACKAGE_CEILINGS["memory"] += 15
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 1
 _TOTAL_MAX += 15   # measured
+# INI-084 P1/T2/U1 (the Advisor, whose a fact is) — one rule says what is HIS word (`his_word_sql`: his lane, not a
+# worker's fact); the writer's guard asks it of a row before it exists, the health line reads with it, and the start
+# clears every stamped row outside it and gives back the importance its writer gives (`importance_of`).
+_PACKAGE_CEILINGS["memory"] += 29
+_TOTAL_MAX += 29   # measured
 _TOTAL_MAX += 36    # measured
 # same door, after a second reading of its design: an anchor dressed as a button is read like one, an act nobody could
 # read is taken by his STRICTER rule of the two commit types, and a «no» of his that is cited confirms nothing.

@@ -103,6 +103,12 @@ _IMPORTANCE_BY_KIND = {
 }
 
 
+def importance_of(kind: str) -> float:
+    """The importance a row of this kind is written with when its caller sets none."""
+    from .. import record_kinds
+    return record_kinds.IMPORTANCE if record_kinds.is_entry(kind) else _IMPORTANCE_BY_KIND.get(kind, 0.5)
+
+
 def _now() -> int:
     from ..clock import now
     return now()

@@ -19,6 +19,7 @@ from .. import db as _db
 from .. import embeddings as _emb
 from .. import record_kinds
 from .. import slots as _slots
+from ..retriever import channels as _channels
 from .ops import (  # noqa: F401
     REINFORCE_STEP, _apply_correction_supersedes, _mark_embed_pending, delete_memory, demote_summarized, link,
     reinforce, set_pinned, supersede)
@@ -27,7 +28,7 @@ from .policy import (  # noqa: F401
     _CRITICAL_HEALTH_RE, _IMPORTANCE_BY_KIND, _INGESTION_LIMIT_RE, _MOMENTARY_RE, _SEMANTIC_DEDUP_CALIBRATED_BACKENDS,
     SEMANTIC_DEDUP_MAX_DIST, VECTOR_CHARS, _is_critical_health,
     _norm, _now, _pack, _semantic_dedup_on, _stamp_critical,
-    canon_slot)
+    canon_slot, importance_of)
 
 
 def insert_memory(
@@ -56,14 +57,14 @@ def insert_memory(
     db = _db.get_db()
     now = _now()
     if importance is None:
-        importance = _IMPORTANCE_BY_KIND.get(kind, 0.5)
+        importance = importance_of(kind)
 
     slot = canon_slot(slot)                     # one slot language (LLM alias → canonical)
     # MEDICAL SAFETY GUARD: an allergy/intolerance NEVER keeps a SINGULAR (identity) slot — a later datum of the
     # same slot would erase it. The slot is dropped (it stays ADDITIVE), it is pinned with high importance, and
-    # meta.critical='health' makes the STATE surface it ALWAYS (outside salient_long's cap). A record entry is a
-    # piece's line about SOMEONE ELSE (a contact's notes): never his health, never stamped (INI-084 T1).
-    if _is_critical_health(text) and not record_kinds.is_entry(kind):
+    # meta.critical='health' makes the STATE surface it ALWAYS (outside salient_long's cap). Only HIS word is ever
+    # stamped: a piece's entry, a message, a dialogue row or a worker's fact is someone else's (INI-084 T1, P1, T2).
+    if _is_critical_health(text) and _channels.is_his_word(kind, meta):
         if slot in _slots.identity_slots():
             slot = None
         pinned = True
