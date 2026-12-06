@@ -2824,6 +2824,11 @@ DOMAINS: list[dict] = [
                                  "nothing",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_a_requirement_is_decided_only_by_the_question_that_declares_it.py"]},
+        # INI-083 N10 (start_task said the door's per-process id, OPEN the row's #n: after a restart «#1» was another task).
+        {"id": "4.744", "title": "One task has ONE number: the row is numbered at birth, the turn that starts it says "
+                                 "that #n, OPEN lists it, it reaches the task after a restart, and the door's id names nothing",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/queue/test_one_task_has_one_number.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde
