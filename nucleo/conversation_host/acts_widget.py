@@ -4,14 +4,14 @@ one of a widget's DECLARED actions, checked against its manifest. WHO runs it is
 (`data_ops.dispatch_and_report`) on the engine's loop — a `confirm` act asks his yes on its row through the one asker
 first; an act its manifest does not declare `direct` (one call that ends in itself) is WORK: a TASK, never begun
 here — the door answers that it is one and the model opens it by `start_task`, the ONE place a task is born (C16) —
-its worker locates, asks at its exit, acts and ends by the real call's end state. An act whose output lives in its card brings
-the card. Music and video are widgets like any other.
+its worker locates, asks at its exit, acts and ends by the real call's end state. Output in a card brings the card.
 """
 from __future__ import annotations
 
 import asyncio
 
 from conversation.ports import ToolResult
+from nucleo.request import kind as _kind
 from nucleo.conversation_host.acts import _asked, _kept, _not_found, _open, _order
 
 
@@ -37,9 +37,9 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
         return _not_found(named)
     base = wid.split("::", 1)[0]
     offered = _offered(base)
-    if action not in offered:
+    if action not in offered:       # what it cannot do today is a CHANGE of the widget itself, by its id (INI-083 N7)
         return ToolResult("failed", {"reason": "no_such_action", "widget": base, "actions": sorted(offered),
-                                     "fields": brief._payload_keys(offered)})
+                                     "fields": brief._payload_keys(offered), "change": _kind.change_of(base)})
     card = instances.data_target(wid, _open())
     if not wactions.direct(offered[action], action, offered):  # work: a task with his words, never its fields
         return card, action, {"_work": True}
