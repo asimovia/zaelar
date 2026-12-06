@@ -11,10 +11,13 @@ A worker builds in a draft (`<its task's folder>/widget/<id>/`) and nothing it w
      draft installed twice replaces its own first cut, never the copy it keeps), stages the new folder beside the catalog
      and switches it in with one rename — a shipped widget is never edited in place: the new folder lands in the
      generated root and shadows it;
-  4. it refuses a draft whose files carry a value of HIS records (`access.his_values`, the fields each holder's
-     collection declares as his) as a whole word: his data reaches a widget by a declared read, never as a copy
-     (INI-083 N1, at the door so every path that installs is held to it). The refusal names the file and line and the
-     holder, never the value; a scan cut by its budget is said in the receipt;
+  4. it refuses a draft whose files carry HIS records (`access.his_records`: the fields each holder's collection
+     declares as his, read through the rows door): a value of a field its collection declares identifying on its own
+     (an address, a phone, an email), or two values or more of the SAME row (a name and a place of one person). His
+     data reaches a widget by a declared read, never as a copy (INI-083 N1, at the door so every path that installs is
+     held to it). The refusal names the file and line and the holder, never the value; a scan cut by its budget is
+     said in the receipt. What it does not cover: a lone value of a field that does not identify on its own (a full
+     name with no other datum of that person) — the check's sentinel rows are what catch a widget that shows a copy;
   5. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
      installed, and answers what was installed and what this machine could not check.
 """
@@ -117,21 +120,46 @@ def _draft_texts(folder: str):
                     __import__("loguru").logger.debug(f"install: {name} is not JSON ({e})")
 
 
+def _edge(ch: str) -> bool:
+    """Is a value's edge character one that ends a word only where a non-word character follows? A digit, or a letter
+    of a script that writes case (Latin, Greek, Cyrillic…), whose words are spaced. A script without case (Han, Kana,
+    Thai…) runs words together: there a value stands at any position."""
+    return ch.isdigit() or (ch.isalpha() and ch.lower() != ch.upper())
+
+
+def _pattern(values) -> re.Pattern:
+    parts = [("(?<!\\w)" if _edge(v[0]) else "") + re.escape(v) + ("(?!\\w)" if _edge(v[-1]) else "")
+             for v in sorted(values, key=len, reverse=True)]
+    return re.compile("|".join(parts))
+
+
 def copied(folder: str) -> tuple[str, bool]:
-    """(why the draft carries his data instead of reading it, the scan was cut). One pass over his values, outside the
-    install lock; the value itself is never said nor logged."""
+    """(why the draft carries his data instead of reading it, the scan was cut). One pass over his records, outside
+    the install lock: refused for one value of a field declared identifying on its own, or for two values of one row.
+    The value itself is never said nor logged."""
     from widgets import access
-    vals, cut = access.his_values()
-    of = {v: holder for holder, vs in vals.items() for v in vs}
-    if not of:
+    records, cut = access.his_records()
+    rows_of: dict[str, list[int]] = {}
+    for i, r in enumerate(records):
+        for v in r["values"]:
+            rows_of.setdefault(v, []).append(i)
+    if not rows_of:
         return "", cut
-    word = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(v) for v in sorted(of, key=len, reverse=True)) + r")(?!\w)")
+    word, seen, found = _pattern(rows_of), {}, {}
     for rel, text, decoded in _draft_texts(folder):
-        m = word.search(text)
-        if m:
+        for m in word.finditer(text):
             where = rel if decoded else f"{rel}:{text.count(chr(10), 0, m.start()) + 1}"
-            return (f"{where} carries a value of his {of[m.group(0)]}: a widget shows his data by reading it (declared "
-                    "in `uses`, read with `access.of(...)`), never as a copy in its files — nothing was installed"), cut
+            for i in rows_of[m.group(0)]:
+                rec = records[i]
+                kinds = seen.setdefault(i, set())
+                kinds.add(m.group(0))
+                if rec["values"][m.group(0)] or len(kinds) >= 2:
+                    found = {"where": where, "holder": rec["holder"]}
+                    break
+            if found:
+                return (f"{found['where']} carries his data from {found['holder']}: a widget shows his data by reading "
+                        "it (declared in `uses`, read with `access.of(...)`), never as a copy in its files — nothing "
+                        "was installed"), cut
     return "", cut
 
 

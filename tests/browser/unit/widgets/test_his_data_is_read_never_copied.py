@@ -4,13 +4,16 @@ generic errand row, because the copy check only knew what a widget-playbook row 
 
 Two pieces hold it now. Inside the check his declared reads answer sentinel rows (`widgets/check/sentinel.py`), with
 every field his holders declare as his; and the install door itself (`widgets/install.copied`, run by `install.install`
-on every path) refuses a draft that carries, as a whole word, a value of a field a holder's collection declares as his
-(`"his"` in its manifest, read through `rows.select`), naming file:line and the holder, never the value.
+on every path) refuses a draft that carries his RECORDS (read through `rows.select`): one value of a field its
+collection declares identifying on its own (`"identifying"`: an address, a phone, each keyed by its OWNER, which says
+whether a value names anyone: a door number does not), or two values of one row (`"his"`).
+The identity is the record, never the shape of a value: no word count, no guessing at digits or «@». It names
+file:line and the holder, never the value. Not covered, and said: a lone full name with no other datum of that person.
 
-Varied: ES and EN; a name, and an address copied WITHOUT its label; `data.py` and an escaped seed file; installed
-through the door with no task at all (the errand and CLI paths are the same call); the widget's own shipped
-vocabulary (a groups collection that declares nothing of his: «family» in `font-family`); a value inside a longer word;
-a scan cut by its budget.
+Varied: ES, EN and Chinese (a script without spaces); an address copied WITHOUT its label; `data.py` and an escaped
+seed file; his address and a fragment of it keyed by its owner; two values of one row vs one value each of two rows; installed through the door with no task at all (the
+errand and CLI paths are the same call); the widget's own shipped vocabulary (a groups collection that declares nothing
+of his); a value inside a longer word; a scan cut by its budget.
 """
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ import pytest
 from widgets import access, install
 from widgets.check import data, sentinel
 
-NAMES = {"es": ("Nora Ruiz", "Calle de la Feria 3"), "en": ("Ivy Chen", "12 Elm Street")}
+NAMES = {"es": ("Nora Ruiz", "Calle de la Peña 3"), "en": ("Ivy Chen", "12 Elm Street")}
 
 _READS = '''
 from widgets import access
@@ -66,7 +69,8 @@ def test_a_widget_that_declares_his_contacts_shows_what_it_read_and_a_copy_fails
 def his(monkeypatch):
     """His contacts holder: names and addresses declared his, groups (the widget's own vocabulary) declared nothing."""
     store = {"contacts": [], "groups": [{"groupId": "g1", "name": "font family"}, {"groupId": "g2", "name": "Close Friends"}]}
-    spec = {"contacts": {"id": "contactId", "label": "name", "his": ["name", "address", "phones.value"]},
+    spec = {"contacts": {"id": "contactId", "label": "name", "his": ["name", "aliases", "address", "phones.value"],
+                         "identifying": {"address": "keys.address_key", "phones.value": "keys.phone_key"}},
             "groups": {"id": "groupId", "label": "name"}}
     monkeypatch.setattr(access, "holders", lambda: {"contactos"})
     monkeypatch.setattr("widgets.rows.declared", lambda wid: spec if wid == "contactos" else {})
@@ -80,7 +84,7 @@ def test_an_address_copied_without_its_label_is_refused_at_the_door(tmp_path, hi
     his["contacts"].append({"contactId": "c1", "name": name, "address": address, "phones": [{"value": "+34 600 111 222"}]})
     said, cut = install.copied(_widget(tmp_path, _COPY % f"casa: {address}", ["contacts.read"]))
     assert said.startswith("data.py:") and "contactos" in said and address not in said and not cut, said
-    assert install.copied(_widget(tmp_path / "seed", _READS, ["contacts.read"], seed={"p": [{"x": name}]}))[0].startswith(
+    assert install.copied(_widget(tmp_path / "seed", _READS, ["contacts.read"], seed={"p": [{"x": address}]}))[0].startswith(
         "seed.json"), "an escaped seed still carries his value"
     assert install.copied(_widget(tmp_path / "clean", _READS, ["contacts.read"])) == ("", False)
 
@@ -104,25 +108,50 @@ def test_what_the_widget_ships_is_not_his(tmp_path, his):
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
 def test_a_value_is_matched_as_a_whole_word_only(tmp_path, his, lang):
-    name = NAMES[lang][0]
-    his["contacts"].append({"contactId": "c1", "name": name})
-    assert install.copied(_widget(tmp_path, _COPY % f"{name}x", []))[0] == ""
-    assert install.copied(_widget(tmp_path / "w", _COPY % f"({name})", []))[0]
+    address = NAMES[lang][1]
+    his["contacts"].append({"contactId": "c1", "name": NAMES[lang][0], "address": address})
+    assert install.copied(_widget(tmp_path, _COPY % f"{address}0", []))[0] == ""
+    assert install.copied(_widget(tmp_path / "w", _COPY % f"({address})", []))[0]
 
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
-def test_one_word_is_not_a_value_of_his_but_a_phone_or_email_is(tmp_path, his, lang):
-    """Measured on a real base: 2,901 of 7,295 contact values were one word, and every shipped widget spelled some."""
-    first = NAMES[lang][0].split()[0]
-    his["contacts"].append({"contactId": "c1", "name": first, "phones": [{"value": "+34600111222"}]})
-    assert install.copied(_widget(tmp_path, _COPY % first, []))[0] == ""
+def test_two_values_of_one_row_are_his_record_and_a_lone_name_is_not(tmp_path, his, lang):
+    """The identity is the record: his name with his alias is that person; a name alone, or one value each of two
+    people, names nobody in particular — the gap the door says it leaves (the check's sentinel covers a shown copy)."""
+    name = NAMES[lang][0]
+    his["contacts"].append({"contactId": "c1", "name": name, "aliases": ["Nori"], "phones": [{"value": "+34600111222"}]})
+    his["contacts"].append({"contactId": "c2", "name": "Lola Vega", "aliases": ["Lolita"]})
+    assert install.copied(_widget(tmp_path, _COPY % name, []))[0] == ""                       # a lone full name
+    assert install.copied(_widget(tmp_path / "two", _COPY % f"{name} (Lolita)", []))[0] == ""   # one of each of two
+    assert install.copied(_widget(tmp_path / "one", _COPY % f"{name} (Nori)", []))[0].startswith("data.py:")
     assert install.copied(_widget(tmp_path / "p", _COPY % "+34600111222", []))[0].startswith("data.py:")
+
+
+def test_a_script_without_spaces_is_read_by_the_same_record(tmp_path, his):
+    """Han runs words together: a value of his stands at any position, and the same two rules hold."""
+    his["contacts"].append({"contactId": "c1", "name": "王小明", "aliases": ["老王"], "address": "北京市朝阳区建国路8号"})
+    assert install.copied(_widget(tmp_path, _COPY % "去北京市朝阳区建国路8号的路线", []))[0].startswith("data.py:")
+    assert install.copied(_widget(tmp_path / "two", _COPY % "王小明的朋友老王", []))[0].startswith("data.py:")
+    assert install.copied(_widget(tmp_path / "lone", _COPY % "王小明的路线", []))[0] == ""
+
+
+def test_whether_one_value_identifies_is_its_owners_key(tmp_path, his, monkeypatch):
+    """The owner keys its own values (`identifying`: field -> its function): a fragment of his address that names no
+    place («5D», a door) is no record of his, his full address is; a key that cannot be read counts every value
+    (the door refuses more, never less)."""
+    his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "address": "5D"})
+    his["contacts"].append({"contactId": "c2", "name": "Lola Vega", "address": "Calle de la Peña 3"})
+    assert install.copied(_widget(tmp_path, _COPY % "grid 5D", []))[0] == ""
+    assert install.copied(_widget(tmp_path / "full", _COPY % "Calle de la Peña 3", []))[0].startswith("data.py:")
+    spec = {"contacts": {"his": ["address"], "identifying": {"address": "keys.no_such_key"}}}
+    monkeypatch.setattr("widgets.rows.declared", lambda wid: spec)
+    assert install.copied(_widget(tmp_path / "closed", _COPY % "grid 5D", []))[0].startswith("data.py:")
 
 
 def test_a_scan_cut_by_its_budget_says_so(tmp_path, his):
     his["contacts"].extend({"contactId": f"c{n}", "name": f"Person {n:03d}"} for n in range(50))
-    vals, cut = access.his_values(budget_s=-1)
-    assert cut and not vals.get("contactos")
+    records, cut = access.his_records(budget_s=-1)
+    assert cut and records == []
 
 
 def test_the_check_hands_every_field_declared_his(his):

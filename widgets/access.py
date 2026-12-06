@@ -70,16 +70,38 @@ def holders() -> set[str]:
     return set(_reads().values())
 
 
-#: A value of his shorter than this is a word any widget may spell: never compared.
-MIN_CHARS = 4
-#: What one scan of his data may take (`his_values`); past it the scan stops and says it was cut.
+#: What one scan of his data may take (`his_records`); past it the scan stops and says it was cut.
 SCAN_BUDGET_S = 1.0
 
 
 def his_fields(cspec: dict) -> list[str]:
-    """The fields a holder's collection declares as HIS (`"his": ["name", "phones.value"]`): the values that identify
-    his records. Nothing else of a row (a status, a group the widget ships) is his."""
+    """The fields a holder's collection declares as HIS (`"his": ["name", "phones.value"]`): the values of his
+    records. Nothing else of a row (a status, a group the widget ships) is his."""
     return [str(f) for f in ((cspec or {}).get("his") or []) if isinstance(f, str) and f.strip()]
+
+
+def identifying(cspec: dict) -> dict[str, str]:
+    """The fields of his a collection declares as IDENTIFYING ON THEIR OWN, each with the OWNER'S KEY that says
+    whether one value of it names one person or place of his (`"identifying": {"address": "identity.address_key"}`:
+    a function of the holder's package, value -> key, "" for a value that names nobody, like a door number). An
+    empty key name is the value as written. How good the key is belongs to its owner, never to the door."""
+    raw = (cspec or {}).get("identifying") or {}
+    if isinstance(raw, (list, tuple)):
+        raw = {f: "" for f in raw}
+    return {str(f): str(k or "") for f, k in raw.items() if isinstance(f, str) and f.strip()} if isinstance(raw, dict) else {}
+
+
+def owner_key(holder: str, name: str):
+    """The holder's own key `module.function` (see `identifying`), asked through the one door to a widget's python
+    (`hooks`), or None when it has none: then every value of the field counts (the door refuses more, never less)."""
+    from . import hooks
+    if not name:
+        return lambda v: v
+    mod, _, fn = name.rpartition(".")
+    if not hooks.has(holder, fn, module=mod or "data"):
+        __import__("loguru").logger.warning(f"access: {holder} declares the key {name} and has none")
+        return None
+    return lambda v: (k := hooks.call(holder, fn, v, wait=hooks.PASSING_S, module=mod or "data")) is hooks.NONE or bool(k)
 
 
 def _leaves(v, path: list[str]):
@@ -87,39 +109,35 @@ def _leaves(v, path: list[str]):
         for x in v:
             yield from _leaves(x, path)
     elif not path:
-        if isinstance(v, str):
+        if isinstance(v, str) and any(ch.isalnum() for ch in v):
             yield v.strip()
     elif isinstance(v, dict):
         yield from _leaves(v.get(path[0]), path[1:])
 
 
-def _identifies(s: str) -> bool:
-    """A value that names one record of his by itself: two words or more («Nora Ruiz», «Calle Feria 3»), or one token
-    that is a number or an address of his (six digits, an «@»). One word is a word any widget may spell: measured on
-    a real base, 2,901 of 7,295 contact values were one word and every shipped widget carried several of them."""
-    if len(s) < MIN_CHARS or not any(ch.isalnum() for ch in s):
-        return False
-    return len(s.split()) >= 2 or "@" in s or sum(ch.isdigit() for ch in s) >= 6
-
-
-def his_values(budget_s: float = SCAN_BUDGET_S) -> tuple[dict[str, list[str]], bool]:
-    """({holder: [his values]}, cut): every value his holders' collections declare as his, read through the rows
-    door (`rows.select`, as `Access.rows` reads them). `cut` when the budget ran out before every row was read."""
+def his_records(budget_s: float = SCAN_BUDGET_S) -> tuple[list[dict], bool]:
+    """([{holder, values: {value: identifying?}}], cut): one entry per ROW of his holders' collections, with the values
+    of its fields declared his, read through the rows door (`rows.select`, as `Access.rows` reads them). The identity
+    is the record: the door weighs values by the row they come from, never by their shape. `cut` when the budget ran
+    out before every row was read."""
     from . import rows as _rows
-    t0, out = time.monotonic(), {}
+    t0, out = time.monotonic(), []
     for holder in sorted(holders()):
         for coll, cspec in _rows.declared(holder).items():
             fields = his_fields(cspec if isinstance(cspec, dict) else {})
             if not fields or str(cspec.get("from") or "") == "view":     # a view is derived: reading it runs the widget
                 continue
-            vals = out.setdefault(holder, [])
+            alone = {f: owner_key(holder, k) for f, k in identifying(cspec).items()}
             for r in _rows.select(holder, coll, None):
                 if time.monotonic() - t0 > budget_s:
                     return out, True
+                vals: dict[str, bool] = {}
                 for f in fields:
-                    for s in _leaves(r, f.split(".")):
-                        if _identifies(s) and s not in vals:
-                            vals.append(s)
+                    for v in _leaves(r, f.split(".")):
+                        alone_ = f in alone and (alone[f] is None or bool(alone[f](v)))   # its owner says
+                        vals[v] = vals.get(v, False) or alone_
+                if vals:
+                    out.append({"holder": holder, "values": vals})
     return out, False
 
 
