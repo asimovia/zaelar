@@ -2294,3 +2294,9 @@ _TOTAL_MAX += 9
 # `match: "deduced"`, a question naming them even when there is one (`nucleo/request/send_contact.py`).
 _PACKAGE_CEILINGS["nucleo/request"] += 5
 _TOTAL_MAX += 5     # measured
+
+# INI-084 E1 (the Advisor on #583) — «deduced never authorizes» is enforced in code: `find_contact` notes on the task row
+# how it resolved each person (`send_contact.keep`/`resolved`, slot `resolved`) and the exit door asks for a recipient
+# the task only deduced, whatever rule would release it (`send_contact.deduced_among`, read in `exit_gate.gate`).
+_PACKAGE_CEILINGS["nucleo/request"] += 52
+_TOTAL_MAX += 54   # measured

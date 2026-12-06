@@ -1,0 +1,163 @@
+"""A recipient known only by deduction is asked at the exit door, whatever would release the act (INI-084 E1).
+
+`find_contact` answers `match: "deduced"` when no row of his contacts carries his word and only his memory points at
+somebody — but that was a label and two playbook sentences the model reads: with his rule «send without asking», a
+worker that ignored the label sent to the person his memory guessed and no code stopped it (Advisor on #583, E1).
+
+Now `find_contact`, called for a task, notes on the task row HOW it resolved each person (`send_contact.keep`, slot
+`resolved`: `deduced` or `door`), and the exit door reads it for every act that leaves (`exit_gate.gate`): a recipient
+this task only deduced is ASKED, naming her — before his `allow` rule, a cited sentence or a harmless type can release
+it. His yes to that question runs the call (`on_yes`). A person a row carries by his word passes as before.
+
+Varied: ES and EN, a relation and a description, two acts that leave (a message `mensajeria:send_to`, an invitation
+`agenda:invite`), the row's copy after a restart, a recipient written by her contact's name or by her id.
+"""
+from __future__ import annotations
+
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from nucleo.request import send_contact
+from nucleo.workers import exit_gate
+
+#: (his word, what his memory says, the contact it stamps) — a relation and a description, ES and EN
+DEDUCED = {
+    "es": [("mi hermana", "Marta es su hermana.", "Marta Ruiz"),
+           ("la del curso de cerámica", "Conoció a Inés Coll en el curso de cerámica.", "Inés Coll")],
+    "en": [("my sister", "Marta is his sister.", "Marta Ruiz"),
+           ("the woman from the pottery course", "He met Ines Coll at the pottery course.", "Ines Coll")],
+}
+ACTS = {"mensajeria": ("send_to", lambda who: {"contact": who, "text": "w_llego tarde", "platform": "whatsapp"}),
+        "agenda": ("invite", lambda who: {"who": who, "meeting": "w_Cena"})}
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    from memory import db as _db
+    from nucleo import consent, his_words, untrusted
+    from nucleo.workers.prompts import playbook
+    from widgets import contract, store
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "widgets"))
+    monkeypatch.setattr(store, "_last_hash", {})
+    monkeypatch.setattr(consent, "_overrides_path", lambda: tmp_path / "consent.json")
+    _db.reset_db()
+    _db.get_db()
+    consent._reset_for_tests()
+    monkeypatch.setattr(playbook, "checkpoint_one", lambda rec: "")
+    monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
+    monkeypatch.setattr(exit_gate, "his_rule", lambda cls: "allow")          # HIS rule: send without asking
+    monkeypatch.setattr(exit_gate, "asks_by_itself", lambda *a, **k: False)
+    monkeypatch.setattr(send_contact, "_HELD", {})
+    untrusted.reset()
+    his_words.reset()
+    yield SimpleNamespace(rec=lambda tid: SimpleNamespace(
+        task_id=tid, playbook_chosen="message", uid=tid, started=time.time(), depth=0, trace_id="", surface="",
+        sheet="", mandate={}, reading=None, heard=[], own_words=True))
+    consent._reset_for_tests()
+    untrusted.reset()
+    his_words.reset()
+    _db.reset_db()
+
+
+def _book(name: str) -> str:
+    from widgets.contactos import data as card
+    return card.apply_action("add_contact", {"name": name, "kind": "person",
+                                             "email": "w_x@example.com"})["result"]["contact"]["id"]
+
+
+def _remembers(text: str, cid: str) -> None:
+    """A pill as the distiller writes it: path llm, his voice as source, stamped with the one contact it names."""
+    from memory import writer
+    writer.insert_memory(text, kind="fact", level="long", meta={"source": "voice", "path": "llm", "contact_id": cid})
+
+
+def _leave(rec, wid: str, who: str):
+    act, payload = ACTS[wid]
+    return exit_gate.leave(rec, "widget_data", {"widget_id": wid, "action": act, "payload": payload(who)})
+
+
+@pytest.mark.parametrize("wid", sorted(ACTS))
+@pytest.mark.parametrize("lang", sorted(DEDUCED))
+@pytest.mark.parametrize("n", [0, 1], ids=["relation", "description"])
+def test_a_worker_ignoring_the_deduced_label_is_asked_naming_her(world, monkeypatch, lang, n, wid):
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    word, says, name = DEDUCED[lang][n]
+    cid = _book(name)
+    _remembers(says, cid)
+    rec = world.rec(f"e1-{lang}-{n}-{wid}")
+    got = send_contact.find_contact(word)
+    assert got["result"].get("match") == "deduced", got
+    send_contact.keep(rec, got)                    # what the bridge does with every `find_contact` of a task
+    ex = _leave(rec, wid, name)                    # the worker ignores the label and acts on her
+    assert ex.verdict == "ask", ex
+    assert name.split()[0] in ex.question and "deduced" in ex.why, ex
+    assert ex.on_yes and not ex.released, "his yes to this question is what runs the call"
+
+
+@pytest.mark.parametrize("wid", sorted(ACTS))
+def test_a_recipient_written_by_her_id_is_asked_too(world, wid):
+    cid = _book("Marta Ruiz")
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec(f"e1-id-{wid}")
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    act, payload = ACTS[wid]
+    assert send_contact.deduced_among(rec, wid, act, payload(cid)) == [cid], "by her contact id"
+
+
+@pytest.mark.parametrize("wid", sorted(ACTS))
+@pytest.mark.parametrize("lang", sorted(DEDUCED))
+def test_a_person_found_by_his_word_is_released_by_his_rule(world, monkeypatch, lang, wid):
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    _book("Odile Varga")
+    rec = world.rec(f"e1-door-{lang}-{wid}")
+    got = send_contact.find_contact("Odile Varga")
+    assert got["result"].get("match") != "deduced", got
+    send_contact.keep(rec, got)
+    ex = _leave(rec, wid, "Odile Varga")
+    assert ex.verdict == "released", ex
+
+
+def test_the_rows_copy_still_asks_after_a_restart(world):
+    cid = _book("Marta Ruiz")
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec("e1-restart")
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    send_contact._HELD.clear()                     # the process ended: only the task row remains
+    assert send_contact.resolved(rec) == {cid: send_contact.DEDUCED}
+    assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "ask"
+
+
+def test_his_word_found_later_settles_her(world):
+    from widgets.contactos import data as card
+    cid = _book("Marta Ruiz")
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec("e1-later")
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    card.apply_action("set_alias", {"contactId": cid, "alias": "mi hermana"})     # he named her so himself
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "released"
+
+
+def test_disarm_a_door_that_does_not_read_how_she_was_resolved_sends_to_the_guess(world, monkeypatch):
+    cid = _book("Marta Ruiz")
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec("e1-disarm")
+    send_contact.keep(rec, send_contact.find_contact("mi hermana"))
+    monkeypatch.setattr(send_contact, "deduced_among", lambda *a, **k: [])
+    assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "released", "the class test cannot see the hole"
+
+
+def test_the_bridge_notes_every_find_contact_of_a_task(world):
+    """The worker's bridge (`worker_api._one_act`) keeps it: no worker can skip the note by what it writes."""
+    import asyncio
+
+    from nucleo.cli import worker_api
+    cid = _book("Marta Ruiz")
+    _remembers("Marta es su hermana.", cid)
+    rec = world.rec("e1-bridge")
+    got = asyncio.run(worker_api._one_act(rec, "find_contact", {"name": "mi hermana"}))
+    assert got["result"]["match"] == "deduced", got
+    assert send_contact.resolved(rec) == {cid: send_contact.DEDUCED}

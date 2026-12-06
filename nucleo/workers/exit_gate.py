@@ -145,14 +145,13 @@ def gate(rec, payload: dict) -> Exit:
     Whether he is asked follows ONE order (the worker's confirmation step): HIS rule for the type and channel
     (`allow` runs it, `never` refuses, `ask` asks); a sentence of his the call cites (`confirmed_by`) that the engine
     recorded as his on this row — checked with no model, kept on the door's event; else the RISK the act's event type
-    declares, never its name: a type declared
+    declares, never its name (none of these releases a recipient the task only deduced, INI-084 E1): a type declared
     harmless (a group created with people he named) runs on his order, said once; a message — his words reaching a
     person — and any act of no declared type needs his confirmation: ONE question, the act's own («the message is ready
-    — shall I send it to <person>?»), unless an errand's mandate covers the channel. Nothing re-derives where the
-    person or the words came from, nothing vetoes by his last turn's words: the worker owns the act and he confirms
-    what is about to leave. The card's own refusal is said before any question, so he is never asked about an act that
-    would not run. Measured 2026-11-18: «create a group with her called X» was asked three times, each time as «the
-    message for her is written — shall I send it?»."""
+    — shall I send it to <person>?»), unless an errand's mandate covers the channel. Where the person came from is
+    read as data (how `find_contact` resolved her on this task), never from his words; the worker owns the act and he
+    confirms what leaves. The card's own refusal is said before any question. Measured 2026-11-18: «create a group
+    with her called X» was asked three times, each time as «the message for her is written — shall I send it?»."""
     from nucleo import on_his_behalf as _ob
     wid, act, inner = _ob._resolve(payload or {})
     if not wid or not act or not leaves(wid, act):
@@ -192,10 +191,11 @@ def gate(rec, payload: dict) -> Exit:
     cls = klass(wid, act, inner)
     if his_rule(cls) == "never":
         return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
+    from nucleo.request import send_contact as _sc; guessed = ", ".join(_sc.deduced_among(rec, wid, act, inner, channel))
     from nucleo import consent                    # money is asked by the question that held THIS act, never cited
-    if cited and not consent.always_asks(cls) and his_own_words(str(getattr(rec, "uid", "") or ""), cited):
+    if cited and not guessed and not consent.always_asks(cls) and his_own_words(str(getattr(rec, "uid", "") or ""), cited):
         return Exit(go, released=True, why=f"his own words on this task: «{cited[:120]}»")
-    if not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
+    if not guessed and not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
         try:
             if consent.class_policy(cls) == "never":
                 return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
@@ -206,7 +206,7 @@ def gate(rec, payload: dict) -> Exit:
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
     q = ready_question(wid, act, __import__("nucleo.circuit.later", fromlist=["x"]).timed(inner, out), cls)   # with the call's time (V2-953 #6); None: what it acts on cannot be named — «which?» (D-b)
-    return Exit(out, **unnamed(wid, act, inner)) if q is None else Exit(out, question=q, on_yes=go)
+    return Exit(out, **unnamed(wid, act, inner)) if q is None else Exit(out, question=q, on_yes=go, why=guessed and f"{guessed}: deduced")
 
 
 #: why an exit asks when no rule of the act's type does: it reaches, in his name, somebody he never named

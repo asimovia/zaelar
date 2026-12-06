@@ -9,6 +9,12 @@ from __future__ import annotations
 
 from loguru import logger
 
+#: How `find_contact` resolved each person it handed a task, kept on the task row (INI-084 E1): `door` — a row of his
+#: contacts carries his word — or `deduced` — only his memory points at her. Written by code, never by the model.
+SLOT = "resolved"
+DEDUCED, DOOR = "deduced", "door"
+_HELD: dict[str, dict[str, str]] = {}
+
 
 def _note(e: Exception) -> None:
     logger.debug(f"send_contact: {type(e).__name__}: {e}")
@@ -110,3 +116,49 @@ def _in_front(name: str) -> dict:
     except Exception as e:  # noqa: BLE001 — unread: the directory's rows alone, as before
         _note(e)
     return {}
+
+
+def keep(rec, got: dict) -> None:
+    """Note on the task how each person of this `find_contact` answer was resolved (a later answer about the same
+    person wins: his word found her row since)."""
+    uid = str(getattr(rec, "uid", "") or "")
+    res = (got or {}).get("result") or {}
+    how = DEDUCED if res.get("match") == DEDUCED else DOOR
+    ids = [str(r.get("contact_id") or r.get("id") or "") for r in res.get("people") or [] if isinstance(r, dict)]
+    if not uid or not any(ids):
+        return
+    held = {**resolved(rec), **{i: how for i in ids if i}}
+    _HELD[uid] = held
+    try:
+        from nucleo.circuit import ledger
+        ledger.store().artifact_put(uid, SLOT, held)
+    except Exception as e:  # noqa: BLE001 — the in-process note still stands
+        _note(e)
+
+
+def resolved(rec) -> dict[str, str]:
+    """`{contact id: how}` this task's `find_contact` answers resolved; the row's copy after a restart."""
+    uid = str(getattr(rec, "uid", "") or "")
+    if not uid:
+        return {}
+    if uid in _HELD:
+        return dict(_HELD[uid])
+    try:
+        from nucleo.circuit import ledger
+        got = ledger.store().artifact_get(uid, SLOT)
+        return {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {}
+    except Exception as e:  # noqa: BLE001 — unread: nothing was resolved for it here
+        _note(e)
+        return {}
+
+
+def deduced_among(rec, wid: str, act: str, inner: dict, channel: str = "") -> list[str]:
+    """The recipients of this act that this task knows ONLY by deduction (`find_contact` → `deduced`), by name: a
+    deduction informs and never authorizes (INI-084 §8.1 rule 3) — the exit door asks him, naming them."""
+    held = resolved(rec)
+    if DEDUCED not in held.values():
+        return []
+    from nucleo import on_his_behalf as _ob
+    from widgets import directory
+    return [w for w in _ob.who_of(wid, act, inner)
+            if held.get(w) == DEDUCED or held.get(directory.subject_id(w, channel)) == DEDUCED]
