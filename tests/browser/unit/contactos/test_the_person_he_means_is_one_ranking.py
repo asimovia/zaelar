@@ -1,7 +1,7 @@
 """V2-854 F2 · the person he means is ONE ranking, not a ladder that stops at its first rung.
 
 Measured on his engine (2026-11-05): «Leire» against 2,686 contacts — nine carry the WORD «Leire», and the person he
-means is saved as «Leyre Karó» (WhatsApp, a favorite). The resolver tried a near spelling only when NO word matched,
+means is saved as «Leyre Kalú» (WhatsApp, a favorite). The resolver tried a near spelling only when NO word matched,
 so the nine background namesakes hid her; only an alias found her. The rules (`widgets/directory.resolve`):
 
   · every contact gets the strongest reason it matches — his word (alias) · the exact name or number · every word ·
@@ -38,10 +38,10 @@ SPANISH = [
     *({"name": f"Leire {last}", "phone": f"+34 600 100 {i:03d}"} for i, last in
       enumerate(["Lozoya", "Ares", "Diaz", "Mora", "Puig", "Soler", "Vidal", "Roca"])),
     {"name": "Manu Leire", "phone": "+34 600 100 900", "channels": _wa(9, 2)},
-    {"name": "Leyre Karó", "favorite": True, "channels": _wa(1, 1)},
+    {"name": "Leyre Kalú", "favorite": True, "channels": _wa(1, 1)},
     {"name": "Leire Salinas Ortega", "phone": "+34 600 200 001"},
     {"name": "leire.salinasortega", "email": "leire.se@example.org"},
-    {"name": "Leire Caro Interiorismo", "kind": "company", "phone": "+34 930 000 001"},
+    {"name": "Leire Calu Interiorismo", "kind": "company", "phone": "+34 930 000 001"},
     {"name": "Leire Nadie"},
 ]
 ENGLISH = [
@@ -83,9 +83,9 @@ def _names(rows) -> list[str]:
 def test_his_favorite_spelled_another_way_is_the_one_among_nine_namesakes(world):
     d, dr = world
     _put(d, SPANISH)
-    assert _names(dr.resolve("Leire")) == ["Leyre Karó"], "a favorite that SOUNDS like it outranks nine word matches"
-    assert _names(dr.resolve("Leire", tolerant=False)) == ["Leyre Karó"], "the sound is a match, not a near spelling"
-    assert _names(dr.resolve("leire", platform="whatsapp")) == ["Leyre Karó"]
+    assert _names(dr.resolve("Leire")) == ["Leyre Kalú"], "a favorite that SOUNDS like it outranks nine word matches"
+    assert _names(dr.resolve("Leire", tolerant=False)) == ["Leyre Kalú"], "the sound is a match, not a near spelling"
+    assert _names(dr.resolve("leire", platform="whatsapp")) == ["Leyre Kalú"]
 
 
 def test_his_favorite_is_the_first_level_and_who_he_wrote_to_lately_the_next(world):
@@ -96,7 +96,7 @@ def test_his_favorite_is_the_first_level_and_who_he_wrote_to_lately_the_next(wor
     fav = next(r for r in rows if r.get("favorite"))
     fav["channels"] = _wa(1, 200)
     _put(d, rows)
-    assert _names(dr.resolve("Leire")) == ["Leyre Karó"], "his ★, even unheard from for 200 days"
+    assert _names(dr.resolve("Leire")) == ["Leyre Kalú"], "his ★, even unheard from for 200 days"
     db = d.load_db()
     next(c for c in db["contacts"] if c.get("favorite"))["favorite"] = False
     d.store.save(d.WIDGET_ID, db)
@@ -143,7 +143,7 @@ def test_a_word_of_a_compound_name_and_a_whole_name(world):
     # V2-887 step 6: the address-named row spells her full name — one person, one candidate
     assert _names(dr.resolve("Leire Salinas")) == ["Leire Salinas Ortega"]
     assert _names(dr.resolve("Leire Salinas Ortega")) == ["Leire Salinas Ortega"], "the whole name wins"
-    assert _names(dr.resolve("Interiorismo")) == ["Leire Caro Interiorismo"], "a company is found by its words"
+    assert _names(dr.resolve("Interiorismo")) == ["Leire Calu Interiorismo"], "a company is found by its words"
     assert _names(dr.resolve("600 200 001")) == ["Leire Salinas Ortega"], "a number said"
 
 
@@ -156,7 +156,7 @@ def test_the_act_keeps_who_it_can_reach(world):
     assert _names(dr.resolve("Leire Salinas", platform="whatsapp")) == ["Leire Salinas Ortega"]
     assert "Leire Nadie" in _names(dr.resolve("Leire Nadie")), "a lookup still finds the unclassified"
     assert "Leire Nadie" not in _names(dr.resolve("Leire", platform="")), "a send never offers them"
-    assert _names(dr.resolve("Leyre Karó", platform="email")) == ["Leyre Karó"], \
+    assert _names(dr.resolve("Leyre Kalú", platform="email")) == ["Leyre Kalú"], \
         "nobody reachable by the act: the match comes back so the door says what is missing"
 
 
@@ -174,8 +174,8 @@ def test_a_name_in_quotes_is_matched_literally(world):
     d, dr = world
     _put(d, SPANISH)
     for quoted in ('"Leire"', "«Leire»", "“Leire”"):
-        assert "Leyre Karó" not in _names(dr.resolve(quoted)), quoted
-    assert _names(dr.resolve("«Leyre»")) == ["Leyre Karó"]
+        assert "Leyre Kalú" not in _names(dr.resolve(quoted)), quoted
+    assert _names(dr.resolve("«Leyre»")) == ["Leyre Kalú"]
 
 
 def test_the_margin_is_his_rule(world):
@@ -212,7 +212,7 @@ def test_his_pick_is_learned_on_that_contact(world):
 
 def test_sound_is_a_generic_normaliser():
     from widgets import directory as dr
-    same = [("Leire", "Leyre"), ("Jordi", "Jordy"), ("Vanessa", "Banesa"), ("Karó", "Caro"), ("Helena", "Elena"),
+    same = [("Leire", "Leyre"), ("Jordi", "Jordy"), ("Vanessa", "Banesa"), ("Kalú", "Calu"), ("Helena", "Elena"),
             ("Lluís", "Yuis"), ("Katherine", "Catherine"), ("Philip", "Filip"), ("Núria", "Nuria")]
     assert all(dr.sound(a) == dr.sound(b) for a, b in same), [(a, b) for a, b in same if dr.sound(a) != dr.sound(b)]
     assert dr.sound("Pablo") != dr.sound("Paula") and dr.sound("Ana") != dr.sound("Eva")

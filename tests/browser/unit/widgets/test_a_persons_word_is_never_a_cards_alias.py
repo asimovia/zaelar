@@ -1,7 +1,7 @@
 """One owner per word, and a shipped manifest is never his file (V2-854 F4).
 
-Measured on his engine (2026-11-05): asked to «add the aliases Raquel to Rakel Karó», the model called
-`manage_widget_alias` and «Raquel» became an alias of the CONTACTS card — and the door rewrote the tracked
+Measured on his engine (2026-11-05): asked to «add the aliases Nekane to Neka Lurra», the model called
+`manage_widget_alias` and «Nekane» became an alias of the CONTACTS card — and the door rewrote the tracked
 `widgets/contactos/manifest.json` (reverted by hand). Here, on a synthetic catalog and directory:
 
   · a word the directory resolves to a person (an alias he gave her, or every word a whole word of her name) is

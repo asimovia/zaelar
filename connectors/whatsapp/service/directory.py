@@ -129,7 +129,7 @@ def person_of_chat(c: dict) -> dict | None:
     """A one-to-one chat as a person (V2-850): its name, how to reach it, and when they last talked.
 
     A linked device is told almost nothing of the phone's address book (measured 2026-11-04: 4 contacts, against
-    200+ named chats) — the names WhatsApp shows him live on the CHATS. «Pablo Lastra» and «Rakel Karó» existed only
+    200+ named chats) — the names WhatsApp shows him live on the CHATS. «Pablo Lastra» and «Neka Lurra» existed only
     there, so «pregunta a Pablo» could never reach the Pablo he talks to. A group, a feed, or a chat whose only name is
     its own number is not a person here."""
     jid = str(c.get("id") or "").strip()

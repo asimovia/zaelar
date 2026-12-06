@@ -136,7 +136,7 @@ def test_the_send_that_crosses_the_exit_door_carries_the_tasks_playbook(chosen, 
     rec = SimpleNamespace(task_id="k1", uid="", mandate={}, reading=None, playbook_chosen=chosen,
                           done_when={"all": [{"widget": "mensajeria", "field": "last_sent", "expect": "changed"}]})
     out = exit_gate.gate(rec, {"widget_id": "mensajeria", "action": "send_to",
-                               "payload": {"contact": "Rakel Karó", "text": "¿Quedamos el viernes?"}})
+                               "payload": {"contact": "Neka Lurra", "text": "¿Quedamos el viernes?"}})
     assert not out.refused
     assert out.payload["payload"].get("playbook") == stamped
 

@@ -150,12 +150,12 @@ def test_the_name_her_conversation_carried_joins_the_account_to_the_row_of_that_
         {"chatId": "77000000109@lid", "name": "Hugo Self", "kind": "person"},
         {"chatId": "77000000272@lid", "name": "Hugo Self", "kind": "person"},      # his own name, under every chat
         {"chatId": "1203630@g.us", "name": "Trip", "kind": "group"}])
-    rows = [_chat("Odi Karó", "77000000473@lid", "+34600112233"), _chat("Marek Stone", "77000000109@lid")]
+    rows = [_chat("Odi Kalú", "77000000473@lid", "+34600112233"), _chat("Marek Stone", "77000000109@lid")]
     assert sources._names_seen("whatsapp", rows) == 1
     assert rows[0]["knownAs"] == ["Odile Varga Lund"] and "knownAs" not in rows[1], "a name of several accounts is nobody's"
     res = sources._absorb("whatsapp", {"ok": True, "contacts": rows, "groups": []})
     assert res["contacts"]["added"] == 1, "only the stranger is a new row"
-    her = directory.resolve("Odi Caro")
+    her = directory.resolve("Odi Calu")
     assert [c["name"] for c in her] == ["Odile Varga Lund"], "found by the platform's name, by sound"
     assert {ch["platform"] for ch in directory.channels(her[0])} == {"whatsapp", "email"}
 
