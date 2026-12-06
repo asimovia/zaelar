@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 
 from widgets.acceptance import RECEIPT
 
@@ -40,22 +41,27 @@ RECEIPT_SLOT = RECEIPT
 #: The task artefact slot with the door's last check of a draft of this row: its revision and its report. Written by
 #: the engine when it checks; the worker never supplies it. His yes installs THAT revision with THAT report (INI-083 N3).
 CHECKED_SLOT = "widget_checked"
+#: How long a kept check stands: past it the draft is checked again before his yes is spent (his data may have moved).
+CHECKED_KEPT_S = 3600.0
 
 
 def _keep_check(rec, folder: str, rev: str, report: dict) -> dict:
     from nucleo.circuit import ledger
-    kept = {"folder": os.path.realpath(folder), "revision": rev, "report": report}
+    kept = {"folder": os.path.realpath(folder), "revision": rev, "report": report, "at": time.time()}
     ledger.store().artifact_put(str(getattr(rec, "uid", "") or ""), CHECKED_SLOT, kept)
     return kept
 
 
 def _kept_check(rec, folder: str) -> dict:
-    """The door's check of `folder` kept on this row, when it is of the draft AS IT STANDS; else {}."""
+    """The door's check of `folder` kept on this row, when it is of the draft AS IT STANDS and younger than
+    `CHECKED_KEPT_S`; else {}."""
     from nucleo.circuit import ledger
     from widgets import install
     uid = str(getattr(rec, "uid", "") or "")
     got = ledger.store().artifact_get(uid, CHECKED_SLOT) if uid else None
     if not isinstance(got, dict) or got.get("folder") != os.path.realpath(folder):
+        return {}
+    if not time.time() - float(got.get("at") or 0) < CHECKED_KEPT_S:
         return {}
     return dict(got) if got.get("revision") == install.revision(folder) else {}
 

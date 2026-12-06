@@ -7,7 +7,7 @@ refused without a question; a green one that reads his data asks once; his yes (
 that revision with that report without checking again; a draft changed after its check is checked and asked again.
 
 Varied: install straight away and check-then-install; a red and a green draft; a draft edited between the question and
-the yes; a widget that reads nothing of his (no question at all). Disarm: drop the green-check gate in
+the yes; a check past its window; no row at all (it asks); a widget that reads nothing of his (no question at all). Disarm: drop the green-check gate in
 `worker_policy._install_asks` → the question comes before the check (red).
 """
 from __future__ import annotations
@@ -90,3 +90,22 @@ def test_a_widget_that_reads_nothing_of_his_installs_without_a_question(task, as
     folder = _act(task, verb="draft", id=WID)["result"]["folder"]
     _fill(folder, [_COUNTS])
     assert _act(task, verb="install", folder=folder)["ok"] is True and asks["asked"] == [] and asks["checks"] == 1
+
+
+def test_a_kept_check_past_its_window_is_checked_and_asked_again(task, asks, monkeypatch):
+    """M1: a check stands `CHECKED_KEPT_S`; past it his data may have moved, so his yes is not spent on it."""
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    assert _act(task, verb="install", folder=folder)["status"] == "pending"
+    import time as _time
+    later = _time.time() + worker_api_widget.CHECKED_KEPT_S + 1
+    monkeypatch.setattr(worker_api_widget.time, "time", lambda: later)
+    again = _yes(task, verb="install", folder=folder)
+    assert again["status"] == "pending" and asks["checks"] == 2 and len(asks["asked"]) == 2, again
+    assert paths.dir_for(WID) is None
+
+
+def test_with_no_row_to_read_a_check_from_the_install_asks(task, asks):
+    """M2: no row, no kept check — the policy asks rather than letting the install through unasked."""
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    assert worker_policy._install_asks({"verb": "install", "folder": folder}, None)["reads"] == ["contacts.read"]

@@ -206,12 +206,12 @@ def _install_asks(payload: dict, rec=None) -> dict:
     """What installing this draft must ask him first (`widgets/access.asks`): {} for a draft, a check, an install
     that reads nothing of his the installed widget did not already — and for a draft the door has not yet checked
     green as it stands (INI-083 N3: his yes is spent only on what the door would install; the install itself checks
-    it first, and asks then)."""
+    it first, and asks then). With no row to read a check from, it asks (fails closed)."""
     p = payload or {}
     if str(p.get("verb") or "") != "install" or not p.get("folder"):
         return {}
     from nucleo.cli import worker_api_widget
-    if rec is None or not worker_api_widget.checked_green(rec, str(p["folder"])):
+    if rec is not None and not worker_api_widget.checked_green(rec, str(p["folder"])):
         return {}
     from widgets import access
     return access.asks(str(p["folder"]))

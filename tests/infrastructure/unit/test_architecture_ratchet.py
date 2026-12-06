@@ -2344,6 +2344,7 @@ _TOTAL_MAX += 17   # INI-083 D6 F1/F2: what is installed never goes down (`accep
 _PACKAGE_CEILINGS["nucleo/cli"] += 54
 _PACKAGE_CEILINGS["nucleo/circuit"] += 15   # +5 H1: the slot is cleared where every row ends (`ledger.forget_session`)
 _TOTAL_MAX += 276   # measured
+_TOTAL_MAX += 46   # measured — INI-083 N3: his yes installs the revision the door checked, kept on the row with its age (M1) and asked with no row (M2), over N1's owner keys (`contactos/keys.py`) and its A2 line
 # INI-084 step 1, PR-A — a piece's records reach memory by DECLARING them (`collections.<c>.record`), one sync
 # (`nucleo/memory_agent/records.py`, run on the store's save, drained at start and by REM) and a registry of entry kinds
 # in memory (`memory/record_kinds.py`: no vector, its own lane, out of his recall and the viewer) that replaces the
