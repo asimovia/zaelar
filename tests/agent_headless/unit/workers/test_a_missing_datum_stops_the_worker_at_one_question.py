@@ -23,7 +23,7 @@ from nucleo.workers.session import SessionRecord
 @pytest.fixture
 def rec(monkeypatch):
     r = SessionRecord(task_id="7", goal="x")
-    monkeypatch.setattr(worker_api, "classify_act", lambda a, p: worker_api.ALLOW)
+    monkeypatch.setattr(worker_api, "classify_act", lambda a, p, rec=None: worker_api.ALLOW)
     monkeypatch.setattr(worker_api, "_register_ask", lambda rec, q, **k: "corr-1")
     from nucleo.workers import exit_gate
     monkeypatch.setattr(exit_gate, "leave", lambda rec, action, payload: None)

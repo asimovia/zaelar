@@ -1,0 +1,92 @@
+"""INI-083 N3: his yes to an install is spent only on a draft the door has checked green, and installs THAT revision.
+
+Pass 2 of the navigation fire test: the consent was asked BEFORE the door's check; the check then failed (60 s), the
+consent was asked again, three times, and nothing was installed. Now the engine checks first and keeps the report on
+the row with the revision checked (`worker_api_widget.CHECKED_SLOT`; the worker never supplies it). A red draft is
+refused without a question; a green one that reads his data asks once; his yes (the retained act, run again) installs
+that revision with that report without checking again; a draft changed after its check is checked and asked again.
+
+Varied: install straight away and check-then-install; a red and a green draft; a draft edited between the question and
+the yes; a widget that reads nothing of his (no question at all). Disarm: drop the green-check gate in
+`worker_policy._install_asks` → the question comes before the check (red).
+"""
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from nucleo.cli import worker_api_widget, worker_policy
+from widgets import access, check, paths
+from tests.browser.unit.widgets.test_a_draft_becomes_a_widget_only_through_the_install_door import (  # noqa: F401
+    _COUNTS, WID, _fill, task)
+
+
+@pytest.fixture
+def asks(task, monkeypatch):
+    """A draft that reads his contacts: installing it asks him. Questions and checks are counted."""
+    seen = {"asked": [], "checks": 0}
+    monkeypatch.setattr(access, "asks", lambda folder: {"widget": WID, "reads": ["contacts.read"], "hosts": []})
+    real = check.run
+
+    def counted(*a, **k):
+        seen["checks"] += 1
+        return real(*a, **k)
+    monkeypatch.setattr(check, "run", counted)
+    monkeypatch.setattr("nucleo.request.consent_ask.ask_consent",
+                        lambda q_, action, payload, question, rec=None: seen["asked"].append(payload) or ("row", "c1"))
+    return seen
+
+
+def _act(rec, **payload) -> dict:
+    """One worker act as `_one_act` runs it: the policy (with its row), then the act or the question."""
+    if worker_policy.classify_act("widget_build", payload, rec) == worker_policy.CONFIRM:
+        return {"status": "pending", "by": "policy"}
+    return asyncio.run(worker_api_widget.run(rec, payload))
+
+
+def _yes(rec, **payload) -> dict:
+    """His yes runs the retained act: the act itself, no policy (`worker_api_retained._run_retained`)."""
+    return asyncio.run(worker_api_widget.run(rec, payload))
+
+
+def test_a_red_draft_is_refused_and_he_is_never_asked(task, asks):
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [dict(_COUNTS, check={**_COUNTS["check"], "is": "5"})])
+    for _ in range(2):
+        res = _act(task, verb="install", folder=folder)
+        assert res["ok"] is False and "nothing was installed" in res["error"], res
+    assert asks["asked"] == [] and paths.dir_for(WID) is None
+
+
+@pytest.mark.parametrize("first", ["install", "check"])
+def test_a_green_draft_asks_once_and_his_yes_installs_that_revision_unchecked(task, asks, first):
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    got = _act(task, verb=first, folder=folder)
+    if first == "check":
+        assert got["ok"] is True and asks["asked"] == []
+        got = _act(task, verb="install", folder=folder)
+        assert got == {"status": "pending", "by": "policy"}, got           # asked by the policy, on the kept green
+    else:
+        assert got["status"] == "pending" and len(asks["asked"]) == 1          # checked, THEN asked
+    assert asks["checks"] == 1 and paths.dir_for(WID) is None
+    done = _yes(task, verb="install", folder=folder)
+    assert done["ok"] is True and paths.dir_for(WID) and asks["checks"] == 1, done   # not checked again
+
+
+def test_a_draft_changed_after_its_check_is_checked_and_asked_again(task, asks):
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    assert _act(task, verb="install", folder=folder)["status"] == "pending"
+    _fill(folder, [_COUNTS], title="Door zz edited")                       # edited between the question and his yes
+    again = _yes(task, verb="install", folder=folder)
+    assert again["status"] == "pending" and len(asks["asked"]) == 2 and asks["checks"] == 2, again
+    assert paths.dir_for(WID) is None
+
+
+def test_a_widget_that_reads_nothing_of_his_installs_without_a_question(task, asks, monkeypatch):
+    monkeypatch.setattr(access, "asks", lambda folder: {})
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    assert _act(task, verb="install", folder=folder)["ok"] is True and asks["asked"] == [] and asks["checks"] == 1

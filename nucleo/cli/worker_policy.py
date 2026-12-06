@@ -89,7 +89,7 @@ def operator_only(payload: dict) -> bool:
         return False
 
 
-def classify_act(action: str, payload: dict) -> str:
+def classify_act(action: str, payload: dict, rec=None) -> str:
     a = (action or "").strip()
     if a == "ask_user":
         return ALLOW
@@ -118,7 +118,7 @@ def classify_act(action: str, payload: dict) -> str:
     if a in ("read_widget", "show_widget", "close_widget", "state", "card"):   # state/card: declarations, no data
         return ALLOW
     if a == "widget_build":            # a draft, its check, its install — which asks him when it would read his data
-        return CONFIRM if _install_asks(payload) else ALLOW
+        return CONFIRM if _install_asks(payload, rec) else ALLOW
     if a == "widget_data":
         # THE GENERIC DATA DOOR IS OPEN TO THE WORKER IT WAS BUILT FOR (V2-710 T0.2). `widgets/rows.py`
         # (V2-707 F1) was born from a sentence about the Brain Worker — «puede perfectamente ver la
@@ -202,22 +202,27 @@ def classify_act(action: str, payload: dict) -> str:
     return DENY                # unknown → deny (fail-safe)
 
 
-def _install_asks(payload: dict) -> dict:
-    """What installing this draft must ask him first (`widgets/access.asks`): {} for a draft, a check, or an install
-    that reads nothing of his the installed widget did not already."""
+def _install_asks(payload: dict, rec=None) -> dict:
+    """What installing this draft must ask him first (`widgets/access.asks`): {} for a draft, a check, an install
+    that reads nothing of his the installed widget did not already — and for a draft the door has not yet checked
+    green as it stands (INI-083 N3: his yes is spent only on what the door would install; the install itself checks
+    it first, and asks then)."""
     p = payload or {}
     if str(p.get("verb") or "") != "install" or not p.get("folder"):
+        return {}
+    from nucleo.cli import worker_api_widget
+    if rec is None or not worker_api_widget.checked_green(rec, str(p["folder"])):
         return {}
     from widgets import access
     return access.asks(str(p["folder"]))
 
 
-def _confirm_question(action: str, payload: dict) -> str:
+def _confirm_question(action: str, payload: dict, rec=None) -> str:
     """The question put to him, in HIS language (the table in `i18n/langs.py`, never a literal here)."""
     from i18n import langs as _lg
     sp = _lg.current_language()
     if action == "widget_build":
-        ask = _install_asks(payload)
+        ask = _install_asks(payload, rec)
         what = _lg.words("widget_uses.and").join(_lg.words(f"widget_uses.{u.split('.')[0]}") for u in ask.get("reads", []))
         calls = _lg.words("widget_uses.calls").format(hosts=", ".join(ask["hosts"])) if ask.get("hosts") else ""
         return sp.worker_confirm_widget_uses.format(widget=ask.get("widget", ""), what=what, calls=calls)

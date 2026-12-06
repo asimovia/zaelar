@@ -141,14 +141,18 @@ def test_an_install_that_would_read_his_data_asks_him_first(catalog, tmp_path, m
     monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
     draft = _widget(tmp_path / "task" / "widget", ["contacts.read", "net:api.example.org"])
     install = {"verb": "install", "folder": draft}
-    assert worker_policy.classify_act("widget_build", install) == worker_policy.CONFIRM
-    question = worker_policy._confirm_question("widget_build", install)
+    from nucleo.cli import worker_api_widget
+    row = object()
+    assert worker_policy.classify_act("widget_build", install, row) == worker_policy.ALLOW, "not checked yet: the act checks first (N3)"
+    monkeypatch.setattr(worker_api_widget, "checked_green", lambda rec, folder: rec is row)   # the door checked it green
+    assert worker_policy.classify_act("widget_build", install, row) == worker_policy.CONFIRM
+    question = worker_policy._confirm_question("widget_build", install, row)
     assert WID in question and said in question and "api.example.org" in question
-    assert worker_policy.classify_act("widget_build", {"verb": "check", "folder": draft}) == worker_policy.ALLOW
+    assert worker_policy.classify_act("widget_build", {"verb": "check", "folder": draft}, row) == worker_policy.ALLOW
     _widget(catalog, ["contacts.read"])                    # installed and already reading them: not asked again
-    assert worker_policy.classify_act("widget_build", install) == worker_policy.ALLOW
+    assert worker_policy.classify_act("widget_build", install, row) == worker_policy.ALLOW
     plain = _widget(tmp_path / "other" / "widget", ["net:api.example.org"])
-    assert worker_policy.classify_act("widget_build", {"verb": "install", "folder": plain}) == worker_policy.ALLOW
+    assert worker_policy.classify_act("widget_build", {"verb": "install", "folder": plain}, row) == worker_policy.ALLOW
 
 
 def test_what_a_shipped_widget_declares_grants_only_from_its_folder(tmp_path, monkeypatch):

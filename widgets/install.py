@@ -93,7 +93,7 @@ def _criteria(report: dict) -> list[dict]:
     return next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
 
 
-def _refusal(report: dict) -> str:
+def refusal(report: dict) -> str:
     """Why a checked draft may not be installed, or "": a level before its criteria failed, or its first slice is not
     green — every criterion of slice 1 met, none unchecked (INI-083 D6). Later slices that are not green yet install
     as not met: the cut is the slices green together with every earlier one."""
@@ -233,8 +233,10 @@ def _tell_the_screens(wid: str) -> None:
         __import__("loguru").logger.debug(f"install: the screens were not told about {wid} ({e!r})")
 
 
-def install(folder: str, shots: str = "") -> dict:
-    """Install the draft in `folder` as the widget its folder names. Refused with the reason, or done at once."""
+def install(folder: str, shots: str = "", checked: dict | None = None, checked_rev: str = "") -> dict:
+    """Install the draft in `folder` as the widget its folder names. Refused with the reason, or done at once. With
+    `checked` (the door's own report of revision `checked_rev`, kept by the engine) the draft is not checked again:
+    it is installed only while it is still that revision."""
     folder = os.path.abspath(folder)
     wid = os.path.basename(folder)
     if wid != generator_folders.safe_id(wid) or wid in generator_folders._RESERVED:
@@ -245,8 +247,10 @@ def install(folder: str, shots: str = "") -> dict:
     if his:
         return {"ok": False, "error": his}
     with _lock:
-        report = check.run(folder, shots=shots)
-        why = _refusal(report)
+        if checked is not None and revision(folder) != checked_rev:
+            return {"ok": False, "error": "the draft changed since the door checked it — nothing was installed: check it again"}
+        report = checked if checked is not None else check.run(folder, shots=shots)
+        why = refusal(report)
         if why:
             return {"ok": False, "error": why, "report": check.lines(report)}
         current = paths.dir_for(wid)

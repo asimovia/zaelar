@@ -101,7 +101,7 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     payload, _bad_time = later.lift(action, payload)
     if _bad_time:
         return _bad_time
-    pol = classify_act(action, payload)
+    pol = classify_act(action, payload, rec)
     if pol == DENY:
         return {"ok": False, "denied": True, "error": deny_reason(action, payload)}
 
@@ -167,7 +167,7 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
         if not _q_exit and (_un := exit_gate.unnamed_call(action, payload)):   # it cannot name what it acts on: «which?»
             return {"ok": False, "error": _un["refused"], **_un["asks"]}
-        q = _q_exit or _confirm_question(action, payload)
+        q = _q_exit or _confirm_question(action, payload, rec)
         from nucleo.request import consent_ask       # the one consent entry: its two answers DECLARED (C13, V2-950 P1)
         _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec)
         return {"ok": True, "status": "pending", "corr_id": corr}

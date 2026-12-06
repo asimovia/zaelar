@@ -1932,6 +1932,8 @@ DOMAINS: list[dict] = [
             # INI-083 N5: each acceptance criterion has its own time; past the total, what was measured stands.
             "tests/browser/unit/widgets/test_one_criterion_has_its_own_time.py",
             "tests/browser/unit/widgets/test_his_data_is_read_never_copied.py",
+            # INI-083 N3: the door checks before he is asked; his yes installs the revision checked, unchecked again.
+            "tests/browser/unit/widgets/test_his_yes_installs_the_draft_the_door_checked.py",
             # `widgets/hooks.py`: ONE door to a widget's python — any hook by name, the reader declares its wait
             # and what NONE means; nothing else imports `widgets.<id>` by a computed name (INI-083 B step 1a).
             "tests/browser/unit/widgets/test_a_hook_is_asked_by_name_through_one_door.py",

@@ -212,8 +212,7 @@ class LangSpec:
     answer_already_given: str = ""
     #: V2-931 — a send's ONE confirmation, asked by the exit door when the worker has it ready ({who}: his contact).
     send_ready_confirm: str = ""
-    asked_again_unconfirmed: str = ""
-    consent_yes_ack: str = ""   # INI-042 H2: his yes taken by the host before the model — a fixed ack, never his words echoed   # V2-950 E1: an approved act cut while it ran is asked again, saying so
+    asked_again_unconfirmed: str = ""   # V2-950 E1: an approved act cut while it ran is asked again, saying so
     media_look_now: str = ""    # INI-042 H5: after an urgent message said over what sounds, the yes/no it asks (yes = it stays paused)
     later_parked: str = ""      # a task kept for later says what and when ({what}, {when})
     later_needs_you: str = ""   # a scheduled task that did not run: what, when, why, and his yes runs it ({what}, {when}, {why})

@@ -1829,7 +1829,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 2    # 2026-11-28 (V2-955 «Programar», 
 _PACKAGE_CEILINGS["voice"] += 13    # 2026-11-30 (a language other than es/en had an empty Inworld voice picker): the Inworld catalog covers every language Inworld ships, not only es/en — the rows are data in `inworld_voices.json`, these lines only load them
 # 2026-12-01 (INI-042 H2, parts 1 and 3): a refused answer never says its question twice in one turn
 # (`asked_last.told_since_he_began`); a row following its receipt answers `already_approved`; the host acknowledges his
-# yes to a held act with a fixed line (`consent_yes_ack`), never a cover picked by its likeness to his «yes»
+# yes to a held act with the act under way (`acted_running`; once `consent_yes_ack`), never a cover picked by its likeness to his «yes»
 _PACKAGE_CEILINGS["nucleo/circuit"] += 9
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 6
 _TOTAL_MAX += 14

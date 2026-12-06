@@ -95,7 +95,7 @@ def test_a_yes_that_started_the_errand_is_said_as_under_way(monkeypatch):
     monkeypatch.setattr(asker, "artefact", lambda key: {"ask_id": "q1", "decision": "yes", "result": {"ok": True, "row": key}})
     assert acts_widget.ran("row-1", asked, "yes") == {"answered": "yes", "done": "started", "errand": True}
     src = inspect.getsource(routing.answered)
-    assert '.get("errand")' in src and "consent_yes_ack" in src
+    assert '.get("errand")' in src and "started" in src
 
 
 def test_disarmed_without_the_door_it_starts_and_the_question_comes_late(launched, monkeypatch):

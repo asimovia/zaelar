@@ -37,6 +37,36 @@ def _draft_folder(rec, raw: str) -> tuple[str, str]:
 RECEIPT_SLOT = RECEIPT
 
 
+#: The task artefact slot with the door's last check of a draft of this row: its revision and its report. Written by
+#: the engine when it checks; the worker never supplies it. His yes installs THAT revision with THAT report (INI-083 N3).
+CHECKED_SLOT = "widget_checked"
+
+
+def _keep_check(rec, folder: str, rev: str, report: dict) -> dict:
+    from nucleo.circuit import ledger
+    kept = {"folder": os.path.realpath(folder), "revision": rev, "report": report}
+    ledger.store().artifact_put(str(getattr(rec, "uid", "") or ""), CHECKED_SLOT, kept)
+    return kept
+
+
+def _kept_check(rec, folder: str) -> dict:
+    """The door's check of `folder` kept on this row, when it is of the draft AS IT STANDS; else {}."""
+    from nucleo.circuit import ledger
+    from widgets import install
+    uid = str(getattr(rec, "uid", "") or "")
+    got = ledger.store().artifact_get(uid, CHECKED_SLOT) if uid else None
+    if not isinstance(got, dict) or got.get("folder") != os.path.realpath(folder):
+        return {}
+    return dict(got) if got.get("revision") == install.revision(folder) else {}
+
+
+def checked_green(rec, folder: str) -> bool:
+    """Has the door checked this draft, as it stands, and would install it? Only then is he asked (`worker_policy`)."""
+    from widgets import install
+    kept = _kept_check(rec, folder)
+    return bool(kept) and not install.refusal(kept["report"])
+
+
 def installed_by(uid: str) -> dict:
     """The install door's receipt on row `uid`, or {}: the cut of the widget this task left installed."""
     try:
@@ -89,11 +119,23 @@ async def run(rec, payload: dict) -> dict:
     if why:
         return {"ok": False, "error": why}
     shots = os.path.join(os.path.dirname(os.path.dirname(folder)), "check")     # the task's folder: its evidence
+    kept, fresh = _kept_check(rec, folder), False
+    if verb == "check" or not kept:              # the engine checks and keeps it on the row, with the revision checked
+        rev = install.revision(folder)
+        kept, fresh = _keep_check(rec, folder, rev, await asyncio.to_thread(check.run, folder, None, shots)), True
     if verb == "check":
-        report = await asyncio.to_thread(check.run, folder, None, shots)
-        said = "\n".join(check.lines(report))
-        return {"ok": True, "result": {"report": said, "shots": shots}} if report["ok"] else {"ok": False, "error": said}
-    res = await asyncio.to_thread(install.install, folder, shots)    # the door holds every install to his data
+        said = "\n".join(check.lines(kept["report"]))
+        return {"ok": True, "result": {"report": said, "shots": shots}} if kept["report"]["ok"] else {"ok": False, "error": said}
+    if (why := install.refusal(kept["report"])):        # what the door would refuse is never put to him
+        return {"ok": False, "error": "\n".join([why, *check.lines(kept["report"])])}
+    from widgets import access
+    if fresh and access.asks(folder):            # checked green just now: NOW he is asked, for this revision
+        from nucleo.cli.worker_policy import _confirm_question
+        from nucleo.request import consent_ask
+        _row, corr = consent_ask.ask_consent("", "widget_build", payload, _confirm_question("widget_build", payload, rec),
+                                             rec=rec)
+        return {"ok": True, "status": "pending", "corr_id": corr}
+    res = await asyncio.to_thread(install.install, folder, shots, kept["report"], kept["revision"])
     if not res.get("ok"):
         return {"ok": False, "error": "\n".join([res["error"], *res.get("report", [])])}
     import time
