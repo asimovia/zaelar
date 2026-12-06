@@ -1,5 +1,8 @@
 """nucleo/workers/handed.py — the values of HIS data the engine handed a worker session, kept on its task row.
 
+Kept only for a session whose playbook declares it (`playbook.KEEPS_HANDED`), and only while its row is live: the
+ledger clears the slot when the row closes. Nothing exports it: no observability reader opens task artefacts.
+
 A worker reads his memory (`cli.mem recall`) and the widgets that hold his data (`read_widget`, `rows list` of the
 ones that `offer` a read: contacts, agenda, messages) to do its task. When the task builds a widget, what it read must
 reach the widget through a declared read (`uses`), never as a copy in its files: the install door compares the draft
@@ -14,10 +17,13 @@ from __future__ import annotations
 
 from loguru import logger
 
+from nucleo.circuit import ledger as _ledger
+
 SLOT = "handed"
 MEMORY = "memory"
 MIN_CHARS = 4
 CAP = 400           # values kept per row: the newest are dropped past it, and the row says it was cut
+_ledger.forget_at_close(SLOT)
 
 
 def strings(answer, keys: set[str]) -> list[str]:
@@ -56,6 +62,13 @@ def note_widget(rec, wid: str, answer) -> None:
         note(rec, wid, answer, keys)
 
 
+def _keeps(uid: str) -> bool:
+    """Does row `uid` follow a playbook that keeps what it was handed?"""
+    from nucleo.circuit import ledger
+    from nucleo.workers.prompts import playbook
+    return str((ledger.store().task_get(uid) or {}).get("playbook") or "") in playbook.KEEPS_HANDED
+
+
 def note(rec, source: str, answer, keys: set[str]) -> None:
     """This session was handed `answer` from `source` (`memory`, or the widget it read); `keys` name his records."""
     uid = str(getattr(rec, "uid", "") or "")
@@ -64,6 +77,8 @@ def note(rec, source: str, answer, keys: set[str]) -> None:
         return
     try:
         from nucleo.circuit import ledger
+        if not _keeps(uid):
+            return
         kept = of(uid)
         by = kept.setdefault("by", {})
         room = CAP - sum(len(v) for v in by.values())
