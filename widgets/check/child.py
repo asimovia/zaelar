@@ -150,14 +150,18 @@ def _criterion(mod, wid: str, check: dict) -> dict:
             "evidence": f"{check['field']} = {json.dumps(now, default=str)[:160]}", **ran}
 
 
-class _OutOfTime(Exception):
-    pass
+class _OutOfTime(BaseException):
+    """A BaseException: a widget's own `except Exception` around a slow call never turns its timeout into «unmet»."""
 
 
 def _bounded(fn, seconds: int):
     """`fn()` within `seconds` of this process's time, or `_OutOfTime` (INI-083 N5: one slow live source never
-    takes the other criteria with it)."""
+    takes the other criteria with it). Where there is no alarm (no `SIGALRM`, or not the main thread) it runs
+    unbounded and the parent's total ceiling (`budgets.ACCEPT_SECONDS`) still holds."""
     import signal
+    import threading
+    if not hasattr(signal, "SIGALRM") or threading.current_thread() is not threading.main_thread():
+        return fn()
 
     def out(*_a):
         raise _OutOfTime()

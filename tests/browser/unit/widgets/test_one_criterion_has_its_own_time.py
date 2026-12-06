@@ -74,3 +74,27 @@ def test_past_the_total_what_was_measured_stands_and_the_rest_is_named(tmp_path,
     by = {r["criterion"]: r for r in rows}
     assert by["fast answers"]["status"] == acceptance.MET, by
     assert by["slow answers"]["status"] == acceptance.UNCHECKED and "total of 6 s" in by["slow answers"]["evidence"], by
+
+
+def test_a_widget_that_catches_exception_cannot_turn_its_timeout_into_unmet(tmp_path, monkeypatch):
+    """A generated action wraps its slow call in `except Exception`: the timeout still ends the criterion unchecked
+    (`_OutOfTime` is a BaseException), never «unmet»."""
+    monkeypatch.setattr(budgets, "CRITERION_SECONDS", 1)
+    monkeypatch.setattr("widgets.paths.dir_for", lambda wid: str(tmp_path))
+    open(tmp_path / "data.py", "w").close()
+    monkeypatch.setattr(acceptance, "read", lambda folder: [{"criterion": "c0", "check": {"action": "a0"}}])
+
+    def swallowing(mod, wid, check):
+        try:
+            time.sleep(5)
+        except Exception:  # noqa: BLE001 — the widget's own catch-all
+            return {"status": "unmet", "evidence": "the source failed"}
+        return {"status": "met", "evidence": "ok"}
+    monkeypatch.setattr(child, "_criterion", swallowing)
+    assert child.criteria(WID)["criteria"]["0"]["status"] == "unchecked"
+
+
+def test_with_no_alarm_a_criterion_runs_unbounded_and_the_total_still_holds(monkeypatch):
+    import signal
+    monkeypatch.delattr(signal, "SIGALRM")
+    assert child._bounded(lambda: "ran", 1) == "ran"
