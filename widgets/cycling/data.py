@@ -158,10 +158,10 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
     segs = {s["id"]: s for s in BK.segments_for(db, kind)}
     act = G.active(cur)
     sel = g.get("selected")
-    ghost_data = G.segment_ghost(db, sel, kind) if sel else None
+    ghost_data = G.aside("rivals", lambda: G.segment_ghost(db, sel, kind)) if sel else None
     approach = g.get("approach")
     if approach and not ghost_data:
-        ghost_data = G.segment_ghost(db, approach["id"], kind)   # preloaded so the map has it ready, as the source did
+        ghost_data = G.aside("approach", lambda: G.segment_ghost(db, approach["id"], kind))   # preloaded so the map has it ready, as the source did
     nearby = []
     for n in g.get("nearby") or []:
         s = segs.get(n["id"])
@@ -253,7 +253,7 @@ def ride_detail(db: dict, s: dict) -> dict:
 def segment_detail(db: dict, seg: dict) -> dict:
     atts = [dict(a, kind=BK.session_kind(db, a.get("session_id"))) for a in SG.list_segment_attempts(db, seg["id"])]
     top3 = sorted((a for a in atts if a.get("time_sec") is not None), key=lambda a: a["time_sec"])[:3]
-    g = G.segment_ghost(db, seg["id"]) or {}
+    g = G.aside("segment page", lambda: G.segment_ghost(db, seg["id"])) or {}
     pr_speed = (E.jround((seg["distance_m"] / 1000) / (seg["pr_time_sec"] / 3600), 1)
                 if seg.get("pr_time_sec") and seg.get("distance_m") else None)
     return {"segment": {k: seg.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "pr_session_id", "pr_at",

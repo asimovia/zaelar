@@ -13,10 +13,26 @@ time (`rivals`), so every screen and the voice see the same race.
 """
 from __future__ import annotations
 
+import logging
+
 from . import bikes as BK
 from . import engine as E
 from . import segments as SG
 from . import tracks as T
+
+log = logging.getLogger("widgets.cycling")
+
+
+def aside(what: str, fn, default=None):
+    """Run a step of the ghost BESIDE the recording. The ghost is an accessory: the ride's samples, its distance and
+    its track are kept whatever happens here, so a ghost step that breaks says so and yields `default` (no rivals,
+    no path) instead of taking the batch or the card down with it."""
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001 — any failure of the accessory; the recording goes on
+        log.warning(f"cycling: ghost step '{what}' failed, the ride goes on without it: {e!r}")
+        return default
+
 
 ENTER_M = 35
 EXIT_M = 35
@@ -177,7 +193,8 @@ def segment_ghost(db: dict, seg_id, kind: str | None = None) -> dict | None:
     hit = _GHOST_CACHE.get((seg_id, kind))
     if hit and hit[0] == key:
         return hit[1]
-    pr = atts[0] if kind else next((a for a in atts if a.get("is_pr")), atts[0] if atts else None)
+    fastest = atts[0] if atts else None                 # no attempt to race (of this kind, or at all) is a normal state
+    pr = fastest if kind else next((a for a in atts if a.get("is_pr")), fastest)
     rows = []
     for a in atts:
         s = SG.get_session(db, a["session_id"]) or {}
