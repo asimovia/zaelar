@@ -2484,3 +2484,7 @@ _TOTAL_MAX += 34   # measured
 # `widgets/host.py` now count against main's tightened `widgets` ceiling, which had no slack left; measured.
 _PACKAGE_CEILINGS["widgets"] += 18
 _TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main 8c8abc362 (its slack is gone)
+
+# INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
+# (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
+_TOTAL_MAX += 5   # measured
