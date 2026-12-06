@@ -14,6 +14,10 @@ cannot reward what memory did not show. Verdicts:
   wrong   — it answers with something that was never true, or about another person or thing;
   absent  — nothing shown answers it.
 
+Two readings are fixed in its instruction, so the verdict does not depend on the judge's mood: a line read from a piece
+(the reading WITH the pieces beside memory) is evidence like any memory line, and a kinship or role word is not a
+person's name unless a shown line links the two.
+
 A verdict is cached by (question, expected, shown text): a moment whose reader shows the same text costs
 no second call. Same seat as the memory judge (`tests/memory/judge`): the `rem` task of the memory processor.
 """
@@ -31,6 +35,10 @@ _SYSTEM = (
     "- stale: the memory answers with something that was true before and has since changed.\n"
     "- wrong: the memory answers with something never true, or about a different person or thing.\n"
     "- absent: nothing in the memory answers the question.\n"
+    "The memory shown may include lines read from the assistant's own widgets (an agenda entry, a contact card, a "
+    "message it sent): each such line is evidence like any memory line.\n"
+    "A kinship or role word (a sister-in-law, the neighbour, a boss) is not a person's name: it answers a question "
+    "about a named person only when a shown line links that word to that person.\n"
     "Judge only what the memory shows, not what you know. Reply with JSON only."
 )
 _SCHEMA = '{"verdict": "correct|stale|wrong|absent", "why": "one sentence", "quote": "the line used"}'

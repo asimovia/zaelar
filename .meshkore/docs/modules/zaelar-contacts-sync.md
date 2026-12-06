@@ -251,7 +251,9 @@ never a match. Readers:
 **In his memory** (INI-084 PR-A): the card declares `contacts` its `record` (kind `contact`, hook `record.py`, hidden
 rows out); the engine's one sync (`nucleo/memory_agent/records.py`) keeps one entry per person, slot `contact:<id>`,
 in the lane `record:contact`, without a vector — the same rows as before, nothing rewritten. The card's save only marks
-it pending (a `last_seen` bump pays nothing); the first read of the lane writes it, as do REM and the engine's start.
+it pending (a `last_seen` bump pays nothing); the first read of the lane writes it — directly, never through the
+write queue, so that read finds it — as do REM and the engine's start. The marks are per process: a worker's CLI
+reads the entries as the engine last left them.
 A book that cannot be read invalidates nothing: «unread» is not «emptied» (`widgets/rows.held`).
 
 **Which of the people who carry it** (2026-11-21, `directory.nearest`): the CLOSEST level any full match is on
