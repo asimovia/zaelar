@@ -36,6 +36,7 @@ A folder in `widgets/_user/` SHADOWS the built-in with the same id. Before diagn
 | `background` | a cycle `tick()` off the hot path | `widgets/AGENTS.md` §Background |
 | `size`, `min`, `fullscreen`, `live_title` | the desk card's footprint; `live_title` lets `data.title` become the card header on desk AND phone | `frontend/app/widgets/desktop.js`, `frontend/mobile/app/shell/Deck.js` |
 | `collections`, `uses` (`connector:<family>`), `security` | rows the brain can address; the connector shelf; the sandbox level | `widgets/AGENTS.md` |
+| `collections.<c>.his` | in a widget that `offers` his data: the fields that identify a record of his (`name`, `address`, `phones.value`). The install door refuses a draft carrying one of their values (two words or more, or a phone or email), and the check hands sentinel rows with them | `widgets/access.py` (`his_values`), `widgets/install.py` (`copied`) |
 
 ## 3. Voice, storage, language
 

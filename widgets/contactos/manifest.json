@@ -374,6 +374,7 @@
   },
   "collections": {
     "contacts": {
+      "his": ["name", "aliases", "address", "phone", "email", "phones.value", "emails.value"],
       "id": "contactId",
       "record": {"kind": "contact", "by": "record", "hidden": "hidden"},
       "label": "name",

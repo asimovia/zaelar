@@ -11,7 +11,11 @@ A worker builds in a draft (`<its task's folder>/widget/<id>/`) and nothing it w
      draft installed twice replaces its own first cut, never the copy it keeps), stages the new folder beside the catalog
      and switches it in with one rename — a shipped widget is never edited in place: the new folder lands in the
      generated root and shadows it;
-  4. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
+  4. it refuses a draft whose files carry a value of HIS records (`access.his_values`, the fields each holder's
+     collection declares as his) as a whole word: his data reaches a widget by a declared read, never as a copy
+     (INI-083 N1, at the door so every path that installs is held to it). The refusal names the file and line and the
+     holder, never the value; a scan cut by its budget is said in the receipt;
+  5. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
      installed, and answers what was installed and what this machine could not check.
 """
 from __future__ import annotations
@@ -19,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import threading
 import time
@@ -95,6 +100,46 @@ def _refusal(report: dict) -> str:
     return ""
 
 
+def _draft_texts(folder: str):
+    """(file, its text, decoded) for every text file of the draft; a JSON file also as the strings it decodes to (an
+    escaped «ñ» is still his name), with `decoded` set: its lines are not the file's."""
+    for base, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
+        for name in files:
+            with open(os.path.join(base, name), encoding="utf-8", errors="ignore") as fh:
+                text = fh.read()                          # an image reads as noise: it carries no value of his
+            rel = os.path.relpath(os.path.join(base, name), folder)
+            yield rel, text, False
+            if name.endswith(".json"):
+                try:
+                    yield rel, json.dumps(json.loads(text), ensure_ascii=False), True
+                except ValueError as e:                   # a JSON that does not parse is level 0's to say
+                    __import__("loguru").logger.debug(f"install: {name} is not JSON ({e})")
+
+
+def copied(folder: str) -> tuple[str, bool]:
+    """(why the draft carries his data instead of reading it, the scan was cut). One pass over his values, outside the
+    install lock; the value itself is never said nor logged."""
+    from widgets import access
+    vals, cut = access.his_values()
+    of = {v: holder for holder, vs in vals.items() for v in vs}
+    if not of:
+        return "", cut
+    word = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(v) for v in sorted(of, key=len, reverse=True)) + r")(?!\w)")
+    for rel, text, decoded in _draft_texts(folder):
+        m = word.search(text)
+        if m:
+            where = rel if decoded else f"{rel}:{text.count(chr(10), 0, m.start()) + 1}"
+            return (f"{where} carries a value of his {of[m.group(0)]}: a widget shows his data by reading it (declared "
+                    "in `uses`, read with `access.of(...)`), never as a copy in its files — nothing was installed"), cut
+    return "", cut
+
+
+def access_budget() -> float:
+    from widgets import access
+    return access.SCAN_BUDGET_S
+
+
 def _stage(src: str, wid: str, report: dict, shipped: bool) -> str:
     """The folder exactly as it will be installed, built beside the catalog: the draft's files, its criteria as
     checked, its recorded shape, and a manifest that says whose it is."""
@@ -166,6 +211,9 @@ def install(folder: str, shots: str = "") -> dict:
         return {"ok": False, "error": f"«{wid}» cannot be a widget's id: name the draft's folder after the widget"}
     if not os.path.isdir(folder):
         return {"ok": False, "error": f"no draft at {folder}"}
+    his, cut = copied(folder)
+    if his:
+        return {"ok": False, "error": his}
     with _lock:
         report = check.run(folder, shots=shots)
         why = _refusal(report)
@@ -195,4 +243,6 @@ def install(folder: str, shots: str = "") -> dict:
             "slices_installed": f"{acceptance.installable(criteria)}/{slices}",
             "unchecked": report["unchecked"], "report": check.lines(report),
             **({"note": "the widget it replaced named no criterion by id: what it met was not compared this once"}
-               if gone is None else {})}
+               if gone is None else {}),
+            **({"his_data": f"the scan of his data stopped at {access_budget()} s: what it did not reach was not compared"}
+               if cut else {})}

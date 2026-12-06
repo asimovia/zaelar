@@ -250,7 +250,6 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
         _ts.task_patch(uid, state=state, outcome=said, **({"finished_at": int(now)} if moved else {}),
                        **({"verdict": v.name} if v is not None else {}), **extra)
     _ending.keep(uid, state, v or _verdict.of(extra.get("verdict")), done_when, why, by, now)   # a close names it in extra
-    _ledger.forget_session(uid)                  # what its session kept only while it ran (closed, cancelled, settled)
     trace = str(row.get("trace_id") or "")
     from nucleo.circuit import progress as _progress   # the row's last move, beside its ending's own event
     _progress.changed(uid, "settle", row, harness=True)

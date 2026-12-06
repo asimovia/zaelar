@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 
 NET, CONNECTOR, ENGINE, LEGACY = "net:", "connector:", "engine:", "connector_families"
 MEMORY_READ = "memory.read"
@@ -67,6 +68,59 @@ def _reads() -> dict[str, str]:
 def holders() -> set[str]:
     """The widgets that hold the person's data a widget may read."""
     return set(_reads().values())
+
+
+#: A value of his shorter than this is a word any widget may spell: never compared.
+MIN_CHARS = 4
+#: What one scan of his data may take (`his_values`); past it the scan stops and says it was cut.
+SCAN_BUDGET_S = 1.0
+
+
+def his_fields(cspec: dict) -> list[str]:
+    """The fields a holder's collection declares as HIS (`"his": ["name", "phones.value"]`): the values that identify
+    his records. Nothing else of a row (a status, a group the widget ships) is his."""
+    return [str(f) for f in ((cspec or {}).get("his") or []) if isinstance(f, str) and f.strip()]
+
+
+def _leaves(v, path: list[str]):
+    if isinstance(v, (list, tuple)):
+        for x in v:
+            yield from _leaves(x, path)
+    elif not path:
+        if isinstance(v, str):
+            yield v.strip()
+    elif isinstance(v, dict):
+        yield from _leaves(v.get(path[0]), path[1:])
+
+
+def _identifies(s: str) -> bool:
+    """A value that names one record of his by itself: two words or more («Nora Ruiz», «Calle Feria 3»), or one token
+    that is a number or an address of his (six digits, an «@»). One word is a word any widget may spell: measured on
+    a real base, 2,901 of 7,295 contact values were one word and every shipped widget carried several of them."""
+    if len(s) < MIN_CHARS or not any(ch.isalnum() for ch in s):
+        return False
+    return len(s.split()) >= 2 or "@" in s or sum(ch.isdigit() for ch in s) >= 6
+
+
+def his_values(budget_s: float = SCAN_BUDGET_S) -> tuple[dict[str, list[str]], bool]:
+    """({holder: [his values]}, cut): every value his holders' collections declare as his, read through the rows
+    door (`rows.select`, as `Access.rows` reads them). `cut` when the budget ran out before every row was read."""
+    from . import rows as _rows
+    t0, out = time.monotonic(), {}
+    for holder in sorted(holders()):
+        for coll, cspec in _rows.declared(holder).items():
+            fields = his_fields(cspec if isinstance(cspec, dict) else {})
+            if not fields or str(cspec.get("from") or "") == "view":     # a view is derived: reading it runs the widget
+                continue
+            vals = out.setdefault(holder, [])
+            for r in _rows.select(holder, coll, None):
+                if time.monotonic() - t0 > budget_s:
+                    return out, True
+                for f in fields:
+                    for s in _leaves(r, f.split(".")):
+                        if _identifies(s) and s not in vals:
+                            vals.append(s)
+    return out, False
 
 
 def declared(man: dict | None) -> list[str]:

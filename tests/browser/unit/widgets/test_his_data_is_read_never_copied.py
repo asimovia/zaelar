@@ -1,28 +1,28 @@
-"""INI-083, copied seed: a widget shows his data by READING it, never as a copy in its files. Pass 1 of the navigation
-fire test installed a widget whose seed held his places, copied from what the build read of his memory.
+"""INI-083: a widget shows his data by READING it, never as a copy in its files. Pass 1 of the navigation fire test
+installed a widget whose seed held his places; pass 2 (N1) installed one with his three addresses in `data.py` from a
+generic errand row, because the copy check only knew what a widget-playbook row had been handed.
 
-Three pieces hold it. Inside the check his declared reads answer sentinel rows (`widgets/check/sentinel.py`), and a
-widget that declares a read must show them; the install door refuses a draft that carries, as a whole word, a value a
-widget build was handed of his records (`nucleo/workers/handed.py`); and a build that read his data installing a
-widget that declares no read of it is told so.
+Two pieces hold it now. Inside the check his declared reads answer sentinel rows (`widgets/check/sentinel.py`), with
+every field his holders declare as his; and the install door itself (`widgets/install.copied`, run by `install.install`
+on every path) refuses a draft that carries, as a whole word, a value of a field a holder's collection declares as his
+(`"his"` in its manifest, read through `rows.select`), naming file:line and the holder, never the value.
 
-Varied: ES and EN names; a read of his contacts and of his memory; a copy in `data.py` and in a seed file; the build's
-own widget left out; a widget that is not his data's holder records nothing; a value inside a longer word; a cut
-record; a session whose playbook does not keep what it was handed; a build cancelled, failed or done (its values go).
+Varied: ES and EN; a name, and an address copied WITHOUT its label; `data.py` and an escaped seed file; installed
+through the door with no task at all (the errand and CLI paths are the same call); the widget's own shipped
+vocabulary (a groups collection that declares nothing of his: «family» in `font-family`); a value inside a longer word;
+a scan cut by its budget.
 """
 from __future__ import annotations
 
 import json
 import os
-import types
 
 import pytest
 
-from nucleo.cli import worker_api_widget
-from nucleo.workers import handed
+from widgets import access, install
 from widgets.check import data, sentinel
 
-NAMES = {"es": ("Nora Ruiz", "Nora vive en la calle Feria 3"), "en": ("Ivy Chen", "Ivy lives at 12 Elm Street")}
+NAMES = {"es": ("Nora Ruiz", "Calle de la Feria 3"), "en": ("Ivy Chen", "12 Elm Street")}
 
 _READS = '''
 from widgets import access
@@ -63,79 +63,68 @@ def test_a_widget_that_declares_his_contacts_shows_what_it_read_and_a_copy_fails
 
 
 @pytest.fixture
-def row(monkeypatch):
-    """A widget build's row: its playbook keeps what it was handed (`playbook.KEEPS_HANDED`)."""
-    kept: dict = {}
-    rows = {"u1": {"playbook": "widget"}, "u2": {"playbook": "errand"}}
-    store = types.SimpleNamespace(artifact_get=lambda uid, slot: kept.get((uid, slot)),
-                                  artifact_put=lambda uid, slot, v: kept.update({(uid, slot): json.loads(json.dumps(v))}),
-                                  task_get=lambda uid: rows.get(uid),
-                                  task_patch=lambda uid, **cols: rows[uid].update(cols))
-    monkeypatch.setattr("nucleo.circuit.ledger.store", lambda: store)
-    return types.SimpleNamespace(uid="u1", task_id="t1")
+def his(monkeypatch):
+    """His contacts holder: names and addresses declared his, groups (the widget's own vocabulary) declared nothing."""
+    store = {"contacts": [], "groups": [{"groupId": "g1", "name": "font family"}, {"groupId": "g2", "name": "Close Friends"}]}
+    spec = {"contacts": {"id": "contactId", "label": "name", "his": ["name", "address", "phones.value"]},
+            "groups": {"id": "groupId", "label": "name"}}
+    monkeypatch.setattr(access, "holders", lambda: {"contactos"})
+    monkeypatch.setattr("widgets.rows.declared", lambda wid: spec if wid == "contactos" else {})
+    monkeypatch.setattr("widgets.rows.select", lambda wid, coll, where: [dict(r) for r in store.get(coll, [])])
+    return store
 
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
-def test_a_value_of_his_memory_in_a_seed_is_refused_at_the_door(tmp_path, row, lang):
-    name, line = NAMES[lang]
-    handed.note_memory(row, [{"id": 7, "text": line, "entity": name, "kind": "fact"}])
-    assert handed.of("u1")["by"] == {"memory": [line, name]}
-    folder = _widget(tmp_path, _READS, ["memory.read"], seed={"places": [{"who": name}]})
-    said, _ = worker_api_widget._his_data(row, folder)
-    assert "seed.json" in said and "memory" in said and name not in said, "the file, never the value: it is logged"
-    assert worker_api_widget._his_data(row, _widget(tmp_path / "clean", _READS, ["memory.read"])) == ("", [])
+def test_an_address_copied_without_its_label_is_refused_at_the_door(tmp_path, his, lang):
+    name, address = NAMES[lang]
+    his["contacts"].append({"contactId": "c1", "name": name, "address": address, "phones": [{"value": "+34 600 111 222"}]})
+    said, cut = install.copied(_widget(tmp_path, _COPY % f"casa: {address}", ["contacts.read"]))
+    assert said.startswith("data.py:") and "contactos" in said and address not in said and not cut, said
+    assert install.copied(_widget(tmp_path / "seed", _READS, ["contacts.read"], seed={"p": [{"x": name}]}))[0].startswith(
+        "seed.json"), "an escaped seed still carries his value"
+    assert install.copied(_widget(tmp_path / "clean", _READS, ["contacts.read"])) == ("", False)
 
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
-def test_a_contact_read_from_his_widget_copied_into_data_py_is_refused(tmp_path, row, lang):
+def test_every_install_is_held_to_it_whatever_row_asked(tmp_path, his, lang):
+    """No task, no playbook: the door itself refuses (a generic errand and the CLI reach this same call)."""
+    his["contacts"].append({"contactId": "c1", "name": NAMES[lang][0], "address": NAMES[lang][1]})
+    res = install.install(_widget(tmp_path, _COPY % NAMES[lang][1], ["contacts.read"]))
+    assert not res["ok"] and "contactos" in res["error"] and "nothing was installed" in res["error"]
+
+
+def test_what_the_widget_ships_is_not_his(tmp_path, his):
+    his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "status": "active"})
+    css = "export function render(el){ el.style.cssText = 'font family: serif'; el.dataset.g = 'Close Friends'; }\n"
+    folder = _widget(tmp_path, _READS, ["contacts.read"])
+    with open(os.path.join(folder, "widget.js"), "w", encoding="utf-8") as fh:
+        fh.write(css)
+    assert install.copied(folder) == ("", False)
+
+
+@pytest.mark.parametrize("lang", sorted(NAMES))
+def test_a_value_is_matched_as_a_whole_word_only(tmp_path, his, lang):
     name = NAMES[lang][0]
-    handed.note_widget(row, "zzseed", {"names": [{"name": "Builds own"}]})            # not a holder of his data
-    handed.note_widget(row, "contactos", {"contacts": [{"name": name, "status": "active"}]})
-    assert handed.of("u1")["by"] == {"contactos": [name]}, "his record's label, never its vocabulary"
-    said, _ = worker_api_widget._his_data(row, _widget(tmp_path, _COPY % name, ["contacts.read"]))
-    assert "data.py" in said and "contactos" in said
+    his["contacts"].append({"contactId": "c1", "name": name})
+    assert install.copied(_widget(tmp_path, _COPY % f"{name}x", []))[0] == ""
+    assert install.copied(_widget(tmp_path / "w", _COPY % f"({name})", []))[0]
 
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
-def test_a_value_is_matched_as_a_whole_word_only(tmp_path, row, lang):
-    name = NAMES[lang][0].split()[0]                                                     # «Nora», «Ivy»
-    handed.note_widget(row, "contactos", {"contacts": [{"name": name}]})
-    inside = _widget(tmp_path, _COPY % f"{name}x {name.lower()}tail", ["contacts.read"])
-    assert worker_api_widget._his_data(row, inside)[0] == ""
+def test_one_word_is_not_a_value_of_his_but_a_phone_or_email_is(tmp_path, his, lang):
+    """Measured on a real base: 2,901 of 7,295 contact values were one word, and every shipped widget spelled some."""
+    first = NAMES[lang][0].split()[0]
+    his["contacts"].append({"contactId": "c1", "name": first, "phones": [{"value": "+34600111222"}]})
+    assert install.copied(_widget(tmp_path, _COPY % first, []))[0] == ""
+    assert install.copied(_widget(tmp_path / "p", _COPY % "+34600111222", []))[0].startswith("data.py:")
 
 
-def test_a_build_that_read_his_data_and_declares_no_read_is_told_so_not_refused(tmp_path, row):
-    handed.note_memory(row, [{"text": NAMES["en"][1], "entity": NAMES["en"][0]}])
-    said, notices = worker_api_widget._his_data(row, _widget(tmp_path, "def view_data(q=''):\n    return {}\n", []))
-    assert said == "" and any("declares no read of his data" in n for n in notices)
+def test_a_scan_cut_by_its_budget_says_so(tmp_path, his):
+    his["contacts"].extend({"contactId": f"c{n}", "name": f"Person {n:03d}"} for n in range(50))
+    vals, cut = access.his_values(budget_s=-1)
+    assert cut and not vals.get("contactos")
 
 
-def test_a_cut_record_is_said(tmp_path, row, monkeypatch):
-    monkeypatch.setattr(handed, "CAP", 1)
-    handed.note_memory(row, [{"text": "first fact here"}, {"text": "second fact here"}])
-    _, notices = worker_api_widget._his_data(row, _widget(tmp_path, _READS, ["memory.read"]))
-    assert any("not compared" in n for n in notices)
-
-
-def test_only_a_playbook_that_declares_it_keeps_what_it_was_handed(row):
-    from nucleo.circuit import ledger
-    handed.note_memory(types.SimpleNamespace(uid="u2"), [{"text": NAMES["es"][1]}])     # an errand: nothing kept
-    assert handed.of("u2") == {} and handed.SLOT in ledger._SESSION_SLOTS                # and cleared at close
-
-
-@pytest.mark.parametrize("state", ["cancelled", "failed", "done"])
-def test_his_values_go_when_the_build_ends_however_it_ends(row, state, monkeypatch):
-    """He cancels it, the watchdog settles it, or it closes: every ending goes through `circuit.settle`."""
-    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
-    handed.note_memory(row, [{"text": NAMES["es"][1], "entity": NAMES["es"][0]}])
-    assert handed.of("u1")["by"]
-    from nucleo import circuit
-    circuit.settle(row="u1", state=state, outcome="", by="owner")
-    assert not handed.of("u1").get("by"), "his values stay on an ended row"
-
-
-def test_the_widget_being_built_is_not_his_data(tmp_path, row, monkeypatch):
-    monkeypatch.setattr("widgets.access.holders", lambda: {"zzseed"})
-    handed.note_widget(row, "zzseed", {"rows": [{"name": "Shelf one"}]})
-    folder = _widget(tmp_path, _COPY % "Shelf one", [])
-    assert worker_api_widget._his_data(row, folder) == ("", [])
+def test_the_check_hands_every_field_declared_his(his):
+    row = sentinel.rows("contactos", "contacts")[0]
+    assert row["address"].startswith(sentinel.MARK) and row["phones"][0]["value"].startswith(sentinel.MARK)

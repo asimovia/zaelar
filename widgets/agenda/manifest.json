@@ -663,6 +663,7 @@
   "positional": false,
   "collections": {
     "meetings": {
+      "his": ["title", "location"],
       "bookkeeping": ["googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
       "id": "title",
       "label": "title",
@@ -674,6 +675,7 @@
       }
     },
     "tasks": {
+      "his": ["title"],
       "id": "taskId",
       "label": "title",
       "via": {
@@ -683,6 +685,7 @@
       }
     },
     "projects": {
+      "his": ["name"],
       "id": "projectId",
       "label": "name",
       "via": {
