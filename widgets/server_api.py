@@ -518,6 +518,9 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
                                          "payload": _payload_digest(payload)})
     except Exception:
         pass
+    from . import contract as _contract   # the brain's door: a day a model writes is in the coded form (H7b)
+    if (unformed := _contract.model_form(wid, str(action), payload or {})) is not None:
+        return unformed
     from . import late_report as _late
     _late.note_agent_order(wid)          # a late failure of what this starts is said (`late_report`)
     res = await _dispatch(wid, action, payload or {})

@@ -79,6 +79,12 @@ SLOTS_UNFILLED = "slots_unfilled"
 #: `field_types.value_of`), or a FIELD it neither declares nor folds (V2-950 S0) — refused, named, never read as the
 #: default in silence. Which acts each rule reads is data:
 VALUE_UNKNOWN, FIELD_UNKNOWN, DAY_MISMATCH = "value_unknown", "field_unknown", "day_mismatch"
+#: a MODEL wrote a day field in another form than `<code> YYYY-MM-DD` (INI-083 H7b): refused at the doors a model writes
+#: through (`model_form`), never at the funnel every caller shares — a picker's bare date asserts no weekday
+DAY_FORM = "day_form"
+#: an OWNER's refusal (read by its `would_refuse` and its act): a new instant that has already passed, refused with the
+#: instant it resolved and the same weekday one week on as data (`resolved`, `next`); nothing is said for it
+IN_THE_PAST = "in_the_past"
 UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", DAY_MISMATCH: "every act", FIELD_UNKNOWN: "irreversible"}   # irreversible: removes, leaves, fans out
 #: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation.
 _ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by"})
@@ -370,6 +376,44 @@ def unfilled(widget_id: str, action: str, spec: dict, payload: dict | None) -> d
                        f"{{{', '.join(sent)}}} — none of its slots. Nothing was done.")}
 
 
+_today = lambda: __import__("datetime").date.today().isoformat()   # the date a code's next day is counted from
+
+
+def _day_help(code: str, date: str) -> str:
+    """What to change in a day field that is wrong, with the data to change it right: the real weekday of the date and
+    the dates of the code (today's if it is today, and the next) — and which of the two his words govern."""
+    from . import field_types
+    real = field_types._weekday_of(date)
+    this, nxt = field_types.code_dates(code, _today()) if code in field_types.WEEKDAYS else ("", "")
+    dates = (f"{code} is " + (f"{this} (today) or " if this else "") + f"{nxt}; ") if nxt else ""
+    return (f"{dates}{date} is {real or 'no day'} — if he named a weekday, change the date; if he said a date, change "
+            f"the code. Call again with `<code> YYYY-MM-DD` from DAYS; say nothing to him about it")
+
+
+def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call whose day field is not in the coded form (`field_types.uncoded_day`) — a bare
+    date or words — or None. Read at the doors a model writes through (`server_api.brain_action`, `would_refuse`);
+    the funnel every caller shares (`_dispatch`) never reads it, so a button's bare date still saves. Silent: the
+    caller calls again; nothing is said to him."""
+    from . import field_types
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        off = field_types.uncoded_day(wid, act, fold_aliases(wid, act, payload))
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        __import__("loguru").logger.debug(f"contract.model_form unreadable for {wid}:{act} ({e!r})")
+        return None
+    if not off:
+        return None
+    field, val = off
+    date = val.strip()[:10] if field_types._weekday_of(val.strip()[:10]) else ""
+    fix = (f"{date} is {field_types._weekday_of(date)}: write `{field_types._weekday_of(date)} {date}` if that is the "
+           f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \
+        "write the day he meant as `<code> YYYY-MM-DD` from DAYS (a word is not a day here)"
+    return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
+                      f"about it. Nothing was done."}
+
+
 def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | None) -> dict | None:
     """The refusal for a call that names something its act does not declare — a value outside a field's declared set,
     or a field it neither declares nor folds as a synonym (`_ALIASES`; the engine's own keys aside) — each rule over
@@ -386,8 +430,7 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
         detail = f"`{field}` takes one of {{{', '.join(values)}}}; «{pl.get(field)}» is none of them"
     elif (off := field_types.day_mismatch(widget_id, action, payload)):
         (field, code, date, real), values, error = off, [], DAY_MISMATCH
-        detail = (f"`{field}` «{pl.get(field)}»: {date} is a {real}, not a {code} — take the day he said from DAYS "
-                  f"(weekday code and date) and call again; say nothing to him about it")
+        detail = f"`{field}` «{pl.get(field)}»: {date} is a {real}, not a {code} — {_day_help(code, date)}"
     elif spec and extra and {"every act": True, "irreversible": irreversible}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN], False):
         error, field, values = FIELD_UNKNOWN, extra[0], []
         detail = f"it takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor a synonym of one"
@@ -476,7 +519,7 @@ def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | No
     and the send he ordered never happened. So the gate asks the act first: the contract's selector rule (`guard`)
     and the widget's own dry reading, when its data module declares one (`would_refuse(action, payload)`: what the
     act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds."""
-    refusal = guard(widget_id, action, payload)
+    refusal = guard(widget_id, action, payload) or model_form(widget_id, action, payload)   # asked only of a model
     if refusal:
         return refusal
     try:

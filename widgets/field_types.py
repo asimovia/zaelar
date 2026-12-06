@@ -126,9 +126,40 @@ def coded_day(value) -> tuple[str, str, str] | None:
 def _weekday_of(iso: str) -> str:
     """The weekday code of a `YYYY-MM-DD`, or "" when it names no day (a 31st of June is no day, never an error)."""
     import calendar
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(iso or "")):
+        return ""
     y, m, d = (int(p) for p in iso.split("-"))
     real = 1 <= y and 1 <= m <= 12 and 1 <= d <= calendar.monthrange(y, m)[1]
     return WEEKDAYS[calendar.weekday(y, m, d)] if real else ""
+
+
+def days(now: float, ahead: int = 7) -> str:
+    """Today and the next `ahead` days as a day field takes them (`today sat 2026-12-05; sun 2026-12-06; …`): a named
+    day is a lookup, never arithmetic. The one list every model that fills a day field reads (manager and worker)."""
+    import time
+    return "; ".join(("today " if n == 0 else "") + f"{WEEKDAYS[d.tm_wday]} {time.strftime('%Y-%m-%d', d)}"
+                     for n, d in enumerate(time.localtime(now + i * 86400) for i in range(ahead + 1)))
+
+
+def code_dates(code: str, today: str) -> tuple[str, str]:
+    """The dates a weekday code names from `today` (YYYY-MM-DD): today's when today is that day, and the next one."""
+    import datetime as _dt
+    t = _dt.date.fromisoformat(today)
+    ahead = (WEEKDAYS.index(code) - t.weekday()) % 7 if code in WEEKDAYS else 0
+    nxt = t + _dt.timedelta(days=ahead or 7)
+    return (today if code in WEEKDAYS and not ahead else ""), nxt.isoformat()
+
+
+def uncoded_day(wid: str, action: str, payload) -> tuple[str, str] | None:
+    """`(field, value)` for the first declared day field that came in another form than the coded one — a bare date,
+    a word, anything. Only a MODEL's call is held to the form (`contract.model_form`); a picker's date asserts no day."""
+    if not isinstance(payload, dict):
+        return None
+    for key, kind in declared(wid, action).items():
+        val = payload.get(key)
+        if kind == DAY and val is not None and str(val).strip() and not coded_day(val):
+            return key, str(val)
+    return None
 
 
 def day_mismatch(wid: str, action: str, payload) -> tuple[str, str, str, str] | None:

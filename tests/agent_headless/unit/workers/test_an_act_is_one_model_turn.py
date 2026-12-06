@@ -132,10 +132,18 @@ def test_set_favorite_with_null_still_stars_through_the_real_door(value):
 
 def test_the_all_day_alias_false_is_false_through_the_real_door():
     from widgets.agenda import data as agenda
-    _brain("agenda", "add_meeting", {"title": "Alias false", "date": "2031-05-06", "startTime": "11:00",
+    _brain("agenda", "add_meeting", {"title": "Alias false", "date": _day("2031-05-06"), "startTime": "11:00",
                                      "all_day": "false"})
     m = next(m for m in agenda.load_db().get("meetings", []) if m.get("title") == "Alias false")
     assert not m.get("allDay") and m.get("startTime") == "11:00", m
+
+
+def _day(iso: str) -> str:
+    """The day as a model writes it at the brain's door (H7b): `<code> YYYY-MM-DD`."""
+    import datetime as _dt
+
+    from widgets.field_types import WEEKDAYS
+    return f"{WEEKDAYS[_dt.date.fromisoformat(iso).weekday()]} {iso}"
 
 
 def _brain(wid, act, payload):
@@ -151,7 +159,7 @@ def test_a_false_boolean_through_the_real_door_is_false(day, all_day):
     declared boolean once (`widgets.field_types`), whatever spelled it: a `field=` argument, a JSON file, a model."""
     from widgets.agenda import data as agenda
     title = f"Dentista {day}"
-    res = _brain("agenda", "add_meeting", {"title": title, "date": f"2031-03-{day:02d}", "startTime": "10:00",
+    res = _brain("agenda", "add_meeting", {"title": title, "date": _day(f"2031-03-{day:02d}"), "startTime": "10:00",
                                            "allDay": all_day})
     assert res.get("ok") is not False, res
     db = agenda.load_db()
@@ -179,7 +187,7 @@ def test_disarmed_without_the_door_conversion_false_is_true(monkeypatch):
     from widgets import field_types
     monkeypatch.setattr(field_types, "coerce", lambda wid, action, payload: payload)
     from widgets.agenda import data as agenda
-    _brain("agenda", "add_meeting", {"title": "Disarmed", "date": "2031-04-09", "startTime": "10:00", "allDay": "false"})
+    _brain("agenda", "add_meeting", {"title": "Disarmed", "date": _day("2031-04-09"), "startTime": "10:00", "allDay": "false"})
     m = next(m for m in agenda.load_db().get("meetings", []) if m.get("title") == "Disarmed")
     assert m.get("allDay")
 
