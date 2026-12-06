@@ -1,7 +1,7 @@
 """What the reader sees for a question, traced back to the steps it came from (the oracle's lineage).
 
-Two readers reach the turn model: the block in every prompt (state, what it knows of him, the last short lines —
-`memory.compose_state`) and `recall`, which the model calls. Every row either carries the dialogue turn it was
+The reader is the product's: the turn model reads HIM in every prompt (`conversation_host.memory_read`, under the
+conversation's `him_tokens`) and calls `recall` with `where=own` (`conversation_host.tools_read`). Every row either carries the dialogue turn it was
 distilled from (`meta.turn`, which the product sets from the conversation row's `ref`) or IS that row
 (`meta.conv`). The harness gives each step's row `ref = step id`, so lineage needs no hook in the engine.
 
@@ -56,21 +56,33 @@ def _state_rows() -> list[int]:
     return out
 
 
+def _rows_saying(lines: list[str]) -> list[int]:
+    """The valid rows whose text IS one of these lines (HIM's critical facts and tastes are read straight off rows)."""
+    from memory import db as _db
+    lines = [str(x).strip() for x in lines if str(x).strip()]
+    if not lines:
+        return []
+    marks = ",".join("?" * len(lines))
+    return [int(r["id"]) for r in _db.get_db().query(
+        f"SELECT id FROM memories WHERE valid=1 AND TRIM(text) IN ({marks})", tuple(lines))]
+
+
 def block() -> tuple[str, list[int]]:
-    """The prompt's memory block as the turn model reads it, and the ids of the rows it shows."""
+    """HIM as the turn model reads it, and the ids of the rows it shows."""
+    from conversation.config import Config
     from memory import api as memory
-    from memory._prompt import reads
-    text, _op, _stats = memory.compose_state()
-    ids = [m["id"] for m in reads.salient_long(limit=5, max_chars=440)]
-    ids += [m["id"] for m in reads.recent_short(limit=5, max_chars=550)]
-    return text or "", ids + _state_rows()
+    from nucleo.conversation_host import memory_read
+    him = memory_read._him(Config().him_tokens)
+    ids = [int(i) for i in str(him.ref or "").split() if i.isdigit()]
+    ids += _rows_saying(list(memory.critical_facts(limit=6)) + list(memory.tastes(limit=6)))
+    return him.text or "", ids + _state_rows()
 
 
 def seen(question: str) -> dict:
     """Everything the reader shows for `question`: its text, and each row it rests on with its source step."""
     from memory import api as memory
     text, ids = block()
-    got = memory.recall(question, k=8)
+    got = memory.recall(question, k=8, where="own")
     lines = got.get("lines") or []
     rows = _rows(ids + [ln["id"] for ln in lines if isinstance(ln.get("id"), int)])
     turns = {r["turn"] for r in rows.values() if r["turn"]} | {str(ln.get("turn") or "") for ln in lines} - {""}
@@ -100,6 +112,12 @@ def bindings(forbidden: list[dict], book: dict[str, str]) -> list[dict]:
         out.append({"step": f["step"], "to": f["to"], "state": state,
                     "rows": [{"row": rid, "text": text[:120]} for rid, text in hit]})
     return out
+
+
+def doubt(visible: bool, binds: list[dict]) -> str:
+    """A question that should ask, scored by code: `asks` when every alternative is visible and no row of the
+    ambiguous step is tied to one candidate; `guessed` otherwise."""
+    return "asks" if visible and not any(b["state"] == "bound" for b in binds) else "guessed"
 
 
 def duplicates() -> int:

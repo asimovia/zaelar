@@ -7,7 +7,11 @@ ask with one alternative, is refused before it is measured. A binding nothing co
 is tied to anyone) is `unmeasurable`, never a pass. The converted bot corpus takes its evidence from the steps
 that said the answer.
 
-Disarm: `grounded` ignoring `all_of`, or `bindings` ignoring the step, and these go red.
+A question that should ask is scored by code, never by the judge: `asks` only with every alternative visible and no
+row of that step tied to one candidate.
+
+Disarm: `grounded` ignoring `all_of`, `bindings` ignoring the step, or `doubt` ignoring a bound row, and these go
+red.
 """
 from __future__ import annotations
 
@@ -21,6 +25,13 @@ def test_one_acceptable_set_grounds_an_answer_and_a_doubt_needs_every_alternativ
     assert not evidence.grounded([["s1", "s3"]], {"s1"})
     assert not evidence.grounded([["s1"], ["s2"]], {"s1"}, all_of=True)
     assert evidence.grounded([["s1"], ["s2"]], {"s1", "s2"}, all_of=True)
+
+
+def test_a_doubt_is_kept_only_while_nothing_settles_it():
+    free, bound = [{"state": "free"}, {"state": "unmeasurable"}], [{"state": "free"}, {"state": "bound"}]
+    assert evidence.doubt(True, free) == "asks"
+    assert evidence.doubt(True, bound) == "guessed"
+    assert evidence.doubt(False, free) == "guessed"
 
 
 def _case(**q):

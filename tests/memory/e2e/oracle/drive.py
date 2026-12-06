@@ -125,14 +125,19 @@ def _seed(book: list[dict]) -> dict[str, str]:
 
 
 def measure(q: dict, book: dict[str, str], moment: str) -> dict:
+    """One question at one moment. A question that should ask is scored by CODE, never by the judge: it passes when
+    every alternative is visible and no row of the ambiguous step is tied to one candidate (`asks`, else `guessed`)."""
     t0 = time.time()
     shown = evidence.seen(q["ask"])
     read_ms = round((time.time() - t0) * 1000)
-    ok_ev = evidence.grounded(q.get("evidence", []), shown["turns"], all_of=bool(q.get("should_ask")))
-    v = judge.verdict(q["ask"], q["answer"], shown["text"], should_ask=bool(q.get("should_ask")))
+    doubt = bool(q.get("should_ask"))
+    ok_ev = evidence.grounded(q.get("evidence", []), shown["turns"], all_of=doubt)
+    binds = evidence.bindings(q.get("forbidden", []), book)
+    v = ({"verdict": evidence.doubt(ok_ev, binds), "why": "by code"} if doubt
+         else judge.verdict(q["ask"], q["answer"], shown["text"]))
     return {"q": q["id"], "class": q.get("class", ""), "moment": moment,
-            "pass": judge.passes(v["verdict"], bool(q.get("should_ask"))) and ok_ev, "grounded": ok_ev,
-            "verdict": v["verdict"], "why": v.get("why", ""), "bindings": evidence.bindings(q.get("forbidden", []), book),
+            "pass": judge.passes(v["verdict"], doubt) and ok_ev, "grounded": ok_ev,
+            "verdict": v["verdict"], "why": v.get("why", ""), "bindings": binds,
             "turns": shown["turns"], "read_ms": read_ms, "cached": v.get("cached", False),
             "judge_error": v.get("_error", "")}
 
