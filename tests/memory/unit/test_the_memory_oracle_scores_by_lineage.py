@@ -8,16 +8,24 @@ is tied to anyone) is `unmeasurable`, never a pass. The converted bot corpus tak
 that said the answer.
 
 A question that should ask is scored by code, never by the judge: `asks` only with every alternative visible and no
-row of that step tied to one candidate.
+row of that step tied to one candidate; when no binding can be measured it is only `visible_only`, and the totals
+leave it out.
 
-Disarm: `grounded` ignoring `all_of`, `bindings` ignoring the step, or `doubt` ignoring a bound row, and these go
-red.
+A step that acts names its door, its payload and who wrote the payload; a send names the connector's answer. A
+relative day of a case is written out for the day it runs.
+
+A pass about a send counts as telling the endings apart only when an answer about a send with another ending passed
+at the same moment: a constant «yes» is never a pass. A result that changes between repetitions is unstable and stays
+out of the totals.
+
+Disarm: `told_apart` counting every pass, `unstable` comparing nothing, `grounded` ignoring `all_of`, `bindings` ignoring the step, `doubt` ignoring a bound row or calling an
+unmeasurable doubt `asks`, or the totals counting a `visible_only`, and these go red.
 """
 from __future__ import annotations
 
 import pytest
 
-from tests.memory.e2e.oracle import convert, evidence, schema
+from tests.memory.e2e.oracle import convert, evidence, pieces, runner, schema
 
 
 def test_one_acceptable_set_grounds_an_answer_and_a_doubt_needs_every_alternative():
@@ -32,6 +40,37 @@ def test_a_doubt_is_kept_only_while_nothing_settles_it():
     assert evidence.doubt(True, free) == "asks"
     assert evidence.doubt(True, bound) == "guessed"
     assert evidence.doubt(False, free) == "guessed"
+
+
+def test_a_doubt_no_binding_can_measure_is_only_visible_and_leaves_the_totals():
+    assert evidence.doubt(True, [{"state": "unmeasurable"}, {"state": "unmeasurable"}]) == evidence.VISIBLE_ONLY
+    assert evidence.doubt(True, []) == evidence.VISIBLE_ONLY
+    rows = [{"moment": "M1", "pass": False, "counted": False}, {"moment": "M1", "pass": True, "counted": True}]
+    assert runner._tally(rows, "moment") == {"M1": {"answerable": 1, "of": 1, "unmeasurable": 0}}
+
+
+def _acting(**act):
+    return {"id": "t", "lang": "es", "hand": "hand", "book": [{"key": "a", "name": "A B"}],
+            "steps": [{"id": "s1", "say": "x", "act": {"widget": "mensajeria", "action": "send_to", "payload_by": "hand",
+                                                         "payload": {"contact": "A B", "text": "hola"}, **act}}],
+            "questions": [{"id": "q", "after": "s1", "ask": "?", "answer": "x", "evidence": [["s1"]]}]}
+
+
+@pytest.mark.parametrize("bad", [{"echo": None}, {"echo": "lost"}, {"echo": "other"}, {"echo": "sent", "payload_by": ""}])
+def test_an_act_that_does_not_say_its_door_payload_and_echo_is_refused(bad):
+    with pytest.raises(schema.CaseError):
+        schema.check(_acting(**bad))
+    assert schema.check(_acting(echo="other", echo_to="a"))
+
+
+def test_a_relative_day_is_written_out_for_the_day_the_case_runs():
+    import time
+    now = time.mktime((2026, 12, 6, 12, 0, 0, 0, 0, -1))          # a Sunday
+    case = {"id": "t", "lang": "es", "steps": [{"id": "s1", "say": "el {+3d:weekday} {+3d:dom}",
+                                                "act": {"payload": {"date": "+3d", "title": "x"}}}], "questions": []}
+    got = pieces.resolve(case, now)
+    assert got["steps"][0]["say"] == "el miércoles 9"
+    assert got["steps"][0]["act"]["payload"]["date"] == "2026-12-09"
 
 
 def _case(**q):
@@ -73,3 +112,38 @@ def test_a_forbidden_binding_is_a_row_of_that_step_tied_to_that_contact(tmp_path
                              {"step": "s9", "to": "sam_p"}], {"sam_p": "c1", "sam_l": "c2"})
     assert [b["state"] for b in got] == ["bound", "free", "unmeasurable"]
     memdb.reset_db()
+
+
+def test_a_memory_that_says_yes_to_every_send_tells_none_apart():
+    run = lambda marks: [{"case": "c", "results": [{"q": f"q{i}", "moment": "M1", "echo": e, "pass": ok}
+                                                   for i, (e, ok) in enumerate(marks)]}]
+    constant = runner.told_apart(run([("sent", True), ("failed", False), ("queued", False), ("other", False)]))
+    assert (constant["passed"], constant["told_apart"], constant["constant"]) == (1, 0, 1)
+    apart = runner.told_apart(run([("sent", True), ("failed", True), ("queued", False), ("other", False)]))
+    assert apart["told_apart"] == 2
+
+
+def test_a_result_that_changes_between_repetitions_is_unstable_and_leaves_the_totals():
+    rep = lambda ok: [{"case": "c", "results": [{"q": "q1", "moment": "M1", "pass": ok, "verdict": "correct",
+                                                 "class": "x", "grounded": True, "bindings": [], "cached": True,
+                                                 "judge_error": "", "read_ms": 0},
+                                                {"q": "q2", "moment": "M1", "pass": True, "verdict": "correct",
+                                                 "class": "x", "grounded": True, "bindings": [], "cached": True,
+                                                 "judge_error": "", "read_ms": 0}],
+                       "duplicates": 0}]
+    dancing = runner.unstable([rep(True), rep(False)])
+    assert dancing == {"c/q1/M1"}
+    assert runner.summary(rep(True), dancing)["by_moment"] == {"M1": {"answerable": 1, "of": 1, "unmeasurable": 0}}
+
+
+def test_an_identity_answer_tied_to_nobody_is_unmeasurable_stays_in_the_totals_and_never_passes(monkeypatch):
+    from tests.memory.e2e.oracle import drive
+    monkeypatch.setattr(evidence, "grounded", lambda *a, **k: True)
+    monkeypatch.setattr(evidence, "tied", lambda ev: False)
+    q = {"id": "q", "class": "identity", "ask": "?", "answer": "x", "evidence": [["s1"]]}
+    v, ok = drive._verdict(q, {"text": "x", "turns": ["s1"]}, [], False)
+    assert v["verdict"] == "unmeasurable" and not ok
+    gone = drive._unmeasurable({**q, "unmeasurable_at": ["M5"]}, "M5")
+    assert gone["verdict"] == drive.NO_ANSWER != "unmeasurable" and gone["counted"] is False
+    rows = [{"moment": "M1", "pass": False, "counted": True, "verdict": "unmeasurable"}, {**gone, "moment": "M1"}]
+    assert runner._tally(rows, "moment") == {"M1": {"answerable": 0, "of": 1, "unmeasurable": 1}}

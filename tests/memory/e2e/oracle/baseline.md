@@ -8,12 +8,9 @@ module docstrings: `schema.py`, `drive.py`, `evidence.py`, `judge.py`, `actions.
   - HIM in every prompt (`conversation_host.memory_read`, under the conversation's `him_tokens`);
   - `recall` with `where=own`.
 
-**What it does not measure:**
-- No step acts through a piece's door (an appointment, a send, a task).
-- The widget readers (`read_widget`) are not read.
-- No relation between records is asked about.
-
-That is why it scores high. It is the number of a small memory of facts said, not the memory's number.
+**What the first run did not measure** (the reduced run below): no step acted through a piece's door, the widget
+readers were not read, and no question asked by person, by day or «did we tell her?». That is why it scored high.
+Those are measured in «Acts, pieces and noise» further down.
 
 Same map as the hosted deployment: a fresh workspace, every seat from `config/models.default.json`. Raw report:
 `tests/runs/oracle-20261206-141411.json` (runs are pruned after a week; the numbers below are the record).
@@ -34,7 +31,7 @@ Same map as the hosted deployment: a fresh workspace, every seat from `config/mo
 | Class | Answerable | Note |
 |---|---|---|
 | converted (bot v4) | 16/16 | recall only: inherits the old anchor-word blindness, never counted as identity coverage |
-| identity | 31/36 | `mixed-02` q004 is `stale` at every moment: he corrected WHICH Sam recommended the insurer, and HIM still shows the first one; `ambiguity-es-01` q001 is `absent` at M4 |
+| identity | 31/36 | `mixed-02` q004 is `stale` at every moment. It is a WRONG binding, not a failed correction: he said «Sam from work» recommended the insurer, and memory stored it on the neighbour; the case has no correction step. `ambiguity-es-01` q001 is `absent` at M4 |
 | update | 7/8 | `mixed-01` q003 `stale` at M1 (the plumber's correction not yet distilled), right from M2 |
 | ambiguity (should ask) | 20/20 | scored by code, see below: today this mostly says «nothing tied anyone», not «the doubt was kept» |
 | recall · mixed-domain · temporal · quantity · state of things | 60/60 | |
@@ -68,10 +65,94 @@ languages (10/10), and its disarm (a door that does not read how she was resolve
 
 **Moment to moment:** M1→M2 gained 1, M3→M4 lost 1 (`ambiguity-es-01` q001 → `absent` after the long sleep).
 
+## Acts, pieces and noise · 2026-12-06 (B1 + B2, with G1–G5)
+
+Four diaries where steps ACT through a piece:
+- `acts-*-01`: two appointments and a task through the conversation's widget door, and four sends with the
+  connector's four endings (sent, failed, queued, sent to another chat). Questions by person (asked with another word
+  than the stored one), by day, and «did we tell her?».
+- `acts-*-02`: his words do NOT name both ends (G3) — an appointment made only by his hand on the card (no spoken
+  turn), a person said by her alias and asked by her name, an appointment moved later through the door without a
+  word, titles without the person's name — and confusers on purpose (G5): two people with the same first name, on
+  the same day.
+
+Six moments: M1–M4 as before, M5 ten days later, M6 forty days later. A question has its own expected answer per moment
+where the answer changes (G2: at 10 and 40 days the lunch is past), and none where the question itself stops meaning
+anything («on Friday» forty days later names another Friday): those cells are `no_answer` and out of the totals (28
+per pass). The pieces are not read at M5–M6: the harness moves memory's clock, never a piece's.
+
+Each pass runs twice (G4): a result that changes between the two is `unstable`, listed, and kept out of every total
+and every difference. Clean and over noise. Raw reports: `tests/runs/oracle-20261206-163617.json` (clean),
+`oracle-20261206-171125.json` (noise), `oracle-20261206-164757.json` (recount). 942 judge calls in all, no error.
+
+**Memory alone** (the number) and **with the pieces beside it** (the ceiling: OPEN, DAYS, and `read_widget` answering
+the question), stable cells only. The pieces column counts M1–M4; the memory column counts every moment measured.
+
+| Class | Clean · memory | Clean · with pieces | Noise · memory | Noise · with pieces |
+|---|---|---|---|---|
+| day | 16/16 | 16/16 | 16/16 | 16/16 |
+| person (another word) | 18/24 | 16/16 | 22/24 | 16/16 |
+| act-only (no spoken turn) | **0/8** | 8/8 | **0/8** | 8/8 |
+| moved through the door | **0/8** | 8/8 | **0/8** | 6/8 |
+| said by alias, asked by name | **4/8** | 8/8 | **0/8** | 8/8 |
+| confuser (same first name, same day) | 8/12 | 12/12 | **1/10** | 10/10 |
+| told: sends told apart (G1) | **0** of 9 passes | **0** | **0** of 12 passes | **0** |
+
+**Told is a constant answer, not a pass (G1).** Memory says «yes» to every send, whatever its ending, so it is right
+only where the ending was «sent»: 9 passes clean, 12 over noise, and **0 sends told apart** in either. A failed, a
+queued and a misdelivered send read exactly like a sent one, pieces included: `read_widget` on messaging answers with
+the person's card, never with what was sent to her. A send that FAILED can come back after the sleeps as «Jordi was
+notified».
+
+**Where the words do not name both ends, memory alone cannot answer (G3).** An appointment made by his hand and the
+same appointment moved later are 0/8 by memory, clean and over noise; the agenda read answers them. Said by alias and
+asked by name: memory keeps «my sister-in-law» and never ties it to Claire Moss / Carmen Soler («the memory mentions a
+dinner with the sister-in-law, not with Carmen Soler»). These are the cells step 1 has to move.
+
+**The past is shown as pending (G2).** At 10 and 40 days, 6 of the 8 person cells fail as `stale`: memory still lists
+the lunch as coming up.
+
+**Noise confuses where there are confusers (G5).** The background costs nothing on day and person, and takes the
+same-first-name questions from 8/12 to 1/10 and the alias ones from 4/8 to 0/8.
+
+**Unstable (G4)**: 9 cells clean, 11 over noise, 8 in the recount; mostly `q008` (the misdelivered send), the
+confuser `q002`/`q005`, and `ambiguity-*` q001. Listed in each report, never in a total.
+
+**A misdelivered echo settles her send as sent.** The outbox settles by the order's ref, not by the chat the echo
+names. The echoes go through the publishers the email connector itself calls (`ingest.publish_msg_out`,
+`publish_send_failed`) in the exact shape it emits (`connectors/email/service/orders.py`). The «sent to another chat»
+echo is **built by hand**: the same ref for another address, a shape no connector of today emits.
+
+**The send road, measured from the worker's exit on (D4).** In production a spoken send is a task: a worker resolves
+who and how, asks at its exit and, on his yes, runs the card's `send_to` on the worker lane. The oracle runs that exit
+with the lane stamped by code. Out of the measurement: the task row, the worker's resolution and its question, and the
+7-day pill a task leaves when it ends (`queue._remember`), so the 40-day moment reads no task pill.
+
+**Payloads are written by hand** (`payload_by: hand`), not captured from a real-model turn (D2).
+
+**Noise (B2).** The bot's recorded tape, 451 turns replayed through the record port with the distiller's recorded
+decisions: no model call, ~250 s to build, 1,042 valid rows spread over the six weeks before the diary. Built once per
+run; each diary starts from a copy; the clean pass is the same diaries without it.
+
+**Doubts only visible (the #580 debt).** A question that should ask whose bindings are all unmeasurable is
+`visible_only`: not a pass, out of the totals. In the recount all 30 ambiguity cells are `visible_only`: today no
+doubt can be scored `asks`, and what #580 counted as «ambiguity 20/20» was visibility, not doubt kept.
+
+**Recount of the reduced set, after #586** (mixed + ambiguity, clean, twice; bot-v4 and cut not rerun;
+`tests/runs/oracle-20261206-173409.json`, 286 judge calls, no error). With #586's rule an identity question none of
+whose evidence rows is tied to a contact is `unmeasurable`: it stays in the denominator and is never a pass. Stable
+cells, identity **29/40, 10 of them `unmeasurable`**: `mixed-02` q004 at every moment (Sam's recommendation, stored on
+nobody), and the identity cells of `ambiguity-en-02` q001 / `ambiguity-es-02` q002 / `ambiguity-en-03` q001. The
+45/49 before it was the same answers read by words. 30 ambiguity cells `visible_only`; 14 cells unstable, all
+`ambiguity-*` q001/q002. A cell whose moment has no expected answer (`unmeasurable_at`) is now named `no_answer`, so it
+is never confused with #586's `unmeasurable`.
+
+A change between moments where the expected answer itself changes (M4→M5 on person) is the expectation moving, not a
+flip of memory.
+
 ## What this baseline cannot say yet
 
-- **Acts, pieces and relations.** No step acts through a door, `read_widget` is not read, and no question asks by
-  person, by day or «did we tell her?». That baseline is the next PR, before step 1 is measured.
-- **Noise.** Grounding is 100 % because the diaries are small; a background of recorded turns comes with that PR.
+- **A real-model payload** for each act (D2), and the send road before the worker's exit (D4).
+- **A misdelivery a real connector produces**: the «other» echo is hand-built.
 - **The old migrated base is not measured.** When it is, it measures today only the schema change.
 - Read latency p50 9 ms on these tiny memories: not a number about a real one.
