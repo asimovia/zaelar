@@ -93,6 +93,13 @@ _slow_streak: dict[str, int] = {}      # name -> consecutive slow turns for THAT
 _relay_turns: dict[str, int] = {}      # name -> turns already served by that tier as a latency RELAY
 
 
+def table_chain() -> list[dict]:
+    """The voice brain's ladder AS THE TABLE SHIPS IT (`config/models.default.json`), before any env override.
+    The one reader of it: the product (`_known_chain`) and the lab's seed both call this, never their own list."""
+    from config import models as _tabla
+    return _tabla.chain_for("voice_brain", names=("deepseek-directo", "relevo-nativo"))
+
+
 # ── catálogo por defecto (SIN config explícita) — mismo orden/prioridad que `brain.py._resolve_endpoint` ────
 def _known_chain() -> list[dict]:
     """The voice brain's default tiers: **primary + ONE failover**, and nothing else.
@@ -108,7 +115,6 @@ def _known_chain() -> list[dict]:
 
     An explicit `LLM_API_KEY`/`LLM_BASE_URL`—the operator manually selecting an endpoint—is still honored and goes first.
     """
-    from config import models as _tabla
     explicit = bool(os.getenv("LLM_API_KEY") or os.getenv("LLM_BASE_URL"))
     override_model = (os.getenv("MESHKORE_MISSION_MODEL") or os.getenv("ASSISTANT_LLM_MODEL")
                       or os.getenv("LLM_MODEL") or "")
@@ -118,7 +124,7 @@ def _known_chain() -> list[dict]:
     # Word» sobre un modo que no lo era. Y el nombre NO puede ser «relevo» a secas: el cooldown se
     # guarda POR NOMBRE y es compartido entre roles (`_KV`), así que repetir el de la cadena de voz
     # haría que una avería del cerebro de cluster enfriara el titular de la voz.
-    escalones = _tabla.chain_for("voice_brain", names=("deepseek-directo", "relevo-nativo"))
+    escalones = table_chain()
     if override_model:
         for e in escalones:
             e["model"] = override_model

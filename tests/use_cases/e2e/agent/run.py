@@ -1418,9 +1418,12 @@ def seed_provider_chain(ws) -> str:
         import json as _json
         from pathlib import Path as _P
 
-        from config import models as _table
+        from nucleo.llm import provider_chain as _voice
+        from nucleo.workers import providers as _workers
 
-        chain = list(_table.chain_for("voice_brain", names=("deepseek-directo", "relevo-nativo")))
+        # THE PRODUCT'S OWN READERS, never a list of names here: a hand-built call drifted (2026-12-06, pass 2 of
+        # the navigation fire test) — it dropped the worker's `lead` rung, so every lab measured on the relay.
+        chain = list(_voice.table_chain())
         if not chain:
             return ""
         chain, moved = _live_rung_first(chain)
@@ -1432,14 +1435,9 @@ def seed_provider_chain(ws) -> str:
         # is decoration.
         head = {"provider": chain[0].get("provider"), "model": chain[0].get("model"),
                 "base_url": chain[0].get("base_url")}
-        # THE WORKER IS INFRASTRUCTURE TOO (2026-08-27). Seeding only `fast` left `code_agent` empty, and then
-        # `providers.pick()` falls to the first HEALTHY rung of the catalogue with no declared model: the lab
-        # booted workers on `model=default` while the operator and the cloud run a specific one. Same argument
-        # as the fast chain — measuring the product with a brain the product does not use measures something
-        # else — and here it weighs double: in the cloud the worker can ONLY be Z.AI or DeepSeek (there is no
-        # local Claude Code licence inside a container), so a lab measuring on the licence would be measuring a
-        # worker no customer can have.
-        worker = list(_table.chain_for("brain_worker", names=("z.ai", "deepseek")))
+        # THE WORKER IS INFRASTRUCTURE TOO (2026-08-27). Seeding only `fast` left `code_agent` empty and the lab
+        # booted workers on `model=default`. The worker's ladder is the product's, lead rung included.
+        worker = list(_workers._known_from_table())
         agent = {"provider": "claude_code", "model": worker[0].get("model"),
                  "base_url": worker[0].get("base_url"), "providers": worker} if worker else {}
         dst = _P(ws) / "config"
