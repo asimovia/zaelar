@@ -1,0 +1,71 @@
+"""What a person of his book is in his memory: the card's `record` hook (INI-084 step 1).
+
+The manifest declares `contacts` a record of kind `contact` written by this module; the engine's one record sync
+(`nucleo/memory_agent/records.py`) asks `entries(rows)` and keeps one entry per person, slot `contact:<id>`, in its own
+lane and without a vector. The line carries the names she is known by (his words for her among them), kind,
+relation, groups, who she is linked to, city, the PLATFORMS she is reachable on and notes — the sync's floor keeps
+numbers and addresses out. Closest people come first, so the first index of a large book reaches the people he talks
+to before the rest.
+"""
+from __future__ import annotations
+
+KIND = "contact"
+
+
+def _floor(s) -> str:
+    from nucleo.memory_agent.records import floor
+    return floor(s)
+
+
+def names(c: dict) -> list[str]:
+    """Every name a row is known by: its own, his words for her, and the name each of her chats shows."""
+    from widgets.textmatch import fold
+    out: list[str] = []
+    for n in [c.get("name")] + list(c.get("aliases") or []) + [ch.get("name") for ch in c.get("channels") or []
+                                                                if isinstance(ch, dict)]:
+        n = str(n or "").strip()
+        if n and fold(n) not in {fold(x) for x in out}:
+            out.append(n)
+    return out
+
+
+def _platforms(c: dict) -> list[str]:
+    plats = [str(ch.get("platform") or "") for ch in c.get("channels") or [] if isinstance(ch, dict)]
+    plats += ["email"] if c.get("email") or c.get("emails") else []
+    plats += ["phone"] if c.get("phone") or c.get("phones") else []
+    return sorted({p for p in plats if p})
+
+
+def _closeness(c: dict) -> tuple:
+    seen = max([float(ch.get("last_seen") or 0) for ch in c.get("channels") or [] if isinstance(ch, dict)] or [0.0])
+    return (bool(c.get("favorite")), bool(c.get("aliases") or c.get("relation")), seen)
+
+
+def _entry(c: dict, by_id: dict) -> dict | None:
+    """One person's entry, or None when no name is left once numbers and addresses are out (a row only a number names
+    is the name resolver's, never a line)."""
+    known = [n for n in (_floor(x) for x in names(c)) if n]
+    if not known:
+        return None
+    kind = c.get("kind") or "person"
+    parent = _floor((by_id.get(str(c.get("parentId") or "")) or {}).get("name"))
+    plats = _platforms(c)
+    parts = [f"{known[0]} [{KIND}:{c['id']}] — {kind}"] + (["also: " + ", ".join(known[1:])] if known[1:] else [])
+    parts += [str(c["relation"])] if c.get("relation") else []
+    parts += ["groups: " + ", ".join(_floor(g) for g in c["groups"])] if c.get("groups") else []
+    parts += [f"linked to: {parent}"] if parent else []
+    parts += [_floor(c["city"])] if _floor(c.get("city")) else []
+    parts += ["reachable on: " + ", ".join(plats)] if plats else []
+    parts += ["favorite"] if c.get("favorite") else []
+    parts += ["notes: " + _floor(c["notes"])[:240]] if _floor(c.get("notes")) else []
+    meta = {"source": "contacts", "entity": known[0], "contact_id": str(c["id"]), "contact_kind": kind,
+            "names": known, "relation": c.get("relation") or "", "groups": [_floor(g) for g in c.get("groups") or []],
+            "channels": plats, "parent_id": str(c.get("parentId") or "")}
+    return {"id": str(c["id"]), "text": " · ".join(parts), "meta": meta}
+
+
+def entries(rows: list[dict]) -> list[dict]:
+    """The book's entries, closest people first."""
+    by_id = {str(c["id"]): c for c in rows if c.get("id")}
+    out = (_entry(c, by_id) for c in sorted(by_id.values(), key=_closeness, reverse=True))
+    return [e for e in out if e]

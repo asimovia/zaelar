@@ -537,18 +537,23 @@ def answered(contact: dict) -> dict:
     if q.get("ids") and cid not in q["ids"]:
         return {}
     _ASKED.clear()
-    spoken = str(q.get("spoken") or "").strip()
+    return learn(cid, str(q.get("spoken") or ""), str(q.get("relation") or ""))
+
+
+def learn(cid: str, spoken: str, relation: str = "") -> dict:
+    """His word for contact `cid`, from his answer to a question that showed it: the card's own `set_alias` (its guards
+    on, marked learned — on her card, where he removes it). What was learned, or {} (nothing new, or refused)."""
+    spoken, contact = str(spoken or "").strip(), next((x for x in _contacts() if str(x.get("id") or "") == cid), {})
     try:
         from .contactos import data as _cd
-        learned: dict = {}
-        if q.get("relation"):
-            learned["relation"] = q["relation"]
+        learned: dict = {"relation": relation} if relation else {}
         if spoken and _norm(spoken) != _norm(contact.get("name")):
             learned["alias"] = spoken
-        if learned:
-            # V2-854 — a word learned from his pick, marked so (`aliasSources`); he can still set or remove it by hand.
-            _cd.apply_action("set_alias", {"contactId": cid, **learned, "source": "learned"})
-        if learned:
+        if learned and contact:
+            got = _cd.apply_action("set_alias", {"contactId": cid, **learned, "source": "learned"}) or {}
+            if not got.get("ok", True):
+                logger.info(f"directory: his word not kept — {got.get('error') or got}")
+                return {}
             learned["contact"] = str(contact.get("name") or "")
             logger.info(f"directory: his answer — {learned}")
         return learned

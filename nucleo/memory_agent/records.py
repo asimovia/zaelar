@@ -1,0 +1,177 @@
+"""Every record a piece keeps has ONE entry in his memory (INI-084 step 1).
+
+A piece declares it once, on a collection of its manifest:
+
+    "books":    {"id": "bookId", "record": {"kind": "book", "text": ["title", "author"]}}
+    "contacts": {"id": "contactId", "record": {"kind": "contact", "by": "record", "hidden": "hidden"}}
+
+`kind` names the entry: its identity is the slot `<kind>:<record id>`, never a row id (a changed record supersedes
+its line in the same slot). By default the line is the named `text` fields, in order. The exception, `by`, names a
+module INSIDE the declaring widget's own folder whose `entries(rows)` hands back `[{id, text, meta}]`, closest first —
+for a line the fields alone do not make. `hidden` names a field that keeps a row out. Whatever writes it, the line
+goes through the same floor: no phone number and no address in text a model reads. A piece that does not answer
+keeps its entries as they were: silence is never read as «every row is gone».
+
+The kind is registered with memory (`memory.register_record_kind`): one owner per kind, read by its words in its own
+lane (`record:<kind>`), no vector, never in his own recall. The piece's SAVE only marks it pending (O(1): a hot write
+such as a contact's `last_seen` never pays a pass); the entries are written when their lane is READ (memory runs
+`fresh` first), by REM, and by the engine's start, which also drains a base that was never synced.
+"""
+from __future__ import annotations
+
+import re
+import threading
+
+from loguru import logger
+
+#: Entries written per pass: a large first index is spread over passes instead of flooding the write queue.
+SYNC_BATCH = 300
+#: How long the pass waits for a piece's own `entries`.
+_WAIT_S = 8.0
+#: Passes the start drain runs at most (SYNC_BATCH each).
+_DRAIN_PASSES = 200
+#: An address, or a number long enough to be a phone — not the digits glued to a word (a record id such as `c123456`).
+_REDACT = re.compile(r"\S+@\S+|(?<![\w:])\+?\d[\d\s().-]{4,}\d")
+#: The declarations refused, and why (said once each).
+refused: dict[str, str] = {}
+#: The widgets saved since their entries were last brought up to date.
+_pending: set[str] = set()
+_plock = threading.Lock()
+
+
+def floor(s) -> str:
+    """A text as it may reach a line a model reads: no phone number, no address."""
+    return re.sub(r"\s+", " ", _REDACT.sub("", str(s or ""))).strip(" ,;·-")
+
+
+def _refuse(owner: str, why: str) -> None:
+    if owner not in refused:
+        refused[owner] = why
+        logger.warning(f"records: {owner} declares a record that is refused — {why}")
+
+
+def _declared(only: str = "") -> list[tuple[str, str, dict]]:
+    """(widget id, collection, its `record`) for every collection that declares one, its kind registered."""
+    from memory import api as memory
+    from widgets import runtime
+    out = []
+    for w in runtime.catalog():
+        wid = str(w.get("id") or "")
+        colls = w.get("collections") if isinstance(w.get("collections"), dict) else {}
+        for coll, spec in colls.items():
+            rec = spec.get("record") if isinstance(spec, dict) else None
+            if not (wid and isinstance(rec, dict)) or (only and wid != only):
+                continue
+            owner, by = f"{wid}.{coll}", str(rec.get("by") or "")
+            why = ("`by` names a module of its own folder" if by and not by.isidentifier()
+                   else memory.register_record_kind(str(rec.get("kind") or ""), owner))
+            if why:
+                _refuse(owner, why)
+                continue
+            out.append((wid, str(coll), rec))
+    return out
+
+
+def _from_fields(rows: list[dict], rec: dict) -> list[dict]:
+    out = []
+    for r in rows:
+        words = [str(r.get(f) or "").strip() for f in rec.get("text") or []]
+        if str(r.get("id") or "").strip() and any(words):
+            out.append({"id": str(r["id"]), "text": " · ".join(w for w in words if w), "meta": {}})
+    return out
+
+
+def _entries(wid: str, coll: str, rec: dict) -> list[dict] | None:
+    """The collection's entries, or None when its rows could not be read or its piece did not answer (then nothing of
+    that kind is invalidated: an unread store is not an emptied one)."""
+    from widgets import hooks, rows
+    if rows.held(wid, coll) is None:
+        logger.warning(f"records: {wid}.{coll} could not be read; its entries are kept as they are")
+        return None
+    hide = str(rec.get("hidden") or "")
+    got = [r for r in rows.select(wid, coll, None) if not (hide and r.get(hide))]
+    if not rec.get("by"):
+        return _from_fields(got, rec)
+    out = hooks.call(wid, "entries", got, wait=_WAIT_S, module=str(rec["by"]))
+    if out is hooks.NONE:
+        logger.warning(f"records: {wid}.{coll} declares `by: {rec['by']}` and its `entries` did not answer")
+        return None
+    return [e for e in out or [] if isinstance(e, dict) and e.get("id") and e.get("text")]
+
+
+def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
+    """One bounded pass over the declared records (of `widget`, or all): `{written, removed, pending}`; `pending` > 0
+    means the next pass carries on. Only lines that changed are written; a record that is gone has its entry
+    invalidated (kept, never deleted)."""
+    from memory import api as memory
+    want: dict[str, dict] = {}
+    kinds, silent = set(), set()
+    for wid, coll, rec in _declared(widget):
+        kind, got = str(rec["kind"]), _entries(wid, coll, rec)
+        (silent if got is None else kinds).add(kind)   # an unanswered piece keeps what it had: silence ≠ «all gone»
+        for e in got or []:
+            text = floor(e["text"])
+            if text:
+                want.setdefault(f"{kind}:{e['id']}", {"text": text, "kind": kind,
+                                                      "meta": {**(e.get("meta") or {}), "record": f"{wid}.{coll}"}})
+    have = {r["slot"]: r["text"] for k in kinds | silent for r in memory.by_slot_prefix(f"{k}:", limit=100_000)}
+    removed = sum(memory.clear_slot(s) for s in have if s not in want and s.split(":", 1)[0] not in silent)
+    todo = [(slot, e) for slot, e in want.items() if have.get(slot) != e["text"]]
+    for slot, e in todo[:limit]:
+        memory.write(e["text"], kind=e["kind"], level="long", importance=0.4, slot=slot, meta=e["meta"])
+    return {"written": min(len(todo), limit), "removed": removed, "pending": max(0, len(todo) - limit)}
+
+
+def touched(widget: str) -> None:
+    """The store saved `widget`: its entries are now pending (O(1); the next read of their lane writes them)."""
+    with _plock:
+        _pending.add(str(widget or ""))
+
+
+def fresh(kind: str) -> None:
+    """A read of `record:<kind>` is about to run: the pending widgets that declare `kind` are synced first. A widget a
+    bounded pass did not finish stays pending."""
+    with _plock:
+        todo = sorted(_pending)
+    for wid in todo:
+        if kind not in {str(rec.get("kind") or "") for _w, _c, rec in _declared(wid)}:
+            continue
+        with _plock:
+            _pending.discard(wid)
+        if sync(wid)["pending"]:
+            touched(wid)
+
+
+def _everything() -> dict:
+    """One pass over every declared record (REM's phase); a pass that leaves nothing pending clears the marks."""
+    with _plock:
+        marked = set(_pending)
+    got = sync()
+    if not got["pending"]:
+        with _plock:
+            _pending.difference_update(marked)
+    return got
+
+
+def drain() -> dict:
+    """Every pending entry, now (the engine's start: a base that was never synced is fully pending)."""
+    total = {"written": 0, "removed": 0, "pending": 0}
+    for _ in range(_DRAIN_PASSES):
+        got = _everything()
+        total = {"written": total["written"] + got["written"], "removed": total["removed"] + got["removed"],
+                 "pending": got["pending"]}
+        if not got["pending"]:
+            break
+    return total
+
+
+def _register() -> None:
+    try:
+        from memory import api as memory
+        memory.register_sleep_phase("records", _everything)
+        memory.on_record_read(fresh)
+    except Exception as e:  # noqa: BLE001 — without the phase, the save and the start still sync
+        logger.debug(f"memory_agent.records: REM phase not registered ({e!r})")
+
+
+_register()
