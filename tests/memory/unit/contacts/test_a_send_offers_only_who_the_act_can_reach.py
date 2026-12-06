@@ -103,7 +103,7 @@ def test_a_whatsapp_group_he_has_is_one_recipient(directory_world, said):
 
 # ── his pick, learned once ───────────────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("said,pick,again", [("Pablo", "Pablo Elastic", "pablo"), ("pablo", "Pablo Elastic", "Pablo"),
+@pytest.mark.parametrize("said,pick,again", [("Pablo", "Pablo Mendaro", "pablo"), ("pablo", "Pablo Mendaro", "Pablo"),
                                              ("Owen", "Owen Stroud", "owen")],
                          ids=["es-typed-then-voice", "es-voice-then-typed", "en"])
 def test_his_pick_among_namesakes_is_learned_once(directory_world, said, pick, again):

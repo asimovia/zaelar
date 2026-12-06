@@ -183,7 +183,7 @@ def _parties_of(meeting: dict) -> list:
     Two sources, both data, neither of them a reading of the request:
 
       1. **The directory.** A meeting that was negotiated with somebody carries their NAME — «Meeting with
-         Ivan Mikushin», or the thread that produced it quoted in the notes — so a contact whose name is
+         Ivan Dorokhov», or the thread that produced it quoted in the notes — so a contact whose name is
          written into this meeting is not a stranger to it, and their stored addresses count.
       2. **What that person WROTE TO US.** An address the other party typed into the conversation is, by
          construction, theirs and one they want to be reached at. Sending them the invitation to the meeting
@@ -204,7 +204,7 @@ def _parties_of(meeting: dict) -> list:
         from .. import textmatch
         d = _directory()
         # The HOUSE matcher, and only an UNAMBIGUOUS hit counts. Walking the directory looking for any name
-        # that happens to be a substring of the title is how «Meeting with Ivan Mikushin» quietly adopted a
+        # that happens to be a substring of the title is how «Meeting with Ivan Dorokhov» quietly adopted a
         # different contact called just «Ivan» — and adopting the wrong person here is exactly the harm this
         # whole question exists to prevent. Two contacts matching is doubt, and doubt is not membership.
         for span in textmatch.spans(str(meeting.get("title") or "")):

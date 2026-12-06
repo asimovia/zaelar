@@ -85,18 +85,18 @@ def test_the_address_book_import_never_makes_a_phone_of_a_linked_identity():
 # ── closeness and the default channel count both directions ──────────────────────────────────────────────
 
 def test_what_he_writes_counts_as_traffic_on_that_conversation(ct, dr):
-    ct.apply_action("add_contact", {"name": "Pablo Sabater", "phone": "+34 600 000 001"})
+    ct.apply_action("add_contact", {"name": "Pablo Lastra", "phone": "+34 600 000 001"})
     dr.note_inbound("whatsapp", {"chatId": "34600000001@s.whatsapp.net", "senderId": "34600000001@s.whatsapp.net",
                                  "from": "Pablo"})
     assert dr.note_reached("whatsapp", "34600000001@s.whatsapp.net", ts=1793800000.0) is True
-    ch = _wa(_one(ct, "Pablo Sabater"))
+    ch = _wa(_one(ct, "Pablo Lastra"))
     assert ch["volume"] == 2 and ch["last_seen"] == 1793800000.0
 
 
 def test_a_conversation_nobody_holds_teaches_nothing(ct, dr):
-    ct.apply_action("add_contact", {"name": "Pablo Sabater"})
+    ct.apply_action("add_contact", {"name": "Pablo Lastra"})
     assert dr.note_reached("whatsapp", "34999@s.whatsapp.net") is False
-    assert not _one(ct, "Pablo Sabater").get("channels")
+    assert not _one(ct, "Pablo Lastra").get("channels")
 
 
 def test_the_default_channel_is_where_the_conversation_happens(ct, dr):
@@ -135,12 +135,12 @@ def _his_message_leaves(event: dict) -> None:
 
 def test_a_message_he_writes_from_his_phone_reaches_the_directory_through_the_card(ct, dr):
     """The wiring, not the function: an echo with no `contactId` (he wrote it in his own app) still counts."""
-    ct.apply_action("add_contact", {"name": "Pablo Sabater", "phone": "+34 600 000 001"})
+    ct.apply_action("add_contact", {"name": "Pablo Lastra", "phone": "+34 600 000 001"})
     dr.note_inbound("whatsapp", {"chatId": "34600000001@s.whatsapp.net", "senderId": "34600000001@s.whatsapp.net",
                                  "from": "Pablo"})
     _his_message_leaves({"platform": "whatsapp", "chatId": "34600000001@s.whatsapp.net", "messageId": "O1",
                          "body": "¿Has probado Zaelar?", "isGroup": False, "timestamp": 1793800000})
-    assert _wa(_one(ct, "Pablo Sabater"))["volume"] == 2
+    assert _wa(_one(ct, "Pablo Lastra"))["volume"] == 2
     _his_message_leaves({"platform": "whatsapp", "chatId": "120363000000@g.us", "messageId": "O2",
                          "body": "hola a todos", "isGroup": True, "timestamp": 1793800001})
-    assert _wa(_one(ct, "Pablo Sabater"))["volume"] == 2, "a group is nobody's traffic"
+    assert _wa(_one(ct, "Pablo Lastra"))["volume"] == 2, "a group is nobody's traffic"
