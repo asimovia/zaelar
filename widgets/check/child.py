@@ -150,8 +150,31 @@ def _criterion(mod, wid: str, check: dict) -> dict:
             "evidence": f"{check['field']} = {json.dumps(now, default=str)[:160]}", **ran}
 
 
-def criteria(wid: str) -> dict:
-    """Every criterion of the copy's `acceptance.json`, in order, on one container; the `offline` ones last."""
+class _OutOfTime(Exception):
+    pass
+
+
+def _bounded(fn, seconds: int):
+    """`fn()` within `seconds` of this process's time, or `_OutOfTime` (INI-083 N5: one slow live source never
+    takes the other criteria with it)."""
+    import signal
+
+    def out(*_a):
+        raise _OutOfTime()
+    before = signal.signal(signal.SIGALRM, out)
+    signal.alarm(int(seconds))
+    try:
+        return fn()
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, before)
+
+
+def criteria(wid: str, result: str = "") -> dict:
+    """Every criterion of the copy's `acceptance.json`, in order, on one container; the `offline` ones last. Each
+    within `budgets.CRITERION_SECONDS` (past it: unchecked, named); the answer so far is written to `result` after
+    each one, so the parent's total ceiling (`budgets.ACCEPT_SECONDS`) keeps what was measured."""
+    from widgets.check import budgets
     from widgets import acceptance, paths
     folder = paths.dir_for(wid)
     mod = _Card(wid) if os.path.isfile(f"{folder}/data.py") else None
@@ -165,9 +188,16 @@ def criteria(wid: str) -> dict:
             if bool(check.get("offline")) != offline:
                 continue
             try:
-                out[str(n)] = _criterion(mod, wid, check) if mod else {"view": {}}
+                out[str(n)] = _bounded(lambda: _criterion(mod, wid, check), budgets.CRITERION_SECONDS) if mod else {"view": {}}
+            except _OutOfTime:
+                out[str(n)] = {"status": "unchecked",
+                               "evidence": f"its check ran out of its {budgets.CRITERION_SECONDS} s"}
             except Exception as e:  # noqa: BLE001
                 out[str(n)] = {"status": "unmet", "evidence": f"raised: {type(e).__name__}: {e}"[:200]}
+            if result:                                   # whole or absent: the parent may stop it at any moment
+                with open(result + ".part", "w", encoding="utf-8") as fh:
+                    json.dump({"criteria": out}, fh, default=str)
+                os.replace(result + ".part", result)
     return {"criteria": out}
 
 
@@ -188,5 +218,5 @@ if __name__ == "__main__":
         from widgets import access
         from widgets.check import sentinel
         access.SOURCE = sentinel.Source
-    got = criteria(sys.argv[1]) if "--criteria" in sys.argv else measure(sys.argv[1], "--actions" in sys.argv)
+    got = criteria(sys.argv[1], sys.argv[2]) if "--criteria" in sys.argv else measure(sys.argv[1], "--actions" in sys.argv)
     json.dump(got, open(sys.argv[2], "w", encoding="utf-8"), default=str)

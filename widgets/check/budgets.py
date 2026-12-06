@@ -8,6 +8,8 @@ VIEW_MS_OFFLINE = 300         # `view_data()` with the network closed: it shows 
 VIEW_BYTES = 256_000          # one answer of `view_data()`, as JSON
 CALL_SECONDS = 8              # one `view_data()` or one action, the network included
 CHILD_SECONDS = 60            # the whole data level of one widget
+CRITERION_SECONDS = 20        # one acceptance criterion, its live sources included: past it, that one is unchecked
+ACCEPT_SECONDS = 120          # every criterion of a draft together: past it, the ones not reached are unchecked
 CHILD_MEMORY_BYTES = 1 << 30
 SLICE_CRITERIA = 6            # the criteria of one slice of a build (INI-083 D6): a slice is small enough to finish
 

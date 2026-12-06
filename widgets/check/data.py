@@ -48,11 +48,14 @@ def measure(folder: str, wid: str, actions: bool = False, criteria: bool = False
         flags = (["--actions"] if actions else []) + (["--criteria"] if criteria else []) + \
             ([] if paths.is_repo_source(folder) else ["--sentinel"])
         cmd = [sys.executable, "-m", "widgets.check.child", wid, result] + flags
+        ceiling = budgets.ACCEPT_SECONDS if criteria else budgets.CHILD_SECONDS
         try:
-            r = subprocess.run(cmd, cwd=_ENGINE, env=_env(tmp), capture_output=True, text=True,
-                               timeout=budgets.CHILD_SECONDS)
+            r = subprocess.run(cmd, cwd=_ENGINE, env=_env(tmp), capture_output=True, text=True, timeout=ceiling)
         except subprocess.TimeoutExpired:
-            return {}, f"its python did not finish in {budgets.CHILD_SECONDS} s"
+            if criteria and os.path.isfile(result):         # what it measured before the ceiling stands; the rest is named
+                got = json.load(open(result, encoding="utf-8"))
+                return {**got, "cut": f"the check's total of {ceiling} s ran out before it"}, ""
+            return {}, f"its python did not finish in {ceiling} s"
         if not os.path.isfile(result):
             tail = (r.stderr or r.stdout or "").strip().splitlines()[-1:] or ["no output"]
             return {}, f"its python ended without an answer (exit {r.returncode}): {tail[0][:200]}"
